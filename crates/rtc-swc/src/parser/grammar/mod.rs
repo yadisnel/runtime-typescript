@@ -240,11 +240,6 @@ impl<I: Tokens> Parser<I> {
     pub fn set_allow_super_call(&mut self, _value: bool) {}
 
     #[inline(always)]
-    pub fn is_flow_syntax(&self) -> bool {
-        false
-    }
-
-    #[inline(always)]
     fn mark_found_module_item(&mut self) {
         self.found_module_item = true;
     }
@@ -309,10 +304,6 @@ impl<I: Tokens> Parser<I> {
         self.input.iter.take_errors()
     }
 
-    pub fn take_script_module_errors(&mut self) -> Vec<Error> {
-        self.input.iter.take_script_module_errors()
-    }
-
     pub fn parse_script(&mut self) -> PResult<Script> {
         trace_cur!(self, parse_script);
         self.enter_program_syntax_context();
@@ -361,36 +352,6 @@ impl<I: Tokens> Parser<I> {
             body,
             shebang,
         })?;
-
-        debug_assert!(self.input().cur() == Token::Eof);
-        self.input_mut().bump();
-
-        Ok(ret)
-    }
-
-    pub fn parse_typescript_module(&mut self) -> PResult<Module> {
-        trace_cur!(self, parse_typescript_module);
-        self.enter_program_syntax_context();
-
-        debug_assert!(self.syntax().typescript());
-
-        //TODO: parse() -> PResult<Program>
-        let ctx = (self.ctx() | Context::MODULE) - Context::STRICT;
-        // Module code is always in strict mode
-        self.input_mut().set_ctx(ctx);
-        enter_grammar_context!(&mut self.grammar_context, ?Yield, ?Await, ~Return);
-        self.set_boundary_ctx(self.boundary_ctx() | BoundaryContext::TOP_LEVEL);
-
-        let start = self.cur_pos();
-        let shebang = self.parse_shebang()?;
-
-        let ret = self
-            .parse_module_item_block_body(true, None)
-            .map(|body| Module {
-                span: self.span(start),
-                body,
-                shebang,
-            })?;
 
         debug_assert!(self.input().cur() == Token::Eof);
         self.input_mut().bump();
@@ -889,20 +850,6 @@ impl<I: Tokens> Parser<I> {
     ) -> T {
         let ctx = self.ctx();
         let new_ctx = ctx.union(context);
-        self.set_ctx(new_ctx);
-        let result = f(self);
-        self.set_ctx(ctx);
-        result
-    }
-
-    #[inline]
-    pub fn do_outside_of_context<T>(
-        &mut self,
-        context: Context,
-        f: impl FnOnce(&mut Self) -> T,
-    ) -> T {
-        let ctx = self.ctx();
-        let new_ctx = ctx.difference(context);
         self.set_ctx(new_ctx);
         let result = f(self);
         self.set_ctx(ctx);

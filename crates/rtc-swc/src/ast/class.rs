@@ -1,4 +1,4 @@
-use crate::common::{DUMMY_SP, Span, SyntaxContext, util::take::Take};
+use crate::common::{Span, SyntaxContext, util::take::Take};
 
 use crate::ast::{
     BigInt, ComputedPropName, EmptyStmt, Id, Ident, IdentName, Number,
@@ -72,28 +72,6 @@ pub enum ClassMember {
     AutoAccessor(AutoAccessor),
 }
 
-impl crate::common::Spanned for ClassMember {
-    fn span(&self) -> crate::common::Span {
-        match self {
-            ClassMember::Constructor(f0) => crate::common::Spanned::span(f0),
-            ClassMember::Method(f0) => crate::common::Spanned::span(f0),
-            ClassMember::PrivateMethod(f0) => crate::common::Spanned::span(f0),
-            ClassMember::ClassProp(f0) => crate::common::Spanned::span(f0),
-            ClassMember::PrivateProp(f0) => crate::common::Spanned::span(f0),
-            ClassMember::TsIndexSignature(f0) => crate::common::Spanned::span(f0),
-            ClassMember::Empty(f0) => crate::common::Spanned::span(f0),
-            ClassMember::StaticBlock(f0) => crate::common::Spanned::span(f0),
-            ClassMember::AutoAccessor(f0) => crate::common::Spanned::span(f0),
-        }
-    }
-}
-
-impl From<Constructor> for ClassMember {
-    fn from(v: Constructor) -> Self {
-        ClassMember::Constructor(v)
-    }
-}
-
 impl From<ClassMethod> for ClassMember {
     fn from(v: ClassMethod) -> Self {
         ClassMember::Method(v)
@@ -124,35 +102,13 @@ impl From<TsIndexSignature> for ClassMember {
     }
 }
 
-impl From<EmptyStmt> for ClassMember {
-    fn from(v: EmptyStmt) -> Self {
-        ClassMember::Empty(v)
-    }
-}
-
 impl From<StaticBlock> for ClassMember {
     fn from(v: StaticBlock) -> Self {
         ClassMember::StaticBlock(v)
     }
 }
 
-impl From<AutoAccessor> for ClassMember {
-    fn from(v: AutoAccessor) -> Self {
-        ClassMember::AutoAccessor(v)
-    }
-}
-
-impl ClassMember {
-    pub fn is_empty(&self) -> bool {
-        matches!(self, ClassMember::Empty(..))
-    }
-}
-
-impl Take for ClassMember {
-    fn dummy() -> Self {
-        ClassMember::Empty(EmptyStmt { span: DUMMY_SP })
-    }
-}
+impl ClassMember {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct ClassProp {
@@ -185,12 +141,6 @@ pub struct ClassProp {
     pub definite: bool,
 }
 
-impl crate::common::Spanned for ClassProp {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct PrivateProp {
     pub span: Span,
@@ -219,12 +169,6 @@ pub struct PrivateProp {
     pub definite: bool,
 }
 
-impl crate::common::Spanned for PrivateProp {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct ClassMethod {
     pub span: Span,
@@ -240,12 +184,6 @@ pub struct ClassMethod {
     pub is_override: bool,
 }
 
-impl crate::common::Spanned for ClassMethod {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct PrivateMethod {
     pub span: Span,
@@ -259,12 +197,6 @@ pub struct PrivateMethod {
     pub is_abstract: bool,
     pub is_optional: bool,
     pub is_override: bool,
-}
-
-impl crate::common::Spanned for PrivateMethod {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
@@ -284,23 +216,11 @@ pub struct Constructor {
     pub is_optional: bool,
 }
 
-impl crate::common::Spanned for Constructor {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct Decorator {
     pub span: Span,
 
     pub expr: Box<Expr>,
-}
-
-impl crate::common::Spanned for Decorator {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -315,21 +235,6 @@ pub enum MethodKind {
 pub struct StaticBlock {
     pub span: Span,
     pub body: BlockStmt,
-}
-
-impl crate::common::Spanned for StaticBlock {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for StaticBlock {
-    fn dummy() -> Self {
-        StaticBlock {
-            span: DUMMY_SP,
-            body: Take::dummy(),
-        }
-    }
 }
 
 /// Either a private name or a public name.
@@ -374,12 +279,6 @@ bridge_from!(Key, PropName, Number);
 bridge_from!(Key, PropName, ComputedPropName);
 bridge_from!(Key, PropName, BigInt);
 
-impl Take for Key {
-    fn dummy() -> Self {
-        Default::default()
-    }
-}
-
 impl Default for Key {
     fn default() -> Self {
         Key::Public(Default::default())
@@ -408,27 +307,4 @@ pub struct AutoAccessor {
     pub is_override: bool,
 
     pub definite: bool,
-}
-
-impl crate::common::Spanned for AutoAccessor {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for AutoAccessor {
-    fn dummy() -> AutoAccessor {
-        AutoAccessor {
-            span: Take::dummy(),
-            key: Take::dummy(),
-            value: Take::dummy(),
-            type_ann: None,
-            is_static: false,
-            decorators: Take::dummy(),
-            accessibility: None,
-            is_abstract: false,
-            is_override: false,
-            definite: false,
-        }
-    }
 }

@@ -6,7 +6,7 @@ use crate::common::{BytePos, Span};
 
 use super::LexResult;
 use crate::parser::{
-    Context, Lexer,
+    Context,
     error::Error,
     input::{Buffer, Tokens},
 };
@@ -283,26 +283,6 @@ impl Token {
         self.is_word() && !self.is_reserved(ctx)
     }
 
-    pub const fn is_other_and_before_expr_is_false(self) -> bool {
-        !self.is_keyword()
-            && !self.is_bin_op()
-            && !self.before_expr()
-            && !matches!(
-                self,
-                Token::Template
-                    | Token::Dot
-                    | Token::Colon
-                    | Token::LBrace
-                    | Token::RParen
-                    | Token::Semi
-                    | Token::JSXName
-                    | Token::JSXText
-                    | Token::JSXTagStart
-                    | Token::JSXTagEnd
-                    | Token::Arrow
-            )
-    }
-
     #[inline(always)]
     pub const fn is_other_and_can_have_trailing_comment(self) -> bool {
         matches!(
@@ -321,13 +301,6 @@ impl Token {
 
 impl<'a> Token {
     #[inline(always)]
-    pub fn jsx_name(name: &str, lexer: &mut crate::parser::Lexer) -> Self {
-        let name = lexer.atoms.atom(name);
-        lexer.set_token_value(Some(TokenValue::Word(name)));
-        Token::JSXName
-    }
-
-    #[inline(always)]
     pub fn take_jsx_name<I: Tokens>(self, buffer: &mut Buffer<I>) -> Atom {
         buffer.expect_word_token_value()
     }
@@ -336,12 +309,6 @@ impl<'a> Token {
     pub fn str(value: Wtf8Atom, lexer: &mut crate::parser::Lexer<'a>) -> Self {
         lexer.set_token_value(Some(TokenValue::Str(value)));
         Token::Str
-    }
-
-    #[inline(always)]
-    pub fn template(cooked: LexResult<Wtf8Atom>, lexer: &mut crate::parser::Lexer<'a>) -> Self {
-        lexer.set_token_value(Some(TokenValue::Template(cooked)));
-        Token::Template
     }
 
     #[inline(always)]
@@ -390,17 +357,6 @@ impl<'a> Token {
     #[inline(always)]
     pub fn take_known_ident<I: Tokens>(self, buffer: &Buffer<I>) -> Atom {
         self.take_word(buffer)
-    }
-
-    #[inline(always)]
-    pub fn take_unknown_ident_ref<'b, I: Tokens>(&'b self, buffer: &'b Buffer<I>) -> &'b Atom {
-        buffer.expect_word_token_value_ref()
-    }
-
-    #[inline(always)]
-    pub fn shebang(value: Atom, lexer: &mut Lexer) -> Self {
-        lexer.set_token_value(Some(TokenValue::Word(value)));
-        Token::Shebang
     }
 
     #[inline(always)]
@@ -895,11 +851,6 @@ pub struct NextTokenAndSpan {
 }
 
 impl NextTokenAndSpan {
-    #[inline(always)]
-    pub fn token(&self) -> Token {
-        self.token_and_span.token
-    }
-
     #[inline(always)]
     pub fn span(&self) -> Span {
         self.token_and_span.span

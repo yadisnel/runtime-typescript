@@ -4,8 +4,6 @@
 use std::borrow::Cow;
 use std::fmt;
 use std::ops::{Add, Sub};
-use std::rc::Rc;
-use std::sync::Arc;
 
 /// Positions from this one up are reserved for comments.
 const DUMMY_RESERVE: u32 = u32::MAX - 2_u32.pow(16);
@@ -23,16 +21,6 @@ impl BytePos {
     pub const PURE: Self = BytePos(u32::MAX - 1);
     /// A position made up by a transformation.
     pub const SYNTHESIZED: Self = BytePos(u32::MAX);
-
-    /// Whether the position is synthesized.
-    pub const fn is_dummy(self) -> bool {
-        self.0 == 0
-    }
-
-    /// Whether the position is reserved for comments.
-    pub const fn is_reserved_for_comments(self) -> bool {
-        self.0 >= DUMMY_RESERVE && self.0 != u32::MAX
-    }
 }
 
 impl Add for BytePos {
@@ -136,11 +124,6 @@ impl SyntaxContext {
     pub const fn empty() -> Self {
         SyntaxContext(0)
     }
-
-    /// The context's number.
-    pub const fn as_u32(self) -> u32 {
-        self.0
-    }
 }
 
 impl fmt::Debug for SyntaxContext {
@@ -177,30 +160,12 @@ impl Spanned for Span {
     }
 }
 
-impl Spanned for BytePos {
-    fn span(&self) -> Span {
-        Span::new(*self, *self)
-    }
-}
-
 impl<S: Spanned> Spanned for Option<S> {
     fn span(&self) -> Span {
         match self {
             Some(s) => s.span(),
             None => DUMMY_SP,
         }
-    }
-}
-
-impl<S: ?Sized + Spanned> Spanned for Rc<S> {
-    fn span(&self) -> Span {
-        <S as Spanned>::span(self)
-    }
-}
-
-impl<S: ?Sized + Spanned> Spanned for Arc<S> {
-    fn span(&self) -> Span {
-        <S as Spanned>::span(self)
     }
 }
 

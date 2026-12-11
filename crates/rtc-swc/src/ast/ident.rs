@@ -1,11 +1,10 @@
 use std::{
     borrow::Cow,
-    fmt::Display,
     ops::{Deref, DerefMut},
 };
 
 use crate::atoms::Atom;
-use crate::common::{BytePos, DUMMY_SP, Span, Spanned, SyntaxContext, util::take::Take};
+use crate::common::{DUMMY_SP, Span, Spanned, SyntaxContext, util::take::Take};
 
 use crate::ast::{Expr, typescript::TsTypeAnn};
 
@@ -40,12 +39,6 @@ impl DerefMut for BindingIdent {
     }
 }
 
-impl AsRef<str> for BindingIdent {
-    fn as_ref(&self) -> &str {
-        &self.sym
-    }
-}
-
 impl From<BindingIdent> for Box<Expr> {
     fn from(bi: BindingIdent) -> Self {
         Box::new(Expr::Ident(bi.into()))
@@ -62,18 +55,7 @@ impl From<&'_ BindingIdent> for Ident {
     }
 }
 
-impl BindingIdent {
-    /// See [`Ident::to_id`] for documentation.
-    pub fn to_id(&self) -> Id {
-        (self.sym.clone(), self.ctxt)
-    }
-}
-
-impl Take for BindingIdent {
-    fn dummy() -> Self {
-        Default::default()
-    }
-}
+impl BindingIdent {}
 
 impl From<Ident> for BindingIdent {
     fn from(id: Ident) -> Self {
@@ -198,18 +180,6 @@ const T: bool = true;
 const F: bool = false;
 
 impl Ident {
-    /// Preserve syntax context while drop `span.lo` and `span.hi`.
-    pub fn without_loc(mut self) -> Ident {
-        self.span.lo = BytePos::DUMMY;
-        self.span.hi = BytePos::DUMMY;
-        self
-    }
-
-    /// Creates `Id` using `Atom` and `SyntaxContext` of `self`.
-    pub fn to_id(&self) -> Id {
-        (self.sym.clone(), self.ctxt)
-    }
-
     #[inline]
     pub fn is_valid_ascii_start(c: u8) -> bool {
         debug_assert!(c.is_ascii());
@@ -269,82 +239,6 @@ impl Ident {
             Self::is_valid_non_ascii_continue(c)
         }
     }
-
-    /// Alternative for `toIdentifier` of babel.
-    ///
-    /// Returns [Ok] if it's a valid identifier and [Err] if it's not valid.
-    /// The returned [Err] contains the valid symbol.
-    pub fn verify_symbol(s: &str) -> Result<(), String> {
-        fn is_reserved_symbol(s: &str) -> bool {
-            s.is_reserved() || s.is_reserved_in_strict_mode(true) || s.is_reserved_in_strict_bind()
-        }
-
-        if is_reserved_symbol(s) {
-            let mut buf = String::with_capacity(s.len() + 1);
-            buf.push('_');
-            buf.push_str(s);
-            return Err(buf);
-        }
-
-        {
-            let mut chars = s.chars();
-
-            if let Some(first) = chars.next()
-                && Self::is_valid_start(first)
-                && chars.all(Self::is_valid_continue)
-            {
-                return Ok(());
-            }
-        }
-
-        let mut buf = String::with_capacity(s.len() + 2);
-        let mut has_start = false;
-
-        for c in s.chars() {
-            if !has_start && Self::is_valid_start(c) {
-                has_start = true;
-                buf.push(c);
-                continue;
-            }
-
-            if Self::is_valid_continue(c) {
-                buf.push(c);
-            }
-        }
-
-        if buf.is_empty() {
-            buf.push('_');
-        }
-
-        if is_reserved_symbol(&buf) {
-            let mut new_buf = String::with_capacity(buf.len() + 1);
-            new_buf.push('_');
-            new_buf.push_str(&buf);
-            buf = new_buf;
-        }
-
-        Err(buf)
-    }
-
-    /// Create a new identifier with the given prefix.
-    pub fn with_prefix(&self, prefix: &str) -> Ident {
-        Ident::new(
-            format!("{}{}", prefix, self.sym).into(),
-            self.span,
-            self.ctxt,
-        )
-    }
-
-    #[inline]
-    pub fn is_dummy(&self) -> bool {
-        self.sym == atom!("") && self.span.is_dummy()
-    }
-
-    /// Create a new identifier with the given position.
-    pub fn with_pos(mut self, lo: BytePos, hi: BytePos) -> Ident {
-        self.span = Span::new(lo, hi);
-        self
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
@@ -381,21 +275,9 @@ bridge_from!(IdentName, Atom, String);
 bridge_from!(IdentName, Ident, &'_ BindingIdent);
 bridge_from!(IdentName, Ident, BindingIdent);
 
-impl AsRef<str> for IdentName {
-    fn as_ref(&self) -> &str {
-        &self.sym
-    }
-}
-
 impl IdentName {
     pub const fn new(sym: Atom, span: Span) -> Self {
         Self { span, sym }
-    }
-}
-
-impl Take for IdentName {
-    fn dummy() -> Self {
-        Default::default()
     }
 }
 
@@ -441,24 +323,6 @@ impl Take for Ident {
     }
 }
 
-impl Display for Ident {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}{:?}", self.sym, self.ctxt)
-    }
-}
-
-impl Display for IdentName {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.sym)
-    }
-}
-
-impl Display for BindingIdent {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}{:?}", self.sym, self.ctxt)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct PrivateName {
     pub span: Span,
@@ -468,12 +332,6 @@ pub struct PrivateName {
 impl crate::common::Spanned for PrivateName {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl AsRef<str> for Ident {
-    fn as_ref(&self) -> &str {
-        &self.sym
     }
 }
 
@@ -613,48 +471,6 @@ pub trait EsReserved {
     fn is_reserved_in_any(&self) -> bool;
 }
 
-impl EsReserved for Atom {
-    fn is_reserved(&self) -> bool {
-        is_reserved_for_atom(self)
-    }
-
-    fn is_reserved_in_strict_mode(&self, is_module: bool) -> bool {
-        is_reserved_in_strict_mode_for_atom(self, is_module)
-    }
-
-    fn is_reserved_in_strict_bind(&self) -> bool {
-        is_reserved_in_strict_bind_for_atom(self)
-    }
-
-    fn is_reserved_in_es3(&self) -> bool {
-        is_reserved_in_es3_for_atom(self)
-    }
-
-    fn is_reserved_in_any(&self) -> bool {
-        is_reserved_in_any_for_atom(self)
-    }
-}
-impl EsReserved for IdentName {
-    fn is_reserved(&self) -> bool {
-        is_reserved_for_atom(&self.sym)
-    }
-
-    fn is_reserved_in_strict_mode(&self, is_module: bool) -> bool {
-        is_reserved_in_strict_mode_for_atom(&self.sym, is_module)
-    }
-
-    fn is_reserved_in_strict_bind(&self) -> bool {
-        is_reserved_in_strict_bind_for_atom(&self.sym)
-    }
-
-    fn is_reserved_in_es3(&self) -> bool {
-        is_reserved_in_es3_for_atom(&self.sym)
-    }
-
-    fn is_reserved_in_any(&self) -> bool {
-        is_reserved_in_any_for_atom(&self.sym)
-    }
-}
 impl EsReserved for Ident {
     fn is_reserved(&self) -> bool {
         is_reserved_for_atom(&self.sym)
@@ -718,28 +534,6 @@ impl EsReserved for &'_ str {
         is_reserved_in_any_for_str(self)
     }
 }
-impl EsReserved for String {
-    fn is_reserved(&self) -> bool {
-        is_reserved_for_str(self)
-    }
-
-    fn is_reserved_in_strict_mode(&self, is_module: bool) -> bool {
-        is_reserved_in_strict_mode_for_str(self, is_module)
-    }
-
-    fn is_reserved_in_strict_bind(&self) -> bool {
-        is_reserved_in_strict_bind_for_str(self)
-    }
-
-    fn is_reserved_in_es3(&self) -> bool {
-        is_reserved_in_es3_for_str(self)
-    }
-
-    fn is_reserved_in_any(&self) -> bool {
-        is_reserved_in_any_for_str(self)
-    }
-}
-
 fn is_reserved_for_str(n: impl AsRef<str>) -> bool {
     RESERVED.contains(n.as_ref())
 }

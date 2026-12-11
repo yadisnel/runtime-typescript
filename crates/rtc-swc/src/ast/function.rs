@@ -63,21 +63,6 @@ pub struct FunctionBody {
     pub stmts: Vec<Stmt>,
 }
 
-impl crate::common::Spanned for FunctionBody {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for FunctionBody {
-    fn dummy() -> Self {
-        FunctionBody {
-            span: DUMMY_SP,
-            stmts: Vec::new(),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Param {
     pub span: Span,
