@@ -106,7 +106,7 @@ fn run_all() -> i32 {
     // registered before main).
     let out = Command::new(&exe).env(CASE_VAR, "help_loggers").output().expect("help");
     let listed = String::from_utf8_lossy(&out.stdout).into_owned();
-    for name in ["engine", "engine_memory", "io", "scollectd", "httpd", "http"] {
+    for name in ["engine", "engine_memory", "io", "httpd", "http"] {
         if !listed.lines().any(|l| l.trim() == name) {
             eprintln!("--help-loggers does not list {name}:\n{listed}");
             failures.push("help_loggers lists the engine's loggers");

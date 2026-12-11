@@ -20,12 +20,19 @@
 //! tell it when the object list changed). The lock-free `dl_iterate_phdr` passes a size that excludes
 //! those fields, so libgcc disables its cache and the callback becomes safe to run concurrently.
 //!
-//! Unless the `no_exception_intercept` cfg is set, `_Unwind_RaiseException` is also intercepted on
-//! Linux, to count each unwind started on a reactor thread and to log its origin at trace level on
-//! the `exception` logger.
+//! Unless the `no_exception_intercept` cfg is set, `_Unwind_RaiseException` is also intercepted, to
+//! count each unwind started on a reactor thread and to log its origin at trace level on the
+//! `exception` logger.
+//!
+//! Both overrides find the function they replace with `dlsym(RTLD_NEXT)`, so they exist only with
+//! glibc, in a dynamically linked process. A static musl executable (002 FR-004) has one loaded
+//! object, and musl's static `dl_iterate_phdr` takes no lock; its unwinder is linked into the
+//! executable, so `_Unwind_RaiseException` cannot be replaced. There the engine counts and logs each
+//! unwind from a panic hook instead ([`install_unwind_counter`]): with no C library linked, every
+//! unwind on a reactor thread starts with a Rust panic.
 
-#[cfg(target_os = "linux")]
-mod linux {
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+mod glibc {
     use std::ffi::{c_char, c_int, c_void};
     use std::sync::atomic::{AtomicPtr, Ordering};
 
@@ -180,8 +187,40 @@ mod linux {
     }
 }
 
-#[cfg(target_os = "linux")]
-pub use linux::init_phdr_cache;
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+pub use glibc::init_phdr_cache;
+
+/// Does nothing: with glibc, `_Unwind_RaiseException` is intercepted and counts the unwinds.
+#[cfg(any(target_env = "gnu", no_exception_intercept))]
+pub fn install_unwind_counter() {}
+
+/// Installs, once per process, a panic hook that counts and logs each panic started on a reactor
+/// thread, then calls the hook that was installed before it. Without glibc nothing can intercept
+/// `_Unwind_RaiseException` (see the module documentation).
+#[cfg(not(any(target_env = "gnu", no_exception_intercept)))]
+pub fn install_unwind_counter() {
+    static INSTALLED: std::sync::Once = std::sync::Once::new();
+    INSTALLED.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if crate::engine::core::reactor::engine_is_ready() {
+                increase_thrown_exceptions_counter();
+                log_exception_trace();
+            }
+            previous(info);
+        }));
+    });
+}
+
+/// The number of unwinds the current reactor counted (its `exceptions` metric).
+///
+/// Must be called on a reactor thread.
+#[must_use]
+pub fn thrown_exceptions() -> u64 {
+    // SAFETY: called on a reactor thread, as documented; the count is read with no reference to the
+    // reactor live across the read.
+    unsafe { (*crate::engine::core::reactor::engine())._exceptions_thrown }
+}
 
 /// Hooks used by the reactor.
 pub mod internal {
@@ -230,7 +269,7 @@ pub fn log_exception_trace() {
 #[cfg(no_exception_intercept)]
 pub fn log_exception_trace() {}
 
-/// Fills the cache of loaded ELF headers (no-op where `dl_iterate_phdr` is not used for
-/// unwinding).
-#[cfg(not(target_os = "linux"))]
+/// Does nothing: the cache of loaded ELF headers exists only with glibc, whose `dl_iterate_phdr`
+/// takes a lock (see the module documentation).
+#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
 pub fn init_phdr_cache() {}

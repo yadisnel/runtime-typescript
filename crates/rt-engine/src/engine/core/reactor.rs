@@ -8672,6 +8672,7 @@ impl Smp {
         if *smp_opts.enable_glibc_exception_scaling_workaround.get_value() {
             crate::engine::core::exception_hacks::init_phdr_cache();
         }
+        crate::engine::core::exception_hacks::install_unwind_counter();
 
         // Mask most, to prevent threads (esp. dpdk helper threads)
         // from servicing a signal.  Individual reactors will unmask signals

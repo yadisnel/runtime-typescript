@@ -134,7 +134,10 @@ Acceptance scenarios:
   `net/socket_defs.rs`. The WebSocket server stays: its handshake computes SHA-1 and base64 in Rust instead of
   gnutls. The built-in topology replaces hwloc.
 - **FR-004**: `rt-engine` has no dependency in `Cargo.toml` and links no C library besides the libc; a static musl build
-  has no dynamic section.
+  has no dynamic section, runs, serves TCP on the POSIX stack and counts the unwinds of its reactors. The engine uses no
+  function that only glibc has: with musl, threads pin themselves with `pthread_setaffinity_np`, backtraces walk the
+  stack with `_Unwind_Backtrace`, and a panic hook counts unwinds where glibc's `_Unwind_RaiseException` and
+  `dl_iterate_phdr` cannot be replaced.
 - **FR-005**: `rt-engine` builds and passes its tests on `x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`,
   `aarch64-unknown-linux-gnu` and `aarch64-unknown-linux-musl`, with each reactor backend (`io_uring`, `epoll`,
   `linux-aio`).
