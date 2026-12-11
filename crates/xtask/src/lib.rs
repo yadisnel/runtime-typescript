@@ -181,38 +181,18 @@ fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Resu
     }
     let tool = |var: &str, pinned: fn(&Path) -> Result<PathBuf, String>| match std::env::var_os(var) {
         Some(exe) => Ok(PathBuf::from(exe)),
-        None => pinned(root).map_err(Error::Failed),
+        None => pinned(root),
     };
-    let suite = root.join("crates/rtc-tests/strict");
-    if options.record {
-        let reference = strict_suite::NodeReference {
-            tsc: tool("RT_TSC", strict_suite::pinned_tsc)?,
-            node: tool("RT_NODE", strict_suite::pinned_node)?,
-        };
-        let rows = strict_suite::record(&suite, &reference).map_err(Error::Failed)?;
-        println!("strict-suite: wrote the output of {} accepted programs", rows.len());
-        return Ok(());
-    }
     let rt = std::env::var_os("RT_COMPILER").map_or_else(|| root.join("target/debug/rt"), PathBuf::from);
-    let compiler = strict_suite::RtCompiler { rt };
-    let official = strict_suite::Tsc { exe: tool("RT_TSC", strict_suite::pinned_tsc)? };
-    let outcome = strict_suite::run(&suite, &compiler, Some(&official), &options).map_err(Error::Failed)?;
-    for (name, milestone) in &outcome.not_due {
-        println!("strict-suite: {name} is due at {milestone}");
-    }
-    for (name, reason) in &outcome.failed {
-        println!("strict-suite: {name} FAILED: {reason}");
-    }
-    println!(
-        "strict-suite: {} passed, {} failed, {} due later",
-        outcome.passed.len(),
-        outcome.failed.len(),
-        outcome.not_due.len()
-    );
-    if outcome.failed.is_empty() {
-        Ok(())
-    } else {
-        Err(Error::Failed(format!("{} programs failed", outcome.failed.len())))
+    let tsc = tool("RT_TSC", strict_suite::pinned_tsc).map_err(Error::Failed)?;
+    let node = || tool("RT_NODE", strict_suite::pinned_node);
+    let report = strict_suite::command(&root.join("crates/rtc-tests/strict"), &options, &rt, &tsc, &node);
+    match report {
+        Ok(text) => {
+            print!("{text}");
+            Ok(())
+        }
+        Err(text) => Err(Error::Failed(text)),
     }
 }
 

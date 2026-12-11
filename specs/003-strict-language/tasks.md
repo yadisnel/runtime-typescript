@@ -42,4 +42,4 @@ it and is marked with its milestone.
 
 - [ ] T019 survey compile of `examples/` with no `strict::*` diagnostic (SC-004)
 - [ ] T020 suite in development and release builds on both targets; timing recorded in `docs/tracking.md` (SC-001)
-- [ ] T021 coverage of `crates/xtask/src/strict_suite.rs` and the project templates at 95 % of lines, functions and branches (SC-001)
+- [x] T021 coverage of `crates/xtask/src/strict_suite.rs` and the project templates at 95 % of lines, functions and branches (SC-001)

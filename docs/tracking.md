@@ -81,6 +81,16 @@ machine; run again with the same libc and backend they passed 30 times in 30. `c
 not how they ended, so it now prints the exit status or the signal of every step that fails, and the next occurrence
 will say why.
 
+### Coverage of xtask (003 T021)
+
+`cargo xtask coverage --min 95 --unit xtask`: lines 98.28 %, functions 98.29 %, branches 97.33 %;
+`strict_suite.rs` 99.3 %, 98.4 % and 95.9 %, `engine_compare.rs` 100 % in the three. The tests of the external
+programs use scripts that behave as `rt`, `tsc`, `node`, `cargo`, `git` and `fetch-pinned.sh` do. They found two
+defects of `engine-compare`: with a commit that does not exist the engine counted as staged, because `tar` takes an
+empty input as an empty archive and the status of `git archive` was not read; and a benchmark that wrote no result
+read the result of the benchmark before it, since every run writes the same file. `--unit` measured the crates the
+unit calls as well, and failed for them; it now reports the unit alone.
+
 ### 003: rows that wait for later specifications
 
 The strict suite has 45 accepted programs, 34 rejected codes with their diagnostics and rewrites, and every program

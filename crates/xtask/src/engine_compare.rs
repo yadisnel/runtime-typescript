@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::json;
+use crate::strict_suite::at;
 
 /// The micro-benchmarks compared (SC-001).
 pub const BENCHES: [&str; 9] = [
@@ -171,38 +172,55 @@ pub fn executables(stderr: &str) -> BTreeMap<String, PathBuf> {
 ///
 /// A failed `git archive`, `tar` or write.
 pub fn stage(root: &Path, teseladb: &Path) -> Result<PathBuf, String> {
+    stage_at(root, teseladb, TESELADB_COMMIT)
+}
+
+/// [`stage`] at `commit` of the checkout `teseladb`.
+///
+/// # Errors
+///
+/// A failed `git archive`, `tar` or write.
+pub fn stage_at(root: &Path, teseladb: &Path, commit: &str) -> Result<PathBuf, String> {
     let stage = root.join(STAGE_DIR);
     let _ = std::fs::remove_dir_all(&stage);
-    std::fs::create_dir_all(&stage).map_err(|e| format!("{}: {e}", stage.display()))?;
-    let archive = Command::new("git")
+    std::fs::create_dir_all(&stage).map_err(at(&stage))?;
+    let archive = stage.join("engine.tar");
+    let archived = Command::new("git")
         .arg("-C")
         .arg(teseladb)
-        .args(["archive", TESELADB_COMMIT, "crates/teseladb-engine"])
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("git archive: {e}"))?;
-    let untar = Command::new("tar")
-        .arg("-x")
-        .arg("-C")
-        .arg(&stage)
-        .stdin(archive.stdout.ok_or("git archive has no output")?)
-        .status();
-    if !untar.map_err(|e| format!("tar: {e}"))?.success() {
-        return Err(format!("the engine of {} at {TESELADB_COMMIT} could not be extracted", teseladb.display()));
+        .args(["archive", "-o"])
+        .arg(&archive)
+        .args([commit, "crates/teseladb-engine"])
+        .stderr(Stdio::null())
+        .status()
+        .map_err(at(teseladb))?;
+    let extracted = archived.success()
+        && Command::new("tar").arg("-xf").arg(&archive).arg("-C").arg(&stage).status().is_ok_and(|s| s.success());
+    let _ = std::fs::remove_file(&archive);
+    if !extracted {
+        return Err(format!("the engine of {} at {commit} could not be extracted", teseladb.display()));
     }
     let manifest = std::fs::read_to_string(root.join("Cargo.toml")).map_err(|e| format!("Cargo.toml: {e}"))?;
-    std::fs::write(stage.join("Cargo.toml"), stage_manifest(&manifest)).map_err(|e| format!("manifest: {e}"))?;
+    let staged_manifest = stage.join("Cargo.toml");
+    std::fs::write(&staged_manifest, stage_manifest(&manifest)).map_err(at(&staged_manifest))?;
     let server =
         std::fs::read_to_string(root.join(PLAINTEXT_SERVER)).map_err(|e| format!("{PLAINTEXT_SERVER}: {e}"))?;
-    std::fs::create_dir_all(stage.join("plaintext/src")).map_err(|e| format!("plaintext: {e}"))?;
-    std::fs::write(stage.join("plaintext/Cargo.toml"), PLAINTEXT_MANIFEST).map_err(|e| format!("plaintext: {e}"))?;
-    std::fs::write(stage.join("plaintext/src/main.rs"), server).map_err(|e| format!("plaintext: {e}"))?;
+    let plaintext = stage.join("plaintext");
+    std::fs::create_dir_all(plaintext.join("src")).map_err(at(&plaintext))?;
+    std::fs::write(plaintext.join("Cargo.toml"), PLAINTEXT_MANIFEST).map_err(at(&plaintext))?;
+    std::fs::write(plaintext.join("src/main.rs"), server).map_err(at(&plaintext))?;
     Ok(stage)
 }
 
 /// Builds the benchmarks of one engine and returns their executables.
-fn build(root: &Path, package: &str, manifest: &Path, target_dir: &Path) -> Result<BTreeMap<String, PathBuf>, String> {
-    let mut command = Command::new("cargo");
+fn build(
+    cargo: &Path,
+    root: &Path,
+    package: &str,
+    manifest: &Path,
+    target_dir: &Path,
+) -> Result<BTreeMap<String, PathBuf>, String> {
+    let mut command = Command::new(cargo);
     command
         .current_dir(root)
         .args(["bench", "--no-run", "--offline", "-p", package])
@@ -225,11 +243,13 @@ fn build(root: &Path, package: &str, manifest: &Path, target_dir: &Path) -> Resu
 
 /// Runs one benchmark executable once and returns its medians.
 fn run_once(exe: &Path, output: &Path) -> Result<Medians, String> {
+    // Every run writes the same file: one that writes nothing must not read the result of the run before it.
+    let _ = std::fs::remove_file(output);
     let status = Command::new(exe).args(BENCH_ARGS).arg("--json-output").arg(output).stdout(Stdio::null()).status();
-    if !status.map_err(|e| format!("{}: {e}", exe.display()))?.success() {
+    if !status.map_err(at(exe))?.success() {
         return Err(format!("{} failed", exe.display()));
     }
-    parse_medians(&std::fs::read_to_string(output).map_err(|e| format!("{}: {e}", output.display()))?)
+    parse_medians(&std::fs::read_to_string(output).map_err(at(output))?)
 }
 
 /// Builds both engines in `stage`, runs the rounds, prints the table and fails when rt is slower outside the spread.
@@ -238,8 +258,18 @@ fn run_once(exe: &Path, output: &Path) -> Result<Medians, String> {
 ///
 /// A build or a run that fails, and a test where rt is slower.
 pub fn run(root: &Path, stage: &Path) -> Result<(), String> {
-    let rt = build(root, "rt-engine", &root.join("Cargo.toml"), &root.join("target"))?;
-    let teseladb = build(root, TESELADB_PACKAGE, &stage.join("Cargo.toml"), &root.join("target/engine-compare"))?;
+    run_with(Path::new("cargo"), root, stage)
+}
+
+/// [`run`] with the program `cargo` for the builds.
+///
+/// # Errors
+///
+/// As [`run`].
+pub fn run_with(cargo: &Path, root: &Path, stage: &Path) -> Result<(), String> {
+    let rt = build(cargo, root, "rt-engine", &root.join("Cargo.toml"), &root.join("target"))?;
+    let teseladb =
+        build(cargo, root, TESELADB_PACKAGE, &stage.join("Cargo.toml"), &root.join("target/engine-compare"))?;
     let output = root.join("target/engine-compare/result.json");
     let mut comparisons = Vec::new();
     for bench in BENCHES {
