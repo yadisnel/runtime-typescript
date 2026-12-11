@@ -1,7 +1,7 @@
 //! The smallest application: starts the reactors, logs "Hello world!" and exits.
 //!
-//! It is also the smoke test of the build: it links the whole runtime (reactor, smp, the C
-//! libraries) and starts and stops the reactors.
+//! It is also the smoke test of the build: it links the whole runtime (reactor, smp) and starts
+//! and stops the reactors.
 
 #![cfg(target_os = "linux")]
 
