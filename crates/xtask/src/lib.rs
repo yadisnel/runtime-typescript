@@ -155,16 +155,22 @@ fn run_engine_compare(root: &Path, args: &[String]) -> Result<(), Error> {
 }
 
 /// `strict-suite [--release] [--row <row>] [--code <code>]` (003 FR-027): "no suite yet" until 003 creates the suite
-/// folder (001 FR-020), then the runner with the compiler of `RT_COMPILER`, `target/debug/rt` by default.
+/// folder (001 FR-020), then the runner with the compiler of `RT_COMPILER` (`target/debug/rt` by default) and the
+/// official compiler of `RT_TSC` (the pinned TypeScript by default).
 fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
     let options = strict_suite::options(args).map_err(Error::Usage)?;
     if let Some(suites::Plan::NoSuiteYet(_)) = suites::plan(root, "strict-suite") {
         return run_suite_or_pending(root, shell, "strict-suite");
     }
     let rt = std::env::var_os("RT_COMPILER").map_or_else(|| root.join("target/debug/rt"), PathBuf::from);
-    let compiler = strict_suite::RtCompiler { rt, templates: root.join(strict_suite::TEMPLATES) };
+    let compiler = strict_suite::RtCompiler { rt };
+    let tsc = match std::env::var_os("RT_TSC") {
+        Some(exe) => PathBuf::from(exe),
+        None => strict_suite::pinned_tsc(root).map_err(Error::Failed)?,
+    };
+    let official = strict_suite::Tsc { exe: tsc };
     let suite = root.join("crates/rtc-tests/strict");
-    let outcome = strict_suite::run(&suite, &compiler, &options).map_err(Error::Failed)?;
+    let outcome = strict_suite::run(&suite, &compiler, Some(&official), &options).map_err(Error::Failed)?;
     for (name, milestone) in &outcome.not_due {
         println!("strict-suite: {name} is due at {milestone}");
     }
