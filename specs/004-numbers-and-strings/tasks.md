@@ -22,10 +22,10 @@
 
 ## Phase 4: formatting and parsing
 
-- [ ] T010 [P] `crates/rt-abi/tests/num_format.rs`: edge values and 10^7 random doubles against outputs from the reference engine (FR-009, SC-003)
-- [ ] T011 [P] `crates/rt-abi/src/num_format.rs`: `toString`, `toString(radix)`, `toFixed`, `toExponential`, `toPrecision`, integer printing (FR-009)
-- [ ] T012 [P] `crates/rt-abi/tests/num_parse.rs` and fuzz target (FR-010, SC-003)
-- [ ] T013 [P] `crates/rt-abi/src/num_parse.rs`: `Number`, `parseFloat`, `parseInt`, unary `+` (FR-010)
+- [x] T010 [P] `crates/rt-abi/tests/num_format.rs`: edge values and 10^7 random doubles against outputs from the reference engine (FR-009, SC-003)
+- [x] T011 [P] `crates/rt-abi/src/num_format.rs`: `toString`, `toString(radix)`, `toFixed`, `toExponential`, `toPrecision`, integer printing (FR-009)
+- [x] T012 [P] `crates/rt-abi/tests/num_parse.rs` and fuzz target (FR-010, SC-003)
+- [x] T013 [P] `crates/rt-abi/src/num_parse.rs`: `Number`, `parseFloat`, `parseInt`, unary `+` (FR-010)
 - [ ] T014 `crates/rtc-tests/strict/accepted/bigint-*.ts` with the `BigInt` vectors of test262 and `rejected/num-bigint-mix.ts` first; then the checker rules for `bigint` literals and mixed operands, and the lowering to the `bigint` entry points that 010 implements in `crates/rt-abi/src/bigint.rs` (FR-017)
 
 ## Phase 5: story 4, strings (P1)

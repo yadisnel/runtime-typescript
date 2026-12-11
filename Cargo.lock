@@ -3,12 +3,27 @@
 version = 4
 
 [[package]]
+name = "rt-abi"
+version = "0.1.0"
+dependencies = [
+ "rt-jsnum",
+ "xtask",
+]
+
+[[package]]
 name = "rt-cli"
 version = "0.1.0"
 
 [[package]]
 name = "rt-engine"
 version = "0.1.0"
+
+[[package]]
+name = "rt-jsnum"
+version = "0.1.0"
+dependencies = [
+ "xtask",
+]
 
 [[package]]
 name = "rt-names"

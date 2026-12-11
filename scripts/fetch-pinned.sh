@@ -22,6 +22,8 @@ PINNED=(
   "typescript|7.0.2|aarch64|c83d931ac9dd7549cde6e71246aa9d6a9812843023df3e277fe3b5dcf41dd0ea|https://registry.npmjs.org/@typescript/typescript-linux-arm64/-/typescript-linux-arm64-7.0.2.tgz"
   "node|24.24.0|x86_64|e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17|https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz"
   "node|24.24.0|aarch64|1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31|https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.xz"
+  "test262|022c08cbd30ff8936afc56e4dca5862fba8388af|x86_64|52314c6e1953738e36de3e59d51de675a8a25c71d69ce1223919bed5a93307af|https://codeload.github.com/tc39/test262/tar.gz/022c08cbd30ff8936afc56e4dca5862fba8388af"
+  "test262|022c08cbd30ff8936afc56e4dca5862fba8388af|aarch64|52314c6e1953738e36de3e59d51de675a8a25c71d69ce1223919bed5a93307af|https://codeload.github.com/tc39/test262/tar.gz/022c08cbd30ff8936afc56e4dca5862fba8388af"
 )
 
 usage() {

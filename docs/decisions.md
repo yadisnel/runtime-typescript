@@ -568,3 +568,15 @@ decision is replaced by a later one that names it; it is never deleted.
   `rt_need_preempt` next to the flag it reads. `rt-runtime` re-exports the safe function `need_preempt()` for Rust
   callers. The ABI of `rt-abi` names the symbol as the engine's; `rt-abi` has no definition of it.
 - Affects: 002, 010
+
+## D-058. The number code of teseladb-js keeps its source's lints
+
+- Context: 004 needs `Number::toString`, `toString(radix)`, `toFixed`, StringToNumber, `parseFloat`, `parseInt`,
+  `ToInt32`, `ToUint32` and arbitrary-precision integers. `teseladb-js` at `a89358192` has them in `number.rs` and
+  `bigint.rs` (D-046: generic code comes from TeselaDB first). Under rt's `clippy::pedantic` the two files give about
+  a hundred findings, and `rt-abi`, where 004 places the conversions, is a crate written for rt.
+- Decision: the two files are copied into their own crate, `rt-jsnum`, which keeps the lint and format configuration
+  of its source, as the engine does (D-056); the only changes are documentation for the methods its source kept
+  private and an `Ord` implementation in place of the inherent `cmp`. `rt-abi` uses `rt-jsnum` and adds, under
+  `clippy::pedantic`, what the copy lacks (`toExponential`, `toPrecision`).
+- Affects: 004, 010

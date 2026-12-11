@@ -1,0 +1,27 @@
+[package]
+name = "rt-jsnum"
+description = "Numbers and BigInt values as ECMAScript writes and reads them, copied from teseladb-js at a89358192 (D-058)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+# The copy keeps the lint configuration of its source, TeselaDB at a89358192, as the engine does (D-056, D-058).
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+[dev-dependencies]
+xtask = { path = "../xtask" }
