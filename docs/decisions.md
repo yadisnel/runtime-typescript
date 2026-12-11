@@ -580,3 +580,19 @@ decision is replaced by a later one that names it; it is never deleted.
   private and an `Ord` implementation in place of the inherent `cmp`. `rt-abi` uses `rt-jsnum` and adds, under
   `clippy::pedantic`, what the copy lacks (`toExponential`, `toPrecision`).
 - Affects: 004, 010
+
+## D-059. SWC is imported part by part, with the specification that calls each part
+
+- Date and author: 11-12-2026, session, on 006 T001
+- Context: 006 T001 listed every SWC crate rt will use: the parser, the AST, `swc_common`, the code generator, the
+  visitors and the minifier. 006 research R4 keeps in `rtc-swc` only the code rt calls, and the coverage of 95 % per
+  crate applies to it. The minifier and the visitors it needs (`swc_ecma_minifier`, `swc_ecma_transforms_base`,
+  `swc_ecma_transforms_optimization`, `swc_ecma_utils`, `swc_ecma_visit`: some 230,000 lines, most of them generated
+  visitors) are called only by 043, which minifies the code of islands; imported with 006, nothing would call them
+  and the trim of R4 would take them out again.
+- Decision: 006 imports the parser, the AST, the parts of `swc_common` they use and the code generator, each checked
+  against the original's output on SWC's fixtures. The minifier and the visitors are imported into `rtc-swc` by 043
+  T005, the task that calls them. The method is the same: their tests first, every third-party crate replaced, the
+  output compared with the original's on SWC's minifier fixtures.
+- Affects: 006, 043
+
