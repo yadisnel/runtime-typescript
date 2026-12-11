@@ -290,7 +290,7 @@ mod stack_guard {
 
         // Catch segmentation fault once:
         let mut sa = Sigaction::zeroed();
-        sa.sa_sigaction = bypass_stack_guard as usize;
+        sa.sa_sigaction = bypass_stack_guard as *const () as usize;
         sa.sa_flags = SA_SIGINFO;
         let mut old = Sigaction::zeroed();
         // SAFETY: valid sigaction structures.
@@ -302,8 +302,7 @@ mod stack_guard {
         }
         DEFAULT_OLD_SIGSEGV_HANDLER.with(|h| h.set(old));
 
-        let mut attr = ThreadAttributes::default();
-        attr.stack_size = 16384;
+        let attr = ThreadAttributes { stack_size: 16384, ..ThreadAttributes::default() };
         let (x2, y2) = (x.clone(), y.clone());
         async_with_attributes(attr, move || probing_concat(x, y))
             .then(|xy: Sstring| {
