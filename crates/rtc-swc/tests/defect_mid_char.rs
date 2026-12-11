@@ -105,7 +105,13 @@ fn a_member_of_a_namespaced_jsx_name_is_an_error_not_a_panic() {
 /// the marker's start and a debug assertion of SWC stopped it; it is an error, as in SWC's release builds.
 #[test]
 fn a_slash_after_a_conflict_marker_is_an_error_not_a_panic() {
-    for src in ["=======\r/", "=======\n/x/", "<<<<<<< a\n/"] {
+    for src in [
+        "=======\r/",
+        "=======\n/x/",
+        "<<<<<<< a\n/",
+        "r\n=======\n``",
+        "r\n=======\n`a${b}`",
+    ] {
         assert!(
             errors(src, Syntax::Typescript(TsSyntax::default())) > 0,
             "{src}"

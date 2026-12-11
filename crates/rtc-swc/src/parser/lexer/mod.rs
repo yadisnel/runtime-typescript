@@ -404,7 +404,9 @@ impl Lexer<'_> {
         start: BytePos,
         started_with_backtick: bool,
     ) -> LexResult<Token> {
-        debug_assert!(self.cur() == Some(if started_with_backtick { b'`' } else { b'}' }));
+        // Usually `` ` `` or `}`. After a merge conflict marker the next token's span starts at the marker (the lexer
+        // skips it inside the token it was reading), so a rescan starts there and reads an unterminated template, as
+        // SWC's release builds do.
         let mut cooked = Ok(Wtf8Buf::with_capacity(8));
         self.bump(1); // `}` or `\``
         let mut cooked_slice_start = self.cur_pos();
