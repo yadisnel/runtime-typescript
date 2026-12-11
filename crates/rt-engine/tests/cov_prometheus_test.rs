@@ -432,6 +432,13 @@ fn check_endpoint(port: u16) {
     assert!(shard0.contains("kind=\"a\""));
     let none = get_text(port, "/metrics?__name__=covprom_level&shard=9[0-9]");
     assert!(!none.contains("cov_covprom_level{"), "{none}");
+    // A label that no series of this core has is matched as the empty value, as in Prometheus: the core that
+    // serves the request must not decide which parameters filter, or a request served by a core where the
+    // label is unknown gets every series (`prometheus_test.py` saw 4 series for `private=404`).
+    let unknown = get_text(port, "/metrics?__name__=covprom_level&tenant=acme");
+    assert!(!unknown.contains("cov_covprom_level{"), "{unknown}");
+    let absent = get_text(port, "/metrics?__name__=covprom_level&tenant=");
+    assert!(absent.contains("cov_covprom_level{"), "{absent}");
     // An invalid regex fails the request.
     let bad = get(port, "/metrics?shard=%28", "text/plain");
     assert!(!bad.head.starts_with("HTTP/1.1 200"), "{}", bad.head);
