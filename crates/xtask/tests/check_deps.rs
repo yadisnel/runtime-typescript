@@ -20,7 +20,7 @@ impl Fixture {
         fixture.write("Cargo.lock", "version = 4\n\n[[package]]\nname = \"rt-names\"\nversion = \"0.1.0\"\n");
         fixture.write("docs/origin.md", ORIGIN);
         fixture.write("crates/rt-names/Cargo.toml", "[package]\nname = \"rt-names\"\nlicense = \"MIT\"\n");
-        fixture.write("crates/rt-names/src/lib.rs", "//! names\n");
+        fixture.write("crates/rt-names/src/lib.rs", "//! names\n#![forbid(unsafe_code)]\n");
         fixture
     }
 
@@ -73,7 +73,7 @@ fn a_foreign_package_in_the_lock_fails() {
 fn a_copied_crate_file_without_an_origin_row_fails() {
     let fixture = Fixture::new();
     fixture.write("crates/rt-hash/Cargo.toml", "[package]\nname = \"rt-hash\"\nlicense = \"MIT\"\n");
-    fixture.write("crates/rt-hash/src/lib.rs", "//! hash\n");
+    fixture.write("crates/rt-hash/src/lib.rs", "//! hash\n#![forbid(unsafe_code)]\n");
     let findings = check(fixture.root()).expect("check runs");
     assert_eq!(kinds(&findings), ["missing-origin-row", "missing-origin-row"]);
 }
@@ -82,7 +82,7 @@ fn a_copied_crate_file_without_an_origin_row_fails() {
 fn a_kept_file_that_changed_fails() {
     let fixture = Fixture::new();
     fixture.write("crates/rt-hash/Cargo.toml", "[package]\nname = \"rt-hash\"\nlicense = \"MIT\"\n");
-    fixture.write("crates/rt-hash/src/lib.rs", "//! changed\n");
+    fixture.write("crates/rt-hash/src/lib.rs", "//! changed\n#![forbid(unsafe_code)]\n");
     let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
     let origin = format!(
         "{ORIGIN}| `src/lib.rs` | `crates/rt-hash/src/lib.rs` | `{empty}` | kept | |\n\
@@ -133,7 +133,7 @@ fn std_fs_in_a_crate_without_io_fails() {
         "crates/rt-names/Cargo.toml",
         "[package]\nname = \"rt-names\"\nlicense = \"MIT\"\n\n[package.metadata.rt]\nio = false\n",
     );
-    fixture.write("crates/rt-names/src/lib.rs", "//! names\nuse std::fs::read;\n");
+    fixture.write("crates/rt-names/src/lib.rs", "//! names\n#![forbid(unsafe_code)]\nuse std::fs::read;\n");
     let findings = check(fixture.root()).expect("check runs");
     assert_eq!(kinds(&findings), ["io-in-pure-crate"]);
     assert!(findings[0].to_string().contains("std::fs"));
@@ -148,4 +148,14 @@ fn npm_references_on_product_paths_fail() {
     fixture.write("docs/npm.md", "npm does not exist in rt; package.json is not read.\n");
     let findings = check(fixture.root()).expect("check runs");
     assert_eq!(kinds(&findings), ["npm-reference", "npm-reference"]);
+}
+
+#[test]
+fn a_crate_that_does_not_forbid_unsafe_fails_unless_the_constitution_allows_it() {
+    let fixture = Fixture::new();
+    fixture.write("crates/rt-names/src/main.rs", "fn main() {}\n");
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["unsafe-not-forbidden"]);
+    fixture.write("crates/rt-gc/Cargo.toml", "[package]\nname = \"rt-gc\"\nlicense = \"MIT\"\n");
+    fixture.write("crates/rt-gc/src/lib.rs", "//! collector\n");
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["unsafe-not-forbidden"]);
 }

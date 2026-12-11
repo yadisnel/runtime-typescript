@@ -1,6 +1,8 @@
 //! Every name that a person sees in rt, kept in one place (D-001). Renaming the product, a file or a prefix is a change
 //! of this crate and of its tests, which compare each constant with the decision log.
 
+#![forbid(unsafe_code)]
+
 /// Product name.
 pub const PRODUCT: &str = "rt";
 /// Name of the command-line tool.

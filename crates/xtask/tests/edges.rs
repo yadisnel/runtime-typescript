@@ -62,6 +62,7 @@ fn every_finding_has_a_message_naming_its_subject() {
         (Finding::MissingNotice("n".into()), "NOTICE"),
         (Finding::IoInPureCrate("p.rs".into(), "std::net"), "std::net"),
         (Finding::NpmReference("q.json".into()), "q.json"),
+        (Finding::UnsafeNotForbidden("r/lib.rs".into()), "forbid(unsafe_code)"),
     ];
     for (finding, needle) in all {
         assert!(finding.to_string().contains(needle), "{finding}");
@@ -91,7 +92,7 @@ fn lock_entries_in_any_order_and_pure_crates_with_data_files() {
     write(&root, "Cargo.lock", "[[package]]\nsource = \"registry\"\nname = \"left\"\n\n[[package]]\nsource = \"x\"\n");
     write(&root, "crates/rt-pure/Cargo.toml", "[package]\nname = \"rt-pure\"\n\n[package.metadata.rt]\nio = false\n");
     write(&root, "crates/rt-pure/src/data.txt", "std::fs is only text here\n");
-    write(&root, "crates/rt-pure/src/lib.rs", "//! pure\n");
+    write(&root, "crates/rt-pure/src/lib.rs", "//! pure\n#![forbid(unsafe_code)]\n");
     assert_eq!(kinds(&root), ["foreign-package"]);
     let _ = fs::remove_dir_all(root);
 }

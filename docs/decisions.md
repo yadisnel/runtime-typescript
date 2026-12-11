@@ -541,3 +541,19 @@ decision is replaced by a later one that names it; it is never deleted.
   070), diagnostics for habits of other frameworks with an equivalence table (016), a migration command from Next.js,
   Express and Remix, and an evaluation corpus that measures agents on real tasks before each release (070).
 - Affects: 016, 040, 062, 064, 070
+
+## D-056. Lints of the engine copy
+
+- Date and author: 11-12-2026, session, on 002 T002
+- Context: under the workspace lints of rt (`clippy::pedantic`, `unused_qualifications`) the engine copied from
+  TeselaDB at `a89358192` gives 12,742 findings, mostly pedantic style (`used_underscore_binding`, casts, backticks in
+  documentation). Under its own configuration (`clippy::all` with `undocumented_unsafe_blocks`, `dbg_macro`, `todo`
+  and `unimplemented` denied, the thresholds of its `clippy.toml`) it has none, checked for `x86_64-unknown-linux-gnu`
+  with `-D warnings`. Rewriting 12,742 places of the copied runtime would change hot code with no defect behind it and
+  break the file-by-file correspondence that lets fixes travel between rt and TeselaDB.
+- Decision: `crates/rt-engine` keeps the lint configuration and the `rustfmt.toml` of its source, enforced with
+  warnings as errors on every host; the crates written for rt keep `clippy::pedantic`. The workspace sets
+  `unsafe_code = "deny"`, every crate outside `rt-engine`, `rt-gc` and `rt-abi` forbids it at its root (constitution,
+  engineering standards), and `cargo xtask check-deps` checks that. Copied files that do not compile on a non-Linux
+  host because their crate documentation sat below a `cfg` are adapted and recorded in `docs/origin.md`.
+- Affects: 001, 002

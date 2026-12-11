@@ -8,7 +8,7 @@ failing test first.
 
 ## Phase 1: story 1, the copy (P1)
 
-- [ ] T001 [US1] `crates/rt-engine/`: copy `../teseladb/teseladb/crates/teseladb-engine` at commit `a89358192` with `NOTICE`, `LICENSE-APACHE`, tests, benches and examples (FR-001)
+- [x] T001 [US1] `crates/rt-engine/`: copy `../teseladb/teseladb/crates/teseladb-engine` at commit `a89358192` with `NOTICE`, `LICENSE-APACHE`, tests, benches and examples (FR-001)
 - [ ] T002 [US1] rename the crate to `rt-engine`, library `rt_engine`, and every `teseladb` identifier, path and comment; `cargo test -p rt-engine` green on `linux-x64` with the three backends (FR-001, FR-005)
 - [ ] T003 [US1] `crates/xtask/src/origin.rs`: engine inventory with SHA-256 per file and state; `docs/origin.md` regenerated and checked (FR-002)
 - [ ] T004 [US1] record the test count per program next to TeselaDB's count in `docs/tracking.md` (FR-001)
