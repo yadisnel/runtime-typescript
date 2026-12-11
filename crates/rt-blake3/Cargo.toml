@@ -1,0 +1,22 @@
+[package]
+name = "rt-blake3"
+description = "BLAKE3: the reference implementation of BLAKE3-team/BLAKE3 at 1.8.9 (3d2992d), imported with the official test vectors (D-060)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception"
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+# The import keeps the lint configuration of its source, which sets none: clippy's default groups (D-056, D-060).
+[lints.rust]
+unsafe_code = "deny"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[dev-dependencies]
+rt-json-core = { path = "../rt-json-core" }

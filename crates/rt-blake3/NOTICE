@@ -1,0 +1,11 @@
+rt-blake3
+
+This crate holds the reference implementation of BLAKE3 and its test vectors
+from https://github.com/BLAKE3-team/BLAKE3 at commit
+3d2992d47ca48a023da9f20dd458d1dadc3ab895 (1.8.9), by Jack O'Connor and Samuel
+Neves, dedicated to the public domain under CC0-1.0 and licensed under the
+Apache License, Version 2.0, with or without the LLVM exception (see
+LICENSE_CC0, LICENSE_A2 and LICENSE_A2LLVM).
+
+The rt project changed src/reference_impl.rs: every change is listed in the
+inventory of docs/origin.md, under crates/rt-blake3.
