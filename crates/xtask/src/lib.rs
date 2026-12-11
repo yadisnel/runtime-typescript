@@ -16,6 +16,7 @@ pub mod origin;
 pub mod origin_doc;
 pub mod sha256;
 pub mod suites;
+pub mod test_runner;
 pub mod workflows;
 
 use std::path::{Path, PathBuf};
@@ -93,7 +94,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
     match command.as_str() {
         "fmt" => steps(gates::fmt(root), shell),
         "lint" => steps(ctx(gates::lint(root), "lint").map_err(Error::Failed)?, shell),
-        "test" => steps(gates::test(root, parse_target(rest)?), shell),
+        "test" => run_tests(root, shell, rest),
         "miri" => run_miri(root, shell),
         "specs" => steps(gates::specs(root), shell),
         "check-deps" => run_check_deps(root),
@@ -111,15 +112,23 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
     }
 }
 
-fn parse_target(args: &[String]) -> Result<Option<rt_names::Target>, Error> {
-    match args {
-        [] => Ok(None),
+fn run_tests(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
+    let usage = || Error::Usage("test takes [--target linux-x64|linux-arm64] [-- <cargo test options>]".to_owned());
+    let (own, passed) = match args.iter().position(|a| a == "--") {
+        Some(at) => (&args[..at], &args[at + 1..]),
+        None => (args, &[][..]),
+    };
+    let mut cargo_args: Vec<String> = Vec::new();
+    match own {
+        [] => {}
         [flag, name] if flag == "--target" => match rt_names::Target::from_name(name) {
-            Some(target) => Ok(Some(target)),
-            None => Err(Error::Usage(format!("unknown target `{name}`: use linux-x64 or linux-arm64"))),
+            Some(target) => cargo_args.extend(["--target".to_owned(), target.gnu_triple.to_owned()]),
+            None => return Err(Error::Usage(format!("unknown target `{name}`: use linux-x64 or linux-arm64"))),
         },
-        _ => Err(Error::Usage("test takes [--target linux-x64|linux-arm64]".to_owned())),
+        _ => return Err(usage()),
     }
+    cargo_args.extend(passed.iter().cloned());
+    test_runner::run(root, shell, &cargo_args).map_err(Error::Failed)
 }
 
 fn run_miri(root: &Path, shell: &mut dyn Shell) -> Result<(), Error> {

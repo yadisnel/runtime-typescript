@@ -51,6 +51,12 @@ fn main() {
     for name in BUILD_CONFIG_CFGS {
         println!("cargo::rustc-check-cfg=cfg({name})");
     }
+    // Builds with debug assertions (tests and development builds) put a guard page under every
+    // engine thread stack, as Seastar does in its debug modes: an overflow then faults on the
+    // guard instead of writing into the heap below the stack.
+    if env::var("DEBUG").is_ok_and(|debug| debug != "false" && debug != "0") {
+        println!("cargo:rustc-cfg=engine_thread_stack_guards");
+    }
     detect_cares_version();
     if env::var_os("CARGO_FEATURE_DPDK").is_none() {
         return;

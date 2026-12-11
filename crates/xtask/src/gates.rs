@@ -112,15 +112,6 @@ pub fn lint(root: &Path) -> std::io::Result<Vec<Step>> {
     Ok(steps)
 }
 
-/// `cargo xtask test [--target …]` (FR-009).
-#[must_use]
-pub fn test(root: &Path, target: Option<rt_names::Target>) -> Vec<Step> {
-    match target {
-        None => vec![Step::new("cargo", &["test", "--workspace"], root)],
-        Some(target) => vec![Step::new("cargo", &["test", "--workspace", "--target", target.gnu_triple], root)],
-    }
-}
-
 /// `cargo xtask miri` (FR-012): Miri on each crate of [`MIRI_CRATES`] that exists.
 #[must_use]
 pub fn miri(root: &Path) -> Vec<Step> {

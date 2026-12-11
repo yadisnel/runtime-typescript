@@ -35,11 +35,12 @@ jobs:
           key: sccache-${{ matrix.target }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: sccache-${{ matrix.target }}-
       - name: cargo xtask ci
-        run: scripts/test-linux.sh --target ${{ matrix.target }} -- cargo xtask ci
+        # target/ is a volume of the container; ci-gates.sh copies the coverage summary out for the artifact.
+        run: scripts/test-linux.sh --target ${{ matrix.target }} -- scripts/ci-gates.sh
       - name: coverage summary
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.target }}
-          path: target/coverage/summary.json
+          path: coverage-summary.json
           if-no-files-found: ignore

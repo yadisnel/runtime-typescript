@@ -9,3 +9,4 @@ fuzz/artifacts/
 *.swp
 .claude/scheduled_tasks.lock
 .claude/settings.local.json
+coverage-summary.json

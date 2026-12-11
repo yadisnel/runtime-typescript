@@ -184,22 +184,35 @@ impl Default for Deleter {
 }
 
 /// Dropping the deleter releases its reference and, on the last one, carries out the
-/// encapsulated action.
+/// encapsulated action, then does the same for the rest of the chain.
+///
+/// The chain is walked in a loop: each link's `next` is detached before the link is
+/// destroyed, so a chain of any length uses constant stack. The rest of the chain stays alive
+/// while the link's action runs, and actions still run outermost first.
 impl Drop for Deleter {
     #[inline]
     fn drop(&mut self) {
-        if self.is_raw_object() {
-            // SAFETY: a raw object deleter owns a malloc()ed block.
-            unsafe { free(self.to_raw_object()) };
-            return;
-        }
-        if !self._impl.is_null() {
-            // SAFETY: a non-raw, non-null impl is a live DeleterImpl shared `refs` times.
+        let mut current = std::mem::replace(&mut self._impl, std::ptr::null_mut());
+        loop {
+            if Self::is_raw_object_ptr(current) {
+                // SAFETY: a raw object deleter owns a malloc()ed block and has no chain.
+                unsafe { free(Self::to_raw_object_ptr(current)) };
+                return;
+            }
+            if current.is_null() {
+                return;
+            }
+            // SAFETY: a non-raw, non-null impl is a live DeleterImpl shared `refs` times; on
+            // the last reference this deleter owns it, takes its `next` link (leaving an empty
+            // deleter behind, so `destroy` drops nothing more) and destroys it.
             unsafe {
-                (*self._impl).refs -= 1;
-                if (*self._impl).refs == 0 {
-                    ((*self._impl).destroy)(self._impl);
+                (*current).refs -= 1;
+                if (*current).refs != 0 {
+                    return;
                 }
+                let next = std::mem::replace(&mut (*current).next._impl, std::ptr::null_mut());
+                ((*current).destroy)(current);
+                current = next;
             }
         }
     }
