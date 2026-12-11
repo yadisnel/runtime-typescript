@@ -167,6 +167,8 @@ pub enum SyntaxError {
     EmptyJSXAttr,
     InvalidJSXValue,
     JSXExpectedClosingTagForLtGt,
+    /// `<a:b.c>`: a JSX member expression whose object is a namespaced name (TypeScript's TS2633).
+    JSXNamespacedNameInMemberExpr,
     JSXExpectedClosingTag {
         tag: Atom,
     },

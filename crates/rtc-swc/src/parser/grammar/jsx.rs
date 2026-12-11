@@ -137,7 +137,10 @@ impl<I: Tokens> Parser<I> {
                 obj: match node {
                     JSXElementName::Ident(i) => JSXObject::Ident(i),
                     JSXElementName::JSXMemberExpr(i) => JSXObject::JSXMemberExpr(Box::new(i)),
-                    _ => unreachable!("JSXNamespacedName -> JSXObject"),
+                    // SWC reached `unreachable!` here; `<a:b.c>` is a syntax error, as in TypeScript.
+                    JSXElementName::JSXNamespacedName(name) => {
+                        syntax_error!(self, name.span, SyntaxError::JSXNamespacedNameInMemberExpr)
+                    }
                 },
                 prop,
             });

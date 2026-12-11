@@ -72,3 +72,31 @@ fn a_bigint_with_a_trailing_separator_is_an_error_not_a_panic() {
         );
     }
 }
+
+/// `<$:o.gme/` (found by the fuzz target): a JSX member expression on a namespaced name reached `unreachable!` in SWC
+/// and in the copy; it is a syntax error now, as in TypeScript.
+#[test]
+fn a_member_of_a_namespaced_jsx_name_is_an_error_not_a_panic() {
+    for src in ["<$:o.gme/\u{98}", "<a:b.c />", "<a:b.c.d></a:b.c.d>"] {
+        assert!(
+            errors(
+                src,
+                Syntax::Typescript(TsSyntax {
+                    tsx: true,
+                    ..Default::default()
+                })
+            ) > 0,
+            "{src}"
+        );
+        assert!(
+            errors(
+                src,
+                Syntax::Es(EsSyntax {
+                    jsx: true,
+                    ..Default::default()
+                })
+            ) > 0,
+            "{src}"
+        );
+    }
+}
