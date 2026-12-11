@@ -109,8 +109,9 @@ Acceptance scenarios:
 - **FR-011**: Strings are immutable WTF-8 sequences with the layout of `contracts/string-representation.md`: byte
   length, UTF-16 length, an ASCII flag and a hash computed lazily.
 - **FR-012**: `length` and every index of the `String` API count UTF-16 code units; for an ASCII string the byte offset
-  is the index; otherwise a lazy index of one byte offset every 64 code units is built on first use and kept with the
-  string.
+  is the index; otherwise a lazy index is built on first use and kept with the string: one entry every 64 code units,
+  with the byte offset and the UTF-16 position of the code point that holds that unit (a surrogate pair split by the
+  64-unit mark starts one unit earlier, which the offset alone cannot tell).
 - **FR-013**: String comparison (`<`, `>`, `<=`, `>=`, `localeCompare` without locale, default `Array.prototype.sort`)
   follows UTF-16 code-unit order; equality and hashing compare bytes.
 - **FR-014**: A lone surrogate is stored as its 3-byte WTF-8 encoding; whenever a string leaves the process (socket,

@@ -6,3 +6,4 @@
 
 pub mod num_format;
 pub mod num_parse;
+pub mod string;
