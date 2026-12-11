@@ -6,6 +6,9 @@
 //! [package.metadata.rt.test-drivers]
 //! metrics_tester = ["python3", "tests/data/prometheus_test.py", "--exporter", "{bin}"]
 //! ```
+//!
+//! Drivers apply on Linux, the only platform (D-002). Elsewhere a driven program is empty, like every
+//! Linux-only test, and runs by itself.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -57,11 +60,13 @@ pub fn drivers(cargo_toml: &str) -> BTreeMap<String, Vec<String>> {
         .collect()
 }
 
-/// The step that runs `exe`: through its driver, with `{bin}` replaced, or the executable itself.
+/// The step that runs `exe`: on Linux through its driver, with `{bin}` replaced; otherwise, or without a
+/// driver, the executable itself.
 #[must_use]
-pub fn step(exe: &Executable, drivers: &BTreeMap<String, Vec<String>>) -> Step {
+pub fn step(exe: &Executable, drivers: &BTreeMap<String, Vec<String>>, on_linux: bool) -> Step {
     let bin = exe.path.display().to_string();
-    match drivers.get(&exe.name).and_then(|words| words.split_first()) {
+    let driver = drivers.get(&exe.name).filter(|_| on_linux);
+    match driver.and_then(|words| words.split_first()) {
         Some((program, args)) => {
             let mut step = Step::new(program, &[], &exe.dir);
             step.args = args.iter().map(|a| a.replace("{bin}", &bin)).collect();
@@ -91,7 +96,7 @@ pub fn run(root: &Path, shell: &mut dyn Shell, cargo_args: &[String]) -> Result<
     let mut failed = Vec::new();
     for exe in executables(&String::from_utf8_lossy(&out.stdout)) {
         let toml = std::fs::read_to_string(exe.dir.join("Cargo.toml")).unwrap_or_default();
-        let step = step(&exe, &drivers(&toml));
+        let step = step(&exe, &drivers(&toml), cfg!(target_os = "linux"));
         if !shell.run(&step)? {
             failed.push(exe.name);
         }
@@ -118,7 +123,9 @@ not json"#;
         let toml = "[package]\nname = \"a\"\n\n[package.metadata.rt.test-drivers]\na = [\"python3\", \"d.py\", \"--bin\", \"{bin}\"]\nbad = nope\n";
         let found = drivers(toml);
         assert_eq!(found.len(), 1);
-        assert_eq!(step(&exes[0], &found).line(), "python3 d.py --bin /t/a-1");
-        assert_eq!(step(&exes[0], &std::collections::BTreeMap::new()).line(), "/t/a-1");
+        assert_eq!(step(&exes[0], &found, true).line(), "python3 d.py --bin /t/a-1");
+        assert_eq!(step(&exes[0], &std::collections::BTreeMap::new(), true).line(), "/t/a-1");
+        // Off Linux a driven program is empty, like every Linux-only test: it runs by itself.
+        assert_eq!(step(&exes[0], &found, false).line(), "/t/a-1");
     }
 }
