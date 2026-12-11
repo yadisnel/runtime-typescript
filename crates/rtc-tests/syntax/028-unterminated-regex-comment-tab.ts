@@ -1,0 +1,4 @@
+/*
+ * ñandú
+ */
+	const r = /abc

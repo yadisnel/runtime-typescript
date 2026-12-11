@@ -1,0 +1,18 @@
+[package]
+name = "rtc-syntax"
+description = "Parsing of rt source files with SWC: diagnostics with rt's syntax codes, UTF-16 positions and the nesting limit (006)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rtc-swc = { path = "../rtc-swc" }
