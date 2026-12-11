@@ -1,0 +1,15 @@
+[package]
+name = "rtc-tests"
+description = "The test corpora of the compiler: the strict suite of 003 and, later, the differential programs of 020."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true

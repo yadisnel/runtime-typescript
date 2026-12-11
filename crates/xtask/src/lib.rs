@@ -146,30 +146,56 @@ fn run_engine_compare(root: &Path, args: &[String]) -> Result<(), Error> {
     if cfg!(target_os = "linux") {
         return engine_compare::run(root, &stage).map_err(Error::Failed);
     }
+    in_linux(root, &["engine-compare".to_owned(), "--staged".to_owned()])
+}
+
+/// Runs `cargo xtask <command>` inside Linux with `scripts/test-linux.sh`, for the commands that need Linux programs.
+fn in_linux(root: &Path, command: &[String]) -> Result<(), Error> {
     let status = std::process::Command::new("bash")
         .current_dir(root)
-        .args(["scripts/test-linux.sh", "--", "cargo", "xtask", "engine-compare", "--staged"])
+        .args(["scripts/test-linux.sh", "--", "cargo", "xtask"])
+        .args(command)
         .status()
         .map_err(|e| Error::Failed(format!("scripts/test-linux.sh: {e}")))?;
-    if status.success() { Ok(()) } else { Err(Error::Failed("the comparison in Linux failed".to_owned())) }
+    if status.success() {
+        Ok(())
+    } else {
+        Err(Error::Failed(format!("`cargo xtask {}` in Linux failed", command.join(" "))))
+    }
 }
 
 /// `strict-suite [--release] [--row <row>] [--code <code>]` (003 FR-027): "no suite yet" until 003 creates the suite
 /// folder (001 FR-020), then the runner with the compiler of `RT_COMPILER` (`target/debug/rt` by default) and the
-/// official compiler of `RT_TSC` (the pinned TypeScript by default).
+/// official compiler of `RT_TSC` (the pinned TypeScript by default); `--record` writes the expected outputs with that
+/// compiler and the Node.js of `RT_NODE` (the pinned one by default).
 fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
     let options = strict_suite::options(args).map_err(Error::Usage)?;
     if let Some(suites::Plan::NoSuiteYet(_)) = suites::plan(root, "strict-suite") {
         return run_suite_or_pending(root, shell, "strict-suite");
     }
+    // The pinned tools and rt are Linux programs: on another host the suite runs inside Linux.
+    if !cfg!(target_os = "linux") {
+        let mut command = vec!["strict-suite".to_owned()];
+        command.extend(args.iter().cloned());
+        return in_linux(root, &command);
+    }
+    let tool = |var: &str, pinned: fn(&Path) -> Result<PathBuf, String>| match std::env::var_os(var) {
+        Some(exe) => Ok(PathBuf::from(exe)),
+        None => pinned(root).map_err(Error::Failed),
+    };
+    let suite = root.join("crates/rtc-tests/strict");
+    if options.record {
+        let reference = strict_suite::NodeReference {
+            tsc: tool("RT_TSC", strict_suite::pinned_tsc)?,
+            node: tool("RT_NODE", strict_suite::pinned_node)?,
+        };
+        let rows = strict_suite::record(&suite, &reference).map_err(Error::Failed)?;
+        println!("strict-suite: wrote the output of {} accepted programs", rows.len());
+        return Ok(());
+    }
     let rt = std::env::var_os("RT_COMPILER").map_or_else(|| root.join("target/debug/rt"), PathBuf::from);
     let compiler = strict_suite::RtCompiler { rt };
-    let tsc = match std::env::var_os("RT_TSC") {
-        Some(exe) => PathBuf::from(exe),
-        None => strict_suite::pinned_tsc(root).map_err(Error::Failed)?,
-    };
-    let official = strict_suite::Tsc { exe: tsc };
-    let suite = root.join("crates/rtc-tests/strict");
+    let official = strict_suite::Tsc { exe: tool("RT_TSC", strict_suite::pinned_tsc)? };
     let outcome = strict_suite::run(&suite, &compiler, Some(&official), &options).map_err(Error::Failed)?;
     for (name, milestone) in &outcome.not_due {
         println!("strict-suite: {name} is due at {milestone}");

@@ -10,9 +10,9 @@
     "module": "preserve",
     "moduleResolution": "bundler",
     "paths": {
-      "rt:*": [".rt/types/rt/*"],
-      "rtx:*": [".rt/types/rtx/*"],
-      "crate:*": [".rt/types/crate/*"]
+      "rt:*": ["./.rt/types/rt/*"],
+      "rtx:*": ["./.rt/types/rtx/*"],
+      "crate:*": ["./.rt/types/crate/*"]
     },
     "jsx": "react-jsx",
     "jsxImportSource": "rt:ui",
