@@ -73,9 +73,21 @@ impl Shell for System {
             .envs(step.env.iter().map(|(name, value)| (name, value)))
             .current_dir(&step.dir)
             .status()
-            .map(|status| status.success())
+            .map(|status| {
+                if !status.success() {
+                    eprintln!("{}", failure_note(&step.line(), status));
+                }
+                status.success()
+            })
             .map_err(|error| format!("cannot start `{}`: {error}", step.program))
     }
+}
+
+/// The line printed for a step that failed: its command and how it ended, an exit code or the signal that killed it,
+/// so that a program that dies without printing anything still says why.
+#[must_use]
+pub fn failure_note(line: &str, status: std::process::ExitStatus) -> String {
+    format!("`{line}` ended with {status}")
 }
 
 /// Runs `steps` in order and stops at the first failure.
@@ -153,6 +165,15 @@ mod tests {
             self.1.push(step.line());
             Ok(self.0.remove(0))
         }
+    }
+
+    #[test]
+    fn a_failed_step_says_how_it_ended() {
+        let exited = std::process::Command::new("sh").args(["-c", "exit 3"]).status().expect("sh runs");
+        assert_eq!(super::failure_note("sh -c exit 3", exited), "`sh -c exit 3` ended with exit status: 3");
+        let killed = std::process::Command::new("sh").args(["-c", "kill -9 $$"]).status().expect("sh runs");
+        let note = super::failure_note("sh", killed);
+        assert!(note.contains("signal: 9"), "{note}");
     }
 
     #[test]
