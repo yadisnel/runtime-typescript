@@ -72,7 +72,7 @@ pub fn check_import(path: &str, json: bool) -> Result<ModuleKind, ImportError> {
         (ModuleKind::Json, true) => Ok(kind),
         (ModuleKind::Json, false) => refused(format!("`{path}` is JSON: import it with {{ type: \"json\" }}")),
         (_, true) => refused(format!("only a .json file is imported with {{ type: \"json\" }}, not `{path}`")),
-        (ModuleKind::Unsupported, false) if ends_with_any(path, &JAVASCRIPT) => {
+        (ModuleKind::Unsupported, false) if is_javascript(path) => {
             refused(format!("`{path}` is JavaScript: rt imports TypeScript"))
         }
         (ModuleKind::Unsupported, false) => {
@@ -84,6 +84,12 @@ pub fn check_import(path: &str, json: bool) -> Result<ModuleKind, ImportError> {
 
 /// The extensions of JavaScript files.
 const JAVASCRIPT: [&str; 4] = [".js", ".jsx", ".cjs", ".mjs"];
+
+/// Whether a path is a JavaScript file, by its extension.
+#[must_use]
+pub fn is_javascript(path: &str) -> bool {
+    ends_with_any(path, &JAVASCRIPT)
+}
 
 /// Whether a path ends with one of the extensions, whatever its case.
 fn ends_with_any(path: &str, list: &[&str]) -> bool {

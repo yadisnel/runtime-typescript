@@ -1,0 +1,4 @@
+from project src/main.ts
+import rt:nope -> error module::unknown-std
+import rt:ui/nope -> error module::unknown-std
+import rt: -> error module::unknown-std

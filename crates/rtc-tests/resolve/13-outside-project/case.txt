@@ -1,0 +1,4 @@
+from project src/main.ts
+import ../../x -> error module::outside-project
+import ./link -> error module::outside-project
+import ./inside -> source project src/real.ts

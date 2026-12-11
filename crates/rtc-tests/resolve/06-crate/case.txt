@@ -1,0 +1,3 @@
+crate miniaturas
+from project src/main.ts
+import crate:miniaturas -> declaration project .rt/types/crate/miniaturas.d.ts

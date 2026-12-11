@@ -1,0 +1,2 @@
+from project src/main.ts
+import rtx:ai -> error module::rtx-disabled

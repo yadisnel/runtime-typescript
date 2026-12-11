@@ -1,0 +1,6 @@
+from project src/main.ts
+import ./logo.png -> asset project src/logo.png
+import ../assets/font.woff2 -> asset project assets/font.woff2
+import ./missing.svg -> error module::not-found
+import ./Logo.png -> error module::case-mismatch
+import ../../x.png -> error module::outside-project

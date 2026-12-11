@@ -1,0 +1,8 @@
+from project src/main.ts
+import ./util -> source project src/util.ts
+import ./comp -> source project src/comp.tsx
+import ./lib -> source project src/lib/index.ts
+import ./ui -> source project src/ui/index.tsx
+import ./util.ts -> source project src/util.ts
+import ./types.d.ts -> declaration project src/types.d.ts
+import ./lib/../util -> source project src/util.ts

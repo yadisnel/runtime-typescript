@@ -1,0 +1,4 @@
+from project src/main.ts
+import ./nope -> error module::not-found
+import ./nope.ts -> error module::not-found
+import ./dir -> error module::not-found
