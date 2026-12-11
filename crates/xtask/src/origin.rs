@@ -152,6 +152,9 @@ fn expected(root: &Path, extra: Option<Block>) -> Result<(String, String), Strin
     let doc = ctx(std::fs::read_to_string(&path), path.display())?;
     let mut blocks = parse_blocks(&doc);
     blocks.extend(extra);
+    if blocks.is_empty() && !doc.contains(START) {
+        return Ok((doc.clone(), doc));
+    }
     blocks.sort_by(|a, b| a.dir.cmp(&b.dir));
     ctx(refresh(root, &mut blocks), "origin")?;
     let new = splice(&doc, &render(&blocks));

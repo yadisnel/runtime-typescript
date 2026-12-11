@@ -110,6 +110,11 @@ fn origin_check_sees_new_and_removed_files_until_write() {
     import::import(root(&repo), root(&src), "abc1234", "rt-math").expect("import");
     repo.write("crates/rt-math/src/extra.rs", "//! rt code\n");
     fs::remove_file(root(&repo).join("crates/rt-math/NOTICE")).expect("remove");
+    assert_eq!(
+        xtask::run_check_deps(root(&repo)),
+        Err(xtask::Error::Failed("check-deps: 3 findings".to_owned())),
+        "check-deps includes origin --check"
+    );
     let error = origin::check(root(&repo)).expect_err("stale");
     assert!(error.contains("origin --write"), "{error}");
     origin::write(root(&repo)).expect("write");

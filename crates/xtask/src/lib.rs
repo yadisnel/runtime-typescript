@@ -239,10 +239,14 @@ pub fn run_check_deps(root: &Path) -> Result<(), Error> {
     for finding in &findings {
         eprintln!("{finding}");
     }
-    if findings.is_empty() {
+    let stale = origin::check(root).err();
+    if let Some(message) = &stale {
+        eprintln!("{message}");
+    }
+    if findings.is_empty() && stale.is_none() {
         println!("check-deps: OK");
         Ok(())
     } else {
-        Err(Error::Failed(format!("check-deps: {} findings", findings.len())))
+        Err(Error::Failed(format!("check-deps: {} findings", findings.len() + usize::from(stale.is_some()))))
     }
 }

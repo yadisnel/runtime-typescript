@@ -46,7 +46,7 @@ gate gets its failing test before it exists.
 
 ## Phase 6: story 5, origin and names (P2)
 
-- [ ] T023 [US5] `docs/origin.md` regenerated and checked by `cargo xtask origin --check` inside `check-deps` (FR-017, SC-004)
+- [x] T023 [US5] `docs/origin.md` regenerated and checked by `cargo xtask origin --check` inside `check-deps` (FR-017, SC-004)
 - [ ] T024 [US5] `cargo xtask ci` on a clean clone of both targets; coverage of `xtask` and `rt-names` at 95 % (SC-001, SC-002)
 
 ## Security review (D-054)
