@@ -9,6 +9,10 @@
 //!
 //! Drivers apply on Linux, the only platform (D-002). Elsewhere a driven program is empty, like every
 //! Linux-only test, and runs by itself.
+//!
+//! `--target linux-x64|linux-arm64` and `--musl` choose the target (002 FR-005), and `--reactor-backend <name>` runs
+//! every executable with a `HOME` whose `.config/engine/engine.conf` selects that reactor backend, the file the
+//! engine's application template reads.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -17,6 +21,80 @@ use std::process::Command;
 use crate::gates::{INHERITED_BUILD_ENV, Shell, Step};
 use crate::json::{self, Value};
 use crate::{ctx, manifest};
+
+/// The reactor backends of the engine, by the name its `--reactor-backend` option takes.
+pub const REACTOR_BACKENDS: [&str; 3] = ["io_uring", "epoll", "linux-aio"];
+
+/// The options of `cargo xtask test`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Options {
+    /// Arguments for `cargo test` after `--workspace`: the target, then what followed `--`.
+    pub cargo_args: Vec<String>,
+    /// The reactor backend the executables run with, if one was named.
+    pub backend: Option<String>,
+}
+
+/// Reads `[--target linux-x64|linux-arm64] [--musl] [--reactor-backend <name>] [-- <cargo test options>]`.
+///
+/// # Errors
+///
+/// The usage message for an unknown option, target or backend, or an option without its value.
+pub fn options(args: &[String]) -> Result<Options, String> {
+    let usage = "test takes [--target linux-x64|linux-arm64] [--musl] [--reactor-backend io_uring|epoll|linux-aio] \
+                 [-- <cargo test options>]";
+    let (own, passed) = match args.iter().position(|a| a == "--") {
+        Some(at) => (&args[..at], &args[at + 1..]),
+        None => (args, &[][..]),
+    };
+    let (mut target, mut musl, mut backend) = (None, false, None);
+    let mut words = own.iter();
+    while let Some(word) = words.next() {
+        match word.as_str() {
+            "--target" => {
+                let name = words.next().ok_or(usage)?;
+                target = Some(
+                    rt_names::Target::from_name(name)
+                        .ok_or_else(|| format!("unknown target `{name}`: use linux-x64 or linux-arm64"))?,
+                );
+            }
+            "--musl" => musl = true,
+            "--reactor-backend" => {
+                let name = words.next().ok_or(usage)?;
+                if !REACTOR_BACKENDS.contains(&name.as_str()) {
+                    return Err(format!("unknown reactor backend `{name}`: use {}", REACTOR_BACKENDS.join(", ")));
+                }
+                backend = Some(name.clone());
+            }
+            _ => return Err(usage.to_owned()),
+        }
+    }
+    let host = if cfg!(target_arch = "x86_64") { rt_names::LINUX_X64 } else { rt_names::LINUX_ARM64 };
+    let triple = match (target, musl) {
+        (Some(t), false) => Some(t.gnu_triple),
+        (t, true) => Some(t.unwrap_or(host).musl_triple),
+        (None, false) => None,
+    };
+    let mut cargo_args: Vec<String> = triple.map(|t| vec!["--target".to_owned(), t.to_owned()]).unwrap_or_default();
+    cargo_args.extend(passed.iter().cloned());
+    Ok(Options { cargo_args, backend })
+}
+
+/// Creates `target/xtask/home-<backend>` under `root` with the engine configuration that selects `backend`, and
+/// returns it.
+///
+/// # Errors
+///
+/// The I/O error of creating the folder or writing the file.
+pub fn backend_home(root: &Path, backend: &str) -> Result<PathBuf, String> {
+    let home = root.join("target/xtask").join(format!("home-{backend}"));
+    let conf = home.join(".config/engine");
+    ctx(std::fs::create_dir_all(&conf), "test: cannot create the backend's home")?;
+    ctx(
+        std::fs::write(conf.join("engine.conf"), format!("reactor-backend = {backend}\n")),
+        "test: cannot write engine.conf",
+    )?;
+    Ok(home)
+}
 
 /// A test executable from cargo's build messages.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,12 +154,13 @@ pub fn step(exe: &Executable, drivers: &BTreeMap<String, Vec<String>>, on_linux:
     }
 }
 
-/// Builds the tests of the workspace (with `cargo_args` after `--workspace`) and runs every executable.
+/// Builds the tests of the workspace (with `cargo_args` after `--workspace`) and runs every executable, with `HOME`
+/// set to `home` when one is given.
 ///
 /// # Errors
 ///
 /// When the build fails, or with the names of the executables that failed.
-pub fn run(root: &Path, shell: &mut dyn Shell, cargo_args: &[String]) -> Result<(), String> {
+pub fn run(root: &Path, shell: &mut dyn Shell, cargo_args: &[String], home: Option<&Path>) -> Result<(), String> {
     let mut build = Command::new("cargo");
     for name in INHERITED_BUILD_ENV {
         build.env_remove(name);
@@ -96,7 +175,10 @@ pub fn run(root: &Path, shell: &mut dyn Shell, cargo_args: &[String]) -> Result<
     let mut failed = Vec::new();
     for exe in executables(&String::from_utf8_lossy(&out.stdout)) {
         let toml = std::fs::read_to_string(exe.dir.join("Cargo.toml")).unwrap_or_default();
-        let step = step(&exe, &drivers(&toml), cfg!(target_os = "linux"));
+        let mut step = step(&exe, &drivers(&toml), cfg!(target_os = "linux"));
+        if let Some(home) = home {
+            step.env.push(("HOME".to_owned(), home.display().to_string()));
+        }
         if !shell.run(&step)? {
             failed.push(exe.name);
         }
@@ -106,8 +188,8 @@ pub fn run(root: &Path, shell: &mut dyn Shell, cargo_args: &[String]) -> Result<
 
 #[cfg(test)]
 mod tests {
-    use super::{Executable, drivers, executables, step};
-    use std::path::PathBuf;
+    use super::{Executable, Options, REACTOR_BACKENDS, backend_home, drivers, executables, options, step};
+    use std::path::{Path, PathBuf};
 
     #[test]
     fn reads_executables_and_drivers_and_builds_steps() {
@@ -127,5 +209,53 @@ not json"#;
         assert_eq!(step(&exes[0], &std::collections::BTreeMap::new(), true).line(), "/t/a-1");
         // Off Linux a driven program is empty, like every Linux-only test: it runs by itself.
         assert_eq!(step(&exes[0], &found, false).line(), "/t/a-1");
+    }
+
+    fn words(line: &str) -> Vec<String> {
+        line.split_whitespace().map(str::to_owned).collect()
+    }
+
+    #[test]
+    fn reads_the_target_the_libc_and_the_backend() {
+        assert_eq!(options(&[]), Ok(Options { cargo_args: vec![], backend: None }));
+        assert_eq!(
+            options(&words("--target linux-arm64 --musl --reactor-backend epoll -- -p rt-engine")),
+            Ok(Options {
+                cargo_args: words("--target aarch64-unknown-linux-musl -p rt-engine"),
+                backend: Some("epoll".into())
+            })
+        );
+        assert_eq!(
+            options(&words("--reactor-backend linux-aio --target linux-x64")).map(|o| o.cargo_args),
+            Ok(words("--target x86_64-unknown-linux-gnu"))
+        );
+        // --musl alone names the musl target of the host.
+        let host =
+            if cfg!(target_arch = "x86_64") { "x86_64-unknown-linux-musl" } else { "aarch64-unknown-linux-musl" };
+        assert_eq!(options(&words("--musl")).map(|o| o.cargo_args), Ok(words(&format!("--target {host}"))));
+        for bad in ["--target linux-ppc", "--reactor-backend carrier-pigeon", "--target", "--reactor-backend", "--what"]
+        {
+            assert!(options(&words(bad)).is_err(), "{bad}");
+        }
+        assert_eq!(REACTOR_BACKENDS, ["io_uring", "epoll", "linux-aio"]);
+    }
+
+    #[test]
+    fn a_backend_gets_its_own_home_with_its_engine_configuration() {
+        let root = std::env::temp_dir().join(format!("rt-backend-home-{}", std::process::id()));
+        let home = backend_home(&root, "epoll").expect("home");
+        assert_eq!(home, root.join("target/xtask/home-epoll"));
+        let conf = std::fs::read_to_string(home.join(".config/engine/engine.conf")).expect("conf");
+        assert_eq!(conf, "reactor-backend = epoll\n");
+        std::fs::remove_dir_all(&root).expect("cleanup");
+        assert!(backend_home(Path::new("/dev/null/x"), "epoll").is_err());
+    }
+
+    #[test]
+    fn a_step_carries_its_home() {
+        let exe = Executable { dir: PathBuf::from("/r"), name: "a".into(), path: PathBuf::from("/t/a") };
+        let mut s = step(&exe, &std::collections::BTreeMap::new(), true);
+        s.env.push(("HOME".into(), "/h".into()));
+        assert_eq!(s.line(), "HOME=/h /t/a");
     }
 }

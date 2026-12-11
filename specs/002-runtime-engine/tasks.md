@@ -15,9 +15,9 @@ failing test first.
 
 ## Phase 2: story 2, removals (P1)
 
-- [ ] T005 [US2] `crates/rt-engine/tests/no_c_libraries.rs`: search test for `gnutls`, `ares_`, `rte_`, `hwloc`, `virtio`, `dhcp` in the sources; fails before T006 (FR-003)
-- [ ] T006 [US2] remove the native stack, DPDK, virtio, ARP, DHCP, `rpc/`, `lz4/`, `scollectd`, `net/tls.rs`, `net/dns.rs` and the features of FR-003 with their tests; suite green after each removal; inventory states updated (FR-003, FR-002)
-- [ ] T007 [US2] `crates/rt-engine/tests/static_musl.rs`: build `hello_world`, an echo server and an unwind counter for the musl target of the host; check with the test's own ELF reader (no crate, D-046) that they have no `PT_DYNAMIC` or `PT_INTERP` header, so they need neither a loader nor a libc on the machine; run them: the reactors start, the echo server returns the bytes it gets, one caught panic counts one unwind (FR-004)
+- [x] T005 [US2] `crates/rt-engine/tests/no_c_libraries.rs`: search test for `gnutls`, `ares_`, `rte_`, `hwloc`, `virtio`, `dhcp` in the sources; fails before T006 (FR-003)
+- [x] T006 [US2] remove the native stack, DPDK, virtio, ARP, DHCP, `rpc/`, `lz4/`, `scollectd`, `net/tls.rs`, `net/dns.rs` and the features of FR-003 with their tests; suite green after each removal; inventory states updated (FR-003, FR-002)
+- [x] T007 [US2] `crates/rt-engine/tests/static_musl.rs`: build `hello_world`, an echo server and an unwind counter for the musl target of the host; check with the test's own ELF reader (no crate, D-046) that they have no `PT_DYNAMIC` or `PT_INTERP` header, so they need neither a loader nor a libc on the machine; run them: the reactors start, the echo server returns the bytes it gets, one caught panic counts one unwind (FR-004)
 - [ ] T008 [US2] suite green on the four Rust targets and three backends, arm64 under `qemu-aarch64` (FR-005)
 
 ## Phase 3: story 3, cores (P1)

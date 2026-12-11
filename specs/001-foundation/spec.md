@@ -125,10 +125,12 @@ Acceptance scenarios:
   `npm:` import. Mentions of npm in documentation, diagnostics and the alternatives table of 006 are not
   references.
 - **FR-009**: `cargo xtask test` runs `cargo test --workspace` and, once 055 exists, `rt test std/ registry/ examples/`,
-  for the host target or for `--target linux-x64|linux-arm64`. It builds the test executables first and runs each one
-  in its crate's folder. A test program that a script drives is run through the command its crate declares in
-  `[package.metadata.rt.test-drivers]`, with `{bin}` replaced by the executable; drivers apply on Linux, and on another
-  host the program, empty there like every Linux-only test, runs by itself.
+  for the host target or for `--target linux-x64|linux-arm64`, with `--musl` for the musl target, and with
+  `--reactor-backend io_uring|epoll|linux-aio` to run every test executable with a `HOME` whose engine configuration
+  selects that backend. It builds the test executables first and runs each one in its crate's folder. A test program
+  that a script drives is run through the command its crate declares in `[package.metadata.rt.test-drivers]`, with
+  `{bin}` replaced by the executable; drivers apply on Linux, and on another host the program, empty there like every
+  Linux-only test, runs by itself.
 - **FR-010**: `cargo xtask coverage --min <n>` builds without `sccache` with the nightly toolchain of FR-012,
   because branch coverage (`-C instrument-coverage -Z coverage-options=branch`) is not available on the stable
   compiler; the product is never built with it. It runs the tests, merges the profiles with the `llvm-tools` of that

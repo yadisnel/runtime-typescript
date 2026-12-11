@@ -24,19 +24,27 @@ pub struct Step {
     pub args: Vec<String>,
     /// Working directory.
     pub dir: PathBuf,
+    /// Variables set for the process, on top of the inherited environment.
+    pub env: Vec<(String, String)>,
 }
 
 impl Step {
     /// A step running `program` with `args` in `dir`.
     #[must_use]
     pub fn new(program: &str, args: &[&str], dir: &Path) -> Self {
-        Step { program: program.to_owned(), args: args.iter().map(|a| (*a).to_owned()).collect(), dir: dir.to_owned() }
+        Step {
+            program: program.to_owned(),
+            args: args.iter().map(|a| (*a).to_owned()).collect(),
+            dir: dir.to_owned(),
+            env: Vec::new(),
+        }
     }
 
-    /// The step as a command line, for messages.
+    /// The step as a command line, its variables first, for messages.
     #[must_use]
     pub fn line(&self) -> String {
-        std::iter::once(self.program.as_str()).chain(self.args.iter().map(String::as_str)).collect::<Vec<_>>().join(" ")
+        let env = self.env.iter().map(|(name, value)| format!("{name}={value}"));
+        env.chain(std::iter::once(self.program.clone())).chain(self.args.iter().cloned()).collect::<Vec<_>>().join(" ")
     }
 }
 
@@ -62,6 +70,7 @@ impl Shell for System {
         }
         command
             .args(&step.args)
+            .envs(step.env.iter().map(|(name, value)| (name, value)))
             .current_dir(&step.dir)
             .status()
             .map(|status| status.success())

@@ -8,7 +8,7 @@ usage or environment error.
 | `cargo xtask fmt` | `--fix` | Format check (FR-006); `--fix` rewrites |
 | `cargo xtask lint` | | Clippy, `shellcheck`, `rt lint` (FR-007) |
 | `cargo xtask check-deps` | | Allow-list, licenses, origin rows, I/O isolation, npm references (FR-008) |
-| `cargo xtask test` | `--target linux-x64\|linux-arm64` | Workspace and `std/` tests (FR-009) |
+| `cargo xtask test` | `--target linux-x64\|linux-arm64`, `--musl`, `--reactor-backend io_uring\|epoll\|linux-aio`, `-- <cargo test options>` | Workspace and `std/` tests on the chosen target and reactor backend (FR-009, 002 FR-005) |
 | `cargo xtask coverage` | `--min <n>`, `--unit <crate>` | Coverage per crate and module (FR-010) |
 | `cargo xtask miri` | | Miri on modules without FFI (FR-012) |
 | `cargo xtask strict-suite` | | Strict-mode programs and their diagnostics (FR-020) |
