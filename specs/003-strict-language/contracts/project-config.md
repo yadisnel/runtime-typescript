@@ -14,7 +14,7 @@
 | `compilerOptions.target` | `"ES2024"` | Semantics of the reference engine |
 | `compilerOptions.module` | `"preserve"` | rt resolves modules itself |
 | `compilerOptions.moduleResolution` | `"bundler"` | `rt:*` mapped by `paths` |
-| `compilerOptions.paths` | `{ "rt:*": [".rt/types/rt/*"], "rtx:*": [".rt/types/rtx/*"], "crate:*": [".rt/types/crate/*"] }` | Types written by `rt check` |
+| `compilerOptions.paths` | `{ "rt:*": ["./.rt/types/rt/*"], "rtx:*": ["./.rt/types/rtx/*"], "crate:*": ["./.rt/types/crate/*"] }` | Types written by `rt check`; TypeScript 7 takes only relative targets (TS5090) |
 | `compilerOptions.jsx` | `"react-jsx"` | FR-026 |
 | `compilerOptions.jsxImportSource` | `"rt:ui"` | FR-026 |
 | `compilerOptions.experimentalDecorators` | absent or `false` | FR-020 |

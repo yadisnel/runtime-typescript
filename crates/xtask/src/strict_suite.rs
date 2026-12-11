@@ -118,22 +118,113 @@ pub fn pinned_tsc(root: &Path) -> Result<PathBuf, String> {
     if exe.is_file() {
         return Ok(exe);
     }
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let fetched = Command::new("bash")
-        .current_dir(root)
-        .args(["scripts/fetch-pinned.sh", "typescript"])
-        .arg(&dir)
-        .output()
-        .map_err(|e| format!("fetch-pinned.sh: {e}"))?;
-    if !fetched.status.success() {
-        return Err(format!("fetch-pinned.sh typescript: {}", String::from_utf8_lossy(&fetched.stderr)));
-    }
-    let archive = String::from_utf8_lossy(&fetched.stdout).trim().to_owned();
+    let archive = fetch_pinned(root, "typescript", &dir)?;
     let untar = Command::new("tar").arg("-xzf").arg(&archive).arg("-C").arg(&dir).status();
     if !untar.map_err(|e| format!("tar: {e}"))?.success() || !exe.is_file() {
         return Err(format!("{archive} has no package/lib/tsc"));
     }
     Ok(exe)
+}
+
+/// The reference engine of 020: a program's expected output is what it prints when the official compiler emits it to
+/// JavaScript and Node.js runs it.
+pub trait Reference {
+    /// The standard output of `project`, built and run in the work folder `work`.
+    ///
+    /// # Errors
+    ///
+    /// A program that does not emit, or that does not end with code 0.
+    fn output(&self, project: &Path, work: &Path) -> Result<String, String>;
+}
+
+/// The pinned TypeScript compiler and Node.js.
+pub struct NodeReference {
+    /// The `tsc` executable.
+    pub tsc: PathBuf,
+    /// The `node` executable.
+    pub node: PathBuf,
+}
+
+impl Reference for NodeReference {
+    fn output(&self, project: &Path, work: &Path) -> Result<String, String> {
+        let js = work.join("js");
+        let emitted = Command::new(&self.tsc)
+            .arg("-p")
+            .arg(project)
+            .args(["--noEmit", "false", "--outDir"])
+            .arg(&js)
+            .arg("--rootDir")
+            .arg(project)
+            .output()
+            .map_err(|e| format!("{}: {e}", self.tsc.display()))?;
+        if !emitted.status.success() {
+            return Err(format!("tsc: {}", String::from_utf8_lossy(&emitted.stdout)));
+        }
+        let ran = Command::new(&self.node)
+            .arg(js.join("src/main.js"))
+            .output()
+            .map_err(|e| format!("{}: {e}", self.node.display()))?;
+        if !ran.status.success() {
+            return Err(format!("node: {} {}", ran.status, String::from_utf8_lossy(&ran.stderr)));
+        }
+        Ok(String::from_utf8_lossy(&ran.stdout).into_owned())
+    }
+}
+
+/// Writes `<row>.out` for every accepted program of `suite` with `reference`, and returns the rows written.
+///
+/// # Errors
+///
+/// The first program the reference cannot run, and a file that cannot be written.
+pub fn record(suite: &Path, reference: &dyn Reference) -> Result<Vec<String>, String> {
+    let folder = suite.join("accepted");
+    let rows = programs(&folder);
+    for row in &rows {
+        let dir = work_dir(&format!("{row}-record"))?;
+        let project = make_project(&dir, &folder.join(format!("{row}.ts")))?;
+        let output = reference.output(&project, &dir).map_err(|e| format!("{row}: {e}"))?;
+        let out = folder.join(format!("{row}.out"));
+        std::fs::write(&out, output).map_err(|e| format!("{}: {e}", out.display()))?;
+    }
+    Ok(rows)
+}
+
+/// The pinned `node` under `root/target/tools/`, downloaded and checked with `scripts/fetch-pinned.sh` the first time.
+///
+/// # Errors
+///
+/// A download, checksum or extraction that fails.
+pub fn pinned_node(root: &Path) -> Result<PathBuf, String> {
+    let dir = root.join("target/tools/node");
+    if let Some(node) = find_node(&dir) {
+        return Ok(node);
+    }
+    let archive = fetch_pinned(root, "node", &dir)?;
+    let untar = Command::new("tar").arg("-xJf").arg(&archive).arg("-C").arg(&dir).status();
+    if !untar.map_err(|e| format!("tar: {e}"))?.success() {
+        return Err(format!("{archive} could not be extracted"));
+    }
+    find_node(&dir).ok_or(format!("{archive} has no bin/node"))
+}
+
+/// The `bin/node` of the extracted release in `dir`.
+fn find_node(dir: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(dir).ok()?.flatten().map(|e| e.path().join("bin/node")).find(|node| node.is_file())
+}
+
+/// Downloads the pinned tool `name` into `dir` and returns the archive's path.
+fn fetch_pinned(root: &Path, name: &str, dir: &Path) -> Result<String, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let fetched = Command::new("bash")
+        .current_dir(root)
+        .args(["scripts/fetch-pinned.sh", name])
+        .arg(dir)
+        .output()
+        .map_err(|e| format!("fetch-pinned.sh: {e}"))?;
+    if !fetched.status.success() {
+        return Err(format!("fetch-pinned.sh {name}: {}", String::from_utf8_lossy(&fetched.stderr)));
+    }
+    Ok(String::from_utf8_lossy(&fetched.stdout).trim().to_owned())
 }
 
 /// The official compiler's verdict on `source`, made into a project in the work folder `name`.
@@ -150,9 +241,11 @@ pub struct Options {
     pub row: Option<String>,
     /// Only the rejected program of this code.
     pub code: Option<String>,
+    /// Write the `.out` of every accepted program with the reference engine instead of running the suite.
+    pub record: bool,
 }
 
-/// Reads `[--release] [--row <row>] [--code <code>]`.
+/// Reads `[--release] [--row <row>] [--code <code>]` or `--record`.
 ///
 /// # Errors
 ///
@@ -164,10 +257,13 @@ pub fn options(args: &[String]) -> Result<Options, String> {
         let mut value = || rest.next().cloned().ok_or(format!("{arg} needs a value"));
         match arg.as_str() {
             "--release" => out.release = true,
+            "--record" => out.record = true,
             "--row" => out.row = Some(value()?),
             "--code" => out.code = Some(value()?),
             other => {
-                return Err(format!("strict-suite takes [--release] [--row <row>] [--code <code>], not `{other}`"));
+                return Err(format!(
+                    "strict-suite takes [--release] [--row <row>] [--code <code>] or --record, not `{other}`"
+                ));
             }
         }
     }
@@ -277,20 +373,68 @@ fn check_rejected(
     (program, rewrite)
 }
 
-/// Whether the program `source`, shown as `shown`, is due at milestone `reached`; one that is not goes to the list of
-/// later programs, and one without a milestone line to the failures.
-fn is_due(source: &Path, shown: &str, reached: u32, outcome: &mut Outcome) -> bool {
+/// Whether the program `source`, shown as `shown`, is due at milestone `reached` (`None` before M0); one that is not
+/// goes to the list of later programs, and one without a milestone line to the failures, which `Err` reports.
+fn is_due(source: &Path, shown: &str, reached: Option<u32>, outcome: &mut Outcome) -> Result<bool, ()> {
     match milestone_of(source) {
         Err(reason) => {
             outcome.failed.push((shown.to_owned(), reason));
-            false
+            Err(())
         }
-        Ok(m) if milestone_number(&m).is_some_and(|n| n > reached) => {
+        Ok(m) if milestone_number(&m).is_some_and(|n| reached.is_some_and(|r| n <= r)) => Ok(true),
+        Ok(m) => {
             outcome.not_due.push((shown.to_owned(), m));
-            false
+            Ok(false)
         }
-        Ok(_) => true,
     }
+}
+
+/// Checks the accepted program `row`: the official compiler always, `rt` when the row is due.
+fn run_accepted(ctx: &Run<'_>, row: &str, outcome: &mut Outcome) {
+    let source = ctx.accepted_dir.join(format!("{row}.ts"));
+    let Ok(due) = is_due(&source, row, ctx.reached, outcome) else {
+        return;
+    };
+    let by_tsc = ctx.official.map_or(Ok(()), |tsc| official_check(tsc, &format!("{row}-tsc"), &source));
+    let by_rt = if due { check_accepted(&ctx.accepted_dir, row, ctx.compiler, ctx.release) } else { Ok(()) };
+    if due && by_rt.is_ok() && by_tsc.is_ok() {
+        outcome.passed.push(row.to_owned());
+    }
+    if let Err(reason) = by_rt {
+        outcome.failed.push((row.to_owned(), reason));
+    }
+    if let Err(reason) = by_tsc {
+        outcome.failed.push((format!("{row} (tsc)"), reason));
+    }
+}
+
+/// Checks the rejected program `name`: the official compiler on its rewrite always, `rt` when it is due.
+fn run_rejected(ctx: &Run<'_>, name: &str, outcome: &mut Outcome) {
+    let code = format!("{CODE_PREFIX}{name}");
+    let Ok(due) = is_due(&ctx.rejected_dir.join(format!("{name}.ts")), &code, ctx.reached, outcome) else {
+        return;
+    };
+    let fixed = ctx.rejected_dir.join(format!("{name}.fixed.ts"));
+    let by_tsc = match ctx.official {
+        Some(tsc) if fixed.is_file() => official_check(tsc, &format!("{code}-fixed-tsc"), &fixed).err(),
+        _ => None,
+    };
+    if due {
+        let (program, rewrite) = check_rejected(&ctx.rejected_dir, name, ctx.compiler, ctx.release);
+        record_rejected(&code, program, rewrite, by_tsc, outcome);
+    } else if let Some(reason) = by_tsc {
+        outcome.failed.push((format!("{code} (fixed, tsc)"), reason));
+    }
+}
+
+/// What a run needs for each program.
+struct Run<'a> {
+    accepted_dir: PathBuf,
+    rejected_dir: PathBuf,
+    reached: Option<u32>,
+    compiler: &'a dyn Compiler,
+    official: Option<&'a dyn OfficialChecker>,
+    release: bool,
 }
 
 /// Records the result of the rejected program `code`, of its rewrite and of the official compiler on the rewrite.
@@ -315,7 +459,9 @@ fn record_rejected(
     }
 }
 
-/// Runs the suite in `suite` with `compiler`, and with `official` on the accepted programs and the rewrites when given.
+/// Runs the suite in `suite` with `compiler` on the programs whose milestone the compiler has reached, and with
+/// `official`, when given, on every accepted program and every rewrite. `MILESTONE` holds `none` until the compiler
+/// reaches M0.
 ///
 /// # Errors
 ///
@@ -328,10 +474,20 @@ pub fn run(
 ) -> Result<Outcome, String> {
     let reached_text =
         std::fs::read_to_string(suite.join(MILESTONE_FILE)).map_err(|e| format!("{MILESTONE_FILE}: {e}"))?;
-    let reached = milestone_number(&reached_text).ok_or(format!("{MILESTONE_FILE} does not name a milestone"))?;
-    let (accepted_dir, rejected_dir) = (suite.join("accepted"), suite.join("rejected"));
-    let mut accepted = programs(&accepted_dir);
-    let mut rejected = programs(&rejected_dir);
+    let reached = match reached_text.trim() {
+        "none" => None,
+        text => Some(milestone_number(text).ok_or(format!("{MILESTONE_FILE} names neither a milestone nor none"))?),
+    };
+    let ctx = Run {
+        accepted_dir: suite.join("accepted"),
+        rejected_dir: suite.join("rejected"),
+        reached,
+        compiler,
+        official,
+        release: options.release,
+    };
+    let mut accepted = programs(&ctx.accepted_dir);
+    let mut rejected = programs(&ctx.rejected_dir);
     if options.row.is_some() || options.code.is_some() {
         accepted.retain(|row| options.row.as_deref() == Some(row));
         rejected.retain(|name| options.code.as_deref() == Some(format!("{CODE_PREFIX}{name}").as_str()));
@@ -341,32 +497,10 @@ pub fn run(
     }
     let mut outcome = Outcome::default();
     for row in &accepted {
-        if is_due(&accepted_dir.join(format!("{row}.ts")), row, reached, &mut outcome) {
-            let source = accepted_dir.join(format!("{row}.ts"));
-            let by_rt = check_accepted(&accepted_dir, row, compiler, options.release);
-            let by_tsc = official.map_or(Ok(()), |tsc| official_check(tsc, &format!("{row}-tsc"), &source));
-            if by_rt.is_ok() && by_tsc.is_ok() {
-                outcome.passed.push(row.clone());
-            }
-            if let Err(reason) = by_rt {
-                outcome.failed.push((row.clone(), reason));
-            }
-            if let Err(reason) = by_tsc {
-                outcome.failed.push((format!("{row} (tsc)"), reason));
-            }
-        }
+        run_accepted(&ctx, row, &mut outcome);
     }
     for name in &rejected {
-        let code = format!("{CODE_PREFIX}{name}");
-        if is_due(&rejected_dir.join(format!("{name}.ts")), &code, reached, &mut outcome) {
-            let (program, rewrite) = check_rejected(&rejected_dir, name, compiler, options.release);
-            let fixed = rejected_dir.join(format!("{name}.fixed.ts"));
-            let by_tsc = match official {
-                Some(tsc) if fixed.is_file() => official_check(tsc, &format!("{code}-fixed-tsc"), &fixed).err(),
-                _ => None,
-            };
-            record_rejected(&code, program, rewrite, by_tsc, &mut outcome);
-        }
+        run_rejected(&ctx, name, &mut outcome);
     }
     Ok(outcome)
 }

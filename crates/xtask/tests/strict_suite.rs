@@ -6,7 +6,7 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use xtask::strict_suite::{Compiler, OfficialChecker, Options, options, run};
+use xtask::strict_suite::{Compiler, OfficialChecker, Options, Reference, options, record, run};
 
 /// The stand-in compiler: it reads the source and writes a shell program, or fails with the source's diagnostic.
 struct FakeCompiler;
@@ -98,7 +98,7 @@ fn a_row_or_a_code_runs_alone_and_release_reaches_the_compiler() {
     let code = Options { code: Some("strict::dynamic-key".to_owned()), ..Options::default() };
     let outcome = run(&suite, &FakeCompiler, None, &code).expect("the code runs");
     assert_eq!(outcome.passed, vec!["strict::dynamic-key".to_owned()]);
-    let release = Options { release: true, row: Some("accepted-good".to_owned()), code: None };
+    let release = Options { release: true, row: Some("accepted-good".to_owned()), ..Options::default() };
     let outcome = run(&suite, &FakeCompiler, None, &release).expect("the row runs");
     assert!(outcome.failed[0].1.contains("exit"), "{:?}", outcome.failed);
     assert!(run(&suite, &FakeCompiler, None, &Options { row: Some("nope".to_owned()), ..Options::default() }).is_err());
@@ -132,14 +132,75 @@ fn the_official_compiler_checks_accepted_and_fixed_programs() {
     let _ = std::fs::remove_dir_all(&suite);
 }
 
+/// A compiler that must not be called.
+struct NoCompiler;
+
+impl Compiler for NoCompiler {
+    fn build(&self, source: &Path, _: &Path, _: bool) -> Result<PathBuf, String> {
+        panic!("rt was called on {} before the compiler reached M0", source.display());
+    }
+}
+
+#[test]
+fn before_m0_only_the_official_compiler_runs() {
+    let suite = fixture("none");
+    std::fs::write(suite.join("MILESTONE"), "none\n").expect("write");
+    std::fs::write(suite.join("rejected/eval.fixed.ts"), "// milestone: M0\n// tsc rejects\n").expect("write");
+    let outcome = run(&suite, &NoCompiler, Some(&FakeTsc), &Options::default()).expect("the suite runs");
+    assert!(outcome.passed.is_empty(), "{:?}", outcome.passed);
+    assert_eq!(names(&outcome.failed), vec!["strict::eval (fixed, tsc)"]);
+    assert_eq!(names(&outcome.not_due).len(), 5, "{:?}", outcome.not_due);
+    std::fs::write(suite.join("MILESTONE"), "soon\n").expect("write");
+    assert!(run(&suite, &NoCompiler, None, &Options::default()).unwrap_err().contains("neither"));
+    let _ = std::fs::remove_dir_all(&suite);
+}
+
+/// The stand-in reference engine: the output of a project is the `// prints:` lines of its `src/main.ts`.
+struct FakeReference;
+
+impl Reference for FakeReference {
+    fn output(&self, project: &Path, _: &Path) -> Result<String, String> {
+        let main = std::fs::read_to_string(project.join("src/main.ts")).map_err(|e| e.to_string())?;
+        if main.contains("// throws") {
+            return Err("exit status 1".to_owned());
+        }
+        let mut out = String::new();
+        for line in main.lines().filter_map(|l| l.strip_prefix("// prints: ")) {
+            out.push_str(line);
+            out.push('\n');
+        }
+        Ok(out)
+    }
+}
+
+#[test]
+fn record_writes_the_reference_output_of_every_accepted_program() {
+    let suite = fixture("record");
+    std::fs::remove_file(suite.join("accepted/accepted-good.out")).expect("remove");
+    let written = record(&suite, &FakeReference).expect("the outputs are written");
+    assert_eq!(written, vec!["accepted-good", "accepted-later", "accepted-wrong-output"]);
+    let read = |row: &str| std::fs::read_to_string(suite.join(format!("accepted/{row}.out"))).expect("an output");
+    assert_eq!(read("accepted-good"), "3\n");
+    assert_eq!(read("accepted-wrong-output"), "4\n");
+    std::fs::write(suite.join("accepted/accepted-good.ts"), "// milestone: M0\n// throws\n").expect("write");
+    assert!(record(&suite, &FakeReference).unwrap_err().contains("accepted-good"));
+    let _ = std::fs::remove_dir_all(&suite);
+}
+
 #[test]
 fn options_are_read_from_the_command_line() {
     let args = |list: &[&str]| list.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
     assert_eq!(options(&args(&[])), Ok(Options::default()));
     assert_eq!(
         options(&args(&["--release", "--row", "accepted-good", "--code", "strict::eval"])),
-        Ok(Options { release: true, row: Some("accepted-good".to_owned()), code: Some("strict::eval".to_owned()) })
+        Ok(Options {
+            release: true,
+            row: Some("accepted-good".to_owned()),
+            code: Some("strict::eval".to_owned()),
+            record: false
+        })
     );
+    assert_eq!(options(&args(&["--record"])), Ok(Options { record: true, ..Options::default() }));
     assert!(options(&args(&["--row"])).is_err());
     assert!(options(&args(&["--fast"])).is_err());
 }
