@@ -86,8 +86,6 @@ const GNUTLS_SEC_PARAM_LEGACY: gnutls_sec_param_t = 30;
 const GNUTLS_SEC_PARAM_MEDIUM: gnutls_sec_param_t = 35;
 const GNUTLS_SEC_PARAM_HIGH: gnutls_sec_param_t = 40;
 const GNUTLS_SEC_PARAM_ULTRA: gnutls_sec_param_t = 45;
-#[cfg(feature = "gnutls_legacy")]
-const GNUTLS_PK_DH: c_int = 3;
 
 /// `gnutls_alloc_function`
 #[allow(non_camel_case_types)]
@@ -121,10 +119,6 @@ unsafe extern "C" {
     fn gnutls_strerror(error: c_int) -> *const c_char;
     fn gnutls_dh_params_init(dh_params: *mut gnutls_dh_params_t) -> c_int;
     fn gnutls_dh_params_deinit(dh_params: gnutls_dh_params_t);
-    #[cfg(feature = "gnutls_legacy")]
-    fn gnutls_sec_param_to_pk_bits(algo: c_int, param: gnutls_sec_param_t) -> c_uint;
-    #[cfg(feature = "gnutls_legacy")]
-    fn gnutls_dh_params_generate2(params: gnutls_dh_params_t, bits: c_uint) -> c_int;
     fn gnutls_dh_params_import_pkcs3(
         params: gnutls_dh_params_t,
         pkcs3_params: *const GnutlsDatumT,
@@ -164,8 +158,7 @@ unsafe extern "C" {
         type_: c_int,
         password: *const c_char,
     ) -> c_int;
-    #[cfg(not(feature = "gnutls_legacy"))]
-    fn gnutls_certificate_set_known_dh_params(
+       fn gnutls_certificate_set_known_dh_params(
         res: gnutls_certificate_credentials_t,
         sec_param: gnutls_sec_param_t,
     ) -> c_int;
@@ -912,8 +905,7 @@ fn get_gtls_string<F: FnMut(*mut c_char, *mut usize) -> c_int>(mut func: F) -> (
 /// just the security level, which GnuTLS turns into well-known parameters.
 pub struct DhParamsImpl {
     _params: gnutls_dh_params_t,
-    #[cfg(not(feature = "gnutls_legacy"))]
-    _sec_param: Option<gnutls_sec_param_t>,
+       _sec_param: Option<gnutls_sec_param_t>,
 }
 
 impl DhParamsImpl {
@@ -937,8 +929,7 @@ impl DhParamsImpl {
         gnutlsobj();
         DhParamsImpl {
             _params: p,
-            #[cfg(not(feature = "gnutls_legacy"))]
-            _sec_param: None,
+                       _sec_param: None,
         }
     }
 
@@ -949,22 +940,11 @@ impl DhParamsImpl {
     /// A [`TlsError`] when GnuTLS fails to allocate or generate them.
     pub fn from_level(lvl: DhLevel) -> Result<Self, ExceptionPtr> {
         gnutlsobj();
-        #[cfg(not(feature = "gnutls_legacy"))]
-        {
+               {
             Ok(DhParamsImpl {
                 _params: std::ptr::null_mut(),
                 _sec_param: Some(Self::to_gnutls_level(lvl)),
             })
-        }
-        #[cfg(feature = "gnutls_legacy")]
-        {
-            // SAFETY: plain calls on a fresh parameter set.
-            let bits =
-                unsafe { gnutls_sec_param_to_pk_bits(GNUTLS_PK_DH, Self::to_gnutls_level(lvl)) };
-            let ptr = Self::new_dh_params()?;
-            let p = Self::from_ptr(ptr);
-            gtls_chk(unsafe { gnutls_dh_params_generate2(p._params, bits) })?;
-            Ok(p)
         }
     }
 
@@ -999,8 +979,7 @@ impl DhParamsImpl {
         self._params
     }
 
-    #[cfg(not(feature = "gnutls_legacy"))]
-    fn sec_param(&self) -> Option<gnutls_sec_param_t> {
+       fn sec_param(&self) -> Option<gnutls_sec_param_t> {
         self._sec_param
     }
 }
@@ -1301,8 +1280,7 @@ impl CertificateCredentialsImpl {
     }
     fn dh_params(&mut self, dh: &DhParams) -> Result<(), ExceptionPtr> {
         let g = self.g_mut()?;
-        #[cfg(not(feature = "gnutls_legacy"))]
-        {
+               {
             if let Some(sec_param) = dh._impl.sec_param() {
                 // SAFETY: the credentials are valid.
                 unsafe { gnutls_certificate_set_known_dh_params(g._creds, sec_param) };
@@ -1628,12 +1606,7 @@ impl CertificateCredentials {
 impl ServerCredentials {
     /// Server credentials; with GnuTLS >= 3.6 no DH parameters are needed.
     pub fn new() -> Result<Self, ExceptionPtr> {
-        #[cfg(feature = "gnutls_legacy")]
-        {
-            Self::with_dh_params(&DhParams::new(DhLevel::LEGACY)?)
-        }
-        #[cfg(not(feature = "gnutls_legacy"))]
-        {
+               {
             Ok(Self::from_base(CertificateCredentials::new()))
         }
     }
@@ -1956,12 +1929,7 @@ impl CredentialsBuilder {
             _ => None,
         });
         let Some(level) = level else {
-            #[cfg(feature = "gnutls_legacy")]
-            {
-                return Err(ExceptionPtr::from(InvalidArgument("No DH level set".to_string())));
-            }
-            #[cfg(not(feature = "gnutls_legacy"))]
-            {
+                       {
                 let creds = make_shared(ServerCredentials::new()?);
                 // SAFETY: the shared object is on this shard and the call below is the only access
                 // to it while it runs (none of these calls re-enters the object).

@@ -134,14 +134,7 @@ pub const HUGE_PAGE_SIZE: usize = 1 << 21; // 2M
 /// The size of a transparent huge page on this architecture.
 #[cfg(any(target_arch = "powerpc", target_arch = "powerpc64"))]
 pub const HUGE_PAGE_SIZE: usize = 1 << 24; // 16M
-#[cfg(not(any(
-    target_arch = "x86_64",
-    target_arch = "x86",
-    target_arch = "s390x",
-    target_arch = "aarch64",
-    target_arch = "powerpc",
-    target_arch = "powerpc64"
-)))]
+#[cfg(not(any(target_arch = "x86_64", target_arch = "x86", target_arch = "s390x", target_arch = "aarch64", target_arch = "powerpc", target_arch = "powerpc64")))]
 compile_error!("Huge page size is not defined for this architecture");
 
 /// Memory layout types used by the SMP start-up code.

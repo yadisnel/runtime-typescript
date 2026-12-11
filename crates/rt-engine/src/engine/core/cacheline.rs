@@ -19,13 +19,7 @@ pub const CACHE_LINE_SIZE: usize = 128;
 /// upper bound for padding.
 #[cfg(target_arch = "aarch64")]
 pub const CACHE_LINE_SIZE: usize = 128;
-#[cfg(not(any(
-    target_arch = "x86_64",
-    target_arch = "x86",
-    target_arch = "s390x",
-    target_arch = "powerpc64",
-    target_arch = "aarch64"
-)))]
+#[cfg(not(any(target_arch = "x86_64", target_arch = "x86", target_arch = "s390x", target_arch = "powerpc64", target_arch = "aarch64")))]
 compile_error!("cache_line_size not defined for this architecture");
 
 /// A value aligned (and therefore padded) to [`CACHE_LINE_SIZE`], so that it never shares a

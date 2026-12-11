@@ -2,7 +2,7 @@
 //! lengths (both ways: the client's frame and the server's echo), a close frame that ends the
 //! connection, and a pong, which the parser refuses as an unknown opcode (as the original's
 //! does), closing the connection.
-#![cfg(all(target_os = "linux", feature = "tls"))]
+#![cfg(target_os = "linux")]
 
 #[path = "common/ws_raw_client.rs"]
 mod ws_raw_client;

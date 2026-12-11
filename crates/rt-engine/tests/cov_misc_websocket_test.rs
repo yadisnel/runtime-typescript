@@ -3,7 +3,7 @@
 //! opcodes, impossible lengths), the error type and the hash helpers, and a server on a TCP
 //! port that echoes long messages, ignores pings, ends a connection on a pong or a close
 //! frame, and stops once its clients are gone.
-#![cfg(all(target_os = "linux", feature = "tls"))]
+#![cfg(target_os = "linux")]
 // This file calls unsafe engine interfaces directly; every `unsafe` block states why it is
 // sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]

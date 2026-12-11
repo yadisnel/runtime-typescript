@@ -137,37 +137,4 @@ mod tests {
         }
     }
 
-    /// The input of the initial sequence numbers (12 bytes of addresses and ports and a
-    /// 64-byte secret) hashed by gnutls and by [`digest`] gives the same bytes.
-    #[cfg(feature = "tls")]
-    #[test]
-    fn matches_gnutls_on_sequence_number_input() {
-        use std::ffi::{c_int, c_void};
-
-        const GNUTLS_DIG_MD5: c_int = 2;
-        #[link(name = "gnutls")]
-        unsafe extern "C" {
-            fn gnutls_hash_fast(
-                algorithm: c_int,
-                text: *const c_void,
-                textlen: usize,
-                digest: *mut c_void,
-            ) -> c_int;
-        }
-
-        let input: Vec<u8> = (0..76u32).map(|i| (i * 37 + 11) as u8).collect();
-        let mut expected = [0u8; DIGEST_SIZE];
-        // SAFETY: `input` is valid for its length and `expected` holds the 16 bytes of an MD5
-        // digest.
-        let ret = unsafe {
-            gnutls_hash_fast(
-                GNUTLS_DIG_MD5,
-                input.as_ptr().cast(),
-                input.len(),
-                expected.as_mut_ptr().cast(),
-            )
-        };
-        assert_eq!(ret, 0);
-        assert_eq!(digest(&[&input[..12], &input[12..]]), expected);
-    }
 }

@@ -7838,15 +7838,6 @@ impl Smp {
 
     /// Joins the reactor threads: called on shard 0 once every event loop has ended.
     pub fn join_all(&self) {
-        #[cfg(feature = "dpdk")]
-        if self._using_dpdk.get() {
-            unsafe extern "C" {
-                fn rte_eal_mp_wait_lcore();
-            }
-            // SAFETY: DPDK's EAL is initialised when `_using_dpdk` is set.
-            unsafe { rte_eal_mp_wait_lcore() };
-            return;
-        }
         // SAFETY: only shard 0 uses `_threads` at this point (the other threads have left
         // their event loop and do not touch it).
         let threads = unsafe { &mut *self._threads.get() };
@@ -8724,13 +8715,6 @@ impl Smp {
         install_oneshot_signal_handler(SIGSEGV, sigsegv_action)?;
         install_oneshot_signal_handler(SIGABRT, sigabrt_action)?;
 
-        #[cfg(feature = "dpdk")]
-        let native_stack = reactor_opts
-            .network_stack
-            .get_selected_candidate_opts_as::<crate::engine::net::native_stack::NativeStackOptions>(
-        );
-        #[cfg(feature = "dpdk")]
-        self._using_dpdk.set(native_stack.is_some_and(|n| n.dpdk_pmd.as_bool()));
 
         let mut thread_affinity = *smp_opts.thread_affinity.get_value();
         if reactor_opts.overprovisioned.as_bool() && smp_opts.thread_affinity.defaulted() {
@@ -8795,34 +8779,6 @@ impl Smp {
             rc.total_memory = Some(crate::engine::util::conversions::parse_memory_size(
                 smp_opts.memory.get_value(),
             )?);
-            #[cfg(feature = "dpdk")]
-            if smp_opts.hugepages.as_bool()
-                && reactor_opts.network_stack.get_selected_candidate_name() == "native"
-                && self._using_dpdk.get()
-            {
-                let dpdk_memory = crate::engine::core::dpdk_rte::eal::mem_size(count);
-
-                if dpdk_memory >= rc.total_memory.unwrap_or(0) {
-                    engine_logger().error(
-                        crate::engine::util::log::FormatInfo::new(
-                            "Can't run with the given amount of memory: {}. Consider giving more.",
-                        ),
-                        format_args!(
-                            "Can't run with the given amount of memory: {}. Consider giving more.",
-                            smp_opts.memory.get_value()
-                        ),
-                    );
-                    std::process::exit(1);
-                }
-
-                //
-                // Subtract the memory we are about to give to DPDK from the total
-                // amount of memory we are allowed to use.
-                //
-                if let Some(t) = rc.total_memory.as_mut() {
-                    *t -= dpdk_memory;
-                }
-            }
         }
         if smp_opts.reserve_memory.as_bool() {
             rc.reserve_memory = Some(crate::engine::util::conversions::parse_memory_size(
@@ -8867,10 +8823,6 @@ impl Smp {
         }
         rc.num_io_groups = disk_config.num_io_groups();
 
-        #[cfg(feature = "hwloc")]
-        if *smp_opts.allow_cpus_in_remote_numa_nodes.get_value() {
-            rc.assign_orphan_cpus = true;
-        }
 
         let mut resources = resource::allocate(&mut rc)?;
         crate::engine::util::log::Logger::set_shard_field_width(
@@ -8987,19 +8939,6 @@ impl Smp {
         #[cfg(not(engine_heapprof))]
         let heapprof_sampling_rate: usize = 0;
 
-        #[cfg(feature = "dpdk")]
-        if self._using_dpdk.get() {
-            let mut cpus = crate::engine::core::dpdk_rte::eal::Cpuset::default();
-            for a in &allocations {
-                cpus.set(a.cpu_id as usize, true);
-            }
-            crate::engine::core::dpdk_rte::eal::init(
-                cpus,
-                &reactor_opts._argv0,
-                hugepages_path.clone(),
-                native_stack.is_some_and(|n| n.dpdk_pmd.as_bool()),
-            )?;
-        }
 
         // Better to put it into the smp class, but at smp construction time
         // correct smp::count is not known.
@@ -9250,15 +9189,6 @@ impl Smp {
         reactors[0] = engine();
         alloc_io_queues(0)?;
 
-        #[cfg(feature = "dpdk")]
-        if self._using_dpdk.get() {
-            // SAFETY: the EAL was initialized above; the reactor threads do not use
-            // `_thread_loops`, which nothing changes until `cleanup()`, after every reactor
-            // thread has been joined.
-            unsafe {
-                crate::engine::core::dpdk_rte::launch_thread_loops(&mut *self._thread_loops.get())
-            };
-        }
 
         reactors_registered.wait();
         // The queue matrix: count rows of count queues, each row allocated with the alignment of

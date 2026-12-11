@@ -3,7 +3,7 @@
 //! `connection::read_http_upgrade_request`): a request the HTTP parser rejects, one without
 //! the `Upgrade: websocket` header, and one asking for a subprotocol no handler serves. Each
 //! connection is closed without a `101` answer, and the server keeps serving others.
-#![cfg(all(target_os = "linux", feature = "tls"))]
+#![cfg(target_os = "linux")]
 
 use std::io::{Read, Write};
 use std::net::TcpStream;

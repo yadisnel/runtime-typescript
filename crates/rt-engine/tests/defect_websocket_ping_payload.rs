@@ -6,7 +6,7 @@
 //! (websocket/parser.cc, `websocket_parser::operator()`) behaves the same: its echo demo
 //! answers both messages with 13 bytes. A frame now starts with no payload, so every message
 //! after a ping is echoed whole.
-#![cfg(all(target_os = "linux", feature = "tls"))]
+#![cfg(target_os = "linux")]
 
 #[path = "common/ws_raw_client.rs"]
 mod ws_raw_client;

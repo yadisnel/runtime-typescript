@@ -32,5 +32,4 @@ pub mod net;
 pub mod rpc;
 pub mod testing;
 pub mod util;
-#[cfg(feature = "tls")]
 pub mod websocket;

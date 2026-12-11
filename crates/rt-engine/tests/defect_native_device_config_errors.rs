@@ -33,7 +33,6 @@ engine_test_case!(test_native_device_rejects_two_interfaces, {
     })
 });
 
-#[cfg(not(feature = "dpdk"))]
 engine_test_case!(test_native_device_rejects_the_new_format_without_dpdk, {
     thread_async(|| -> Result<(), ExceptionPtr> {
         let m = message(create_with_config("{eth0: {pci-address: 0000:06:00.0, dhcp: true}}"));
