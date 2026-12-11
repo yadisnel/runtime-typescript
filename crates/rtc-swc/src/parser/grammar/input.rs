@@ -203,12 +203,15 @@ impl<I: Tokens> Buffer<I> {
         exp_end
     }
 
+    /// The cooked value of the current template token. It stays with the token: after an error the parser may read the
+    /// same template again (`!` and a line break before `` `\u` ``), where SWC took the value on the first read and
+    /// reached `unreachable!` on the second.
     pub fn expect_template_token_value(&mut self) -> LexResult<Wtf8Atom> {
-        let Some(crate::parser::lexer::TokenValue::Template(cooked)) = self.iter.take_token_value()
+        let Some(crate::parser::lexer::TokenValue::Template(cooked)) = self.iter.get_token_value()
         else {
             unreachable!()
         };
-        cooked
+        cooked.clone()
     }
 
     pub fn expect_error_token_value(&mut self) -> Error {
