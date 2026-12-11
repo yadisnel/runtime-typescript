@@ -184,7 +184,9 @@ Acceptance scenarios:
 - **FR-019**: The runtime exports for compiled code `need_preempt()`, which reads the per-core preemption flag the
   reactor sets when the task quota (default 500 µs) expires, so compiled loops yield at their back-edges (010).
 - **FR-020**: The runtime exposes per-core hooks `on_core_start`, `on_core_stop`, `on_task_end` and `on_idle`, which the
-  collector (011) and the request arenas use; `on_idle` runs when the reactor has no ready task before it polls.
+  collector (011) and the request arenas use; `on_task_end` runs when a top-level task started with `spawn` ends, also
+  when it is dropped unfinished; `on_idle` runs when the reactor has no ready task before it polls, and again instead of
+  sleeping while a hook reports more idle work.
 - **FR-021**: The runtime starts with io_uring when `io_uring_setup` succeeds and the kernel is 5.15 or later, and
   falls back to epoll otherwise, logging the backend and the reason once (D-004); `RT_REACTOR=epoll|io_uring|linux-aio`
   forces one.

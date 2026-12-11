@@ -249,7 +249,17 @@ Registers a hook run on each core after `main` returns.
 pub fn on_task_end(hook: fn());
 ```
 
-Registers a hook run after each top-level task finishes (arena release, 011).
+Registers a hook run on the task's core after each task started with `spawn` ends, by returning or by being dropped
+unfinished (arena release, 011).
+
+### `spawn`
+
+```rust
+pub fn spawn(task: impl Future<Output = ()> + 'static);
+```
+
+Starts `task` as a top-level task of the current core without waiting for it; the `on_task_end` hooks run when it ends.
+Called outside a core thread, it panics.
 
 ### `on_idle`
 
@@ -257,7 +267,9 @@ Registers a hook run after each top-level task finishes (arena release, 011).
 pub fn on_idle(hook: fn() -> bool);
 ```
 
-Registers a hook run when the core is idle; returning true means more idle work remains (incremental collection).
+Registers a hook run when the core is idle; returning true means more idle work remains (incremental collection), and
+the core calls the idle hooks again instead of sleeping. The cores read the hooks when they start: every hook is
+registered before `Runtime::run`, and registering one while the runtime runs panics.
 
 ### `signals::on_shutdown`
 

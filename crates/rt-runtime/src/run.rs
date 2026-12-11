@@ -199,6 +199,7 @@ impl Runtime {
             return Err(NO_ENGINE_ALLOCATOR_EXIT_CODE);
         }
         install_panic_hook();
+        crate::hooks::freeze();
         // Started from the calling thread before the engine pins it, so the pool threads keep the process's CPUs.
         if let Err(e) = crate::blocking::start(self.blocking_threads, self.blocking_queue) {
             eprintln!("rt: the blocking pool could not start: {e}");
@@ -241,6 +242,7 @@ impl Runtime {
             Smp::invoke_on_all(move || {
                 let core = CoreId(this_shard_id());
                 name_core_thread(core);
+                crate::hooks::core_started(core);
                 let is_pinned = pinned.get(core.0 as usize).copied().unwrap_or(false);
                 let (metrics, registered) = register_pinned_metric(is_pinned);
                 let running = main(core);
@@ -250,6 +252,7 @@ impl Runtime {
                     // inside the start of the engine, a long first step would go unreported (FR-023).
                     later().await?;
                     let result = running.await;
+                    crate::hooks::core_stopped(core);
                     if result != 0 {
                         let _ = exit_code.compare_exchange(0, result, Ordering::SeqCst, Ordering::SeqCst);
                     }
