@@ -63,3 +63,8 @@ harness = false
 name = "blocking"
 path = "tests/entry/blocking.rs"
 harness = false
+
+[[test]]
+name = "hooks"
+path = "tests/entry/hooks.rs"
+harness = false
