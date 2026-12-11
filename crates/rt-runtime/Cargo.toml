@@ -1,0 +1,15 @@
+[package]
+name = "rt-runtime"
+description = "The runtime of rt programs on the engine: cores, listeners, handover, signals, the blocking pool and hooks (002)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+[lints]
+workspace = true
