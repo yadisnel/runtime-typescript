@@ -142,10 +142,6 @@ impl From<TcpState> for TcpStateSet {
 #[macro_export]
 macro_rules! tcp_debug {
     ($($arg:tt)*) => {
-        #[cfg(feature = "tcp_debug")]
-        {
-            print!($($arg)*);
-        }
     };
 }
 
@@ -2591,11 +2587,6 @@ impl<T: TcpInetTraits> Tcb<T> {
 }
 
 // gnutls_hash_* are declared, with `#[link(name = "gnutls")]`, in `net/tls.rs`.
-#[cfg(feature = "tls")]
-use crate::engine::net::tls::{
-    GNUTLS_DIG_MD5, GnutlsHashHdT, gnutls_hash, gnutls_hash_deinit, gnutls_hash_get_len,
-    gnutls_hash_init,
-};
 
 impl<T: TcpInetTraits> Tcb<T> {
     /// Builds and queues one segment: new data, or with `data_retransmit` the oldest
@@ -3114,24 +3105,9 @@ impl<T: TcpInetTraits> Tcb<T> {
         hash[1] = self._foreign_ip.ip;
         hash[2] = ((self._local_port as u32) << 16) + self._foreign_port as u32;
         let key = &isn_secret().key;
-        #[cfg(feature = "tls")]
-        let mut md5_hash_handle: GnutlsHashHdT = std::ptr::null_mut();
-        #[cfg(feature = "tls")]
-        // SAFETY: the buffers passed are valid for the lengths given; the digest of MD5 is
-        // 16 bytes, the size of `hash` (asserted below).
-        unsafe {
-            // GnuTLS digests do not init at all, so this should never fail.
-            gnutls_hash_init(&mut md5_hash_handle, GNUTLS_DIG_MD5);
-            gnutls_hash(md5_hash_handle, hash.as_ptr() as *const _, 3 * std::mem::size_of::<u32>());
-            gnutls_hash(md5_hash_handle, key.as_ptr() as *const _, std::mem::size_of_val(key));
-            // reuse "hash" for the output of digest
-            assert!(std::mem::size_of_val(&hash) == gnutls_hash_get_len(GNUTLS_DIG_MD5) as usize);
-            gnutls_hash_deinit(md5_hash_handle, hash.as_mut_ptr() as *mut _);
-        }
         // The same digest without gnutls: the bytes of the first three words as they lie in
         // memory, then those of the key, and the 16 bytes of output read back as `hash`.
-        #[cfg(not(feature = "tls"))]
-        {
+               {
             let mut input = [0u8; 3 * std::mem::size_of::<u32>()];
             for (chunk, word) in input.as_chunks_mut::<4>().0.iter_mut().zip(&hash[..3]) {
                 *chunk = word.to_ne_bytes();

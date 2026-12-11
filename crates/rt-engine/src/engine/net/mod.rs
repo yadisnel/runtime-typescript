@@ -20,11 +20,7 @@ pub mod byteorder;
 pub mod config;
 pub mod const_;
 pub mod dhcp;
-#[cfg(feature = "dns")]
-pub mod dns;
 pub mod dpdk;
-#[cfg(feature = "dpdk")]
-pub mod dpdk_rte;
 pub mod ethernet;
 pub mod hash;
 pub mod inet_address;
@@ -32,7 +28,6 @@ pub mod ip;
 pub mod ip_checksum;
 pub mod ipv4_address;
 pub mod ipv6_address;
-#[cfg(any(test, not(feature = "tls")))]
 mod md5;
 pub mod native_stack;
 pub mod native_stack_impl;
@@ -50,8 +45,6 @@ pub mod socket_defs;
 pub mod stack;
 pub mod tcp;
 pub mod tcp_stack;
-#[cfg(feature = "tls")]
-pub mod tls;
 pub mod toeplitz;
 pub mod udp;
 pub mod unix_address;

@@ -32,11 +32,7 @@ use rt_engine::engine::core::iostream::{
     DataSink, DataSinkImpl, InputStream, OutputStream, OutputStreamOptions, OutputStreamState,
 };
 use rt_engine::engine::core::loop_::{StopIteration, do_for_each, do_until, repeat};
-#[cfg(feature = "tls")]
-use rt_engine::engine::core::reactor::listen_with;
 use rt_engine::engine::core::reactor::yield_;
-#[cfg(feature = "tls")]
-use rt_engine::engine::core::shard_id::this_shard_id;
 use rt_engine::engine::core::shared_future::SharedPromise;
 use rt_engine::engine::core::smp::Smp;
 use rt_engine::engine::core::sstring::{Sstring, to_sstring, to_sstring_buffer};
@@ -69,13 +65,9 @@ use rt_engine::engine::json::json_elements::{
     JsonBase, JsonBaseElement, JsonElement, JsonReturnType, JsonVoid, Jsonable, stream_object,
 };
 use rt_engine::engine::net::api::{AcceptResult, ConnectedSocket, make_ipv4_address};
-#[cfg(feature = "tls")]
-use rt_engine::engine::net::api::{ListenOptions, make_ipv4_address_ip_port};
 use rt_engine::engine::net::packet::Packet;
 use rt_engine::engine::net::socket_defs::{Ipv4Addr, SocketAddress, Transport};
 use rt_engine::engine::net::stack::SocketImpl;
-#[cfg(feature = "tls")]
-use rt_engine::engine::net::tls;
 use rt_engine::engine::util::closeable::{Closeable, DeferredClose};
 use rt_engine::engine::util::short_streams::util;
 use rt_engine::engine::util::string_utils::internal::CaseInsensitiveKey;
@@ -124,14 +116,8 @@ fn is_system_error(e: &ExceptionPtr) -> bool {
     system_error_code(e).is_some() || is_tls_error(e)
 }
 
-/// Whether `e` is a gnutls error.
-#[cfg(feature = "tls")]
-fn is_tls_error(e: &ExceptionPtr) -> bool {
-    e.is::<tls::TlsError>()
-}
 
 /// Without the feature `tls` there are no gnutls errors.
-#[cfg(not(feature = "tls"))]
 fn is_tls_error(_e: &ExceptionPtr) -> bool {
     false
 }
@@ -3164,46 +3150,6 @@ fn test_http_status_classification() {
 
 // Check that trying a http connection with a wire error
 // can be handled.
-#[cfg(feature = "tls")]
-rt_engine::engine_test_case!(test_http_with_broken_wire, {
-    rt_engine::engine::core::thread::async_(|| {
-        let b = tls::CredentialsBuilder::default();
-        let creds = b.build_certificate_credentials()?;
-
-        let mut opts = ListenOptions { reuse_address: true, ..ListenOptions::default() };
-        opts.set_fixed_cpu(this_shard_id());
-
-        let mut server = listen_with(make_ipv4_address_ip_port(0x7f000001, 0), opts)?;
-        let addr = server.local_address()?;
-
-        let mut c = Box::pin(Client::with_tls(addr, creds, Sstring::new()));
-        let mut req = Request::default();
-
-        req.write_body("html", Sstring::filled(5134, b'a'));
-
-        let sa = server.accept();
-        let f = c.as_mut().make_request(
-            req,
-            reply_handler(|_rep: &Reply, _body: InputStream<u8>| -> Future<()> {
-                make_coroutine(async move {
-                    // don't care
-                    Ok(())
-                })
-            }),
-            None,
-        );
-
-        let mut s = sa.get()?;
-
-        s.connection.input(Default::default()).close().get()?;
-        s.connection.output(8192).close().get()?;
-
-        assert!(f.get().is_err_and(|e| is_system_error(&e)));
-
-        c.as_mut().close().get()?;
-        Ok(())
-    })
-});
 
 rt_engine::engine_test_case!(test_client_close_connection, {
     async_(|| -> Result<(), ExceptionPtr> {

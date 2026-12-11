@@ -213,10 +213,6 @@ fn register_engine_loggers() {
     LazyLock::force(&crate::engine::http::httpd::HLOGGER);
     LazyLock::force(&crate::engine::http::client::HTTP_LOG);
     // The WebSocket server exists only with TLS (its handshake key needs gnutls).
-    #[cfg(feature = "tls")]
-    LazyLock::force(&crate::engine::websocket::common::websocket::WEBSOCKET_LOGGER);
-    #[cfg(feature = "dns")]
-    let _ = crate::engine::net::dns::dns_log();
 }
 
 /// Runs an engine application: parses the command line and the configuration files, starts the

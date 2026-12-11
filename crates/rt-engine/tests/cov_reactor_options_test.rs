@@ -147,8 +147,7 @@ fn cases(dir: &Path) -> Vec<Case> {
         // With hwloc the disk's queue is built and the workload's one-block write waits for
         // tokens the 1 B/s rate takes days to give, as the reference does: the case is left
         // out there.
-        #[cfg(not(feature = "hwloc"))]
-        Case {
+               Case {
             name: "disk_too_slow_for_any_request",
             args: vec![format!(
                 "--io-properties={{disks: [{{mountpoint: {}, read_iops: 1, read_bandwidth: 1, \

@@ -34,8 +34,6 @@ use crate::engine::net::byteorder::ntohs;
 use crate::engine::net::config::parse_config;
 use crate::engine::net::dhcp::{Dhcp, Lease};
 use crate::engine::net::dpdk::DpdkOptions;
-#[cfg(feature = "dpdk")]
-use crate::engine::net::dpdk::{create_dpdk_net_device, create_dpdk_net_device_from_config};
 use crate::engine::net::ethernet::EthernetAddress;
 use crate::engine::net::inet_address::{InetAddress, RuntimeError};
 use crate::engine::net::ip::{IpPacketFilter, Ipv4, Ipv4Udp};
@@ -134,21 +132,7 @@ pub fn create_native_net_device(opts: &'static NativeStackOptions) -> Result<(),
     let mut dev: Option<Box<dyn Device>> = None;
 
     if deprecated_config_used {
-        #[cfg(feature = "dpdk")]
-        {
-            if opts.dpdk_pmd.as_bool() {
-                dev = Some(create_dpdk_net_device(
-                    *opts.dpdk_opts.dpdk_port_index.get_value() as u16,
-                    Smp::count() as u16,
-                    !(opts.lro.as_bool() && opts.lro.get_value() == "off"),
-                    !(opts.dpdk_opts.hw_fc.as_bool() && opts.dpdk_opts.hw_fc.get_value() == "off"),
-                )?);
-            } else {
-                dev = Some(create_virtio_net_device(&opts.virtio_opts, &opts.lro)?);
-            }
-        }
-        #[cfg(not(feature = "dpdk"))]
-        {
+               {
             dev = Some(create_virtio_net_device(&opts.virtio_opts, &opts.lro)?);
         }
     } else {
@@ -160,19 +144,7 @@ pub fn create_native_net_device(opts: &'static NativeStackOptions) -> Result<(),
             )));
         }
 
-        #[cfg(feature = "dpdk")]
-        for device_config in device_configs.values() {
-            let hw_config = &device_config.hw_cfg;
-            if hw_config.port_index.is_some() || !hw_config.pci_address.is_empty() {
-                dev = Some(create_dpdk_net_device_from_config(hw_config)?);
-            } else {
-                return Err(ExceptionPtr::from(RuntimeError(
-                    "only DPDK supports new configuration format".to_string(),
-                )));
-            }
-        }
-        #[cfg(not(feature = "dpdk"))]
-        if !device_configs.is_empty() {
+               if !device_configs.is_empty() {
             return Err(ExceptionPtr::from(RuntimeError(
                 "only DPDK supports new configuration format".to_string(),
             )));
@@ -659,10 +631,7 @@ impl NativeStackOptions {
                 Some(1.0f32),
                 "Weighing of a hardware network queue relative to a software queue (0=no work, 1=equal share)",
             ),
-            #[cfg(feature = "dpdk")]
-            dpdk_pmd: Switch::new("dpdk-pmd", "Use DPDK PMD drivers"),
-            #[cfg(not(feature = "dpdk"))]
-            dpdk_pmd: Switch::new_unused("dpdk-pmd", Unused),
+                       dpdk_pmd: Switch::new_unused("dpdk-pmd", Unused),
             lro: Value::new("lro", Some("on".to_string()), "Enable LRO"),
             virtio_opts: VirtioOptions::new(),
             dpdk_opts: DpdkOptions::new(),

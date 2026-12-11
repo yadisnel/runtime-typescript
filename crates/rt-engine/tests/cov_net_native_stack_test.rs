@@ -283,7 +283,6 @@ engine_thread_test_case!(native_stack_options_and_registration, {
     std::mem::forget(dhcp);
 });
 
-#[cfg(not(feature = "dpdk"))]
 engine_thread_test_case!(device_creation_needs_a_supported_driver, {
     // The configuration format names devices only DPDK can drive: without DPDK the creation
     // fails with that reason.

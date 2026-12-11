@@ -4,7 +4,7 @@
 //! server stops.
 #![allow(unsafe_code)]
 // The WebSocket server exists only with the tls feature (its handshake key uses gnutls).
-#![cfg(all(target_os = "linux", feature = "tls"))]
+#![cfg(target_os = "linux")]
 
 use std::io::{Read, Write};
 use std::net::TcpStream;

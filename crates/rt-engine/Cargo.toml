@@ -30,27 +30,6 @@ unimplemented = "deny"
 [dependencies]
 
 [features]
-default = ["tls", "dns"]
-# TLS over gnutls: net/tls.rs, the TLS listeners, connections and credentials of the HTTP
-# server and client, and the WebSocket server (its handshake key is a gnutls SHA-1 and
-# base64). Without it nothing links gnutls, and the native TCP stack computes the MD5 of its
-# initial sequence numbers with net/md5.rs instead of gnutls.
-tls = []
-# DNS resolution over c-ares: net/dns.rs. Without it nothing links c-ares and build.rs does
-# not look for its headers. The c-ares API used is not a feature: build.rs reads the
-# installed ares_version.h and sets `cfg(cares_dnsrec)` (c-ares >= 1.28) and
-# `cfg(cares_process_fds)` (c-ares >= 1.34).
-dns = []
-# The DPDK network driver (net/dpdk.rs, net/dpdk_rte.rs) and the DPDK EAL setup of
-# core/dpdk_rte.rs; build.rs links libdpdk through pkg-config.
-dpdk = []
-# CPU and memory topology discovery through hwloc 2.x (>= 2.1, < 3.0) in core/resource.rs,
-# core/smp_options.rs and the reactor; without it a simpler built-in topology is used.
-hwloc = []
-# Per-segment trace output of the TCP state machine (net/tcp.rs).
-tcp_debug = []
-# Support for gnutls older than 3.5.6 in net/tls.rs: generates DH parameters explicitly.
-gnutls_legacy = ["tls"]
 # Allocation failure injection (util/alloc_failure_injector.rs): allocation points can be
 # made to fail on demand, and critical allocation sections are tracked. For test builds.
 alloc_failure_injection = []
@@ -186,11 +165,6 @@ harness = false
 [[test]]
 name = "cov4_err_net_test"
 path = "tests/entry/cov4_err_net_test.rs"
-harness = false
-
-[[test]]
-name = "cov4_err_dns_test"
-path = "tests/entry/cov4_err_dns_test.rs"
 harness = false
 
 # The application template's options and failed starts, one engine per case.

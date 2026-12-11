@@ -7,11 +7,10 @@
 //! heap block of their own, apart from the rest of the connection: the loops borrow the
 //! connection while the handler uses its streams, and the two never overlap. The
 //! handshake accept key is the base64 SHA-1 of the client key and the RFC 6455 suffix,
-//! computed with gnutls.
+//! computed here in Rust.
 
 /// The WebSocket connection, its handler type and errors (interface still subject to change).
 pub mod websocket {
-    use std::ffi::{CStr, c_char, c_int, c_uint, c_void};
     use std::fmt;
     use std::rc::Rc;
     use std::sync::LazyLock;
@@ -34,7 +33,7 @@ pub mod websocket {
     use crate::engine::net::packet::Packet;
     use crate::engine::util::log::Logger;
     pub use crate::engine::websocket::parser::websocket::{Opcodes, WebsocketParser};
-    use crate::{engine_assert, log_debug};
+    use crate::log_debug;
 
     /// The suffix of the key whose sha1 the server returns in Sec-WebSocket-Accept.
     pub const MAGIC_KEY_SUFFIX: &str = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -421,76 +420,73 @@ pub mod websocket {
         }
     }
 
-    /// `GNUTLS_DIG_SHA1`
-    const GNUTLS_DIG_SHA1: c_int = 3;
-    /// `GNUTLS_E_SUCCESS`
-    const GNUTLS_E_SUCCESS: c_int = 0;
     /// The size of a sha1 digest.
     const SHA1_SIZE: usize = 20;
 
-    #[repr(C)]
-    struct GnutlsDatum {
-        data: *mut u8,
-        size: c_uint,
-    }
-
-    #[link(name = "gnutls")]
-    unsafe extern "C" {
-        fn gnutls_hash_get_len(algorithm: c_int) -> c_uint;
-        fn gnutls_hash_fast(
-            algorithm: c_int,
-            text: *const c_void,
-            textlen: usize,
-            digest: *mut c_void,
-        ) -> c_int;
-        fn gnutls_base64_encode2(data: *const GnutlsDatum, result: *mut GnutlsDatum) -> c_int;
-        fn gnutls_strerror(error: c_int) -> *const c_char;
-        static gnutls_free: unsafe extern "C" fn(ptr: *mut c_void);
-    }
-
-    fn gnutls_error(what: &str, ret: c_int) -> ExceptionPtr {
-        // SAFETY: gnutls_strerror returns a static nul-terminated string.
-        let msg = unsafe { CStr::from_ptr(gnutls_strerror(ret)) }.to_string_lossy();
-        ExceptionPtr::new(Exception::new(&format!("{}: {}", what, msg)))
+    /// SHA-1 (RFC 3174) of `data`. The handshake of RFC 6455 needs it and nothing else does, so
+    /// it lives here instead of in a cryptography library.
+    pub fn sha1(data: &[u8]) -> [u8; SHA1_SIZE] {
+        let mut h: [u32; 5] = [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476, 0xC3D2_E1F0];
+        let mut message = data.to_vec();
+        let bits = (data.len() as u64).wrapping_mul(8);
+        message.push(0x80);
+        while message.len() % 64 != 56 {
+            message.push(0);
+        }
+        message.extend_from_slice(&bits.to_be_bytes());
+        for block in message.as_chunks::<64>().0 {
+            let mut w = [0u32; 80];
+            for (i, word) in block.as_chunks::<4>().0.iter().enumerate() {
+                w[i] = u32::from_be_bytes(*word);
+            }
+            for i in 16..80 {
+                w[i] = (w[i - 3] ^ w[i - 8] ^ w[i - 14] ^ w[i - 16]).rotate_left(1);
+            }
+            let [mut a, mut b, mut c, mut d, mut e] = h;
+            for (i, wi) in w.iter().enumerate() {
+                let (f, k) = match i {
+                    0..=19 => ((b & c) | (!b & d), 0x5A82_7999),
+                    20..=39 => (b ^ c ^ d, 0x6ED9_EBA1),
+                    40..=59 => ((b & c) | (b & d) | (c & d), 0x8F1B_BCDC),
+                    _ => (b ^ c ^ d, 0xCA62_C1D6),
+                };
+                let temp =
+                    a.rotate_left(5).wrapping_add(f).wrapping_add(e).wrapping_add(k).wrapping_add(*wi);
+                e = d;
+                d = c;
+                c = b.rotate_left(30);
+                b = a;
+                a = temp;
+            }
+            for (state, value) in h.iter_mut().zip([a, b, c, d, e]) {
+                *state = state.wrapping_add(value);
+            }
+        }
+        let mut out = [0u8; SHA1_SIZE];
+        for (chunk, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(h) {
+            *chunk = word.to_be_bytes();
+        }
+        out
     }
 
     /// The base64 of the sha1 of `source`.
     pub fn sha1_base64(source: &[u8]) -> Result<Vec<u8>, ExceptionPtr> {
-        let mut hash = [0u8; SHA1_SIZE];
-        // SAFETY: a pure query of the digest size.
-        engine_assert!(SHA1_SIZE == unsafe { gnutls_hash_get_len(GNUTLS_DIG_SHA1) } as usize);
-        // SAFETY: `source` and `hash` are valid for their lengths.
-        let ret = unsafe {
-            gnutls_hash_fast(
-                GNUTLS_DIG_SHA1,
-                source.as_ptr().cast(),
-                source.len(),
-                hash.as_mut_ptr().cast(),
-            )
-        };
-        if ret != GNUTLS_E_SUCCESS {
-            return Err(gnutls_error("gnutls_hash_fast", ret));
-        }
-        encode_base64(&hash)
+        encode_base64(&sha1(source))
     }
 
-    /// The base64 of `source`.
+    /// The base64 (RFC 4648, with padding) of `source`.
     pub fn encode_base64(source: &[u8]) -> Result<Vec<u8>, ExceptionPtr> {
-        let src_data =
-            GnutlsDatum { data: source.as_ptr() as *mut u8, size: source.len() as c_uint };
-        let mut encoded_data = GnutlsDatum { data: std::ptr::null_mut(), size: 0 };
-        // SAFETY: gnutls only reads the source and allocates the result.
-        let ret = unsafe { gnutls_base64_encode2(&src_data, &mut encoded_data) };
-        if ret != GNUTLS_E_SUCCESS {
-            return Err(gnutls_error("gnutls_base64_encode2", ret));
+        const ALPHABET: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mut out = Vec::with_capacity(source.len().div_ceil(3) * 4);
+        for chunk in source.chunks(3) {
+            let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
+            let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+            out.push(ALPHABET[(n >> 18) as usize & 63]);
+            out.push(ALPHABET[(n >> 12) as usize & 63]);
+            out.push(if chunk.len() > 1 { ALPHABET[(n >> 6) as usize & 63] } else { b'=' });
+            out.push(if chunk.len() > 2 { ALPHABET[n as usize & 63] } else { b'=' });
         }
-        // base64_encoded.data is "unsigned char *"
-        // SAFETY: gnutls returned `size` bytes at `data`, which we free once copied.
-        let out =
-            unsafe { std::slice::from_raw_parts(encoded_data.data, encoded_data.size as usize) }
-                .to_vec();
-        // SAFETY: the buffer was allocated by gnutls and is freed once.
-        unsafe { gnutls_free(encoded_data.data.cast()) };
         Ok(out)
     }
 

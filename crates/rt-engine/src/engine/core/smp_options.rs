@@ -8,7 +8,6 @@
 use std::pin::Pin;
 
 use crate::engine::core::resource::Cpuset;
-#[cfg(not(feature = "hwloc"))]
 use crate::engine::util::program_options::Unused;
 use crate::engine::util::program_options::{OptionGroup, Value};
 
@@ -109,14 +108,7 @@ impl SmpOptions {
                 Some(true),
                 "pin threads to their cpus (disable for overprovisioning)",
             ),
-            #[cfg(feature = "hwloc")]
-            num_io_groups: Value::new(
-                "num-io-groups",
-                None,
-                "Number of IO groups. Each IO group will be responsible for a fraction of the IO requests. Defaults to the number of NUMA nodes",
-            ),
-            #[cfg(not(feature = "hwloc"))]
-            num_io_groups: Value::new_unused("num-io-groups", Unused),
+                       num_io_groups: Value::new_unused("num-io-groups", Unused),
             io_properties_file: Value::new(
                 "io-properties-file",
                 None,
@@ -133,14 +125,7 @@ impl SmpOptions {
                 Some(true),
                 "enable workaround for the scalability problem of the glibc unwinder",
             ),
-            #[cfg(feature = "hwloc")]
-            allow_cpus_in_remote_numa_nodes: Value::new(
-                "allow-cpus-in-remote-numa-nodes",
-                Some(true),
-                "if some CPUs are found not to have any local NUMA nodes, allow assigning them to remote ones",
-            ),
-            #[cfg(not(feature = "hwloc"))]
-            allow_cpus_in_remote_numa_nodes: Value::new_unused(
+                       allow_cpus_in_remote_numa_nodes: Value::new_unused(
                 "allow-cpus-in-remote-numa-nodes",
                 Unused,
             ),
