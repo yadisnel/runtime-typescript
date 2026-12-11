@@ -5,6 +5,8 @@
 //! polling only when it read a high granularity and took a missing knob for 0; a missing knob now stops the hot
 //! polling of disk I/O, and the reactor sleeps on the AIO eventfd.
 
+#![cfg(target_os = "linux")]
+
 rt_engine::use_engine_allocator!();
 
 use rt_engine::engine::core::reactor::{HotPolling, hot_polling_for};
