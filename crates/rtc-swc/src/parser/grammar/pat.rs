@@ -133,10 +133,6 @@ impl FormalParameter for TsFnParam {
 }
 
 impl<I: Tokens> Parser<I> {
-    pub fn parse_pat(&mut self) -> PResult<Pat> {
-        self.parse_binding_pat_or_ident(false)
-    }
-
     /// argument of arrow is pattern, although idents in pattern is already
     /// checked if is a keyword, it should also be checked if is arguments or
     /// eval

@@ -49,16 +49,6 @@ impl CodePoint {
     pub fn to_char(&self) -> Option<char> {
         char::from_u32(self.value)
     }
-
-    /// The `char`, or U+FFFD for a surrogate.
-    pub fn to_char_lossy(&self) -> char {
-        self.to_char().unwrap_or('\u{FFFD}')
-    }
-
-    /// Whether the code point is ASCII.
-    pub fn is_ascii(&self) -> bool {
-        self.value < 0x80
-    }
 }
 
 /// A growable WTF-8 string.
@@ -136,21 +126,6 @@ impl Wtf8Buf {
     /// The WTF-8 bytes.
     pub fn as_bytes(&self) -> &[u8] {
         &self.bytes
-    }
-
-    /// The text, when it holds no lone surrogate.
-    pub fn as_str(&self) -> Option<&str> {
-        std::str::from_utf8(&self.bytes).ok()
-    }
-
-    /// The text with U+FFFD in place of each lone surrogate.
-    pub fn to_string_lossy(&self) -> Cow<'_, str> {
-        to_string_lossy(&self.bytes)
-    }
-
-    /// The length in bytes.
-    pub fn len(&self) -> usize {
-        self.bytes.len()
     }
 
     /// Whether the string is empty.

@@ -15,11 +15,6 @@ impl BigIntValue {
         let text = std::str::from_utf8(bytes).ok()?;
         BigInt::parse_radix(text, radix).map(BigIntValue)
     }
-
-    /// The integer.
-    pub fn as_bigint(&self) -> &BigInt {
-        &self.0
-    }
 }
 
 impl std::ops::Neg for BigIntValue {

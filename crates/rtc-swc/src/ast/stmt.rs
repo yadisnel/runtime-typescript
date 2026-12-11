@@ -24,16 +24,6 @@ impl crate::common::Spanned for BlockStmt {
     }
 }
 
-impl Take for BlockStmt {
-    fn dummy() -> Self {
-        BlockStmt {
-            span: DUMMY_SP,
-            stmts: Vec::new(),
-            ctxt: Default::default(),
-        }
-    }
-}
-
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub enum Stmt {
     Block(BlockStmt),
@@ -216,18 +206,7 @@ impl From<ExprStmt> for Stmt {
     }
 }
 
-impl Stmt {
-    pub fn is_empty(&self) -> bool {
-        matches!(self, Stmt::Empty(..))
-    }
-
-    pub fn as_expr(&self) -> Option<&ExprStmt> {
-        match self {
-            Stmt::Expr(v) => Some(v),
-            _ => None,
-        }
-    }
-}
+impl Stmt {}
 
 boxed!(Stmt, [TryStmt]);
 
@@ -321,12 +300,6 @@ impl Clone for Stmt {
 impl Default for Stmt {
     fn default() -> Self {
         Self::Empty(EmptyStmt { span: DUMMY_SP })
-    }
-}
-
-impl Take for Stmt {
-    fn dummy() -> Self {
-        Default::default()
     }
 }
 
@@ -565,12 +538,6 @@ impl crate::common::Spanned for ForOfStmt {
     }
 }
 
-impl Take for ForOfStmt {
-    fn dummy() -> Self {
-        Default::default()
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct SwitchCase {
     pub span: Span,
@@ -579,22 +546,6 @@ pub struct SwitchCase {
     pub test: Option<Box<Expr>>,
 
     pub cons: Vec<Stmt>,
-}
-
-impl crate::common::Spanned for SwitchCase {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for SwitchCase {
-    fn dummy() -> Self {
-        Self {
-            span: DUMMY_SP,
-            test: None,
-            cons: Vec::new(),
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
@@ -607,12 +558,6 @@ pub struct CatchClause {
     pub param: Option<Pat>,
 
     pub body: BlockStmt,
-}
-
-impl crate::common::Spanned for CatchClause {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
 }
 
 /// A head for for-in and for-of loop.
@@ -697,20 +642,7 @@ impl From<Box<Expr>> for VarDeclOrExpr {
     }
 }
 
-impl VarDeclOrExpr {
-    pub fn as_expr(&self) -> Option<&Expr> {
-        match self {
-            VarDeclOrExpr::Expr(v) => Some(v),
-            _ => None,
-        }
-    }
-}
+impl VarDeclOrExpr {}
 
 bridge_from!(VarDeclOrExpr, Box<VarDecl>, VarDecl);
 bridge_from!(VarDeclOrExpr, Box<Expr>, Expr);
-
-impl Take for VarDeclOrExpr {
-    fn dummy() -> Self {
-        VarDeclOrExpr::Expr(Take::dummy())
-    }
-}
