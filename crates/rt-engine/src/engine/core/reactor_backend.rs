@@ -2201,6 +2201,10 @@ struct EpollTimerThreadState {
     shard: u32,
     task_quota_timer: i32,
     steady_clock_timer: i32,
+    /// The eventfd another shard writes to end the reactor's run of tasks (see
+    /// `Reactor::preempt_from`): the epoll backend has no preemption context of the kernel to
+    /// poll it, so this thread does.
+    preempt_eventfd: i32,
     dying: *const AtomicBool,
     highres_timer_pending: *const AtomicBool,
     preemption_monitor: *const PreemptionMonitor,
@@ -2225,8 +2229,9 @@ impl EpollTimerThreadState {
     }
 
     /// The timer thread's body: blocks signals, then waits on the task-quota and high
-    /// resolution timerfds and requests preemption of the reactor thread whenever either
-    /// expires (flagging the high resolution timer as pending), until the reactor dies.
+    /// resolution timerfds and on the eventfd of the other shards' messages, and requests
+    /// preemption of the reactor thread whenever one fires (flagging the high resolution timer as
+    /// pending), until the reactor dies.
     fn run(self) {
         let thread_name = format!("timer-{}", self.shard);
         let cname = std::ffi::CString::new(thread_name.clone()).unwrap_or_default();
@@ -2260,19 +2265,24 @@ impl EpollTimerThreadState {
 
         // SAFETY: see the type's contract.
         while !unsafe { (*self.dying).load(Ordering::Relaxed) } {
-            // Wait for either the task quota timer, or the high resolution timer, or both,
-            // to expire.
-            let mut pfds = [Pollfd::default(); 2];
+            // Wait for the task quota timer, the high resolution timer or a message of another
+            // shard.
+            let mut pfds = [Pollfd::default(); 3];
             pfds[0].fd = self.task_quota_timer;
             pfds[0].events = POLL_IN;
             pfds[1].fd = self.steady_clock_timer;
             pfds[1].events = POLL_IN;
-            // SAFETY: `pfds` is a valid array of two pollfd.
-            let r = unsafe { poll(pfds.as_mut_ptr(), 2, -1) };
+            pfds[2].fd = self.preempt_eventfd;
+            pfds[2].events = POLL_IN;
+            // SAFETY: `pfds` is a valid array of three pollfd.
+            let r = unsafe { poll(pfds.as_mut_ptr(), 3, -1) };
             engine_assert!(r != -1);
 
             if pfds[0].revents & POLL_IN != 0 {
                 Self::read_counter(self.task_quota_timer);
+            }
+            if pfds[2].revents & POLL_IN != 0 {
+                Self::read_counter(self.preempt_eventfd);
             }
             if pfds[1].revents & POLL_IN != 0 {
                 Self::read_counter(self.steady_clock_timer);
@@ -2830,6 +2840,7 @@ impl ReactorBackendEpoll {
                 shard: (*r)._id,
                 task_quota_timer: (*r)._task_quota_timer.get(),
                 steady_clock_timer: (*this)._steady_clock_timer_timer_thread.get(),
+                preempt_eventfd: (*r)._preempt_eventfd.get(),
                 dying: std::ptr::addr_of!((*r)._dying),
                 highres_timer_pending: std::ptr::addr_of!((*this)._highres_timer_pending),
                 preemption_monitor: std::ptr::addr_of!((*r)._preemption_monitor),

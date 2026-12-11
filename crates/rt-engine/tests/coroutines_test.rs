@@ -1241,10 +1241,7 @@ engine_test_case!(test_async_generator_throws_from_consumer_unbuffered, {
     test_async_generator_throws_from_consumer::<OptionalContainer>()
 });
 
-unsafe extern "C" {
-    fn malloc(size: usize) -> *mut std::ffi::c_void;
-    fn free(ptr: *mut std::ffi::c_void);
-}
+use rt_engine::engine::core::memory::{c_free as free, malloc};
 
 /// A nondeterministic random seed, read from `/dev/urandom`.
 fn random_device() -> u32 {
@@ -1282,16 +1279,14 @@ engine_test_case!(test_lambda_coroutine_in_continuation, {
                 let mut garbage: Vec<*mut u8> = Vec::new();
                 for sz in 1024usize..2048 {
                     for _ctr in 0..100 {
-                        // SAFETY: malloc has no preconditions; the block is zeroed and freed below.
-                        let p = unsafe { malloc(sz) } as *mut u8;
+                        let p = malloc(sz) as *mut u8;
                         // SAFETY: `p` is the `sz`-byte block malloc just returned, owned by this loop until it is freed below.
                         unsafe { std::ptr::write_bytes(p, 0, sz) };
                         garbage.push(p);
                     }
                 }
                 for p in garbage {
-                    // SAFETY: every pointer is a live malloc block.
-                    unsafe { free(p as *mut std::ffi::c_void) };
+                    free(p as *mut std::ffi::c_void);
                 }
                 let _ = &boo;
                 Ok(n.sin())

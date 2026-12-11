@@ -45,11 +45,7 @@ use rt_engine::engine::util::defer::defer;
 use rt_engine::engine::util::tmp_file::TmpDir;
 use rt_engine::engine_test_case;
 
-unsafe extern "C" {
-    fn malloc(size: usize) -> *mut c_void;
-    fn free(ptr: *mut c_void);
-    fn aligned_alloc(alignment: usize, size: usize) -> *mut c_void;
-}
+use rt_engine::engine::core::memory::{aligned_alloc, c_free as free, malloc};
 
 /// Read-write, created if missing, truncated.
 fn rw_create_truncate() -> OpenFlags {
@@ -89,8 +85,7 @@ fn testfile(t: &TmpDir) -> String {
 
 /// `n` zeroed bytes from `malloc`, freed by the caller.
 fn zeroed_malloc(n: usize) -> *mut u8 {
-    // SAFETY: malloc has no preconditions; the block is zeroed before use.
-    let buf = unsafe { malloc(n) } as *mut u8;
+    let buf = malloc(n) as *mut u8;
     // SAFETY: `buf` is a live block of `n` bytes.
     unsafe { std::ptr::write_bytes(buf, 0, n) };
     buf
@@ -111,8 +106,7 @@ engine_test_case!(test_fstream, {
             }
             // SAFETY: `buf` is a live, initialized block of 4096 bytes, freed only after the write.
             w.out.write(unsafe { std::slice::from_raw_parts(buf, 4096) }).await?;
-            // SAFETY: `buf` is live and no longer used.
-            unsafe { free(buf as *mut c_void) };
+            free(buf as *mut c_void);
 
             let buf = zeroed_malloc(8192);
             // SAFETY: `buf` is a live block of 8192 bytes.
@@ -123,8 +117,7 @@ engine_test_case!(test_fstream, {
             }
             // SAFETY: `buf` is a live, initialized block of 8192 bytes, freed only after the write.
             w.out.write(unsafe { std::slice::from_raw_parts(buf, 8192) }).await?;
-            // SAFETY: as above.
-            unsafe { free(buf as *mut c_void) };
+            free(buf as *mut c_void);
             w.out.close().await?;
 
             let f = open_file_dma(&filename, OpenFlags::RO).await?;
@@ -251,8 +244,7 @@ engine_test_case!(test_fstream_unaligned, {
             }
             // SAFETY: `buf` is a live, initialized block of 40 bytes, freed only after the write.
             w.out.write(unsafe { std::slice::from_raw_parts(buf, 40) }).await?;
-            // SAFETY: `buf` is live and no longer used.
-            unsafe { free(buf as *mut c_void) };
+            free(buf as *mut c_void);
             w.out.close().await?;
 
             let f = open_file_dma(&filename, OpenFlags::RO).await?;
@@ -429,10 +421,8 @@ engine_test_case!(file_handle_test, {
         // SAFETY: `f` outlives the deferred close, declared after it.
         let mut fp_ref = unsafe { CloseRef::new(fp) };
         let _close_f = DeferredClose::new(&mut fp_ref);
-        // SAFETY: 4096 is a power of two and a multiple of itself.
-        let buf = unsafe { aligned_alloc(4096, 4096) } as *mut u8;
-        // SAFETY: `buf` is live until this deferred action frees it.
-        let _del = defer(move || unsafe { free(buf as *mut c_void) });
+        let buf = aligned_alloc(4096, 4096) as *mut u8;
+        let _del = defer(move || free(buf as *mut c_void));
         for i in 0..4096usize {
             // SAFETY: `i` is within the 4096-byte block.
             unsafe { *buf.add(i) = i as u8 };
@@ -450,10 +440,8 @@ engine_test_case!(file_handle_test, {
             let bad = bad1.clone();
             async_(move || -> Result<(), ExceptionPtr> {
                 let mut f = fh.to_file();
-                // SAFETY: as above.
-                let buf = unsafe { aligned_alloc(4096, 4096) } as *mut u8;
-                // SAFETY: `buf` is live until this deferred action frees it.
-                let _del = defer(move || unsafe { free(buf as *mut c_void) });
+                let buf = aligned_alloc(4096, 4096) as *mut u8;
+                let _del = defer(move || free(buf as *mut c_void));
                 // SAFETY: the buffer holds 4096 writable bytes and stays alive and untouched until
                 // get() returns, right here; no intent.
                 unsafe { f.dma_read(0, buf, 4096, std::ptr::null_mut()) }.get()?;

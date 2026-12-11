@@ -15,9 +15,8 @@ use rt_engine::engine::core::future::make_ready_future;
 use rt_engine::engine::core::memory;
 use rt_engine::engine_test_case;
 
+use rt_engine::engine::core::memory::{c_free as free, malloc};
 unsafe extern "C" {
-    fn malloc(size: usize) -> *mut c_void;
-    fn free(ptr: *mut c_void);
     fn mincore(addr: *mut c_void, length: usize, vec: *mut u8) -> i32;
 }
 
@@ -37,8 +36,7 @@ fn resident(start: *mut u8, len: usize, vec: &mut [u8]) -> usize {
 
 /// `size` bytes, every page written.
 fn touched(size: usize) -> *mut u8 {
-    // SAFETY: malloc has no preconditions.
-    let p = unsafe { malloc(size) } as *mut u8;
+    let p = malloc(size) as *mut u8;
     assert!(!p.is_null(), "malloc({size}) failed");
     // SAFETY: `p` is a fresh block of `size` bytes.
     unsafe { std::ptr::write_bytes(p, 0x5a, size) };
@@ -56,8 +54,7 @@ engine_test_case!(memory_free_since_the_last_call_goes_back_to_the_system, {
     let kept = touched(16 * MIB);
     let big = touched(SIZE);
     assert_eq!(resident(big, SIZE, &mut vec), SIZE / PAGE);
-    // SAFETY: a live block, freed once.
-    unsafe { free(big.cast()) };
+    free(big.cast());
     // The first call only notes the free spans: none was free for a whole period yet.
     memory::release_free_memory();
     assert_eq!(resident(big, SIZE, &mut vec), SIZE / PAGE, "nothing goes at the first call");
@@ -76,8 +73,7 @@ engine_test_case!(memory_free_since_the_last_call_goes_back_to_the_system, {
     memory::release_free_memory();
     assert_eq!(resident(again, SIZE, &mut vec), SIZE / PAGE, "a block in use stays");
     assert!(intact(again, SIZE));
-    // SAFETY: live blocks, each freed once.
-    unsafe {
+    {
         free(again.cast());
         free(kept.cast());
     }
@@ -87,15 +83,13 @@ engine_test_case!(memory_free_since_the_last_call_goes_back_to_the_system, {
 engine_test_case!(a_span_taken_again_between_two_calls_keeps_its_pages, {
     let mut vec = vec![0u8; SIZE / PAGE];
     let first = touched(SIZE);
-    // SAFETY: a live block, freed once.
-    unsafe { free(first.cast()) };
+    free(first.cast());
     memory::release_free_memory();
     // Taken and written between the two calls: the second call must not drop what it holds.
     let second = touched(SIZE);
     memory::release_free_memory();
     assert!(intact(second, SIZE));
     assert_eq!(resident(second, SIZE, &mut vec), SIZE / PAGE);
-    // SAFETY: a live block, freed once.
-    unsafe { free(second.cast()) };
+    free(second.cast());
     make_ready_future(())
 });

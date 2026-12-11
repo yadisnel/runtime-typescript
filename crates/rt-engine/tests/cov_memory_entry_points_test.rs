@@ -6,8 +6,10 @@
 //!
 //! The entry points exist only with the engine's own allocator, so a build with
 //! `--cfg engine_default_allocator` (the debug and sanitizer builds, as
-//! the original's default-allocator build) leaves these tests out.
-#![cfg(all(target_os = "linux", not(engine_default_allocator)))]
+//! the original's default-allocator build) leaves these tests out. The C family is exported only
+//! with glibc (a static musl executable keeps musl's, see `memory.rs`), so this file runs with
+//! glibc only.
+#![cfg(all(target_os = "linux", target_env = "gnu", not(engine_default_allocator)))]
 // This file calls unsafe engine interfaces directly; every `unsafe` block states why it is
 // sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]

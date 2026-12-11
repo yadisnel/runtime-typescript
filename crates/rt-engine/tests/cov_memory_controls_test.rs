@@ -8,7 +8,6 @@
 #![allow(unsafe_code)]
 
 use std::collections::hash_map::DefaultHasher;
-use std::ffi::c_void;
 use std::hash::{Hash, Hasher};
 
 use rt_engine::engine::core::memory::{
@@ -23,9 +22,7 @@ const PAGE: usize = 4096;
 /// A request no shard can meet.
 const HUGE: usize = isize::MAX as usize - 4096;
 
-unsafe extern "C" {
-    fn malloc(size: usize) -> *mut c_void;
-}
+use rt_engine::engine::core::memory::malloc;
 
 fn hash_of(site: &AllocationSite) -> u64 {
     let mut h = DefaultHasher::new();
@@ -60,8 +57,7 @@ engine_thread_test_case!(byte_allocator_and_guards, {
     {
         let _outer = DisableAbortOnAllocFailureTemporarily::default();
         let _inner = DisableAbortOnAllocFailureTemporarily::new();
-        // SAFETY: a plain allocation call; the null result is checked.
-        let q = std::hint::black_box(unsafe { malloc(HUGE) });
+        let q = std::hint::black_box(malloc(HUGE));
         assert!(q.is_null());
     }
     set_abort_on_allocation_failure(was);
@@ -135,9 +131,7 @@ engine_thread_test_case!(heap_profile_into_a_short_array, {
         // SAFETY: malloc has no preconditions.
         std::hint::black_box(unsafe { malloc(std::hint::black_box(n)) })
     }
-    unsafe extern "C" {
-        fn free(ptr: *mut c_void);
-    }
+    use rt_engine::engine::core::memory::c_free as free;
     // Rate 1: every allocated byte is sampled, so each allocation is.
     set_heap_profiling_sampling_rate(1);
     let a = site_a(64);
@@ -167,10 +161,7 @@ engine_thread_test_case!(heap_profile_into_a_short_array, {
 // freed, the profile is empty again.
 #[cfg(engine_heapprof)]
 engine_thread_test_case!(heap_profiling_tracks_every_kind_of_sampled_block, {
-    unsafe extern "C" {
-        fn free(ptr: *mut c_void);
-        fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
-    }
+    use rt_engine::engine::core::memory::{c_free as free, realloc};
     const LARGE: usize = 1 << 20;
     const SHRUNK: usize = 100_000;
     // Rate 1: every allocation is sampled.
