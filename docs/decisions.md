@@ -596,3 +596,17 @@ decision is replaced by a later one that names it; it is never deleted.
   output compared with the original's on SWC's minifier fixtures.
 - Affects: 006, 043
 
+## D-060. BLAKE3 starts as the reference implementation
+
+- Date and author: 12-12-2026, session, on 006 T015
+- Context: 006 hashes modules with BLAKE3 (FR-014), before 046 imports the `blake3` crate (046 T001). That crate
+  needs `arrayvec`, `constant_time_eq`, `cfg-if` and `cpufeatures` replaced, and its SIMD paths are `unsafe`, which
+  the constitution allows only where a decision does. The same commit of the BLAKE3 team's repository holds their
+  reference implementation, `reference_impl/reference_impl.rs`: 374 lines without dependencies or `unsafe`, with the
+  regular hash, the keyed hash, key derivation and output of any length.
+- Decision: `rt-blake3` imports the reference implementation and the official `test_vectors/test_vectors.json` of
+  `BLAKE3-team/BLAKE3` at 1.8.9 (`3d2992d4`). 046 T001 adds the portable and SIMD Rust paths of the `blake3` crate of
+  the same commit when a measurement asks for their speed, checked against the reference implementation and the
+  vectors, with a decision for their `unsafe`.
+- Affects: 006, 013, 044, 046
+

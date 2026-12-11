@@ -6,7 +6,7 @@ Tests of each story come first and are seen to fail.
 
 ## Phase 1: copied and imported code (D-046)
 
-- [ ] T001 `crates/rt-blake3` imported from `blake3` (Rust paths only), `crates/rt-argon2` written from RFC 9106 with its vectors, `crates/rt-random` copied from `viuzi-random` and changed to call `getrandom(2)` instead of reading `/dev/urandom`, which a `FROM scratch` image may lack, recorded in the fix log of `docs/origin.md` (FR-002, FR-005)
+- [ ] T001 `crates/rt-blake3` gains the portable and SIMD Rust paths of `blake3` at the commit of D-060, checked against its reference implementation and the official vectors, with a decision for their `unsafe`, `crates/rt-argon2` written from RFC 9106 with its vectors, `crates/rt-random` copied from `viuzi-random` and changed to call `getrandom(2)` instead of reading `/dev/urandom`, which a `FROM scratch` image may lack, recorded in the fix log of `docs/origin.md` (FR-002, FR-005)
 ## Phase 2: tests first
 - [ ] T002 [US2] `std/crypto/tests/`: NIST CAVP and Wycheproof vector runners; fail first (FR-002, SC-001)
 - [ ] T003 [US1] `std/crypto/tests/`: seal and open tests with tampering; fail first (FR-001)

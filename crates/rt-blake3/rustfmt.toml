@@ -1,0 +1,2 @@
+# The import keeps the format of its source, which uses rustfmt's defaults, so the imported file stays byte for byte.
+edition = "2024"
