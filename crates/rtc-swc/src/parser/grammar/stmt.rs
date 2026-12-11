@@ -1116,6 +1116,15 @@ impl<I: Tokens> Parser<I> {
         grammar: StatementGrammar,
         decorators: Vec<Decorator>,
     ) -> PResult<Stmt> {
+        self.with_depth(|p| p.parse_stmt_internal_unguarded(start, grammar, decorators))
+    }
+
+    fn parse_stmt_internal_unguarded(
+        &mut self,
+        start: BytePos,
+        grammar: StatementGrammar,
+        decorators: Vec<Decorator>,
+    ) -> PResult<Stmt> {
         trace_cur!(self, parse_stmt_internal);
 
         let include_decl = grammar.permits_declaration();

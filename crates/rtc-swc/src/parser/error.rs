@@ -173,6 +173,8 @@ pub enum SyntaxError {
     JSXExpectedClosingTagForLtGt,
     /// `<a:b.c>`: a JSX member expression whose object is a namespaced name (TypeScript's TS2633).
     JSXNamespacedNameInMemberExpr,
+    /// Code nested deeper than `MAX_DEPTH` levels (006 FR-003).
+    TooDeep,
     JSXExpectedClosingTag {
         tag: Atom,
     },
@@ -456,6 +458,7 @@ impl SyntaxError {
             SyntaxError::InvalidJSXValue => {
                 "JSX value should be either an expression or a quoted JSX text".into()
             }
+            SyntaxError::TooDeep => "this code is nested more than 1,000 levels deep".into(),
             SyntaxError::JSXNamespacedNameInMemberExpr => {
                 "JSX property access expressions cannot include JSX namespace names".into()
             }
