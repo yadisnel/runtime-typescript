@@ -30,8 +30,20 @@ fn temp(tag: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("rt-dispatch-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("docs")).expect("dir");
-    std::fs::write(dir.join("Cargo.lock"), "version = 4\n").expect("lock");
     std::fs::write(dir.join("docs/origin.md"), "# Origin\n").expect("origin");
+    std::fs::write(dir.join("Cargo.lock"), "version = 4\n\n[[package]]\nname = \"one\"\nversion = \"0.1.0\"\n")
+        .expect("lock");
+    // A one-crate workspace whose single test program is run through a driver.
+    std::fs::create_dir_all(dir.join("crates/one/src")).expect("dir");
+    std::fs::create_dir_all(dir.join("crates/one/tests")).expect("dir");
+    std::fs::write(dir.join("Cargo.toml"), "[workspace]\nresolver = \"3\"\nmembers = [\"crates/*\"]\n").expect("ws");
+    std::fs::write(
+        dir.join("crates/one/Cargo.toml"),
+        "[package]\nname = \"one\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[[test]]\nname = \"served\"\nharness = false\n\n[package.metadata.rt.test-drivers]\nserved = [\"driver\", \"--bin\", \"{bin}\"]\n",
+    )
+    .expect("toml");
+    std::fs::write(dir.join("crates/one/src/lib.rs"), "#![forbid(unsafe_code)]\n").expect("lib");
+    std::fs::write(dir.join("crates/one/tests/served.rs"), "fn main() {}\n").expect("test");
     dir
 }
 
@@ -45,17 +57,19 @@ fn single_gates_build_their_steps() {
     std::fs::create_dir_all(root.join("scripts")).expect("dir");
     std::fs::write(root.join("scripts/a.sh"), "#!/bin/sh\n").expect("script");
     let mut shell = Recorder::default();
-    for command in [&["fmt"][..], &["lint"], &["test"], &["test", "--target", "linux-arm64"], &["specs"], &["miri"]] {
+    for command in [&["fmt"][..], &["lint"], &["test"], &["specs"], &["miri"]] {
         run(&root, &mut shell, command).expect("gate");
     }
+    // The library's unit tests run as they are; the test program runs through its driver.
+    assert!(shell.lines[3].contains("/deps/one-"), "{:?}", shell.lines);
+    assert!(shell.lines[4].starts_with("driver --bin ") && shell.lines[4].contains("served-"), "{:?}", shell.lines);
+    shell.lines.drain(3..5);
     assert_eq!(
         shell.lines,
         [
             "cargo fmt --all --check",
             "cargo clippy --workspace --all-targets -- -D warnings",
             "shellcheck scripts/a.sh",
-            "cargo test --workspace",
-            "cargo test --workspace --target aarch64-unknown-linux-gnu",
             "bash scripts/check-traceability.sh",
             "bash scripts/check-api.sh",
             "bash scripts/check-prose.sh",
@@ -83,7 +97,7 @@ fn usage_errors() {
         (&[][..], "no command given"),
         (&["deploy"], "unknown command `deploy`"),
         (&["test", "--target", "windows-x64"], "unknown target `windows-x64`: use linux-x64 or linux-arm64"),
-        (&["test", "--x"], "test takes [--target linux-x64|linux-arm64]"),
+        (&["test", "--x"], "test takes [--target linux-x64|linux-arm64] [-- <cargo test options>]"),
         (&["ci", "--slow"], "ci takes [--quick]"),
     ] {
         assert_eq!(run(&root, &mut shell, list), Err(Error::Usage(expected.to_owned())));
@@ -112,7 +126,7 @@ fn ci_quick_runs_four_gates_and_writes_its_report() {
     let mut shell = Recorder::default();
     run(&root, &mut shell, &["ci", "--quick"]).expect("ci quick");
     assert_eq!(shell.lines.first().map(String::as_str), Some("cargo fmt --all --check"));
-    assert_eq!(shell.lines.last().map(String::as_str), Some("cargo test --workspace"));
+    assert!(shell.lines.last().is_some_and(|line| line.starts_with("driver --bin ")), "{:?}", shell.lines);
     let report = std::fs::read_to_string(root.join("target/xtask/ci.json")).expect("report");
     assert!(report.starts_with("{\"ok\":true"));
     std::fs::remove_dir_all(root).expect("cleanup");
@@ -124,17 +138,23 @@ fn ci_stops_at_the_first_failing_gate() {
     let mut shell = Recorder { fail_on: Some("clippy"), ..Recorder::default() };
     let error = run(&root, &mut shell, &["ci"]).expect_err("lint fails");
     assert!(matches!(&error, Error::Failed(m) if m.starts_with("ci: gate `lint` failed")), "{error:?}");
-    assert!(!shell.lines.iter().any(|line| line.contains("cargo test")));
+    assert!(!shell.lines.iter().any(|line| line.starts_with("driver")));
     std::fs::remove_dir_all(root).expect("cleanup");
 }
 
 #[test]
-fn ci_full_reaches_the_pending_coverage_gate() {
+fn ci_full_runs_every_gate_in_order() {
     let root = temp("coverage");
     let mut shell = Recorder::default();
-    let error = run(&root, &mut shell, &["ci"]).expect_err("coverage is not built yet");
-    assert!(matches!(&error, Error::Failed(m) if m.contains("`coverage`")), "{error:?}");
-    std::fs::remove_dir_all(root).expect("cleanup");
+    assert_eq!(run(&root, &mut shell, &["ci"]), Ok(()));
+    let report = std::fs::read_to_string(root.join("target/xtask/ci.json")).expect("report");
+    let names: Vec<&str> = xtask::ci::FULL.iter().map(|(name, _)| *name).collect();
+    let mut at = 0;
+    for name in names {
+        let found = report[at..].find(&format!("\"name\":\"{name}\"")).expect("every gate in order");
+        at += found;
+    }
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -145,6 +165,9 @@ fn check_deps_passes_on_this_repository_and_counts_findings() {
     );
     let root = temp("deps");
     std::fs::write(root.join("Cargo.lock"), "[[package]]\nname = \"x\"\nsource = \"r\"\n").expect("lock");
+    let lockless = temp("lockless");
+    std::fs::remove_file(lockless.join("Cargo.lock")).expect("remove lock");
+    assert!(xtask::run_check_deps(&lockless).is_err(), "a repository without Cargo.lock cannot be checked");
     assert_eq!(xtask::run_check_deps(&root), Err(Error::Failed("check-deps: 1 findings".to_owned())));
     let mut shell = Recorder::default();
     assert!(run(&root, &mut shell, &["check-deps"]).is_err());

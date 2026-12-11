@@ -8,6 +8,11 @@ publish.workspace = true
 # Derived from Apache-2.0 and BSD-2-Clause sources: see NOTICE and LICENSE-APACHE.
 license = "Apache-2.0 AND BSD-2-Clause"
 
+# The two test programs that a Python script of tests/data drives, run through it by `cargo xtask test`.
+[package.metadata.rt.test-drivers]
+metrics_tester = ["python3", "tests/data/prometheus_test.py", "--exporter", "{bin}", "--config", "tests/data/conf-example.yaml"]
+rest_api_httpd = ["python3", "tests/data/json2code_test.py", "--rest-api-httpd", "{bin}"]
+
 # The engine keeps the lint configuration of its source, TeselaDB at a89358192 (D-056): every lint of that set is
 # enforced with warnings as errors; clippy::pedantic applies to the crates written for rt.
 [lints.rust]

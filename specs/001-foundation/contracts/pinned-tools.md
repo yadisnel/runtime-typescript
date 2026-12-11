@@ -18,7 +18,7 @@ a SHA-256 for both architectures; `toolchain:<name>` a `rustup toolchain install
 | Rust toolchain 1.98.0 with the musl targets | 001 | `rust-toolchain.toml` and SHA-256 | `toolchain:1.98.0` |
 | Rust `nightly-2026-08-26` with `miri` and `llvm-tools`, for `cargo xtask miri` and `cargo xtask coverage` only | 001, 002, 010, 011 | toolchain date | `toolchain:nightly-2026-08-26` |
 | `rustup-init` 1.29.0, `sccache` 0.20.1, `actionlint` 1.7.12 | 001 | release archive, SHA-256 | `fetch:rustup-init`, `fetch:sccache`, `fetch:actionlint` |
-| Debian base image `trixie-slim` and the packages `shellcheck`, `qemu-user-static`, the C and C++ compilers with their cross compilers, Python 3.12 | 001, 002, 013 | image digest and `snapshot.debian.org` date | `image:debian`, `apt:shellcheck`, `apt:qemu-user-static`, `apt:build-essential`, `apt:gcc-x86-64-linux-gnu`, `apt:gcc-aarch64-linux-gnu`, `apt:python3` |
+| Debian base image `trixie-slim` and the packages `shellcheck`, `qemu-user-static`, the C and C++ compilers with their cross compilers, Python 3 (3.13) | 001, 002, 013 | image digest and `snapshot.debian.org` date | `image:debian`, `apt:shellcheck`, `apt:qemu-user-static`, `apt:build-essential`, `apt:gcc-x86-64-linux-gnu`, `apt:gcc-aarch64-linux-gnu`, `apt:python3` |
 | CMake | 036 (SQLite), 052 (LLVM) | Debian package, `snapshot.debian.org` date | `apt:cmake` |
 | LLVM sources at the major version of `rustc` (22.1.8): `compiler-rt/lib/fuzzer` for `cargo xtask fuzz`, the whole tree for 052 | 001, 052 | release tarball, SHA-256 | `fetch:llvm-project` |
 | Node.js 24 LTS | 003, 007, 014, 019, 020, 023, 042, 057 | release archive, SHA-256 | `fetch:node` |
@@ -26,7 +26,7 @@ a SHA-256 for both architectures; `toolchain:<name>` a `rustup toolchain install
 | Bun | 057 | release archive, SHA-256 | `fetch:bun` |
 | `gdb`, `lldb` | 017 | Debian package versions | `apt:gdb`, `apt:lldb` |
 | `perf` | 017, 053 | Debian package version | `apt:linux-perf` |
-| `wrk`, `h2load` | 002, 014, 033, 057 | source tarball, SHA-256 | `fetch:wrk`, `apt:nghttp2-client` |
+| `wrk`, `h2load` | 002, 014, 033, 057 | Debian packages, `snapshot.debian.org` date | `apt:wrk`, `apt:nghttp2-client` |
 | `h2spec` | 033 | release archive, SHA-256 | `fetch:h2spec` |
 | OpenSSL 3 command-line tool | 032, 046 | Debian package version | `apt:openssl` |
 | `redis-benchmark` | 037 | from the Redis image of the services | `image:redis` |
