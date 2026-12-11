@@ -1,0 +1,10 @@
+error[strict::class-factory]: a function that returns a class makes a type at run time
+ --> src/main.ts:3:3
+  |
+3 |   return class {
+  |   ^^^^^^^^^^^^ class returned by 'makeCounter'
+  |
+  = help: declare the class at module level; use composition or generics
+  |   class Counter {
+  |     count = 0;
+  |   }

@@ -73,6 +73,15 @@ Five programs of both trees differ by the cases that test removed code, or code 
 rt has four programs of its own with 12 cases: `defect_deleter_chain_recursion` (2), `no_c_libraries` (3),
 `static_musl` (4) and `websocket_accept_key_test` (3), plus `unwind_count_test`, which has its own `main`.
 
+### 003: rows that wait for later specifications
+
+The strict suite has 45 accepted programs, 34 rejected codes with their diagnostics and rewrites, and every program
+passes the pinned TypeScript 7.0.2; the outputs were recorded with it and Node.js 24.24.0. Three rows wait for
+modules that later specifications build, so T008 and T011 stay open. The JSX row needs the types of `rt:ui` (042),
+the client `import()` row needs the islands of 043, and the rewrites of `strict::dynamic-key` and
+`strict::index-signature` use `HashMap` from `rt:collections`, whose types do not exist yet; a rewrite must compile
+(SC-003).
+
 ### Defect fixed: a wakeup test that failed on a busy machine
 
 `smp_cross_wakeups_test` runs 20,000 rounds in which three cores that sleep between messages wake each other, and it

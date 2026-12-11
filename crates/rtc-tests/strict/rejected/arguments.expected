@@ -1,0 +1,9 @@
+error[strict::arguments]: 'arguments' is an array-like object of the call
+ --> src/main.ts:3:10
+  |
+3 |   return arguments.length;
+  |          ^^^^^^^^^ 'arguments'
+  |
+  = help: use rest parameters
+  |   function count(...values: number[]): number {
+  |     return values.length;

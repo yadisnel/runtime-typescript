@@ -24,8 +24,8 @@ it and is marked with its milestone.
 ## Phase 3: story 2, rejected programs (P1)
 
 - [ ] T011 [US2] `crates/rtc-tests/strict/rejected/`: one program, `.expected` and `.fixed.ts` per code of the "Rejected" table (FR-004, SC-003)
-- [ ] T012 [US2] `crates/rtc-tests/strict/rejected/`: one program per code of the "Accepted with limits" table beyond its limit (FR-003, SC-003)
-- [ ] T013 [US2] edge cases: `unknown-escape` in a generic, `generic-depth`, literal-union key accepted (FR-003, FR-005)
+- [x] T012 [US2] `crates/rtc-tests/strict/rejected/`: one program per code of the "Accepted with limits" table beyond its limit (FR-003, SC-003)
+- [x] T013 [US2] edge cases: `unknown-escape` in a generic, `generic-depth`, literal-union key accepted (FR-003, FR-005)
 
 ## Phase 4: story 3, editor agreement (P2)
 
@@ -36,7 +36,7 @@ it and is marked with its milestone.
 
 - [ ] T016 [US4] `crates/rtc-tests/strict/accepted/module-state-per-core.ts` with a 4-core run in `e2e/` checking per-core counters (FR-016)
 - [ ] T017 [US4] read-only sharing test: the `as const` table appears once in `.rodata` of the executable (FR-016)
-- [ ] T018 [US4] `strict::top-level-await` and `strict::shared-mutation` programs (FR-017, FR-016)
+- [x] T018 [US4] `strict::top-level-await` and `strict::shared-mutation` programs (FR-017, FR-016)
 
 ## Phase 6: closing
 

@@ -1,0 +1,8 @@
+error[strict::with]: 'with' hides which object a name comes from
+ --> src/main.ts:2:1
+  |
+2 | with (Math) {
+  | ^^^^^^^^^^^ 'with' statement
+  |
+  = help: name the object explicitly
+  |   console.log(Math.max(1, 2));

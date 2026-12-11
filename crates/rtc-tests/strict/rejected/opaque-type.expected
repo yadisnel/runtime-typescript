@@ -1,0 +1,8 @@
+error[strict::opaque-type]: 'Function' says nothing about the parameters or the result
+ --> src/main.ts:2:18
+  |
+2 | function call(f: Function): unknown {
+  |                  ^^^^^^^^ opaque type 'Function'
+  |
+  = help: use a function type
+  |   function call(f: () => unknown): unknown {

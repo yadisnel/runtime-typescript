@@ -1,0 +1,8 @@
+error[strict::object-assign]: 'Object.assign' writes fields onto an existing object
+ --> src/main.ts:9:1
+  |
+9 | Object.assign(defaults, overrides);
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ assigns onto 'defaults'
+  |
+  = help: spread into a new object of a known type
+  |   const merged: Options = { ...defaults, ...overrides };

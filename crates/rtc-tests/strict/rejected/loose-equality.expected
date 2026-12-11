@@ -1,0 +1,8 @@
+error[strict::loose-equality]: '==' between values that are not 'null' or 'undefined' coerces their types
+ --> src/main.ts:4:13
+  |
+4 | console.log(count == Number(text), text != "3");
+  |             ^^^^^^^^^^^^^^^^^^^^^ loose comparison
+  |
+  = help: use '===' or '!=='
+  |   console.log(count === Number(text), text !== "3");

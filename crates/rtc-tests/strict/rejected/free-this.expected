@@ -1,0 +1,9 @@
+error[strict::free-this]: 'this' outside a class has no known type
+ --> src/main.ts:3:10
+  |
+3 |   return this.name;
+  |          ^^^^^^^^^ 'this' in a plain function
+  |
+  = help: pass the value as a parameter
+  |   function describe(item: { name: string }): string {
+  |     return item.name;

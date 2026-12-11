@@ -10,7 +10,7 @@
 | Program of several modules | `accepted/<row-id>/main.ts` and its other modules, which go together to `src/`; its output is `accepted/<row-id>.out` |
 | Rejected program | `rejected/<code>.ts`, the smallest program that triggers the code |
 | Expected diagnostic | `rejected/<code>.expected`, the exact text of 016's format |
-| Fixed program | `rejected/<code>.fixed.ts`, the rewrite applied; must compile |
+| Fixed program | `rejected/<code>.fixed.ts`, the rewrite applied; must compile. A rejected program or a rewrite of several modules is a folder (`rejected/<code>/`, `rejected/<code>.fixed/`) with its `main.ts`, and the diagnostic may point at any of its modules |
 | Milestone | First line comment `// milestone: M0` |
 | Reached milestone | `crates/rtc-tests/strict/MILESTONE`, the milestone the compiler has reached; the runner runs the programs up to it and lists the later ones with their milestone, and a program without its milestone line fails |
 

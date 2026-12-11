@@ -236,6 +236,20 @@ fn a_divergent_row_keeps_its_rt_output_and_records_the_engine_one_apart() {
 }
 
 #[test]
+fn a_rewrite_of_several_modules_is_a_folder() {
+    let suite = fixture("fixed-folder");
+    std::fs::remove_file(suite.join("rejected/dynamic-key.fixed.ts")).expect("remove");
+    let fixed = suite.join("rejected/dynamic-key.fixed");
+    std::fs::create_dir_all(&fixed).expect("folder");
+    std::fs::write(fixed.join("main.ts"), "// milestone: M0\n// prints: ok\n").expect("write");
+    std::fs::write(fixed.join("other.ts"), "export const ok = 1;\n").expect("write");
+    let only = Options { code: Some("strict::dynamic-key".to_owned()), ..Options::default() };
+    let outcome = run(&suite, &FakeCompiler, Some(&NeedsOther), &only).expect("the code runs");
+    assert_eq!(outcome.passed, vec!["strict::dynamic-key".to_owned()], "{:?}", outcome.failed);
+    let _ = std::fs::remove_dir_all(&suite);
+}
+
+#[test]
 fn options_are_read_from_the_command_line() {
     let args = |list: &[&str]| list.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
     assert_eq!(options(&args(&[])), Ok(Options::default()));
