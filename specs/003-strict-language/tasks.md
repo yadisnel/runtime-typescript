@@ -15,8 +15,8 @@ it and is marked with its milestone.
 
 ## Phase 2: story 1, accepted programs (P1)
 
-- [ ] T006 [US1] `crates/rtc-tests/strict/accepted/`: M0 rows: primitives, literals, interfaces and aliases, tuples, object literals, optional fields, functions and arrows, default and rest parameters, destructuring, spread, template literals, control flow, labels, enums, literal-key index reads, `as const`, `satisfies` (FR-002, FR-012, FR-022, SC-001)
-- [ ] T007 [US1] M1 rows: generics, mapped and conditional types, classes with every member kind, discriminated unions, narrowing forms, closures, `async`, generators, `for await`, `using`, `try`, non-null assertion, well-known symbols, `Object.keys`, `Object.values`, `Object.entries`, `Object.freeze`, `import.meta`, `new.target`, `debugger`, circular imports (FR-005, FR-006, FR-007, FR-008, FR-009, FR-010, FR-011, FR-014, FR-019, FR-023, FR-024)
+- [x] T006 [US1] `crates/rtc-tests/strict/accepted/`: M0 rows: primitives, literals, interfaces and aliases, tuples, object literals, optional fields, functions and arrows, default and rest parameters, destructuring, spread, template literals, control flow, labels, enums, literal-key index reads, `as const`, `satisfies` (FR-002, FR-012, FR-022, SC-001)
+- [x] T007 [US1] M1 rows: generics, mapped and conditional types, classes with every member kind, discriminated unions, narrowing forms, closures, `async`, generators, `for await`, `using`, `try`, non-null assertion, well-known symbols, `Object.keys`, `Object.values`, `Object.entries`, `Object.freeze`, `import.meta`, `new.target`, `debugger`, circular imports (FR-005, FR-006, FR-007, FR-008, FR-009, FR-010, FR-011, FR-014, FR-019, FR-023, FR-024)
 - [ ] T008 [US1] M3 rows: standard decorators, JSX, client `import()` (FR-020, FR-021, FR-026)
 - [ ] T009 [US1] limited rows within their limits: object spread, narrowed `unknown`, `JSON.parse` narrowing, top-level `await` in `main.ts`, checked downcasts, `==` with `null` (FR-003, FR-013, FR-015, FR-017)
 - [ ] T010 [US1] array semantics programs: out-of-bounds read, append at `length`, `ERR_INDEX_GAP` on gaps and on `length` growth (FR-018)

@@ -12,6 +12,7 @@
 | `compilerOptions.useUnknownInCatchVariables` | `true` | Narrowed to `Error` by rt (FR-014) |
 | `compilerOptions.noFallthroughCasesInSwitch` | `true` | |
 | `compilerOptions.target` | `"ES2024"` | Semantics of the reference engine |
+| `compilerOptions.lib` | `["ES2024", "ESNext.Disposable", "DOM", "DOM.Iterable"]` | The default library of ES2024 (whose DOM part declares `console` and timers) plus the declarations `using` needs |
 | `compilerOptions.module` | `"preserve"` | rt resolves modules itself |
 | `compilerOptions.moduleResolution` | `"bundler"` | `rt:*` mapped by `paths` |
 | `compilerOptions.paths` | `{ "rt:*": ["./.rt/types/rt/*"], "rtx:*": ["./.rt/types/rtx/*"], "crate:*": ["./.rt/types/crate/*"] }` | Types written by `rt check`; TypeScript 7 takes only relative targets (TS5090) |

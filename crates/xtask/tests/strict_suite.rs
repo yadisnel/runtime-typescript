@@ -187,6 +187,29 @@ fn record_writes_the_reference_output_of_every_accepted_program() {
     let _ = std::fs::remove_dir_all(&suite);
 }
 
+/// A stand-in official compiler that also wants the module `other.ts` next to `main.ts`.
+struct NeedsOther;
+
+impl OfficialChecker for NeedsOther {
+    fn check(&self, project: &Path) -> Result<(), String> {
+        if project.join("src/other.ts").is_file() { Ok(()) } else { Err("no src/other.ts".to_owned()) }
+    }
+}
+
+#[test]
+fn a_row_of_several_modules_is_a_folder_with_its_main() {
+    let suite = fixture("folder");
+    let row = suite.join("accepted/accepted-modules");
+    std::fs::create_dir_all(&row).expect("folder");
+    std::fs::write(row.join("main.ts"), "// milestone: M0\n// prints: 9\n").expect("write");
+    std::fs::write(row.join("other.ts"), "export const nine = 9;\n").expect("write");
+    std::fs::write(suite.join("accepted/accepted-modules.out"), "9\n").expect("write");
+    let only = Options { row: Some("accepted-modules".to_owned()), ..Options::default() };
+    let outcome = run(&suite, &FakeCompiler, Some(&NeedsOther), &only).expect("the row runs");
+    assert_eq!(outcome.passed, vec!["accepted-modules".to_owned()], "{:?}", outcome.failed);
+    let _ = std::fs::remove_dir_all(&suite);
+}
+
 #[test]
 fn options_are_read_from_the_command_line() {
     let args = |list: &[&str]| list.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();

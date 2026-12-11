@@ -36,7 +36,7 @@ fn at<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
 fn tsconfig_has_every_required_value() {
     let tsconfig = json::parse(&read("crates/rt-cli/templates/new/tsconfig.json")).expect("tsconfig.json is JSON");
     let rows = required_options();
-    assert_eq!(rows.len(), 15, "the contract has 15 options: {rows:?}");
+    assert_eq!(rows.len(), 16, "the contract has 16 options: {rows:?}");
     for (option, required) in rows {
         let actual = at(&tsconfig, &option);
         if required == "absent or `false`" {

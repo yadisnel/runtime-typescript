@@ -5,7 +5,8 @@
 | Field | Rule |
 | --- | --- |
 | Accepted program | `accepted/<row-id>.ts`, a program with `main` that prints its results |
-| Expected output | `accepted/<row-id>.out`, produced by the reference engine of 020 and committed |
+| Expected output | `accepted/<row-id>.out`, produced by the reference engine of 020 and committed: `cargo xtask strict-suite --record` emits the program with the pinned TypeScript and runs it with the pinned Node.js as ES modules, with a resolve hook that gives a relative specifier without extension the rule of 006 FR-006 |
+| Program of several modules | `accepted/<row-id>/main.ts` and its other modules, which go together to `src/`; its output is `accepted/<row-id>.out` |
 | Rejected program | `rejected/<code>.ts`, the smallest program that triggers the code |
 | Expected diagnostic | `rejected/<code>.expected`, the exact text of 016's format |
 | Fixed program | `rejected/<code>.fixed.ts`, the rewrite applied; must compile |
