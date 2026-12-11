@@ -41,8 +41,8 @@ failing test first.
 
 - [x] T020 [US5] `crates/rt-runtime/tests/handover.rs`: two processes, descriptors with names, old stops accepting, stale socket path, busy path; fail first (FR-013)
 - [x] T021 [US5] `crates/rt-runtime/src/handover.rs`: `handover_listen`, `handover_take` (FR-013)
-- [ ] T022 [US5] `crates/rt-runtime/tests/socket_activation.rs` then `LISTEN_FDS`, `LISTEN_PID`, `LISTEN_FDNAMES` (FR-014)
-- [ ] T023 [US5] `crates/rt-runtime/tests/signals.rs` then `src/signals.rs`: `signals::on_shutdown`, `signals::on_reload`, second signal exits 130, `SIGPIPE` ignored (FR-016)
+- [x] T022 [US5] `crates/rt-runtime/tests/socket_activation.rs` then `LISTEN_FDS`, `LISTEN_PID`, `LISTEN_FDNAMES` (FR-014)
+- [x] T023 [US5] `crates/rt-runtime/tests/signals.rs` then `src/signals.rs`: `signals::on_shutdown`, `signals::on_reload`, second signal exits 130, `SIGPIPE` ignored (FR-016)
 - [ ] T024 [US5] handover under load in `crates/rt-runtime/tests/handover_load.rs`: 1,000 requests per second, zero failures (SC-004)
 
 ## Phase 6: story 6, blocking pool and hooks (P1)

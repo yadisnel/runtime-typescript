@@ -22,6 +22,8 @@ mod inherit;
 mod listen;
 #[cfg(target_os = "linux")]
 mod run;
+#[cfg(target_os = "linux")]
+pub mod signals;
 pub mod steer;
 
 #[cfg(target_os = "linux")]

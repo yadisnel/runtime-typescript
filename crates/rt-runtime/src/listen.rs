@@ -203,7 +203,7 @@ thread_local! {
 /// Stops accepting on the listeners of this core, without touching their sockets, which a successor now shares: a
 /// pending `accept` wakes and fails (or delivers a connection the kernel had already accepted), and every later one
 /// fails at once.
-fn stop_accepting_on_this_core() {
+pub(crate) fn stop_accepting_on_this_core() {
     let listeners = LISTENERS.with(|l| std::mem::take(&mut *l.borrow_mut()));
     for state in listeners.iter().filter_map(Weak::upgrade) {
         state.stopped.set(true);
