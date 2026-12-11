@@ -1,0 +1,15 @@
+[package]
+name = "rt-cli"
+description = "The command-line tool `rt` (040) and the files `rt new` writes (003)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true

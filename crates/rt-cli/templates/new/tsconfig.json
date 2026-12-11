@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "useUnknownInCatchVariables": true,
+    "noFallthroughCasesInSwitch": true,
+    "target": "ES2024",
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "paths": {
+      "rt:*": [".rt/types/rt/*"],
+      "rtx:*": [".rt/types/rtx/*"],
+      "crate:*": [".rt/types/crate/*"]
+    },
+    "jsx": "react-jsx",
+    "jsxImportSource": "rt:ui",
+    "types": []
+  },
+  "include": ["rt-env.d.ts", "src", "tests"]
+}
