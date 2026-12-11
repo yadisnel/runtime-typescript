@@ -44,6 +44,19 @@ pub trait ConnectedSocketImpl {
     fn shutdown_input(&mut self);
     /// Makes current and future unflushed writes fail.
     fn shutdown_output(&mut self);
+    /// Sends `len` bytes of the file `file` from `offset` and resolves to the bytes sent; `file` stays open until the
+    /// future resolves. A transport that cannot send files resolves to `ENOTSUP`.
+    fn sendfile(
+        &mut self,
+        file: i32,
+        offset: u64,
+        len: u64,
+    ) -> crate::engine::core::future::Future<u64> {
+        let _ = (file, offset, len);
+        crate::engine::core::future::make_exception_future(ExceptionPtr::new(
+            crate::engine::core::future::SystemError::new(95, "sendfile"),
+        ))
+    }
     /// Sets `TCP_NODELAY`.
     ///
     /// # Errors
@@ -369,9 +382,33 @@ impl ConnectedSocket {
     /// The stream that sends data to the peer, buffering up to `buffer_size` bytes and
     /// batching flushes.
     pub fn output(&mut self, buffer_size: usize) -> OutputStream<u8> {
-        let opts = OutputStreamOptions { batch_flushes: true, ..Default::default() };
-        // TODO: allow user to determine buffer size etc
+        self.output_with(
+            buffer_size,
+            OutputStreamOptions { batch_flushes: true, ..Default::default() },
+        )
+    }
+
+    /// The stream of the bytes sent to the peer, with `buffer_size` bytes of buffer and the options `opts`. Without
+    /// `batch_flushes` a flush resolves once the bytes reached the socket, so what is written next, `sendfile`
+    /// included, goes after them; with it a flush resolves at once and the reactor sends later.
+    pub fn output_with(
+        &mut self,
+        buffer_size: usize,
+        opts: OutputStreamOptions,
+    ) -> OutputStream<u8> {
         OutputStream::<u8>::with_options(self.csi_mut().sink(), buffer_size, opts)
+    }
+
+    /// Sends `len` bytes of the file `file` from `offset` and resolves to the bytes sent, fewer when the file ends
+    /// first (002 FR-015). Bytes written to the socket's output stream and not flushed go after them, so flush first.
+    /// `file` stays open until the future resolves.
+    pub fn sendfile(
+        &mut self,
+        file: i32,
+        offset: u64,
+        len: u64,
+    ) -> crate::engine::core::future::Future<u64> {
+        self.csi_mut().sendfile(file, offset, len)
     }
 
     /// Sets `TCP_NODELAY` (disables Nagle's algorithm when `true`).

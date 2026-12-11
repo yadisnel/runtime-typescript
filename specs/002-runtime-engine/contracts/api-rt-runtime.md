@@ -114,7 +114,9 @@ The number of cores of the running runtime.
 pub fn submit_to<T: Send + 'static>(core: CoreId, f: impl FnOnce() -> T + Send + 'static) -> impl Future<Output = T>;
 ```
 
-Runs `f` on `core` and returns its result on the calling core, through the engine's `smp` queues.
+Runs `f` on `core` and returns its result on the calling core, through the engine's `smp` queues. It panics outside a core
+thread, for a core the runtime does not have, and when the runtime stops before `core` answers; on a core, that panic
+ends the process (FR-022).
 
 ### `spawn_blocking`
 
@@ -214,18 +216,20 @@ ones no core took.
 ### `sendfile`
 
 ```rust
-pub async fn sendfile(socket: &TcpStream, file: &File, offset: u64, len: u64) -> io::Result<u64>;
+pub async fn sendfile(socket: &mut TcpStream, file: &File, offset: u64, len: u64) -> io::Result<u64>;
 ```
 
-Sends a file range; returns the bytes sent.
+Sends `len` bytes of `file` from `offset`, after the bytes already written to the stream, and returns the bytes sent:
+fewer than `len` when the file ends first. The engine's `ConnectedSocket::sendfile` does the sending.
 
 ### `need_preempt`
 
 ```rust
-#[no_mangle] pub extern "C" fn rt_need_preempt() -> bool;
+pub fn need_preempt() -> bool;
 ```
 
-True when the current task has used its quota.
+True when the current task has used its quota; false again once it yields. Compiled code reads the same flag through
+the C symbol `rt_need_preempt`, which `rt-engine` defines (D-057).
 
 ### `on_core_start`
 

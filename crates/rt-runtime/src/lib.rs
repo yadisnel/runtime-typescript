@@ -27,8 +27,12 @@ mod listen;
 #[cfg(target_os = "linux")]
 mod run;
 #[cfg(target_os = "linux")]
+mod sendfile;
+#[cfg(target_os = "linux")]
 pub mod signals;
 pub mod steer;
+#[cfg(target_os = "linux")]
+mod submit;
 
 #[cfg(target_os = "linux")]
 pub use blocking::{BlockingError, spawn_blocking};
@@ -38,8 +42,16 @@ pub use handover_io::{HandoverServer, handover_listen, handover_take};
 pub use hooks::{on_core_start, on_core_stop, on_idle, on_task_end, spawn};
 #[cfg(target_os = "linux")]
 pub use listen::{Listener, TcpStream, listen};
+/// Whether the current task has used its quota and should yield (002 FR-019); compiled code reads the same flag through
+/// the C symbol `rt_need_preempt` (D-057).
+#[cfg(target_os = "linux")]
+pub use rt_engine::engine::core::preempt::need_preempt;
 #[cfg(target_os = "linux")]
 pub use run::{CoreId, core_count, core_id};
+#[cfg(target_os = "linux")]
+pub use sendfile::sendfile;
+#[cfg(target_os = "linux")]
+pub use submit::submit_to;
 
 /// Installs the engine's per-core allocator as the global allocator of an executable (002 FR-006).
 /// Only the executables built by `rt build` invoke it; the compiler and the CLI keep the system

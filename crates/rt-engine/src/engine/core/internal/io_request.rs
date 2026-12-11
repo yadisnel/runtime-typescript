@@ -45,6 +45,8 @@ pub enum Operation {
     PollRemove,
     /// Cancel a pending request.
     Cancel,
+    /// Move bytes between two descriptors, one of them a pipe (io_uring only).
+    Splice,
 }
 
 // The upper layers pass untyped pointers, but storing `*mut c_void` here invites silently
@@ -123,6 +125,24 @@ pub struct RecvmsgOp {
     pub msghdr: *mut Msghdr,
     /// `MSG_*` flags.
     pub flags: i32,
+}
+
+/// Arguments of a splice between two descriptors, one of them a pipe.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct SpliceOp {
+    /// The operation tag.
+    pub op: Operation,
+    /// The source descriptor.
+    pub fd_in: i32,
+    /// The source offset, or -1 for a pipe.
+    pub off_in: i64,
+    /// The destination descriptor.
+    pub fd_out: i32,
+    /// The bytes to move.
+    pub len: u32,
+    /// `SPLICE_F_*` flags.
+    pub flags: u32,
 }
 
 /// Arguments of a single-buffer send.
@@ -213,6 +233,7 @@ union Ops {
     _connect: ConnectOp,
     _poll_add: PollAddOp,
     _poll_remove: PollRemoveOp,
+    _splice: SpliceOp,
 }
 
 /// A tagged union of the operations the reactor hands to the kernel.
@@ -441,6 +462,16 @@ impl IoRequest {
         }
     }
 
+    /// A splice of up to `len` bytes from `fd_in` at `off_in` (-1 for a pipe) to `fd_out`, which is a pipe or a socket.
+    #[inline]
+    pub fn make_splice(fd_in: i32, off_in: i64, fd_out: i32, len: u32, flags: u32) -> IoRequest {
+        IoRequest {
+            u: Ops {
+                _splice: SpliceOp { op: Operation::Splice, fd_in, off_in, fd_out, len, flags },
+            },
+        }
+    }
+
     /// The cancellation of the request whose user data is `addr`.
     #[inline]
     pub fn make_cancel(fd: i32, addr: *mut c_void) -> IoRequest {
@@ -491,6 +522,7 @@ impl IoRequest {
     accessor!(as_poll_add, _poll_add, PollAddOp, Operation::PollAdd);
     accessor!(as_poll_remove, _poll_remove, PollRemoveOp, Operation::PollRemove);
     accessor!(as_cancel, _poll_remove, CancelOp, Operation::Cancel);
+    accessor!(as_splice, _splice, SpliceOp, Operation::Splice);
 
     /// The sub-request of a single-buffer read or write covering `len` bytes at offset `pos`
     /// of this one.

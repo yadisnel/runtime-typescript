@@ -557,3 +557,14 @@ decision is replaced by a later one that names it; it is never deleted.
   engineering standards), and `cargo xtask check-deps` checks that. Copied files that do not compile on a non-Linux
   host because their crate documentation sat below a `cfg` are adapted and recorded in `docs/origin.md`.
 - Affects: 001, 002
+
+## D-057. Where the preemption symbol is defined
+
+- Context: compiled code checks `rt_need_preempt()` at loop back-edges (002 FR-019, 010). The contract of 002 had
+  `rt-runtime` export it with `#[no_mangle]`, and the contract of `rt-abi` (010) declared it too. In edition 2024 the
+  attribute is written `#[unsafe(no_mangle)]`, which `#![forbid(unsafe_code)]` of `rt-runtime` refuses, and a symbol
+  can be defined only once in an executable.
+- Decision: `rt-engine`, which may hold `unsafe` (D-056) and is linked into every rt program, defines the C symbol
+  `rt_need_preempt` next to the flag it reads. `rt-runtime` re-exports the safe function `need_preempt()` for Rust
+  callers. The ABI of `rt-abi` names the symbol as the engine's; `rt-abi` has no definition of it.
+- Affects: 002, 010

@@ -68,3 +68,23 @@ harness = false
 name = "hooks"
 path = "tests/entry/hooks.rs"
 harness = false
+
+[[test]]
+name = "preempt"
+path = "tests/entry/preempt.rs"
+harness = false
+
+[[test]]
+name = "sendfile"
+path = "tests/entry/sendfile.rs"
+harness = false
+
+[[test]]
+name = "submit_to"
+path = "tests/entry/submit_to.rs"
+harness = false
+
+[[test]]
+name = "handover_load"
+path = "tests/entry/handover_load.rs"
+harness = false

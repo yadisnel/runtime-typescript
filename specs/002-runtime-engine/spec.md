@@ -172,7 +172,8 @@ Acceptance scenarios:
 - **FR-014**: When `LISTEN_PID` equals the process id and `LISTEN_FDS` is set, the runtime takes the descriptors from 3
   onwards and, when `LISTEN_FDNAMES` is set, matches them to listeners by name.
 - **FR-015**: `sendfile(socket, file, offset, length)` sends a file range with `sendfile(2)`, splitting at 2 GiB and
-  resuming on `EAGAIN` through the reactor; on io_uring it uses `IORING_OP_SPLICE` through a pipe of the core.
+  resuming on `EAGAIN` through the reactor; on io_uring it uses `IORING_OP_SPLICE` through a pipe of the core. It
+  returns the bytes sent, fewer than asked when the file ends first, after the bytes already written to the stream.
 - **FR-016**: The runtime handles `SIGTERM` and `SIGINT` by starting graceful shutdown on every core, a second one by
   exiting with code 130, `SIGHUP` by calling the application's reload hook, and ignores `SIGPIPE`.
 - **FR-017**: `spawn_blocking(f)` runs `f` on the blocking pool (default `max(4, 2 × cores)` threads, queue of `1024`

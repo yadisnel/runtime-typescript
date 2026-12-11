@@ -43,17 +43,17 @@ failing test first.
 - [x] T021 [US5] `crates/rt-runtime/src/handover.rs`: `handover_listen`, `handover_take` (FR-013)
 - [x] T022 [US5] `crates/rt-runtime/tests/socket_activation.rs` then `LISTEN_FDS`, `LISTEN_PID`, `LISTEN_FDNAMES` (FR-014)
 - [x] T023 [US5] `crates/rt-runtime/tests/signals.rs` then `src/signals.rs`: `signals::on_shutdown`, `signals::on_reload`, second signal exits 130, `SIGPIPE` ignored (FR-016)
-- [ ] T024 [US5] handover under load in `crates/rt-runtime/tests/handover_load.rs`: 1,000 requests per second, zero failures (SC-004)
+- [x] T024 [US5] handover under load in `crates/rt-runtime/tests/handover_load.rs`: 1,000 requests per second, zero failures (SC-004)
 
 ## Phase 6: story 6, blocking pool and hooks (P1)
 
 - [x] T025 [US6] `crates/rt-runtime/tests/blocking.rs`: result on the calling core, panic as error, bounded queue, thread names, nice value; fail first (FR-017, FR-018)
 - [x] T026 [US6] `crates/rt-runtime/src/blocking.rs`: `spawn_blocking` and `BlockingError` on the engine thread pool and alien queues (FR-017, FR-018)
 - [x] T027 [P] [US6] `crates/rt-runtime/tests/hooks.rs` then `src/hooks.rs`: `on_core_start`, `on_core_stop`, `on_task_end` with `spawn`, `on_idle` order and counts (FR-020)
-- [ ] T028 [P] [US6] `crates/rt-runtime/tests/preempt.rs` then the exported `need_preempt` symbol `rt_need_preempt`, flag raised after the quota (FR-019)
-- [ ] T029 [P] [US6] `crates/rt-runtime/tests/sendfile.rs` then `src/sendfile.rs`: `sendfile` over epoll and io_uring splice, files over 2 GiB, short files (FR-015)
-- [ ] T030 [US6] `submit_to` test across 16 cores and implementation over `smp` (FR-007)
-- [ ] T031 [US6] public re-exports of the HTTP, WebSocket, metrics, log, fstream, semaphore, gate, queue, `sharded`, `smp` and `alien` modules, with a compile test per module (FR-025)
+- [x] T028 [P] [US6] `crates/rt-runtime/tests/preempt.rs` then `need_preempt` and the engine's symbol `rt_need_preempt` (D-057), flag raised after the quota (FR-019)
+- [x] T029 [P] [US6] `crates/rt-runtime/tests/sendfile.rs` then `src/sendfile.rs`: `sendfile` over epoll and io_uring splice, files over 2 GiB, short files (FR-015)
+- [x] T030 [US6] `submit_to` test across 16 cores and implementation over `smp` (FR-007)
+- [x] T031 [US6] `crates/rt-runtime/tests/engine_modules.rs`: the HTTP, WebSocket, metrics, Prometheus, log, fstream, semaphore, gate, queue, `sharded`, `smp` and `alien` modules stay public in `rt-engine`, one compile test per module (FR-025)
 
 ## Phase 7: measurements
 

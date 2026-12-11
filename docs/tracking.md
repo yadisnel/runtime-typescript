@@ -73,8 +73,28 @@ Five programs of both trees differ by the cases that test removed code, or code 
 rt has four programs of its own with 12 cases: `defect_deleter_chain_recursion` (2), `no_c_libraries` (3),
 `static_musl` (4) and `websocket_accept_key_test` (3), plus `unwind_count_test`, which has its own `main`.
 
+### Handover under load and `submit_to` (002 T024, T030)
+
+`handover_load` keeps 20 client threads at 1,000 requests per second in all while the old process hands its listeners
+to the new one: three runs gave 1,027, 1,031 and 1,030 answers from the old process and 1,078, 1,073 and 1,073 from
+the new one, 0 failed, at 1,009 requests per second (SC-004). `submit_to` ran on 12 cores, not 16: the Docker machine
+of this Mac has 12 CPUs, and the engine starts no more cores than CPUs; the test takes 16 where the machine has them.
+
 ### Defects found and fixed in the cycle
 
+- The output stream of a `TcpStream` batched its flushes, so `write_all` returned before its bytes reached the socket and
+  the reactor sent them later from its flush poller; `sendfile` then ran with that send still pending, and the two
+  waits for a writable socket broke each other (`BrokenPromise` with epoll and linux-aio, after about 3 MB). Since this
+  change the stream of a `TcpStream` sends each flush at once, before `write_all` resolves.
+- The allocation counters of threads that are not shards sat in 256 buckets chosen with `pthread_self() % 256`. That
+  id is the address of the thread's descriptor, at the same offset in every thread's stack mapping, so every such
+  thread took the same bucket and counted the others' allocations: `alloc_test`'s
+  `test_foreign_function_use_glibc_malloc` failed on arm64 with musl and io_uring when another thread allocated between
+  its two readings. Each thread now takes the next bucket on its first count.
+- With two cores, a `/metrics` request served by a core where no metric had the queried label kept every series, so
+  `metrics_tester` failed in 6 of 8 runs; every parameter not starting with `__` now filters by label. Its Python
+  driver listened on a fixed port without waiting for the previous exporter, and skipped a case that needed an
+  external Prometheus, which is removed.
 - 002 FR-003 named globs that would have removed `net/packet.rs` and the IPv4 and IPv6 address types, which the POSIX
   stack uses, and removing the feature `tls` would have removed the WebSocket server, whose handshake now computes
   SHA-1 and base64 in Rust. FR-003 lists each removed file.

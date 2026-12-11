@@ -120,7 +120,8 @@ Records the stack of a new error.
 extern "C" fn rt_need_preempt() -> bool;
 ```
 
-Re-export of the engine flag (002).
+The engine's preemption flag (002 FR-019). `rt-engine` defines the symbol and every rt program links it; `rt-abi` lists
+it in the ABI without defining it again (D-057).
 
 ### `rt_preempt_yield`
 
