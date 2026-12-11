@@ -656,9 +656,8 @@ impl<I: Tokens> Parser<I> {
 
         let pat_start = self.cur_pos();
         let (mut pat, initializer_span) = self.parse_binding_element_with_initializer()?;
-        let is_direct_ts_this_param = self.syntax().typescript()
-            && !self.syntax().flow()
-            && direct_ts_this_ident(&pat).is_some();
+        let is_direct_ts_this_param =
+            self.syntax().typescript() && direct_ts_this_ident(&pat).is_some();
         if let (true, Some(initializer_span)) = (is_direct_ts_this_param, initializer_span) {
             self.emit_err(
                 initializer_span,
@@ -755,7 +754,7 @@ impl<I: Tokens> Parser<I> {
             }
 
             // `=` cannot follow optional parameter.
-            if opt && !is_direct_ts_this_param && !self.input().syntax().flow() {
+            if opt && !is_direct_ts_this_param {
                 self.emit_err(pat.span(), SyntaxError::TS1015);
             }
 
@@ -898,16 +897,14 @@ impl<I: Tokens> Parser<I> {
         &mut self,
         mut convert: impl FnMut(&mut Self, Param) -> PResult<T>,
     ) -> PResult<Vec<T>> {
-        let params = self.parse_parameter_list(|p, index| {
+        let params = self.parse_parameter_list(|p, _index| {
             // Construct and convert in the same production so pattern-only
             // consumers do not carry a separate parameter return value.
             let param_start = p.cur_pos();
             let decorators = p.parse_decorators(false)?;
             let pat_start = p.cur_pos();
 
-            let pat = if let Some(pat) = p.try_parse_flow_anon_formal_param(index)? {
-                pat
-            } else if p.input_mut().eat(Token::DotDotDot) {
+            let pat = if p.input_mut().eat(Token::DotDotDot) {
                 p.parse_rest_parameter(pat_start)?
             } else {
                 p.parse_formal_param_pat()?
@@ -920,32 +917,12 @@ impl<I: Tokens> Parser<I> {
             convert(p, param)
         })?;
 
-        if self.syntax().typescript() && !self.syntax().flow() {
+        if self.syntax().typescript() {
             for param in params.iter().skip(1) {
                 let Some(ident) = param.direct_this_ident() else {
                     continue;
                 };
                 self.emit_err(ident.span, SyntaxError::TS2680);
-            }
-        }
-
-        if self.syntax().flow() && !self.type_ctx().contains(TypeContext::IN_TYPE) {
-            let in_declare = self.type_ctx().contains(TypeContext::IN_DECLARE);
-
-            for (idx, param) in params.iter().enumerate() {
-                if let Some(ident) = param.binding_ident()
-                    && ident.id.sym == *"this"
-                {
-                    if idx != 0 {
-                        self.emit_err(ident.id.span, SyntaxError::TS1003);
-                    }
-                    if ident.id.optional {
-                        self.emit_err(ident.id.span, SyntaxError::TS1003);
-                    }
-                    if ident.type_ann.is_none() && !in_declare {
-                        self.emit_err(ident.id.span, SyntaxError::TS1003);
-                    }
-                }
             }
         }
 
@@ -991,7 +968,7 @@ impl<I: Tokens> Parser<I> {
                 // rest.
                 if current_rest.is_some()
                     && self.input().is(Token::RParen)
-                    && (!self.type_ctx().contains(TypeContext::IN_DECLARE) || self.syntax().flow())
+                    && (!self.type_ctx().contains(TypeContext::IN_DECLARE))
                 {
                     self.emit_err(self.input().prev_span(), SyntaxError::CommaAfterRestElement);
                 }

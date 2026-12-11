@@ -1,8 +1,6 @@
 use crate::macros::BitFlags;
-use std::collections::{HashMap, HashSet};
 
 use crate::ast::*;
-use crate::atoms::Atom;
 use crate::common::{BytePos, Span, Spanned};
 
 use crate::parser::{
@@ -41,7 +39,7 @@ fn parse_ts_this_param<I: Tokens>(p: &mut Parser<I>) -> PResult<Option<Box<TsThi
 
     let start = p.cur_pos();
     let this_span = p.input().cur_span();
-    let is_flow = p.syntax().flow();
+    let is_flow = false;
     p.bump();
 
     let is_optional = p.input_mut().eat(Token::QuestionMark);
@@ -116,7 +114,6 @@ impl<I: Tokens> Parser<I> {
     /// `arguments` even in a strict-mode module.
     fn parse_maybe_opt_function_ident(&mut self, required: bool) -> PResult<Option<Ident>> {
         if self.syntax().typescript()
-            && !self.syntax().flow()
             && self.type_ctx().contains(TypeContext::IN_DECLARE)
             && self.input().is(Token::Ident)
         {
@@ -159,9 +156,6 @@ impl<I: Tokens> Parser<I> {
         let start = self.cur_pos();
 
         while self.input().is(Token::At) {
-            if self.syntax().flow() && peek!(self).is_some_and(|peek| peek == Token::At) {
-                break;
-            }
             decorators.push(self.parse_decorator()?);
         }
         if decorators.is_empty() {
@@ -182,12 +176,6 @@ impl<I: Tokens> Parser<I> {
             {
                 syntax_error!(self, self.span(start), SyntaxError::DecoratorOnExport);
             }
-        } else if self.syntax().flow_decorators()
-            && !self.boundary_ctx().contains(BoundaryContext::IN_CLASS)
-            && self.syntax_context != SyntaxContext::FunctionBody
-            && !self.input().is(Token::Class)
-        {
-            syntax_error!(self, self.span(start), SyntaxError::InvalidLeadingDecorator)
         }
 
         Ok(decorators)
@@ -233,33 +221,9 @@ impl<I: Tokens> Parser<I> {
                 false,
             )?
             .and_then(|t| match t {
-                Token::Public => {
-                    if self.syntax().flow() {
-                        self.emit_err(
-                            self.input().prev_span(),
-                            SyntaxError::TS1274(atom!("public")),
-                        );
-                    }
-                    Some(Accessibility::Public)
-                }
-                Token::Protected => {
-                    if self.syntax().flow() {
-                        self.emit_err(
-                            self.input().prev_span(),
-                            SyntaxError::TS1274(atom!("protected")),
-                        );
-                    }
-                    Some(Accessibility::Protected)
-                }
-                Token::Private => {
-                    if self.syntax().flow() {
-                        self.emit_err(
-                            self.input().prev_span(),
-                            SyntaxError::TS1274(atom!("private")),
-                        );
-                    }
-                    Some(Accessibility::Private)
-                }
+                Token::Public => Some(Accessibility::Public),
+                Token::Protected => Some(Accessibility::Protected),
+                Token::Private => Some(Accessibility::Private),
                 Token::In | Token::Out => {
                     let modifier_str = if t == Token::In { "in" } else { "out" };
                     self.emit_err(
@@ -323,28 +287,6 @@ impl<I: Tokens> Parser<I> {
         }
     }
 
-    fn try_parse_flow_predicate(&mut self) -> PResult<()> {
-        if !self.input().syntax().flow() || !self.input_mut().eat(Token::Percent) {
-            return Ok(());
-        }
-
-        let is_checks = self.input().cur().is_word()
-            && self.input().cur().take_word(&self.input) == atom!("checks");
-        if !is_checks {
-            unexpected!(self, "checks");
-        }
-        self.bump();
-
-        if self.input_mut().eat(Token::LParen) {
-            if !self.input().is(Token::RParen) {
-                with_grammar_context!(self, [+In, ?Yield, ?Await], Self::parse_assignment_expr)?;
-            }
-            expect!(self, Token::RParen);
-        }
-
-        Ok(())
-    }
-
     /// `parse_args` closure should not eat '(' or ')'.
     pub(crate) fn parse_fn_args_body<F>(
         &mut self,
@@ -391,17 +333,6 @@ impl<I: Tokens> Parser<I> {
                 })
             })?;
 
-            if p.syntax().flow() && !params.is_simple_parameter_list() {
-                let mut seen = HashSet::with_capacity(params.len());
-                for param in &params {
-                    if let Pat::Ident(ident) = &param.pat
-                        && !seen.insert(ident.id.sym.clone())
-                    {
-                        p.emit_err(ident.id.span, SyntaxError::TS1003);
-                    }
-                }
-            }
-
             expect!(p, Token::RParen);
 
             // typescript extension
@@ -412,10 +343,6 @@ impl<I: Tokens> Parser<I> {
                 None
             };
 
-            if p.is_flow_syntax() {
-                p.try_parse_flow_predicate()?;
-            }
-
             let body: Option<_> = p.parse_fn_block_body(
                 FunctionKind::Function {
                     is_async,
@@ -423,13 +350,6 @@ impl<I: Tokens> Parser<I> {
                 },
                 params.is_simple_parameter_list(),
             )?;
-
-            if p.syntax().flow()
-                && body.is_none()
-                && !p.type_ctx().contains(TypeContext::IN_DECLARE)
-            {
-                p.emit_err(p.input().cur_span(), SyntaxError::TS1005);
-            }
 
             if p.syntax().typescript() && body.is_none() {
                 // Declare functions cannot have assignment pattern in
@@ -669,13 +589,6 @@ impl<I: Tokens> Parser<I> {
                 })
             })?;
 
-        if self.syntax().flow()
-            && matches!(kind, MethodKind::Getter | MethodKind::Setter)
-            && function.this_param.is_some()
-        {
-            self.emit_err(key.span(), SyntaxError::TS1003);
-        }
-
         match kind {
             MethodKind::Getter | MethodKind::Setter
                 if self.input().syntax().typescript()
@@ -772,7 +685,6 @@ impl<I: Tokens> Parser<I> {
         if self.type_ctx().contains(TypeContext::IN_DECLARE)
             && self.syntax().typescript()
             && has_explicit_body
-            && (!self.syntax().flow() || !self.type_ctx().contains(TypeContext::TS_MODULE_BLOCK))
         {
             //            self.emit_err(
             //                self.ctx().span_of_fn_name.expect("we are not in
@@ -846,7 +758,7 @@ impl<I: Tokens> Parser<I> {
             |p, is_simple_parameter_list| {
                 // allow omitting body and allow placing `{` on next line
                 let has_explicit_body_terminator = p.input_mut().eat(Token::Semi)
-                    || (p.syntax().flow()
+                    || (false
                         && p.type_ctx().contains(TypeContext::IN_DECLARE)
                         && p.boundary_ctx().contains(BoundaryContext::IN_CLASS)
                         && p.input_mut().eat(Token::Comma));
@@ -910,7 +822,7 @@ impl<I: Tokens> Parser<I> {
             }
         }
         if key.is_private() {
-            if declare && !self.syntax().flow() {
+            if declare {
                 self.emit_err(
                     key.span(),
                     SyntaxError::PrivateNameModifier(atom!("declare")),
@@ -976,40 +888,15 @@ impl<I: Tokens> Parser<I> {
                     }
                 }
 
-                if p.syntax().flow()
-                    && p.type_ctx().contains(TypeContext::IN_DECLARE)
-                    && type_ann.is_none()
-                {
-                    p.emit_err(p.span(start), SyntaxError::TS1003);
-                }
 
-                if p.syntax().flow() && is_optional {
-                    p.emit_err(p.span(start), SyntaxError::TS1003);
-                }
 
-                let implicit_flow_separator = p.syntax().flow()
-                    && type_ann.is_some()
-                    && value.is_none()
-                    && p.input().cur().is_word();
-                let had_explicit_separator =
-                    p.input().is(Token::Semi) || (p.syntax().flow() && p.input().is(Token::Comma));
-                let ate_semi =
-                    p.eat_general_semi() || (p.syntax().flow() && p.input_mut().eat(Token::Comma));
-                if !ate_semi && !implicit_flow_separator {
+
+
+                let ate_semi = p.eat_general_semi();
+                if !ate_semi {
                     p.emit_err(p.input().cur_span(), SyntaxError::TS1005);
                 }
-                if p.syntax().flow()
-                    && !had_explicit_separator
-                    && type_ann.is_some()
-                    && value.is_none()
-                    && p.input().had_line_break_before_cur()
-                    && p.input().is(Token::LBracket)
-                {
-                    // `foo: T` followed by a computed key on the next line is only
-                    // ambiguous when the separator came from ASI. An explicit `;`
-                    // or Flow `,` should keep the next computed field valid.
-                    p.emit_err(p.input().cur_span(), SyntaxError::TS1005);
-                }
+
 
                 // Check both ordinary properties and auto-accessors before constructing the
                 // AST.
@@ -1244,33 +1131,10 @@ impl<I: Tokens> Parser<I> {
             }
         }
 
-        let mut flow_variance_span = None;
-        let mut flow_variance_readonly = false;
-        let mut flow_proto_modifier = false;
-        if self.input().syntax().flow()
-            && self.input().cur().is_word()
-            && self.input().cur().take_word(&self.input) == atom!("proto")
-            && peek!(self)
-                .is_some_and(|peek| !matches!(peek, Token::Colon | Token::LParen | Token::Eq))
-        {
-            self.bump();
-            flow_proto_modifier = true;
-        }
-        if self.input().syntax().flow() {
-            let variance_start = self.cur_pos();
-            if self.input_mut().eat(Token::Plus) {
-                flow_variance_span = Some(self.span(variance_start));
-                flow_variance_readonly = true;
-            } else if self.input_mut().eat(Token::Minus) {
-                flow_variance_span = Some(self.span(variance_start));
-            }
-        }
-
         // Static methods named `constructor` are ordinary methods in JavaScript
         // and Flow. Preserve TypeScript's constructor classification so invalid
         // constructor modifiers still produce the existing diagnostics.
-        let can_be_constructor =
-            static_token.is_none() || (self.syntax().typescript() && !self.syntax().flow());
+        let can_be_constructor = static_token.is_none() || self.syntax().typescript();
 
         if self.input_mut().eat(Token::Asterisk) {
             // generator method
@@ -1278,9 +1142,6 @@ impl<I: Tokens> Parser<I> {
             // TypeScript permits the same optional marker on generator methods.
             let is_optional =
                 self.input().syntax().typescript() && self.input_mut().eat(Token::QuestionMark);
-            if let Some(variance_span) = flow_variance_span {
-                self.emit_err(variance_span, SyntaxError::TS1184);
-            }
             if readonly.is_some() {
                 self.emit_err(self.span(start), SyntaxError::ReadOnlyMethod);
             }
@@ -1318,13 +1179,6 @@ impl<I: Tokens> Parser<I> {
         let is_optional =
             self.input().syntax().typescript() && self.input_mut().eat(Token::QuestionMark);
 
-        if flow_proto_modifier && is_static {
-            self.emit_err(self.span(start), SyntaxError::TS1003);
-        }
-        if self.syntax().flow() && is_static && is_prototype(&key) {
-            self.emit_err(key.span(), SyntaxError::TS1003);
-        }
-
         if self.is_class_method() {
             // handle a(){} / get(){} / set(){} / async(){}
 
@@ -1334,15 +1188,10 @@ impl<I: Tokens> Parser<I> {
                 self.emit_err(token, SyntaxError::TS1031)
             }
 
-            if let Some(variance_span) = flow_variance_span {
-                self.emit_err(variance_span, SyntaxError::TS1184);
-            }
             if readonly.is_some() {
                 syntax_error!(self, self.span(start), SyntaxError::ReadOnlyMethod);
             }
-            if flow_proto_modifier {
-                self.emit_err(self.span(start), SyntaxError::TS1003);
-            }
+
             if matches!(key_token, Token::Get | Token::Set) && self.input().is(Token::Lt) {
                 let accessor_as_ident = match key_token {
                     Token::Get => public_key_is(&key, "get"),
@@ -1397,24 +1246,14 @@ impl<I: Tokens> Parser<I> {
                             )?;
                             expect!(p, Token::RParen);
 
-                            if p.syntax().flow() {
-                                for param in &params {
-                                    if let ParamOrTsParamProp::Param(Param {
-                                        pat: Pat::Ident(ident),
-                                        ..
-                                    }) = param
-                                        && ident.id.sym == *"this" {
-                                            p.emit_err(ident.id.span, SyntaxError::TS1003);
-                                        }
-                                }
-                            }
+
 
                             if p.syntax().typescript() && p.input().is(Token::Colon) {
                                 let start = p.cur_pos();
                                 let type_ann = p.parse_ts_type_ann(true, start)?;
 
                                 // Flow allows return type annotations on constructors.
-                                if !p.syntax().flow() {
+                                {
                                     p.emit_err(type_ann.type_ann.span(), SyntaxError::TS1093);
                                 }
                             }
@@ -1522,12 +1361,6 @@ impl<I: Tokens> Parser<I> {
         };
 
         if !getter_or_setter_ident && self.is_class_property(/* asi */ true) {
-            if flow_proto_modifier
-                && matches!(&key, Key::Private(..) | Key::Public(PropName::Computed(..)))
-            {
-                self.emit_err(key.span(), SyntaxError::TS1003);
-            }
-
             return self.make_property(
                 start,
                 decorators,
@@ -1537,7 +1370,7 @@ impl<I: Tokens> Parser<I> {
                     is_static,
                     accessor_token,
                     is_optional,
-                    readonly: readonly.is_some() || flow_variance_readonly,
+                    readonly: readonly.is_some(),
                     declare,
                     is_abstract,
                     is_override,
@@ -1548,9 +1381,6 @@ impl<I: Tokens> Parser<I> {
         if key_token == Token::Async && !self.input_mut().had_line_break_before_cur() {
             // handle async foo(){}
 
-            if let Some(variance_span) = flow_variance_span {
-                self.emit_err(variance_span, SyntaxError::TS1184);
-            }
             if let Some(token) = declare_token {
                 self.emit_err(token, SyntaxError::TS1031);
             }
@@ -1596,19 +1426,12 @@ impl<I: Tokens> Parser<I> {
 
         if getter_or_setter_ident {
             let key_span = key.span();
-            if let Some(variance_span) = flow_variance_span {
-                self.emit_err(variance_span, SyntaxError::TS1184);
-            }
 
             // handle get foo(){} / set foo(v){}
             let key = self.parse_class_prop_name()?;
 
             if readonly.is_some() {
                 self.emit_err(key_span, SyntaxError::GetterSetterCannotBeReadonly);
-            }
-
-            if self.syntax().flow() && is_static && is_prototype(&key) {
-                self.emit_err(key_span, SyntaxError::TS1003);
             }
 
             if can_be_constructor && is_constructor(&key) {
@@ -1623,10 +1446,6 @@ impl<I: Tokens> Parser<I> {
                 Token::Get => self.make_method(
                     |p| {
                         let params = p.parse_formal_params()?;
-
-                        if p.syntax().flow() && params.iter().any(|p| !is_not_this(p)) {
-                            p.emit_err(key_span, SyntaxError::TS1003);
-                        }
 
                         if !params.is_empty() {
                             p.emit_err(key_span, SyntaxError::GetterParam);
@@ -1651,10 +1470,6 @@ impl<I: Tokens> Parser<I> {
                 Token::Set => self.make_method(
                     |p| {
                         let params = p.parse_formal_params()?;
-
-                        if p.syntax().flow() && params.iter().any(|p| !is_not_this(p)) {
-                            p.emit_err(key_span, SyntaxError::TS1003);
-                        }
 
                         if params.len() != 1 {
                             p.emit_err(key_span, SyntaxError::SetterParam);
@@ -1944,56 +1759,6 @@ impl<I: Tokens> Parser<I> {
             elems.push(elem);
 
             // Flow `declare class` allows `,` as a class member separator.
-            if self.syntax().flow() && self.type_ctx().contains(TypeContext::IN_DECLARE) {
-                self.input_mut().eat(Token::Comma);
-            }
-        }
-
-        if self.syntax().flow() {
-            #[derive(Default)]
-            struct PrivateMemberState {
-                has_value_like: bool,
-                has_getter: bool,
-                has_setter: bool,
-            }
-
-            let mut private_members: HashMap<Atom, PrivateMemberState> = HashMap::new();
-
-            for elem in &elems {
-                match elem {
-                    ClassMember::PrivateProp(PrivateProp { key, .. }) => {
-                        let state = private_members.entry(key.name.clone()).or_default();
-                        if state.has_value_like || state.has_getter || state.has_setter {
-                            self.emit_err(key.span, SyntaxError::TS1003);
-                        }
-                        state.has_value_like = true;
-                    }
-                    ClassMember::PrivateMethod(PrivateMethod { key, kind, .. }) => {
-                        let state = private_members.entry(key.name.clone()).or_default();
-                        match kind {
-                            MethodKind::Getter => {
-                                if state.has_value_like || state.has_getter {
-                                    self.emit_err(key.span, SyntaxError::TS1003);
-                                }
-                                state.has_getter = true;
-                            }
-                            MethodKind::Setter => {
-                                if state.has_value_like || state.has_setter {
-                                    self.emit_err(key.span, SyntaxError::TS1003);
-                                }
-                                state.has_setter = true;
-                            }
-                            _ => {
-                                if state.has_value_like || state.has_getter || state.has_setter {
-                                    self.emit_err(key.span, SyntaxError::TS1003);
-                                }
-                                state.has_value_like = true;
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
         }
 
         Ok(elems)
@@ -2088,37 +1853,12 @@ impl<I: Tokens> Parser<I> {
                 p.parse_super_class()?;
             };
 
-            let mut implements =
+            let implements =
                 if p.input().syntax().typescript() && p.input_mut().eat(Token::Implements) {
                     p.parse_ts_heritage_clause()?
                 } else {
                     Vec::with_capacity(4)
                 };
-
-            if p.input().syntax().flow()
-                && p.input().cur().is_word()
-                && p.input().cur().take_word(&p.input) == atom!("mixins")
-            {
-                p.bump();
-                let _ = p.parse_ts_heritage_clause()?;
-            }
-
-            if p.input().syntax().flow()
-                && implements.is_empty()
-                && p.input_mut().eat(Token::Implements)
-            {
-                implements = p.parse_ts_heritage_clause()?;
-            }
-
-            if p.input().syntax().flow() {
-                for clause in &implements {
-                    if let Expr::Ident(ident) = clause.expr.as_ref()
-                        && Self::is_flow_reserved_type_name(&ident.sym)
-                    {
-                        p.emit_err(ident.span, SyntaxError::TS1003);
-                    }
-                }
-            }
 
             {
                 // Handle TS1175
@@ -2309,10 +2049,6 @@ fn is_constructor(key: &Key) -> bool {
     public_key_is(key, "constructor")
 }
 
-fn is_prototype(key: &Key) -> bool {
-    public_key_is(key, "prototype")
-}
-
 fn public_key_is(key: &Key, expected: &str) -> bool {
     if let Key::Public(PropName::Ident(IdentName { sym, .. })) = key {
         sym.eq(expected)
@@ -2321,16 +2057,6 @@ fn public_key_is(key: &Key, expected: &str) -> bool {
     } else {
         false
     }
-}
-
-pub(crate) fn is_not_this(p: &Param) -> bool {
-    !matches!(
-        &p.pat,
-        Pat::Ident(BindingIdent {
-            id: Ident{ sym: this, .. },
-            ..
-        })if &**this == "this"
-    )
 }
 
 /// The modifiers of a class property, for [`Parser::make_property`].

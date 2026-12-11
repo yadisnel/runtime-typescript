@@ -3,7 +3,7 @@ use crate::common::{Span, Spanned};
 use crate::macros::BitFlags;
 
 use crate::parser::{
-    Context, PResult, Parser,
+    PResult, Parser,
     error::SyntaxError,
     grammar::{BoundaryContext, TypeContext},
     input::Tokens,
@@ -87,36 +87,8 @@ impl<I: Tokens> Parser<I> {
             with_grammar_context!(self, [+In, ?Yield, ?Await], Self::parse_assignment_expr)
                 .map(Some)?
         } else {
-            let ctx = self.ctx();
             if self.word_is_reserved(&key.sym) {
                 self.emit_err(key.span, SyntaxError::ReservedWordInObjShorthandOrPat);
-            }
-
-            if self.syntax().flow() {
-                match &*key.sym {
-                    "eval" | "arguments" if ctx.contains(Context::STRICT) => {
-                        self.emit_err(key.span, SyntaxError::EvalAndArgumentsInStrict);
-                    }
-                    "await"
-                        if self.includes_await_expr()
-                            || self
-                                .boundary_ctx()
-                                .contains(BoundaryContext::IN_STATIC_BLOCK)
-                            || ctx.contains(Context::MODULE) =>
-                    {
-                        self.emit_err(key.span, SyntaxError::InvalidIdentInAsync);
-                    }
-                    "yield" if self.includes_yield_expr() || ctx.contains(Context::STRICT) => {
-                        self.emit_err(key.span, SyntaxError::InvalidIdentInStrict(key.sym.clone()));
-                    }
-                    "implements" | "interface" | "package" | "private" | "protected" | "public"
-                    | "static"
-                        if ctx.contains(Context::STRICT) =>
-                    {
-                        self.emit_err(key.span, SyntaxError::InvalidIdentInStrict(key.sym.clone()));
-                    }
-                    _ => {}
-                }
             }
 
             None
@@ -328,42 +300,8 @@ impl<I: Tokens> Parser<I> {
             if let Some(error) = escaped_keyword_error {
                 self.emit_error(error);
             }
-            let ctx = self.ctx();
             if self.word_is_reserved(&ident.sym) {
                 self.emit_err(ident.span, SyntaxError::ReservedWordInObjShorthandOrPat);
-            }
-
-            if self.syntax().flow() {
-                match &*ident.sym {
-                    "eval" | "arguments" if ctx.contains(Context::STRICT) => {
-                        self.emit_err(ident.span, SyntaxError::EvalAndArgumentsInStrict);
-                    }
-                    "await"
-                        if self.includes_await_expr()
-                            || self
-                                .boundary_ctx()
-                                .contains(BoundaryContext::IN_STATIC_BLOCK)
-                            || ctx.contains(Context::MODULE) =>
-                    {
-                        self.emit_err(ident.span, SyntaxError::InvalidIdentInAsync);
-                    }
-                    "yield" if self.includes_yield_expr() || ctx.contains(Context::STRICT) => {
-                        self.emit_err(
-                            ident.span,
-                            SyntaxError::InvalidIdentInStrict(ident.sym.clone()),
-                        );
-                    }
-                    "implements" | "interface" | "package" | "private" | "protected" | "public"
-                    | "static"
-                        if ctx.contains(Context::STRICT) =>
-                    {
-                        self.emit_err(
-                            ident.span,
-                            SyntaxError::InvalidIdentInStrict(ident.sym.clone()),
-                        );
-                    }
-                    _ => {}
-                }
             }
 
             if self.input_mut().eat(Token::Eq) {

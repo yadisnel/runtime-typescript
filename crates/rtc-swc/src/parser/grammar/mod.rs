@@ -1,6 +1,5 @@
 use crate::ast::*;
 use crate::atoms::Atom;
-use crate::common::FxHashMap;
 use crate::common::{BytePos, Span, Spanned, comments::Comments, input::StringInput};
 use crate::macros::BitFlags;
 
@@ -497,9 +496,7 @@ impl<I: Tokens> Parser<I> {
                         | BoundaryContext::CAN_BE_MODULE
                         | BoundaryContext::TOP_LEVEL,
                 );
-                if self.syntax().flow() {
-                    self.report_duplicate_exports(&body);
-                }
+
                 Program::Module(Module {
                     span: self.span(start),
                     body,
@@ -638,9 +635,6 @@ impl<I: Tokens> Parser<I> {
                 body,
                 shebang,
             })?;
-        if self.syntax().flow() {
-            self.report_duplicate_exports(&ret.body);
-        }
 
         debug_assert!(self.input().cur() == Token::Eof);
         self.input_mut().bump();
@@ -1088,104 +1082,6 @@ impl<I: Tokens> Parser<I> {
         }
     }
 
-    fn report_duplicate_exports(&mut self, body: &[ModuleItem]) {
-        let mut exported = FxHashMap::<Atom, Span>::default();
-        for item in body {
-            let ModuleItem::ModuleDecl(module_decl) = item else {
-                continue;
-            };
-            self.collect_exported_names(module_decl, &mut exported);
-        }
-    }
-
-    fn record_exported_name(
-        &mut self,
-        exported: &mut FxHashMap<Atom, Span>,
-        name: Atom,
-        span: Span,
-    ) {
-        if exported.insert(name.clone(), span).is_some() {
-            self.emit_err(span, SyntaxError::TS1003);
-        }
-    }
-
-    fn collect_decl_exported_names(&mut self, decl: &Decl, exported: &mut FxHashMap<Atom, Span>) {
-        match decl {
-            Decl::Class(class_decl) => {
-                self.record_exported_name(
-                    exported,
-                    class_decl.ident.sym.clone(),
-                    class_decl.ident.span,
-                );
-            }
-            Decl::Fn(fn_decl) => {
-                self.record_exported_name(exported, fn_decl.ident.sym.clone(), fn_decl.ident.span);
-            }
-            Decl::Var(var_decl) => {
-                for declarator in &var_decl.decls {
-                    if let Pat::Ident(ident) = &declarator.name {
-                        self.record_exported_name(exported, ident.id.sym.clone(), ident.id.span);
-                    }
-                }
-            }
-            Decl::TsEnum(enum_decl) => {
-                self.record_exported_name(exported, enum_decl.id.sym.clone(), enum_decl.id.span);
-            }
-            Decl::TsModule(module_decl) => {
-                if let TsModuleName::Ident(ident) = &module_decl.id {
-                    self.record_exported_name(exported, ident.sym.clone(), ident.span);
-                }
-            }
-            Decl::TsInterface(..) | Decl::TsTypeAlias(..) | Decl::Using(..) => {}
-        }
-    }
-
-    fn collect_exported_names(&mut self, decl: &ModuleDecl, exported: &mut FxHashMap<Atom, Span>) {
-        match decl {
-            ModuleDecl::ExportDecl(export_decl) => {
-                self.collect_decl_exported_names(&export_decl.decl, exported);
-            }
-            ModuleDecl::ExportNamed(named_export) => {
-                for spec in &named_export.specifiers {
-                    match spec {
-                        ExportSpecifier::Named(named) => {
-                            if named.is_type_only {
-                                continue;
-                            }
-                            let export_name = named.exported.as_ref().unwrap_or(&named.orig);
-                            if let ModuleExportName::Ident(ident) = export_name {
-                                self.record_exported_name(exported, ident.sym.clone(), ident.span);
-                            }
-                        }
-                        ExportSpecifier::Default(default) => {
-                            self.record_exported_name(
-                                exported,
-                                default.exported.sym.clone(),
-                                default.exported.span,
-                            );
-                        }
-                        ExportSpecifier::Namespace(namespace) => {
-                            if let ModuleExportName::Ident(ident) = &namespace.name {
-                                self.record_exported_name(exported, ident.sym.clone(), ident.span);
-                            }
-                        }
-                    }
-                }
-            }
-            ModuleDecl::ExportDefaultExpr(default_expr) => {
-                self.record_exported_name(exported, Atom::from("default"), default_expr.span);
-            }
-            ModuleDecl::ExportDefaultDecl(default_decl) => {
-                self.record_exported_name(exported, Atom::from("default"), default_decl.span);
-            }
-            ModuleDecl::ExportAll(..) => {}
-            ModuleDecl::Import(..)
-            | ModuleDecl::TsImportEquals(..)
-            | ModuleDecl::TsExportAssignment(..)
-            | ModuleDecl::TsNamespaceExport(..) => {}
-        }
-    }
-
     pub fn verify_expr(&mut self, expr: Box<Expr>) -> PResult<Box<Expr>> {
         Ok(expr)
     }
@@ -1345,21 +1241,6 @@ impl<I: Tokens> Parser<I> {
                 span: self.span(start),
                 value,
                 raw: Some(raw),
-            })
-        } else if self.syntax().flow()
-            && cur == Token::At
-            && peek!(self).is_some_and(|peek| peek == Token::At)
-        {
-            self.assert_and_bump(Token::At);
-            self.assert_and_bump(Token::At);
-            if !self.input().cur().is_word() {
-                unexpected!(self, "identifier");
-            }
-            let key = self.input_mut().expect_word_token_and_bump();
-            PropName::Str(Str {
-                span: self.span(start),
-                value: format!("@@{key}").into(),
-                raw: None,
             })
         } else if cur.is_word() {
             PropName::Ident(self.parse_ident_name()?)

@@ -129,7 +129,6 @@ bitflags! {
         const WILL_EXPECT_COLON_FOR_COND = 1 << 1;
         const DISALLOW_CONDITIONAL_TYPES = 1 << 2;
         const TS_MODULE_BLOCK = 1 << 3;
-        const DISALLOW_FLOW_ANON_FN_TYPE = 1 << 4;
         /// Type grammar, independent of how angle operators are tokenized.
         const IN_TYPE = 1 << 5;
         /// A TypeScript declaration container has its own `await` identifier
