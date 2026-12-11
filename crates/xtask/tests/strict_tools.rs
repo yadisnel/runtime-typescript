@@ -78,12 +78,12 @@ fn a_project_of_several_modules_copies_them_all() {
         assert!(project.join(file).is_file(), "{file}");
     }
     assert!(make_project(&dir.join("work-2"), &dir.join("absent.ts")).unwrap_err().contains("absent.ts"));
+    // A folder below a plain file cannot be made, by root either (the Linux tests run as root, where a read-only
+    // folder would still be written).
     let locked = dir.join("locked");
-    std::fs::create_dir_all(&locked).expect("folder");
-    assert!(std::process::Command::new("chmod").arg("555").arg(&locked).status().expect("chmod").success());
+    std::fs::write(&locked, "a file").expect("file");
     let refused = make_project(&locked.join("work"), &row.join("main.ts"));
-    assert!(std::process::Command::new("chmod").arg("755").arg(&locked).status().expect("chmod").success());
-    assert!(refused.unwrap_err().contains("locked"), "a folder that cannot be written");
+    assert!(refused.unwrap_err().contains("locked"), "a folder that cannot be made");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
