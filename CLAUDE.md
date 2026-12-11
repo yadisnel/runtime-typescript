@@ -237,8 +237,9 @@ The first item lists what to read before any change; the others are the rules of
   [docs/design-map.md](docs/design-map.md).
 - Every change of behaviour starts in its specification under `specs/NNN-name/` (Spec Kit); code follows the tasks of
   its `tasks.md` in order, tests first.
-- Everything in the repository is written in English, commit messages included (D-038). The conversation with the owner
-  is in Spanish.
+- Everything in the repository is written in English, commit messages included (D-038). Every text the session writes
+  in the terminal is in Spanish (Spain): answers, reports, questions and the short notes between tool calls, from the
+  first line of the session to the last (owner, 11-12-2026).
 - The only platform is Linux on x86_64 and arm64 (D-002). On the owner's Mac, crates without I/O build and test
   natively; everything else runs in Docker through `scripts/test-linux.sh`.
 - The runtime is the TeselaDB engine copied to `crates/rt-engine` (D-005). The copy and every file of it are registered
