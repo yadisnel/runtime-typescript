@@ -38,6 +38,11 @@ alloc_failure_injection = []
 # a small entry file under `<dir>/entry/` that loads `<dir>/<name>.rs` as a module on Linux and
 # is an empty program on other targets, where the engine does not exist.
 [[test]]
+name = "unwind_count_test"
+path = "tests/entry/unwind_count_test.rs"
+harness = false
+
+[[test]]
 name = "smp_test"
 path = "tests/entry/smp_test.rs"
 harness = false
@@ -234,4 +239,12 @@ harness = false
 [[example]]
 name = "hello_world"
 path = "examples/entry/hello_world.rs"
+
+[[example]]
+name = "echo"
+path = "examples/entry/echo.rs"
+
+[[example]]
+name = "unwind_count"
+path = "examples/entry/unwind_count.rs"
 

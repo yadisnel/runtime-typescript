@@ -226,7 +226,6 @@ unsafe extern "C" {
     fn pthread_attr_init(a: *mut PthreadAttrT) -> i32;
     #[cfg(not(engine_asan_enabled))]
     fn pthread_attr_setstack(a: *mut PthreadAttrT, stack: *mut c_void, size: usize) -> i32;
-    fn pthread_attr_setaffinity_np(a: *mut PthreadAttrT, size: usize, cs: *const CpuSetT) -> i32;
     fn pthread_create(
         t: *mut usize,
         a: *const PthreadAttrT,
@@ -1321,6 +1320,15 @@ impl PosixThread {
     ///
     /// Returns the error of the stack mapping or of a pthread call.
     pub fn with_attr(a: PosixThreadAttr, func: ThreadFunc) -> Result<PosixThread, ExceptionPtr> {
+        // The thread pins itself before it runs `func`, so `func` never runs outside its CPUs.
+        // musl has no `pthread_attr_setaffinity_np`; `pthread_setaffinity_np` exists in both libcs.
+        let func: ThreadFunc = match a._affinity {
+            Some(cpuset) => Box::new(move || {
+                pin_this_thread_to(&cpuset);
+                func();
+            }),
+            None => func,
+        };
         let fslot = Box::into_raw(Box::new(Some(func)));
         let mut this =
             PosixThread { _func: fslot, _pthread: 0, _valid: true, _stack: MmapArea::null() };
@@ -1381,10 +1389,6 @@ impl PosixThread {
                 this._valid = false;
                 return Err(ExceptionPtr::from(SystemError::from_errno(r)));
             }
-        }
-        if let Some(cpuset) = &a._affinity {
-            // SAFETY: valid attribute and cpu set.
-            unsafe { pthread_attr_setaffinity_np(&mut pa, std::mem::size_of::<CpuSetT>(), cpuset) };
         }
         // SAFETY: `fslot` stays alive until the thread is joined.
         r = unsafe { pthread_create(&mut this._pthread, &pa, start_routine, fslot.cast()) };
@@ -1509,8 +1513,15 @@ pub fn make_empty_sigset_mask() -> SigsetT {
 pub fn pin_this_thread(cpu_id: u32) {
     let mut cs = CpuSetT::default();
     cs.set(cpu_id as usize);
+    pin_this_thread_to(&cs);
+}
+
+/// Pins the calling thread to the CPUs of `cs`.
+///
+/// Aborts the process if `pthread_setaffinity_np` fails (a CPU the process may not run on).
+fn pin_this_thread_to(cs: &CpuSetT) {
     // SAFETY: valid cpu set for the calling thread.
-    let r = unsafe { pthread_setaffinity_np(pthread_self(), std::mem::size_of::<CpuSetT>(), &cs) };
+    let r = unsafe { pthread_setaffinity_np(pthread_self(), std::mem::size_of::<CpuSetT>(), cs) };
     engine_assert!(r == 0);
 }
 

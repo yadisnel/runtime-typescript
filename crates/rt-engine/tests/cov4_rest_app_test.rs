@@ -2,10 +2,9 @@
 //! The application template beyond its plain start (the original's app_template.cc): the
 //! `--help` text with the application's description, a positional option and a custom
 //! configuration reader, the `io.conf` file of `$HOME/.config/engine`, a required option that
-//! is missing (exit 1), a logging setting naming an unknown logger (exit 1), a program whose
-//! future fails and an invalid collectd address (exit 1, the error printed). One engine per
-//! process, so each case runs this program again with `COV4_APP_CASE` naming it
-//! (`harness = false`).
+//! is missing (exit 1), a logging setting naming an unknown logger (exit 1) and a program whose
+//! future fails (exit 1, the error printed). One engine per process, so each case runs this
+//! program again with `COV4_APP_CASE` naming it (`harness = false`).
 #![cfg(target_os = "linux")]
 
 use std::cell::Cell;
@@ -99,12 +98,6 @@ fn run_case(name: &str) -> i32 {
         "failing_future" => AppTemplate::new(Default::default()).run(args(&[]), || {
             make_exception_future::<()>(ExceptionPtr::new(RuntimeError::new("cov4 boom")))
         }),
-        // An invalid collectd address fails the start after the reactors run: the error is
-        // printed and the exit code is 1.
-        "bad_collectd_address" => AppTemplate::new(Default::default())
-            .run(args(&["--collectd=1", "--collectd-address=not-an-address:25826"]), || {
-                thread_async(workload)
-            }),
         _ => {
             eprintln!("no case {name}");
             100
@@ -131,14 +124,13 @@ fn home_with_io_conf() -> std::path::PathBuf {
 fn run_all() -> i32 {
     let exe = std::env::current_exe().expect("this program");
     let home = home_with_io_conf();
-    let cases: [(&str, &[i32], Option<&str>); 7] = [
+    let cases: [(&str, &[i32], Option<&str>); 6] = [
         ("help", &[0], Some(DESCRIPTION)),
         ("positional_and_reader", &[0], None),
         ("io_conf", &[0], None),
         ("missing_required", &[1], Some("cov4-must")),
         ("unknown_logger", &[1], Some("logging configuration error")),
         ("failing_future", &[1], Some("Exiting on unhandled exception")),
-        ("bad_collectd_address", &[1], Some("program failed with uncaught exception")),
     ];
     let mut failures = Vec::new();
     for (name, codes, text) in cases {

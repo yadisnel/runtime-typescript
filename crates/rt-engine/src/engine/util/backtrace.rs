@@ -57,36 +57,81 @@ impl PartialEq for Frame {
 }
 impl Eq for Frame {}
 
+// The unwinder's stack walk, which glibc's `backtrace(3)` is built on. libgcc (glibc targets) and
+// LLVM's libunwind (linked into static musl executables) both provide it; musl has no
+// `backtrace(3)`.
+type UnwindTraceFn = extern "C" fn(ctx: *mut c_void, arg: *mut c_void) -> c_int;
 unsafe extern "C" {
-    fn backtrace(buffer: *mut *mut c_void, size: c_int) -> c_int;
+    fn _Unwind_Backtrace(trace: UnwindTraceFn, arg: *mut c_void) -> c_int;
+    fn _Unwind_GetIP(ctx: *mut c_void) -> usize;
+}
+
+/// `_URC_NO_REASON`: continue the walk.
+const URC_NO_REASON: c_int = 0;
+/// `_URC_NORMAL_STOP`: stop the walk.
+const URC_NORMAL_STOP: c_int = 4;
+
+/// The maximum number of frames [`backtrace_with`] reports.
+const MAX_BACKTRACE: usize = 100;
+
+/// Calls `visit` with the return address of each frame of the current stack, innermost first,
+/// from the caller of this function's caller, until `visit` returns `false` or
+/// [`MAX_BACKTRACE`] frames were seen. Frames with a null address (the end of the stack on some
+/// architectures) are skipped.
+#[inline(never)]
+fn walk_stack(visit: &mut dyn FnMut(usize) -> bool) {
+    struct Walk<'a> {
+        visit: &'a mut dyn FnMut(usize) -> bool,
+        seen: usize,
+    }
+    extern "C" fn step(ctx: *mut c_void, arg: *mut c_void) -> c_int {
+        // SAFETY: `arg` is the `Walk` below, alive for the whole `_Unwind_Backtrace` call, and
+        // `ctx` is the unwinder's context for this frame.
+        let (walk, ip) = unsafe { (&mut *arg.cast::<Walk<'_>>(), _Unwind_GetIP(ctx)) };
+        if ip == 0 {
+            return URC_NO_REASON;
+        }
+        walk.seen += 1;
+        if (walk.visit)(ip) && walk.seen < MAX_BACKTRACE { URC_NO_REASON } else { URC_NORMAL_STOP }
+    }
+    // The first frame the unwinder reports is this function: skip it, as `backtrace(3)` skips its
+    // own frame.
+    let mut skipped = false;
+    let mut skip_self = |ip: usize| {
+        if skipped {
+            visit(ip)
+        } else {
+            skipped = true;
+            true
+        }
+    };
+    let mut walk = Walk { visit: &mut skip_self, seen: 0 };
+    // SAFETY: `step` matches the unwinder's callback type and `walk` outlives the call.
+    unsafe { _Unwind_Backtrace(step, (&raw mut walk).cast()) };
 }
 
 /// Invokes `func` for each frame of the current call stack (at most 100), innermost first.
 ///
-/// With `incremental == false` (the default mode) it calls `backtrace(3)` once and then
-/// `func` for each frame; if `backtrace` crashes, `func` is never called. With
-/// `incremental == true` it calls `backtrace` in a loop, capturing one more frame each
-/// time and calling `func` with the new one. This is useful where `backtrace` itself may
-/// crash (e.g. in a crash handler): `func` still sees every frame captured before the
-/// crash. It is much slower.
+/// With `incremental == false` (the default mode) the stack is walked first and `func` is then
+/// called for each frame; if the walk crashes, `func` is never called. With `incremental == true`
+/// `func` is called for each frame as the walk finds it. This is useful where the walk itself may
+/// crash (e.g. in a crash handler): `func` still sees every frame found before the crash.
 pub fn backtrace_with<F: FnMut(Frame)>(mut func: F, incremental: bool) {
-    const MAX_BACKTRACE: usize = 100;
-    let mut buffer: [*mut c_void; MAX_BACKTRACE] = [std::ptr::null_mut(); MAX_BACKTRACE];
     if incremental {
-        for last_frame in 1..=MAX_BACKTRACE {
-            // SAFETY: buffer has MAX_BACKTRACE >= last_frame slots.
-            let n = unsafe { backtrace(buffer.as_mut_ptr(), last_frame as c_int) };
-            if n < last_frame as c_int {
-                return;
-            }
-            let ip = buffer[last_frame - 1] as usize;
+        walk_stack(&mut |ip| {
             func(decorate(ip - 1));
-        }
+            true
+        });
     } else {
-        // SAFETY: buffer has MAX_BACKTRACE slots.
-        let n = unsafe { backtrace(buffer.as_mut_ptr(), MAX_BACKTRACE as c_int) };
-        for &ip in &buffer[..n as usize] {
-            func(decorate(ip as usize - 1));
+        let mut buffer = [0usize; MAX_BACKTRACE];
+        let mut n = 0;
+        walk_stack(&mut |ip| {
+            buffer[n] = ip;
+            n += 1;
+            true
+        });
+        for &ip in &buffer[..n] {
+            func(decorate(ip - 1));
         }
     }
 }
