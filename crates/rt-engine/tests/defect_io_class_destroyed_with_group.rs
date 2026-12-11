@@ -7,6 +7,8 @@
 #![allow(unsafe_code)]
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::collections::BTreeSet;
 
 use rt_engine::engine::core::aligned_buffer::allocate_aligned_buffer;

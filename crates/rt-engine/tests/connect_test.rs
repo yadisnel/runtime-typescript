@@ -6,6 +6,8 @@
 // states why it is sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::coroutine::make_coroutine;
 use rt_engine::engine::core::future::{Future, Promise, make_exception_future};
 use rt_engine::engine::core::reactor::{engine, make_socket};

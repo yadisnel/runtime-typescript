@@ -8,6 +8,8 @@
 #![allow(unsafe_code)]
 #![allow(deprecated)]
 
+rt_engine::use_engine_allocator!();
+
 use std::fmt;
 use std::time::Duration;
 

@@ -6,6 +6,8 @@
 //! across buffer refills, and `format_sstring` with a `Display` that fails or changes.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::fmt;
 use std::io::{BufReader, Cursor};
 

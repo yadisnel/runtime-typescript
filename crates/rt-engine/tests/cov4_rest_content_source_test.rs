@@ -4,6 +4,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::collections::VecDeque;
 
 use rt_engine::engine::core::future::{ExceptionPtr, Future, make_ready_future};

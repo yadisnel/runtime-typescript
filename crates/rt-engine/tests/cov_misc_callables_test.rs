@@ -4,6 +4,8 @@
 //! allocation points, with custom callbacks, nested runs and trace logging.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::Cell;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::panic::{AssertUnwindSafe, catch_unwind};

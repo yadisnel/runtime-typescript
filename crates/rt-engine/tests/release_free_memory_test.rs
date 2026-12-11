@@ -9,6 +9,8 @@
 // states why it is sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::ffi::c_void;
 
 use rt_engine::engine::core::future::make_ready_future;

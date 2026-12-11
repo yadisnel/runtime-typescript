@@ -10,6 +10,8 @@
 #![allow(unsafe_code)]
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::Cell;
 use std::pin::{Pin, pin};
 use std::rc::Rc;

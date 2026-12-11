@@ -6,6 +6,8 @@
 // states why it is sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 #[path = "common/expected_exception.rs"]
 mod expected_exception;
 

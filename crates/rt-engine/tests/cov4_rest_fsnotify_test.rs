@@ -3,6 +3,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::fsnotify::experimental::{
     Fsnotifier, FsnotifierFlags as Flags, WatchToken,
 };

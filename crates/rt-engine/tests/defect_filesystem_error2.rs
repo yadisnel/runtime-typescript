@@ -2,6 +2,8 @@
 //! it was given, in order, and its message names both.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::path::{Path, PathBuf};
 
 use rt_engine::engine::util::exceptions::make_filesystem_error2;

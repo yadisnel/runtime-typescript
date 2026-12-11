@@ -4,6 +4,8 @@
 //! `as_future`, `maybe_yield` and `switch_to`; and the coroutine exception helpers.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::Cell;
 use std::future::IntoFuture;
 use std::panic::{AssertUnwindSafe, catch_unwind};

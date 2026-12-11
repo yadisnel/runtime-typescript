@@ -4,10 +4,20 @@
 
 use std::time::Duration;
 
+use rt_runtime::backend::Probe;
 use rt_runtime::cores::{CoresError, Machine};
-use rt_runtime::{Backend, Runtime, StartError};
+use rt_runtime::{Backend, Environment, ListenOptions, Runtime, StartError, Steer};
 
 const GIB: u64 = 1 << 30;
+
+/// An environment with a kernel that has `io_uring` and the given `RT_CORES`.
+fn env(rt_cores: Option<&str>) -> Environment {
+    Environment {
+        rt_cores: rt_cores.map(str::to_owned),
+        rt_reactor: None,
+        probe: Probe { kernel: Some((6, 8)), io_uring: true },
+    }
+}
 
 fn machine(cpus: u32) -> Machine {
     Machine {
@@ -21,16 +31,17 @@ fn machine(cpus: u32) -> Machine {
 
 #[test]
 fn defaults_follow_the_data_model() {
-    let rt = Runtime::builder().build_on(&machine(8), None).expect("runtime");
+    let rt = Runtime::builder().build_on(&machine(8), &env(None)).expect("runtime");
     assert_eq!(rt.cores(), 8);
     assert!(rt.plan().pinned(7));
     assert_eq!(rt.plan().memory_per_core, 16 * GIB * 9 / 10 / 8);
-    assert_eq!(rt.backend(), None);
+    assert_eq!(rt.backend().backend, Backend::IoUring);
     assert_eq!(rt.blocking_threads(), 16);
     assert_eq!(rt.blocking_queue(), 1024);
     assert_eq!(rt.task_quota(), Duration::from_micros(500));
+    assert_eq!(rt.stall_threshold(), Duration::from_millis(50));
     // Few cores still get four blocking threads.
-    let small = Runtime::builder().build_on(&machine(1), None).expect("runtime");
+    let small = Runtime::builder().build_on(&machine(1), &env(None)).expect("runtime");
     assert_eq!(small.blocking_threads(), 4);
 }
 
@@ -43,17 +54,17 @@ fn every_setting_of_the_builder_is_kept() {
         .reactor_backend(Backend::Epoll)
         .blocking(3, 7)
         .task_quota(Duration::from_millis(2))
-        .build_on(&machine(8), Some("6".into()))
+        .build_on(&machine(8), &env(Some("6")))
         .expect("runtime");
     assert_eq!(rt.cores(), 2);
     assert!(!rt.plan().pinned(0));
     assert_eq!(rt.plan().memory_per_core, GIB);
-    assert_eq!(rt.backend(), Some(Backend::Epoll));
+    assert_eq!(rt.backend().backend, Backend::Epoll);
     assert_eq!((rt.blocking_threads(), rt.blocking_queue()), (3, 7));
     assert_eq!(rt.task_quota(), Duration::from_millis(2));
     // RT_CORES applies when the builder leaves the count at 0.
-    let env = Runtime::builder().cores(0).build_on(&machine(8), Some("6".into())).expect("runtime");
-    assert_eq!(env.cores(), 6);
+    let from_env = Runtime::builder().cores(0).build_on(&machine(8), &env(Some("6"))).expect("runtime");
+    assert_eq!(from_env.cores(), 6);
 }
 
 #[test]
@@ -67,10 +78,10 @@ fn backends_have_the_engine_names() {
 #[test]
 fn build_errors() {
     let none = Machine { mask: vec![], ..machine(1) };
-    assert_eq!(Runtime::builder().build_on(&none, None).err(), Some(StartError::NoCpus));
-    let err = Runtime::builder().memory_per_core(16 * GIB).build_on(&machine(2), None).err();
+    assert_eq!(Runtime::builder().build_on(&none, &env(None)).err(), Some(StartError::NoCpus));
+    let err = Runtime::builder().memory_per_core(16 * GIB).build_on(&machine(2), &env(None)).err();
     assert!(matches!(err, Some(StartError::Memory { cores: 2, .. })), "{err:?}");
-    let err = Runtime::builder().build_on(&machine(2), Some("many".into())).err();
+    let err = Runtime::builder().build_on(&machine(2), &env(Some("many"))).err();
     assert_eq!(err, Some(StartError::Environment(CoresError::BadRtCores("many".into()))));
     assert_eq!(StartError::NoCpus.to_string(), "the runtime cannot start: the affinity mask has no CPU");
     assert_eq!(
@@ -88,10 +99,18 @@ fn build_errors() {
 fn the_engine_starts_with_the_runtime_options_only() {
     let mut m = machine(8);
     m.mask = vec![0, 2, 4, 6, 8, 10];
-    let rt = Runtime::builder().cores(3).memory_per_core(GIB).build_on(&m, None).expect("runtime");
+    let rt = Runtime::builder().cores(3).memory_per_core(GIB).build_on(&m, &env(None)).expect("runtime");
     assert_eq!(
         rt.engine_args("prog"),
-        ["prog", "--smp=3", "--cpuset=0,2,4", "--memory=3221225472", "--task-quota-ms=0.5"]
+        [
+            "prog",
+            "--smp=3",
+            "--cpuset=0,2,4",
+            "--memory=3221225472",
+            "--task-quota-ms=0.5",
+            "--blocked-reactor-notify-ms=50",
+            "--reactor-backend=io_uring"
+        ]
     );
     let rt = Runtime::builder()
         .cores(2)
@@ -99,7 +118,8 @@ fn the_engine_starts_with_the_runtime_options_only() {
         .memory_per_core(GIB)
         .reactor_backend(Backend::LinuxAio)
         .task_quota(Duration::from_micros(250))
-        .build_on(&m, None)
+        .stall_threshold(Duration::from_millis(200))
+        .build_on(&m, &env(None))
         .expect("runtime");
     assert_eq!(
         rt.engine_args("prog"),
@@ -109,7 +129,28 @@ fn the_engine_starts_with_the_runtime_options_only() {
             "--thread-affinity=false",
             "--memory=2147483648",
             "--task-quota-ms=0.25",
+            "--blocked-reactor-notify-ms=200",
             "--reactor-backend=linux-aio"
         ]
     );
+}
+
+#[test]
+fn rt_reactor_reaches_the_engine_and_a_bad_one_stops_the_build() {
+    let forced = Environment { rt_reactor: Some("epoll".into()), ..env(None) };
+    let rt = Runtime::builder().build_on(&machine(2), &forced).expect("runtime");
+    assert_eq!(rt.backend().line(), "reactor backend epoll: RT_REACTOR asks for it");
+    assert!(rt.engine_args("prog").contains(&"--reactor-backend=epoll".to_owned()));
+    let bad = Environment { rt_reactor: Some("uring".into()), ..env(None) };
+    let err = Runtime::builder().build_on(&machine(2), &bad).expect_err("error");
+    assert_eq!(err.to_string(), "the runtime cannot start: RT_REACTOR is `uring`: use io_uring, epoll or linux-aio");
+}
+
+#[test]
+fn listen_options_default_to_a_backlog_of_4096_steered_by_cpu() {
+    let options = ListenOptions::default();
+    assert_eq!(options.backlog, 4096);
+    assert_eq!(options.steer, Steer::Cpu);
+    assert_eq!(Steer::Hash.name(), "hash");
+    assert_eq!(Steer::Cpu.name(), "cpu");
 }

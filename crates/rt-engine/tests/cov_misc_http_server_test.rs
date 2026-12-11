@@ -3,6 +3,8 @@
 //! from files, and the JSON errors, all fetched over TCP from a real server.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::PathBuf;

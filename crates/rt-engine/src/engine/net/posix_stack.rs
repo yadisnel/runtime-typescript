@@ -1762,6 +1762,15 @@ fn terminate_in_noexcept(what: &str, e: &ExceptionPtr) -> ! {
 }
 
 impl ServerSocketImpl for PosixServerSocketImpl {
+    fn listening_fd(&self) -> Option<std::os::fd::BorrowedFd<'_>> {
+        Some(std::os::fd::AsFd::as_fd(self.st()._lfd.get_file_desc_ref()))
+    }
+
+    fn stop_accepting_locally(&mut self) {
+        self.st()._lfd.stop_receiving_locally();
+        self.st()._lfd.abort_reader();
+    }
+
     fn accept(&mut self) -> Future<AcceptResult> {
         // SAFETY: the state's root pointer, with no reference to it live.
         unsafe { PosixServerSocketState::accept(self._s.as_ptr()) }
@@ -1951,6 +1960,49 @@ impl ServerSocketImpl for PosixReuseportServerSocketImpl {
     fn local_address(&self) -> Result<SocketAddress, ExceptionPtr> {
         get_address(self._lfd.get_file_desc_ref())
     }
+
+    fn listening_fd(&self) -> Option<std::os::fd::BorrowedFd<'_>> {
+        Some(std::os::fd::AsFd::as_fd(self._lfd.get_file_desc_ref()))
+    }
+
+    fn stop_accepting_locally(&mut self) {
+        self._lfd.stop_receiving_locally();
+        self._lfd.abort_reader();
+    }
+
+    fn attach_reuseport_cbpf(&self, program: &[(u16, u8, u8, u32)]) -> Result<(), ExceptionPtr> {
+        /// `struct sock_filter`.
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct SockFilter {
+            code: u16,
+            jt: u8,
+            jf: u8,
+            k: u32,
+        }
+        /// `struct sock_fprog`.
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct SockFprog {
+            len: u16,
+            filter: *const SockFilter,
+        }
+        /// `SO_ATTACH_REUSEPORT_CBPF` of `<asm-generic/socket.h>`.
+        const SO_ATTACH_REUSEPORT_CBPF: c_int = 51;
+        let filters: Vec<SockFilter> =
+            program.iter().map(|&(code, jt, jf, k)| SockFilter { code, jt, jf, k }).collect();
+        let len = u16::try_from(filters.len()).map_err(|_| {
+            ExceptionPtr::new(crate::engine::core::future::RuntimeError::new(
+                "the program is longer than a classic BPF program may be".to_string(),
+            ))
+        })?;
+        let fprog = SockFprog { len, filter: filters.as_ptr() };
+        // `filters` outlives the call, which copies the program into the kernel.
+        self._lfd
+            .get_file_desc_ref()
+            .setsockopt(SOL_SOCKET, SO_ATTACH_REUSEPORT_CBPF, fprog)
+            .map(drop)
+    }
 }
 
 impl PosixApServerSocketImpl {
@@ -2138,7 +2190,34 @@ impl PosixNetworkStack {
     }
 }
 
+/// A listener of this shard on `fd`, a TCP socket already bound and listening that the process
+/// inherited (see [`NetworkStack::listen_from_fd`]): the socket is made non-blocking and the shard
+/// accepts on it as on a socket of its own, whichever shard it is.
+fn listener_of_inherited_fd(
+    fd: std::os::fd::OwnedFd,
+    sa: SocketAddress,
+    allocator: AllocatorPtr,
+) -> Result<ServerSocket, ExceptionPtr> {
+    let fd = FileDesc::from(fd);
+    // SAFETY: FIONBIO reads one int from the address it is given.
+    unsafe { fd.ioctl_data(crate::engine::core::reactor::FIONBIO, &mut 1i32) }?;
+    Ok(ServerSocket::from_impl(Box::new(PosixReuseportServerSocketImpl::new(
+        Transport::TCP as i32,
+        sa,
+        PollableFd::from_file_desc(fd),
+        allocator,
+    ))))
+}
+
 impl NetworkStack for PosixNetworkStack {
+    fn listen_from_fd(
+        &mut self,
+        fd: std::os::fd::OwnedFd,
+        sa: SocketAddress,
+    ) -> Result<ServerSocket, ExceptionPtr> {
+        listener_of_inherited_fd(fd, sa, self._allocator)
+    }
+
     fn listen(
         &mut self,
         mut sa: SocketAddress,
@@ -2160,7 +2239,7 @@ impl NetworkStack for PosixNetworkStack {
             ))));
         }
         let protocol = opt.proto as i32;
-        Ok(if self._reuseport {
+        Ok(if self._reuseport || opt.reuseport {
             ServerSocket::from_impl(Box::new(PosixReuseportServerSocketImpl::new(
                 protocol,
                 sa,
@@ -2247,6 +2326,14 @@ impl PosixApNetworkStack {
 }
 
 impl NetworkStack for PosixApNetworkStack {
+    fn listen_from_fd(
+        &mut self,
+        fd: std::os::fd::OwnedFd,
+        sa: SocketAddress,
+    ) -> Result<ServerSocket, ExceptionPtr> {
+        listener_of_inherited_fd(fd, sa, self.base._allocator)
+    }
+
     fn listen(
         &mut self,
         mut sa: SocketAddress,
@@ -2264,7 +2351,7 @@ impl NetworkStack for PosixApNetworkStack {
             )?)));
         }
         let protocol = opt.proto as i32;
-        Ok(if self._reuseport {
+        Ok(if self._reuseport || opt.reuseport {
             ServerSocket::from_impl(Box::new(PosixReuseportServerSocketImpl::new(
                 protocol,
                 sa,

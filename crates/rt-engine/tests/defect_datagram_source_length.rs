@@ -6,6 +6,8 @@
 #![allow(unsafe_code)]
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::ExceptionPtr;
 use rt_engine::engine::core::reactor::{
     make_bound_datagram_channel, make_unbound_datagram_channel,

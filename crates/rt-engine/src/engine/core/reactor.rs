@@ -2082,6 +2082,16 @@ impl PollableFdState {
 
     /// # Safety
     /// As above.
+    pub unsafe fn abort_reader(this: *mut Self) {
+        // SAFETY: the contract above.
+        unsafe {
+            let (b, e) = engine_entries();
+            (e.abort_reader)(b, this);
+        }
+    }
+
+    /// # Safety
+    /// As above.
     pub unsafe fn connect(this: *mut Self, sa: &mut SocketAddress) -> Future<()> {
         // SAFETY: the contract above.
         unsafe {
@@ -3488,6 +3498,8 @@ impl Reactor {
         sa: SocketAddress,
         opts: ListenOptions,
     ) -> Result<PollableFd, ExceptionPtr> {
+        /// `IPV6_V6ONLY` of `<netinet/in.h>`.
+        const IPV6_V6ONLY: i32 = 26;
         let mut specific_protocol = opts.proto as i32;
         if sa.is_af_unix() {
             // no type-safe way to create listen_opts with proto=0
@@ -3517,6 +3529,13 @@ impl Reactor {
         )?;
         if opts.reuse_address {
             fd.setsockopt_int(SOL_SOCKET, SO_REUSEADDR, 1)?;
+        }
+
+        if opts.reuseport || self.posix_reuseport_available() {
+            fd.setsockopt_int(SOL_SOCKET, crate::engine::net::posix_stack::SO_REUSEPORT, 1)?;
+        }
+        if opts.dual_stack && sa.family() == crate::engine::net::socket_defs::AF_INET6 {
+            fd.setsockopt_int(crate::engine::net::socket_defs::IPPROTO_IPV6, IPV6_V6ONLY, 0)?;
         }
 
         if let Some(sndbuf) = opts.so_sndbuf {
@@ -9357,6 +9376,20 @@ pub fn listen(sa: SocketAddress) -> Result<ServerSocket, ExceptionPtr> {
 pub fn listen_with(sa: SocketAddress, opts: ListenOptions) -> Result<ServerSocket, ExceptionPtr> {
     // SAFETY: on this shard's reactor thread; the reactor is reached for this call only (see `engine()`).
     unsafe { (*engine()).listen(sa, opts) }
+}
+
+/// Makes a listener of `fd`, a TCP socket already bound to `sa` and listening, with the current
+/// shard's network stack (see [`NetworkStack::listen_from_fd`](crate::engine::net::api::NetworkStack::listen_from_fd)).
+///
+/// # Errors
+///
+/// A stack that cannot take a socket, or the error of making it non-blocking.
+pub fn listen_from_fd(
+    fd: std::os::fd::OwnedFd,
+    sa: SocketAddress,
+) -> Result<ServerSocket, ExceptionPtr> {
+    // SAFETY: on this shard's reactor thread; the reactor is reached for this call only (see `engine()`).
+    unsafe { (*engine()).net() }.listen_from_fd(fd, sa)
 }
 
 /// Connects to `sa` over TCP with the current shard's network stack.

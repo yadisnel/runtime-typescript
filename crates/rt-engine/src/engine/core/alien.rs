@@ -448,6 +448,21 @@ pub fn run_on<Func: FnOnce() + Send + 'static>(instance: &Instance, shard: u32, 
     }
 }
 
+/// Runs a clone of `func` on every shard of the running application (the default instance), from
+/// any thread; does nothing when no shards run. As with [`run_on`], nothing reports completion.
+pub fn run_on_every_shard<Func: Fn() + Clone + Send + 'static>(func: Func) {
+    let instance = internal::default_instance();
+    if instance.is_null() {
+        return;
+    }
+    // SAFETY: the default instance stays set, and alive, while the shards run; it is reached by
+    // `&` only, as every alien thread does.
+    let instance = unsafe { &*instance };
+    for shard in 0..crate::engine::core::smp::Smp::count() {
+        run_on(instance, shard, func.clone());
+    }
+}
+
 /// Same as [`run_on`] on the default instance of the process.
 ///
 /// # Panics

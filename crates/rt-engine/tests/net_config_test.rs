@@ -4,6 +4,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::io::Cursor;
 
 use rt_engine::engine::core::future::RuntimeError;

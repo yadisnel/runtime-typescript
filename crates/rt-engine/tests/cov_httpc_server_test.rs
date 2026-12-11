@@ -8,6 +8,8 @@
 //! engine's HTTP client. The reactor runs two shards (set before `main`).
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
+
+rt_engine::use_engine_allocator!();
 // Without the tls feature only the plain-HTTP case is built; the helpers it shares with the
 // TLS cases stay.
 

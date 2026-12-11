@@ -3,6 +3,8 @@
 //! so the program is the test (`harness = false`); `tests/static_musl.rs` runs the same program as
 //! a static musl executable.
 
+rt_engine::use_engine_allocator!();
+
 #[cfg(target_os = "linux")]
 #[path = "../../examples/unwind_count.rs"]
 mod program;

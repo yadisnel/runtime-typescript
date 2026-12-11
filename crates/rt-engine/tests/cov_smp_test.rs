@@ -6,6 +6,8 @@
 // sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::ExceptionPtr;
 use rt_engine::engine::core::reactor::engine;
 use rt_engine::engine::core::smp::{Smp, SpscQueue};

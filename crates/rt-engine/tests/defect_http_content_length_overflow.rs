@@ -6,6 +6,8 @@
 // sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::{ExceptionPtr, RuntimeError};
 use rt_engine::engine::core::iostream::{DataSink, OutputStream, OutputStreamOptions};
 use rt_engine::engine::core::thread::async_ as thread_async;

@@ -2,6 +2,8 @@
 //! `tests/defect_forwarded_connection_no_listener.rs`. The engine runs on Linux only; on other
 //! targets this is an empty program.
 
+rt_engine::use_engine_allocator!();
+
 #[cfg(target_os = "linux")]
 #[path = "../defect_forwarded_connection_no_listener.rs"]
 mod program;

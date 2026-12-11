@@ -6,6 +6,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::execution_stage::internal::ExecutionStageManager;
 use rt_engine::engine::core::execution_stage::{
     ConcreteExecutionStage, ExecutionStage, InheritingConcreteExecutionStage,

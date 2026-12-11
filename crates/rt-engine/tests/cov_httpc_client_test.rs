@@ -11,6 +11,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::{Cell, RefCell};
 use std::io::Read as _;
 use std::io::Write as _;

@@ -1,14 +1,17 @@
 //! Tests of the engine allocator through its C and object allocation entry points: zero
 //! sizes, alignment, sized deallocation, cross-shard frees and reallocs, alien threads,
-//! allocation failure, diagnostics and heap profiling samples. The library installs its
-//! allocator when `all(target_os = "linux", not(engine_default_allocator))`. The C functions
-//! are called by their C names, which the engine allocator exports, and the object
-//! allocation entry points through `rt_engine::engine::core::memory`.
+//! allocation failure, diagnostics and heap profiling samples. The program installs the engine's
+//! allocator with `use_engine_allocator!`. The C functions and the object allocation entry points
+//! are called through `rt_engine::engine::core::memory`, so the same code is tested with glibc
+//! and with musl (with glibc they are also exported under their C names, which
+//! `cov_memory_entry_points_test` tests).
 
 #![cfg(target_os = "linux")]
 // This file calls unsafe engine, libc or FFI interfaces directly; every `unsafe` block
 // states why it is sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
+
+rt_engine::use_engine_allocator!();
 
 use std::ffi::c_void;
 

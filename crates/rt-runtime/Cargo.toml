@@ -23,3 +23,38 @@ workspace = true
 name = "builder"
 path = "tests/entry/builder.rs"
 harness = false
+
+[[test]]
+name = "system_allocator"
+path = "tests/entry/system_allocator.rs"
+harness = false
+
+[[test]]
+name = "engine_allocator"
+path = "tests/entry/engine_allocator.rs"
+harness = false
+
+[[test]]
+name = "panic"
+path = "tests/entry/panic.rs"
+harness = false
+
+[[test]]
+name = "listen"
+path = "tests/entry/listen.rs"
+harness = false
+
+[[test]]
+name = "steer_linux"
+path = "tests/entry/steer_linux.rs"
+harness = false
+
+[[test]]
+name = "handover"
+path = "tests/entry/handover.rs"
+harness = false
+
+[[test]]
+name = "socket_activation"
+path = "tests/entry/socket_activation.rs"
+harness = false

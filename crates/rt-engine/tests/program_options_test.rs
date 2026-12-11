@@ -2,6 +2,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::program_options::bpo;
 use rt_engine::engine::core::sstring::Sstring;
 use rt_engine::engine::util::program_options::StringMap;

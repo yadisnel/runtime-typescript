@@ -7,6 +7,8 @@
 // states why it is sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 #[path = "common/closers.rs"]
 mod closers;
 #[path = "common/minstd.rs"]

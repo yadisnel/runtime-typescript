@@ -3,6 +3,8 @@
 //! the decoding of one disk's properties.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::reactor::yaml::{self, Node};
 use rt_engine::engine::core::reactor::{DiskParams, decode_disk_params};
 

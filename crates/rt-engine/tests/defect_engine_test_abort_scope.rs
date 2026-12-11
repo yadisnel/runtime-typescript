@@ -5,6 +5,8 @@
 //! (`cov3_core_metrics_test` died now and then, 18-11-2026).
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::time::Duration;
 

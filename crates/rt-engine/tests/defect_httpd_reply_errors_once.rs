@@ -5,6 +5,8 @@
 // sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
 use std::pin::Pin;

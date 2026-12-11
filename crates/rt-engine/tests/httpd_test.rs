@@ -10,6 +10,8 @@
 // states why it is sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 #[path = "common/loopback_socket.rs"]
 mod loopback_socket;
 

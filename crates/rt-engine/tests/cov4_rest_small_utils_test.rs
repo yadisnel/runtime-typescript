@@ -5,6 +5,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::syscall_work_queue::SpscQueue;
 use rt_engine::engine::util::sampler::{DisableSamplingTemporarily, RandomDevice, Sampler};
 

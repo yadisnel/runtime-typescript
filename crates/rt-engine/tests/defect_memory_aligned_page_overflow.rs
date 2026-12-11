@@ -4,6 +4,8 @@
 #![allow(unsafe_code)]
 #![cfg(all(target_os = "linux", not(engine_default_allocator)))]
 
+rt_engine::use_engine_allocator!();
+
 use std::alloc::Layout;
 use std::ffi::c_void;
 use std::hint::black_box;

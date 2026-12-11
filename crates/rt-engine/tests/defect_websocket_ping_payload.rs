@@ -8,6 +8,8 @@
 //! after a ping is echoed whole.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 #[path = "common/ws_raw_client.rs"]
 mod ws_raw_client;
 

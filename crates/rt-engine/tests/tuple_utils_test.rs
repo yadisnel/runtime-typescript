@@ -3,6 +3,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::any::TypeId;
 use std::fmt::{self, Write as _};
 

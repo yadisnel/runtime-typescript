@@ -5,6 +5,8 @@
 //! I/O group, write-to-read multipliers, saturation lengths, latency goal, stall threshold).
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::os::unix::fs::{FileTypeExt, MetadataExt};
 use std::path::PathBuf;
 use std::time::Duration;

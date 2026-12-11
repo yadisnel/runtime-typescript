@@ -4242,6 +4242,17 @@ mod engine_allocator {
         Ok(ret_layout)
     }
 
+    /// Whether the program's Rust global allocator is the engine's (installed with
+    /// `use_engine_allocator!`): an allocation on a thread that is not a shard then goes through
+    /// the engine, which counts it as a foreign allocation. The engine relies on its allocator
+    /// for every allocation of the shards; a program that runs them without it fails later, when
+    /// memory of one allocator reaches the other. Call it from a thread that is not a shard.
+    pub fn engine_allocator_in_use() -> bool {
+        let before = alloc_stats::get(alloc_stats::Types::ForeignMallocs);
+        drop(std::hint::black_box(Box::new([0u8; 64])));
+        alloc_stats::get(alloc_stats::Types::ForeignMallocs) > before
+    }
+
     /// Returns the calling thread's allocation statistics (see [`Statistics`] for what each
     /// counter covers). Works on any thread; the memory sizes are 0 while its pool is not set
     /// up. Reads eleven counters.
@@ -4786,19 +4797,19 @@ mod engine_allocator {
     }
 
     // ---- The C allocation interface (malloc and friends) -------------------------------------
-    // With glibc these functions are exported under their C names and replace libc's in the
-    // process; the dynamic loader then gives `dlsym(RTLD_NEXT)` libc's own (see
+    // The engine's versions of the C allocation functions. With glibc, `use_engine_allocator!`
+    // exports them under their C names in the program that invokes it, so they replace libc's
+    // there, and the dynamic loader gives `dlsym(RTLD_NEXT)` libc's own (see
     // `load_libc_functions`). A static musl executable has no loader to find the functions they
-    // would hide, so there they are not exported: C code keeps musl's allocator, Rust code uses the
-    // engine's through `EngineAllocator`, and threads that are not shards are served by musl's.
+    // would hide, so there they are not exported: C code keeps musl's allocator, Rust code uses
+    // the engine's through `EngineAllocator`, and threads that are not shards are served by musl's.
 
-    /// The C `malloc`, exported under its C name so that it replaces libc's in the process:
+    /// The C `malloc`, which `use_engine_allocator!` exports under its C name with glibc:
     /// [`allocate`]`(n)` (the current shard's pools on a shard, libc's `malloc` on another
     /// thread once it has been looked up). Returns null when the allocation failure injector
     /// fires (a `catch_unwind` around the injection point, a no-op without
     /// the `alloc_failure_injection` feature) or the allocation fails; `malloc(0)` returns a
     /// unique block of at least 8 bytes.
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub extern "C" fn malloc(n: usize) -> *mut c_void {
         if try_trigger_error_injector() {
             return std::ptr::null_mut();
@@ -4807,22 +4818,19 @@ mod engine_allocator {
     }
 
     /// Alias of [`malloc`] under glibc's internal name.
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub extern "C" fn __libc_malloc(n: usize) -> *mut c_void {
         malloc(n)
     }
 
     // `free` itself: the Rust function named `free` above is `memory::free`; the C symbol is
-    // exported under its C name here.
-    /// The C `free`, exported under its C name: [`free`]`(ptr)`, for memory of any origin; null
+    // `c_free`, which `use_engine_allocator!` exports as `free` with glibc.
+    /// The C `free`: [`free`]`(ptr)`, for memory of any origin; null
     /// is ignored.
-    #[cfg_attr(target_env = "gnu", unsafe(export_name = "free"))]
     pub extern "C" fn c_free(ptr: *mut c_void) {
         free(ptr);
     }
 
     /// Alias of `free` under glibc's internal name.
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub extern "C" fn __libc_free(obj: *mut c_void) {
         c_free(obj);
     }
@@ -4830,7 +4838,6 @@ mod engine_allocator {
     /// The C `calloc`: [`malloc`]`(nmemb * size)`, zeroed; null when the failure injector fires
     /// or the allocation fails, and when `nmemb * size` overflows. The block is always zeroed,
     /// even when fresh pages already are.
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub extern "C" fn calloc(nmemb: usize, size: usize) -> *mut c_void {
         if try_trigger_error_injector() {
             return std::ptr::null_mut();
@@ -4848,7 +4855,6 @@ mod engine_allocator {
     }
 
     /// Alias of [`calloc`] under glibc's internal name.
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub extern "C" fn __libc_calloc(n: usize, m: usize) -> *mut c_void {
         calloc(n, m)
     }
@@ -4865,7 +4871,6 @@ mod engine_allocator {
     /// # Safety
     /// The C `realloc` contract: `ptr` is null or a live block from this allocator or libc's,
     /// not used after the call unless returned.
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub unsafe extern "C" fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void {
         if try_trigger_error_injector() {
             return std::ptr::null_mut();
@@ -4918,13 +4923,12 @@ mod engine_allocator {
 
     /// # Safety
     /// As [`realloc`].
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub unsafe extern "C" fn __libc_realloc(obj: *mut c_void, size: usize) -> *mut c_void {
         // SAFETY: forwarded from the caller.
         unsafe { realloc(obj, size) }
     }
 
-    /// The C `posix_memalign`, exported under its C name: stores
+    /// The C `posix_memalign`: stores
     /// [`allocate_aligned`]`(align, size)` in `*ptr` (null on failure) and returns 0, or
     /// `ENOMEM` when it is null or the failure injector fires (then `*ptr` is not written).
     /// `align` is not validated, so it never returns `EINVAL`; the block is aligned to `align`
@@ -4932,7 +4936,6 @@ mod engine_allocator {
     ///
     /// # Safety
     /// The C `posix_memalign` contract: `ptr` is valid for a write of one pointer.
-    #[cfg_attr(target_env = "gnu", unsafe(export_name = "posix_memalign"))]
     pub unsafe extern "C" fn c_posix_memalign(
         ptr: *mut *mut c_void,
         align: usize,
@@ -4952,7 +4955,6 @@ mod engine_allocator {
 
     /// # Safety
     /// As [`c_posix_memalign`].
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub unsafe extern "C" fn __libc_posix_memalign(
         ptr: *mut *mut c_void,
         align: usize,
@@ -4965,7 +4967,6 @@ mod engine_allocator {
     /// The obsolete `memalign(3)`: `size` rounded up to a multiple of `align`, then
     /// [`allocate_aligned`], so the block is aligned to `align` whatever `size`. Null when the
     /// failure injector fires or the allocation fails.
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub extern "C" fn memalign(align: usize, mut size: usize) -> *mut c_void {
         if try_trigger_error_injector() {
             return std::ptr::null_mut();
@@ -4978,7 +4979,6 @@ mod engine_allocator {
     /// injector fires or the allocation fails. `align` is not validated, and `size` need not
     /// be a multiple of it: the block is aligned to `align` whatever `size` (see
     /// [`allocate_aligned`]).
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub extern "C" fn aligned_alloc(align: usize, size: usize) -> *mut c_void {
         if try_trigger_error_injector() {
             return std::ptr::null_mut();
@@ -4987,19 +4987,16 @@ mod engine_allocator {
     }
 
     /// Alias of [`memalign`] under glibc's internal name.
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub extern "C" fn __libc_memalign(align: usize, size: usize) -> *mut c_void {
         memalign(align, size)
     }
 
     /// The obsolete `cfree(3)`, the same as `free`.
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub extern "C" fn cfree(obj: *mut c_void) {
         c_free(obj)
     }
 
     /// Alias of [`cfree`] under glibc's internal name.
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub extern "C" fn __libc_cfree(obj: *mut c_void) {
         cfree(obj)
     }
@@ -5011,7 +5008,6 @@ mod engine_allocator {
     /// # Safety
     /// The C `malloc_usable_size` contract: `obj` is null or a live block from this
     /// allocator or libc's.
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub unsafe extern "C" fn malloc_usable_size(obj: *mut c_void) -> usize {
         if !is_engine_memory(obj) {
             return match libc!(LIBC_MALLOC_USABLE_SIZE_FUNC, MallocUsableSizeType) {
@@ -5025,7 +5021,6 @@ mod engine_allocator {
 
     /// The glibc `malloc_trim`: on a thread that is not a shard, forwarded to libc's (0 before
     /// it has been looked up); on a shard, a no-op that returns 0 (no memory released).
-    #[cfg_attr(target_env = "gnu", unsafe(no_mangle))]
     pub extern "C" fn malloc_trim(pad: usize) -> c_int {
         if !is_reactor_thread() {
             return match libc!(LIBC_MALLOC_TRIM_FUNC, MallocTrimType) {
@@ -5298,7 +5293,8 @@ mod engine_allocator {
 
     // ---- The Rust allocation interface ------------------------------------------------------
 
-    /// The engine allocator as the Rust global allocator. Install it with `#[global_allocator] static A: EngineAllocator = EngineAllocator;`.
+    /// The engine allocator as the Rust global allocator. A program installs it with
+    /// `rt_engine::use_engine_allocator!()` at its root.
     ///
     /// Layouts whose alignment the small pools already guarantee (`align` at most that of
     /// `max_align_t`, and `size` a multiple of `align`) take the plain allocation and sized free
@@ -5436,6 +5432,11 @@ mod engine_allocator {
 
 #[cfg(not(all(target_os = "linux", not(engine_default_allocator))))]
 mod default_allocator {
+    /// Always true: this build uses the system allocator everywhere, by design.
+    pub fn engine_allocator_in_use() -> bool {
+        true
+    }
+
     use super::*;
     use crate::engine::core::reactor::engine_logger;
 

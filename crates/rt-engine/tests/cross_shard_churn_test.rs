@@ -6,6 +6,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 

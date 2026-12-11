@@ -4,6 +4,8 @@
 //! 0.41 ms on average between cores, several times along each write).
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 

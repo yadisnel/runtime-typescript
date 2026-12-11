@@ -3,6 +3,8 @@
 //! every yield still resolves after the tasks queued before it.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::Cell;
 use std::rc::Rc;
 

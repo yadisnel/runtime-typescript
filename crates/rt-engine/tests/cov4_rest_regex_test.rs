@@ -3,6 +3,8 @@
 //! the code each pattern below gets there is the one asserted here.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::relabel_config::regex::{ErrorType, Regex, RegexError};
 
 fn code(expr: &str) -> Option<ErrorType> {

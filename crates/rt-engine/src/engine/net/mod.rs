@@ -18,6 +18,7 @@ pub mod api;
 pub mod byteorder;
 pub mod config;
 pub mod const_;
+pub mod fd_passing;
 pub mod hash;
 pub mod inet_address;
 pub mod ipv4_address;

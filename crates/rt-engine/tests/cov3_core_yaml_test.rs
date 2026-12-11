@@ -5,6 +5,8 @@
 //! malformed shape with the error it reports (yaml-cpp's messages, which the original reports).
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::reactor::yaml::{self, Node};
 
 fn s(v: &str) -> Node {

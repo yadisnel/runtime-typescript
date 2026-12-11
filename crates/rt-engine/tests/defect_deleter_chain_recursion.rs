@@ -4,6 +4,8 @@
 //! without optimization and corrupted the heap below it (found in `cov3_net_tcp_test`).
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::RefCell;
 use std::rc::Rc;
 

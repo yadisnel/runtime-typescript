@@ -9,6 +9,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::path::{Path, PathBuf};
 use std::process::Command;
 

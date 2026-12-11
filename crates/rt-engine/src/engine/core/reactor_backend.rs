@@ -37,7 +37,7 @@ use crate::engine::core::internal::pollable_fd::{
 use crate::engine::core::internal::uname::kernel_uname;
 use crate::engine::core::linux_aio::internal::linux_abi::{AioContextT, IoEvent, Iocb};
 use crate::engine::core::linux_aio::internal::{
-    self as aio, get_iocb, get_user_data, get_user_data_iocb, io_destroy, io_getevents,
+    self as aio, get_iocb, get_user_data, get_user_data_iocb, io_cancel, io_destroy, io_getevents,
     io_pgetevents, io_submit, make_fdsync_iocb, make_poll_iocb, make_read_iocb, make_readv_iocb,
     make_write_iocb, make_writev_iocb, set_eventfd_notification, set_nowait, set_user_data,
     setup_aio_context,
@@ -516,6 +516,10 @@ pub struct BackendEntries {
     pub poll_rdhup: unsafe fn(*mut (), *mut PollableFdState) -> Future<()>,
     /// Unregisters and frees a state made by this backend.
     pub forget: unsafe fn(*mut (), *mut PollableFdState),
+    /// Wakes the wait for readability of the descriptor, if one is pending, without telling the
+    /// socket anything: the waiter resolves as if the descriptor were readable, and the operation
+    /// waiting on it (an accept) then checks the shut-down sides of the state.
+    pub abort_reader: unsafe fn(*mut (), *mut PollableFdState),
     /// Accepts a connection.
     pub accept: unsafe fn(*mut (), *mut PollableFdState) -> Future<(PollableFd, SocketAddress)>,
     /// Connects a socket.
@@ -583,6 +587,8 @@ macro_rules! backend_entries {
             poll_rdhup: |p, fd| unsafe { <$ty>::poll_rdhup(p.cast(), fd) },
             // SAFETY: as for the first entry: the table's contract is the callee's.
             forget: |p, fd| unsafe { <$ty>::forget(p.cast(), fd) },
+            // SAFETY: as for the first entry: the table's contract is the callee's.
+            abort_reader: |p, fd| unsafe { <$ty>::abort_reader(p.cast(), fd) },
             // SAFETY: as for the first entry: the table's contract is the callee's.
             accept: |p, fd| unsafe { <$ty>::accept(p.cast(), fd) },
             // SAFETY: as for the first entry: the table's contract is the callee's.
@@ -1241,8 +1247,10 @@ impl AioStorageContext {
         );
     }
 
-    /// Reaps finished disk requests without blocking and completes them; when `allow_retry`,
-    /// also starts the retry loop if retries are pending. Returns `true` if any completed.
+    /// Reaps finished disk requests without blocking and completes them; when `allow_retry`, a
+    /// request that came back with `EAGAIN` goes to the retry list, which the next
+    /// [`submit_work`](Self::submit_work) hands to the retry loop. Returns `true` if any
+    /// completed.
     pub fn reap_completions(&mut self, mut allow_retry: bool) -> bool {
         // While stopping, complete EAGAIN control blocks at once instead of queueing them for a
         // retry: no retry loop starts any more.
@@ -2050,6 +2058,18 @@ impl ReactorBackendAio {
         // ?
     }
 
+    unsafe fn abort_reader(this: *mut Self, fd: *mut PollableFdState) {
+        // SAFETY: the table's contract. The queued polls are submitted first, so that the poll of
+        // `fd` is in the kernel; cancelling it there posts its completion, which the next reap
+        // resolves. A poll that is not pending makes `io_cancel` fail, which leaves nothing to do.
+        unsafe {
+            (*this)._polling_io.flush();
+            let iocb = AioPollableFdState::get_iocb(fd.cast::<AioPollableFdState>(), POLLIN);
+            let mut event: IoEvent = std::mem::zeroed();
+            io_cancel((*this)._polling_io.io_context, iocb, &raw mut event);
+        }
+    }
+
     unsafe fn accept(
         _this: *mut Self,
         listenfd: *mut PollableFdState,
@@ -2205,6 +2225,9 @@ struct EpollTimerThreadState {
     /// `Reactor::preempt_from`): the epoll backend has no preemption context of the kernel to
     /// poll it, so this thread does.
     preempt_eventfd: i32,
+    /// Whether the request of `preempt_eventfd` still stands: the reactor takes it back when it
+    /// polls its queues (see `Reactor::preempt_from`).
+    preempt_asked: *const AtomicBool,
     dying: *const AtomicBool,
     highres_timer_pending: *const AtomicBool,
     preemption_monitor: *const PreemptionMonitor,
@@ -2257,12 +2280,11 @@ impl EpollTimerThreadState {
             std::process::abort();
         }
 
-        // We need to wait until task quota is set before we can calculate how many ticks are to
-        // a minute. Technically task_quota is used from many threads, but since it is read-only here
-        // and only used during initialization we will avoid complicating the code.
-        Self::read_counter(self.task_quota_timer);
-        self.request_preemption();
-
+        // The loop starts at once: the task-quota timerfd fires once the reactor arms it, and
+        // until then the other descriptors (a message of another shard, the high resolution
+        // timer) still raise preemption. The original first waited, blocked, for the first
+        // tick of the quota timer, to count ticks per minute, which nothing here does; during
+        // that wait a message to a busy shard waited a whole quota.
         // SAFETY: see the type's contract.
         while !unsafe { (*self.dying).load(Ordering::Relaxed) } {
             // Wait for the task quota timer, the high resolution timer or a message of another
@@ -2278,18 +2300,27 @@ impl EpollTimerThreadState {
             let r = unsafe { poll(pfds.as_mut_ptr(), 3, -1) };
             engine_assert!(r != -1);
 
+            let mut preempt = false;
             if pfds[0].revents & POLL_IN != 0 {
                 Self::read_counter(self.task_quota_timer);
+                preempt = true;
             }
             if pfds[2].revents & POLL_IN != 0 {
                 Self::read_counter(self.preempt_eventfd);
+                // A request the reactor already took back, by polling its queues after the
+                // other shard wrote, would stop the next task for nothing.
+                // SAFETY: see the type's contract.
+                preempt |= unsafe { (*self.preempt_asked).load(Ordering::SeqCst) };
             }
             if pfds[1].revents & POLL_IN != 0 {
                 Self::read_counter(self.steady_clock_timer);
                 // SAFETY: see the type's contract.
                 unsafe { (*self.highres_timer_pending).store(true, Ordering::Relaxed) };
+                preempt = true;
             }
-            self.request_preemption();
+            if preempt {
+                self.request_preemption();
+            }
 
             // We're in a different thread, but guaranteed to be on the same core, so even
             // a signal fence is overdoing it
@@ -2751,6 +2782,21 @@ impl ReactorBackendEpoll {
         drop(unsafe { Box::from_raw(fd.cast::<EpollPollableFdState>()) });
     }
 
+    unsafe fn abort_reader(_this: *mut Self, fd: *mut PollableFdState) {
+        // SAFETY: the table's contract: `fd` is the root pointer of a live epoll state, with no
+        // reference to it live; its waiter is completed as an epoll event would.
+        unsafe {
+            let pfd = &mut *fd;
+            if pfd.events_requested & EPOLLIN as i32 != 0 {
+                pfd.events_requested &= !((EPOLLIN | EPOLLOUT) as i32);
+                EpollPollableFdState::complete_with(
+                    pfd.derived::<EpollPollableFdState>(),
+                    EPOLLIN as i32,
+                );
+            }
+        }
+    }
+
     unsafe fn accept(
         _this: *mut Self,
         listenfd: *mut PollableFdState,
@@ -2841,6 +2887,7 @@ impl ReactorBackendEpoll {
                 task_quota_timer: (*r)._task_quota_timer.get(),
                 steady_clock_timer: (*this)._steady_clock_timer_timer_thread.get(),
                 preempt_eventfd: (*r)._preempt_eventfd.get(),
+                preempt_asked: std::ptr::addr_of!((*r)._preempt_asked.0),
                 dying: std::ptr::addr_of!((*r)._dying),
                 highres_timer_pending: std::ptr::addr_of!((*this)._highres_timer_pending),
                 preemption_monitor: std::ptr::addr_of!((*r)._preemption_monitor),
@@ -4466,6 +4513,10 @@ impl ReactorBackendUring {
             // SAFETY: each pointer was handed out by io_uring_peek_batch_cqe and is still in the ring.
             let cqe = unsafe { &*cqe };
             let completion = cqe_get_data(cqe);
+            // An entry with no completion (the removal of a poll, see `abort_reader`).
+            if completion.is_null() {
+                continue;
+            }
             if completion == hrt.cast::<KernelCompletion>() {
                 // SAFETY: a member of the live backend, with no reference to it live.
                 unsafe { RecurringEventfdOrTimerfdCompletion::set_cqe_flags(hrt, cqe.flags) };
@@ -4623,63 +4674,6 @@ pub trait HasFuture {
     type Output;
     /// The future of the completion. Call once.
     fn get_future(&mut self) -> Future<Self::Output>;
-}
-
-#[repr(C)]
-struct AcceptCompletion {
-    base: IoCompletion,
-    _listenfd: *mut PollableFdState,
-    _sa: SocketAddress,
-    _result: Promise<(PollableFd, SocketAddress)>,
-}
-
-impl AcceptCompletion {
-    fn posix_sockaddr(&mut self) -> *mut c_void {
-        self._sa.as_posix_sockaddr_mut() as *mut _ as *mut c_void
-    }
-    fn socklen_ptr(&mut self) -> *mut u32 {
-        &mut self._sa.addr_length
-    }
-}
-
-// SAFETY: `#[repr(C)]` with the `IoCompletion` built for `Self` at offset 0.
-unsafe impl IoCompletionImpl for AcceptCompletion {
-    unsafe fn complete(this: *mut Self, fd: usize) {
-        // SAFETY: the trait's contract: `this` is live and no reference to it is live;
-        // `me` is not used after the object is destroyed.
-        let me = unsafe { &mut *this };
-        // SAFETY: the listening fd state outlives the accept.
-        let listenfd = unsafe { &mut *me._listenfd };
-        listenfd.speculate_epoll(EPOLLIN as i32);
-        let pfd = PollableFd::new(FileDesc::from_fd(fd as i32), Speculation::new(EPOLLOUT as i32));
-        let sa = std::mem::take(&mut me._sa);
-        me._result.set_value((pfd, sa));
-        // SAFETY: `delete this`: the completion was leaked by submit_request.
-        drop(unsafe { Box::from_raw(this) });
-    }
-    unsafe fn set_exception(this: *mut Self, mut eptr: ExceptionPtr) {
-        // SAFETY: the trait's contract: `this` is live and no reference to it is live;
-        // `me` is not used after the object is destroyed.
-        let me = unsafe { &mut *this };
-        if let Some(e) = eptr.downcast_ref::<SystemError>()
-            && e.code() == EINVAL
-        {
-            // The chances are that we shutting down the connection.
-            // SAFETY: as above.
-            if let Err(ex) = unsafe { (*me._listenfd).maybe_no_more_recv() } {
-                eptr = ex;
-            }
-        }
-        me._result.set_exception(eptr);
-        // SAFETY: as above.
-        drop(unsafe { Box::from_raw(this) });
-    }
-}
-impl HasFuture for AcceptCompletion {
-    type Output = (PollableFd, SocketAddress);
-    fn get_future(&mut self) -> Future<Self::Output> {
-        self._result.get_future()
-    }
 }
 
 #[repr(C)]
@@ -5016,54 +5010,31 @@ impl ReactorBackendUring {
         // a boxed `UringPollableFdState`, and `fd` is its root pointer.
         drop(unsafe { Box::from_raw(fd.cast::<UringPollableFdState>()) });
     }
+    unsafe fn abort_reader(this: *mut Self, fd: *mut PollableFdState) {
+        // SAFETY: the table's contract. `IORING_OP_POLL_REMOVE` names the poll by the completion it
+        // carries; the kernel then completes that poll with `-ECANCELED`, which resolves its
+        // waiter, or answers `-ENOENT` when no poll is pending. The removal itself carries no
+        // completion (null data, which the reap skips).
+        unsafe {
+            let sqe = Self::get_sqe(this);
+            let target = UringPollableFdState::get_desc(fd.cast::<UringPollableFdState>(), POLLIN);
+            io_uring_prep_rw(IORING_OP_POLL_REMOVE, sqe, -1, target.cast::<c_void>(), 0, 0);
+            io_uring_sqe_set_data(sqe, std::ptr::null_mut());
+            (*this)._has_pending_submissions = true;
+        }
+    }
+
     unsafe fn accept(
-        this: *mut Self,
+        _this: *mut Self,
         listenfd: *mut PollableFdState,
     ) -> Future<(PollableFd, SocketAddress)> {
-        // SAFETY: the table's contract; the reborrow of the state ends before the poll, and
-        // the speculative accept runs no completion (`PollableFd::new` reaches the backend
-        // through the table, for a state of its own).
-        if unsafe { (*listenfd).take_speculation(POLLIN) } {
-            let attempt = (|| -> Result<Option<(PollableFd, SocketAddress)>, ExceptionPtr> {
-                // SAFETY: as above.
-                let lfd = unsafe { &mut *listenfd };
-                lfd.maybe_no_more_recv()?;
-                let mut sa = SocketAddress::default();
-                let maybe_fd = lfd.fd.try_accept(&mut sa, SOCK_CLOEXEC)?;
-                if let Some(nfd) = maybe_fd {
-                    lfd.speculate_epoll(EPOLLIN as i32);
-                    let pfd = PollableFd::new(nfd, Speculation::new(EPOLLOUT as i32));
-                    return Ok(Some((pfd, sa)));
-                }
-                Ok(None)
-            })();
-            match attempt {
-                Ok(Some(v)) => return make_ready_future(v),
-                Ok(None) => {}
-                Err(e) => return make_exception_future(e),
-            }
-        }
-        // SAFETY: forwarded; the continuation keeps the two root pointers.
-        unsafe { Self::readable_or_writeable(this, listenfd) }.then(move |()| {
-            // SAFETY: the backend and the listening fd state outlive the accept; the
-            // continuation runs from the reactor's task loop, with no
-            // reference to either live, and queues the request without running completions.
-            unsafe {
-                let mut desc = Box::new(AcceptCompletion {
-                    base: IoCompletion::new::<AcceptCompletion>(),
-                    _listenfd: listenfd,
-                    _sa: SocketAddress::default(),
-                    _result: Promise::new(),
-                });
-                let req = IoRequest::make_accept(
-                    (*listenfd).fd.get(),
-                    desc.posix_sockaddr(),
-                    desc.socklen_ptr(),
-                    SOCK_NONBLOCK | SOCK_CLOEXEC,
-                );
-                Self::submit_request(this, desc, req)
-            }
-        })
+        // A poll for readability, then `accept4` from the reactor, as the other backends do. The
+        // ring's own `IORING_OP_ACCEPT` is not used: once submitted it waits in the kernel for the
+        // next connection, and a listener that stops (its socket handed over to another process)
+        // could not take it back, so it would take a connection that nobody then serves. The poll
+        // can be removed (`abort_reader`) and `accept4` checks the stopped side first.
+        // SAFETY: forwarded (the table's contract).
+        unsafe { Reactor::do_accept(listenfd) }
     }
     unsafe fn connect(
         this: *mut Self,

@@ -6,6 +6,8 @@
 #![allow(unsafe_code)]
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 #[path = "common/mock_file.rs"]
 mod mock_file;
 

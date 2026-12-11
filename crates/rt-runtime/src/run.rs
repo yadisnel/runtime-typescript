@@ -3,23 +3,51 @@
 use std::fmt;
 use std::future::Future as StdFuture;
 use std::path::Path;
-use std::sync::Arc;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::{Arc, LazyLock};
 
 use rt_engine::engine::core::app_template::{AppTemplate, Config};
 use rt_engine::engine::core::coroutine::make_coroutine;
+use rt_engine::engine::core::memory::engine_allocator_in_use;
 use rt_engine::engine::core::metrics::{Description, make_gauge};
 use rt_engine::engine::core::metrics_registration::MetricGroups;
-use rt_engine::engine::core::posix::get_current_cpuset;
-use rt_engine::engine::core::reactor::engine_is_ready;
+use rt_engine::engine::core::posix::{exit_immediately, get_current_cpuset};
+use rt_engine::engine::core::reactor::{engine_is_ready, later};
+use rt_engine::engine::core::reactor_backend::ReactorBackendSelector;
 use rt_engine::engine::core::shard_id::this_shard_id;
 use rt_engine::engine::core::smp::Smp;
+use rt_engine::engine::net::fd_passing::take_activated_fds;
+use rt_engine::engine::util::log::Logger;
+use rt_engine::log_info;
+use std::os::fd::OwnedFd;
 
+use crate::backend::{Probe, parse_kernel_release};
 use crate::cores::Machine;
-use crate::{Builder, Runtime, StartError};
+use crate::handover::Entry;
+use crate::{Backend, Builder, Environment, Runtime, StartError};
+use crate::{activation, inherit};
 
 /// The metric group of the runtime: its metrics are named `rt_<name>`.
 const METRIC_GROUP: &str = "rt";
+
+/// The exit code of a program that runs the runtime without the engine's allocator (`EX_SOFTWARE`).
+const NO_ENGINE_ALLOCATOR_EXIT_CODE: i32 = 70;
+
+/// The exit code of a process whose core panicked, as Rust's own for a panic on the main thread.
+const PANIC_EXIT_CODE: i32 = 101;
+
+/// The CPU each core of the running runtime is pinned to (`None` with pinning off), set once by [`Runtime::run`].
+static CORE_CPUS: std::sync::OnceLock<Vec<Option<u32>>> = std::sync::OnceLock::new();
+
+/// The CPU of each core of the running runtime; empty before it runs.
+pub(crate) fn core_cpus() -> &'static [Option<u32>] {
+    CORE_CPUS.get().map_or(&[], Vec::as_slice)
+}
+
+/// The runtime's logger, named `rt`.
+pub(crate) static LOG: LazyLock<Pin<Box<Logger>>> =
+    LazyLock::new(|| Logger::new(rt_names::PRODUCT).expect("the logger `rt` is registered once, here"));
 
 /// A core of the running runtime, numbered from 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -48,28 +76,107 @@ pub fn core_count() -> u32 {
     Smp::count()
 }
 
+/// The text of a panic's payload.
+fn panic_message(info: &std::panic::PanicHookInfo<'_>) -> String {
+    let payload = info.payload();
+    let text = payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_owned())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "a panic with a payload that is not text".to_owned());
+    match info.location() {
+        Some(at) => format!("{text} (at {}:{})", at.file(), at.line()),
+        None => text,
+    }
+}
+
+/// Installs, once per process, the hook that turns a panic on a core into the end of the process (002 FR-022): it
+/// prints `core N panicked: <message>` and the stack, then exits with code 101 at once, so the process never goes on
+/// with fewer cores serving. A panic on another thread goes to the hook installed before.
+fn install_panic_hook() {
+    static INSTALLED: std::sync::Once = std::sync::Once::new();
+    INSTALLED.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            if !engine_is_ready() {
+                previous(info);
+                return;
+            }
+            let backtrace = std::backtrace::Backtrace::force_capture();
+            eprintln!("core {} panicked: {}\nstack backtrace:\n{backtrace}", this_shard_id(), panic_message(info));
+            exit_immediately(PANIC_EXIT_CODE);
+        }));
+    });
+}
+
+/// Takes the listening sockets of socket activation, if the variables name this process, and keeps them by name for
+/// `listen` (002 FR-014).
+fn take_activated_sockets() -> Result<(), StartError> {
+    let var = |name: &str| std::env::var(name).ok();
+    let names = activation::names(
+        std::process::id(),
+        var("LISTEN_PID").as_deref(),
+        var("LISTEN_FDS").as_deref(),
+        var("LISTEN_FDNAMES").as_deref(),
+    )
+    .map_err(|e| StartError::Activation(e.to_string()))?;
+    if names.is_empty() {
+        return Ok(());
+    }
+    let fds = take_activated_fds(names.len()).map_err(|e| StartError::Activation(e.to_string()))?;
+    let mut descriptors = Vec::with_capacity(fds.len());
+    for (name, fd) in names.into_iter().zip(fds) {
+        let socket = std::net::TcpListener::from(fd);
+        let address = socket.local_addr().map_err(|e| StartError::Activation(format!("descriptor `{name}`: {e}")))?;
+        descriptors.push((Entry { name, address }, OwnedFd::from(socket)));
+    }
+    inherit::offer(descriptors);
+    Ok(())
+}
+
 impl Builder {
-    /// Reads the machine (the affinity mask of the calling thread, the cgroup limits, the memory, the NUMA nodes) and
-    /// `RT_CORES`, and plans the runtime.
+    /// Takes the sockets of socket activation, reads the machine (the affinity mask of the calling thread, the cgroup
+    /// limits, the memory, the NUMA nodes) and `RT_CORES`, and plans the runtime.
     ///
     /// # Errors
     ///
     /// [`StartError::NoCpus`] for an empty mask, [`StartError::Memory`] when the memory per core does not fit, and
-    /// [`StartError::Environment`] for an invalid `RT_CORES` or a file of the machine that cannot be read.
+    /// [`StartError::Environment`] for an invalid `RT_CORES` or a file of the machine that cannot be read, and
+    /// [`StartError::Activation`] for socket activation variables or descriptors that cannot be used.
     pub fn build(self) -> Result<Runtime, StartError> {
+        take_activated_sockets()?;
         let machine = Machine::read(Path::new("/"), get_current_cpuset().into_iter().collect())?;
-        self.build_on(&machine, std::env::var(rt_names::env_var("CORES")).ok())
+        let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
+        let io_uring = ReactorBackendSelector::available()
+            .is_ok_and(|all| all.iter().any(|b| b.name().as_str() == Backend::IoUring.name()));
+        let environment = Environment {
+            rt_cores: std::env::var(rt_names::env_var("CORES")).ok(),
+            rt_reactor: std::env::var(rt_names::env_var("REACTOR")).ok(),
+            probe: Probe { kernel: parse_kernel_release(&release), io_uring },
+        };
+        self.build_on(&machine, &environment)
     }
 }
 
 impl Runtime {
     /// Starts one engine thread per core, runs `main` on each, and returns the exit code: 0 when every core returns 0,
-    /// otherwise the first non-zero code, or the engine's own code when it fails to start.
+    /// otherwise the first non-zero code, or the engine's own code when it fails to start. A program that did not
+    /// install the engine's allocator with [`use_engine_allocator!`](crate::use_engine_allocator) gets code 70 and a
+    /// message, and no core starts: the engine needs its allocator for every allocation of the cores.
     pub fn run<F, Fut>(self, main: F) -> i32
     where
         F: Fn(CoreId) -> Fut + Send + Sync + 'static,
         Fut: StdFuture<Output = i32> + 'static,
     {
+        if !engine_allocator_in_use() {
+            eprintln!(
+                "rt: the runtime needs the engine's allocator: invoke rt_runtime::use_engine_allocator!() at the root \
+                 of the program"
+            );
+            return NO_ENGINE_ALLOCATOR_EXIT_CODE;
+        }
+        install_panic_hook();
+        let _ = CORE_CPUS.set(self.plan.cpus.clone());
         let program = std::env::args().next().unwrap_or_else(|| rt_names::PRODUCT.to_owned());
         let args = self.engine_args(&program);
         let pinned: Arc<Vec<bool>> = Arc::new((0..self.plan.cores).map(|core| self.plan.pinned(core)).collect());
@@ -79,7 +186,10 @@ impl Runtime {
         // The runtime's settings come from the builder and the environment, never from the engine's files.
         app.set_configuration_reader(Box::new(|_| Ok(())));
         let first_code = Arc::clone(&exit_code);
+        let backend_line = self.backend.line();
         let engine_code = app.run(args, move || {
+            // Once, on core 0, before the program runs (D-004).
+            log_info!(LOG, "{}", backend_line);
             let (main, exit_code, pinned) = (Arc::clone(&main), Arc::clone(&first_code), Arc::clone(&pinned));
             Smp::invoke_on_all(move || {
                 let core = CoreId(this_shard_id());
@@ -99,6 +209,9 @@ impl Runtime {
                 let running = main(core);
                 make_coroutine(async move {
                     registered?;
+                    // `main` starts in a run of tasks of its own, which the stall detector watches: polled here,
+                    // inside the start of the engine, a long first step would go unreported (FR-023).
+                    later().await?;
                     let result = running.await;
                     if result != 0 {
                         let _ = exit_code.compare_exchange(0, result, Ordering::SeqCst, Ordering::SeqCst);

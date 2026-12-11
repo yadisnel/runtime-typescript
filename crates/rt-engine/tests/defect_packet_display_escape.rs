@@ -2,6 +2,8 @@
 //! as `\x` and its two hexadecimal digits.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::net::packet::Packet;
 
 #[test]

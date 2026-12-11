@@ -6,6 +6,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::future::{Future as StdFuture, IntoFuture};

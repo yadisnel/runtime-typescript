@@ -295,9 +295,19 @@ pub struct ListenOptions {
     /// accept and is the preferred way to set the buffer size for these sockets since
     /// setting it directly on the already-accepted socket is ineffective (see TCP(7)).
     pub so_rcvbuf: Option<i32>,
+
+    /// For an IPv6 listener, turn `IPV6_V6ONLY` off so that it also accepts IPv4 clients
+    /// (mapped addresses), whatever `net.ipv6.bindv6only` says.
+    pub dual_stack: bool,
+
+    /// Open a socket of this shard's own with `SO_REUSEPORT`, in the address's reuseport group,
+    /// instead of sharing the main shard's (which the reactor does unless it found reuseport
+    /// worth using everywhere, see `Reactor::posix_reuseport_available`).
+    pub reuseport: bool,
 }
 
-/// No `SO_REUSEADDR`, connection distribution, TCP, a backlog of 100.
+/// No `SO_REUSEADDR`, connection distribution, TCP, a backlog of 100, `IPV6_V6ONLY` as the
+/// system sets it.
 impl Default for ListenOptions {
     fn default() -> Self {
         ListenOptions {
@@ -309,6 +319,8 @@ impl Default for ListenOptions {
             unix_domain_socket_permissions: None,
             so_sndbuf: None,
             so_rcvbuf: None,
+            dual_stack: false,
+            reuseport: false,
         }
     }
 }
@@ -352,6 +364,23 @@ pub trait NetworkStack {
         sa: SocketAddress,
         opts: ListenOptions,
     ) -> Result<ServerSocket, ExceptionPtr>;
+    /// Makes a listener of `fd`, a socket already bound to `sa` and listening, inherited from
+    /// another process (a handover, or socket activation). It is made non-blocking and joins
+    /// this shard as a listener of its own.
+    ///
+    /// # Errors
+    ///
+    /// A stack that cannot take a socket, or the `ioctl` error of making it non-blocking.
+    fn listen_from_fd(
+        &mut self,
+        fd: std::os::fd::OwnedFd,
+        sa: SocketAddress,
+    ) -> Result<ServerSocket, ExceptionPtr> {
+        drop((fd, sa));
+        Err(ExceptionPtr::new(crate::engine::core::future::RuntimeError::new(
+            "this network stack cannot take a listening socket".to_string(),
+        )))
+    }
     /// Connects to `sa` from `local` (unspecified to let the system pick) over `proto`.
     ///
     /// The default makes a [`Socket`] with [`NetworkStack::socket`] and connects it.

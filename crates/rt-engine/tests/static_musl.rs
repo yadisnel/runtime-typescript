@@ -5,6 +5,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
@@ -41,7 +43,12 @@ fn musl_target() -> &'static str {
 
 /// Builds example `name` for the musl target of the host, with the release profile (the shape
 /// that ships, which aborts on a panic) or the development one (which unwinds).
+///
+/// The tests of this file run in parallel, and two `cargo` processes on one build directory can
+/// wait on each other's locks for ever, so the builds take turns.
 fn build_example(name: &str, release: bool) -> PathBuf {
+    static ONE_BUILD_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _turn = ONE_BUILD_AT_A_TIME.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let target_dir = root.join("target/static-musl");
     let status = Command::new("cargo")

@@ -5,6 +5,8 @@
 //! that ends before a head or a trailer is reported as end of input, not as a failure.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::temporary_buffer::TemporaryBuffer;
 use rt_engine::engine::http::chunk_parsers::{HttpChunkSizeAndExtParser, HttpChunkTrailerParser};
 use rt_engine::engine::http::request_parser::HttpRequestParser;

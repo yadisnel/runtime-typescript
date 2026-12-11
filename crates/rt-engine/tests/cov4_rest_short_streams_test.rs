@@ -3,6 +3,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code, deprecated)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::coroutine::make_coroutine;
 use rt_engine::engine::http::short_streams::httpd;
 use rt_engine::engine::net::packet::Packet;

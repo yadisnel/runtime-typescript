@@ -2,6 +2,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::coroutine::make_coroutine;
 use rt_engine::engine::core::file::GroupDetails;
 use rt_engine::engine::util::file::getgrnam;

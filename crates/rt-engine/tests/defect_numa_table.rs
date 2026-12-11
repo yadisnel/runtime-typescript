@@ -2,6 +2,8 @@
 #![allow(unsafe_code)]
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::reactor::engine;
 use rt_engine::engine::core::smp::Smp;
 use rt_engine::engine_thread_test_case;

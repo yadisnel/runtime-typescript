@@ -43,7 +43,7 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 2
 fi
 
-hash=$(cat "$root/docker/dev.Dockerfile" "$root/scripts/fetch-pinned.sh" | git hash-object --stdin | cut -c1-12)
+hash=$(cat "$root/docker/dev.Dockerfile" "$root/scripts/fetch-pinned.sh" | cksum | cut -d" " -f1)
 image="rt-dev:$hash-${platform#linux/}"
 if ! docker image inspect "$image" >/dev/null 2>&1; then
   echo "test-linux: building $image" >&2

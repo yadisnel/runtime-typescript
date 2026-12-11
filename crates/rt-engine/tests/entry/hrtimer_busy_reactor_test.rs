@@ -2,6 +2,8 @@
 //! `tests/hrtimer_busy_reactor_test.rs`. The engine runs on Linux only; on other targets
 //! this is an empty program.
 
+rt_engine::use_engine_allocator!();
+
 #[cfg(target_os = "linux")]
 #[path = "../hrtimer_busy_reactor_test.rs"]
 mod program;
