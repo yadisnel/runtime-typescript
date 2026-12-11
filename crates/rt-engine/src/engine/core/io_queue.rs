@@ -1071,6 +1071,7 @@ impl IoRequest {
             Operation::PollAdd => "poll add",
             Operation::PollRemove => "poll remove",
             Operation::Cancel => "cancel",
+            Operation::Splice => "splice",
         })
     }
 }

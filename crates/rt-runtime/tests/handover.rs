@@ -8,96 +8,18 @@
 
 rt_runtime::use_engine_allocator!();
 
-use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream as StdTcpStream};
+use std::io::Read;
 use std::os::fd::AsFd;
 use std::os::unix::net::UnixListener;
-use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use rt_engine::engine::net::fd_passing::send_fds;
-use rt_runtime::{CoreId, ListenOptions, Runtime, handover_listen, handover_take, listen};
+use rt_runtime::{handover_listen, handover_take};
 
-const CASE_VAR: &str = "RT_HANDOVER_CASE";
-const PORT_VAR: &str = "RT_HANDOVER_PORT";
-const PATH_VAR: &str = "RT_HANDOVER_PATH";
+#[path = "common/handover_server.rs"]
+mod server;
 
-/// Serves `http` on this core, answering each connection with `<who> <core>`, until `accept` fails (the old process
-/// after the handover) or a connection says `stop`.
-async fn serve(address: SocketAddr, who: &'static str) -> i32 {
-    let options = ListenOptions { name: Some("http".into()), ..ListenOptions::default() };
-    let Ok(listener) = listen(address, options) else {
-        return 2;
-    };
-    while let Ok((mut stream, _)) = listener.accept().await {
-        let request = stream.read().await.unwrap_or_default();
-        if request.starts_with(b"stop") {
-            return 0;
-        }
-        let reply = format!("{who} {}", rt_runtime::core_id().0);
-        let _ = stream.write_all(reply.as_bytes()).await;
-        let _ = stream.close().await;
-    }
-    0
-}
-
-fn run_case(name: &str) -> i32 {
-    let port: u16 = std::env::var(PORT_VAR).ok().and_then(|p| p.parse().ok()).expect(PORT_VAR);
-    let path = PathBuf::from(std::env::var(PATH_VAR).expect(PATH_VAR));
-    let address: SocketAddr = format!("127.0.0.1:{port}").parse().expect("address");
-    let runtime = Runtime::builder().cores(2).memory_per_core(256 << 20).build().expect("build");
-    match name {
-        "old" => {
-            let server = handover_listen(&path).expect("serve the handover");
-            let code = runtime.run(move |_: CoreId| serve(address, "old"));
-            // The successor took the listeners before the cores stopped accepting.
-            let taken = server.wait().expect("handed over");
-            i32::from(code != 0 || taken.len() != 2)
-        }
-        "new" => {
-            let taken = handover_take(&path).expect("take the listeners");
-            assert!(taken.iter().all(|e| e.name == "http" && e.address == address), "{taken:?}");
-            runtime.run(move |_: CoreId| serve(address, "new"))
-        }
-        _ => 100,
-    }
-}
-
-/// The first word of the answer to a connection to `port`, or what went wrong.
-fn who_answers(port: u16) -> Result<String, String> {
-    let mut stream = StdTcpStream::connect(("127.0.0.1", port)).map_err(|e| format!("connect: {e}"))?;
-    stream.write_all(b"who").map_err(|e| format!("write: {e}"))?;
-    let mut reply = String::new();
-    stream.read_to_string(&mut reply).map_err(|e| format!("read: {e}"))?;
-    reply.split(' ').next().filter(|w| !w.is_empty()).map(str::to_owned).ok_or_else(|| "an empty reply".to_owned())
-}
-
-fn spawn(case: &str, port: u16, path: &Path) -> Child {
-    Command::new(std::env::current_exe().expect("this program"))
-        .env(CASE_VAR, case)
-        .env(PORT_VAR, port.to_string())
-        .env(PATH_VAR, path)
-        .spawn()
-        .expect("starts")
-}
-
-/// Waits for `child` to end, up to `limit`; whether it ended with code 0.
-fn ended_well(child: &mut Child, limit: Duration) -> bool {
-    let deadline = Instant::now() + limit;
-    while Instant::now() < deadline {
-        if let Some(status) = child.try_wait().expect("wait") {
-            return status.success();
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    let _ = child.kill();
-    false
-}
-
-fn temp_path(tag: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("rt-handover-{tag}-{}.sock", std::process::id()))
-}
+use server::{CASE_VAR, ended_well, run_case, spawn, stop, temp_path, wait_for, who_answers};
 
 /// The switch from an old process to a new one under a steady stream of connections.
 fn switch() -> Vec<String> {
@@ -106,9 +28,7 @@ fn switch() -> Vec<String> {
     let path = temp_path("switch");
     let mut old = spawn("old", port, &path);
     let deadline = Instant::now() + Duration::from_secs(10);
-    while who_answers(port).as_deref() != Ok("old") && Instant::now() < deadline {
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    wait_for(port, "old", deadline);
     let mut new = spawn("new", port, &path);
     let (mut olds, mut news, mut failed) = (0, 0, Vec::new());
     while news < 50 && Instant::now() < deadline + Duration::from_secs(10) {
@@ -129,14 +49,7 @@ fn switch() -> Vec<String> {
         failures.push("switch: the handover socket file is still there".to_owned());
     }
     // Every core of the new process took its descriptor and serves until it is told to stop.
-    let stopped = Instant::now() + Duration::from_secs(10);
-    while new.try_wait().expect("wait").is_none() && Instant::now() < stopped {
-        if let Ok(mut s) = StdTcpStream::connect(("127.0.0.1", port)) {
-            let _ = s.write_all(b"stop");
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    if !ended_well(&mut new, Duration::from_secs(1)) {
+    if !stop(&mut new, port) {
         failures.push("switch: the new process did not end with code 0".to_owned());
     }
     failures

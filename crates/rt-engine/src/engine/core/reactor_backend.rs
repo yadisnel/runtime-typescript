@@ -3008,6 +3008,8 @@ pub mod uring {
     pub const IORING_OP_SEND: u8 = 26;
     /// Opcode: `recv`.
     pub const IORING_OP_RECV: u8 = 27;
+    /// `IORING_OP_SPLICE`.
+    pub const IORING_OP_SPLICE: u8 = 30;
 
     /// Feature: the SQ and CQ rings share one mapping.
     pub const IORING_FEAT_SINGLE_MMAP: u32 = 1 << 0;
@@ -3898,6 +3900,36 @@ pub mod uring {
         unsafe { (*sqe).rw_flags = flags };
     }
 
+    /// Prepares a splice of `nbytes` from `fd_in` at `off_in` to `fd_out` at `off_out` (-1 for a pipe or a socket),
+    /// as liburing's `io_uring_prep_splice`.
+    ///
+    /// # Safety
+    /// `sqe` is an entry of a ring, from `io_uring_get_sqe`, not yet submitted; both descriptors stay open until the
+    /// request completes.
+    pub unsafe fn io_uring_prep_splice(
+        sqe: *mut IoUringSqe,
+        fd_in: i32,
+        off_in: i64,
+        fd_out: i32,
+        off_out: i64,
+        nbytes: u32,
+        splice_flags: u32,
+    ) {
+        // SAFETY: forwarded from the caller.
+        unsafe {
+            *sqe = IoUringSqe {
+                opcode: IORING_OP_SPLICE,
+                fd: fd_out,
+                off: off_out as u64,
+                addr: off_in as u64,
+                len: nbytes,
+                rw_flags: splice_flags,
+                splice_fd_in: fd_in,
+                ..IoUringSqe::default()
+            };
+        }
+    }
+
     ///
     /// # Safety
     /// `sqe` is an entry of a ring, from `io_uring_get_sqe`, not yet submitted; the buffers, iovecs, messages and addresses passed stay valid for the kernel until the request completes.
@@ -4421,6 +4453,14 @@ impl ReactorBackendUring {
                 let op = req.as_connect();
                 // SAFETY: `sqe` comes from get_sqe and is not yet submitted; the buffers of the request are kept by its completion until it completes.
                 unsafe { io_uring_prep_connect(sqe, op.fd, op.sockaddr, op.socklen) };
+            }
+            Operation::Splice => {
+                let op = req.as_splice();
+                // SAFETY: `sqe` comes from get_sqe and is not yet submitted; the caller keeps both descriptors open
+                // until the request completes.
+                unsafe {
+                    io_uring_prep_splice(sqe, op.fd_in, op.off_in, op.fd_out, -1, op.len, op.flags)
+                };
             }
             Operation::PollAdd | Operation::PollRemove | Operation::Cancel => {
                 // The reactor does not generate these types of I/O requests yet, so

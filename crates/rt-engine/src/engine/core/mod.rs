@@ -97,6 +97,7 @@ pub mod scattered_message;
 pub mod scheduling;
 pub mod scheduling_specific;
 pub mod semaphore;
+pub mod sendfile;
 pub mod shard_id;
 pub mod sharded;
 pub mod shared_future;

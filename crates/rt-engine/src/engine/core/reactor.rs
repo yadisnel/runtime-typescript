@@ -9095,6 +9095,8 @@ impl Smp {
         };
 
         let backend_selector = reactor_opts.reactor_backend.get_selected_candidate().clone();
+        crate::engine::core::sendfile::USES_IO_URING
+            .store(backend_selector.name() == "io_uring", std::sync::atomic::Ordering::Relaxed);
         engine_logger().info(
             crate::engine::util::log::FormatInfo::new("Reactor backend: {}"),
             format_args!("Reactor backend: {}", backend_selector),

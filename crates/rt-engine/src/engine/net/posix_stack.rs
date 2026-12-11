@@ -1338,6 +1338,9 @@ impl ConnectedSocketImpl for PosixConnectedSocketImpl {
     fn shutdown_output(&mut self) {
         shutdown_socket_fd(&mut self._fd, SHUT_WR);
     }
+    fn sendfile(&mut self, file: i32, offset: u64, len: u64) -> Future<u64> {
+        crate::engine::core::sendfile::sendfile_on(self._fd.clone(), file, offset, len)
+    }
     fn set_nodelay(&mut self, nodelay: bool) -> Result<(), ExceptionPtr> {
         self._ops.set_nodelay(self._fd.get_file_desc_ref(), nodelay)
     }

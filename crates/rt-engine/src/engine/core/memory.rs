@@ -818,7 +818,6 @@ mod engine_allocator {
         fn madvise(addr: *mut c_void, len: usize, advice: c_int) -> c_int;
         fn syscall(num: c_long, ...) -> c_long;
         fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
-        fn pthread_self() -> usize;
         fn abort() -> !;
     }
 
@@ -1094,10 +1093,11 @@ mod engine_allocator {
         pub type StatsAtomicArray = [AtomicU64; ENUM_SIZE];
 
         // The per-thread counters live in the `stats` field of AllocatorTls.
-        /// Counters of events made on threads that are not shards, in `MAX_CPUS` buckets: a
-        /// thread uses bucket `pthread_self() % MAX_CPUS`, so unrelated threads whose ids
-        /// collide share one. Updated with relaxed atomic adds; read only by [`get`] on such a
-        /// thread, never summed into a shard's statistics.
+        /// Counters of events made on threads that are not shards, in `MAX_CPUS` buckets: each
+        /// such thread takes the next bucket in turn on its first count (see [`alien_bucket`]),
+        /// so threads share one only when more than `MAX_CPUS` of them count. Updated with relaxed
+        /// atomic adds; read only by [`get`] on such a thread, never summed into a shard's
+        /// statistics.
         pub static ALIEN_STATS: [StatsAtomicArray; MAX_CPUS] =
             [const { [const { AtomicU64::new(0) }; ENUM_SIZE] }; MAX_CPUS];
 
@@ -1115,11 +1115,28 @@ mod engine_allocator {
             });
         }
 
-        #[inline(always)]
-        fn thread_hash() -> usize {
-            // The thread's pthread_t, used as is as the hash.
-            // SAFETY: pthread_self has no preconditions.
-            unsafe { pthread_self() }
+        /// The next bucket of [`ALIEN_STATS`] to give a thread.
+        static NEXT_ALIEN_BUCKET: std::sync::atomic::AtomicUsize =
+            std::sync::atomic::AtomicUsize::new(0);
+
+        thread_local! {
+            /// This thread's bucket of [`ALIEN_STATS`], or `usize::MAX` before its first count.
+            /// A `Cell` without a destructor: reading it never allocates and works while the
+            /// thread ends.
+            static ALIEN_BUCKET: Cell<usize> = const { Cell::new(usize::MAX) };
+        }
+
+        /// The calling thread's bucket of [`ALIEN_STATS`], given on its first use. It replaces
+        /// `pthread_self() % MAX_CPUS`: that id is the address of the thread's descriptor, at the
+        /// same offset in every thread's stack mapping, so every thread took the same bucket.
+        #[inline]
+        fn alien_bucket() -> usize {
+            ALIEN_BUCKET.with(|bucket| {
+                if bucket.get() == usize::MAX {
+                    bucket.set(NEXT_ALIEN_BUCKET.fetch_add(1, Ordering::Relaxed) % MAX_CPUS);
+                }
+                bucket.get()
+            })
         }
 
         /// Adds `size` to the counter of `stat_type`: the thread's own (see [`increment_local`])
@@ -1130,9 +1147,8 @@ mod engine_allocator {
             if is_reactor_thread() {
                 increment_local(stat_type, size);
             } else {
-                let hash = thread_hash();
                 let i = stat_type as usize;
-                ALIEN_STATS[hash % ALIEN_STATS.len()][i].fetch_add(size, Ordering::Relaxed);
+                ALIEN_STATS[alien_bucket()][i].fetch_add(size, Ordering::Relaxed);
             }
         }
 
@@ -1148,8 +1164,7 @@ mod engine_allocator {
                 // SAFETY: the array is thread-local and no reference to it escapes this call.
                 with_allocator_tls!(stats, |s: &UnsafeCell<StatsArray>| unsafe { (*s.get())[i] })
             } else {
-                let hash = thread_hash();
-                ALIEN_STATS[hash % ALIEN_STATS.len()][i].load(Ordering::SeqCst)
+                ALIEN_STATS[alien_bucket()][i].load(Ordering::SeqCst)
             }
         }
     }

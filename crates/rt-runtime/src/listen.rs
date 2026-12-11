@@ -17,7 +17,7 @@ use std::sync::{Condvar, Mutex, Once};
 use std::time::{Duration, Instant};
 
 use rt_engine::engine::core::future::{ExceptionPtr, SystemError};
-use rt_engine::engine::core::iostream::{InputStream, OutputStream};
+use rt_engine::engine::core::iostream::{InputStream, OutputStream, OutputStreamOptions};
 use rt_engine::engine::core::reactor::{listen_from_fd, listen_with};
 use rt_engine::engine::core::sstring::Sstring;
 use rt_engine::engine::net::api::{ConnectedSocket, ConnectedSocketInputStreamConfig, ServerSocket};
@@ -245,7 +245,10 @@ pub struct TcpStream {
 impl TcpStream {
     fn new(mut socket: ConnectedSocket) -> TcpStream {
         let input = socket.input(ConnectedSocketInputStreamConfig::default());
-        let output = socket.output(OUTPUT_BUFFER);
+        // Without batched flushes, so that `write_all` returns once its bytes reached the socket, before whatever
+        // the program sends next (`sendfile` included).
+        let output = socket
+            .output_with(OUTPUT_BUFFER, OutputStreamOptions { batch_flushes: false, ..OutputStreamOptions::default() });
         TcpStream { socket, input, output }
     }
 
@@ -276,6 +279,14 @@ impl TcpStream {
     /// The system error of `getsockopt`.
     pub fn nodelay(&self) -> io::Result<bool> {
         self.socket.get_nodelay().map_err(|e| io_error(&e))
+    }
+
+    /// Sends `len` bytes of `file` from `offset` after the bytes already written (002 FR-015); see
+    /// [`sendfile`](crate::sendfile).
+    pub(crate) async fn send_file(&mut self, file: &std::fs::File, offset: u64, len: u64) -> io::Result<u64> {
+        use std::os::fd::AsRawFd as _;
+        self.output.flush().await.map_err(|e| io_error(&e))?;
+        self.socket.sendfile(file.as_raw_fd(), offset, len).await.map_err(|e| io_error(&e))
     }
 
     /// Closes the connection: flushes and closes the output, then the input.
