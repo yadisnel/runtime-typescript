@@ -177,9 +177,10 @@ Acceptance scenarios:
   exiting with code 130, `SIGHUP` by calling the application's reload hook, and ignores `SIGPIPE`.
 - **FR-017**: `spawn_blocking(f)` runs `f` on the blocking pool (default `max(4, 2 × cores)` threads, queue of `1024`
   per core) and returns a future that completes on the calling core; a panic in `f` comes back as an error, never a
-  crash of the core.
+  crash of the core, and a call beyond the core's queue is refused at once with `BlockingError::QueueFull`.
 - **FR-018**: The pool threads are not pinned to the cores' CPUs, run with `SCHED_OTHER` and nice 5, and are named
-  `rt-blocking-N`; core threads are named `rt-core-N`.
+  `rt-blocking-N`; core threads are named `rt-core-N`, except core 0, the process's main thread, which keeps the
+  program's name that `ps`, `pidof` and systemd show.
 - **FR-019**: The runtime exports for compiled code `need_preempt()`, which reads the per-core preemption flag the
   reactor sets when the task quota (default 500 µs) expires, so compiled loops yield at their back-edges (010).
 - **FR-020**: The runtime exposes per-core hooks `on_core_start`, `on_core_stop`, `on_task_end` and `on_idle`, which the

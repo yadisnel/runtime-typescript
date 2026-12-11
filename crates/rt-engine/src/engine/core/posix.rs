@@ -1562,6 +1562,63 @@ pub fn get_current_cpuset() -> BTreeSet<u32> {
     ret
 }
 
+/// The id of the calling thread (`gettid(2)`), through the system call, which every libc has.
+fn this_thread_id() -> i64 {
+    #[cfg(target_arch = "x86_64")]
+    const SYS_GETTID: i64 = 186;
+    #[cfg(target_arch = "aarch64")]
+    const SYS_GETTID: i64 = 178;
+    unsafe extern "C" {
+        fn syscall(number: i64, ...) -> i64;
+    }
+    // SAFETY: `gettid` takes no argument and cannot fail.
+    unsafe { syscall(SYS_GETTID) }
+}
+
+/// Names the calling thread `name`, as `ps` and `/proc/<pid>/task/<tid>/comm` show it: Linux keeps the first 15 bytes,
+/// so a longer name is cut there (at a character boundary), and a name with a NUL is cut at it.
+///
+/// # Errors
+///
+/// The error of `pthread_setname_np`.
+pub fn set_this_thread_name(name: &str) -> std::io::Result<()> {
+    const MAX_NAME_BYTES: usize = 15;
+    unsafe extern "C" {
+        fn pthread_self() -> usize;
+        fn pthread_setname_np(thread: usize, name: *const std::ffi::c_char) -> i32;
+    }
+    let name = name.split('\0').next().unwrap_or_default();
+    let mut end = name.len().min(MAX_NAME_BYTES);
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    let cname = std::ffi::CString::new(&name[..end]).map_err(std::io::Error::other)?;
+    // SAFETY: a NUL-terminated name of at most 15 bytes for the calling thread.
+    match unsafe { pthread_setname_np(pthread_self(), cname.as_ptr()) } {
+        0 => Ok(()),
+        error => Err(std::io::Error::from_raw_os_error(error)),
+    }
+}
+
+/// Sets the nice value of the calling thread only: on Linux `setpriority(2)` with a thread id applies to that thread.
+///
+/// # Errors
+///
+/// The error of `setpriority`, such as `EACCES` for a value below the current one without `CAP_SYS_NICE`.
+pub fn set_this_thread_nice(nice: i32) -> std::io::Result<()> {
+    const PRIO_PROCESS: i32 = 0;
+    unsafe extern "C" {
+        fn setpriority(which: i32, who: u32, prio: i32) -> i32;
+    }
+    let tid = u32::try_from(this_thread_id()).map_err(std::io::Error::other)?;
+    // SAFETY: plain system call on the calling thread's id.
+    if unsafe { setpriority(PRIO_PROCESS, tid, nice) } == 0 {
+        Ok(())
+    } else {
+        Err(std::io::Error::last_os_error())
+    }
+}
+
 /// Ends the process with exit code `code` at once, with `_exit(2)`: no destructor, no `atexit`
 /// handler and no flush of C streams runs, so the other threads (the cores still running) cannot
 /// observe a process half torn down. For a fatal error on one thread, such as a panic on a core.

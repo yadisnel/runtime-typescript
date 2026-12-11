@@ -448,6 +448,18 @@ pub fn run_on<Func: FnOnce() + Send + 'static>(instance: &Instance, shard: u32, 
     }
 }
 
+/// Runs `func` on shard `shard` of the running application (the default instance), from any thread. Returns `false`,
+/// and drops `func`, when no shards run or `shard` is not one of them. As with [`run_on`], nothing reports completion.
+pub fn run_on_shard<Func: FnOnce() + Send + 'static>(shard: u32, func: Func) -> bool {
+    let instance = internal::default_instance();
+    if instance.is_null() || shard >= crate::engine::core::smp::Smp::count() {
+        return false;
+    }
+    // SAFETY: as in `run_on_every_shard`.
+    run_on(unsafe { &*instance }, shard, func);
+    true
+}
+
 /// Runs a clone of `func` on every shard of the running application (the default instance), from
 /// any thread; does nothing when no shards run. As with [`run_on`], nothing reports completion.
 pub fn run_on_every_shard<Func: Fn() + Clone + Send + 'static>(func: Func) {
