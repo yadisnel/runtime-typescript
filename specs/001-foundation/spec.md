@@ -114,10 +114,16 @@ Acceptance scenarios:
 - **FR-007**: `cargo xtask lint` runs `cargo clippy --workspace --all-targets -- -D warnings`, `shellcheck` on every
   shell script and, once 063 exists, `rt lint std/ registry/ examples/`.
 - **FR-008**: `cargo xtask check-deps` fails, with one message per finding, when: a package of `Cargo.lock` is not a
-  workspace member; a copied or imported file has no row in `docs/origin.md` or its content no longer matches the
-  recorded change state; an imported crate lacks its `NOTICE` or `LICENSE-*`; an imported license is outside D-046; a crate declared without I/O uses `std::fs`, `std::net`, `std::process`,
-  `std::thread` or `std::time::SystemTime`; a file outside `bench/` names `npm`, `package.json`, `node_modules` or
-  `require(`.
+  workspace member (it has a `source`); `crates/rt-engine` declares a dependency (002 FR-004); a file of a copied or
+  imported crate has no row in an inventory table of `docs/origin.md`, or a file recorded as `kept` no longer has its
+  recorded SHA-256; an imported crate lacks a `LICENSE*` file, or a `NOTICE` when its license includes Apache-2.0; the
+  `license` of a copied or imported crate has an identifier outside D-046 (`MIT`, `Apache-2.0`, `LLVM-exception`,
+  `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `Zlib`, `CC0-1.0`, `Unicode-3.0`, `LicenseRef-public-domain`); a crate whose
+  `Cargo.toml` declares `[package.metadata.rt] io = false` uses `std::fs`, `std::net`, `std::process`, `std::thread`
+  or `std::time::SystemTime`; a product path (`crates/`, `std/`, `registry/`, `examples/`, `editors/`, `e2e/`, outside
+  test fixtures) holds `package.json`, a JavaScript lock file or `node_modules`, or a source file with `require(` or an
+  `npm:` import. Mentions of npm in documentation, diagnostics and the alternatives table of 006 are not
+  references.
 - **FR-009**: `cargo xtask test` runs `cargo test --workspace` and, once 055 exists, `rt test std/ registry/ examples/`,
   for the host target or for `--target linux-x64|linux-arm64`.
 - **FR-010**: `cargo xtask coverage --min <n>` builds without `sccache`, instruments with `-C instrument-coverage`,

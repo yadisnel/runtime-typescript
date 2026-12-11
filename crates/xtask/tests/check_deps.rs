@@ -1,0 +1,151 @@
+//! Story 2 of 001: each fault of FR-008 makes `check-deps` fail with its own message, and a clean tree passes.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use xtask::check_deps::{Finding, check};
+
+static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+/// A throwaway repository under the system temporary directory, removed on drop.
+struct Fixture(PathBuf);
+
+impl Fixture {
+    fn new() -> Self {
+        let n = NEXT.fetch_add(1, Ordering::SeqCst);
+        let root = std::env::temp_dir().join(format!("rt-check-deps-{}-{n}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let fixture = Fixture(root);
+        fixture.write("Cargo.lock", "version = 4\n\n[[package]]\nname = \"rt-names\"\nversion = \"0.1.0\"\n");
+        fixture.write("docs/origin.md", ORIGIN);
+        fixture.write("crates/rt-names/Cargo.toml", "[package]\nname = \"rt-names\"\nlicense = \"MIT\"\n");
+        fixture.write("crates/rt-names/src/lib.rs", "//! names\n");
+        fixture
+    }
+
+    fn write(&self, path: &str, content: &str) {
+        let full = self.0.join(path);
+        fs::create_dir_all(full.parent().expect("parent")).expect("create dir");
+        fs::write(full, content).expect("write");
+    }
+
+    fn root(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+const ORIGIN: &str = "# Origin\n\n## Copied code\n\n| Source crate | rt crate | Used by |\n| --- | --- | --- |\n\
+| `teseladb-hash` | `rt-hash` | 011 |\n\n## Imported code\n\n| Original | rt crate | License | Used by |\n\
+| --- | --- | --- | --- |\n| `regress` | `rt-regex` | MIT OR Apache-2.0 | 019 |\n\n## Inventory\n\n\
+| Source file | Destination file | SHA-256 at copy | State | Changes |\n| --- | --- | --- | --- | --- |\n";
+
+fn kinds(findings: &[Finding]) -> Vec<&'static str> {
+    findings.iter().map(Finding::kind).collect()
+}
+
+#[test]
+fn a_clean_tree_passes() {
+    let fixture = Fixture::new();
+    assert_eq!(check(fixture.root()).expect("check runs"), Vec::new());
+}
+
+#[test]
+fn a_foreign_package_in_the_lock_fails() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "Cargo.lock",
+        "version = 4\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.0\"\n\
+         source = \"registry+https://github.com/rust-lang/crates.io-index\"\n",
+    );
+    let findings = check(fixture.root()).expect("check runs");
+    assert_eq!(kinds(&findings), ["foreign-package"]);
+    assert!(findings[0].to_string().contains("serde"));
+}
+
+#[test]
+fn a_copied_crate_file_without_an_origin_row_fails() {
+    let fixture = Fixture::new();
+    fixture.write("crates/rt-hash/Cargo.toml", "[package]\nname = \"rt-hash\"\nlicense = \"MIT\"\n");
+    fixture.write("crates/rt-hash/src/lib.rs", "//! hash\n");
+    let findings = check(fixture.root()).expect("check runs");
+    assert_eq!(kinds(&findings), ["missing-origin-row", "missing-origin-row"]);
+}
+
+#[test]
+fn a_kept_file_that_changed_fails() {
+    let fixture = Fixture::new();
+    fixture.write("crates/rt-hash/Cargo.toml", "[package]\nname = \"rt-hash\"\nlicense = \"MIT\"\n");
+    fixture.write("crates/rt-hash/src/lib.rs", "//! changed\n");
+    let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    let origin = format!(
+        "{ORIGIN}| `src/lib.rs` | `crates/rt-hash/src/lib.rs` | `{empty}` | kept | |\n\
+         | `Cargo.toml` | `crates/rt-hash/Cargo.toml` | `{empty}` | adapted | rename |\n"
+    );
+    fixture.write("docs/origin.md", &origin);
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["changed-kept-file"]);
+}
+
+#[test]
+fn a_gpl_license_and_missing_license_files_fail() {
+    let fixture = Fixture::new();
+    fixture.write("crates/rt-regex/Cargo.toml", "[package]\nname = \"rt-regex\"\nlicense = \"GPL-3.0-only\"\n");
+    let mut origin = ORIGIN.to_owned();
+    origin.push_str("| `Cargo.toml` | `crates/rt-regex/Cargo.toml` | `00` | adapted | rename |\n");
+    fixture.write("docs/origin.md", &origin);
+    let findings = check(fixture.root()).expect("check runs");
+    assert_eq!(kinds(&findings), ["license-not-allowed", "missing-license-file"]);
+}
+
+#[test]
+fn an_apache_import_needs_a_notice() {
+    let fixture = Fixture::new();
+    fixture.write("crates/rt-regex/Cargo.toml", "[package]\nname = \"rt-regex\"\nlicense = \"MIT OR Apache-2.0\"\n");
+    fixture.write("crates/rt-regex/LICENSE-MIT", "MIT\n");
+    let mut origin = ORIGIN.to_owned();
+    origin.push_str("| `Cargo.toml` | `crates/rt-regex/Cargo.toml` | `00` | adapted | rename |\n");
+    origin.push_str("| `LICENSE-MIT` | `crates/rt-regex/LICENSE-MIT` | `00` | adapted | none |\n");
+    fixture.write("docs/origin.md", &origin);
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["missing-notice"]);
+}
+
+#[test]
+fn the_engine_with_a_dependency_fails() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "crates/rt-engine/Cargo.toml",
+        "[package]\nname = \"rt-engine\"\nlicense = \"Apache-2.0\"\n\n[dependencies]\nrt-names = { path = \"../rt-names\" }\n",
+    );
+    let findings = check(fixture.root()).expect("check runs");
+    assert!(kinds(&findings).contains(&"engine-dependency"), "{findings:?}");
+}
+
+#[test]
+fn std_fs_in_a_crate_without_io_fails() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "crates/rt-names/Cargo.toml",
+        "[package]\nname = \"rt-names\"\nlicense = \"MIT\"\n\n[package.metadata.rt]\nio = false\n",
+    );
+    fixture.write("crates/rt-names/src/lib.rs", "//! names\nuse std::fs::read;\n");
+    let findings = check(fixture.root()).expect("check runs");
+    assert_eq!(kinds(&findings), ["io-in-pure-crate"]);
+    assert!(findings[0].to_string().contains("std::fs"));
+}
+
+#[test]
+fn npm_references_on_product_paths_fail() {
+    let fixture = Fixture::new();
+    fixture.write("examples/hello/package.json", "{}\n");
+    fixture.write("std/lang/bad.ts", "const x = require(\"left-pad\");\n");
+    fixture.write("crates/xtask/tests/fixtures/package.json", "{}\n");
+    fixture.write("docs/npm.md", "npm does not exist in rt; package.json is not read.\n");
+    let findings = check(fixture.root()).expect("check runs");
+    assert_eq!(kinds(&findings), ["npm-reference", "npm-reference"]);
+}
