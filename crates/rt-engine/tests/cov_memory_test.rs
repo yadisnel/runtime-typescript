@@ -1,7 +1,7 @@
 //! Tests of the per-shard allocator's statistics and controls: allocation counters, free and
 //! minimum free memory, the memory layout, large-allocation warning thresholds, the
-//! diagnostics report with an application producer, the allocation-failure settings, the
-//! `malloc` family entry points, and cross-shard frees.
+//! diagnostics report with an application producer, the allocation-failure settings and
+//! cross-shard frees. The C `malloc` family is tested in `c_allocator_glibc_test.rs`.
 //!
 //! They test the engine's own allocator, so a build with `--cfg engine_default_allocator`
 //! (the debug and sanitizer builds, as the original's default-allocator build) leaves them out.
@@ -130,12 +130,12 @@ engine_thread_test_case!(allocation_failure_settings, {
     // The pointer is passed to an outside function, so the allocation cannot be elided.
     let p = std::hint::black_box(unsafe { std::alloc::alloc(huge) });
     // SAFETY: a null pointer has no usable size.
-    assert_eq!(unsafe { malloc_usable_size(p as *mut c_void) }, 0);
+    assert_eq!(unsafe { memory::malloc_usable_size(p as *mut c_void) }, 0);
     assert!(p.is_null());
-    // SAFETY: as above, through the C entry point.
-    let q = std::hint::black_box(unsafe { malloc(isize::MAX as usize - 4096) });
+    // The engine's C entry point (exported as `malloc` with glibc).
+    let q = std::hint::black_box(memory::malloc(isize::MAX as usize - 4096));
     // SAFETY: as above.
-    assert_eq!(unsafe { malloc_usable_size(q) }, 0);
+    assert_eq!(unsafe { memory::malloc_usable_size(q) }, 0);
     assert!(q.is_null());
     assert!(stats().failed_allocations() > failed_before);
 });
@@ -152,8 +152,8 @@ engine_thread_test_case!(allocation_failures_are_reported_by_kind, {
     global_logger_registry().set_logger_level(&memory_logger, LogLevel::Debug).unwrap();
     let fail = || {
         let before = stats().failed_allocations();
-        // SAFETY: malloc has no preconditions; the request cannot be met.
-        let p = std::hint::black_box(unsafe { malloc(isize::MAX as usize - 4096) });
+        // The engine's C entry point (exported as `malloc` with glibc); the request cannot be met.
+        let p = std::hint::black_box(memory::malloc(isize::MAX as usize - 4096));
         assert!(p.is_null());
         assert_eq!(stats().failed_allocations(), before + 1);
     };
@@ -163,39 +163,15 @@ engine_thread_test_case!(allocation_failures_are_reported_by_kind, {
         let _section = ScopedCriticalAllocSection::new();
         fail();
     }
-    // posix_memalign reports the failure as ENOMEM, with a null block.
-    unsafe extern "C" {
-        fn posix_memalign(out: *mut *mut c_void, align: usize, size: usize) -> i32;
-    }
+    // The engine's posix_memalign (exported under that name with glibc) reports the failure as
+    // ENOMEM, with a null block.
     let mut out = 0x5a5a_usize as *mut c_void;
     // SAFETY: `out` is a local out-pointer; 64 is a power of two multiple of a pointer.
-    let r = unsafe { posix_memalign(&mut out, 64, isize::MAX as usize - 4096) };
+    let r = unsafe { memory::c_posix_memalign(&mut out, 64, isize::MAX as usize - 4096) };
     assert_eq!(r, 12, "ENOMEM");
     assert!(out.is_null(), "the out-pointer holds the failed (null) block");
     set_dump_memory_diagnostics_on_alloc_failure_kind_str("critical");
     global_logger_registry().set_logger_level(&memory_logger, level).unwrap();
-});
-
-unsafe extern "C" {
-    fn malloc(size: usize) -> *mut c_void;
-    fn free(p: *mut c_void);
-    fn malloc_usable_size(p: *mut c_void) -> usize;
-    fn malloc_trim(pad: usize) -> i32;
-    fn realloc(p: *mut c_void, size: usize) -> *mut c_void;
-}
-
-engine_thread_test_case!(malloc_family_uses_the_shard_allocator, {
-    // SAFETY: plain allocation calls, each pointer freed once.
-    unsafe {
-        let p = malloc(100);
-        assert!(!p.is_null());
-        assert!(malloc_usable_size(p) >= 100);
-        let q = realloc(p, 10_000);
-        assert!(malloc_usable_size(q) >= 10_000);
-        free(q);
-        assert_eq!(malloc_usable_size(std::ptr::null_mut()), 0);
-        assert!(malloc_trim(0) >= 0);
-    }
 });
 
 engine_thread_test_case!(memory_freed_on_another_shard_returns_home, {

@@ -137,7 +137,9 @@ Acceptance scenarios:
   has no dynamic section, runs, serves TCP on the POSIX stack and counts the unwinds of its reactors. The engine uses no
   function that only glibc has: with musl, threads pin themselves with `pthread_setaffinity_np`, backtraces walk the
   stack with `_Unwind_Backtrace`, and a panic hook counts unwinds where glibc's `_Unwind_RaiseException` and
-  `dl_iterate_phdr` cannot be replaced.
+  `dl_iterate_phdr` cannot be replaced. The engine replaces the C `malloc` family only with glibc, where the dynamic
+  loader finds the libc functions it hides; a static musl executable keeps musl's `malloc` for C callers and for the
+  threads that are not cores, and Rust code allocates from the engine through its global allocator.
 - **FR-005**: `rt-engine` builds and passes its tests on `x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`,
   `aarch64-unknown-linux-gnu` and `aarch64-unknown-linux-musl`, with each reactor backend (`io_uring`, `epoll`,
   `linux-aio`).

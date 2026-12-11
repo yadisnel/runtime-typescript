@@ -157,6 +157,20 @@ pub fn step(exe: &Executable, drivers: &BTreeMap<String, Vec<String>>, on_linux:
     }
 }
 
+/// The arguments of the `cargo test` that builds the test executables: `--workspace` unless `cargo_args` names a
+/// package (cargo ignores `-p` next to `--workspace` and builds every member), then `cargo_args`.
+#[must_use]
+pub fn cargo_test_args(cargo_args: &[String]) -> Vec<String> {
+    let names_a_package = cargo_args.iter().any(|a| a == "-p" || a == "--package" || a.starts_with("--package="));
+    let mut args = vec!["test".to_owned()];
+    if !names_a_package {
+        args.push("--workspace".to_owned());
+    }
+    args.extend(cargo_args.iter().cloned());
+    args.extend(["--no-run".to_owned(), "--message-format=json".to_owned()]);
+    args
+}
+
 /// The shell tests `scripts/tests/*.sh` of `root`, as paths from `root`, in name order.
 ///
 /// # Errors
@@ -188,7 +202,7 @@ pub fn run(root: &Path, shell: &mut dyn Shell, cargo_args: &[String], home: Opti
     for name in INHERITED_BUILD_ENV {
         build.env_remove(name);
     }
-    build.current_dir(root).args(["test", "--workspace"]).args(cargo_args).args(["--no-run", "--message-format=json"]);
+    build.current_dir(root).args(cargo_test_args(cargo_args));
     let out = ctx(build.output(), "test: cannot run cargo")?;
     if !out.status.success() {
         let text = String::from_utf8_lossy(&out.stdout);
@@ -216,7 +230,9 @@ pub fn run(root: &Path, shell: &mut dyn Shell, cargo_args: &[String], home: Opti
 
 #[cfg(test)]
 mod tests {
-    use super::{Executable, Options, REACTOR_BACKENDS, backend_home, drivers, executables, options, step};
+    use super::{
+        Executable, Options, REACTOR_BACKENDS, backend_home, cargo_test_args, drivers, executables, options, step,
+    };
     use std::path::{Path, PathBuf};
 
     #[test]
@@ -285,5 +301,18 @@ not json"#;
         let mut s = step(&exe, &std::collections::BTreeMap::new(), true);
         s.env.push(("HOME".into(), "/h".into()));
         assert_eq!(s.line(), "HOME=/h /t/a");
+    }
+
+    #[test]
+    fn a_named_package_replaces_the_workspace() {
+        assert_eq!(cargo_test_args(&[]), words("test --workspace --no-run --message-format=json"));
+        assert_eq!(
+            cargo_test_args(&words("--target x -p rt-engine")),
+            words("test --target x -p rt-engine --no-run --message-format=json")
+        );
+        assert_eq!(
+            cargo_test_args(&words("--package=xtask")),
+            words("test --package=xtask --no-run --message-format=json")
+        );
     }
 }

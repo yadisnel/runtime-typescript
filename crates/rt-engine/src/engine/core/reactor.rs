@@ -6004,8 +6004,8 @@ impl Reactor {
     /// writing it makes [`need_preempt`](crate::engine::core::preempt::need_preempt) true
     /// there, as the task-quota timer does. One request stands until the reactor polls its
     /// queues ([`Smp::poll_queues`] takes it back): the shards that ask meanwhile write nothing.
-    /// A backend without a preemption context polls its queues at the end of the quota, as
-    /// before.
+    /// The epoll backend, which has no preemption context, polls the eventfd in its timer thread,
+    /// which raises the same request.
     ///
     /// # Safety
     /// `this` points to a live reactor.

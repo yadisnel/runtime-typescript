@@ -24,12 +24,7 @@ use rt_engine::engine_test_case;
 // The engine allocator is the global allocator of every program that links the crate,
 // so the test binary's own Rust allocations go through it too.
 
-unsafe extern "C" {
-    fn malloc(size: usize) -> *mut c_void;
-    fn free(ptr: *mut c_void);
-    fn realloc(ptr: *mut c_void, size: usize) -> *mut c_void;
-    fn aligned_alloc(alignment: usize, size: usize) -> *mut c_void;
-}
+use rt_engine::engine::core::memory::{aligned_alloc, c_free as free, malloc, realloc};
 
 /// The object allocation entry points: the engine allocator's when the library installs it,
 /// and otherwise a default over `malloc` that allocates one byte for a zero size.
@@ -74,20 +69,17 @@ engine_test_case!(alloc_almost_all_and_realloc_it_with_a_smaller_size, {
         let reserve = (0.02 * all as f64) as usize;
         let mut to_alloc = all - (reserve + (10 << 20));
         let orig_to_alloc = to_alloc;
-        // SAFETY: malloc has no preconditions.
-        let mut obj = unsafe { malloc(to_alloc) };
+        let mut obj = malloc(to_alloc);
         while obj.is_null() {
             to_alloc = (to_alloc as f64 * 0.9) as usize;
-            // SAFETY: as above.
-            obj = unsafe { malloc(to_alloc) };
+            obj = malloc(to_alloc);
         }
         assert!(to_alloc > orig_to_alloc / 4);
         assert!(!obj.is_null());
         // SAFETY: `obj` is a live block of `to_alloc` bytes.
         let obj2 = unsafe { realloc(obj, to_alloc - (1 << 20)) };
         assert!(obj == obj2);
-        // SAFETY: `obj2` is live.
-        unsafe { free(obj2) };
+        free(obj2);
     }
     make_ready_future(())
 });
@@ -95,11 +87,9 @@ engine_test_case!(alloc_almost_all_and_realloc_it_with_a_smaller_size, {
 engine_test_case!(malloc_0_and_free_it, {
     #[cfg(all(target_os = "linux", not(engine_default_allocator)))]
     {
-        // SAFETY: malloc has no preconditions.
-        let obj = unsafe { malloc(0) };
+        let obj = malloc(0);
         assert!(!obj.is_null());
-        // SAFETY: `obj` is live.
-        unsafe { free(obj) };
+        free(obj);
     }
     make_ready_future(())
 });
@@ -139,8 +129,7 @@ engine_test_case!(test_aligned_alloc, {
     while align <= 65536 {
         let mut size = align;
         while size <= align * 2 {
-            // SAFETY: `align` is a power of two and `size` a multiple of it.
-            let p = unsafe { aligned_alloc(align, size) };
+            let p = aligned_alloc(align, size);
             assert!(!p.is_null());
             assert!((p as usize).is_multiple_of(align));
             // SAFETY: `p` is a live block of `size` bytes.
@@ -227,8 +216,7 @@ engine_test_case!(test_cross_thread_realloc, {
                     cross_shard, initial_size, realloc_size
                 );
                 let other_shard = (this_shard_id() + cross_shard as u32) % Smp::count();
-                // SAFETY: malloc has no preconditions.
-                let p = unsafe { malloc(initial_size) } as *mut u8;
+                let p = malloc(initial_size) as *mut u8;
                 // write some sentinels and check them after realloc
                 // x start of region
                 // y end of realloc'd region (if it falls within the initial size)
@@ -260,8 +248,7 @@ engine_test_case!(test_cross_thread_realloc, {
                             }
                         }
                     }
-                    // SAFETY: `p2` is live (or null).
-                    unsafe { free(p2 as *mut c_void) };
+                    free(p2 as *mut c_void);
                 })
                 .get()
             };
@@ -321,8 +308,7 @@ mod engine_allocator_tests {
         let p = alloc_info.ptr;
         let free_info = std_async(move || {
             let before = memory::stats();
-            // SAFETY: `p` is the live block allocated by `f`.
-            unsafe { free(p as *mut c_void) };
+            free(p as *mut c_void);
             let after = memory::stats();
             ThreadAllocInfo { before, after, ptr: 0 }
         });
@@ -337,16 +323,14 @@ mod engine_allocator_tests {
         // alien alloc reactor free
         let info = run_with_stats(f);
         let before_cross_frees = memory::stats().foreign_cross_frees();
-        // SAFETY: `info.ptr` is the live block allocated by `f`.
-        unsafe { free(info.ptr as *mut c_void) };
+        free(info.ptr as *mut c_void);
         assert!(memory::stats().foreign_cross_frees() - before_cross_frees == 1);
 
         // reactor alloc, alien free
         let p = f() as usize;
         let alien_cross_frees = std_async(move || {
             let frees_before = memory::stats().cross_cpu_frees();
-            // SAFETY: `p` is the live block allocated by `f`.
-            unsafe { free(p as *mut c_void) };
+            free(p as *mut c_void);
             memory::stats().cross_cpu_frees() - frees_before
         });
         assert!(alien_cross_frees == 1);
@@ -360,29 +344,23 @@ mod engine_allocator_tests {
         const OBJECT_SIZE: usize = 12;
         const COUNT: usize = 64;
         Smp::submit_to(1, || {
-            // SAFETY: malloc has no preconditions.
-            let addrs: Vec<usize> =
-                (0..COUNT).map(|_| unsafe { malloc(OBJECT_SIZE) } as usize).collect();
+            let addrs: Vec<usize> = (0..COUNT).map(|_| malloc(OBJECT_SIZE) as usize).collect();
             make_ready_future(addrs)
         })
         .then(|addrs: Vec<usize>| {
             assert!(addrs.iter().any(|a| a % 8 != 0), "every object is pointer-aligned");
             let before = memory::stats().cross_cpu_frees();
             for &a in &addrs {
-                // SAFETY: a live block of shard 1, freed once.
-                unsafe { free(a as *mut c_void) };
+                free(a as *mut c_void);
             }
             assert_eq!(memory::stats().cross_cpu_frees() - before, COUNT as u64);
             Smp::submit_to(1, move || {
                 // The reactor's poller may have drained the list already.
                 memory::drain_cross_cpu_freelist();
-                // SAFETY: malloc has no preconditions.
-                let again: Vec<usize> =
-                    (0..COUNT).map(|_| unsafe { malloc(OBJECT_SIZE) } as usize).collect();
+                let again: Vec<usize> = (0..COUNT).map(|_| malloc(OBJECT_SIZE) as usize).collect();
                 let reused = again.iter().filter(|a| addrs.contains(a)).count();
                 for &a in &again {
-                    // SAFETY: a live block of this shard, freed once.
-                    unsafe { free(a as *mut c_void) };
+                    free(a as *mut c_void);
                 }
                 make_ready_future(reused)
             })
@@ -412,8 +390,7 @@ mod engine_allocator_tests {
     fn alloc_filled(size: usize, count: usize, seed: u8) -> Vec<usize> {
         (0..count)
             .map(|i| {
-                // SAFETY: malloc has no preconditions.
-                let p = unsafe { malloc(size) } as *mut u8;
+                let p = malloc(size) as *mut u8;
                 assert!(!p.is_null());
                 // SAFETY: `p` is a fresh block of `size` bytes.
                 unsafe { std::ptr::write_bytes(p, seed.wrapping_add(i as u8), size) };
@@ -468,8 +445,7 @@ mod engine_allocator_tests {
                     check_filled(&addrs, size, seed, &ctx);
                     let before = memory::stats().cross_cpu_frees();
                     for &a in &addrs {
-                        // SAFETY: a live block of shard 1, freed once.
-                        unsafe { free(a as *mut c_void) };
+                        free(a as *mut c_void);
                     }
                     assert_eq!(memory::stats().cross_cpu_frees() - before, COUNT as u64, "{ctx}");
                     let reused = Smp::submit_to(1, move || {
@@ -479,8 +455,7 @@ mod engine_allocator_tests {
                         check_filled(&again, size, !seed, &ctx);
                         let reused = again.iter().filter(|a| addrs.contains(a)).count();
                         for &a in &again {
-                            // SAFETY: a live block of this shard, freed once.
-                            unsafe { free(a as *mut c_void) };
+                            free(a as *mut c_void);
                         }
                         make_ready_future(reused)
                     })
@@ -495,8 +470,7 @@ mod engine_allocator_tests {
     });
 
     engine_test_case!(test_foreign_function_use_glibc_malloc, {
-        // SAFETY: the allocation functions have no preconditions for these arguments.
-        test_allocation_function(|| unsafe { malloc(1) });
+        test_allocation_function(|| malloc(1));
         // SAFETY: realloc of a null pointer is a plain allocation; the block is freed by test_allocation_function.
         test_allocation_function(|| unsafe { realloc(std::ptr::null_mut(), 10) });
         // SAFETY: `p` comes from malloc and is passed to realloc once; the result is freed by test_allocation_function.
@@ -504,15 +478,11 @@ mod engine_allocator_tests {
             let p = malloc(1);
             realloc(p, 1000)
         });
-        // SAFETY: 4 is a power of two and 1024 a multiple of it, as aligned_alloc requires; the block is freed by test_allocation_function.
-        test_allocation_function(|| unsafe { aligned_alloc(4, 1024) });
+        test_allocation_function(|| aligned_alloc(4, 1024));
         make_ready_future(())
     });
 
-    unsafe extern "C" {
-        fn posix_memalign(memptr: *mut *mut c_void, alignment: usize, size: usize) -> i32;
-        fn memalign(alignment: usize, size: usize) -> *mut c_void;
-    }
+    use rt_engine::engine::core::memory::{c_posix_memalign as posix_memalign, memalign};
 
     /// Alignments from one above the plain allocation's guarantee up to several pages.
     const SMALL_SIZE_ALIGNMENTS: [usize; 10] =
@@ -567,22 +537,17 @@ mod engine_allocator_tests {
                 assert_eq!(r, 0, "posix_memalign({align}, {size}) failed");
                 p
             },
-            // SAFETY: (release closure) `p` is the live block posix_memalign just returned, freed here once.
-            |p, _, _| unsafe { free(p) },
+            |p, _, _| free(p),
         );
-        // SAFETY: `align` is a power of two and the allocator accepts any size; the block is freed once by the release closure.
         check_aligned_entry_point(
             "aligned_alloc",
-            |align, size| unsafe { aligned_alloc(align, size) },
-            // SAFETY: `p` is the live block the allocation closure just returned, freed here once.
-            |p, _, _| unsafe { free(p) },
+            |align, size| aligned_alloc(align, size),
+            |p, _, _| free(p),
         );
-        // SAFETY: `align` is a power of two; the block is freed once by the release closure.
         check_aligned_entry_point(
             "memalign",
-            |align, size| unsafe { memalign(align, size) },
-            // SAFETY: `p` is the live block the allocation closure just returned, freed here once.
-            |p, _, _| unsafe { free(p) },
+            |align, size| memalign(align, size),
+            |p, _, _| free(p),
         );
         check_aligned_entry_point(
             "operator_new_aligned",
@@ -682,8 +647,7 @@ mod engine_allocator_tests {
 
         // test that huge malloc returns null
         stats = memory::stats();
-        // SAFETY: malloc has no preconditions.
-        assert_eq!(unsafe { malloc(size) }, std::ptr::null_mut());
+        assert_eq!(malloc(size), std::ptr::null_mut());
         assert_eq!(failed_allocs(&stats), 1);
 
         // test that huge realloc on nullptr returns null
@@ -1122,9 +1086,7 @@ mod engine_allocator_tests {
         use rt_engine::engine::util::critical_alloc_section::memory::ScopedCriticalAllocSection;
         use rt_engine::engine_test_case;
 
-        unsafe extern "C" {
-            fn calloc(nmemb: usize, size: usize) -> *mut c_void;
-        }
+        use rt_engine::engine::core::memory::calloc;
 
         /// ENOMEM on Linux.
         const ENOMEM: i32 = 12;
@@ -1357,14 +1319,12 @@ engine_test_case!(test_large_allocation_warning_off_by_one, {
         let _mtg = memory::ScopedLargeAllocationWarningThreshold::new(LARGE_ALLOC_THRESHOLD);
         assert!(memory::get_large_allocation_warning_threshold() == LARGE_ALLOC_THRESHOLD);
         let old_large_allocs_count = memory::stats().large_allocations();
-        // SAFETY: malloc has no preconditions.
-        let obj = unsafe { malloc(LARGE_ALLOC_THRESHOLD) } as *mut u8;
+        let obj = malloc(LARGE_ALLOC_THRESHOLD) as *mut u8;
         // SAFETY: `obj` is a live block of LARGE_ALLOC_THRESHOLD bytes.
         unsafe { std::ptr::write_volatile(obj, b'c') }; // to prevent compiler from considering this a dead allocation and optimizing it out
         // Verify large allocation was detected by allocator.
         assert!(memory::stats().large_allocations() == old_large_allocs_count + 1);
-        // SAFETY: `obj` is live.
-        unsafe { free(obj as *mut c_void) };
+        free(obj as *mut c_void);
     }
     make_ready_future(())
 });
