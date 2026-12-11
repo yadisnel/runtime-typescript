@@ -1,0 +1,74 @@
+//! Inputs the `ts_parser` fuzz target found. A slash followed by a character of several bytes (found by the `ts_parser` fuzz target, 006 T017): the lexer
+//! moved its input one byte into that character, which SWC did through an unchecked slice and the copy's checked
+//! slice refused with a panic. Each syntax parses the text to an error instead.
+
+use rtc_swc::ast::EsVersion;
+use rtc_swc::common::BytePos;
+use rtc_swc::parser::lexer::Lexer;
+use rtc_swc::parser::{EsSyntax, Parser, StringInput, Syntax, TsSyntax};
+
+fn errors(src: &str, syntax: Syntax) -> usize {
+    let end = BytePos(1 + u32::try_from(src.len()).expect("short"));
+    let lexer = Lexer::new(
+        syntax,
+        EsVersion::latest(),
+        StringInput::new(src, BytePos(1), end),
+        None,
+    );
+    let mut parser = Parser::new_from(lexer);
+    let result = parser.parse_program();
+    usize::from(result.is_err()) + parser.take_errors().len()
+}
+
+#[test]
+fn a_slash_before_a_multibyte_character_is_an_error_not_a_panic() {
+    for src in ["/\u{FFFD}", "a /\u{FFFD}", "/é/", "x = /\u{1F600}"] {
+        for syntax in [
+            Syntax::Typescript(TsSyntax::default()),
+            Syntax::Typescript(TsSyntax {
+                tsx: true,
+                ..Default::default()
+            }),
+            Syntax::Es(EsSyntax {
+                jsx: true,
+                ..Default::default()
+            }),
+        ] {
+            let _ = errors(src, syntax);
+        }
+    }
+    assert!(errors("/\u{FFFD}", Syntax::Typescript(TsSyntax::default())) > 0);
+}
+
+/// A `bigint` with a misplaced separator (`5_n`, found by the fuzz target): the digits are read as `num-bigint` reads
+/// them, skipping `_`, where the copy's first reader refused them and the lexer's `unwrap` panicked.
+#[test]
+fn a_bigint_with_a_trailing_separator_is_an_error_not_a_panic() {
+    use rtc_swc::ast::BigIntValue;
+    assert_eq!(
+        BigIntValue::parse_bytes(b"5_", 10).map(|v| v.to_string()),
+        Some("5".to_owned())
+    );
+    assert_eq!(
+        BigIntValue::parse_bytes(b"1_000", 10).map(|v| v.to_string()),
+        Some("1000".to_owned())
+    );
+    assert_eq!(
+        BigIntValue::parse_bytes(b"-ff", 16).map(|v| v.to_string()),
+        Some("-255".to_owned())
+    );
+    assert_eq!(
+        BigIntValue::parse_bytes(b"+7", 10).map(|v| v.to_string()),
+        Some("7".to_owned())
+    );
+    assert_eq!(BigIntValue::parse_bytes(b"++7", 10), None);
+    assert_eq!(BigIntValue::parse_bytes(b"_5", 10), None);
+    assert_eq!(BigIntValue::parse_bytes(b"12", 2), None);
+    assert_eq!(BigIntValue::parse_bytes(&[0xFF], 10), None);
+    for src in ["5_n", "0x_1n", "1__0n", "0b1_n"] {
+        assert!(
+            errors(src, Syntax::Typescript(TsSyntax::default())) > 0,
+            "{src}"
+        );
+    }
+}

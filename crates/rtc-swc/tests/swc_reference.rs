@@ -1,5 +1,6 @@
 //! The copy of SWC against the original (006 research R4): every fixture of `tests/fixtures` (SWC's own parser
-//! fixtures: TypeScript, the TypeScript compiler's cases, JSX, JavaScript, errors and recovery) parses here to the same
+//! fixtures: TypeScript, the TypeScript compiler's cases, JSX, JavaScript, errors and recovery) and of `tests/found`
+//! (inputs the `ts_parser` fuzz target found) parses here to the same
 //! `Debug` text as in SWC at `da79677`, whose SHA-256 and length `tests/data/record.sh` recorded in
 //! `tests/data/reference.tsv`, each fixture with two syntax configurations. The text holds the result, the recovered
 //! errors and the comments by position, and the syntax is chosen with the rule of `tests/data/rt_record.rs`.
@@ -19,7 +20,7 @@ use rtc_swc::parser::{EsSyntax, Parser, StringInput, Syntax, TsSyntax};
 fn syntax_of(path: &str, alt: bool) -> Syntax {
     let ext = path.rsplit('.').next().unwrap_or_default();
     let dts = path.ends_with(".d.ts") || path.ends_with(".d.mts") || path.ends_with(".d.cts");
-    let jsx = ext == "jsx" || path.starts_with("jsx/");
+    let jsx = ext == "jsx" || path.split('/').any(|folder| folder == "jsx");
     match (ext, alt) {
         ("ts" | "mts" | "cts", false) => Syntax::Typescript(TsSyntax {
             decorators: true,
@@ -109,7 +110,7 @@ fn every_fixture_parses_as_in_the_original() {
             .strip_suffix("#alt")
             .map_or((path, false), |fixture| (fixture, true));
         let src = String::from_utf8_lossy(
-            &fs::read(root.join("tests/fixtures").join(fixture)).expect("a fixture"),
+            &fs::read(root.join("tests").join(fixture)).expect("a fixture"),
         )
         .into_owned();
         // The original grows its stack with `stacker`; the copy parses on a thread with a large one (R4).

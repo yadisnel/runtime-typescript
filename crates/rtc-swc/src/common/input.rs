@@ -1,5 +1,3 @@
-use std::str;
-
 use crate::common::BytePos;
 
 pub type SourceFileInput<'a> = StringInput<'a>;
@@ -8,61 +6,47 @@ pub type SourceFileInput<'a> = StringInput<'a>;
 #[derive(Clone)]
 pub struct StringInput<'a> {
     last_pos: BytePos,
-    /// Remaining input as str - we slice this as we consume bytes
-    remaining: &'a str,
+    /// The byte offset in `orig` of the next byte. The lexer moves it a byte at a time through regular expressions
+    /// and templates, so it may sit inside a character; text is only cut at character boundaries.
+    pos: usize,
     orig: &'a str,
-    /// Original start position.
     orig_start: BytePos,
     orig_end: BytePos,
 }
 
 impl<'a> StringInput<'a> {
-    /// `start` and `end` can be arbitrary value, but start should be less than
-    /// or equal to end.
-    ///
-    ///
-    /// `swc` get this value from [SourceMap] because code generator depends on
-    /// some methods of [SourceMap].
-    /// If you are not going to use methods from
-    /// [SourceMap], you may use any value.
+    /// `start` and `end` can be arbitrary value, but start should be less than or equal to end.
     pub fn new(src: &'a str, start: BytePos, end: BytePos) -> Self {
         assert!(start <= end);
 
         StringInput {
             last_pos: start,
+            pos: 0,
             orig: src,
-            remaining: src,
             orig_start: start,
             orig_end: end,
         }
     }
 
+    /// The rest of the input, from the next character; empty while the position is inside a character.
     #[inline(always)]
     pub fn as_str(&self) -> &'a str {
-        self.remaining
+        self.orig.get(self.pos..).unwrap_or_default()
     }
 
+    /// The rest of the input as bytes.
     #[inline(always)]
-    /// Compared to [StringInput::slice], this function doesn't set
-    /// `self.last_pos = end` because in most cases this property has been
-    /// satisfied but the compiler cannot optimize it.
-    ///
-    /// Caution: This function should only be used internally and will be
-    /// changed in the future.
-    ///
-    /// # Safety
-    /// - start should be less than or equal to end.
-    /// - start and end should be in the valid range of input.
+    pub fn as_bytes(&self) -> &'a [u8] {
+        &self.orig.as_bytes()[self.pos..]
+    }
+
+    /// The text from `start` to `end`.
+    #[inline(always)]
     pub fn slice_str(&self, start: BytePos, end: BytePos) -> &'a str {
         debug_assert!(start <= end, "Cannot slice {start:?}..{end:?}");
-        let s = self.orig;
-
         let start_idx = (start - self.orig_start).0 as usize;
         let end_idx = (end - self.orig_start).0 as usize;
-
-        debug_assert!(end_idx <= s.len());
-
-        &s[start_idx..end_idx]
+        &self.orig[start_idx..end_idx]
     }
 
     pub fn start_pos(&self) -> BytePos {
@@ -78,39 +62,34 @@ impl<'a> StringInput<'a> {
 impl<'a> Input<'a> for StringInput<'a> {
     #[inline]
     fn cur(&self) -> Option<u8> {
-        self.remaining.as_bytes().first().copied()
+        self.as_bytes().first().copied()
     }
 
     #[inline]
     fn peek(&self) -> Option<u8> {
-        self.remaining.as_bytes().get(1).copied()
+        self.as_bytes().get(1).copied()
     }
 
     #[inline]
     fn peek_ahead(&self) -> Option<u8> {
-        self.remaining.as_bytes().get(2).copied()
+        self.as_bytes().get(2).copied()
     }
 
     #[inline]
     fn bump_bytes(&mut self, n: usize) {
-        debug_assert!(n <= self.remaining.len());
-        self.remaining = &self.remaining[n..];
+        debug_assert!(n <= self.as_bytes().len());
+        self.pos += n;
         self.last_pos.0 += n as u32;
     }
 
     #[inline]
     fn cur_as_ascii(&self) -> Option<u8> {
-        let first_byte = *self.remaining.as_bytes().first()?;
-        if first_byte <= 0x7f {
-            Some(first_byte)
-        } else {
-            None
-        }
+        self.cur().filter(u8::is_ascii)
     }
 
     #[inline]
     fn cur_as_char(&self) -> Option<char> {
-        self.remaining.chars().next()
+        self.as_str().chars().next()
     }
 
     #[inline]
@@ -118,7 +97,6 @@ impl<'a> Input<'a> for StringInput<'a> {
         self.orig_start == self.last_pos
     }
 
-    /// TODO(kdy1): Remove this?
     #[inline]
     fn cur_pos(&self) -> BytePos {
         self.last_pos
@@ -131,19 +109,9 @@ impl<'a> Input<'a> for StringInput<'a> {
 
     #[inline]
     fn slice(&mut self, start: BytePos, end: BytePos) -> &'a str {
-        debug_assert!(start <= end, "Cannot slice {start:?}..{end:?}");
-        let s = self.orig;
-
-        let start_idx = (start - self.orig_start).0 as usize;
-        let end_idx = (end - self.orig_start).0 as usize;
-
-        debug_assert!(end_idx <= s.len());
-
-        let ret = &s[start_idx..end_idx];
-
-        self.remaining = &s[end_idx..];
+        let ret = self.slice_str(start, end);
+        self.pos = (end - self.orig_start).0 as usize;
         self.last_pos = end;
-
         ret
     }
 
@@ -152,60 +120,37 @@ impl<'a> Input<'a> for StringInput<'a> {
     where
         F: FnMut(char) -> bool,
     {
-        let last = {
-            let mut last = 0;
-            for c in self.remaining.chars() {
-                if pred(c) {
-                    last += c.len_utf8();
-                } else {
-                    break;
-                }
-            }
-            last
-        };
-
-        debug_assert!(last <= self.remaining.len());
-        let ret = &self.remaining[..last];
-
+        let rest = self.as_str();
+        let last = rest
+            .char_indices()
+            .find(|&(_, c)| !pred(c))
+            .map_or(rest.len(), |(i, _)| i);
+        let ret = &rest[..last];
         self.last_pos = self.last_pos + BytePos(last as _);
-        self.remaining = &self.remaining[last..];
-
+        self.pos += last;
         ret
     }
 
     #[inline]
     fn reset_to(&mut self, to: BytePos) {
-        if self.last_pos == to {
-            // No need to reset.
-            return;
-        }
-
-        let orig = self.orig;
-        let idx = (to - self.orig_start).0 as usize;
-
-        debug_assert!(idx <= orig.len());
-        self.remaining = &orig[idx..];
+        self.pos = (to - self.orig_start).0 as usize;
         self.last_pos = to;
     }
 
     #[inline]
     fn is_byte(&self, c: u8) -> bool {
-        self.remaining
-            .as_bytes()
-            .first()
-            .map(|b| *b == c)
-            .unwrap_or(false)
+        self.cur() == Some(c)
     }
 
     #[inline]
     fn is_str(&self, s: &str) -> bool {
-        self.remaining.starts_with(s)
+        self.as_bytes().starts_with(s.as_bytes())
     }
 
     #[inline]
     fn eat_byte(&mut self, c: u8) -> bool {
         if self.is_byte(c) {
-            self.remaining = &self.remaining[1..];
+            self.pos += 1;
             self.last_pos = self.last_pos + BytePos(1_u32);
             true
         } else {

@@ -767,7 +767,7 @@ impl<'a> Lexer<'a> {
                         true
                     }
                     b'*' => {
-                        let bytes = self.input().as_str().as_bytes();
+                        let bytes = self.input().as_bytes();
                         if bytes.get(pos_offset + 1) == Some(&b'/') {
                             // Consume "*/"
                             pos_offset += 2;

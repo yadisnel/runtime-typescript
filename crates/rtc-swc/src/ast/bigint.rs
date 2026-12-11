@@ -10,10 +10,25 @@ use rt_jsnum::bigint::BigInt;
 pub struct BigIntValue(BigInt);
 
 impl BigIntValue {
-    /// The value of the digits in `bytes`, in base `radix`, or `None` when one is not a digit of that base.
+    /// The value of the digits in `bytes`, in base `radix`, read as `num_bigint::BigInt::parse_bytes` reads them: an
+    /// optional sign, then digits where every `_` but a leading one is skipped; `None` for anything else.
     pub fn parse_bytes(bytes: &[u8], radix: u32) -> Option<Self> {
         let text = std::str::from_utf8(bytes).ok()?;
-        BigInt::parse_radix(text, radix).map(BigIntValue)
+        let (negative, digits) = match text.strip_prefix('-') {
+            Some(rest) => (true, rest),
+            None => (
+                false,
+                text.strip_prefix('+')
+                    .filter(|rest| !rest.starts_with('+'))
+                    .unwrap_or(text),
+            ),
+        };
+        if digits.starts_with('_') {
+            return None;
+        }
+        let digits: String = digits.chars().filter(|&c| c != '_').collect();
+        let value = BigInt::parse_radix(&digits, radix)?;
+        Some(BigIntValue(if negative { value.neg() } else { value }))
     }
 }
 
