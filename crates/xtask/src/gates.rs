@@ -1,0 +1,164 @@
+//! The commands behind the gates (001 FR-006, FR-007, FR-009, FR-012, FR-021): each gate is a list of steps, and a
+//! [`Shell`] runs them, so tests can check the steps without starting processes.
+
+use std::path::{Path, PathBuf};
+
+use crate::check_deps::files;
+
+/// Nightly toolchain used only by Miri and coverage (FR-010, FR-012).
+pub const NIGHTLY: &str = "nightly-2026-08-26";
+
+/// Crates that Miri checks when they exist (FR-012).
+pub const MIRI_CRATES: &[&str] = &["rt-engine", "rt-gc", "rt-abi"];
+
+/// One process to run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Step {
+    /// Program name or path.
+    pub program: String,
+    /// Arguments.
+    pub args: Vec<String>,
+    /// Working directory.
+    pub dir: PathBuf,
+}
+
+impl Step {
+    /// A step running `program` with `args` in `dir`.
+    #[must_use]
+    pub fn new(program: &str, args: &[&str], dir: &Path) -> Self {
+        Step { program: program.to_owned(), args: args.iter().map(|a| (*a).to_owned()).collect(), dir: dir.to_owned() }
+    }
+
+    /// The step as a command line, for messages.
+    #[must_use]
+    pub fn line(&self) -> String {
+        std::iter::once(self.program.as_str()).chain(self.args.iter().map(String::as_str)).collect::<Vec<_>>().join(" ")
+    }
+}
+
+/// Runs steps.
+pub trait Shell {
+    /// Runs `step`; `Ok(true)` when it exits with status 0.
+    ///
+    /// # Errors
+    ///
+    /// When the program cannot be started.
+    fn run(&mut self, step: &Step) -> Result<bool, String>;
+}
+
+/// The shell of the machine: inherits standard output and error.
+#[derive(Debug, Default)]
+pub struct System;
+
+impl Shell for System {
+    fn run(&mut self, step: &Step) -> Result<bool, String> {
+        std::process::Command::new(&step.program)
+            .args(&step.args)
+            .current_dir(&step.dir)
+            .status()
+            .map(|status| status.success())
+            .map_err(|error| format!("cannot start `{}`: {error}", step.program))
+    }
+}
+
+/// Runs `steps` in order and stops at the first failure.
+///
+/// # Errors
+///
+/// The command line of the step that failed or could not start.
+pub fn run_all(shell: &mut dyn Shell, steps: &[Step]) -> Result<(), String> {
+    for step in steps {
+        if !shell.run(step)? {
+            return Err(format!("`{}` failed", step.line()));
+        }
+    }
+    Ok(())
+}
+
+/// `cargo xtask fmt` (FR-006).
+#[must_use]
+pub fn fmt(root: &Path) -> Vec<Step> {
+    vec![Step::new("cargo", &["fmt", "--all", "--check"], root)]
+}
+
+/// `cargo xtask lint` (FR-007): Clippy with warnings as errors, then `shellcheck` on every shell script.
+///
+/// # Errors
+///
+/// The I/O error of listing the scripts.
+pub fn lint(root: &Path) -> std::io::Result<Vec<Step>> {
+    let mut steps = vec![Step::new("cargo", &["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"], root)];
+    let mut scripts = Vec::new();
+    for dir in ["scripts", "docker", "e2e", "bench"] {
+        for file in files(&root.join(dir))? {
+            if file.extension().is_some_and(|ext| ext == "sh") {
+                scripts.push(file.strip_prefix(root).unwrap_or(&file).to_string_lossy().into_owned());
+            }
+        }
+    }
+    if !scripts.is_empty() {
+        let mut step = Step::new("shellcheck", &[], root);
+        step.args = scripts;
+        steps.push(step);
+    }
+    Ok(steps)
+}
+
+/// `cargo xtask test [--target …]` (FR-009).
+#[must_use]
+pub fn test(root: &Path, target: Option<rt_names::Target>) -> Vec<Step> {
+    match target {
+        None => vec![Step::new("cargo", &["test", "--workspace"], root)],
+        Some(target) => vec![Step::new("cargo", &["test", "--workspace", "--target", target.gnu_triple], root)],
+    }
+}
+
+/// `cargo xtask miri` (FR-012): Miri on each crate of [`MIRI_CRATES`] that exists.
+#[must_use]
+pub fn miri(root: &Path) -> Vec<Step> {
+    let toolchain = format!("+{NIGHTLY}");
+    MIRI_CRATES
+        .iter()
+        .filter(|name| root.join("crates").join(name).join("Cargo.toml").is_file())
+        .map(|name| Step::new("cargo", &[&toolchain, "miri", "test", "--package", name, "--lib"], root))
+        .collect()
+}
+
+/// `cargo xtask specs` (FR-021): the three specification checks.
+#[must_use]
+pub fn specs(root: &Path) -> Vec<Step> {
+    ["check-traceability", "check-api", "check-prose"]
+        .iter()
+        .map(|name| Step::new("bash", &[&format!("scripts/{name}.sh")], root))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Shell, Step, System, run_all};
+    use std::path::Path;
+
+    struct Fake(Vec<bool>, Vec<String>);
+
+    impl Shell for Fake {
+        fn run(&mut self, step: &Step) -> Result<bool, String> {
+            self.1.push(step.line());
+            Ok(self.0.remove(0))
+        }
+    }
+
+    #[test]
+    fn run_all_stops_at_the_first_failure() {
+        let here = Path::new(".");
+        let steps = [Step::new("a", &[], here), Step::new("b", &["x"], here), Step::new("c", &[], here)];
+        let mut shell = Fake(vec![true, false, true], Vec::new());
+        assert_eq!(run_all(&mut shell, &steps), Err("`b x` failed".to_owned()));
+        assert_eq!(shell.1, ["a", "b x"]);
+    }
+
+    #[test]
+    fn a_missing_program_is_reported() {
+        let step = Step::new("rt-no-such-program", &[], Path::new("."));
+        assert!(System.run(&step).expect_err("missing").contains("rt-no-such-program"));
+    }
+}
