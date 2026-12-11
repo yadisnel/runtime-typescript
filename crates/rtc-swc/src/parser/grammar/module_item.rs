@@ -5,12 +5,18 @@ use crate::macros::BitFlags;
 use crate::parser::{
     Context, PResult, Parser,
     error::SyntaxError,
-    grammar::{BoundaryContext, TypeContext},
+    grammar::{BoundaryContext, StatementGrammar, TypeContext},
     input::Tokens,
     lexer::Token,
 };
 
 impl<I: Tokens> Parser<I> {
+    pub fn parse_module_item(&mut self) -> PResult<ModuleItem> {
+        self.do_inside_of_boundary_context(BoundaryContext::TOP_LEVEL, |p| {
+            p.parse_stmt_like(StatementGrammar::ModuleItem, handle_import_export)
+        })
+    }
+
     /// Leaves a closing delimiter buffered so the container owns its
     /// consumption.
     pub(crate) fn parse_module_item_block_body(

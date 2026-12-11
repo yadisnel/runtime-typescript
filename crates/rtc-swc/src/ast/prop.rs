@@ -1,4 +1,4 @@
-use crate::common::{DUMMY_SP, Span};
+use crate::common::{DUMMY_SP, Span, util::take::Take};
 
 use crate::ast::{
     Id, IdentName, MemberProp,
@@ -198,7 +198,32 @@ impl From<BigInt> for PropName {
     }
 }
 
-impl PropName {}
+impl PropName {
+    pub fn as_ident(&self) -> Option<&IdentName> {
+        match self {
+            PropName::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn as_mut_ident(&mut self) -> Option<&mut IdentName> {
+        match self {
+            PropName::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn is_str(&self) -> bool {
+        matches!(self, PropName::Str(..))
+    }
+
+    pub fn as_str(&self) -> Option<&Str> {
+        match self {
+            PropName::Str(v) => Some(v),
+            _ => None,
+        }
+    }
+}
 
 bridge_from!(PropName, IdentName, Ident);
 bridge_from!(PropName, Ident, Id);
@@ -206,6 +231,12 @@ bridge_from!(PropName, Ident, Id);
 impl Default for PropName {
     fn default() -> Self {
         PropName::Ident(Default::default())
+    }
+}
+
+impl Take for PropName {
+    fn dummy() -> Self {
+        PropName::Ident(Take::dummy())
     }
 }
 
@@ -240,5 +271,14 @@ pub struct ComputedPropName {
 impl crate::common::Spanned for ComputedPropName {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
+    }
+}
+
+impl Take for ComputedPropName {
+    fn dummy() -> Self {
+        Self {
+            span: DUMMY_SP,
+            expr: Take::dummy(),
+        }
     }
 }

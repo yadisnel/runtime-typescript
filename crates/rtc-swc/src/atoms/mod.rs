@@ -5,7 +5,7 @@
 
 pub mod wtf8;
 
-use std::borrow::Cow;
+use std::borrow::{Borrow, Cow};
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::fmt::{self, Display, Formatter};
@@ -35,6 +35,11 @@ impl Atom {
     /// An atom of a string literal, with no allocation (`atom!`).
     pub const fn from_static(s: &'static str) -> Self {
         Atom(Repr::Static(s))
+    }
+
+    /// The text with ASCII letters in lower case.
+    pub fn to_ascii_lowercase(&self) -> Self {
+        Atom::new(self.as_str().to_ascii_lowercase())
     }
 
     /// The text.
@@ -83,6 +88,18 @@ impl PartialOrd for Atom {
 impl Ord for Atom {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         self.as_str().cmp(other.as_str())
+    }
+}
+
+impl Borrow<str> for Atom {
+    fn borrow(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl AsRef<str> for Atom {
+    fn as_ref(&self) -> &str {
+        self.as_str()
     }
 }
 
@@ -166,6 +183,11 @@ impl Wtf8Atom {
         s.into()
     }
 
+    /// Whether the value is the empty string.
+    pub fn is_empty(&self) -> bool {
+        self.as_bytes().is_empty()
+    }
+
     /// The WTF-8 bytes.
     pub fn as_bytes(&self) -> &[u8] {
         match &self.0 {
@@ -174,9 +196,38 @@ impl Wtf8Atom {
         }
     }
 
+    /// The text, when it holds no lone surrogate.
+    pub fn as_str(&self) -> Option<&str> {
+        self.as_atom().map(Atom::as_str)
+    }
+
+    /// The [`Atom`], when the text holds no lone surrogate.
+    pub fn as_atom(&self) -> Option<&Atom> {
+        match &self.0 {
+            Wtf8Repr::Text(a) => Some(a),
+            Wtf8Repr::Wtf8(_) => None,
+        }
+    }
+
     /// The text with U+FFFD in place of each lone surrogate.
     pub fn to_string_lossy(&self) -> Cow<'_, str> {
         wtf8::to_string_lossy(self.as_bytes())
+    }
+
+    /// An [`Atom`] with U+FFFD in place of each lone surrogate.
+    pub fn to_atom_lossy(&self) -> Cow<'_, Atom> {
+        match &self.0 {
+            Wtf8Repr::Text(a) => Cow::Borrowed(a),
+            Wtf8Repr::Wtf8(b) => Cow::Owned(Atom::new(wtf8::to_string_lossy(b))),
+        }
+    }
+
+    /// The [`Atom`], or the value back when it holds a lone surrogate.
+    pub fn try_into_atom(self) -> Result<Atom, Wtf8Atom> {
+        match self.0 {
+            Wtf8Repr::Text(a) => Ok(a),
+            other @ Wtf8Repr::Wtf8(_) => Err(Wtf8Atom(other)),
+        }
     }
 
     /// A value from WTF-8 bytes this crate wrote.

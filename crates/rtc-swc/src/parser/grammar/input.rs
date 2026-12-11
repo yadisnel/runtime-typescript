@@ -156,6 +156,13 @@ impl<I: Tokens> Buffer<I> {
         word
     }
 
+    pub fn expect_word_token_value_ref(&self) -> &Atom {
+        let Some(crate::parser::lexer::TokenValue::Word(word)) = self.iter.get_token_value() else {
+            unreachable!("token_value: {:?}", self.iter.get_token_value())
+        };
+        word
+    }
+
     pub fn expect_number_token_value(&mut self) -> f64 {
         let Some(crate::parser::lexer::TokenValue::Num(value)) = self.iter.take_token_value()
         else {
@@ -287,6 +294,16 @@ impl<I: Tokens> Buffer<I> {
     #[inline(always)]
     pub fn next(&self) -> Option<&NextTokenAndSpan> {
         self.next.as_ref()
+    }
+
+    #[inline(always)]
+    pub fn set_next(&mut self, token: Option<NextTokenAndSpan>) {
+        self.next = token;
+    }
+
+    #[inline(always)]
+    pub fn next_mut(&mut self) -> &mut Option<NextTokenAndSpan> {
+        &mut self.next
     }
 
     #[inline(always)]
@@ -507,6 +524,12 @@ impl<I: Tokens> Buffer<I> {
     #[inline]
     pub fn cur_span(&self) -> Span {
         self.cur.span
+    }
+
+    #[inline]
+    pub fn cur_string(&self) -> &str {
+        let token_span = self.cur_span();
+        self.iter.read_string(token_span)
     }
 
     /// Returns the source text of the current token as an [`Atom`].

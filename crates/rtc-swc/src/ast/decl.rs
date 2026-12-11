@@ -1,4 +1,4 @@
-use crate::common::{Span, SyntaxContext, util::take::Take};
+use crate::common::{DUMMY_SP, Span, SyntaxContext, util::take::Take};
 
 use crate::ast::{
     class::Class,
@@ -218,6 +218,12 @@ impl crate::common::Spanned for VarDecl {
     }
 }
 
+impl Take for VarDecl {
+    fn dummy() -> Self {
+        Default::default()
+    }
+}
+
 #[derive(Clone, Copy, Eq, PartialEq, PartialOrd, Ord, Hash, Default)]
 pub enum VarDeclKind {
     /// `var`
@@ -239,9 +245,28 @@ impl VarDeclKind {
     }
 }
 
+impl std::str::FromStr for VarDeclKind {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, ()> {
+        match s {
+            "var" => Ok(VarDeclKind::Var),
+            "let" => Ok(VarDeclKind::Let),
+            "const" => Ok(VarDeclKind::Const),
+            _ => Err(()),
+        }
+    }
+}
+
 impl std::fmt::Debug for VarDeclKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Debug::fmt(self.as_str(), f)
+    }
+}
+
+impl std::fmt::Display for VarDeclKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.as_str(), f)
     }
 }
 
@@ -257,6 +282,23 @@ pub struct VarDeclarator {
     pub definite: bool,
 }
 
+impl crate::common::Spanned for VarDeclarator {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
+}
+
+impl Take for VarDeclarator {
+    fn dummy() -> Self {
+        VarDeclarator {
+            span: DUMMY_SP,
+            name: Take::dummy(),
+            init: Take::dummy(),
+            definite: Default::default(),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct UsingDecl {
     pub span: Span,
@@ -269,5 +311,15 @@ pub struct UsingDecl {
 impl crate::common::Spanned for UsingDecl {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
+    }
+}
+
+impl Take for UsingDecl {
+    fn dummy() -> Self {
+        Self {
+            span: DUMMY_SP,
+            is_await: Default::default(),
+            decls: Take::dummy(),
+        }
     }
 }

@@ -8,7 +8,136 @@ pub enum Syntax {
     Typescript(TsSyntax),
 }
 
+impl Default for Syntax {
+    fn default() -> Self {
+        Syntax::Es(Default::default())
+    }
+}
+
 impl Syntax {
+    pub fn auto_accessors(self) -> bool {
+        matches!(
+            self,
+            Syntax::Es(EsSyntax {
+                auto_accessors: true,
+                ..
+            }) | Syntax::Typescript(_)
+        )
+    }
+
+    pub fn import_attributes(self) -> bool {
+        true
+    }
+
+    /// Should we parse jsx?
+    pub fn jsx(self) -> bool {
+        matches!(
+            self,
+            Syntax::Es(EsSyntax { jsx: true, .. }) | Syntax::Typescript(TsSyntax { tsx: true, .. })
+        )
+    }
+
+    pub fn fn_bind(self) -> bool {
+        matches!(self, Syntax::Es(EsSyntax { fn_bind: true, .. }))
+    }
+
+    pub fn decorators(self) -> bool {
+        matches!(
+            self,
+            Syntax::Es(EsSyntax {
+                decorators: true,
+                ..
+            }) | Syntax::Typescript(TsSyntax {
+                decorators: true,
+                ..
+            })
+        )
+    }
+
+    pub fn decorators_before_export(self) -> bool {
+        matches!(
+            self,
+            Syntax::Es(EsSyntax {
+                decorators_before_export: true,
+                ..
+            }) | Syntax::Typescript(..)
+        )
+    }
+
+    /// Should we parse typescript?
+    pub const fn typescript(self) -> bool {
+        matches!(self, Syntax::Typescript(..))
+    }
+
+    pub const fn flow(self) -> bool {
+        false
+    }
+
+    pub const fn types_like(self) -> bool {
+        self.typescript()
+    }
+
+    pub fn export_default_from(self) -> bool {
+        matches!(
+            self,
+            Syntax::Es(EsSyntax {
+                export_default_from: true,
+                ..
+            })
+        )
+    }
+
+    pub fn dts(self) -> bool {
+        match self {
+            Syntax::Typescript(t) => t.dts,
+            _ => false,
+        }
+    }
+
+    pub fn allow_super_outside_method(self) -> bool {
+        match self {
+            Syntax::Es(EsSyntax {
+                allow_super_outside_method,
+                ..
+            }) => allow_super_outside_method,
+            Syntax::Typescript(_) => true,
+        }
+    }
+
+    pub fn allow_return_outside_function(self) -> bool {
+        match self {
+            Syntax::Es(EsSyntax {
+                allow_return_outside_function,
+                ..
+            }) => allow_return_outside_function,
+            Syntax::Typescript(_) => false,
+        }
+    }
+
+    pub fn early_errors(self) -> bool {
+        match self {
+            Syntax::Typescript(t) => !t.no_early_errors,
+            Syntax::Es(..) => true,
+        }
+    }
+
+    pub fn disallow_ambiguous_jsx_like(self) -> bool {
+        match self {
+            Syntax::Typescript(t) => t.disallow_ambiguous_jsx_like,
+            _ => false,
+        }
+    }
+
+    pub fn explicit_resource_management(&self) -> bool {
+        match self {
+            Syntax::Es(EsSyntax {
+                explicit_resource_management: using_decl,
+                ..
+            }) => *using_decl,
+            Syntax::Typescript(_) => true,
+        }
+    }
+
     pub fn into_flags(self) -> SyntaxFlags {
         match self {
             Syntax::Es(es) => es.into_flags(),
@@ -149,6 +278,11 @@ impl SyntaxFlags {
     }
 
     #[inline(always)]
+    pub const fn fn_bind(&self) -> bool {
+        self.contains(SyntaxFlags::FN_BIND)
+    }
+
+    #[inline(always)]
     pub const fn decorators(&self) -> bool {
         self.contains(SyntaxFlags::DECORATORS) || self.flow_decorators()
     }
@@ -170,12 +304,52 @@ impl SyntaxFlags {
     }
 
     #[inline(always)]
+    pub const fn flow_all(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_require_directive(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_enums(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
     pub const fn flow_decorators(&self) -> bool {
         false
     }
 
     #[inline(always)]
+    pub const fn flow_components(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_pattern_matching(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_pragma(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_types_enabled(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
     pub const fn typescript_allows_enum(&self) -> bool {
+        self.typescript()
+    }
+
+    #[inline(always)]
+    pub const fn types_like(&self) -> bool {
         self.typescript()
     }
 

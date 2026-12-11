@@ -6,11 +6,12 @@
 //! by position. `tests/swc_reference.rs` builds the same
 //! text with the copy, so this file and that test choose the syntax with the same rule.
 //!
-//! Usage: `cargo run --release --locked -p swc_ecma_parser --example rt_record -- <crates/rtc-swc/tests> <out>`
+//! Usage: `cargo run --release --locked -p swc_ecma_codegen --example rt_record -- <crates/rtc-swc/tests> <out>`
 
 use std::{collections::BTreeMap, fs, path::Path};
 
-use swc_common::{comments::SingleThreadedComments, BytePos};
+use swc_common::{comments::SingleThreadedComments, sync::Lrc, FileName, SourceMap};
+use swc_ecma_codegen::{text_writer::JsWriter, Config, Emitter};
 use swc_ecma_ast::{EsVersion, Program};
 use swc_ecma_parser::{lexer::Lexer, EsSyntax, Parser, StringInput, Syntax, TsSyntax};
 
@@ -52,10 +53,11 @@ fn syntax_of(path: &str, alt: bool) -> Syntax {
 }
 
 fn record(src: &str, path: &str, alt: bool) -> String {
+    let cm = Lrc::new(SourceMap::default());
+    let fm = cm.new_source_file(Lrc::new(FileName::Anon), src.to_owned());
     let comments = SingleThreadedComments::default();
-    let end = BytePos(1 + u32::try_from(src.len()).expect("a fixture under 4 GiB"));
     let (target, syntax) = (if alt { EsVersion::Es5 } else { EsVersion::latest() }, syntax_of(path, alt));
-    let lexer = Lexer::new(syntax, target, StringInput::new(src, BytePos(1), end), Some(&comments));
+    let lexer = Lexer::new(syntax, target, StringInput::from(&*fm), Some(&comments));
     let mut parser = Parser::new_from(lexer);
     let result = match (alt, matches!(syntax, Syntax::Typescript(_))) {
         (false, _) => parser.parse_program(),
@@ -64,10 +66,31 @@ fn record(src: &str, path: &str, alt: bool) -> String {
     };
     let errors = parser.take_errors();
     drop(parser);
-    let (leading, trailing) = comments.take_all();
-    let leading: BTreeMap<_, _> = leading.take().into_iter().collect();
-    let trailing: BTreeMap<_, _> = trailing.take().into_iter().collect();
-    format!("{result:#?}\nerrors: {errors:#?}\nleading: {leading:#?}\ntrailing: {trailing:#?}\n")
+    // Copied out of the borrow before the generator takes comments.
+    let (leading, trailing): (BTreeMap<_, _>, BTreeMap<_, _>) = {
+        let (leading, trailing) = comments.borrow_all();
+        (
+            leading.iter().map(|(k, v)| (*k, v.clone())).collect(),
+            trailing.iter().map(|(k, v)| (*k, v.clone())).collect(),
+        )
+    };
+    let mut text = format!("{result:#?}\nerrors: {errors:#?}\nleading: {leading:#?}\ntrailing: {trailing:#?}\n");
+    if let Ok(program) = &result {
+        for minify in [false, true] {
+            let mut buf = Vec::new();
+            let emitted = {
+                let mut emitter = Emitter {
+                    cfg: Config::default().with_minify(minify).with_target(target),
+                    cm: cm.clone(),
+                    comments: if minify { None } else { Some(&comments) },
+                    wr: JsWriter::new(cm.clone(), "\n", &mut buf, None),
+                };
+                emitter.emit_program(program)
+            };
+            text.push_str(&format!("code (minify {minify}): {emitted:?}\n{}\n", String::from_utf8_lossy(&buf)));
+        }
+    }
+    text
 }
 
 fn walk(root: &Path, dir: &Path, out: &Path) {

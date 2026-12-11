@@ -33,10 +33,22 @@ pub struct TsThisParam {
     pub type_ann: Option<Box<TsTypeAnn>>,
 }
 
+impl crate::common::Spanned for TsThisParam {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsTypeParamDecl {
     pub span: Span,
     pub params: Vec<TsTypeParam>,
+}
+
+impl crate::common::Spanned for TsTypeParamDecl {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -67,6 +79,12 @@ pub struct TsTypeParamInstantiation {
     pub params: Vec<Box<TsType>>,
 }
 
+impl crate::common::Spanned for TsTypeParamInstantiation {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsParamProp {
     pub span: Span,
@@ -91,13 +109,54 @@ pub enum TsParamPropParam {
     Assign(AssignPat),
 }
 
-impl TsParamPropParam {}
+impl crate::common::Spanned for TsParamPropParam {
+    fn span(&self) -> crate::common::Span {
+        match self {
+            TsParamPropParam::Ident(f0) => crate::common::Spanned::span(f0),
+            TsParamPropParam::Assign(f0) => crate::common::Spanned::span(f0),
+        }
+    }
+}
+
+impl From<BindingIdent> for TsParamPropParam {
+    fn from(v: BindingIdent) -> Self {
+        TsParamPropParam::Ident(v)
+    }
+}
+
+impl From<AssignPat> for TsParamPropParam {
+    fn from(v: AssignPat) -> Self {
+        TsParamPropParam::Assign(v)
+    }
+}
+
+impl TsParamPropParam {
+    pub fn as_ident(&self) -> Option<&BindingIdent> {
+        match self {
+            TsParamPropParam::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn as_mut_ident(&mut self) -> Option<&mut BindingIdent> {
+        match self {
+            TsParamPropParam::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsQualifiedName {
     pub span: Span,
     pub left: TsEntityName,
     pub right: IdentName,
+}
+
+impl crate::common::Spanned for TsQualifiedName {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -108,7 +167,42 @@ pub enum TsEntityName {
     Ident(Ident),
 }
 
-impl TsEntityName {}
+impl crate::common::Spanned for TsEntityName {
+    fn span(&self) -> crate::common::Span {
+        match self {
+            TsEntityName::TsQualifiedName(f0) => crate::common::Spanned::span(f0),
+            TsEntityName::Ident(f0) => crate::common::Spanned::span(f0),
+        }
+    }
+}
+
+impl From<Box<TsQualifiedName>> for TsEntityName {
+    fn from(v: Box<TsQualifiedName>) -> Self {
+        TsEntityName::TsQualifiedName(v)
+    }
+}
+
+impl From<Ident> for TsEntityName {
+    fn from(v: Ident) -> Self {
+        TsEntityName::Ident(v)
+    }
+}
+
+impl TsEntityName {
+    pub fn as_ident(&self) -> Option<&Ident> {
+        match self {
+            TsEntityName::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn as_mut_ident(&mut self) -> Option<&mut Ident> {
+        match self {
+            TsEntityName::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+}
 
 // ================
 // TypeScript type members (for type literal / interface / class)
@@ -129,6 +223,20 @@ pub enum TsTypeElement {
     TsMethodSignature(TsMethodSignature),
 
     TsIndexSignature(TsIndexSignature),
+}
+
+impl crate::common::Spanned for TsTypeElement {
+    fn span(&self) -> crate::common::Span {
+        match self {
+            TsTypeElement::TsCallSignatureDecl(f0) => crate::common::Spanned::span(f0),
+            TsTypeElement::TsConstructSignatureDecl(f0) => crate::common::Spanned::span(f0),
+            TsTypeElement::TsPropertySignature(f0) => crate::common::Spanned::span(f0),
+            TsTypeElement::TsGetterSignature(f0) => crate::common::Spanned::span(f0),
+            TsTypeElement::TsSetterSignature(f0) => crate::common::Spanned::span(f0),
+            TsTypeElement::TsMethodSignature(f0) => crate::common::Spanned::span(f0),
+            TsTypeElement::TsIndexSignature(f0) => crate::common::Spanned::span(f0),
+        }
+    }
 }
 
 impl From<TsCallSignatureDecl> for TsTypeElement {
@@ -181,12 +289,24 @@ pub struct TsCallSignatureDecl {
     pub type_params: Option<Box<TsTypeParamDecl>>,
 }
 
+impl crate::common::Spanned for TsCallSignatureDecl {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsConstructSignatureDecl {
     pub span: Span,
     pub params: Vec<TsFnParam>,
     pub type_ann: Option<Box<TsTypeAnn>>,
     pub type_params: Option<Box<TsTypeParamDecl>>,
+}
+
+impl crate::common::Spanned for TsConstructSignatureDecl {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -199,6 +319,12 @@ pub struct TsPropertySignature {
     pub type_ann: Option<Box<TsTypeAnn>>,
 }
 
+impl crate::common::Spanned for TsPropertySignature {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsGetterSignature {
     pub span: Span,
@@ -207,12 +333,24 @@ pub struct TsGetterSignature {
     pub type_ann: Option<Box<TsTypeAnn>>,
 }
 
+impl crate::common::Spanned for TsGetterSignature {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsSetterSignature {
     pub span: Span,
     pub key: Box<Expr>,
     pub computed: bool,
     pub param: TsFnParam,
+}
+
+impl crate::common::Spanned for TsSetterSignature {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -226,6 +364,12 @@ pub struct TsMethodSignature {
     pub type_params: Option<Box<TsTypeParamDecl>>,
 }
 
+impl crate::common::Spanned for TsMethodSignature {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsIndexSignature {
     pub params: Vec<TsFnParam>,
@@ -234,6 +378,12 @@ pub struct TsIndexSignature {
     pub readonly: bool,
     pub is_static: bool,
     pub span: Span,
+}
+
+impl crate::common::Spanned for TsIndexSignature {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
 }
 
 // ================
@@ -575,7 +725,56 @@ pub enum TsFnParam {
     Object(ObjectPat),
 }
 
-impl TsFnParam {}
+impl crate::common::Spanned for TsFnParam {
+    fn span(&self) -> crate::common::Span {
+        match self {
+            TsFnParam::Ident(f0) => crate::common::Spanned::span(f0),
+            TsFnParam::Array(f0) => crate::common::Spanned::span(f0),
+            TsFnParam::Rest(f0) => crate::common::Spanned::span(f0),
+            TsFnParam::Object(f0) => crate::common::Spanned::span(f0),
+        }
+    }
+}
+
+impl From<BindingIdent> for TsFnParam {
+    fn from(v: BindingIdent) -> Self {
+        TsFnParam::Ident(v)
+    }
+}
+
+impl From<ArrayPat> for TsFnParam {
+    fn from(v: ArrayPat) -> Self {
+        TsFnParam::Array(v)
+    }
+}
+
+impl From<RestPat> for TsFnParam {
+    fn from(v: RestPat) -> Self {
+        TsFnParam::Rest(v)
+    }
+}
+
+impl From<ObjectPat> for TsFnParam {
+    fn from(v: ObjectPat) -> Self {
+        TsFnParam::Object(v)
+    }
+}
+
+impl TsFnParam {
+    pub fn as_ident(&self) -> Option<&BindingIdent> {
+        match self {
+            TsFnParam::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn as_mut_ident(&mut self) -> Option<&mut BindingIdent> {
+        match self {
+            TsFnParam::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsFnType {
@@ -642,7 +841,42 @@ pub enum TsThisTypeOrIdent {
     Ident(Ident),
 }
 
-impl TsThisTypeOrIdent {}
+impl crate::common::Spanned for TsThisTypeOrIdent {
+    fn span(&self) -> crate::common::Span {
+        match self {
+            TsThisTypeOrIdent::TsThisType(f0) => crate::common::Spanned::span(f0),
+            TsThisTypeOrIdent::Ident(f0) => crate::common::Spanned::span(f0),
+        }
+    }
+}
+
+impl From<TsThisType> for TsThisTypeOrIdent {
+    fn from(v: TsThisType) -> Self {
+        TsThisTypeOrIdent::TsThisType(v)
+    }
+}
+
+impl From<Ident> for TsThisTypeOrIdent {
+    fn from(v: Ident) -> Self {
+        TsThisTypeOrIdent::Ident(v)
+    }
+}
+
+impl TsThisTypeOrIdent {
+    pub fn as_ident(&self) -> Option<&Ident> {
+        match self {
+            TsThisTypeOrIdent::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn as_mut_ident(&mut self) -> Option<&mut Ident> {
+        match self {
+            TsThisTypeOrIdent::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+}
 
 /// `typeof` operator
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -665,6 +899,15 @@ pub enum TsTypeQueryExpr {
     Import(TsImportType),
 }
 
+impl crate::common::Spanned for TsTypeQueryExpr {
+    fn span(&self) -> crate::common::Span {
+        match self {
+            TsTypeQueryExpr::TsEntityName(f0) => crate::common::Spanned::span(f0),
+            TsTypeQueryExpr::Import(f0) => crate::common::Spanned::span(f0),
+        }
+    }
+}
+
 impl From<TsEntityName> for TsTypeQueryExpr {
     fn from(v: TsEntityName) -> Self {
         TsTypeQueryExpr::TsEntityName(v)
@@ -681,6 +924,12 @@ impl From<TsImportType> for TsTypeQueryExpr {
 pub struct TsImportCallOptions {
     pub span: Span,
     pub with: Box<ObjectLit>,
+}
+
+impl crate::common::Spanned for TsImportCallOptions {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -740,6 +989,12 @@ pub struct TsTupleElement {
     /// `Ident` or `RestPat { arg: Ident }`
     pub label: Option<Pat>,
     pub ty: Box<TsType>,
+}
+
+impl crate::common::Spanned for TsTupleElement {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -890,9 +1145,28 @@ impl TsTypeOperatorOp {
     }
 }
 
+impl std::str::FromStr for TsTypeOperatorOp {
+    type Err = ();
+
+    fn from_str(s: &str) -> Result<Self, ()> {
+        match s {
+            "keyof" => Ok(TsTypeOperatorOp::KeyOf),
+            "unique" => Ok(TsTypeOperatorOp::Unique),
+            "readonly" => Ok(TsTypeOperatorOp::ReadOnly),
+            _ => Err(()),
+        }
+    }
+}
+
 impl std::fmt::Debug for TsTypeOperatorOp {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Debug::fmt(self.as_str(), f)
+    }
+}
+
+impl std::fmt::Display for TsTypeOperatorOp {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Display::fmt(self.as_str(), f)
     }
 }
 
@@ -1000,7 +1274,18 @@ impl From<TsTplLitType> for TsLit {
     }
 }
 
-impl TsLit {}
+impl TsLit {
+    pub fn is_str(&self) -> bool {
+        matches!(self, TsLit::Str(..))
+    }
+
+    pub fn as_str(&self) -> Option<&Str> {
+        match self {
+            TsLit::Str(v) => Some(v),
+            _ => None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsTplLitType {
@@ -1041,6 +1326,12 @@ impl crate::common::Spanned for TsInterfaceDecl {
 pub struct TsInterfaceBody {
     pub span: Span,
     pub body: Vec<TsTypeElement>,
+}
+
+impl crate::common::Spanned for TsInterfaceBody {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -1093,6 +1384,12 @@ pub struct TsEnumMember {
     pub init: Option<Box<Expr>>,
 }
 
+impl crate::common::Spanned for TsEnumMember {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
+}
+
 ///
 /// - Invalid: [Ident] with empty symbol.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -1102,13 +1399,53 @@ pub enum TsEnumMemberId {
     Str(Str),
 }
 
+impl crate::common::Spanned for TsEnumMemberId {
+    fn span(&self) -> crate::common::Span {
+        match self {
+            TsEnumMemberId::Ident(f0) => crate::common::Spanned::span(f0),
+            TsEnumMemberId::Str(f0) => crate::common::Spanned::span(f0),
+        }
+    }
+}
+
 impl From<Ident> for TsEnumMemberId {
     fn from(v: Ident) -> Self {
         TsEnumMemberId::Ident(v)
     }
 }
 
-impl TsEnumMemberId {}
+impl From<Str> for TsEnumMemberId {
+    fn from(v: Str) -> Self {
+        TsEnumMemberId::Str(v)
+    }
+}
+
+impl TsEnumMemberId {
+    pub fn as_ident(&self) -> Option<&Ident> {
+        match self {
+            TsEnumMemberId::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn as_mut_ident(&mut self) -> Option<&mut Ident> {
+        match self {
+            TsEnumMemberId::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn is_str(&self) -> bool {
+        matches!(self, TsEnumMemberId::Str(..))
+    }
+
+    pub fn as_str(&self) -> Option<&Str> {
+        match self {
+            TsEnumMemberId::Str(v) => Some(v),
+            _ => None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsModuleDecl {
@@ -1137,6 +1474,15 @@ pub enum TsNamespaceBody {
     TsNamespaceDecl(TsNamespaceDecl),
 }
 
+impl crate::common::Spanned for TsNamespaceBody {
+    fn span(&self) -> crate::common::Span {
+        match self {
+            TsNamespaceBody::TsModuleBlock(f0) => crate::common::Spanned::span(f0),
+            TsNamespaceBody::TsNamespaceDecl(f0) => crate::common::Spanned::span(f0),
+        }
+    }
+}
+
 impl From<TsModuleBlock> for TsNamespaceBody {
     fn from(v: TsModuleBlock) -> Self {
         TsNamespaceBody::TsModuleBlock(v)
@@ -1155,6 +1501,12 @@ pub struct TsModuleBlock {
     pub body: Vec<ModuleItem>,
 }
 
+impl crate::common::Spanned for TsModuleBlock {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsNamespaceDecl {
     pub span: Span,
@@ -1165,6 +1517,12 @@ pub struct TsNamespaceDecl {
     pub body: Box<TsNamespaceBody>,
 }
 
+impl crate::common::Spanned for TsNamespaceDecl {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum TsModuleName {
     Ident(Ident),
@@ -1172,7 +1530,53 @@ pub enum TsModuleName {
     Str(Str),
 }
 
-impl TsModuleName {}
+impl crate::common::Spanned for TsModuleName {
+    fn span(&self) -> crate::common::Span {
+        match self {
+            TsModuleName::Ident(f0) => crate::common::Spanned::span(f0),
+            TsModuleName::Str(f0) => crate::common::Spanned::span(f0),
+        }
+    }
+}
+
+impl From<Ident> for TsModuleName {
+    fn from(v: Ident) -> Self {
+        TsModuleName::Ident(v)
+    }
+}
+
+impl From<Str> for TsModuleName {
+    fn from(v: Str) -> Self {
+        TsModuleName::Str(v)
+    }
+}
+
+impl TsModuleName {
+    pub fn as_ident(&self) -> Option<&Ident> {
+        match self {
+            TsModuleName::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn as_mut_ident(&mut self) -> Option<&mut Ident> {
+        match self {
+            TsModuleName::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn is_str(&self) -> bool {
+        matches!(self, TsModuleName::Str(..))
+    }
+
+    pub fn as_str(&self) -> Option<&Str> {
+        match self {
+            TsModuleName::Str(v) => Some(v),
+            _ => None,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsImportEqualsDecl {
@@ -1183,11 +1587,26 @@ pub struct TsImportEqualsDecl {
     pub module_ref: TsModuleRef,
 }
 
+impl crate::common::Spanned for TsImportEqualsDecl {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum TsModuleRef {
     TsEntityName(TsEntityName),
 
     TsExternalModuleRef(TsExternalModuleRef),
+}
+
+impl crate::common::Spanned for TsModuleRef {
+    fn span(&self) -> crate::common::Span {
+        match self {
+            TsModuleRef::TsEntityName(f0) => crate::common::Spanned::span(f0),
+            TsModuleRef::TsExternalModuleRef(f0) => crate::common::Spanned::span(f0),
+        }
+    }
 }
 
 impl From<TsEntityName> for TsModuleRef {
@@ -1202,12 +1621,22 @@ impl From<TsExternalModuleRef> for TsModuleRef {
     }
 }
 
-impl TsModuleRef {}
+impl TsModuleRef {
+    pub fn is_ts_external_module_ref(&self) -> bool {
+        matches!(self, TsModuleRef::TsExternalModuleRef(..))
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsExternalModuleRef {
     pub span: Span,
     pub expr: Str,
+}
+
+impl crate::common::Spanned for TsExternalModuleRef {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
 }
 
 /// TypeScript's own parser uses ExportAssignment for both `export default` and
@@ -1219,10 +1648,22 @@ pub struct TsExportAssignment {
     pub expr: Box<Expr>,
 }
 
+impl crate::common::Spanned for TsExportAssignment {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsNamespaceExportDecl {
     pub span: Span,
     pub id: Ident,
+}
+
+impl crate::common::Spanned for TsNamespaceExportDecl {
+    fn span(&self) -> crate::common::Span {
+        crate::common::Spanned::span(&self.span)
+    }
 }
 
 // // ================

@@ -49,6 +49,16 @@ impl CodePoint {
     pub fn to_char(&self) -> Option<char> {
         char::from_u32(self.value)
     }
+
+    /// The `char`, or U+FFFD for a surrogate.
+    pub fn to_char_lossy(&self) -> char {
+        self.to_char().unwrap_or('\u{FFFD}')
+    }
+
+    /// Whether the code point is ASCII.
+    pub fn is_ascii(&self) -> bool {
+        self.value < 0x80
+    }
 }
 
 /// A growable WTF-8 string.
@@ -126,6 +136,21 @@ impl Wtf8Buf {
     /// The WTF-8 bytes.
     pub fn as_bytes(&self) -> &[u8] {
         &self.bytes
+    }
+
+    /// The text, when it holds no lone surrogate.
+    pub fn as_str(&self) -> Option<&str> {
+        std::str::from_utf8(&self.bytes).ok()
+    }
+
+    /// The text with U+FFFD in place of each lone surrogate.
+    pub fn to_string_lossy(&self) -> Cow<'_, str> {
+        to_string_lossy(&self.bytes)
+    }
+
+    /// The length in bytes.
+    pub fn len(&self) -> usize {
+        self.bytes.len()
     }
 
     /// Whether the string is empty.
@@ -206,4 +231,24 @@ pub fn debug(bytes: &[u8], f: &mut fmt::Formatter<'_>) -> fmt::Result {
         }
     }
     f.write_str("\"")
+}
+
+/// The code points of WTF-8 bytes this crate wrote, lone surrogates included.
+pub fn code_points(bytes: &[u8]) -> impl Iterator<Item = CodePoint> + '_ {
+    let mut at = 0;
+    std::iter::from_fn(move || {
+        let lead = *bytes.get(at)?;
+        let width = match lead {
+            0x00..=0x7F => 1,
+            0xC0..=0xDF => 2,
+            0xE0..=0xEF => 3,
+            _ => 4,
+        };
+        let mut value = u32::from(lead) & (0xFF >> (width + usize::from(width > 1)));
+        for &b in bytes.get(at + 1..at + width).unwrap_or_default() {
+            value = (value << 6) | u32::from(b & 0x3F);
+        }
+        at += width;
+        CodePoint::from_u32(value)
+    })
 }

@@ -89,6 +89,20 @@ impl Pat {
             _ => None,
         }
     }
+
+    pub fn as_mut_ident(&mut self) -> Option<&mut BindingIdent> {
+        match self {
+            Pat::Ident(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    pub fn as_expr(&self) -> Option<&Expr> {
+        match self {
+            Pat::Expr(v) => Some(v),
+            _ => None,
+        }
+    }
 }
 
 // Implement Clone without inline to avoid multiple copies of the
