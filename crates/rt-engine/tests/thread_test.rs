@@ -285,10 +285,6 @@ mod stack_guard {
     // This test will fail with a regular stack size, because we only probe
     // around 10KiB of data, and the stack guard resides after 128'th KiB.
     engine_test_case!(test_thread_custom_stack_size_failure, {
-        if rt_engine::engine::util::valgrind::running_on_valgrind() {
-            return rt_engine::engine::core::future::make_ready_future(());
-        }
-
         let x = Sstring::from("x");
         let y = Sstring::from("y");
 
