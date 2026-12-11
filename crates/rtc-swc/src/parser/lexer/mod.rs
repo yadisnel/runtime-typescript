@@ -1656,8 +1656,8 @@ impl<'a> Lexer<'a> {
             self.input_mut().reset_to(start);
         }
 
-        debug_assert_eq!(self.cur(), Some(b'/'));
-
+        // Usually `/`; after a merge conflict marker (`=======` and a line break) the start is the marker's, and the
+        // text reads as an unterminated regular expression, as in SWC's release builds.
         let start = self.cur_pos();
 
         self.bump(1); // bump '/'
