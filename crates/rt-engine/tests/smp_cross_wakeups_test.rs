@@ -5,7 +5,11 @@
 //! goes to sleep at once). Shard 0 sends, many times in a row, a message to shard 1 that sends
 //! one on to shard 2 and one to shard 2 that sends one on to shard 1, and waits for both: a
 //! sleeping shard is often woken by two others at nearly the same time. Every round must
-//! finish, within a bound far above the healthy run time.
+//! finish within one second: a lost wakeup leaves a round waiting until something else wakes
+//! the shard. The bound is per round and not on the whole run, because the run's time follows
+//! the load of the machine: with 12 other busy processes on the 12 CPUs of the test machine a
+//! run took up to 38 s on every backend, its slowest round 102 ms, while a healthy round on an
+//! idle machine takes under 5 ms.
 //!
 //! Three shards need three CPUs: like the reference (resource.cc, allocate()), the engine
 //! refuses to start more shards than the CPUs it may run on, with "insufficient processing
@@ -32,15 +36,16 @@ use rt_engine::engine::core::thread::async_ as thread_async;
 const BACKEND_VAR: &str = "SMP_CROSS_WAKEUPS_BACKEND";
 const SHARDS_VAR: &str = "SMP_CROSS_WAKEUPS_SHARDS";
 const BACKENDS: &[&str] = &["io_uring", "linux-aio", "epoll"];
-/// How long a case's process may run before it counts as hung.
-const CASE_TIMEOUT: Duration = Duration::from_secs(60);
+/// How long a case's process may run before it counts as hung: a run of a loaded machine took 38 s.
+const CASE_TIMEOUT: Duration = Duration::from_secs(300);
 /// The shards of the race: shard 0 and the two that wake each other.
 const RACE_SHARDS: usize = 3;
 /// The exit code of a start that `smp::configure()` refuses (app_template).
 const START_REFUSED: i32 = 1;
 
 const ROUNDS: u32 = 20_000;
-const ROUNDS_BOUND: Duration = Duration::from_secs(30);
+/// The longest a round may take.
+const ROUND_BOUND: Duration = Duration::from_secs(1);
 
 /// A message to shard `via` that forwards an empty message to shard `to`.
 fn relay(via: u32, to: u32) -> rt_engine::engine::core::future::Future<()> {
@@ -49,19 +54,21 @@ fn relay(via: u32, to: u32) -> rt_engine::engine::core::future::Future<()> {
 
 fn workload() -> Result<(), ExceptionPtr> {
     let start = Instant::now();
+    let mut slowest = Duration::ZERO;
     for _ in 0..ROUNDS {
+        let round = Instant::now();
         let a = relay(1, 2);
         let b = relay(2, 1);
         a.get()?;
         b.get()?;
+        slowest = slowest.max(round.elapsed());
     }
-    let elapsed = start.elapsed();
-    println!("{ROUNDS} rounds in {elapsed:?}");
-    if elapsed <= ROUNDS_BOUND {
+    println!("{ROUNDS} rounds in {:?}, the slowest in {slowest:?}", start.elapsed());
+    if slowest <= ROUND_BOUND {
         return Ok(());
     }
     Err(ExceptionPtr::new(RuntimeError::new(format!(
-        "{ROUNDS} rounds took {elapsed:?}, more than {ROUNDS_BOUND:?}"
+        "a round took {slowest:?}, more than {ROUND_BOUND:?}"
     ))))
 }
 
