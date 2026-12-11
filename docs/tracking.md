@@ -73,6 +73,17 @@ Five programs of both trees differ by the cases that test removed code, or code 
 rt has four programs of its own with 12 cases: `defect_deleter_chain_recursion` (2), `no_c_libraries` (3),
 `static_musl` (4) and `websocket_accept_key_test` (3), plus `unwind_count_test`, which has its own `main`.
 
+### Open defect: a slow cross-core wakeup with io_uring
+
+Not fixed yet. `smp_cross_wakeups_test` runs 20,000 rounds in which three cores that sleep between messages wake each
+other; a round takes about 50 µs, so the run takes about 1 s. With io_uring a run sometimes takes far longer: 40.3 s
+once in the T008 matrix (arm64, musl), over its 30 s bound, and 9.7 s once in 100 runs on arm64 with musl. Epoll and
+linux-aio never took more than 5.5 s. In another 150 runs of io_uring the slowest took 1.2 s. The extra time spread over the
+rounds, 0.5 to 2 ms each, looks like a core that misses the wakeup of another and sleeps until some other event comes.
+Whether the Mac was busy made no difference, nor did the content of `engine.conf`. The next step is to record, in a
+slow run, which wakeup a sleeping core missed: the notify eventfd write, the poll on it that the ring holds, or the
+ring's own wait.
+
 ### Handover under load and `submit_to` (002 T024, T030)
 
 `handover_load` keeps 20 client threads at 1,000 requests per second in all while the old process hands its listeners
