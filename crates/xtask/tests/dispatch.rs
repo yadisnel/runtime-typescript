@@ -102,6 +102,7 @@ fn suites_pass_without_a_folder_and_pending_gates_fail() {
     run(&root, &mut shell, &["bench-reference"]).expect("bench");
     assert_eq!(shell.lines, ["bash bench/run.sh --scenario reference"]);
     assert!(matches!(run(&root, &mut shell, &["check-pinned"]), Err(Error::Failed(_))));
+    assert!(matches!(run(&root, &mut shell, &["fuzz"]), Err(Error::Failed(_))));
     std::fs::remove_dir_all(root).expect("cleanup");
 }
 
