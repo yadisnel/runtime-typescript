@@ -1,0 +1,9 @@
+boolean:true
+number:42
+number:0.5
+string:text
+bigint:9007199254740993
+object:null
+undefined:undefined
+true
+never returns

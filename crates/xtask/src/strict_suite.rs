@@ -26,7 +26,8 @@ pub trait Compiler {
 /// The manifest of each program's project (040 `rt.toml`).
 const PROJECT_MANIFEST: &str = "[package]\nname = \"strict\"\nversion = \"0.0.0\"\n";
 
-/// Makes in `dir` a project whose `src/main.ts` is `source`, with the files of `rt new` (`rt_cli::templates`).
+/// Makes in `dir` a project whose `src/main.ts` is `source`, with the files of `rt new` (`rt_cli::templates`); for a
+/// row of several modules (`source` is `<row>/main.ts`) every module of the row goes to `src/`.
 ///
 /// # Errors
 ///
@@ -39,7 +40,19 @@ pub fn make_project(dir: &Path, source: &Path) -> Result<PathBuf, String> {
         std::fs::write(project.join(name), text).map_err(|e| fail(&project.join(name), e))?;
     }
     std::fs::write(project.join("rt.toml"), PROJECT_MANIFEST).map_err(|e| fail(&project, e))?;
-    std::fs::copy(source, project.join("src/main.ts")).map_err(|e| fail(source, e))?;
+    let row = source.parent().filter(|_| source.file_name().is_some_and(|name| name == ROW_MAIN));
+    match row {
+        Some(row) => {
+            let modules = std::fs::read_dir(row).map_err(|e| fail(row, e))?;
+            for module in modules.flatten().map(|e| e.path()).filter(|path| path.is_file()) {
+                let name = module.file_name().ok_or_else(|| format!("{}: no file name", module.display()))?;
+                std::fs::copy(&module, project.join("src").join(name)).map_err(|e| fail(&module, e))?;
+            }
+        }
+        None => {
+            std::fs::copy(source, project.join("src/main.ts")).map_err(|e| fail(source, e))?;
+        }
+    }
     Ok(project)
 }
 
@@ -137,6 +150,22 @@ pub trait Reference {
     fn output(&self, project: &Path, work: &Path) -> Result<String, String>;
 }
 
+/// The Node.js resolve hook that maps a relative specifier without extension to `<p>.js` or `<p>/index.js`.
+const RESOLVE_HOOK: &str = r#"import { registerHooks } from "node:module";
+registerHooks({
+  resolve(specifier, context, next) {
+    if (/^\.{1,2}\//.test(specifier) && !/\.[cm]?js$/.test(specifier)) {
+      try {
+        return next(`${specifier}.js`, context);
+      } catch {
+        return next(`${specifier}/index.js`, context);
+      }
+    }
+    return next(specifier, context);
+  },
+});
+"#;
+
 /// The pinned TypeScript compiler and Node.js.
 pub struct NodeReference {
     /// The `tsc` executable.
@@ -160,7 +189,15 @@ impl Reference for NodeReference {
         if !emitted.status.success() {
             return Err(format!("tsc: {}", String::from_utf8_lossy(&emitted.stdout)));
         }
+        // The emitted modules are ES modules, and their relative specifiers have no extension, as rt resolves them (006
+        // FR-006): a resolve hook gives Node.js the same rule.
+        std::fs::write(js.join("package.json"), "{ \"type\": \"module\" }\n")
+            .map_err(|e| format!("package.json: {e}"))?;
+        let hook = work.join("resolve-extensionless.mjs");
+        std::fs::write(&hook, RESOLVE_HOOK).map_err(|e| format!("{}: {e}", hook.display()))?;
         let ran = Command::new(&self.node)
+            .arg("--import")
+            .arg(format!("file://{}", hook.display()))
             .arg(js.join("src/main.js"))
             .output()
             .map_err(|e| format!("{}: {e}", self.node.display()))?;
@@ -181,7 +218,7 @@ pub fn record(suite: &Path, reference: &dyn Reference) -> Result<Vec<String>, St
     let rows = programs(&folder);
     for row in &rows {
         let dir = work_dir(&format!("{row}-record"))?;
-        let project = make_project(&dir, &folder.join(format!("{row}.ts")))?;
+        let project = make_project(&dir, &source_of(&folder, row))?;
         let output = reference.output(&project, &dir).map_err(|e| format!("{row}: {e}"))?;
         let out = folder.join(format!("{row}.out"));
         std::fs::write(&out, output).map_err(|e| format!("{}: {e}", out.display()))?;
@@ -298,7 +335,17 @@ fn milestone_of(source: &Path) -> Result<String, String> {
         .ok_or_else(|| "its first line is not `// milestone: M<n>`".to_owned())
 }
 
-/// The programs of `folder`: the stems of its `.ts` files that are not `.fixed.ts`, sorted; none when it is absent.
+/// The main module of a row made of several modules, `<row>/main.ts`.
+const ROW_MAIN: &str = "main.ts";
+
+/// The source of program `stem` in `folder`: `<stem>.ts`, or `<stem>/main.ts` for a row of several modules.
+fn source_of(folder: &Path, stem: &str) -> PathBuf {
+    let file = folder.join(format!("{stem}.ts"));
+    if file.is_file() { file } else { folder.join(stem).join(ROW_MAIN) }
+}
+
+/// The programs of `folder`: the stems of its `.ts` files that are not `.fixed.ts` and the folders with a `main.ts`,
+/// sorted; none when it is absent.
 fn programs(folder: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(folder) else {
         return Vec::new();
@@ -306,7 +353,7 @@ fn programs(folder: &Path) -> Vec<String> {
     let mut out: Vec<String> = entries
         .flatten()
         .map(|e| e.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "ts"))
+        .filter(|path| path.extension().is_some_and(|ext| ext == "ts") || path.join(ROW_MAIN).is_file())
         .filter_map(|path| path.file_stem().and_then(|stem| stem.to_str()).map(str::to_owned))
         .filter(|stem| Path::new(stem).extension().is_none_or(|ext| ext != "fixed"))
         .collect();
@@ -332,7 +379,7 @@ fn work_dir(name: &str) -> Result<PathBuf, String> {
 fn check_accepted(folder: &Path, row: &str, compiler: &dyn Compiler, release: bool) -> Result<(), String> {
     let expected = std::fs::read_to_string(folder.join(format!("{row}.out"))).map_err(|_| format!("no {row}.out"))?;
     let exe = compiler
-        .build(&folder.join(format!("{row}.ts")), &work_dir(row)?, release)
+        .build(&source_of(folder, row), &work_dir(row)?, release)
         .map_err(|d| format!("does not compile:\n{d}"))?;
     let output = Command::new(&exe).output().map_err(|e| format!("{}: {e}", exe.display()))?;
     if !output.status.success() {
@@ -391,7 +438,7 @@ fn is_due(source: &Path, shown: &str, reached: Option<u32>, outcome: &mut Outcom
 
 /// Checks the accepted program `row`: the official compiler always, `rt` when the row is due.
 fn run_accepted(ctx: &Run<'_>, row: &str, outcome: &mut Outcome) {
-    let source = ctx.accepted_dir.join(format!("{row}.ts"));
+    let source = source_of(&ctx.accepted_dir, row);
     let Ok(due) = is_due(&source, row, ctx.reached, outcome) else {
         return;
     };

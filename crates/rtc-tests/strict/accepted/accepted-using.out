@@ -1,0 +1,7 @@
+open a
+open b
+body true true
+close b
+close a
+async body true
+async close
