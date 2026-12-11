@@ -8,10 +8,10 @@
 
 ## Phase 2: story 1, parsing (P1)
 
-- [ ] T002 [US1] `crates/rtc-tests/syntax/`: 200 erroneous files with expected diagnostics, BOM and CRLF cases, invalid UTF-8; fail first (FR-003, FR-004, SC-001)
-- [ ] T003 [US1] `crates/rtc-syntax/src/parse.rs`: SWC in TypeScript mode, JSX for `.tsx`, standard decorators, error recovery up to 100 errors, a 256 MiB parser thread and the nesting limit of `syntax::too-deep` (FR-001, FR-003)
-- [ ] T004 [US1] `crates/rtc-syntax/src/codes.rs` and `build/codes.rs`: mapping of every SWC error kind, with the test that fails on an unmapped kind (FR-003)
-- [ ] T005 [US1] `crates/rtc-syntax/src/source_map.rs`: byte offsets to UTF-16 line and column, BOM, CR and CRLF; property tests (FR-004)
+- [x] T002 [US1] `crates/rtc-tests/syntax/`: 200 erroneous files with expected diagnostics, BOM and CRLF cases, invalid UTF-8; fail first (FR-003, FR-004, SC-001)
+- [x] T003 [US1] `crates/rtc-syntax/src/parse.rs`: SWC in TypeScript mode, JSX for `.tsx`, standard decorators, error recovery up to 100 errors and the nesting limit of `syntax::too-deep`, on the caller's thread (FR-001, FR-003)
+- [x] T004 [US1] `crates/rtc-syntax/src/codes.rs`: the code of every SWC error kind, through `SyntaxError::family`, an exhaustive `match` that does not compile with an unmapped kind, and the test that every code is one of `contracts/syntax-codes.md` (FR-003)
+- [x] T005 [US1] `crates/rtc-syntax/src/source_map.rs`: byte offsets to UTF-16 line and column, BOM, CR and CRLF; property tests (FR-004)
 - [ ] T006 [P] [US1] extension checks and JSON modules with `with { type: "json" }` (FR-002)
 
 ## Phase 3: story 2, resolution (P1)
@@ -28,7 +28,7 @@
 - [ ] T013 [US3] `crates/rtc-resolve/src/entries.rs` and `routes.rs` (FR-010, FR-011)
 - [ ] T014 [US3] `crates/rtc-resolve/src/graph.rs`: reachability, server-only marking, `module::server-in-client`, cycles in post-order, `module::tdz-certain` (FR-012, FR-013)
 - [ ] T015 [US3] `crates/rtc-resolve/src/hash.rs`: content and interface hashes with tests that an implementation change does not change importers' hashes (FR-014)
-- [ ] T016 [US3] `crates/rtc-resolve/src/graph.rs`: parallel parsing and resolution on host cores (FR-015)
+- [ ] T016 [US3] `crates/rtc-resolve/src/graph.rs`: parallel parsing and resolution on host cores, on threads with the 256 MiB stack of FR-003 (FR-003, FR-015)
 
 ## Fuzzing (D-054)
 

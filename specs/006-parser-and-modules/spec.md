@@ -71,9 +71,10 @@ Acceptance scenarios:
 - **FR-003**: Every syntax error becomes a diagnostic with a code of the `syntax::` family, the span and the message of
   `contracts/syntax-codes.md`; parsing continues after an error to report up to 100 errors per file. Each file is
   parsed on a thread with a 256 MiB stack, and code nested deeper than 1,000 levels is `syntax::too-deep` at the
-  innermost opening instead of overflowing that stack.
-- **FR-004**: Spans store the byte offset; diagnostics show line and column in UTF-16 code units from 1, ignoring a
-  leading byte order mark; CRLF and CR count as one line break.
+  innermost opening instead of overflowing that stack. A file that is not UTF-8 is `syntax::invalid-utf8` at its first
+  bad byte, and one larger than SWC's 32-bit positions hold (4,294,967,293 bytes) is `syntax::too-large`.
+- **FR-004**: Spans store the byte offset from the first byte after a leading byte order mark; diagnostics show line
+  and column in UTF-16 code units from 1; LF, CRLF and CR each count as one line break, as in LSP positions.
 - **FR-005**: Specifiers resolve by the rules of `contracts/resolution.md`, in its order, with no file system access
   outside the project, the toolchain's `std/`, the dependency cache and the `crates/` of the project.
 - **FR-006**: A relative specifier without extension tries `<p>.ts`, `<p>.tsx`, `<p>/index.ts`, `<p>/index.tsx`; two

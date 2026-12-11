@@ -46,6 +46,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-syntax"
+version = "0.1.0"
+dependencies = [
+ "rtc-swc",
+]
+
+[[package]]
 name = "rtc-tests"
 version = "0.1.0"
 

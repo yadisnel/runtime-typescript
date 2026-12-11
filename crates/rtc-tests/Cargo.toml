@@ -1,6 +1,6 @@
 [package]
 name = "rtc-tests"
-description = "The test corpora of the compiler: the strict suite of 003 and, later, the differential programs of 020."
+description = "The test corpora of the compiler: the strict suite of 003, the syntax corpus of 006 and, later, the differential programs of 020."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

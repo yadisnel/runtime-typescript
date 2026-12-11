@@ -1,0 +1,1 @@
+const a1 = 1;const x = { a: 1 b: 2 };
