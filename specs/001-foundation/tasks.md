@@ -24,7 +24,7 @@ gate gets its failing test before it exists.
 
 - [x] T009 [P] [US2] `crates/xtask/tests/fmt_lint.rs`: an unformatted file and a Clippy warning fail; then `src/fmt.rs` and `src/lint.rs` with `shellcheck` (FR-006, FR-007)
 - [x] T010 [P] [US2] `crates/xtask/tests/test_cmd.rs` and `src/test_cmd.rs`: host and `--target` runs, exit codes (FR-009)
-- [ ] T011 [US2] `crates/xtask/tests/coverage.rs`: a fixture crate at 94 % branch coverage fails with crate and metric named; then `src/coverage.rs` without `sccache`, `summary.json` and HTML report (FR-010)
+- [x] T011 [US2] `crates/xtask/tests/coverage.rs`: a fixture crate at 94 % branch coverage fails with crate and metric named; then `src/coverage.rs` without `sccache`, `summary.json` and HTML report (FR-010)
 - [x] T012 [P] [US2] `crates/xtask/src/miri.rs` with its test on a fixture with an out-of-bounds read (FR-012)
 - [x] T013 [P] [US2] `crates/xtask/src/suites.rs`: `strict-suite`, `differential`, `bench-reference` passing with "no suite yet" while their suite folder is absent and running the suite once it exists, with tests (FR-020)
 - [x] T014 [P] [US2] `crates/xtask/src/specs.rs`: runs the three specification checks, with a test on a fixture specification with an orphan requirement (FR-021)

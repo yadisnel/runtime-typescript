@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::check_deps::files;
+use crate::ctx;
 
 /// Marker that opens the generated inventory.
 pub const START: &str = "<!-- origin:inventory:start -->";
@@ -148,11 +149,11 @@ pub fn splice(doc: &str, section: &str) -> String {
 
 fn expected(root: &Path, extra: Option<Block>) -> Result<(String, String), String> {
     let path = root.join(ORIGIN);
-    let doc = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let doc = ctx(std::fs::read_to_string(&path), path.display())?;
     let mut blocks = parse_blocks(&doc);
     blocks.extend(extra);
     blocks.sort_by(|a, b| a.dir.cmp(&b.dir));
-    refresh(root, &mut blocks).map_err(|e| format!("origin: {e}"))?;
+    ctx(refresh(root, &mut blocks), "origin")?;
     let new = splice(&doc, &render(&blocks));
     Ok((doc, new))
 }
@@ -164,7 +165,7 @@ fn expected(root: &Path, extra: Option<Block>) -> Result<(String, String), Strin
 /// When `docs/origin.md` cannot be read or written.
 pub fn add(root: &Path, block: Block) -> Result<(), String> {
     let (_, new) = expected(root, Some(block))?;
-    std::fs::write(root.join(ORIGIN), new).map_err(|e| format!("{ORIGIN}: {e}"))
+    ctx(std::fs::write(root.join(ORIGIN), new), ORIGIN)
 }
 
 /// `cargo xtask origin --write`.
@@ -174,7 +175,7 @@ pub fn add(root: &Path, block: Block) -> Result<(), String> {
 /// When `docs/origin.md` cannot be read or written.
 pub fn write(root: &Path) -> Result<(), String> {
     let (_, new) = expected(root, None)?;
-    std::fs::write(root.join(ORIGIN), new).map_err(|e| format!("{ORIGIN}: {e}"))
+    ctx(std::fs::write(root.join(ORIGIN), new), ORIGIN)
 }
 
 /// `cargo xtask origin --check`.
