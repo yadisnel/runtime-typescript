@@ -20,6 +20,7 @@ fn fixture(tag: &str, contract_rows: &str) -> PathBuf {
     let _ = fs::remove_dir_all(&root);
     write(&root, "specs/001-foundation/tasks.md", "- [x] T001 `a`: done (FR-001)\n");
     write(&root, "specs/002-runtime-engine/tasks.md", "- [ ] T001 `a`: not yet (FR-001)\n");
+    write(&root, "specs/x/tasks.md", "- [x] T001 `a`: a folder that is not a specification\n");
     write(
         &root,
         "specs/001-foundation/contracts/pinned-tools.md",
@@ -68,7 +69,7 @@ fn rows_of_specifications_that_have_not_started_are_not_required() {
 
 #[test]
 fn each_missing_or_weak_pin_is_reported() {
-    let rows = "| C | 002, 001 | x | `fetch:nope`, `fetch:half`, `fetch:short`, `toolchain:nightly`, `apt:gdb`, `image:redis`, `image:minio`, `weird:x`, plain |\n";
+    let rows = "| short row | 001 |\n| C | 002, 001 | x | `fetch:nope`, `fetch:half`, `fetch:short`, `toolchain:nightly`, `apt:gdb`, `image:redis`, `image:minio`, `weird:x`, plain |\n";
     let root = fixture("bad", rows);
     let found = messages(&root);
     assert_eq!(found.len(), 9, "{found:#?}");
@@ -92,6 +93,8 @@ fn each_missing_or_weak_pin_is_reported() {
 fn apt_keys_need_the_snapshot_and_a_missing_contract_is_an_error() {
     let root = fixture("snapshot", "| D | 001 | x | `apt:cmake` |\n");
     write(&root, "docker/dev.Dockerfile", "RUN apt-get install -y cmake\n");
+    assert_eq!(messages(&root).len(), 1);
+    write(&root, "docker/dev.Dockerfile", "ARG SNAPSHOT=1\nRUN echo cmake\n");
     assert_eq!(messages(&root).len(), 1);
     fs::remove_file(root.join("specs/001-foundation/contracts/pinned-tools.md")).expect("remove");
     assert!(check(&root).is_err());

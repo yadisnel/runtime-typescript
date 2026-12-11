@@ -83,6 +83,7 @@ mod tests {
         assert!(!is_pinned(" actions/checkout@v4"));
         assert!(!is_pinned(" actions/checkout@08EBA0B27E820071CDE6DF949E0BEB9BA4906955"));
         assert!(!is_pinned(" docker://alpine:3"));
+        assert!(!is_pinned(" docker://alpine@sha256:abc"));
         assert!(!is_pinned(&format!(" checkout@{}", "a".repeat(40))));
         assert!(!is_pinned(" actions/checkout"));
     }

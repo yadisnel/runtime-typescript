@@ -4,9 +4,11 @@ pub mod check_deps;
 pub mod check_pinned;
 pub mod ci;
 pub mod coverage;
+pub mod fuzz;
 pub mod gates;
 pub mod import;
 pub mod json;
+pub mod libfuzzer;
 pub mod manifest;
 pub mod origin;
 pub mod origin_doc;
@@ -102,6 +104,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "import" => run_import(root, rest),
         "ci" => run_ci(root, shell, rest),
         "coverage" => run_coverage(root, rest),
+        "fuzz" => run_fuzz(root, rest),
         name => run_suite_or_pending(root, shell, name),
     }
 }
@@ -121,9 +124,31 @@ fn run_miri(root: &Path, shell: &mut dyn Shell) -> Result<(), Error> {
     let steps = gates::miri(root);
     if steps.is_empty() {
         println!("miri: no crate yet ({} arrive with 002, 010 and 011)", gates::MIRI_CRATES.join(", "));
-        return Ok(());
     }
-    gates::run_all(shell, &steps).map_err(Error::Failed)
+    gates::run_all(shell, &steps).map_err(Error::Failed)?;
+    for target in fuzz::targets(root).map_err(Error::Failed)? {
+        fuzz::replay_miri(root, &target).map_err(Error::Failed)?;
+    }
+    Ok(())
+}
+
+fn run_fuzz(root: &Path, args: &[String]) -> Result<(), Error> {
+    let usage = || Error::Usage("fuzz takes <target> | --all, then [--time <seconds>]".to_owned());
+    let (which, seconds) = match args {
+        [which] => (which, 60),
+        [which, flag, time] if flag == "--time" => (which, time.parse::<u32>().map_err(|_| usage())?),
+        _ => return Err(usage()),
+    };
+    let cache = root.join("target/fuzz/libfuzzer");
+    let list = if which == "--all" { fuzz::targets(root).map_err(Error::Failed)? } else { vec![which.clone()] };
+    if list.is_empty() {
+        println!("fuzz: no targets yet (each parser's specification adds its own)");
+    }
+    for target in &list {
+        fuzz::replay(root, target).map_err(Error::Failed)?;
+        fuzz::run(root, &cache, target, seconds).map_err(Error::Failed)?;
+    }
+    Ok(())
 }
 
 fn run_suite_or_pending(root: &Path, shell: &mut dyn Shell, name: &str) -> Result<(), Error> {

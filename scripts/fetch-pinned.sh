@@ -16,6 +16,8 @@ PINNED=(
   "sccache|0.20.1|aarch64|505324daad5fcbb1a3cab5d57d26ef42baf4d10b236df7de93a008196f1f2230|https://github.com/mozilla/sccache/releases/download/v0.20.1/sccache-v0.20.1-aarch64-unknown-linux-musl.tar.gz"
   "actionlint|1.7.12|x86_64|8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8|https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz"
   "actionlint|1.7.12|aarch64|325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6|https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_arm64.tar.gz"
+  "llvm-project|22.1.8|x86_64|922f1817a0df7b1489272d18134ee0087a8b068828f87ac63b9861b1a9965888|https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/llvm-project-22.1.8.src.tar.xz"
+  "llvm-project|22.1.8|aarch64|922f1817a0df7b1489272d18134ee0087a8b068828f87ac63b9861b1a9965888|https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/llvm-project-22.1.8.src.tar.xz"
   "typescript|7.0.2|x86_64|7ecad6f67377e831856367ab062ef394f21506a611405bf8ac0ff039348637d3|https://registry.npmjs.org/@typescript/typescript-linux-x64/-/typescript-linux-x64-7.0.2.tgz"
   "typescript|7.0.2|aarch64|c83d931ac9dd7549cde6e71246aa9d6a9812843023df3e277fe3b5dcf41dd0ea|https://registry.npmjs.org/@typescript/typescript-linux-arm64/-/typescript-linux-arm64-7.0.2.tgz"
 )
@@ -51,6 +53,10 @@ for row in "${PINNED[@]}"; do
   [[ $name == "$want" && $row_arch == "$arch" ]] || continue
   mkdir -p "$dir"
   file="$dir/${url##*/}"
+  if [[ -f $file && $(sha256_of "$file") == "$sha" ]]; then
+    echo "$file"
+    exit 0
+  fi
   if ! curl -sSfL --retry 3 -o "$file" "$url"; then
     echo "fetch-pinned: download of $name $version failed" >&2
     exit 1
