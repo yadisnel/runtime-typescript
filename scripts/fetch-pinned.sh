@@ -20,6 +20,8 @@ PINNED=(
   "llvm-project|22.1.8|aarch64|922f1817a0df7b1489272d18134ee0087a8b068828f87ac63b9861b1a9965888|https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/llvm-project-22.1.8.src.tar.xz"
   "typescript|7.0.2|x86_64|7ecad6f67377e831856367ab062ef394f21506a611405bf8ac0ff039348637d3|https://registry.npmjs.org/@typescript/typescript-linux-x64/-/typescript-linux-x64-7.0.2.tgz"
   "typescript|7.0.2|aarch64|c83d931ac9dd7549cde6e71246aa9d6a9812843023df3e277fe3b5dcf41dd0ea|https://registry.npmjs.org/@typescript/typescript-linux-arm64/-/typescript-linux-arm64-7.0.2.tgz"
+  "node|24.24.0|x86_64|e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17|https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.xz"
+  "node|24.24.0|aarch64|1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31|https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.xz"
 )
 
 usage() {

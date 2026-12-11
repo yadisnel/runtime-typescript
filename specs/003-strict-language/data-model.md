@@ -10,6 +10,7 @@
 | Expected diagnostic | `rejected/<code>.expected`, the exact text of 016's format |
 | Fixed program | `rejected/<code>.fixed.ts`, the rewrite applied; must compile |
 | Milestone | First line comment `// milestone: M0` |
+| Reached milestone | `crates/rtc-tests/strict/MILESTONE`, the milestone the compiler has reached; the runner runs the programs up to it and lists the later ones with their milestone, and a program without its milestone line fails |
 
 ## Row ids
 

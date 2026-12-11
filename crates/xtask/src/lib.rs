@@ -6,6 +6,7 @@ pub mod check_deps;
 pub mod check_pinned;
 pub mod ci;
 pub mod coverage;
+pub mod engine_compare;
 pub mod fuzz;
 pub mod gates;
 pub mod import;
@@ -15,6 +16,7 @@ pub mod manifest;
 pub mod origin;
 pub mod origin_doc;
 pub mod sha256;
+pub mod strict_suite;
 pub mod suites;
 pub mod test_runner;
 pub mod workflows;
@@ -37,6 +39,7 @@ pub const COMMANDS: &[&str] = &[
     "coverage",
     "miri",
     "fuzz",
+    "engine-compare",
     "origin",
     "import",
     "specs",
@@ -108,7 +111,76 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "ci" => run_ci(root, shell, rest),
         "coverage" => run_coverage(root, rest),
         "fuzz" => run_fuzz(root, rest),
+        "engine-compare" => run_engine_compare(root, rest),
+        "strict-suite" => run_strict_suite(root, shell, rest),
         name => run_suite_or_pending(root, shell, name),
+    }
+}
+
+/// `engine-compare [--teseladb <checkout>]` stages the engine of `TeselaDB` and compares, inside Linux on another host;
+/// `engine-compare --stage-only` stages without comparing, and `engine-compare --staged` compares the engine already
+/// staged (002 T032, T033).
+fn run_engine_compare(root: &Path, args: &[String]) -> Result<(), Error> {
+    let usage = || Error::Usage("engine-compare takes [--teseladb <checkout>] [--stage-only], or --staged".to_owned());
+    let (mut teseladb, mut stage_only) = (root.join("../teseladb/teseladb"), false);
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--staged" if args.len() == 1 => {
+                return engine_compare::run(root, &root.join(engine_compare::STAGE_DIR)).map_err(Error::Failed);
+            }
+            "--stage-only" => stage_only = true,
+            "--teseladb" => teseladb = PathBuf::from(rest.next().ok_or_else(usage)?),
+            _ => return Err(usage()),
+        }
+    }
+    let stage = engine_compare::stage(root, &teseladb).map_err(Error::Failed)?;
+    if stage_only {
+        println!(
+            "engine-compare: the engine of TeselaDB at {} is in {}",
+            engine_compare::TESELADB_COMMIT,
+            stage.display()
+        );
+        return Ok(());
+    }
+    if cfg!(target_os = "linux") {
+        return engine_compare::run(root, &stage).map_err(Error::Failed);
+    }
+    let status = std::process::Command::new("bash")
+        .current_dir(root)
+        .args(["scripts/test-linux.sh", "--", "cargo", "xtask", "engine-compare", "--staged"])
+        .status()
+        .map_err(|e| Error::Failed(format!("scripts/test-linux.sh: {e}")))?;
+    if status.success() { Ok(()) } else { Err(Error::Failed("the comparison in Linux failed".to_owned())) }
+}
+
+/// `strict-suite [--release] [--row <row>] [--code <code>]` (003 FR-027): "no suite yet" until 003 creates the suite
+/// folder (001 FR-020), then the runner with the compiler of `RT_COMPILER`, `target/debug/rt` by default.
+fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
+    let options = strict_suite::options(args).map_err(Error::Usage)?;
+    if let Some(suites::Plan::NoSuiteYet(_)) = suites::plan(root, "strict-suite") {
+        return run_suite_or_pending(root, shell, "strict-suite");
+    }
+    let rt = std::env::var_os("RT_COMPILER").map_or_else(|| root.join("target/debug/rt"), PathBuf::from);
+    let compiler = strict_suite::RtCompiler { rt, templates: root.join(strict_suite::TEMPLATES) };
+    let suite = root.join("crates/rtc-tests/strict");
+    let outcome = strict_suite::run(&suite, &compiler, &options).map_err(Error::Failed)?;
+    for (name, milestone) in &outcome.not_due {
+        println!("strict-suite: {name} is due at {milestone}");
+    }
+    for (name, reason) in &outcome.failed {
+        println!("strict-suite: {name} FAILED: {reason}");
+    }
+    println!(
+        "strict-suite: {} passed, {} failed, {} due later",
+        outcome.passed.len(),
+        outcome.failed.len(),
+        outcome.not_due.len()
+    );
+    if outcome.failed.is_empty() {
+        Ok(())
+    } else {
+        Err(Error::Failed(format!("{} programs failed", outcome.failed.len())))
     }
 }
 

@@ -7,8 +7,8 @@ it and is marked with its milestone.
 
 ## Phase 1: runner and templates
 
-- [ ] T001 `crates/xtask/tests/strict_suite.rs`: runner tests on a fixture suite with one passing and one failing program of each kind (FR-027)
-- [ ] T002 `crates/xtask/src/strict_suite.rs`: compile, run, compare output; compare diagnostics byte for byte; compile `.fixed.ts`; `--release`, `--row`, `--code` (FR-027, SC-003)
+- [x] T001 `crates/xtask/tests/strict_suite.rs`: runner tests on a fixture suite with one passing and one failing program of each kind (FR-027)
+- [x] T002 `crates/xtask/src/strict_suite.rs`: compile, run, compare output; compare diagnostics byte for byte; compile `.fixed.ts`; `--release`, `--row`, `--code` (FR-027, SC-003)
 - [ ] T003 [P] `crates/rt-cli/templates/new/tsconfig.json` and its test against `contracts/project-config.md` (FR-001, FR-025)
 - [ ] T004 [P] `crates/rt-cli/templates/new/rt-env.d.ts` with `i32`, `i64`, `u8`, `u32`, `u64`, `f32`, `f64`, `Ctx`, `comptime`, `RtEnv` (FR-025)
 - [ ] T005 `crates/xtask/src/strict_suite.rs`: run the official compiler on every accepted program and every `.fixed.ts` (FR-001, SC-002)
