@@ -112,3 +112,15 @@ fn a_slash_after_a_conflict_marker_is_an_error_not_a_panic() {
         );
     }
 }
+
+/// `-ele<(e,%~=>` (found by the fuzz target): an arrow after a parenthesized list of two items tripped SWC's debug
+/// assertion that the list has one; it is an error, as in SWC's release builds.
+#[test]
+fn an_arrow_after_two_items_is_an_error_not_a_panic() {
+    for src in ["-ele<(e,%~=>3u5", "f<(a, b=>c", "x<(a,b)=>"] {
+        assert!(
+            errors(src, Syntax::Typescript(TsSyntax::default())) > 0,
+            "{src}"
+        );
+    }
+}

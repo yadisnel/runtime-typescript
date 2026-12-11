@@ -2639,8 +2639,9 @@ impl<I: Tokens> Parser<I> {
             }
 
             // https://github.com/swc-project/swc/issues/433
+            // More than one item reaches this point too (`(e,%~=>`, found by fuzzing); only the first is looked at, as
+            // SWC's release builds do.
             if self.input_mut().eat(Token::Arrow) && {
-                debug_assert_eq!(items.len(), 1);
                 match items[0] {
                     AssignTargetOrSpread::ExprOrSpread(ExprOrSpread { ref expr, .. })
                     | AssignTargetOrSpread::Pat(Pat::Expr(ref expr)) => {
