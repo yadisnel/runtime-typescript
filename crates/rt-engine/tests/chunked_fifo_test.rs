@@ -1,7 +1,7 @@
 #![allow(unsafe_code)]
 //! Tests of `ChunkedFifo`: pushes and pops within and across chunks, `pop_n`, constructor
-//! and destructor calls, copies and moves, failing constructors, equality, iterators, and
-//! optional benchmarks. Plain `#[test]` cases, with no reactor.
+//! and destructor calls, copies and moves, failing constructors, equality and iterators. Plain
+//! `#[test]` cases, with no reactor.
 
 #![cfg(target_os = "linux")]
 
@@ -488,8 +488,6 @@ fn chunked_fifo_assignment() {
     assert_eq!(vec.size(), 3);
     assert!(vec123.empty());
 }
-
-// Enable the following to run some benchmarks on different queue options
 
 #[test]
 fn chunked_fifo_iterator() {
