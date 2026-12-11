@@ -1,0 +1,31 @@
+[package]
+name = "rt-json-core"
+description = "JSON (RFC 8259) with no dependencies: values with insertion-ordered objects, a parser with limits and positioned errors, and a serializer, copied from teseladb-json at a89358192 (D-046)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints.rust]
+# The copy keeps the lint configuration of its source, TeselaDB at a89358192 (D-056): its generic crates (TeselaDB's
+# D-169) add `clippy::pedantic` and `clippy::unwrap_used`, and the code carries the `#[expect]` attributes they ask for.
+unsafe_code = "deny"
+missing_docs = "warn"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)', 'cfg(teseladb_bug, values(any()))'] }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+unwrap_used = "deny"
+undocumented_unsafe_blocks = "deny"
+
+[dev-dependencies]
+rt-types = { path = "../rt-types" }
