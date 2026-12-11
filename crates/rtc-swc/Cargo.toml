@@ -1,0 +1,29 @@
+[package]
+name = "rtc-swc"
+description = "SWC's TypeScript parser and AST at v1.16.30 (da79677), imported without its third-party dependencies (006, D-051)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "Apache-2.0"
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+# The copy keeps the lint configuration of its source, SWC at da79677: clippy's default groups with warnings as
+# errors and the thresholds of its clippy.toml (006 research R4, as D-056 does for the engine).
+[lints.rust]
+unsafe_code = "deny"
+unused = { level = "warn", priority = -1 }
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[dependencies]
+rt-jsnum = { path = "../rt-jsnum" }
+
+[dev-dependencies]
+xtask = { path = "../xtask" }

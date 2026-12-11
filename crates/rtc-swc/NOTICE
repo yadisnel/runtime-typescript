@@ -1,0 +1,9 @@
+rtc-swc
+
+This crate holds code of SWC (https://github.com/swc-project/swc) at commit
+da796772031ea404ba32940a8e03e7b8d12aa43c (v1.16.30), Copyright 2024 SWC
+contributors, licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The rt project changed it: every file and every change is listed in the
+inventory of docs/origin.md, under crates/rtc-swc. The fixtures under
+tests/fixtures are SWC's parser test inputs from the same commit.

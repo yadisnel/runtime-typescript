@@ -159,3 +159,32 @@ fn a_changed_kept_file_is_caught_and_adapted_rows_survive_write() {
     assert!(repo.read("docs/origin.md").contains("| adapted | renamed module |"));
     assert_eq!(check_deps::check(root(&repo)).expect("check"), Vec::new());
 }
+
+#[test]
+fn a_folder_row_keeps_its_files_out_of_the_inventory_until_the_folder_goes() {
+    let (src, repo) = (source(), repository());
+    import::import(root(&repo), root(&src), "abc1234", "rt-math").expect("import");
+    repo.write("crates/rt-math/tests/fixtures/a.ts", "let a = 1;\n");
+    repo.write("crates/rt-math/tests/fixtures/deep/b.ts", "let b = 2;\n");
+    let tree = xtask::origin_doc::tree_sha256(&root(&repo).join("crates/rt-math/tests/fixtures")).expect("hash");
+    let doc = repo.read("docs/origin.md");
+    let row = format!("| `tests/` | `crates/rt-math/tests/fixtures/` | `{tree}` | kept | |\n");
+    let at = doc.find("| `Cargo.toml` | `crates/rt-math/Cargo.toml`").expect("the block's first row");
+    repo.write("docs/origin.md", &format!("{}{row}{}", &doc[..at], &doc[at..]));
+    origin::write(root(&repo)).expect("write");
+    let doc = repo.read("docs/origin.md");
+    assert!(!doc.contains("crates/rt-math/tests/fixtures/a.ts"), "{doc}");
+    assert!(doc.contains("| `tests/` | `crates/rt-math/tests/fixtures/` |") && doc.contains("| kept |"));
+    assert_eq!(xtask::run_check_deps(root(&repo)), Ok(()));
+    assert_eq!(
+        xtask::run_origin(root(&repo), &["--tree-hash".to_owned(), "crates/rt-math/tests/fixtures".to_owned()]),
+        Ok(())
+    );
+
+    fs::remove_dir_all(root(&repo).join("crates/rt-math/tests/fixtures")).expect("remove");
+    origin::write(root(&repo)).expect("write");
+    assert!(
+        repo.read("docs/origin.md")
+            .contains(&format!("| `tests/` | `crates/rt-math/tests/fixtures/` | `{tree}` | removed |"))
+    );
+}

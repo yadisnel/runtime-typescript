@@ -156,14 +156,25 @@ fn relative(root: &Path, path: &Path) -> String {
 
 fn inventory(root: &Path, dir: &Path, origin: &origin_doc::Origin) -> std::io::Result<Vec<Finding>> {
     let mut findings = Vec::new();
+    let mut folders = std::collections::BTreeSet::new();
     for file in files(dir)? {
         let path = relative(root, &file);
-        match origin.inventory.get(&path) {
+        match origin.row_for(&path) {
             None => findings.push(Finding::MissingOriginRow(path)),
-            Some(row) if row.state == "kept" && sha256::hex(&std::fs::read(&file)?) != row.sha256 => {
+            Some((key, row)) if key.ends_with('/') => {
+                if row.state == "kept" {
+                    folders.insert((key.to_owned(), row.sha256.clone()));
+                }
+            }
+            Some((_, row)) if row.state == "kept" && sha256::hex(&std::fs::read(&file)?) != row.sha256 => {
                 findings.push(Finding::ChangedKeptFile(path));
             }
             Some(_) => {}
+        }
+    }
+    for (folder, sha) in folders {
+        if origin_doc::tree_sha256(&root.join(&folder))? != sha {
+            findings.push(Finding::ChangedKeptFile(folder));
         }
     }
     Ok(findings)

@@ -38,6 +38,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-swc"
+version = "0.1.0"
+dependencies = [
+ "rt-jsnum",
+ "xtask",
+]
+
+[[package]]
 name = "rtc-tests"
 version = "0.1.0"
 

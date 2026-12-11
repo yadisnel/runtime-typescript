@@ -1,0 +1,410 @@
+use crate::macros::BitFlags;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Syntax {
+    /// Standard
+    Es(EsSyntax),
+    /// This variant requires the cargo feature `typescript` to be enabled.
+    Typescript(TsSyntax),
+}
+
+impl Default for Syntax {
+    fn default() -> Self {
+        Syntax::Es(Default::default())
+    }
+}
+
+impl Syntax {
+    pub fn auto_accessors(self) -> bool {
+        matches!(
+            self,
+            Syntax::Es(EsSyntax {
+                auto_accessors: true,
+                ..
+            }) | Syntax::Typescript(_)
+        )
+    }
+
+    pub fn import_attributes(self) -> bool {
+        true
+    }
+
+    /// Should we parse jsx?
+    pub fn jsx(self) -> bool {
+        matches!(
+            self,
+            Syntax::Es(EsSyntax { jsx: true, .. }) | Syntax::Typescript(TsSyntax { tsx: true, .. })
+        )
+    }
+
+    pub fn fn_bind(self) -> bool {
+        matches!(self, Syntax::Es(EsSyntax { fn_bind: true, .. }))
+    }
+
+    pub fn decorators(self) -> bool {
+        matches!(
+            self,
+            Syntax::Es(EsSyntax {
+                decorators: true,
+                ..
+            }) | Syntax::Typescript(TsSyntax {
+                decorators: true,
+                ..
+            })
+        )
+    }
+
+    pub fn decorators_before_export(self) -> bool {
+        matches!(
+            self,
+            Syntax::Es(EsSyntax {
+                decorators_before_export: true,
+                ..
+            }) | Syntax::Typescript(..)
+        )
+    }
+
+    /// Should we parse typescript?
+    pub const fn typescript(self) -> bool {
+        matches!(self, Syntax::Typescript(..))
+    }
+
+    pub const fn flow(self) -> bool {
+        false
+    }
+
+    pub const fn types_like(self) -> bool {
+        self.typescript()
+    }
+
+    pub fn export_default_from(self) -> bool {
+        matches!(
+            self,
+            Syntax::Es(EsSyntax {
+                export_default_from: true,
+                ..
+            })
+        )
+    }
+
+    pub fn dts(self) -> bool {
+        match self {
+            Syntax::Typescript(t) => t.dts,
+            _ => false,
+        }
+    }
+
+    pub fn allow_super_outside_method(self) -> bool {
+        match self {
+            Syntax::Es(EsSyntax {
+                allow_super_outside_method,
+                ..
+            }) => allow_super_outside_method,
+            Syntax::Typescript(_) => true,
+        }
+    }
+
+    pub fn allow_return_outside_function(self) -> bool {
+        match self {
+            Syntax::Es(EsSyntax {
+                allow_return_outside_function,
+                ..
+            }) => allow_return_outside_function,
+            Syntax::Typescript(_) => false,
+        }
+    }
+
+    pub fn early_errors(self) -> bool {
+        match self {
+            Syntax::Typescript(t) => !t.no_early_errors,
+            Syntax::Es(..) => true,
+        }
+    }
+
+    pub fn disallow_ambiguous_jsx_like(self) -> bool {
+        match self {
+            Syntax::Typescript(t) => t.disallow_ambiguous_jsx_like,
+            _ => false,
+        }
+    }
+
+    pub fn explicit_resource_management(&self) -> bool {
+        match self {
+            Syntax::Es(EsSyntax {
+                explicit_resource_management: using_decl,
+                ..
+            }) => *using_decl,
+            Syntax::Typescript(_) => true,
+        }
+    }
+
+    pub fn into_flags(self) -> SyntaxFlags {
+        match self {
+            Syntax::Es(es) => es.into_flags(),
+            Syntax::Typescript(ts) => ts.into_flags(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct TsSyntax {
+    pub tsx: bool,
+
+    pub decorators: bool,
+
+    /// `.d.ts`
+    pub dts: bool,
+
+    pub no_early_errors: bool,
+
+    /// babel: `disallowAmbiguousJSXLike`
+    /// Even when JSX parsing is not enabled, this option disallows using syntax
+    /// that would be ambiguous with JSX (`<X> y` type assertions and
+    /// `<X>()=>{}` type arguments)
+    /// see: https://babeljs.io/docs/en/babel-plugin-transform-typescript#disallowambiguousjsxlike
+    pub disallow_ambiguous_jsx_like: bool,
+}
+
+impl TsSyntax {
+    fn into_flags(self) -> SyntaxFlags {
+        let mut flags = SyntaxFlags::TS
+            .union(SyntaxFlags::AUTO_ACCESSORS)
+            .union(SyntaxFlags::IMPORT_ATTRIBUTES)
+            .union(SyntaxFlags::DECORATORS_BEFORE_EXPORT)
+            .union(SyntaxFlags::ALLOW_SUPER_OUTSIDE_METHOD)
+            .union(SyntaxFlags::EXPLICIT_RESOURCE_MANAGEMENT);
+
+        if self.tsx {
+            flags |= SyntaxFlags::JSX;
+        }
+        if self.decorators {
+            flags |= SyntaxFlags::DECORATORS;
+        }
+        if self.dts {
+            flags |= SyntaxFlags::DTS;
+        }
+        if self.no_early_errors {
+            flags |= SyntaxFlags::NO_EARLY_ERRORS;
+        }
+        if self.disallow_ambiguous_jsx_like {
+            flags |= SyntaxFlags::DISALLOW_AMBIGUOUS_JSX_LIKE;
+        }
+        flags
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct EsSyntax {
+    pub jsx: bool,
+
+    /// Support function bind expression.
+    pub fn_bind: bool,
+
+    /// Enable decorators.
+    pub decorators: bool,
+
+    /// babel: `decorators.decoratorsBeforeExport`
+    ///
+    /// Effective only if `decorator` is true.
+    pub decorators_before_export: bool,
+
+    pub export_default_from: bool,
+
+    /// Stage 4
+    /// Always true in swc
+    pub import_attributes: bool,
+
+    pub allow_super_outside_method: bool,
+
+    pub allow_return_outside_function: bool,
+
+    pub auto_accessors: bool,
+
+    pub explicit_resource_management: bool,
+}
+
+impl EsSyntax {
+    fn into_flags(self) -> SyntaxFlags {
+        let mut flags = SyntaxFlags::empty();
+        if self.jsx {
+            flags |= SyntaxFlags::JSX;
+        }
+        if self.fn_bind {
+            flags |= SyntaxFlags::FN_BIND;
+        }
+        if self.decorators {
+            flags |= SyntaxFlags::DECORATORS;
+        }
+        if self.decorators_before_export {
+            flags |= SyntaxFlags::DECORATORS_BEFORE_EXPORT;
+        }
+        if self.export_default_from {
+            flags |= SyntaxFlags::EXPORT_DEFAULT_FROM;
+        }
+        if self.import_attributes {
+            flags |= SyntaxFlags::IMPORT_ATTRIBUTES;
+        }
+        if self.allow_super_outside_method {
+            flags |= SyntaxFlags::ALLOW_SUPER_OUTSIDE_METHOD;
+        }
+        if self.allow_return_outside_function {
+            flags |= SyntaxFlags::ALLOW_RETURN_OUTSIDE_FUNCTION;
+        }
+        if self.auto_accessors {
+            flags |= SyntaxFlags::AUTO_ACCESSORS;
+        }
+        if self.explicit_resource_management {
+            flags |= SyntaxFlags::EXPLICIT_RESOURCE_MANAGEMENT;
+        }
+        flags
+    }
+}
+
+impl SyntaxFlags {
+    #[inline(always)]
+    pub const fn auto_accessors(&self) -> bool {
+        self.contains(Self::AUTO_ACCESSORS)
+    }
+
+    #[inline(always)]
+    pub const fn import_attributes(&self) -> bool {
+        true
+    }
+
+    /// Should we parse jsx?
+    #[inline(always)]
+    pub const fn jsx(&self) -> bool {
+        self.contains(SyntaxFlags::JSX)
+    }
+
+    #[inline(always)]
+    pub const fn fn_bind(&self) -> bool {
+        self.contains(SyntaxFlags::FN_BIND)
+    }
+
+    #[inline(always)]
+    pub const fn decorators(&self) -> bool {
+        self.contains(SyntaxFlags::DECORATORS) || self.flow_decorators()
+    }
+
+    #[inline(always)]
+    pub const fn decorators_before_export(&self) -> bool {
+        self.contains(SyntaxFlags::DECORATORS_BEFORE_EXPORT) || self.flow_decorators()
+    }
+
+    /// Should we parse typescript?
+    #[inline(always)]
+    pub const fn typescript(&self) -> bool {
+        self.contains(SyntaxFlags::TS)
+    }
+
+    #[inline(always)]
+    pub const fn flow(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_all(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_require_directive(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_enums(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_decorators(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_components(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_pattern_matching(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_pragma(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn flow_types_enabled(&self) -> bool {
+        false
+    }
+
+    #[inline(always)]
+    pub const fn typescript_allows_enum(&self) -> bool {
+        self.typescript()
+    }
+
+    #[inline(always)]
+    pub const fn types_like(&self) -> bool {
+        self.typescript()
+    }
+
+    #[inline(always)]
+    pub const fn export_default_from(&self) -> bool {
+        self.contains(SyntaxFlags::EXPORT_DEFAULT_FROM)
+    }
+
+    #[inline(always)]
+    pub const fn dts(&self) -> bool {
+        self.contains(SyntaxFlags::DTS)
+    }
+
+    #[inline(always)]
+    pub const fn allow_super_outside_method(&self) -> bool {
+        self.contains(SyntaxFlags::ALLOW_SUPER_OUTSIDE_METHOD)
+    }
+
+    #[inline(always)]
+    pub const fn allow_return_outside_function(&self) -> bool {
+        self.contains(SyntaxFlags::ALLOW_RETURN_OUTSIDE_FUNCTION)
+    }
+
+    #[inline(always)]
+    pub const fn early_errors(&self) -> bool {
+        !self.contains(SyntaxFlags::NO_EARLY_ERRORS)
+    }
+
+    #[inline(always)]
+    pub const fn disallow_ambiguous_jsx_like(&self) -> bool {
+        self.contains(SyntaxFlags::TS) && self.contains(SyntaxFlags::DISALLOW_AMBIGUOUS_JSX_LIKE)
+    }
+
+    #[inline(always)]
+    pub const fn explicit_resource_management(&self) -> bool {
+        self.contains(SyntaxFlags::EXPLICIT_RESOURCE_MANAGEMENT)
+    }
+}
+
+bitflags! {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+    pub struct SyntaxFlags: u32 {
+        const JSX = 1 << 0;
+        const FN_BIND = 1 << 1;
+        const DECORATORS = 1 << 2;
+        const DECORATORS_BEFORE_EXPORT = 1 << 3;
+        const EXPORT_DEFAULT_FROM = 1 << 4;
+        const IMPORT_ATTRIBUTES = 1 << 5;
+        const ALLOW_SUPER_OUTSIDE_METHOD = 1 << 6;
+        const ALLOW_RETURN_OUTSIDE_FUNCTION = 1 << 7;
+        const AUTO_ACCESSORS = 1 << 8;
+        const EXPLICIT_RESOURCE_MANAGEMENT = 1 << 9;
+        const DTS = 1 << 10;
+        const NO_EARLY_ERRORS = 1 << 11;
+        const DISALLOW_AMBIGUOUS_JSX_LIKE = 1 << 12;
+        const TS = 1 << 13;
+    }
+}

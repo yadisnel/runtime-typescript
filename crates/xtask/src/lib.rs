@@ -295,7 +295,11 @@ pub fn run_origin(root: &Path, args: &[String]) -> Result<(), Error> {
     match args {
         [flag] if flag == "--write" => origin::write(root).map_err(Error::Failed),
         [flag] if flag == "--check" => origin::check(root).map_err(Error::Failed),
-        _ => Err(Error::Usage("origin takes --write or --check".to_owned())),
+        [flag, dir] if flag == "--tree-hash" => {
+            println!("{}", ctx(origin_doc::tree_sha256(&root.join(dir)), dir).map_err(Error::Failed)?);
+            Ok(())
+        }
+        _ => Err(Error::Usage("origin takes --write, --check or --tree-hash <folder>".to_owned())),
     }
 }
 

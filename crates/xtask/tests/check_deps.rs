@@ -159,3 +159,37 @@ fn a_crate_that_does_not_forbid_unsafe_fails_unless_the_constitution_allows_it()
     fixture.write("crates/rt-gc/src/lib.rs", "//! collector\n");
     assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["unsafe-not-forbidden"]);
 }
+
+#[test]
+fn a_folder_row_covers_its_files_and_checks_their_tree() {
+    let fixture = Fixture::new();
+    fixture.write("crates/rt-hash/Cargo.toml", "[package]\nname = \"rt-hash\"\nlicense = \"MIT\"\n");
+    fixture.write("crates/rt-hash/src/lib.rs", "//! hash\n#![forbid(unsafe_code)]\n");
+    fixture.write("crates/rt-hash/tests/fixtures/a.ts", "let a = 1;\n");
+    fixture.write("crates/rt-hash/tests/fixtures/sub/b.ts", "let b = 2;\n");
+    let tree = xtask::origin_doc::tree_sha256(&fixture.root().join("crates/rt-hash/tests/fixtures")).expect("hash");
+    let origin = format!(
+        "{ORIGIN}| — | `crates/rt-hash/Cargo.toml` | — | new | |\n| — | `crates/rt-hash/src/lib.rs` | — | new | |\n\
+         | `tests/` | `crates/rt-hash/tests/fixtures/` | `{tree}` | kept | |\n"
+    );
+    fixture.write("docs/origin.md", &origin);
+    assert_eq!(check(fixture.root()).expect("check runs"), Vec::new());
+
+    fixture.write("crates/rt-hash/tests/fixtures/sub/b.ts", "let b = 3;\n");
+    let findings = check(fixture.root()).expect("check runs");
+    assert_eq!(kinds(&findings), ["changed-kept-file"]);
+    assert!(findings[0].to_string().contains("crates/rt-hash/tests/fixtures/"));
+
+    fixture.write("crates/rt-hash/tests/other.rs", "\n");
+    assert!(kinds(&check(fixture.root()).expect("check runs")).contains(&"missing-origin-row"));
+}
+
+#[test]
+fn the_tree_hash_lists_relative_paths_in_order() {
+    let fixture = Fixture::new();
+    fixture.write("tree/z.txt", "z");
+    fixture.write("tree/a/b.txt", "b");
+    let line = |path: &str, text: &str| format!("{path}\t{}\n", xtask::sha256::hex(text.as_bytes()));
+    let expected = xtask::sha256::hex(format!("{}{}", line("a/b.txt", "b"), line("z.txt", "z")).as_bytes());
+    assert_eq!(xtask::origin_doc::tree_sha256(&fixture.root().join("tree")).expect("hash"), expected);
+}

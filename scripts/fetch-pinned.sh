@@ -24,6 +24,8 @@ PINNED=(
   "node|24.24.0|aarch64|1d72b6c0f94bed300f455af7a57c373b1b899cf6768c51176b336a200db5de31|https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.xz"
   "test262|022c08cbd30ff8936afc56e4dca5862fba8388af|x86_64|52314c6e1953738e36de3e59d51de675a8a25c71d69ce1223919bed5a93307af|https://codeload.github.com/tc39/test262/tar.gz/022c08cbd30ff8936afc56e4dca5862fba8388af"
   "test262|022c08cbd30ff8936afc56e4dca5862fba8388af|aarch64|52314c6e1953738e36de3e59d51de675a8a25c71d69ce1223919bed5a93307af|https://codeload.github.com/tc39/test262/tar.gz/022c08cbd30ff8936afc56e4dca5862fba8388af"
+  "swc|da796772031ea404ba32940a8e03e7b8d12aa43c|x86_64|27f911edbe5f52569bb0d6c8d5ed0b82d90d6f3d9bac224872b70b51292f1e88|https://codeload.github.com/swc-project/swc/tar.gz/da796772031ea404ba32940a8e03e7b8d12aa43c"
+  "swc|da796772031ea404ba32940a8e03e7b8d12aa43c|aarch64|27f911edbe5f52569bb0d6c8d5ed0b82d90d6f3d9bac224872b70b51292f1e88|https://codeload.github.com/swc-project/swc/tar.gz/da796772031ea404ba32940a8e03e7b8d12aa43c"
 )
 
 usage() {
