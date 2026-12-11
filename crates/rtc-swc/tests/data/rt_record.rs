@@ -1,7 +1,8 @@
 //! The recorder of the reference outputs of `rtc-swc` (006 research R4). `record.sh` copies it into the pinned SWC
 //! checkout as an example of `swc_ecma_parser` and runs it there, with SWC's own lock file, on the fixtures under
-//! `crates/rtc-swc/tests/fixtures`. For each fixture it writes `<out>/<path>.debug`: the pretty `Debug` text of the
-//! parse result, of the recovered errors and of the comments by position. `tests/swc_reference.rs` builds the same
+//! `crates/rtc-swc/tests/fixtures`. For each fixture it writes `<out>/<path>.debug` and, with the second syntax configuration,
+//! `<out>/<path>#alt.debug`: the pretty `Debug` text of the parse result, of the recovered errors and of the comments
+//! by position. `tests/swc_reference.rs` builds the same
 //! text with the copy, so this file and that test choose the syntax with the same rule.
 //!
 //! Usage: `cargo run --release --locked -p swc_ecma_parser --example rt_record -- <fixtures> <out>`
@@ -9,35 +10,57 @@
 use std::{collections::BTreeMap, fs, path::Path};
 
 use swc_common::{comments::SingleThreadedComments, BytePos};
-use swc_ecma_ast::EsVersion;
+use swc_ecma_ast::{EsVersion, Program};
 use swc_ecma_parser::{lexer::Lexer, EsSyntax, Parser, StringInput, Syntax, TsSyntax};
 
-fn syntax_of(path: &str) -> Syntax {
+/// The syntax of a fixture: `alt` is the second configuration, which flips JSX and the options the first leaves
+/// off, to reach the parser's other paths.
+fn syntax_of(path: &str, alt: bool) -> Syntax {
     let ext = path.rsplit('.').next().unwrap_or_default();
-    match ext {
-        "ts" | "mts" | "cts" => Syntax::Typescript(TsSyntax {
-            decorators: true,
-            dts: path.ends_with(".d.ts") || path.ends_with(".d.mts") || path.ends_with(".d.cts"),
+    let dts = path.ends_with(".d.ts") || path.ends_with(".d.mts") || path.ends_with(".d.cts");
+    let jsx = ext == "jsx" || path.starts_with("jsx/");
+    match (ext, alt) {
+        ("ts" | "mts" | "cts", false) => Syntax::Typescript(TsSyntax { decorators: true, dts, ..Default::default() }),
+        ("tsx", false) => Syntax::Typescript(TsSyntax { tsx: true, decorators: true, ..Default::default() }),
+        ("ts" | "mts" | "cts" | "tsx", true) => Syntax::Typescript(TsSyntax {
+            tsx: ext != "tsx",
+            dts: !dts,
+            no_early_errors: true,
+            disallow_ambiguous_jsx_like: true,
             ..Default::default()
         }),
-        "tsx" => Syntax::Typescript(TsSyntax { tsx: true, decorators: true, ..Default::default() }),
-        _ => Syntax::Es(EsSyntax {
-            jsx: ext == "jsx" || path.starts_with("jsx/"),
+        (_, false) => Syntax::Es(EsSyntax {
+            jsx,
             decorators: true,
             auto_accessors: true,
             explicit_resource_management: true,
             import_attributes: true,
             ..Default::default()
         }),
+        (_, true) => Syntax::Es(EsSyntax {
+            jsx: !jsx,
+            fn_bind: true,
+            decorators: true,
+            decorators_before_export: true,
+            export_default_from: true,
+            allow_super_outside_method: true,
+            allow_return_outside_function: true,
+            ..Default::default()
+        }),
     }
 }
 
-fn record(src: &str, path: &str) -> String {
+fn record(src: &str, path: &str, alt: bool) -> String {
     let comments = SingleThreadedComments::default();
     let end = BytePos(1 + u32::try_from(src.len()).expect("a fixture under 4 GiB"));
-    let lexer = Lexer::new(syntax_of(path), EsVersion::latest(), StringInput::new(src, BytePos(1), end), Some(&comments));
+    let (target, syntax) = (if alt { EsVersion::Es5 } else { EsVersion::latest() }, syntax_of(path, alt));
+    let lexer = Lexer::new(syntax, target, StringInput::new(src, BytePos(1), end), Some(&comments));
     let mut parser = Parser::new_from(lexer);
-    let result = parser.parse_program();
+    let result = match (alt, matches!(syntax, Syntax::Typescript(_))) {
+        (false, _) => parser.parse_program(),
+        (true, true) => parser.parse_module().map(Program::Module),
+        (true, false) => parser.parse_script().map(Program::Script),
+    };
     let errors = parser.take_errors();
     drop(parser);
     let (leading, trailing) = comments.take_all();
@@ -56,9 +79,11 @@ fn walk(root: &Path, dir: &Path, out: &Path) {
         }
         let rel = path.strip_prefix(root).expect("under the root").to_string_lossy().into_owned();
         let src = String::from_utf8_lossy(&fs::read(&path).expect("a fixture")).into_owned();
-        let target = out.join(format!("{rel}.debug"));
-        fs::create_dir_all(target.parent().expect("a parent")).expect("the output folder");
-        fs::write(target, record(&src, &rel)).expect("the output");
+        for (suffix, alt) in [("", false), ("#alt", true)] {
+            let target = out.join(format!("{rel}{suffix}.debug"));
+            fs::create_dir_all(target.parent().expect("a parent")).expect("the output folder");
+            fs::write(target, record(&src, &rel, alt)).expect("the output");
+        }
     }
 }
 
