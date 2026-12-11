@@ -1,6 +1,6 @@
 //! FR-023 and SC-005 with the real tools: libFuzzer, built from the pinned LLVM sources, finds a crash planted in a
 //! fixture parser within 60 s; the minimized input is saved as a regression and the replay fails on it until the
-//! parser is fixed.
+//! parser is fixed. An input that runs past the time limit is a failure too, saved and replayed the same way.
 
 use std::fs;
 use std::path::Path;
@@ -44,5 +44,29 @@ fn a_planted_crash_is_found_minimized_and_replayed() {
     assert_eq!(xtask::fuzz::replay(&root, "planted"), Ok(()));
     assert_eq!(xtask::fuzz::run(&root, &cache, "planted", 2), Ok(()));
     assert!(xtask::fuzz::run(&root, &cache, "missing", 1).is_err());
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_planted_hang_is_found_saved_and_replayed() {
+    let root = std::env::temp_dir().join(format!("rt-fuzz-hang-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    write(&root, "crates/slow/Cargo.toml", "[package]\nname = \"slow\"\nversion = \"0.1.0\"\nedition = \"2024\"\n");
+    let parser = "pub fn parse(data: &[u8]) -> usize {\n    if let [b'S', b'L', b'O', b'W', ..] = data {\n        std::thread::sleep(std::time::Duration::from_secs(3));\n    }\n    data.len()\n}\n";
+    write(&root, "crates/slow/src/lib.rs", parser);
+    write(
+        &root,
+        "fuzz/targets/slow.rs",
+        "//! crates: slow\n\npub fn fuzz(data: &[u8]) {\n    let _ = slow::parse(data);\n}\n",
+    );
+    write(&root, "fuzz/corpus/slow/seed", "SL");
+    let cache = xtask::repository_root().join("target/fuzz/libfuzzer");
+    let error = xtask::fuzz::run_limited(&root, &cache, "slow", 60, 1).expect_err("the planted hang is found");
+    assert!(error.contains("more than 1 s") && error.contains("fuzz/regressions/slow/"), "{error}");
+    let saved: Vec<_> = fs::read_dir(root.join("fuzz/regressions/slow")).expect("regressions").flatten().collect();
+    assert_eq!(saved.len(), 1);
+    assert!(fs::read(saved[0].path()).expect("input").starts_with(b"SLOW"));
+    assert!(xtask::fuzz::replay_limited(&root, "slow", 1).is_err(), "the replay fails on the slow input");
+    assert_eq!(xtask::fuzz::replay_limited(&root, "slow", 10), Ok(()), "within a larger limit it passes");
     let _ = fs::remove_dir_all(root);
 }
