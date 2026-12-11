@@ -97,11 +97,14 @@ fn build(root: &Path, cache: &Path, name: &str) -> Result<PathBuf, String> {
     let manifest = generate(root, name, false)?;
     let mut flags: Vec<String> = SANCOV.iter().map(|f| (*f).to_owned()).collect();
     flags.push(format!("-Clink-arg={}", library.display()));
-    flags.push(format!("-Clink-arg={}", libfuzzer::cxx_lib()));
+    flags.extend(libfuzzer::link_libs().iter().map(|lib| format!("-Clink-arg={lib}")));
     let mut command = cargo(root, None);
     command.args(["build", "--release", "--quiet", "--manifest-path"]).arg(&manifest).env("RUSTFLAGS", flags.join(" "));
-    if !status(&mut command, "cargo build")? {
-        return Err(format!("fuzz: target `{name}` failed to build"));
+    let out = ctx(command.output(), "fuzz: cannot run cargo build")?;
+    if !out.status.success() {
+        let stderr = String::from_utf8_lossy(&out.stderr);
+        let tail: Vec<&str> = stderr.lines().rev().take(12).collect::<Vec<_>>().into_iter().rev().collect();
+        return Err(format!("fuzz: target `{name}` failed to build:\n{}", tail.join("\n")));
     }
     Ok(root.join("target/fuzz/build/release").join(format!("rt-fuzz-{name}")))
 }
