@@ -31,7 +31,11 @@ fn base64_matches_the_rfc_4648_vectors() {
         ("fooba", "Zm9vYmE="),
         ("foobar", "Zm9vYmFy"),
     ] {
-        assert_eq!(encode_base64(input.as_bytes()).expect("encode"), output.as_bytes(), "{input:?}");
+        assert_eq!(
+            encode_base64(input.as_bytes()).expect("encode"),
+            output.as_bytes(),
+            "{input:?}"
+        );
     }
     assert_eq!(encode_base64(&[0xfb, 0xff]).expect("encode"), b"+/8=");
 }

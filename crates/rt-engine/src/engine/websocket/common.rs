@@ -450,8 +450,12 @@ pub mod websocket {
                     40..=59 => ((b & c) | (b & d) | (c & d), 0x8F1B_BCDC),
                     _ => (b ^ c ^ d, 0xCA62_C1D6),
                 };
-                let temp =
-                    a.rotate_left(5).wrapping_add(f).wrapping_add(e).wrapping_add(k).wrapping_add(*wi);
+                let temp = a
+                    .rotate_left(5)
+                    .wrapping_add(f)
+                    .wrapping_add(e)
+                    .wrapping_add(k)
+                    .wrapping_add(*wi);
                 e = d;
                 d = c;
                 c = b.rotate_left(30);

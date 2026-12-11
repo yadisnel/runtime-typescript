@@ -75,12 +75,8 @@ pub mod hwloc {
     /// The topology holder.
     pub mod internal {
 
-
-
-
-
         /// Without the `hwloc` feature there is no topology to hold.
-               #[derive(Debug, Default)]
+        #[derive(Debug, Default)]
         pub struct TopologyHolder {}
     }
 }
@@ -530,9 +526,6 @@ impl Default for IoQueueTopology {
         Self::new()
     }
 }
-
-
-
 
 mod without_hwloc {
     use super::*;

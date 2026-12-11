@@ -221,11 +221,6 @@ path = "benches/entry/smp_submit_to_perf.rs"
 harness = false
 
 [[bench]]
-name = "rpc_perf"
-path = "benches/entry/rpc_perf.rs"
-harness = false
-
-[[bench]]
 name = "shared_token_bucket"
 path = "benches/entry/shared_token_bucket.rs"
 harness = false
@@ -240,6 +235,3 @@ harness = false
 name = "hello_world"
 path = "examples/entry/hello_world.rs"
 
-[[example]]
-name = "lz4_compare"
-path = "examples/entry/lz4_compare.rs"

@@ -688,7 +688,6 @@ pub mod experimental {
             )
         }
 
-
         /// Creates a client whose transport sockets come from the connection factory `f`.
         ///
         /// The arguments:
@@ -1168,16 +1167,14 @@ pub mod experimental {
         tls_error_code(ex)
     }
 
-
     /// Without the feature `tls` no error is a `TlsError`.
-       #[inline]
+    #[inline]
     fn tls_error_code(_ex: &ExceptionPtr) -> Option<i32> {
         None
     }
 
-
     /// Without the feature `tls` there are no GnuTLS codes.
-       #[inline]
+    #[inline]
     fn is_tls_premature_termination(_code: i32) -> bool {
         false
     }

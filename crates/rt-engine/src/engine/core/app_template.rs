@@ -13,16 +13,13 @@ use std::io::Write as _;
 use std::pin::Pin;
 
 use crate::engine::core::alien;
-use crate::engine::core::future::{
-    ExceptionPtr, Future, Promise, futurize_invoke, make_exception_future, make_ready_future,
-};
+use crate::engine::core::future::{ExceptionPtr, Future, Promise, futurize_invoke};
 use crate::engine::core::metrics;
 use crate::engine::core::program_options::bpo;
 use crate::engine::core::program_options::{
     OptionsDescriptionBuildingVisitor, VariablesMapExtractingVisitor,
 };
 use crate::engine::core::reactor::{Reactor, ReactorOptions, engine, internal::at_exit};
-use crate::engine::core::scollectd;
 use crate::engine::core::shared_ptr::make_lw_shared;
 use crate::engine::core::smp::Smp;
 use crate::engine::core::smp_options::SmpOptions;
@@ -119,8 +116,6 @@ pub struct EngineOptions {
     pub metrics_opts: metrics::Options,
     /// Configuration options of the multicore layer.
     pub smp_opts: SmpOptions,
-    /// Configuration for the collectd metrics exporter.
-    pub scollectd_opts: scollectd::Options,
     /// Configuration for the logging sub-system.
     pub log_opts: log_cli::Options,
 }
@@ -137,7 +132,6 @@ impl EngineOptions {
             reactor_opts: ReactorOptions::new(),
             metrics_opts: metrics::Options::new(),
             smp_opts: SmpOptions::new(),
-            scollectd_opts: scollectd::Options::new(),
             log_opts: log_cli::Options::new(),
         }
     }
@@ -152,7 +146,6 @@ impl EngineOptions {
             [reactor_opts],
             [metrics_opts],
             [smp_opts],
-            [scollectd_opts],
             [log_opts]
         );
     }
@@ -206,7 +199,6 @@ fn register_engine_loggers() {
     let _ = crate::engine::core::reactor::engine_logger();
     LazyLock::force(&crate::engine::core::memory::ENGINE_MEMORY_LOGGER);
     LazyLock::force(&crate::engine::core::io_queue::IO_LOG);
-    LazyLock::force(&scollectd::LOGGER);
     #[cfg(not(no_exception_intercept))]
     LazyLock::force(&crate::engine::core::exception_hacks::EXCEPTION_LOGGER);
     LazyLock::force(&crate::engine::util::alloc_failure_injector::memory::LOG);
@@ -484,11 +476,6 @@ impl AppTemplate {
         let opts = self.options_mut();
         opts.reactor_opts._argv0 = argv0;
         opts.reactor_opts._auto_handle_sigint_sigterm = opts.auto_handle_sigint_sigterm;
-        let hugepages = opts.smp_opts.hugepages.as_bool();
-        if let Some(native_stack) = opts.reactor_opts.network_stack
-            .get_selected_candidate_opts_as_mut::<crate::engine::net::native_stack::NativeStackOptions>() {
-            native_stack._hugepages = hugepages;
-        }
 
         // Needs to be before `smp::configure()`.
         if let Err(exn) = apply_logging_settings(&log_cli::extract_settings(&self._opts.log_opts)) {
@@ -515,14 +502,7 @@ impl AppTemplate {
                 // run (engine().run() below), and are not modified while it runs; only shared
                 // references are formed.
                 let opts = unsafe { &*opts };
-                metrics::configure(&opts.metrics_opts).then(move |()| -> Future<()> {
-                    // collectd uses the metrics configuration, so metrics are configured first.
-                    match scollectd::configure(&opts.scollectd_opts) {
-                        Ok(()) => make_ready_future(()),
-                        // An invalid collectd address fails the start.
-                        Err(e) => make_exception_future(e),
-                    }
-                })
+                metrics::configure(&opts.metrics_opts)
             })
             .then(move |()| {
                 func();

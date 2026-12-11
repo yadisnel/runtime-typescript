@@ -12,7 +12,6 @@ use std::sync::LazyLock;
 use rt_engine::engine::core::future::{InvalidArgument, make_exception_future, make_ready_future};
 use rt_engine::engine::core::reactor::engine;
 use rt_engine::engine::core::sstring::Sstring;
-use rt_engine::engine::net::ethernet::EthernetAddress;
 use rt_engine::engine::net::inet_address::InetAddress;
 use rt_engine::engine::net::socket_defs::{in_addr, in6_addr};
 use rt_engine::engine::util::log::Logger;
@@ -28,13 +27,6 @@ macro_rules! try_or_fail {
             Err(e) => return make_exception_future(e),
         }
     };
-}
-
-// An Ethernet address has a default value and is copied and moved without failing:
-// `EthernetAddress` is `Default + Copy`.
-fn _static_checks() {
-    fn is_default_copy<T: Default + Copy>() {}
-    is_default_copy::<EthernetAddress>();
 }
 
 fn inet(s: &str) -> InetAddress {
@@ -62,7 +54,11 @@ rt_engine::engine_test_case!(list_interfaces, {
             rt_engine::log_info!(
                 NIFLOG,
                 "   HW: {}",
-                EthernetAddress::from_ptr(&nif.hardware_address())
+                nif.hardware_address()[..6]
+                    .iter()
+                    .map(|b| format!("{b:02x}"))
+                    .collect::<Vec<_>>()
+                    .join(":")
             );
         }
         for addr in nif.addresses() {

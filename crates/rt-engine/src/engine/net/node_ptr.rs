@@ -154,12 +154,6 @@ impl<T> StaticConst<T> {
         StaticConst(std::sync::OnceLock::new())
     }
 
-    /// The value, built by `f` on first use.
-    #[inline]
-    pub(crate) fn get_or_init(&self, f: impl FnOnce() -> T) -> &T {
-        self.0.get_or_init(f)
-    }
-
     /// The value, if built.
     #[inline]
     pub(crate) fn get(&self) -> Option<&T> {

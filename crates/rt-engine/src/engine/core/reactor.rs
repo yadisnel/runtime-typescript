@@ -7509,34 +7509,21 @@ fn wakeup_granularity() -> (std::path::PathBuf, u64) {
 use crate::engine::util::program_options as po;
 
 fn create_network_stacks_option() -> Result<po::SelectionValue<NetworkStackFactory>, ExceptionPtr> {
-    let mut candidates: Vec<po::Candidate<NetworkStackFactory>> = Vec::new();
-    let mut net_stack_names: Vec<String> = Vec::new();
-
-    let mut default_stack = String::new();
-    for reg_func in [
-        crate::engine::net::native_stack::register_native_stack
-            as fn() -> crate::engine::net::api::NetworkStackEntry,
-        crate::engine::net::posix_stack::register_posix_stack,
-    ] {
-        let s = reg_func();
-        let name = s.name.as_str().to_string();
-        if s.is_default {
-            default_stack = name.clone();
-        }
-        let opts: std::pin::Pin<Box<dyn po::AsOptionGroup>> = Box::into_pin(s.opts);
-        candidates.push(po::Candidate {
-            name: name.clone(),
-            value: po::ValueHandle::from_box(Box::new(NetworkStackFactory::new(s.factory))),
-            opts: Some(opts),
-        });
-        net_stack_names.push(name);
-    }
-
+    // The POSIX stack is the only network stack: the native stack, DPDK and virtio were removed
+    // (002 FR-003). The option stays so the command line keeps its shape.
+    let s = crate::engine::net::posix_stack::register_posix_stack();
+    let name = s.name.as_str().to_string();
+    let opts: std::pin::Pin<Box<dyn po::AsOptionGroup>> = Box::into_pin(s.opts);
+    let candidate = po::Candidate {
+        name: name.clone(),
+        value: po::ValueHandle::from_box(Box::new(NetworkStackFactory::new(s.factory))),
+        opts: Some(opts),
+    };
     po::SelectionValue::new_with_default(
         "network-stack",
-        candidates,
-        &default_stack,
-        format!("select network stack (valid values: {})", net_stack_names.join(", ")),
+        vec![candidate],
+        &name,
+        format!("select network stack (valid values: {name})"),
     )
 }
 
@@ -8715,7 +8702,6 @@ impl Smp {
         install_oneshot_signal_handler(SIGSEGV, sigsegv_action)?;
         install_oneshot_signal_handler(SIGABRT, sigabrt_action)?;
 
-
         let mut thread_affinity = *smp_opts.thread_affinity.get_value();
         if reactor_opts.overprovisioned.as_bool() && smp_opts.thread_affinity.defaulted() {
             thread_affinity = false;
@@ -8822,7 +8808,6 @@ impl Smp {
             rc.io_queues.push(id);
         }
         rc.num_io_groups = disk_config.num_io_groups();
-
 
         let mut resources = resource::allocate(&mut rc)?;
         crate::engine::util::log::Logger::set_shard_field_width(
@@ -8938,7 +8923,6 @@ impl Smp {
         };
         #[cfg(not(engine_heapprof))]
         let heapprof_sampling_rate: usize = 0;
-
 
         // Better to put it into the smp class, but at smp construction time
         // correct smp::count is not known.
@@ -9188,7 +9172,6 @@ impl Smp {
 
         reactors[0] = engine();
         alloc_io_queues(0)?;
-
 
         reactors_registered.wait();
         // The queue matrix: count rows of count queues, each row allocated with the alignment of

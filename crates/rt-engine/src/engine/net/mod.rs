@@ -15,38 +15,19 @@
 //! through explicit cross-shard submission.
 
 pub mod api;
-pub mod arp;
 pub mod byteorder;
 pub mod config;
 pub mod const_;
-pub mod dhcp;
-pub mod dpdk;
-pub mod ethernet;
 pub mod hash;
 pub mod inet_address;
-pub mod ip;
-pub mod ip_checksum;
 pub mod ipv4_address;
 pub mod ipv6_address;
-mod md5;
-pub mod native_stack;
-pub mod native_stack_impl;
 // The link layer of the native stack keeps the name `net` inside `net`.
-#[allow(clippy::module_inception)]
-pub mod net;
 pub mod node_ptr;
 pub mod packet;
 pub mod packet_data_source;
-pub mod packet_util;
 pub mod posix_stack;
-pub mod proxy;
 pub mod socket_address;
 pub mod socket_defs;
 pub mod stack;
-pub mod tcp;
-pub mod tcp_stack;
-pub mod toeplitz;
-pub mod udp;
 pub mod unix_address;
-pub mod virtio;
-pub mod virtio_interface;

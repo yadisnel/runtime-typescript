@@ -12,13 +12,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::hash::{BuildHasher, Hash, Hasher};
 use std::rc::Rc;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::Duration;
 
 use rt_engine::engine::core::deleter::{Deleter, make_deleter};
-use rt_engine::engine::core::shard_id::this_shard_id;
-use rt_engine::engine::core::sleep::sleep_steady;
 use rt_engine::engine::core::temporary_buffer::TemporaryBuffer;
 use rt_engine::engine::core::unaligned::Unaligned;
 use rt_engine::engine::net::byteorder::{
@@ -27,20 +22,16 @@ use rt_engine::engine::net::byteorder::{
     read_be_slice, write_be_slice,
 };
 use rt_engine::engine::net::const_::{EthProtocolNum, IpProtocolNum};
-use rt_engine::engine::net::ethernet::{EthHdr, Ethernet, EthernetAddress, parse_ethernet_address};
 use rt_engine::engine::net::hash::{FxBuildHasher, FxHasher, IdentityHash};
-use rt_engine::engine::net::ip_checksum::{Checksummer, ip_checksum};
 use rt_engine::engine::net::ipv4_address::{Ipv4Address, is_unspecified};
 use rt_engine::engine::net::ipv6_address::Ipv6Address;
 use rt_engine::engine::net::node_ptr::{CrossShard, NodePtr};
 use rt_engine::engine::net::packet::{Fragment, OffloadInfo, Packet};
-use rt_engine::engine::net::packet_util::{MergerOffset, MergerTag, PacketMerger};
 use rt_engine::engine::net::socket_defs::{
     Ipv4Addr, Transport, hash_combine, hash_sockaddr_un, in6_addr, in6_are_addr_equal,
     in6_is_addr_v4mapped, sockaddr_un,
 };
 use rt_engine::engine::net::unix_address::UnixDomainAddr;
-use rt_engine::engine_thread_test_case;
 
 /// The bytes of `p`, fragment after fragment.
 fn bytes(p: &Packet) -> Vec<u8> {
@@ -302,137 +293,7 @@ fn packets_print_as_text_or_hex() {
     assert!(s.starts_with("packet{\"A\\x"), "{s}");
 }
 
-engine_thread_test_case!(packets_are_freed_on_their_home_shard, {
-    let runs = Arc::new(AtomicU32::new(0));
-    let r = runs.clone();
-    let mut p = Packet::from_data(b"home");
-    let q = p.free_on_cpu(this_shard_id(), move || {
-        r.fetch_add(1, Ordering::Relaxed);
-    });
-    assert_eq!(bytes(&q), b"home");
-    drop(p);
-    drop(q);
-    let mut tries = 0;
-    while runs.load(Ordering::Relaxed) == 0 && tries < 1000 {
-        sleep_steady(Duration::from_millis(1)).get().expect("sleep");
-        tries += 1;
-    }
-    assert_eq!(runs.load(Ordering::Relaxed), 1);
-    let mut p = Packet::from_data(b"x");
-    drop(p.free_on_cpu_default(this_shard_id()));
-});
-
 // ---------------------------------------------------------------------------------------
-// Packet merger.
-// ---------------------------------------------------------------------------------------
-
-struct TestTag;
-thread_local! {
-    static TEST_LINEARIZATIONS: Cell<u64> = const { Cell::new(0) };
-}
-impl MergerTag for TestTag {
-    fn linearization_count() -> &'static std::thread::LocalKey<Cell<u64>> {
-        &TEST_LINEARIZATIONS
-    }
-}
-
-/// The segments of `m` as (offset, bytes).
-fn segments<O: MergerOffset + Copy>(m: &PacketMerger<O, TestTag>) -> Vec<(O, Vec<u8>)> {
-    m.map.iter().map(|(k, p)| (*k, bytes(p))).collect()
-}
-
-#[test]
-fn merger_handles_every_overlap() {
-    let mut m = PacketMerger::<u32, TestTag>::default();
-    let before = PacketMerger::<u32, TestTag>::linearizations();
-    m.merge(10, Packet::from_data(b"klm"));
-    assert_eq!(segments(&m), vec![(10, b"klm".to_vec())]);
-    assert!(PacketMerger::<u32, TestTag>::linearizations() > before);
-    // 1) Already held.
-    m.merge(11, Packet::from_data(b"l"));
-    assert_eq!(segments(&m), vec![(10, b"klm".to_vec())]);
-    // 2) The new segment covers the old one.
-    m.merge(8, Packet::from_data(b"ijklmn"));
-    assert_eq!(segments(&m), vec![(8, b"ijklmn".to_vec())]);
-    // 5/6) Disjoint.
-    m.merge(30, Packet::from_data(b"EFG"));
-    // 3) The new segment ends inside an old one.
-    m.merge(27, Packet::from_data(b"BCDE"));
-    assert_eq!(segments(&m), vec![(8, b"ijklmn".to_vec()), (27, b"BCDEFG".to_vec())]);
-    // 4) The new segment starts inside an old one; then the hole closes and the two join.
-    m.merge(12, Packet::from_data(b"mnopqrstuvwxyzABC"));
-    assert_eq!(segments(&m), vec![(8, b"ijklmnopqrstuvwxyzABCDEFG".to_vec())]);
-}
-
-#[test]
-fn merger_drops_segments_swallowed_by_a_merge() {
-    let mut m = PacketMerger::<u64, TestTag>::default();
-    m.merge(0, Packet::from_data(b"0123456789"));
-    m.merge(12, Packet::from_data(b"cd"));
-    m.merge(20, Packet::from_data(b"kl"));
-    // Extends the first segment past the second, which is then dropped.
-    m.merge(5, Packet::from_data(b"56789abcdefg"));
-    assert_eq!(segments(&m), vec![(0, b"0123456789abcdefg".to_vec()), (20, b"kl".to_vec())]);
-    assert_eq!(7u64.add_len(3), 10);
-    assert_eq!(10u64.diff(7), 3);
-    assert_eq!(u32::MAX.add_len(2), 1);
-    assert_eq!(1u32.diff(u32::MAX), 2);
-}
-
-// ---------------------------------------------------------------------------------------
-// Checksum.
-// ---------------------------------------------------------------------------------------
-
-/// The reference checksum of RFC 1071.
-fn reference(data: &[u8]) -> u16 {
-    let mut s: u32 = 0;
-    for c in data.chunks(2) {
-        s += u16::from_be_bytes([c[0], *c.get(1).unwrap_or(&0)]) as u32;
-    }
-    while s >> 16 != 0 {
-        s = (s & 0xffff) + (s >> 16);
-    }
-    !(s as u16)
-}
-
-#[test]
-fn checksums_agree_with_the_reference() {
-    let data: Vec<u8> = (0..1001u32).map(|i| (i * 31 % 256) as u8).collect();
-    for len in [0, 1, 2, 3, 7, 8, 9, 15, 16, 17, 1001] {
-        let mut c = Checksummer::default();
-        c.sum_bytes(&data[..len]);
-        assert_eq!(u16::from_be(c.get()), reference(&data[..len]), "len {len}");
-        // SAFETY: the slice has `len` readable bytes.
-        let sum = unsafe { ip_checksum(data.as_ptr(), len) };
-        assert_eq!(u16::from_be(sum), reference(&data[..len]));
-    }
-    // Byte-wise, word-wise and odd-aligned sums are the same as the bytes.
-    let mut a = Checksummer::default();
-    a.sum_u8(1);
-    a.sum_u16(0x0203);
-    a.sum_u16(0x0405);
-    assert_eq!(u16::from_be(a.get()), reference(&[1, 2, 3, 4, 5]));
-    let mut b = Checksummer::default();
-    b.sum(9u8);
-    b.sum(0x0a0b_0c0du32);
-    assert_eq!(u16::from_be(b.get()), reference(&[9, 0x0c, 0x0d, 0x0a, 0x0b]));
-    let mut c = Checksummer::default();
-    c.sum(0x0a0b_0c0du32);
-    c.sum(0x0e0fu16);
-    assert_eq!(u16::from_be(c.get()), reference(&[0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f]));
-    let mut d = Checksummer::default();
-    rt_engine::checksum_sum_many!(d, 1u8, 2u8, 0x0304u16);
-    d.sum_bytes(&[]);
-    assert_eq!(u16::from_be(d.get()), reference(&[1, 2, 3, 4]));
-    // Odd fragments of a packet.
-    let mut p = Packet::from_static_data(b"abc");
-    p.append(Packet::from_static_data(b"defgh"));
-    p.append(Packet::from_static_data(b"ijklmnopqrstu"));
-    let mut e = Checksummer::default();
-    e.sum_packet(&p);
-    assert_eq!(u16::from_be(e.get()), reference(b"abcdefghijklmnopqrstu"));
-    assert!(format!("{e:?}").contains("odd"));
-}
 
 // ---------------------------------------------------------------------------------------
 // Byte order.
@@ -517,52 +378,6 @@ fn reading_past_a_short_buffer_panics() {
 // ---------------------------------------------------------------------------------------
 // Addresses.
 // ---------------------------------------------------------------------------------------
-
-#[test]
-fn ethernet_addresses() {
-    assert_eq!(EthernetAddress::new().mac, [0; 6]);
-    let a = EthernetAddress::from_list(&[1, 2, 3, 4, 5, 6]);
-    assert_eq!(EthernetAddress::from_ptr(&[1, 2, 3, 4, 5, 6, 7]).mac, a.mac);
-    let mut buf = [0u8; 8];
-    a.write(&mut buf);
-    assert_eq!(&buf[..6], &[1, 2, 3, 4, 5, 6]);
-    assert_eq!(EthernetAddress::read(&buf).mac, a.mac);
-    let mut r: &[u8] = &buf;
-    assert_eq!(EthernetAddress::consume(&mut r).mac, a.mac);
-    assert_eq!(r.len(), 2);
-    let mut out = [0u8; 7];
-    {
-        let mut w: &mut [u8] = &mut out;
-        a.produce(&mut w);
-        assert_eq!(w.len(), 1);
-    }
-    assert_eq!(&out[..6], &[1, 2, 3, 4, 5, 6]);
-    assert_eq!(EthernetAddress::size(), 6);
-    assert_eq!(format!("{a}"), "01:02:03:04:05:06");
-    assert_eq!(format!("{a:?}"), "01:02:03:04:05:06");
-    assert_eq!(Ethernet::broadcast_address().mac, [0xff; 6]);
-    assert_eq!(Ethernet::arp_hardware_type(), 1);
-    let mut set = HashSet::new();
-    set.insert(a);
-    assert!(set.contains(&EthernetAddress { mac: [1, 2, 3, 4, 5, 6] }));
-
-    let h = EthHdr { dst_mac: a, src_mac: EthernetAddress::new(), eth_proto: 0x0800 };
-    let n = hton_struct(&h);
-    assert_eq!({ n.eth_proto }, 0x0800u16.to_be());
-    assert_eq!({ ntoh_struct(&n).eth_proto }, 0x0800);
-    let mut e = a;
-    e.adjust_endianness(&mut HtonInplace);
-    assert_eq!(e.mac, a.mac);
-
-    assert_eq!(
-        parse_ethernet_address("0a:0B:0x0c:d:+e:ff".to_string()).expect("valid").mac,
-        [10, 11, 12, 13, 14, 255]
-    );
-    assert!(parse_ethernet_address("1:2:3".to_string()).is_err());
-    assert!(parse_ethernet_address("1:2:3:4:5:zz".to_string()).is_err());
-    assert!(parse_ethernet_address("1:2:3:4:5:fffffffff".to_string()).is_err());
-    assert_eq!(parse_ethernet_address("1:2:3:4:5:-1".to_string()).expect("wraps").mac[5], 0xff);
-}
 
 #[test]
 fn ipv4_addresses() {
