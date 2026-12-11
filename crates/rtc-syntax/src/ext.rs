@@ -46,3 +46,47 @@ pub fn classify(path: &str) -> ModuleKind {
         ModuleKind::Unsupported
     }
 }
+
+/// The code of an import rt does not take (006 FR-002).
+pub const UNSUPPORTED_EXTENSION: &str = "module::unsupported-extension";
+
+/// Why an import is refused.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportError {
+    /// [`UNSUPPORTED_EXTENSION`].
+    pub code: &'static str,
+    /// What is wrong, for the diagnostic.
+    pub message: String,
+}
+
+/// The kind of module an import of `path` brings, `json` saying whether it carries `with { type: "json" }`.
+///
+/// # Errors
+///
+/// JavaScript, an extension rt does not import, a `.json` file without the attribute, or the attribute on another
+/// file: `module::unsupported-extension`.
+pub fn check_import(path: &str, json: bool) -> Result<ModuleKind, ImportError> {
+    let kind = classify(path);
+    let refused = |message: String| Err(ImportError { code: UNSUPPORTED_EXTENSION, message });
+    match (kind, json) {
+        (ModuleKind::Json, true) => Ok(kind),
+        (ModuleKind::Json, false) => refused(format!("`{path}` is JSON: import it with {{ type: \"json\" }}")),
+        (_, true) => refused(format!("only a .json file is imported with {{ type: \"json\" }}, not `{path}`")),
+        (ModuleKind::Unsupported, false) if ends_with_any(path, &JAVASCRIPT) => {
+            refused(format!("`{path}` is JavaScript: rt imports TypeScript"))
+        }
+        (ModuleKind::Unsupported, false) => {
+            refused(format!("`{path}` cannot be imported: its extension is not one rt takes"))
+        }
+        (_, false) => Ok(kind),
+    }
+}
+
+/// The extensions of JavaScript files.
+const JAVASCRIPT: [&str; 4] = [".js", ".jsx", ".cjs", ".mjs"];
+
+/// Whether a path ends with one of the extensions, whatever its case.
+fn ends_with_any(path: &str, list: &[&str]) -> bool {
+    let path = path.to_ascii_lowercase();
+    list.iter().any(|ext| path.ends_with(ext))
+}

@@ -15,4 +15,5 @@ io = false
 workspace = true
 
 [dependencies]
+rt-json-core = { path = "../rt-json-core" }
 rtc-swc = { path = "../rtc-swc" }

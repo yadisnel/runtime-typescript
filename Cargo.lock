@@ -60,6 +60,7 @@ dependencies = [
 name = "rtc-syntax"
 version = "0.1.0"
 dependencies = [
+ "rt-json-core",
  "rtc-swc",
 ]
 

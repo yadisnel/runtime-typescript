@@ -27,6 +27,8 @@ pub const RESERVED_WORD: &str = "syntax::reserved-word";
 pub const INVALID_UTF8: &str = "syntax::invalid-utf8";
 /// A file larger than SWC's positions hold.
 pub const TOO_LARGE: &str = "syntax::too-large";
+/// A JSON module that is not JSON.
+pub const INVALID_JSON: &str = "syntax::invalid-json";
 /// A name declared twice where only one is allowed.
 pub const DUPLICATE_DECLARATION: &str = "syntax::duplicate-declaration";
 /// An assignment to something that cannot be assigned.
@@ -35,7 +37,7 @@ pub const INVALID_ASSIGNMENT_TARGET: &str = "syntax::invalid-assignment-target";
 pub const OTHER: &str = "syntax::other";
 
 /// Every code, in the order of the contract's table.
-pub const ALL: [&str; 15] = [
+pub const ALL: [&str; 16] = [
     UNEXPECTED_TOKEN,
     UNTERMINATED_STRING,
     UNTERMINATED_TEMPLATE,
@@ -48,6 +50,7 @@ pub const ALL: [&str; 15] = [
     RESERVED_WORD,
     INVALID_UTF8,
     TOO_LARGE,
+    INVALID_JSON,
     DUPLICATE_DECLARATION,
     INVALID_ASSIGNMENT_TARGET,
     OTHER,
