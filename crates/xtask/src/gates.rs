@@ -8,6 +8,10 @@ use crate::check_deps::files;
 /// Nightly toolchain used only by Miri and coverage (FR-010, FR-012).
 pub const NIGHTLY: &str = "nightly-2026-08-26";
 
+/// Variables of an outer build (such as the coverage build) that must not reach the steps of a gate.
+pub const INHERITED_BUILD_ENV: &[&str] =
+    &["RUSTFLAGS", "LLVM_PROFILE_FILE", "CARGO_TARGET_DIR", "RUSTC_WRAPPER", "RUSTUP_TOOLCHAIN", "CARGO_INCREMENTAL"];
+
 /// Crates that Miri checks when they exist (FR-012).
 pub const MIRI_CRATES: &[&str] = &["rt-engine", "rt-gc", "rt-abi"];
 
@@ -52,7 +56,11 @@ pub struct System;
 
 impl Shell for System {
     fn run(&mut self, step: &Step) -> Result<bool, String> {
-        std::process::Command::new(&step.program)
+        let mut command = std::process::Command::new(&step.program);
+        for name in INHERITED_BUILD_ENV {
+            command.env_remove(name);
+        }
+        command
             .args(&step.args)
             .current_dir(&step.dir)
             .status()

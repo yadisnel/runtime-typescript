@@ -2,8 +2,10 @@
 
 pub mod check_deps;
 pub mod ci;
+pub mod coverage;
 pub mod gates;
 pub mod import;
+pub mod json;
 pub mod manifest;
 pub mod origin;
 pub mod origin_doc;
@@ -37,6 +39,18 @@ pub const COMMANDS: &[&str] = &[
     "check-workflows",
     "check-pinned",
 ];
+
+/// Turns any error into a message with its context: `ctx(fs::read(p), "origin")` fails with `origin: <error>`.
+///
+/// # Errors
+///
+/// The error of `result` with `what` in front.
+pub fn ctx<T, E: std::fmt::Display>(result: Result<T, E>, what: impl std::fmt::Display) -> Result<T, String> {
+    match result {
+        Ok(value) => Ok(value),
+        Err(error) => Err(format!("{what}: {error}")),
+    }
+}
 
 /// Why a command failed.
 #[derive(Debug, PartialEq, Eq)]
@@ -72,7 +86,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
     let steps = |list: Vec<gates::Step>, shell: &mut dyn Shell| gates::run_all(shell, &list).map_err(Error::Failed);
     match command.as_str() {
         "fmt" => steps(gates::fmt(root), shell),
-        "lint" => steps(gates::lint(root).map_err(|e| Error::Failed(format!("lint: {e}")))?, shell),
+        "lint" => steps(ctx(gates::lint(root), "lint").map_err(Error::Failed)?, shell),
         "test" => steps(gates::test(root, parse_target(rest)?), shell),
         "miri" => run_miri(root, shell),
         "specs" => steps(gates::specs(root), shell),
@@ -80,6 +94,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "origin" => run_origin(root, rest),
         "import" => run_import(root, rest),
         "ci" => run_ci(root, shell, rest),
+        "coverage" => run_coverage(root, rest),
         name => run_suite_or_pending(root, shell, name),
     }
 }
@@ -87,9 +102,10 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
 fn parse_target(args: &[String]) -> Result<Option<rt_names::Target>, Error> {
     match args {
         [] => Ok(None),
-        [flag, name] if flag == "--target" => rt_names::Target::from_name(name)
-            .map(Some)
-            .ok_or_else(|| Error::Usage(format!("unknown target `{name}`: use linux-x64 or linux-arm64"))),
+        [flag, name] if flag == "--target" => match rt_names::Target::from_name(name) {
+            Some(target) => Ok(Some(target)),
+            None => Err(Error::Usage(format!("unknown target `{name}`: use linux-x64 or linux-arm64"))),
+        },
         _ => Err(Error::Usage("test takes [--target linux-x64|linux-arm64]".to_owned())),
     }
 }
@@ -129,13 +145,28 @@ fn run_ci(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Err
     });
     print!("{}", ci::summary(&outcomes));
     let report = root.join("target/xtask");
-    std::fs::create_dir_all(&report)
-        .and_then(|()| std::fs::write(report.join("ci.json"), ci::json(&outcomes)))
-        .map_err(|e| Error::Failed(format!("ci: {e}")))?;
+    ctx(
+        std::fs::create_dir_all(&report).and_then(|()| std::fs::write(report.join("ci.json"), ci::json(&outcomes))),
+        "ci",
+    )
+    .map_err(Error::Failed)?;
     match outcomes.iter().find_map(|o| o.error.as_ref().map(|e| (o.name, e))) {
         Some((name, error)) => Err(Error::Failed(format!("ci: gate `{name}` failed: {error}"))),
         None => Ok(()),
     }
+}
+
+fn run_coverage(root: &Path, args: &[String]) -> Result<(), Error> {
+    let usage = || Error::Usage("coverage takes --min <percent> [--unit <crate>]".to_owned());
+    let (min, unit) = match args {
+        [flag, min] if flag == "--min" => (min, None),
+        [flag, min, unit_flag, unit] if flag == "--min" && unit_flag == "--unit" => (min, Some(unit.as_str())),
+        _ => return Err(usage()),
+    };
+    let Ok(min) = min.parse::<f64>() else { return Err(usage()) };
+    let summaries = coverage::run(root, min, unit).map_err(Error::Failed)?;
+    println!("coverage: {} crates at or above {min} % (target/coverage/summary.json)", summaries.len());
+    Ok(())
 }
 
 /// `cargo xtask origin --write | --check`.
@@ -174,7 +205,8 @@ pub fn run_import(root: &Path, args: &[String]) -> Result<(), Error> {
 /// Root of the repository: two levels above this crate.
 #[must_use]
 pub fn repository_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap_or_else(|_| ".".into())
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    path.canonicalize().unwrap_or(path)
 }
 
 /// Runs `check-deps` on `root`, printing one line per finding.
@@ -183,7 +215,7 @@ pub fn repository_root() -> PathBuf {
 ///
 /// [`Error::Failed`] with the number of findings, or with the I/O error that stopped the check.
 pub fn run_check_deps(root: &Path) -> Result<(), Error> {
-    let findings = check_deps::check(root).map_err(|error| Error::Failed(format!("check-deps: {error}")))?;
+    let findings = ctx(check_deps::check(root), "check-deps").map_err(Error::Failed)?;
     for finding in &findings {
         eprintln!("{finding}");
     }

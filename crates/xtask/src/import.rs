@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use crate::origin::{Block, Row};
-use crate::{check_deps::files, manifest, origin, sha256};
+use crate::{check_deps::files, ctx, manifest, origin, sha256};
 
 /// What an import did that the person must follow up.
 #[derive(Debug, PartialEq, Eq)]
@@ -45,7 +45,7 @@ pub fn rewrite_manifest(text: &str, into: &str) -> (String, Vec<String>) {
                 removed.push(key.trim().to_owned());
                 continue;
             }
-        } else if section == "package" && trimmed.starts_with("name") && trimmed.contains('=') {
+        } else if section == "package" && trimmed.split_once('=').is_some_and(|(key, _)| key.trim() == "name") {
             let _ = writeln!(out, "name = \"{into}\"");
             continue;
         }
@@ -63,7 +63,7 @@ pub fn rewrite_manifest(text: &str, into: &str) -> (String, Vec<String>) {
 /// When the source has no `Cargo.toml`, the destination exists, or a file cannot be copied or recorded.
 pub fn import(root: &Path, source: &Path, commit: &str, into: &str) -> Result<Report, String> {
     let manifest_path = source.join("Cargo.toml");
-    let original = std::fs::read_to_string(&manifest_path).map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+    let original = ctx(std::fs::read_to_string(&manifest_path), manifest_path.display())?;
     let dest_rel = format!("crates/{into}");
     let dest = root.join(&dest_rel);
     if dest.exists() {
@@ -71,26 +71,25 @@ pub fn import(root: &Path, source: &Path, commit: &str, into: &str) -> Result<Re
     }
     let name = manifest::get(&manifest::entries(&original), "package", "name").unwrap_or(into).to_owned();
     let mut rows = BTreeMap::new();
-    for file in files(source).map_err(|e| format!("{}: {e}", source.display()))? {
+    for file in ctx(files(source), source.display())? {
         let rel = file.strip_prefix(source).unwrap_or(&file).to_string_lossy().replace('\\', "/");
-        let bytes = std::fs::read(&file).map_err(|e| format!("{rel}: {e}"))?;
+        let bytes = ctx(std::fs::read(&file), &rel)?;
         let target = dest.join(&rel);
-        std::fs::create_dir_all(target.parent().unwrap_or(&dest)).map_err(|e| format!("{rel}: {e}"))?;
-        std::fs::write(&target, &bytes).map_err(|e| format!("{rel}: {e}"))?;
+        ctx(std::fs::create_dir_all(target.parent().unwrap_or(&dest)), &rel)?;
+        ctx(std::fs::write(&target, &bytes), &rel)?;
         let row =
             Row { source: rel.clone(), sha256: sha256::hex(&bytes), state: "kept".to_owned(), changes: String::new() };
         rows.insert(format!("{dest_rel}/{rel}"), row);
     }
     let (rewritten, removed) = rewrite_manifest(&original, into);
-    std::fs::write(dest.join("Cargo.toml"), rewritten).map_err(|e| format!("{dest_rel}/Cargo.toml: {e}"))?;
-    if let Some(row) = rows.get_mut(&format!("{dest_rel}/Cargo.toml")) {
-        "adapted".clone_into(&mut row.state);
-        row.changes = if removed.is_empty() {
-            format!("renamed to `{into}`")
-        } else {
-            format!("renamed to `{into}`; third-party dependencies removed: {}", removed.join(", "))
-        };
+    ctx(std::fs::write(dest.join("Cargo.toml"), rewritten), format!("{dest_rel}/Cargo.toml"))?;
+    let mut changes = format!("renamed to `{into}`");
+    if !removed.is_empty() {
+        let _ = write!(changes, "; third-party dependencies removed: {}", removed.join(", "));
     }
+    let sha256 = sha256::hex(original.as_bytes());
+    let manifest_row = Row { source: "Cargo.toml".to_owned(), sha256, state: "adapted".to_owned(), changes };
+    rows.insert(format!("{dest_rel}/Cargo.toml"), manifest_row);
     origin::add(root, Block { dir: dest_rel, source: name, commit: commit.to_owned(), rows })?;
     Ok(Report { removed_dependencies: removed })
 }
@@ -105,9 +104,22 @@ mod tests {
                     [target.'cfg(unix)'.dependencies]\nlibc = \"0.2\"\nlocal = { path = \"x\" }\n\n[features]\nf = []\n";
         let (out, removed) = rewrite_manifest(text, "rt-a");
         assert_eq!(removed, ["libc", "serde"]);
-        assert!(
-            out.contains("name = \"rt-a\"") && out.contains("local = { path = \"x\" }") && out.contains("[features]")
-        );
-        assert!(!out.contains("serde") && !out.contains("libc"));
+        assert!(out.contains("name = \"rt-a\""));
+        assert!(out.contains("local = { path = \"x\" }"));
+        assert!(out.contains("[features]"));
+        assert!(!out.contains("serde"));
+        assert!(!out.contains("libc"));
+    }
+
+    #[test]
+    fn only_the_name_key_is_renamed_and_odd_lines_are_kept() {
+        let text =
+            "[package]\nnamespace = \"x\"\nname = \"a\"\n\n[[bin]]\nname = \"tool\"\n\n[dependencies]\n}\nb = \"1\"\n";
+        let (out, removed) = rewrite_manifest(text, "rt-a");
+        assert!(out.contains("namespace = \"x\""));
+        assert!(out.contains("name = \"rt-a\""));
+        assert!(out.contains("[[bin]]\nname = \"tool\""));
+        assert!(out.contains("\n}\n"));
+        assert_eq!(removed, ["b"]);
     }
 }

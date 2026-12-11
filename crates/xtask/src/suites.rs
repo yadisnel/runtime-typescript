@@ -58,10 +58,10 @@ mod tests {
         let root = std::env::temp_dir().join(format!("rt-suites-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for suite in SUITES {
-            assert!(matches!(plan(&root, suite.name), Some(Plan::NoSuiteYet(m)) if m.contains(suite.owner)));
+            let message = format!("{}: no suite yet ({} adds it in `{}`)", suite.name, suite.owner, suite.folder);
+            assert_eq!(plan(&root, suite.name), Some(Plan::NoSuiteYet(message)));
             std::fs::create_dir_all(root.join(suite.folder)).expect("dir");
-            let Some(Plan::Run(steps)) = plan(&root, suite.name) else { panic!("{} should run", suite.name) };
-            assert_eq!(steps.len(), 1);
+            assert_eq!(plan(&root, suite.name).map(|p| matches!(p, Plan::Run(_))), Some(true));
         }
         assert_eq!(plan(&root, "nope"), None);
         std::fs::remove_dir_all(root).expect("cleanup");

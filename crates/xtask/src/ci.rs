@@ -101,7 +101,8 @@ mod tests {
         assert_eq!(outcomes.len(), 3);
         assert!(summary(&outcomes).contains("FAILED: bad"));
         let text = json(&outcomes);
-        assert!(text.starts_with("{\"ok\":false") && text.contains("bad \\\"lock\\\"\\n"));
+        assert!(text.starts_with("{\"ok\":false"));
+        assert!(text.contains("bad \\\"lock\\\"\\n"));
     }
 
     #[test]
