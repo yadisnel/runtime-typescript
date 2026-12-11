@@ -220,6 +220,15 @@ fn llvm_bin() -> Result<PathBuf, String> {
     Ok(Path::new(sysroot.trim()).join("lib/rustlib").join(host).join("bin"))
 }
 
+/// The summaries of `unit` alone when one is given: the tests of one crate also run code of the crates it uses, and those
+/// crates are measured by their own tests.
+fn select(mut summaries: BTreeMap<String, Summary>, unit: Option<&str>) -> BTreeMap<String, Summary> {
+    if let Some(unit) = unit {
+        summaries.retain(|name, _| name == unit);
+    }
+    summaries
+}
+
 /// Builds and runs the tests with coverage, writes the reports, and checks every crate against `min`.
 ///
 /// # Errors
@@ -255,7 +264,7 @@ pub fn run(root: &Path, min: f64, unit: Option<&str>) -> Result<BTreeMap<String,
     )?;
     ctx(std::fs::write(dir.join("export.json"), &report), "coverage")?;
     let canonical = ctx(root.canonicalize(), "coverage")?;
-    let summaries = aggregate(&json::parse(&report)?, &canonical);
+    let summaries = select(aggregate(&json::parse(&report)?, &canonical), unit);
     ctx(std::fs::write(dir.join("summary.json"), summary_json(&summaries)), "coverage")?;
     let failed = failures(&summaries, min);
     if failed.is_empty() { Ok(summaries) } else { Err(failed.join("\n")) }
@@ -263,9 +272,23 @@ pub fn run(root: &Path, min: f64, unit: Option<&str>) -> Result<BTreeMap<String,
 
 #[cfg(test)]
 mod tests {
-    use super::{Metric, aggregate, executables, failures, summary_json};
+    use super::{Metric, aggregate, executables, failures, select, summary_json};
     use crate::json::parse;
     use std::path::Path;
+
+    #[test]
+    fn a_unit_keeps_its_own_crate_only() {
+        let report = parse(
+            r#"{"data":[{"files":[
+            {"filename":"/r/crates/a/src/lib.rs","summary":{"lines":{"covered":1,"count":1}}},
+            {"filename":"/r/crates/b/src/lib.rs","summary":{"lines":{"covered":0,"count":1}}}
+            ]}]}"#,
+        )
+        .expect("json");
+        let all = aggregate(&report, Path::new("/r"));
+        assert_eq!(select(all.clone(), None).len(), 2);
+        assert_eq!(select(all, Some("a")).keys().collect::<Vec<_>>(), ["a"]);
+    }
 
     #[test]
     fn aggregates_src_files_per_crate_and_reports_low_metrics() {

@@ -249,6 +249,60 @@ fn a_rewrite_of_several_modules_is_a_folder() {
     let _ = std::fs::remove_dir_all(&suite);
 }
 
+/// A compiler whose programs do not exist.
+struct GhostCompiler;
+
+impl Compiler for GhostCompiler {
+    fn build(&self, _: &Path, _: &Path, _: bool) -> Result<PathBuf, String> {
+        Ok(PathBuf::from("/no/such/program"))
+    }
+}
+
+#[test]
+fn every_way_a_program_can_fail_is_reported() {
+    let suite = fixture("failures");
+    let file = |path: &str, text: &str| std::fs::write(suite.join(path), text).expect("write");
+    file("accepted/accepted-broken.ts", "// milestone: M0\n// diagnostic: error: does not build\n");
+    file("accepted/accepted-broken.out", "");
+    file("accepted/accepted-nameless.ts", "// prints: 1\n");
+    file("rejected/compiles.ts", "// milestone: M0\n// prints: fine\n");
+    file("rejected/compiles.expected", "error[strict::compiles]: x\n");
+    file("rejected/compiles.fixed.ts", "// milestone: M0\n");
+    file("rejected/no-expected.ts", "// milestone: M0\n// diagnostic: x\n");
+    file("rejected/nameless.ts", "// diagnostic: x\n");
+    file("accepted/accepted-divergent.ts", "// milestone: M0\n// divergence: JD-006\n// prints: x\n");
+    file("accepted/accepted-divergent.js.out", "y\n");
+    let outcome = run(&suite, &FakeCompiler, None, &Options::default()).expect("the suite runs");
+    let reason = |name: &str| {
+        outcome
+            .failed
+            .iter()
+            .find(|(n, _)| n == name)
+            .map_or_else(|| panic!("{name}: {:?}", outcome.failed), |(_, r)| r.clone())
+    };
+    assert!(reason("accepted-broken").contains("does not compile"));
+    assert!(reason("accepted-nameless").contains("milestone"));
+    assert!(reason("strict::compiles").contains("must be rejected"));
+    assert!(reason("strict::no-expected").contains("no no-expected.expected"));
+    assert!(reason("strict::nameless").contains("milestone"));
+    assert!(reason("accepted-divergent (divergence)").contains("no accepted-divergent.out"));
+    let ghost =
+        run(&suite, &GhostCompiler, None, &Options { row: Some("accepted-good".to_owned()), ..Options::default() });
+    assert!(ghost.expect("the row runs").failed[0].1.contains("/no/such/program"));
+    std::fs::remove_file(suite.join("MILESTONE")).expect("remove");
+    assert!(run(&suite, &FakeCompiler, None, &Options::default()).unwrap_err().contains("MILESTONE"));
+    let _ = std::fs::remove_dir_all(&suite);
+}
+
+#[test]
+fn a_suite_without_accepted_programs_runs_its_rejected_ones() {
+    let suite = fixture("rejected-only");
+    std::fs::remove_dir_all(suite.join("accepted")).expect("remove");
+    let outcome = run(&suite, &FakeCompiler, None, &Options::default()).expect("the suite runs");
+    assert_eq!(outcome.passed, vec!["strict::dynamic-key".to_owned()]);
+    let _ = std::fs::remove_dir_all(&suite);
+}
+
 #[test]
 fn options_are_read_from_the_command_line() {
     let args = |list: &[&str]| list.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
@@ -264,5 +318,6 @@ fn options_are_read_from_the_command_line() {
     );
     assert_eq!(options(&args(&["--record"])), Ok(Options { record: true, ..Options::default() }));
     assert!(options(&args(&["--row"])).is_err());
+    assert!(options(&args(&["--code"])).is_err());
     assert!(options(&args(&["--fast"])).is_err());
 }

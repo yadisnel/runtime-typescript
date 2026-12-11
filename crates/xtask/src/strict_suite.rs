@@ -6,6 +6,7 @@
 //! (`// milestone: M1`); the programs of a milestone above the one in `MILESTONE`, which the compiler has reached, are
 //! listed apart and not run, because they are written before the compiler supports them (D-010).
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -35,23 +36,22 @@ const PROJECT_MANIFEST: &str = "[package]\nname = \"strict\"\nversion = \"0.0.0\
 /// A file that cannot be written.
 pub fn make_project(dir: &Path, source: &Path) -> Result<PathBuf, String> {
     let project = dir.join("project");
-    let fail = |what: &Path, e: std::io::Error| format!("{}: {e}", what.display());
-    std::fs::create_dir_all(project.join("src")).map_err(|e| fail(&project, e))?;
+    std::fs::create_dir_all(project.join("src")).map_err(at(&project))?;
     for (name, text) in rt_cli::templates::NEW {
-        std::fs::write(project.join(name), text).map_err(|e| fail(&project.join(name), e))?;
+        std::fs::write(project.join(name), text).map_err(at(&project.join(name)))?;
     }
-    std::fs::write(project.join("rt.toml"), PROJECT_MANIFEST).map_err(|e| fail(&project, e))?;
+    std::fs::write(project.join("rt.toml"), PROJECT_MANIFEST).map_err(at(&project))?;
     let row = source.parent().filter(|_| source.file_name().is_some_and(|name| name == ROW_MAIN));
     match row {
         Some(row) => {
-            let modules = std::fs::read_dir(row).map_err(|e| fail(row, e))?;
-            for module in modules.flatten().map(|e| e.path()).filter(|path| path.is_file()) {
-                let name = module.file_name().ok_or_else(|| format!("{}: no file name", module.display()))?;
-                std::fs::copy(&module, project.join("src").join(name)).map_err(|e| fail(&module, e))?;
+            let modules = std::fs::read_dir(row).map_err(at(row))?;
+            for module in modules.flatten().filter(|entry| entry.path().is_file()) {
+                let path = module.path();
+                std::fs::copy(&path, project.join("src").join(module.file_name())).map_err(at(&path))?;
             }
         }
         None => {
-            std::fs::copy(source, project.join("src/main.ts")).map_err(|e| fail(source, e))?;
+            std::fs::copy(source, project.join("src/main.ts")).map_err(at(source))?;
         }
     }
     Ok(project)
@@ -73,15 +73,11 @@ impl Compiler for RtCompiler {
         if release {
             command.arg("--release");
         }
-        let output = command.output().map_err(|e| format!("{}: {e}", self.rt.display()))?;
+        let output = command.output().map_err(at(&self.rt))?;
         if !output.status.success() {
             return Err(String::from_utf8_lossy(&output.stderr).into_owned());
         }
-        let built: Vec<PathBuf> = std::fs::read_dir(&bin)
-            .map_err(|e| format!("{}: {e}", bin.display()))?
-            .flatten()
-            .map(|e| e.path())
-            .collect();
+        let built: Vec<PathBuf> = std::fs::read_dir(&bin).map_err(at(&bin))?.flatten().map(|e| e.path()).collect();
         match built.as_slice() {
             [exe] => Ok(exe.clone()),
             _ => Err(format!("`rt build` left {} files in {}, not one executable", built.len(), bin.display())),
@@ -108,12 +104,7 @@ pub struct Tsc {
 
 impl OfficialChecker for Tsc {
     fn check(&self, project: &Path) -> Result<(), String> {
-        let output = Command::new(&self.exe)
-            .arg("-p")
-            .arg(project)
-            .arg("--noEmit")
-            .output()
-            .map_err(|e| format!("{}: {e}", self.exe.display()))?;
+        let output = Command::new(&self.exe).arg("-p").arg(project).arg("--noEmit").output().map_err(at(&self.exe))?;
         if output.status.success() {
             return Ok(());
         }
@@ -134,7 +125,7 @@ pub fn pinned_tsc(root: &Path) -> Result<PathBuf, String> {
     }
     let archive = fetch_pinned(root, "typescript", &dir)?;
     let untar = Command::new("tar").arg("-xzf").arg(&archive).arg("-C").arg(&dir).status();
-    if !untar.map_err(|e| format!("tar: {e}"))?.success() || !exe.is_file() {
+    if !untar.map_err(cause("tar"))?.success() || !exe.is_file() {
         return Err(format!("{archive} has no package/lib/tsc"));
     }
     Ok(exe)
@@ -186,22 +177,21 @@ impl Reference for NodeReference {
             .arg("--rootDir")
             .arg(project)
             .output()
-            .map_err(|e| format!("{}: {e}", self.tsc.display()))?;
+            .map_err(at(&self.tsc))?;
         if !emitted.status.success() {
             return Err(format!("tsc: {}", String::from_utf8_lossy(&emitted.stdout)));
         }
         // The emitted modules are ES modules, and their relative specifiers have no extension, as rt resolves them (006
         // FR-006): a resolve hook gives Node.js the same rule.
-        std::fs::write(js.join("package.json"), "{ \"type\": \"module\" }\n")
-            .map_err(|e| format!("package.json: {e}"))?;
+        std::fs::write(js.join("package.json"), "{ \"type\": \"module\" }\n").map_err(at(&js.join("package.json")))?;
         let hook = work.join("resolve-extensionless.mjs");
-        std::fs::write(&hook, RESOLVE_HOOK).map_err(|e| format!("{}: {e}", hook.display()))?;
+        std::fs::write(&hook, RESOLVE_HOOK).map_err(at(&hook))?;
         let ran = Command::new(&self.node)
             .arg("--import")
             .arg(format!("file://{}", hook.display()))
             .arg(js.join("src/main.js"))
             .output()
-            .map_err(|e| format!("{}: {e}", self.node.display()))?;
+            .map_err(at(&self.node))?;
         if !ran.status.success() {
             return Err(format!("node: {} {}", ran.status, String::from_utf8_lossy(&ran.stderr)));
         }
@@ -225,7 +215,7 @@ pub fn record(suite: &Path, reference: &dyn Reference) -> Result<Vec<String>, St
         // A divergent row keeps the `.out` of rt, written by hand, and gets the engine's output apart.
         let extension = if divergence_of(&source_of(&folder, row)).is_some() { "js.out" } else { "out" };
         let out = folder.join(format!("{row}.{extension}"));
-        std::fs::write(&out, output).map_err(|e| format!("{}: {e}", out.display()))?;
+        std::fs::write(&out, output).map_err(at(&out))?;
     }
     Ok(rows)
 }
@@ -242,7 +232,7 @@ pub fn pinned_node(root: &Path) -> Result<PathBuf, String> {
     }
     let archive = fetch_pinned(root, "node", &dir)?;
     let untar = Command::new("tar").arg("-xJf").arg(&archive).arg("-C").arg(&dir).status();
-    if !untar.map_err(|e| format!("tar: {e}"))?.success() {
+    if !untar.map_err(cause("tar"))?.success() {
         return Err(format!("{archive} could not be extracted"));
     }
     find_node(&dir).ok_or(format!("{archive} has no bin/node"))
@@ -255,13 +245,13 @@ fn find_node(dir: &Path) -> Option<PathBuf> {
 
 /// Downloads the pinned tool `name` into `dir` and returns the archive's path.
 fn fetch_pinned(root: &Path, name: &str, dir: &Path) -> Result<String, String> {
-    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    std::fs::create_dir_all(dir).map_err(at(dir))?;
     let fetched = Command::new("bash")
         .current_dir(root)
         .args(["scripts/fetch-pinned.sh", name])
         .arg(dir)
         .output()
-        .map_err(|e| format!("fetch-pinned.sh: {e}"))?;
+        .map_err(cause("fetch-pinned.sh"))?;
     if !fetched.status.success() {
         return Err(format!("fetch-pinned.sh {name}: {}", String::from_utf8_lossy(&fetched.stderr)));
     }
@@ -330,7 +320,7 @@ fn milestone_number(name: &str) -> Option<u32> {
 
 /// The milestone a source states on its first line.
 fn milestone_of(source: &Path) -> Result<String, String> {
-    let text = std::fs::read_to_string(source).map_err(|e| format!("{}: {e}", source.display()))?;
+    let text = std::fs::read_to_string(source).map_err(at(source))?;
     text.lines()
         .next()
         .and_then(|line| line.strip_prefix("// milestone: "))
@@ -384,7 +374,7 @@ fn work_dir(name: &str) -> Result<PathBuf, String> {
         .join(format!("rt-strict-suite-work-{}", std::process::id()))
         .join(format!("{n}-{}", name.replace("::", "-")));
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    std::fs::create_dir_all(&dir).map_err(at(&dir))?;
     Ok(dir)
 }
 
@@ -394,7 +384,7 @@ fn check_accepted(folder: &Path, row: &str, compiler: &dyn Compiler, release: bo
     let exe = compiler
         .build(&source_of(folder, row), &work_dir(row)?, release)
         .map_err(|d| format!("does not compile:\n{d}"))?;
-    let output = Command::new(&exe).output().map_err(|e| format!("{}: {e}", exe.display()))?;
+    let output = Command::new(&exe).output().map_err(at(&exe))?;
     if !output.status.success() {
         return Err(format!("{} (stderr {:?})", output.status, String::from_utf8_lossy(&output.stderr)));
     }
@@ -589,4 +579,46 @@ pub fn run(
         run_rejected(&ctx, name, &mut outcome);
     }
     Ok(outcome)
+}
+
+/// The command `cargo xtask strict-suite` on this host, with the compiler `rt`, the official compiler `tsc` and, to
+/// record, the Node.js that `node` gives. Returns the report it prints, or the report and the count of failures.
+///
+/// # Errors
+///
+/// The report when a program fails, and the error of a suite that cannot run or a tool that cannot be found.
+pub fn command(
+    suite: &Path,
+    options: &Options,
+    rt: &Path,
+    tsc: &Path,
+    node: &dyn Fn() -> Result<PathBuf, String>,
+) -> Result<String, String> {
+    if options.record {
+        let reference = NodeReference { tsc: tsc.to_path_buf(), node: node()? };
+        let rows = record(suite, &reference)?;
+        return Ok(format!("strict-suite: wrote the output of {} accepted programs\n", rows.len()));
+    }
+    let compiler = RtCompiler { rt: rt.to_path_buf() };
+    let outcome = run(suite, &compiler, Some(&Tsc { exe: tsc.to_path_buf() }), options)?;
+    let mut report = String::new();
+    for (name, milestone) in &outcome.not_due {
+        let _ = writeln!(report, "strict-suite: {name} is due at {milestone}");
+    }
+    for (name, reason) in &outcome.failed {
+        let _ = writeln!(report, "strict-suite: {name} FAILED: {reason}");
+    }
+    let (passed, failed, later) = (outcome.passed.len(), outcome.failed.len(), outcome.not_due.len());
+    let _ = writeln!(report, "strict-suite: {passed} passed, {failed} failed, {later} due later");
+    if outcome.failed.is_empty() { Ok(report) } else { Err(format!("{report}{failed} programs failed")) }
+}
+
+/// The error of an operation on `path`: the path and the cause.
+pub(crate) fn at(path: &Path) -> impl FnOnce(std::io::Error) -> String + '_ {
+    move |e| format!("{}: {e}", path.display())
+}
+
+/// The error of starting the program `what`: its name and the cause.
+fn cause(what: &'static str) -> impl FnOnce(std::io::Error) -> String {
+    move |e| format!("{what}: {e}")
 }
