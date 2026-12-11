@@ -1,7 +1,8 @@
 # Contract: npm alternatives in diagnostics
 
 `crates/rtc-resolve/data/npm-alternatives.toml` maps package names to the rt modules that cover them. A test checks
-that every module named exists.
+that every `rt:` module named has a contract in the specifications (`# Contract: \`rt:<m>\``), and that the file and
+this table agree.
 
 | npm package | Suggested rt module |
 | --- | --- |

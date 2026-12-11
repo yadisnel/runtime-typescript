@@ -79,9 +79,10 @@ Acceptance scenarios:
   outside the project, the toolchain's `std/`, the dependency cache and the `crates/` of the project.
 - **FR-006**: A relative specifier without extension tries `<p>.ts`, `<p>.tsx`, `<p>/index.ts`, `<p>/index.tsx`; two
   matches are `module::ambiguous`; none is `module::not-found` with the paths tried.
-- **FR-007**: A bare specifier must be a dependency of `rt.toml`; otherwise `module::not-declared`, and when the name is
-  one of the 500 most downloaded npm packages (a list in `crates/rtc-resolve/data/npm-top.txt`), the diagnostic adds the
-  `rt:*` alternative of `contracts/npm-alternatives.md`.
+- **FR-007**: A bare specifier must be a dependency of `rt.toml`; otherwise `module::not-declared` with `rt add <name>`
+  as the rewrite. When the name is one of the 500 most downloaded npm packages (a list in
+  `crates/rtc-resolve/data/npm-top.txt`) or a package of `contracts/npm-alternatives.md`, the diagnostic says that rt
+  does not use npm packages, and for a package of that table it names the `rt:*` alternative.
 - **FR-008**: `crate:<name>` resolves to the generated declarations of a crate of `rt.toml` (060); `rt:<module>` and
   `rtx:<module>` to the standard library of the toolchain, and `rt:<module>/<sub>` to a submodule the module exports.
 - **FR-009**: Asset imports (`.png`, `.jpg`, `.jpeg`, `.webp`, `.avif`, `.gif`, `.svg`, `.css`, `.module.css`,
