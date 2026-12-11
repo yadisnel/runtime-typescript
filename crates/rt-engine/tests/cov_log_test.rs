@@ -311,6 +311,9 @@ fn a_panicking_argument_is_reported_as_a_logging_failure() {
 
 #[test]
 fn registry_tracks_loggers_by_name() {
+    // The levels checked here belong to the global registry, which the settings test resets to
+    // `Info` for every logger; both hold the same lock so they never interleave.
+    let _lock = OUTPUT.lock().unwrap_or_else(|e| e.into_inner());
     let reg = global_logger_registry();
     let a = Logger::new("cov_reg_a").unwrap();
     assert!(Logger::new("cov_reg_a").is_err(), "a name registers once");
