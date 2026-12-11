@@ -32,9 +32,9 @@ gate gets its failing test before it exists.
 
 ## Phase 4: story 3, Linux from macOS and arm64 from x86_64 (P1)
 
-- [ ] T016 [US3] `scripts/tests/test_linux_test.sh`: missing Docker gives exit 2; inner exit code is returned; arm64 prints its target (FR-013)
-- [ ] T017 [US3] `docker/dev.Dockerfile`, `docker/seccomp-io-uring.json`, `scripts/fetch-pinned.sh` with versions and SHA-256 of every tool, Node.js 24 and the official TypeScript compiler included (FR-014)
-- [ ] T018 [US3] `scripts/test-linux.sh` with `--target` and `--no-io-uring` (FR-013)
+- [x] T016 [US3] `scripts/tests/test_linux_test.sh`: missing Docker gives exit 2; inner exit code is returned; arm64 prints its target (FR-013)
+- [x] T017 [US3] `docker/dev.Dockerfile`, `docker/seccomp-io-uring.json`, `scripts/fetch-pinned.sh` with versions and SHA-256 of every tool; Node.js 24 and the TypeScript compiler join with 003, as FR-014 says (FR-014)
+- [x] T018 [US3] `scripts/test-linux.sh` with `--target` and `--no-io-uring` (FR-013)
 - [ ] T019 [US3] run `cargo xtask ci --quick` through `scripts/test-linux.sh` on both targets and record the time in `docs/tracking.md` (SC-001, SC-003)
 
 - [x] T020 [US3] `crates/xtask/tests/check_pinned.rs` with a contract row missing from the scripts, then `crates/xtask/src/check_pinned.rs` and every row of `contracts/pinned-tools.md` in `scripts/fetch-pinned.sh` and `e2e/compose.yaml` (FR-024)

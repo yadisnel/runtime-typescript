@@ -130,7 +130,7 @@ Acceptance scenarios:
   selects that backend. It builds the test executables first and runs each one in its crate's folder. A test program
   that a script drives is run through the command its crate declares in `[package.metadata.rt.test-drivers]`, with
   `{bin}` replaced by the executable; drivers apply on Linux, and on another host the program, empty there like every
-  Linux-only test, runs by itself.
+  Linux-only test, runs by itself. Then each shell test `scripts/tests/*.sh` runs with `bash`.
 - **FR-010**: `cargo xtask coverage --min <n>` builds without `sccache` with the nightly toolchain of FR-012,
   because branch coverage (`-C instrument-coverage -Z coverage-options=branch`) is not available on the stable
   compiler; the product is never built with it. It runs the tests, merges the profiles with the `llvm-tools` of that
@@ -148,10 +148,10 @@ Acceptance scenarios:
 - **FR-014**: `docker/dev.Dockerfile` builds the Linux image of the gates from a Debian base image pinned by
   digest, with Debian packages from a `snapshot.debian.org` date: the Rust toolchain of FR-002 and the nightly of
   FR-012, `sccache`, `shellcheck`, `actionlint`, `qemu-user-static`, a C and C++ compiler with the cross compilers of
-  both targets, and the Python 3 of that snapshot (3.13) for the specification checks. Every downloaded tool has its version and SHA-256 in
-  `scripts/fetch-pinned.sh`. The tools of later specifications (LLVM for 052, Node.js and the TypeScript compiler for
-  003, 007 and 020, the browsers and services of the system tests) join the image in the task of the specification
-  that first uses them, as rows of `contracts/pinned-tools.md`.
+  both targets, and the Python 3 of that snapshot (3.13) for the specification checks. Every downloaded tool has its
+  version and SHA-256 in `scripts/fetch-pinned.sh`. The tools of later specifications (LLVM for 052, Node.js and the
+  TypeScript compiler for 003, 007 and 020, the browsers and services of the system tests) join the image in the task
+  of the specification that first uses them, as rows of `contracts/pinned-tools.md`.
 - **FR-015**: `.github/workflows/ci.yml` runs on pull requests and on pushes of `v*` tags, with the jobs `gates-x64`
   (`ubuntu-24.04`) and `gates-arm64` (`ubuntu-24.04-arm`) that run `cargo xtask ci`, cache `sccache` and upload the
   coverage summary; every action is pinned by commit SHA.
