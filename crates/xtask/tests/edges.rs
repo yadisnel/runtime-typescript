@@ -147,9 +147,15 @@ fn remaining_argument_shapes() {
         &["coverage", "--x", "1"],
         &["coverage", "--min", "lots"],
         &["coverage", "--min", "1", "--x", "y"],
+        &["coverage", "--x", "1", "--unit", "y"],
+        &["fuzz"],
+        &["fuzz", "x", "--time", "soon"],
+        &["fuzz", "x", "--y", "1"],
     ] {
         assert!(matches!(run(&root, list), Err(Error::Usage(_))), "{list:?}");
     }
+    assert_eq!(run(&root, &["fuzz", "--all", "--time", "1"]), Result::Ok(()));
+    assert!(matches!(run(&root, &["fuzz", "absent"]), Err(Error::Failed(_))));
     write(&root, "scripts/notes.txt", "not a script\n");
     assert_eq!(run(&root, &["lint"]), Result::Ok(()));
     let _ = fs::remove_dir_all(root);

@@ -51,5 +51,5 @@ gate gets its failing test before it exists.
 
 ## Security review (D-054)
 
-- [ ] T025 `crates/xtask/tests/fuzz.rs`: a fixture parser with a planted crash is found within 60 s and becomes a regression test; fail first (FR-023, SC-005)
-- [ ] T026 `crates/xtask/src/fuzz.rs` and `crates/xtask/src/libfuzzer.rs`: libFuzzer built from the pinned LLVM `compiler-rt`, SanitizerCoverage flags, corpora, minimization, corpus replay under Miri, the gate entry (FR-023)
+- [x] T025 `crates/xtask/tests/fuzz.rs`: a fixture parser with a planted crash is found within 60 s and becomes a regression test; fail first (FR-023, SC-005)
+- [x] T026 `crates/xtask/src/fuzz.rs` and `crates/xtask/src/libfuzzer.rs`: libFuzzer built from the pinned LLVM `compiler-rt`, SanitizerCoverage flags, corpora, minimization, corpus replay under Miri, the gate entry (FR-023)

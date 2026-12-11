@@ -20,7 +20,7 @@ a SHA-256 for both architectures; `toolchain:<name>` a `rustup toolchain install
 | `rustup-init` 1.29.0, `sccache` 0.20.1, `actionlint` 1.7.12 | 001 | release archive, SHA-256 | `fetch:rustup-init`, `fetch:sccache`, `fetch:actionlint` |
 | Debian base image `trixie-slim` and the packages `shellcheck`, `qemu-user-static`, the C and C++ compilers with their cross compilers, Python 3.12 | 001, 002, 013 | image digest and `snapshot.debian.org` date | `image:debian`, `apt:shellcheck`, `apt:qemu-user-static`, `apt:build-essential`, `apt:gcc-x86-64-linux-gnu`, `apt:gcc-aarch64-linux-gnu`, `apt:python3` |
 | CMake | 036 (SQLite), 052 (LLVM) | Debian package, `snapshot.debian.org` date | `apt:cmake` |
-| LLVM sources at the major version of `rustc` | 052 | release tarball, SHA-256 | `fetch:llvm-project` |
+| LLVM sources at the major version of `rustc` (22.1.8): `compiler-rt/lib/fuzzer` for `cargo xtask fuzz`, the whole tree for 052 | 001, 052 | release tarball, SHA-256 | `fetch:llvm-project` |
 | Node.js 24 LTS | 003, 007, 014, 019, 020, 023, 042, 057 | release archive, SHA-256 | `fetch:node` |
 | Official TypeScript compiler 7.0.2 (native packages `@typescript/typescript-linux-x64` and `-linux-arm64`) | 003, 007, 020 | package tarball, SHA-256 | `fetch:typescript` |
 | Bun | 057 | release archive, SHA-256 | `fetch:bun` |

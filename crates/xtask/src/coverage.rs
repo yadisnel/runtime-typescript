@@ -276,6 +276,7 @@ mod tests {
             {"filename":"/r/crates/a/tests/t.rs","summary":{"lines":{"covered":0,"count":99}}},
             {"filename":"/elsewhere/lib.rs","summary":{}},
             {"filename":"/r/crates/b","summary":{}},
+            {"filename":"/r/crates/a/src/no_summary.rs"},
             {"summary":{}}
             ]}]}"#,
         )
