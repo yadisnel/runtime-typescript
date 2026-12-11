@@ -168,7 +168,7 @@ fn the_binary_returns_the_exit_codes_of_the_cli_contract() {
     let code = |args: &[&str]| Command::new(bin).args(args).output().expect("run").status.code();
     assert_eq!(code(&[]), Some(2));
     assert_eq!(code(&["strict-suite"]), Some(0));
-    assert_eq!(code(&["check-pinned"]), Some(1));
+    assert_eq!(code(&["import", "/no/such/crate", "--commit", "c", "--into", "rt-none"]), Some(1));
 }
 
 #[test]

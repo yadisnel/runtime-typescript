@@ -37,7 +37,7 @@ gate gets its failing test before it exists.
 - [ ] T018 [US3] `scripts/test-linux.sh` with `--target` and `--no-io-uring` (FR-013)
 - [ ] T019 [US3] run `cargo xtask ci --quick` through `scripts/test-linux.sh` on both targets and record the time in `docs/tracking.md` (SC-001, SC-003)
 
-- [ ] T020 [US3] `crates/xtask/tests/check_pinned.rs` with a contract row missing from the scripts, then `crates/xtask/src/check_pinned.rs` and every row of `contracts/pinned-tools.md` in `scripts/fetch-pinned.sh` and `e2e/compose.yaml` (FR-024)
+- [x] T020 [US3] `crates/xtask/tests/check_pinned.rs` with a contract row missing from the scripts, then `crates/xtask/src/check_pinned.rs` and every row of `contracts/pinned-tools.md` in `scripts/fetch-pinned.sh` and `e2e/compose.yaml` (FR-024)
 
 ## Phase 5: story 4, continuous integration (P2)
 

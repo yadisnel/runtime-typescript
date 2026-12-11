@@ -140,11 +140,13 @@ Acceptance scenarios:
   image (`docker/dev.Dockerfile`, base image pinned by digest), with the repository mounted read-write, the `sccache`
   directory shared, `io_uring` allowed by a seccomp profile of the repository, and arm64 under `qemu-aarch64` when the
   host is x86_64.
-- **FR-014**: `docker/dev.Dockerfile` installs the pinned tools of the gates: the Rust toolchain of FR-002, `sccache`,
-  `shellcheck`, `actionlint`, `qemu-user-static`, the Rust musl targets with their self-contained C runtime, a C and C++ compiler and CMake for the SQLite amalgamation
-  (D-051) and LLVM 21 built from pinned sources (D-052), Node.js 24 LTS as the reference engine of 020
-  (D-023), the official TypeScript compiler at the version pinned by 003 for 003, 007 and 020, and Python 3.12 for the
-  specification checks, each with its version and SHA-256 in `scripts/fetch-pinned.sh`.
+- **FR-014**: `docker/dev.Dockerfile` builds the Linux image of the gates from a Debian base image pinned by
+  digest, with Debian packages from a `snapshot.debian.org` date: the Rust toolchain of FR-002 and the nightly of
+  FR-012, `sccache`, `shellcheck`, `actionlint`, `qemu-user-static`, a C and C++ compiler with the cross compilers of
+  both targets, and Python 3.12 for the specification checks. Every downloaded tool has its version and SHA-256 in
+  `scripts/fetch-pinned.sh`. The tools of later specifications (LLVM for 052, Node.js and the TypeScript compiler for
+  003, 007 and 020, the browsers and services of the system tests) join the image in the task of the specification
+  that first uses them, as rows of `contracts/pinned-tools.md`.
 - **FR-015**: `.github/workflows/ci.yml` runs on pull requests and on pushes of `v*` tags, with the jobs `gates-x64`
   (`ubuntu-24.04`) and `gates-arm64` (`ubuntu-24.04-arm`) that run `cargo xtask ci`, cache `sccache` and upload the
   coverage summary; every action is pinned by commit SHA.
@@ -178,8 +180,9 @@ Acceptance scenarios:
   and saved as a regression test, and `cargo xtask fuzz --all --time 60` is a gate of `cargo xtask ci`; each target runs
   24 hours on both architectures before its specification closes.
 - **FR-024**: Every outside tool, test corpus and service image that a task runs has its row in
-  `contracts/pinned-tools.md` with the specifications that use it and its pin; `cargo xtask check-pinned` fails when
-  `scripts/fetch-pinned.sh` or `e2e/compose.yaml` lacks a row of the contract or pins it without a SHA-256 or digest.
+  `contracts/pinned-tools.md` with the specifications that use it and its pin. `cargo xtask check-pinned` fails when a
+  row used by a specification that has started (at least one ticked task) is missing from `scripts/fetch-pinned.sh`
+  or `e2e/compose.yaml`, or is pinned there without a SHA-256 or digest.
 
 ### Success criteria
 

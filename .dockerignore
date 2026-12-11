@@ -1,0 +1,3 @@
+# The image needs only the fetch script; everything else is mounted at run time.
+*
+!scripts/fetch-pinned.sh

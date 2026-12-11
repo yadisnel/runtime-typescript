@@ -499,7 +499,8 @@ decision is replaced by a later one that names it; it is never deleted.
 
 - Date and author: 11-12-2026, owner ("LLVM se queda sin ser un crate")
 - Decision: release builds use LLVM, as section 4.1 of the design document says. LLVM is the one external component of
-  rt: it is not turned into a crate. LLVM 21 is built from its release sources, pinned by SHA-256, inside the toolchain
+  rt: it is not turned into a crate. LLVM (21 when this was decided; `rustc` 1.98.0 reports LLVM 22.1.8, and 052 FR-008
+  follows the major of the pinned `rustc`) is built from its release sources, pinned by SHA-256, inside the toolchain
   image with the X86 and AArch64 targets only; `rt` links it statically. rt calls it through `rtc-llvm-sys`,
   its own declarations of the LLVM-C functions it uses, with no `llvm-sys` crate. The runtime and the native standard
   library ship as LLVM bitcode for link-time optimization. Linking stays with `rt-link` (D-048).

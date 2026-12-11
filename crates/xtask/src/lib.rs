@@ -1,6 +1,7 @@
 //! Library of `cargo xtask`, so each gate can be tested without a process.
 
 pub mod check_deps;
+pub mod check_pinned;
 pub mod ci;
 pub mod coverage;
 pub mod gates;
@@ -91,6 +92,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "miri" => run_miri(root, shell),
         "specs" => steps(gates::specs(root), shell),
         "check-deps" => run_check_deps(root),
+        "check-pinned" => report("check-pinned", check_pinned::check(root)),
         "origin" => run_origin(root, rest),
         "import" => run_import(root, rest),
         "ci" => run_ci(root, shell, rest),
@@ -200,6 +202,19 @@ pub fn run_import(root: &Path, args: &[String]) -> Result<(), Error> {
         println!("removed third-party dependency `{name}`: replace it with a workspace crate");
     }
     Ok(())
+}
+
+fn report(gate: &str, result: Result<Vec<String>, String>) -> Result<(), Error> {
+    let messages = result.map_err(Error::Failed)?;
+    for message in &messages {
+        eprintln!("{message}");
+    }
+    if messages.is_empty() {
+        println!("{gate}: OK");
+        Ok(())
+    } else {
+        Err(Error::Failed(format!("{gate}: {} findings", messages.len())))
+    }
 }
 
 /// Root of the repository: two levels above this crate.
