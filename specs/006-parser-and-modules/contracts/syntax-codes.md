@@ -18,6 +18,7 @@ Each SWC error kind maps to one code. `SyntaxError::family` in `crates/rtc-swc/s
 | `syntax::reserved-word` | `enum` cannot be used as a name |
 | `syntax::invalid-utf8` | the file is not valid UTF-8 at byte N |
 | `syntax::too-large` | the file is larger than 4294967293 bytes |
+| `syntax::invalid-json` | this file is not valid JSON: duplicate key at line 3, column 5 |
 | `syntax::duplicate-declaration` | `x` is declared twice in this scope |
 | `syntax::invalid-assignment-target` | cannot assign to this expression |
 | `syntax::other` | the SWC message, for kinds the mapping marks as rare |

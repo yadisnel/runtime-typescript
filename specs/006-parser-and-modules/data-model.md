@@ -11,7 +11,7 @@
 | entry | none or `main` \| `page` \| `endpoint` \| `middleware` \| `layout` \| `config` \| `test` \| `server-functions` | |
 | route | pattern or none | `contracts/routes.md` |
 | server_only | bool | `*.server.ts` |
-| imports | list of (specifier, span, target id, kind `value` \| `type`) | |
+| imports | list of (specifier, span, target id, kind `value` \| `type`, JSON attribute) | Static imports and re-exports with a source, in file order; `import()` calls of island code join with 043 T005 (D-059) |
 | hash | 32 bytes | FR-014 |
 
 ## Graph

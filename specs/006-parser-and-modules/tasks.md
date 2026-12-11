@@ -12,7 +12,7 @@
 - [x] T003 [US1] `crates/rtc-syntax/src/parse.rs`: SWC in TypeScript mode, JSX for `.tsx`, standard decorators, error recovery up to 100 errors and the nesting limit of `syntax::too-deep`, on the caller's thread (FR-001, FR-003)
 - [x] T004 [US1] `crates/rtc-syntax/src/codes.rs`: the code of every SWC error kind, through `SyntaxError::family`, an exhaustive `match` that does not compile with an unmapped kind, and the test that every code is one of `contracts/syntax-codes.md` (FR-003)
 - [x] T005 [US1] `crates/rtc-syntax/src/source_map.rs`: byte offsets to UTF-16 line and column, BOM, CR and CRLF; property tests (FR-004)
-- [ ] T006 [P] [US1] extension checks and JSON modules with `with { type: "json" }` (FR-002)
+- [x] T006 [P] [US1] `crates/rtc-syntax/src/{ext.rs, imports.rs, json.rs}`: extension checks, the imports of a module with their kind and attribute, and JSON modules with `with { type: "json" }` read by `rt-json-core` (FR-002)
 
 ## Phase 3: story 2, resolution (P1)
 

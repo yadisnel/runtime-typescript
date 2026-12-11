@@ -209,7 +209,7 @@ fn diagnostic(code: &'static str, message: String, span: Span) -> Diagnostic {
 }
 
 /// The byte offset of an SWC position.
-fn offset(pos: BytePos) -> u32 {
+pub(crate) fn offset(pos: BytePos) -> u32 {
     pos.0.saturating_sub(FIRST)
 }
 

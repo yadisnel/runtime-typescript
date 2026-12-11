@@ -1,10 +1,12 @@
 //! Parsing of rt source files (006): SWC in TypeScript mode, its errors mapped to the
 //! `syntax::` codes of `contracts/syntax-codes.md`, positions in UTF-16 lines and columns, and the kinds of module an
-//! extension names.
+//! extension names, the imports of a module and JSON modules.
 
 #![forbid(unsafe_code)]
 
 pub mod codes;
 pub mod ext;
+pub mod imports;
+pub mod json;
 pub mod parse;
 pub mod source_map;

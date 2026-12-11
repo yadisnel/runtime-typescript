@@ -11,7 +11,7 @@ Tests of each story come first and are seen to fail.
 
 ## Phase 2: islands and static pages
 - [ ] T004 [US1] `std/ui/island.ts`, `std/ui/client/` and `crates/rtc-client`: `island`, `claim`, `useAction`, `useQuery`, `useStream`, `navigate`, `prerender`, `revalidate`, `paths` (FR-001, FR-004, FR-005, FR-006, FR-008, FR-009, FR-010)
-- [ ] T005 `crates/rtc-client/src/emit.rs`: IR to ES2022 with SWC printing and minification; `swc_ecma_visit`, `swc_ecma_minifier` and the transforms it uses imported into `crates/rtc-swc` first, their output equal to the original's on SWC's minifier fixtures (D-059) (FR-002)
+- [ ] T005 `crates/rtc-client/src/emit.rs`: IR to ES2022 with SWC printing and minification; `swc_ecma_visit`, `swc_ecma_minifier` and the transforms it uses imported into `crates/rtc-swc` first, their output equal to the original's on SWC's minifier fixtures, and the `import()` calls of island code added to the imports of `rtc-syntax` with them (D-059) (FR-002)
 - [ ] T006 `std/ui/client/`: runtime under 6 KiB (FR-003)
 - [ ] T007 props serializer generation and `ui::island-props` (FR-004)
 - [ ] T008 `crates/rtc-resolve/src/graph.rs`: server-in-client checks with 044 (FR-007)
