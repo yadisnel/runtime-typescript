@@ -73,6 +73,14 @@ Five programs of both trees differ by the cases that test removed code, or code 
 rt has four programs of its own with 12 cases: `defect_deleter_chain_recursion` (2), `no_c_libraries` (3),
 `static_musl` (4) and `websocket_accept_key_test` (3), plus `unwind_count_test`, which has its own `main`.
 
+### Open: three test programs that ended without output once
+
+Not explained. In the T008 matrix on arm64 with musl and linux-aio, `cov_posix_test`, `cov3_core_reactor_test` and
+`cov_sched_io_test` failed without printing a result line, while the strict suite ran in another container of the same
+machine; run again with the same libc and backend they passed 30 times in 30. `cargo xtask test` named the programs but
+not how they ended, so it now prints the exit status or the signal of every step that fails, and the next occurrence
+will say why.
+
 ### 003: rows that wait for later specifications
 
 The strict suite has 45 accepted programs, 34 rejected codes with their diagnostics and rewrites, and every program
