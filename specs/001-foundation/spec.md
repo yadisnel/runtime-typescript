@@ -126,9 +126,11 @@ Acceptance scenarios:
   references.
 - **FR-009**: `cargo xtask test` runs `cargo test --workspace` and, once 055 exists, `rt test std/ registry/ examples/`,
   for the host target or for `--target linux-x64|linux-arm64`.
-- **FR-010**: `cargo xtask coverage --min <n>` builds without `sccache`, instruments with `-C instrument-coverage`,
-  runs the tests, and fails when a crate or `std/` module has lines, functions or branches below `n` percent, naming
-  the crate and the metric; it writes `target/coverage/summary.json` and an HTML report.
+- **FR-010**: `cargo xtask coverage --min <n>` builds without `sccache` with the nightly toolchain of FR-012,
+  because branch coverage (`-C instrument-coverage -Z coverage-options=branch`) is not available on the stable
+  compiler; the product is never built with it. It runs the tests, merges the profiles with the `llvm-tools` of that
+  toolchain, and fails when a crate or `std/` module has lines, functions or branches below `n` percent, naming the
+  crate and the metric; it writes `target/coverage/summary.json` and an HTML report.
 - **FR-011**: `cargo xtask ci` runs the gates of the constitution in order, stops at the first failure, and prints
   each gate's name, duration and result; `--quick` runs format, lint, `check-deps` and tests only.
 - **FR-012**: `cargo xtask miri` runs Miri on the modules without FFI of `rt-engine`, `rt-gc` and `rt-abi`, with the nightly
@@ -155,8 +157,10 @@ Acceptance scenarios:
   `Cargo.toml` except `rt-engine`, which declares `MIT AND Apache-2.0 AND BSD-2-Clause` and keeps its `LICENSE-APACHE`
   and `NOTICE`.
 - **FR-019**: `.gitignore` excludes `target/`, `.sccache/`, `dist/`, `.rt/` and editor folders.
-- **FR-020**: `cargo xtask strict-suite`, `cargo xtask differential` and `cargo xtask bench-reference` exist from this
-  specification and fail with "no suite yet" until 003, 020 and 057 add their suites; `ci` runs them in the order of the
+- **FR-020**: `cargo xtask strict-suite`, `cargo xtask differential` and `cargo xtask bench-reference` exist from
+  this specification. While the folder of their suite does not exist (`crates/rtc-tests/strict/` of 003,
+  `crates/rtc-tests/differential/` of 020, `bench/scenarios/reference/` of 057) each prints "no suite yet" and passes;
+  once the folder exists the suite runs and its result is the gate's. `ci` runs them in the order of the
   constitution.
 - **FR-021**: The specification checks (`scripts/check-traceability.sh`, `scripts/check-api.sh`,
   `scripts/check-prose.sh`) run as the gate `cargo xtask specs`, the last gate of `ci`.

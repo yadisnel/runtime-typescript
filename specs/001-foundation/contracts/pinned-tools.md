@@ -10,7 +10,7 @@ specifications that use it. A task that needs something missing from this table 
 | Tool | Used by | Pin |
 | --- | --- | --- |
 | Rust toolchain 1.98.0 with the musl targets | 001 | `rust-toolchain.toml` and SHA-256 |
-| Rust `nightly-2026-08-26` with `miri`, for `cargo xtask miri` only | 001, 002, 010, 011 | toolchain date |
+| Rust `nightly-2026-08-26` with `miri` and `llvm-tools`, for `cargo xtask miri` and `cargo xtask coverage` only | 001, 002, 010, 011 | toolchain date |
 | `sccache`, `shellcheck`, `actionlint` | 001 | release archive, SHA-256 |
 | `qemu-user-static` | 001, 002, 013 | Debian package version |
 | C and C++ compiler, CMake | 036 (SQLite), 052 (LLVM) | Debian package versions |

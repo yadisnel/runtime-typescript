@@ -58,6 +58,10 @@ def documents(root: pathlib.Path, args: list[str]) -> list[pathlib.Path]:
 STRUCTURAL = {"ON1", "ON2", "ON5", "ON6", "ON12", "ON13", "WP3.5", "WP4.1", "WP4.2", "WP4.3", "WP4.4", "WP5.5", "WP8.4", "WP8.12"}
 
 
+# HTML comments, such as the markers of generated sections, are not read by anyone as prose.
+HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
+
+
 def exempt(path: pathlib.Path, sign: str, excerpt: str) -> bool:
     if "specs" in path.parts and sign in STRUCTURAL:
         return True
@@ -69,7 +73,7 @@ def main() -> int:
     failing = 0
     files = documents(root, sys.argv[1:])
     for path in files:
-        hits = [h for h in analyse(QUOTATION.sub('"…"', COMMON_BLOCK.sub("", path.read_text(encoding="utf-8"))), "en", KIND_MARKDOWN) if not exempt(path, h.sign, h.excerpt)]
+        hits = [h for h in analyse(QUOTATION.sub('"…"', HTML_COMMENT.sub("", COMMON_BLOCK.sub("", path.read_text(encoding="utf-8")))), "en", KIND_MARKDOWN) if not exempt(path, h.sign, h.excerpt)]
         if not hits:
             continue
         failing += 1
