@@ -9,6 +9,8 @@
 // sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 #[path = "common/fs_kind.rs"]
 mod fs_kind;
 

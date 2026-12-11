@@ -6,6 +6,8 @@
 //! after minutes of a node's load, where steady-clock deadlines one nanosecond apart happen).
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::atomic::Ordering;

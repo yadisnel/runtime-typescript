@@ -15,6 +15,8 @@
 // `make_udp_channel` is deprecated, and tested here on purpose.
 #![allow(deprecated)]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;

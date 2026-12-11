@@ -5,6 +5,8 @@
 //! finds no handler and aborts the process.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::{Future, make_ready_future};
 use rt_engine::engine::core::smp::Smp;
 use rt_engine::engine_test_case;

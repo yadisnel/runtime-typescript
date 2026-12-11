@@ -4,6 +4,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::{Cell, RefCell};
 use std::pin::Pin;
 use std::rc::Rc;

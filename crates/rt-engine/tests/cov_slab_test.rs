@@ -11,6 +11,8 @@
 // of what they use.
 #![cfg_attr(engine_default_allocator, allow(unused_imports, dead_code))]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::{Cell, RefCell};
 use std::ffi::c_void;
 use std::rc::Rc;

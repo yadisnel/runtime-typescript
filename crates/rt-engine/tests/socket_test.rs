@@ -7,6 +7,8 @@
 // states why it is sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::Cell;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicI32, Ordering};

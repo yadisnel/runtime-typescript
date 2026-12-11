@@ -3,6 +3,8 @@
 //! `%` does, instead of producing a byte computed from the non-hex characters.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::sstring::Sstring;
 use rt_engine::engine::http::url::internal::{path_decode, url_decode};
 

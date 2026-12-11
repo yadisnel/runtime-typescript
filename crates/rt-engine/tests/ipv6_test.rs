@@ -5,6 +5,8 @@
 // states why it is sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::pin::Pin;
 use std::sync::LazyLock;
 

@@ -4,6 +4,8 @@
 //! native) and summaries.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::sync::mpsc;

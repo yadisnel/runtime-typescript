@@ -6,6 +6,8 @@
 // The WebSocket server exists only with the tls feature (its handshake key uses gnutls).
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::rc::Rc;

@@ -6,6 +6,8 @@
 // states why it is sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::{ExceptionPtr, Future, make_ready_future};
 use rt_engine::engine::core::iostream::{DataSource, DataSourceImpl, InputStream};
 use rt_engine::engine::core::sstring::{Sstring, to_sstring_buffer};

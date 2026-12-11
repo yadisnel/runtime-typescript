@@ -7,6 +7,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::any::type_name;
 use std::fmt;
 use std::sync::LazyLock;

@@ -2,6 +2,8 @@
 //! `tests/cov3_core_startup_options_test.rs`. The engine runs on Linux only; on other targets
 //! this is an empty program.
 
+rt_engine::use_engine_allocator!();
+
 #[cfg(target_os = "linux")]
 #[path = "../cov3_core_startup_options_test.rs"]
 mod program;

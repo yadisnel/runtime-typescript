@@ -6,6 +6,8 @@
 // states why it is sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::pipe::Pipe;
 use rt_engine::engine::core::thread::async_ as thread_async;
 use rt_engine::engine_test_case;

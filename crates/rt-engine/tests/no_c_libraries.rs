@@ -3,6 +3,8 @@
 //! hwloc, no `pkg-config` in the build script, and no file of the native network stack, the RPC,
 //! LZ4 or scollectd. Comments may still name those libraries; the checks read code only.
 
+rt_engine::use_engine_allocator!();
+
 use std::path::{Path, PathBuf};
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {

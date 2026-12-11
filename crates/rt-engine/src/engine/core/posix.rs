@@ -304,6 +304,22 @@ impl Drop for FileDesc {
     }
 }
 
+impl std::os::fd::AsFd for FileDesc {
+    /// The descriptor, borrowed for as long as the `FileDesc` owns it.
+    fn as_fd(&self) -> std::os::fd::BorrowedFd<'_> {
+        // SAFETY: the `FileDesc` owns `_fd`, open until it is dropped or closed through `&mut self`,
+        // so it stays open while the returned borrow of `self` lives.
+        unsafe { std::os::fd::BorrowedFd::borrow_raw(self._fd) }
+    }
+}
+
+impl From<std::os::fd::OwnedFd> for FileDesc {
+    /// Takes ownership of an open descriptor, such as one a process inherited or received.
+    fn from(fd: std::os::fd::OwnedFd) -> Self {
+        FileDesc::new(std::os::fd::IntoRawFd::into_raw_fd(fd))
+    }
+}
+
 impl FileDesc {
     /// Takes ownership of `fd`.
     #[inline]
@@ -1544,4 +1560,15 @@ pub fn get_current_cpuset() -> BTreeSet<u32> {
         cpu += 1;
     }
     ret
+}
+
+/// Ends the process with exit code `code` at once, with `_exit(2)`: no destructor, no `atexit`
+/// handler and no flush of C streams runs, so the other threads (the cores still running) cannot
+/// observe a process half torn down. For a fatal error on one thread, such as a panic on a core.
+pub fn exit_immediately(code: i32) -> ! {
+    unsafe extern "C" {
+        fn _exit(status: i32) -> !;
+    }
+    // SAFETY: `_exit` has no preconditions.
+    unsafe { _exit(code) }
 }

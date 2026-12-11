@@ -7,6 +7,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::ffi::c_void;
 use std::os::fd::IntoRawFd;
 use std::os::unix::net::UnixStream;

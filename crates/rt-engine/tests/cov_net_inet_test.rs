@@ -3,6 +3,8 @@
 //! socket addresses, and the socket-address accessors.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::collections::HashSet;
 
 use rt_engine::engine::core::sstring::Sstring;

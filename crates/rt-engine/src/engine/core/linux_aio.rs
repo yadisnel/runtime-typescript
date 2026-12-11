@@ -523,13 +523,18 @@ pub mod internal {
                     .to_string_lossy()
                     .into_owned();
             if err == EAGAIN {
-                let aio_max_nr = crate::engine::util::read_first_line::read_first_line_as::<u32>(
-                    std::path::Path::new("/proc/sys/fs/aio-max-nr"),
-                )?;
-                return Err(ExceptionPtr::new(RuntimeError::new(format!(
-                    "Could not setup Async I/O: {}. The required nr_events {} exceeds the capacity in /proc/sys/fs/aio-max-nr {}. Set /proc/sys/fs/aio-max-nr to at least {}.",
-                    msg, nr, aio_max_nr, nr
-                ))));
+                let read = |path: &str| {
+                    crate::engine::util::read_first_line::read_first_line_as::<u64>(
+                        std::path::Path::new(path),
+                    )
+                };
+                let (in_use, max) =
+                    (read("/proc/sys/fs/aio-nr")?, read("/proc/sys/fs/aio-max-nr")?);
+                return Err(ExceptionPtr::new(RuntimeError::new(
+                    crate::engine::core::linux_aio::aio_setup_eagain_message(
+                        &msg, nr as u64, in_use, max,
+                    ),
+                )));
             } else {
                 return Err(ExceptionPtr::new(RuntimeError::new(format!(
                     "Could not setup Async I/O: {}",
@@ -547,3 +552,14 @@ pub mod internal {
 /// Whether the kernel supports `RWF_NOWAIT` for linux-aio (probed, or set by the
 /// `linux-aio-nowait` option).
 pub use crate::engine::core::reactor::aio_nowait_supported;
+
+/// The error of `io_setup(2)` failing with `EAGAIN`: the events asked for do not fit next to the
+/// ones every process of the machine already holds (`/proc/sys/fs/aio-nr`) under the limit
+/// (`/proc/sys/fs/aio-max-nr`). The message gives the three numbers and the limit that would fit.
+pub fn aio_setup_eagain_message(reason: &str, asked: u64, in_use: u64, max: u64) -> String {
+    format!(
+        "Could not setup Async I/O: {reason}. It needs {asked} events and {in_use} of the {max} \
+         of /proc/sys/fs/aio-max-nr are in use. Set /proc/sys/fs/aio-max-nr to at least {}.",
+        in_use + asked
+    )
+}

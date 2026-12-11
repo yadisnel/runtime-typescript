@@ -3,6 +3,8 @@
 //! the address is unspecified. Before, both reached the missing implementation and panicked.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::ExceptionPtr;
 use rt_engine::engine::core::reactor::listen_with;
 use rt_engine::engine::core::thread::async_ as thread_async;

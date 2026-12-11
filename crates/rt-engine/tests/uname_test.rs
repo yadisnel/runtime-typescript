@@ -3,6 +3,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::uname::parse_uname;
 
 #[test]

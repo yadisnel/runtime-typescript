@@ -59,6 +59,14 @@ pub fn task_quota(self, quota: Duration) -> Self;
 
 Sets the time after which `need_preempt` turns true.
 
+### `Builder::stall_threshold`
+
+```rust
+pub fn stall_threshold(self, threshold: Duration) -> Self;
+```
+
+Sets the time a task may hold its core before the stall detector logs its stack (default 50 ms, `server.stall_threshold`).
+
 ### `Builder::build`
 
 ```rust
@@ -66,7 +74,10 @@ pub fn build(self) -> Result<Runtime, StartError>;
 ```
 
 Validates the configuration and resolves the core count. Errors: `StartError::NoCpus`, `StartError::Memory`, and
-`StartError::Environment` for an invalid `RT_CORES` or a file of the machine that cannot be read.
+`StartError::Environment` for an invalid `RT_CORES` or a file of the machine that cannot be read, `StartError::Backend` for
+an invalid `RT_REACTOR`, and `StartError::Activation` for socket activation variables or descriptors that cannot be
+used. Before it reads the machine it takes the listening sockets of systemd's socket activation, when `LISTEN_PID` names
+this process, and keeps them by their `LISTEN_FDNAMES` names for `listen`.
 
 ### `Runtime::run`
 
@@ -118,13 +129,55 @@ pub fn listen(addr: SocketAddr, options: ListenOptions) -> Result<Listener, io::
 
 Opens or takes (handover, socket activation) the listening socket of the current core.
 
+### `ListenOptions`
+
+```rust
+pub struct ListenOptions { pub backlog: u32, pub steer: Steer, pub name: Option<String> }
+pub enum Steer { Cpu, Hash }
+```
+
+The backlog (default 4096), how connections reach the cores (default `Steer::Cpu`, FR-011), and the listener's name
+for handover and `LISTEN_FDNAMES` (default: the address as text).
+
 ### `Listener::accept`
 
 ```rust
 pub async fn accept(&self) -> io::Result<(TcpStream, SocketAddr)>;
 ```
 
-Accepts the next connection of this core.
+Accepts the next connection of this core, with `TCP_NODELAY` on.
+
+### `TcpStream::read`
+
+```rust
+pub async fn read(&mut self) -> io::Result<Vec<u8>>;
+```
+
+The next bytes the peer sent; empty once the peer closed its side.
+
+### `TcpStream::write_all`
+
+```rust
+pub async fn write_all(&mut self, bytes: &[u8]) -> io::Result<()>;
+```
+
+Writes and flushes `bytes`.
+
+### `TcpStream::nodelay`
+
+```rust
+pub fn nodelay(&self) -> io::Result<bool>;
+```
+
+Whether `TCP_NODELAY` is on.
+
+### `TcpStream::close`
+
+```rust
+pub async fn close(&mut self) -> io::Result<()>;
+```
+
+Flushes and closes the output, then the input.
 
 ### `handover_listen`
 
@@ -137,10 +190,12 @@ Serves this process's listeners to a successor.
 ### `handover_take`
 
 ```rust
-pub fn handover_take(path: &Path) -> io::Result<Vec<(String, OwnedFd)>>;
+pub fn handover_take(path: &Path) -> io::Result<Vec<Entry>>;
 ```
 
-Takes the listeners of a predecessor.
+Takes the listeners of a predecessor and answers it; returns their names and addresses. The descriptors wait in the
+runtime until `listen` takes them: core `k` takes the `k`-th descriptor of its listener, and the last core closes the
+ones no core took.
 
 ### `sendfile`
 

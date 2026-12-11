@@ -475,6 +475,28 @@ impl PollableFd {
     }
     /// Fails with `ECONNABORTED` if the receive side was shut down.
     // The reactor calls the state's version directly.
+    /// Marks the receive side as shut down in the state only, without telling the kernel: the
+    /// next receive or accept on this descriptor fails with `ECONNABORTED`, while the socket, which
+    /// another process may share, goes on as before.
+    pub fn stop_receiving_locally(&self) {
+        // SAFETY: the shared state is reborrowed for this one field write (see `state_mut`).
+        unsafe { self.state_mut().shutdown_mask |= crate::engine::core::posix::RCV_SHUTDOWN };
+    }
+
+    /// Wakes a pending wait for readability without telling the socket anything (see
+    /// `BackendEntries::abort_reader`). With [`stop_receiving_locally`](Self::stop_receiving_locally)
+    /// before it, a pending accept wakes and fails with `ECONNABORTED` instead of waiting for a
+    /// connection.
+    pub fn abort_reader(&self) {
+        // SAFETY: on this shard's reactor thread; the state is passed by its root pointer, with
+        // no reference to it live.
+        unsafe {
+            crate::engine::core::internal::pollable_fd::PollableFdState::abort_reader(
+                self.state_ptr(),
+            )
+        }
+    }
+
     #[allow(dead_code)]
     #[inline]
     pub(crate) fn maybe_no_more_recv(

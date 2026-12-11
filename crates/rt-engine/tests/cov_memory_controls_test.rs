@@ -7,6 +7,8 @@
 // sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 

@@ -5,6 +5,8 @@
 // sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::slab::{SlabAllocator, SlabItem, SlabItemBase};
 
 /// The page size of the allocator, which is also its largest object.

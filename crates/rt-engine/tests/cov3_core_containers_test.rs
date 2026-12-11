@@ -6,6 +6,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::bitset_iter::bitsets::{
     self, Bitset, SetIterator, SetRange, count_leading_zeros, count_trailing_zeros, get_first_set,
     get_last_set,

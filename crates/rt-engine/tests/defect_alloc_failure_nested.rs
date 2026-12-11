@@ -4,6 +4,8 @@
 //! `BadAlloc`, the default action, and not with a call to the empty slot.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;

@@ -7,6 +7,8 @@
 // The test covers the deprecated default-instance entry points on purpose.
 #![allow(deprecated)]
 
+rt_engine::use_engine_allocator!();
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;

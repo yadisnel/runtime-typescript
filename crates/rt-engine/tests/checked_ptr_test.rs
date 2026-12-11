@@ -6,6 +6,8 @@
 // states why it is sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::pin::{Pin, pin};
 
 use rt_engine::engine::core::checked_ptr::CheckedPtr;

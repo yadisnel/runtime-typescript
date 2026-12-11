@@ -5,6 +5,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::fmt;

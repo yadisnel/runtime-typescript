@@ -4,6 +4,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 #[path = "common/minstd.rs"]
 mod minstd;
 

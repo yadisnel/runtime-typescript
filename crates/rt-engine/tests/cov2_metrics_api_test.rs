@@ -5,6 +5,8 @@
 //! by content and can be looked up by a plain label set; families and the registry accessors.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 use rt_engine::engine::core::future::make_ready_future;

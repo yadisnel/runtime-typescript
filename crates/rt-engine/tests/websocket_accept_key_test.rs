@@ -3,6 +3,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::websocket::common::websocket::{encode_base64, sha1, sha1_base64};
 
 fn hex(bytes: &[u8]) -> String {

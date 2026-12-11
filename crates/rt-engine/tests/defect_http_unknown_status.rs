@@ -3,6 +3,8 @@
 //! Before, it went out as `500 Internal Server Error`: the client got another status.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::make_ready_future;
 use rt_engine::engine::core::sstring::Sstring;
 use rt_engine::engine::http::reply::{Reply, StatusType};

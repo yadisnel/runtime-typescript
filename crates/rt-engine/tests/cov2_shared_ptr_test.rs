@@ -5,6 +5,8 @@
 //! the custom deleter, the unique owner left by `release`, and the casts.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::Cell;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};

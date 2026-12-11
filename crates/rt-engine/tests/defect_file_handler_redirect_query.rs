@@ -3,6 +3,8 @@
 //! query), and a slash at the end of the query was taken for one at the end of the path.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::make_ready_future;
 use rt_engine::engine::core::sstring::Sstring;
 use rt_engine::engine::http::file_handler::FileInteractionHandler;

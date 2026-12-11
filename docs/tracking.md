@@ -8,9 +8,31 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 001 T016 to T018; 002 T003, T005, T006, T007 |
+| Closed tasks | 001 T016 to T018; 002 T003, T005 to T007, T009 to T021 |
 | Tests | Linux arm64 workspace suite with io_uring: 1,377 passed, 0 failed after the fixes below; `static_musl` 4 of 4, `no_c_libraries` 3 of 3, `unwind_count_test` passed |
 | Gates | `cargo xtask ci --quick` passes on macOS |
+
+### Open defect: a disk request lost under epoll
+
+Not fixed in this cycle. With the epoll backend, which does disk I/O with Linux AIO, `file_io_test`'s `test1` hangs
+in some runs: of the requests the engine hands to `io_submit`, the kernel accepts one that never completes, always near
+8,000 requests (about 16 MB written), and the reactor then polls at full CPU waiting for it. The table counts the
+runs that hang out of the runs made on arm64 in Docker Desktop, for each setting tried:
+
+| Setting | Runs that hang |
+| --- | --- |
+| glibc, epoll, 2 GiB, files on overlayfs | 6 of 15 |
+| glibc, epoll, 2 GiB, the same at commit `104d168`, before this cycle's epoll changes | 3 of 15 |
+| musl, epoll, 2 GiB, overlayfs | 22 of 30 |
+| musl, epoll, all memory, overlayfs | 1 of 10 |
+| musl, epoll, 2 GiB, `io_getevents` forced to the system call | 4 of 25 |
+| glibc, epoll, 2 GiB, files on the ext4 volume | 1 of 25 |
+| musl, io_uring, 2 GiB | 0 of 15 |
+
+The defect comes with the copied engine and does not depend on the libc or on reading the completion ring in user
+space. The next step is to find which request is lost (a write that extends the file, or a read of a range a write is
+extending, through `AppendChallengedPosixFileImpl`) and whether the kernel or the engine drops it. Until then the T008
+matrix shows `file_io_test` hanging with epoll.
 
 ### Test cases per engine program against TeselaDB (002 T004)
 
@@ -55,14 +77,38 @@ rt has four programs of its own with 12 cases: `defect_deleter_chain_recursion` 
 - 002 T007 asked for the `object` crate, which D-046 forbids, and a `FROM scratch` image, which a test inside Docker
   cannot start; the test reads the ELF headers itself.
 - 001 T017 asked for Node.js and the TypeScript compiler in the image, which FR-014 leaves to 003.
-- Engine (fix log of `docs/origin.md`): a static musl build did not link, because three functions of the copy exist
+- In the engine (fix log of `docs/origin.md`), a static musl build did not link, because three functions of the copy exist
   only with glibc: the `_Unwind_RaiseException` and `dl_iterate_phdr` overrides, `backtrace(3)` and
   `pthread_attr_setaffinity_np`.
 - Two engine tests still checked collectd after its removal.
 - `cargo xtask test` ran the Python drivers of Linux-only programs on macOS, where those programs are empty, and ran
   none of the shell tests of `scripts/tests/`.
 - `scripts/test-linux.sh` gave every checkout the same build volume, so two worktrees shared one build directory.
+- The engine never set `SO_REUSEPORT` on a listening socket: TeselaDB keeps it off everywhere, and the code that
+  would use it had never run. It is now an option of each listener, which `rt-runtime` turns on.
+- A program that ran the engine without its allocator failed later with `free(): invalid pointer`, when memory of
+  one allocator reached the other; `Runtime::run` now refuses with code 70 and a message.
+- Stopping a listener after a handover shut the socket down, which the successor shares. The engine now stops a
+  listener of its own without touching the socket: it marks the receive side and wakes the pending wait in each
+  backend (`abort_reader`). The io_uring backend accepts with a poll and `accept4`, as the others do, because an
+  `IORING_OP_ACCEPT` left in the kernel would take a connection that nobody then serves.
+- In the handover, the shards other than the main one could not take an inherited socket, so the error closed it;
+  once the old process had ended, that was the socket's last reference, and the connections waiting in it were
+  reset (one connection in four switches). Measured after the fix: 0 failed connections in 45 switches, 15 with
+  each backend.
 - A comment of `chunked_fifo_test` pointed at a benchmark that the copy no longer has.
+- With musl the engine's exported `malloc` was also the `System` allocator that Rust's list of thread-local
+  destructors uses, so the first destructor registered on a core aborted the process; the C family is now exported
+  only with glibc, by `use_engine_allocator!`.
+- With the engine's epoll backend, a message for a busy core waited for the rest of the task quota. The timer thread did not poll
+  the eventfd of the other shards' requests, it blocked on the first quota tick before polling anything, and once it
+  polled it raised a request that the reactor had already taken back.
+- The engine's error of `io_setup` failing with `EAGAIN` compared the events asked for with the limit and left out the
+  events other processes hold, so it read "1024 exceeds 65536".
+- In `rt-runtime` the first step of `main` ran inside the engine's start, where the stall detector does not watch, so a
+  long first step went unreported.
+- `cargo xtask test` passed `--workspace` next to `-p`, so cargo built every crate; `test-linux.sh` computed the
+  image hash with `git`, which fails inside a worktree mounted in the container.
 
 ## 11-12-2026: 001 foundation and the engine copy of 002
 
@@ -82,6 +128,6 @@ rt has four programs of its own with 12 cases: `defect_deleter_chain_recursion` 
 - `cargo xtask import` renamed any `[package]` line starting with `name`, such as `namespace`.
 - `llvm-cov` counts each compiled copy of a function and a branch; coverage merges them by source position.
 - The engine copy did not compile on macOS where its crate documentation sat below a `cfg` (D-056).
-- Engine (fix log of `docs/origin.md`): dropping a chain of deleters recursed once per link and, without
+- In the engine (fix log of `docs/origin.md`), dropping a chain of deleters recursed once per link and, without
   optimization, overflowed an engine thread stack with no guard page, corrupting the heap. TeselaDB has the same
   defect, hidden by its `opt-level = 1`.

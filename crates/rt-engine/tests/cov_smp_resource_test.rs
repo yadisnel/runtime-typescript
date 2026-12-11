@@ -6,6 +6,8 @@
 // sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::Cell;
 use std::io::Write;
 use std::pin::pin;

@@ -2,6 +2,8 @@
 //! `tests/defect_refused_sleep_no_syscalls.rs`. The engine runs on Linux only; on other
 //! targets this is an empty program.
 
+rt_engine::use_engine_allocator!();
+
 #[cfg(target_os = "linux")]
 #[path = "../defect_refused_sleep_no_syscalls.rs"]
 mod program;

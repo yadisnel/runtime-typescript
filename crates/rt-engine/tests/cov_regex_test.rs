@@ -4,6 +4,8 @@
 //! codes of malformed expressions and the size limits, and the relabel configuration types.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::ExceptionPtr;
 use rt_engine::engine::core::relabel_config::metrics::{
     MetricFamilyConfig, RelabelAction, RelabelConfig, RelabelConfigRegex, relabel_config_action,

@@ -4,6 +4,8 @@
 //! none.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::ExceptionPtr;
 use rt_engine::engine::core::internal::pollable_fd::{ReadableEventfd, WriteableEventfd};
 use rt_engine::engine::core::reactor::yield_;

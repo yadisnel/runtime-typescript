@@ -5,6 +5,8 @@
 //! quotes and empty entries.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::collections::HashSet;
 use std::io::Cursor;
 

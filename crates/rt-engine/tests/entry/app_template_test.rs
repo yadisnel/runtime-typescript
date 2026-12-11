@@ -1,6 +1,8 @@
 //! Entry point of the `app_template_test` program in `tests/app_template_test.rs`. The engine
 //! runs on Linux only; on other targets this is an empty program.
 
+rt_engine::use_engine_allocator!();
+
 #[cfg(target_os = "linux")]
 #[path = "../app_template_test.rs"]
 mod program;

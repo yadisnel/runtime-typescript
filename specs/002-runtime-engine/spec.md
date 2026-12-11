@@ -159,8 +159,12 @@ Acceptance scenarios:
 - **FR-010**: `listen(addr, options)` opens one listening socket per core with `SO_REUSEADDR` and `SO_REUSEPORT`,
   `TCP_NODELAY` on accepted sockets, backlog from `options.backlog` (default 4096) and `IPV6_V6ONLY` off for `[::]`.
 - **FR-011**: With `steer = "cpu"` (default), the runtime attaches to the reuseport group a classic BPF program that
-  returns `SKF_AD_CPU` modulo the number of cores, so a connection goes to the socket of the core whose CPU received it;
-  with `steer = "hash"` it attaches nothing.
+  loads `SKF_AD_CPU` and returns the index of the core pinned to that CPU (a table of the cores' CPUs, and the CPU
+  modulo the number of cores for a CPU of no core or a group too large for a table), so a connection goes to the socket
+  of the core whose CPU received it. The program returns a position in the group, so the cores join the group in their
+  order: core `k` waits up to one second for cores `0` to `k - 1`. With `steer = "hash"`, pinning off, cores that did
+  not join in order, or a kernel that refuses the program, the runtime attaches nothing and the kernel's hash spreads
+  the connections; the runtime logs that once.
 - **FR-012**: A connection, its requests and its timers live on the core that accepted it until the connection closes.
 - **FR-013**: `handover_listen(path)` serves the listening descriptors of the process over a Unix socket at `path`;
   `handover_take(path)` connects, receives every descriptor with `SCM_RIGHTS` with its address, and replies when it

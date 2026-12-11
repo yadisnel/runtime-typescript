@@ -6,6 +6,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::collections::BTreeMap;
 
 use rt_engine::engine::core::file::open_file_dma;

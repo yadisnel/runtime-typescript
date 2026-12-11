@@ -7,6 +7,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::path::Path;
 
 use rt_engine::engine::core::file::open_file_dma;

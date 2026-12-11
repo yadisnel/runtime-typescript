@@ -3,6 +3,8 @@
 #![allow(unsafe_code)]
 #![cfg(all(target_os = "linux", not(engine_default_allocator)))]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::make_ready_future;
 use rt_engine::engine_test_case;
 

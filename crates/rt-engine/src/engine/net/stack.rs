@@ -165,6 +165,28 @@ pub trait ServerSocketImpl {
     ///
     /// The `getsockname` error of a POSIX listener.
     fn local_address(&self) -> Result<SocketAddress, ExceptionPtr>;
+    /// The listening descriptor, for a listener that owns one (a POSIX listener of its own
+    /// shard); it stays owned by the listener.
+    fn listening_fd(&self) -> Option<std::os::fd::BorrowedFd<'_>> {
+        None
+    }
+    /// Stops accepting on this shard without touching the socket, which another process may share
+    /// after a handover: a pending accept wakes and fails with `ECONNABORTED` without taking a
+    /// connection (one the kernel already accepted is still delivered), and so does every later
+    /// one. A listener with no socket of its own has nothing to mark.
+    fn stop_accepting_locally(&mut self) {}
+    /// Attaches the classic BPF `program` (`code`, `jt`, `jf`, `k` per instruction) to the
+    /// listener's `SO_REUSEPORT` group, which then picks the socket of each connection.
+    ///
+    /// # Errors
+    ///
+    /// A listener that is not in a reuseport group cannot take one; a POSIX one returns the
+    /// `setsockopt` error.
+    fn attach_reuseport_cbpf(&self, _program: &[(u16, u8, u8, u32)]) -> Result<(), ExceptionPtr> {
+        Err(ExceptionPtr::new(crate::engine::core::future::RuntimeError::new(
+            "this listener is not in a SO_REUSEPORT group".to_string(),
+        )))
+    }
 }
 
 /// The implementation of a [`DatagramChannel`].
@@ -560,6 +582,39 @@ impl ServerSocket {
             ));
         }
         impl_of(self._ssi.as_deref_mut()).accept()
+    }
+
+    /// Stops accepting on this shard without touching the socket (see
+    /// [`ServerSocketImpl::stop_accepting_locally`]); later accepts fail at once.
+    pub fn stop_accepting_locally(&mut self) {
+        if let Some(ssi) = self._ssi.as_deref_mut() {
+            ssi.stop_accepting_locally();
+        }
+        self._aborted = true;
+    }
+
+    /// The listening descriptor, when the listener owns one (see
+    /// [`ServerSocketImpl::listening_fd`]); it stays owned by the listener.
+    pub fn listening_fd(&self) -> Option<std::os::fd::BorrowedFd<'_>> {
+        self._ssi.as_deref().and_then(ServerSocketImpl::listening_fd)
+    }
+
+    /// Attaches the classic BPF `program` to the listener's `SO_REUSEPORT` group (see
+    /// [`ServerSocketImpl::attach_reuseport_cbpf`]).
+    ///
+    /// # Errors
+    ///
+    /// A listener with no implementation or not in a reuseport group, or the `setsockopt` error.
+    pub fn attach_reuseport_cbpf(
+        &self,
+        program: &[(u16, u8, u8, u32)],
+    ) -> Result<(), ExceptionPtr> {
+        match self._ssi.as_deref() {
+            Some(ssi) => ssi.attach_reuseport_cbpf(program),
+            None => Err(ExceptionPtr::new(crate::engine::core::future::RuntimeError::new(
+                "the listener has no socket".to_string(),
+            ))),
+        }
     }
 
     /// Stops any accept in progress: current and future accepts fail at once. Safe on a

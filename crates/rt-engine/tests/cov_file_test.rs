@@ -8,6 +8,8 @@
 // sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 #[path = "common/mock_file.rs"]
 mod mock_file;
 

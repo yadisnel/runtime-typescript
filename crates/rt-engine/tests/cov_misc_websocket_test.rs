@@ -8,6 +8,8 @@
 // sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::rc::Rc;

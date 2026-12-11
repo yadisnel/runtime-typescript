@@ -3,6 +3,8 @@
 //! byte it does not expect, and a valid line split at every position still parses.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::temporary_buffer::TemporaryBuffer;
 use rt_engine::engine::http::request_parser::HttpRequestParser;
 use rt_engine::engine::http::response_parser::HttpResponseParser;

@@ -5,6 +5,8 @@
 //! still served.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 #[path = "common/tmpdir.rs"]
 mod tmpdir;
 

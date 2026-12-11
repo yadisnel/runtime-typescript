@@ -2,6 +2,8 @@
 
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::util::source_location_compat::internal::SourceLocation;
 use rt_engine::source_location_current;
 

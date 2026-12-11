@@ -8,6 +8,8 @@
 #![allow(unsafe_code)]
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::{ExceptionPtr, Future};
 use rt_engine::engine::core::thread::{Thread, async_};
 use rt_engine::engine_test_case;

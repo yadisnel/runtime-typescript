@@ -10,17 +10,80 @@
 use std::fmt;
 use std::time::Duration;
 
+pub mod activation;
+pub mod backend;
 pub mod cores;
+pub mod handover;
+#[cfg(target_os = "linux")]
+mod handover_io;
+#[cfg(target_os = "linux")]
+mod inherit;
+#[cfg(target_os = "linux")]
+mod listen;
 #[cfg(target_os = "linux")]
 mod run;
+pub mod steer;
 
+#[cfg(target_os = "linux")]
+pub use handover_io::{HandoverServer, handover_listen, handover_take};
+#[cfg(target_os = "linux")]
+pub use listen::{Listener, TcpStream, listen};
 #[cfg(target_os = "linux")]
 pub use run::{CoreId, core_count, core_id};
 
+/// Installs the engine's per-core allocator as the global allocator of an executable (002 FR-006).
+/// Only the executables built by `rt build` invoke it; the compiler and the CLI keep the system
+/// allocator.
+pub use rt_engine::use_engine_allocator;
+
+use backend::{BackendError, Choice, Probe};
 use cores::{CoresError, Machine, Plan, Request};
 
 /// The default time after which a task should yield (data model of 002).
 const DEFAULT_TASK_QUOTA: Duration = Duration::from_micros(500);
+/// The default backlog of a listening socket (data model of 002).
+const DEFAULT_BACKLOG: u32 = 4096;
+
+/// How the connections of a reuseport group reach the cores (002 FR-011).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Steer {
+    /// To the core whose CPU received the connection, with a classic BPF program on the group.
+    #[default]
+    Cpu,
+    /// By the kernel's hash of the connection's addresses.
+    Hash,
+}
+
+impl Steer {
+    /// The name of the steering in `rt.toml`.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Steer::Cpu => "cpu",
+            Steer::Hash => "hash",
+        }
+    }
+}
+
+/// The options of [`listen`](crate::listen) (data model of 002).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListenOptions {
+    /// The `listen` backlog.
+    pub backlog: u32,
+    /// How connections reach the cores.
+    pub steer: Steer,
+    /// The listener's name for a handover and `LISTEN_FDNAMES`; the address as text when `None`.
+    pub name: Option<String>,
+}
+
+impl Default for ListenOptions {
+    fn default() -> Self {
+        ListenOptions { backlog: DEFAULT_BACKLOG, steer: Steer::default(), name: None }
+    }
+}
+
+/// The default time a task may hold its core before the stall detector reports it (data model of 002).
+const DEFAULT_STALL_THRESHOLD: Duration = Duration::from_millis(50);
 /// The default length of each core's queue of blocking calls.
 const DEFAULT_BLOCKING_QUEUE: u32 = 1024;
 /// The smallest default number of blocking threads.
@@ -68,6 +131,10 @@ pub enum StartError {
     },
     /// The environment or the files of the machine are invalid: `RT_CORES`, a cgroup file, `/proc/meminfo`.
     Environment(CoresError),
+    /// `RT_REACTOR` names no backend.
+    Backend(BackendError),
+    /// The variables or the descriptors of socket activation cannot be used.
+    Activation(String),
 }
 
 impl From<CoresError> for StartError {
@@ -80,16 +147,24 @@ impl From<CoresError> for StartError {
     }
 }
 
+impl From<BackendError> for StartError {
+    fn from(error: BackendError) -> Self {
+        StartError::Backend(error)
+    }
+}
+
 impl fmt::Display for StartError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let cause = match self {
-            StartError::NoCpus => CoresError::NoCpus,
+        write!(f, "the runtime cannot start: ")?;
+        match self {
+            StartError::NoCpus => write!(f, "{}", CoresError::NoCpus),
             StartError::Memory { per_core, cores, available } => {
-                CoresError::Memory { per_core: *per_core, cores: *cores, available: *available }
+                write!(f, "{}", CoresError::Memory { per_core: *per_core, cores: *cores, available: *available })
             }
-            StartError::Environment(error) => error.clone(),
-        };
-        write!(f, "the runtime cannot start: {cause}")
+            StartError::Environment(error) => write!(f, "{error}"),
+            StartError::Backend(error) => write!(f, "{error}"),
+            StartError::Activation(reason) => write!(f, "socket activation: {reason}"),
+        }
     }
 }
 
@@ -102,6 +177,7 @@ pub struct Builder {
     backend: Option<Backend>,
     blocking: Option<(u32, u32)>,
     task_quota: Option<Duration>,
+    stall_threshold: Option<Duration>,
 }
 
 impl Builder {
@@ -147,35 +223,57 @@ impl Builder {
         self
     }
 
-    /// Plans the runtime on `machine`, with `rt_cores` the value of `RT_CORES` if set.
+    /// Sets the time a task may hold its core before the stall detector logs its stack (002 FR-023).
+    #[must_use]
+    pub fn stall_threshold(mut self, threshold: Duration) -> Self {
+        self.stall_threshold = Some(threshold);
+        self
+    }
+
+    /// Plans the runtime on `machine` in `environment`.
     ///
     /// # Errors
     ///
-    /// [`StartError::NoCpus`] for an empty mask, [`StartError::Memory`] when the memory per core does not fit, and
-    /// [`StartError::Environment`] for an invalid `RT_CORES`.
-    pub fn build_on(self, machine: &Machine, rt_cores: Option<String>) -> Result<Runtime, StartError> {
-        let request = Request { rt_cores, ..self.request };
+    /// [`StartError::NoCpus`] for an empty mask, [`StartError::Memory`] when the memory per core does not fit,
+    /// [`StartError::Environment`] for an invalid `RT_CORES` and [`StartError::Backend`] for an invalid `RT_REACTOR`.
+    pub fn build_on(self, machine: &Machine, environment: &Environment) -> Result<Runtime, StartError> {
+        let request = Request { rt_cores: environment.rt_cores.clone(), ..self.request };
         let plan = cores::plan(machine, &request)?;
+        let backend = backend::choose(environment.rt_reactor.as_deref(), self.backend, environment.probe)?;
         let (threads, queue) =
             self.blocking.unwrap_or((MIN_BLOCKING_THREADS.max(2 * plan.cores), DEFAULT_BLOCKING_QUEUE));
         Ok(Runtime {
             plan,
-            backend: self.backend,
+            backend,
             blocking_threads: threads,
             blocking_queue: queue,
             task_quota: self.task_quota.unwrap_or(DEFAULT_TASK_QUOTA),
+            stall_threshold: self.stall_threshold.unwrap_or(DEFAULT_STALL_THRESHOLD),
         })
     }
+}
+
+/// What the runtime reads from the environment besides the machine's files: `RT_CORES`, `RT_REACTOR` and the probe of
+/// the kernel.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Environment {
+    /// The value of `RT_CORES`, if set.
+    pub rt_cores: Option<String>,
+    /// The value of `RT_REACTOR`, if set.
+    pub rt_reactor: Option<String>,
+    /// The kernel release and whether `io_uring_setup` works.
+    pub probe: Probe,
 }
 
 /// A planned runtime, ready to run.
 #[derive(Debug, Clone)]
 pub struct Runtime {
     plan: Plan,
-    backend: Option<Backend>,
+    backend: Choice,
     blocking_threads: u32,
     blocking_queue: u32,
     task_quota: Duration,
+    stall_threshold: Duration,
 }
 
 impl Runtime {
@@ -197,10 +295,10 @@ impl Runtime {
         &self.plan
     }
 
-    /// The forced reactor backend, if any.
+    /// The reactor backend the runtime starts with and why.
     #[must_use]
-    pub fn backend(&self) -> Option<Backend> {
-        self.backend
+    pub fn backend(&self) -> &Choice {
+        &self.backend
     }
 
     /// The number of blocking threads.
@@ -221,8 +319,14 @@ impl Runtime {
         self.task_quota
     }
 
+    /// The time a task may hold its core before the stall detector logs its stack.
+    #[must_use]
+    pub fn stall_threshold(&self) -> Duration {
+        self.stall_threshold
+    }
+
     /// The command line the engine starts with, after `program`: the core count, the CPUs or no pinning, the memory
-    /// of all cores, the task quota and the forced backend.
+    /// of all cores, the task quota, the stall threshold and the reactor backend.
     #[must_use]
     pub fn engine_args(&self, program: &str) -> Vec<String> {
         let mut args = vec![program.to_owned(), format!("--smp={}", self.plan.cores)];
@@ -234,9 +338,8 @@ impl Runtime {
         }
         args.push(format!("--memory={}", self.plan.memory_per_core * u64::from(self.plan.cores)));
         args.push(format!("--task-quota-ms={}", self.task_quota.as_secs_f64() * 1000.0));
-        if let Some(backend) = self.backend {
-            args.push(format!("--reactor-backend={}", backend.name()));
-        }
+        args.push(format!("--blocked-reactor-notify-ms={}", self.stall_threshold.as_millis()));
+        args.push(format!("--reactor-backend={}", self.backend.backend.name()));
         args
     }
 }

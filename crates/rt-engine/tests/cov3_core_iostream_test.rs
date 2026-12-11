@@ -6,6 +6,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code, deprecated)]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::RefCell;
 use std::rc::Rc;
 

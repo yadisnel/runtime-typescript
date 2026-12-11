@@ -26,7 +26,7 @@ make_checkout() {
 make_path() {
   local bin=$work/bin-$1
   mkdir -p "$bin"
-  for tool in bash cat cut cksum dirname git mkdir printf uname; do
+  for tool in bash cat cut cksum dirname mkdir printf uname; do
     ln -sf "$(command -v "$tool")" "$bin/$tool"
   done
   if [[ $1 != none ]]; then

@@ -4,6 +4,8 @@
 //! settings of this process.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::hash::{BuildHasher, Hasher};
 
 use rt_engine::engine::core::resource::{

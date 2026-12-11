@@ -3,6 +3,8 @@
 //! process aborted.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::time::Duration;
 
 use rt_engine::engine::core::future::ExceptionPtr;

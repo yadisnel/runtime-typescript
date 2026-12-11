@@ -4,6 +4,8 @@
 //! bit width of the type.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::bitops::{log2ceil, log2floor};
 
 #[test]

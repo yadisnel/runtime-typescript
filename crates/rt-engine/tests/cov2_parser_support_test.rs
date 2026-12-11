@@ -5,6 +5,8 @@
 //! nothing when the parser wants more input; an empty buffer is the end of input.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::parser_support::{
     ParserBase, SstringBuilder, SstringBuilderGuard, StateMachineParser, UnconsumedRemainder,
     trim_trailing_spaces_and_tabs,

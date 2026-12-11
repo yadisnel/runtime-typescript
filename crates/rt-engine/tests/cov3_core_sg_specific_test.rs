@@ -4,6 +4,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::reactor::{
     create_scheduling_group, destroy_scheduling_group, scheduling_group_key_create,
 };

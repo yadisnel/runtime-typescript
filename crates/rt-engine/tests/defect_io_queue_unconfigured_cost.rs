@@ -7,6 +7,8 @@
 // sound in a `// SAFETY:` comment.
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::make_ready_future;
 use rt_engine::engine::core::internal::io_request::IoDirectionAndLength;
 use rt_engine::engine::core::internal::io_sink::IoSink;

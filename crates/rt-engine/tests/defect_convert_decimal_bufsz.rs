@@ -3,6 +3,8 @@
 //! `bufsz`, as long as they fit in it.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::util::print_safe::convert_decimal_safe;
 
 #[test]

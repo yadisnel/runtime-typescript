@@ -3,6 +3,8 @@
 //! length has a capacity of 0, never above the maximum).
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::future::make_ready_future;
 use rt_engine::engine::core::io_queue::{IoGroup, IoQueueConfig};
 use rt_engine::engine_test_case;

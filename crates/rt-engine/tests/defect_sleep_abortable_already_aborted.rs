@@ -3,6 +3,8 @@
 //! it was a plain abort.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::pin::Pin;
 use std::time::Duration;
 

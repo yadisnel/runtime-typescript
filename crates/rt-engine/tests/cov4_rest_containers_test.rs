@@ -6,6 +6,8 @@
 #![cfg(target_os = "linux")]
 #![allow(unsafe_code)]
 
+rt_engine::use_engine_allocator!();
+
 use rt_engine::engine::core::chunked_fifo::ChunkedFifo;
 use rt_engine::engine::core::circular_buffer::CircularBuffer;
 use rt_engine::engine::core::sstring::{BasicSstring, Sstring};

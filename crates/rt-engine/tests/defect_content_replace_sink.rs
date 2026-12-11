@@ -4,6 +4,8 @@
 //! and closing the transformed stream closes the stream it wraps.
 #![cfg(target_os = "linux")]
 
+rt_engine::use_engine_allocator!();
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

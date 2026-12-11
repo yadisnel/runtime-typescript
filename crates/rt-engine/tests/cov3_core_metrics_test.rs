@@ -7,6 +7,8 @@
 #![cfg(target_os = "linux")]
 #![allow(deprecated)]
 
+rt_engine::use_engine_allocator!();
+
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::net::TcpStream;
