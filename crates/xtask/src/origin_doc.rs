@@ -68,6 +68,10 @@ fn add_row(origin: &mut Origin, part: &str, header: &[String], row: &[String]) {
         let sha256 = column("SHA-256 at copy").map(|cell| cell.trim_matches('`').to_owned()).unwrap_or_default();
         let state = column("State").cloned().unwrap_or_default();
         origin.inventory.insert(path, InventoryRow { sha256, state });
+    } else if part == "copied" && row.first().map(String::as_str) == Some("Destination") {
+        if let Some(name) = row.get(1).and_then(|cell| ticked(cell).into_iter().next()) {
+            origin.copied.extend(name.strip_prefix("crates/").map(str::to_owned));
+        }
     } else if part.is_empty() {
     } else if let Some(cell) = column("rt crate").or_else(|| column("rt crate or use")) {
         let list = if part == "imported" { &mut origin.imported } else { &mut origin.copied };
@@ -82,12 +86,12 @@ mod tests {
     #[test]
     fn reads_crates_and_inventory() {
         let text = "## Copied code\n\n| Source crate | rt crate | Used by |\n| --- | --- | --- |\n\
-                    | `a` | `rt-tz`, `rt-tzgen` | 028 |\n\ntext\n\n## Imported code\n\n\
+                    | `a` | `rt-tz`, `rt-tzgen` | 028 |\n\n| Field | Value |\n| --- | --- |\n| Destination | `crates/rt-engine` |\n| Destination | plain |\n\ntext\n\n## Imported code\n\n\
                     | Original | rt crate | License |\n| --- | --- | --- |\n| `regress` | `rt-regex` | MIT |\n\n\
                     | Source file | Destination file | SHA-256 at copy | State | Changes |\n| --- | --- | --- | --- | --- |\n\
                     | `x` | `crates/rt-regex/src/lib.rs` | `ab` | kept | |\n\n## Fix log\n\n| rt crate |\n| --- |\n| `rt-zz` |\n";
         let origin = parse(text);
-        assert_eq!(origin.copied, ["rt-tz", "rt-tzgen"]);
+        assert_eq!(origin.copied, ["rt-tz", "rt-tzgen", "rt-engine"]);
         assert_eq!(origin.imported, ["rt-regex"]);
         let row = &origin.inventory["crates/rt-regex/src/lib.rs"];
         assert_eq!((row.sha256.as_str(), row.state.as_str()), ("ab", "kept"));

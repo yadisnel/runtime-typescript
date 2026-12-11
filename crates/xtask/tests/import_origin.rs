@@ -42,7 +42,7 @@ fn source() -> Dir {
         "[package]\nname = \"left-math\"\nversion = \"1.2.0\"\nlicense = \"MIT OR Apache-2.0\"\n\n[dependencies]\n\
          serde = \"1\"\nhelper = { path = \"../helper\" }\n\n[dev-dependencies]\nproptest = { version = \"1\" }\n",
     );
-    src.write("src/lib.rs", "//! math\npub fn add(a: u8, b: u8) -> u8 { a + b }\n");
+    src.write("src/lib.rs", "//! math\n#![forbid(unsafe_code)]\npub fn add(a: u8, b: u8) -> u8 { a + b }\n");
     src.write("tests/add.rs", "#[test]\nfn adds() {}\n");
     src.write("LICENSE-MIT", "MIT text\n");
     src.write("LICENSE-APACHE", "Apache text\n");
@@ -138,7 +138,7 @@ fn origin_check_sees_new_and_removed_files_until_write() {
 fn a_changed_kept_file_is_caught_and_adapted_rows_survive_write() {
     let (src, repo) = (source(), repository());
     import::import(root(&repo), root(&src), "abc1234", "rt-math").expect("import");
-    repo.write("crates/rt-math/src/lib.rs", "//! math, changed\n");
+    repo.write("crates/rt-math/src/lib.rs", "//! math, changed\n#![forbid(unsafe_code)]\n");
     let kinds: Vec<_> = check_deps::check(root(&repo)).expect("check").iter().map(check_deps::Finding::kind).collect();
     assert_eq!(kinds, ["changed-kept-file"]);
     let doc = repo.read("docs/origin.md");

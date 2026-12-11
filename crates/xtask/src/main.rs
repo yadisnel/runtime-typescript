@@ -1,5 +1,7 @@
 //! `cargo xtask`: the gates of the constitution as commands of the repository (001).
 
+#![forbid(unsafe_code)]
+
 use std::process::ExitCode;
 
 /// Exit code for a usage error (040 FR-003).

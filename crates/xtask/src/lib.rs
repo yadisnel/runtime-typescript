@@ -1,5 +1,7 @@
 //! Library of `cargo xtask`, so each gate can be tested without a process.
 
+#![forbid(unsafe_code)]
+
 pub mod check_deps;
 pub mod check_pinned;
 pub mod ci;
