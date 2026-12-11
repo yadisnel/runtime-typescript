@@ -4,6 +4,30 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 11-12-2026: number formatting, parsing and strings (004)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 004 T010 to T013, T015, T016, T019 |
+| Tests | `rt-abi`: 1,856 formatting and 750 parsing cases recorded with the pinned Node.js 24.24.0, 10^7 random doubles on Linux, 13 string cases and 20,000 random string pairs against a `Vec<u16>` model; `rt-jsnum`: 5,562 `BigInt` operations recorded with Node.js, the formatting and parsing tables, the tie defect; all green |
+| Fuzzing | `num_parse` 4.1 million inputs and `string` 1.96 million inputs, one minute each, no failure |
+| Gates | `cargo xtask ci --quick` passes on macOS |
+| Coverage | `rt-abi` 98.3 % lines, 97.9 % functions, 96.6 % branches; `rt-jsnum` 97.5 %, 97.3 %, 96.6 % |
+
+### Defects found and fixed in the cycle
+
+- `Number::toString` in the number code copied from teseladb-js took the upper of two shortest digit strings at the
+  same distance; ECMAScript takes the even one (`1394865425023536.25` printed `…536.3`, the reference engine writes
+  `…536.2`). TeselaDB has the same defect (fix log of `docs/origin.md`).
+- `toString(radix)` gave 51 results out of 1,856 that differ from V8's; it now follows V8's algorithm.
+- `parseInt` with a radix other than 10 and the powers of two is an approximation the standard leaves to each
+  engine. V8 folds 32-bit parts with one rounding on arm64 and two on x64; rt rounds once on both targets (JD-019).
+- The 004 string contract could not locate a unit through an index of byte offsets only when a surrogate pair is
+  split by the 64-unit mark; each entry now keeps the UTF-16 position too (FR-012, research R3).
+- Research R1 described an own implementation of Ryū; the code uses the shortest digits of `core::fmt` with the tie
+  fixed, and R1 now says so.
+- With 004 started, `check-pinned` asked for test262, which was not pinned; it is pinned at `022c08cb`.
+
 ## 11-12-2026: removal of the native stack and static musl (002)
 
 | Item | Result |
