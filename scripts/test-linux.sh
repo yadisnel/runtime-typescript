@@ -4,7 +4,9 @@
 #   scripts/test-linux.sh [--target linux-x64|linux-arm64] [--no-io-uring] -- <command> [args...]
 #
 # Builds docker/dev.Dockerfile once per content hash (tag rt-dev:<hash>-<arch>), mounts the repository at /work, a
-# volume rt-target-<target> at /work/target and the sccache directory at /sccache, and runs the command in /work. Without --target the image matches this machine.
+# volume rt-target-<target>-<checkout> at /work/target and the sccache directory at /sccache, and runs the command in
+# /work. <checkout> is the CRC of the checkout's path, so each worktree has its own build directory. Without --target
+# the image matches this machine.
 # Exit status: the command's, or 2 when Docker is missing, the arguments are wrong or the image fails to build.
 set -euo pipefail
 
@@ -55,8 +57,9 @@ cache=${SCCACHE_DIR:-$HOME/.cache/rt-sccache}
 mkdir -p "$cache"
 # /work/target is a Docker volume per target: build output stays on a Linux file system (tests of the engine
 # need one that supports fallocate zero-range, which the host's shared folder does not) and the macOS builds in
-# the host's target/ are left alone.
-options=(--rm --platform "$platform" -v "$root:/work" -v "rt-target-$target:/work/target" -v "$cache:/sccache" -w /work
+# the host's target/ are left alone. Each checkout (worktree) has its own volume, so two lanes never share one.
+checkout=$(printf '%s' "$root" | cksum | cut -d' ' -f1)
+options=(--rm --platform "$platform" -v "$root:/work" -v "rt-target-$target-$checkout:/work/target" -v "$cache:/sccache" -w /work
   -e RT_TARGET="$target")
 if [[ -n $seccomp ]]; then
   options+=(--security-opt "seccomp=$seccomp")
