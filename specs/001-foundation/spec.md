@@ -184,7 +184,8 @@ Acceptance scenarios:
   the pinned LLVM source tree of D-052, so no nightly flag and no third-party crate is needed. AddressSanitizer needs a
   nightly flag and is not used; the unsafe code of the fuzzed crates is covered instead by replaying every corpus under
   `cargo xtask miri`. Each target has a committed seed corpus under `fuzz/corpus/<target>/`, every crash is minimized
-  and saved as a regression test, and `cargo xtask fuzz --all --time 60` is a gate of `cargo xtask ci`; each target runs
+  and saved as a regression test, an input that runs longer than 10 seconds is a failure saved the same way (unminimized)
+  and fails the replay too, and `cargo xtask fuzz --all --time 60` is a gate of `cargo xtask ci`; each target runs
   24 hours on both architectures before its specification closes.
 - **FR-024**: Every outside tool, test corpus and service image that a task runs has its row in
   `contracts/pinned-tools.md` with the specifications that use it and its pin. `cargo xtask check-pinned` fails when a

@@ -62,7 +62,7 @@ fn generate(root: &Path, name: &str, replay: bool) -> Result<PathBuf, String> {
     }
     let main = if replay {
         format!(
-            "#[path = \"{}\"]\nmod target;\n\nfn main() {{\n    for path in std::env::args().skip(1) {{\n        let data = std::fs::read(&path).expect(\"input\");\n        eprintln!(\"replay {{path}}\");\n        target::fuzz(&data);\n    }}\n}}\n",
+            "#[path = \"{}\"]\nmod target;\n\nfn main() {{\n    let limit = std::env::var(\"{LIMIT_ENV}\").ok().and_then(|s| s.parse::<u64>().ok());\n    for path in std::env::args().skip(1) {{\n        let data = std::fs::read(&path).expect(\"input\");\n        eprintln!(\"replay {{path}}\");\n        let start = std::time::Instant::now();\n        target::fuzz(&data);\n        if let Some(limit) = limit {{\n            assert!(start.elapsed().as_secs() < limit, \"replay {{path}} took more than {{limit}} s\");\n        }}\n    }}\n}}\n",
             target.display()
         )
     } else {
@@ -115,12 +115,29 @@ fn inputs(root: &Path, name: &str) -> Result<Vec<PathBuf>, String> {
     Ok(all)
 }
 
-/// Fuzzes `name` for `seconds`; on a crash, minimizes it, saves it in `fuzz/regressions/<name>/` and fails naming it.
+/// The longest an input may run, in seconds, in fuzzing and in the replay of the regressions: a slower one is a
+/// failure, saved like a crash.
+pub const TIMEOUT_SECONDS: u32 = 10;
+/// The environment variable that gives the replay its time limit; Miri's replay runs without one.
+const LIMIT_ENV: &str = "RT_FUZZ_REPLAY_LIMIT";
+
+/// Fuzzes `name` for `seconds` with the time limit [`TIMEOUT_SECONDS`]; see [`run_limited`].
 ///
 /// # Errors
 ///
-/// A build failure, or the crash with the path of its saved regression input.
+/// As [`run_limited`].
 pub fn run(root: &Path, cache: &Path, name: &str, seconds: u32) -> Result<(), String> {
+    run_limited(root, cache, name, seconds, TIMEOUT_SECONDS)
+}
+
+/// Fuzzes `name` for `seconds`. On a crash, minimizes it, saves it in `fuzz/regressions/<name>/` and fails naming it;
+/// an input that runs longer than `timeout` seconds is saved as it is, since each attempt to minimize it would take as
+/// long.
+///
+/// # Errors
+///
+/// A build failure, or the crash or slow input with the path of its saved regression input.
+pub fn run_limited(root: &Path, cache: &Path, name: &str, seconds: u32, timeout: u32) -> Result<(), String> {
     if !targets(root)?.iter().any(|t| t == name) {
         return Err(format!("fuzz: no target `{name}` in fuzz/targets/"));
     }
@@ -134,6 +151,7 @@ pub fn run(root: &Path, cache: &Path, name: &str, seconds: u32) -> Result<(), St
     command
         .arg(&work)
         .arg(format!("-max_total_time={seconds}"))
+        .arg(format!("-timeout={timeout}"))
         .arg(format!("-artifact_prefix={}/", artifacts.display()));
     if corpus.is_dir() {
         command.arg(&corpus);
@@ -143,6 +161,13 @@ pub fn run(root: &Path, cache: &Path, name: &str, seconds: u32) -> Result<(), St
     }
     let crash =
         ctx(files(&artifacts), "fuzz")?.into_iter().next().ok_or("fuzz: the fuzzer failed without a crash input")?;
+    let slow = crash.file_name().is_some_and(|f| f.to_string_lossy().starts_with("timeout-"));
+    if slow {
+        let rel = save(root, name, &ctx(std::fs::read(&crash), "fuzz")?)?;
+        return Err(format!(
+            "fuzz: `{name}` ran an input for more than {timeout} s; the input is saved as {rel} and replayed by every run until it is fixed"
+        ));
+    }
     let minimized = artifacts.join("minimized");
     let _ = Command::new(&binary)
         .arg("-minimize_crash=1")
@@ -151,20 +176,34 @@ pub fn run(root: &Path, cache: &Path, name: &str, seconds: u32) -> Result<(), St
         .arg(&crash)
         .output();
     let chosen = [minimized, crash.clone()].into_iter().find(|path| path.is_file()).unwrap_or(crash);
-    let input = ctx(std::fs::read(&chosen), "fuzz")?;
-    let saved = root.join("fuzz/regressions").join(name).join(&sha256::hex(&input)[..16]);
-    ctx(std::fs::create_dir_all(saved.parent().unwrap_or(root)).and_then(|()| std::fs::write(&saved, &input)), "fuzz")?;
-    let rel = saved.strip_prefix(root).unwrap_or(&saved).display().to_string();
+    let rel = save(root, name, &ctx(std::fs::read(&chosen), "fuzz")?)?;
     Err(format!("fuzz: `{name}` crashed; the input is saved as {rel} and replayed by every run until it is fixed"))
 }
 
-/// Runs the corpus and the saved regressions of `name` through the target without fuzzing.
+/// Saves a failing input in `fuzz/regressions/<name>/` under the start of its SHA-256 and returns its path from `root`.
+fn save(root: &Path, name: &str, input: &[u8]) -> Result<String, String> {
+    let saved = root.join("fuzz/regressions").join(name).join(&sha256::hex(input)[..16]);
+    ctx(std::fs::create_dir_all(saved.parent().unwrap_or(root)).and_then(|()| std::fs::write(&saved, input)), "fuzz")?;
+    Ok(saved.strip_prefix(root).unwrap_or(&saved).display().to_string())
+}
+
+/// Runs the corpus and the saved regressions of `name` through the target without fuzzing, each input within
+/// [`TIMEOUT_SECONDS`].
 ///
 /// # Errors
 ///
 /// When the build fails or an input makes the target fail.
 pub fn replay(root: &Path, name: &str) -> Result<(), String> {
-    replay_with(root, name, None)
+    replay_limited(root, name, TIMEOUT_SECONDS)
+}
+
+/// [`replay`] where an input that runs `timeout` seconds or more fails.
+///
+/// # Errors
+///
+/// As [`replay`].
+pub fn replay_limited(root: &Path, name: &str, timeout: u32) -> Result<(), String> {
+    replay_with(root, name, None, Some(timeout))
 }
 
 /// [`replay`] under Miri with the pinned nightly, for the unsafe code the target reaches.
@@ -173,16 +212,19 @@ pub fn replay(root: &Path, name: &str) -> Result<(), String> {
 ///
 /// As [`replay`].
 pub fn replay_miri(root: &Path, name: &str) -> Result<(), String> {
-    replay_with(root, name, Some(NIGHTLY))
+    replay_with(root, name, Some(NIGHTLY), None)
 }
 
-fn replay_with(root: &Path, name: &str, miri: Option<&str>) -> Result<(), String> {
+fn replay_with(root: &Path, name: &str, miri: Option<&str>, timeout: Option<u32>) -> Result<(), String> {
     let manifest = generate(root, name, true)?;
     let inputs = inputs(root, name)?;
     let mut command = cargo(root, miri);
     if miri.is_some() {
         // The replay reads its inputs from files, which Miri's isolation refuses by default.
         command.arg("miri").env("MIRIFLAGS", "-Zmiri-disable-isolation");
+    }
+    if let Some(timeout) = timeout {
+        command.env(LIMIT_ENV, timeout.to_string());
     }
     command.args(["run", "--quiet", "--manifest-path"]).arg(&manifest).arg("--").args(&inputs);
     if status(&mut command, "the replay")? {
