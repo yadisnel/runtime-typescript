@@ -62,8 +62,28 @@ pub trait Shell {
 #[derive(Debug, Default)]
 pub struct System;
 
+/// The executable `program` names: a path with a `/`, taken from `dir` when relative, or the first executable file
+/// of that name in the directories of `path`. Some emulators start a missing program as a child that exits with 127
+/// instead of failing to start it, so the gate looks the program up itself.
+fn locate(program: &str, dir: &Path, path: Option<&std::ffi::OsStr>) -> Option<PathBuf> {
+    use std::os::unix::fs::PermissionsExt as _;
+    let executable = |candidate: &Path| {
+        std::fs::metadata(candidate).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    };
+    if program.contains('/') {
+        let candidate = dir.join(program);
+        return executable(&candidate).then_some(candidate);
+    }
+    std::env::split_paths(path?).map(|entry| entry.join(program)).find(|candidate| executable(candidate))
+}
+
 impl Shell for System {
     fn run(&mut self, step: &Step) -> Result<bool, String> {
+        let path = step.env.iter().find(|(name, _)| name == "PATH").map(|(_, value)| std::ffi::OsString::from(value));
+        let path = path.or_else(|| std::env::var_os("PATH"));
+        if locate(&step.program, &step.dir, path.as_deref()).is_none() {
+            return Err(format!("cannot start `{}`: not found", step.program));
+        }
         let mut command = std::process::Command::new(&step.program);
         for name in INHERITED_BUILD_ENV {
             command.env_remove(name);
@@ -189,5 +209,17 @@ mod tests {
     fn a_missing_program_is_reported() {
         let step = Step::new("rt-no-such-program", &[], Path::new("."));
         assert!(System.run(&step).expect_err("missing").contains("rt-no-such-program"));
+    }
+
+    #[test]
+    fn a_program_is_found_on_the_path_or_by_its_path() {
+        let path = std::ffi::OsString::from("/no/such/dir:/bin:/usr/bin");
+        assert!(super::locate("sh", Path::new("."), Some(&path)).is_some());
+        assert!(super::locate("rt-no-such-program", Path::new("."), Some(&path)).is_none());
+        assert!(super::locate("sh", Path::new("."), None).is_none());
+        assert_eq!(super::locate("sh", Path::new("/bin"), None), None, "a bare name is never taken from the folder");
+        assert!(super::locate("./sh", Path::new("/bin"), None).is_some());
+        assert!(super::locate("./rt-no-such-program", Path::new("/bin"), None).is_none());
+        assert!(super::locate("/etc/hosts", Path::new("."), None).is_none(), "not executable");
     }
 }
