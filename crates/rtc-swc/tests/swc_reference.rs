@@ -137,7 +137,7 @@ struct Divergence {
 }
 
 /// The rows of `tests/data/divergences.tsv`: the path, the original's SHA-256, the copy's SHA-256 and length, and the
-/// defect, by the name the fix log gives it.
+/// name of the fix, which its row in the fix log of `docs/origin.md` quotes.
 fn divergences(root: &Path) -> BTreeMap<String, Divergence> {
     let table =
         fs::read_to_string(root.join("tests/data/divergences.tsv")).expect("the divergences");
