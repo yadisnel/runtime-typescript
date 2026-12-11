@@ -23,8 +23,8 @@ failing test first.
 ## Phase 3: story 3, cores (P1)
 
 - [x] T009 [US3] `crates/rt-runtime/tests/cores.rs`: fixtures of affinity masks and `cpu.max` files (`max`, `250000 100000`, holes in the mask), `RT_CORES`, pinning off, and of `memory.max` and `/proc/meminfo` for the memory per core with its override; fail first (FR-008, FR-009, FR-024)
-- [ ] T010 [US3] `crates/rt-runtime/src/cores.rs`: mask, cgroup v2 and v1 quotas, rounding, pinning, NUMA node per core, metric `rt_core_pinned`, memory per core from `memory.max` (FR-008, FR-009, FR-024)
-- [ ] T011 [US3] `crates/rt-runtime/tests/builder.rs` then `src/lib.rs`: `Runtime::builder`, `Builder::cores`, `Builder::pin`, `Builder::memory_per_core`, `Builder::reactor_backend`, `Builder::blocking`, `Builder::task_quota`, `Builder::build`, `Runtime::run`, `core_id`, `core_count` (FR-007, FR-024)
+- [x] T010 [US3] `crates/rt-runtime/src/cores.rs`: mask, cgroup v2 and v1 quotas, rounding, pinning, NUMA node per core, metric `rt_core_pinned`, memory per core from `memory.max` (FR-008, FR-009, FR-024)
+- [x] T011 [US3] `crates/rt-runtime/tests/builder.rs` then `src/lib.rs`: `Runtime::builder`, `Builder::cores`, `Builder::pin`, `Builder::memory_per_core`, `Builder::reactor_backend`, `Builder::blocking`, `Builder::task_quota`, `Builder::build`, `Runtime::run`, `core_id`, `core_count` (FR-007, FR-024)
 - [ ] T012 [US3] move the global allocator into `use_engine_allocator`; test that a binary without the macro uses the system allocator (FR-006)
 - [ ] T013 [P] [US3] `crates/rt-runtime/tests/backend.rs` then `src/backend.rs`: io_uring probe, epoll fallback with one log line, `RT_REACTOR` (FR-021)
 - [ ] T014 [P] [US3] `crates/rt-runtime/tests/panic.rs` then panic hook: message, stack, abort with 101 (FR-022)

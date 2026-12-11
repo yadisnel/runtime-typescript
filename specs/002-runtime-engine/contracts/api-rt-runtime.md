@@ -65,7 +65,8 @@ Sets the time after which `need_preempt` turns true.
 pub fn build(self) -> Result<Runtime, StartError>;
 ```
 
-Validates the configuration and resolves the core count. Errors: `StartError::NoCpus`, `StartError::Memory`.
+Validates the configuration and resolves the core count. Errors: `StartError::NoCpus`, `StartError::Memory`, and
+`StartError::Environment` for an invalid `RT_CORES` or a file of the machine that cannot be read.
 
 ### `Runtime::run`
 

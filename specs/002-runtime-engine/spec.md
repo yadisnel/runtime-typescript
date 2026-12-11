@@ -145,8 +145,10 @@ Acceptance scenarios:
   `rt_runtime::use_engine_allocator!()`, which only executables built by `rt build` invoke; the compiler and the CLI use
   the system allocator.
 - **FR-007**: `crates/rt-runtime` provides `Runtime::builder()` with `cores`, `pin`, `memory_per_core`,
-  `reactor_backend`, `blocking_threads`, `blocking_queue` and `task_quota`, and `Runtime::run(main)` that starts one
-  thread per core, runs `main` on each core and returns the exit code when every core has stopped.
+  `reactor_backend`, `blocking(threads, queue_per_core)` and `task_quota`, and `Runtime::run(main)` that starts one
+  thread per core, runs `main` on each core and returns the exit code when every core has stopped. The engine starts
+  with the options the runtime derives from that configuration alone: the program's own arguments and the engine's
+  configuration files in `$HOME/.config/engine` never reach it.
 - **FR-008**: The default core count is the number of CPUs in the affinity mask (`sched_getaffinity`) capped by the
   cgroup v2 quota (`cpu.max`, `quota / period` rounded up) and the cgroup v1 quota when v2 is absent; `RT_CORES` and
   `Builder::cores` override it; the value is at least 1 and at most the size of the mask.

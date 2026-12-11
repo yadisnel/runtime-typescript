@@ -13,6 +13,10 @@ version = "0.1.0"
 [[package]]
 name = "rt-runtime"
 version = "0.1.0"
+dependencies = [
+ "rt-engine",
+ "rt-names",
+]
 
 [[package]]
 name = "xtask"
