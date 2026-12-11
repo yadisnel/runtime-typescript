@@ -1,0 +1,22 @@
+# Contract: `tsconfig.json` of an rt project
+
+`rt new` writes this file. `rt check` reads it and warns with `project::tsconfig-drift` when an option of the
+"required" column has another value.
+
+| Option | Required value | Reason |
+| --- | --- | --- |
+| `compilerOptions.strict` | `true` | The checker assumes every strict flag |
+| `compilerOptions.noUncheckedIndexedAccess` | `true` | `arr[i]` is `T \| undefined` (FR-018) |
+| `compilerOptions.exactOptionalPropertyTypes` | `true` | Optional fields have a presence bit |
+| `compilerOptions.noImplicitOverride` | `true` | Vtables follow `override` |
+| `compilerOptions.useUnknownInCatchVariables` | `true` | Narrowed to `Error` by rt (FR-014) |
+| `compilerOptions.noFallthroughCasesInSwitch` | `true` | |
+| `compilerOptions.target` | `"ES2024"` | Semantics of the reference engine |
+| `compilerOptions.module` | `"preserve"` | rt resolves modules itself |
+| `compilerOptions.moduleResolution` | `"bundler"` | `rt:*` mapped by `paths` |
+| `compilerOptions.paths` | `{ "rt:*": [".rt/types/rt/*"], "rtx:*": [".rt/types/rtx/*"], "crate:*": [".rt/types/crate/*"] }` | Types written by `rt check` |
+| `compilerOptions.jsx` | `"react-jsx"` | FR-026 |
+| `compilerOptions.jsxImportSource` | `"rt:ui"` | FR-026 |
+| `compilerOptions.experimentalDecorators` | absent or `false` | FR-020 |
+| `compilerOptions.types` | `[]` | No ambient Node types |
+| `include` | `["rt-env.d.ts", "src", "tests"]` | |

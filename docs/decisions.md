@@ -1,0 +1,542 @@
+# Architecture decisions
+
+Each decision has a number, a date, who took it, the problem, what was decided and the specifications it changes. A
+decision is replaced by a later one that names it; it is never deleted.
+
+## D-001. Product and CLI name
+
+- Date and author: 11-12-2026, session, on the open question of section 15.2 of the design document
+- Decision: the product is rt and its CLI is `rt`. Modules are `rt:*` and `rtx:*`, crates `rt-*` and `rtc-*`, the
+  manifest `rt.toml` and the lock file `rt.lock`. Every visible name comes from a constant of the `rt-names` crate, so a
+  rename is a change of that crate and its tests.
+- Affects: 001, 040, 058, 061
+
+## D-002. Linux is the only platform
+
+- Date and author: 11-12-2026, owner ("ok, linux solo por ahora")
+- Decision: the toolchain, the runtime and the executables it produces run on Linux, x86_64 and aarch64. The targets are
+  `linux-x64` and `linux-arm64`; each supports static musl (the default) and dynamic glibc (`--libc gnu`). On macOS,
+  the owner's machine, crates without I/O build and test natively; the runtime, the CLI and the system tests run in
+  Docker through `scripts/test-linux.sh`, as in TeselaDB. arm64 is tested on an arm64 machine or under `qemu-aarch64`
+  in Docker.
+- Affects: every specification; mainly 001, 002, 013, 052, 058
+
+## D-003. One repository
+
+- Date and author: 11-12-2026, owner ("el repo en github en yadisnel/runtime-typescript", "pon un folder specs en el
+  mismo repo, solo un repo").
+- Decision: everything lives in one repository whose `origin` is `github.com/yadisnel/runtime-typescript`: the
+  specifications (`specs/`, `.specify/`, `docs/`), the compiler with the runtime and the native library (`crates/`), the TypeScript
+  standard library (`std/`), the registry (`registry/`), the system tests (`e2e/`), the benchmarks (`bench/`), the
+  editor extension (`editors/`) and the examples (`examples/`). Each of those folders has its `CLAUDE.md`.
+- Affects: every specification
+
+## D-004. Minimum Linux versions
+
+- Date and author: 11-12-2026, session
+- Decision: kernel 5.15 or later, the first LTS with complete io_uring networking (`IORING_OP_SEND_ZC`, from 6.0, is used
+  when present). With glibc, version 2.31 or later. With musl the executable does not depend on the system libc. When
+  io_uring is not available (a kernel without it, or a Docker seccomp profile that blocks it), the runtime uses epoll,
+  as the TeselaDB engine does. It logs the choice once at startup.
+- Affects: 002, 013, 054
+
+## D-005. The runtime is the TeselaDB engine
+
+- Date and author: 11-12-2026, owner ("el runtime se saca de teseladb engine", "copiandolo y adaptandolo para que
+  soporte thread per core etc").
+- Context: the design document names "seastar-rs". The TeselaDB engine (`crates/teseladb-engine` of the `teseladb`
+  repository) is the Rust translation of Seastar 25.05, already integrated in TeselaDB, where it was measured and corrected: about 150,000 lines of
+  Rust without third-party crates, Linux only.
+- Decision: the crate is copied from commit `a89358192` of `teseladb` (last engine change `14d55667c`) to
+  `crates/rt-engine`, with its `NOTICE` and `LICENSE-APACHE`, and registered file by file in `docs/origin.md`. From the
+  copy on it is rt code. The adaptation (002) keeps the reactor, the tasks, the futures, the coroutines, `smp`,
+  `sharded`, the per-core memory allocator, the timers, `file`, `fstream`, the POSIX network stack, the thread pool, the
+  semaphores, the queues, the log and the metrics. It also keeps the HTTP/1.1 server and client and the WebSocket
+  server. It removes what rt does not use: the native
+  TCP stack, DPDK, virtio, ARP and DHCP, `rpc`, `scollectd`, TLS over gnutls and DNS over c-ares. It adds what rt needs:
+  the one-thread-per-core application API (startup, CPU pinning that respects cgroups, one listener per core with
+  `SO_REUSEPORT`, socket handover, graceful shutdown), the integration of the collector and the per-request arenas with
+  the reactor, per-core TLS with rustls and the own DNS resolver.
+- Affects: 002, 011, 032, 033, 035, 054
+
+## D-006. TLS with rustls
+
+- Replaced by: D-049
+- Date and author: 11-12-2026, session, following section 5.6 of the design document
+- Decision: TLS 1.2 and 1.3 with rustls and the aws-lc-rs crypto provider, one configuration and one resumption cache
+  per core. Trust roots are Mozilla's, embedded in the executable (`webpki-roots`), plus the system store when present
+  (`/etc/ssl/certs`, `SSL_CERT_FILE`, `SSL_CERT_DIR`), so an executable in a `FROM scratch` image can call HTTPS
+  services.
+- Affects: 032, 033, 034, 046
+
+## D-007. Own DNS resolver
+
+- Date and author: 11-12-2026, session
+- Decision: an asynchronous resolver of its own in `rt-std-net`, without c-ares: UDP with a TCP retry on truncation,
+  `A`, `AAAA`, `CNAME`, `SRV`, `TXT` and `MX`, a per-core cache that honours TTLs, and `/etc/resolv.conf` (servers,
+  `search`, `ndots`, `timeout`, `attempts`, `rotate`) and `/etc/hosts`.
+- Affects: 032
+
+## D-008. Allow-list of third-party crates
+
+- Replaced by: D-046
+- Date and author: 11-12-2026, session, following sections 4.1 and 5.6 of the design document
+- Decision: `rt-engine` has no third-party crates. The rest of the workspace may use only these families, vendored:
+  SWC (`swc_ecma_parser`, `swc_ecma_ast`, `swc_ecma_visit`, `swc_ecma_codegen`, `swc_ecma_minifier`, `swc_common`) to
+  parse TypeScript and print island JavaScript; Cranelift (`cranelift-codegen`, `cranelift-frontend`,
+  `cranelift-module`, `cranelift-object`); LLVM 21 through its C API with `llvm-sys`, and `lld` as the linker; rustls,
+  `aws-lc-rs` and `webpki-roots`; `blake3` and `argon2`; `regress` (ECMAScript regular expressions); ICU4X (formatting,
+  plural rules, collation); `libsqlite3-sys` with bundled SQLite; `image`, `ravif`, `rav1e` and `libwebp-sys` for
+  images; `subsetter` for fonts; `brotli`, and `flate2` with `miniz_oxide`, for compression; `gimli` and `object` to read
+  and write DWARF and ELF; `syn`, `quote` and `proc-macro2` only for the `rt-export` attribute crate (060); `resvg`, `usvg`, `tiny-skia` and
+  `rustybuzz` for social images (D-043); `zstd` with `libzstd` for compression (D-044). Every crate and its transitive dependencies have a row in `docs/origin.md` with their
+  version, their license and the reason for them. Accepted licenses: MIT, Apache-2.0, Apache-2.0 WITH LLVM-exception, BSD-2-Clause, BSD-3-Clause,
+  ISC, Zlib, Unicode-3.0, CDLA-Permissive-2.0 (only `webpki-roots`) and SQLite's public domain dedication. The exact
+  versions are pinned by the 001 task that creates `vendor/`, checked with Context7 and with the crate registry.
+- Affects: 001 and every specification that uses one of these families
+
+## D-009. Static executables and linking
+
+- Partly replaced by: D-048 for the linker and D-052 for LLVM; the musl and static-PIE rules stay in force
+- Date and author: 11-12-2026, session
+- Decision: `rt build` produces by default a static, position-independent ELF executable with musl, linked with the
+  `ld.lld` the toolchain ships. The toolchain carries the musl sysroot and the prebuilt runtime and standard library for
+  `linux-x64` and `linux-arm64`, so building for the other architecture needs no extra install. With `--libc gnu` the
+  executable links glibc dynamically against the system sysroot. Memory comes from the engine's per-core allocator in
+  both cases.
+- Affects: 013, 052, 058
+
+## D-010. The checker covers the whole subset, milestone by milestone
+
+- Date and author: 11-12-2026, session, on the first open question of section 15.2
+- Decision: the own checker grows by milestone (M0: functions, structs, arrays, strings; M1: classes, generics,
+  closures, async, exceptions, unions; M2 on: whatever the library and the UI need), and when 007 closes it covers the
+  whole subset of 003. Every program of the checker corpus also goes through the official TypeScript compiler, at a
+  pinned version, to prove it is valid TypeScript.
+- Affects: 003, 007, 020
+
+## D-011. Exceptions in the standard library, `Result` as an alternative
+
+- Date and author: 11-12-2026, session, on the second open question of section 15.2
+- Decision: `rt:*` functions throw subclasses of `Error` with a stable `code` field. Functions that often fail on a
+  normal path (parse, validate, convert, look up) also have a `try…` variant that returns `Result<T, E>` from
+  `rt:result`, with no unwinding cost.
+- Affects: 005, 022 to 039, 046 to 051
+
+## D-012. Which assets go inside the executable
+
+- Date and author: 11-12-2026, session, on the third open question of section 15.2
+- Decision: an asset goes inside the executable when its uncompressed size is at most `build.assets.inline_max`
+  (100 KiB by default). The rest go to `dist/<app>.assets/`. `build.assets.embed = "all"` embeds everything, for a
+  one-file deployment. `"none"` embeds no asset. Prerendered pages and critical CSS are always embedded.
+- Affects: 043, 045
+
+## D-013. Versioning the server-function hash
+
+- Date and author: 11-12-2026, session, on the fourth open question of section 15.2
+- Decision: the URL name is BLAKE3 of the file path, the exported name and the normalized signature of the input and
+  output types, truncated to 64 bits and written in unpadded base32. A function that does not change keeps its hash
+  across builds, so during a rolling deployment old clients keep working against new executables. When the executable
+  does not know a hash it answers 409 with `x-rt-reload: 1` and the client reloads the page. Each executable lists its
+  hashes at `/_rt/fn` so a deployment can check compatibility.
+- Affects: 044
+
+## D-014. Own registry
+
+- Date and author: 11-12-2026, session, on the fifth open question of section 15.2
+- Decision: rt has its own registry, in `registry/`, written in rt, with mandatory scopes (`@scope/name`), published
+  source code, reference builds on `linux-x64` and `linux-arm64` and a shared IR cache. The default address is
+  `https://registry.rt.atbion.com`, a constant of `rt-names`, and a project changes it with `[registries]` in `rt.toml`.
+- Affects: 059, 061
+
+## D-015. License
+
+- Date and author: 11-12-2026, owner ("la licencia aquí es MIT")
+- Decision: the repository is licensed MIT: the compiler, the standard library, the CLI, the runtime crates written for
+  rt, the registry, the tests and the documentation. The files of `crates/rt-engine` derive from Seastar (Apache-2.0)
+  and from BSD-2-Clause sources through the TeselaDB engine; Apache-2.0 requires those files to keep their license and
+  notices, so `crates/rt-engine` keeps its `LICENSE-APACHE` and `NOTICE`, its `Cargo.toml` declares
+  `MIT AND Apache-2.0 AND BSD-2-Clause`, and rt's changes to those files are MIT. Every executable that `rt build`
+  produces includes the engine's `NOTICE` text in its `.rt_manifest` section and `<app> --rt-licenses` prints it, which
+  satisfies the attribution terms. MIT and Apache-2.0 both allow linking the runtime into closed-source applications.
+- Affects: 001, 002, 013, 058
+
+## D-016. Numbers: aliases for TypeScript, native types for rt
+
+- Date and author: 11-12-2026, session, on section 3.2 of the design document
+- Decision: in `rt-env.d.ts`, the declaration file the official TypeScript compiler reads, `i32`, `i64`, `u8`, `u32`,
+  `u64` and `f32` are aliases of `number`; `decimal` is a class and `bigint` stays `bigint`. For rt they are distinct
+  native types. That makes the design document's `let total: i64 = 0` valid TypeScript. `i64` and `u64` values beyond
+  ±2^53 are exact in rt and lose precision in a JavaScript engine; the difference has its row in
+  `docs/js-divergences.md` (JD-001). The differential tests do not use such values.
+- Affects: 003, 004, 020, 022
+
+## D-017. Global types
+
+- Date and author: 11-12-2026, session
+- Decision: the numeric types of `rt:num`, `Ctx`, and the types of the web standards (`Request`, `Response`, `Headers`,
+  `URL` and the rest) are global, declared in `rt-env.d.ts`, which `rt new` creates. Values (functions and classes of
+  `rt:*`) are always imported.
+- Affects: 003, 021, 033, 040
+
+## D-018. Strings in WTF-8
+
+- Date and author: 11-12-2026, session, on section 3.3 of the design document
+- Decision: strings are stored as WTF-8 (UTF-8 that admits lone surrogates), with the byte length and the UTF-16 length
+  stored. A lone surrogate made with `String.fromCharCode` is kept as in JavaScript. When a string leaves the process
+  (network, disk) it is written as UTF-8 and a lone surrogate becomes U+FFFD.
+- Affects: 004, 010, 019
+
+## D-019. A per-core, non-moving collector
+
+- Date and author: 11-12-2026, session, on section 5.2 and the "GC complexity" risk of section 15.1
+- Decision: mark and sweep without moving objects, with size classes, conservative roots on the stack and precise
+  roots in the heap. The second phase adds generations with sticky mark bits and dirty cards set by a write barrier.
+  Both collectors are specified in 011: the first closes in M1 and the generational one in M4, each with its benchmarks.
+- Affects: 010, 011, 012, 052
+
+## D-020. `comptime` in a child process with capabilities
+
+- Date and author: 11-12-2026, session, on section 3.5 of the design document
+- Decision: `comptime` code is compiled with Cranelift for the host and run in a child process under seccomp and
+  Landlock, which allow reading only the paths the package declares and no network. The result comes back serialized
+  and is stored as a constant.
+- Affects: 015, 043, 059
+
+## D-021. Spreading connections with `SO_REUSEPORT`
+
+- Date and author: 11-12-2026, session
+- Decision: every core opens its listening socket with `SO_REUSEPORT`. With `server.steer = "cpu"` (the default) a
+  classic BPF program (`SO_ATTACH_REUSEPORT_CBPF`) hands each connection to the socket of the core that received the
+  packet; with `"hash"` the kernel spreads them.
+- Affects: 002, 033
+
+## D-022. Socket handover
+
+- Date and author: 11-12-2026, session, on sections 6.6 and 7.5
+- Decision: the old process passes its listening descriptors to the new one over a Unix socket with `SCM_RIGHTS`. The
+  new process also accepts systemd socket activation (`LISTEN_FDS`, `LISTEN_PID`). `rt dev` uses it on every reload and
+  `<app> --handover` uses it for zero-downtime updates on one machine.
+- Affects: 002, 041, 054
+
+## D-023. Reference engine of the differential tests
+
+- Date and author: 11-12-2026, session, on section 13.2
+- Decision: Node.js 24 LTS, which runs the JavaScript that the official TypeScript compiler emits from each program
+  (type stripping alone rejects `enum`, parameter properties and decorators), with its version and SHA-256 pinned in
+  `scripts/fetch-pinned.sh`. It is a development tool of rt and never part of the product. The `rt:*` modules written in
+  TypeScript run in it as they are; the ones written in Rust have a TypeScript stand-in in `tests/differential/shims/`.
+- Affects: 020
+
+## D-024. TypeScript lines without debug information
+
+- Date and author: 11-12-2026, session
+- Decision: besides DWARF 5, every executable carries a compact table of its own that maps each address to its TypeScript
+  function and its file and line (section `.rt_lines`), so an executable without DWARF (`--strip`) still prints stack traces
+  with `.ts` lines.
+- Affects: 017
+
+## D-025. Own HTTP/1.1 and HTTP/2
+
+- Date and author: 11-12-2026, session
+- Decision: the HTTP/1.1 server and client start from the engine's HTTP code. HTTP/2 (frames, HPACK, flow control,
+  RFC 9218 priorities) is written in Rust without I/O inside `rt-std-http`, because the existing implementations depend
+  on another asynchronous runtime. HTTP/2 is negotiated through ALPN over TLS and as `h2c` with prior knowledge.
+- Affects: 033, 034
+
+## D-026. Own database drivers
+
+- Date and author: 11-12-2026, session
+- Decision: the PostgreSQL and MySQL protocols are written in Rust without I/O over the engine's sockets, with one pool
+  per core. SQLite is linked from its bundled C code, one connection per core in WAL mode, and its calls run on the
+  thread pool.
+- Affects: 036
+
+## D-027. Own Redis, NATS, SMTP and S3 clients
+
+- Date and author: 11-12-2026, session, on sections 9.4, 10.3 and 12.1
+- Decision: own clients in Rust without I/O: Redis with RESP3; NATS with its text protocol and JetStream; SMTP with
+  STARTTLS and PLAIN and XOAUTH2 authentication; S3 with SigV4 signing. `rt:nats` joins the standard library because
+  section 9.4 asks for it to broadcast events between machines.
+- Affects: 037, 050, 051
+
+## D-028. Client JavaScript
+
+- Date and author: 11-12-2026, session, on sections 4.1 and 8.4
+- Decision: island JavaScript comes from rt's typed AST, transformed by the compiler, printed with `swc_ecma_codegen`
+  and minified with `swc_ecma_minifier`, as ES2022, without a bundler. The client runtime (signals, `claim`, `effect`,
+  island loading, Suspense, server functions) is written in strict TypeScript in `std/ui/client/` and weighs under
+  6 KiB with brotli.
+- Affects: 042, 043, 044
+
+## D-029. Own CSS and fonts
+
+- Date and author: 11-12-2026, session
+- Decision: the CSS parser and minifier (CSS Syntax Level 3) are written in Rust, because the existing
+  libraries are MPL-2.0, which D-008 does not accept. Fonts are subset with `subsetter` and packed as WOFF2 with the null
+  transform and brotli.
+- Affects: 045
+
+## D-030. Toolchain distribution
+
+- Date and author: 11-12-2026, session
+- Decision: one `.tar.zst` archive per host (`linux-x64`, `linux-arm64`) with `rt`, `ld.lld`, the musl sysroots and the
+  prebuilt runtime for both targets. `install.sh` installs it after checking the SHA-256 and the Ed25519 signature of the
+  manifest. `rt upgrade` switches an installation to another version. Versions are published as releases of `yadisnel/runtime-typescript`, each one
+  with the owner's authorization.
+- Affects: 058
+
+## D-031. Continuous integration
+
+- Date and author: 11-12-2026, session
+- Decision: GitHub Actions in `yadisnel/runtime-typescript`, with `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm`
+  (arm64) runners. Workflows run on pull requests and `v*` tags; each trigger needs the owner's yes under the common
+  rules. The same gates run locally with `cargo xtask ci`.
+- Affects: 001, 058
+
+## D-032. Formatting without configuration
+
+- Date and author: 11-12-2026, session, on section 6.1
+- Decision: `rt fmt` has one style: 2-space indentation, double quotes, semicolons, 100 columns, trailing commas in
+  multi-line lists, imports sorted in four groups (`rt:*`, `crate:*`, packages, relative).
+- Affects: 063
+
+## D-033. Editor extension without npm
+
+- Date and author: 11-12-2026, session
+- Decision: `rt lsp` speaks LSP 3.17 over standard input and output. The VS Code extension is dependency-free
+  JavaScript that uses only the editor API, packed as a `.vsix` by `cargo xtask vsix`. Neovim, Helix and Zed are
+  configured to start the server directly.
+- Affects: 064
+
+## D-034. ICU locales embedded per project
+
+- Partly replaced by: D-050 for the data source; the per-project locale rule stays in force
+- Date and author: 11-12-2026, session
+- Decision: the ICU4X data that enters an executable covers only the locales listed in `[i18n] locales` of `rt.toml`
+  (`en` by default), so the executable stays under the 20 MB of chapter 14.
+- Affects: 019, 049
+
+## D-035. Default request limits
+
+- Date and author: 11-12-2026, session, on sections 7.6 and 13.3
+- Decision: 1 MiB body, 64 KiB of headers in total and at most 100 headers, 30 s per request, 5 s to receive the
+  headers, 75 s of idle connection, 100 HTTP/2 streams per connection. Each limit changes in `rt.toml`, per route and per
+  server function.
+- Affects: 033, 044, 056
+
+## D-036. Number of cores
+
+- Date and author: 11-12-2026, session, on section 5.1
+- Decision: by default, the number of CPUs in the process affinity mask, capped by the cgroup v2 quota (`cpu.max`,
+  rounded up). `RT_CORES` or `server.cores` set it. Every thread is pinned to its CPU with `sched_setaffinity`;
+  `server.pin = false` turns pinning off.
+- Affects: 002, 054
+
+## D-037. Health endpoints
+
+- Date and author: 11-12-2026, session, on sections 7.3 and 13.1
+- Decision: `/_rt/health` answers 200 when the process is ready for traffic and 503 from the start of shutdown;
+  `/_rt/live` answers 200 while the process is alive; `/_rt/metrics` serves the Prometheus text format. Each path can be
+  moved or disabled in `rt.toml` and answers only to the addresses of `observability.allow` (all of them by default).
+- Affects: 053, 054
+
+## D-038. English in the repository
+
+- Date and author: 11-12-2026, owner ("toda la doc en inglés en el repo"; "las specs escríbelas en inglés, es una
+  excepción en este repo, ya que estará público, todo se escribe en inglés").
+- Decision: the repository will be public, so it is the exception to the atbion rule of Spanish documentation: every
+  text in it is in English. That covers the specifications, the plans, the tasks, the decisions, the documentation, the
+  `CLAUDE.md` files, the code, its comments and the commit messages. The conversation with the owner stays in Spanish. The prose
+  rules of the atbion common block apply in their English form (`scripts/check-prose.sh` runs the English signs).
+- Affects: every specification
+
+## D-039. Review against modern frameworks
+
+- Date and author: 11-12-2026, owner ("revisa las especificaciones contra funcionalidades modernas de nextjs etc que
+  estén en falta con respecto a los desarrollos modernos para crear software listo para producción")
+- Context: the review compared the 66 specifications written first with Next.js 16 (App Router with Cache Components, checked in
+  its documentation through Context7), React Router 7, SvelteKit 2, Astro 5 and Nuxt 4, and with what a production web
+  service needs. The findings and where each one is fixed are in `docs/audits/2026-12-11-modern-frameworks.md`.
+- Decision: rt adopts the features that fit the strict mode and one core per thread. Four areas are specifications of
+  their own (066 data cache, 067 client router, 068 metadata, 069 content); the rest are requirements and tasks of the
+  specifications they extend (032, 033, 036, 040, 044, 047, 053, 055, 059, 063), as the owner asked on 11-12-2026 ("si no
+  es necesaria una especificacion ponla como tareas de las existentes").
+- Affects: 032, 033, 036, 040, 044, 045, 047, 053, 055, 059, 063, 066, 067, 068, 069
+
+## D-040. Data cache as functions, not directives
+
+- Date and author: 11-12-2026, session
+- Decision: Next.js marks cached code with the string directive `"use cache"`. rt uses typed wrappers instead
+  (`cached(fn, options)` and `cachedComponent(Component, options)`), because a wrapper is checked by the type system and
+  its options are typed. Entries live in the core's heap; invalidation by tag reaches every core through `rt:core`
+  channels. With a Redis or NATS backend it also reaches every process.
+- Affects: 066
+
+## D-041. HTTP/3 at the edge
+
+- Date and author: 11-12-2026, session
+- Decision: rt serves HTTP/1.1 and HTTP/2. HTTP/3 is terminated by the CDN or the load balancer in front of the
+  executable, where QUIC connection migration and UDP tuning belong; responses carry no `Alt-Svc` header. The decision is
+  reviewed when a measured deployment shows HTTP/3 between the edge and the executable would lower latency.
+- Affects: 032, 033
+
+## D-042. Automatic TLS certificates
+
+- Date and author: 11-12-2026, session
+- Decision: because rt terminates TLS itself (section 5.6), it obtains and renews certificates with ACME (RFC 8555)
+  when `[tls] mode = "auto"`: the `tls-alpn-01` and `http-01` validation methods, the account and the certificates stored encrypted in a
+  directory or in `rt:storage`, renewal on core 0 thirty days before expiry, reload on every core (032 FR on reload).
+- Affects: 032
+
+## D-043. Social images from JSX
+
+- Partly replaced by: D-051 for its crates; the renderer stays in force
+- Date and author: 11-12-2026, session
+- Decision: `opengraph-image.tsx` routes render JSX to PNG at build time (or per request when the image depends on the
+  request) with an own layout of a flexbox subset, text shaping with `rustybuzz`, and rasterization with `resvg`,
+  `usvg` and `tiny-skia`. These crates join the allow-list of D-008 (MIT or Apache-2.0).
+- Affects: 068
+
+## D-044. zstd compression
+
+- Replaced by: D-051 (zstd is `teseladb-compress`)
+- Date and author: 11-12-2026, session
+- Decision: `compress` (033) has a zstd encoding, so the `zstd` crate (MIT) with the bundled `libzstd` (BSD-3-Clause) joins the
+  allow-list of D-008.
+- Affects: 033
+
+## D-045. SQL checked against the schema
+
+- Date and author: 11-12-2026, session
+- Decision: `rt sql prepare` runs every `sql` template of the project against a development database (the project's
+  Docker database or `DATABASE_URL`), records the parameter and column types of each statement in `.rt/sql/*.json`,
+  which the repository commits, and the build checks every query against those records offline: a wrong column, a
+  wrong parameter type or a row type that does not match the result is a compile error.
+- Affects: 036
+
+## D-046. No third-party dependencies
+
+- Date and author: 11-12-2026, owner ("todo debe ser sin dependecias, lo que se necesite de los crates se copian a este
+  repo con crates de este, tanto de los comunes como los de teseladb")
+- Decision: rt has no third-party dependency. `Cargo.lock` lists only workspace packages, there is no `vendor/`, and the
+  repository builds without network. What rt needs comes, in this order of preference:
+  1. from TeselaDB at commit `a89358192`: the engine (D-005) and the generic crates `teseladb-types`, `-hash`,
+     `-crypto`, `-tls`, `-x509`, `-json`, `-http`, `-compress`, `-deflate`, `-lz4`, `-tz` with `teseladb-tzgen`, and
+     `-collation`, copied as `rt-*` crates;
+  2. from the company's common crates (`viuzi-crates` at commit `80a8d6f`), for what TeselaDB does not have:
+     `viuzi-encoding`, `viuzi-random`, `viuzi-cron`, `viuzi-otp`, and the protocol logic of `viuzi-jwt`, `viuzi-oidc`,
+     `viuzi-password`, `viuzi-images`, `viuzi-safeurl` and `viuzi-mail` without their third-party dependencies;
+  3. for what neither has, the code of a reference implementation with an MIT, Apache-2.0, BSD, ISC, Zlib, CC0 or
+     public-domain license is brought into the workspace as rt crates from a pinned commit, as TeselaDB does (its
+     D-193 and D-231): the original's tests are brought first, every file has its row in the inventory of
+     `docs/origin.md`, the crate keeps the original's `NOTICE` and `LICENSE-*`, and each third-party dependency of the
+     imported code is replaced by a workspace crate or brought the same way.
+  From the copy on, every copied or imported file is rt code, changed here with its tests; a fix is recorded in the fix
+  log of `docs/origin.md`. `cargo xtask check-deps` fails on any package of `Cargo.lock` that is not a workspace member
+  and on any imported file without its inventory row.
+- Replaces: D-008. Changes D-006, D-009, D-034, D-043 and D-044 (see D-048 to D-052)
+- Affects: every specification; mainly 001, 005, 006, 012, 013, 017, 019, 021, 025, 032, 033, 036, 045, 046, 049,
+  052, 058, 060, 068
+
+## D-047. Release builds without LLVM
+
+- Replaced by: D-052
+- Date and author: 11-12-2026, session, as a consequence of D-046
+- Context: the design document (section 4.1) uses LLVM for release builds. LLVM is a C++ code base of millions of lines
+  that cannot become a workspace crate.
+- Decision: release builds use Cranelift (imported, D-046) with its optimizing settings, preceded by rt's own
+  optimization passes on rt's IR: aggressive inlining across modules and the standard library, scalar replacement of
+  aggregates, global value numbering, loop-invariant code motion, bounds-check elimination, loop unrolling for small
+  constant trip counts, devirtualization, and the removal of dead code, on the whole program. Instrumented profiles guide inlining and block layout. Specification 052 becomes "Optimized release builds".
+- Replaces: the LLVM parts of D-008, D-009 and section 4.1 of the design document
+- Affects: 012, 052, 057, 058
+
+## D-048. Own ELF linker
+
+- Date and author: 11-12-2026, session, as a consequence of D-046
+- Decision: `ld.lld` is replaced by `rt-link`, imported from the `wild` linker (MIT OR Apache-2.0), reduced to static and
+  PIE ELF executables for x86_64 and aarch64 with the relocations Cranelift, Rust and the musl objects emit, plus
+  incremental relinking. The C runtime objects, `libc.a` and `libunwind.a` of musl come from the self-contained
+  directory of the pinned Rust toolchain's musl targets, so no C library is copied.
+- Replaces: the linker part of D-009
+- Affects: 005, 013, 058
+
+## D-049. TLS, cryptography and certificates from TeselaDB
+
+- Date and author: 11-12-2026, session, as a consequence of D-046
+- Decision: TLS 1.2 and 1.3 use `rt-tls` (from `teseladb-tls`), the primitives `rt-crypto` (from `teseladb-crypto`) and
+  certificates `rt-x509` (from `teseladb-x509`), with BLAKE3 imported and Argon2id written from RFC 9106 with its test
+  vectors. Trust roots come from Mozilla's root store as published by the CCADB, turned into the `rt-roots` crate by
+  `cargo xtask roots` from a CSV pinned by SHA-256. Before the first release to third parties the TLS and cryptography
+  crates pass the external audit TeselaDB's constitution requires for the same code.
+- Replaces: D-006 (rustls, aws-lc-rs and `webpki-roots`)
+- Affects: 021, 032, 033, 034, 046, 047
+
+## D-050. Unicode and CLDR data generated in the repository
+
+- Date and author: 11-12-2026, session, as a consequence of D-046
+- Decision: `Intl`, `rt:i18n`, the Unicode functions of `rt:text` and `localeCompare` use rt's own code over data
+  generated by `rt-cldrgen` from the Unicode Character Database and CLDR JSON releases (Unicode-3.0 data license),
+  pinned by SHA-256; collation is `rt-collation` from `teseladb-collation`. Only the locales of `[i18n] locales` are
+  embedded (D-034 stays for that rule).
+- Replaces: the ICU4X parts of D-008 and D-034
+- Affects: 019, 025, 049
+
+## D-051. SQLite and the other imported code
+
+- Date and author: 11-12-2026, session, as a consequence of D-046
+- Decision: SQLite's amalgamation (public domain) is copied into `crates/rt-sqlite` and compiled when the toolchain is
+  built, with the C compiler of the pinned build image; users of rt never need a C compiler. The rest of the imported
+  code, all of it Rust, is: SWC (parser, codegen, minifier), Cranelift with `regalloc2`, `gimli` and `object`, `wild`,
+  `regress`, `brotli`, `blake3`, `image-webp`, `zune-jpeg`, `rav1e` and `ravif` (without assembly), `subsetter`,
+  `ttf-parser`, `rustybuzz`, `resvg`, `usvg`, `tiny-skia`, and `syn`, `quote` and `proc-macro2` for `rt-export`.
+  zstd is `teseladb-compress`; DEFLATE, gzip and PNG's zlib streams are `teseladb-deflate`.
+- Replaces: the crate lists of D-008, D-043 and D-044
+- Affects: 006, 012, 017, 019, 025, 033, 036, 045, 060, 068
+
+## D-052. LLVM stays, without being a crate
+
+- Date and author: 11-12-2026, owner ("LLVM se queda sin ser un crate")
+- Decision: release builds use LLVM, as section 4.1 of the design document says. LLVM is the one external component of
+  rt: it is not turned into a crate. LLVM 21 is built from its release sources, pinned by SHA-256, inside the toolchain
+  image with the X86 and AArch64 targets only; `rt` links it statically. rt calls it through `rtc-llvm-sys`,
+  its own declarations of the LLVM-C functions it uses, with no `llvm-sys` crate. The runtime and the native standard
+  library ship as LLVM bitcode for link-time optimization. Linking stays with `rt-link` (D-048).
+- Replaces: D-047
+- Affects: 001, 005, 012, 052, 057, 058
+
+## D-053. Workspaces and boundaries checked by the compiler
+
+- Date and author: 11-12-2026, owner ("si, hazlo", on the proposal of a specification for workspaces and module
+  boundaries to scale applications following SOLID and clean architecture)
+- Decision: rt supports workspaces of several packages with one lock file and one cache, `exports` maps and
+  `@internal` exports, layer rules inside a package and rules between packages declared in `rt.toml`, and refuses cycles
+  between workspace packages. The compiler checks all of them on its module graph; they add nothing to the executable.
+  Dependency injection stays explicit in a composition root, since the strict mode has no reflection.
+- Affects: 006, 040, 059, 061, 062, 064
+
+## D-054. Security hardening
+
+- Date and author: 11-12-2026, owner ("si, añádelo todo", on the security review of the same day)
+- Context: the review found ten gaps: no arena check in release builds, no required fuzzing, no plan for the external
+  audit of the own TLS, cryptography and HTTP/2, no defences against the known HTTP/2 abuse patterns, no SSRF policy,
+  no package signing or provenance, no SBOM, ReDoS bounded only by the request time, native code invisible to audits.
+  The repository also lacked a threat model and a disclosure policy.
+- Decision: release builds keep the arena check in the write barrier (011); every parser of untrusted input has a fuzz
+  target (constitution VII, 001); HTTP/2 enforces abuse limits and compressed or multipart bodies have their own limits
+  (033); outbound requests refuse private and metadata destinations unless allowed (034); registry packages carry
+  signed in-toto provenance and publishing needs two-factor authentication (061); executables and toolchain releases
+  carry CycloneDX SBOMs (013, 058); backtracking regular expressions have a step limit and a lint rule; native code is
+  listed and can be denied; the external audit gates the first release; storage responses get safe headers; the
+  repository gets a threat model and `SECURITY.md` (056).
+- Affects: 001, 008, 011, 013, 021, 033, 034, 056, 058, 061, 063
+
+## D-055. Ready for coding agents
+
+- Date and author: 11-12-2026, owner ("si", on the proposal to prepare rt for application development with AI agents)
+- Decision: rt ships an MCP server (`rt mcp`, 064), documentation for models (`llms.txt`, `llms-full.txt` and a Context7
+  submission, 062), agent instructions and skills in every new project (`AGENTS.md`, `CLAUDE.md`, `.mcp.json`, 040 and
+  070), diagnostics for habits of other frameworks with an equivalence table (016), a migration command from Next.js,
+  Express and Remix, and an evaluation corpus that measures agents on real tasks before each release (070).
+- Affects: 016, 040, 062, 064, 070

@@ -1,0 +1,32 @@
+# Tasks: 013 Linking and the executable
+
+**Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/](./contracts/).
+
+## Phase 1: copied and imported code (D-046)
+
+- [ ] T001 `crates/rt-link`: import `wild` from a pinned commit, its tests first, reduced to static and PIE ELF for x86_64 and aarch64; `crates/rt-object` and `crates/rt-dwarf` imported from `object` and `gimli` (FR-001, SC-001)
+
+## Phase 2: story 1, static executables (P1)
+
+- [ ] T002 [US1] `e2e/tests/static_binary.rs`: build `examples/hello` for both targets, check no dynamic section, run in `FROM scratch`; fail first (FR-003, FR-006, SC-001)
+- [ ] T003 [US1] `crates/rtc-link/src/inputs.rs`: input list of FR-002 (FR-002)
+- [ ] T004 [US1] `crates/rtc-link/src/link.rs`: the in-process call of `rt-link` with the options of `contracts/link-command.md` (FR-001, FR-003)
+- [ ] T005 [US1] `crates/rtc-link/src/sections.rs` and `manifest.rs`: the seven extra sections and the manifest (FR-004)
+- [ ] T006 [US1] `crates/rt-runtime/src/start.rs`: startup from `_start` (FR-005)
+- [ ] T007 [US1] `crates/rtc-link/src/dist.rs`: `dist/` layout, `--strip`, `--split-debuginfo` (FR-007, FR-008)
+- [ ] T008 [US1] `crates/rtc-link/src/inputs.rs`: missing target error with the install line (FR-006)
+
+## Phase 3: story 2, glibc (P2)
+
+- [ ] T009 [US2] `crates/rtc-link/tests/`: glibc link test on Ubuntu 22.04 and 24.04 images (FR-003)
+
+## Phase 4: speed and reproducibility
+
+- [ ] T010 `docs/tracking.md`: link skipping and full relink from cached objects in development builds, with its benchmark (FR-009, SC-004)
+- [ ] T011 `crates/rtc-link/tests/`: reproducibility test in two containers with different paths (FR-010, SC-003)
+- [ ] T012 size of the `fullstack` release executable recorded (SC-002)
+- [ ] T013 coverage of `rtc-link` at 95 % (SC-001)
+
+## Security review (D-054)
+
+- [ ] T014 SBOM generation and embedding in `crates/rtc-link/src/sbom.rs`, schema validation test and `--rt-sbom` (FR-011, SC-005)

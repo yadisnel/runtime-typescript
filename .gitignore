@@ -1,0 +1,11 @@
+target/
+.sccache/
+dist/
+.rt/
+fuzz/artifacts/
+.DS_Store
+.idea/
+.vscode/
+*.swp
+.claude/scheduled_tasks.lock
+.claude/settings.local.json

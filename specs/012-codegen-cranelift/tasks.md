@@ -1,0 +1,28 @@
+# Tasks: 012 Cranelift code generation
+
+**Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/](./contracts/).
+
+## Phase 1: copied and imported code (D-046)
+
+- [ ] T001 `crates/rtc-cranelift`: import `cranelift-codegen`, `cranelift-frontend`, `cranelift-module`, `cranelift-object`, `regalloc2` and `target-lexicon` from one pinned Wasmtime commit, their tests first, dependencies replaced by workspace crates (FR-001, SC-001)
+## Phase 2: story 1, instructions (P1)
+
+- [ ] T002 [US1] `crates/rtc-codegen-cranelift/tests/insts/`: one IR test per instruction family with expected results, harness linking `rt-abi`; fail first (FR-001)
+- [ ] T003 [US1] `crates/rtc-codegen-cranelift/src/func.rs` and `insts.rs`: arithmetic, memory, unions, control (FR-001)
+- [ ] T004 [US1] `calls.rs`: direct, indirect, virtual and runtime calls with the platform conventions (FR-002)
+- [ ] T005 [US1] `exceptions.rs` and `crates/rtc-codegen-common/src/lsda.rs`: `try_call`, landing pads, LSDA (FR-002)
+- [ ] T006 [US1] frame pointers and `debugger` traps (FR-003)
+- [ ] T007 [US1] `data.rs`, `object.rs` and `crates/rtc-codegen-common/src/{rt_lines.rs, type_tables.rs, data.rs}`: read-only data, `.eh_frame`, `.rt_lines`, type tables in ELF objects (FR-004)
+- [ ] T008 [US1] `Backend::compile_module`, `Backend::compile_program`, `Backend::name` for Cranelift (FR-008)
+- [ ] T009 [US1] ISA flags per target and `build.cpu` (FR-006)
+
+## Phase 3: story 2, speed (P1)
+
+- [ ] T010 [US2] `crates/rtc-codegen-cranelift/src/lib.rs`: parallel compilation and the determinism test: two runs, same bytes (FR-005)
+- [ ] T011 [US2] `--emit clif` output (FR-007)
+- [ ] T012 [US2] `docs/tracking.md`: compile-time benchmark on a 300-line route module (SC-002)
+
+## Phase 4: closing
+
+- [ ] T013 M1, once 020 exists: `docs/tracking.md`: strict suite and 020 corpora with Cranelift on both targets; coverage of the crate at 95 % (SC-001, SC-003)
+

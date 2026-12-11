@@ -1,0 +1,19 @@
+# Contract: `JSON`
+
+The language-core JSON; `rt:json` (026) adds typed parsing.
+
+### `JSON.parse`
+
+```ts
+static parse(text: string, reviver?: (key: string, value: unknown) => unknown): unknown;
+```
+
+Returns a tagged JSON value (003 FR-015); `SyntaxError` with the position on malformed input; for typed parsing use `json.parse<T>` of `rt:json` (026).
+
+### `JSON.stringify`
+
+```ts
+static stringify(value: unknown, replacer?: ((key: string, value: unknown) => unknown) | (string | i64)[] | null, space?: string | i32): string | undefined;
+```
+
+Generated per static type of `value` when no function replacer is given; output identical to ECMAScript, including key order (JD-011) and `toJSON`.

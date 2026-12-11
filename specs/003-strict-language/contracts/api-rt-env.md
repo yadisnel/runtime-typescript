@@ -1,0 +1,86 @@
+# Contract: `rt-env.d.ts`
+
+The global declarations of an rt project (D-016, D-017). `rt new` writes the file; `rt check` regenerates it when the
+toolchain version changes. For the official compiler the numeric types are aliases of `number`; for rt they are native.
+These entries only declare the names: the behaviour of the numeric types belongs to 022 and that of `Ctx` to 033.
+
+### `i32`
+
+```ts
+type i32 = number;
+```
+
+Signed 32-bit integer.
+
+### `i64`
+
+```ts
+type i64 = number;
+```
+
+Signed 64-bit integer; values beyond ±2^53 are exact in rt only (JD-001).
+
+### `u8`
+
+```ts
+type u8 = number;
+```
+
+Unsigned 8-bit integer.
+
+### `u32`
+
+```ts
+type u32 = number;
+```
+
+Unsigned 32-bit integer.
+
+### `u64`
+
+```ts
+type u64 = number;
+```
+
+Unsigned 64-bit integer.
+
+### `f32`
+
+```ts
+type f32 = number;
+```
+
+32-bit float.
+
+### `f64`
+
+```ts
+type f64 = number;
+```
+
+64-bit float, the same as `number`, named for symmetry in signatures.
+
+### `Ctx`
+
+```ts
+interface Ctx<P extends object = {}> { /* declared by rt:http, 033 */ }
+```
+
+The request context, generic in the route parameters.
+
+### `comptime`
+
+```ts
+declare function comptime<T>(f: () => T): T;
+```
+
+Evaluates `f` during the build (015).
+
+### `RtEnv`
+
+```ts
+interface RtEnv { readonly mode: "development" | "release" | "test"; readonly target: "linux-x64" | "linux-arm64"; }
+declare const rt: RtEnv;
+```
+
+Compile-time constants of the build.

@@ -1,0 +1,38 @@
+# Tasks: 008 Analysis
+
+**Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/](./contracts/).
+
+## Phase 1: shapes and monomorphization (story 2, P1, M0)
+
+- [ ] T001 [US2] `crates/rtc-analysis/tests/shapes.rs`: field order, inheritance, presence bitmaps, shared shape ids; fail first (FR-001)
+- [ ] T002 [US2] `crates/rtc-analysis/src/reach.rs` and `shapes.rs` (FR-001, FR-010)
+- [ ] T003 [US2] `crates/rtc-analysis/tests/mono.rs`: instantiation sets, depth limit, merging of identical instantiations (FR-007)
+- [ ] T004 [US2] `crates/rtc-analysis/src/mono.rs` (FR-007)
+- [ ] T005 [US2] `bench/micro/hashmap-specialized`: generic map against a hand-specialized one (SC-002)
+
+## Phase 2: escape analysis (story 1, P1, M0)
+
+- [ ] T006 [US1] `crates/rtc-tests/analysis/escape-soundness/`: one program per row of `contracts/escape-rules.md`, expected regions; fail first (FR-003, FR-004, SC-003)
+- [ ] T007 [US1] `crates/rtc-analysis/src/escape.rs`: connection graphs, summaries, regions (FR-003, FR-004)
+- [ ] T008 [US1] `crates/rtc-analysis/src/escape.rs`: inside-and-outside-request code: duplication or arena branch by the cost rule (FR-005)
+- [ ] T009 [US1] check of arena pointers stored in the heap, in development and release builds, lowered in `crates/rtc-lower/src/arena_check.rs`, with a test that a deliberately wrong annotation aborts with both sites (FR-006)
+- [ ] T010 [US1] arena share measurement on `examples/rest-api` and `examples/fullstack` (SC-001)
+
+## Phase 3: calls (story 3, P2, M1)
+
+- [ ] T011 [US3] `crates/rtc-analysis/tests/devirt.rs` then `src/devirt.rs` (FR-008)
+- [ ] T012 [US3] `crates/rtc-analysis/tests/inline.rs` then `src/inline.rs` with the limits of `contracts/inlining.md` (FR-009)
+
+## Phase 4: remaining passes (M1)
+
+- [ ] T013 [P] integer inference pass tests and wiring with 004's `int_infer.rs` (FR-002)
+- [ ] T014 [P] `crates/rtc-analysis/src/purity.rs` with tests (FR-011)
+- [ ] T015 [P] `crates/rtc-analysis/src/concat.rs` with tests (FR-012)
+- [ ] T016 [P] `crates/rtc-analysis/src/dce.rs` with tests (FR-010)
+- [ ] T017 `crates/rtc-analysis/tests/determinism.rs`: determinism test: two runs and two thread counts give identical tables (FR-013)
+- [ ] T018 `crates/rtc-analysis/src/explain.rs` and `rt build --explain` output tests (FR-014)
+
+## Phase 5: closing
+
+- [ ] T019 `docs/tracking.md`: full test suite in development builds with zero arena-escape aborts (SC-003)
+- [ ] T020 analysis benchmark on `examples/modules-200` and coverage of `rtc-analysis` at 95 % (SC-004)

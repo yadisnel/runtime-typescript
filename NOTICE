@@ -1,0 +1,14 @@
+rt
+Copyright (c) 2026 Yadisnel
+
+This repository is licensed under the MIT license (LICENSE), except where a
+directory carries its own license files.
+
+crates/rt-engine derives from the TeselaDB engine, a Rust translation of
+Seastar (Apache License 2.0, Copyright ScyllaDB) with parts from BSD-2-Clause
+sources. Those files keep their license and notices in crates/rt-engine
+(LICENSE-APACHE and NOTICE).
+
+Code copied or imported from other projects is listed file by file, with its
+source, commit and license, in docs/origin.md. Each imported crate keeps its
+license files in its own directory.

@@ -1,0 +1,91 @@
+# Contract: the strict-mode rules
+
+Each row is a construct of TypeScript. Codes are those of the diagnostics catalogue (016). The suite has one accepted
+program per accepted row and one rejected program per code.
+
+## Accepted
+
+| Construct | How rt compiles it |
+| --- | --- |
+| Primitive types `boolean`, `number`, `string`, `bigint`, `null`, `undefined`, `void`, `never` | Native values (010) |
+| Literal types and unions of literals | Constants; unions of literals as small integers |
+| Interfaces and type aliases | Shapes known at compile time |
+| Generics with constraints and defaults | Monomorphization |
+| Mapped and conditional types (`Partial`, `Pick`, `Omit`, `Readonly`, `Required`, `Record<K, V>` with a literal-union `K`, `ReturnType`, `Parameters`, `Awaited`, user-defined ones) | Resolved to a concrete shape at each use |
+| Template literal types | `string` with a compile-time check |
+| Tuples and readonly tuples, with optional and rest elements | Structs with numbered fields; rest elements as an array field |
+| Classes with declared fields, single inheritance, `abstract`, `implements`, `static` members and blocks, accessors, parameter properties, `readonly`, `#private`, `private`, `protected`, `override` | Structs, vtables for overridden methods |
+| Object literals of a known type, getters and setters in them | Anonymous structs |
+| Optional fields `x?: T` | Field with a presence bit or a nullable pointer |
+| Discriminated unions | Tagged unions |
+| Unions of primitives, `T \| null \| undefined` | Tagged value or nullable pointer |
+| Narrowing: `typeof`, `instanceof`, `in` with a literal key, equality, type guards, assertion functions, control flow | Tag tests |
+| Functions, arrows, default and rest parameters, overloads with one implementation | Native functions |
+| Closures and higher-order functions | Struct of captures and a function pointer; inlined when possible |
+| `async`, `await`, generators, async generators, `for await`, `using`, `await using` | Stackless state machines |
+| Destructuring, array spread, template literals, tagged templates | Simple operations |
+| Optional chaining, `??`, `??=`, `\|\|=`, `&&=`, `**`, bitwise operators, comma, `void` | Direct operations |
+| `for`, `for…of`, `while`, `do…while`, `switch`, labels, `break` and `continue` with labels | Direct control flow |
+| `try`, `catch`, `finally` | Zero-cost unwinding (005) |
+| Enums: numeric, string, `const`; reverse mapping of numeric enums | Constants and static tables |
+| Index reads with a key of a literal or literal-union type | Field access or a switch |
+| `as const`, `satisfies`, upcasts with `as` | Type-only |
+| Non-null assertion `x!` | Checked; `TypeError` `ERR_NULL_ASSERTION` when null (JD-015) |
+| `Symbol.iterator`, `Symbol.asyncIterator`, `Symbol.dispose`, `Symbol.asyncDispose`, `Symbol.toStringTag`, `Symbol.hasInstance` as method keys | Static protocol slots |
+| `unique symbol` constants as keys | Static fields |
+| `Object.keys`, `Object.values`, `Object.entries`, `Object.freeze` on fixed shapes | Static arrays; freeze is type-only |
+| `import.meta.url`, `import.meta.filename`, `import.meta.dirname` | Compile-time constants |
+| Standard decorators applied by module-level functions | Applied once per core at module initialization |
+| Static imports and exports, `export *`, re-exports, type-only imports, circular imports | Module graph (006); temporal dead zone checked (`ReferenceError` `ERR_TDZ`) |
+| `debugger` | Breakpoint trap in development builds, nothing in release builds |
+| `new.target` in constructors | Compile-time class id |
+| JSX with `jsxImportSource: "rt:ui"` | 042 |
+
+## Accepted with limits
+
+| Construct | Limit | Code beyond the limit |
+| --- | --- | --- |
+| Object spread `{ ...a, b }` | Resulting type known | `strict::object-spread` |
+| `unknown` | Narrowed by a guard before any use other than passing it on | `strict::unknown-use` |
+| `unknown` inside a generic instantiation | Never reaches a value position | `strict::unknown-escape` |
+| `JSON.parse` result | Narrowed with `typeof`, `Array.isArray`, `in` then field reads (FR-015) | `strict::unknown-use` |
+| Top-level `await` | `src/main.ts`, `rt run` scripts, tests | `strict::top-level-await` |
+| `import()` with a literal | Client code only | `strict::dynamic-import` |
+| `as` downcast to a subclass or a union member | The compiler inserts a checked cast (`TypeError` `ERR_BAD_CAST`) | `strict::unchecked-cast` for any other cast |
+| Class decorator | Returns a class of the same shape | `strict::decorator-shape` |
+| Generic instantiation depth | 64 | `strict::generic-depth` |
+| `==` and `!=` | One side is `null` or `undefined` | `strict::loose-equality` |
+| String conversion of objects (`${obj}`, `String(obj)`) | A `toString` method exists, or the object is a plain object (`"[object Object]"`) | `strict::object-coercion` |
+| Arithmetic on objects | Never | `strict::object-coercion` |
+
+## Rejected
+
+| Construct | Code | Suggested rewrite |
+| --- | --- | --- |
+| `any` (annotation, inference, `as any`) | `strict::any` | The concrete type, or `unknown` narrowed by a guard |
+| Index with a dynamic key on an object (`obj[k]`, `k: string`) | `strict::dynamic-key` | `HashMap<K, V>` from `rt:collections` |
+| Index signatures `{ [k: string]: T }`, `Record<string, T>` | `strict::index-signature` | `HashMap<string, T>` |
+| `delete obj.x` | `strict::delete` | Declare the field optional and set it to `undefined`, or use a map |
+| Adding a property not in the type | `strict::add-property` | Declare the field, optional if needed |
+| `eval`, indirect `eval` | `strict::eval` | None: rt has no code evaluation |
+| `new Function`, `Function` constructor | `strict::function-constructor` | None |
+| `with` | `strict::with` | Name the object explicitly |
+| `Proxy`, `Reflect` | `strict::proxy` | Classes, composition, or a map |
+| Prototype mutation (`__proto__`, `Object.setPrototypeOf`, `X.prototype.m = …`, `Object.defineProperty`) | `strict::prototype` | Composition or a subclass |
+| `Object.assign` onto an object | `strict::object-assign` | Object spread to a new object of a known type |
+| `require`, `import x = require()`, `export =` | `strict::require` | Static `import` |
+| Imports with a computed path | `strict::dynamic-import` | Static `import` |
+| `namespace` and `module` blocks | `strict::namespace` | ES modules |
+| `var` | `strict::var` | `let` or `const` |
+| `arguments` | `strict::arguments` | Rest parameters |
+| `this` outside a class method, accessor, constructor or an arrow inside them | `strict::free-this` | Pass the value as a parameter |
+| `for…in` | `strict::for-in` | `for…of` over `Object.keys(obj)` or over a map |
+| `new Array(n)` without elements, array holes `[1, , 3]` | `strict::array-holes` | `Array.from({ length: n }, f)` or `new Array<T>(n).fill(v)` |
+| Types `Function`, `Object`, `{}` as value types | `strict::opaque-type` | A function type, an object type or `unknown` |
+| Mixins and class factories (a function returning a class) | `strict::class-factory` | Composition or generics |
+| `experimentalDecorators`, legacy decorators, decorator metadata emit | `strict::legacy-decorator` | Standard decorators |
+| Symbols other than the well-known ones and `unique symbol` constants | `strict::symbol` | A string literal key or a class field |
+| Writes to `globalThis` | `strict::global-write` | A module-level binding |
+| `label:` on a non-loop statement used with `continue` | `strict::label` | Restructure the loop |
+| Getters and setters with side effects on module-level shared data | `strict::shared-mutation` | Keep mutable state per core (FR-016) |
+| Throwing a value that is not an `Error` | `strict::throw-non-error` | `throw new Error(…)` or a subclass |

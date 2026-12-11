@@ -1,0 +1,60 @@
+# Contract: runtime error codes
+
+The registry of `code` values. Each specification that throws a new code adds its row here in the same change; the
+test `crates/rtc-tests/error_codes.rs` checks that every code thrown by `std/` and `rt-std-*` is in this table and
+that no code is listed twice.
+
+| Code | Class | Thrown by | Meaning |
+| --- | --- | --- | --- |
+| `ERR_INT_OVERFLOW` | `RangeError` | 004 | Integer overflow in a development build |
+| `ERR_DIV_ZERO` | `RangeError` | 004, 022 | Integer division by zero |
+| `ERR_NOT_FINITE` | `RangeError` | 022 | `NaN` or infinity converted to an integer |
+| `ERR_STRING_TOO_LONG` | `RangeError` | 004 | String over 2^32 − 1 bytes |
+| `ERR_INDEX_GAP` | `RangeError` | 003 | Write beyond the end of an array |
+| `ERR_NULL_ASSERTION` | `TypeError` | 003 | `x!` on `null` or `undefined` |
+| `ERR_BAD_CAST` | `TypeError` | 003 | Checked downcast failed |
+| `ERR_TDZ` | `ReferenceError` | 003 | Binding read before initialization |
+| `ERR_STACK_OVERFLOW` | `RangeError` | 005 | Recursion exhausted the core's stack |
+| `ERR_UNHANDLED_REJECTION` | `Error` | 005 | Wraps a non-error rejection reason in logs |
+| `ERR_BASE64` | `SyntaxError` | 027 | Malformed base64 input |
+| `ERR_CORE_STOPPED` | `Error` | 030 | The target core stopped during `submitTo` |
+| `ERR_CRYPTO_AUTH` | `CryptoError` | 046 | Authentication tag or signature did not verify |
+| `ERR_CRYPTO_INPUT` | `CryptoError` | 046 | Invalid input or parameter to a primitive |
+| `ERR_CRYPTO_KEY` | `CryptoError` | 046 | Invalid or unusable key |
+| `ERR_DECIMAL_RANGE` | `RangeError` | 022 | `decimal` value beyond 28 digits |
+| `ERR_DESTINATION_BLOCKED` | `TypeError` | 034 | Outbound request to a destination the policy refuses |
+| `ERR_DNS_NOTFOUND` | `NetError` | 032 | The name does not resolve |
+| `ERR_ENCODING_INVALID_DATA` | `TypeError` | 021 | Invalid bytes for the encoding with `fatal: true` |
+| `ERR_ENV_MISSING` | `Error` | 039 | Required environment variable missing |
+| `ERR_FS_UNSAFE_REMOVE` | `FsError` | 031 | Recursive removal of `/` or the project root |
+| `ERR_HEX` | `SyntaxError` | 027 | Malformed hexadecimal input |
+| `ERR_INDEX_RANGE` | `RangeError` | 023, 024 | Index outside a collection or buffer |
+| `ERR_INT_RANGE` | `RangeError` | 022 | Value outside the range of an integer type |
+| `ERR_INVALID_PATH` | `TypeError` | 031 | Path with a NUL byte |
+| `ERR_JSON_DEPTH` | `SyntaxError` | 026 | JSON nested deeper than 512 levels |
+| `ERR_JSON_UTF8` | `SyntaxError` | 026 | Invalid UTF-8 in JSON bytes |
+| `ERR_JWKS_UNAVAILABLE` | `Error` | 047 | JSON Web Key Set unreachable past its cache |
+| `ERR_MIGRATION_CHANGED` | `SqlError` | 036 | An applied migration file changed |
+| `ERR_NATIVE_PANIC` | `Error` | 060 | A Rust panic inside an exported native function |
+| `ERR_NOT_CLONEABLE` | `TypeError` | 019 | `structuredClone` of a value that is not serializable |
+| `ERR_NOT_INTERACTIVE` | `Error` | 039 | Prompt without a terminal |
+| `ERR_NUM_PARSE` | `SyntaxError` | 022, 029 | String is not a number of the requested type |
+| `ERR_OUT_OF_MEMORY` | `RangeError` | 011 | The core cannot allocate within its limit |
+| `ERR_REGEX_STEPS` | `RangeError` | 056 | Regular expression exceeded its step limit |
+| `ERR_REGEX_SYNTAX` | `SyntaxError` | 025 | Invalid regular expression |
+| `ERR_SMTP_TLS_REQUIRED` | `Error` | 050 | SMTP server without TLS while TLS is required |
+| `ERR_SQL_CONNECTION` | `SqlError` | 036 | Database connection lost |
+| `ERR_SQL_DECODE` | `SqlError` | 036 | A column does not decode into the row type |
+| `ERR_SQL_NO_ROWS` | `SqlError` | 036 | `one()` found no row |
+| `ERR_SQL_TOO_MANY_ROWS` | `SqlError` | 036 | `one()` found several rows |
+| `ERR_TEST_SKIP` | `Error` | 055 | A test tried to skip itself |
+| `ERR_TIMEOUT` | `TimeoutError` | 030 | A timeout elapsed |
+| `ERR_TIME_RANGE` | `RangeError` | 028 | Date beyond the supported range |
+| `ERR_TLS_CERT` | `NetError` | 032 | Certificate validation failed |
+| `ERR_TLS_HANDSHAKE` | `NetError` | 032 | TLS handshake failed |
+| `ERR_TZ_GAP` | `RangeError` | 028 | Local time inside a daylight saving gap with `reject` |
+| `ERR_TZ_UNKNOWN` | `RangeError` | 028 | Unknown time zone identifier |
+| `ERR_UNEXPECTED_END` | `RangeError` | 024 | Read past the end of a buffer |
+| `ERR_UNWRAP` | `TypeError` | 029 | `unwrap` on an error or `none` |
+| `ERR_UPDATE_TAG_CONTEXT` | `Error` | 066 | `updateTag` outside a server action |
+| `ERR_VIEW_MUTATED` | `TypeError` | 024 | A buffer was written after `Bytes.view` (development builds) |

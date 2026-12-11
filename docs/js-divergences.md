@@ -1,0 +1,27 @@
+# Divergences from JavaScript
+
+Each row is an observable difference between a program run by rt and the same program run as TypeScript by a
+JavaScript engine. A difference is allowed only when the strict mode needs it to compile the program statically, or
+when rt gives a stronger guarantee. Each one has its test in `tests/differential/divergences/` of the compiler (020),
+which checks rt's behaviour and documents the engine's.
+
+| Id | Construct | JavaScript | rt | Reason | Decision |
+| --- | --- | --- | --- | --- | --- |
+| JD-001 | `i64` and `u64` values beyond ±2^53 | Rounded to the nearest `number` | Exact | Native 64-bit integers | D-016 |
+| JD-002 | Integer overflow in `i32`, `i64`, `u8`, `u32`, `u64` | No overflow (`number` grows) | Error in development builds, modular arithmetic in release builds | Native integer arithmetic, as in Rust | D-016 |
+| JD-003 | Lone surrogate written to the network or disk | Written as is by APIs that accept it | Replaced by U+FFFD | Output is always valid UTF-8 | D-018 |
+| JD-004 | `throw` of a value that is not an `Error` | Allowed | Does not compile (`strict::throw-non-error`) | Exceptions carry a stack trace and a type | 005 |
+| JD-005 | Uncaught exception in a request handler | Process-wide handler or crash | 500 response, log with the stack trace, the core goes on | One request never brings a core down | 005 |
+| JD-006 | Writing to an array index greater than its length | Creates holes | Throws `RangeError` with code `ERR_INDEX_GAP` | Arrays have no holes | 003 |
+| JD-007 | `new Array(n)` without elements | Array of `n` holes | Does not compile (`strict::array-holes`); `Array.from({ length: n }, f)` | Arrays have no holes | 003 |
+| JD-008 | `==` and `!=` between values that are not `null` or `undefined` | Type coercion | Does not compile (`strict::loose-equality`) | Coercion depends on run-time types | 003 |
+| JD-009 | `arguments` | Array-like object of the call | Does not compile (`strict::arguments`); rest parameters | Fixed shapes | 003 |
+| JD-010 | Unhandled promise rejection | Process warning or exit, depending on the engine | Logged with its stack trace; inside a request it becomes a 500 | One request never brings a core down | 016 |
+| JD-011 | `Object.keys` and `JSON.stringify` order on an object of a class | Insertion order | Declaration order of the fields | Fixed shapes; both orders match when fields are assigned in the constructor in declaration order | 003 |
+| JD-012 | `Date` without a time zone in `rt build` executables | The host's zone | UTC unless `TZ` is set, read once at startup | Reproducible output across machines | 019 |
+| JD-013 | `Math.random` | Engine-specific generator | xoshiro256** seeded per core from the OS; `rt test --seed` makes it deterministic | Reproducible tests | 019 |
+| JD-014 | Property access on a value whose type has no such field | `undefined` | Does not compile | Fixed shapes | 003 |
+| JD-015 | Non-null assertion `x!` on `null` or `undefined` | No check; the value flows on | Throws `TypeError` with code `ERR_NULL_ASSERTION` | Stronger guarantee; the type says the value is present | 003 |
+| JD-016 | Module-level mutable state | One copy per process | One copy per core; deeply immutable values shared | Shared-nothing cores (principle II) | 003 |
+| JD-017 | `CompressionStream` and `DecompressionStream` with `"brotli"` | Not a standard format name | Supported | Extension that changes nothing existing | 021 |
+| JD-018 | Annex B members (`substr`, `escape`, HTML methods of `String`) | Available | Do not compile (`strict::annex-b`) | Legacy web compatibility features; standard alternatives exist | 019 |

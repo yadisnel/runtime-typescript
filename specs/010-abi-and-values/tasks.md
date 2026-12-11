@@ -1,0 +1,35 @@
+# Tasks: 010 ABI and value representation
+
+**Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/](./contracts/).
+
+## Phase 1: story 1, layouts (P1)
+
+- [ ] T001 [US1] `crates/rt-abi/tests/layouts.rs`: one generated program per row of `contracts/layouts.md`, written from TypeScript, read from Rust; fail first (FR-001 to FR-009, FR-012, FR-013)
+- [ ] T002 [US1] `crates/rt-abi/src/header.rs`: object header bits (FR-001)
+- [ ] T003 [US1] `crates/rt-abi/src/layouts.rs` and the shared rule in `crates/rtc-analysis/src/shapes.rs`: field order and alignment (FR-002)
+- [ ] T004 [US1] nullable pointers with `null` and `undefined` sentinels; tagged small optionals (FR-003)
+- [ ] T005 [US1] `crates/rt-abi/src/layouts.rs`: discriminated and general unions (FR-004)
+- [ ] T006 [US1] `crates/rt-abi/src/array.rs`: header, buffer, growth (FR-005)
+- [ ] T007 [US1] `crates/rt-abi/src/layouts.rs`: closures and vtable pointers (FR-007, FR-008)
+- [ ] T008 [US1] `crates/rt-abi/src/promise.rs` layout (FR-009)
+- [ ] T009 [P] [US1] `crates/rt-abi/tests/bigint.rs` first, then `crates/rt-abi/src/bigint.rs`: inline 62-bit values, limb arrays, arithmetic, bitwise operators, `BigInt.asIntN`, `BigInt.asUintN`, `toString(radix)` (FR-012)
+- [ ] T010 [P] [US1] `crates/rt-abi/src/decimal.rs` representation (arithmetic in 022) (FR-013)
+- [ ] T011 [US1] M1, once 019 exists: `crates/rt-abi/src/layouts.rs`: strings and language-core collections layout wiring with 004 and 019 (FR-006)
+
+## Phase 2: story 2, runtime functions (P1)
+
+Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entry_points.rs` before its body.
+
+
+- [ ] T012 [US2] `crates/rt-abi/tests/symbols.rs`: exported symbols equal the contract list (SC-002)
+- [ ] T013 [US2] `crates/rt-abi/src/core_ctx.rs`: `RT_CORE` initial-exec thread-local and its fields (FR-010)
+- [ ] T014 [US2] `alloc.rs`: `rt_alloc_heap`, `rt_alloc_arena`, `rt_alloc_array`, `rt_array_grow`, `rt_write_barrier` wired to 011 (FR-011)
+- [ ] T015 [US2] string and number entry points: `rt_string_from_utf8`, `rt_string_concat`, `rt_string_compare`, `rt_string_utf16_index`, `rt_number_to_string`, `rt_string_to_number` (FR-011)
+- [ ] T016 [US2] exception and failure entry points: `rt_throw`, `rt_personality`, `rt_error_capture`, `rt_checked_cast_fail`, `rt_null_assertion_fail`, `rt_overflow_fail`, `rt_index_gap_fail`, `rt_tdz_fail`, `rt_arena_violation` (FR-011)
+- [ ] T017 [US2] scheduling entry points: `rt_need_preempt`, `rt_preempt_yield`, `rt_promise_new`, `rt_promise_resolve`, `rt_promise_reject`, `rt_await`, `rt_microtask_enqueue` (FR-011)
+- [ ] T018 [US2] M2, once 018 exists: `crates/rt-abi/src/lib.rs`: ABI version constant and cache invalidation test with 018 (FR-014)
+- [ ] T019 [US2] `crates/rt-abi/tests/calls.rs`: generated-code check that runtime calls are plain C calls on both targets (FR-010, SC-003)
+
+## Phase 3: closing
+
+- [ ] T020 layout tests on both targets in development and release builds; Miri and coverage of `rt-abi` at 95 % (SC-001)

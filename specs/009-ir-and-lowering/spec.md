@@ -1,0 +1,111 @@
+# Specification 009: IR and lowering
+
+**Branch**: `009-ir-and-lowering` · **Date**: 11-12-2026 · **Status**: planned · **Milestone**: M0 · **Source**: design
+document sections 4.1 (typed IR), 5.3 and figure 2; decisions D-019, D-028.
+
+## Summary
+
+rt has its own typed intermediate representation, the point where the server and the client meet: the same IR feeds
+Cranelift (012), LLVM (052) and the island JavaScript emitter (043). Lowering turns the annotated typed IR into it:
+`async` functions and generators become stackless state machines that the reactor advances, closures become structs of
+captures with a function pointer, exceptions become explicit unwind edges, destructuring and spread become simple
+operations, and the code gets the safepoints the collector and the preemption of the reactor need. This specification
+defines the IR, its verifier, its text format for tests, and every lowering rule.
+
+## User stories
+
+### Story 1: one IR for every back end (P1)
+
+As a compiler developer, I want one typed IR with a verifier and a text format, so that each back end and each lowering
+can be tested in isolation.
+
+Independent test: every lowering test is an input program and an expected IR text; the verifier accepts every IR the
+lowering produces and rejects a corpus of malformed IR.
+
+Acceptance scenarios:
+
+1. Given a lowered function, when printed and parsed back, then the result is identical.
+2. Given an IR block that uses a value before its definition, when verified, then the verifier names the block and the
+   value.
+
+### Story 2: async without stacks (P1)
+
+As someone who runs an rt server, I want thousands of in-flight requests to cost a few kilobytes each, so that slow
+clients do not exhaust memory.
+
+Independent test: 50,000 requests each awaiting a 10 s timer; resident memory grows by under 2 KiB per request beyond
+the connection buffers.
+
+Acceptance scenarios:
+
+1. Given an `async` function with three `await` points, when lowered, then it becomes a state struct holding only the
+   locals live across awaits, and a `resume` function with one state per await.
+2. Given an `await` on an already resolved promise, when executed, then the continuation runs at the next microtask
+   checkpoint, as in JavaScript.
+
+### Story 3: loops that yield (P1)
+
+As someone who runs an rt server, I want a long loop in one request not to starve the other requests of the core.
+
+Independent test: a request that loops 10^9 times without `await` and concurrent short requests; the short requests'
+p99 stays under 2 ms.
+
+Acceptance scenarios:
+
+1. Given a loop without calls, when lowered, then its back edge polls `rt_need_preempt` and, when it is set, the
+   function yields to the reactor through a preemption point.
+
+## Requirements
+
+### Functional requirements
+
+- **FR-001**: The IR is in SSA form with typed values, basic blocks with parameters, explicit unwind edges on calls that
+  can throw, and the types of `contracts/ir-types.md`; it is defined in `crates/rtc-ir`.
+- **FR-002**: The IR has a text format (one function per block of text) with a printer and a parser that round-trip,
+  used by every lowering test.
+- **FR-003**: The IR verifier checks dominance, types of operands, block parameter counts, terminators, unwind edges,
+  safepoint placement and region annotations; every pass runs it in development builds of the compiler.
+- **FR-004**: Every `async` function lowers to a state struct and a `resume(state, input) -> Poll` function; the struct
+  holds only values live across suspension points; the first call allocates the struct in the region chosen by 008.
+- **FR-005**: Promise semantics follow ECMAScript: `await` always continues in a later microtask; microtasks of a core
+  run before the next reactor task; `Promise.prototype.then` callbacks run in registration order.
+- **FR-006**: Generators and async generators lower to state machines with `next`, `return` and `throw` entry points
+  following ECMAScript's generator semantics, including `finally` on early `return`.
+- **FR-007**: `for…of` over arrays, strings, `Map`, `Set` and `rt:collections` types lowers to index or cursor loops
+  without iterator objects; over other iterables it uses the iterator protocol.
+- **FR-008**: Closures lower to a struct of captured values (by reference cell when a captured variable is assigned
+  after capture, by value otherwise) and a code pointer; a closure that captures nothing is a plain function pointer.
+- **FR-009**: Classes lower to a struct, a constructor function and, for overridden methods, a vtable per class with
+  slots in declaration order; `super` calls are direct.
+- **FR-010**: Destructuring, spread, rest, default parameters, optional chaining, `??`, logical assignment, template
+  literals and tagged templates lower to simple operations; tagged templates pass a frozen strings array created once.
+- **FR-011**: `try`, `catch`, `finally` and `using` lower to landing pads and cleanup blocks (005).
+- **FR-012**: Every loop back edge and every function entry without a call in its loop body gets a preemption point
+  that polls `rt_need_preempt` (002) and yields when it is set; for synchronous code the yield saves the native stack
+  segment of the task with the engine's thread switching, and a loop inside an `async` function yields through its state
+  machine.
+- **FR-013**: Safepoints for the collector are the calls into the runtime that may allocate and the preemption points;
+  between safepoints, generated code holds heap pointers in registers freely (the collector scans stacks
+  conservatively, 011).
+- **FR-014**: Allocation sites lower to `alloc_stack`, `alloc_arena` or `alloc_heap` according to 008, with the arena check of 008 FR-006 on heap stores in every build.
+- **FR-015**: Module initialization lowers to one function per module run once per core in post-order, with the
+  temporal dead zone flag only for bindings read before initialization in a cycle.
+- **FR-016**: The IR keeps the source span of every instruction for `.rt_lines` and DWARF (017).
+- **FR-017**: The island JavaScript emitter (043) reads the same IR for client functions; operations with no JavaScript
+  equivalent (native integers) carry their JavaScript lowering in the IR (`i64` as `number` within ±2^53 checked, or
+  `bigint` when a value can exceed it).
+
+### Success criteria
+
+- **SC-001**: Every lowering rule has an input program and an expected IR text; all pass and round-trip.
+- **SC-002**: State structs of the `fullstack` example's handlers are under 512 bytes; memory per awaiting request
+  under 2 KiB beyond connection buffers.
+- **SC-003**: The p99 of short requests under a concurrent 10^9-iteration loop stays under 2 ms.
+- **SC-004**: The verifier rejects every program of the malformed IR corpus with the expected message.
+
+## Edge cases
+
+- `await` inside `finally`: allowed; the state machine keeps the pending completion across the await.
+- A generator abandoned without `return`: its state struct is collected; `finally` blocks do not run, as in
+  JavaScript.
+- Deep recursion of `async` functions: each call allocates its state; there is no native stack growth.

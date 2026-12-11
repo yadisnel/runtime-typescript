@@ -1,0 +1,40 @@
+# Tasks: 006 Parser and module graph
+
+**Input**: [spec.md](./spec.md), [plan.md](./plan.md), [contracts/](./contracts/).
+
+## Phase 1: copied and imported code (D-046)
+
+- [ ] T001 `crates/rtc-swc`: import `swc_ecma_parser`, `swc_ecma_ast`, `swc_ecma_visit`, `swc_ecma_codegen`, `swc_ecma_minifier` and `swc_common` from a pinned commit with `cargo xtask import`, their tests first, every third-party dependency replaced by a workspace crate (FR-001, SC-001)
+
+## Phase 2: story 1, parsing (P1)
+
+- [ ] T002 [US1] `crates/rtc-tests/syntax/`: 200 erroneous files with expected diagnostics, BOM and CRLF cases, invalid UTF-8; fail first (FR-003, FR-004, SC-001)
+- [ ] T003 [US1] `crates/rtc-syntax/src/parse.rs`: SWC in TypeScript mode, JSX for `.tsx`, standard decorators, error recovery up to 100 errors (FR-001, FR-003)
+- [ ] T004 [US1] `crates/rtc-syntax/src/codes.rs` and `build/codes.rs`: mapping of every SWC error kind, with the test that fails on an unmapped kind (FR-003)
+- [ ] T005 [US1] `crates/rtc-syntax/src/source_map.rs`: byte offsets to UTF-16 line and column, BOM, CR and CRLF; property tests (FR-004)
+- [ ] T006 [P] [US1] extension checks and JSON modules with `with { type: "json" }` (FR-002)
+
+## Phase 3: story 2, resolution (P1)
+
+- [ ] T007 [US2] `crates/rtc-tests/resolve/`: one project per row of `contracts/resolution.md` and per error code; fail first (FR-005, SC-001)
+- [ ] T008 [US2] `crates/rtc-resolve/src/rules.rs`: rules 1 to 7 in order (FR-005, FR-008)
+- [ ] T009 [US2] `crates/rtc-resolve/src/specifier.rs`: relative resolution with extensions, ambiguity, case mismatch, outside-project symlinks (FR-006)
+- [ ] T010 [US2] `module::not-declared` with npm alternatives from `data/npm-top.txt` and `data/npm-alternatives.toml`, with the test that every suggested module exists (FR-007)
+- [ ] T011 [P] [US2] `crates/rtc-resolve/src/specifier.rs`: asset specifiers as asset modules (FR-009)
+
+## Phase 4: story 3, entry points and graph (P1)
+
+- [ ] T012 [US3] `crates/rtc-resolve/tests/entries.rs`: entry kinds, route patterns of `contracts/routes.md`, duplicates, unreachable modules; fail first (FR-010, FR-011, FR-012)
+- [ ] T013 [US3] `crates/rtc-resolve/src/entries.rs` and `routes.rs` (FR-010, FR-011)
+- [ ] T014 [US3] `crates/rtc-resolve/src/graph.rs`: reachability, server-only marking, `module::server-in-client`, cycles in post-order, `module::tdz-certain` (FR-012, FR-013)
+- [ ] T015 [US3] `crates/rtc-resolve/src/hash.rs`: content and interface hashes with tests that an implementation change does not change importers' hashes (FR-014)
+- [ ] T016 [US3] `crates/rtc-resolve/src/graph.rs`: parallel parsing and resolution on host cores (FR-015)
+
+## Fuzzing (D-054)
+
+- [ ] T017 `fuzz/targets/ts_parser.rs` and `module_resolution.rs`: TypeScript and JSX parsing, specifier resolution, with seed corpora, run by `cargo xtask fuzz` for 24 hours on both architectures before closing (FR-001)
+## Phase 5: closing
+
+- [ ] T018 benchmarks of parsing speed and of the `examples/modules-200` graph (SC-002, SC-003)
+- [ ] T019 coverage of `rtc-syntax` and `rtc-resolve` at 95 % (SC-001)
+

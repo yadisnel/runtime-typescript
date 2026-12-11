@@ -1,0 +1,131 @@
+# Contract: `rt:json`
+
+Exports of `rt:json` under the namespace object `json` and the types `JsonValue`, `JsonObject`, `Codec`, `CodecOptions`.
+
+### `json.parse`
+
+```ts
+function parse<T>(text: string | Bytes): T;
+```
+
+Parses and validates against `T` with a decoder generated from the type: unknown fields are ignored, missing required fields and wrong types throw `ValidationError` (048) with the JSON path of each problem; numbers parse directly into `i32`, `i64` (exact beyond 2^53), `decimal` and `f64`.
+
+### `json.tryParse`
+
+```ts
+function tryParse<T>(text: string | Bytes): Result<T, ValidationError | SyntaxError>;
+```
+
+D-011 variant.
+
+### `json.stringify`
+
+```ts
+function stringify<T>(value: T, options?: { indent?: i32 | string; sortKeys?: boolean }): string;
+```
+
+Encoder generated from `T`; same output as `JSON.stringify` for the same value, with every `i64` digit written and `decimal` as a string.
+
+### `json.stringifyBytes`
+
+```ts
+function stringifyBytes<T>(value: T): Bytes;
+```
+
+Writes UTF-8 directly into a buffer.
+
+### `json.parseLines`
+
+```ts
+function parseLines<T>(source: ReadableStream<Uint8Array> | AsyncIterable<string>): AsyncIterable<T>;
+```
+
+NDJSON.
+
+### `json.stringifyLines`
+
+```ts
+function stringifyLines<T>(items: AsyncIterable<T> | Iterable<T>): ReadableStream<Uint8Array>;
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `json.codec`
+
+```ts
+function codec<T>(options: CodecOptions<T>): Codec<T>;
+```
+
+Per-type options: `rename` (map of field names, typed by `keyof T`), `case` (`"camel" | "snake" | "kebab" | "pascal"`), `skip` (fields never serialized), `defaults` (values for missing fields), `unknownFields` (`"ignore" | "error"`). Evaluated at compile time.
+
+### `Codec.prototype.parse`
+
+```ts
+parse(text: string | Bytes): T;
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `Codec.prototype.tryParse`
+
+```ts
+tryParse(text: string | Bytes): Result<T, ValidationError | SyntaxError>;
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `Codec.prototype.stringify`
+
+```ts
+stringify(value: T): string;
+```
+
+Behaviour as described; errors carry the stable codes of this specification.
+
+### `JsonValue`
+
+```ts
+type JsonValue = null | boolean | f64 | string | JsonValue[] | JsonObject;
+```
+
+The dynamic JSON tree; the run-time representation behind `JSON.parse` (003 FR-015).
+
+### `JsonObject`
+
+```ts
+class JsonObject { get(k: string): JsonValue | undefined; has(k: string): boolean; keys(): string[]; entries(): [string, JsonValue][]; size: i64; }
+```
+
+Insertion-ordered.
+
+### `json.value`
+
+```ts
+function value(text: string | Bytes): JsonValue;
+```
+
+Parses into the dynamic tree.
+
+### `json.pointer`
+
+```ts
+function pointer(v: JsonValue, path: string): JsonValue | undefined;
+```
+
+RFC 6901 JSON Pointer.
+
+### `json.equals`
+
+```ts
+function equals(a: JsonValue, b: JsonValue): boolean;
+```
+
+Structural equality.
+
+### `json.merge`
+
+```ts
+function merge(target: JsonValue, patch: JsonValue): JsonValue;
+```
+
+RFC 7396 merge patch.

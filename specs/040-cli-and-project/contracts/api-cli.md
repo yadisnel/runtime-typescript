@@ -1,0 +1,167 @@
+# Contract: the `rt` command line
+
+Commands owned by this specification and the project files. The other commands and their owners:
+
+| Command | Specification |
+| --- | --- |
+| `rt dev` | 041 |
+| `rt test`, `rt bench` | 055 |
+| `rt add`, `rt remove`, `rt update`, `rt tree`, `rt outdated`, `rt audit` | 059 |
+| `rt publish`, `rt yank`, `rt login`, `rt logout` | 061 |
+| `rt doc` | 062 |
+| `rt fmt`, `rt lint` | 063 |
+| `rt lsp` | 064 |
+| `rt explain`, `rt fix` | 016 |
+| `rt debug` | 017 |
+| `rt upgrade` | 058 |
+| `rt vendor`, `rt module new` | 059 |
+| `rt sql prepare`, `rt sql schema`, `rt sql diff`, `rt sql new` | 036 |
+| `rt jobs` | 044 |
+| `rt tls status` | 032 |
+| `rt font add` | 068 |
+| `rt mcp` | 064 |
+| `rt migrate` | 070 |
+| `rt rtx list`, `rt agents update` | 040 (its own contracts) |
+
+
+### `rt new`
+
+```ts
+rt new <name> [--template minimal|api|fullstack] [--no-git] [--registry <url>]
+```
+
+Creates `<name>/` with the structure of section 6.2, `rt.toml`, `rt-env.d.ts`, `tsconfig.json` (003), `.gitignore`, a README, an example route and a test; runs `git init` unless `--no-git`. Refuses an existing non-empty folder (exit 2).
+
+### `rt init`
+
+```ts
+rt init [--template minimal|api|fullstack]
+```
+
+The same in the current folder, without overwriting files; lists what it adds.
+
+### `rt check`
+
+```ts
+rt check [paths…] [--format text|json|sarif] [--deny-warnings] [--graph] [--watch]
+```
+
+Runs parsing, type checking, strict rules and analysis without code generation (section 4.3); writes `.rt/types/` for editors; exit 1 on errors.
+
+### `rt build`
+
+```ts
+rt build [--release] [--target linux-x64|linux-arm64] [--libc musl|gnu] [--cpu <level>] [--strip] [--split-debuginfo] [--out <dir>] [--emit ir|clif|llvm|asm] [--explain <file>:<line>] [--timings] [--verbose]
+```
+
+Builds the executable (013); development builds use Cranelift and release builds LLVM (052); prints the output path and size.
+
+### `rt run`
+
+```ts
+rt run <script.ts> [-- args…]
+```
+
+Compiles a standalone script with Cranelift, caches it, and runs it with the arguments; top-level `await` allowed (003).
+
+### `rt clean`
+
+```ts
+rt clean [--global]
+```
+
+018 FR-006.
+
+### `rt doctor`
+
+```ts
+rt doctor
+```
+
+Checks the toolchain installation, the kernel version and io_uring availability, the glibc sysroot for `--libc gnu`, Docker and Rust when crates are used (060), and prints each result with a fix.
+
+### `rt info`
+
+```ts
+rt info [--json]
+```
+
+Prints the toolchain version, ABI version, targets installed, cache sizes and the project's resolved configuration.
+
+### `rt completions`
+
+```ts
+rt completions bash|zsh|fish
+```
+
+Prints a completion script.
+
+### `rt help`
+
+```ts
+rt help [command]
+```
+
+Help of a command; the same as `--help`.
+
+### `rt version`
+
+```ts
+rt --version
+```
+
+Prints `rt <version> (<commit> <date>) linux-<arch>`.
+
+### `rt.toml`
+
+```ts
+[package] name, version, rt, description, license, repository, authors, edition
+[server] port, hostname, cores, pin, steer, memory_per_core, task_quota, stall_threshold
+[limits] body, headers, header_count, request_timeout, header_timeout, idle_timeout, h2_streams
+[build] inline_max, embed, cpu, deny_warnings, assets
+[database] url, [database.<name>] url
+[log] level, format, output, redact
+[i18n] locales, default
+[comptime] read, timeout, memory
+[observability] health, live, metrics, allow
+[gc] heap_growth, min_threshold, slice, arena_block
+[blocking] threads, queue
+[features] rtx
+[dependencies], [dev-dependencies], [registries], [crates]
+```
+
+The manifest schema of `contracts/manifest-schema.md`, validated by `rt` with a diagnostic per wrong key (`project::manifest`).
+
+### `rt.lock`
+
+```ts
+version = 1
+[[package]] name, version, source, checksum, dependencies
+[[crate]] name, version, checksum
+```
+
+Written by the resolver (059); never edited by hand; `rt build --locked` fails when it would change.
+
+### `rt-env.d.ts`
+
+```ts
+(003 contracts/api-rt-env.md)
+```
+
+Regenerated when the toolchain version changes.
+
+### `AGENTS.md`
+
+```ts
+AGENTS.md with a block between <!-- rt:agents:start --> and <!-- rt:agents:end -->
+```
+
+Agent instructions of the project; the marked block is owned by `rt` and refreshed by `rt agents update`.
+
+### `rt agents update`
+
+```ts
+rt agents update
+```
+
+Refreshes the marked blocks of `AGENTS.md` and `CLAUDE.md` and the `.mcp.json` entry.

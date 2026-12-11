@@ -1,0 +1,17 @@
+# Research: 008 Analysis
+
+## R1. Escape analysis
+
+- Decision: interprocedural, flow-insensitive points-to with per-function summaries (connection graphs in the style of
+  Choi et al., "Escape analysis for Java", OOPSLA 1999), specialized to three regions: stack, arena, heap.
+- Reason: a request handler calls many small functions; intraprocedural analysis would send most values to the heap.
+
+## R2. Merging identical instantiations
+
+- Decision: merge instantiations whose lowered IR is identical after replacing pointer types by a generic pointer.
+- Reason: limits code growth from generics over reference types, which all share one representation.
+
+## R3. Determinism
+
+- Decision: every table is ordered by node id; no hash map iteration order reaches the output.
+- Reason: reproducible builds (FR-013) and stable caches (018).

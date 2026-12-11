@@ -1,0 +1,44 @@
+# Implementation plan: 067 Client router and navigation
+
+**Branch**: `067-client-router-and-navigation` · **Date**: 11-12-2026 · **Specification**: [spec.md](./spec.md)
+
+## Summary
+
+A segment-aware client router in the client runtime and segment streaming in the server.
+
+## Technical context
+
+- Languages: rt TypeScript and Rust.
+- Testing: headless Chromium and Firefox.
+
+## Constitution check
+
+| Principle | Result | Note |
+| --- | --- | --- |
+| I. Strict mode | Complies | Every symbol has a static type |
+| II. One core | Complies | State per core; nothing shared mutable |
+| III. One compiler | Complies | Tests run in development and release builds |
+| IV. Linux | Complies | Both targets |
+| V. Batteries | Complies | Module of the standard library |
+| VI. Secure | Complies | Inputs validated; errors with stable codes |
+| VII. Verification first | Complies | Tests of each symbol before it |
+| VIII. Performance | Complies | Budget below |
+| IX. No third-party dependencies | Complies | Workspace crates only (D-046) |
+| X. Nothing deferred | Complies |  |
+
+## Structure
+
+```text
+std/ui/client/router.ts
+std/ui/link.tsx
+crates/rt-std-http/src/segments.rs
+crates/rtc-resolve/src/routes.rs
+```
+
+## Performance budget
+
+SC-002, SC-003.
+
+## Complexity tracking
+
+None.
