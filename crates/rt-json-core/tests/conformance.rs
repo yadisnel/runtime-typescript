@@ -21,7 +21,10 @@ fn accepted_documents() {
     assert_eq!(ok(" \t\r\ntrue \n"), Value::Bool(true));
     assert_eq!(ok("false"), Value::Bool(false));
     assert_eq!(ok("0"), Value::Number(Number::Int(0)));
-    assert_eq!(ok("-0"), Value::Number(Number::Int(0)));
+    // rt: minus zero keeps its sign, as `JSON.parse` reads it (tests/defect_minus_zero.rs).
+    assert!(
+        matches!(ok("-0"), Value::Number(Number::Float(z)) if z == 0.0 && z.is_sign_negative())
+    );
     assert_eq!(ok("\"\""), Value::String(String::new()));
     assert_eq!(ok("[]"), Value::Array(vec![]));
     assert_eq!(ok("{}"), Value::Object(Object::new()));

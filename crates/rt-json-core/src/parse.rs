@@ -309,7 +309,8 @@ impl Parser<'_> {
             float = true;
         }
         let text = std::str::from_utf8(&self.s[start..self.pos]).expect("ASCII");
-        if float {
+        // `-0` is the double minus zero, as `JSON.parse` reads it; as the integer 0 its sign was lost.
+        if float || text == "-0" {
             // Outside the range of `f64` (e.g. 1e400) it cannot be represented.
             return match text.parse::<f64>() {
                 Ok(v) if v.is_finite() => Ok(Number::Float(v)),
