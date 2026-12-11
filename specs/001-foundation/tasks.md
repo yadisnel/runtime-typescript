@@ -53,3 +53,7 @@ gate gets its failing test before it exists.
 
 - [x] T025 `crates/xtask/tests/fuzz.rs`: a fixture parser with a planted crash is found within 60 s and becomes a regression test; fail first (FR-023, SC-005)
 - [x] T026 `crates/xtask/src/fuzz.rs` and `crates/xtask/src/libfuzzer.rs`: libFuzzer built from the pinned LLVM `compiler-rt`, SanitizerCoverage flags, corpora, minimization, corpus replay under Miri, the gate entry (FR-023)
+
+## Phase 7: imported test corpora
+
+- [x] T027 `crates/xtask/src/origin_doc.rs`, `check_deps.rs`, `origin.rs` and `cargo xtask origin --tree-hash`: inventory rows for a folder, with the SHA-256 of its tree checked by `check-deps`, and their tests in `tests/check_deps.rs` and `tests/import_origin.rs` (FR-017)

@@ -69,7 +69,9 @@ Acceptance scenarios:
   `.json` files imported with `with { type: "json" }`, which become typed constants (their type inferred from the
   content).
 - **FR-003**: Every syntax error becomes a diagnostic with a code of the `syntax::` family, the span and the message of
-  `contracts/syntax-codes.md`; parsing continues after an error to report up to 100 errors per file.
+  `contracts/syntax-codes.md`; parsing continues after an error to report up to 100 errors per file. Each file is
+  parsed on a thread with a 256 MiB stack, and code nested deeper than 1,000 levels is `syntax::too-deep` at the
+  innermost opening instead of overflowing that stack.
 - **FR-004**: Spans store the byte offset; diagnostics show line and column in UTF-16 code units from 1, ignoring a
   leading byte order mark; CRLF and CR count as one line break.
 - **FR-005**: Specifiers resolve by the rules of `contracts/resolution.md`, in its order, with no file system access
@@ -107,6 +109,8 @@ Acceptance scenarios:
 ## Edge cases
 
 - A file that is not valid UTF-8: `syntax::invalid-utf8` at the first invalid byte.
+- Expressions, statements or types nested 1,001 levels deep: `syntax::too-deep`, and the compiler goes on with the
+  other files.
 - Two routes that map to the same pattern (`a/index.ts` and `a.ts`): `route::duplicate` naming both.
 - A symlink inside `src/` pointing outside the project: `module::outside-project`.
 - Case-only differences between a specifier and a file name: `module::case-mismatch`, because the result would differ

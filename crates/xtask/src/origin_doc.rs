@@ -1,6 +1,7 @@
 //! Reading `docs/origin.md`: which crates are copied, which are imported, and the file inventory (D-046).
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 /// One row of a file inventory table.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -20,6 +21,38 @@ pub struct Origin {
     pub imported: Vec<String>,
     /// Inventory rows by destination path.
     pub inventory: BTreeMap<String, InventoryRow>,
+}
+
+impl Origin {
+    /// The row that covers `path`: its own, or the row of the longest folder (a destination ending in `/`) that
+    /// holds it, with the destination of that row.
+    #[must_use]
+    pub fn row_for(&self, path: &str) -> Option<(&str, &InventoryRow)> {
+        if let Some((key, row)) = self.inventory.get_key_value(path) {
+            return Some((key, row));
+        }
+        self.inventory
+            .iter()
+            .filter(|(key, _)| key.ends_with('/') && path.starts_with(key.as_str()))
+            .max_by_key(|(key, _)| key.len())
+            .map(|(key, row)| (key.as_str(), row))
+    }
+}
+
+/// The SHA-256 of a folder for a folder row of the inventory: of the lines `<path>\t<SHA-256 of the file>`, one per
+/// file under `dir`, the path relative to `dir` with `/`, in byte order.
+///
+/// # Errors
+///
+/// The I/O error of a listing or a read.
+pub fn tree_sha256(dir: &Path) -> std::io::Result<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for file in crate::check_deps::files(dir)? {
+        let rel = file.strip_prefix(dir).unwrap_or(&file).to_string_lossy().replace('\\', "/");
+        lines.push(format!("{rel}\t{}\n", crate::sha256::hex(&std::fs::read(&file)?)));
+    }
+    lines.sort();
+    Ok(crate::sha256::hex(lines.concat().as_bytes()))
 }
 
 fn cells(line: &str) -> Vec<String> {

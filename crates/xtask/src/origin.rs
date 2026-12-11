@@ -117,7 +117,11 @@ pub fn refresh(root: &Path, blocks: &mut [Block]) -> std::io::Result<()> {
             .iter()
             .map(|file| file.strip_prefix(root).unwrap_or(file).to_string_lossy().replace('\\', "/"))
             .collect();
+        let folders: Vec<String> = block.rows.keys().filter(|key| key.ends_with('/')).cloned().collect();
         for path in &present {
+            if folders.iter().any(|folder| path.starts_with(folder.as_str())) {
+                continue;
+            }
             block.rows.entry(path.clone()).or_insert_with(|| Row {
                 source: NONE.to_owned(),
                 sha256: NONE.to_owned(),
@@ -126,7 +130,12 @@ pub fn refresh(root: &Path, blocks: &mut [Block]) -> std::io::Result<()> {
             });
         }
         for (path, row) in &mut block.rows {
-            if !present.contains(path) {
+            let gone = if path.ends_with('/') {
+                !present.iter().any(|file| file.starts_with(path.as_str()))
+            } else {
+                !present.contains(path)
+            };
+            if gone {
                 "removed".clone_into(&mut row.state);
             }
         }

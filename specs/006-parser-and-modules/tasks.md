@@ -9,7 +9,7 @@
 ## Phase 2: story 1, parsing (P1)
 
 - [ ] T002 [US1] `crates/rtc-tests/syntax/`: 200 erroneous files with expected diagnostics, BOM and CRLF cases, invalid UTF-8; fail first (FR-003, FR-004, SC-001)
-- [ ] T003 [US1] `crates/rtc-syntax/src/parse.rs`: SWC in TypeScript mode, JSX for `.tsx`, standard decorators, error recovery up to 100 errors (FR-001, FR-003)
+- [ ] T003 [US1] `crates/rtc-syntax/src/parse.rs`: SWC in TypeScript mode, JSX for `.tsx`, standard decorators, error recovery up to 100 errors, a 256 MiB parser thread and the nesting limit of `syntax::too-deep` (FR-001, FR-003)
 - [ ] T004 [US1] `crates/rtc-syntax/src/codes.rs` and `build/codes.rs`: mapping of every SWC error kind, with the test that fails on an unmapped kind (FR-003)
 - [ ] T005 [US1] `crates/rtc-syntax/src/source_map.rs`: byte offsets to UTF-16 line and column, BOM, CR and CRLF; property tests (FR-004)
 - [ ] T006 [P] [US1] extension checks and JSON modules with `with { type: "json" }` (FR-002)

@@ -10,6 +10,7 @@ Each SWC error kind maps to one code. The full mapping table is generated from S
 | `syntax::unterminated-template` | this template literal has no closing backtick |
 | `syntax::unterminated-regex` | this regular expression has no closing `/` |
 | `syntax::invalid-number` | `09.5` is not a valid number literal |
+| `syntax::too-deep` | this code is nested more than 1,000 levels deep |
 | `syntax::invalid-escape` | `\x4` is not a valid escape |
 | `syntax::jsx-unclosed` | the `<div>` opened here is never closed |
 | `syntax::jsx-mismatch` | `</span>` closes `<div>` |

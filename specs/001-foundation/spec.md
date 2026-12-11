@@ -159,7 +159,9 @@ Acceptance scenarios:
   pinned by a 40-character commit SHA.
 - **FR-017**: `cargo xtask origin --write` regenerates the generated tables of `docs/origin.md` from `Cargo.lock` and
   the copied and imported crates; `cargo xtask origin --check` fails when the file differs from what `--write` would
-  produce.
+  produce. An inventory row whose destination ends in `/` covers every file of that folder, for imported test
+  corpora: its SHA-256 is that of the folder's tree (`cargo xtask origin --tree-hash <folder>`, over the lines
+  `<path>\t<SHA-256>` in byte order), and `check-deps` checks it when the row is `kept`.
 - **FR-018**: The repository has `LICENSE` with the MIT license and `NOTICE` (D-015); every crate declares `MIT` in
   `Cargo.toml` except `rt-engine`, which declares `MIT AND Apache-2.0 AND BSD-2-Clause` and keeps its `LICENSE-APACHE`
   and `NOTICE`.

@@ -15,7 +15,7 @@ usage or environment error.
 | `cargo xtask differential` | | Differential tests (FR-020) |
 | `cargo xtask bench-reference` | | Reference benchmark scenario (FR-020) |
 | `cargo xtask specs` | | Specification checks (FR-021) |
-| `cargo xtask origin` | `--write`, `--check` | Generated tables of `docs/origin.md` (FR-017) |
+| `cargo xtask origin` | `--write`, `--check`, `--tree-hash <folder>` | Generated tables of `docs/origin.md`; the SHA-256 of a folder row (FR-017) |
 | `cargo xtask check-workflows` | | `actionlint` and SHA pinning (FR-016) |
 | `cargo xtask ci` | `--quick` | Every gate in order (FR-011) |
 
