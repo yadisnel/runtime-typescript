@@ -7,8 +7,8 @@
 //! format.
 //!
 //! Query parameters shape the answer: `__name__` selects a family by name (a trailing `*` makes
-//! it a prefix), a parameter named after a label keeps the series whose label value matches its
-//! regular expression, `__help__=false` leaves out the help lines, and `__aggregate__=false`
+//! it a prefix), any other parameter not starting with `__` names a label and keeps the series
+//! whose value of that label (empty when the series has none) fully matches its regular expression, `__help__=false` leaves out the help lines, and `__aggregate__=false`
 //! disables the aggregation of families that have aggregation labels (summed over those labels
 //! by default).
 //!
@@ -1443,16 +1443,15 @@ impl MetricsHandler {
         false
     }
 
-    /// Return a filter function, based on the request
-    ///
-    /// A filter function filter what metrics should be included.
-    /// It returns true if a metric should be included, or false otherwise.
-    /// The filters are created from the request query parameters.
+    /// The filter of the request's series: each query parameter whose name does not start with `__`
+    /// names a label, and a series is kept when the value of every such label fully matches the
+    /// parameter's regular expression. A series without the label has the empty value, as in
+    /// Prometheus. The labels known to the serving shard do not decide which parameters filter:
+    /// the answer gathers every shard, and a shard where the label is unknown served every series.
     fn make_filter(req: &Request) -> Result<LabelFilter, ExceptionPtr> {
         let mut matcher: HashMap<Sstring, Regex> = HashMap::new();
-        let labels = mi::get_local_impl().get_labels().clone();
         for (k, v) in req.query_parameters.iter() {
-            if labels.contains(k) {
+            if !k.as_str().starts_with(RESERVED_PARAMETER_PREFIX) {
                 // An invalid expression is a `regex_error`, which fails the request.
                 matcher.insert(k.clone(), Regex::new(v.as_str())?);
             }
@@ -1471,6 +1470,10 @@ impl MetricsHandler {
         }))
     }
 }
+
+/// The prefix of the query parameters that are not label filters (`__name__`, `__help__`,
+/// `__aggregate__`).
+const RESERVED_PARAMETER_PREFIX: &str = "__";
 
 impl HandlerBase for MetricsHandler {
     fn base(&self) -> &HandlerBaseData {

@@ -47,9 +47,9 @@ failing test first.
 
 ## Phase 6: story 6, blocking pool and hooks (P1)
 
-- [ ] T025 [US6] `crates/rt-runtime/tests/blocking.rs`: result on the calling core, panic as error, bounded queue, thread names, nice value; fail first (FR-017, FR-018)
-- [ ] T026 [US6] `crates/rt-runtime/src/blocking.rs`: `spawn_blocking` on the engine thread pool and alien queues (FR-017, FR-018)
-- [ ] T027 [P] [US6] `crates/rt-runtime/tests/hooks.rs` then `src/hooks.rs`: `on_core_start`, `on_core_stop`, `on_task_end`, `on_idle` order and counts (FR-020)
+- [x] T025 [US6] `crates/rt-runtime/tests/blocking.rs`: result on the calling core, panic as error, bounded queue, thread names, nice value; fail first (FR-017, FR-018)
+- [x] T026 [US6] `crates/rt-runtime/src/blocking.rs`: `spawn_blocking` and `BlockingError` on the engine thread pool and alien queues (FR-017, FR-018)
+- [x] T027 [P] [US6] `crates/rt-runtime/tests/hooks.rs` then `src/hooks.rs`: `on_core_start`, `on_core_stop`, `on_task_end` with `spawn`, `on_idle` order and counts (FR-020)
 - [ ] T028 [P] [US6] `crates/rt-runtime/tests/preempt.rs` then the exported `need_preempt` symbol `rt_need_preempt`, flag raised after the quota (FR-019)
 - [ ] T029 [P] [US6] `crates/rt-runtime/tests/sendfile.rs` then `src/sendfile.rs`: `sendfile` over epoll and io_uring splice, files over 2 GiB, short files (FR-015)
 - [ ] T030 [US6] `submit_to` test across 16 cores and implementation over `smp` (FR-007)

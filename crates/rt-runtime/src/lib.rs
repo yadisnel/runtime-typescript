@@ -12,10 +12,14 @@ use std::time::Duration;
 
 pub mod activation;
 pub mod backend;
+#[cfg(target_os = "linux")]
+mod blocking;
 pub mod cores;
 pub mod handover;
 #[cfg(target_os = "linux")]
 mod handover_io;
+#[cfg(target_os = "linux")]
+mod hooks;
 #[cfg(target_os = "linux")]
 mod inherit;
 #[cfg(target_os = "linux")]
@@ -27,7 +31,11 @@ pub mod signals;
 pub mod steer;
 
 #[cfg(target_os = "linux")]
+pub use blocking::{BlockingError, spawn_blocking};
+#[cfg(target_os = "linux")]
 pub use handover_io::{HandoverServer, handover_listen, handover_take};
+#[cfg(target_os = "linux")]
+pub use hooks::{on_core_start, on_core_stop, on_idle, on_task_end, spawn};
 #[cfg(target_os = "linux")]
 pub use listen::{Listener, TcpStream, listen};
 #[cfg(target_os = "linux")]

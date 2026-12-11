@@ -49,7 +49,8 @@ Forces `Backend::IoUring`, `Backend::Epoll` or `Backend::LinuxAio`.
 pub fn blocking(self, threads: u32, queue_per_core: u32) -> Self;
 ```
 
-Sizes the blocking pool.
+Sizes the blocking pool: `threads` threads (default `max(4, 2 × cores)`) and up to `queue_per_core` calls queued or
+running per core (default 1024).
 
 ### `Builder::task_quota`
 
@@ -87,7 +88,9 @@ where F: Fn(CoreId) -> Fut + Send + Sync + 'static, Fut: Future<Output = i32> + 
 ```
 
 Starts one thread per core, runs `main` on each, and returns the exit code: 0 when every core returns 0, otherwise the
-first non-zero code.
+first non-zero code. A program without the engine's allocator gets 70 and one whose blocking pool cannot start gets 71
+(`EX_OSERR`); no core starts then. Core threads other than core 0 are named `rt-core-N`; core 0 is the process's main
+thread and keeps the program's name.
 
 ### `core_id`
 
@@ -119,7 +122,18 @@ Runs `f` on `core` and returns its result on the calling core, through the engin
 pub fn spawn_blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> impl Future<Output = Result<T, BlockingError>>;
 ```
 
-Runs `f` on the blocking pool; `BlockingError::Panicked` when `f` panics.
+Runs `f` on a thread of the blocking pool and completes on the calling core. The future gives
+`BlockingError::Panicked(message)` when `f` panics, `BlockingError::QueueFull` at once when the core already has its
+`queue_per_core` calls queued or running, and `BlockingError::Stopped` when the runtime stops before `f` returns.
+Called outside a core thread, it panics.
+
+### `BlockingError`
+
+```rust
+pub enum BlockingError { Panicked(String), QueueFull, Stopped }
+```
+
+Why a blocking call has no result; it implements `Display` and `std::error::Error`.
 
 ### `listen`
 
@@ -235,7 +249,17 @@ Registers a hook run on each core after `main` returns.
 pub fn on_task_end(hook: fn());
 ```
 
-Registers a hook run after each top-level task finishes (arena release, 011).
+Registers a hook run on the task's core after each task started with `spawn` ends, by returning or by being dropped
+unfinished (arena release, 011).
+
+### `spawn`
+
+```rust
+pub fn spawn(task: impl Future<Output = ()> + 'static);
+```
+
+Starts `task` as a top-level task of the current core without waiting for it; the `on_task_end` hooks run when it ends.
+Called outside a core thread, it panics.
 
 ### `on_idle`
 
@@ -243,7 +267,9 @@ Registers a hook run after each top-level task finishes (arena release, 011).
 pub fn on_idle(hook: fn() -> bool);
 ```
 
-Registers a hook run when the core is idle; returning true means more idle work remains (incremental collection).
+Registers a hook run when the core is idle; returning true means more idle work remains (incremental collection), and
+the core calls the idle hooks again instead of sleeping. The cores read the hooks when they start: every hook is
+registered before `Runtime::run`, and registering one while the runtime runs panics.
 
 ### `signals::on_shutdown`
 

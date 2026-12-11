@@ -177,13 +177,16 @@ Acceptance scenarios:
   exiting with code 130, `SIGHUP` by calling the application's reload hook, and ignores `SIGPIPE`.
 - **FR-017**: `spawn_blocking(f)` runs `f` on the blocking pool (default `max(4, 2 × cores)` threads, queue of `1024`
   per core) and returns a future that completes on the calling core; a panic in `f` comes back as an error, never a
-  crash of the core.
+  crash of the core, and a call beyond the core's queue is refused at once with `BlockingError::QueueFull`.
 - **FR-018**: The pool threads are not pinned to the cores' CPUs, run with `SCHED_OTHER` and nice 5, and are named
-  `rt-blocking-N`; core threads are named `rt-core-N`.
+  `rt-blocking-N`; core threads are named `rt-core-N`, except core 0, the process's main thread, which keeps the
+  program's name that `ps`, `pidof` and systemd show.
 - **FR-019**: The runtime exports for compiled code `need_preempt()`, which reads the per-core preemption flag the
   reactor sets when the task quota (default 500 µs) expires, so compiled loops yield at their back-edges (010).
 - **FR-020**: The runtime exposes per-core hooks `on_core_start`, `on_core_stop`, `on_task_end` and `on_idle`, which the
-  collector (011) and the request arenas use; `on_idle` runs when the reactor has no ready task before it polls.
+  collector (011) and the request arenas use; `on_task_end` runs when a top-level task started with `spawn` ends, also
+  when it is dropped unfinished; `on_idle` runs when the reactor has no ready task before it polls, and again instead of
+  sleeping while a hook reports more idle work.
 - **FR-021**: The runtime starts with io_uring when `io_uring_setup` succeeds and the kernel is 5.15 or later, and
   falls back to epoll otherwise, logging the backend and the reason once (D-004); `RT_REACTOR=epoll|io_uring|linux-aio`
   forces one.

@@ -13,7 +13,7 @@ use rt_engine::engine::core::future::ExceptionPtr;
 use rt_engine::engine::core::memory::engine_allocator_in_use;
 use rt_engine::engine::core::metrics::{Description, make_gauge};
 use rt_engine::engine::core::metrics_registration::MetricGroups;
-use rt_engine::engine::core::posix::{exit_immediately, get_current_cpuset};
+use rt_engine::engine::core::posix::{exit_immediately, get_current_cpuset, set_this_thread_name};
 use rt_engine::engine::core::reactor::{engine_is_ready, later};
 use rt_engine::engine::core::reactor_backend::ReactorBackendSelector;
 use rt_engine::engine::core::shard_id::this_shard_id;
@@ -35,6 +35,8 @@ const METRIC_GROUP: &str = "rt";
 /// The exit code of a program that runs the runtime without the engine's allocator (`EX_SOFTWARE`).
 const NO_ENGINE_ALLOCATOR_EXIT_CODE: i32 = 70;
 
+/// The exit code of a process whose blocking pool could not start (`EX_OSERR` of `sysexits.h`).
+const BLOCKING_POOL_EXIT_CODE: i32 = 71;
 /// The exit code of a process whose core panicked, as Rust's own for a panic on the main thread.
 const PANIC_EXIT_CODE: i32 = 101;
 
@@ -159,6 +161,16 @@ impl Builder {
     }
 }
 
+/// Names a core thread `rt-core-N` (FR-018). Core 0 is the process's main thread and keeps the program's name, which
+/// `ps` and `pidof` show.
+fn name_core_thread(core: CoreId) {
+    if core.0 != 0
+        && let Err(e) = set_this_thread_name(&format!("rt-core-{}", core.0))
+    {
+        log_info!(LOG, "{} keeps its engine thread name: {}", core, e);
+    }
+}
+
 /// Registers the metric `rt_core_pinned` of the current core; the groups keep it while they live.
 fn register_pinned_metric(is_pinned: bool) -> (MetricGroups, Result<(), ExceptionPtr>) {
     let mut metrics = MetricGroups::default();
@@ -177,6 +189,25 @@ fn register_pinned_metric(is_pinned: bool) -> (MetricGroups, Result<(), Exceptio
 }
 
 impl Runtime {
+    /// Checks the allocator, installs the panic hook and starts the blocking pool; the error is the exit code.
+    fn prepare(&self) -> Result<(), i32> {
+        if !engine_allocator_in_use() {
+            eprintln!(
+                "rt: the runtime needs the engine's allocator: invoke rt_runtime::use_engine_allocator!() at the root \
+                 of the program"
+            );
+            return Err(NO_ENGINE_ALLOCATOR_EXIT_CODE);
+        }
+        install_panic_hook();
+        crate::hooks::freeze();
+        // Started from the calling thread before the engine pins it, so the pool threads keep the process's CPUs.
+        if let Err(e) = crate::blocking::start(self.blocking_threads, self.blocking_queue) {
+            eprintln!("rt: the blocking pool could not start: {e}");
+            return Err(BLOCKING_POOL_EXIT_CODE);
+        }
+        Ok(())
+    }
+
     /// Starts one engine thread per core, runs `main` on each, and returns the exit code: 0 when every core returns 0,
     /// otherwise the first non-zero code, or the engine's own code when it fails to start. A program that did not
     /// install the engine's allocator with [`use_engine_allocator!`](crate::use_engine_allocator) gets code 70 and a
@@ -186,14 +217,9 @@ impl Runtime {
         F: Fn(CoreId) -> Fut + Send + Sync + 'static,
         Fut: StdFuture<Output = i32> + 'static,
     {
-        if !engine_allocator_in_use() {
-            eprintln!(
-                "rt: the runtime needs the engine's allocator: invoke rt_runtime::use_engine_allocator!() at the root \
-                 of the program"
-            );
-            return NO_ENGINE_ALLOCATOR_EXIT_CODE;
+        if let Err(code) = self.prepare() {
+            return code;
         }
-        install_panic_hook();
         let _ = CORE_CPUS.set(self.plan.cpus.clone());
         let program = std::env::args().next().unwrap_or_else(|| rt_names::PRODUCT.to_owned());
         let args = self.engine_args(&program);
@@ -215,6 +241,8 @@ impl Runtime {
             let (main, exit_code, pinned) = (Arc::clone(&main), Arc::clone(&first_code), Arc::clone(&pinned));
             Smp::invoke_on_all(move || {
                 let core = CoreId(this_shard_id());
+                name_core_thread(core);
+                crate::hooks::core_started(core);
                 let is_pinned = pinned.get(core.0 as usize).copied().unwrap_or(false);
                 let (metrics, registered) = register_pinned_metric(is_pinned);
                 let running = main(core);
@@ -224,6 +252,7 @@ impl Runtime {
                     // inside the start of the engine, a long first step would go unreported (FR-023).
                     later().await?;
                     let result = running.await;
+                    crate::hooks::core_stopped(core);
                     if result != 0 {
                         let _ = exit_code.compare_exchange(0, result, Ordering::SeqCst, Ordering::SeqCst);
                     }
