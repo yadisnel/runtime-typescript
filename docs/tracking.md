@@ -4,6 +4,66 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 11-12-2026: removal of the native stack and static musl (002)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 001 T016 to T018; 002 T003, T005, T006, T007 |
+| Tests | Linux arm64 workspace suite with io_uring: 1,377 passed, 0 failed after the fixes below; `static_musl` 4 of 4, `no_c_libraries` 3 of 3, `unwind_count_test` passed |
+| Gates | `cargo xtask ci --quick` passes on macOS |
+
+### Test cases per engine program against TeselaDB (002 T004)
+
+Counted in the sources of TeselaDB `a89358192` and of `crates/rt-engine` at this cycle's end: one case per `#[test]`,
+`engine_test_case!` or `engine_thread_test_case!` in each program of `tests/`. Programs with their own `main`
+(`harness = false`) count their cases inside that `main` and are not in these numbers.
+
+| | Programs | Cases |
+| --- | --- | --- |
+| TeselaDB | 263 | 1,619 |
+| rt | 226 | 1,303 |
+| Same count in both | 217 | 1,179 |
+
+The 46 programs of TeselaDB that rt does not have test what FR-003 removes:
+
+| Removed with | Programs | Cases |
+| --- | --- | --- |
+| the RPC and LZ4 | 10 | 97 |
+| TLS | 7 | 63 |
+| DNS | 5 | 22 |
+| the native stack, DPDK and virtio | 17 | 125 |
+| scollectd | 2 | 11 |
+
+Five programs of both trees differ by the cases that test removed code, or code that never compiled:
+
+| Program | TeselaDB | rt | The missing cases test |
+| --- | --- | --- | --- |
+| `chunked_fifo_test` | 15 | 14 | a benchmark under `#[cfg(any())]`, never compiled in TeselaDB |
+| `cov_httpc_server_test` | 3 | 1 | the HTTP client over TLS |
+| `cov_net_types_test` | 27 | 22 | Ethernet addresses, the Internet checksum and the packet merger of the native stack |
+| `cov_resource_test` | 8 | 7 | memory placement through hwloc |
+| `httpd_test` | 69 | 68 | an HTTP connection over TLS with a broken wire |
+
+rt has four programs of its own with 12 cases: `defect_deleter_chain_recursion` (2), `no_c_libraries` (3),
+`static_musl` (4) and `websocket_accept_key_test` (3), plus `unwind_count_test`, which has its own `main`.
+
+### Defects found and fixed in the cycle
+
+- 002 FR-003 named globs that would have removed `net/packet.rs` and the IPv4 and IPv6 address types, which the POSIX
+  stack uses, and removing the feature `tls` would have removed the WebSocket server, whose handshake now computes
+  SHA-1 and base64 in Rust. FR-003 lists each removed file.
+- 002 T007 asked for the `object` crate, which D-046 forbids, and a `FROM scratch` image, which a test inside Docker
+  cannot start; the test reads the ELF headers itself.
+- 001 T017 asked for Node.js and the TypeScript compiler in the image, which FR-014 leaves to 003.
+- Engine (fix log of `docs/origin.md`): a static musl build did not link, because three functions of the copy exist
+  only with glibc: the `_Unwind_RaiseException` and `dl_iterate_phdr` overrides, `backtrace(3)` and
+  `pthread_attr_setaffinity_np`.
+- Two engine tests still checked collectd after its removal.
+- `cargo xtask test` ran the Python drivers of Linux-only programs on macOS, where those programs are empty, and ran
+  none of the shell tests of `scripts/tests/`.
+- `scripts/test-linux.sh` gave every checkout the same build volume, so two worktrees shared one build directory.
+- A comment of `chunked_fifo_test` pointed at a benchmark that the copy no longer has.
+
 ## 11-12-2026: 001 foundation and the engine copy of 002
 
 | Item | Result |
