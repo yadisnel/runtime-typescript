@@ -170,6 +170,10 @@ impl<I: Tokens> Parser<I> {
 
     ///`parseMaybeAssign` (overridden)
     pub(crate) fn parse_assignment_expr(&mut self) -> PResult<Box<Expr>> {
+        self.with_depth(|p| p.parse_assignment_expr_unguarded())
+    }
+
+    fn parse_assignment_expr_unguarded(&mut self) -> PResult<Box<Expr>> {
         trace_cur!(self, parse_assignment_expr);
 
         if self.input().is(Token::JSXTagStart) && self.input().syntax().typescript() {
@@ -313,7 +317,7 @@ impl<I: Tokens> Parser<I> {
                 self.bump(); // consume `<`
                 return if self.input_mut().eat(Token::Const) {
                     self.expect_ts_type_gt()?;
-                    let expr = self.parse_unary_expr()?;
+                    let expr = self.with_depth(|p| p.parse_unary_expr())?;
                     Ok(TsConstAssertion {
                         span: self.span(start),
                         expr,
@@ -334,7 +338,7 @@ impl<I: Tokens> Parser<I> {
                 };
                 self.bump();
 
-                let arg = self.parse_unary_expr()?;
+                let arg = self.with_depth(|p| p.parse_unary_expr())?;
                 let span = Span::new_with_checked(start, arg.span_hi());
                 self.check_assign_target(&arg, false);
 
@@ -373,7 +377,7 @@ impl<I: Tokens> Parser<I> {
                 };
                 self.bump();
                 let arg_start = self.cur_pos() - BytePos(1);
-                let arg = match self.parse_unary_expr() {
+                let arg = match self.with_depth(|p| p.parse_unary_expr()) {
                     Ok(expr) => expr,
                     Err(err) => {
                         self.emit_error(err);
@@ -2376,7 +2380,7 @@ impl<I: Tokens> Parser<I> {
             self.emit_err(span, SyntaxError::AwaitParamInAsync);
         }
 
-        let arg = self.parse_unary_expr()?;
+        let arg = self.with_depth(|p| p.parse_unary_expr())?;
         if start_of_await_token.is_none() && self.can_classify_module() {
             if ambiguous_script_different_ast {
                 self.ambiguous_script_different_ast = true;

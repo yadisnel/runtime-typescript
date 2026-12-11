@@ -227,6 +227,10 @@ impl<I: Tokens> Parser<I> {
     }
 
     fn parse_jsx_child(&mut self, t: Token) -> PResult<Option<JSXElementChild>> {
+        self.with_depth(|p| p.parse_jsx_child_unguarded(t))
+    }
+
+    fn parse_jsx_child_unguarded(&mut self, t: Token) -> PResult<Option<JSXElementChild>> {
         debug_assert!(self.input().syntax().jsx());
 
         match t {

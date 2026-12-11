@@ -4,7 +4,7 @@
 
 ## Phase 1: copied and imported code (D-046)
 
-- [ ] T001 `crates/rtc-swc`: import `swc_ecma_parser`, `swc_ecma_ast`, `swc_ecma_codegen` and the parts of `swc_common` they use from a pinned commit, their tests first, every third-party dependency replaced by a workspace crate, the output equal to the original's on SWC's fixtures; the visitors and the minifier come with 043 T005 (D-059) (FR-001, SC-001)
+- [x] T001 `crates/rtc-swc`: import `swc_ecma_parser`, `swc_ecma_ast`, `swc_ecma_codegen` and the parts of `swc_common` they use from a pinned commit, their tests first, every third-party dependency replaced by a workspace crate, the output equal to the original's on SWC's fixtures; the visitors and the minifier come with 043 T005 (D-059) (FR-001, SC-001)
 
 ## Phase 2: story 1, parsing (P1)
 

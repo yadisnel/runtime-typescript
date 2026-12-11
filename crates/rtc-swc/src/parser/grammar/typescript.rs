@@ -2123,6 +2123,10 @@ impl<I: Tokens> Parser<I> {
     ///
     /// `tsParseType`
     pub(crate) fn parse_ts_type(&mut self) -> PResult<Box<TsType>> {
+        self.with_depth(|p| p.parse_ts_type_unguarded())
+    }
+
+    fn parse_ts_type_unguarded(&mut self) -> PResult<Box<TsType>> {
         trace_cur!(self, parse_ts_type);
 
         debug_assert!(self.input().syntax().typescript());
