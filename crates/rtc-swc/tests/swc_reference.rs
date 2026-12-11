@@ -10,8 +10,11 @@ use std::fs;
 use std::path::Path;
 
 use rtc_swc::ast::{EsVersion, Program};
-use rtc_swc::common::BytePos;
+use rtc_swc::codegen::text_writer::JsWriter;
+use rtc_swc::codegen::{Config, Emitter};
+use rtc_swc::common::SourceMap;
 use rtc_swc::common::comments::SingleThreadedComments;
+use rtc_swc::common::sync::Lrc;
 use rtc_swc::parser::lexer::Lexer;
 use rtc_swc::parser::{EsSyntax, Parser, StringInput, Syntax, TsSyntax};
 
@@ -61,8 +64,9 @@ fn syntax_of(path: &str, alt: bool) -> Syntax {
 }
 
 fn record(src: &str, path: &str, alt: bool) -> String {
+    let cm = Lrc::new(SourceMap::default());
+    let fm = cm.new_source_file(src);
     let comments = SingleThreadedComments::default();
-    let end = BytePos(1 + u32::try_from(src.len()).expect("a fixture under 4 GiB"));
     let (target, syntax) = (
         if alt {
             EsVersion::Es5
@@ -74,7 +78,7 @@ fn record(src: &str, path: &str, alt: bool) -> String {
     let lexer = Lexer::new(
         syntax,
         target,
-        StringInput::new(src, BytePos(1), end),
+        StringInput::new(&fm.src, fm.start_pos, fm.end_pos),
         Some(&comments),
     );
     let mut parser = Parser::new_from(lexer);
@@ -85,10 +89,36 @@ fn record(src: &str, path: &str, alt: bool) -> String {
     };
     let errors = parser.take_errors();
     drop(parser);
-    let (leading, trailing) = comments.take_all();
-    let leading: BTreeMap<_, _> = leading.take().into_iter().collect();
-    let trailing: BTreeMap<_, _> = trailing.take().into_iter().collect();
-    format!("{result:#?}\nerrors: {errors:#?}\nleading: {leading:#?}\ntrailing: {trailing:#?}\n")
+    // Copied out of the borrow before the generator takes comments.
+    let (leading, trailing): (BTreeMap<_, _>, BTreeMap<_, _>) = {
+        let (leading, trailing) = comments.borrow_all();
+        (
+            leading.iter().map(|(k, v)| (*k, v.clone())).collect(),
+            trailing.iter().map(|(k, v)| (*k, v.clone())).collect(),
+        )
+    };
+    let mut text = format!(
+        "{result:#?}\nerrors: {errors:#?}\nleading: {leading:#?}\ntrailing: {trailing:#?}\n"
+    );
+    if let Ok(program) = &result {
+        for minify in [false, true] {
+            let mut buf = Vec::new();
+            let emitted = {
+                let mut emitter = Emitter {
+                    cfg: Config::default().with_minify(minify).with_target(target),
+                    cm: cm.clone(),
+                    comments: if minify { None } else { Some(&comments) },
+                    wr: JsWriter::new(cm.clone(), "\n", &mut buf, None),
+                };
+                emitter.emit_program(program)
+            };
+            text.push_str(&format!(
+                "code (minify {minify}): {emitted:?}\n{}\n",
+                String::from_utf8_lossy(&buf)
+            ));
+        }
+    }
+    text
 }
 
 /// The stack of each parse: deep enough for the deepest fixture in a build without optimization.

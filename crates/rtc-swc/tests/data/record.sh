@@ -8,13 +8,13 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../../../.." && pwd)
 swc=$("$root/scripts/fetch-pinned.sh" swc "$root/target/tools/swc" "$(uname -m)")
-cp "$root/crates/rtc-swc/tests/data/rt_record.rs" "$swc/crates/swc_ecma_parser/examples/rt_record.rs"
+cp "$root/crates/rtc-swc/tests/data/rt_record.rs" "$swc/crates/swc_ecma_codegen/examples/rt_record.rs"
 out="$root/target/swc-reference"
 mkdir -p "$out"
 (
   cd "$swc"
   RUSTUP_TOOLCHAIN=1.98.0 RUSTFLAGS="-Cdebuginfo=0" CARGO_TARGET_DIR="$root/target/swc-build" \
-    cargo run --quiet --release --locked -p swc_ecma_parser --example rt_record -- \
+    cargo run --quiet --release --locked -p swc_ecma_codegen --example rt_record -- \
     "$root/crates/rtc-swc/tests" "$out"
 )
 (

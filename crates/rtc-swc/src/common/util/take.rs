@@ -1,5 +1,7 @@
 use std::mem::replace;
 
+use crate::common::{DUMMY_SP, Span};
+
 /// Helper for people who are working on `VisitMut`.
 ///
 ///
@@ -44,6 +46,12 @@ where
 impl<T> Take for Vec<T> {
     fn dummy() -> Self {
         Vec::new()
+    }
+}
+
+impl Take for Span {
+    fn dummy() -> Self {
+        DUMMY_SP
     }
 }
 

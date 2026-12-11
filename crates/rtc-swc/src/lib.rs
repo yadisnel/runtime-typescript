@@ -13,3 +13,4 @@ pub mod common;
 pub mod ast;
 #[macro_use]
 pub mod parser;
+pub mod codegen;

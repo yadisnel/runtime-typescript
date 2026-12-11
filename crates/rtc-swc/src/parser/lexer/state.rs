@@ -736,6 +736,19 @@ impl Lexer<'_> {
 }
 
 /// Impl Iterator for Lexer for compatibility
+impl Iterator for Lexer<'_> {
+    type Item = TokenAndSpan;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let next_token = self.next_token();
+        if next_token.token == Token::Eof {
+            None
+        } else {
+            Some(next_token)
+        }
+    }
+}
+
 impl State {
     pub fn new(start_pos: BytePos) -> Self {
         State {

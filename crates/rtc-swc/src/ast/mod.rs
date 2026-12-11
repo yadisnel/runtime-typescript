@@ -64,15 +64,20 @@ mod expr;
 mod function;
 mod ident;
 mod jsx;
+mod list;
 mod lit;
 mod module;
 mod module_decl;
 mod operators;
 mod pat;
 mod prop;
+mod source_map;
 mod stmt;
 mod typescript;
 pub mod unicode;
+
+pub use self::list::ListFormat;
+pub use self::source_map::{SourceMapperExt, SpanExt};
 
 pub use self::bigint::BigIntValue;
 

@@ -1,7 +1,8 @@
 use crate::atoms::{Atom, Wtf8Atom};
-use crate::common::{DUMMY_SP, Span};
+use crate::common::{DUMMY_SP, Span, util::take::Take};
 use std::{
     borrow::Cow,
+    fmt::{self, Display, Formatter},
     hash::{Hash, Hasher},
 };
 
@@ -80,7 +81,18 @@ impl From<JSXText> for Lit {
     }
 }
 
-impl Lit {}
+impl Lit {
+    pub fn is_str(&self) -> bool {
+        matches!(self, Lit::Str(..))
+    }
+
+    pub fn as_str(&self) -> Option<&Str> {
+        match self {
+            Lit::Str(v) => Some(v),
+            _ => None,
+        }
+    }
+}
 
 macro_rules! bridge_lit_from {
     ($bridge: ty, $src:ty) => {
@@ -107,7 +119,19 @@ bridge_lit_from!(Number, f64);
 bridge_lit_from!(Number, usize);
 bridge_lit_from!(BigInt, BigIntValue);
 
-impl Lit {}
+impl Lit {
+    pub fn set_span(&mut self, span: Span) {
+        match self {
+            Lit::Str(s) => s.span = span,
+            Lit::Bool(b) => b.span = span,
+            Lit::Null(n) => n.span = span,
+            Lit::Num(n) => n.span = span,
+            Lit::BigInt(n) => n.span = span,
+            Lit::Regex(n) => n.span = span,
+            Lit::JSXText(n) => n.span = span,
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct BigInt {
@@ -154,7 +178,22 @@ impl crate::common::Spanned for Str {
     }
 }
 
-impl Str {}
+impl Take for Str {
+    fn dummy() -> Self {
+        Str {
+            span: DUMMY_SP,
+            value: Wtf8Atom::default(),
+            raw: None,
+        }
+    }
+}
+
+impl Str {
+    #[inline]
+    pub fn is_empty(&self) -> bool {
+        self.value.is_empty()
+    }
+}
 
 impl From<Atom> for Str {
     #[inline]
@@ -203,6 +242,15 @@ impl crate::common::Spanned for Bool {
     }
 }
 
+impl Take for Bool {
+    fn dummy() -> Self {
+        Bool {
+            span: DUMMY_SP,
+            value: false,
+        }
+    }
+}
+
 impl From<bool> for Bool {
     #[inline]
     fn from(value: bool) -> Self {
@@ -224,6 +272,12 @@ impl crate::common::Spanned for Null {
     }
 }
 
+impl Take for Null {
+    fn dummy() -> Self {
+        Null { span: DUMMY_SP }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Regex {
     pub span: Span,
@@ -236,6 +290,16 @@ pub struct Regex {
 impl crate::common::Spanned for Regex {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
+    }
+}
+
+impl Take for Regex {
+    fn dummy() -> Self {
+        Self {
+            span: DUMMY_SP,
+            exp: Default::default(),
+            flags: Default::default(),
+        }
     }
 }
 
@@ -307,6 +371,20 @@ fn canonical_number_bits(value: f64) -> u64 {
         CANONICAL_NAN_BITS
     } else {
         value.to_bits()
+    }
+}
+
+impl Display for Number {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        if self.value.is_infinite() {
+            if self.value.is_sign_positive() {
+                Display::fmt("Infinity", f)
+            } else {
+                Display::fmt("-Infinity", f)
+            }
+        } else {
+            Display::fmt(&self.value, f)
+        }
     }
 }
 
