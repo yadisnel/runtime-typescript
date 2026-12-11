@@ -4,6 +4,8 @@
 //! `Debug` text as in SWC at `da79677`, whose SHA-256 and length `tests/data/record.sh` recorded in
 //! `tests/data/reference.tsv`, each fixture with two syntax configurations. The text holds the result, the recovered
 //! errors and the comments by position, and the syntax is chosen with the rule of `tests/data/rt_record.rs`.
+//! The fixtures that `tests/data/divergences.tsv` lists differ on purpose, where rt fixed a defect of SWC that changes
+//! the text; for them the test checks the original's recorded text and the copy's new one.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -124,11 +126,45 @@ fn record(src: &str, path: &str, alt: bool) -> String {
 /// The stack of each parse: deep enough for the deepest fixture in a build without optimization.
 const STACK: usize = 256 << 20;
 
+/// A fixture whose text in the copy differs on purpose: a defect of SWC fixed here (`docs/origin.md`, fix log).
+struct Divergence {
+    /// The SHA-256 of the original's text, as `reference.tsv` records it.
+    original: String,
+    /// The SHA-256 of the copy's text.
+    sha: String,
+    /// The length of the copy's text.
+    len: String,
+}
+
+/// The rows of `tests/data/divergences.tsv`: the path, the original's SHA-256, the copy's SHA-256 and length, and the
+/// defect, by the name the fix log gives it.
+fn divergences(root: &Path) -> BTreeMap<String, Divergence> {
+    let table =
+        fs::read_to_string(root.join("tests/data/divergences.tsv")).expect("the divergences");
+    table
+        .lines()
+        .map(|line| {
+            let [path, original, sha, len, defect] = line.split('\t').collect::<Vec<_>>()[..]
+            else {
+                panic!("a malformed line: {line}")
+            };
+            assert!(!defect.is_empty(), "{path}: the defect of a divergence");
+            let divergence = Divergence {
+                original: original.to_owned(),
+                sha: sha.to_owned(),
+                len: len.to_owned(),
+            };
+            (path.to_owned(), divergence)
+        })
+        .collect()
+}
+
 #[test]
 fn every_fixture_parses_as_in_the_original() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let reference =
         fs::read_to_string(root.join("tests/data/reference.tsv")).expect("the recorded outputs");
+    let divergences = divergences(root);
     let differ_dir = root.join("../../target/swc-copy");
     let mut differ = Vec::new();
     let mut cases = 0;
@@ -151,6 +187,16 @@ fn every_fixture_parses_as_in_the_original() {
             .expect("a parser thread")
             .join()
             .expect("the parse");
+        let (sha, len) = match divergences.get(path) {
+            Some(divergence) => {
+                assert_eq!(
+                    divergence.original, sha,
+                    "{path}: the original's text the divergence starts from"
+                );
+                (divergence.sha.as_str(), divergence.len.as_str())
+            }
+            None => (sha, len),
+        };
         if xtask::sha256::hex(text.as_bytes()) != sha || text.len().to_string() != len {
             let out = differ_dir.join(format!("{path}.debug"));
             fs::create_dir_all(out.parent().expect("a parent")).expect("the output folder");

@@ -2173,8 +2173,12 @@ impl<'a> Lexer<'a> {
                         Some(buf) => buf.push_str(s),
                     }
 
-                    if let Some(escaped) = self.read_escaped_char(false)? {
-                        buf.as_mut().unwrap().push(escaped);
+                    // A bad escape is an error of its own, and the string goes on to its quote: ending the
+                    // token here made the closing quote open a new, unterminated string.
+                    match self.read_escaped_char(false) {
+                        Ok(Some(escaped)) => buf.as_mut().unwrap().push(escaped),
+                        Ok(None) => {}
+                        Err(error) => self.add_error(error),
                     }
 
                     slice_start = self.cur_pos();

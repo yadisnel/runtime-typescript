@@ -20,7 +20,7 @@
 ## R4. How SWC is imported and checked
 
 - Decision: SWC v1.16.30 (commit `da79677`) is imported into one crate, `rtc-swc`, with a module per SWC crate
-  (`atoms`, `common`, `ast`, `parser`, and later `visit`, `codegen` and `minifier`), so the derive macros SWC writes as
+  (`atoms`, `common`, `ast`, `parser`, `codegen`, and with 043 `visit` and `minifier`, D-059), so the derive macros SWC writes as
   procedural macros become written code inside the crate. Only the code that rt calls is kept; what is left out is
   recorded in the inventory of `docs/origin.md`. The features of SWC are evaluated with all of them off but
   `typescript`, so the code for Flow, `tsrx`, `serde`, `arbitrary`, `shrink-to-fit`, the encoding, `tracing` and
@@ -40,6 +40,9 @@
   lexer read through checked slices, and a lookup table replaces a pointer offset. It builds in edition 2024 with the
   lint configuration of its source (`clippy::all` and `unused` as errors, the thresholds of its `clippy.toml`); the
   findings SWC silenced with `allow` are fixed, and the inner module `parser::parser` is `parser::grammar`.
+- rt's additions to the copy: the nesting limit (`MAX_DEPTH`, `SyntaxError::TooDeep` and `Parser::too_deep`, FR-003)
+  and `SyntaxError::family`, the family of each error kind that `rtc-syntax` turns into a code; `SyntaxError` is not
+  `non_exhaustive`, so that `match` lists every kind.
 - Check: the AST types keep SWC's names and fields and derive `Debug`, so the pretty `Debug` text of a parse is the
   same in the original and in the copy. `crates/rtc-swc/tests/data/record.sh` builds the original from the pinned
   commit, with its own lock file, inside the Linux image and writes for each fixture of `crates/rtc-swc/tests/fixtures`

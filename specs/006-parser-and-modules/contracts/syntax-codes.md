@@ -1,7 +1,8 @@
 # Contract: syntax diagnostic codes
 
-Each SWC error kind maps to one code. The full mapping table is generated from SWC's error enum by
-`crates/rtc-syntax/build/codes.rs` and checked by a test that fails when SWC adds a kind without a code.
+Each SWC error kind maps to one code. `SyntaxError::family` in `crates/rtc-swc/src/parser/error.rs` is an exhaustive
+`match` over SWC's error enum, beside the message of each kind, so a kind without a family does not compile;
+`crates/rtc-syntax/src/codes.rs` gives each family its code, and a test checks every code against this table.
 
 | Code | Example message |
 | --- | --- |
