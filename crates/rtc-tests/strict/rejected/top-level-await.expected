@@ -1,0 +1,10 @@
+error[strict::top-level-await]: top-level 'await' outside 'src/main.ts', 'rt run' scripts and tests
+ --> src/config.ts:1:23
+  |
+1 | export const config = await Promise.resolve({ port: 8080 });
+  |                       ^^^^^ 'config.ts' would wait while it loads
+  |
+  = help: await in 'src/main.ts', or export a function that the caller awaits
+  |   export async function loadConfig(): Promise<{ port: number }> {
+  |     return { port: 8080 };
+  |   }

@@ -1,0 +1,9 @@
+error[strict::shared-mutation]: a getter of the shared object 'SETTINGS' writes module-level data
+ --> src/main.ts:6:5
+  |
+6 |     reads++;
+  |     ^^^^^^^ writes 'reads', of which each core has its own copy
+  |
+  = help: keep the getter free of side effects, or keep the state in a per-core binding
+  |   get theme(): string {
+  |     return "dark";

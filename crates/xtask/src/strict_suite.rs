@@ -1,6 +1,7 @@
 //! The runner of `cargo xtask strict-suite` (003 FR-027, SC-003). Every accepted program `accepted/<row>.ts` must
 //! compile, exit with code 0 and print exactly its `<row>.out`; every rejected program `rejected/<name>.ts` must fail to
-//! compile with exactly the diagnostic of its `<name>.expected`, and its `<name>.fixed.ts` must compile. A rejected
+//! compile with exactly the diagnostic of its `<name>.expected`, and its `<name>.fixed.ts` (or `<name>.fixed/` for a
+//! rewrite of several modules) must compile. A rejected
 //! program is named after its code without the `strict::` prefix. Each program states its milestone on its first line
 //! (`// milestone: M1`); the programs of a milestone above the one in `MILESTONE`, which the compiler has reached, are
 //! listed apart and not run, because they are written before the compiler supports them (D-010).
@@ -356,9 +357,18 @@ fn programs(folder: &Path) -> Vec<String> {
     let mut out: Vec<String> = entries
         .flatten()
         .map(|e| e.path())
-        .filter(|path| path.extension().is_some_and(|ext| ext == "ts") || path.join(ROW_MAIN).is_file())
-        .filter_map(|path| path.file_stem().and_then(|stem| stem.to_str()).map(str::to_owned))
-        .filter(|stem| Path::new(stem).extension().is_none_or(|ext| ext != "fixed"))
+        .filter_map(|path| {
+            // A folder row is named by the folder, a file row by the file without `.ts`.
+            let name = if path.join(ROW_MAIN).is_file() {
+                path.file_name()
+            } else if path.extension().is_some_and(|ext| ext == "ts") {
+                path.file_stem()
+            } else {
+                None
+            };
+            name.and_then(|n| n.to_str()).map(str::to_owned)
+        })
+        .filter(|name| Path::new(name).extension().is_none_or(|ext| ext != "fixed"))
         .collect();
     out.sort();
     out
@@ -406,11 +416,11 @@ fn check_rejected(
     let Ok(expected) = std::fs::read_to_string(folder.join(format!("{name}.expected"))) else {
         return (Some(format!("no {name}.expected")), None);
     };
-    let fixed = folder.join(format!("{name}.fixed.ts"));
+    let fixed = source_of(folder, &format!("{name}.fixed"));
     if !fixed.is_file() {
         return (Some(format!("no {name}.fixed.ts")), None);
     }
-    let program = match work_dir(&code).map(|dir| compiler.build(&folder.join(format!("{name}.ts")), &dir, release)) {
+    let program = match work_dir(&code).map(|dir| compiler.build(&source_of(folder, name), &dir, release)) {
         Err(e) => Some(e),
         Ok(Ok(_)) => Some("compiles, and it must be rejected".to_owned()),
         Ok(Err(got)) if got == expected => None,
@@ -487,10 +497,10 @@ fn run_accepted(ctx: &Run<'_>, row: &str, outcome: &mut Outcome) {
 /// Checks the rejected program `name`: the official compiler on its rewrite always, `rt` when it is due.
 fn run_rejected(ctx: &Run<'_>, name: &str, outcome: &mut Outcome) {
     let code = format!("{CODE_PREFIX}{name}");
-    let Ok(due) = is_due(&ctx.rejected_dir.join(format!("{name}.ts")), &code, ctx.reached, outcome) else {
+    let Ok(due) = is_due(&source_of(&ctx.rejected_dir, name), &code, ctx.reached, outcome) else {
         return;
     };
-    let fixed = ctx.rejected_dir.join(format!("{name}.fixed.ts"));
+    let fixed = source_of(&ctx.rejected_dir, &format!("{name}.fixed"));
     let by_tsc = match ctx.official {
         Some(tsc) if fixed.is_file() => official_check(tsc, &format!("{code}-fixed-tsc"), &fixed).err(),
         _ => None,

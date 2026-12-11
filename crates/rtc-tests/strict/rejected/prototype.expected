@@ -1,0 +1,8 @@
+error[strict::prototype]: changing a prototype changes the shape of every object that uses it
+ --> src/main.ts:4:1
+  |
+4 | Object.setPrototypeOf(child, parent);
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ prototype mutation
+  |
+  = help: use composition or a subclass
+  |   const child = { parent };

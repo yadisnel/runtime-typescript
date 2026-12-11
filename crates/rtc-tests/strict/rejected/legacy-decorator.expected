@@ -1,0 +1,8 @@
+error[strict::legacy-decorator]: parameter decorators exist only in the legacy decorator proposal
+ --> src/main.ts:5:15
+  |
+5 |   constructor(@inject readonly name: string) {}
+  |               ^^^^^^^ parameter decorator
+  |
+  = help: use standard decorators on the class or on its members
+  |   constructor(readonly name: string) {}

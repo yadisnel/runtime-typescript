@@ -1,0 +1,9 @@
+error[strict::delete]: 'delete' changes the shape of an object
+ --> src/main.ts:8:1
+  |
+8 | delete session.token;
+  | ^^^^^^^^^^^^^^^^^^^^ removes a field of 'Session'
+  |
+  = help: declare the field as 'token?: string | undefined' and set it to undefined
+  |   token?: string | undefined;
+  |   session.token = undefined;

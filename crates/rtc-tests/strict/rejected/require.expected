@@ -1,0 +1,8 @@
+error[strict::require]: 'export =' is a CommonJS export
+ --> src/main.ts:3:1
+  |
+3 | export = config;
+  | ^^^^^^^^^^^^^^^^ CommonJS export
+  |
+  = help: use an ES module export
+  |   export default config;

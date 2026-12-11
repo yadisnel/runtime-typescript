@@ -1,0 +1,8 @@
+error[strict::throw-non-error]: 'throw' of a value that is not an Error loses its stack and its type
+ --> src/main.ts:3:3
+  |
+3 |   throw "failed";
+  |   ^^^^^^^^^^^^^^^ throws a string
+  |
+  = help: throw an Error or a subclass
+  |   throw new Error("failed");

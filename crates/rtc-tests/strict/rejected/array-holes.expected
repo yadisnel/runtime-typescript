@@ -1,0 +1,8 @@
+error[strict::array-holes]: 'new Array(n)' makes an array of holes
+ --> src/main.ts:2:25
+  |
+2 | const slots: number[] = new Array(3);
+  |                         ^^^^^^^^^^^^ an array of 3 holes
+  |
+  = help: build the elements
+  |   const slots = Array.from({ length: 3 }, () => 0);

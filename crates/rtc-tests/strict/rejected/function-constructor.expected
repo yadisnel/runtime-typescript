@@ -1,0 +1,8 @@
+error[strict::function-constructor]: the 'Function' constructor builds code at run time
+ --> src/main.ts:2:13
+  |
+2 | const add = new Function("a", "b", "return a + b");
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ code built from strings
+  |
+  = help: write the function itself
+  |   const add = (a: number, b: number): number => a + b;

@@ -1,0 +1,8 @@
+error[strict::object-spread]: the object spread has no known type
+ --> src/main.ts:3:12
+  |
+3 |   return { ...a, ...b };
+  |            ^^^^ spread of 'a', of the type parameter 'T'
+  |
+  = help: spread values of declared types into a declared type
+  |   function merge(a: { x: number }, b: { y: number }): { x: number; y: number } {

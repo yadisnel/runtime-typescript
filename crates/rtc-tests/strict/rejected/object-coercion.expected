@@ -1,0 +1,8 @@
+error[strict::object-coercion]: 'User' has no 'toString' and is not a plain object
+ --> src/main.ts:7:20
+  |
+7 | console.log(`hello ${user}`);
+  |                    ^^^^^^^ string conversion of 'user'
+  |
+  = help: give the class a 'toString' method, or print its fields
+  |   console.log(`hello ${user.name}`);

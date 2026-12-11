@@ -1,0 +1,8 @@
+error[strict::global-write]: writing to 'globalThis' shares state through a global
+ --> src/main.ts:2:37
+  |
+2 | (globalThis as { counter?: number }).counter = 1;
+  |                                     ^^^^^^^^^^^^ write to 'globalThis'
+  |
+  = help: use a module-level binding
+  |   let counter = 1;
