@@ -149,6 +149,15 @@ impl<I: Tokens> Parser<I> {
         Ok(node)
     }
 
+    /// An element or fragment whose children reach the end of the file is never closed: the error points at its
+    /// opening tag (rt: SWC reported an unexpected end of file there).
+    fn expect_jsx_closing(&mut self, opening: Span) -> PResult<()> {
+        if self.input().cur() == Token::Eof {
+            syntax_error!(self, opening, SyntaxError::UnterminatedJSXContents)
+        }
+        Ok(())
+    }
+
     pub(super) fn parse_jsx_closing_element(
         &mut self,
         in_expr_context: bool,
@@ -404,6 +413,7 @@ impl<I: Tokens> Parser<I> {
                 span: self.span(start),
             };
             let children = self.parse_jsx_children()?;
+            self.expect_jsx_closing(opening.span)?;
             let closing = self.parse_jsx_closing_fragment(in_expr_context)?;
             let span = self.span(start);
             Ok(ParsedJSXElement::Fragment(JSXFragment {
@@ -433,6 +443,7 @@ impl<I: Tokens> Parser<I> {
                 // <xxxxx>xxxxx</xxxxx>
                 self.input_mut().scan_jsx_token();
                 let children = self.parse_jsx_children()?;
+                self.expect_jsx_closing(opening.span)?;
                 let closing = self.parse_jsx_closing_element(in_expr_context, &opening.name)?;
                 let span = if in_expr_context {
                     Span::new_with_checked(start, self.last_pos())
