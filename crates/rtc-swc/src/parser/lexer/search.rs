@@ -130,7 +130,7 @@ macro_rules! byte_search {
     ) => {{
         $table.use_table();
         let mut $pos = $start_at;
-        let bytes = $lexer.input().as_str().as_bytes();
+        let bytes = $lexer.input().as_bytes();
         let len = bytes.len();
 
         let $byte = 'outer: loop {

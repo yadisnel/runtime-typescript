@@ -1,11 +1,12 @@
 //! The recorder of the reference outputs of `rtc-swc` (006 research R4). `record.sh` copies it into the pinned SWC
 //! checkout as an example of `swc_ecma_parser` and runs it there, with SWC's own lock file, on the fixtures under
-//! `crates/rtc-swc/tests/fixtures`. For each fixture it writes `<out>/<path>.debug` and, with the second syntax configuration,
+//! `crates/rtc-swc/tests/fixtures` (SWC's
+//! fixtures) and `crates/rtc-swc/tests/found` (inputs the fuzz target found). For each fixture it writes `<out>/<path>.debug` and, with the second syntax configuration,
 //! `<out>/<path>#alt.debug`: the pretty `Debug` text of the parse result, of the recovered errors and of the comments
 //! by position. `tests/swc_reference.rs` builds the same
 //! text with the copy, so this file and that test choose the syntax with the same rule.
 //!
-//! Usage: `cargo run --release --locked -p swc_ecma_parser --example rt_record -- <fixtures> <out>`
+//! Usage: `cargo run --release --locked -p swc_ecma_parser --example rt_record -- <crates/rtc-swc/tests> <out>`
 
 use std::{collections::BTreeMap, fs, path::Path};
 
@@ -18,7 +19,7 @@ use swc_ecma_parser::{lexer::Lexer, EsSyntax, Parser, StringInput, Syntax, TsSyn
 fn syntax_of(path: &str, alt: bool) -> Syntax {
     let ext = path.rsplit('.').next().unwrap_or_default();
     let dts = path.ends_with(".d.ts") || path.ends_with(".d.mts") || path.ends_with(".d.cts");
-    let jsx = ext == "jsx" || path.starts_with("jsx/");
+    let jsx = ext == "jsx" || path.split('/').any(|folder| folder == "jsx");
     match (ext, alt) {
         ("ts" | "mts" | "cts", false) => Syntax::Typescript(TsSyntax { decorators: true, dts, ..Default::default() }),
         ("tsx", false) => Syntax::Typescript(TsSyntax { tsx: true, decorators: true, ..Default::default() }),
@@ -89,6 +90,8 @@ fn walk(root: &Path, dir: &Path, out: &Path) {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let (root, out) = (Path::new(&args[1]), Path::new(&args[2]));
-    walk(root, root, out);
+    let (tests, out) = (Path::new(&args[1]), Path::new(&args[2]));
+    for folder in ["fixtures", "found"] {
+        walk(tests, &tests.join(folder), out);
+    }
 }
