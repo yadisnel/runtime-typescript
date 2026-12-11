@@ -12,6 +12,7 @@ pub mod origin;
 pub mod origin_doc;
 pub mod sha256;
 pub mod suites;
+pub mod workflows;
 
 use std::path::{Path, PathBuf};
 
@@ -93,6 +94,10 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "specs" => steps(gates::specs(root), shell),
         "check-deps" => run_check_deps(root),
         "check-pinned" => report("check-pinned", check_pinned::check(root)),
+        "check-workflows" => {
+            report("check-workflows", workflows::unpinned(root))?;
+            steps(workflows::steps(root).map_err(Error::Failed)?, shell)
+        }
         "origin" => run_origin(root, rest),
         "import" => run_import(root, rest),
         "ci" => run_ci(root, shell, rest),

@@ -1,0 +1,45 @@
+# Gates of the constitution on both architectures (001 FR-015). Runs on pull requests and on version tags only, inside
+# the pinned image of docker/dev.Dockerfile through scripts/test-linux.sh, as the gates run locally.
+name: ci
+
+on:
+  pull_request:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: gates-x64
+            runner: ubuntu-24.04
+            target: linux-x64
+          - name: gates-arm64
+            runner: ubuntu-24.04-arm
+            target: linux-arm64
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 180
+    env:
+      SCCACHE_DIR: ${{ github.workspace }}/.sccache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .sccache
+          key: sccache-${{ matrix.target }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: sccache-${{ matrix.target }}-
+      - name: cargo xtask ci
+        run: scripts/test-linux.sh --target ${{ matrix.target }} -- cargo xtask ci
+      - name: coverage summary
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.target }}
+          path: target/coverage/summary.json
+          if-no-files-found: ignore

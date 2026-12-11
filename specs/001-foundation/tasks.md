@@ -41,8 +41,8 @@ gate gets its failing test before it exists.
 
 ## Phase 5: story 4, continuous integration (P2)
 
-- [ ] T021 [US4] `crates/xtask/tests/workflows.rs`: an action pinned by tag fails; then `src/workflows.rs` (FR-016)
-- [ ] T022 [US4] `.github/workflows/ci.yml`: jobs `gates-x64` and `gates-arm64`, `sccache` cache, coverage upload, actions pinned by SHA; checked with `cargo xtask check-workflows` (FR-015)
+- [x] T021 [US4] `crates/xtask/tests/workflows.rs`: an action pinned by tag fails; then `src/workflows.rs` (FR-016)
+- [x] T022 [US4] `.github/workflows/ci.yml`: jobs `gates-x64` and `gates-arm64`, `sccache` cache, coverage upload, actions pinned by SHA; checked with `cargo xtask check-workflows` (FR-015)
 
 ## Phase 6: story 5, origin and names (P2)
 
