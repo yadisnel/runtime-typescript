@@ -9,6 +9,7 @@ use std::sync::{Arc, LazyLock};
 
 use rt_engine::engine::core::app_template::{AppTemplate, Config};
 use rt_engine::engine::core::coroutine::make_coroutine;
+use rt_engine::engine::core::future::ExceptionPtr;
 use rt_engine::engine::core::memory::engine_allocator_in_use;
 use rt_engine::engine::core::metrics::{Description, make_gauge};
 use rt_engine::engine::core::metrics_registration::MetricGroups;
@@ -158,6 +159,23 @@ impl Builder {
     }
 }
 
+/// Registers the metric `rt_core_pinned` of the current core; the groups keep it while they live.
+fn register_pinned_metric(is_pinned: bool) -> (MetricGroups, Result<(), ExceptionPtr>) {
+    let mut metrics = MetricGroups::default();
+    let registered = metrics
+        .add_group(
+            METRIC_GROUP,
+            vec![make_gauge(
+                "core_pinned",
+                move || i64::from(is_pinned),
+                Description::new("Whether the core is pinned to its CPU (1) or not (0)"),
+                vec![],
+            )],
+        )
+        .map(|_| ());
+    (metrics, registered)
+}
+
 impl Runtime {
     /// Starts one engine thread per core, runs `main` on each, and returns the exit code: 0 when every core returns 0,
     /// otherwise the first non-zero code, or the engine's own code when it fails to start. A program that did not
@@ -182,7 +200,8 @@ impl Runtime {
         let pinned: Arc<Vec<bool>> = Arc::new((0..self.plan.cores).map(|core| self.plan.pinned(core)).collect());
         let main = Arc::new(main);
         let exit_code = Arc::new(AtomicI32::new(0));
-        let mut app = AppTemplate::new(Config::default());
+        // The runtime's own handlers replace the engine's, which stop the reactor at once (FR-016).
+        let mut app = AppTemplate::new(Config { auto_handle_sigint_sigterm: false, ..Config::default() });
         // The runtime's settings come from the builder and the environment, never from the engine's files.
         app.set_configuration_reader(Box::new(|_| Ok(())));
         let first_code = Arc::clone(&exit_code);
@@ -190,22 +209,14 @@ impl Runtime {
         let engine_code = app.run(args, move || {
             // Once, on core 0, before the program runs (D-004).
             log_info!(LOG, "{}", backend_line);
+            if let Err(e) = crate::signals::install() {
+                log_info!(LOG, "the signal handlers could not be installed: {:?}", e);
+            }
             let (main, exit_code, pinned) = (Arc::clone(&main), Arc::clone(&first_code), Arc::clone(&pinned));
             Smp::invoke_on_all(move || {
                 let core = CoreId(this_shard_id());
                 let is_pinned = pinned.get(core.0 as usize).copied().unwrap_or(false);
-                let mut metrics = MetricGroups::default();
-                let registered = metrics
-                    .add_group(
-                        METRIC_GROUP,
-                        vec![make_gauge(
-                            "core_pinned",
-                            move || i64::from(is_pinned),
-                            Description::new("Whether the core is pinned to its CPU (1) or not (0)"),
-                            vec![],
-                        )],
-                    )
-                    .map(|_| ());
+                let (metrics, registered) = register_pinned_metric(is_pinned);
                 let running = main(core);
                 make_coroutine(async move {
                     registered?;
