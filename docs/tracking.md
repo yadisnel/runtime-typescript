@@ -12,27 +12,31 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 | Tests | Linux arm64 workspace suite with io_uring: 1,377 passed, 0 failed after the fixes below; `static_musl` 4 of 4, `no_c_libraries` 3 of 3, `unwind_count_test` passed |
 | Gates | `cargo xtask ci --quick` passes on macOS |
 
-### Open defect: a disk request lost under epoll
+### Defect fixed: a disk write that never completed under epoll
 
-Not fixed in this cycle. With the epoll backend, which does disk I/O with Linux AIO, `file_io_test`'s `test1` hangs
-in some runs: of the requests the engine hands to `io_submit`, the kernel accepts one that never completes, always near
-8,000 requests (about 16 MB written), and the reactor then polls at full CPU waiting for it. The table counts the
-runs that hang out of the runs made on arm64 in Docker Desktop, for each setting tried:
+With the epoll backend, which does disk I/O with Linux AIO, `file_io_test`'s `test1` hung in some runs: one direct
+write accepted by `io_submit`, near 16 MB into the file, never completed, and the reactor polled at full CPU waiting for
+it. The table counts the runs that hung out of the runs made on arm64 in Docker Desktop (Linux 6.x, EEVDF scheduler):
 
 | Setting | Runs that hang |
 | --- | --- |
 | glibc, epoll, 2 GiB, files on overlayfs | 6 of 15 |
 | glibc, epoll, 2 GiB, the same at commit `104d168`, before this cycle's epoll changes | 3 of 15 |
 | musl, epoll, 2 GiB, overlayfs | 22 of 30 |
-| musl, epoll, all memory, overlayfs | 1 of 10 |
 | musl, epoll, 2 GiB, `io_getevents` forced to the system call | 4 of 25 |
-| glibc, epoll, 2 GiB, files on the ext4 volume | 1 of 25 |
+| glibc, epoll, reactors pinned (the default) | 8 of 40 |
+| glibc, epoll, `thread-affinity = false` | 0 of 40 |
+| glibc, epoll, `poll-aio = false` | 0 of 40 |
 | musl, io_uring, 2 GiB | 0 of 15 |
+| glibc, epoll, after the fix, defaults | 0 of 60 |
 
-The defect comes with the copied engine and does not depend on the libc or on reading the completion ring in user
-space. The next step is to find which request is lost (a write that extends the file, or a read of a range a write is
-extending, through `AppendChallengedPosixFileImpl`) and whether the kernel or the engine drops it. Until then the T008
-matrix shows `file_io_test` hanging with epoll.
+A hung reactor spent its time in user space (1,087 ticks against 9 in the kernel), polling the AIO ring; stopping the
+process for half a second let the write complete in 3 of 4 hung runs. The pinned reactor never gave its CPU up while a
+disk request was in flight, while the kernel task that completes the direct write needed that same CPU to run. The engine copied
+Seastar's guard, which stops hot polling when `sched_wakeup_granularity_ns` is 15 ms or more, but that knob no longer
+exists on Linux 6.6 and later and the engine took its absence for 0. A kernel without the knob now stops the hot polling
+of disk I/O unless `--poll-aio=1` is given, and the reactor sleeps on the AIO eventfd; test
+`defect_aio_hot_polling_starves_dio`.
 
 ### Test cases per engine program against TeselaDB (002 T004)
 

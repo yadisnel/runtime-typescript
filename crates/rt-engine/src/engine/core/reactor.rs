@@ -7502,27 +7502,51 @@ fn kernel_supports_aio_fsync() -> bool {
     crate::engine::core::internal::uname::kernel_uname().whitelisted(&["4.18"])
 }
 
-fn wakeup_granularity() -> (std::path::PathBuf, u64) {
-    let try_read = |path: &str| -> u64 {
-        crate::engine::util::read_first_line::read_first_line_as::<u64>(std::path::Path::new(path))
-            .unwrap_or(0)
-    };
+/// The scheduler's wakeup granularity in nanoseconds and the file it was read from, or `None` on a kernel without
+/// the knob (the EEVDF scheduler of Linux 6.6 and later removed it) or when it cannot be read.
+fn wakeup_granularity() -> Option<(std::path::PathBuf, u64)> {
+    // The debugfs copy needs root, so in practice only the first one is read.
+    [
+        "/proc/sys/kernel/sched_wakeup_granularity_ns",
+        "/sys/kernel/debug/sched/wakeup_granularity_ns",
+    ]
+    .into_iter()
+    .find_map(|path| {
+        let path = std::path::Path::new(path);
+        crate::engine::util::read_first_line::read_first_line_as::<u64>(path)
+            .ok()
+            .filter(|&val| val != 0)
+            .map(|val| (path.to_path_buf(), val))
+    })
+}
 
-    let legacy_path = "/proc/sys/kernel/sched_wakeup_granularity_ns";
-    let val = try_read(legacy_path);
-    if val != 0 {
-        return (std::path::PathBuf::from(legacy_path), val);
+/// The wakeup granularity from which hot polling is turned off: what `tuned` sets.
+const HIGH_WAKEUP_GRANULARITY_NS: u64 = 15_000_000;
+
+/// What becomes of the reactor's hot polling on the running kernel's scheduler.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HotPolling {
+    /// Polling stays as configured.
+    Keep,
+    /// The disk I/O is not hot-polled (`--poll-aio=0`): the reactor sleeps on the AIO eventfd.
+    StopAio,
+    /// Neither the disk I/O nor the idle reactor is hot-polled (`--poll-aio=0 --idle-poll-time-us=0`).
+    StopAll,
+}
+
+/// Decides the hot polling for a wakeup granularity of `granularity_ns` (`None` when the kernel has no such knob).
+///
+/// A reactor that hot-polls for disk completions never gives up its CPU, and the kernel thread that completes a
+/// direct write can be bound to that CPU. With a high granularity that thread waits too long for it, so all hot
+/// polling stops. A kernel without the knob is not measured: on Linux 6.6 and later, with the reactor pinned, the
+/// completion was seen to wait for seconds, so the disk I/O is not hot-polled there; the idle polling is bounded by its
+/// own time and stays.
+pub fn hot_polling_for(granularity_ns: Option<u64>) -> HotPolling {
+    match granularity_ns {
+        None => HotPolling::StopAio,
+        Some(g) if g >= HIGH_WAKEUP_GRANULARITY_NS => HotPolling::StopAll,
+        Some(_) => HotPolling::Keep,
     }
-
-    // This will in practice almost always fail because debug fs requires root
-    // perms to read so we are out of luck
-    let debug_fs_path = "/sys/kernel/debug/sched/wakeup_granularity_ns";
-    let val = try_read(debug_fs_path);
-    if val != 0 {
-        return (std::path::PathBuf::from(debug_fs_path), val);
-    }
-
-    (std::path::PathBuf::new(), 0)
 }
 
 use crate::engine::util::program_options as po;
@@ -8912,18 +8936,25 @@ impl Smp {
                 || (reactor_opts.poll_aio.defaulted() && reactor_opts.overprovisioned.as_bool()),
         };
 
-        // Disable hot polling if the scheduler wakeup granularity is too high: the
-        // direct-I/O thread would be starved otherwise.
+        // Hot polling stops where the direct-I/O thread would be starved (see hot_polling_for). An explicit
+        // --poll-aio=1 on a kernel without the knob is kept.
         if !reactor_cfg.no_poll_aio || reactor_cfg.max_poll_time != SchedDuration::default() {
-            let (wakeup_file, granularity) = wakeup_granularity();
-            // 15M is chosen as it's what tuned sets. Though you probably already
-            // see an adverse effect earlier.
-            if granularity >= 15_000_000 {
-                reactor_cfg.no_poll_aio = true;
-                reactor_cfg.max_poll_time = SchedDuration::default();
-                engine_logger().warn(crate::engine::util::log::FormatInfo::new("Setting --poll-aio=0 and --idle-poll-time-us=0 due to too high sched_wakeup_granularity of {} in {}"), format_args!(
-                    "Setting --poll-aio=0 and --idle-poll-time-us=0 due to too high sched_wakeup_granularity of {} in {}",
-                    granularity, wakeup_file.display()));
+            let granularity = wakeup_granularity();
+            match hot_polling_for(granularity.as_ref().map(|(_, g)| *g)) {
+                HotPolling::Keep => {}
+                HotPolling::StopAio => {
+                    if reactor_opts.poll_aio.defaulted() {
+                        reactor_cfg.no_poll_aio = true;
+                    }
+                }
+                HotPolling::StopAll => {
+                    let (wakeup_file, value) = granularity.unwrap_or_default();
+                    reactor_cfg.no_poll_aio = true;
+                    reactor_cfg.max_poll_time = SchedDuration::default();
+                    engine_logger().warn(crate::engine::util::log::FormatInfo::new("Setting --poll-aio=0 and --idle-poll-time-us=0 due to too high sched_wakeup_granularity of {} in {}"), format_args!(
+                        "Setting --poll-aio=0 and --idle-poll-time-us=0 due to too high sched_wakeup_granularity of {} in {}",
+                        value, wakeup_file.display()));
+                }
             }
         }
 
