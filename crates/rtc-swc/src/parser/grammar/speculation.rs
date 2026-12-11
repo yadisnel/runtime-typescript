@@ -23,6 +23,8 @@ pub(super) enum TsSpeculationKind {
         trailing_comma: Option<Span>,
     },
     InferConstraint,
+    /// rt: the type arguments of a JSX element.
+    JsxTypeArgs,
 }
 
 mod memo {

@@ -2,6 +2,7 @@ use crate::ast::*;
 use crate::atoms::Atom;
 use crate::common::{BytePos, Span, Spanned};
 
+use super::speculation::TsSpeculationKind;
 use super::{Parser, TypeContext, input::Tokens};
 use crate::parser::{
     PResult,
@@ -425,7 +426,11 @@ impl<I: Tokens> Parser<I> {
         } else {
             let name = self.parse_jsx_element_name()?;
             let type_args = if self.input().syntax().typescript() && self.input().is(Token::Lt) {
-                self.try_parse_ts(|parser| parser.parse_ts_type_args().map(Some))
+                // rt: the failure is remembered, as the other speculations' are; nested elements otherwise read
+                // the same type arguments again at every level, and the time doubled with each.
+                self.try_parse_ts_speculation(TsSpeculationKind::JsxTypeArgs, |parser| {
+                    parser.parse_ts_type_args().map(Some)
+                })
             } else {
                 None
             };
