@@ -24,8 +24,8 @@ its fix. Sections are ordered from the newest cycle to the oldest.
   engine. V8 folds 32-bit parts with one rounding on arm64 and two on x64; rt rounds once on both targets (JD-019).
 - The 004 string contract could not locate a unit through an index of byte offsets only when a surrogate pair is
   split by the 64-unit mark; each entry now keeps the UTF-16 position too (FR-012, research R3).
-- Research R1 described an own implementation of Ryū; the code uses the shortest digits of `core::fmt` with the tie
-  fixed, and R1 now says so.
+- Research R1 described an own implementation of Ryū. It now names what the code uses: the shortest digits of
+  `core::fmt` with the tie fixed.
 - With 004 started, `check-pinned` asked for test262, which was not pinned; it is pinned at `022c08cb`.
 
 ## 11-12-2026: removal of the native stack and static musl (002)
