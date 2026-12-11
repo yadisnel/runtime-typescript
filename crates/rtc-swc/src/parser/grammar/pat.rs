@@ -220,8 +220,8 @@ impl<I: Tokens> Parser<I> {
     }
 
     fn reparse_expr_as_pat_inner(&mut self, pat_ty: PatType, expr: Box<Expr>) -> PResult<Pat> {
-        // In dts, we do not reparse.
-        debug_assert!(!self.input().syntax().dts());
+        // A declaration file with expressions where patterns go (not valid there) reaches this point too: the
+        // expression is reparsed as in any other file.
         let span = expr.span();
 
         if pat_ty == PatType::BindingPat {

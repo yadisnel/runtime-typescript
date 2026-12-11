@@ -1,55 +1,87 @@
 //! The copy of SWC against the original (006 research R4): every fixture of `tests/fixtures` (SWC's own parser
 //! fixtures: TypeScript, the TypeScript compiler's cases, JSX, JavaScript, errors and recovery) parses here to the same
 //! `Debug` text as in SWC at `da79677`, whose SHA-256 and length `tests/data/record.sh` recorded in
-//! `tests/data/reference.tsv`. The text holds the result, the recovered errors and the comments by position, and the
-//! syntax is chosen with the rule of `tests/data/rt_record.rs`.
+//! `tests/data/reference.tsv`, each fixture with two syntax configurations. The text holds the result, the recovered
+//! errors and the comments by position, and the syntax is chosen with the rule of `tests/data/rt_record.rs`.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use rtc_swc::ast::EsVersion;
+use rtc_swc::ast::{EsVersion, Program};
 use rtc_swc::common::BytePos;
 use rtc_swc::common::comments::SingleThreadedComments;
 use rtc_swc::parser::lexer::Lexer;
 use rtc_swc::parser::{EsSyntax, Parser, StringInput, Syntax, TsSyntax};
 
-fn syntax_of(path: &str) -> Syntax {
+/// The syntax of a fixture: `alt` is the second configuration, which flips JSX and the options the first leaves
+/// off, to reach the parser's other paths.
+fn syntax_of(path: &str, alt: bool) -> Syntax {
     let ext = path.rsplit('.').next().unwrap_or_default();
-    match ext {
-        "ts" | "mts" | "cts" => Syntax::Typescript(TsSyntax {
+    let dts = path.ends_with(".d.ts") || path.ends_with(".d.mts") || path.ends_with(".d.cts");
+    let jsx = ext == "jsx" || path.starts_with("jsx/");
+    match (ext, alt) {
+        ("ts" | "mts" | "cts", false) => Syntax::Typescript(TsSyntax {
             decorators: true,
-            dts: path.ends_with(".d.ts") || path.ends_with(".d.mts") || path.ends_with(".d.cts"),
+            dts,
             ..Default::default()
         }),
-        "tsx" => Syntax::Typescript(TsSyntax {
+        ("tsx", false) => Syntax::Typescript(TsSyntax {
             tsx: true,
             decorators: true,
             ..Default::default()
         }),
-        _ => Syntax::Es(EsSyntax {
-            jsx: ext == "jsx" || path.starts_with("jsx/"),
+        ("ts" | "mts" | "cts" | "tsx", true) => Syntax::Typescript(TsSyntax {
+            tsx: ext != "tsx",
+            dts: !dts,
+            no_early_errors: true,
+            disallow_ambiguous_jsx_like: true,
+            ..Default::default()
+        }),
+        (_, false) => Syntax::Es(EsSyntax {
+            jsx,
             decorators: true,
             auto_accessors: true,
             explicit_resource_management: true,
             import_attributes: true,
             ..Default::default()
         }),
+        (_, true) => Syntax::Es(EsSyntax {
+            jsx: !jsx,
+            fn_bind: true,
+            decorators: true,
+            decorators_before_export: true,
+            export_default_from: true,
+            allow_super_outside_method: true,
+            allow_return_outside_function: true,
+            ..Default::default()
+        }),
     }
 }
 
-/// The text `rt_record.rs` writes for one fixture, built with the copy.
-fn record(src: &str, path: &str) -> String {
+fn record(src: &str, path: &str, alt: bool) -> String {
     let comments = SingleThreadedComments::default();
     let end = BytePos(1 + u32::try_from(src.len()).expect("a fixture under 4 GiB"));
+    let (target, syntax) = (
+        if alt {
+            EsVersion::Es5
+        } else {
+            EsVersion::latest()
+        },
+        syntax_of(path, alt),
+    );
     let lexer = Lexer::new(
-        syntax_of(path),
-        EsVersion::latest(),
+        syntax,
+        target,
         StringInput::new(src, BytePos(1), end),
         Some(&comments),
     );
     let mut parser = Parser::new_from(lexer);
-    let result = parser.parse_program();
+    let result = match (alt, matches!(syntax, Syntax::Typescript(_))) {
+        (false, _) => parser.parse_program(),
+        (true, true) => parser.parse_module().map(Program::Module),
+        (true, false) => parser.parse_script().map(Program::Script),
+    };
     let errors = parser.take_errors();
     drop(parser);
     let (leading, trailing) = comments.take_all();
@@ -73,15 +105,18 @@ fn every_fixture_parses_as_in_the_original() {
         let [path, sha, len] = line.split('\t').collect::<Vec<_>>()[..] else {
             panic!("a malformed line: {line}")
         };
+        let (fixture, alt) = path
+            .strip_suffix("#alt")
+            .map_or((path, false), |fixture| (fixture, true));
         let src = String::from_utf8_lossy(
-            &fs::read(root.join("tests/fixtures").join(path)).expect("a fixture"),
+            &fs::read(root.join("tests/fixtures").join(fixture)).expect("a fixture"),
         )
         .into_owned();
         // The original grows its stack with `stacker`; the copy parses on a thread with a large one (R4).
-        let owned_path = path.to_owned();
+        let owned_path = fixture.to_owned();
         let text = std::thread::Builder::new()
             .stack_size(STACK)
-            .spawn(move || record(&src, &owned_path))
+            .spawn(move || record(&src, &owned_path, alt))
             .expect("a parser thread")
             .join()
             .expect("the parse");
@@ -93,7 +128,7 @@ fn every_fixture_parses_as_in_the_original() {
         }
         cases += 1;
     }
-    assert!(cases > 5900, "{cases} fixtures");
+    assert!(cases > 11_900, "{cases} fixtures");
     assert!(
         differ.is_empty(),
         "{} of {cases} fixtures differ from the original (the copy's text is under target/swc-copy):\n{}",
