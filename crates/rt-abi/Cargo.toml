@@ -1,0 +1,21 @@
+[package]
+name = "rt-abi"
+description = "The values of compiled programs and the entry points the code generator calls (010), with the number conversions of 004."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[dependencies]
+rt-jsnum = { path = "../rt-jsnum" }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+xtask = { path = "../xtask" }
