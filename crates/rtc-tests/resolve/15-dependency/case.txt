@@ -1,0 +1,10 @@
+dependency fechas deps/fechas
+dependency pagos deps/pagos export .=src/index.ts export ./client=src/client.ts
+dependency @acme/ui deps/acme-ui
+from project src/main.ts
+import fechas -> source dependency:fechas src/mod.ts
+import pagos -> source dependency:pagos src/index.ts
+import pagos/client -> source dependency:pagos src/client.ts
+import pagos/other -> error module::no-export
+import fechas/sub -> error module::no-export
+import @acme/ui -> source dependency:@acme/ui src/mod.ts

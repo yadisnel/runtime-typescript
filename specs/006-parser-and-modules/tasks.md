@@ -16,11 +16,11 @@
 
 ## Phase 3: story 2, resolution (P1)
 
-- [ ] T007 [US2] `crates/rtc-tests/resolve/`: one project per row of `contracts/resolution.md` and per error code; fail first (FR-005, SC-001)
-- [ ] T008 [US2] `crates/rtc-resolve/src/rules.rs`: rules 1 to 7 in order (FR-005, FR-008)
-- [ ] T009 [US2] `crates/rtc-resolve/src/specifier.rs`: relative resolution with extensions, ambiguity, case mismatch, outside-project symlinks (FR-006)
+- [x] T007 [US2] `crates/rtc-tests/resolve/`: one project per row of `contracts/resolution.md` and per error code; fail first (FR-005, SC-001)
+- [x] T008 [US2] `crates/rtc-resolve/src/rules.rs`: rules 1 to 7 in order (FR-005, FR-008)
+- [x] T009 [US2] `crates/rtc-resolve/src/specifier.rs`: relative resolution with extensions, ambiguity, case mismatch, outside-project symlinks (FR-006)
 - [ ] T010 [US2] `module::not-declared` with npm alternatives from `data/npm-top.txt` and `data/npm-alternatives.toml`, with the test that every suggested module exists (FR-007)
-- [ ] T011 [P] [US2] `crates/rtc-resolve/src/specifier.rs`: asset specifiers as asset modules (FR-009)
+- [x] T011 [P] [US2] `crates/rtc-resolve/src/specifier.rs`: asset specifiers as asset modules (FR-009)
 
 ## Phase 4: story 3, entry points and graph (P1)
 

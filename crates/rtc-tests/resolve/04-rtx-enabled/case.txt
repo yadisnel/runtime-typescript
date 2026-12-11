@@ -1,0 +1,4 @@
+rtx
+from project src/main.ts
+import rtx:ai -> source std rtx/ai/mod.ts
+import rtx:nope -> error module::unknown-std

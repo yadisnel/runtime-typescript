@@ -1,0 +1,236 @@
+//! The rules of `contracts/resolution.md`, in their order (006 FR-005, FR-008): `rt:`, `rtx:`, `crate:`, relative
+//! assets, other relative specifiers, packages of `rt.toml`, and every other scheme.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::codes;
+use crate::provider::SourceProvider;
+use crate::specifier::{Located, Lookup, find_module, lookup, relative};
+
+/// What the driver knows of the build (006 data model, "Resolution context").
+#[derive(Clone, Debug, Default)]
+pub struct Context {
+    /// The project's folder.
+    pub project: String,
+    /// The toolchain's folder, holding `std/`.
+    pub toolchain: String,
+    /// `[features] rtx`.
+    pub rtx: bool,
+    /// The dependencies of `rt.toml` by name.
+    pub dependencies: BTreeMap<String, Dependency>,
+    /// The crates of `rt.toml`.
+    pub crates: BTreeSet<String>,
+}
+
+/// A dependency of `rt.toml`.
+#[derive(Clone, Debug, Default)]
+pub struct Dependency {
+    /// Its folder.
+    pub folder: String,
+    /// `package.exports`: `.` and `./<path>` to a file of the folder; empty means `"." = "src/mod.ts"`.
+    pub exports: BTreeMap<String, String>,
+}
+
+/// The root a module belongs to.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Root {
+    /// The project.
+    Project,
+    /// The toolchain's `std/`.
+    Std,
+    /// A dependency, by its name in `rt.toml`.
+    Dependency(String),
+}
+
+/// A module: its root and its path in that root.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ModuleRef {
+    /// Its root.
+    pub root: Root,
+    /// Its path from the root, with `/`.
+    pub path: String,
+}
+
+/// What a module is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum TargetKind {
+    /// TypeScript source.
+    Source,
+    /// An asset of 045.
+    Asset,
+    /// A JSON module.
+    Json,
+    /// A declaration file.
+    Declaration,
+}
+
+/// Where an import leads.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Target {
+    /// The root of the module.
+    pub root: Root,
+    /// Its canonical path from the root.
+    pub path: String,
+    /// What it is.
+    pub kind: TargetKind,
+}
+
+/// Why an import does not resolve.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResolveError {
+    /// A code of [`codes`].
+    pub code: &'static str,
+    /// What is wrong.
+    pub message: String,
+    /// The fix, when there is one.
+    pub rewrite: Option<String>,
+}
+
+impl ResolveError {
+    pub(crate) fn new(code: &'static str, message: String) -> Self {
+        Self { code, message, rewrite: None }
+    }
+}
+
+/// The schemes of rt's own modules.
+const RT: &str = "rt:";
+const RTX: &str = "rtx:";
+const CRATE: &str = "crate:";
+
+/// Resolves `specifier`, imported by `from`; `json` says whether the import carries `with { type: "json" }`.
+///
+/// # Errors
+///
+/// The diagnostic of the first rule that matches and fails.
+pub fn resolve(
+    provider: &dyn SourceProvider,
+    context: &Context,
+    from: &ModuleRef,
+    specifier: &str,
+    json: bool,
+) -> Result<Target, ResolveError> {
+    if let Some(name) = specifier.strip_prefix(RT) {
+        return std_module(provider, context, name, false);
+    }
+    if let Some(name) = specifier.strip_prefix(RTX) {
+        if !context.rtx {
+            let message = format!("`{specifier}` is experimental: set `[features] rtx = true` in rt.toml to use it");
+            return Err(ResolveError::new(codes::RTX_DISABLED, message));
+        }
+        return std_module(provider, context, name, true);
+    }
+    if let Some(name) = specifier.strip_prefix(CRATE) {
+        return crate_module(provider, context, name);
+    }
+    if specifier.starts_with("./") || specifier.starts_with("../") {
+        return relative(provider, context, from, specifier, json);
+    }
+    if specifier.contains(':') {
+        let message =
+            format!("`{specifier}` uses a scheme rt does not resolve: import `rt:*` modules or packages of rt.toml");
+        return Err(ResolveError::new(codes::UNSUPPORTED_SCHEME, message));
+    }
+    package(provider, context, specifier)
+}
+
+/// The folder of a root.
+pub(crate) fn root_folder(context: &Context, root: &Root) -> Result<String, ResolveError> {
+    match root {
+        Root::Project => Ok(context.project.clone()),
+        Root::Std => Ok(format!("{}/std", context.toolchain)),
+        Root::Dependency(name) => {
+            context.dependencies.get(name).map(|d| d.folder.clone()).ok_or_else(|| {
+                ResolveError::new(codes::NOT_DECLARED, format!("`{name}` is not a dependency of rt.toml"))
+            })
+        }
+    }
+}
+
+/// Rules 1 and 2: `rt:<m>`, `rt:<m>/<sub>` and `rtx:<m>`.
+fn std_module(provider: &dyn SourceProvider, context: &Context, name: &str, rtx: bool) -> Result<Target, ResolveError> {
+    let std = format!("{}/std", context.toolchain);
+    let (scheme, base) = if rtx { (RTX, format!("{std}/rtx")) } else { (RT, std.clone()) };
+    let (module, sub) = name.split_once('/').map_or((name, None), |(m, s)| (m, Some(s)));
+    let modules = list(provider, &base, |entry| entry.dir && (rtx || entry.name != "rtx"));
+    if module.is_empty() || !modules.iter().any(|m| m == module) {
+        let message = format!("`{scheme}{name}` is not a module of the toolchain; there are {}", modules.join(", "));
+        return Err(ResolveError::new(codes::UNKNOWN_STD, message));
+    }
+    let prefix = if rtx { "rtx/" } else { "" };
+    let path = match sub {
+        None => format!("{prefix}{module}/mod.ts"),
+        Some(sub) => {
+            let folder = format!("{base}/{module}");
+            let files = list(provider, &folder, |entry| !entry.dir && entry.name != "mod.ts");
+            let subs: Vec<String> = files.iter().filter_map(|s| s.strip_suffix(".ts")).map(str::to_owned).collect();
+            if rtx || !subs.iter().any(|s| s == sub) {
+                let message =
+                    format!("`{scheme}{name}` is not a submodule of `{scheme}{module}`; there are {}", subs.join(", "));
+                return Err(ResolveError::new(codes::UNKNOWN_STD, message));
+            }
+            format!("{module}/{sub}.ts")
+        }
+    };
+    match lookup(provider, &std, &path) {
+        Lookup::File(_) => Ok(Target { root: Root::Std, path, kind: TargetKind::Source }),
+        _ => Err(ResolveError::new(codes::UNKNOWN_STD, format!("`{scheme}{name}` has no `{path}` in the toolchain"))),
+    }
+}
+
+/// The names of the entries of a folder that `keep` accepts, sorted.
+fn list(provider: &dyn SourceProvider, folder: &str, keep: impl Fn(&crate::provider::Entry) -> bool) -> Vec<String> {
+    let mut names: Vec<String> =
+        provider.entries(folder).unwrap_or_default().into_iter().filter(keep).map(|e| e.name).collect();
+    names.sort();
+    names
+}
+
+/// Rule 3: `crate:<name>`.
+fn crate_module(provider: &dyn SourceProvider, context: &Context, name: &str) -> Result<Target, ResolveError> {
+    if !context.crates.contains(name) {
+        let mut error = ResolveError::new(codes::NOT_DECLARED, format!("`crate:{name}` is not a crate of rt.toml"));
+        error.rewrite = Some(format!("rt add --crate {name}"));
+        return Err(error);
+    }
+    let path = format!(".rt/types/crate/{name}.d.ts");
+    match lookup(provider, &context.project, &path) {
+        Lookup::File(_) => Ok(Target { root: Root::Project, path, kind: TargetKind::Declaration }),
+        _ => Err(ResolveError::new(
+            codes::NOT_FOUND,
+            format!("`crate:{name}` has no declarations yet: `rt check` writes {path}"),
+        )),
+    }
+}
+
+/// Rule 6: a package of `rt.toml`, `<pkg>[/<path>]` or `@scope/pkg[/<path>]`.
+fn package(provider: &dyn SourceProvider, context: &Context, specifier: &str) -> Result<Target, ResolveError> {
+    let parts: Vec<&str> = specifier.split('/').collect();
+    let scoped = specifier.starts_with('@');
+    let take = if scoped { 2 } else { 1 };
+    if parts.len() < take || parts[..take].iter().any(|p| p.is_empty() || *p == "@") {
+        let message = format!("`{specifier}` is not a relative path, a package of rt.toml or an `rt:` module");
+        return Err(ResolveError::new(codes::NOT_FOUND, message));
+    }
+    let name = parts[..take].join("/");
+    let Some(dependency) = context.dependencies.get(&name) else {
+        let mut error = ResolveError::new(codes::NOT_DECLARED, format!("`{name}` is not a dependency of rt.toml"));
+        error.rewrite = Some(format!("rt add {name}"));
+        return Err(error);
+    };
+    let key = if parts.len() == take { ".".to_owned() } else { format!("./{}", parts[take..].join("/")) };
+    let default = BTreeMap::from([(".".to_owned(), "src/mod.ts".to_owned())]);
+    let exports = if dependency.exports.is_empty() { &default } else { &dependency.exports };
+    let Some(file) = exports.get(&key) else {
+        let keys: Vec<&str> = exports.keys().map(String::as_str).collect();
+        let message = format!("`{name}` does not export `{key}`; it exports {}", keys.join(", "));
+        return Err(ResolveError::new(codes::NO_EXPORT, message));
+    };
+    let root = Root::Dependency(name);
+    let file = file.trim_start_matches("./");
+    let kind = if file.ends_with(".d.ts") { TargetKind::Declaration } else { TargetKind::Source };
+    find_module(provider, &dependency.folder, specifier, file, kind).map(|Located { path, kind }| Target {
+        root,
+        path,
+        kind,
+    })
+}

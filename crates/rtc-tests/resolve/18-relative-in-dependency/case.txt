@@ -1,0 +1,4 @@
+dependency fechas deps/fechas
+from dependency:fechas src/mod.ts
+import ./util -> source dependency:fechas src/util.ts
+import ../../x -> error module::outside-project

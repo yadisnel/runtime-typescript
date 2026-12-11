@@ -1,0 +1,3 @@
+from std sql/mod.ts
+import ./pool -> source std sql/pool.ts
+import ../../x -> error module::outside-project

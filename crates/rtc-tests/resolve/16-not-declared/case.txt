@@ -1,0 +1,4 @@
+from project src/main.ts
+import fechas -> error module::not-declared
+import lodash -> error module::not-declared
+import @scope/thing -> error module::not-declared

@@ -1,0 +1,6 @@
+from project src/main.ts
+import node:fs -> error module::unsupported-scheme
+import npm:lodash -> error module::unsupported-scheme
+import https://esm.sh/x -> error module::unsupported-scheme
+import http://x.test/y.ts -> error module::unsupported-scheme
+import jsr:@std/path -> error module::unsupported-scheme

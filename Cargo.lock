@@ -49,6 +49,13 @@ name = "rt-types"
 version = "0.1.0"
 
 [[package]]
+name = "rtc-resolve"
+version = "0.1.0"
+dependencies = [
+ "rtc-syntax",
+]
+
+[[package]]
 name = "rtc-swc"
 version = "0.1.0"
 dependencies = [

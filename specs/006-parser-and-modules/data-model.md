@@ -18,3 +18,30 @@
 
 Modules in topological post-order (initialization order), the list of strongly connected components for cycles, and
 the list of entry points.
+
+## Resolution context
+
+What the driver gives `rtc-resolve` (it reads `rt.toml` and finds the dependencies, 040 and 059):
+
+| Field | Type | Rule |
+| --- | --- | --- |
+| project | path | The project's folder |
+| toolchain | path | The toolchain's folder, holding `std/` |
+| rtx | bool | `[features] rtx` |
+| dependencies | map of name to (folder, exports) | `exports` maps `.` and `./<path>` to a file of the folder; by default `"." = "src/mod.ts"` |
+| crates | set of names | `[crates]` |
+
+Files are read through the `SourceProvider` trait: the bytes of a file, the entries of a folder with their exact names,
+and the real path of a path after symbolic links.
+
+## Target
+
+| Field | Type | Rule |
+| --- | --- | --- |
+| root | `project` \| `std` \| `dependency(<name>)` | |
+| path | path | Relative to the root, with `/` |
+| kind | `source` \| `asset` \| `json` \| `declaration` | |
+
+A failed resolution is a diagnostic: a `module::` code of `contracts/resolution.md`, the message, an optional rewrite
+and the span of the specifier.
+

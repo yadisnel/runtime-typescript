@@ -33,8 +33,8 @@ resolving with the contract's rules and hashing modules. Both are libraries with
 ## Structure
 
 ```text
-crates/rtc-syntax/src/{lib.rs, parse.rs, codes.rs, source_map.rs}
-crates/rtc-resolve/src/{lib.rs, specifier.rs, rules.rs, entries.rs, routes.rs, graph.rs, hash.rs}
+crates/rtc-syntax/src/{lib.rs, parse.rs, codes.rs, source_map.rs, ext.rs, imports.rs, json.rs}
+crates/rtc-resolve/src/{lib.rs, codes.rs, provider.rs, specifier.rs, rules.rs, entries.rs, routes.rs, graph.rs, hash.rs}
 crates/rtc-resolve/data/{npm-top.txt, npm-alternatives.toml}
 crates/rtc-tests/syntax/  crates/rtc-tests/resolve/
 crates/rtc-swc/

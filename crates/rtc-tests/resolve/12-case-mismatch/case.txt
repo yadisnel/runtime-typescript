@@ -1,0 +1,3 @@
+from project src/main.ts
+import ./util -> error module::case-mismatch
+import ./Lib -> error module::case-mismatch

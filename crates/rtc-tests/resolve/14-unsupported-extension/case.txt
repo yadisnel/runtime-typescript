@@ -1,0 +1,7 @@
+from project src/main.ts
+import ./a.js -> error module::unsupported-extension
+import ./a.mjs -> error module::unsupported-extension
+import ./data.json -> error module::unsupported-extension
+import ./data.json json -> json project src/data.json
+import ./util json -> error module::unsupported-extension
+import ./missing.json json -> error module::not-found
