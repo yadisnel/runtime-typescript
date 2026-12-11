@@ -1,0 +1,12 @@
+[package]
+name = "rt-names"
+description = "Every user-visible name of rt as a constant (D-001)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

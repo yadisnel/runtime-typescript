@@ -8,10 +8,10 @@ gate gets its failing test before it exists.
 
 ## Phase 1: setup
 
-- [ ] T001 `Cargo.toml`, `rust-toolchain.toml`, `rustfmt.toml`, `clippy.toml`: workspace, Rust 1.98.0 with its components and the four Linux targets, edition 2024, shared lints and profiles (FR-001, FR-002)
-- [ ] T002 `.cargo/config.toml`: offline, no registry source, `sccache` wrapper, `incremental = false`, linkers per target, `xtask` alias (FR-003)
+- [x] T001 `Cargo.toml`, `rust-toolchain.toml`, `rustfmt.toml`, `clippy.toml`: workspace, Rust 1.98.0 with its components and the four Linux targets, edition 2024, shared lints and profiles (FR-001, FR-002)
+- [x] T002 `.cargo/config.toml`: offline, no registry source, `sccache` wrapper, `incremental = false`, linkers per target, `xtask` alias (FR-003)
 - [x] T003 [P] `LICENSE` (MIT), `NOTICE`, `.gitignore` (FR-018, FR-019)
-- [ ] T004 [P] `crates/rt-names/src/lib.rs`: test reading every constant against D-001 and D-014 first, then the constants (FR-005)
+- [x] T004 [P] `crates/rt-names/src/lib.rs`: test reading every constant against D-001 and D-014 first, then the constants (FR-005)
 
 ## Phase 2: story 1, a workspace that builds offline (P1)
 

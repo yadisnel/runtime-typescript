@@ -100,8 +100,8 @@ Acceptance scenarios:
 - **FR-001**: The repository root has `Cargo.toml` with a workspace whose members are `crates/*` and `crates/xtask`,
   `resolver = "3"`, edition 2024, `rust-version = "1.98"`, shared lints (`unsafe_code = "forbid"` by default,
   `missing_docs = "warn"`, Clippy `pedantic` with the exceptions listed in `clippy.toml`) and release and test profiles.
-- **FR-002**: `rust-toolchain.toml` pins Rust 1.98.0 with the components `rustfmt`, `clippy`, `llvm-tools-preview`,
-  `rust-src` and `miri`, and the targets `x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`,
+- **FR-002**: `rust-toolchain.toml` pins Rust 1.98.0 with the components `rustfmt`, `clippy`, `llvm-tools-preview` and
+  `rust-src` (Miri exists only on nightly, see FR-012), and the targets `x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`,
   `aarch64-unknown-linux-gnu` and `aarch64-unknown-linux-musl`.
 - **FR-003**: `.cargo/config.toml` sets `net.offline = true`, no registry source, `rustc-wrapper =
   "sccache"`, `incremental = false`, and the linkers for the four Linux targets.
@@ -125,7 +125,9 @@ Acceptance scenarios:
   the crate and the metric; it writes `target/coverage/summary.json` and an HTML report.
 - **FR-011**: `cargo xtask ci` runs the gates of the constitution in order, stops at the first failure, and prints
   each gate's name, duration and result; `--quick` runs format, lint, `check-deps` and tests only.
-- **FR-012**: `cargo xtask miri` runs Miri on the modules without FFI of `rt-engine`, `rt-gc` and `rt-abi`.
+- **FR-012**: `cargo xtask miri` runs Miri on the modules without FFI of `rt-engine`, `rt-gc` and `rt-abi`, with the nightly
+  toolchain `nightly-2026-08-26` and its `miri` component; that toolchain is used for this gate only and never builds
+  the product.
 - **FR-013**: `scripts/test-linux.sh [--target linux-x64|linux-arm64] -- <command>` runs a command in the pinned Linux
   image (`docker/dev.Dockerfile`, base image pinned by digest), with the repository mounted read-write, the `sccache`
   directory shared, `io_uring` allowed by a seccomp profile of the repository, and arm64 under `qemu-aarch64` when the

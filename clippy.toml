@@ -1,0 +1,4 @@
+# Exceptions to clippy::pedantic are listed in [workspace.lints.clippy] of Cargo.toml with their reason:
+# module_name_repetitions: crate names such as rt-names repeat in their own items by design.
+# must_use_candidate: every public function would need the attribute; the gate checks real misuse instead.
+too-many-lines-threshold = 50
