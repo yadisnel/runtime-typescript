@@ -32,8 +32,39 @@ impl Spanned for Error {
     }
 }
 
+/// The family of an error kind: `rtc-syntax` gives each family one code of 006's `contracts/syntax-codes.md`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ErrorFamily {
+    /// A token the grammar does not allow where it stands.
+    UnexpectedToken,
+    /// A string with no closing quote.
+    UnterminatedString,
+    /// A template literal with no closing backtick.
+    UnterminatedTemplate,
+    /// A regular expression with no closing `/`.
+    UnterminatedRegex,
+    /// A number literal that is not valid.
+    InvalidNumber,
+    /// Code nested more than `MAX_DEPTH` levels.
+    TooDeep,
+    /// An escape sequence that is not valid.
+    InvalidEscape,
+    /// A JSX element that is never closed.
+    JsxUnclosed,
+    /// A JSX closing tag that does not match its opening tag.
+    JsxMismatch,
+    /// A reserved word used as a name.
+    ReservedWord,
+    /// A name declared twice where only one is allowed.
+    DuplicateDeclaration,
+    /// An assignment to something that cannot be assigned.
+    InvalidAssignmentTarget,
+    /// The rarer kinds.
+    Other,
+}
+
+/// Not `non_exhaustive` as in SWC: `rtc-syntax` maps every kind to an rt code with an exhaustive `match` (006 FR-003).
 #[derive(Debug, Clone, PartialEq)]
-#[non_exhaustive]
 pub enum SyntaxError {
     Eof,
     DeclNotAllowed,
@@ -305,6 +336,211 @@ pub enum SyntaxError {
 impl SyntaxError {
     #[cold]
     #[inline(never)]
+    /// The family of this kind (006 FR-003). The `match` lists every kind, beside [`SyntaxError::msg`], so a kind
+    /// added to the enum does not compile until it has a family.
+    pub fn family(&self) -> ErrorFamily {
+        match self {
+            SyntaxError::WithLabel { inner, .. } => inner.kind().family(),
+            SyntaxError::TooDeep => ErrorFamily::TooDeep,
+            SyntaxError::Eof
+            | SyntaxError::UnexpectedChar { .. }
+            | SyntaxError::Hash
+            | SyntaxError::LineBreakInThrow
+            | SyntaxError::LineBreakBeforeArrow
+            | SyntaxError::Unexpected { .. }
+            | SyntaxError::UnexpectedTokenWithSuggestions { .. }
+            | SyntaxError::Expected(..)
+            | SyntaxError::ExpectedSemiForExprStmt { .. }
+            | SyntaxError::CommaAfterRestElement
+            | SyntaxError::EmptyParenExpr
+            | SyntaxError::ExpectedIdent
+            | SyntaxError::ExpectedSemi
+            | SyntaxError::SpaceBetweenHashAndIdent
+            | SyntaxError::TrailingCommaInsideImport
+            | SyntaxError::DotsWithoutIdentifier
+            | SyntaxError::TS1003
+            | SyntaxError::TS1005
+            | SyntaxError::TS1009
+            | SyntaxError::TS1098
+            | SyntaxError::TS1109
+            | SyntaxError::TS1185
+            | SyntaxError::EmptyTypeArgumentList => ErrorFamily::UnexpectedToken,
+            SyntaxError::UnterminatedStrLit => ErrorFamily::UnterminatedString,
+            SyntaxError::UnterminatedTpl => ErrorFamily::UnterminatedTemplate,
+            SyntaxError::UnterminatedRegExp => ErrorFamily::UnterminatedRegex,
+            SyntaxError::LegacyDecimal
+            | SyntaxError::LegacyOctal
+            | SyntaxError::ExpectedDigit { .. }
+            | SyntaxError::IdentAfterNum
+            | SyntaxError::NumLitTerminatedWithExp
+            | SyntaxError::NumericSeparatorIsAllowedOnlyBetweenTwoDigits
+            | SyntaxError::TS1085 => ErrorFamily::InvalidNumber,
+            SyntaxError::ExpectedUnicodeEscape
+            | SyntaxError::InvalidStrEscape
+            | SyntaxError::InvalidUnicodeEscape
+            | SyntaxError::BadCharacterEscapeSequence { .. }
+            | SyntaxError::UnicodeEscapeInRegExpFlags => ErrorFamily::InvalidEscape,
+            SyntaxError::UnterminatedJSXContents | SyntaxError::JSXExpectedClosingTagForLtGt => {
+                ErrorFamily::JsxUnclosed
+            }
+            SyntaxError::JSXExpectedClosingTag { .. } => ErrorFamily::JsxMismatch,
+            SyntaxError::EscapeInReservedWord { .. }
+            | SyntaxError::InvalidIdentInStrict(..)
+            | SyntaxError::InvalidIdentInAsync
+            | SyntaxError::EvalAndArgumentsInStrict
+            | SyntaxError::ReservedWordInImport
+            | SyntaxError::ReservedWordInObjShorthandOrPat
+            | SyntaxError::TS1100
+            | SyntaxError::TS2414
+            | SyntaxError::TS2427 => ErrorFamily::ReservedWord,
+            SyntaxError::MultipleDefault { .. }
+            | SyntaxError::DuplicateLabel(..)
+            | SyntaxError::DuplicateConstructor
+            | SyntaxError::DuplicatedRegExpFlags(..)
+            | SyntaxError::TS1114 => ErrorFamily::DuplicateDeclaration,
+            SyntaxError::AssignProperty
+            | SyntaxError::NotSimpleAssign
+            | SyntaxError::InvalidAssignTarget
+            | SyntaxError::TS2406 => ErrorFamily::InvalidAssignmentTarget,
+            SyntaxError::DeclNotAllowed
+            | SyntaxError::UsingDeclNotAllowed
+            | SyntaxError::UsingDeclNotAllowedForForInLoop
+            | SyntaxError::UsingDeclNotEnabled
+            | SyntaxError::InvalidNameInUsingDecl
+            | SyntaxError::InitRequiredForUsingDecl
+            | SyntaxError::PrivateNameInInterface
+            | SyntaxError::InvalidSuperCall
+            | SyntaxError::InvalidSuper
+            | SyntaxError::InvalidSuperPrivateName
+            | SyntaxError::InvalidNewTarget
+            | SyntaxError::InvalidImport
+            | SyntaxError::ArrowNotAllowed
+            | SyntaxError::ExportNotAllowed
+            | SyntaxError::GetterSetterCannotBeReadonly
+            | SyntaxError::GetterSetterCannotBeOptional
+            | SyntaxError::GetterParam
+            | SyntaxError::SetterParam
+            | SyntaxError::SetterReturnType
+            | SyntaxError::TopLevelAwaitInScript
+            | SyntaxError::InvalidIdentChar
+            | SyntaxError::SetterParamRequired
+            | SyntaxError::RestPatInSetter
+            | SyntaxError::UnterminatedBlockComment
+            | SyntaxError::LegacyCommentInModule
+            | SyntaxError::ArgumentsInClassField
+            | SyntaxError::IllegalLanguageModeDirective
+            | SyntaxError::UnaryInExp { .. }
+            | SyntaxError::AwaitStar
+            | SyntaxError::NullishCoalescingWithLogicalOp
+            | SyntaxError::TsAssertionBinaryOp
+            | SyntaxError::NonLastRestParam
+            | SyntaxError::SpreadInParenExpr
+            | SyntaxError::InvalidPat
+            | SyntaxError::InvalidExpr
+            | SyntaxError::AsyncGenerator
+            | SyntaxError::NonTopLevelImportExport
+            | SyntaxError::ImportExportInScript
+            | SyntaxError::ImportMetaInScript
+            | SyntaxError::PatVarWithoutInit
+            | SyntaxError::WithInStrict
+            | SyntaxError::ReturnNotAllowed
+            | SyntaxError::TooManyVarInForInHead
+            | SyntaxError::VarInitializerInForInHead
+            | SyntaxError::LabelledGeneratorOrAsync
+            | SyntaxError::LabelledFunctionInStrict
+            | SyntaxError::YieldParamInGen
+            | SyntaxError::AwaitParamInAsync
+            | SyntaxError::AwaitForStmt
+            | SyntaxError::AwaitInFunction
+            | SyntaxError::EmptyJSXAttr
+            | SyntaxError::InvalidJSXValue
+            | SyntaxError::JSXNamespacedNameInMemberExpr
+            | SyntaxError::InvalidLeadingDecorator
+            | SyntaxError::DecoratorOnExport
+            | SyntaxError::TsRequiredAfterOptional
+            | SyntaxError::TsOptionalRestElement
+            | SyntaxError::TsInvalidParamPropPat
+            | SyntaxError::AsyncConstructor
+            | SyntaxError::PropertyNamedConstructor
+            | SyntaxError::PrivateConstructor
+            | SyntaxError::PrivateNameModifier(..)
+            | SyntaxError::ConstructorAccessor
+            | SyntaxError::ReadOnlyMethod
+            | SyntaxError::GeneratorConstructor
+            | SyntaxError::TsBindingPatCannotBeOptional
+            | SyntaxError::SuperCallOptional
+            | SyntaxError::OptChainCannotFollowConstructorCall
+            | SyntaxError::TaggedTplInOptChain
+            | SyntaxError::ImportRequiresOneOrTwoArgs
+            | SyntaxError::ExportDefaultWithOutFrom
+            | SyntaxError::ExportExpectFrom(..)
+            | SyntaxError::ImportBindingIsString(..)
+            | SyntaxError::ExportBindingIsString
+            | SyntaxError::ConstDeclarationsRequireInitialization
+            | SyntaxError::UnknownRegExpFlags
+            | SyntaxError::TS1014
+            | SyntaxError::TS1015
+            | SyntaxError::TS1029(..)
+            | SyntaxError::TS1030(..)
+            | SyntaxError::TS1031
+            | SyntaxError::TS1038
+            | SyntaxError::TS1042
+            | SyntaxError::TS1047
+            | SyntaxError::TS1048
+            | SyntaxError::TS1056
+            | SyntaxError::TS1089(..)
+            | SyntaxError::TS1092
+            | SyntaxError::TS1096
+            | SyntaxError::TS1102
+            | SyntaxError::TS1105
+            | SyntaxError::TS1106
+            | SyntaxError::TS1107
+            | SyntaxError::TS1110
+            | SyntaxError::TS1115
+            | SyntaxError::TS1116
+            | SyntaxError::TS1123
+            | SyntaxError::TS1141
+            | SyntaxError::TS1162
+            | SyntaxError::TS1164
+            | SyntaxError::TS1171
+            | SyntaxError::TS1172
+            | SyntaxError::TS1173
+            | SyntaxError::TS1174
+            | SyntaxError::TS1175
+            | SyntaxError::TS1183
+            | SyntaxError::TS1184
+            | SyntaxError::TS1093
+            | SyntaxError::TS1196
+            | SyntaxError::TS1242
+            | SyntaxError::TS1243(..)
+            | SyntaxError::TS1244
+            | SyntaxError::TS1245
+            | SyntaxError::TS1263
+            | SyntaxError::TS1267
+            | SyntaxError::TS1273(..)
+            | SyntaxError::TS1274(..)
+            | SyntaxError::TS1277(..)
+            | SyntaxError::TS2206
+            | SyntaxError::TS2207
+            | SyntaxError::TS2369
+            | SyntaxError::TS2371
+            | SyntaxError::TS2410
+            | SyntaxError::TS2452
+            | SyntaxError::TS2483
+            | SyntaxError::TS2491
+            | SyntaxError::TS2499
+            | SyntaxError::TS2680
+            | SyntaxError::TS2703
+            | SyntaxError::TS4112
+            | SyntaxError::TS8038
+            | SyntaxError::TS18010
+            | SyntaxError::TSTypeAnnotationAfterAssign
+            | SyntaxError::TsNonNullAssertionNotAllowed(..)
+            | SyntaxError::ReservedTypeAssertion
+            | SyntaxError::ReservedArrowTypeParam => ErrorFamily::Other,
+        }
+    }
+
     pub fn msg(&self) -> Cow<'static, str> {
         match self {
             SyntaxError::PrivateNameInInterface => {
