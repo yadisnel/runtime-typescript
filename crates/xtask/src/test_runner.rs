@@ -10,6 +10,9 @@
 //! Drivers apply on Linux, the only platform (D-002). Elsewhere a driven program is empty, like every
 //! Linux-only test, and runs by itself.
 //!
+//! After the executables, each shell test `scripts/tests/*.sh` runs with `bash` from the repository's root (plan of
+//! 001: the tests of `scripts/` are Bash without dependencies).
+//!
 //! `--target linux-x64|linux-arm64` and `--musl` choose the target (002 FR-005), and `--reactor-backend <name>` runs
 //! every executable with a `HOME` whose `.config/engine/engine.conf` selects that reactor backend, the file the
 //! engine's application template reads.
@@ -154,6 +157,26 @@ pub fn step(exe: &Executable, drivers: &BTreeMap<String, Vec<String>>, on_linux:
     }
 }
 
+/// The shell tests `scripts/tests/*.sh` of `root`, as paths from `root`, in name order.
+///
+/// # Errors
+///
+/// The I/O error of reading the folder, when it exists.
+pub fn shell_tests(root: &Path) -> Result<Vec<String>, String> {
+    let dir = root.join("scripts/tests");
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut names: Vec<String> = ctx(std::fs::read_dir(&dir), "test: cannot read scripts/tests")?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|ext| ext == "sh"))
+        .filter_map(|path| path.file_name().map(|name| format!("scripts/tests/{}", name.to_string_lossy())))
+        .collect();
+    names.sort();
+    Ok(names)
+}
+
 /// Builds the tests of the workspace (with `cargo_args` after `--workspace`) and runs every executable, with `HOME`
 /// set to `home` when one is given.
 ///
@@ -181,6 +204,11 @@ pub fn run(root: &Path, shell: &mut dyn Shell, cargo_args: &[String], home: Opti
         }
         if !shell.run(&step)? {
             failed.push(exe.name);
+        }
+    }
+    for script in shell_tests(root)? {
+        if !shell.run(&Step::new("bash", &[&script], root))? {
+            failed.push(script);
         }
     }
     if failed.is_empty() { Ok(()) } else { Err(format!("test: failed: {}", failed.join(", "))) }

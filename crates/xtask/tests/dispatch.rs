@@ -217,3 +217,16 @@ fn a_backend_runs_every_test_executable_with_its_home() {
     assert_eq!(conf, "reactor-backend = epoll\n");
     std::fs::remove_dir_all(root).expect("cleanup");
 }
+
+#[test]
+fn the_shell_tests_of_scripts_run_after_the_test_executables() {
+    let root = temp("shell-tests");
+    std::fs::create_dir_all(root.join("scripts/tests")).expect("dir");
+    for name in ["b_test.sh", "a_test.sh", "notes.txt"] {
+        std::fs::write(root.join("scripts/tests").join(name), "#!/usr/bin/env bash\n").expect("script");
+    }
+    let mut shell = Recorder::default();
+    run(&root, &mut shell, &["test"]).expect("test");
+    assert_eq!(shell.lines[2..], ["bash scripts/tests/a_test.sh", "bash scripts/tests/b_test.sh"], "{:?}", shell.lines);
+    std::fs::remove_dir_all(root).expect("cleanup");
+}
