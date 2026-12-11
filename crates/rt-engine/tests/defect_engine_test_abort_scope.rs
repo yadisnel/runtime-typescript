@@ -74,7 +74,15 @@ static SECOND: Another = Another;
 #[test]
 fn a_test_waiting_for_its_turn_leaves_the_running_one_s_scope_alone() {
     let first = std::thread::spawn(|| run_harness_test(&FIRST));
+    // A first test that ends without entering its scope (the reactor did not start) fails this
+    // one with its own panic instead of leaving it waiting.
     while !IN_SCOPE.load(SeqCst) {
+        if first.is_finished() {
+            match first.join() {
+                Err(cause) => std::panic::resume_unwind(cause),
+                Ok(()) => panic!("the first test ended without entering its scope"),
+            }
+        }
         std::thread::sleep(POLL);
     }
     let second = std::thread::spawn(|| run_harness_test(&SECOND));

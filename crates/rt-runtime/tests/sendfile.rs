@@ -24,6 +24,8 @@ const FAR_OFFSET: u64 = (2 << 30) + 4096;
 const FAR_MARKER: &[u8] = b"past two gibibytes";
 const END_MARKER: &[u8] = b"the end of the large file";
 const SHORT: &[u8] = b"short file";
+/// How long the peer tries to connect before giving up.
+const CONNECT_DEADLINE: Duration = Duration::from_secs(60);
 
 /// A sparse file of `LARGE` bytes with the two markers.
 fn large_file(dir: &std::path::Path) -> File {
@@ -46,9 +48,15 @@ struct Received {
 /// Reads everything from `address` and keeps the first and the last bytes.
 fn read_all(address: SocketAddr) -> std::thread::JoinHandle<Received> {
     std::thread::spawn(move || {
+        // The server may never listen (the runtime did not start, as when the kernel lacks the backend): the peer gives
+        // up after a while so that the case fails instead of waiting for ever.
+        let deadline = std::time::Instant::now() + CONNECT_DEADLINE;
         let mut stream = loop {
             if let Ok(stream) = StdTcpStream::connect(address) {
                 break stream;
+            }
+            if std::time::Instant::now() > deadline {
+                return Received { count: 0, head: Vec::new(), tail: Vec::new() };
             }
             std::thread::sleep(Duration::from_millis(10));
         };
@@ -132,6 +140,7 @@ fn run_case(backend: &str) -> i32 {
     let received = peer.join().expect("the peer ends");
     let _ = std::fs::remove_dir_all(&dir);
     if code != 0 {
+        println!("failure: the runtime with {backend:?} ended with exit code {code}");
         return code;
     }
     let (head, tail, count) = expected();
