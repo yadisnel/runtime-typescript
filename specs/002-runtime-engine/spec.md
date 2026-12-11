@@ -123,11 +123,16 @@ Acceptance scenarios:
   every `teseladb` identifier, path and comment renamed.
 - **FR-002**: Every file of the copy has a row in `docs/origin.md` with source path, destination path, SHA-256 of the
   source content, state and the requirement of each change.
-- **FR-003**: The copy removes these modules with their tests, benchmarks and features: the native network stack
-  (`net/native_stack*.rs`, `net/tcp.rs`, `net/tcp_stack.rs`, `net/ip*.rs`, `net/arp.rs`, `net/dhcp.rs`,
-  `net/ethernet.rs`, `net/packet*.rs`, `net/toeplitz.rs`, `net/proxy.rs`, `net/virtio*.rs`, `net/dpdk*.rs`,
-  `net/md5.rs`, `core/dpdk_rte.rs`), `rpc/`, `core/scollectd*.rs`, `net/tls.rs`, `net/dns.rs`, and the features `tls`,
-  `dns`, `dpdk`, `hwloc`, `tcp_debug` and `gnutls_legacy`. The built-in topology replaces hwloc.
+- **FR-003**: The copy removes these modules with their tests, benchmarks and examples: the native network
+  stack (`net/native_stack.rs`, `net/native_stack_impl.rs`, `net/net.rs`, `net/tcp.rs`, `net/tcp_stack.rs`,
+  `net/ip.rs`, `net/ip_checksum.rs`, `net/udp.rs`, `net/arp.rs`, `net/dhcp.rs`, `net/ethernet.rs`,
+  `net/packet_util.rs`, `net/toeplitz.rs`, `net/proxy.rs`, `net/md5.rs`), the drivers (`net/virtio.rs`,
+  `net/virtio_interface.rs`, `net/dpdk.rs`, `net/dpdk_rte.rs`, `core/dpdk_rte.rs`), `rpc/`, `lz4`,
+  `core/scollectd*.rs`, `net/tls.rs`, `net/dns.rs`, and the features `tls`, `dns`, `dpdk`, `hwloc`, `tcp_debug` and
+  `gnutls_legacy`. The modules that the POSIX stack, the HTTP code and the I/O streams use stay: `net/packet.rs`,
+  `net/ipv4_address.rs` and `net/ipv6_address.rs`; the constructors of `Ipv4Addr` move from `net/net.rs` to
+  `net/socket_defs.rs`. The WebSocket server stays: its handshake computes SHA-1 and base64 in Rust instead of
+  gnutls. The built-in topology replaces hwloc.
 - **FR-004**: `rt-engine` has no dependency in `Cargo.toml` and links no C library besides the libc; a static musl build
   has no dynamic section.
 - **FR-005**: `rt-engine` builds and passes its tests on `x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`,
