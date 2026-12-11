@@ -130,3 +130,16 @@ fn an_arrow_after_two_items_is_an_error_not_a_panic() {
         );
     }
 }
+
+/// `!\r` and a template with an invalid escape (found by the fuzz target): the parser read the template a second time
+/// after the first read failed, and the value was gone, so SWC, the original included, reached `unreachable!` in
+/// release builds too. The value now stays with the token.
+#[test]
+fn a_template_read_twice_is_an_error_not_a_panic() {
+    for src in ["!\r`\\u`", "!\n`\\x`", "-\r`\\u{`"] {
+        assert!(
+            errors(src, Syntax::Typescript(TsSyntax::default())) > 0,
+            "{src}"
+        );
+    }
+}
