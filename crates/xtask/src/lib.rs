@@ -1,7 +1,9 @@
 //! Library of `cargo xtask`, so each gate can be tested without a process.
 
 pub mod check_deps;
+pub mod import;
 pub mod manifest;
+pub mod origin;
 pub mod origin_doc;
 pub mod sha256;
 
@@ -53,8 +55,42 @@ pub fn run(args: &[String]) -> Result<(), Error> {
     }
     match command.as_str() {
         "check-deps" => run_check_deps(&repository_root()),
+        "origin" => run_origin(&repository_root(), &args[1..]),
+        "import" => run_import(&repository_root(), &args[1..]),
         _ => Err(Error::Failed(format!("`cargo xtask {command}` is not built yet (001)"))),
     }
+}
+
+/// `cargo xtask origin --write | --check`.
+///
+/// # Errors
+///
+/// [`Error::Usage`] without exactly one of the two flags, and [`Error::Failed`] when the check or the write fails.
+pub fn run_origin(root: &std::path::Path, args: &[String]) -> Result<(), Error> {
+    match args {
+        [flag] if flag == "--write" => origin::write(root).map_err(Error::Failed),
+        [flag] if flag == "--check" => origin::check(root).map_err(Error::Failed),
+        _ => Err(Error::Usage("origin takes --write or --check".to_owned())),
+    }
+}
+
+/// `cargo xtask import <source> --commit <sha> --into <crate>`.
+///
+/// # Errors
+///
+/// [`Error::Usage`] when the arguments do not have that shape, and [`Error::Failed`] when the import fails.
+pub fn run_import(root: &std::path::Path, args: &[String]) -> Result<(), Error> {
+    let [source, commit_flag, commit, into_flag, into] = args else {
+        return Err(Error::Usage("import takes <source> --commit <sha> --into <crate>".to_owned()));
+    };
+    if commit_flag != "--commit" || into_flag != "--into" {
+        return Err(Error::Usage("import takes <source> --commit <sha> --into <crate>".to_owned()));
+    }
+    let report = import::import(root, std::path::Path::new(source), commit, into).map_err(Error::Failed)?;
+    for name in &report.removed_dependencies {
+        println!("removed third-party dependency `{name}`: replace it with a workspace crate");
+    }
+    Ok(())
 }
 
 /// Root of the repository: two levels above this crate.
@@ -110,6 +146,18 @@ mod tests {
     #[test]
     fn check_deps_passes_on_this_repository() {
         assert_eq!(run(&["check-deps".to_owned()]), Ok(()));
+    }
+
+    #[test]
+    fn origin_and_import_usage_errors() {
+        let root = super::repository_root();
+        assert!(matches!(super::run_origin(&root, &[]), Err(Error::Usage(_))));
+        assert!(matches!(super::run_import(&root, &["x".to_owned()]), Err(Error::Usage(_))));
+        let wrong: Vec<String> = ["s", "--sha", "c", "--into", "n"].map(str::to_owned).into();
+        assert!(matches!(super::run_import(&root, &wrong), Err(Error::Usage(_))));
+        let missing: Vec<String> = ["/no/such", "--commit", "c", "--into", "rt-none"].map(str::to_owned).into();
+        assert!(matches!(super::run_import(&root, &missing), Err(Error::Failed(_))));
+        assert_eq!(super::run_origin(&root, &["--check".to_owned()]), Ok(()));
     }
 
     #[test]

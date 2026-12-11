@@ -17,7 +17,7 @@ gate gets its failing test before it exists.
 
 - [x] T005 [US1] `crates/xtask/tests/check_deps.rs`: fixtures with a foreign crate, a crate without an origin row, a GPL license, `rt-engine` with a dependency, `std::fs` in a crate without I/O and an npm reference; each must fail before T006 (FR-008)
 - [x] T006 [US1] `crates/xtask/src/check_deps.rs`: the six checks, one message per finding (FR-008, SC-002)
-- [ ] T007 [US1] `crates/xtask/src/import.rs` and `origin.rs`: `cargo xtask import`, `origin --write` and `--check` with their tests on a fixture crate with a third-party dependency that must be replaced (FR-004, FR-017, FR-022, SC-004)
+- [x] T007 [US1] `crates/xtask/src/import.rs` and `origin.rs`: `cargo xtask import`, `origin --write` and `--check` with their tests on a fixture crate with a third-party dependency that must be replaced (FR-004, FR-017, FR-022, SC-004)
 - [ ] T008 [US1] `scripts/test-linux.sh`: build and test the workspace offline in the Linux image, both targets (FR-004, SC-001)
 
 ## Phase 3: story 2, the gates (P1)
