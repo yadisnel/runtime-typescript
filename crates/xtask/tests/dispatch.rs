@@ -103,7 +103,12 @@ fn usage_errors() {
         (&[][..], "no command given"),
         (&["deploy"], "unknown command `deploy`"),
         (&["test", "--target", "windows-x64"], "unknown target `windows-x64`: use linux-x64 or linux-arm64"),
-        (&["test", "--x"], "test takes [--target linux-x64|linux-arm64] [-- <cargo test options>]"),
+        (
+            &["test", "--x"],
+            "test takes [--target linux-x64|linux-arm64] [--musl] [--reactor-backend io_uring|epoll|linux-aio] \
+             [-- <cargo test options>]",
+        ),
+        (&["test", "--reactor-backend", "pigeon"], "unknown reactor backend `pigeon`: use io_uring, epoll, linux-aio"),
         (&["ci", "--slow"], "ci takes [--quick]"),
     ] {
         assert_eq!(run(&root, &mut shell, list), Err(Error::Usage(expected.to_owned())));
@@ -196,4 +201,19 @@ fn origin_and_import_usage_and_failures() {
     let missing = ["import", "/no/such", "--commit", "c", "--into", "rt-none"];
     assert!(matches!(run(&root, &mut shell, &missing), Err(Error::Failed(_))));
     assert_eq!(run(&root, &mut shell, &["origin", "--check"]), Ok(()));
+}
+
+#[test]
+fn a_backend_runs_every_test_executable_with_its_home() {
+    let root = temp("backend");
+    let mut shell = Recorder::default();
+    run(&root, &mut shell, &["test", "--reactor-backend", "epoll"]).expect("test");
+    let home = root.join("target/xtask/home-epoll");
+    assert_eq!(shell.lines.len(), 2, "{:?}", shell.lines);
+    for line in &shell.lines {
+        assert!(line.starts_with(&format!("HOME={} ", home.display())), "{line}");
+    }
+    let conf = std::fs::read_to_string(home.join(".config/engine/engine.conf")).expect("conf");
+    assert_eq!(conf, "reactor-backend = epoll\n");
+    std::fs::remove_dir_all(root).expect("cleanup");
 }

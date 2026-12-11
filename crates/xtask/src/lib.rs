@@ -113,22 +113,12 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
 }
 
 fn run_tests(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
-    let usage = || Error::Usage("test takes [--target linux-x64|linux-arm64] [-- <cargo test options>]".to_owned());
-    let (own, passed) = match args.iter().position(|a| a == "--") {
-        Some(at) => (&args[..at], &args[at + 1..]),
-        None => (args, &[][..]),
+    let options = test_runner::options(args).map_err(Error::Usage)?;
+    let home = match &options.backend {
+        Some(backend) => Some(test_runner::backend_home(root, backend).map_err(Error::Failed)?),
+        None => None,
     };
-    let mut cargo_args: Vec<String> = Vec::new();
-    match own {
-        [] => {}
-        [flag, name] if flag == "--target" => match rt_names::Target::from_name(name) {
-            Some(target) => cargo_args.extend(["--target".to_owned(), target.gnu_triple.to_owned()]),
-            None => return Err(Error::Usage(format!("unknown target `{name}`: use linux-x64 or linux-arm64"))),
-        },
-        _ => return Err(usage()),
-    }
-    cargo_args.extend(passed.iter().cloned());
-    test_runner::run(root, shell, &cargo_args).map_err(Error::Failed)
+    test_runner::run(root, shell, &options.cargo_args, home.as_deref()).map_err(Error::Failed)
 }
 
 fn run_miri(root: &Path, shell: &mut dyn Shell) -> Result<(), Error> {
