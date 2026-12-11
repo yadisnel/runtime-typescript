@@ -19,10 +19,12 @@ fn run(command: &mut Command, what: &str) -> Result<(), String> {
     }
 }
 
-/// The C++ standard library to link with libFuzzer on this host.
+/// The libraries to link after libFuzzer on this host: its C++ standard library and, on Linux, the libraries that
+/// g++ code expects by default (math, libgcc for the arm64 atomics, libc for `atexit`), because rustc links with
+/// `-nodefaultlibs` and the linker resolves symbols in command-line order.
 #[must_use]
-pub fn cxx_lib() -> &'static str {
-    if cfg!(target_os = "macos") { "-lc++" } else { "-lstdc++" }
+pub fn link_libs() -> &'static [&'static str] {
+    if cfg!(target_os = "macos") { &["-lc++"] } else { &["-lstdc++", "-lm", "-lgcc", "-lc"] }
 }
 
 /// Builds `libFuzzer.a` into `cache` unless it is there, fetching the pinned sources with `scripts/fetch-pinned.sh`

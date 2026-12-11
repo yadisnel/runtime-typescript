@@ -60,10 +60,12 @@ fn single_gates_build_their_steps() {
     for command in [&["fmt"][..], &["lint"], &["test"], &["specs"], &["miri"]] {
         run(&root, &mut shell, command).expect("gate");
     }
-    // The library's unit tests run as they are; the test program runs through its driver.
-    assert!(shell.lines[3].contains("/deps/one-"), "{:?}", shell.lines);
-    assert!(shell.lines[4].starts_with("driver --bin ") && shell.lines[4].contains("served-"), "{:?}", shell.lines);
-    shell.lines.drain(3..5);
+    // The library's unit tests run as they are and the test program through its driver, in the order cargo lists
+    // the executables, which differs between hosts.
+    let mut runs: Vec<String> = shell.lines.drain(3..5).collect();
+    runs.sort();
+    assert!(runs[0].contains("/deps/one-"), "{runs:?}");
+    assert!(runs[1].starts_with("driver --bin ") && runs[1].contains("served-"), "{runs:?}");
     assert_eq!(
         shell.lines,
         [
@@ -126,7 +128,8 @@ fn ci_quick_runs_four_gates_and_writes_its_report() {
     let mut shell = Recorder::default();
     run(&root, &mut shell, &["ci", "--quick"]).expect("ci quick");
     assert_eq!(shell.lines.first().map(String::as_str), Some("cargo fmt --all --check"));
-    assert!(shell.lines.last().is_some_and(|line| line.starts_with("driver --bin ")), "{:?}", shell.lines);
+    assert!(shell.lines[2..].iter().any(|line| line.starts_with("driver --bin ")), "{:?}", shell.lines);
+    assert_eq!(shell.lines.len(), 4, "fmt, lint, and the two test executables: {:?}", shell.lines);
     let report = std::fs::read_to_string(root.join("target/xtask/ci.json")).expect("report");
     assert!(report.starts_with("{\"ok\":true"));
     std::fs::remove_dir_all(root).expect("cleanup");
