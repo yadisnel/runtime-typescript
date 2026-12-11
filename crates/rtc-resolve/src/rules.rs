@@ -213,7 +213,11 @@ fn package(provider: &dyn SourceProvider, context: &Context, specifier: &str) ->
     }
     let name = parts[..take].join("/");
     let Some(dependency) = context.dependencies.get(&name) else {
-        let mut error = ResolveError::new(codes::NOT_DECLARED, format!("`{name}` is not a dependency of rt.toml"));
+        let mut message = format!("`{name}` is not a dependency of rt.toml");
+        if let Some(note) = crate::npm::note(&name) {
+            message = format!("{message}; {note}");
+        }
+        let mut error = ResolveError::new(codes::NOT_DECLARED, message);
         error.rewrite = Some(format!("rt add {name}"));
         return Err(error);
     };
