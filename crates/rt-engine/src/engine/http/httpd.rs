@@ -823,7 +823,6 @@ pub mod httpd {
         }
     }
 
-
     /// The interval of the refresh of the cached date.
     const DATE_REFRESH_INTERVAL: Duration = Duration::from_secs(1);
 
@@ -918,7 +917,6 @@ pub mod httpd {
             timer.arm_periodic(DATE_REFRESH_INTERVAL);
         }
 
-
         /// The largest content length accepted.
         pub fn get_content_length_limit(&self) -> usize {
             self._content_length_limit
@@ -952,7 +950,6 @@ pub mod httpd {
             self._content_streaming = b;
         }
 
-
         /// Keeps `listener` and accepts its connections in the background, as tls
         /// connections when `with_tls`; a failed listen gives its error.
         fn add_listener(
@@ -970,9 +967,8 @@ pub mod httpd {
             self.do_accepts_tls(which, with_tls)
         }
 
-
         /// Listens on `addr` with options `lo`.
-               pub fn listen_opts(
+        pub fn listen_opts(
             self: Pin<&mut Self>,
             addr: SocketAddress,
             lo: ListenOptions,
@@ -980,7 +976,6 @@ pub mod httpd {
             let listener = crate::engine::core::api::listen_with(addr, lo);
             self.add_listener(listener, false)
         }
-
 
         /// Listens on `addr`, reusing the address.
         pub fn listen(self: Pin<&mut Self>, addr: SocketAddress) -> Future<()> {
@@ -1025,7 +1020,7 @@ pub mod httpd {
 
         /// Accepts connections of listener `which`, over tls when the server has credentials.
         pub fn do_accepts(self: Pin<&mut Self>, which: usize) -> Future<()> {
-                       let tls = false;
+            let tls = false;
             self.do_accepts_tls(which, tls)
         }
 
@@ -1197,9 +1192,7 @@ pub mod httpd {
     impl HttpServerControl {
         /// A control of a not yet started server.
         pub fn new() -> Self {
-            HttpServerControl {
-                _server_dist: Box::pin(Sharded::new()),
-            }
+            HttpServerControl { _server_dist: Box::pin(Sharded::new()) }
         }
 
         /// `http-<n>`, unique per thread.
@@ -1252,14 +1245,12 @@ pub mod httpd {
                 .invoke_on_all(move |server: &mut HttpServer| pinned(server).listen(addr))
         }
 
-
         /// Listens on `addr` with options `lo` on every shard.
         pub fn listen_opts(&mut self, addr: SocketAddress, lo: ListenOptions) -> Future<()> {
             self._server_dist.as_mut().invoke_on_all(move |server: &mut HttpServer| {
                 pinned(server).listen_opts(addr, lo.clone())
             })
         }
-
 
         /// The servers.
         pub fn server(&mut self) -> Pin<&mut Sharded<HttpServer>> {

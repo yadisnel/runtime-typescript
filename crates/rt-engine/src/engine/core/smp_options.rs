@@ -108,7 +108,7 @@ impl SmpOptions {
                 Some(true),
                 "pin threads to their cpus (disable for overprovisioning)",
             ),
-                       num_io_groups: Value::new_unused("num-io-groups", Unused),
+            num_io_groups: Value::new_unused("num-io-groups", Unused),
             io_properties_file: Value::new(
                 "io-properties-file",
                 None,
@@ -125,7 +125,7 @@ impl SmpOptions {
                 Some(true),
                 "enable workaround for the scalability problem of the glibc unwinder",
             ),
-                       allow_cpus_in_remote_numa_nodes: Value::new_unused(
+            allow_cpus_in_remote_numa_nodes: Value::new_unused(
                 "allow-cpus-in-remote-numa-nodes",
                 Unused,
             ),

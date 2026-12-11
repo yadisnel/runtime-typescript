@@ -11,8 +11,13 @@
 //! [`socket_address`](crate::engine::net::socket_address),
 //! [`inet_address`](crate::engine::net::inet_address) and [`ip`](crate::engine::net::ip).
 
+use std::ffi::{CString, c_void};
 use std::fmt;
 use std::hash::{Hash, Hasher};
+
+use crate::engine::core::future::{ExceptionPtr, InvalidArgument};
+use crate::engine::net::byteorder::ntoh;
+use crate::engine::net::inet_address::InetAddress;
 
 // ---------------------------------------------------------------------------
 // <sys/socket.h>, <sys/un.h>, <netinet/in.h>, <arpa/inet.h> (Linux)
@@ -408,5 +413,75 @@ pub fn hash_sockaddr_un(a: &sockaddr_un) -> usize {
 impl Hash for Transport {
     fn hash<H: Hasher>(&self, state: &mut H) {
         state.write_usize(*self as i32 as usize);
+    }
+}
+
+// Moved from net/net.rs, the device layer of the native stack, which was removed (002 FR-003):
+// the POSIX stack uses these constructors.
+
+/// Parses a dotted-quad IPv4 address into its host-order integer.
+fn make_address_v4(addr: &str) -> Result<u32, ExceptionPtr> {
+    let err = || ExceptionPtr::from(InvalidArgument(format!("invalid address: {}", addr)));
+    let c = CString::new(addr).map_err(|_| err())?;
+    let mut in_ = in_addr::default();
+    // SAFETY: `c` is a valid C string and `in_` has room for an in_addr.
+    if unsafe { inet_pton(AF_INET as i32, c.as_ptr(), &mut in_ as *mut in_addr as *mut c_void) }
+        != 1
+    {
+        return Err(err());
+    }
+    Ok(u32::from_be(in_.s_addr))
+}
+
+impl Ipv4Addr {
+    /// Parses `a.b.c.d` (port 0) or `a.b.c.d:port`.
+    ///
+    /// # Errors
+    ///
+    /// An `InvalidArgument` if the address or the port is invalid, or if there is more than
+    /// one `:`.
+    pub fn from_string(addr: &str) -> Result<Self, ExceptionPtr> {
+        let items: Vec<&str> = addr.split(':').collect();
+        if items.len() == 1 {
+            Ok(Ipv4Addr { ip: make_address_v4(addr)?, port: 0 })
+        } else if items.len() == 2 {
+            let ip = make_address_v4(items[0])?;
+            let port = items[1]
+                .trim_start()
+                .parse::<u64>()
+                .map_err(|_| ExceptionPtr::from(InvalidArgument("stoul".to_string())))?;
+            Ok(Ipv4Addr { ip, port: port as u16 })
+        } else {
+            Err(ExceptionPtr::from(InvalidArgument(format!("invalid format: {}", addr))))
+        }
+    }
+
+    /// Parses the dotted-quad address `addr` and pairs it with `port_`.
+    ///
+    /// # Errors
+    ///
+    /// An `InvalidArgument` if `addr` is not a valid IPv4 address.
+    pub fn from_string_port(addr: &str, port_: u16) -> Result<Self, ExceptionPtr> {
+        Ok(Ipv4Addr { ip: make_address_v4(addr)?, port: port_ })
+    }
+
+    /// The IPv4 address `a` (or the IPv4 part of an IPv4-mapped address) with `port`.
+    ///
+    /// # Errors
+    ///
+    /// An `InvalidArgument` if `a` is an IPv6 address that is not IPv4-mapped.
+    pub fn from_inet_address(a: &InetAddress, port: u16) -> Result<Self, ExceptionPtr> {
+        Ok(Self::from_in_addr(&a.to_in_addr()?, port))
+    }
+
+    /// The address and port of `sa`; `0.0.0.0:0` if `sa` is not an IPv4 (or IPv4-mapped)
+    /// address.
+    pub fn from_socket_address(sa: &SocketAddress) -> Self {
+        Self::from_inet_address(&sa.addr(), sa.port()).unwrap_or_default()
+    }
+
+    /// The address `in_` (network order) with port `p`.
+    pub fn from_in_addr(in_: &in_addr, p: u16) -> Self {
+        Ipv4Addr { ip: ntoh(in_.s_addr), port: p }
     }
 }

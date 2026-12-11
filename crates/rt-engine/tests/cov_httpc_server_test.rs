@@ -11,7 +11,6 @@
 // Without the tls feature only the plain-HTTP case is built; the helpers it shares with the
 // TLS cases stay.
 
-
 use std::io::Read as _;
 use std::io::Write as _;
 use std::net::TcpStream;
@@ -53,7 +52,6 @@ const LOCALHOST: u32 = 0x7f00_0001;
 fn ss(s: &str) -> Sstring {
     Sstring::from(s)
 }
-
 
 fn free_port() -> Result<u16, ExceptionPtr> {
     let l = std::net::TcpListener::bind("127.0.0.1:0").map_err(ExceptionPtr::from)?;
@@ -103,12 +101,6 @@ fn join<T>(h: JoinHandle<PeerResult<T>>) -> Result<T, ExceptionPtr> {
     }
 }
 
-
-
-
-
-
-
 /// A server on this shard only, its listeners sending every connection here.
 fn fixed_options() -> ListenOptions {
     let mut lo = ListenOptions { reuse_address: true, ..ListenOptions::default() };
@@ -116,12 +108,10 @@ fn fixed_options() -> ListenOptions {
     lo
 }
 
-
 fn server_mut(s: &mut Pin<Box<HttpServer>>) -> &mut HttpServer {
     // SAFETY: the server is never moved out of its pin.
     unsafe { s.as_mut().get_unchecked_mut() }
 }
-
 
 rt_engine::engine_test_case!(a_server_handles_bad_requests_unread_bodies_and_failing_writers, {
     async_(|| -> Result<(), ExceptionPtr> {

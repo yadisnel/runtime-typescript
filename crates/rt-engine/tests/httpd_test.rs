@@ -116,7 +116,6 @@ fn is_system_error(e: &ExceptionPtr) -> bool {
     system_error_code(e).is_some() || is_tls_error(e)
 }
 
-
 /// Without the feature `tls` there are no gnutls errors.
 fn is_tls_error(_e: &ExceptionPtr) -> bool {
     false
