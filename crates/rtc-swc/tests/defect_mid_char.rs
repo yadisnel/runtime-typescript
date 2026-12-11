@@ -100,3 +100,15 @@ fn a_member_of_a_namespaced_jsx_name_is_an_error_not_a_panic() {
         );
     }
 }
+
+/// `=======\r/` (found by the fuzz target): after a merge conflict marker the lexer read a regular expression from
+/// the marker's start and a debug assertion of SWC stopped it; it is an error, as in SWC's release builds.
+#[test]
+fn a_slash_after_a_conflict_marker_is_an_error_not_a_panic() {
+    for src in ["=======\r/", "=======\n/x/", "<<<<<<< a\n/"] {
+        assert!(
+            errors(src, Syntax::Typescript(TsSyntax::default())) > 0,
+            "{src}"
+        );
+    }
+}
