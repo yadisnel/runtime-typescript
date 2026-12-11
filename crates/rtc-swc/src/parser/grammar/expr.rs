@@ -210,10 +210,7 @@ impl<I: Tokens> Parser<I> {
                         // `<T>` looks like JSX.
                         // Valid alternatives: `<T,>() => {}` or `<T extends
                         // unknown>() => {}`
-                        if p.input().syntax().jsx()
-                            && !p.input().syntax().flow()
-                            && type_parameters.params.len() == 1
-                        {
+                        if p.input().syntax().jsx() && type_parameters.params.len() == 1 {
                             let single_param = &type_parameters.params[0];
                             // Check if there was a trailing comma by examining
                             // spans. For `<T>`:
@@ -231,15 +228,7 @@ impl<I: Tokens> Parser<I> {
                             }
                         }
 
-                        if p.input().syntax().flow() && !p.input().is(Token::LParen) {
-                            return Ok(None);
-                        }
-
-                        let mut arrow = if p.input().syntax().flow() {
-                            p.parse_paren_expr_or_arrow_fn(true, None)?
-                        } else {
-                            p.parse_assignment_expr_base()?
-                        };
+                        let mut arrow = { p.parse_assignment_expr_base()? };
                         match *arrow {
                             Expr::Arrow(ArrowExpr {
                                 ref mut span,
@@ -396,7 +385,7 @@ impl<I: Tokens> Parser<I> {
                 };
 
                 if op == op!("delete") {
-                    if self.input().syntax().flow()
+                    if false
                         && matches!(
                             arg.as_ref(),
                             Expr::Member(MemberExpr {
@@ -1783,10 +1772,6 @@ impl<I: Tokens> Parser<I> {
                 }
             }
             Token::LParen if !no_call => {
-                if self.syntax().flow() && !self.allow_super_call() {
-                    syntax_error!(self, lhs.span, SyntaxError::InvalidSuperCall)
-                }
-
                 let args = self.parse_args(false)?;
                 Ok(Box::new(Expr::Call(CallExpr {
                     span: self.span(start),
@@ -1855,10 +1840,6 @@ impl<I: Tokens> Parser<I> {
                     self.span(start),
                     SyntaxError::ImportRequiresOneOrTwoArgs
                 );
-            }
-            if self.syntax().flow() && args.len() == 2 && !matches!(*args[1].expr, Expr::Object(..))
-            {
-                self.emit_err(args[1].span(), SyntaxError::ImportRequiresOneOrTwoArgs);
             }
 
             let expr = Box::new(Expr::Call(CallExpr {
@@ -2051,35 +2032,11 @@ impl<I: Tokens> Parser<I> {
         self.parse_member_expr_or_new_expr(true)
     }
 
-    /// Parses the operand of a binary expression.
-    ///
-    /// Flow rejects `#name` in expressions (matching Hermes), except for the
-    /// brand check `#name in obj`. Like Babel, `#name` is accepted in Flow mode
-    /// only as the direct left operand of an `in` that binds tighter than the
-    /// enclosing operator (`min_prec`). So `a || #x in o` is valid, while
-    /// `#x;`, `(#x) in o`, `-#x in o` and `1 + #x in o` still error.
-    /// Positions not handled here fall through to `parse_primary_expr`,
-    /// which rejects `#name` in Flow mode.
-    fn parse_unary_or_flow_private_in(&mut self, min_prec: u8) -> PResult<Box<Expr>> {
-        if !(self.input().syntax().flow() && self.input().cur() == Token::Hash) {
-            return self.parse_unary_expr();
-        }
-
-        let name = self.parse_private_name()?;
-        let is_brand_check = self.input().cur() == Token::In
-            && self.includes_in_expr()
-            && op!("in").precedence() > min_prec;
-        if !is_brand_check {
-            self.emit_err(name.span, SyntaxError::TS1003);
-        }
-        Ok(name.into())
-    }
-
     /// Name from spec: 'LogicalORExpression'
     pub(crate) fn parse_bin_expr(&mut self) -> PResult<Box<Expr>> {
         trace_cur!(self, parse_bin_expr);
 
-        let left = match self.parse_unary_or_flow_private_in(0) {
+        let left = match self.parse_unary_expr() {
             Ok(v) => v,
             Err(err) => {
                 trace_cur!(self, parse_bin_expr__recovery_unary_err);
@@ -2163,7 +2120,7 @@ impl<I: Tokens> Parser<I> {
                     Expr::Bin(expr) => Some(expr.op.precedence()),
                     _ => None,
                 };
-                let check_erasure = !self.syntax().flow();
+                let check_erasure = true;
                 let mut node = left;
                 let mut cur = cur;
 
@@ -2234,19 +2191,6 @@ impl<I: Tokens> Parser<I> {
             return Ok((left, None));
         }
 
-        if op == op!("<") && self.syntax().flow() && self.syntax().jsx() {
-            let left_is_jsx = match left.as_ref() {
-                Expr::JSXElement(..) | Expr::JSXFragment(..) => true,
-                Expr::Paren(ParenExpr { expr, .. }) => {
-                    matches!(expr.as_ref(), Expr::JSXElement(..) | Expr::JSXFragment(..))
-                }
-                _ => false,
-            };
-            if left_is_jsx {
-                self.emit_err(self.input().cur_span(), SyntaxError::TS1003);
-            }
-        }
-
         self.bump();
         if op == op!("**") {
             match *left {
@@ -2270,7 +2214,7 @@ impl<I: Tokens> Parser<I> {
         }
 
         let right = {
-            let left_of_right = self.parse_unary_or_flow_private_in(op_prec)?;
+            let left_of_right = self.parse_unary_expr()?;
             self.parse_bin_op_recursively(
                 left_of_right,
                 if op == op!("**") {
@@ -2792,13 +2736,7 @@ impl<I: Tokens> Parser<I> {
                 Some(expr_start),
                 trailing_comma,
                 |p| {
-                    let return_type = if p.input().syntax().flow() {
-                        p.do_inside_of_type_context(TypeContext::DISALLOW_FLOW_ANON_FN_TYPE, |p| {
-                            p.parse_ts_type_or_type_predicate_ann(Token::Colon)
-                        })?
-                    } else {
-                        p.parse_ts_type_or_type_predicate_ann(Token::Colon)?
-                    };
+                    let return_type = { p.parse_ts_type_or_type_predicate_ann(Token::Colon)? };
 
                     expect!(p, Token::Arrow);
 
@@ -2846,13 +2784,7 @@ impl<I: Tokens> Parser<I> {
                 Some(expr_start),
                 trailing_comma,
                 |p| {
-                    let return_type = if p.input().syntax().flow() {
-                        p.do_inside_of_type_context(TypeContext::DISALLOW_FLOW_ANON_FN_TYPE, |p| {
-                            p.parse_ts_type_or_type_predicate_ann(Token::Colon)
-                        })?
-                    } else {
-                        p.parse_ts_type_or_type_predicate_ann(Token::Colon)?
-                    };
+                    let return_type = { p.parse_ts_type_or_type_predicate_ann(Token::Colon)? };
 
                     if !p.input().is(Token::Arrow) {
                         unexpected!(p, "fail")
@@ -2931,9 +2863,7 @@ impl<I: Tokens> Parser<I> {
             if let ArrowFunctionBody::FunctionBody(..) = &*arrow_expr.body {
                 let cur = self.input().cur();
                 let should_parse_bin_op_after_arrow = cur.is_bin_op()
-                    && !(self.syntax().flow()
-                        && self.input().had_line_break_before_cur()
-                        && cur == Token::Lt);
+                    && !(false && self.input().had_line_break_before_cur() && cur == Token::Lt);
                 if should_parse_bin_op_after_arrow {
                     // ) is required
                     self.emit_err(self.input().cur_span(), SyntaxError::TS1005);
@@ -2967,7 +2897,7 @@ impl<I: Tokens> Parser<I> {
                 }
             }
 
-            if self.syntax().flow()
+            if false
                 && paren_items.len() > 1
                 && paren_items.iter().any(|expr_or_spread| {
                     matches!(
@@ -3084,10 +3014,6 @@ impl<I: Tokens> Parser<I> {
 
         let cur = self.input().cur();
 
-        if self.is_flow_match_keyword() {
-            return self.parse_flow_match_expr(start);
-        }
-
         if cur == Token::Class {
             return self.parse_class_expr(start, decorators.unwrap_or_default());
         }
@@ -3180,9 +3106,7 @@ impl<I: Tokens> Parser<I> {
         } else if cur == Token::Hash {
             self.bump(); // consume `#`
             let id = self.parse_ident_name()?;
-            if self.syntax().flow() {
-                self.emit_err(self.span(start), SyntaxError::TS1003);
-            }
+
             Ok(PrivateName {
                 span: self.span(start),
                 name: id.sym,

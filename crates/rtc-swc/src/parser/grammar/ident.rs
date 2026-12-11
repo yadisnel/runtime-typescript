@@ -123,7 +123,6 @@ impl<I: Tokens> Parser<I> {
                 // Ambient function parameters do not create runtime bindings.
                 // Keep strict-mode checks for variables and non-ambient types.
                 let ambient_parameter = self.syntax().typescript()
-                    && !self.syntax().flow()
                     && self.type_ctx().contains(TypeContext::IN_DECLARE)
                     && self.boundary_ctx().contains(BoundaryContext::IN_PARAMETERS);
                 if !ambient_parameter {
@@ -231,14 +230,11 @@ impl<I: Tokens> Parser<I> {
                 .contains(BoundaryContext::IN_STATIC_BLOCK)
             {
                 syntax_error!(self, span, SyntaxError::ExpectedIdent)
-            } else if self.includes_await_expr()
-                || (self.is_await_reserved_in_module() && !self.syntax().flow())
-            {
+            } else if self.includes_await_expr() || (self.is_await_reserved_in_module()) {
                 syntax_error!(self, span, SyntaxError::InvalidIdentInAsync)
             } else if incl_await {
                 if self.boundary_ctx().contains(BoundaryContext::CAN_BE_MODULE)
                     && !self.type_ctx().contains(TypeContext::TS_CONTAINER_BODY)
-                    && !self.syntax().flow()
                 {
                     self.emit_module_mode_err(span, SyntaxError::InvalidIdentInAsync);
                 }
