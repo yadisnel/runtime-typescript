@@ -11,5 +11,15 @@ publish.workspace = true
 [package.metadata.rt]
 io = true
 
+[dependencies]
+rt-engine = { path = "../rt-engine" }
+rt-names = { path = "../rt-names" }
+
 [lints]
 workspace = true
+
+# Each case of `builder` starts its own engine, one per process (`harness = false`).
+[[test]]
+name = "builder"
+path = "tests/entry/builder.rs"
+harness = false
