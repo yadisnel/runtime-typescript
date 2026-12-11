@@ -211,6 +211,31 @@ fn a_row_of_several_modules_is_a_folder_with_its_main() {
 }
 
 #[test]
+fn a_divergent_row_keeps_its_rt_output_and_records_the_engine_one_apart() {
+    let suite = fixture("divergence");
+    let source = "// milestone: M0\n// divergence: JD-006\n// prints: engine\n";
+    std::fs::write(suite.join("accepted/accepted-gap.ts"), source).expect("write");
+    std::fs::write(suite.join("accepted/accepted-gap.out"), "rt\n").expect("write");
+    let only = Options { row: Some("accepted-gap".to_owned()), ..Options::default() };
+    let before = run(&suite, &FakeCompiler, None, &only).expect("the row runs");
+    assert!(before.failed.iter().any(|(_, why)| why.contains("no accepted-gap.js.out")), "{:?}", before.failed);
+    record(&suite, &FakeReference).expect("recorded");
+    let read = |name: &str| std::fs::read_to_string(suite.join(format!("accepted/{name}"))).expect("a file");
+    assert_eq!(read("accepted-gap.out"), "rt\n");
+    assert_eq!(read("accepted-gap.js.out"), "engine\n");
+    let outcome = run(&suite, &FakeCompiler, None, &only).expect("the row runs");
+    assert!(
+        outcome.failed.iter().any(|(_, why)| why.contains("expected \"rt\\n\", got \"engine\\n\"")),
+        "{:?}",
+        outcome.failed
+    );
+    std::fs::write(suite.join("accepted/accepted-gap.out"), "engine\n").expect("write");
+    let same = run(&suite, &FakeCompiler, None, &only).expect("the row runs");
+    assert!(same.failed.iter().any(|(_, why)| why.contains("does not differ")), "{:?}", same.failed);
+    let _ = std::fs::remove_dir_all(&suite);
+}
+
+#[test]
 fn options_are_read_from_the_command_line() {
     let args = |list: &[&str]| list.iter().map(|a| (*a).to_owned()).collect::<Vec<_>>();
     assert_eq!(options(&args(&[])), Ok(Options::default()));

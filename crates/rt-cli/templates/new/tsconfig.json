@@ -10,6 +10,7 @@
     "lib": ["ES2024", "ESNext.Disposable", "DOM", "DOM.Iterable"],
     "module": "preserve",
     "moduleResolution": "bundler",
+    "moduleDetection": "force",
     "paths": {
       "rt:*": ["./.rt/types/rt/*"],
       "rtx:*": ["./.rt/types/rtx/*"],

@@ -15,6 +15,7 @@
 | `compilerOptions.lib` | `["ES2024", "ESNext.Disposable", "DOM", "DOM.Iterable"]` | The default library of ES2024 (whose DOM part declares `console` and timers) plus the declarations `using` needs |
 | `compilerOptions.module` | `"preserve"` | rt resolves modules itself |
 | `compilerOptions.moduleResolution` | `"bundler"` | `rt:*` mapped by `paths` |
+| `compilerOptions.moduleDetection` | `"force"` | Every file is a module, as rt compiles it (006), so top-level `await` in `src/main.ts` type-checks (FR-017) |
 | `compilerOptions.paths` | `{ "rt:*": ["./.rt/types/rt/*"], "rtx:*": ["./.rt/types/rtx/*"], "crate:*": ["./.rt/types/crate/*"] }` | Types written by `rt check`; TypeScript 7 takes only relative targets (TS5090) |
 | `compilerOptions.jsx` | `"react-jsx"` | FR-026 |
 | `compilerOptions.jsxImportSource` | `"rt:ui"` | FR-026 |

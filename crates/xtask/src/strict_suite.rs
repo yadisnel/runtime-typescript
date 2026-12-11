@@ -208,7 +208,8 @@ impl Reference for NodeReference {
     }
 }
 
-/// Writes `<row>.out` for every accepted program of `suite` with `reference`, and returns the rows written.
+/// Writes `<row>.out` for every accepted program of `suite` with `reference`, or `<row>.js.out` for a divergent one,
+/// and returns the rows written.
 ///
 /// # Errors
 ///
@@ -220,7 +221,9 @@ pub fn record(suite: &Path, reference: &dyn Reference) -> Result<Vec<String>, St
         let dir = work_dir(&format!("{row}-record"))?;
         let project = make_project(&dir, &source_of(&folder, row))?;
         let output = reference.output(&project, &dir).map_err(|e| format!("{row}: {e}"))?;
-        let out = folder.join(format!("{row}.out"));
+        // A divergent row keeps the `.out` of rt, written by hand, and gets the engine's output apart.
+        let extension = if divergence_of(&source_of(&folder, row)).is_some() { "js.out" } else { "out" };
+        let out = folder.join(format!("{row}.{extension}"));
         std::fs::write(&out, output).map_err(|e| format!("{}: {e}", out.display()))?;
     }
     Ok(rows)
@@ -436,12 +439,38 @@ fn is_due(source: &Path, shown: &str, reached: Option<u32>, outcome: &mut Outcom
     }
 }
 
+/// The divergence a program states in its leading comments (`// divergence: JD-006`): rt prints its `.out`, written by
+/// hand, and the reference engine prints its `.js.out`.
+fn divergence_of(source: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(source).ok()?;
+    text.lines()
+        .take_while(|line| line.starts_with("//"))
+        .find_map(|line| line.strip_prefix("// divergence: "))
+        .map(|id| id.trim().to_owned())
+}
+
+/// Checks that the divergent row `row` has both outputs and that they differ.
+fn check_divergence(folder: &Path, row: &str, divergence: &str) -> Result<(), String> {
+    let engine = std::fs::read_to_string(folder.join(format!("{row}.js.out")))
+        .map_err(|_| format!("no {row}.js.out: run strict-suite --record"))?;
+    let rt = std::fs::read_to_string(folder.join(format!("{row}.out"))).map_err(|_| format!("no {row}.out"))?;
+    if rt == engine {
+        return Err(format!("the output of rt does not differ from the engine's, so {divergence} does not apply"));
+    }
+    Ok(())
+}
+
 /// Checks the accepted program `row`: the official compiler always, `rt` when the row is due.
 fn run_accepted(ctx: &Run<'_>, row: &str, outcome: &mut Outcome) {
     let source = source_of(&ctx.accepted_dir, row);
     let Ok(due) = is_due(&source, row, ctx.reached, outcome) else {
         return;
     };
+    if let Some(divergence) = divergence_of(&source)
+        && let Err(reason) = check_divergence(&ctx.accepted_dir, row, &divergence)
+    {
+        outcome.failed.push((format!("{row} (divergence)"), reason));
+    }
     let by_tsc = ctx.official.map_or(Ok(()), |tsc| official_check(tsc, &format!("{row}-tsc"), &source));
     let by_rt = if due { check_accepted(&ctx.accepted_dir, row, ctx.compiler, ctx.release) } else { Ok(()) };
     if due && by_rt.is_ok() && by_tsc.is_ok() {
