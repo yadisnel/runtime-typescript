@@ -10,7 +10,7 @@ impl crate::codegen::Node for ModuleDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -43,7 +43,7 @@ impl crate::codegen::Node for ExportDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         srcmap!(emitter, self, true);
 
@@ -77,7 +77,7 @@ impl crate::codegen::Node for ExportDefaultExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         srcmap!(emitter, self, true);
 
@@ -109,7 +109,7 @@ impl crate::codegen::Node for ExportDefaultDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -137,7 +137,7 @@ impl crate::codegen::Node for ImportDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -253,7 +253,7 @@ impl crate::codegen::Node for ImportNamedSpecifier {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         srcmap!(emitter, self, true);
 
@@ -284,7 +284,7 @@ impl crate::codegen::Node for ExportSpecifier {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             // rt: the original stopped here (`unimplemented!`); the default of `export v from "m"` is its name.
@@ -304,7 +304,7 @@ impl crate::codegen::Node for ExportNamespaceSpecifier {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -329,7 +329,7 @@ impl crate::codegen::Node for ExportNamedSpecifier {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -362,7 +362,7 @@ impl crate::codegen::Node for NamedExport {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -482,7 +482,7 @@ impl crate::codegen::Node for ExportAll {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 

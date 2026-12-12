@@ -4,12 +4,7 @@ use crate::common::{BytePos, SourceMapper, Spanned};
 use super::Emitter;
 use crate::codegen::text_writer::WriteJs;
 
-impl<W, S: SourceMapper> Emitter<'_, W, S>
-where
-    W: WriteJs,
-    S: SourceMapperExt,
-{
-}
+impl<W, S: SourceMapper> Emitter<'_, W, S> where W: WriteJs {}
 
 impl crate::codegen::Node for JSXElement {
     fn emit_with<W, S>(
@@ -18,7 +13,7 @@ impl crate::codegen::Node for JSXElement {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
         emit_node_inner!(emitter, true, self.opening);
@@ -41,7 +36,7 @@ impl crate::codegen::Node for JSXOpeningElement {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         punct!(emitter, "<");
         emit_node_inner!(emitter, true, self.name);
@@ -71,7 +66,7 @@ impl crate::codegen::Node for JSXElementName {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match *self {
             JSXElementName::Ident(ref n) => emit_node_inner!(emitter, true, n),
@@ -89,7 +84,7 @@ impl crate::codegen::Node for JSXAttr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emit_node_inner!(emitter, true, self.name);
 
@@ -108,7 +103,7 @@ impl crate::codegen::Node for JSXAttrValue {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match *self {
             JSXAttrValue::Str(ref n) => emit_node_inner!(emitter, true, n),
@@ -127,7 +122,7 @@ impl crate::codegen::Node for JSXAttrName {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match *self {
             JSXAttrName::Ident(ref n) => emit_node_inner!(emitter, true, n),
@@ -144,7 +139,7 @@ impl crate::codegen::Node for JSXAttrOrSpread {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match *self {
             JSXAttrOrSpread::JSXAttr(ref n) => emit_node_inner!(emitter, true, n),
@@ -165,7 +160,7 @@ impl crate::codegen::Node for JSXElementChild {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match *self {
             JSXElementChild::JSXElement(ref n) => emit_node_inner!(emitter, true, n),
@@ -185,7 +180,7 @@ impl crate::codegen::Node for JSXSpreadChild {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         punct!(emitter, "{");
         punct!(emitter, "...");
@@ -202,7 +197,7 @@ impl crate::codegen::Node for JSXExprContainer {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         punct!(emitter, "{");
         emitter.emit_trailing_comments_of_pos(self.span.lo + BytePos(1), true, false)?;
@@ -219,7 +214,7 @@ impl crate::codegen::Node for JSXExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match *self {
             JSXExpr::Expr(ref n) => emit_node_inner!(emitter, true, n),
@@ -236,7 +231,7 @@ impl crate::codegen::Node for JSXClosingElement {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         punct!(emitter, "</");
         emit_node_inner!(emitter, true, self.name);
@@ -252,7 +247,7 @@ impl crate::codegen::Node for JSXFragment {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
         emit_node_inner!(emitter, true, self.opening);
@@ -275,7 +270,7 @@ impl crate::codegen::Node for JSXOpeningFragment {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         punct!(emitter, "<>");
         Ok(())
@@ -289,7 +284,7 @@ impl crate::codegen::Node for JSXClosingFragment {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         punct!(emitter, "</>");
         Ok(())
@@ -303,7 +298,7 @@ impl crate::codegen::Node for JSXNamespacedName {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emit_node_inner!(emitter, true, self.ns);
         punct!(emitter, ":");
@@ -319,7 +314,7 @@ impl crate::codegen::Node for JSXEmptyExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span, false)?;
         Ok(())
@@ -333,7 +328,7 @@ impl crate::codegen::Node for JSXText {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_atom(self.span(), &self.raw)?;
         Ok(())
@@ -347,7 +342,7 @@ impl crate::codegen::Node for JSXMemberExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emit_node_inner!(emitter, true, self.obj);
         punct!(emitter, ".");
@@ -363,7 +358,7 @@ impl crate::codegen::Node for JSXObject {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match *self {
             JSXObject::Ident(ref n) => emit_node_inner!(emitter, true, n),

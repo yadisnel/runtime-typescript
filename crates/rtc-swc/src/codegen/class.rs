@@ -2,7 +2,7 @@ use crate::ast::*;
 use crate::common::{SourceMapper, Spanned};
 
 use crate::codegen::{
-    Emitter, ExprPrecedence, ListFormat, Result, SourceMapperExt,
+    Emitter, ExprPrecedence, ListFormat, Result,
     scope_helpers::{for_each_constructor_param_binding, for_each_param_binding},
     text_writer::{BindingStorage, ScopeKind, WriteJs},
     util::StartsWithAlphaNum,
@@ -11,7 +11,6 @@ use crate::codegen::{
 impl<W, S: SourceMapper> Emitter<'_, W, S>
 where
     W: WriteJs,
-    S: SourceMapperExt,
 {
     pub(crate) fn emit_class_trailing(&mut self, node: &Class) -> Result {
         if let Some(super_class) = &node.super_class {
@@ -61,7 +60,7 @@ impl crate::codegen::Node for ClassExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -97,7 +96,7 @@ impl crate::codegen::Node for Class {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         if let Some(super_class) = &self.super_class {
             space!(emitter);
@@ -148,7 +147,7 @@ impl crate::codegen::Node for ClassMember {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             ClassMember::Constructor(n) => emit_node_inner!(emitter, true, n),
@@ -173,7 +172,7 @@ impl crate::codegen::Node for AutoAccessor {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_list(self.span, &self.decorators, ListFormat::DECORATORS)?;
 
@@ -228,7 +227,7 @@ impl crate::codegen::Node for Key {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             Key::Private(n) => emit_node_inner!(emitter, true, n),
@@ -246,7 +245,7 @@ impl crate::codegen::Node for PrivateMethod {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -312,7 +311,7 @@ impl crate::codegen::Node for ClassMethod {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -447,7 +446,7 @@ impl crate::codegen::Node for PrivateProp {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -516,7 +515,7 @@ impl crate::codegen::Node for ClassProp {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
         srcmap!(emitter, self, true);
@@ -596,7 +595,7 @@ impl crate::codegen::Node for Constructor {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -643,7 +642,7 @@ impl crate::codegen::Node for StaticBlock {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -661,7 +660,6 @@ impl crate::codegen::Node for StaticBlock {
 impl<W, S: SourceMapper> Emitter<'_, W, S>
 where
     W: WriteJs,
-    S: SourceMapperExt,
 {
     pub(crate) fn emit_accessibility(&mut self, n: Option<Accessibility>) -> Result {
         if let Some(a) = n {

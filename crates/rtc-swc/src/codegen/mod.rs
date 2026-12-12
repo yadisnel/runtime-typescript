@@ -48,14 +48,14 @@ pub trait Node: Spanned {
     fn emit_with<W, S>(&self, e: &mut Emitter<'_, W, S>) -> Result
     where
         W: WriteJs,
-        S: SourceMapper + SourceMapperExt;
+        S: SourceMapper;
 }
 impl<N: Node> Node for Box<N> {
     #[inline]
     fn emit_with<W, S>(&self, e: &mut Emitter<'_, W, S>) -> Result
     where
         W: WriteJs,
-        S: SourceMapper + SourceMapperExt,
+        S: SourceMapper,
     {
         (**self).emit_with(e)
     }
@@ -65,7 +65,7 @@ impl<N: Node> Node for &N {
     fn emit_with<W, S>(&self, e: &mut Emitter<'_, W, S>) -> Result
     where
         W: WriteJs,
-        S: SourceMapper + SourceMapperExt,
+        S: SourceMapper,
     {
         (**self).emit_with(e)
     }
@@ -74,7 +74,6 @@ impl<N: Node> Node for &N {
 pub struct Emitter<'a, W, S: SourceMapper>
 where
     W: WriteJs,
-    S: SourceMapperExt,
 {
     pub cfg: config::Config,
     pub cm: Lrc<S>,
@@ -191,7 +190,6 @@ fn newline_escapes(raw: &str) -> Vec<(usize, usize)> {
 impl<W, S: SourceMapper> Emitter<'_, W, S>
 where
     W: WriteJs,
-    S: SourceMapperExt,
 {
     pub fn emit_program(&mut self, node: &Program) -> Result {
         node.emit_with(self)
@@ -598,13 +596,11 @@ where
     fn emit_pre_child_for_list5(
         &mut self,
         format: ListFormat,
-        previous_sibling: Option<Span>,
-        child: Span,
-        should_decrease_indent_after_emit: &mut bool,
+        has_previous_sibling: bool,
         should_emit_intervening_comments: &mut bool,
     ) -> Result {
         // Write the delimiter if this is not the first node.
-        if let Some(previous_sibling) = previous_sibling {
+        if has_previous_sibling {
             // i.e
             //      function commentedParameters(
             //          /* Parameter a */
@@ -617,21 +613,9 @@ where
             // Write either a line terminator or whitespace to separate the
             // elements.
 
-            if self.cm.should_write_separating_line_terminator(
-                Some(previous_sibling),
-                Some(child),
-                format,
-            ) {
-                // If a synthesized node in a single-line list starts on a new
-                // line, we should increase the indent.
-                if (format & (ListFormat::LINES_MASK | ListFormat::INDENTED))
-                    == ListFormat::SINGLE_LINE
-                    && !self.cfg.minify
-                {
-                    self.wr.increase_indent()?;
-                    *should_decrease_indent_after_emit = true;
-                }
-
+            // rt: the original asked the source map whether the siblings shared a line, which it always
+            // answered no, and whether a node was synthesized, which no node is; the format decides.
+            if format.intersects(ListFormat::MULTI_LINE | ListFormat::PRESERVE_LINES) {
                 if !self.cfg.minify {
                     self.wr.write_line()?;
                 }
@@ -646,12 +630,7 @@ where
 
     /// This method exists to reduce compile time.
     #[inline(never)]
-    fn emit_list_finisher_of_list5(
-        &mut self,
-        parent_node: Span,
-        format: ListFormat,
-        last_child: Option<Span>,
-    ) -> Result {
+    fn emit_list_finisher_of_list5(&mut self, parent_node: Span, format: ListFormat) -> Result {
         // Write a trailing comma, if requested.
         let has_trailing_comma = format.contains(ListFormat::FORCE_TRAILING_COMMA)
             || format.contains(ListFormat::ALLOW_TRAILING_COMMA) && {
@@ -688,10 +667,12 @@ where
         }
 
         // Write the closing line terminator or closing whitespace.
-        if self
-            .cm
-            .should_write_closing_line_terminator(parent_node, last_child, format)
-        {
+        let closing_line = if format.contains(ListFormat::MULTI_LINE) {
+            !format.contains(ListFormat::NO_TRAILING_NEW_LINE)
+        } else {
+            format.contains(ListFormat::PRESERVE_LINES)
+        };
+        if closing_line {
             if !self.cfg.minify {
                 self.wr.write_line()?;
             }
@@ -733,11 +714,7 @@ where
             let may_emit_intervening_comments =
                 !format.intersects(ListFormat::NO_INTERVENING_COMMENTS);
             let mut should_emit_intervening_comments = may_emit_intervening_comments;
-            if self.cm.should_write_leading_line_terminator(
-                parent_node,
-                children.first().map(|v| v.span()),
-                format,
-            ) {
+            if format.intersects(ListFormat::MULTI_LINE | ListFormat::PRESERVE_LINES) {
                 if !self.cfg.minify {
                     self.wr.write_line()?;
                 }
@@ -752,14 +729,10 @@ where
             }
 
             // Emit each child.
-            let mut previous_sibling: Option<Span> = None;
-            let mut should_decrease_indent_after_emit = false;
-            for child in children {
+            for (index, child) in children.iter().enumerate() {
                 self.emit_pre_child_for_list5(
                     format,
-                    previous_sibling,
-                    child.span(),
-                    &mut should_decrease_indent_after_emit,
+                    index > 0,
                     &mut should_emit_intervening_comments,
                 )?;
 
@@ -768,26 +741,14 @@ where
                 // Emit this child.
                 if should_emit_intervening_comments {
                     if self.comments.is_some() {
-                        let comment_range = child.comment_range();
-                        self.emit_trailing_comments_of_pos(comment_range.hi(), false, true)?;
+                        self.emit_trailing_comments_of_pos(child.span().hi(), false, true)?;
                     }
                 } else {
                     should_emit_intervening_comments = may_emit_intervening_comments;
                 }
-
-                if should_decrease_indent_after_emit {
-                    self.wr.decrease_indent()?;
-                    should_decrease_indent_after_emit = false;
-                }
-
-                previous_sibling = Some(child.span());
             }
 
-            self.emit_list_finisher_of_list5(
-                parent_node,
-                format,
-                children.last().map(|v| v.span()),
-            )?;
+            self.emit_list_finisher_of_list5(parent_node, format)?;
         }
 
         // self.handlers.onAfterEmitNodeArray(children);
@@ -800,7 +761,6 @@ where
 impl<W, S: SourceMapper> Emitter<'_, W, S>
 where
     W: WriteJs,
-    S: SourceMapperExt,
 {
     fn emit_block_stmt_inner(&mut self, node: &BlockStmt, skip_first_src_map: bool) -> Result {
         self.emit_leading_comments_of_span(node.span(), false)?;
@@ -999,7 +959,6 @@ where
 impl<W, S: SourceMapper> Emitter<'_, W, S>
 where
     W: WriteJs,
-    S: SourceMapperExt,
 {
     fn write_delim(&mut self, f: ListFormat) -> Result {
         match f & ListFormat::DELIMITERS_MASK {
@@ -1086,7 +1045,7 @@ where
     fn emit_with<W, S>(&self, e: &mut Emitter<'_, W, S>) -> Result
     where
         W: WriteJs,
-        S: SourceMapper + SourceMapperExt,
+        S: SourceMapper,
     {
         match *self {
             Some(ref n) => n.emit_with(e),
@@ -1357,7 +1316,7 @@ impl crate::codegen::Node for Program {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             Program::Module(m) => emit_node_inner!(emitter, true, m),
@@ -1377,7 +1336,7 @@ impl crate::codegen::Node for Module {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         let should_skip_leading_comments = self.body.iter().any(|s| s.span().lo == self.span.lo);
 
@@ -1417,7 +1376,7 @@ impl crate::codegen::Node for Script {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         let should_skip_leading_comments = self.body.iter().any(|s| s.span().lo == self.span.lo);
 
@@ -1457,7 +1416,7 @@ impl crate::codegen::Node for ModuleItem {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
         match self {
@@ -1477,7 +1436,7 @@ impl crate::codegen::Node for Callee {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             Callee::Expr(e) => {
@@ -1502,7 +1461,7 @@ impl crate::codegen::Node for Super {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         keyword!(emitter, self.span, "super");
 
@@ -1517,7 +1476,7 @@ impl crate::codegen::Node for Import {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         keyword!(emitter, self.span, "import");
         match self.phase {
@@ -1543,7 +1502,7 @@ impl crate::codegen::Node for Expr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             Expr::Array(n) => emit_node_inner!(emitter, true, n),
@@ -1605,7 +1564,7 @@ impl crate::codegen::Node for OptChainExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1665,7 +1624,7 @@ impl crate::codegen::Node for Invalid {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span, false)?;
 
@@ -1682,7 +1641,7 @@ impl crate::codegen::Node for CallExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -1715,7 +1674,7 @@ impl crate::codegen::Node for NewExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_new(self, true)?;
 
@@ -1730,7 +1689,7 @@ impl crate::codegen::Node for MemberExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1797,7 +1756,7 @@ impl crate::codegen::Node for SuperPropExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1827,7 +1786,7 @@ impl crate::codegen::Node for ArrowExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1917,7 +1876,7 @@ impl crate::codegen::Node for MetaPropExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         if emitter.comments.is_some() {
             emitter.emit_leading_comments_of_span(self.span(), false)?;
@@ -1942,7 +1901,7 @@ impl crate::codegen::Node for SeqExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1972,7 +1931,7 @@ impl crate::codegen::Node for AssignExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1999,7 +1958,7 @@ impl crate::codegen::Node for BinExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -2048,7 +2007,7 @@ impl crate::codegen::Node for Decorator {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -2071,7 +2030,7 @@ impl crate::codegen::Node for CondExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -2098,7 +2057,7 @@ impl crate::codegen::Node for FnExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -2152,7 +2111,7 @@ impl crate::codegen::Node for ArrowFunctionBody {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             ArrowFunctionBody::FunctionBody(body) => {
@@ -2176,7 +2135,7 @@ impl crate::codegen::Node for ThisExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -2193,7 +2152,7 @@ impl crate::codegen::Node for Tpl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         debug_assert!(self.quasis.len() == self.exprs.len() + 1);
 
@@ -2228,7 +2187,7 @@ impl crate::codegen::Node for TplElement {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         let raw = self.raw.replace("\r\n", "\n").replace('\r', "\n");
         if emitter.cfg.minify || (emitter.cfg.ascii_only && !self.raw.is_ascii()) {
@@ -2290,7 +2249,7 @@ impl crate::codegen::Node for TaggedTpl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -2318,7 +2277,7 @@ impl crate::codegen::Node for UnaryExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -2355,7 +2314,7 @@ impl crate::codegen::Node for UpdateExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -2382,7 +2341,7 @@ impl crate::codegen::Node for YieldExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -2424,7 +2383,7 @@ impl crate::codegen::Node for ExprOrSpread {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         if let Some(span) = self.spread {
             emitter.emit_leading_comments_of_span(span, false)?;
@@ -2445,7 +2404,7 @@ impl crate::codegen::Node for AwaitExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -2467,7 +2426,7 @@ impl crate::codegen::Node for ArrayLit {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -2495,7 +2454,7 @@ impl crate::codegen::Node for ParenExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -2538,7 +2497,7 @@ impl crate::codegen::Node for PrivateName {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -2560,7 +2519,7 @@ impl crate::codegen::Node for BindingIdent {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_ident_like(self.span, &self.sym, self.optional)?;
 
@@ -2586,7 +2545,7 @@ impl crate::codegen::Node for Ident {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_ident_like(self.span, &self.sym, self.optional)?;
 
@@ -2601,7 +2560,7 @@ impl crate::codegen::Node for IdentName {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_ident_like(self.span, &self.sym, false)?;
 

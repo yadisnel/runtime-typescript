@@ -14,7 +14,7 @@ impl crate::codegen::Node for Stmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             Stmt::Expr(e) => emit_node_inner!(emitter, true, e),
@@ -67,7 +67,7 @@ impl crate::codegen::Node for EmptyStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -84,7 +84,7 @@ impl crate::codegen::Node for BlockStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_block_stmt_inner(self, false)?;
 
@@ -99,7 +99,7 @@ impl crate::codegen::Node for FunctionBody {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_function_body_inner(self, false)?;
 
@@ -114,7 +114,7 @@ impl crate::codegen::Node for ExprStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span, false)?;
 
@@ -137,7 +137,7 @@ impl crate::codegen::Node for DebuggerStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -157,7 +157,7 @@ impl crate::codegen::Node for WithStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -183,7 +183,7 @@ impl crate::codegen::Node for ReturnStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -226,7 +226,7 @@ impl crate::codegen::Node for LabeledStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -249,7 +249,7 @@ impl crate::codegen::Node for SwitchStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -280,7 +280,7 @@ impl crate::codegen::Node for CatchClause {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -321,7 +321,7 @@ impl crate::codegen::Node for SwitchCase {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -343,25 +343,14 @@ impl crate::codegen::Node for SwitchCase {
             keyword!(emitter, "default");
         }
 
-        let emit_as_single_stmt = self.cons.len() == 1 && {
-            // treat synthesized nodes as located on the same line for emit
-            // purposes
-            self.is_synthesized()
-                || self.cons[0].is_synthesized()
-                || emitter
-                    .cm
-                    .is_on_same_line(self.span().lo(), self.cons[0].span().lo())
-        };
-
-        let mut format = ListFormat::CASE_OR_DEFAULT_CLAUSE_STATEMENTS;
-        if emit_as_single_stmt {
-            punct!(emitter, ":");
-            space!(emitter);
-            format &= !(ListFormat::MULTI_LINE | ListFormat::INDENTED);
-        } else {
-            punct!(emitter, ":");
-        }
-        emitter.emit_list(self.span(), &self.cons, format)?;
+        // rt: the original printed a clause with one statement on its line when the source map said they shared a
+        // line, which it never did.
+        punct!(emitter, ":");
+        emitter.emit_list(
+            self.span(),
+            &self.cons,
+            ListFormat::CASE_OR_DEFAULT_CLAUSE_STATEMENTS,
+        )?;
 
         Ok(())
     }
@@ -374,7 +363,7 @@ impl crate::codegen::Node for ThrowStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -410,7 +399,7 @@ impl crate::codegen::Node for TryStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -446,7 +435,7 @@ impl crate::codegen::Node for WhileStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -473,7 +462,7 @@ impl crate::codegen::Node for DoWhileStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -514,7 +503,7 @@ impl crate::codegen::Node for ForStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -545,7 +534,7 @@ impl crate::codegen::Node for ForInStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -591,7 +580,7 @@ impl crate::codegen::Node for ForOfStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -639,7 +628,7 @@ impl crate::codegen::Node for BreakStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -665,7 +654,7 @@ impl crate::codegen::Node for ContinueStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -691,7 +680,7 @@ impl crate::codegen::Node for IfStmt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -735,7 +724,7 @@ impl crate::codegen::Node for ModuleExportName {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             ModuleExportName::Ident(ident) => emit_node_inner!(emitter, true, ident),
@@ -753,7 +742,7 @@ impl crate::codegen::Node for VarDeclOrExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             VarDeclOrExpr::Expr(node) => emit_node_inner!(emitter, true, node),

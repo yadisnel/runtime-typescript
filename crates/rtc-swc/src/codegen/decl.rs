@@ -10,7 +10,6 @@ use crate::codegen::{
 impl<W, S: SourceMapper> Emitter<'_, W, S>
 where
     W: WriteJs,
-    S: SourceMapperExt,
 {
     pub(super) fn emit_class_decl_inner(
         &mut self,
@@ -104,7 +103,7 @@ impl crate::codegen::Node for Decl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             Decl::Class(n) => emit_node_inner!(emitter, true, n),
@@ -132,7 +131,7 @@ impl crate::codegen::Node for ClassDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         let name = self.ident.sym.as_ref();
         emitter.add_scope_variable(name, Some(name), BindingStorage::Lexical)?;
@@ -148,7 +147,7 @@ impl crate::codegen::Node for UsingDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -177,7 +176,7 @@ impl crate::codegen::Node for FnDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -237,7 +236,7 @@ impl crate::codegen::Node for VarDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_var_decl_inner(self)?;
         Ok(())
@@ -251,7 +250,7 @@ impl crate::codegen::Node for VarDeclarator {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
