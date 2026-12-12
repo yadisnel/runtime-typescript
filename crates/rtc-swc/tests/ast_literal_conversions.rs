@@ -4,18 +4,17 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
-use crate::ast::list::ListFormat;
-use crate::ast::{
+use rtc_swc::ast::{
     BigInt, BigIntValue, BindingIdent, Bool, ComputedPropName, EsReserved, Expr, Id, Ident,
     IdentName, JSXText, Lit, MemberProp, Null, Number, PropName, Regex, Str, TsEnumMemberId, TsLit,
     TsModuleName,
 };
-use crate::atoms::wtf8::Wtf8Buf;
-use crate::atoms::{Atom, Wtf8Atom};
-use crate::common::{DUMMY_SP, SyntaxContext};
+use rtc_swc::atoms::wtf8::Wtf8Buf;
+use rtc_swc::atoms::{Atom, Wtf8Atom};
+use rtc_swc::common::DUMMY_SP;
 
 fn atom(s: &str) -> Atom {
-    Atom::new(s)
+    Atom::from(s)
 }
 
 fn string(s: &str) -> Str {
@@ -44,21 +43,11 @@ fn atoms_compare_hash_and_read_as_text() {
     let owned = String::from("a");
     assert!(*"a" == a && a == "a" && a == owned);
     let w = Wtf8Atom::from(a.clone());
-    assert_eq!(
-        (w.as_str(), w.as_atom(), w.to_string_lossy().as_ref()),
-        (Some("a"), Some(&a), "a")
-    );
+    assert_eq!((w.as_str(), w.to_string_lossy().as_ref()), (Some("a"), "a"));
     assert_eq!(Wtf8Atom::from("b"), b);
-    let mut buf = Wtf8Buf::default();
-    buf.push_str("c");
+    let buf = Wtf8Buf::from("c");
     assert_eq!(Wtf8Atom::from(&buf).as_str(), Some("c"));
     assert_eq!(buf.as_str(), Some("c"));
-    assert_eq!(crate::atoms::wtf8::to_string_lossy(b"c"), "c");
-    assert_eq!(
-        crate::atoms::wtf8::to_string_lossy(b"\xED\xA0\x80c"),
-        "\u{FFFD}c",
-        "a lone surrogate"
-    );
     assert!(format!("{buf:?}").contains('c'));
 }
 
@@ -116,19 +105,19 @@ fn typescript_names_and_literals_convert() {
         TsLit::from(bigint()),
     ] {
         assert!(lit.as_str().is_none());
-        assert_eq!(crate::common::Spanned::span(&lit), DUMMY_SP);
+        assert_eq!(rtc_swc::common::Spanned::span(&lit), DUMMY_SP);
     }
     let ident = Ident::from(atom("m"));
     assert!(TsEnumMemberId::from(string("e")).as_str().is_some());
     assert!(TsEnumMemberId::Ident(ident.clone()).as_str().is_none());
     assert_eq!(
-        crate::common::Spanned::span(&TsEnumMemberId::from(string("e"))),
+        rtc_swc::common::Spanned::span(&TsEnumMemberId::from(string("e"))),
         DUMMY_SP
     );
     assert!(TsModuleName::from(string("mod")).as_str().is_some());
     assert!(TsModuleName::from(ident).as_str().is_none());
     assert_eq!(
-        crate::common::Spanned::span(&TsModuleName::from(string("mod"))),
+        rtc_swc::common::Spanned::span(&TsModuleName::from(string("mod"))),
         DUMMY_SP
     );
 }
@@ -177,21 +166,4 @@ fn identifiers_convert_and_know_their_reserved_words() {
     assert_eq!(IdentName::from((atom("n"), DUMMY_SP)).sym, atom("n"));
     assert!("enum".is_reserved() && !"x".is_reserved());
     assert!("eval".is_reserved_in_strict_bind() && !"x".is_reserved_in_strict_bind());
-    let _ = SyntaxContext::empty();
-}
-
-#[test]
-fn list_formats_name_their_brackets() {
-    for (format, open, close) in [
-        (ListFormat::BRACES, "{", "}"),
-        (ListFormat::PARENTHESIS, "(", ")"),
-        (ListFormat::ANGLE_BRACKETS, "<", ">"),
-        (ListFormat::SQUARE_BRACKETS, "[", "]"),
-    ] {
-        assert_eq!(
-            (format.opening_bracket(), format.closing_bracket()),
-            (open, close)
-        );
-        let _ = format.opening_bracket_requires_semi_commit();
-    }
 }

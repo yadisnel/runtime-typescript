@@ -2894,6 +2894,3 @@ impl crate::codegen::Node for IdentName {
         Ok(())
     }
 }
-
-#[cfg(test)]
-mod leading_comment_test;

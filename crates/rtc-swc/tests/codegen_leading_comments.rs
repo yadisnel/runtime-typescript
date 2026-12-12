@@ -3,18 +3,18 @@
 //! printer also checks: an argument whose own span is synthetic (`DUMMY_SP`) and whose first part, at its real place,
 //! carries the comment.
 
-use crate::ast::{
+use rtc_swc::ast::{
     AssignTarget, AssignTargetPat, Callee, ClassMember, Decl, EsVersion, Expr, Module, ModuleItem,
     OptChainBase, SimpleAssignTarget, Stmt,
 };
-use crate::atoms::Atom;
-use crate::codegen::text_writer::JsWriter;
-use crate::codegen::{Config, Emitter};
-use crate::common::comments::{Comment, CommentKind, Comments, SingleThreadedComments};
-use crate::common::sync::Lrc;
-use crate::common::{BytePos, DUMMY_SP, SourceMap, Spanned};
-use crate::parser::lexer::Lexer;
-use crate::parser::{Parser, StringInput, Syntax, TsSyntax};
+use rtc_swc::atoms::Atom;
+use rtc_swc::codegen::text_writer::JsWriter;
+use rtc_swc::codegen::{Config, Emitter};
+use rtc_swc::common::comments::{Comment, CommentKind, Comments, SingleThreadedComments};
+use rtc_swc::common::sync::Lrc;
+use rtc_swc::common::{BytePos, DUMMY_SP, SourceMap, Spanned};
+use rtc_swc::parser::lexer::Lexer;
+use rtc_swc::parser::{Parser, StringInput, Syntax, TsSyntax};
 
 /// Parses `stmt` as the body of a method of a class with a parent, and gives the module with the comment store.
 fn parse(stmt: &str) -> (Lrc<SourceMap>, Module, SingleThreadedComments) {
@@ -77,7 +77,7 @@ fn print(stmt: &str, patch: impl FnOnce(&mut Expr) -> BytePos) -> String {
         Comment {
             kind: CommentKind::Line,
             span: DUMMY_SP,
-            text: Atom::new(" c"),
+            text: Atom::from(" c"),
         },
     );
     emit(cm, &module, &comments)
@@ -235,7 +235,7 @@ fn an_assignment_after_any_comment_is_wrapped() {
         Comment {
             kind: CommentKind::Block,
             span: DUMMY_SP,
-            text: Atom::new(" c "),
+            text: Atom::from(" c "),
         },
     );
     let code = emit(cm, &module, &comments);

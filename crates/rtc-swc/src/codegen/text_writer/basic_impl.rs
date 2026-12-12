@@ -36,7 +36,9 @@ impl<'a, W: Write> JsWriter<'a, W> {
         Self::new_with_scopes(cm, new_line, wr, srcmap, None)
     }
 
-    pub(crate) fn new_with_scopes(
+    /// A writer like [`JsWriter::new`] that also records, in `scopes`, the scope of each function, class and block it
+    /// prints with the names bound in it, for the scopes of a source map.
+    pub fn new_with_scopes(
         _: Lrc<SourceMap>,
         new_line: &'a str,
         wr: W,
@@ -463,90 +465,5 @@ fn compute_line_starts_from_bytes(bytes: &[u8]) -> LineStart {
     LineStart {
         line_count: count,
         byte_pos: line_start,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::JsWriter;
-    use crate::ast::EsVersion;
-    use crate::codegen::text_writer::{ScopeKind, ScopeRecord};
-    use crate::codegen::{Config, Emitter};
-    use crate::common::comments::SingleThreadedComments;
-    use crate::common::sync::Lrc;
-    use crate::common::{BytePos, LineCol, SourceMap};
-    use crate::parser::lexer::Lexer;
-    use crate::parser::{Parser, StringInput, Syntax, TsSyntax};
-
-    /// The code printed for `src`, the source map entries and the scopes, in plain or minified form.
-    fn print(src: &str, minify: bool) -> (String, Vec<(BytePos, LineCol)>, Vec<ScopeRecord>) {
-        let cm = Lrc::new(SourceMap::default());
-        let fm = cm.new_source_file(src);
-        let comments = SingleThreadedComments::default();
-        let input = StringInput::new(&fm.src, fm.start_pos, fm.end_pos);
-        let mut parser = Parser::new_from(Lexer::new(
-            Syntax::Typescript(TsSyntax::default()),
-            EsVersion::latest(),
-            input,
-            Some(&comments),
-        ));
-        let module = parser.parse_module().expect("a module");
-        let (mut buf, mut srcmap, mut scopes) = (Vec::new(), Vec::new(), Vec::new());
-        {
-            let wr = JsWriter::new_with_scopes(
-                cm.clone(),
-                "\n",
-                &mut buf,
-                Some(&mut srcmap),
-                Some(&mut scopes),
-            );
-            let mut emitter = Emitter {
-                cfg: Config::default().with_minify(minify),
-                cm,
-                comments: Some(&comments),
-                wr,
-            };
-            emitter.emit_module(&module).expect("printed");
-        }
-        (String::from_utf8(buf).expect("UTF-8"), srcmap, scopes)
-    }
-
-    const SRC: &str = "// lead\nconst o = { m(a: number) { return a; }, get g() { return 1; }, set s(v) {} };\nfunction f(x) {\n  if (x) {\n    return `t${x}`;\n  }\n  return \"s\";\n}\n";
-
-    #[test]
-    fn a_source_map_maps_printed_positions_to_the_source() {
-        for minify in [false, true] {
-            let (code, srcmap, _) = print(SRC, minify);
-            assert!(code.contains("function f"), "{code}");
-            assert!(srcmap.len() > 10, "{minify}: {}", srcmap.len());
-            assert!(
-                srcmap
-                    .windows(2)
-                    .all(|w| (w[0].1.line, w[0].1.col) <= (w[1].1.line, w[1].1.col)),
-                "in printed order"
-            );
-        }
-    }
-
-    #[test]
-    fn scopes_record_the_functions_and_their_bindings() {
-        let (_, _, scopes) = print(SRC, false);
-        assert!(
-            scopes.iter().any(|s| s.kind == ScopeKind::Function),
-            "{scopes:?}"
-        );
-        assert!(
-            scopes.iter().all(|s| s.generated_end.is_some()),
-            "every scope is closed"
-        );
-        assert!(
-            scopes
-                .iter()
-                .flat_map(|s| &s.bindings)
-                .any(|b| b.name == "a"),
-            "{scopes:?}"
-        );
-        assert_eq!(ScopeKind::Block.as_str(), "block");
-        assert!(ScopeKind::Module.is_hoist_target() && !ScopeKind::Catch.is_hoist_target());
     }
 }
