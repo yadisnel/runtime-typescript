@@ -141,7 +141,7 @@ impl Checker {
     }
 
     pub(crate) fn check_methods(&mut self, object: &ObjectLit, this: TypeId) {
-        self.this_types.push(crate::binder::ThisContext::Typed(this));
+        self.push_this(crate::binder::ThisContext::Typed(this));
         for prop in &object.props {
             let PropOrSpread::Prop(prop) = prop else { continue };
             match prop.as_ref() {
@@ -175,7 +175,7 @@ impl Checker {
                 _ => {}
             }
         }
-        self.this_types.pop();
+        self.pop_this();
     }
 
     /// A call that spreads arguments: each spread array must reach a rest parameter (TS2556 otherwise), and its
