@@ -69,3 +69,45 @@ fn inserted_paths_take_their_normal_form() {
     assert_eq!(names("/"), Some(vec!["p".to_owned(), "top.ts".to_owned()]));
     assert_eq!(p.read("/top.ts").as_deref(), Some(&b"t"[..]));
 }
+
+#[test]
+fn a_deep_tree_is_walked_in_time_linear_in_its_paths() {
+    // A path of 2,000 folders: each step of a resolution is one lookup by name, where the first provider rebuilt and
+    // looked up the whole path at every step and took minutes for this tree (found by the `module_resolution` fuzz
+    // target as a timeout).
+    const DEPTH: usize = 2_000;
+    let mut provider = MemoryProvider::default();
+    let folders: Vec<String> = (0..DEPTH).map(|i| format!("d{i}")).collect();
+    let deepest = format!("/p/{}", folders.join("/"));
+    provider.insert_file(&format!("{deepest}/f.ts"), b"x".to_vec());
+    let started = std::time::Instant::now();
+    let mut dir = "/p".to_owned();
+    for folder in &folders {
+        let listed = provider.entries(&dir).expect("a folder");
+        assert_eq!(listed, vec![Entry { name: folder.clone(), dir: true }]);
+        dir = format!("{dir}/{folder}");
+        assert_eq!(provider.real_path(&dir).as_deref(), Some(dir.as_str()));
+    }
+    assert_eq!(provider.read(&format!("{deepest}/f.ts")), Some(b"x".to_vec()));
+    assert!(started.elapsed() < std::time::Duration::from_secs(5), "{:?}", started.elapsed());
+}
+
+#[test]
+fn a_file_or_a_link_hides_what_was_added_under_its_path_until_it_is_a_folder_again() {
+    let mut provider = MemoryProvider::default();
+    provider.insert_file("/a/b", b"b".to_vec());
+    provider.insert_file("/a", b"a".to_vec());
+    assert_eq!(provider.read("/a/b"), None);
+    assert_eq!(provider.entries("/a"), None);
+    assert_eq!(provider.entries("/"), Some(vec![Entry { name: "a".to_owned(), dir: false }]));
+    provider.insert_dir("/a");
+    assert_eq!(provider.read("/a/b"), Some(b"b".to_vec()));
+    provider.insert_dir("/t");
+    provider.insert_link("/a", "/t");
+    assert_eq!(provider.read("/a/b"), None);
+    assert_eq!(
+        provider.entries("/"),
+        Some(vec![Entry { name: "a".to_owned(), dir: true }, Entry { name: "t".to_owned(), dir: true },])
+    );
+    assert_eq!(provider.real_path("/a/../a"), Some("/t".to_owned()));
+}
