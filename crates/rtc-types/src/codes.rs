@@ -106,3 +106,47 @@ pub const CODES: &[Code] = &[
 pub fn for_official(number: u32) -> &'static str {
     CODES.iter().find(|code| code.official.contains(&number)).map_or(OTHER, |code| code.name)
 }
+
+/// The codes of the `strict::` family, one per rule of `specs/003-strict-language/contracts/strict-rules.md`.
+pub const STRICT: &[&str] = &[
+    "strict::add-property",
+    "strict::any",
+    "strict::arguments",
+    "strict::array-holes",
+    "strict::class-factory",
+    "strict::decorator-shape",
+    "strict::delete",
+    "strict::dynamic-import",
+    "strict::dynamic-key",
+    "strict::eval",
+    "strict::for-in",
+    "strict::free-this",
+    "strict::function-constructor",
+    "strict::generic-depth",
+    "strict::global-write",
+    "strict::index-signature",
+    "strict::label",
+    "strict::legacy-decorator",
+    "strict::loose-equality",
+    "strict::namespace",
+    "strict::object-assign",
+    "strict::object-coercion",
+    "strict::object-spread",
+    "strict::opaque-type",
+    "strict::prototype",
+    "strict::proxy",
+    "strict::require",
+    "strict::shared-mutation",
+    "strict::symbol",
+    "strict::throw-non-error",
+    "strict::top-level-await",
+    "strict::unchecked-cast",
+    "strict::unknown-escape",
+    "strict::unknown-use",
+    "strict::var",
+    "strict::with",
+];
+
+/// The strict-mode codes the official compiler reports as a type error of its own, with that error's number: a use
+/// of an `unknown` value is its TS18046.
+pub const STRICT_OFFICIAL: &[(&str, u32)] = &[("strict::unknown-use", 18046)];

@@ -20,6 +20,9 @@ mod modules;
 mod objects;
 mod patterns;
 pub mod relate;
+mod strict_calls;
+mod strict_rules;
+pub mod walk;
 
 /// One module of the program: its name, as imports name it, and its text.
 #[derive(Clone, Copy, Debug)]
@@ -43,6 +46,8 @@ pub struct Diagnostic {
     pub end: u32,
     /// What is wrong, in plain English.
     pub message: String,
+    /// What the span shows, for the line under it; empty for type errors.
+    pub label: String,
 }
 
 /// What checking a program gives.
@@ -93,6 +98,10 @@ pub fn check(files: &[File<'_>]) -> Checked {
     diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
     // A part checked twice (the elaboration of `satisfies`) reports the same error once, as the official compiler does.
     diagnostics.dedup();
+    // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
+    let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
+    let strict = strict_rules::check(&program, &texts, &diagnostics);
+    diagnostics.extend(strict);
     Checked { diagnostics, program }
 }
 

@@ -115,6 +115,7 @@ pub enum Type {
 pub struct Interner {
     types: Vec<Type>,
     ids: HashMap<Type, TypeId>,
+    names: HashMap<TypeId, String>,
 }
 
 /// The ids of the types every program uses, interned first in this order.
@@ -149,7 +150,7 @@ pub mod well_known {
 
 impl Default for Interner {
     fn default() -> Self {
-        let mut interner = Interner { types: Vec::new(), ids: HashMap::new() };
+        let mut interner = Interner { types: Vec::new(), ids: HashMap::new(), names: HashMap::new() };
         for ty in [
             Type::Error,
             Type::Unknown,
@@ -259,6 +260,17 @@ impl Interner {
     pub fn without_undefined(&mut self, id: TypeId) -> TypeId {
         let kept: Vec<TypeId> = self.members(id).into_iter().filter(|m| *m != well_known::UNDEFINED).collect();
         self.union(&kept)
+    }
+
+    /// The name an interface or an alias gives the type, if one does.
+    #[must_use]
+    pub fn name(&self, id: TypeId) -> Option<&str> {
+        self.names.get(&id).map(String::as_str)
+    }
+
+    /// Records the name an interface or an alias gives a type; a later name replaces an earlier one.
+    pub fn set_name(&mut self, id: TypeId, name: &str) {
+        self.names.insert(id, name.to_owned());
     }
 
     /// The text the official compiler writes for `id` in a message.
