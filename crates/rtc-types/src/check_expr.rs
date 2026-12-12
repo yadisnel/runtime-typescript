@@ -238,6 +238,7 @@ impl Checker {
                 let found = self.property(object, &name.sym);
                 if found.is_some() {
                     self.check_access(object, member);
+                    self.check_field_order(member);
                 }
                 found.unwrap_or_else(|| {
                     self.missing_property(object, &name.sym, name.span);

@@ -840,7 +840,9 @@ impl Checker {
     ) -> TypeId {
         // A function or an arrow in a derived constructor may run after `super()`: `this` there is no error.
         let super_pending = std::mem::replace(&mut self.super_pending, false);
+        let fields = std::mem::take(&mut self.uninitialized_fields);
         let ty = self.check_callable_body(params, body, return_type, contextual);
+        self.uninitialized_fields = fields;
         self.super_pending = super_pending;
         ty
     }
