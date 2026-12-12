@@ -59,6 +59,10 @@ pub(crate) struct DeclaredState {
     pub groups: Vec<crate::aliases::DestructuredGroup>,
     /// The values `export * as name from "m"` exports, with the module `m` whose object each is.
     pub namespace_exports: HashMap<usize, usize>,
+    /// Where each `let`, parameter and `catch` binding its scope assigns is assigned last.
+    pub last_assigned: HashMap<usize, BytePos>,
+    /// For each block being checked, innermost last, where each name it assigns is assigned last.
+    pub block_assignments: Vec<HashMap<String, BytePos>>,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
@@ -132,6 +136,8 @@ pub(crate) struct ReturnContext {
     pub kind: crate::lib_types::FunctionKind,
     /// The types of its `yield` expressions, for an inferred generator type.
     pub yielded: Vec<TypeId>,
+    /// Where its body starts: a name assigned after it holds no narrowing inside it.
+    pub start: BytePos,
 }
 
 /// The checker of one program.

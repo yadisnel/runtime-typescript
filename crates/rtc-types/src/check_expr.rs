@@ -319,6 +319,22 @@ impl Checker {
                 self.report(codes::UNASSIGNED, ident.span, message);
             }
         }
+        self.narrowed_read(index, deferred, ty)
+    }
+
+    /// The type a read of symbol `index` sees: what a condition narrowed it to, or `ty`. A function inside the one
+    /// that declares a `let` or a parameter runs when called: the narrowing outside holds in it only when the name is
+    /// not assigned after the function is made.
+    fn narrowed_read(&self, index: usize, deferred: bool, ty: TypeId) -> TypeId {
+        if deferred && matches!(self.symbols[index].kind, SymbolKind::Let | SymbolKind::Parameter) {
+            let depth = self.symbols[index].depth;
+            let made = self.returns.iter().find(|r| r.scope > depth).map(|r| r.start);
+            if let (Some(made), Some(last)) = (made, self.declared.last_assigned.get(&index))
+                && *last > made
+            {
+                return ty;
+            }
+        }
         self.narrowed(index).unwrap_or(ty)
     }
 
