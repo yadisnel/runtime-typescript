@@ -907,10 +907,12 @@ impl Checker {
                     }
                 }
                 TsTypeElement::TsCallSignatureDecl(c) => {
+                    self.check_signature_return(c.type_ann.is_none(), "Call", c.span);
                     calls.push(self.signature_decl(&c.params, c.type_ann.as_deref(), c.type_params.as_deref()));
                 }
                 // `new (x: A): B` is kept as a member no program can name, so `new` and relations can read it.
                 TsTypeElement::TsConstructSignatureDecl(c) => {
+                    self.check_signature_return(c.type_ann.is_none(), "Construct", c.span);
                     let signature = self.signature_decl(&c.params, c.type_ann.as_deref(), c.type_params.as_deref());
                     let ty = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] });
                     self.add_method(&mut properties, &mut methods, crate::intern::CONSTRUCT_KEY.to_owned(), ty, false);
@@ -920,6 +922,16 @@ impl Checker {
         }
         properties.sort_by(|a: &Property, b: &Property| a.name.cmp(&b.name));
         (properties, calls)
+    }
+
+    /// A call (TS7020) or construct (TS7013) signature without a return type returns `any` implicitly.
+    fn check_signature_return(&mut self, missing: bool, kind: &str, at: Span) {
+        if missing {
+            let number = if kind == "Call" { 7020 } else { 7013 };
+            let message =
+                format!("{kind} signature, which lacks return-type annotation, implicitly has an 'any' return type.");
+            self.report_numbered(codes::IMPLICIT_ANY, number, at, message);
+        }
     }
 
     /// A method signature: a new property, or one more overload of the method of that name met before.

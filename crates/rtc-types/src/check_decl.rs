@@ -1439,6 +1439,7 @@ impl Checker {
         contextual: Option<&Signature>,
     ) -> TypeId {
         let kind = std::mem::take(&mut self.function_kind);
+        self.check_optional_patterns(params, body.is_some());
         self.push_scope();
         let signature_params = self.bind_params(params, contextual);
         let declared = return_type.map(|t| self.resolve(&t.type_ann)).or_else(|| self.declared.getter_return.take());

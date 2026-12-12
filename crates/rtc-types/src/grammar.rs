@@ -107,6 +107,21 @@ impl Checker {
         }
     }
 
+    /// TS2463 at each destructured parameter marked optional in a function with a body.
+    pub(crate) fn check_optional_patterns(&mut self, params: &[&Pat], has_body: bool) {
+        for pat in params.iter().filter(|_| has_body) {
+            let optional = match pat {
+                Pat::Array(array) => array.optional,
+                Pat::Object(object) => object.optional,
+                _ => false,
+            };
+            if optional {
+                let message = "A binding pattern parameter cannot be optional in an implementation signature.";
+                self.report_official(2463, rtc_swc::common::Spanned::span(*pat), message.to_owned());
+            }
+        }
+    }
+
     /// TS2492 at each name a `let` or `const` of a `catch` block declares again from its binding.
     pub(crate) fn check_catch_redeclarations(&mut self, handler: &CatchClause) {
         let Some(param) = &handler.param else { return };
