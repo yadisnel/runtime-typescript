@@ -31,5 +31,7 @@ const made: ReturnType<typeof make> = { id: 1 };
 const args: Parameters<(a: number, b: string) => void> = [1, 2];
 const defined: NonNullable<string | null> = null;
 const only: Exclude<"a" | "b" | "c", "a"> = "a";
-export { key, draft, filled, frozen, summary, rest, scores, id, copy, flags, yes, greeting, made, args, defined, only };
+type Strings<T> = T extends string ? T : never;
+const picked: Strings<"a" | 1 | "b"> = "c";
+export { picked, key, draft, filled, frozen, summary, rest, scores, id, copy, flags, yes, greeting, made, args, defined, only };
 export type { Mutable };

@@ -217,6 +217,28 @@ impl Checker {
 
     /// `A extends B ? X : Y` over concrete types.
     pub(crate) fn conditional_type(&mut self, conditional: &TsConditionalType) -> TypeId {
+        // A bare type parameter of the alias distributes the condition over the members of a union.
+        if let TsType::TsTypeRef(reference) = conditional.check_type.as_ref()
+            && let TsEntityName::Ident(name) = &reference.type_name
+            && reference.type_params.is_none()
+            && self.deferred_params.last().is_some_and(|names| names.iter().any(|n| *n == *name.sym))
+        {
+            let bound = self.resolve(&conditional.check_type);
+            if matches!(self.types.get(bound), Type::Union(_)) {
+                let mut results = Vec::new();
+                for member in self.types.members(bound) {
+                    self.push_scope();
+                    self.declare_type(&name.sym, member);
+                    results.push(self.conditional_once(conditional));
+                    self.pop_scope();
+                }
+                return self.types.union(&results);
+            }
+        }
+        self.conditional_once(conditional)
+    }
+
+    fn conditional_once(&mut self, conditional: &TsConditionalType) -> TypeId {
         let check = self.resolve(&conditional.check_type);
         let extends = self.resolve(&conditional.extends_type);
         if self.types.mentions_param(check) || self.types.mentions_param(extends) || check == well_known::ERROR {
