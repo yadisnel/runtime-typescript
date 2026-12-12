@@ -49,6 +49,8 @@ pub(crate) struct DeclaredState {
     pub aliases: HashMap<usize, Expr>,
     /// How many aliases the condition being read has followed.
     pub alias_depth: usize,
+    /// The `const`s whose value may be a constant enum expression, with that value.
+    pub const_values: HashMap<usize, Expr>,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the

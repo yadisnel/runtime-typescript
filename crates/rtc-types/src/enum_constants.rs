@@ -1,0 +1,184 @@
+//! Constant enum expressions (007 T017, FR-001), as the official compiler evaluates them: literals, templates,
+//! unary and binary arithmetic, members declared before, members of other enums, and `const` names whose value is
+//! one. A member whose initializer is not one is computed: a `const enum` may not have one (TS2474), its value must
+//! be a number (TS18033), and the member after it needs an initializer (TS1061).
+
+use rtc_swc::ast::{BinaryOp, Expr, Lit, Pat, UnaryOp, VarDeclarator};
+
+use crate::binder::{Checker, SymbolKind};
+use crate::intern::{Type, TypeId, well_known};
+
+/// How deep the values of `const` names are followed.
+const CONSTANT_DEPTH: usize = 8;
+
+/// The value of a constant enum expression.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Constant {
+    Number(f64),
+    Text(String),
+}
+
+impl Constant {
+    /// The value as a template or a `+` with a string writes it.
+    fn text(&self) -> String {
+        match self {
+            Constant::Text(text) => text.clone(),
+            Constant::Number(n) => number_text(*n),
+        }
+    }
+}
+
+/// A number as JavaScript writes it in a string, for the values constant expressions reach.
+fn number_text(n: f64) -> String {
+    if n.is_nan() {
+        "NaN".to_owned()
+    } else if n.is_infinite() {
+        if n > 0.0 { "Infinity" } else { "-Infinity" }.to_owned()
+    } else {
+        format!("{n}")
+    }
+}
+
+/// A number as a 32-bit integer, as JavaScript's bitwise operators take it (ToInt32): its integer part modulo
+/// 2^32, read as signed.
+fn int32(n: f64) -> i32 {
+    if !n.is_finite() {
+        return 0;
+    }
+    // The remainder is a whole number below 2^32, which its decimal text spells exactly.
+    let low = format!("{:.0}", n.trunc().rem_euclid(4_294_967_296.0));
+    low.parse::<u32>().map_or(0, u32::cast_signed)
+}
+
+/// `left op right` on two numbers, `None` for an operator that is not arithmetic.
+fn arithmetic(op: BinaryOp, left: f64, right: f64) -> Option<f64> {
+    let shift = |n: f64| int32(n).cast_unsigned() & 31;
+    Some(match op {
+        BinaryOp::Add => left + right,
+        BinaryOp::Sub => left - right,
+        BinaryOp::Mul => left * right,
+        BinaryOp::Div => left / right,
+        BinaryOp::Mod => left % right,
+        BinaryOp::Exp => left.powf(right),
+        BinaryOp::BitOr => f64::from(int32(left) | int32(right)),
+        BinaryOp::BitAnd => f64::from(int32(left) & int32(right)),
+        BinaryOp::BitXor => f64::from(int32(left) ^ int32(right)),
+        BinaryOp::LShift => f64::from(int32(left).wrapping_shl(shift(right))),
+        BinaryOp::RShift => f64::from(int32(left).wrapping_shr(shift(right))),
+        BinaryOp::ZeroFillRShift => f64::from(int32(left).cast_unsigned().wrapping_shr(shift(right))),
+        _ => return None,
+    })
+}
+
+impl Checker {
+    /// The value of an initializer that is a constant enum expression, with `earlier` the members of its enum
+    /// declared before it; `None` for a computed one.
+    pub(crate) fn enum_constant(
+        &self,
+        expr: &Expr,
+        earlier: &[(String, Option<Constant>)],
+        depth: usize,
+    ) -> Option<Constant> {
+        match expr {
+            Expr::Lit(Lit::Num(n)) => Some(Constant::Number(n.value)),
+            Expr::Lit(Lit::Str(s)) => Some(Constant::Text(s.value.to_string_lossy().into_owned())),
+            Expr::Paren(paren) => self.enum_constant(&paren.expr, earlier, depth),
+            Expr::Tpl(template) => {
+                let mut text = String::new();
+                for (i, quasi) in template.quasis.iter().enumerate() {
+                    text.push_str(&quasi.cooked.as_ref()?.to_string_lossy());
+                    if let Some(part) = template.exprs.get(i) {
+                        text.push_str(&self.enum_constant(part, earlier, depth)?.text());
+                    }
+                }
+                Some(Constant::Text(text))
+            }
+            Expr::Unary(unary) => {
+                let Constant::Number(n) = self.enum_constant(&unary.arg, earlier, depth)? else { return None };
+                match unary.op {
+                    UnaryOp::Minus => Some(Constant::Number(-n)),
+                    UnaryOp::Plus => Some(Constant::Number(n)),
+                    UnaryOp::Tilde => Some(Constant::Number(f64::from(!int32(n)))),
+                    _ => None,
+                }
+            }
+            Expr::Bin(binary) => {
+                let left = self.enum_constant(&binary.left, earlier, depth)?;
+                let right = self.enum_constant(&binary.right, earlier, depth)?;
+                match (left, right) {
+                    (Constant::Number(l), Constant::Number(r)) => arithmetic(binary.op, l, r).map(Constant::Number),
+                    (l, r) if binary.op == BinaryOp::Add => Some(Constant::Text(l.text() + &r.text())),
+                    _ => None,
+                }
+            }
+            Expr::Ident(ident) => {
+                if let Some((_, value)) = earlier.iter().find(|(name, _)| *name == *ident.sym) {
+                    return value.clone();
+                }
+                self.named_constant(expr, &ident.sym, depth)
+            }
+            Expr::Member(_) => self.typed_constant(expr),
+            _ => None,
+        }
+    }
+
+    /// A name outside the enum: a member of another enum, or a `const` whose value is a constant expression.
+    fn named_constant(&self, expr: &Expr, name: &str, depth: usize) -> Option<Constant> {
+        if let Some(value) = self.typed_constant(expr) {
+            return Some(value);
+        }
+        let symbol = self.lookup(name)?;
+        let symbol = self.symbols[symbol].alias.unwrap_or(symbol);
+        let init = self.declared.const_values.get(&symbol)?;
+        (depth < CONSTANT_DEPTH).then(|| self.enum_constant(init, &[], depth + 1)).flatten()
+    }
+
+    /// The value the type of a read already holds: a literal, or a member of an enum with a literal value.
+    fn typed_constant(&self, expr: &Expr) -> Option<Constant> {
+        let ty = self.ir.type_of(self.file, expr)?;
+        let ty = match self.types.get(ty) {
+            Type::EnumMember { value, .. } => *value,
+            _ => ty,
+        };
+        match self.types.get(ty) {
+            Type::NumberLiteral(bits) => Some(Constant::Number(f64::from_bits(*bits))),
+            Type::StringLiteral(text) => Some(Constant::Text(text.clone())),
+            _ => None,
+        }
+    }
+
+    /// Records the value of `const name = init` when it may be a constant expression an enum member reads, before
+    /// the module that declares it is checked: an enum of another module may read it first.
+    pub(crate) fn record_const_value(&mut self, kind: SymbolKind, declarator: &VarDeclarator, index: usize) {
+        let (Pat::Ident(_), Some(init)) = (&declarator.name, declarator.init.as_deref()) else { return };
+        let init = crate::flow::unparenthesized(init);
+        let candidate = matches!(
+            init,
+            Expr::Lit(_) | Expr::Bin(_) | Expr::Unary(_) | Expr::Tpl(_) | Expr::Ident(_) | Expr::Member(_)
+        );
+        if kind == SymbolKind::Const && candidate {
+            self.declared.const_values.insert(index, init.clone());
+        }
+    }
+
+    /// A computed member's initializer of type `ty`: TS2474 in a `const enum`; TS18033 when it is not a number.
+    pub(crate) fn check_computed_member(&mut self, init: &Expr, ty: TypeId, is_const: bool) {
+        use rtc_swc::common::Spanned;
+        if is_const {
+            let message = "const enum member initializers must be constant expressions.".to_owned();
+            self.report_official(2474, init.span(), message);
+            return;
+        }
+        let fits = ty == well_known::ERROR
+            || matches!(self.types.get(ty), Type::EnumMember { .. })
+            || self.relations.assignable(&mut self.types, ty, well_known::NUMBER);
+        if !fits {
+            let widened = self.types.widen(ty);
+            let shown = self.types.display(widened);
+            let message = format!(
+                "Type '{shown}' is not assignable to type 'number' as required for computed enum member values."
+            );
+            self.report_official(18033, init.span(), message);
+        }
+    }
+}
