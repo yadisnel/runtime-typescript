@@ -20,8 +20,8 @@ impl Checker {
     pub fn hoist_module(&mut self, module: &Module) {
         let file = self.file;
         for (name, index, exported) in self.module_namespaces(module) {
-            if exported && let Some(info) = self.modules.get_mut(file) {
-                info.namespaces.insert(name, index);
+            if exported {
+                self.modules[file].namespaces.insert(name, index);
             }
         }
         let items: Vec<Hoisted<'_>> = module
