@@ -21,7 +21,7 @@
 
 ## Phase 3: M1 coverage (P1)
 
-- [ ] T012 [US1] `crates/rtc-tests/types/`: rt corpus for M1 constructs; fail first (FR-012)
+- [x] T012 [US1] `crates/rtc-tests/types/`: rt corpus for M1 constructs; fail first (FR-012)
 - [x] T013 [US1] `classes.rs`: classes, visibility, abstract, override, nominal private members, and the rule `strict::object-coercion` that needs them (FR-001, FR-004, FR-006)
 - [x] T014 [US1] `generics.rs`: constraints, defaults, `const` type parameters, inference at calls, instantiation cache, and the rules `strict::generic-depth`, `strict::object-spread` and `strict::unknown-escape` that need them (FR-001, FR-002, FR-006)
 - [x] T015 [US1] `crates/rtc-types/src/flow.rs`: unions, intersections, discriminants, exhaustiveness (FR-001, FR-003)
