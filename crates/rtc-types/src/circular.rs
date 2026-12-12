@@ -44,6 +44,17 @@ impl<'a> Visit<'a> for Names {
                 self.strong -= 1;
                 self.ts_type(&access.index_type);
             }
+            // What a conditional type's branches, an object type, a function type, an array or a tuple holds is
+            // resolved only when it is read: a name there is never needed at once.
+            TsType::TsConditionalType(_)
+            | TsType::TsTypeLit(_)
+            | TsType::TsFnOrConstructorType(_)
+            | TsType::TsArrayType(_)
+            | TsType::TsTupleType(_) => {
+                let strong = std::mem::replace(&mut self.strong, 0);
+                walk_type(self, ty);
+                self.strong = strong;
+            }
             _ => walk_type(self, ty),
         }
     }

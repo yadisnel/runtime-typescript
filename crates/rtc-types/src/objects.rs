@@ -152,6 +152,7 @@ impl Checker {
                         c.function_kind = crate::lib_types::FunctionKind {
                             is_async: function.is_async,
                             is_generator: function.is_generator,
+                            is_expression: false,
                         };
                         c.check_function(&function.params, body, function.return_type.as_deref(), None);
                     });

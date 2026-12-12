@@ -122,7 +122,7 @@ impl Checker {
             }
             Expr::Fn(function) => {
                 let contextual = expected.and_then(|e| self.first_signature(e));
-                let ty = self.check_function_value(&function.function, contextual.as_ref());
+                let ty = self.check_function_value(&function.function, contextual.as_ref(), true);
                 let ids = self.type_param_list(function.function.type_params.as_deref());
                 self.generic_signature(ty, ids)
             }
@@ -223,7 +223,8 @@ impl Checker {
             ArrowFunctionBody::Expr(expr) => Body::Expr(expr),
         };
         let ty = self.with_type_params(arrow.type_params.as_deref(), |c| {
-            c.function_kind = crate::lib_types::FunctionKind { is_async: arrow.is_async, is_generator: false };
+            c.function_kind =
+                crate::lib_types::FunctionKind { is_async: arrow.is_async, is_generator: false, is_expression: true };
             c.check_callable(&params, Some(body), arrow.return_type.as_deref(), contextual.as_ref())
         });
         let ids = self.type_param_list(arrow.type_params.as_deref());
