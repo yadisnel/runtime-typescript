@@ -124,9 +124,11 @@ impl Checker {
             }
             ClassMember::Constructor(constructor) => self.check_constructor(id, constructor),
             ClassMember::StaticBlock(block) => {
+                self.uninitialized_fields = statics_not_yet_initialized(block.span.lo, body);
                 self.push_this(ThisContext::Typed(info.value));
                 self.check_body(&block.body.stmts);
                 self.pop_this();
+                self.uninitialized_fields.clear();
             }
             _ => {}
         }
@@ -259,9 +261,11 @@ impl Checker {
         self.check_override(id, prop_name(&prop.key), prop.is_override, prop.key.span());
         self.check_field_overwrite(id, prop);
         let Some(value) = &prop.value else { return };
-        if !prop.is_static {
-            self.uninitialized_fields = fields_not_yet_initialized(prop, body);
-        }
+        self.uninitialized_fields = if prop.is_static {
+            statics_not_yet_initialized(prop.span.lo, body)
+        } else {
+            fields_not_yet_initialized(prop, body)
+        };
         self.push_this(ThisContext::Typed(if prop.is_static { info.value } else { info.instance }));
         match &prop.type_ann {
             Some(annotation) => {
@@ -313,7 +317,14 @@ impl Checker {
 
     /// TS2729: `this.name` in a field initializer, for a field not initialized yet.
     pub(crate) fn check_field_order(&mut self, member: &MemberExpr, name: &rtc_swc::ast::IdentName) {
-        if !matches!(member.obj.as_ref(), Expr::This(_)) {
+        // `this.x`, or `C.x` for a static of the class `C` being initialized.
+        let class_name = self.class_stack.last().map(|id| self.classes[*id as usize].name.clone());
+        let read = match member.obj.as_ref() {
+            Expr::This(_) => true,
+            Expr::Ident(ident) => class_name.is_some_and(|n| *n == *ident.sym),
+            _ => false,
+        };
+        if !read {
             return;
         }
         if self.uninitialized_fields.iter().any(|f| *f == *name.sym) {
@@ -906,7 +917,25 @@ pub(crate) fn returns_value(stmt: &Stmt) -> bool {
 /// declared from it on, and earlier ones with neither an initializer nor a definite assertion.
 fn fields_not_yet_initialized(field: &rtc_swc::ast::ClassProp, body: &[ClassMember]) -> Vec<String> {
     let mut reached = false;
-    let mut out = Vec::new();
+    // The constructor's parameter properties are assigned after every field initializer has run.
+    let mut out: Vec<String> = body
+        .iter()
+        .filter_map(|member| match member {
+            ClassMember::Constructor(constructor) => Some(constructor),
+            _ => None,
+        })
+        .flat_map(|constructor| &constructor.params)
+        .filter_map(|param| match param {
+            ParamOrTsParamProp::TsParamProp(prop) => match &prop.param {
+                TsParamPropParam::Ident(binding) => Some(binding.id.sym.to_string()),
+                TsParamPropParam::Assign(assign) => match assign.left.as_ref() {
+                    rtc_swc::ast::Pat::Ident(binding) => Some(binding.id.sym.to_string()),
+                    _ => None,
+                },
+            },
+            ParamOrTsParamProp::Param(_) => None,
+        })
+        .collect();
     for member in body {
         let ClassMember::ClassProp(prop) = member else { continue };
         if prop.is_static {
@@ -921,4 +950,15 @@ fn fields_not_yet_initialized(field: &rtc_swc::ast::ClassProp, body: &[ClassMemb
         }
     }
     out
+}
+
+/// The static fields a static initializer or block at `at` reads before they are initialized: those declared at or
+/// after it.
+fn statics_not_yet_initialized(at: rtc_swc::common::BytePos, body: &[ClassMember]) -> Vec<String> {
+    body.iter()
+        .filter_map(|member| match member {
+            ClassMember::ClassProp(prop) if prop.is_static && prop.span.lo >= at => prop_name(&prop.key),
+            _ => None,
+        })
+        .collect()
 }
