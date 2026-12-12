@@ -247,9 +247,7 @@ impl<I: Tokens> Parser<I> {
 
     fn is_class_method(&mut self) -> bool {
         let cur = self.input().cur();
-        cur == Token::LParen
-            || (self.input().syntax().typescript()
-                && (cur == Token::Lt || cur == Token::JSXTagStart))
+        cur == Token::LParen || (self.input().syntax().typescript() && cur == Token::Lt)
     }
 
     fn is_class_property(&mut self, asi: bool) -> bool {
@@ -293,13 +291,11 @@ impl<I: Tokens> Parser<I> {
                 p.in_type(|p| {
                     trace_cur!(p, parse_fn_args_body__type_params);
 
-                    Ok(
-                        if p.input().is(Token::Lt) || p.input().is(Token::JSXTagStart) {
-                            Some(p.parse_ts_type_params(false, true)?)
-                        } else {
-                            None
-                        },
-                    )
+                    Ok(if p.input().is(Token::Lt) {
+                        Some(p.parse_ts_type_params(false, true)?)
+                    } else {
+                        None
+                    })
                 })?
             } else {
                 None
