@@ -107,18 +107,12 @@ pub trait WriteJs {
     /// unicode characters.
     ///
     /// Defaults to `false``
-    fn can_ignore_invalid_unicodes(&mut self) -> bool {
-        false
-    }
-
+    fn can_ignore_invalid_unicodes(&mut self) -> bool;
     /// Returns true if scope tracking hooks should be emitted.
     ///
     /// This is used to avoid scope-tracking overhead on the hot codegen path
     /// when source map scopes are disabled.
-    fn has_scope_tracking(&self) -> bool {
-        false
-    }
-
+    fn has_scope_tracking(&self) -> bool;
     /// Starts a new scope in the generated output.
     ///
     /// This is used for source map scope tracking (ECMA-426).
@@ -129,17 +123,11 @@ pub trait WriteJs {
         _is_stack_frame: bool,
         _is_hidden: bool,
         _original_span: Option<Span>,
-    ) -> Result {
-        Ok(())
-    }
-
+    ) -> Result;
     /// Ends the current scope.
     ///
     /// This is used for source map scope tracking (ECMA-426).
-    fn end_scope(&mut self) -> Result {
-        Ok(())
-    }
-
+    fn end_scope(&mut self) -> Result;
     /// Adds a variable binding to the current scope or its hoist target.
     ///
     /// This is used for source map scope tracking (ECMA-426).
@@ -148,7 +136,5 @@ pub trait WriteJs {
         _name: &str,
         _expression: Option<&str>,
         _storage: BindingStorage,
-    ) -> Result {
-        Ok(())
-    }
+    ) -> Result;
 }
