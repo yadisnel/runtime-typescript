@@ -53,6 +53,10 @@ impl Checker {
                     Some(kind) => Some(self.declare(&binding.id.sym, ty, kind, binding.id.span)),
                     None => self.lookup(&binding.id.sym),
                 };
+                // An assignment through a pattern to a name that does not exist is an unknown name (TS2304).
+                if index.is_none() {
+                    self.read_name(&binding.id);
+                }
                 if let Some(index) = index {
                     let symbol = &mut self.symbols[index];
                     symbol.ty = ty;

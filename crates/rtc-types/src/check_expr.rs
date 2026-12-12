@@ -545,6 +545,10 @@ impl Checker {
             self.check_args_alone(args);
             return well_known::ERROR;
         }
+        // The parameters whose declared type is a bare type parameter: their arguments infer it, and the official
+        // compiler checks them without looking for excess properties.
+        let inferring: Vec<bool> =
+            signature.params.iter().map(|p| matches!(self.types.get(p.ty), Type::Param(_))).collect();
         let signature = if signature.type_params.is_empty() {
             signature
         } else {
@@ -563,7 +567,7 @@ impl Checker {
             self.check_args_alone(args);
             return signature.ret;
         }
-        self.check_arguments(&signature, args);
+        self.check_arguments(&signature, args, &inferring);
         signature.ret
     }
 
@@ -591,7 +595,7 @@ impl Checker {
 
     /// The arguments of a call against the parameters of its signature: the official compiler reports the first
     /// argument that does not fit, and checks the others as expressions.
-    fn check_arguments(&mut self, signature: &Signature, args: &[rtc_swc::ast::ExprOrSpread]) {
+    fn check_arguments(&mut self, signature: &Signature, args: &[rtc_swc::ast::ExprOrSpread], inferring: &[bool]) {
         let mut failed = false;
         for (i, arg) in args.iter().enumerate() {
             let param = signature.params.get(i).or_else(|| signature.params.last());
@@ -605,7 +609,14 @@ impl Checker {
                 continue;
             }
             let before = self.diagnostics.len();
-            self.check_against(&arg.expr, target, arg.expr.span(), true);
+            if inferring.get(i).copied().unwrap_or(false) {
+                let ty = self.check_expr(&arg.expr, Some(target));
+                if !self.assignable(ty, target) {
+                    self.report_not_fitting(ty, target, arg.expr.span(), true);
+                }
+            } else {
+                self.check_against(&arg.expr, target, arg.expr.span(), true);
+            }
             failed = self.diagnostics[before..].iter().any(|d| d.code == codes::NOT_ASSIGNABLE);
         }
     }
@@ -956,6 +967,13 @@ impl Checker {
     /// An assignment: to a constant (TS2588), to a readonly property (TS2540) or a readonly element (TS2542), and the
     /// value checked against the target's type.
     fn assign(&mut self, assign: &rtc_swc::ast::AssignExpr) -> TypeId {
+        // `[a, b] = value` and `({ a } = value)` assign the names of the pattern from the value.
+        if let AssignTarget::Pat(pattern) = &assign.left {
+            let value = self.check_expr(&assign.right, None);
+            let pattern = Pat::from(pattern.clone());
+            self.bind_pattern(&pattern, value, None);
+            return value;
+        }
         let target = match &assign.left {
             AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.assign_name(&binding.id),
             AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.assign_member(member),
