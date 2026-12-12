@@ -30,6 +30,8 @@ pub(crate) enum SymbolKind {
     Class,
     /// A name imported with `import type`: a type only, never read as a value (TS1361).
     TypeImport,
+    /// An enum that is not `const`: its object exists from its declaration on (TS2450 before).
+    Enum,
 }
 
 /// A value binding.

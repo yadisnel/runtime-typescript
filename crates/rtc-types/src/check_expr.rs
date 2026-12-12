@@ -289,6 +289,8 @@ impl Checker {
             // A variable read before its declaration is also read before any assignment (TS2454).
             if symbol.kind == SymbolKind::Class {
                 self.report_official(2449, ident.span, format!("Class '{name}' used before its declaration."));
+            } else if symbol.kind == SymbolKind::Enum {
+                self.report_official(2450, ident.span, format!("Enum '{name}' used before its declaration."));
             } else {
                 let message = format!("Block-scoped variable '{name}' used before its declaration.");
                 self.report_official(2448, ident.span, message);
