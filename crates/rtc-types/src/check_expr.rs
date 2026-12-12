@@ -273,9 +273,7 @@ impl Checker {
             return self.unbound_name(ident);
         };
         self.ir.reference(self.file, ident, index);
-        if self.symbols[index].kind == SymbolKind::TypeImport {
-            let message = format!("'{name}' cannot be used as a value because it was imported using 'import type'.");
-            self.report_official(1361, ident.span, message);
+        if self.reads_type_only(index, ident) {
             return well_known::ERROR;
         }
         if let Some(target) = self.symbols[index].alias {
@@ -320,6 +318,24 @@ impl Checker {
             }
         }
         self.narrowed_read(index, deferred, ty)
+    }
+
+    /// Whether a read of symbol `index` reads a name that is a type only: imported with `import type`, here or by
+    /// the module it is re-exported from (TS1361), or exported with `export type` (TS1362).
+    fn reads_type_only(&mut self, index: usize, ident: &Ident) -> bool {
+        let name = &ident.sym;
+        let target_kind = self.symbols[index].alias.map(|target| self.symbols[target].kind);
+        if self.symbols[index].kind == SymbolKind::TypeImport || target_kind == Some(SymbolKind::TypeImport) {
+            let message = format!("'{name}' cannot be used as a value because it was imported using 'import type'.");
+            self.report_official(1361, ident.span, message);
+            return true;
+        }
+        if self.symbols[index].kind == SymbolKind::TypeExport {
+            let message = format!("'{name}' cannot be used as a value because it was exported using 'export type'.");
+            self.report_official(1362, ident.span, message);
+            return true;
+        }
+        false
     }
 
     /// The type a read of symbol `index` sees: what a condition narrowed it to, or `ty`. A function inside the one

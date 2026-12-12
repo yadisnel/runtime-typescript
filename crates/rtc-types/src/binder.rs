@@ -30,6 +30,8 @@ pub(crate) enum SymbolKind {
     Class,
     /// A name imported with `import type`: a type only, never read as a value (TS1361).
     TypeImport,
+    /// A name imported that its module exports with `export type`: a type only, never read as a value (TS1362).
+    TypeExport,
     /// An enum that is not `const`: its object exists from its declaration on (TS2450 before).
     Enum,
 }
@@ -59,6 +61,8 @@ pub(crate) struct DeclaredState {
     pub groups: Vec<crate::aliases::DestructuredGroup>,
     /// The values `export * as name from "m"` exports, with the module `m` whose object each is.
     pub namespace_exports: HashMap<usize, usize>,
+    /// The values exported with `export type * as name from`: types only to an importer.
+    pub type_only_exports: std::collections::HashSet<usize>,
     /// Where each `let`, parameter and `catch` binding its scope assigns is assigned last.
     pub last_assigned: HashMap<usize, BytePos>,
     /// For each block being checked, innermost last, where each name it assigns is assigned last.
