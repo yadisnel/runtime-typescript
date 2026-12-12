@@ -1768,7 +1768,10 @@ impl<'a> Lexer<'a> {
         &mut self,
         mut slice_start: BytePos,
     ) -> LexResult<(Cow<'a, str>, bool)> {
-        let mut first = true;
+        // rt: the word is at its first character when nothing of it was read yet; the original started with `true`
+        // after an ASCII prefix too and marked the word past its first character before reading an escape, so an
+        // escape that cannot start a name, `var \u0031`, was taken.
+        let mut first = slice_start == self.cur_pos();
         let mut has_escape = false;
 
         // Unescaped Unicode identifiers can borrow the source just like ASCII
@@ -1776,10 +1779,9 @@ impl<'a> Lexer<'a> {
         let mut buf = String::new();
         loop {
             if let Some(c) = self.input().cur_as_ascii() {
+                // The lexer starts a word only on a character that can start one, and every such character can
+                // also continue one.
                 if Ident::is_valid_ascii_continue(c) {
-                    self.bump(1); // c is a valid ascii
-                    continue;
-                } else if first && Ident::is_valid_ascii_start(c) {
                     self.bump(1); // c is a valid ascii
                     first = false;
                     continue;
@@ -1787,7 +1789,6 @@ impl<'a> Lexer<'a> {
 
                 // unicode escape
                 if c == b'\\' {
-                    first = false;
                     if !has_escape {
                         buf.reserve(16);
                     }
@@ -1836,6 +1837,7 @@ impl<'a> Lexer<'a> {
                             self.emit_error(start, SyntaxError::InvalidIdentChar);
                         }
                     };
+                    first = false;
 
                     slice_start = self.cur_pos();
                     continue;
@@ -1843,15 +1845,12 @@ impl<'a> Lexer<'a> {
 
                 // ASCII but not a valid identifier
                 break;
-            } else if let Some(c) = self.input().cur_as_char() {
-                if Ident::is_valid_non_ascii_continue(c) {
-                    self.bump(c.len_utf8());
-                    continue;
-                } else if first && Ident::is_valid_non_ascii_start(c) {
-                    self.bump(c.len_utf8());
-                    first = false;
-                    continue;
-                }
+            } else if let Some(c) = self.input().cur_as_char()
+                && Ident::is_valid_non_ascii_continue(c)
+            {
+                self.bump(c.len_utf8());
+                first = false;
+                continue;
             }
 
             break;

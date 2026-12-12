@@ -277,3 +277,20 @@ fn this_names_no_function_or_class_in_typescript_either() {
         0
     );
 }
+
+#[test]
+fn an_escaped_name_start_must_be_able_to_start_a_name() {
+    // The lexer marked a name as past its first character before reading an escape, so `var 1 = 1` was taken.
+    let js = || Syntax::Es(EsSyntax::default());
+    for src in ["var \\u0031 = 1;", "var \\u{31}b;", "var \\u0031a = 1;"] {
+        assert!(errors(src, js()) > 0, "{src}");
+    }
+    for src in [
+        "var a\\u0031 = 1;",
+        "var \\u0061 = 1;",
+        "var \u{e9}\\u0031 = 1;",
+        "var \\u{61}\\u0031;",
+    ] {
+        assert_eq!(errors(src, js()), 0, "{src}");
+    }
+}
