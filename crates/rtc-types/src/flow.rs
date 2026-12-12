@@ -25,9 +25,9 @@ impl Checker {
 
     /// Narrows `symbol` to `ty` in the innermost frame.
     pub fn narrow_to(&mut self, symbol: usize, ty: TypeId) {
-        if let Some(frame) = self.narrowing.last_mut() {
-            frame.insert(symbol, ty);
-        }
+        // The checker opens with a frame that is never closed, so there is always one.
+        let innermost = self.narrowing.len() - 1;
+        self.narrowing[innermost].insert(symbol, ty);
     }
 
     /// The type `symbol` is narrowed to at this point, innermost frame first.

@@ -151,7 +151,13 @@ impl Checker {
     /// The signature a generic signature takes at a call: its type parameters replaced by the type arguments given,
     /// or by those inferred from the types of the arguments; one inferred from nothing is its constraint or
     /// `unknown`.
-    pub(crate) fn instantiate_call(&mut self, signature: &Signature, given: &[TypeId], args: &[TypeId]) -> Signature {
+    pub(crate) fn instantiate_call(
+        &mut self,
+        signature: &Signature,
+        given: &[TypeId],
+        args: &[TypeId],
+        return_context: Option<TypeId>,
+    ) -> Signature {
         let mut map: Vec<(u32, TypeId)> = Vec::new();
         if given.is_empty() {
             for (i, arg) in args.iter().enumerate() {
@@ -159,6 +165,16 @@ impl Checker {
                 let Some(param) = param else { continue };
                 let target = if param.rest { self.element_of(param.ty) } else { param.ty };
                 self.infer(target, *arg, &signature.type_params, &mut map);
+            }
+            // What the context expects of the result infers the parameters the arguments leave open.
+            if let Some(expected) = return_context {
+                let mut from_return = Vec::new();
+                self.infer(signature.ret, expected, &signature.type_params, &mut from_return);
+                for (param, ty) in from_return {
+                    if map.iter().all(|(p, _)| *p != param) {
+                        map.push((param, ty));
+                    }
+                }
             }
         }
         let mut full = Vec::new();
@@ -196,21 +212,22 @@ impl Checker {
             rtc_swc::ast::Expr::Fn(function) => function.function.params.iter().any(|p| untyped(&p.pat)),
             _ => false,
         };
+        let return_context = self.call_expected.take();
         let mut types: Vec<TypeId> = args
             .iter()
             .map(|a| if is_function(&a.expr) { well_known::ERROR } else { self.check_expr(&a.expr, None) })
             .collect();
         if !given.is_empty() || !args.iter().any(|a| is_function(&a.expr)) {
-            return self.instantiate_call(signature, given, &types);
+            return self.instantiate_call(signature, given, &types, return_context);
         }
-        let partial = self.instantiate_call(signature, given, &types);
+        let partial = self.instantiate_call(signature, given, &types, return_context);
         for (i, arg) in args.iter().enumerate() {
             if is_function(&arg.expr) {
                 let expected = partial.params.get(i).map(|p| p.ty);
                 types[i] = self.check_expr(&arg.expr, expected);
             }
         }
-        self.instantiate_call(signature, given, &types)
+        self.instantiate_call(signature, given, &types, return_context)
     }
 
     /// Records the instantiation a call of `callee` at `span` made, with its type arguments.
@@ -251,13 +268,20 @@ impl Checker {
                 _ => {}
             },
             Type::Union(members) => self.infer_union(&members, source, params, map),
-            Type::Tuple { elements, .. } => {
-                if let Type::Tuple { elements: from, .. } = self.types.get(source).clone() {
+            // A tuple infers element by element; an array gives its element to each of them.
+            Type::Tuple { elements, .. } => match self.types.get(source).clone() {
+                Type::Tuple { elements: from, .. } => {
                     for (element, from) in elements.iter().zip(&from) {
                         self.infer(*element, *from, params, map);
                     }
                 }
-            }
+                Type::Array { element: from, .. } => {
+                    for element in elements {
+                        self.infer(element, from, params, map);
+                    }
+                }
+                _ => {}
+            },
             Type::Instance { generic, args } => self.infer_instance(target, (generic, &args), source, params, map),
             Type::Object { properties, calls } => {
                 let Type::Object { properties: from, calls: from_calls } = self.types.get(source).clone() else {
@@ -285,12 +309,13 @@ impl Checker {
             members.iter().copied().filter(|m| !matches!(self.types.get(*m), Type::Param(_))).collect();
         let open: Vec<TypeId> =
             members.iter().copied().filter(|m| matches!(self.types.get(*m), Type::Param(_))).collect();
-        if let [only] = open.as_slice() {
-            let rest: Vec<TypeId> = self.types.members(source).into_iter().filter(|m| !fixed.contains(m)).collect();
-            let rest = self.types.union(&rest);
-            if rest != well_known::NEVER {
-                self.infer(*only, rest, params, map);
-            }
+        // What the fixed members do not take goes to the open one; when they take it all, it still does, as the
+        // official compiler infers. With several open members, each takes it.
+        let rest: Vec<TypeId> = self.types.members(source).into_iter().filter(|m| !fixed.contains(m)).collect();
+        let rest = self.types.union(&rest);
+        let given = if rest == well_known::NEVER { source } else { rest };
+        for open in open {
+            self.infer(open, given, params, map);
         }
     }
 

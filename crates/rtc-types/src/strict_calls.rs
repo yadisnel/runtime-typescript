@@ -116,9 +116,6 @@ fn global_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) -> b
         rules.emit_at("strict::eval", call.span, message, "code evaluation".to_owned());
     } else if rules.is_global(callee, "Function") {
         function_constructor(rules, call.span);
-    } else if rules.is_global(callee, "require") {
-        let message = "'require' loads a CommonJS module at run time".to_owned();
-        rules.emit_at("strict::require", call.span, message, "CommonJS import".to_owned());
     } else if rules.is_global(callee, "String") {
         if let Some(argument) = call.args.first() {
             coercion_rule(rules, &argument.expr, false);
