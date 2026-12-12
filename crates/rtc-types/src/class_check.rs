@@ -84,7 +84,7 @@ impl Checker {
             ClassMember::PrivateProp(prop) => {
                 if prop.type_ann.is_none() && prop.value.is_none() {
                     let message = format!("Member '#{}' implicitly has an 'any' type.", prop.key.name);
-                    self.report(codes::IMPLICIT_ANY, prop.key.span, message);
+                    self.report_numbered(codes::IMPLICIT_ANY, 7008, prop.key.span, message);
                 }
                 if let Some(value) = &prop.value {
                     self.this_types.push(if prop.is_static { info.value } else { info.instance });
@@ -158,7 +158,7 @@ impl Checker {
         {
             let message =
                 format!("'{shown}', which lacks return-type annotation, implicitly has an 'any' return type.");
-            self.report(codes::IMPLICIT_ANY, method.key.span(), message);
+            self.report_numbered(codes::IMPLICIT_ANY, 7010, method.key.span(), message);
         }
         // An overload needs its implementation, or another overload, right after it.
         if method.kind == MethodKind::Method && method.function.body.is_none() && !method.is_abstract && !self.ambient {
@@ -178,7 +178,7 @@ impl Checker {
             let message = format!(
                 "Property '{name}' implicitly has type 'any', because its set accessor lacks a parameter type annotation."
             );
-            self.report(codes::IMPLICIT_ANY, method.key.span(), message);
+            self.report_numbered(codes::IMPLICIT_ANY, 7032, method.key.span(), message);
         }
     }
 
@@ -249,7 +249,7 @@ impl Checker {
             && let Some(name) = self.key_text(&prop.key)
         {
             let message = format!("Member '{name}' implicitly has an 'any' type.");
-            self.report(codes::IMPLICIT_ANY, prop.key.span(), message);
+            self.report_numbered(codes::IMPLICIT_ANY, 7008, prop.key.span(), message);
         }
         self.check_override(id, prop_name(&prop.key), prop.is_override, prop.key.span());
         self.check_field_overwrite(id, prop);

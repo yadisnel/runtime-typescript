@@ -47,7 +47,7 @@ impl Checker {
             Pat::Ident(binding) => {
                 if implicit && ty == well_known::ERROR {
                     let message = format!("Binding element '{}' implicitly has an 'any' type.", binding.id.sym);
-                    self.report(codes::IMPLICIT_ANY, binding.id.span, message);
+                    self.report_numbered(codes::IMPLICIT_ANY, 7031, binding.id.span, message);
                 }
                 let index = match declare {
                     Some(kind) => Some(self.declare(&binding.id.sym, ty, kind, binding.id.span)),
