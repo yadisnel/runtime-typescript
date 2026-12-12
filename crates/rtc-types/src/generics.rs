@@ -117,8 +117,13 @@ impl Checker {
             } else {
                 format!("between {required} and {}", params.len())
             };
-            let message = format!("Generic type '{name}<{}>' requires {count} type argument(s).", names.join(", "));
-            self.report_official(2314, at, message);
+            // With defaults the official compiler names the range (TS2707); without, the count (TS2314).
+            let (official, message) = if required == params.len() {
+                (2314, format!("Generic type '{name}<{}>' requires {count} type argument(s).", names.join(", ")))
+            } else {
+                (2707, format!("Generic type '{name}' requires {count} type arguments."))
+            };
+            self.report_official(official, at, message);
             return well_known::ERROR;
         }
         let mut map: Vec<(u32, TypeId)> = Vec::new();

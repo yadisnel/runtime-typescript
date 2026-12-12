@@ -412,18 +412,33 @@ fn assigned_in_expr(expr: &Expr, out: &mut Vec<String>) {
 
 impl Checker {
     /// At the head of a loop, a name its body assigns may hold, on a later turn, any value of its declared type: its
-    /// narrowing from before the loop is dropped, until the block ends.
+    /// narrowing from before the loop is dropped, until the block ends. Its type on entry is kept for
+    /// [`Self::join_loop_assignments`].
     pub fn widen_loop_assignments(&mut self, body: &rtc_swc::ast::Stmt) {
         let mut names = Vec::new();
         assigned_in(body, &mut names);
-        let facts: Vec<Fact> = names
+        let entries: Vec<Fact> = names
             .iter()
             .filter_map(|name| self.lookup(name))
-            .filter(|index| self.narrowed(*index).is_some())
-            .map(|index| (index, self.symbols[index].ty))
+            .filter_map(|index| self.narrowed(index).map(|ty| (index, ty)))
             .collect();
+        let facts: Vec<Fact> = entries.iter().map(|(index, _)| (*index, self.symbols[*index].ty)).collect();
         if !facts.is_empty() {
             self.push_facts(facts);
         }
+        self.loop_entries.push(entries);
+    }
+
+    /// At the end of a loop's body: each name the body assigns holds, after the loop, what it held on entry or
+    /// what the body left in it (as the official compiler joins the types of a loop's back edge).
+    pub fn join_loop_assignments(&mut self) -> Vec<Fact> {
+        let entries = self.loop_entries.pop().unwrap_or_default();
+        entries
+            .into_iter()
+            .map(|(index, entry)| {
+                let end = self.narrowed(index).unwrap_or(self.symbols[index].ty);
+                (index, self.types.union(&[entry, end]))
+            })
+            .collect()
     }
 }

@@ -101,6 +101,8 @@ pub(crate) struct Checker {
     pub returns: Vec<ReturnContext>,
     /// The frames of narrowed types, innermost last (`flow.rs`).
     pub narrowing: Vec<HashMap<usize, TypeId>>,
+    /// For each loop being checked, innermost last, the names its body assigns with their types on entry.
+    pub loop_entries: Vec<Vec<(usize, TypeId)>>,
     /// The types of `this` in the methods being checked, innermost last.
     pub this_types: Vec<TypeId>,
     /// The function symbols declared with overload signatures: their type is the overloads', not the body's.
@@ -189,6 +191,7 @@ impl Checker {
             symbols: Vec::new(),
             returns: Vec::new(),
             narrowing: vec![HashMap::new()],
+            loop_entries: Vec::new(),
             this_types: Vec::new(),
             overloaded: std::collections::HashSet::new(),
             modules: Vec::new(),
