@@ -51,6 +51,8 @@ pub(crate) struct DeclaredState {
     pub alias_depth: usize,
     /// The `const`s whose value may be a constant enum expression, with that value.
     pub const_values: HashMap<usize, Expr>,
+    /// The names the imports of the program bind.
+    pub imported: Vec<crate::imports::ImportedName>,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
@@ -357,6 +359,12 @@ impl Checker {
             file,
             depth,
         });
+        let previous = self.scopes.last().expect("a scope").values.get(name).copied();
+        // A declaration of a name the module imports replaces the import, whose conflict is TS2440.
+        if previous.is_some_and(|p| self.is_imported_symbol(p)) {
+            self.scopes.last_mut().expect("a scope").values.insert(name.to_owned(), index);
+            return index;
+        }
         let scope = self.scopes.last_mut().expect("a scope");
         if let Some(previous) = scope.values.get(name).copied() {
             let message = format!("Cannot redeclare block-scoped variable '{name}'.");

@@ -407,14 +407,26 @@ impl Checker {
 
     fn bind_imported(&mut self, local: &rtc_swc::ast::Ident, found: Option<Resolved>, kind: SymbolKind) {
         let found = found.unwrap_or(Resolved { value: None, ty: Some(well_known::ERROR) });
-        let ty = found.value.map_or(well_known::ERROR, |v| self.symbols[v].ty);
-        let index = self.declare(&local.sym, ty, kind, local.span);
-        self.symbols[index].reached = true;
-        self.mark_assigned(index);
-        self.symbols[index].alias = found.value;
+        // An export that is only a type binds no value: a local value of the same name merges with it. One that
+        // could not be resolved binds both, so its reads report nothing more; `import type` binds a name whose
+        // reads as a value are TS1361.
+        let unresolved = found.ty.is_none_or(|ty| ty == well_known::ERROR) && found.value.is_none();
+        let binds_value = found.value.is_some() || unresolved || kind == SymbolKind::TypeImport;
+        // An import bound after the module's own declarations (`import * as ns`) leaves a local of its name in place.
+        let local_first = self.lookup_local(&local.sym).is_some_and(|s| !self.is_imported_symbol(s));
+        let symbol = (binds_value && !local_first).then(|| {
+            let ty = found.value.map_or(well_known::ERROR, |v| self.symbols[v].ty);
+            let index = self.declare(&local.sym, ty, kind, local.span);
+            self.symbols[index].reached = true;
+            self.mark_assigned(index);
+            self.symbols[index].alias = found.value;
+            index
+        });
         if let Some(ty) = found.ty {
             self.declare_type(&local.sym, ty);
         }
+        let has_type = found.ty.is_some_and(|ty| ty != well_known::ERROR);
+        self.record_import(local, symbol, binds_value, has_type);
     }
 
     /// The type of `import * as ns`: an object of the module's exported values.

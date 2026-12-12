@@ -211,6 +211,7 @@ impl Checker {
             })
             .collect();
         self.check_overloads(&functions);
+        self.check_import_conflicts(module);
         let statements = module.body.iter().filter_map(|item| match item {
             ModuleItem::Stmt(stmt) => Some(stmt),
             ModuleItem::ModuleDecl(_) => None,
@@ -319,7 +320,8 @@ impl Checker {
 
     /// A name an `export { … }` lists: it must exist, and exporting it is no read, so it needs no assignment.
     fn export_name(&mut self, ident: &rtc_swc::ast::Ident) {
-        if self.lookup(&ident.sym).is_none() {
+        // A name that is only a type (an imported interface) exports that type.
+        if self.lookup(&ident.sym).is_none() && self.lookup_type_name(&ident.sym).is_none() {
             self.read_name(ident);
         }
     }
