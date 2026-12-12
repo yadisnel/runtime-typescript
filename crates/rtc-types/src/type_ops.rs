@@ -246,10 +246,17 @@ impl Checker {
         match name {
             // `typeof a` is the type of `a` where it is written: narrowed by the conditions around it, except inside a
             // type literal.
-            TsEntityName::Ident(ident) => self.lookup(&ident.sym).map_or(well_known::ERROR, |s| {
-                let narrowed = if self.declared.type_literal_depth == 0 { self.narrowed(s) } else { None };
-                narrowed.unwrap_or(self.symbols[s].ty)
-            }),
+            TsEntityName::Ident(ident) => match self.lookup(&ident.sym) {
+                Some(s) => {
+                    let narrowed = if self.declared.type_literal_depth == 0 { self.narrowed(s) } else { None };
+                    narrowed.unwrap_or(self.symbols[s].ty)
+                }
+                // A reserved word (`typeof default`) names no value anywhere (TS2304). Other names may be values
+                // declared after the type is built (a parameter in its function's return type, a value hoisted
+                // after the types): they read as the error type.
+                None if RESERVED_WORDS.contains(&&*ident.sym) => self.unbound_name(ident),
+                None => well_known::ERROR,
+            },
             TsEntityName::TsQualifiedName(qualified) => {
                 let object = self.entity_value(&qualified.left);
                 self.property(object, &qualified.right.sym).unwrap_or(well_known::ERROR)
@@ -493,3 +500,42 @@ fn infer_params(ty: &TsType) -> Vec<TsTypeParam> {
     crate::walk::Visit::ts_type(&mut finder, ty);
     finder.0
 }
+
+/// The reserved words a `typeof` query may hold but no declaration can bind (`this` is read by the strict rules).
+const RESERVED_WORDS: [&str; 35] = [
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "debugger",
+    "default",
+    "delete",
+    "do",
+    "else",
+    "enum",
+    "export",
+    "extends",
+    "false",
+    "finally",
+    "for",
+    "function",
+    "if",
+    "import",
+    "in",
+    "instanceof",
+    "new",
+    "null",
+    "return",
+    "super",
+    "switch",
+    "throw",
+    "true",
+    "try",
+    "typeof",
+    "var",
+    "void",
+    "while",
+    "with",
+];

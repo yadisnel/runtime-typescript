@@ -36,6 +36,11 @@ impl Checker {
                 Callee::Expr(callee) => self.call_expr(call, callee, expected),
                 Callee::Super(_) => self.super_call(call),
                 Callee::Import(_) => {
+                    // `import("./m")` names a module of the program (TS2307).
+                    if let Some(Expr::Lit(rtc_swc::ast::Lit::Str(source))) = call.args.first().map(|a| a.expr.as_ref())
+                    {
+                        self.resolve_source(source);
+                    }
                     for arg in &call.args {
                         self.check_in_context(&arg.expr);
                     }
@@ -265,7 +270,7 @@ impl Checker {
     }
 
     /// A read of a name no scope binds: a global, a name of the library, or `type::unknown-name`.
-    fn unbound_name(&mut self, ident: &Ident) -> TypeId {
+    pub(crate) fn unbound_name(&mut self, ident: &Ident) -> TypeId {
         let name: &str = &ident.sym;
         if let Some(ty) = builtins::global(&mut self.types, name) {
             return ty;
