@@ -107,6 +107,8 @@ pub struct ModuleIr {
     pub ast: Module,
     /// The files of the modules it imports or re-exports from.
     pub imports: Vec<usize>,
+    /// Its exported names, each with the type of its value, or the type it names.
+    pub exports: Vec<(String, TypeId)>,
 }
 
 /// The key of an expression node: its file, its span and its kind, since a node and its only child may share a span.
