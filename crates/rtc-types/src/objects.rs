@@ -57,6 +57,14 @@ impl Checker {
             match prop {
                 PropOrSpread::Spread(spread) => {
                     let ty = self.check_expr(&spread.expr, None);
+                    // Only an object spreads into an object literal (TS2698); `null` and `undefined` spread nothing.
+                    let nullish = |t: &TypeId| *t == well_known::NULL || *t == well_known::UNDEFINED;
+                    let members = self.types.members(ty);
+                    if ty != well_known::ERROR && !members.iter().all(nullish) && self.is_primitive(ty) {
+                        let message = "Spread types may only be created from object types.".to_owned();
+                        let at = Span { lo: spread.dot3_token.lo, hi: spread.expr.span().hi };
+                        self.report_official(2698, at, message);
+                    }
                     // A spread copies own properties: an instance's methods and accessors stay on its prototype.
                     let prototype = self.classes.iter().find(|c| c.instance == ty).map(|c| c.prototype_members.clone());
                     if let Type::Object { properties: spread_props, .. } = self.types.get(ty).clone() {
