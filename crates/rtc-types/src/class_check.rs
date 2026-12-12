@@ -523,6 +523,7 @@ impl Checker {
             for arg in args {
                 self.check_expr(&arg.expr, None);
             }
+            self.check_not_constructable(new, callee);
             return well_known::ERROR;
         };
         let info = self.classes[id as usize].clone();
@@ -547,6 +548,26 @@ impl Checker {
         let signature = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![construct] });
         self.call_type(new.span, &new.callee, signature, args);
         instance
+    }
+
+    /// `new` on a value that is not a class: a function, which has call signatures but no construct one, is
+    /// TS7009 (its instance implicitly `any`); a primitive is TS2351.
+    fn check_not_constructable(&mut self, new: &rtc_swc::ast::NewExpr, callee: TypeId) {
+        if callee == well_known::ERROR {
+            return;
+        }
+        if self.is_primitive(callee) {
+            let shown = self.types.display(callee);
+            let message =
+                format!("This expression is not constructable.\n  Type '{shown}' has no construct signatures.");
+            self.report_official(2351, new.callee.span(), message);
+            return;
+        }
+        let expanded = self.types.expand(callee);
+        if matches!(self.types.get(expanded), Type::Object { calls, .. } if !calls.is_empty()) {
+            let message = "'new' expression, whose target lacks a construct signature, implicitly has an 'any' type.";
+            self.report_numbered(codes::IMPLICIT_ANY, 7009, new.span, message.to_owned());
+        }
     }
 
     /// The class whose base `super` names here: the innermost one, or the one around it inside a computed name.

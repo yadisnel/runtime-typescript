@@ -25,3 +25,15 @@ const keys = {
 };
 
 export { third, first, second, extra, none, kinds, order, keys };
+
+function plain(): number {
+  return 1;
+}
+function tag(parts: TemplateStringsArray, value: number): string {
+  return `${parts.length}${value}`;
+}
+const made = new plain();
+const notClass = new "text"();
+const tagged = tag`a${1}b`;
+const badTag = "text"`a${1}b`;
+export { made, notClass, tagged, badTag };
