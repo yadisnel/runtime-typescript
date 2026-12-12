@@ -1235,7 +1235,6 @@ impl<I: Tokens> Parser<I> {
                 | Token::Dot
                 | Token::TemplateHead
                 | Token::NoSubstitutionTemplateLiteral
-                | Token::BackQuote
                 | Token::Bang
                 | Token::Lt
                 | Token::LShift
@@ -1315,7 +1314,6 @@ impl<I: Tokens> Parser<I> {
                             cur,
                             Token::NoSubstitutionTemplateLiteral
                                 | Token::TemplateHead
-                                | Token::BackQuote
                                 | Token::Eq
                                 | Token::As
                                 | Token::Satisfies
@@ -1368,9 +1366,7 @@ impl<I: Tokens> Parser<I> {
                     }
                     if matches!(
                         cur,
-                        Token::NoSubstitutionTemplateLiteral
-                            | Token::TemplateHead
-                            | Token::BackQuote
+                        Token::NoSubstitutionTemplateLiteral | Token::TemplateHead
                     ) {
                         return self
                             .parse_tagged_tpl(callee, Some(type_args))
@@ -1504,7 +1500,7 @@ impl<I: Tokens> Parser<I> {
         let cur = self.input().cur();
         if matches!(
             cur,
-            Token::TemplateHead | Token::NoSubstitutionTemplateLiteral | Token::BackQuote
+            Token::TemplateHead | Token::NoSubstitutionTemplateLiteral
         ) {
             let tpl = self
                 .do_outside_of_type_context(TypeContext::WILL_EXPECT_COLON_FOR_COND, |p| {
@@ -1534,8 +1530,7 @@ impl<I: Tokens> Parser<I> {
             | Token::LParen
             | Token::Dot
             | Token::TemplateHead
-            | Token::NoSubstitutionTemplateLiteral
-            | Token::BackQuote => false,
+            | Token::NoSubstitutionTemplateLiteral => false,
             _ => return Ok((callee, false)),
         };
 
@@ -1654,7 +1649,7 @@ impl<I: Tokens> Parser<I> {
 
         if matches!(
             cur,
-            Token::TemplateHead | Token::NoSubstitutionTemplateLiteral | Token::BackQuote
+            Token::TemplateHead | Token::NoSubstitutionTemplateLiteral
         ) {
             let tpl = self
                 .do_outside_of_type_context(TypeContext::WILL_EXPECT_COLON_FOR_COND, |p| {
@@ -3162,10 +3157,6 @@ impl<I: Tokens> Parser<I> {
                 | Token::Regex
                 | Token::Import
         ) || cur.is_ident_ref(self.ctx())
-            || cur == Token::BackQuote && {
-                peek!(self)
-                    .is_some_and(|peek| matches!(peek, Token::LParen | Token::Lt | Token::Dot))
-            }
     }
 }
 

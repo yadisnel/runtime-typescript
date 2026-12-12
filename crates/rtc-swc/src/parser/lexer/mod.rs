@@ -1253,14 +1253,15 @@ impl<'a> Lexer<'a> {
         CodePoint::from_char('&')
     }
 
-    fn read_jsx_new_line(&mut self, normalize_crlf: bool) -> LexResult<Either<&'static str, char>> {
+    /// A line break in JSX, CRLF kept as it is. rt: the one caller never asked to normalize CRLF to LF.
+    fn read_jsx_new_line(&mut self) -> LexResult<Either<&'static str, char>> {
         debug_assert!(self.syntax().jsx());
         let ch = self.input().cur_as_char().unwrap();
         self.bump(ch.len_utf8());
 
         let out = if ch == '\r' && self.input().cur() == Some(b'\n') {
             self.bump(1); // `\n`
-            Either::Left(if normalize_crlf { "\n" } else { "\r\n" })
+            Either::Left("\r\n")
         } else {
             Either::Right(ch)
         };
@@ -1322,7 +1323,7 @@ impl<'a> Lexer<'a> {
 
                 buf.push_str(value);
 
-                match self.read_jsx_new_line(false)? {
+                match self.read_jsx_new_line()? {
                     Either::Left(s) => {
                         buf.push_str(s);
                     }
