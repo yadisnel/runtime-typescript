@@ -1,0 +1,192 @@
+//! Declaration merging of interfaces (007 T013, FR-001): the declarations of one interface name in one list make one
+//! type with the members of all of them. A property declared again must keep its type (TS2717), and a member the
+//! bases of all of them give twice must be the same (TS2320, at the first declaration).
+
+use std::collections::HashMap;
+
+use rtc_swc::ast::{Decl, DefaultDecl, Expr, Lit, TsExprWithTypeArgs, TsInterfaceDecl, TsTypeElement};
+use rtc_swc::common::{BytePos, Spanned};
+
+use crate::binder::Checker;
+use crate::check_decl::Hoisted;
+use crate::intern::{Property, Type, TypeId};
+
+/// A declaration: its file and where its name starts.
+type DeclKey = (usize, BytePos);
+
+/// The interfaces declared more than once in a list.
+#[derive(Debug, Default)]
+pub(crate) struct InterfaceMerges {
+    /// The declarations of each such interface, in order, by its first one.
+    groups: HashMap<DeclKey, Vec<TsInterfaceDecl>>,
+    /// The first declaration of each later one.
+    first_of: HashMap<DeclKey, DeclKey>,
+}
+
+/// The interface a hoisted declaration declares.
+fn interface_of<'a>(item: &Hoisted<'a>) -> Option<&'a TsInterfaceDecl> {
+    match *item {
+        Hoisted::Decl(Decl::TsInterface(interface)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(interface)) => {
+            Some(interface)
+        }
+        _ => None,
+    }
+}
+
+/// A property signature's name, when it is written as one.
+fn signature_name(signature: &rtc_swc::ast::TsPropertySignature) -> Option<String> {
+    match signature.key.as_ref() {
+        Expr::Ident(ident) if !signature.computed => Some(ident.sym.to_string()),
+        Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
+        _ => None,
+    }
+}
+
+/// The names of the methods a declaration declares itself.
+fn method_names(declaration: &TsInterfaceDecl) -> Vec<String> {
+    declaration
+        .body
+        .body
+        .iter()
+        .filter_map(|member| match member {
+            TsTypeElement::TsMethodSignature(method) if !method.computed => match method.key.as_ref() {
+                Expr::Ident(ident) => Some(ident.sym.to_string()),
+                Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect()
+}
+
+impl Checker {
+    /// The overloads of a method declared again: those of the later declaration, then the earlier ones.
+    fn merged_overloads(&mut self, later: TypeId, earlier: TypeId) -> TypeId {
+        let (Type::Object { properties, calls: first }, Type::Object { calls: second, .. }) =
+            (self.types.get(later).clone(), self.types.get(earlier).clone())
+        else {
+            return earlier;
+        };
+        let calls = first.into_iter().chain(second).collect();
+        self.types.intern(Type::Object { properties, calls })
+    }
+
+    fn interface_key(&self, interface: &TsInterfaceDecl) -> DeclKey {
+        (self.file, interface.id.span.lo)
+    }
+
+    /// Records the interfaces of a list that are declared more than once.
+    pub(crate) fn group_interfaces(&mut self, items: &[Hoisted<'_>]) {
+        let mut groups: Vec<Vec<&TsInterfaceDecl>> = Vec::new();
+        for interface in items.iter().filter_map(interface_of) {
+            match groups.iter_mut().find(|g| g[0].id.sym == interface.id.sym) {
+                Some(group) => group.push(interface),
+                None => groups.push(vec![interface]),
+            }
+        }
+        for group in groups.into_iter().filter(|g| g.len() > 1) {
+            let first = self.interface_key(group[0]);
+            for later in &group[1..] {
+                let key = self.interface_key(later);
+                self.declared.interface_merges.first_of.insert(key, first);
+            }
+            self.declared.interface_merges.groups.insert(first, group.into_iter().cloned().collect());
+        }
+    }
+
+    /// Whether `interface` repeats one declared before it in its list.
+    pub(crate) fn is_later_interface(&self, interface: &TsInterfaceDecl) -> bool {
+        self.declared.interface_merges.first_of.contains_key(&self.interface_key(interface))
+    }
+
+    /// Whether a hoisted declaration is a later declaration of an interface.
+    pub(crate) fn is_later_hoisted(&self, item: &Hoisted<'_>) -> bool {
+        interface_of(item).is_some_and(|interface| self.is_later_interface(interface))
+    }
+
+    /// The declarations `interface` is merged with, itself included, in order.
+    fn interface_group(&self, interface: &TsInterfaceDecl) -> Vec<TsInterfaceDecl> {
+        let key = self.interface_key(interface);
+        let first = self.declared.interface_merges.first_of.get(&key).copied().unwrap_or(key);
+        self.declared.interface_merges.groups.get(&first).cloned().unwrap_or_else(|| vec![interface.clone()])
+    }
+
+    /// The type an interface name has: the members of all its declarations, the first one's for a property
+    /// declared again, and the signatures of a later declaration before those of an earlier one.
+    pub(crate) fn declared_interface_type(&mut self, interface: &TsInterfaceDecl) -> TypeId {
+        let group = self.interface_group(interface);
+        if group.len() == 1 {
+            return self.interface_type(interface);
+        }
+        let mut properties: Vec<Property> = Vec::new();
+        let mut calls = Vec::new();
+        for declaration in &group {
+            let ty = self.interface_type(declaration);
+            let Type::Object { properties: theirs, calls: their_calls } = self.types.get(ty).clone() else { continue };
+            let methods = method_names(declaration);
+            for property in theirs {
+                match properties.iter().position(|p| p.name == property.name) {
+                    // A method declared again adds its overloads before the earlier ones.
+                    Some(at) if methods.contains(&property.name) => {
+                        let merged = self.merged_overloads(property.ty, properties[at].ty);
+                        properties[at] = Property { ty: merged, ..properties[at].clone() };
+                    }
+                    Some(_) => {}
+                    None => properties.push(property),
+                }
+            }
+            calls.splice(0..0, their_calls);
+        }
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        self.types.intern(Type::Object { properties, calls })
+    }
+
+    /// The heritage clauses of all the declarations of `interface`, and the members they declare themselves.
+    pub(crate) fn merged_heritage(&mut self, interface: &TsInterfaceDecl) -> (Vec<TsExprWithTypeArgs>, Vec<Property>) {
+        let group = self.interface_group(interface);
+        let clauses = group.iter().flat_map(|d| d.extends.iter().cloned()).collect();
+        let mut own = Vec::new();
+        for declaration in &group {
+            let ty = self.object_type(&declaration.body.body, true);
+            if let Type::Object { properties, .. } = self.types.get(ty).clone() {
+                own.extend(properties);
+            }
+        }
+        (clauses, own)
+    }
+
+    /// TS2717 at each property of a later declaration of an interface that an earlier one declares with another
+    /// type.
+    pub(crate) fn check_redeclared_properties(&mut self, interface: &TsInterfaceDecl) {
+        if !self.is_later_interface(interface) {
+            return;
+        }
+        let earlier: Vec<TsInterfaceDecl> =
+            self.interface_group(interface).into_iter().take_while(|d| d.id.span.lo != interface.id.span.lo).collect();
+        let mut declared: Vec<Property> = Vec::new();
+        for declaration in &earlier {
+            let ty = self.object_type(&declaration.body.body, true);
+            if let Type::Object { properties, .. } = self.types.get(ty).clone() {
+                declared.extend(properties);
+            }
+        }
+        let ty = self.object_type(&interface.body.body, true);
+        let Type::Object { properties: mine, .. } = self.types.get(ty).clone() else { return };
+        for member in &interface.body.body {
+            let TsTypeElement::TsPropertySignature(signature) = member else { continue };
+            let Some(name) = signature_name(signature) else { continue };
+            let Some(first) = declared.iter().find(|p| p.name == name).map(|p| p.ty) else { continue };
+            let Some(here) = mine.iter().find(|p| p.name == name).map(|p| p.ty) else { continue };
+            if self.relations.assignable(&mut self.types, first, here)
+                && self.relations.assignable(&mut self.types, here, first)
+            {
+                continue;
+            }
+            let (first, here) = (self.types.display(first), self.types.display(here));
+            let message = format!(
+                "Subsequent property declarations must have the same type.  Property '{name}' must be of type '{first}', but here has type '{here}'."
+            );
+            self.report_official(2717, signature.key.span(), message);
+        }
+    }
+}

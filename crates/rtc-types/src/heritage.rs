@@ -78,6 +78,11 @@ impl Checker {
     pub(crate) fn check_interface_heritage(&mut self, interface: &TsInterfaceDecl) {
         let own = self.object_type(&interface.body.body, true);
         let Type::Object { properties: mine, .. } = self.types.get(own).clone() else { return };
+        // The members all the declarations inherit are compared once, at the first one.
+        if !self.is_later_interface(interface) {
+            let (clauses, own) = self.merged_heritage(interface);
+            self.check_inherited_identical(&interface.id, &clauses, &own);
+        }
         for parent in &interface.extends {
             let Some(parent_type) = self.heritage_type(parent) else { continue };
             let Type::Object { properties: theirs, .. } = self.types.get(parent_type).clone() else { continue };
@@ -91,6 +96,63 @@ impl Checker {
                 self.report_numbered(codes::NOT_ASSIGNABLE, 2430, interface.id.span, message);
             }
         }
+    }
+
+    /// TS2320 when two interfaces `interface` extends give a member it does not declare itself different types,
+    /// optionality or readonliness.
+    fn check_inherited_identical(
+        &mut self,
+        name: &rtc_swc::ast::Ident,
+        clauses: &[TsExprWithTypeArgs],
+        mine: &[Property],
+    ) {
+        let mut seen: Vec<(String, Property)> = Vec::new();
+        for clause in clauses {
+            let Some(parent) = self.heritage_type(clause) else { continue };
+            let Type::Object { properties, .. } = self.types.get(parent).clone() else { continue };
+            let shown = self.clause_name(clause);
+            for property in properties.into_iter().filter(|p| mine.iter().all(|m| m.name != p.name)) {
+                let earlier = seen.iter().find(|(_, p)| p.name == property.name).cloned();
+                match earlier {
+                    Some((first, theirs)) if !self.identical_property(&theirs, &property) => {
+                        let message = format!(
+                            "Interface '{}' cannot simultaneously extend types '{first}' and '{shown}'.",
+                            name.sym
+                        );
+                        self.report_official(2320, name.span, message);
+                        return;
+                    }
+                    Some(_) => {}
+                    None => seen.push((shown.clone(), property)),
+                }
+            }
+        }
+    }
+
+    /// Whether two inherited members are the same: one type each way, and the same optionality and readonliness.
+    fn identical_property(&mut self, a: &Property, b: &Property) -> bool {
+        a.optional == b.optional
+            && a.readonly == b.readonly
+            && self.relations.assignable(&mut self.types, a.ty, b.ty)
+            && self.relations.assignable(&mut self.types, b.ty, a.ty)
+    }
+
+    /// A heritage clause as messages write it: its name and its type arguments.
+    fn clause_name(&mut self, clause: &TsExprWithTypeArgs) -> String {
+        let name = match clause.expr.as_ref() {
+            Expr::Ident(ident) => ident.sym.to_string(),
+            Expr::Member(member) => match (member.obj.as_ref(), &member.prop) {
+                (Expr::Ident(namespace), rtc_swc::ast::MemberProp::Ident(name)) => {
+                    format!("{}.{}", namespace.sym, name.sym)
+                }
+                _ => String::new(),
+            },
+            _ => String::new(),
+        };
+        let Some(args) = &clause.type_args else { return name };
+        let resolved: Vec<TypeId> = args.params.iter().map(|a| self.resolve(a)).collect();
+        let shown: Vec<String> = resolved.into_iter().map(|t| self.types.display(t)).collect();
+        format!("{name}<{}>", shown.join(", "))
     }
 
     /// TS2416 for a member that does not fit the same member of the base or of an interface the class implements;

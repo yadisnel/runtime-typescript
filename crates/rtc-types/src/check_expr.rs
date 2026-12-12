@@ -293,7 +293,7 @@ impl Checker {
             }
             return well_known::ERROR;
         }
-        if let Some(&assigned) = self.auto_lets.typed.get(&index) {
+        if let Some(&assigned) = self.declared.auto_lets.typed.get(&index) {
             return self.auto_typed_read(index, ident, assigned, deferred);
         }
         let ty = symbol.ty;
@@ -665,12 +665,18 @@ impl Checker {
     fn overloaded_call(&mut self, span: Span, calls: &[Signature], args: &[rtc_swc::ast::ExprOrSpread]) -> TypeId {
         let arg_types: Vec<TypeId> = args.iter().map(|a| self.check_expr(&a.expr, None)).collect();
         // Each overload that takes that many arguments, with the first argument it rejects.
-        let mut by_arity: Vec<(&Signature, (usize, TypeId, TypeId))> = Vec::new();
+        let mut by_arity: Vec<(Signature, (usize, TypeId, TypeId))> = Vec::new();
         for (index, signature) in calls.iter().enumerate() {
             if arg_types.len() < signature.min_args() || signature.max_args().is_some_and(|max| arg_types.len() > max) {
                 continue;
             }
-            match self.first_misfit(signature, &arg_types) {
+            // A generic overload takes the type arguments its arguments infer.
+            let signature = if signature.type_params.is_empty() {
+                signature.clone()
+            } else {
+                self.instantiate_call(signature, &[], &arg_types, None)
+            };
+            match self.first_misfit(&signature, &arg_types) {
                 None => {
                     self.ir.call(self.file, span, crate::ir::Callee::Overload(index));
                     return signature.ret;
@@ -1106,7 +1112,7 @@ impl Checker {
         let name = &ident.sym;
         let message = format!("Variable '{name}' implicitly has an 'any' type.");
         self.report_numbered(codes::IMPLICIT_ANY, 7005, ident.span, message);
-        if self.auto_lets.reported.insert(index) {
+        if self.declared.auto_lets.reported.insert(index) {
             let decl = self.symbols[index].decl;
             let message = format!(
                 "Variable '{name}' implicitly has type 'any' in some locations where its type cannot be determined."
@@ -1119,7 +1125,7 @@ impl Checker {
     /// After `name = value`, `name` is narrowed to the members of its declared type the value fits.
     fn narrow_assigned(&mut self, index: usize, value: TypeId) {
         // A `let` without a type holds what was last assigned, widened.
-        if self.auto_lets.typed.contains_key(&index) {
+        if self.declared.auto_lets.typed.contains_key(&index) {
             let widened = self.types.widen(value);
             self.narrow_to(index, widened);
             return;
