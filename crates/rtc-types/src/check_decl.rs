@@ -1210,22 +1210,30 @@ impl Checker {
                 }
                 _ => {}
             }
-            let pat: &Pat = match pat {
-                Pat::Assign(assign) => &assign.left,
-                other => other,
-            };
-            match pat {
-                Pat::Ident(binding) => {
-                    self.declare(&binding.id.sym, param.ty, SymbolKind::Parameter, binding.id.span);
-                }
-                _ if param.ty == well_known::ERROR && context.is_none() && !annotated(pat) => {
-                    self.bind_untyped_pattern(pat);
-                }
-                _ => self.bind_pattern(pat, param.ty, Some(SymbolKind::Parameter)),
-            }
+            self.bind_param(pat, param.ty, context.is_some());
             signature_params.push(param);
         }
         signature_params
+    }
+
+    /// Declares the names of parameter `pat` with type `ty`; a pattern with neither a type nor a context binds
+    /// untyped elements (TS7031).
+    fn bind_param(&mut self, pat: &Pat, ty: TypeId, has_context: bool) {
+        let pat: &Pat = match pat {
+            Pat::Assign(assign) => &assign.left,
+            other => other,
+        };
+        match pat {
+            Pat::Ident(binding) => {
+                self.declare(&binding.id.sym, ty, SymbolKind::Parameter, binding.id.span);
+            }
+            // A named rest parameter without a type is TS7019, not an untyped binding element.
+            Pat::Rest(rest) if matches!(rest.arg.as_ref(), Pat::Ident(_)) => {
+                self.bind_pattern(pat, ty, Some(SymbolKind::Parameter));
+            }
+            _ if ty == well_known::ERROR && !has_context && !annotated(pat) => self.bind_untyped_pattern(pat),
+            _ => self.bind_pattern(pat, ty, Some(SymbolKind::Parameter)),
+        }
     }
 
     /// TS2366: a function whose return type does not take `undefined` must not reach the end of its body.

@@ -71,9 +71,23 @@ impl Checker {
             .filter_map(|c| c.test.as_deref())
             .filter_map(|t| self.ir.type_of(self.file, t))
             .collect();
-        let members = self.types.members(ty);
+        // `boolean` is `true | false` here; `null`, `undefined` and enum members are single values too.
+        let members: Vec<TypeId> = self
+            .types
+            .members(ty)
+            .into_iter()
+            .flat_map(|m| if m == well_known::BOOLEAN { vec![well_known::TRUE, well_known::FALSE] } else { vec![m] })
+            .collect();
         let all_literal = members.iter().all(|m| {
-            matches!(self.types.get(*m), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_))
+            matches!(
+                self.types.get(*m),
+                Type::StringLiteral(_)
+                    | Type::NumberLiteral(_)
+                    | Type::BooleanLiteral(_)
+                    | Type::EnumMember { .. }
+                    | Type::Null
+                    | Type::Undefined
+            )
         });
         let last_leaves = switch.cases.last().is_some_and(|c| c.cons.iter().any(crate::check_decl::always_leaves));
         let each_leaves =

@@ -59,7 +59,8 @@ fn check_milestone(milestone: &str) {
             .map(|d| {
                 let (file, text) = &files[d.file];
                 let at = LineIndex::new(text).position(d.start);
-                (file.clone(), at.line, at.column, d.code, d.official)
+                // The official compiler reports a file named from the root (`/main.ts`) without the slash.
+                (file.trim_start_matches('/').to_owned(), at.line, at.column, d.code, d.official)
             })
             .collect();
         got.sort_by(|a, b| (&a.0, a.1, a.2).cmp(&(&b.0, b.1, b.2)));
