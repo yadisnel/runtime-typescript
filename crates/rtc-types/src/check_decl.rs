@@ -55,13 +55,18 @@ impl Checker {
         // A type that names one declared further down reads its placeholder on the first pass: the types are
         // resolved again until none changes, a pass per declaration at most, so a chain of references settles and
         // a recursive type stops at that depth.
+        // Only the last pass reports what it finds: the earlier ones read placeholders.
         let mut previous: Vec<TypeId> = Vec::new();
+        let first = self.diagnostics.len();
         for _ in 0..=items.len() {
+            let begin = self.diagnostics.len();
             let current: Vec<TypeId> = items.iter().filter_map(|item| self.hoist_type(item)).collect();
-            if current == previous {
+            let settled = current == previous;
+            previous = current;
+            self.diagnostics.drain(first..begin);
+            if settled {
                 break;
             }
-            previous = current;
         }
         self.building_types = building;
         for item in items {
@@ -398,7 +403,13 @@ impl Checker {
         match stmt {
             Stmt::Decl(decl) => self.check_decl(decl),
             Stmt::Expr(expr) => {
-                self.check_expr(&expr.expr, None);
+                // A `yield` whose value is dropped needs no type for it.
+                if let rtc_swc::ast::Expr::Yield(value) = expr.expr.as_ref() {
+                    self.yield_expr(value, true);
+                    self.ir.expression(self.file, &expr.expr, well_known::ERROR);
+                } else {
+                    self.check_expr(&expr.expr, None);
+                }
             }
             Stmt::Block(block) => self.check_block(&block.stmts),
             Stmt::Return(ret) => self.check_return(ret.span, ret.arg.as_deref()),

@@ -51,6 +51,8 @@ impl Checker {
             properties.retain(|p| p.name != property.name);
             properties.push(property);
         };
+        // The keys written so far: a second one of a name is TS1117.
+        let mut keys: Vec<String> = Vec::new();
         for prop in &object.props {
             match prop {
                 PropOrSpread::Spread(spread) => {
@@ -62,6 +64,7 @@ impl Checker {
                     }
                 }
                 PropOrSpread::Prop(prop) => {
+                    self.duplicate_key(prop, &mut keys);
                     if let Some(property) = self.literal_property(prop, expected) {
                         put(&mut properties, property);
                     }
@@ -76,6 +79,24 @@ impl Checker {
 
     /// A property of an object literal; a method or getter takes its declared signature here and is checked once the
     /// literal's type is known.
+    /// TS1117 at a key that an earlier property of the literal has; a getter and a setter of one name are one
+    /// property.
+    fn duplicate_key(&mut self, prop: &Prop, keys: &mut Vec<String>) {
+        let (name, span) = match prop {
+            Prop::KeyValue(kv) => (prop_name(&kv.key), kv.key.span()),
+            Prop::Shorthand(ident) => (Some(ident.sym.to_string()), ident.span),
+            Prop::Method(m) => (prop_name(&m.key), m.key.span()),
+            Prop::Assign(_) | Prop::Getter(_) | Prop::Setter(_) => return,
+        };
+        let Some(name) = name else { return };
+        if keys.contains(&name) {
+            let message = "An object literal cannot have multiple properties with the same name.".to_owned();
+            self.report_numbered(codes::DUPLICATE, 1117, span, message);
+        } else {
+            keys.push(name);
+        }
+    }
+
     /// The type the context gives property `name` of an object literal: the union of that property in the members
     /// of the expected type that have it.
     fn contextual_property(&mut self, expected: TypeId, name: &str) -> Option<TypeId> {

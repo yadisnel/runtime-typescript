@@ -47,6 +47,12 @@ impl Checker {
     /// name one another.
     pub(crate) fn declare_type_params(&mut self, decl: &TsTypeParamDecl) {
         let ids: Vec<u32> = decl.params.iter().map(|p| self.type_param_id(p)).collect();
+        for (i, param) in decl.params.iter().enumerate() {
+            if decl.params[..i].iter().any(|p| p.name.sym == param.name.sym) {
+                let message = format!("Duplicate identifier '{}'.", param.name.sym);
+                self.report(codes::DUPLICATE, param.name.span, message);
+            }
+        }
         for (param, id) in decl.params.iter().zip(&ids) {
             let ty = self.types.intern(Type::Param(*id));
             self.declare_type(&param.name.sym, ty);

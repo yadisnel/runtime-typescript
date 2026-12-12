@@ -46,4 +46,9 @@ function risky(): number {
     console.log("done");
   }
 }
-export { c, n, s, wrongMode, missing, name, value, use, risky };
+function* echo() {
+  yield 1;
+  const back = yield 2;
+  return back;
+}
+export { echo, c, n, s, wrongMode, missing, name, value, use, risky };
