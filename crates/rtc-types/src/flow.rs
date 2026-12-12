@@ -15,6 +15,7 @@ pub(crate) type Fact = (usize, TypeId);
 impl Checker {
     /// Opens a frame of narrowed types holding `facts`.
     pub fn push_facts(&mut self, facts: Vec<Fact>) {
+        let facts = self.with_destructured(facts);
         self.narrowing.push(facts.into_iter().collect());
     }
 

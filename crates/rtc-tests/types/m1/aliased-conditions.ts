@@ -82,3 +82,49 @@ export function nestedPath(holder: { shape: Shape }): number {
   }
   return holder.shape.side;
 }
+
+type Payload = { kind: "text"; body: string } | { kind: "count"; body: number };
+
+export function destructuredParameter({ kind, body }: Payload): string {
+  if (kind === "text") {
+    return body;
+  }
+  return body.toFixed(0);
+}
+
+export function destructuredConst(payload: Payload): number {
+  const { kind, body } = payload;
+  if (kind === "count") {
+    return body;
+  }
+  return body.length;
+}
+
+export function reassignedBinding({ kind, body }: Payload, other: string): string {
+  body = other;
+  if (kind === "text") {
+    return body;
+  }
+  return "";
+}
+
+export function caught(): string {
+  try {
+    return "";
+  } catch (error) {
+    const isText = typeof error === "string";
+    if (isText) {
+      return error;
+    }
+  }
+  try {
+    return "";
+  } catch (error) {
+    const isText = typeof error === "string";
+    error = 1;
+    if (isText) {
+      return error;
+    }
+  }
+  return "";
+}

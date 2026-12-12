@@ -484,6 +484,8 @@ impl Checker {
     /// Checks the statements of a block in a new scope.
     pub fn check_block(&mut self, stmts: &[Stmt]) {
         let frames = self.narrowing.len();
+        let names = assigned_names(stmts.iter());
+        self.declared.auto_lets.assigned_names.push(names.clone());
         self.push_scope();
         self.hoist_stmts(stmts.iter());
         let functions: Vec<Option<&rtc_swc::ast::FnDecl>> = stmts
@@ -498,10 +500,7 @@ impl Checker {
             self.check_stmt(stmt);
         }
         // What the block assigns keeps the type it was narrowed to after the block, unlike what its conditions tell.
-        let mut names = Vec::new();
-        for stmt in stmts {
-            crate::flow::assigned_in(stmt, &mut names);
-        }
+        self.declared.auto_lets.assigned_names.pop();
         let kept: Vec<(usize, TypeId)> = names
             .iter()
             .filter_map(|name| self.lookup(name))
@@ -778,6 +777,9 @@ impl Checker {
                 let index = self.declare(&binding.id.sym, ty, SymbolKind::Let, binding.id.span);
                 self.symbols[index].reached = true;
                 self.mark_assigned(index);
+                if assigned_names(handler.body.stmts.iter()).iter().any(|n| *n == *binding.id.sym) {
+                    self.declared.reassigned.insert(index);
+                }
             }
             self.check_block(&handler.body.stmts);
             self.pop_scope();
@@ -1039,6 +1041,25 @@ impl Checker {
         ty
     }
 
+    /// A declarator that destructures: its value fits its annotation, or gives the names their types.
+    fn check_var_pattern(&mut self, kind: VarDeclKind, declarator: &rtc_swc::ast::VarDeclarator) {
+        let declared = pattern_annotation(&declarator.name).map(|t| self.resolve(&t.type_ann));
+        let ty = match (&declarator.init, declared) {
+            (Some(init), Some(target)) => {
+                self.check_against(init, target, declarator.name.span(), false);
+                target
+            }
+            (Some(init), None) => self.destructured_init(&declarator.name, init),
+            (None, Some(target)) => target,
+            (None, None) => well_known::ERROR,
+        };
+        self.bind_pattern(&declarator.name, ty, None);
+        self.record_destructured_aliases(kind, declarator);
+        if let (VarDeclKind::Const, Pat::Object(pattern)) = (kind, &declarator.name) {
+            self.record_destructured_group(pattern, ty);
+        }
+    }
+
     /// `let x;` with neither a type nor a value: its type comes from what its body assigns to it.
     fn record_auto_let(&mut self, declarator: &rtc_swc::ast::VarDeclarator, name: &str, index: usize) {
         if declarator.init.is_some() || declarator.definite {
@@ -1052,7 +1073,16 @@ impl Checker {
     /// The body of a function, a constructor or a static block, with the names it assigns anywhere known while it
     /// is checked (auto-typed `let`s and aliased conditions read them).
     pub(crate) fn check_body(&mut self, stmts: &[Stmt]) {
-        self.declared.auto_lets.assigned_names.push(assigned_names(stmts.iter()));
+        let names = assigned_names(stmts.iter());
+        // A parameter the body assigns again holds no condition an alias tested.
+        for name in &names {
+            if let Some(index) = self.lookup_local(name)
+                && self.symbols[index].kind == SymbolKind::Parameter
+            {
+                self.declared.reassigned.insert(index);
+            }
+        }
+        self.declared.auto_lets.assigned_names.push(names);
         self.check_block(stmts);
         self.declared.auto_lets.assigned_names.pop();
     }
@@ -1076,18 +1106,7 @@ impl Checker {
     fn check_var(&mut self, var: &VarDecl) {
         for declarator in &var.decls {
             let Pat::Ident(binding) = &declarator.name else {
-                let declared = pattern_annotation(&declarator.name).map(|t| self.resolve(&t.type_ann));
-                let ty = match (&declarator.init, declared) {
-                    (Some(init), Some(target)) => {
-                        self.check_against(init, target, declarator.name.span(), false);
-                        target
-                    }
-                    (Some(init), None) => self.destructured_init(&declarator.name, init),
-                    (None, Some(target)) => target,
-                    (None, None) => well_known::ERROR,
-                };
-                self.bind_pattern(&declarator.name, ty, None);
-                self.record_destructured_aliases(var.kind, declarator);
+                self.check_var_pattern(var.kind, declarator);
                 continue;
             };
             let declared = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann));
@@ -1106,6 +1125,12 @@ impl Checker {
             if let Some(index) = self.lookup(&binding.id.sym) {
                 if var.kind == VarDeclKind::Let && declared.is_none() {
                     self.record_auto_let(declarator, &binding.id.sym, index);
+                }
+                let names = self.declared.auto_lets.assigned_names.last();
+                if var.kind != VarDeclKind::Const
+                    && names.is_some_and(|names| names.iter().any(|n| *n == *binding.id.sym))
+                {
+                    self.declared.reassigned.insert(index);
                 }
                 self.record_alias(var.kind, declarator, index);
                 let symbol = &mut self.symbols[index];
@@ -1328,6 +1353,9 @@ impl Checker {
                 _ => {}
             }
             self.bind_param(pat, param.ty, context.is_some());
+            if let Pat::Object(pattern) = pat {
+                self.record_destructured_group(pattern, param.ty);
+            }
             signature_params.push(param);
         }
         signature_params

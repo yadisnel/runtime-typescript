@@ -53,6 +53,10 @@ pub(crate) struct DeclaredState {
     pub const_values: HashMap<usize, Expr>,
     /// The names the imports of the program bind.
     pub imported: Vec<crate::imports::ImportedName>,
+    /// The `let`s, parameters and `catch` bindings their scope assigns again after their declaration.
+    pub reassigned: std::collections::HashSet<usize>,
+    /// The names destructured together from one value of a union type.
+    pub groups: Vec<crate::aliases::DestructuredGroup>,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
