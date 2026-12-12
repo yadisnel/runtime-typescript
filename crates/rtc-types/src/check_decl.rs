@@ -809,8 +809,29 @@ impl Checker {
                 let elements: Vec<TypeId> = members.iter().map(|m| self.element_of(*m)).collect();
                 self.types.union(&elements)
             }
+            // A type parameter iterates as its constraint does.
+            Type::Param(param) => match self.types.constraint(param) {
+                Some(constraint) if constraint != iterated => self.element_of(constraint),
+                _ => well_known::ERROR,
+            },
             _ => well_known::ERROR,
         }
+    }
+
+    /// The parameter of signature `context` that the parameter at `index` of a function meets: the one at that
+    /// position, or an element of a rest parameter it falls on.
+    fn context_param(&mut self, context: &Signature, index: usize) -> Option<Parameter> {
+        if let Some(param) = context.params.get(index).filter(|p| !p.rest) {
+            return Some(param.clone());
+        }
+        let rest_index = context.params.iter().position(|p| p.rest).filter(|r| *r <= index)?;
+        let rest = &context.params[rest_index];
+        let expanded = self.types.expand(rest.ty);
+        let ty = match self.types.get(expanded).clone() {
+            Type::Tuple { elements, .. } => elements.get(index - rest_index).copied().unwrap_or(well_known::UNDEFINED),
+            _ => self.element_of(rest.ty),
+        };
+        Some(Parameter { ty, optional: true, rest: false, ..rest.clone() })
     }
 
     /// The definite assignment of every symbol at this point, to restore later.
@@ -1131,7 +1152,8 @@ impl Checker {
     pub(crate) fn bind_params(&mut self, params: &[&Pat], contextual: Option<&Signature>) -> Vec<Parameter> {
         let mut signature_params = Vec::new();
         for (i, pat) in params.iter().enumerate() {
-            let context = contextual.and_then(|c| c.params.get(i));
+            let context = contextual.and_then(|c| self.context_param(c, i));
+            let context = context.as_ref();
             let mut param = self.parameter(pat, context);
             match pat {
                 Pat::Ident(binding) if binding.type_ann.is_none() && context.is_none() => {

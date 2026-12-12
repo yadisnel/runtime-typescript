@@ -226,3 +226,31 @@ fn a_generic_nested_without_end_is_taken_as_related_past_its_depth() {
     let shape = object(&mut types, vec![Property::new("next", texts)]);
     assert!(fits(&mut types, numbers, shape));
 }
+
+#[test]
+fn a_rest_parameter_of_the_target_passes_its_elements() {
+    let mut types = Interner::default();
+    let pair = types.intern(Type::Tuple { elements: vec![well_known::NUMBER, well_known::STRING], readonly: false });
+    let numbers = types.intern(Type::Array { element: well_known::NUMBER, readonly: false });
+    let rest_of = |types: &mut Interner, rest: TypeId| {
+        let params = vec![Parameter { name: "args".to_owned(), ty: rest, optional: false, rest: true }];
+        types.intern(Type::Object {
+            properties: Vec::new(),
+            calls: vec![Signature { params, ret: well_known::VOID, type_params: Vec::new() }],
+        })
+    };
+    let takes_pair = rest_of(&mut types, pair);
+    let takes_numbers = rest_of(&mut types, numbers);
+    let number_then_string =
+        function(&mut types, &[(well_known::NUMBER, false), (well_known::STRING, false)], well_known::VOID);
+    let string_then_number =
+        function(&mut types, &[(well_known::STRING, false), (well_known::NUMBER, false)], well_known::VOID);
+    let one_number = function(&mut types, &[(well_known::NUMBER, false)], well_known::VOID);
+    let one_string = function(&mut types, &[(well_known::STRING, false)], well_known::VOID);
+    assert!(fits(&mut types, number_then_string, takes_pair), "each parameter meets its element of the tuple");
+    assert!(!fits(&mut types, string_then_number, takes_pair));
+    assert!(fits(&mut types, one_number, takes_numbers), "each parameter meets the array's element");
+    assert!(!fits(&mut types, one_string, takes_numbers));
+    assert!(fits(&mut types, takes_numbers, takes_numbers), "two rest parameters relate as arrays");
+    assert!(!fits(&mut types, takes_pair, takes_numbers));
+}
