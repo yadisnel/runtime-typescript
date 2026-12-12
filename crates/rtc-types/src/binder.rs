@@ -815,7 +815,7 @@ impl Checker {
         signatures: &mut Vec<(Property, Span)>,
     ) -> Option<Property> {
         if p.type_ann.is_none()
-            && let Some(name) = key_name(&p.key)
+            && let Some((name, _)) = self.signature_name(&p.key, p.computed)
         {
             let message = format!("Member '{name}' implicitly has an 'any' type.");
             self.report_numbered(codes::IMPLICIT_ANY, 7008, p.key.span(), message);

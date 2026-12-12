@@ -22,6 +22,7 @@ mod enum_constants;
 mod enums;
 mod flow;
 mod generics;
+mod grammar;
 mod heritage;
 mod imports;
 mod infer;

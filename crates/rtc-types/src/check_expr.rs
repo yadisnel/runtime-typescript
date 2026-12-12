@@ -33,24 +33,7 @@ impl Checker {
             Expr::Object(object) => self.object_literal(object, expected),
             Expr::Member(member) => self.member(member),
             Expr::Call(call) => match &call.callee {
-                Callee::Expr(callee) => {
-                    let given: Vec<TypeId> =
-                        call.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
-                    let callee_type = self.check_expr(callee, None);
-                    self.call_expected = expected;
-                    self.call_type_args = given;
-                    self.call_type_args_span = call.type_args.as_ref().and_then(|a| {
-                        let (first, last) = (a.params.first()?, a.params.last()?);
-                        Some(Span { lo: first.span().lo, hi: last.span().hi })
-                    });
-                    self.call_type_arg_spans =
-                        call.type_args.iter().flat_map(|a| &a.params).map(Spanned::span).collect();
-                    let ty = self.call_type(call.span, callee, callee_type, &call.args);
-                    self.call_type_args.clear();
-                    self.call_type_args_span = None;
-                    self.call_type_arg_spans.clear();
-                    ty
-                }
+                Callee::Expr(callee) => self.call_expr(call, callee, expected),
                 Callee::Super(_) => self.super_call(call),
                 Callee::Import(_) => {
                     for arg in &call.args {
@@ -373,6 +356,25 @@ impl Checker {
             }
         }
         self.narrowed(index).unwrap_or(ty)
+    }
+
+    /// A call of an expression, with the type arguments it writes and what its context expects of its result.
+    fn call_expr(&mut self, call: &rtc_swc::ast::CallExpr, callee: &Expr, expected: Option<TypeId>) -> TypeId {
+        self.check_type_arguments(call.type_args.as_deref());
+        let given: Vec<TypeId> = call.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+        let callee_type = self.check_expr(callee, None);
+        self.call_expected = expected;
+        self.call_type_args = given;
+        self.call_type_args_span = call.type_args.as_ref().and_then(|a| {
+            let (first, last) = (a.params.first()?, a.params.last()?);
+            Some(Span { lo: first.span().lo, hi: last.span().hi })
+        });
+        self.call_type_arg_spans = call.type_args.iter().flat_map(|a| &a.params).map(Spanned::span).collect();
+        let ty = self.call_type(call.span, callee, callee_type, &call.args);
+        self.call_type_args.clear();
+        self.call_type_args_span = None;
+        self.call_type_arg_spans.clear();
+        ty
     }
 
     pub(crate) fn first_signature(&mut self, ty: TypeId) -> Option<Signature> {
