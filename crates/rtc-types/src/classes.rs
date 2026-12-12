@@ -162,6 +162,8 @@ impl Checker {
             return Some(name.clone());
         }
         let symbol = self.lookup(&ident.sym)?;
+        // An imported name reads the `const` its module declares.
+        let symbol = self.symbols[symbol].alias.unwrap_or(symbol);
         if self.declared.unique_symbols.contains(&symbol) {
             return Some(format!("[{}]", ident.sym));
         }

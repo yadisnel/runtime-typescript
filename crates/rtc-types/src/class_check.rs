@@ -23,6 +23,7 @@ impl Checker {
         self.check_type_parameters(class.type_params.as_deref());
         self.check_own_base(id, class, name_span);
         self.check_private_base(id, class);
+        self.check_base_access(id, name_span);
         self.check_constructor_overloads(&class.body);
         self.check_private_abstract(&class.body);
         self.check_accessor_visibility(&class.body);
@@ -90,8 +91,10 @@ impl Checker {
             }
             self.restore_assigned_now(&assigned);
             self.check_computed_name_type(ty, computed.span);
-            // A field's computed name must be a literal or a unique symbol (TS1166).
-            let literal = matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::Error);
+            // A field's computed name is a name (`k`, `Symbol.iterator`), which the official compiler binds late, or
+            // an expression of a literal type; any other is TS1166.
+            let literal = is_entity_name(&computed.expr)
+                || matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::Error);
             if matches!(member, ClassMember::ClassProp(_)) && !literal {
                 let message = "A computed property name in a class property declaration must have a simple literal type or a 'unique symbol' type.";
                 self.report_official(1166, computed.span, message.to_owned());
@@ -1535,4 +1538,13 @@ fn loop_body(stmt: &Stmt) -> Option<&Stmt> {
         Stmt::ForOf(l) => &l.body,
         _ => return None,
     })
+}
+
+/// Whether `expr` is a name or a chain of property reads on one (`a`, `a.b.c`).
+fn is_entity_name(expr: &Expr) -> bool {
+    match expr {
+        Expr::Ident(_) => true,
+        Expr::Member(member) => matches!(member.prop, MemberProp::Ident(_)) && is_entity_name(&member.obj),
+        _ => false,
+    }
 }
