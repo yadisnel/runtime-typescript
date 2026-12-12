@@ -45,3 +45,11 @@ if (fails()) {
 
 export type { Deferred, Listed };
 export { kept, notNever };
+
+function takesNumbered(callback: (n: number) => number): number {
+  return callback(1);
+}
+const bare = takesNumbered((n) => {
+  return;
+});
+export { bare };
