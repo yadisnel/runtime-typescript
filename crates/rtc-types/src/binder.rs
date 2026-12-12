@@ -34,6 +34,18 @@ pub(crate) enum SymbolKind {
     Enum,
 }
 
+/// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
+/// assignments before a read left (TS7005 and TS7034 where that cannot be followed).
+#[derive(Debug, Default)]
+pub(crate) struct AutoLets {
+    /// The names each body being checked assigns anywhere, innermost last.
+    pub assigned_names: Vec<Vec<String>>,
+    /// Each such `let`, with whether its body assigns it.
+    pub typed: HashMap<usize, bool>,
+    /// Those already reported at their declaration (TS7034).
+    pub reported: std::collections::HashSet<usize>,
+}
+
 /// A value binding.
 #[derive(Clone, Debug)]
 pub(crate) struct Symbol {
@@ -117,6 +129,8 @@ pub(crate) struct Checker {
     /// The property reads a condition narrowed (`a.b.c`), by their root's symbol and the path after it: each is
     /// a symbol of its own, so its narrowing lives in the frames as a name's does.
     pub path_symbols: HashMap<(usize, String), usize>,
+    /// The `let`s without a type or a value, and what types them.
+    pub auto_lets: AutoLets,
     pub ever_assigned: std::collections::HashSet<usize>,
     /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
     /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
@@ -238,6 +252,7 @@ impl Checker {
             uninitialized_fields: Vec::new(),
             ever_assigned: std::collections::HashSet::new(),
             path_symbols: HashMap::new(),
+            auto_lets: AutoLets::default(),
             deferred_reads: Vec::new(),
         }
     }

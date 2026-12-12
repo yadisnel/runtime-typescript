@@ -83,7 +83,7 @@ pub const CODES: &[Code] = &[
     Code { name: EXCESS_PROPERTY, official: &[2353], meaning: "Object literal has an unknown property" },
     Code {
         name: IMPLICIT_ANY,
-        official: &[7006, 7005, 7031, 7008, 7010, 7019, 7032, 7057, 7015, 7033],
+        official: &[7006, 7005, 7031, 7008, 7010, 7019, 7032, 7057, 7015, 7033, 7034],
         meaning: "A parameter, binding, member or return has no type",
     },
     Code { name: UNASSIGNED, official: &[2454], meaning: "Used before being assigned" },

@@ -202,12 +202,18 @@ impl Checker {
             })
             .collect();
         self.check_overloads(&functions);
+        let statements = module.body.iter().filter_map(|item| match item {
+            ModuleItem::Stmt(stmt) => Some(stmt),
+            ModuleItem::ModuleDecl(_) => None,
+        });
+        self.auto_lets.assigned_names.push(assigned_names(statements));
         for item in &module.body {
             match item {
                 ModuleItem::Stmt(stmt) => self.check_stmt(stmt),
                 ModuleItem::ModuleDecl(decl) => self.check_module_decl(decl),
             }
         }
+        self.auto_lets.assigned_names.pop();
     }
 
     /// `export =` in a module with other exports (TS2309).
@@ -1028,6 +1034,19 @@ impl Checker {
                 (None, None) => well_known::ERROR,
             };
             if let Some(index) = self.lookup(&binding.id.sym) {
+                // `let x;`: its type comes from what its body assigns to it.
+                if var.kind == VarDeclKind::Let
+                    && declared.is_none()
+                    && declarator.init.is_none()
+                    && !declarator.definite
+                {
+                    let assigned = self
+                        .auto_lets
+                        .assigned_names
+                        .last()
+                        .is_some_and(|names| names.iter().any(|n| *n == *binding.id.sym));
+                    self.auto_lets.typed.insert(index, assigned);
+                }
                 let symbol = &mut self.symbols[index];
                 symbol.ty = ty;
                 symbol.reached = true;
@@ -1179,7 +1198,11 @@ impl Checker {
         });
         let mut expression_type = None;
         match body {
-            Some(Body::Block(stmts)) => self.check_block(stmts),
+            Some(Body::Block(stmts)) => {
+                self.auto_lets.assigned_names.push(assigned_names(stmts.iter()));
+                self.check_block(stmts);
+                self.auto_lets.assigned_names.pop();
+            }
             Some(Body::Expr(expr)) => expression_type = Some(self.expression_body(expr, declared, contextual, kind)),
             None => {}
         }
@@ -1425,4 +1448,13 @@ impl Hoisted<'_> {
             _ => None,
         }
     }
+}
+
+/// The names the statements assign anywhere, as `assigned_in` reads them.
+fn assigned_names<'a>(stmts: impl Iterator<Item = &'a Stmt>) -> Vec<String> {
+    let mut names = Vec::new();
+    for stmt in stmts {
+        crate::flow::assigned_in(stmt, &mut names);
+    }
+    names
 }

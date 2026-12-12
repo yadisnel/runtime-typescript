@@ -299,6 +299,9 @@ impl Checker {
             }
             return well_known::ERROR;
         }
+        if let Some(&assigned) = self.auto_lets.typed.get(&index) {
+            return self.auto_typed_read(index, ident, assigned, deferred);
+        }
         let ty = symbol.ty;
         // `any`, `unknown` and a type with `undefined` need no assignment before a read, as in the official compiler.
         if symbol.kind == SymbolKind::Let
@@ -1095,8 +1098,37 @@ impl Checker {
         ty
     }
 
+    /// A read of a `let` without a type or a value: `undefined` when nothing assigns it; otherwise what the
+    /// assignments before it left, `undefined` before any, and from a nested function, where that cannot be
+    /// followed, TS7005 at the read and TS7034 once at the declaration.
+    fn auto_typed_read(&mut self, index: usize, ident: &Ident, assigned: bool, deferred: bool) -> TypeId {
+        if !assigned {
+            return well_known::UNDEFINED;
+        }
+        if !deferred {
+            return self.narrowed(index).unwrap_or(well_known::UNDEFINED);
+        }
+        let name = &ident.sym;
+        let message = format!("Variable '{name}' implicitly has an 'any' type.");
+        self.report_numbered(codes::IMPLICIT_ANY, 7005, ident.span, message);
+        if self.auto_lets.reported.insert(index) {
+            let decl = self.symbols[index].decl;
+            let message = format!(
+                "Variable '{name}' implicitly has type 'any' in some locations where its type cannot be determined."
+            );
+            self.report_numbered(codes::IMPLICIT_ANY, 7034, decl, message);
+        }
+        well_known::ERROR
+    }
+
     /// After `name = value`, `name` is narrowed to the members of its declared type the value fits.
     fn narrow_assigned(&mut self, index: usize, value: TypeId) {
+        // A `let` without a type holds what was last assigned, widened.
+        if self.auto_lets.typed.contains_key(&index) {
+            let widened = self.types.widen(value);
+            self.narrow_to(index, widened);
+            return;
+        }
         let declared = self.symbols[index].ty;
         let fitting: Vec<TypeId> = self
             .types
