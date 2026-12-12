@@ -112,6 +112,9 @@ pub(crate) struct Checker {
     /// The modules of the program (`modules.rs`).
     pub modules: Vec<crate::modules::ModuleInfo>,
     /// The symbols assigned somewhere in the program, a declaration's initializer included.
+    /// The property reads a condition narrowed (`a.b.c`), by their root's symbol and the path after it: each is
+    /// a symbol of its own, so its narrowing lives in the frames as a name's does.
+    pub path_symbols: HashMap<(usize, String), usize>,
     pub ever_assigned: std::collections::HashSet<usize>,
     /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
     /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
@@ -228,6 +231,7 @@ impl Checker {
             constructors: Vec::new(),
             uninitialized_fields: Vec::new(),
             ever_assigned: std::collections::HashSet::new(),
+            path_symbols: HashMap::new(),
             deferred_reads: Vec::new(),
         }
     }

@@ -302,7 +302,9 @@ impl Checker {
     fn member(&mut self, member: &MemberExpr) -> TypeId {
         let object = self.check_expr(&member.obj, None);
         let object = self.defined(&member.obj, object);
-        self.member_of(member, object)
+        let ty = self.member_of(member, object);
+        // A condition may have narrowed this very read (`if (a.b) { a.b }`).
+        self.narrowed_path(member).and_then(|symbol| self.narrowed(symbol)).unwrap_or(ty)
     }
 
     /// The property `member` reads from a value of type `object`.
@@ -960,7 +962,10 @@ impl Checker {
             AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.assign_member(member),
             _ => well_known::ERROR,
         };
-        let value = if assign.op == AssignOp::Assign {
+        let optional = self.writes_optional_property(&assign.left);
+        let value = if assign.op == AssignOp::Assign && optional {
+            self.assign_optional(&assign.right, target, assign.left.span())
+        } else if assign.op == AssignOp::Assign {
             self.check_against(&assign.right, target, assign.left.span(), false)
         } else {
             // An arithmetic compound assignment reads its target first: it may not be null or undefined.
@@ -974,15 +979,58 @@ impl Checker {
             let value = self.check_expr(&assign.right, None);
             self.compound(assign.op, read, value, assign.left.span())
         };
+        // An assignment to a property read a condition narrowed narrows it to what is assigned.
+        if let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = &assign.left
+            && let Some(symbol) = self.narrowed_path(member)
+        {
+            self.narrow_assigned(symbol, value);
+        }
         if let AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) = &assign.left
             && let Some(index) = self.lookup(&binding.id.sym)
         {
+            self.forget_paths(index);
             self.mark_assigned(index);
             if assign.op == AssignOp::Assign {
                 self.narrow_assigned(index, value);
             }
         }
         value
+    }
+
+    /// Whether an assignment's target is an optional property (`a.name` with `name?:`).
+    fn writes_optional_property(&self, target: &AssignTarget) -> bool {
+        let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = target else { return false };
+        let MemberProp::Ident(name) = &member.prop else { return false };
+        let object = self.ir.type_of(self.file, &member.obj).unwrap_or(well_known::ERROR);
+        self.optional_property(object, &name.sym).is_some()
+    }
+
+    /// The own type of property `name` of `object` when it is optional, without the `undefined` a read adds.
+    fn optional_property(&self, object: TypeId, name: &str) -> Option<TypeId> {
+        match self.types.get(object) {
+            Type::Object { properties, .. } => properties.iter().find(|p| p.name == name && p.optional).map(|p| p.ty),
+            _ => None,
+        }
+    }
+
+    /// A value assigned to an optional property: TS2412 when only `undefined` keeps it out, as
+    /// `exactOptionalPropertyTypes` asks; the usual check otherwise.
+    fn assign_optional(&mut self, value: &Expr, own: TypeId, at: Span) -> TypeId {
+        let ty = self.check_expr(value, Some(own));
+        if self.assignable(ty, own) {
+            return ty;
+        }
+        let with_undefined = self.types.union(&[own, well_known::UNDEFINED]);
+        if self.assignable(ty, with_undefined) {
+            let shown = self.types.display(own);
+            let message = format!(
+                "Type 'undefined' is not assignable to type '{shown}' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the type of the target."
+            );
+            self.report_numbered(codes::NOT_ASSIGNABLE, 2412, at, message);
+        } else {
+            self.report_not_fitting(ty, own, at, false);
+        }
+        ty
     }
 
     /// After `name = value`, `name` is narrowed to the members of its declared type the value fits.
@@ -1023,28 +1071,37 @@ impl Checker {
         self.symbols[index].ty
     }
 
+    /// The type `object.name = …` writes: TS2540 for a readonly property outside its constructor, the property's
+    /// own type for an optional one, its type otherwise.
+    fn assign_property(&mut self, object: TypeId, member: &MemberExpr, name: &rtc_swc::ast::IdentName) -> TypeId {
+        // A property is readonly in a union when it is readonly in any member, as the official compiler reads it.
+        let readonly = self.types.members(object).iter().any(|member| match self.types.get(*member) {
+            Type::Object { properties, .. } => properties.iter().any(|p| p.name == *name.sym && p.readonly),
+            _ => false,
+        });
+        self.check_access(object, member);
+        if readonly && !self.initializing(member) {
+            let message = format!("Cannot assign to '{}' because it is a read-only property.", name.sym);
+            self.report(codes::READONLY, name.span, message);
+            return well_known::ERROR;
+        }
+        // An optional property is written with its own type: `exactOptionalPropertyTypes` keeps
+        // `undefined` out (TS2412).
+        if let Some(own) = self.optional_property(object, &name.sym) {
+            return own;
+        }
+        if let Some(ty) = self.property(object, &name.sym) {
+            ty
+        } else {
+            self.missing_property(object, &name.sym, name.span);
+            well_known::ERROR
+        }
+    }
+
     fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
         let object = self.check_expr(&member.obj, None);
         match &member.prop {
-            MemberProp::Ident(name) => {
-                // A property is readonly in a union when it is readonly in any member, as the official compiler reads it.
-                let readonly = self.types.members(object).iter().any(|member| match self.types.get(*member) {
-                    Type::Object { properties, .. } => properties.iter().any(|p| p.name == *name.sym && p.readonly),
-                    _ => false,
-                });
-                self.check_access(object, member);
-                if readonly && !self.initializing(member) {
-                    let message = format!("Cannot assign to '{}' because it is a read-only property.", name.sym);
-                    self.report(codes::READONLY, name.span, message);
-                    return well_known::ERROR;
-                }
-                if let Some(ty) = self.property(object, &name.sym) {
-                    ty
-                } else {
-                    self.missing_property(object, &name.sym, name.span);
-                    well_known::ERROR
-                }
-            }
+            MemberProp::Ident(name) => self.assign_property(object, member, name),
             MemberProp::Computed(computed) => {
                 self.check_expr(&computed.expr, None);
                 if matches!(

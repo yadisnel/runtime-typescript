@@ -146,9 +146,24 @@ impl Checker {
 
     /// The class a `extends` clause names.
     pub(crate) fn base_class(&self, expr: &Expr) -> Option<u32> {
-        let Expr::Ident(ident) = expr else { return None };
-        let instance = self.lookup_type_name(&ident.sym)?;
-        self.classes.iter().position(|c| c.instance == instance).and_then(|i| u32::try_from(i).ok())
+        match expr {
+            Expr::Ident(ident) => {
+                let instance = self.lookup_type_name(&ident.sym)?;
+                self.classes.iter().position(|c| c.instance == instance).and_then(|i| u32::try_from(i).ok())
+            }
+            // A call of a function that returns a class (`extends mixin()`): the class its return type names.
+            Expr::Call(call) => {
+                let rtc_swc::ast::Callee::Expr(callee) = &call.callee else { return None };
+                let Expr::Ident(name) = callee.as_ref() else { return None };
+                let function = self.symbols[self.lookup(&name.sym)?].ty;
+                let Type::Object { calls, .. } = self.types.get(function) else { return None };
+                match self.types.get(calls.first()?.ret) {
+                    Type::Class(id) => Some(*id),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
     }
 
     fn class_member(&mut self, id: u32, member: &ClassMember, out: &mut Members) {

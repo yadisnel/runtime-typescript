@@ -29,13 +29,27 @@ impl Checker {
     /// A JSX element: its tag's props, its attributes and children checked; a `JSX.Element`.
     pub(crate) fn jsx_element(&mut self, element: &JSXElement) -> TypeId {
         let props = self.jsx_props(&element.opening.name);
-        let given = self.jsx_attributes(&element.opening.attrs, props);
+        // Props that are not an object take no attributes one by one: the attributes together do not fit them.
+        let shaped = props.filter(|p| {
+            let p = self.types.expand(*p);
+            matches!(self.types.get(p), Type::Object { .. })
+        });
+        let given = self.jsx_attributes(&element.opening.attrs, shaped);
+        if let (Some(props), None) = (props, shaped)
+            && props != well_known::ERROR
+        {
+            let properties = given.iter().map(|(name, ty)| crate::intern::Property::new(name.clone(), *ty)).collect();
+            let attributes = self.types.intern(Type::Object { properties, calls: Vec::new() });
+            let message = self.not_assignable(attributes, props, false);
+            self.report(codes::NOT_ASSIGNABLE, element.opening.name.span(), message);
+        }
+        let given: Vec<String> = given.into_iter().map(|(name, _)| name).collect();
         let has_children = element
             .children
             .iter()
             .any(|c| !matches!(c, JSXElementChild::JSXText(t) if t.value.to_string_lossy().trim().is_empty()));
         self.jsx_children(&element.children);
-        if let Some(props) = props {
+        if let Some(props) = shaped {
             self.jsx_missing(props, &given, has_children, element.opening.name.span());
         }
         self.jsx_type("Element").unwrap_or(well_known::ERROR)
@@ -82,8 +96,8 @@ impl Checker {
         signature.params.first().map(|p| p.ty)
     }
 
-    /// The attributes, each against its prop; the names given.
-    fn jsx_attributes(&mut self, attrs: &[JSXAttrOrSpread], props: Option<TypeId>) -> Vec<String> {
+    /// The attributes, each against its prop; the names given, with the types of their values.
+    fn jsx_attributes(&mut self, attrs: &[JSXAttrOrSpread], props: Option<TypeId>) -> Vec<(String, TypeId)> {
         let mut given = Vec::new();
         for attr in attrs {
             let attr = match attr {
@@ -98,9 +112,9 @@ impl Checker {
                 JSXAttrName::Ident(name) => (name.sym.to_string(), name.span),
                 JSXAttrName::JSXNamespacedName(name) => (format!("{}:{}", name.ns.sym, name.name.sym), name.span()),
             };
-            given.push(name.clone());
             let wanted = props.and_then(|p| self.property(p, &name));
             let value = self.jsx_value(attr.value.as_ref(), wanted);
+            given.push((name.clone(), self.types.widen(value)));
             let Some(props) = props else { continue };
             match wanted {
                 Some(wanted) if !self.assignable(value, wanted) => {

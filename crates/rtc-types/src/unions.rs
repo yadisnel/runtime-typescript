@@ -118,6 +118,29 @@ impl Checker {
 
     /// An object literal against a discriminated union: the member its discriminant selects, or TS2322 at the
     /// discriminant's key when its value selects none. `None` when the union has no discriminant the literal sets.
+    /// The key and the literal type of a property that may select a member of a discriminated union: a literal
+    /// value, or a name (`{ kind }`, `{ kind: tag }`) bound to a literal type.
+    fn discriminant_value(&mut self, prop: &Prop) -> Option<(String, rtc_swc::common::Span, TypeId)> {
+        let (key, span, value) = match prop {
+            Prop::KeyValue(kv) => (crate::classes::prop_name(&kv.key)?, kv.key.span(), kv.value.as_ref()),
+            Prop::Shorthand(ident) => {
+                let ty = self.symbols[self.lookup(&ident.sym)?].ty;
+                return self.is_literal(ty).then(|| (ident.sym.to_string(), ident.span, ty));
+            }
+            _ => return None,
+        };
+        let ty = match value {
+            Expr::Lit(lit @ (Lit::Str(_) | Lit::Num(_) | Lit::Bool(_))) => self.literal_type(lit),
+            Expr::Ident(ident) => self.symbols[self.lookup(&ident.sym)?].ty,
+            _ => return None,
+        };
+        self.is_literal(ty).then_some((key, span, ty))
+    }
+
+    fn is_literal(&self, ty: TypeId) -> bool {
+        matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_))
+    }
+
     pub(crate) fn discriminated(&mut self, object: &ObjectLit, union: TypeId) -> Option<TypeId> {
         let members = self.types.members(union);
         if !members.iter().all(|m| matches!(self.types.get(*m), Type::Object { .. })) {
@@ -125,10 +148,7 @@ impl Checker {
         }
         for prop in &object.props {
             let PropOrSpread::Prop(prop) = prop else { continue };
-            let Prop::KeyValue(kv) = prop.as_ref() else { continue };
-            let Some(key) = crate::classes::prop_name(&kv.key) else { continue };
-            let Expr::Lit(lit @ (Lit::Str(_) | Lit::Num(_) | Lit::Bool(_))) = kv.value.as_ref() else { continue };
-            let value = self.literal_type(lit);
+            let Some((key, key_span, value)) = self.discriminant_value(prop) else { continue };
             let discriminants: Vec<Option<TypeId>> = members.iter().map(|m| self.property(*m, &key)).collect();
             let is_discriminant = discriminants.iter().all(|d| {
                 d.is_some_and(|d| {
@@ -152,7 +172,7 @@ impl Checker {
             let wanted = self.types.union(&all);
             let (shown, target) = (self.types.display(value), self.types.display(wanted));
             let message = format!("Type '{shown}' is not assignable to type '{target}'.");
-            self.report(codes::NOT_ASSIGNABLE, kv.key.span(), message);
+            self.report(codes::NOT_ASSIGNABLE, key_span, message);
             return Some(well_known::ERROR);
         }
         None

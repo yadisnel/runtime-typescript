@@ -75,6 +75,14 @@ impl Checker {
                 Hoisted::Default(decl) => self.hoist_default(decl),
             }
         }
+        // A class whose base is a call (`extends mixin()`) learns it once the functions are declared.
+        for item in items {
+            if let Hoisted::Decl(Decl::Class(class)) = item
+                && matches!(class.class.super_class.as_deref(), Some(rtc_swc::ast::Expr::Call(_)))
+            {
+                self.hoist_type(item);
+            }
+        }
     }
 
     /// Records the body of a generic type declaration in the interner.
