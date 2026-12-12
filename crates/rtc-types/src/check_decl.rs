@@ -257,7 +257,7 @@ impl Checker {
                 self.check_expr(&looping.test, None);
                 let (yes, no) = (self.facts(&looping.test, true), self.facts(&looping.test, false));
                 self.push_facts(yes);
-                self.check_loop_body(&looping.body);
+                self.check_loop(&looping.body, is_true(&looping.test), false);
                 self.pop_facts();
                 // The loop ends when its test is false: that holds after it, until the block ends.
                 self.push_facts(no);
@@ -266,8 +266,14 @@ impl Checker {
             Stmt::For(looping) => self.check_for(looping),
             Stmt::DoWhile(looping) => {
                 // The body runs at least once, so what it assigns is assigned after the loop.
-                self.check_stmt(&looping.body);
+                self.check_loop(&looping.body, false, true);
                 self.check_expr(&looping.test, None);
+            }
+            Stmt::Break(brk) if brk.label.is_none() => {
+                let state = self.assigned_state();
+                if let Some(frame) = self.breaks.last_mut() {
+                    frame.push(state);
+                }
             }
             Stmt::ForIn(looping) => self.check_for_in(looping),
             Stmt::Labeled(labeled) => self.check_stmt(&labeled.body),
@@ -297,7 +303,14 @@ impl Checker {
         }
         self.pop_facts();
         let otherwise = self.assigned_state();
-        let merged: Vec<bool> = then.iter().zip(&otherwise).map(|(a, b)| *a && *b).collect();
+        // A branch that never reaches the code after the `if` does not take part in what is assigned there.
+        let merged: Vec<bool> = if ends_abruptly(&branch.cons) {
+            otherwise
+        } else if branch.alt.as_deref().is_some_and(ends_abruptly) {
+            then
+        } else {
+            then.iter().zip(&otherwise).map(|(a, b)| *a && *b).collect()
+        };
         self.restore_assigned(&merged);
         let cons_leaves = always_leaves(&branch.cons);
         let alt_leaves = branch.alt.as_deref().is_some_and(always_leaves);
@@ -311,6 +324,8 @@ impl Checker {
     /// A `switch`: its clauses share one scope, as in the official compiler.
     fn check_switch(&mut self, switch: &rtc_swc::ast::SwitchStmt) {
         self.check_expr(&switch.discriminant, None);
+        // A `break` in a switch leaves the switch, not a loop around it.
+        self.breaks.push(Vec::new());
         let frames = self.narrowing.len();
         self.push_scope();
         for case in &switch.cases {
@@ -328,6 +343,7 @@ impl Checker {
         }
         self.pop_scope();
         self.narrowing.truncate(frames);
+        self.breaks.pop();
     }
 
     /// A classic `for`: its declarations in their own scope, then the test, the update and the body, which may not
@@ -350,7 +366,8 @@ impl Checker {
             let facts = self.facts(test, true);
             self.push_facts(facts);
         }
-        self.check_loop_body(&looping.body);
+        let endless = looping.test.as_deref().is_none_or(is_true);
+        self.check_loop(&looping.body, endless, false);
         if let Some(update) = &looping.update {
             self.check_expr(update, None);
         }
@@ -406,11 +423,31 @@ impl Checker {
 
     /// Checks the body of a loop, which may not run: what it assigns is not definitely assigned after it.
     fn check_loop_body(&mut self, body: &Stmt) {
+        self.check_loop(body, false, false);
+    }
+
+    /// Checks the body of a loop and sets the definite assignment after it: where its test is false (`endless`
+    /// loops have none) — the state before the body, or after it for a `do…while` (`runs_once`) — merged with the
+    /// state at each `break` of the loop.
+    fn check_loop(&mut self, body: &Stmt, endless: bool, runs_once: bool) {
         let before = self.assigned_state();
+        self.breaks.push(Vec::new());
         self.check_stmt(body);
+        let breaks = self.breaks.pop().unwrap_or_default();
         let after = self.assigned_state();
-        let kept: Vec<bool> = before.iter().chain(after.iter().skip(before.len())).copied().collect();
-        self.restore_assigned(&kept);
+        let mut exits: Vec<Vec<bool>> = breaks;
+        if !endless {
+            exits.push(if runs_once { after.clone() } else { before.clone() });
+        }
+        let merged: Vec<bool> = (0..after.len())
+            .map(|i| {
+                if i >= before.len() {
+                    return after[i];
+                }
+                exits.iter().all(|state| state.get(i).copied().unwrap_or(true))
+            })
+            .collect();
+        self.restore_assigned(&merged);
     }
 
     fn bind_loop_variable(&mut self, var: &VarDecl, element: TypeId) {
@@ -681,6 +718,22 @@ fn breaks_out(stmt: &Stmt) -> bool {
                 || attempt.handler.as_ref().is_some_and(|h| h.body.stmts.iter().any(breaks_out))
                 || attempt.finalizer.as_ref().is_some_and(|f| f.stmts.iter().any(breaks_out))
         }
+        _ => false,
+    }
+}
+
+/// Whether `test` is the literal `true`, which makes a loop endless.
+fn is_true(test: &rtc_swc::ast::Expr) -> bool {
+    matches!(test, rtc_swc::ast::Expr::Lit(rtc_swc::ast::Lit::Bool(b)) if b.value)
+}
+
+/// Whether control never reaches the statement after `stmt`: it returns, throws, breaks or continues on every path.
+fn ends_abruptly(stmt: &Stmt) -> bool {
+    match stmt {
+        Stmt::Return(_) | Stmt::Throw(_) | Stmt::Break(_) | Stmt::Continue(_) => true,
+        Stmt::Block(block) => block.stmts.iter().any(ends_abruptly),
+        Stmt::If(branch) => branch.alt.as_deref().is_some_and(|alt| ends_abruptly(&branch.cons) && ends_abruptly(alt)),
+        Stmt::Labeled(labeled) => ends_abruptly(&labeled.body),
         _ => false,
     }
 }
