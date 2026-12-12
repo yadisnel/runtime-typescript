@@ -195,6 +195,21 @@ impl Checker {
             Some(false) => {
                 self.report_official(2873, expr.span(), "This kind of expression is always falsy.".to_owned());
             }
+            // A member of an enum has one value: as a condition it always gives the same answer (TS2845).
+            None if matches!(self.types.get(ty), Type::EnumMember { .. }) => {
+                if let Type::EnumMember { value, .. } = self.types.get(ty).clone() {
+                    let truthy = match self.types.get(value) {
+                        Type::NumberLiteral(bits) => !matches!(
+                            f64::from_bits(*bits).classify(),
+                            std::num::FpCategory::Zero | std::num::FpCategory::Nan
+                        ),
+                        Type::StringLiteral(text) => !text.is_empty(),
+                        _ => return ty,
+                    };
+                    let message = format!("This condition will always return '{truthy}'.");
+                    self.report_official(2845, expr.span(), message);
+                }
+            }
             None if ty == well_known::VOID => {
                 let message = "An expression of type 'void' cannot be tested for truthiness.".to_owned();
                 self.report_official(1345, expr.span(), message);
@@ -1088,14 +1103,7 @@ impl Checker {
         }
         match binary.op {
             BinaryOp::EqEq | BinaryOp::NotEq | BinaryOp::EqEqEq | BinaryOp::NotEqEq => {
-                if !self.comparable(left, right) {
-                    let (a, b) = (self.types.display(left), self.types.display(right));
-                    let message = format!(
-                        "This comparison appears to be unintentional because the types '{a}' and '{b}' have no overlap."
-                    );
-                    self.report(codes::COMPARISON, binary.span, message);
-                }
-                well_known::BOOLEAN
+                self.equality_type(binary, left, right)
             }
             BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => {
                 self.logical(binary.op, left, right)
@@ -1231,6 +1239,30 @@ impl Checker {
             let message = "The left-hand side of an 'instanceof' expression must be of type 'any', an object type or a type parameter.";
             self.report_official(2358, at, message.to_owned());
         }
+    }
+
+    /// An equality: a fresh object or array never equals another value (TS2839), and operands that cannot
+    /// overlap are `type::comparison` (TS2367).
+    fn equality_type(&mut self, binary: &rtc_swc::ast::BinExpr, left: TypeId, right: TypeId) -> TypeId {
+        // A new object or array is never the same object as another value.
+        let fresh = |e: &Expr| matches!(strip_parens(e), Expr::Object(_) | Expr::Array(_));
+        if fresh(&binary.left) || fresh(&binary.right) {
+            let equal = matches!(binary.op, BinaryOp::EqEq | BinaryOp::EqEqEq);
+            let message = format!(
+                "This condition will always return '{}' since JavaScript compares objects by reference, not value.",
+                !equal
+            );
+            self.report_official(2839, binary.span, message);
+            return well_known::BOOLEAN;
+        }
+        if !self.comparable(left, right) {
+            let (a, b) = (self.types.display(left), self.types.display(right));
+            let message = format!(
+                "This comparison appears to be unintentional because the types '{a}' and '{b}' have no overlap."
+            );
+            self.report(codes::COMPARISON, binary.span, message);
+        }
+        well_known::BOOLEAN
     }
 
     fn is_string_like(&self, ty: TypeId) -> bool {

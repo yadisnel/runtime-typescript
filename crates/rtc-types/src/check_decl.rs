@@ -584,6 +584,10 @@ impl Checker {
     /// leaves, what the other branch's condition tells holds after the `if`, until the block ends.
     fn check_if(&mut self, branch: &rtc_swc::ast::IfStmt) {
         self.check_condition(&branch.test);
+        if let Stmt::Empty(empty) = branch.cons.as_ref() {
+            let message = "The body of an 'if' statement cannot be the empty statement.".to_owned();
+            self.report_official(1313, empty.span, message);
+        }
         let (yes, no) = (self.facts(&branch.test, true), self.facts(&branch.test, false));
         let tracked = self.if_tracked(branch, &yes, &no);
         let frames = self.narrowing.len();
