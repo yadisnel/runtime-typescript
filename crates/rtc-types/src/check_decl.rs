@@ -275,6 +275,7 @@ impl Checker {
                 self.set_default_type(ty);
             }
             ModuleDecl::ExportNamed(named) if named.src.is_none() && !named.type_only => {
+                self.check_duplicate_exports(named);
                 for specifier in &named.specifiers {
                     if let ExportSpecifier::Named(named) = specifier
                         && !named.is_type_only
@@ -300,6 +301,29 @@ impl Checker {
                 self.resolve_source(src);
             }
             _ => {}
+        }
+    }
+
+    /// TS2300 at each name an `export { … }` lists twice under one exported name.
+    fn check_duplicate_exports(&mut self, named: &rtc_swc::ast::NamedExport) {
+        let exported: Vec<(String, Span)> = named
+            .specifiers
+            .iter()
+            .filter_map(|s| match s {
+                ExportSpecifier::Named(spec) => {
+                    let name = spec.exported.as_ref().unwrap_or(&spec.orig);
+                    match name {
+                        ModuleExportName::Ident(ident) => Some((ident.sym.to_string(), ident.span)),
+                        ModuleExportName::Str(s) => Some((s.value.to_string_lossy().into_owned(), s.span)),
+                    }
+                }
+                _ => None,
+            })
+            .collect();
+        for (name, span) in &exported {
+            if exported.iter().filter(|(n, _)| n == name).count() > 1 {
+                self.report_official(2300, *span, format!("Duplicate identifier '{name}'."));
+            }
         }
     }
 

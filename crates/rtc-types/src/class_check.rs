@@ -76,11 +76,18 @@ impl Checker {
             // A computed name is evaluated outside the class: its `super` is the enclosing class's, while its
             // private names are still the class's own.
             let assigned = self.assigned_now();
+            // The class's own name is not bound yet while its member names are evaluated (TS2449).
+            let class_name = self.classes[id as usize].name.clone();
+            let own = self.lookup(&class_name).filter(|s| self.symbols[*s].kind == crate::binder::SymbolKind::Class);
+            let reached = own.map(|s| std::mem::replace(&mut self.symbols[s].reached, false));
             let outer = std::mem::replace(&mut self.computed_name_of, self.class_stack.last().copied());
             let in_name = std::mem::replace(&mut self.declared.in_computed_name, true);
             let ty = self.check_expr(&computed.expr, None);
             self.declared.in_computed_name = in_name;
             self.computed_name_of = outer;
+            if let (Some(symbol), Some(reached)) = (own, reached) {
+                self.symbols[symbol].reached = reached;
+            }
             self.restore_assigned_now(&assigned);
             self.check_computed_name_type(ty, computed.span);
             // A field's computed name must be a literal or a unique symbol (TS1166).
@@ -470,6 +477,7 @@ impl Checker {
     fn check_duplicate_members(&mut self, body: &[ClassMember]) {
         self.check_duplicate_methods(body);
         self.check_duplicate_private(body);
+        self.check_member_kind_conflicts(body);
         let mut seen: Vec<(String, bool, Span)> = Vec::new();
         for member in body {
             let (key, is_static) = match member {
@@ -537,6 +545,44 @@ impl Checker {
                 self.report_official(official, *other_span, message);
             }
         }
+    }
+
+    /// TS2300 at both members of one name on one side of a class when they are of kinds that cannot share it: a
+    /// method and an accessor, two getters, two setters, or a field and a method or an accessor.
+    fn check_member_kind_conflicts(&mut self, body: &[ClassMember]) {
+        // (name, static, kind: 0 field, 1 method with a body, 2 getter, 3 setter, where)
+        let mut members: Vec<(String, bool, u8, Span)> = Vec::new();
+        for member in body {
+            let entry = match member {
+                ClassMember::ClassProp(p) => self.member_key(&p.key).map(|n| (n, p.is_static, 0, p.key.span())),
+                ClassMember::Method(m) if m.kind != MethodKind::Method || m.function.body.is_some() => {
+                    let kind = match m.kind {
+                        MethodKind::Method => 1,
+                        MethodKind::Getter => 2,
+                        MethodKind::Setter => 3,
+                    };
+                    self.member_key(&m.key).map(|n| (n, m.is_static, kind, m.key.span()))
+                }
+                _ => None,
+            };
+            members.extend(entry);
+        }
+        for (i, (name, is_static, kind, span)) in members.iter().enumerate() {
+            for (_, _, other, other_span) in members[i + 1..].iter().filter(|(n, s, ..)| n == name && s == is_static) {
+                // Two fields and two methods have their own errors; a getter and a setter are one accessor.
+                let allowed = matches!((kind, other), (0, 0) | (1, 1) | (2, 3) | (3, 2));
+                if !allowed {
+                    let message = format!("Duplicate identifier '{name}'.");
+                    self.report_official(2300, *span, message.clone());
+                    self.report_official(2300, *other_span, message);
+                }
+            }
+        }
+    }
+
+    /// The name of a member's key, a computed one written as its source text.
+    fn member_key(&self, key: &rtc_swc::ast::PropName) -> Option<String> {
+        prop_name(key).or_else(|| self.key_text(key))
     }
 
     /// TS2393 at each method with a body whose name another method with a body has on the same side of the class.
