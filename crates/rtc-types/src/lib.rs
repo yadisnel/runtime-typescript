@@ -31,6 +31,7 @@ mod patterns;
 pub mod relate;
 mod strict_calls;
 mod strict_rules;
+pub mod summary;
 mod type_ops;
 mod unions;
 pub mod walk;
@@ -135,8 +136,9 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
         .into_iter()
         .enumerate()
         .filter_map(|(file, ast)| {
+            let exports = checker.export_types(file);
             let info = &checker.modules[file];
-            ast.map(|ast| ir::ModuleIr { file, name: info.name.clone(), ast, imports: info.imports.clone() })
+            ast.map(|ast| ir::ModuleIr { file, name: info.name.clone(), ast, imports: info.imports.clone(), exports })
         })
         .collect();
     let symbols = checker

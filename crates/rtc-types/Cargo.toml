@@ -15,5 +15,6 @@ io = false
 workspace = true
 
 [dependencies]
+rt-blake3 = { path = "../rt-blake3" }
 rtc-swc = { path = "../rtc-swc" }
 rtc-syntax = { path = "../rtc-syntax" }

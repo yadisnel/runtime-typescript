@@ -246,6 +246,24 @@ impl Checker {
         }
     }
 
+    /// The exported names of module `module`, each with the type of its value, or the type it names.
+    pub(crate) fn export_types(&self, module: usize) -> Vec<(String, TypeId)> {
+        let mut names: Vec<String> = self.modules[module].exports.keys().cloned().collect();
+        for star in &self.modules[module].star {
+            names.extend(self.modules[*star].exports.keys().filter(|n| *n != "default").cloned());
+        }
+        names.sort();
+        names.dedup();
+        names
+            .into_iter()
+            .filter_map(|name| {
+                let found = self.exported(module, &name, 0)?;
+                let ty = found.value.map(|v| self.symbols[v].ty).or(found.ty)?;
+                Some((name, ty))
+            })
+            .collect()
+    }
+
     /// Binds, before the module is hoisted, the imports of modules already hoisted or not in the program.
     pub(crate) fn bind_early_imports(&mut self, module: &Module, hoisted: &[bool]) {
         let names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
