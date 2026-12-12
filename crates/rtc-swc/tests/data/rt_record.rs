@@ -81,7 +81,7 @@ fn record(src: &str, path: &str, alt: bool) -> String {
         for (minify, extra) in [(false, false), (true, false), (false, true), (true, true)] {
             let mut cfg = Config::default().with_minify(minify).with_target(target);
             if extra {
-                cfg.target = EsVersion::Es5;
+                cfg.target = EsVersion::Es3;
                 cfg.ascii_only = true;
                 cfg.inline_script = true;
                 cfg.omit_last_semi = true;
