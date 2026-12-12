@@ -303,6 +303,18 @@ impl Interner {
         self.union(&kept)
     }
 
+    /// Whether `id` holds a type parameter somewhere: in itself, an element, a member or a property.
+    #[must_use]
+    pub fn mentions_param(&self, id: TypeId) -> bool {
+        match self.get(id) {
+            Type::Param(_) => true,
+            Type::Array { element, .. } => self.mentions_param(*element),
+            Type::Tuple { elements, .. } | Type::Union(elements) => elements.iter().any(|e| self.mentions_param(*e)),
+            Type::Object { properties, .. } => properties.iter().any(|p| self.mentions_param(p.ty)),
+            _ => false,
+        }
+    }
+
     /// The constraint of type parameter `param`, if it has one.
     #[must_use]
     pub fn constraint(&self, param: u32) -> Option<TypeId> {

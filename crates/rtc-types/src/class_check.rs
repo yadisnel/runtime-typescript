@@ -445,6 +445,11 @@ impl Checker {
         }
         // A generic class: its type arguments, given or inferred, make the instance.
         let construct = self.instantiate_at_call(&info.construct, &given, args);
+        let arguments = std::mem::take(&mut self.last_type_arguments);
+        // The span runs from the class's name to the end of its type arguments, where the rules point.
+        let end = new.type_args.as_ref().map_or(new.callee.span().hi, |a| a.span.hi);
+        let at = Span { lo: new.callee.span().lo, hi: end };
+        self.record_instantiation(&new.callee, at, arguments, !given.is_empty());
         let instance = construct.ret;
         let signature = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![construct] });
         self.call_type(new.span, &new.callee, signature, args);
