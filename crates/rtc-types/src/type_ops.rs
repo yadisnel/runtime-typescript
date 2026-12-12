@@ -244,7 +244,12 @@ impl Checker {
 
     fn entity_value(&mut self, name: &TsEntityName) -> TypeId {
         match name {
-            TsEntityName::Ident(ident) => self.lookup(&ident.sym).map_or(well_known::ERROR, |s| self.symbols[s].ty),
+            // `typeof a` is the type of `a` where it is written: narrowed by the conditions around it, except inside a
+            // type literal.
+            TsEntityName::Ident(ident) => self.lookup(&ident.sym).map_or(well_known::ERROR, |s| {
+                let narrowed = if self.declared.type_literal_depth == 0 { self.narrowed(s) } else { None };
+                narrowed.unwrap_or(self.symbols[s].ty)
+            }),
             TsEntityName::TsQualifiedName(qualified) => {
                 let object = self.entity_value(&qualified.left);
                 self.property(object, &qualified.right.sym).unwrap_or(well_known::ERROR)
