@@ -24,4 +24,8 @@ function widest<T>(first: T, second: T): T {
   return first ?? second;
 }
 const widened: string = widest(1, 5 as number);
+function firstLength<T extends string[]>(items: T): number {
+  return items[0].length;
+}
+export { firstLength };
 export { beforeDeclaration, sum, fromNumber, eitherValue, textOnly, widened };
