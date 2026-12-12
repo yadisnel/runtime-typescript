@@ -112,6 +112,8 @@ pub(crate) struct Checker {
     pub generic_ids: HashMap<Span, u32>,
     /// Whether the types of a list of declarations are being built.
     pub building_types: bool,
+    /// The type parameters of the deferred aliases being read, innermost last.
+    pub deferred_params: Vec<Vec<String>>,
     /// How many deferred aliases are being read, one inside another.
     pub deferred_depth: usize,
     /// The deferred aliases read so far, by file, name and arguments.
@@ -171,6 +173,7 @@ impl Checker {
             last_type_arguments: Vec::new(),
             static_params: Vec::new(),
             deferred_depth: 0,
+            deferred_params: Vec::new(),
             generic_ids: HashMap::new(),
             building_types: false,
             deferred_reads_done: HashMap::new(),
@@ -498,6 +501,8 @@ impl Checker {
         }
         self.deferred_depth += 1;
         self.push_scope();
+        let names: Vec<String> = params.iter().flat_map(|p| &p.params).map(|p| p.name.sym.to_string()).collect();
+        self.deferred_params.push(names);
         for (i, param) in params.iter().flat_map(|p| &p.params).enumerate() {
             let ty = match args.get(i) {
                 Some(arg) => *arg,
@@ -506,6 +511,7 @@ impl Checker {
             self.declare_type(&param.name.sym, ty);
         }
         let ty = self.resolve(body);
+        self.deferred_params.pop();
         self.pop_scope();
         self.deferred_depth -= 1;
         ty
