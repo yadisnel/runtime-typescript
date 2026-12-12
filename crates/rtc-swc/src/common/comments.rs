@@ -1,7 +1,6 @@
 use std::{
     cell::{Ref, RefCell},
     rc::Rc,
-    sync::Arc,
 };
 
 use std::collections::HashMap;
@@ -49,42 +48,7 @@ pub trait Comments {
     ///
     /// If `flag` is `PURE`, this method will look for `@__PURE__` and
     /// `#__PURE__`.
-    fn has_flag(&self, lo: BytePos, flag: &str) -> bool {
-        let cmts = self.take_leading(lo);
-
-        let ret = if let Some(comments) = &cmts {
-            (|| {
-                for c in comments {
-                    if c.kind == CommentKind::Block {
-                        for line in c.text.lines() {
-                            // jsdoc
-                            let line = line.trim_start_matches(['*', ' ']);
-                            let line = line.trim();
-
-                            //
-                            if line.len() == (flag.len() + 5)
-                                && (line.starts_with("#__") || line.starts_with("@__"))
-                                && line.ends_with("__")
-                                && flag == &line[3..line.len() - 2]
-                            {
-                                return true;
-                            }
-                        }
-                    }
-                }
-
-                false
-            })()
-        } else {
-            false
-        };
-
-        if let Some(cmts) = cmts {
-            self.add_trailing_comments(lo, cmts);
-        }
-
-        ret
-    }
+    fn has_flag(&self, lo: BytePos, flag: &str) -> bool;
 }
 
 macro_rules! delegate {
@@ -154,32 +118,7 @@ where
     delegate!();
 }
 
-impl<T> Comments for Arc<T>
-where
-    T: ?Sized + Comments,
-{
-    delegate!();
-}
-
-impl<T> Comments for Rc<T>
-where
-    T: ?Sized + Comments,
-{
-    delegate!();
-}
-
-impl<T> Comments for Box<T>
-where
-    T: ?Sized + Comments,
-{
-    delegate!();
-}
-
-/// Implementation of [Comments] which does not store any comments.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
-pub struct NoopComments;
-
-/// This implementation behaves like [NoopComments] if it's [None].
+/// With [None], this implementation stores no comment and finds none.
 impl<C> Comments for Option<C>
 where
     C: Comments,
@@ -465,4 +404,89 @@ impl Spanned for Comment {
 pub enum CommentKind {
     Line = 0,
     Block = 1,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Comment, CommentKind, Comments, SingleThreadedComments};
+    use crate::atoms::Atom;
+    use crate::common::{BytePos, DUMMY_SP};
+
+    fn block(text: &str) -> Comment {
+        Comment {
+            kind: CommentKind::Block,
+            span: DUMMY_SP,
+            text: Atom::new(text),
+        }
+    }
+
+    fn line(text: &str) -> Comment {
+        Comment {
+            kind: CommentKind::Line,
+            span: DUMMY_SP,
+            text: Atom::new(text),
+        }
+    }
+
+    /// Every method on a store that starts empty, through whatever wraps it.
+    fn exercise(c: &dyn Comments) {
+        let (a, b) = (BytePos(1), BytePos(2));
+        assert!(!c.has_leading(a) && !c.has_trailing(a));
+        c.add_leading(a, line(" one"));
+        c.add_leading_comments(a, vec![block("* @__PURE__ "), block("x")]);
+        assert!(c.has_leading(a));
+        assert_eq!(c.get_leading(a).map(|v| v.len()), Some(3));
+        c.move_leading(a, b);
+        assert!(!c.has_leading(a) && c.has_leading(b));
+        assert!(c.has_flag(b, "PURE"), "a jsdoc line with the flag");
+        assert!(!c.has_flag(b, "OTHER"));
+        c.add_leading(a, block("@__NO_SIDE_EFFECTS__"));
+        assert_eq!(c.take_leading(a).map(|v| v.len()), Some(1));
+        assert_eq!(c.take_leading(a), None);
+        c.add_trailing(a, line(" two"));
+        c.add_trailing_comments(a, vec![block("three")]);
+        assert!(c.has_trailing(a));
+        c.move_trailing(a, b);
+        assert_eq!(c.get_trailing(b).map(|v| v.len()), Some(2));
+        assert_eq!(c.take_trailing(b).map(|v| v.len()), Some(2));
+        assert!(!c.has_trailing(b));
+        c.add_pure_comment(BytePos(9));
+        c.add_pure_comment(BytePos(9));
+        assert_eq!(
+            c.get_leading(BytePos(9)).map(|v| v.len()),
+            Some(1),
+            "one pure comment per place"
+        );
+        assert!(c.has_flag(BytePos(9), "PURE"));
+    }
+
+    #[test]
+    fn every_method_works_directly_by_reference_and_through_some() {
+        exercise(&SingleThreadedComments::default());
+        exercise(&&SingleThreadedComments::default());
+        exercise(&Some(SingleThreadedComments::default()));
+    }
+
+    #[test]
+    fn none_stores_nothing_and_finds_nothing() {
+        let none: Option<SingleThreadedComments> = None;
+        let a = BytePos(1);
+        none.add_leading(a, line("x"));
+        none.add_leading_comments(a, vec![line("x")]);
+        none.add_trailing(a, line("x"));
+        none.add_trailing_comments(a, vec![line("x")]);
+        none.move_leading(a, BytePos(2));
+        none.move_trailing(a, BytePos(2));
+        none.add_pure_comment(a);
+        assert!(!none.has_leading(a) && !none.has_trailing(a) && !none.has_flag(a, "PURE"));
+        assert_eq!(
+            (
+                none.get_leading(a),
+                none.get_trailing(a),
+                none.take_leading(a),
+                none.take_trailing(a)
+            ),
+            (None, None, None, None)
+        );
+    }
 }
