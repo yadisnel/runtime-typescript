@@ -146,6 +146,8 @@ impl Checker {
             });
             full.push((*param, ty));
         }
+        self.last_type_arguments = full.iter().map(|(_, ty)| *ty).collect();
+        self.last_type_parameters = full.iter().map(|(p, _)| self.type_params[*p as usize].name.clone()).collect();
         let mut instantiated =
             self.types.substitute_signature(&Signature { type_params: Vec::new(), ..signature.clone() }, &full);
         instantiated.type_params = Vec::new();
@@ -183,6 +185,28 @@ impl Checker {
             }
         }
         self.instantiate_call(signature, given, &types)
+    }
+
+    /// Records the instantiation a call of `callee` at `span` made, with its type arguments.
+    pub(crate) fn record_instantiation(
+        &mut self,
+        callee: &rtc_swc::ast::Expr,
+        span: Span,
+        arguments: Vec<TypeId>,
+        explicit: bool,
+    ) {
+        let rtc_swc::ast::Expr::Ident(ident) = callee else { return };
+        let Some(symbol) = self.lookup(&ident.sym) else { return };
+        let generic = self.symbols[symbol].alias.unwrap_or(symbol);
+        let parameters = std::mem::take(&mut self.last_type_parameters);
+        self.ir.instantiation(crate::ir::Instantiation {
+            generic,
+            arguments,
+            file: self.file,
+            span,
+            explicit,
+            parameters,
+        });
     }
 
     /// Infers the type parameters of `params` that `target` mentions from a value of type `source` given for it.

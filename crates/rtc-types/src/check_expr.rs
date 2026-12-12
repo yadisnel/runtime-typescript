@@ -389,7 +389,10 @@ impl Checker {
         let signature = if signature.type_params.is_empty() {
             signature
         } else {
-            self.instantiate_at_call(&signature, &given, args)
+            let instantiated = self.instantiate_at_call(&signature, &given, args);
+            let arguments = std::mem::take(&mut self.last_type_arguments);
+            self.record_instantiation(callee, span, arguments, !given.is_empty());
+            instantiated
         };
         if args.iter().any(|a| a.spread.is_some()) {
             return self.spread_call(&signature, args);

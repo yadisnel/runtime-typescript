@@ -44,6 +44,7 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
             }
         }
         Expr::Member(member) => member_rules(rules, member),
+        Expr::Object(object) => spread_rules(rules, object),
         Expr::Tpl(_) | Expr::Bin(_) => coercion_rules(rules, expr),
         Expr::TsAs(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
         Expr::TsTypeAssertion(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
@@ -81,6 +82,7 @@ fn may_wait_at_top(name: &str) -> bool {
 }
 
 fn call_rules(rules: &mut Rules<'_>, call: &CallExpr) {
+    generic_rules(rules, call.span);
     if is_import(&call.callee) {
         let literal = call.args.first().is_some_and(|a| matches!(strip(&a.expr), Expr::Lit(Lit::Str(_))));
         if !literal {
@@ -154,6 +156,8 @@ fn object_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) {
 }
 
 fn new_rules(rules: &mut Rules<'_>, new: &NewExpr) {
+    let end = new.type_args.as_ref().map_or(new.callee.span().hi, |a| a.span.hi);
+    generic_rules(rules, Span { lo: new.callee.span().lo, hi: end });
     let callee = strip(&new.callee);
     if rules.is_global(callee, "Function") {
         function_constructor(rules, new.span);
@@ -401,4 +405,55 @@ fn arithmetic_rule(rules: &mut Rules<'_>, expr: &Expr) {
     let message = "arithmetic on an object converts it to a number".to_owned();
     let label = format!("'{}' is an object", rules.source(expr.span()));
     rules.emit_at("strict::object-coercion", expr.span(), message, label);
+}
+
+/// The rules over the instantiation a call or a `new` at `span` makes: `unknown` written as a type argument
+/// (`strict::unknown-escape`), and a generic function that instantiates itself with a type built from its own type
+/// parameter (`strict::generic-depth`).
+fn generic_rules(rules: &mut Rules<'_>, span: Span) {
+    let Some(instantiation) = rules.program.instantiation_at(rules.file, span).cloned() else { return };
+    let generic = rules.program.symbols[instantiation.generic].name.clone();
+    if instantiation.explicit
+        && let Some(i) = instantiation.arguments.iter().position(|a| *a == crate::intern::well_known::UNKNOWN)
+    {
+        let parameter = instantiation.parameters.get(i).cloned().unwrap_or_default();
+        let message = "'unknown' instantiates a generic and reaches a value of it".to_owned();
+        let label = format!("'unknown' as '{parameter}' of '{generic}'");
+        rules.emit_at("strict::unknown-escape", span, message, label);
+    }
+    let inside_itself = rules.function_names.last().is_some_and(|f| *f == generic);
+    let types = &rules.program.types;
+    let growing =
+        instantiation.arguments.iter().find(|a| !matches!(types.get(**a), Type::Param(_)) && types.mentions_param(**a));
+    if inside_itself && let Some(argument) = growing {
+        let shown = types.display(*argument);
+        let message = format!("'{generic}' instantiates itself more than 64 levels deep");
+        let label = format!(
+            "instantiates '{generic}' with '{shown}' inside '{generic}<{}>'",
+            instantiation.parameters.join(", ")
+        );
+        rules.emit_at("strict::generic-depth", span, message, label);
+    }
+}
+
+/// A spread of a value whose type is a type parameter or `unknown` (`strict::object-spread`).
+fn spread_rules(rules: &mut Rules<'_>, object: &rtc_swc::ast::ObjectLit) {
+    for prop in &object.props {
+        let rtc_swc::ast::PropOrSpread::Spread(spread) = prop else { continue };
+        let Some(ty) = rules.type_of(&spread.expr) else { continue };
+        let of = match rules.program.types.get(ty) {
+            Type::Param(_) => format!("of the type parameter '{}'", rules.program.types.display(ty)),
+            Type::Unknown => "of type 'unknown'".to_owned(),
+            _ => continue,
+        };
+        let label = format!("spread of '{}', {of}", rules.source(spread.expr.span()));
+        let message = "the object spread has no known type".to_owned();
+        rules.emit(
+            "strict::object-spread",
+            offset(spread.dot3_token.lo),
+            offset(spread.expr.span().hi),
+            message,
+            label,
+        );
+    }
 }

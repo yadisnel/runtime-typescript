@@ -155,6 +155,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
         })
         .collect();
     let types = std::mem::take(&mut checker.types);
-    let tables = std::mem::take(&mut checker.ir);
-    ir::Program::new(parsed, symbols, types, Vec::new(), classes, tables)
+    let mut tables = std::mem::take(&mut checker.ir);
+    let instantiations = tables.take_instantiations();
+    ir::Program::new(parsed, symbols, types, instantiations, classes, tables)
 }

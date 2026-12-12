@@ -106,6 +106,10 @@ pub(crate) struct Checker {
     pub deferred_reads: Vec<(usize, usize, Span)>,
     /// What the typed IR records (`ir.rs`).
     pub ir: crate::ir::Tables,
+    /// The type arguments of the last generic call instantiated.
+    pub last_type_arguments: Vec<TypeId>,
+    /// The names of the type parameters of the last generic call instantiated.
+    pub last_type_parameters: Vec<String>,
     /// The type arguments written at the call being checked.
     pub call_type_args: Vec<TypeId>,
     /// The type parameters of the program (`generics.rs`).
@@ -152,6 +156,8 @@ impl Checker {
             type_params: Vec::new(),
             type_param_ids: HashMap::new(),
             call_type_args: Vec::new(),
+            last_type_arguments: Vec::new(),
+            last_type_parameters: Vec::new(),
             classes: Vec::new(),
             class_ids: HashMap::new(),
             class_stack: Vec::new(),

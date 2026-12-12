@@ -12,13 +12,7 @@ fn suite(folder: &str) -> PathBuf {
 }
 
 /// The rejected programs whose rule comes with a later task of 007, each with that task.
-const LATER: [(&str, &str); 5] = [
-    ("generic-depth", "T014, generics"),
-    ("object-spread", "T014, generics"),
-    ("unknown-escape", "T014, generics"),
-    ("decorator-shape", "T019, decorators"),
-    ("legacy-decorator", "T019, decorators"),
-];
+const LATER: [(&str, &str); 2] = [("decorator-shape", "T019, decorators"), ("legacy-decorator", "T019, decorators")];
 
 /// The files of a program: `<name>.ts` as `main.ts`, or every file of the folder `<name>`.
 fn program(path: &Path) -> Vec<(String, String)> {

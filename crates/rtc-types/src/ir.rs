@@ -66,13 +66,21 @@ pub enum Callee {
     Overload(usize),
 }
 
-/// One instantiation of a generic function or type reachable from the entry points.
+/// One instantiation of a generic function or class at a call or a `new`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Instantiation {
     /// The generic symbol.
     pub generic: SymbolId,
     /// Its type arguments.
     pub arguments: Vec<TypeId>,
+    /// The file of the call.
+    pub file: usize,
+    /// The span of the call.
+    pub span: Span,
+    /// Whether the type arguments are written at the call, rather than inferred.
+    pub explicit: bool,
+    /// The names of the generic's type parameters, in order.
+    pub parameters: Vec<String>,
 }
 
 /// A class of the program.
@@ -115,6 +123,7 @@ pub(crate) struct Tables {
     expr_types: HashMap<NodeKey, TypeId>,
     references: HashMap<(usize, Span), SymbolId>,
     calls: HashMap<(usize, Span), Callee>,
+    instantiations: Vec<Instantiation>,
 }
 
 impl Tables {
@@ -132,6 +141,16 @@ impl Tables {
     /// Records the callee of the call at `span` in `file`.
     pub fn call(&mut self, file: usize, span: Span, callee: Callee) {
         self.calls.insert((file, span), callee);
+    }
+
+    /// Records an instantiation.
+    pub fn instantiation(&mut self, instantiation: Instantiation) {
+        self.instantiations.push(instantiation);
+    }
+
+    /// The instantiations recorded.
+    pub fn take_instantiations(&mut self) -> Vec<Instantiation> {
+        std::mem::take(&mut self.instantiations)
     }
 
     /// The type recorded for `expr` in `file`.
@@ -211,6 +230,12 @@ impl Program {
             current = self.classes[c].base;
         }
         false
+    }
+
+    /// The instantiation made at the call of `file` at `span`, if any.
+    #[must_use]
+    pub fn instantiation_at(&self, file: usize, span: Span) -> Option<&Instantiation> {
+        self.instantiations.iter().find(|i| i.file == file && i.span == span)
     }
 
     /// The module of `file`, if it parsed.
