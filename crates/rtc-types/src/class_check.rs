@@ -49,6 +49,12 @@ impl Checker {
     }
 
     fn check_class_member(&mut self, id: u32, member: &ClassMember) {
+        let statics = self.static_scope(id, member);
+        self.check_class_member_kind(id, member);
+        self.static_params = statics;
+    }
+
+    fn check_class_member_kind(&mut self, id: u32, member: &ClassMember) {
         let info = self.classes[id as usize].clone();
         match member {
             ClassMember::ClassProp(prop) => self.check_field(id, prop),

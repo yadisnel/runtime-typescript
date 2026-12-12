@@ -106,6 +106,8 @@ pub(crate) struct Checker {
     pub deferred_reads: Vec<(usize, usize, Span)>,
     /// What the typed IR records (`ir.rs`).
     pub ir: crate::ir::Tables,
+    /// The type parameters of the class whose static member is being read: out of its reach.
+    pub static_params: Vec<u32>,
     /// The type arguments of the last generic call instantiated.
     pub last_type_arguments: Vec<TypeId>,
     /// The names of the type parameters of the last generic call instantiated.
@@ -157,6 +159,7 @@ impl Checker {
             type_param_ids: HashMap::new(),
             call_type_args: Vec::new(),
             last_type_arguments: Vec::new(),
+            static_params: Vec::new(),
             last_type_parameters: Vec::new(),
             classes: Vec::new(),
             class_ids: HashMap::new(),
@@ -388,6 +391,12 @@ impl Checker {
             return self.types.intern(Type::Array { element: *element, readonly });
         }
         let body = self.named_type(name);
+        if let Type::Param(param) = *self.types.get(body)
+            && self.static_params.contains(&param)
+        {
+            let message = "Static members cannot reference class type parameters.".to_owned();
+            self.report_official(2302, name.span, message);
+        }
         match self.lookup_generic(&name.sym) {
             Some(params) if !params.is_empty() => {
                 self.instantiate_named(&name.sym, body, &params, &args, &spans, reference.span)

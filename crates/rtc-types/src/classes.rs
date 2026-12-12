@@ -133,6 +133,26 @@ impl Checker {
     }
 
     fn class_member(&mut self, id: u32, member: &ClassMember, out: &mut Members) {
+        let statics = self.static_scope(id, member);
+        self.class_member_kind(id, member, out);
+        self.static_params = statics;
+    }
+
+    /// While a static member of class `id` is read, the class's type parameters are out of its reach (TS2302); the
+    /// previous state, to restore.
+    pub(crate) fn static_scope(&mut self, id: u32, member: &ClassMember) -> Vec<u32> {
+        let is_static = match member {
+            ClassMember::ClassProp(p) => p.is_static,
+            ClassMember::PrivateProp(p) => p.is_static,
+            ClassMember::Method(m) => m.is_static,
+            ClassMember::PrivateMethod(m) => m.is_static,
+            _ => false,
+        };
+        let params = if is_static { self.classes[id as usize].construct.type_params.clone() } else { Vec::new() };
+        std::mem::replace(&mut self.static_params, params)
+    }
+
+    fn class_member_kind(&mut self, id: u32, member: &ClassMember, out: &mut Members) {
         match member {
             ClassMember::ClassProp(_) | ClassMember::PrivateProp(_) => self.field_member(id, member, out),
             ClassMember::Method(method) => {
