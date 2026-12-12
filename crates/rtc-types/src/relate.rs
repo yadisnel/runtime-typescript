@@ -186,6 +186,9 @@ fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<T
     if name == "length" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
         return Some(well_known::NUMBER);
     }
-    let mutating = array && crate::builtins::MUTATING_ARRAY_MEMBERS.contains(&name);
+    // A readonly array or tuple has none of the members that change it.
+    let mutable =
+        matches!(types.get(source), Type::Array { readonly: false, .. } | Type::Tuple { readonly: false, .. });
+    let mutating = mutable && crate::builtins::MUTATING_ARRAY_MEMBERS.contains(&name);
     (names.contains(&name) || mutating).then_some(well_known::ERROR)
 }
