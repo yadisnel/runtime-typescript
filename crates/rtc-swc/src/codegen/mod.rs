@@ -1377,12 +1377,19 @@ fn get_ascii_only_ident(sym: &str, may_need_quote: bool, target: EsVersion) -> C
                     // non-ascii chars then we have to make sure we output
                     // unicode that is safe for the target Es5 does not support
                     // code point escapes and so surrograte formula must be used
+                    // rt: below ES2015 a name has no escape for such a character. The original wrote the
+                    // surrogate escapes in quotes into the name, `let "\uD835\uDC4E"`, which does not parse; a
+                    // property key takes them as a string, and a name keeps the character.
                     if target <= EsVersion::Es5 {
-                        // https://mathiasbynens.be/notes/javascript-encoding#surrogate-formulae
-                        let h = ((c as u32 - 0x10000) / 0x400) + 0xd800;
-                        let l = (c as u32 - 0x10000) % 0x400 + 0xdc00;
-
-                        let _ = write!(buf, r#""\u{h:04X}\u{l:04X}""#);
+                        if may_need_quote {
+                            // https://mathiasbynens.be/notes/javascript-encoding#surrogate-formulae
+                            let h = ((c as u32 - 0x10000) / 0x400) + 0xd800;
+                            let l = (c as u32 - 0x10000) % 0x400 + 0xdc00;
+                            need_quote = true;
+                            let _ = write!(buf, "\\u{h:04X}\\u{l:04X}");
+                        } else {
+                            buf.push(c);
+                        }
                     } else {
                         let _ = write!(buf, "\\u{{{:04X}}}", c as u32);
                     }
