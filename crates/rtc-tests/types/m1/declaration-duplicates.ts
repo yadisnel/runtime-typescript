@@ -33,7 +33,15 @@ function* generator() {
   let received;
   received = yield 1;
   const keyed = { [yield 2]: 0 };
-  return keyed;
+  const method = {
+    [yield 3]() {
+      return 1;
+    },
+    *[yield 4]() {
+      yield 5;
+    },
+  };
+  return [keyed, method];
 }
 
 export { Repeated, named, generator };

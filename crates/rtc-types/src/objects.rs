@@ -110,13 +110,15 @@ impl Checker {
     }
 
     /// The name a key of an object literal gives its property: as written, or for a computed key the literal type of
-    /// its expression, which is checked.
-    fn literal_key_name(&mut self, key: &rtc_swc::ast::PropName) -> Option<String> {
+    /// its expression, which is checked. The key of a method that is not a generator gives its expression a context
+    /// (a `yield` there is not TS7057, as in the official compiler).
+    fn literal_key_name(&mut self, key: &rtc_swc::ast::PropName, typed: bool) -> Option<String> {
         let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
         if let Some(name) = prop_name(key) {
             return Some(name);
         }
-        let ty = self.check_expr(&computed.expr, None);
+        let context = typed.then_some(well_known::STRING);
+        let ty = self.check_expr(&computed.expr, context);
         match self.types.get(ty) {
             Type::StringLiteral(text) => Some(text.clone()),
             Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
@@ -127,7 +129,7 @@ impl Checker {
     fn literal_property(&mut self, prop: &Prop, expected: Option<TypeId>) -> Option<Property> {
         let (name, ty) = match prop {
             Prop::KeyValue(kv) => {
-                let Some(name) = self.literal_key_name(&kv.key) else {
+                let Some(name) = self.literal_key_name(&kv.key, false) else {
                     // A key whose value is not known names no property; its value is still checked.
                     self.check_expr(&kv.value, None);
                     return None;
@@ -149,7 +151,10 @@ impl Checker {
                 let ty = self.read_name(ident);
                 (ident.sym.to_string(), self.types.widen(ty))
             }
-            Prop::Method(method) => (self.literal_key_name(&method.key)?, self.declared_signature(&method.function)),
+            Prop::Method(method) => {
+                let name = self.literal_key_name(&method.key, !method.function.is_generator)?;
+                (name, self.declared_signature(&method.function))
+            }
             Prop::Getter(getter) => {
                 let ty = getter.function.return_type.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
                 (prop_name(&getter.key)?, ty)
