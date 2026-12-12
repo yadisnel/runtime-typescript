@@ -49,6 +49,9 @@ impl Relations {
             | (Type::NumberLiteral(_), Type::Number)
             | (Type::StringLiteral(_), Type::String) => true,
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
+            // A class value fits a type of construct signatures: its constructor is in the checker's table of
+            // classes, which relations do not see.
+            (Type::Class(_), _) if has_constructs(&to) => true,
             // An enum member fits where its value fits; a numeric enum takes `number` and the literals of its values.
             // A member fits a union that has it, or one of whose members takes its value.
             (Type::EnumMember { .. }, Type::Union(members)) => {
@@ -271,4 +274,10 @@ const DISCRIMINANT_LIMIT: usize = 25;
 /// Whether a type has one value: a literal or an enum member.
 fn is_unit(ty: &Type) -> bool {
     matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) | Type::EnumMember { .. })
+}
+
+/// Whether a type is one of construct signatures alone (`new (s: string) => T`).
+fn has_constructs(ty: &Type) -> bool {
+    matches!(ty, Type::Object { properties, calls } if calls.is_empty()
+        && properties.iter().any(|p| p.name == crate::intern::CONSTRUCT_KEY))
 }

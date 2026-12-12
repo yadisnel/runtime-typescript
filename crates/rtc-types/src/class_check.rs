@@ -787,6 +787,13 @@ impl Checker {
         let callee = self.check_expr(&new.callee, None);
         let args = new.args.as_deref().unwrap_or_default();
         let Type::Class(id) = *self.types.get(callee) else {
+            // A value with construct signatures (`new (s: string) => T`) is called through them.
+            if let Some(construct) = self.construct_signatures(callee) {
+                self.call_type_args = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+                let ty = self.call_type(new.span, &new.callee, construct, args);
+                self.call_type_args.clear();
+                return ty;
+            }
             for arg in args {
                 self.check_expr(&arg.expr, None);
             }
@@ -816,6 +823,22 @@ impl Checker {
         let signature = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![construct] });
         self.call_type(new.span, &new.callee, signature, args);
         instance
+    }
+
+    /// The construct signatures of a value's type, as a function type of them; a type parameter's are its
+    /// constraint's.
+    pub(crate) fn construct_signatures(&mut self, ty: TypeId) -> Option<TypeId> {
+        let ty = self.types.expand(ty);
+        match self.types.get(ty).clone() {
+            Type::Object { properties, .. } => {
+                properties.iter().find(|p| p.name == crate::intern::CONSTRUCT_KEY).map(|p| p.ty)
+            }
+            Type::Param(param) => {
+                let constraint = self.types.constraint(param)?;
+                if constraint == ty { None } else { self.construct_signatures(constraint) }
+            }
+            _ => None,
+        }
     }
 
     /// A private constructor is reached only inside its class (TS2673), a protected one inside its class and the
