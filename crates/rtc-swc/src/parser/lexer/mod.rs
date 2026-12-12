@@ -993,7 +993,9 @@ impl<'a> Lexer<'a> {
             }
         } else {
             debug_assert!(!START_WITH_DOT);
-            debug_assert!(!START_WITH_ZERO || self.cur().unwrap() == b'0');
+            if START_WITH_ZERO {
+                debug_assert_eq!(self.cur(), Some(b'0'));
+            }
 
             // Use read_number_no_dot to support long numbers.
             let lazy_integer = self.read_number_no_dot_as_str::<10>()?;
@@ -1055,7 +1057,9 @@ impl<'a> Lexer<'a> {
             self.bump(1); // `.`
 
             // equal: if START_WITH_DOT { debug_assert!(xxxx) }
-            debug_assert!(!START_WITH_DOT || self.cur().is_some_and(|cur| cur.is_ascii_digit()));
+            if START_WITH_DOT {
+                debug_assert!(self.cur().is_some_and(|cur| cur.is_ascii_digit()));
+            }
 
             // Read numbers after dot
             self.read_digits::<_, (), 10>(|_, _, _| Ok(((), true)), true, &mut has_underscore)?;
@@ -1882,7 +1886,7 @@ impl<'a> Lexer<'a> {
         // `#` can also be a part of shebangs, however they should have been
         // handled by `read_shebang()`
         debug_assert!(
-            !self.input().is_at_start() || self.cur() != Some(b'!'),
+            !matches!((self.input().is_at_start(), self.cur()), (true, Some(b'!'))),
             "#! should have already been handled by read_shebang()"
         );
         Ok(Token::Hash)
@@ -2095,7 +2099,7 @@ impl<'a> Lexer<'a> {
     /// See https://tc39.github.io/ecma262/#sec-literals-string-literals
     // TODO: merge `read_str_lit` and `read_jsx_str`
     fn read_str_lit(&mut self) -> LexResult<Token> {
-        debug_assert!(self.cur() == Some(b'\'') || self.cur() == Some(b'"'));
+        debug_assert!(matches!(self.cur(), Some(b'\'' | b'"')));
         let start = self.cur_pos();
         let quote = self.cur().unwrap();
 
