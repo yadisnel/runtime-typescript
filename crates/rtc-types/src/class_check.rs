@@ -104,8 +104,31 @@ impl Checker {
             let setter = setter_annotation(method, body).map(|annotation| self.resolve(&annotation.type_ann));
             self.declared.getter_return = setter;
         }
+        self.check_accessor_shape(method);
         self.check_method_with(&method.function, this, contextual.as_ref());
         self.declared.getter_return = None;
+    }
+
+    /// A setter's parameter may not have a default (TS1052); a getter without an annotation that returns its own
+    /// value is TS7023.
+    fn check_accessor_shape(&mut self, method: &rtc_swc::ast::ClassMethod) {
+        let name = prop_name(&method.key).unwrap_or_default();
+        if method.kind == MethodKind::Setter
+            && let Some(param) = method.function.params.first()
+            && let rtc_swc::ast::Pat::Assign(_) = &param.pat
+        {
+            let message = "A 'set' accessor parameter cannot have an initializer.".to_owned();
+            self.report_official(1052, method.key.span(), message);
+        }
+        if method.kind == MethodKind::Getter
+            && method.function.return_type.is_none()
+            && method.function.body.as_ref().is_some_and(|b| returns_own(&b.stmts, &name))
+        {
+            let message = format!(
+                "'{name}' implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its return expressions."
+            );
+            self.report_numbered(codes::IMPLICIT_ANY, 7023, method.key.span(), message);
+        }
     }
 
     fn check_class_member_kind(&mut self, id: u32, member: &ClassMember, body: &[ClassMember]) {
@@ -183,8 +206,9 @@ impl Checker {
             }
         }
         if method.kind == MethodKind::Setter
-            && let Some(rtc_swc::ast::Pat::Ident(param)) = method.function.params.first().map(|p| &p.pat)
-            && param.type_ann.is_none()
+            && let Some(param) = method.function.params.first().map(|p| &p.pat)
+            && matches!(param, rtc_swc::ast::Pat::Ident(_) | rtc_swc::ast::Pat::Assign(_))
+            && !annotated_param(param)
             && !has_getter(method, all)
             && let Some(name) = name.or_else(|| self.key_text(&method.key))
         {
@@ -289,6 +313,7 @@ impl Checker {
     /// Two fields of one name on one side of a class (TS2300 at each), and a getter that returns no value (TS2378).
     fn check_duplicate_members(&mut self, body: &[ClassMember]) {
         self.check_duplicate_methods(body);
+        self.check_duplicate_private(body);
         let mut seen: Vec<(String, bool, Span)> = Vec::new();
         for member in body {
             let (key, is_static) = match member {
@@ -318,6 +343,42 @@ impl Checker {
                 self.report(codes::DUPLICATE, key.span(), message);
             } else {
                 seen.push((name, is_static, key.span()));
+            }
+        }
+    }
+
+    /// Two private members of one name: a static and an instance one are TS2804, two methods TS2393, a getter and
+    /// a setter one accessor, and any other pair TS2300, each at both names.
+    fn check_duplicate_private(&mut self, body: &[ClassMember]) {
+        let members: Vec<(String, bool, Option<MethodKind>, Span)> = body
+            .iter()
+            .filter_map(|member| match member {
+                ClassMember::PrivateProp(p) => Some((p.key.name.to_string(), p.is_static, None, p.key.span)),
+                ClassMember::PrivateMethod(m) => Some((m.key.name.to_string(), m.is_static, Some(m.kind), m.key.span)),
+                _ => None,
+            })
+            .collect();
+        for (i, (name, is_static, kind, span)) in members.iter().enumerate() {
+            for (other_static, other_kind, other_span) in
+                members[i + 1..].iter().filter(|(n, ..)| n == name).map(|(_, s, k, at)| (s, k, at))
+            {
+                let accessors = matches!(
+                    (kind, other_kind),
+                    (Some(MethodKind::Getter), Some(MethodKind::Setter))
+                        | (Some(MethodKind::Setter), Some(MethodKind::Getter))
+                );
+                let (official, message) = if is_static != other_static {
+                    let text = "Static and non static members cannot share the same private name.";
+                    (2804, format!("Duplicate identifier '#{name}'. {text}"))
+                } else if *kind == Some(MethodKind::Method) && *other_kind == Some(MethodKind::Method) {
+                    (2393, "Duplicate function implementation.".to_owned())
+                } else if accessors {
+                    continue;
+                } else {
+                    (2300, format!("Duplicate identifier '#{name}'."))
+                };
+                self.report_official(official, *span, message.clone());
+                self.report_official(official, *other_span, message);
             }
         }
     }
@@ -1032,4 +1093,46 @@ fn statics_not_yet_initialized(at: rtc_swc::common::BytePos, body: &[ClassMember
             _ => None,
         })
         .collect()
+}
+
+/// Whether a parameter is annotated, with a default or not.
+fn annotated_param(pat: &rtc_swc::ast::Pat) -> bool {
+    match pat {
+        rtc_swc::ast::Pat::Ident(binding) => binding.type_ann.is_some(),
+        rtc_swc::ast::Pat::Assign(assign) => annotated_param(&assign.left),
+        _ => true,
+    }
+}
+
+/// Whether a `return` of the statements reads `this.name`, outside nested functions.
+fn returns_own(stmts: &[Stmt], name: &str) -> bool {
+    struct Reads<'n> {
+        name: &'n str,
+        in_return: bool,
+        found: bool,
+    }
+    impl<'a> crate::walk::Visit<'a> for Reads<'_> {
+        fn stmt(&mut self, stmt: &'a Stmt) {
+            let was = self.in_return;
+            self.in_return |= matches!(stmt, Stmt::Return(_));
+            crate::walk::walk_stmt(self, stmt);
+            self.in_return = was;
+        }
+        fn expr(&mut self, expr: &'a Expr) {
+            if self.in_return
+                && let Expr::Member(member) = expr
+                && matches!(member.obj.as_ref(), Expr::This(_))
+                && matches!(&member.prop, MemberProp::Ident(prop) if *prop.sym == *self.name)
+            {
+                self.found = true;
+            }
+            crate::walk::walk_expr(self, expr);
+        }
+        fn function(&mut self, _function: &'a rtc_swc::ast::Function) {}
+    }
+    let mut reads = Reads { name, in_return: false, found: false };
+    for stmt in stmts {
+        crate::walk::Visit::stmt(&mut reads, stmt);
+    }
+    reads.found
 }
