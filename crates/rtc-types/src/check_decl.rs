@@ -240,9 +240,21 @@ impl Checker {
                     }
                 }
             }
-            // A module another one re-exports from must be in the program (TS2307).
-            ModuleDecl::ExportNamed(rtc_swc::ast::NamedExport { src: Some(src), .. })
-            | ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, .. }) => {
+            // A module another one re-exports from must be in the program (TS2307), and a name it re-exports
+            // must not come back to itself (TS2303).
+            ModuleDecl::ExportNamed(rtc_swc::ast::NamedExport { src: Some(src), specifiers, .. }) => {
+                let Some(target) = self.resolve_source(src) else { return };
+                for specifier in specifiers {
+                    if let ExportSpecifier::Named(named) = specifier
+                        && let ModuleExportName::Ident(ident) = &named.orig
+                        && self.reexport_cycle(target, &ident.sym)
+                    {
+                        let message = format!("Circular definition of import alias '{}'.", ident.sym);
+                        self.report_official(2303, ident.span, message);
+                    }
+                }
+            }
+            ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, .. }) => {
                 self.resolve_source(src);
             }
             _ => {}

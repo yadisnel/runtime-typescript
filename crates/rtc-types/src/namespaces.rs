@@ -7,7 +7,6 @@ use std::collections::HashMap;
 use rtc_swc::ast::{Decl, Ident, ModuleDecl, ModuleItem, Stmt, TsModuleDecl, TsModuleName, TsNamespaceBody};
 
 use crate::binder::Checker;
-use crate::codes;
 use crate::intern::{Type, TypeId, well_known};
 
 impl Checker {
@@ -57,10 +56,7 @@ impl Checker {
             return ty;
         }
         let message = format!("Namespace '{}' has no exported member '{member}'.", namespace.sym);
-        self.report(codes::OTHER, at, message);
-        if let Some(last) = self.diagnostics.last_mut() {
-            last.official = 2694;
-        }
+        self.report_official(2694, at, message);
         well_known::ERROR
     }
 

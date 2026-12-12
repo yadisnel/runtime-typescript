@@ -1,0 +1,5 @@
+cycle-one.ts:1:15 TS2303
+cycle-two.ts:1:15 TS2303
+main.ts:4:15 TS1361
+main.ts:5:26 TS2339
+main.ts:6:15 TS1361

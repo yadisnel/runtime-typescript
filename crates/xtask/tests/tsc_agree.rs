@@ -139,6 +139,13 @@ fn rt_findings_carry_the_official_position_and_number() {
 }
 
 #[test]
+fn a_file_named_from_the_root_is_named_as_the_official_compiler_names_it() {
+    let case = split_harness("rooted", "// @filename: /a.ts\nexport const n: number = \"x\";\n");
+    let findings = xtask::tsc_agree::rt_findings(&case);
+    assert_eq!(findings, vec![finding("a.ts", 1, 14, 2322)]);
+}
+
+#[test]
 fn the_rt_corpus_is_every_program_under_its_folder() {
     let root = std::env::temp_dir().join(format!("rt-types-corpus-{}", std::process::id()));
     let m0 = root.join("m0");

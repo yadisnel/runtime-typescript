@@ -466,7 +466,8 @@ pub fn rt_findings(case: &Case) -> Vec<Finding> {
                     .and_then(|c| c.official.first().copied())
                     .unwrap_or(0),
             };
-            Some(Finding { file: name.clone(), line: at.line, column: at.column, code })
+            // The official compiler names a file named from the root (`/a.ts`) without the slash.
+            Some(Finding { file: name.trim_start_matches('/').to_owned(), line: at.line, column: at.column, code })
         })
         .collect()
 }

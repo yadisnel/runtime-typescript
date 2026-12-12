@@ -233,6 +233,11 @@ impl Checker {
             return self.unbound_name(ident);
         };
         self.ir.reference(self.file, ident, index);
+        if self.symbols[index].kind == SymbolKind::TypeImport {
+            let message = format!("'{name}' cannot be used as a value because it was imported using 'import type'.");
+            self.report_official(1361, ident.span, message);
+            return well_known::ERROR;
+        }
         if let Some(target) = self.symbols[index].alias {
             return self.symbols[target].ty;
         }
@@ -703,28 +708,53 @@ impl Checker {
         }
     }
 
+    /// The names of the properties a spread brings; `None` when rt does not know the shape of what it spreads.
+    fn spread_names(&mut self, expr: &Expr) -> Option<Vec<String>> {
+        let ty = self.check_expr(expr, None);
+        let ty = self.types.expand(ty);
+        match self.types.get(ty) {
+            Type::Object { properties, .. } => Some(properties.iter().map(|p| p.name.clone()).collect()),
+            _ => None,
+        }
+    }
+
+    /// The name, the key's span and what an object literal's property gives; `None` for `{ a = 1 }`, valid only as
+    /// a destructuring target, which the parser reports.
+    fn supplied<'p>(&mut self, prop: &'p Prop) -> Option<(Option<String>, Span, Supplied<'p>)> {
+        Some(match prop {
+            Prop::KeyValue(kv) => (prop_name(&kv.key), kv.key.span(), Supplied::Value(kv.value.as_ref())),
+            Prop::Shorthand(ident) => (Some(ident.sym.to_string()), ident.span, Supplied::Shorthand),
+            Prop::Method(method) => {
+                let ty = self.declared_signature(&method.function);
+                (prop_name(&method.key), method.key.span(), Supplied::Typed(ty))
+            }
+            // An accessor supplies its property: a getter with its declared type, a setter with any.
+            Prop::Getter(getter) => {
+                let ty = getter.function.return_type.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
+                (prop_name(&getter.key), getter.key.span(), Supplied::Typed(ty))
+            }
+            Prop::Setter(setter) => (prop_name(&setter.key), setter.key.span(), Supplied::Typed(well_known::ERROR)),
+            Prop::Assign(_) => return None,
+        })
+    }
+
     fn elaborate_object(&mut self, object: &ObjectLit, properties: &[Property], target: TypeId, at: Span) {
         let mut seen = Vec::new();
+        // The properties a spread brings count as given; a spread whose shape rt does not know gives any.
+        let mut spread_names: Vec<String> = Vec::new();
+        let mut open = false;
         for prop in &object.props {
-            let PropOrSpread::Prop(prop) = prop else { continue };
-            let (name, key_span, value) = match prop.as_ref() {
-                Prop::KeyValue(kv) => (prop_name(&kv.key), kv.key.span(), Supplied::Value(kv.value.as_ref())),
-                Prop::Shorthand(ident) => (Some(ident.sym.to_string()), ident.span, Supplied::Shorthand),
-                Prop::Method(method) => {
-                    let ty = self.declared_signature(&method.function);
-                    (prop_name(&method.key), method.key.span(), Supplied::Typed(ty))
+            let prop = match prop {
+                PropOrSpread::Spread(spread) => {
+                    match self.spread_names(&spread.expr) {
+                        Some(names) => spread_names.extend(names),
+                        None => open = true,
+                    }
+                    continue;
                 }
-                // An accessor supplies its property: a getter with its declared type, a setter with any.
-                Prop::Getter(getter) => {
-                    let ty =
-                        getter.function.return_type.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
-                    (prop_name(&getter.key), getter.key.span(), Supplied::Typed(ty))
-                }
-                Prop::Setter(setter) => (prop_name(&setter.key), setter.key.span(), Supplied::Typed(well_known::ERROR)),
-                // `{ a = 1 }` is only valid as a destructuring target; the parser reports it elsewhere.
-                Prop::Assign(_) => continue,
+                PropOrSpread::Prop(prop) => prop,
             };
-            let Some(name) = name else { continue };
+            let Some((Some(name), key_span, value)) = self.supplied(prop) else { continue };
             self.elaborate_property(&name, key_span, value, properties, target);
             seen.push(name);
         }
@@ -732,7 +762,13 @@ impl Checker {
         if seen.iter().any(|name| properties.iter().all(|p| &p.name != name)) {
             return;
         }
-        let missing: Vec<&Property> = properties.iter().filter(|p| !p.optional && !seen.contains(&p.name)).collect();
+        if open {
+            return;
+        }
+        let missing: Vec<&Property> = properties
+            .iter()
+            .filter(|p| !p.optional && !seen.contains(&p.name) && !spread_names.contains(&p.name))
+            .collect();
         if let Some(first) = missing.first() {
             let shown = self.types.display(target);
             let message =
@@ -851,8 +887,16 @@ impl Checker {
         let value = if assign.op == AssignOp::Assign {
             self.check_against(&assign.right, target, assign.left.span(), false)
         } else {
+            // An arithmetic compound assignment reads its target first: it may not be null or undefined.
+            let arithmetic = !matches!(assign.op, AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign);
+            let read = match &assign.left {
+                AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) if arithmetic => {
+                    self.defined(&Expr::Ident(binding.id.clone()), target)
+                }
+                _ => target,
+            };
             let value = self.check_expr(&assign.right, None);
-            self.compound(assign.op, target, value, assign.left.span())
+            self.compound(assign.op, read, value, assign.left.span())
         };
         if let AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) = &assign.left
             && let Some(index) = self.lookup(&binding.id.sym)
