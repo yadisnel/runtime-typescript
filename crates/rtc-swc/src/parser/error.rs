@@ -182,7 +182,6 @@ pub enum SyntaxError {
     ExpectedSemi,
     DuplicateLabel(Atom),
     AsyncGenerator,
-    NonTopLevelImportExport,
     ImportExportInScript,
     ImportMetaInScript,
     PatVarWithoutInit,
@@ -439,7 +438,6 @@ impl SyntaxError {
             | SyntaxError::InvalidPat
             | SyntaxError::InvalidExpr
             | SyntaxError::AsyncGenerator
-            | SyntaxError::NonTopLevelImportExport
             | SyntaxError::ImportExportInScript
             | SyntaxError::ImportMetaInScript
             | SyntaxError::PatVarWithoutInit
@@ -653,9 +651,6 @@ impl SyntaxError {
                 format!("Label {label} is already declared").into()
             }
             SyntaxError::AsyncGenerator => "An async function cannot be generator".into(),
-            SyntaxError::NonTopLevelImportExport => {
-                "'import', and 'export' are not permitted here".into()
-            }
             SyntaxError::ImportExportInScript => {
                 "'import', and 'export' cannot be used outside of module code".into()
             }

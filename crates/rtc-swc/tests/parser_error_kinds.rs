@@ -89,7 +89,6 @@ fn every_kind() -> Vec<SyntaxError> {
         SyntaxError::ExpectedSemi,
         SyntaxError::DuplicateLabel(Atom::default()),
         SyntaxError::AsyncGenerator,
-        SyntaxError::NonTopLevelImportExport,
         SyntaxError::ImportExportInScript,
         SyntaxError::ImportMetaInScript,
         SyntaxError::PatVarWithoutInit,
@@ -226,7 +225,7 @@ fn every_kind() -> Vec<SyntaxError> {
 #[test]
 fn every_kind_has_a_message_and_a_family() {
     let kinds = every_kind();
-    assert_eq!(kinds.len(), 197);
+    assert_eq!(kinds.len(), 196);
     for kind in kinds {
         assert!(!kind.msg().is_empty(), "{kind:?}");
         let error = Error::new(DUMMY_SP, kind.clone());
