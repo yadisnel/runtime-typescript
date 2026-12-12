@@ -349,18 +349,24 @@ impl Checker {
     /// Whether `source` is assignable to `target`.
     pub fn assignable(&mut self, source: TypeId, target: TypeId) -> bool {
         // A class value against a type of construct signatures is related by its constructor.
-        let class = match self.types.get(source) {
+        let source = self.class_as_constructs(source, target);
+        let target = self.class_as_constructs(target, source);
+        self.relations.assignable(&mut self.types, source, target)
+    }
+
+    /// A class value related with a type of construct signatures stands for its constructor's signature.
+    fn class_as_constructs(&mut self, ty: TypeId, other: TypeId) -> TypeId {
+        let class = match self.types.get(ty) {
             Type::Class(id) => Some(*id),
             _ => None,
         };
-        let source = match class {
-            Some(id) if self.construct_signatures(target).is_some() => {
+        match class {
+            Some(id) if self.construct_signatures(other).is_some() => {
                 let construct = self.classes[id as usize].construct.clone();
                 self.construct_object(vec![construct])
             }
-            _ => source,
-        };
-        self.relations.assignable(&mut self.types, source, target)
+            _ => ty,
+        }
     }
 
     /// Opens a scope.
