@@ -1073,7 +1073,11 @@ impl<I: Tokens> Parser<I> {
         } else {
             let start = self.cur_pos();
             self.bump();
-            self.input_mut().store(Token::Comma);
+            // rt: a comma stands in for the token after the unexpected one, unless that is the end of the file, which
+            // the comma would have hidden.
+            if self.input().cur() != Token::Eof {
+                self.input_mut().store(Token::Comma);
+            }
             self.emit_err(Span::new_with_checked(start, start), SyntaxError::TS1005);
             None
         };
