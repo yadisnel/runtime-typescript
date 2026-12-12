@@ -35,6 +35,7 @@ impl Checker {
         let outer = self.declared.enum_init.take();
         let mut earlier: Vec<(String, Option<Constant>)> = Vec::new();
         let mut next = Some(0.0_f64);
+        self.check_duplicate_enum_members(decl, &members);
         for (current, member) in decl.members.iter().enumerate() {
             let value = if let Some(init) = member.init.as_deref() {
                 let name = decl.id.sym.to_string();
@@ -59,6 +60,16 @@ impl Checker {
             earlier.push((members[current].clone(), value));
         }
         self.declared.enum_init = outer;
+    }
+
+    /// TS2300 at each member of an enum whose name another member has.
+    fn check_duplicate_enum_members(&mut self, decl: &TsEnumDecl, members: &[String]) {
+        for (i, member) in decl.members.iter().enumerate() {
+            if members.iter().filter(|m| **m == members[i]).count() > 1 {
+                let message = format!("Duplicate identifier '{}'.", members[i]);
+                self.report_official(2300, member.id.span(), message);
+            }
+        }
     }
 
     /// A bare name inside an enum's initializer that names one of its members: that member's type, and TS2565 when

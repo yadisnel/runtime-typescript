@@ -34,6 +34,13 @@ impl Checker {
                 _ => None,
             })
             .collect();
+        for item in &module.body {
+            if let ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) = item
+                && let Some((_, _, span)) = crate::merging::declared_type_name(&Hoisted::Decl(&export.decl))
+            {
+                self.declared.exported_names.insert((file, span.lo));
+            }
+        }
         self.hoist_all(&items);
     }
 
@@ -42,6 +49,7 @@ impl Checker {
     pub(crate) fn hoist_all(&mut self, items: &[Hoisted<'_>]) {
         self.group_interfaces(items);
         self.check_circular_bases(items);
+        self.check_type_declarations(items);
         // A later declaration of an interface names the type and the generic its first one declares.
         let firsts: Vec<&Hoisted<'_>> = items.iter().filter(|item| !self.is_later_hoisted(item)).collect();
         for item in firsts {

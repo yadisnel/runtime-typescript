@@ -61,6 +61,8 @@ pub(crate) struct DeclaredState {
     pub groups: Vec<crate::aliases::DestructuredGroup>,
     /// The values `export * as name from "m"` exports, with the module `m` whose object each is.
     pub namespace_exports: HashMap<usize, usize>,
+    /// The declarations a module exports where they are declared, by file and where their name starts.
+    pub exported_names: std::collections::HashSet<(usize, BytePos)>,
     /// The values exported with `export type * as name from`: types only to an importer.
     pub type_only_exports: std::collections::HashSet<usize>,
     /// Where each `let`, parameter and `catch` binding its scope assigns is assigned last.
@@ -757,9 +759,11 @@ impl Checker {
             self.report_numbered(codes::IMPLICIT_ANY, 7008, p.key.span(), message);
         }
         let ty = p.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
-        if let Some(name) = key_name(&p.key) {
-            self.duplicate_member(signatures, &name, ty, p.key.span());
-            signatures.push((Property::new(name.clone(), ty), p.key.span()));
+        if let Some(name) = self.member_key_name(&p.key, p.computed) {
+            // A computed key is reported from its `[`.
+            let at = self.signature_name(&p.key, p.computed).map_or(p.key.span(), |(_, at)| at);
+            self.duplicate_member(signatures, &name, ty, at);
+            signatures.push((Property::new(name.clone(), ty), at));
             return Some(Property { optional: p.optional, readonly: p.readonly, ..Property::new(name, ty) });
         }
         None
@@ -808,7 +812,7 @@ impl Checker {
                         self.report_numbered(codes::IMPLICIT_ANY, 7010, at, message);
                     }
                     let ty = self.method_signature_type(m);
-                    if let Some(name) = key_name(&m.key) {
+                    if let Some(name) = self.member_key_name(&m.key, m.computed) {
                         self.add_method(&mut properties, &mut methods, name, ty, m.optional);
                     }
                 }
@@ -960,6 +964,31 @@ pub(crate) fn offset(pos: BytePos) -> u32 {
 }
 
 /// The name of a property key that is a name or a string.
+impl Checker {
+    /// The name of a member of a type literal or an interface: its written name, or for a computed key the
+    /// well-known symbol (`[Symbol.iterator]`) or the literal its type is (`[k]` with `const k = "a"`).
+    fn member_key_name(&self, key: &Expr, computed: bool) -> Option<String> {
+        if !computed {
+            return key_name(key);
+        }
+        if let Expr::Member(member) = key
+            && let (Expr::Ident(symbol), rtc_swc::ast::MemberProp::Ident(name)) = (member.obj.as_ref(), &member.prop)
+            && &*symbol.sym == "Symbol"
+        {
+            return Some(format!("[Symbol.{}]", name.sym));
+        }
+        match key {
+            Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
+            Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+            _ => match self.types.get(self.ir.type_of(self.file, key)?) {
+                Type::StringLiteral(text) => Some(text.clone()),
+                Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
+                _ => None,
+            },
+        }
+    }
+}
+
 pub(crate) fn key_name(key: &Expr) -> Option<String> {
     match key {
         Expr::Ident(ident) => Some(ident.sym.to_string()),

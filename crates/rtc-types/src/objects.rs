@@ -109,10 +109,29 @@ impl Checker {
         if found.is_empty() { None } else { Some(self.types.union(&found)) }
     }
 
+    /// The name a key of an object literal gives its property: as written, or for a computed key the literal type of
+    /// its expression, which is checked.
+    fn literal_key_name(&mut self, key: &rtc_swc::ast::PropName) -> Option<String> {
+        let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
+        if let Some(name) = prop_name(key) {
+            return Some(name);
+        }
+        let ty = self.check_expr(&computed.expr, None);
+        match self.types.get(ty) {
+            Type::StringLiteral(text) => Some(text.clone()),
+            Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
+            _ => None,
+        }
+    }
+
     fn literal_property(&mut self, prop: &Prop, expected: Option<TypeId>) -> Option<Property> {
         let (name, ty) = match prop {
             Prop::KeyValue(kv) => {
-                let name = prop_name(&kv.key)?;
+                let Some(name) = self.literal_key_name(&kv.key) else {
+                    // A key whose value is not known names no property; its value is still checked.
+                    self.check_expr(&kv.value, None);
+                    return None;
+                };
                 // A literal stays literal where the context expects literal types of its kind.
                 let contextual = expected.and_then(|e| self.contextual_property(e, &name));
                 let ty = self.check_expr(&kv.value, contextual);
@@ -130,7 +149,7 @@ impl Checker {
                 let ty = self.read_name(ident);
                 (ident.sym.to_string(), self.types.widen(ty))
             }
-            Prop::Method(method) => (prop_name(&method.key)?, self.declared_signature(&method.function)),
+            Prop::Method(method) => (self.literal_key_name(&method.key)?, self.declared_signature(&method.function)),
             Prop::Getter(getter) => {
                 let ty = getter.function.return_type.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
                 (prop_name(&getter.key)?, ty)

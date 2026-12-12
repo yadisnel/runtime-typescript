@@ -110,7 +110,8 @@ impl Checker {
                 let ty = self.check_expr(&wait.arg, None);
                 self.awaited(ty)
             }
-            Expr::Yield(value) => self.yield_expr(value, expected.is_some()),
+            // A target of the error type (an auto-typed `let`) types nothing.
+            Expr::Yield(value) => self.yield_expr(value, expected.is_some_and(|e| e != well_known::ERROR)),
             Expr::JSXElement(element) => self.jsx_element(element),
             Expr::JSXFragment(fragment) => self.jsx_fragment(fragment),
             Expr::TsAs(assertion) => self.assertion(assertion),
