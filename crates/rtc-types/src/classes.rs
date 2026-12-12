@@ -149,10 +149,33 @@ impl Checker {
         instance_type
     }
 
+    /// The name of a class member's key: a written one, a well-known symbol, a `const` that holds a string or a
+    /// number, or a `const` that holds a `unique symbol` (named as its key is written, `[k]`). A key of any other
+    /// computed value has no fixed name.
+    pub(crate) fn class_key_name(&self, key: &PropName) -> Option<String> {
+        if let Some(name) = prop_name(key) {
+            return Some(name);
+        }
+        let PropName::Computed(computed) = key else { return None };
+        let Expr::Ident(ident) = computed.expr.as_ref() else { return None };
+        if let Some(name) = self.declared.pending_keys.get(&*ident.sym) {
+            return Some(name.clone());
+        }
+        let symbol = self.lookup(&ident.sym)?;
+        if self.declared.unique_symbols.contains(&symbol) {
+            return Some(format!("[{}]", ident.sym));
+        }
+        match self.declared.const_values.get(&symbol)? {
+            Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
+            Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+            _ => None,
+        }
+    }
+
     /// The instance methods and accessors of `class`, its own and those of its base.
     fn prototype_members(&self, class: &Class, base: Option<u32>) -> Vec<String> {
         let own = class.body.iter().filter_map(|member| match member {
-            ClassMember::Method(method) if !method.is_static => prop_name(&method.key),
+            ClassMember::Method(method) if !method.is_static => self.class_key_name(&method.key),
             ClassMember::PrivateMethod(method) if !method.is_static => Some(format!("#{}", method.key.name)),
             _ => None,
         });
@@ -226,7 +249,7 @@ impl Checker {
         match member {
             ClassMember::ClassProp(_) | ClassMember::PrivateProp(_) => self.field_member(id, member, out),
             ClassMember::Method(method) => {
-                let Some(name) = prop_name(&method.key) else { return };
+                let Some(name) = self.class_key_name(&method.key) else { return };
                 let shape = MethodShape {
                     kind: method.kind,
                     access: access(method.accessibility, id),
@@ -254,7 +277,7 @@ impl Checker {
     fn field_member(&mut self, id: u32, member: &ClassMember, out: &mut Members) {
         match member {
             ClassMember::ClassProp(prop) => {
-                let Some(name) = prop_name(&prop.key) else { return };
+                let Some(name) = self.class_key_name(&prop.key) else { return };
                 let ty = match (&prop.type_ann, &prop.value) {
                     (Some(annotation), _) => self.resolve(&annotation.type_ann),
                     // A readonly field keeps the literal it is given, as a `const` does.

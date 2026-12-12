@@ -47,6 +47,17 @@ impl Checker {
     /// Declares what the declarations of a list bind before its statements run: first every type name, so a
     /// signature may name a type declared further down; then the types, in order; then the values.
     pub(crate) fn hoist_all(&mut self, items: &[Hoisted<'_>]) {
+        let keys = items.iter().filter_map(|item| match item {
+            Hoisted::Decl(Decl::Var(var)) if var.kind == VarDeclKind::Const => Some(var.decls.iter()),
+            _ => None,
+        });
+        let pending = keys.flatten().filter_map(crate::enum_constants::key_of_const).collect();
+        let outer = std::mem::replace(&mut self.declared.pending_keys, pending);
+        self.hoist_scope(items);
+        self.declared.pending_keys = outer;
+    }
+
+    fn hoist_scope(&mut self, items: &[Hoisted<'_>]) {
         self.group_interfaces(items);
         self.check_circular_bases(items);
         self.check_type_declarations(items);
