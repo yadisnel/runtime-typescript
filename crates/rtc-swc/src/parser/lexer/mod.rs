@@ -1414,8 +1414,11 @@ impl<'a> Lexer<'a> {
             self.input_mut().bump_bytes(2);
         }
 
+        // rt: when `\u` is not followed by four hex digits, as in `\uD83D\u{1F438}`, it starts an escape of its own;
+        // SWC reported a bad escape there.
         let Some(low) = self.read_int_u32::<16>(4)? else {
-            return Ok(None);
+            self.input_mut().reset_to(before_second);
+            return Ok(Some(UnicodeEscape::LoneSurrogate(high)));
         };
 
         // The second code unit of a surrogate pair is always in the range from
