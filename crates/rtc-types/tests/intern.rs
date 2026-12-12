@@ -42,8 +42,20 @@ fn types_show_as_the_official_messages_write_them() {
     let pair = types.intern(Type::Tuple { elements: vec![well_known::STRING, well_known::NUMBER], readonly: false });
     let point = types.intern(Type::Object {
         properties: vec![
-            Property { name: "x".to_owned(), ty: well_known::NUMBER, optional: false, readonly: true },
-            Property { name: "y".to_owned(), ty: well_known::NUMBER, optional: true, readonly: false },
+            Property {
+                name: "x".to_owned(),
+                ty: well_known::NUMBER,
+                optional: false,
+                readonly: true,
+                access: rtc_types::intern::Access::Public,
+            },
+            Property {
+                name: "y".to_owned(),
+                ty: well_known::NUMBER,
+                optional: true,
+                readonly: false,
+                access: rtc_types::intern::Access::Public,
+            },
         ],
         calls: Vec::new(),
     });

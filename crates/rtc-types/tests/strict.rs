@@ -12,8 +12,7 @@ fn suite(folder: &str) -> PathBuf {
 }
 
 /// The rejected programs whose rule comes with a later task of 007, each with that task.
-const LATER: [(&str, &str); 6] = [
-    ("object-coercion", "T013, classes"),
+const LATER: [(&str, &str); 5] = [
     ("generic-depth", "T014, generics"),
     ("object-spread", "T014, generics"),
     ("unknown-escape", "T014, generics"),

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
+use crate::intern::{Access, Interner, Property, Signature, Type, TypeId, well_known};
 
 /// Assignability with its cache.
 #[derive(Debug, Default)]
@@ -59,6 +59,8 @@ impl Relations {
                 let (se, te, fits) = (se.clone(), te.clone(), *tr || !*sr);
                 fits && se.len() == te.len() && se.iter().zip(&te).all(|(a, b)| self.assignable(types, *a, *b))
             }
+            // A class value is the class itself (equal ids are handled above): another class is another value,
+            // whatever its statics.
             _ => false,
         }
     }
@@ -74,7 +76,12 @@ impl Relations {
         for wanted in target {
             match source.iter().find(|p| p.name == wanted.name) {
                 Some(found) => {
-                    if (found.optional && !wanted.optional) || !self.assignable(types, found.ty, wanted.ty) {
+                    // A private or protected member makes the type nominal: the source must have the same one.
+                    let nominal = found.access != Access::Public || wanted.access != Access::Public;
+                    if (nominal && found.access != wanted.access)
+                        || (found.optional && !wanted.optional)
+                        || !self.assignable(types, found.ty, wanted.ty)
+                    {
                         return false;
                     }
                 }

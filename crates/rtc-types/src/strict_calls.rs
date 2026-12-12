@@ -44,6 +44,7 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
             }
         }
         Expr::Member(member) => member_rules(rules, member),
+        Expr::Tpl(_) | Expr::Bin(_) => coercion_rules(rules, expr),
         Expr::TsAs(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
         Expr::TsTypeAssertion(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
         Expr::Await(_) | Expr::Arrow(_) => function_rules(rules, expr),
@@ -112,6 +113,10 @@ fn global_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) -> b
     } else if rules.is_global(callee, "require") {
         let message = "'require' loads a CommonJS module at run time".to_owned();
         rules.emit_at("strict::require", call.span, message, "CommonJS import".to_owned());
+    } else if rules.is_global(callee, "String") {
+        if let Some(argument) = call.args.first() {
+            coercion_rule(rules, &argument.expr, false);
+        }
     } else if rules.is_global(callee, "Symbol") || is_global_member(rules, callee, "Symbol", "for") {
         if !rules.unique_symbols.contains(&call.span) {
             let message = "a symbol other than the well-known ones is a key that no shape declares".to_owned();
@@ -308,9 +313,92 @@ fn cast_rule(rules: &mut Rules<'_>, cast: &Expr, inner: &Expr, span: Span) {
     let mut relations = crate::relate::Relations::default();
     let upcast = relations.assignable(types, from, to);
     let member = matches!(types.get(from), Type::Union(members) if members.contains(&to));
-    if upcast || member {
+    // A downcast to a subclass of the value's class, or of one of its members, is checked at run time.
+    let downcast = rules.program.class_of_instance(to).is_some_and(|class| {
+        types
+            .members(from)
+            .iter()
+            .any(|m| rules.program.class_of_instance(*m).is_some_and(|a| rules.program.derives(class, a)))
+    });
+    if upcast || member || downcast {
         return;
     }
     let label = format!("cast from '{}' to '{}'", rules.type_name(from), rules.type_name(to));
     rules.emit_at("strict::unchecked-cast", span, "a cast that rt cannot check at run time".to_owned(), label);
+}
+
+/// String conversions and arithmetic of objects (`strict::object-coercion`).
+fn coercion_rules(rules: &mut Rules<'_>, expr: &Expr) {
+    match expr {
+        Expr::Tpl(template) => {
+            for part in &template.exprs {
+                coercion_rule(rules, part, true);
+            }
+        }
+        Expr::Bin(binary) if is_arithmetic(binary.op) => {
+            let strings = |e: &Expr| {
+                rules
+                    .type_of(e)
+                    .is_some_and(|t| matches!(rules.program.types.get(t), Type::String | Type::StringLiteral(_)))
+            };
+            let concatenation =
+                binary.op == rtc_swc::ast::BinaryOp::Add && (strings(&binary.left) || strings(&binary.right));
+            for operand in [&binary.left, &binary.right] {
+                if concatenation {
+                    coercion_rule(rules, operand, false);
+                } else {
+                    arithmetic_rule(rules, operand);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Whether `op` converts its operands to numbers or concatenates them.
+fn is_arithmetic(op: rtc_swc::ast::BinaryOp) -> bool {
+    use rtc_swc::ast::BinaryOp::{Add, Div, Exp, Mod, Mul, Sub};
+    matches!(op, Add | Sub | Mul | Div | Mod | Exp)
+}
+
+/// The class of an instance that converts to `"[object Object]"`: one without a `toString` method.
+fn class_without_to_string(rules: &Rules<'_>, expr: &Expr) -> Option<String> {
+    let ty = rules.type_of(expr)?;
+    let class = rules.program.class_of_instance(ty)?;
+    let converts = |name: &str| name == "toString" || name == "[Symbol.toPrimitive]";
+    let has = matches!(rules.program.types.get(ty), Type::Object { properties, .. } if properties.iter().any(|p| converts(&p.name)));
+    (!has).then(|| rules.program.classes[class].name.clone())
+}
+
+/// A string conversion of an instance of a class without `toString` (`strict::object-coercion`); in a template, the
+/// span holds the `${…}` around the value.
+fn coercion_rule(rules: &mut Rules<'_>, expr: &Expr, in_template: bool) {
+    let Some(class) = class_without_to_string(rules, expr) else { return };
+    let (lo, hi) = (offset(expr.span().lo), offset(expr.span().hi));
+    let (start, end) = if in_template {
+        let before =
+            rules.text.get(..lo as usize).and_then(|t| t.rfind("${")).map_or(lo, |i| u32::try_from(i).unwrap_or(lo));
+        let after = rules
+            .text
+            .get(hi as usize..)
+            .and_then(|t| t.find('}'))
+            .map_or(hi, |i| hi + u32::try_from(i).unwrap_or(0) + 1);
+        (before, after)
+    } else {
+        (lo, hi)
+    };
+    let message = format!("'{class}' has no 'toString' and is not a plain object");
+    let label = format!("string conversion of '{}'", rules.source(expr.span()));
+    rules.emit("strict::object-coercion", start, end, message, label);
+}
+
+/// Arithmetic on an object (`strict::object-coercion`).
+fn arithmetic_rule(rules: &mut Rules<'_>, expr: &Expr) {
+    let Some(ty) = rules.type_of(expr) else { return };
+    if !matches!(rules.program.types.get(ty), Type::Object { calls, .. } if calls.is_empty()) {
+        return;
+    }
+    let message = "arithmetic on an object converts it to a number".to_owned();
+    let label = format!("'{}' is an object", rules.source(expr.span()));
+    rules.emit_at("strict::object-coercion", expr.span(), message, label);
 }

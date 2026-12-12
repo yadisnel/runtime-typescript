@@ -18,6 +18,29 @@ pub struct Property {
     pub optional: bool,
     /// Whether it is readonly.
     pub readonly: bool,
+    /// Who may read it: anyone, or the members of the class that declares it (and of its subclasses, if protected).
+    pub access: Access,
+}
+
+impl Property {
+    /// A public property, neither optional nor readonly.
+    #[must_use]
+    pub fn new(name: impl Into<String>, ty: TypeId) -> Self {
+        Self { name: name.into(), ty, optional: false, readonly: false, access: Access::Public }
+    }
+}
+
+/// Who may read a property.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Access {
+    /// Anyone.
+    #[default]
+    Public,
+    /// The members of the class of this index in the checker's table of classes; such a property makes the type
+    /// nominal: only a type from the same declaration has it.
+    Private(u32),
+    /// The members of the class of this index and of its subclasses; nominal like a private property.
+    Protected(u32),
 }
 
 /// A parameter of a signature.
@@ -108,6 +131,9 @@ pub enum Type {
     },
     /// A union of two or more members, sorted by id, none of them a union.
     Union(Vec<TypeId>),
+    /// The value of a class, its static side: the class's index in the checker's table of classes, which holds its
+    /// construct signature, its statics and its instance type.
+    Class(u32),
 }
 
 /// The table of interned types.
@@ -290,7 +316,11 @@ impl Interner {
             Type::BooleanLiteral(value) => value.to_string(),
             Type::NumberLiteral(bits) => f64::from_bits(*bits).to_string(),
             Type::StringLiteral(text) => format!("\"{text}\""),
-            Type::Object { properties, calls } => self.display_object(properties, calls),
+            // An interface, an alias or a class is written by its name, as the official compiler writes it.
+            Type::Object { properties, calls } => {
+                self.names.get(&id).cloned().unwrap_or_else(|| self.display_object(properties, calls))
+            }
+            Type::Class(_) => self.names.get(&id).cloned().unwrap_or_else(|| "typeof class".to_owned()),
             Type::Array { element, readonly } => {
                 let prefix = if *readonly { "readonly " } else { "" };
                 format!("{prefix}{}[]", self.display_operand(*element))

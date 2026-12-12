@@ -97,7 +97,7 @@ impl<'a> Rules<'a> {
 
     /// Records a diagnostic from byte `start` to byte `end` of the module's text.
     pub fn emit(&mut self, code: &'static str, start: u32, end: u32, message: String, label: String) {
-        self.out.push(Diagnostic { code, file: self.file, start, end, message, label });
+        self.out.push(Diagnostic { code, file: self.file, start, end, message, label, official: 0 });
     }
 
     /// Records a diagnostic at a span.

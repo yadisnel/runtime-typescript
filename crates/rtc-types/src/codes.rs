@@ -36,10 +36,12 @@ pub const UNASSIGNED: &str = "type::unassigned";
 pub const NOT_ALL_PATHS_RETURN: &str = "type::not-all-paths-return";
 /// `type::readonly`: Assignment to a readonly member.
 pub const READONLY: &str = "type::readonly";
-/// `type::private`: Access to a private member.
+/// `type::private`: Access to a private or protected member.
 pub const PRIVATE: &str = "type::private";
 /// `type::abstract`: Abstract class or member misuse.
 pub const ABSTRACT: &str = "type::abstract";
+/// `type::uninitialized`: A field with no initializer and no assignment in the constructor.
+pub const UNINITIALIZED: &str = "type::uninitialized";
 /// `type::override`: `override` missing or wrong.
 pub const OVERRIDE: &str = "type::override";
 /// `type::circular`: Circular type reference.
@@ -77,14 +79,19 @@ pub const CODES: &[Code] = &[
     Code { name: EXCESS_PROPERTY, official: &[2353], meaning: "Object literal has an unknown property" },
     Code {
         name: IMPLICIT_ANY,
-        official: &[7006, 7005, 7031, 7008, 7010, 7019],
+        official: &[7006, 7005, 7031, 7008, 7010, 7019, 7032],
         meaning: "A parameter, binding, member or return has no type",
     },
     Code { name: UNASSIGNED, official: &[2454], meaning: "Used before being assigned" },
     Code { name: NOT_ALL_PATHS_RETURN, official: &[7030, 2366], meaning: "A path does not return" },
     Code { name: READONLY, official: &[2540, 2542], meaning: "Assignment to a readonly member" },
-    Code { name: PRIVATE, official: &[2341, 18013], meaning: "Access to a private member" },
+    Code { name: PRIVATE, official: &[2341, 18013, 2445], meaning: "Access to a private or protected member" },
     Code { name: ABSTRACT, official: &[2511, 2515], meaning: "Abstract class or member misuse" },
+    Code {
+        name: UNINITIALIZED,
+        official: &[2564],
+        meaning: "A field with no initializer and no assignment in the constructor",
+    },
     Code { name: OVERRIDE, official: &[4114, 4113], meaning: "`override` missing or wrong" },
     Code { name: CIRCULAR, official: &[2456, 2502], meaning: "Circular type reference" },
     Code { name: TOO_COMPLEX, official: &[2590], meaning: "Union too large" },

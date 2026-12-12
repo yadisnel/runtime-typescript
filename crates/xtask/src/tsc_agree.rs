@@ -460,6 +460,7 @@ pub fn rt_findings(case: &Case) -> Vec<Finding> {
             let code = match rtc_types::codes::STRICT_OFFICIAL.iter().find(|(code, _)| *code == d.code) {
                 Some((_, official)) => *official,
                 None if d.code.starts_with("strict::") => return None,
+                None if d.official != 0 => d.official,
                 None => rtc_types::codes::CODES
                     .iter()
                     .find(|c| c.name == d.code)

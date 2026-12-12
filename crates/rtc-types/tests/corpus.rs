@@ -32,29 +32,41 @@ fn expected(path: &Path, single: &str) -> Vec<(String, u32, u32, u32)> {
 
 #[test]
 fn every_m0_program_gets_the_official_errors() {
+    check_milestone("m0");
+}
+
+#[test]
+fn every_m1_program_gets_the_official_errors() {
+    check_milestone("m1");
+}
+
+fn check_milestone(milestone: &str) {
     let mut failures = Vec::new();
-    for path in programs("m0") {
+    for path in programs(milestone) {
         let text = std::fs::read_to_string(&path).expect("a program");
         let name = path.file_name().expect("a name").to_string_lossy().into_owned();
         let files = files(&name, &text);
         let inputs: Vec<File<'_>> = files.iter().map(|(n, t)| File { name: n, text: t }).collect();
         let checked = check(&inputs);
-        let mut got: Vec<(String, u32, u32, &str)> = checked
+        let mut got: Vec<(String, u32, u32, &str, u32)> = checked
             .diagnostics
             .iter()
             .map(|d| {
                 let (file, text) = &files[d.file];
                 let at = LineIndex::new(text).position(d.start);
-                (file.clone(), at.line, at.column, d.code)
+                (file.clone(), at.line, at.column, d.code, d.official)
             })
             .collect();
         got.sort_by(|a, b| (&a.0, a.1, a.2).cmp(&(&b.0, b.1, b.2)));
         let mut want = expected(&path, &name);
         want.sort_by(|a, b| (&a.0, a.1, a.2).cmp(&(&b.0, b.1, b.2)));
-        let same_places = got.iter().map(|(f, l, c, _)| (f.clone(), *l, *c)).collect::<Vec<_>>()
+        let same_places = got.iter().map(|(f, l, c, _, _)| (f.clone(), *l, *c)).collect::<Vec<_>>()
             == want.iter().map(|(f, l, c, _)| (f.clone(), *l, *c)).collect::<Vec<_>>();
-        let same_codes = got.iter().zip(&want).all(|((_, _, _, code), (_, _, _, number))| {
-            CODES.iter().any(|c| c.name == *code && (c.official.contains(number) || c.official.is_empty()))
+        // A `type::other` error carries the official number itself.
+        let same_codes = got.iter().zip(&want).all(|((_, _, _, code, official), (_, _, _, number))| {
+            CODES.iter().any(|c| {
+                c.name == *code && (c.official.contains(number) || (c.official.is_empty() && official == number))
+            })
         });
         if !same_places || !same_codes {
             failures.push(format!("{name}: rt {got:?}, official {want:?}"));

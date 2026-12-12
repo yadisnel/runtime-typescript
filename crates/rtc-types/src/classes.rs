@@ -1,0 +1,315 @@
+//! Classes (007 T013, FR-001, FR-004): each class declaration has an entry in the checker's table, with its instance
+//! type (structural, named after the class, nominal through its private and protected members), its statics, its
+//! construct signature, whether it is abstract, its abstract members and its base class. Hoisting builds the entry;
+//! `class_check.rs` checks the body and the uses.
+
+use rtc_swc::ast::{
+    Accessibility, Class, ClassMember, Expr, Lit, MethodKind, ParamOrTsParamProp, Pat, PropName, TsParamPropParam,
+};
+use rtc_swc::common::Span;
+
+use crate::binder::Checker;
+use crate::intern::{Access, Parameter, Property, Signature, Type, TypeId, well_known};
+
+/// A class of the program.
+#[derive(Clone, Debug)]
+pub(crate) struct ClassInfo {
+    /// Its name; an anonymous class expression is named `(Anonymous class)`, as the official compiler names it.
+    pub name: String,
+    /// The type of its instances.
+    pub instance: TypeId,
+    /// The type of the class value: [`Type::Class`] with this class's index.
+    pub value: TypeId,
+    /// Its static members.
+    pub statics: Vec<Property>,
+    /// The signature `new` calls, returning the instance type.
+    pub construct: Signature,
+    /// Whether it is declared `abstract`.
+    pub is_abstract: bool,
+    /// The names of its abstract members, its own and those it inherits without implementing them.
+    pub abstract_members: Vec<String>,
+    /// Its base class.
+    pub base: Option<u32>,
+}
+
+/// The modifiers of a method, a getter or a setter.
+#[derive(Clone, Copy)]
+struct MethodShape {
+    kind: MethodKind,
+    access: Access,
+    is_static: bool,
+    is_abstract: bool,
+}
+
+/// The members a class declares, before its base's are added.
+#[derive(Default)]
+struct Members {
+    instance: Vec<Property>,
+    statics: Vec<Property>,
+    construct: Option<Vec<Parameter>>,
+    abstracts: Vec<String>,
+    implemented: Vec<String>,
+}
+
+impl Checker {
+    /// The index of the class declared at `span` (its name, or the class itself when it has none), added to the
+    /// table on first use.
+    pub(crate) fn class_id(&mut self, span: Span, name: &str) -> u32 {
+        if let Some(id) = self.class_ids.get(&span) {
+            return *id;
+        }
+        let id = u32::try_from(self.classes.len()).expect("fewer classes than u32::MAX");
+        let value = self.types.intern(Type::Class(id));
+        self.types.set_name(value, &format!("typeof {name}"));
+        self.classes.push(ClassInfo {
+            name: name.to_owned(),
+            instance: well_known::ERROR,
+            value,
+            statics: Vec::new(),
+            construct: Signature { params: Vec::new(), ret: well_known::ERROR },
+            is_abstract: false,
+            abstract_members: Vec::new(),
+            base: None,
+        });
+        self.class_ids.insert(span, id);
+        id
+    }
+
+    /// Builds the entry of class `id` from its declaration and gives its instance type.
+    pub(crate) fn build_class(&mut self, id: u32, class: &Class) -> TypeId {
+        let base = class.super_class.as_deref().and_then(|e| self.base_class(e));
+        let mut members = Members::default();
+        for member in &class.body {
+            self.class_member(id, member, &mut members);
+        }
+        let (mut instance, mut statics, mut abstracts) = (Vec::new(), Vec::new(), Vec::new());
+        let mut construct = members.construct.take();
+        if let Some(base) = base {
+            let info = self.classes[base as usize].clone();
+            if let Type::Object { properties, .. } = self.types.get(info.instance).clone() {
+                instance = properties;
+            }
+            statics = info.statics;
+            abstracts = info.abstract_members;
+            construct = construct.or(Some(info.construct.params));
+        }
+        abstracts.retain(|name| !members.implemented.contains(name));
+        abstracts.extend(members.abstracts);
+        for own in members.instance {
+            instance.retain(|p| p.name != own.name);
+            instance.push(own);
+        }
+        for own in members.statics {
+            statics.retain(|p| p.name != own.name);
+            statics.push(own);
+        }
+        instance.sort_by(|a, b| a.name.cmp(&b.name));
+        statics.sort_by(|a, b| a.name.cmp(&b.name));
+        let instance_type = self.types.intern(Type::Object { properties: instance, calls: Vec::new() });
+        let name = self.classes[id as usize].name.clone();
+        self.types.set_name(instance_type, &name);
+        let info = &mut self.classes[id as usize];
+        info.instance = instance_type;
+        info.statics = statics;
+        info.construct = Signature { params: construct.unwrap_or_default(), ret: instance_type };
+        info.is_abstract = class.is_abstract;
+        info.abstract_members = abstracts;
+        info.base = base;
+        instance_type
+    }
+
+    /// The class a `extends` clause names.
+    pub(crate) fn base_class(&self, expr: &Expr) -> Option<u32> {
+        let Expr::Ident(ident) = expr else { return None };
+        let instance = self.lookup_type_name(&ident.sym)?;
+        self.classes.iter().position(|c| c.instance == instance).and_then(|i| u32::try_from(i).ok())
+    }
+
+    fn class_member(&mut self, id: u32, member: &ClassMember, out: &mut Members) {
+        match member {
+            ClassMember::ClassProp(_) | ClassMember::PrivateProp(_) => self.field_member(id, member, out),
+            ClassMember::Method(method) => {
+                let Some(name) = prop_name(&method.key) else { return };
+                let shape = MethodShape {
+                    kind: method.kind,
+                    access: access(method.accessibility, id),
+                    is_static: method.is_static,
+                    is_abstract: method.is_abstract,
+                };
+                self.method_member(name, &method.function, shape, out);
+            }
+            ClassMember::PrivateMethod(method) => {
+                let name = format!("#{}", method.key.name);
+                let shape = MethodShape {
+                    kind: method.kind,
+                    access: Access::Private(id),
+                    is_static: method.is_static,
+                    is_abstract: false,
+                };
+                self.method_member(name, &method.function, shape, out);
+            }
+            ClassMember::Constructor(constructor) => self.constructor_member(id, constructor, out),
+            _ => {}
+        }
+    }
+
+    /// A field, public or `#private`.
+    fn field_member(&mut self, id: u32, member: &ClassMember, out: &mut Members) {
+        match member {
+            ClassMember::ClassProp(prop) => {
+                let Some(name) = prop_name(&prop.key) else { return };
+                let ty = match (&prop.type_ann, &prop.value) {
+                    (Some(annotation), _) => self.resolve(&annotation.type_ann),
+                    (None, Some(value)) => self.initializer_type(value),
+                    (None, None) => well_known::ERROR,
+                };
+                let access = access(prop.accessibility, id);
+                let property = Property { name, ty, optional: prop.is_optional, readonly: prop.readonly, access };
+                push_member(out, property, prop.is_static, prop.is_abstract);
+            }
+            ClassMember::PrivateProp(prop) => {
+                let ty = match (&prop.type_ann, &prop.value) {
+                    (Some(annotation), _) => self.resolve(&annotation.type_ann),
+                    (None, Some(value)) => self.initializer_type(value),
+                    (None, None) => well_known::ERROR,
+                };
+                let name = format!("#{}", prop.key.name);
+                let property = Property {
+                    name,
+                    ty,
+                    optional: prop.is_optional,
+                    readonly: prop.readonly,
+                    access: Access::Private(id),
+                };
+                push_member(out, property, prop.is_static, false);
+            }
+            _ => {}
+        }
+    }
+
+    /// A constructor: its parameters make the construct signature, its parameter properties are fields.
+    fn constructor_member(&mut self, id: u32, constructor: &rtc_swc::ast::Constructor, out: &mut Members) {
+        let mut params = Vec::new();
+        for param in &constructor.params {
+            match param {
+                ParamOrTsParamProp::Param(param) => params.push(self.constructor_parameter(&param.pat)),
+                ParamOrTsParamProp::TsParamProp(prop) => {
+                    let pat = match &prop.param {
+                        TsParamPropParam::Ident(binding) => Pat::Ident(binding.clone()),
+                        TsParamPropParam::Assign(assign) => Pat::Assign(assign.clone()),
+                    };
+                    let parameter = self.constructor_parameter(&pat);
+                    let access = access(prop.accessibility, id);
+                    out.instance.push(Property {
+                        name: parameter.name.clone(),
+                        ty: parameter.ty,
+                        optional: false,
+                        readonly: prop.readonly,
+                        access,
+                    });
+                    params.push(parameter);
+                }
+            }
+        }
+        out.construct = Some(params);
+    }
+
+    /// A method, a getter or a setter as a property: a method's type is its signature, an accessor's the value it
+    /// reads or writes; a getter without a setter is readonly.
+    fn method_member(
+        &mut self,
+        name: String,
+        function: &rtc_swc::ast::Function,
+        shape: MethodShape,
+        out: &mut Members,
+    ) {
+        let MethodShape { kind, access, is_static, is_abstract } = shape;
+        let signature = self.first_call(function);
+        let (ty, readonly) = match kind {
+            MethodKind::Method => {
+                (self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] }), false)
+            }
+            MethodKind::Getter => (signature.ret, true),
+            MethodKind::Setter => (signature.params.first().map_or(well_known::ERROR, |p| p.ty), false),
+        };
+        let side = if is_static { &mut out.statics } else { &mut out.instance };
+        if let Some(existing) = side.iter_mut().find(|p| p.name == name) {
+            // A getter and a setter of one name make one property, writable.
+            existing.readonly = false;
+            return;
+        }
+        let property = Property { name, ty, optional: false, readonly, access };
+        push_member(out, property, is_static, is_abstract);
+    }
+
+    fn constructor_parameter(&mut self, pat: &Pat) -> Parameter {
+        self.parameter(pat, None)
+    }
+
+    /// The type of a field's initializer, as hoisting can tell it before any value is declared: a literal widened,
+    /// a template string, an array of such values, or a new instance of a class; the error type otherwise, until
+    /// the body is checked.
+    pub(crate) fn initializer_type(&mut self, value: &Expr) -> TypeId {
+        match value {
+            Expr::Lit(Lit::Str(_)) | Expr::Tpl(_) => well_known::STRING,
+            Expr::Lit(Lit::Num(_)) => well_known::NUMBER,
+            Expr::Lit(Lit::Bool(_)) => well_known::BOOLEAN,
+            Expr::Lit(Lit::BigInt(_)) => well_known::BIGINT,
+            Expr::Unary(unary) if matches!(unary.arg.as_ref(), Expr::Lit(Lit::Num(_))) => well_known::NUMBER,
+            Expr::Array(array) if !array.elems.is_empty() => {
+                let elements: Vec<TypeId> =
+                    array.elems.iter().flatten().map(|e| self.initializer_type(&e.expr)).collect();
+                let element = self.types.union(&elements);
+                self.types.intern(Type::Array { element, readonly: false })
+            }
+            Expr::New(new) => match new.callee.as_ref() {
+                Expr::Ident(ident) => self.lookup_type_name(&ident.sym).unwrap_or(well_known::ERROR),
+                _ => well_known::ERROR,
+            },
+            Expr::Paren(paren) => self.initializer_type(&paren.expr),
+            _ => well_known::ERROR,
+        }
+    }
+}
+
+/// Adds a member to its side, and an abstract one to the abstract names; a concrete instance member implements an
+/// inherited abstract one.
+fn push_member(out: &mut Members, property: Property, is_static: bool, is_abstract: bool) {
+    if is_abstract {
+        out.abstracts.push(property.name.clone());
+    } else if !is_static {
+        out.implemented.push(property.name.clone());
+    }
+    let side = if is_static { &mut out.statics } else { &mut out.instance };
+    side.retain(|p| p.name != property.name);
+    side.push(property);
+}
+
+/// The access a modifier gives a member of class `id`.
+fn access(modifier: Option<Accessibility>, id: u32) -> Access {
+    match modifier {
+        Some(Accessibility::Private) => Access::Private(id),
+        Some(Accessibility::Protected) => Access::Protected(id),
+        _ => Access::Public,
+    }
+}
+
+/// The name of a member with a fixed key.
+pub(crate) fn prop_name(key: &PropName) -> Option<String> {
+    match key {
+        PropName::Ident(ident) => Some(ident.sym.to_string()),
+        PropName::Str(s) => Some(s.value.to_string_lossy().into_owned()),
+        PropName::Num(n) => Some(n.value.to_string()),
+        // A well-known symbol key is named as the official compiler writes it: `[Symbol.iterator]`.
+        PropName::Computed(computed) => match computed.expr.as_ref() {
+            Expr::Member(member) => match (member.obj.as_ref(), &member.prop) {
+                (Expr::Ident(symbol), rtc_swc::ast::MemberProp::Ident(name)) if &*symbol.sym == "Symbol" => {
+                    Some(format!("[Symbol.{}]", name.sym))
+                }
+                _ => None,
+            },
+            _ => None,
+        },
+        PropName::BigInt(_) => None,
+    }
+}

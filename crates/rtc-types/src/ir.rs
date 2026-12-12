@@ -75,6 +75,19 @@ pub struct Instantiation {
     pub arguments: Vec<TypeId>,
 }
 
+/// A class of the program.
+#[derive(Clone, Debug)]
+pub struct ClassIr {
+    /// Its name.
+    pub name: String,
+    /// The type of its instances.
+    pub instance: TypeId,
+    /// The type of the class value.
+    pub value: TypeId,
+    /// Its base class, by index in [`Program::classes`].
+    pub base: Option<usize>,
+}
+
 /// One module of the program.
 #[derive(Debug)]
 pub struct ModuleIr {
@@ -142,6 +155,8 @@ pub struct Program {
     pub types: Interner,
     /// The instantiations of generic code, each with its type arguments.
     pub instantiations: Vec<Instantiation>,
+    /// The classes.
+    pub classes: Vec<ClassIr>,
     tables: Tables,
 }
 
@@ -151,13 +166,14 @@ impl Program {
         symbols: Vec<SymbolInfo>,
         types: Interner,
         instantiations: Vec<Instantiation>,
+        classes: Vec<ClassIr>,
         tables: Tables,
     ) -> Self {
         let imports: Vec<(usize, Vec<usize>)> = modules.iter().map(|m| (m.file, m.imports.clone())).collect();
         let (order, entries) = initialization_order(&imports);
         let mut modules = modules;
         modules.sort_by_key(|m| order.iter().position(|f| *f == m.file));
-        Self { modules, entries, symbols, types, instantiations, tables }
+        Self { modules, entries, symbols, types, instantiations, classes, tables }
     }
 
     /// The type of `expr`, an expression of the module of `file`, after narrowing at that use.
@@ -176,6 +192,25 @@ impl Program {
     #[must_use]
     pub fn callee_of(&self, file: usize, call: &CallExpr) -> Option<Callee> {
         self.tables.calls.get(&(file, call.span)).copied()
+    }
+
+    /// The class whose instances have type `instance`.
+    #[must_use]
+    pub fn class_of_instance(&self, instance: TypeId) -> Option<usize> {
+        self.classes.iter().position(|c| c.instance == instance)
+    }
+
+    /// Whether the instances of class `class` are instances of class `ancestor`: the same class or a subclass.
+    #[must_use]
+    pub fn derives(&self, class: usize, ancestor: usize) -> bool {
+        let mut current = Some(class);
+        while let Some(c) = current {
+            if c == ancestor {
+                return true;
+            }
+            current = self.classes[c].base;
+        }
+        false
     }
 
     /// The module of `file`, if it parsed.
