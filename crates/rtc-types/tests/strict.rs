@@ -218,6 +218,12 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ),
     ("export const t: unknown = this;\n", "strict::free-this", 1, 27),
     (
+        "function size(): number {\n  const n: typeof this.n = 1;\n  return n;\n}\nexport { size };\n",
+        "strict::free-this",
+        2,
+        19,
+    ),
+    (
         "const k = \"a\";\nfunction get(): unknown {\n  return this[k];\n}\nexport { get };\n",
         "strict::free-this",
         3,

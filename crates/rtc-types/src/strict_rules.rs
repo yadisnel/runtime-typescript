@@ -524,6 +524,14 @@ impl<'a> Visit<'a> for Rules<'a> {
 
     fn ts_type(&mut self, ty: &'a TsType) {
         self.type_rules(ty);
+        // `typeof this.x` reads `this` as an expression does.
+        if let TsType::TsTypeQuery(query) = ty
+            && let rtc_swc::ast::TsTypeQueryExpr::TsEntityName(name) = &query.expr_name
+            && let Some(this) = leftmost(name).filter(|root| &*root.sym == "this")
+            && *self.this.last().unwrap_or(&ThisContext::Module) != ThisContext::Class
+        {
+            self.free_this(this.span);
+        }
         walk_type(self, ty);
     }
 
@@ -674,4 +682,12 @@ fn is_decorator(function: &Function) -> bool {
                 if matches!(&r.type_name, TsEntityName::Ident(n) if n.sym.starts_with("Class") && n.sym.ends_with("DecoratorContext")))
         })
     })
+}
+
+/// The name a qualified name starts with: `a` of `a.b.c`.
+fn leftmost(name: &TsEntityName) -> Option<&rtc_swc::ast::Ident> {
+    match name {
+        TsEntityName::Ident(ident) => Some(ident),
+        TsEntityName::TsQualifiedName(qualified) => leftmost(&qualified.left),
+    }
 }
