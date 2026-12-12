@@ -11,7 +11,6 @@ use std::collections::HashSet;
 use std::fmt::{self, Display, Formatter};
 use std::hash::{Hash, Hasher};
 use std::ops::Deref;
-use std::rc::Rc;
 use std::sync::Arc;
 
 pub use self::wtf8::{CodePoint, Wtf8Buf};
@@ -133,18 +132,6 @@ macro_rules! impl_eq_from {
 }
 
 impl_eq_from!(&'_ str, Box<str>, String, Cow<'_, str>);
-
-impl PartialEq<Arc<str>> for Atom {
-    fn eq(&self, other: &Arc<str>) -> bool {
-        self.as_str() == &**other
-    }
-}
-
-impl PartialEq<Rc<str>> for Atom {
-    fn eq(&self, other: &Rc<str>) -> bool {
-        self.as_str() == &**other
-    }
-}
 
 /// An [`Atom`] for a string literal.
 #[macro_export]

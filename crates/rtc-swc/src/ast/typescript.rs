@@ -1031,12 +1031,6 @@ impl From<BigInt> for TsLit {
     }
 }
 
-impl From<TsTplLitType> for TsLit {
-    fn from(v: TsTplLitType) -> Self {
-        TsLit::Tpl(v)
-    }
-}
-
 impl TsLit {
     pub fn as_str(&self) -> Option<&Str> {
         match self {

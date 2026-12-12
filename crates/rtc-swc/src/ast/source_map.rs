@@ -1,6 +1,6 @@
 use crate::macros::BitFlags;
 
-use crate::common::{BytePos, SourceMap, SourceMapper, Span, Spanned};
+use crate::common::{BytePos, SourceMap, Span, Spanned};
 
 use crate::ast::list::ListFormat;
 
@@ -23,8 +23,6 @@ pub trait SpanExt: Spanned {
 impl<T: Spanned> SpanExt for T {}
 
 pub trait SourceMapperExt {
-    fn get_code_map(&self) -> &dyn SourceMapper;
-
     fn is_on_same_line(&self, _lo: BytePos, _hi: BytePos) -> bool {
         // let cm = self.get_code_map();
 
@@ -122,8 +120,4 @@ pub trait SourceMapperExt {
     }
 }
 
-impl SourceMapperExt for SourceMap {
-    fn get_code_map(&self) -> &dyn SourceMapper {
-        self
-    }
-}
+impl SourceMapperExt for SourceMap {}

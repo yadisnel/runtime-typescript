@@ -80,12 +80,6 @@ impl crate::common::Spanned for ClassMember {
     }
 }
 
-impl From<Constructor> for ClassMember {
-    fn from(v: Constructor) -> Self {
-        ClassMember::Constructor(v)
-    }
-}
-
 impl From<ClassMethod> for ClassMember {
     fn from(v: ClassMethod) -> Self {
         ClassMember::Method(v)
@@ -319,12 +313,6 @@ impl crate::common::Spanned for Key {
             Key::Private(f0) => crate::common::Spanned::span(f0),
             Key::Public(f0) => crate::common::Spanned::span(f0),
         }
-    }
-}
-
-impl From<PrivateName> for Key {
-    fn from(v: PrivateName) -> Self {
-        Key::Private(v)
     }
 }
 

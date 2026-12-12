@@ -229,18 +229,6 @@ impl<W: Write> WriteJs for JsWriter<'_, W> {
     }
 
     #[inline]
-    fn write_param(&mut self, s: &str) -> Result {
-        self.write(None, s)?;
-        Ok(())
-    }
-
-    #[inline]
-    fn write_property(&mut self, s: &str) -> Result {
-        self.write(None, s)?;
-        Ok(())
-    }
-
-    #[inline]
     fn write_line(&mut self) -> Result {
         let pending = self.pending_srcmap.take();
         if !self.line_start {

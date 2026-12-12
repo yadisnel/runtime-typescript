@@ -302,12 +302,6 @@ impl From<Box<JSXElement>> for JSXAttrValue {
     }
 }
 
-impl From<JSXFragment> for JSXAttrValue {
-    fn from(v: JSXFragment) -> Self {
-        JSXAttrValue::JSXFragment(v)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct JSXText {
     pub span: Span,

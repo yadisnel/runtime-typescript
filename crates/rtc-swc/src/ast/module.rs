@@ -19,18 +19,6 @@ impl crate::common::Spanned for Program {
     }
 }
 
-impl From<Module> for Program {
-    fn from(v: Module) -> Self {
-        Program::Module(v)
-    }
-}
-
-impl From<Script> for Program {
-    fn from(v: Script) -> Self {
-        Program::Script(v)
-    }
-}
-
 impl Program {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
