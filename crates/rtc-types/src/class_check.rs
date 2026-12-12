@@ -307,13 +307,11 @@ impl Checker {
     }
 
     /// TS2729: `this.name` in a field initializer, for a field not initialized yet.
-    pub(crate) fn check_field_order(&mut self, member: &MemberExpr) {
+    pub(crate) fn check_field_order(&mut self, member: &MemberExpr, name: &rtc_swc::ast::IdentName) {
         if !matches!(member.obj.as_ref(), Expr::This(_)) {
             return;
         }
-        if let MemberProp::Ident(name) = &member.prop
-            && self.uninitialized_fields.iter().any(|f| *f == *name.sym)
-        {
+        if self.uninitialized_fields.iter().any(|f| *f == *name.sym) {
             let message = format!("Property '{}' is used before its initialization.", name.sym);
             self.report_official(2729, name.span, message);
         }
@@ -626,8 +624,7 @@ impl Checker {
 
     /// TS2341 for a private member read outside its class, TS2445 for a protected one outside its class and its
     /// subclasses.
-    pub(crate) fn check_access(&mut self, object: TypeId, member: &MemberExpr) {
-        let MemberProp::Ident(name) = &member.prop else { return };
+    pub(crate) fn check_access(&mut self, object: TypeId, name: &rtc_swc::ast::IdentName) {
         let Some(property) = self.property_info(object, &name.sym) else { return };
         let within = |checker: &Self, owner: u32, protected: bool| {
             checker.class_stack.iter().any(|current| {
