@@ -354,3 +354,33 @@ fn a_for_head_ending_after_using_is_an_error_not_a_panic() {
         0
     );
 }
+
+#[test]
+fn a_keyword_at_the_end_of_the_file_is_an_error_not_a_panic() {
+    // Found by the `ts_parser` fuzz target in its 24-hour run: after `import defer` at the end of the file the parser
+    // peeked past the last token. Peeking at the end now gives the end again, for every caller.
+    let ts = || Syntax::Typescript(TsSyntax::default());
+    for src in [
+        "import defer ",
+        "import defer",
+        "import type ",
+        "export type ",
+        "declare ",
+        "abstract ",
+        "async ",
+        "let ",
+        "using ",
+        "await using ",
+        "accessor ",
+        "class C { static ",
+        "class C { readonly ",
+        "enum ",
+        "namespace ",
+        "module ",
+        "type ",
+    ] {
+        let _ = errors(src, ts());
+        let _ = errors(src, Syntax::Es(EsSyntax::default()));
+    }
+    assert!(errors("import defer ", ts()) > 0);
+}

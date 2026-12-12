@@ -98,16 +98,9 @@ macro_rules! debug_tracing {
     ($p:expr, $name:tt) => {{}};
 }
 
+/// The token after the current one; at the end of the file, the end again (see `Buffer::peek`).
 macro_rules! peek {
-    ($p:expr) => {{
-        debug_assert!(
-            $p.input().cur() != Token::Eof,
-            "parser should not call peek() without knowing current token.
-Current token is {:?}",
-            $p.input().cur(),
-        );
-        $p.input_mut().peek()
-    }};
+    ($p:expr) => {{ $p.input_mut().peek() }};
 }
 
 macro_rules! return_if_arrow {
