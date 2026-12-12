@@ -1,0 +1,283 @@
+//! Generics (007 T014, FR-001, FR-002): type parameters with their constraints, defaults and `const` marks; generic
+//! aliases, interfaces and classes instantiated by their type arguments (TS2314, TS2315, TS2344); generic signatures
+//! whose type arguments are given or inferred from the arguments at each call.
+
+use rtc_swc::ast::{TsTypeParam, TsTypeParamDecl};
+use rtc_swc::common::Span;
+
+use crate::binder::Checker;
+use crate::codes;
+use crate::intern::{Signature, Type, TypeId, well_known};
+
+/// A type parameter of the program.
+#[derive(Clone, Debug)]
+pub(crate) struct TypeParamInfo {
+    /// Its name.
+    pub name: String,
+    /// Its default, if it has one.
+    pub default: Option<TypeId>,
+    /// Whether it is declared `const`: what it infers keeps its literal types.
+    pub is_const: bool,
+}
+
+impl Checker {
+    /// The index of the type parameter declared at `param`, added on first use; its type is [`Type::Param`].
+    pub(crate) fn type_param_id(&mut self, param: &TsTypeParam) -> u32 {
+        if let Some(id) = self.type_param_ids.get(&param.name.span) {
+            return *id;
+        }
+        let id = u32::try_from(self.type_params.len()).expect("fewer type parameters than u32::MAX");
+        let ty = self.types.intern(Type::Param(id));
+        self.types.set_name(ty, &param.name.sym);
+        self.type_params.push(TypeParamInfo {
+            name: param.name.sym.to_string(),
+            default: None,
+            is_const: param.is_const,
+        });
+        self.type_param_ids.insert(param.name.span, id);
+        id
+    }
+
+    /// The indices of the type parameters of a declaration.
+    pub(crate) fn type_param_list(&mut self, decl: Option<&TsTypeParamDecl>) -> Vec<u32> {
+        decl.map(|d| d.params.iter().map(|p| self.type_param_id(p)).collect()).unwrap_or_default()
+    }
+
+    /// Declares the type parameters of `decl` in the current scope, then their constraints and defaults, which may
+    /// name one another.
+    pub(crate) fn declare_type_params(&mut self, decl: &TsTypeParamDecl) {
+        let ids: Vec<u32> = decl.params.iter().map(|p| self.type_param_id(p)).collect();
+        for (param, id) in decl.params.iter().zip(&ids) {
+            let ty = self.types.intern(Type::Param(*id));
+            self.declare_type(&param.name.sym, ty);
+        }
+        for (param, id) in decl.params.iter().zip(&ids) {
+            if let Some(constraint) = &param.constraint {
+                let constraint = self.resolve(constraint);
+                self.types.set_constraint(*id, constraint);
+            }
+            if let Some(default) = &param.default {
+                let default = self.resolve(default);
+                self.type_params[*id as usize].default = Some(default);
+            }
+        }
+    }
+
+    /// A callable type made generic: the signature of `ty` gets the type parameters `ids`.
+    pub(crate) fn generic_signature(&mut self, ty: TypeId, ids: Vec<u32>) -> TypeId {
+        if ids.is_empty() {
+            return ty;
+        }
+        match self.types.get(ty).clone() {
+            Type::Object { properties, mut calls } if calls.len() == 1 => {
+                calls[0].type_params = ids;
+                self.types.intern(Type::Object { properties, calls })
+            }
+            _ => ty,
+        }
+    }
+
+    /// A reference to the generic type `name` whose type parameters are `params`, with the type arguments `args`
+    /// at `spans`: TS2314 when their number does not fit, TS2344 for one that breaks its constraint; the missing
+    /// ones take their defaults.
+    pub(crate) fn instantiate_named(
+        &mut self,
+        name: &str,
+        body: TypeId,
+        params: &[u32],
+        args: &[TypeId],
+        spans: &[Span],
+        at: Span,
+    ) -> TypeId {
+        let required = params.iter().take_while(|p| self.type_params[**p as usize].default.is_none()).count();
+        if args.len() < required || args.len() > params.len() {
+            let names: Vec<String> = params.iter().map(|p| self.type_params[*p as usize].name.clone()).collect();
+            let count = if required == params.len() {
+                required.to_string()
+            } else {
+                format!("between {required} and {}", params.len())
+            };
+            let message = format!("Generic type '{name}<{}>' requires {count} type argument(s).", names.join(", "));
+            self.report_official(2314, at, message);
+            return well_known::ERROR;
+        }
+        let mut map: Vec<(u32, TypeId)> = Vec::new();
+        for (i, param) in params.iter().enumerate() {
+            let ty = if let Some(arg) = args.get(i) {
+                *arg
+            } else {
+                let default = self.type_params[*param as usize].default.unwrap_or(well_known::UNKNOWN);
+                self.types.substitute(default, &map)
+            };
+            if let (Some(constraint), Some(span)) = (self.types.constraint(*param), spans.get(i)) {
+                let constraint = self.types.substitute(constraint, &map);
+                if !self.assignable(ty, constraint) {
+                    let (shown, wanted) = (self.types.display(ty), self.types.display(constraint));
+                    let message = format!("Type '{shown}' does not satisfy the constraint '{wanted}'.");
+                    self.report_numbered(codes::NOT_ASSIGNABLE, 2344, *span, message);
+                }
+            }
+            map.push((*param, ty));
+        }
+        self.types.substitute(body, &map)
+    }
+
+    /// The signature a generic signature takes at a call: its type parameters replaced by the type arguments given,
+    /// or by those inferred from the types of the arguments; one inferred from nothing is its constraint or
+    /// `unknown`.
+    pub(crate) fn instantiate_call(&mut self, signature: &Signature, given: &[TypeId], args: &[TypeId]) -> Signature {
+        let mut map: Vec<(u32, TypeId)> = Vec::new();
+        if given.is_empty() {
+            for (i, arg) in args.iter().enumerate() {
+                let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
+                let Some(param) = param else { continue };
+                let target = if param.rest { self.element_of(param.ty) } else { param.ty };
+                self.infer(target, *arg, &signature.type_params, &mut map);
+            }
+        }
+        let mut full = Vec::new();
+        for (i, param) in signature.type_params.iter().enumerate() {
+            let inferred = given.get(i).copied().or_else(|| map.iter().find(|(p, _)| p == param).map(|(_, t)| *t));
+            let constraint = self.types.constraint(*param);
+            // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
+            let inferred = inferred.filter(|ty| constraint.is_none_or(|c| given.len() > i || self.assignable(*ty, c)));
+            let ty = inferred.unwrap_or_else(|| {
+                self.type_params[*param as usize].default.or(constraint).unwrap_or(well_known::UNKNOWN)
+            });
+            full.push((*param, ty));
+        }
+        let mut instantiated =
+            self.types.substitute_signature(&Signature { type_params: Vec::new(), ..signature.clone() }, &full);
+        instantiated.type_params = Vec::new();
+        instantiated
+    }
+
+    /// The signature a generic call uses: the arguments that are not functions are checked first and give their
+    /// types; functions are checked against the parameter types those give, and their own types add to the
+    /// inference.
+    pub(crate) fn instantiate_at_call(
+        &mut self,
+        signature: &Signature,
+        given: &[TypeId],
+        args: &[rtc_swc::ast::ExprOrSpread],
+    ) -> Signature {
+        // A function with a parameter of no type needs the context; one without such parameters is checked first, as
+        // the official compiler checks it.
+        let is_function = |e: &rtc_swc::ast::Expr| match e {
+            rtc_swc::ast::Expr::Arrow(arrow) => arrow.params.iter().any(untyped),
+            rtc_swc::ast::Expr::Fn(function) => function.function.params.iter().any(|p| untyped(&p.pat)),
+            _ => false,
+        };
+        let mut types: Vec<TypeId> = args
+            .iter()
+            .map(|a| if is_function(&a.expr) { well_known::ERROR } else { self.check_expr(&a.expr, None) })
+            .collect();
+        if !given.is_empty() || !args.iter().any(|a| is_function(&a.expr)) {
+            return self.instantiate_call(signature, given, &types);
+        }
+        let partial = self.instantiate_call(signature, given, &types);
+        for (i, arg) in args.iter().enumerate() {
+            if is_function(&arg.expr) {
+                let expected = partial.params.get(i).map(|p| p.ty);
+                types[i] = self.check_expr(&arg.expr, expected);
+            }
+        }
+        self.instantiate_call(signature, given, &types)
+    }
+
+    /// Infers the type parameters of `params` that `target` mentions from a value of type `source` given for it.
+    fn infer(&mut self, target: TypeId, source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+        if source == well_known::ERROR {
+            return;
+        }
+        match self.types.get(target).clone() {
+            Type::Param(param) if params.contains(&param) => self.add_candidate(param, source, map),
+            Type::Array { element, .. } => match self.types.get(source).clone() {
+                Type::Array { element: from, .. } => self.infer(element, from, params, map),
+                Type::Tuple { elements, .. } => {
+                    let from = self.types.union(&elements);
+                    self.infer(element, from, params, map);
+                }
+                _ => {}
+            },
+            Type::Union(members) => {
+                // `T | undefined` from a value: what is not one of the other members.
+                let fixed: Vec<TypeId> =
+                    members.iter().copied().filter(|m| !matches!(self.types.get(*m), Type::Param(_))).collect();
+                let open: Vec<TypeId> =
+                    members.iter().copied().filter(|m| matches!(self.types.get(*m), Type::Param(_))).collect();
+                if let [only] = open.as_slice() {
+                    let rest: Vec<TypeId> =
+                        self.types.members(source).into_iter().filter(|m| !fixed.contains(m)).collect();
+                    let rest = self.types.union(&rest);
+                    if rest != well_known::NEVER {
+                        self.infer(*only, rest, params, map);
+                    }
+                }
+            }
+            Type::Object { properties, calls } => {
+                let Type::Object { properties: from, calls: from_calls } = self.types.get(source).clone() else {
+                    return;
+                };
+                for property in properties {
+                    if let Some(found) = from.iter().find(|p| p.name == property.name) {
+                        self.infer(property.ty, found.ty, params, map);
+                    }
+                }
+                if let (Some(call), Some(from_call)) = (calls.first(), from_calls.first()) {
+                    for (param, from_param) in call.params.iter().zip(&from_call.params) {
+                        self.infer(param.ty, from_param.ty, params, map);
+                    }
+                    self.infer(call.ret, from_call.ret, params, map);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// A candidate for type parameter `param`: widened unless the parameter is `const` or its constraint keeps
+    /// literals; a later candidate that the first fits is wider and replaces it, one that fits neither way joins it.
+    fn add_candidate(&mut self, param: u32, source: TypeId, map: &mut Vec<(u32, TypeId)>) {
+        let is_const = self.type_params[param as usize].is_const;
+        let candidate = if is_const || self.types.constraint(param).is_some_and(|c| self.keeps_literals(c)) {
+            source
+        } else {
+            self.types.widen(source)
+        };
+        match map.iter().position(|(p, _)| *p == param) {
+            None => map.push((param, candidate)),
+            Some(i) => {
+                // A later candidate that the first fits is the wider one, and replaces it.
+                let first = map[i].1;
+                if !self.assignable(candidate, first) && self.assignable(first, candidate) {
+                    map[i].1 = candidate;
+                } else if !self.assignable(candidate, first) {
+                    map[i].1 = self.types.union(&[first, candidate]);
+                }
+            }
+        }
+    }
+
+    /// Whether a constraint asks for literal types to be kept: a primitive or a union of them.
+    fn keeps_literals(&self, constraint: TypeId) -> bool {
+        self.types.members(constraint).iter().all(|m| {
+            matches!(self.types.get(*m), Type::String | Type::Number | Type::Boolean | Type::BigInt)
+                || matches!(
+                    self.types.get(*m),
+                    Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
+                )
+        })
+    }
+}
+
+/// Whether a parameter has no type of its own.
+fn untyped(pat: &rtc_swc::ast::Pat) -> bool {
+    match pat {
+        rtc_swc::ast::Pat::Ident(binding) => binding.type_ann.is_none(),
+        rtc_swc::ast::Pat::Assign(assign) => untyped(&assign.left),
+        rtc_swc::ast::Pat::Array(array) => array.type_ann.is_none(),
+        rtc_swc::ast::Pat::Object(object) => object.type_ann.is_none(),
+        rtc_swc::ast::Pat::Rest(rest) => rest.type_ann.is_none(),
+        _ => false,
+    }
+}

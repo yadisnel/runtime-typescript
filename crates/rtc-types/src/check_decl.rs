@@ -69,6 +69,8 @@ impl Checker {
             let id = self.class_id(ident.span, &ident.sym);
             let ty = self.with_type_params(class.type_params.as_deref(), |c| c.build_class(id, class));
             self.declare_type(&ident.sym, ty);
+            let params = self.type_param_list(class.type_params.as_deref());
+            self.declare_generic(&ident.sym, params);
             return Some(ty);
         }
         let (name, ty) = match item {
@@ -84,6 +86,15 @@ impl Checker {
             _ => return None,
         };
         self.declare_type(name, ty);
+        let decl = match item {
+            Hoisted::Decl(Decl::TsTypeAlias(alias)) => alias.type_params.as_deref(),
+            Hoisted::Decl(Decl::TsInterface(i)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(i)) => {
+                i.type_params.as_deref()
+            }
+            _ => None,
+        };
+        let params = self.type_param_list(decl);
+        self.declare_generic(name, params);
         if ty != well_known::ERROR {
             self.types.set_name(ty, name);
         }
@@ -281,10 +292,11 @@ impl Checker {
 
     /// The signature of a function from its annotations.
     pub(crate) fn first_call(&mut self, function: &Function) -> Signature {
+        let type_params = self.type_param_list(function.type_params.as_deref());
         self.with_type_params(function.type_params.as_deref(), |c| {
             let params = function.params.iter().map(|param| c.parameter(&param.pat, None)).collect();
             let ret = function.return_type.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
-            Signature { params, ret }
+            Signature { params, ret, type_params }
         })
     }
 
@@ -699,6 +711,8 @@ impl Checker {
                     let body = f.body.as_ref().map(|b| b.stmts.as_slice());
                     c.check_function(&f.params, body, f.return_type.as_deref(), None)
                 });
+                let ids = self.type_param_list(f.type_params.as_deref());
+                let ty = self.generic_signature(ty, ids);
                 if let Some(index) = self.lookup(&function.ident.sym)
                     && !self.overloaded.contains(&index)
                 {
@@ -793,7 +807,8 @@ impl Checker {
                 let symbol = &mut self.symbols[index];
                 symbol.ty = ty;
                 symbol.reached = true;
-                if declarator.init.is_some() || declared.is_none() {
+                // A definite assignment assertion (`let x!: T`) counts as an assignment.
+                if declarator.init.is_some() || declared.is_none() || declarator.definite {
                     self.mark_assigned(index);
                 }
             }
@@ -884,8 +899,10 @@ impl Checker {
             (None, None) if context.returned.is_empty() => well_known::VOID,
             (None, None) => self.types.union(&context.returned),
         };
-        self.types
-            .intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params: signature_params, ret }] })
+        self.types.intern(Type::Object {
+            properties: Vec::new(),
+            calls: vec![Signature { params: signature_params, ret, type_params: Vec::new() }],
+        })
     }
 
     /// Declares the parameters of a function in its scope and returns them for its signature.

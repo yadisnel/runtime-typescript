@@ -66,7 +66,7 @@ impl Checker {
             instance: well_known::ERROR,
             value,
             statics: Vec::new(),
-            construct: Signature { params: Vec::new(), ret: well_known::ERROR },
+            construct: Signature { params: Vec::new(), ret: well_known::ERROR, type_params: Vec::new() },
             is_abstract: false,
             abstract_members: Vec::new(),
             base: None,
@@ -86,12 +86,18 @@ impl Checker {
         let mut construct = members.construct.take();
         if let Some(base) = base {
             let info = self.classes[base as usize].clone();
-            if let Type::Object { properties, .. } = self.types.get(info.instance).clone() {
+            // `extends Base<A>`: what the class inherits is the base instantiated by its type arguments.
+            let args: Vec<TypeId> =
+                class.super_type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+            let map: Vec<(u32, TypeId)> = info.construct.type_params.iter().copied().zip(args).collect();
+            let base_instance = self.types.substitute(info.instance, &map);
+            if let Type::Object { properties, .. } = self.types.get(base_instance).clone() {
                 instance = properties;
             }
             statics = info.statics;
             abstracts = info.abstract_members;
-            construct = construct.or(Some(info.construct.params));
+            let base_construct = self.types.substitute_signature(&info.construct, &map);
+            construct = construct.or(Some(base_construct.params));
         }
         abstracts.retain(|name| !members.implemented.contains(name));
         abstracts.extend(members.abstracts);
@@ -108,10 +114,11 @@ impl Checker {
         let instance_type = self.types.intern(Type::Object { properties: instance, calls: Vec::new() });
         let name = self.classes[id as usize].name.clone();
         self.types.set_name(instance_type, &name);
+        let type_params = self.type_param_list(class.type_params.as_deref());
         let info = &mut self.classes[id as usize];
         info.instance = instance_type;
         info.statics = statics;
-        info.construct = Signature { params: construct.unwrap_or_default(), ret: instance_type };
+        info.construct = Signature { params: construct.unwrap_or_default(), ret: instance_type, type_params };
         info.is_abstract = class.is_abstract;
         info.abstract_members = abstracts;
         info.base = base;

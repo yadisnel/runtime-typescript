@@ -60,6 +60,8 @@ pub(crate) struct Symbol {
 pub(crate) struct Scope {
     values: HashMap<String, usize>,
     types: HashMap<String, TypeId>,
+    /// The type parameters of each generic type name.
+    generics: HashMap<String, Vec<u32>>,
 }
 
 /// What the function being checked returns.
@@ -104,6 +106,12 @@ pub(crate) struct Checker {
     pub deferred_reads: Vec<(usize, usize, Span)>,
     /// What the typed IR records (`ir.rs`).
     pub ir: crate::ir::Tables,
+    /// The type arguments written at the call being checked.
+    pub call_type_args: Vec<TypeId>,
+    /// The type parameters of the program (`generics.rs`).
+    pub type_params: Vec<crate::generics::TypeParamInfo>,
+    /// The index of each type parameter by the span of its name.
+    pub type_param_ids: HashMap<Span, u32>,
     /// The classes of the program (`classes.rs`).
     pub classes: Vec<crate::classes::ClassInfo>,
     /// The index of each class by the span of its name, or of the class when it has none.
@@ -141,6 +149,9 @@ impl Checker {
             modules: Vec::new(),
             breaks: Vec::new(),
             ir: crate::ir::Tables::default(),
+            type_params: Vec::new(),
+            type_param_ids: HashMap::new(),
+            call_type_args: Vec::new(),
             classes: Vec::new(),
             class_ids: HashMap::new(),
             class_stack: Vec::new(),
@@ -274,8 +285,7 @@ impl Checker {
         self.scopes.last_mut().expect("a scope").types.insert(name.to_owned(), ty);
     }
 
-    /// Runs `f` with the type parameters of `params` in scope; their types are not modelled before generics (T014)
-    /// and read as the error type.
+    /// Runs `f` with the type parameters of `params` in scope.
     pub fn with_type_params<R>(
         &mut self,
         params: Option<&rtc_swc::ast::TsTypeParamDecl>,
@@ -283,12 +293,21 @@ impl Checker {
     ) -> R {
         let Some(params) = params else { return f(self) };
         self.push_scope();
-        for param in &params.params {
-            self.declare_type(&param.name.sym, well_known::ERROR);
-        }
+        self.declare_type_params(params);
         let result = f(self);
         self.pop_scope();
         result
+    }
+
+    /// Records the type parameters of the generic type `name` declared in the current scope.
+    pub fn declare_generic(&mut self, name: &str, params: Vec<u32>) {
+        self.scopes.last_mut().expect("a scope").generics.insert(name.to_owned(), params);
+    }
+
+    /// The type parameters of the type `name`, from the scope that declares it.
+    pub fn lookup_generic(&self, name: &str) -> Option<Vec<u32>> {
+        let scope = self.scopes.iter().rev().find(|scope| scope.types.contains_key(name))?;
+        scope.generics.get(name).cloned()
     }
 
     /// The type alias or interface `name` resolves to.
@@ -329,23 +348,51 @@ impl Checker {
                 _ => well_known::ERROR,
             },
             TsType::TsFnOrConstructorType(TsFnOrConstructorType::TsFnType(function)) => {
+                let type_params = self.type_param_list(function.type_params.as_deref());
                 self.with_type_params(function.type_params.as_deref(), |c| {
                     let params = c.fn_params(&function.params);
                     let ret = c.resolve(&function.type_ann.type_ann);
-                    c.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] })
+                    c.types.intern(Type::Object {
+                        properties: Vec::new(),
+                        calls: vec![Signature { params, ret, type_params }],
+                    })
                 })
             }
             TsType::TsTypeRef(reference) => match &reference.type_name {
-                TsEntityName::Ident(name) => {
-                    // Type arguments are applied with generics (T014); their names resolve now.
-                    for argument in reference.type_params.iter().flat_map(|args| &args.params) {
-                        self.resolve(argument);
-                    }
-                    self.named_type(name)
-                }
+                TsEntityName::Ident(name) => self.type_reference(name, reference),
                 TsEntityName::TsQualifiedName(_) => well_known::ERROR,
             },
             _ => well_known::ERROR,
+        }
+    }
+
+    /// A reference to a named type, with its type arguments: `Array<T>` and `ReadonlyArray<T>` of the library, or
+    /// a generic type of the program instantiated by them.
+    fn type_reference(&mut self, name: &rtc_swc::ast::Ident, reference: &rtc_swc::ast::TsTypeRef) -> TypeId {
+        let arguments: Vec<&TsType> = reference.type_params.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
+        let args: Vec<TypeId> = arguments.iter().map(|a| self.resolve(a)).collect();
+        let spans: Vec<Span> = arguments.iter().map(Spanned::span).collect();
+        if (&*name.sym == "Array" || &*name.sym == "ReadonlyArray") && self.lookup_type(&name.sym).is_none() {
+            let readonly = &*name.sym == "ReadonlyArray";
+            let [element] = args.as_slice() else {
+                let message = format!("Generic type '{}<T>' requires 1 type argument(s).", name.sym);
+                self.report_official(2314, reference.span, message);
+                return well_known::ERROR;
+            };
+            return self.types.intern(Type::Array { element: *element, readonly });
+        }
+        let body = self.named_type(name);
+        match self.lookup_generic(&name.sym) {
+            Some(params) if !params.is_empty() => {
+                self.instantiate_named(&name.sym, body, &params, &args, &spans, reference.span)
+            }
+            _ => {
+                if !args.is_empty() && body != well_known::ERROR {
+                    let message = format!("Type '{}' is not generic.", name.sym);
+                    self.report_official(2315, reference.span, message);
+                }
+                body
+            }
         }
     }
 
@@ -371,10 +418,11 @@ impl Checker {
 
     /// The type of a method signature: an object with its one call signature.
     fn method_signature_type(&mut self, m: &rtc_swc::ast::TsMethodSignature) -> TypeId {
+        let type_params = self.type_param_list(m.type_params.as_deref());
         self.with_type_params(m.type_params.as_deref(), |c| {
             let params = c.fn_params(&m.params);
             let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
-            c.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] })
+            c.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret, type_params }] })
         })
     }
 
@@ -415,10 +463,11 @@ impl Checker {
                     }
                 }
                 TsTypeElement::TsCallSignatureDecl(c) => {
+                    let type_params = self.type_param_list(c.type_params.as_deref());
                     let signature = self.with_type_params(c.type_params.as_deref(), |checker| {
                         let params = checker.fn_params(&c.params);
                         let ret = c.type_ann.as_ref().map_or(well_known::ERROR, |t| checker.resolve(&t.type_ann));
-                        Signature { params, ret }
+                        Signature { params, ret, type_params }
                     });
                     calls.push(signature);
                 }

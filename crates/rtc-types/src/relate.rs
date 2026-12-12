@@ -39,9 +39,28 @@ impl Relations {
                 let members = members.clone();
                 members.iter().all(|m| self.assignable(types, *m, target))
             }
+            // A type parameter is assignable where its constraint is, `unknown` when it has none; a target that is
+            // a type parameter takes only that parameter (equal ids are handled above).
+            (Type::Param(param), _) => {
+                let constraint = types.constraint(*param).unwrap_or(well_known::UNKNOWN);
+                constraint != source && self.assignable(types, constraint, target)
+            }
             (_, Type::Union(members)) => {
                 let members = members.clone();
                 members.iter().any(|m| self.assignable(types, source, *m))
+            }
+            // A primitive, an array or a tuple fits an object type through its apparent members.
+            (
+                Type::String
+                | Type::StringLiteral(_)
+                | Type::Number
+                | Type::NumberLiteral(_)
+                | Type::Array { .. }
+                | Type::Tuple { .. },
+                Type::Object { properties, calls },
+            ) if calls.is_empty() => {
+                let properties = properties.clone();
+                self.apparent_fit(types, source, &properties)
             }
             (Type::Object { properties: sp, calls: sc }, Type::Object { properties: tp, calls: tc }) => {
                 let (sp, sc, tp, tc) = (sp.clone(), sc.clone(), tp.clone(), tc.clone());
@@ -63,6 +82,15 @@ impl Relations {
             // whatever its statics.
             _ => false,
         }
+    }
+
+    /// Whether the apparent members of `source` fit `properties`.
+    fn apparent_fit(&mut self, types: &Interner, source: TypeId, properties: &[Property]) -> bool {
+        properties.iter().all(|wanted| {
+            wanted.optional
+                || apparent_member(types, source, &wanted.name)
+                    .is_some_and(|found| self.assignable(types, found, wanted.ty))
+        })
     }
 
     fn object_to_object(
@@ -102,4 +130,20 @@ impl Relations {
         let params_fit = source.params.iter().zip(&target.params).all(|(s, t)| self.assignable(types, t.ty, s.ty));
         params_fit && (target.ret == well_known::VOID || self.assignable(types, source.ret, target.ret))
     }
+}
+
+/// The type of member `name` of a primitive, an array or a tuple, as far as relations need it: `length` is a
+/// number; the other members the library declares read as the error type, which fits any target.
+fn apparent_member(types: &Interner, source: TypeId, name: &str) -> Option<TypeId> {
+    let names: &[&str] = match types.get(source) {
+        Type::String | Type::StringLiteral(_) => crate::builtins::STRING_MEMBERS,
+        Type::Number | Type::NumberLiteral(_) => crate::builtins::NUMBER_MEMBERS,
+        _ => crate::builtins::READONLY_ARRAY_MEMBERS,
+    };
+    let array = matches!(types.get(source), Type::Array { .. } | Type::Tuple { .. });
+    if name == "length" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
+        return Some(well_known::NUMBER);
+    }
+    let mutating = array && crate::builtins::MUTATING_ARRAY_MEMBERS.contains(&name);
+    (names.contains(&name) || mutating).then_some(well_known::ERROR)
 }

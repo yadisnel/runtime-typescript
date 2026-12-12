@@ -38,7 +38,15 @@ impl Checker {
             Expr::Object(object) => self.object_literal(object),
             Expr::Member(member) => self.member(member),
             Expr::Call(call) => match &call.callee {
-                Callee::Expr(callee) => self.call(call.span, callee, &call.args),
+                Callee::Expr(callee) => {
+                    let given: Vec<TypeId> =
+                        call.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+                    let callee_type = self.check_expr(callee, None);
+                    self.call_type_args = given;
+                    let ty = self.call_type(call.span, callee, callee_type, &call.args);
+                    self.call_type_args.clear();
+                    ty
+                }
                 Callee::Super(_) => self.super_call(call),
                 Callee::Import(_) => {
                     for arg in &call.args {
@@ -89,9 +97,11 @@ impl Checker {
                 let contextual = expected.and_then(|e| self.first_signature(e));
                 let body = function.function.body.as_ref().map(|b| b.stmts.as_slice());
                 let ret = function.function.return_type.as_deref();
-                self.with_type_params(function.function.type_params.as_deref(), |c| {
+                let ty = self.with_type_params(function.function.type_params.as_deref(), |c| {
                     c.check_function(&function.function.params, body, ret, contextual.as_ref())
-                })
+                });
+                let ids = self.type_param_list(function.function.type_params.as_deref());
+                self.generic_signature(ty, ids)
             }
             Expr::This(this) => self.this_value(this.span),
             Expr::SuperProp(prop) => self.super_member(prop),
@@ -149,9 +159,11 @@ impl Checker {
             ArrowFunctionBody::FunctionBody(body) => Body::Block(&body.stmts),
             ArrowFunctionBody::Expr(expr) => Body::Expr(expr),
         };
-        self.with_type_params(arrow.type_params.as_deref(), |c| {
+        let ty = self.with_type_params(arrow.type_params.as_deref(), |c| {
             c.check_callable(&params, Some(body), arrow.return_type.as_deref(), contextual.as_ref())
-        })
+        });
+        let ids = self.type_param_list(arrow.type_params.as_deref());
+        self.generic_signature(ty, ids)
     }
 
     /// The type of a read of `ident`: `type::unknown-name` when nothing binds it (TS2304, or TS2552 with a
@@ -295,6 +307,11 @@ impl Checker {
             Type::Number | Type::NumberLiteral(_) => builtins::number_member(&mut self.types, name),
             Type::Array { element, readonly } => builtins::array_member(&mut self.types, element, readonly, name),
             Type::Class(id) => self.static_member(id, name),
+            // A member of a type parameter is a member of its constraint.
+            Type::Param(param) => {
+                let constraint = self.types.constraint(param)?;
+                self.property(constraint, name)
+            }
             Type::Tuple { elements, readonly } => {
                 let element = self.types.union(&elements);
                 builtins::array_member(&mut self.types, element, readonly, name)
@@ -340,13 +357,6 @@ impl Checker {
         self.types.without_undefined(ty)
     }
 
-    /// A call: `type::not-callable` when the callee has no signature (TS2349), `type::wrong-arity` when the number
-    /// of arguments does not fit (TS2554), and each argument checked against its parameter (TS2345).
-    fn call(&mut self, span: Span, callee: &Expr, args: &[rtc_swc::ast::ExprOrSpread]) -> TypeId {
-        let callee_type = self.check_expr(callee, None);
-        self.call_type(span, callee, callee_type, args)
-    }
-
     /// A call of a callee of type `callee_type`.
     pub(crate) fn call_type(
         &mut self,
@@ -375,6 +385,12 @@ impl Checker {
         }
         let resolved = self.resolved_callee(callee);
         self.ir.call(self.file, span, resolved);
+        let given = std::mem::take(&mut self.call_type_args);
+        let signature = if signature.type_params.is_empty() {
+            signature
+        } else {
+            self.instantiate_at_call(&signature, &given, args)
+        };
         if args.iter().any(|a| a.spread.is_some()) {
             return self.spread_call(&signature, args);
         }
@@ -393,15 +409,7 @@ impl Checker {
             }
             return signature.ret;
         }
-        for (i, arg) in args.iter().enumerate() {
-            let param = signature.params.get(i).or_else(|| signature.params.last());
-            let target = match param {
-                Some(p) if p.rest => self.element_of(p.ty),
-                Some(p) => p.ty,
-                None => well_known::ERROR,
-            };
-            self.check_against(&arg.expr, target, arg.expr.span(), true);
-        }
+        self.check_arguments(&signature, args);
         signature.ret
     }
 
@@ -424,6 +432,27 @@ impl Checker {
                 receiver: self.ir.type_of(self.file, &member.obj).unwrap_or(well_known::ERROR),
             },
             _ => crate::ir::Callee::Closure,
+        }
+    }
+
+    /// The arguments of a call against the parameters of its signature: the official compiler reports the first
+    /// argument that does not fit, and checks the others as expressions.
+    fn check_arguments(&mut self, signature: &Signature, args: &[rtc_swc::ast::ExprOrSpread]) {
+        let mut failed = false;
+        for (i, arg) in args.iter().enumerate() {
+            let param = signature.params.get(i).or_else(|| signature.params.last());
+            let target = match param {
+                Some(p) if p.rest => self.element_of(p.ty),
+                Some(p) => p.ty,
+                None => well_known::ERROR,
+            };
+            if failed {
+                self.check_expr(&arg.expr, Some(target));
+                continue;
+            }
+            let before = self.diagnostics.len();
+            self.check_against(&arg.expr, target, arg.expr.span(), true);
+            failed = self.diagnostics[before..].iter().any(|d| d.code == codes::NOT_ASSIGNABLE);
         }
     }
 
@@ -472,6 +501,16 @@ impl Checker {
             }
             (Expr::Object(object), Type::Object { properties, calls }) if calls.is_empty() => {
                 self.elaborate_object(object, &properties, target, at);
+                self.ir.expression(self.file, expr, target);
+                return target;
+            }
+            (Expr::Array(array), Type::Tuple { elements, .. })
+                if array.elems.len() == elements.len()
+                    && array.elems.iter().all(|e| e.as_ref().is_some_and(|e| e.spread.is_none())) =>
+            {
+                for (item, element) in array.elems.iter().flatten().zip(&elements) {
+                    self.check_against(&item.expr, *element, item.expr.span(), false);
+                }
                 self.ir.expression(self.file, expr, target);
                 return target;
             }
