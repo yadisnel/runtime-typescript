@@ -124,14 +124,12 @@ pub mod either;
 pub mod error;
 mod grammar;
 pub mod jsx;
-mod legacy;
 pub mod lexer;
 mod syntax;
 
 pub use crate::common::input::{Input, StringInput};
 pub use context::Context;
 pub use grammar::*;
-pub use legacy::token;
 pub use lexer::Lexer;
 pub use syntax::{EsSyntax, Syntax, SyntaxFlags, TsSyntax};
 
