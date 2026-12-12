@@ -463,7 +463,7 @@ pub(crate) fn as_import(item: &ModuleItem) -> Option<&ImportDecl> {
 
 /// TS2305 for a name a module does not export; TS2614 when the module has a default export, which the message
 /// suggests importing instead.
-fn missing_export(module_name: &str, imported: &str, has_default: bool) -> (u32, String) {
+pub(crate) fn missing_export(module_name: &str, imported: &str, has_default: bool) -> (u32, String) {
     if has_default {
         let message = format!(
             "Module '\"{module_name}\"' has no exported member '{imported}'. Did you mean to use 'import {imported} from \"{module_name}\"' instead?"
