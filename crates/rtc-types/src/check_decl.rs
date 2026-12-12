@@ -1469,7 +1469,14 @@ impl Checker {
                 }
                 _ => {}
             }
-            self.bind_param(pat, param.ty, context.is_some());
+            // An optional parameter (`b?`) may be absent: in the body it may be `undefined`.
+            let bound = match pat {
+                Pat::Ident(binding) if binding.id.optional && param.ty != well_known::ERROR => {
+                    self.types.union(&[param.ty, well_known::UNDEFINED])
+                }
+                _ => param.ty,
+            };
+            self.bind_param(pat, bound, context.is_some());
             if let Pat::Object(pattern) = pat {
                 self.record_destructured_group(pattern, param.ty);
             }
