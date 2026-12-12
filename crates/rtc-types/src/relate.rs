@@ -42,8 +42,8 @@ impl Relations {
             return related;
         }
         match (&from, &to) {
-            (Type::Error | Type::Never, _)
-            | (_, Type::Error | Type::Unknown)
+            (Type::Error | Type::Never | Type::Utility { .. }, _)
+            | (_, Type::Error | Type::Unknown | Type::Utility { .. })
             | (Type::Undefined, Type::Void)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::NumberLiteral(_), Type::Number)
