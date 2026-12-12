@@ -100,7 +100,7 @@ impl Checker {
         for prop in &object.props {
             match prop {
                 ObjectPatProp::KeyValue(kv) => {
-                    let name = crate::check_expr::prop_name(&kv.key).unwrap_or_default();
+                    let name = crate::classes::prop_name(&kv.key).unwrap_or_default();
                     let piece = self.destructured(ty, &name, kv.key.span());
                     self.bind_pattern_in(&kv.value, piece, declare, implicit);
                 }

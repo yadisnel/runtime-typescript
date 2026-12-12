@@ -79,7 +79,7 @@ impl Checker {
         for prop in &object.props {
             let PropOrSpread::Prop(prop) = prop else { continue };
             if let Prop::KeyValue(kv) = prop.as_ref()
-                && let Some(name) = crate::check_expr::prop_name(&kv.key)
+                && let Some(name) = crate::classes::prop_name(&kv.key)
             {
                 let ty = self.const_context(&kv.value);
                 if let Some(property) = properties.iter_mut().find(|p| p.name == name) {

@@ -6,7 +6,7 @@
 
 use rtc_swc::ast::{
     TruePlusMinus, TsConditionalType, TsEntityName, TsIndexedAccessType, TsMappedType, TsTplLitType, TsType,
-    TsTypeOperatorOp, TsTypeQuery, TsTypeQueryExpr,
+    TsTypeOperatorOp, TsTypeParam, TsTypeQuery, TsTypeQueryExpr,
 };
 
 use crate::binder::Checker;
@@ -239,6 +239,10 @@ impl Checker {
     }
 
     fn conditional_once(&mut self, conditional: &TsConditionalType) -> TypeId {
+        let inferred = infer_params(&conditional.extends_type);
+        if !inferred.is_empty() {
+            return self.conditional_with_infer(conditional, &inferred);
+        }
         let check = self.resolve(&conditional.check_type);
         let extends = self.resolve(&conditional.extends_type);
         if self.types.mentions_param(check) || self.types.mentions_param(extends) || check == well_known::ERROR {
@@ -251,7 +255,54 @@ impl Checker {
         }
     }
 
-    /// A template literal type: a string literal type when it has no holes, the error type otherwise.
+    /// A conditional type whose `extends` side declares type parameters with `infer`: they are inferred from the
+    /// checked type, keeping its literals; one nothing infers is its constraint, or `unknown`. The true branch sees
+    /// them as what was inferred.
+    fn conditional_with_infer(&mut self, conditional: &TsConditionalType, inferred: &[TsTypeParam]) -> TypeId {
+        let check = self.resolve(&conditional.check_type);
+        if self.types.mentions_param(check) || check == well_known::ERROR {
+            return well_known::ERROR;
+        }
+        self.push_scope();
+        let ids: Vec<u32> = inferred.iter().map(|param| self.type_param_id(param)).collect();
+        for (param, id) in inferred.iter().zip(&ids) {
+            self.type_params[*id as usize].is_const = true;
+            let ty = self.types.intern(Type::Param(*id));
+            self.declare_type(&param.name.sym, ty);
+        }
+        for (param, id) in inferred.iter().zip(&ids) {
+            if let Some(constraint) = &param.constraint {
+                let constraint = self.resolve(constraint);
+                self.types.set_constraint(*id, constraint);
+            }
+        }
+        let extends = self.resolve(&conditional.extends_type);
+        self.pop_scope();
+        let mut map = Vec::new();
+        self.infer(extends, check, &ids, &mut map);
+        for id in &ids {
+            if map.iter().all(|(p, _)| p != id) {
+                map.push((*id, self.types.constraint(*id).unwrap_or(well_known::UNKNOWN)));
+            }
+        }
+        let extends = self.types.substitute(extends, &map);
+        if self.types.mentions_param(extends) {
+            return well_known::ERROR;
+        }
+        if !self.assignable(check, extends) {
+            return self.resolve(&conditional.false_type);
+        }
+        self.push_scope();
+        for (param, (_, ty)) in inferred.iter().zip(&map) {
+            self.declare_type(&param.name.sym, *ty);
+        }
+        let result = self.resolve(&conditional.true_type);
+        self.pop_scope();
+        result
+    }
+
+    /// A template literal type: the union of the string literals its holes' literals make; `string` when a hole is
+    /// not a literal, the error type when a hole is an error.
     pub(crate) fn template_type(&mut self, template: &TsTplLitType) -> TypeId {
         let holes: Vec<TypeId> = template.types.iter().map(|ty| self.resolve(ty)).collect();
         let quasis: Vec<String> = template
@@ -329,6 +380,23 @@ pub(crate) fn uses_operators(ty: &TsType) -> bool {
         }
     }
     let mut finder = Finder(false);
+    crate::walk::Visit::ts_type(&mut finder, ty);
+    finder.0
+}
+
+/// The type parameters an `extends` side declares with `infer`, outside nested conditional types.
+fn infer_params(ty: &TsType) -> Vec<TsTypeParam> {
+    struct Finder(Vec<TsTypeParam>);
+    impl<'a> crate::walk::Visit<'a> for Finder {
+        fn ts_type(&mut self, ty: &'a TsType) {
+            match ty {
+                TsType::TsInferType(infer) => self.0.push(infer.type_param.clone()),
+                TsType::TsConditionalType(_) => {}
+                _ => crate::walk::walk_type(self, ty),
+            }
+        }
+    }
+    let mut finder = Finder(Vec::new());
     crate::walk::Visit::ts_type(&mut finder, ty);
     finder.0
 }

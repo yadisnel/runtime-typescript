@@ -28,6 +28,7 @@ impl Checker {
         self.check_class_heritage(id, class, name_span);
         self.check_decorators(id, class);
         self.class_stack.push(id);
+        let computed_name_of = self.computed_name_of.take();
         self.current_body.push(class.body.clone());
         self.check_duplicate_members(&class.body);
         for (i, member) in class.body.iter().enumerate() {
@@ -35,6 +36,7 @@ impl Checker {
             self.check_method_shape(member, &class.body[i + 1..], &class.body);
         }
         self.current_body.pop();
+        self.computed_name_of = computed_name_of;
         self.class_stack.pop();
         if !class.is_abstract {
             let base_name = info.base.map(|b| self.classes[b as usize].name.clone()).unwrap_or_default();
@@ -46,7 +48,7 @@ impl Checker {
                 self.report(codes::ABSTRACT, name_span, message);
             }
         }
-        self.check_initialized(id, class);
+        self.check_initialized(class);
     }
 
     fn check_class_member(&mut self, id: u32, member: &ClassMember) {
@@ -58,11 +60,12 @@ impl Checker {
         };
         if let Some(rtc_swc::ast::PropName::Computed(computed)) = key {
             // The official compiler's flow analysis does not see what a computed name assigns.
-            // A computed name is evaluated outside the class: its `super` is the enclosing class's.
+            // A computed name is evaluated outside the class: its `super` is the enclosing class's, while its
+            // private names are still the class's own.
             let assigned = self.assigned_now();
-            let class = self.class_stack.pop();
+            let outer = std::mem::replace(&mut self.computed_name_of, self.class_stack.last().copied());
             let ty = self.check_expr(&computed.expr, None);
-            self.class_stack.extend(class);
+            self.computed_name_of = outer;
             self.restore_assigned_now(&assigned);
             // A field's computed name must be a literal or a unique symbol (TS1166).
             let literal = matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::Error);
@@ -389,7 +392,7 @@ impl Checker {
 
     /// Fields with a type that holds no `undefined`, no initializer and no assignment at the top level of the
     /// constructor (TS2564, as `strictPropertyInitialization` asks).
-    fn check_initialized(&mut self, id: u32, class: &Class) {
+    fn check_initialized(&mut self, class: &Class) {
         let assigned: Vec<String> = class
             .body
             .iter()
@@ -413,10 +416,9 @@ impl Checker {
             let Some(annotation) = &prop.type_ann else { continue };
             // A computed name is written as its expression, between brackets.
             let name = prop_name(&prop.key).unwrap_or_else(|| match &prop.key {
-                rtc_swc::ast::PropName::Computed(computed) => match computed.expr.as_ref() {
-                    Expr::Ident(ident) => format!("[{}]", ident.sym),
-                    _ => "[computed]".to_owned(),
-                },
+                rtc_swc::ast::PropName::Computed(computed) => {
+                    computed_name(&computed.expr).unwrap_or_else(|| "[computed]".to_owned())
+                }
                 _ => String::new(),
             });
             if assigned.contains(&name) {
@@ -436,7 +438,6 @@ impl Checker {
                 self.report(codes::UNINITIALIZED, prop.key.span(), message);
             }
         }
-        let _ = id;
     }
 
     /// The index of a class expression or an `export default` class, built on first use.
@@ -496,9 +497,16 @@ impl Checker {
         instance
     }
 
+    /// The class whose base `super` names here: the innermost one, or the one around it inside a computed name.
+    fn super_class(&self) -> Option<u32> {
+        let innermost = self.class_stack.last().copied();
+        let skip = usize::from(innermost.is_some() && innermost == self.computed_name_of);
+        self.class_stack.iter().rev().nth(skip).copied()
+    }
+
     /// `super(…)` in a derived constructor: its arguments against the base constructor's parameters.
     pub(crate) fn super_call(&mut self, call: &rtc_swc::ast::CallExpr) -> TypeId {
-        let base = self.class_stack.last().and_then(|id| self.classes[*id as usize].base);
+        let base = self.super_class().and_then(|id| self.classes[id as usize].base);
         let Some(base) = base else {
             for arg in &call.args {
                 self.check_expr(&arg.expr, None);
@@ -526,10 +534,10 @@ impl Checker {
 
     /// `super.name`: a member of the base class's instance.
     pub(crate) fn super_member(&mut self, prop: &rtc_swc::ast::SuperPropExpr) -> TypeId {
-        let base = self.class_stack.last().and_then(|id| self.classes[*id as usize].base);
+        let base = self.super_class().and_then(|id| self.classes[id as usize].base);
         let Some(base) = base else {
-            let derived = self.class_stack.last().is_some_and(|id| self.classes[*id as usize].derived);
-            if !self.class_stack.is_empty() && !derived {
+            let class = self.super_class();
+            if class.is_some_and(|id| !self.classes[id as usize].derived) {
                 let at = Span { lo: prop.span.lo, hi: prop.span.lo + rtc_swc::common::BytePos(5) };
                 let message = "'super' can only be referenced in a derived class.".to_owned();
                 self.report_official(2335, at, message);
@@ -655,8 +663,25 @@ fn this_assignment(stmt: &Stmt) -> Option<String> {
     }
     match &member.prop {
         MemberProp::Ident(name) => Some(name.sym.to_string()),
-        _ => None,
+        MemberProp::Computed(computed) => computed_name(&computed.expr),
+        MemberProp::PrivateName(_) => None,
     }
+}
+
+/// How a field with a computed name is named in messages and matched with `this[...]` assignments: its key,
+/// a name or a chain of property reads, between brackets.
+fn computed_name(expr: &Expr) -> Option<String> {
+    fn text(expr: &Expr) -> Option<String> {
+        match expr {
+            Expr::Ident(ident) => Some(ident.sym.to_string()),
+            Expr::Member(member) => match &member.prop {
+                MemberProp::Ident(name) => text(&member.obj).map(|object| format!("{object}.{}", name.sym)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+    text(expr).map(|text| format!("[{text}]"))
 }
 
 /// Whether the class has a getter of the setter's name.

@@ -130,6 +130,9 @@ pub(crate) struct Checker {
     pub enum_objects: HashMap<u32, TypeId>,
     /// The objects of the numeric enums, which read a member's name by its value.
     pub numeric_enum_objects: std::collections::HashSet<TypeId>,
+    /// The names of the `const` enums, by the span of their declaration: their objects have no members of
+    /// `Object.prototype`.
+    pub const_enum_names: std::collections::HashSet<Span>,
     /// The interner's index of each generic type by the span of its name.
     pub generic_ids: HashMap<Span, u32>,
     /// Whether the types of a list of declarations are being built.
@@ -160,6 +163,8 @@ pub(crate) struct Checker {
     pub class_ids: HashMap<Span, u32>,
     /// The classes whose bodies enclose the point being checked, innermost last.
     pub class_stack: Vec<u32>,
+    /// The class whose computed member name is being checked: there `super` is the enclosing class's.
+    pub computed_name_of: Option<u32>,
     /// In the constructor of a derived class, whether `super()` has yet to be called.
     pub super_pending: bool,
     /// The classes whose constructors enclose the point being checked, innermost last.
@@ -208,12 +213,14 @@ impl Checker {
             function_kind: crate::lib_types::FunctionKind::default(),
             enum_objects: HashMap::new(),
             numeric_enum_objects: std::collections::HashSet::new(),
+            const_enum_names: std::collections::HashSet::new(),
             building_types: false,
             deferred_reads_done: HashMap::new(),
             last_type_parameters: Vec::new(),
             classes: Vec::new(),
             class_ids: HashMap::new(),
             class_stack: Vec::new(),
+            computed_name_of: None,
             super_pending: false,
             constructors: Vec::new(),
             current_body: Vec::new(),
@@ -450,6 +457,10 @@ impl Checker {
                         calls: vec![Signature { params, ret, type_params }],
                     })
                 })
+            }
+            // `infer U` is the type parameter its conditional type declared.
+            TsType::TsInferType(infer) => {
+                self.lookup_type_name(&infer.type_param.name.sym).unwrap_or(well_known::ERROR)
             }
             TsType::TsTypeRef(reference) => match &reference.type_name {
                 TsEntityName::Ident(name) => self.type_reference(name, reference),

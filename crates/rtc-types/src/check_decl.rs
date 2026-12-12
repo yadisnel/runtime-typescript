@@ -387,12 +387,14 @@ impl Checker {
                 let ty = rest.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
                 Parameter { name: "args".to_owned(), ty, optional: false, rest: true }
             }
-            // A destructured parameter has the type of its annotation, or the contextual one.
+            // A destructured parameter has the type of its annotation, or the contextual one. A context of
+            // `unknown` comes from a type parameter being inferred, which the official compiler infers from this
+            // function itself; rt does not, and leaves the pattern untyped.
             _ => {
                 let ty = match (pattern_annotation(pat), contextual) {
                     (Some(annotation), _) => self.resolve(&annotation.type_ann),
-                    (None, Some(context)) => context.ty,
-                    (None, None) => well_known::ERROR,
+                    (None, Some(context)) if context.ty != well_known::UNKNOWN => context.ty,
+                    (None, _) => well_known::ERROR,
                 };
                 Parameter { name: "__0".to_owned(), ty, optional: false, rest: false }
             }

@@ -112,7 +112,7 @@ impl Checker {
         for prop in &object.props {
             let PropOrSpread::Prop(prop) = prop else { continue };
             let Prop::KeyValue(kv) = prop.as_ref() else { continue };
-            let Some(key) = crate::check_expr::prop_name(&kv.key) else { continue };
+            let Some(key) = crate::classes::prop_name(&kv.key) else { continue };
             let Expr::Lit(lit @ (Lit::Str(_) | Lit::Num(_) | Lit::Bool(_))) = kv.value.as_ref() else { continue };
             let value = self.literal_type(lit);
             let discriminants: Vec<Option<TypeId>> = members.iter().map(|m| self.property(*m, &key)).collect();
