@@ -1079,6 +1079,14 @@ impl Checker {
         contextual: Option<&Signature>,
         is_expression: bool,
     ) -> TypeId {
+        // A function has a `this` of its own, also inside a computed name.
+        let in_name = std::mem::replace(&mut self.declared.in_computed_name, false);
+        let ty = self.function_value_type(f, contextual, is_expression);
+        self.declared.in_computed_name = in_name;
+        ty
+    }
+
+    fn function_value_type(&mut self, f: &Function, contextual: Option<&Signature>, is_expression: bool) -> TypeId {
         let this = self.function_this(f);
         self.push_this(this);
         let ty = self.with_type_params(f.type_params.as_deref(), |c| {

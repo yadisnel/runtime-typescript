@@ -61,6 +61,8 @@ pub(crate) struct DeclaredState {
     pub groups: Vec<crate::aliases::DestructuredGroup>,
     /// The values `export * as name from "m"` exports, with the module `m` whose object each is.
     pub namespace_exports: HashMap<usize, usize>,
+    /// Whether a computed name of a class member is being checked: `this` and `super` there are TS2465 and TS2466.
+    pub in_computed_name: bool,
     /// The `let` and `const` names read before their declaration (TS2448).
     pub early_reads: std::collections::HashSet<usize>,
     /// The declarations a module exports where they are declared, by file and where their name starts.
