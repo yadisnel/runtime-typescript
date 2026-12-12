@@ -58,8 +58,11 @@ impl Checker {
         };
         if let Some(rtc_swc::ast::PropName::Computed(computed)) = key {
             // The official compiler's flow analysis does not see what a computed name assigns.
+            // A computed name is evaluated outside the class: its `super` is the enclosing class's.
             let assigned = self.assigned_now();
+            let class = self.class_stack.pop();
             let ty = self.check_expr(&computed.expr, None);
+            self.class_stack.extend(class);
             self.restore_assigned_now(&assigned);
             // A field's computed name must be a literal or a unique symbol (TS1166).
             let literal = matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::Error);
@@ -525,7 +528,8 @@ impl Checker {
     pub(crate) fn super_member(&mut self, prop: &rtc_swc::ast::SuperPropExpr) -> TypeId {
         let base = self.class_stack.last().and_then(|id| self.classes[*id as usize].base);
         let Some(base) = base else {
-            if !self.class_stack.is_empty() {
+            let derived = self.class_stack.last().is_some_and(|id| self.classes[*id as usize].derived);
+            if !self.class_stack.is_empty() && !derived {
                 let at = Span { lo: prop.span.lo, hi: prop.span.lo + rtc_swc::common::BytePos(5) };
                 let message = "'super' can only be referenced in a derived class.".to_owned();
                 self.report_official(2335, at, message);

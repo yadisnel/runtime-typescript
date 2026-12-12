@@ -37,8 +37,13 @@ impl Checker {
                         call.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
                     let callee_type = self.check_expr(callee, None);
                     self.call_type_args = given;
+                    self.call_type_args_span = call.type_args.as_ref().and_then(|a| {
+                        let (first, last) = (a.params.first()?, a.params.last()?);
+                        Some(Span { lo: first.span().lo, hi: last.span().hi })
+                    });
                     let ty = self.call_type(call.span, callee, callee_type, &call.args);
                     self.call_type_args.clear();
+                    self.call_type_args_span = None;
                     ty
                 }
                 Callee::Super(_) => self.super_call(call),
@@ -337,6 +342,7 @@ impl Checker {
                     .find(|p| p.name == name)
                     .map(|p| if p.optional { self.types.union(&[p.ty, well_known::UNDEFINED]) } else { p.ty });
                 own.or_else(|| if calls.is_empty() { None } else { builtins::function_member(name) })
+                    .or_else(|| builtins::object_member(&mut self.types, name))
             }
             Type::String | Type::StringLiteral(_) => builtins::string_member(&mut self.types, name),
             Type::Number | Type::NumberLiteral(_) => builtins::number_member(&mut self.types, name),
@@ -392,6 +398,13 @@ impl Checker {
         self.types.without_undefined(ty)
     }
 
+    /// The arguments of a call that has no signature to fit them to, checked as expressions.
+    fn check_args_alone(&mut self, args: &[rtc_swc::ast::ExprOrSpread]) {
+        for arg in args {
+            self.check_expr(&arg.expr, None);
+        }
+    }
+
     /// A call of a callee of type `callee_type`.
     pub(crate) fn call_type(
         &mut self,
@@ -401,9 +414,7 @@ impl Checker {
         args: &[rtc_swc::ast::ExprOrSpread],
     ) -> TypeId {
         if callee_type == well_known::ERROR {
-            for arg in args {
-                self.check_expr(&arg.expr, None);
-            }
+            self.check_args_alone(args);
             return well_known::ERROR;
         }
         let Some(signature) = self.first_signature(callee_type) else {
@@ -421,6 +432,12 @@ impl Checker {
         let resolved = self.resolved_callee(callee);
         self.ir.call(self.file, span, resolved);
         let given = std::mem::take(&mut self.call_type_args);
+        if let Some(at) = self.call_type_args_span.take()
+            && !self.type_argument_count_fits(&signature.type_params, given.len(), at)
+        {
+            self.check_args_alone(args);
+            return well_known::ERROR;
+        }
         let signature = if signature.type_params.is_empty() {
             signature
         } else {
@@ -441,10 +458,7 @@ impl Checker {
             let message = format!("Expected {expected} arguments, but got {}.", args.len());
             let at = if args.len() < min { span } else { args[max.unwrap_or(min)].expr.span() };
             self.report(codes::WRONG_ARITY, at, message);
-            // The arguments are still checked, as expressions, without a parameter to fit.
-            for arg in args {
-                self.check_expr(&arg.expr, None);
-            }
+            self.check_args_alone(args);
             return signature.ret;
         }
         self.check_arguments(&signature, args);
@@ -571,9 +585,32 @@ impl Checker {
         let ty = self.check_expr(expr, Some(target));
         if !self.assignable(ty, target) {
             let message = self.not_assignable(ty, target, argument);
-            self.report(codes::NOT_ASSIGNABLE, at, message);
+            match self.literal_suggestion(ty, target).filter(|_| !argument) {
+                // A string literal close to one the target takes is TS2820, which names it.
+                Some(close) => {
+                    let message = format!("{message} Did you mean '\"{close}\"'?");
+                    self.report_numbered(codes::NOT_ASSIGNABLE, 2820, at, message);
+                }
+                None => self.report(codes::NOT_ASSIGNABLE, at, message),
+            }
         }
         ty
+    }
+
+    /// The string literal of `target` spelled closest to the string literal `source`, when one is close enough.
+    fn literal_suggestion(&self, source: TypeId, target: TypeId) -> Option<String> {
+        let Type::StringLiteral(text) = self.types.get(source) else { return None };
+        let mut candidates: Vec<&str> = self
+            .types
+            .members(target)
+            .iter()
+            .filter_map(|m| match self.types.get(*m) {
+                Type::StringLiteral(candidate) => Some(candidate.as_str()),
+                _ => None,
+            })
+            .collect();
+        candidates.sort_unstable();
+        suggestion(text, candidates).map(str::to_owned)
     }
 
     /// The message of `type::not-assignable` for `source` where `target` is expected. As in the official compiler,
@@ -601,6 +638,10 @@ impl Checker {
             let Some(name) = name else { continue };
             self.elaborate_property(&name, key_span, value, properties, target);
             seen.push(name);
+        }
+        // A property the target does not know is the only error the official compiler gives for the literal.
+        if seen.iter().any(|name| properties.iter().all(|p| &p.name != name)) {
+            return;
         }
         let missing: Vec<&Property> = properties.iter().filter(|p| !p.optional && !seen.contains(&p.name)).collect();
         if let Some(first) = missing.first() {
@@ -794,9 +835,22 @@ impl Checker {
                     self.types.get(object),
                     Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. }
                 ) {
-                    let shown = self.types.display(object);
-                    let message = format!("Index signature in type '{shown}' only permits reading.");
-                    self.report(codes::READONLY, member.span, message);
+                    // A literal index of a readonly tuple names one of its elements (TS2540, at the index); any
+                    // other index goes through the index signature (TS2542, at the access).
+                    let element = match (self.types.get(object), computed.expr.as_ref()) {
+                        (Type::Tuple { elements, .. }, Expr::Lit(rtc_swc::ast::Lit::Num(n))) => (0..elements.len())
+                            .filter_map(|i| u32::try_from(i).ok())
+                            .find(|i| f64::from(*i).total_cmp(&n.value).is_eq()),
+                        _ => None,
+                    };
+                    if let Some(index) = element {
+                        let message = format!("Cannot assign to '{index}' because it is a read-only property.");
+                        self.report_numbered(codes::READONLY, 2540, computed.expr.span(), message);
+                    } else {
+                        let shown = self.types.display(object);
+                        let message = format!("Index signature in type '{shown}' only permits reading.");
+                        self.report_numbered(codes::READONLY, 2542, member.span, message);
+                    }
                     return well_known::ERROR;
                 }
                 match self.types.get(object).clone() {

@@ -258,6 +258,18 @@ pub fn lib_value(name: &str) -> bool {
     lib_names().1.binary_search(&name).is_ok()
 }
 
+/// A member every object has from `Object.prototype`: `toString` and `toLocaleString` give a string; the others'
+/// types come with the library's declarations and read as the error type.
+pub fn object_member(types: &mut Interner, name: &str) -> Option<TypeId> {
+    match name {
+        "toString" | "toLocaleString" => Some(function(types, &[], well_known::STRING)),
+        "valueOf" | "hasOwnProperty" | "isPrototypeOf" | "propertyIsEnumerable" | "constructor" => {
+            Some(well_known::ERROR)
+        }
+        _ => None,
+    }
+}
+
 /// A member every function has: `call`, `apply`, `bind` and `prototype`, whose types come with the library's
 /// declarations and read as the error type, `length` and `name`.
 pub fn function_member(name: &str) -> Option<TypeId> {

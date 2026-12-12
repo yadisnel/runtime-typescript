@@ -1,0 +1,34 @@
+class Point {
+  x = 0;
+}
+type Made = InstanceType<typeof Point>;
+const made: Made = { y: 1 };
+type Fixed = Readonly<number[]>;
+const fixed: Fixed = [1];
+fixed.push(2);
+type FixedPair = Readonly<[number, string]>;
+const fixedPair: FixedPair = [1, "a"];
+fixedPair[0] = 2;
+type Size = `${1 | 2}px`;
+const size: Size = "3px";
+const settings = { depth: { level: 1 } };
+type Level = typeof settings.depth.level;
+const level: Level = "high";
+type Item = string[][number];
+const item: Item = 4;
+type Loose<T> = { -readonly [K in keyof T]+?: T[K] };
+const loose: Loose<{ readonly a: number }> = {};
+loose.a = 1;
+type Strict<T> = { [K in keyof T]-?: T[K] };
+const strict: Strict<{ a?: number }> = {};
+type Plain = `plain`;
+const plain: Plain = "other";
+type Flag = `${boolean}-${"a" | "b"}`;
+const flag: Flag = "true-c";
+const flagOk: Flag = "false-b";
+type Open = `id-${string}`;
+const open: Open = 5;
+type Nothing = `${undefined}|${null}`;
+const nothing: Nothing = "undefined|null";
+export { flag, flagOk, open, nothing };
+export { made, fixed, fixedPair, size, level, item, loose, strict, plain };

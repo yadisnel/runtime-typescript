@@ -30,6 +30,8 @@ pub(crate) struct ClassInfo {
     pub abstract_members: Vec<String>,
     /// Its base class.
     pub base: Option<u32>,
+    /// Whether it has an `extends` clause, whether or not its base is a class of the program.
+    pub derived: bool,
 }
 
 /// The modifiers of a method, a getter or a setter.
@@ -70,6 +72,7 @@ impl Checker {
             is_abstract: false,
             abstract_members: Vec::new(),
             base: None,
+            derived: false,
         });
         self.class_ids.insert(span, id);
         id
@@ -122,6 +125,7 @@ impl Checker {
         info.is_abstract = class.is_abstract;
         info.abstract_members = abstracts;
         info.base = base;
+        info.derived = class.super_class.is_some();
         instance_type
     }
 

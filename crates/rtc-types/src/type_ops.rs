@@ -253,20 +253,52 @@ impl Checker {
 
     /// A template literal type: a string literal type when it has no holes, the error type otherwise.
     pub(crate) fn template_type(&mut self, template: &TsTplLitType) -> TypeId {
-        for ty in &template.types {
-            self.resolve(ty);
-        }
-        if !template.types.is_empty() {
-            return well_known::ERROR;
-        }
-        let text: String = template
+        let holes: Vec<TypeId> = template.types.iter().map(|ty| self.resolve(ty)).collect();
+        let quasis: Vec<String> = template
             .quasis
             .iter()
             .map(|q| q.cooked.as_ref().map(|c| c.to_string_lossy().into_owned()).unwrap_or_default())
             .collect();
-        self.types.intern(Type::StringLiteral(text))
+        // Every text the holes' literals can make, one string literal each; a hole that is not a literal makes a
+        // string rt does not describe further.
+        let mut texts = vec![quasis.first().cloned().unwrap_or_default()];
+        for (hole, quasi) in holes.iter().zip(quasis.iter().skip(1)) {
+            if *hole == well_known::ERROR {
+                return well_known::ERROR;
+            }
+            let Some(parts) = self.literal_texts(*hole) else { return well_known::STRING };
+            if texts.len() * parts.len() > MAX_TEMPLATE_TEXTS {
+                return well_known::STRING;
+            }
+            texts =
+                texts.iter().flat_map(|text| parts.iter().map(move |part| format!("{text}{part}{quasi}"))).collect();
+        }
+        let literals: Vec<TypeId> =
+            texts.into_iter().map(|text| self.types.intern(Type::StringLiteral(text))).collect();
+        self.types.union(&literals)
+    }
+
+    /// The texts of a literal type or a union of them, as a template literal type writes them; `None` when a member
+    /// is not a literal.
+    fn literal_texts(&self, ty: TypeId) -> Option<Vec<String>> {
+        let mut texts = Vec::new();
+        for member in self.types.members(ty) {
+            match self.types.get(member) {
+                Type::StringLiteral(text) => texts.push(text.clone()),
+                Type::NumberLiteral(bits) => texts.push(f64::from_bits(*bits).to_string()),
+                Type::BooleanLiteral(value) => texts.push(value.to_string()),
+                Type::Boolean => texts.extend(["false".to_owned(), "true".to_owned()]),
+                Type::Undefined => texts.push("undefined".to_owned()),
+                Type::Null => texts.push("null".to_owned()),
+                _ => return None,
+            }
+        }
+        Some(texts)
     }
 }
+
+/// The most string literals a template literal type is expanded to; past it, the type is `string`.
+const MAX_TEMPLATE_TEXTS: usize = 100_000;
 
 /// A modifier of a mapped type applied to what the property had: `?` and `+?` set it, `-?` clears it.
 fn modifier(modifier: Option<TruePlusMinus>, had: bool) -> bool {
