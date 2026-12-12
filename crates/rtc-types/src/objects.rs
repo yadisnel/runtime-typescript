@@ -195,12 +195,14 @@ impl Checker {
                     });
                 }
                 Prop::Getter(getter) => {
+                    self.check_accessor_this(&getter.function);
                     let body = getter.function.body.as_ref().map(|b| Body::Block(&b.stmts));
                     self.check_callable(&[], body, getter.function.return_type.as_deref(), None);
                 }
                 // A setter's parameter has the type of the property, which a getter of the same name gives.
                 Prop::Setter(setter) => {
                     let function = &setter.function;
+                    self.check_accessor_this(function);
                     let body = function.body.as_ref().map(|b| b.stmts.as_slice());
                     let property = prop_name(&setter.key).and_then(|name| self.own_property(this, &name));
                     let contextual = property.map(|ty| Signature {
