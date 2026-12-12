@@ -4,7 +4,7 @@
 
 ## Phase 1: agreement gate first
 
-- [ ] T001 `crates/xtask/src/tsc_agree.rs`: runs both checkers, compares acceptance and error positions, `--select` writes `selection.tsv`; tests on fixture programs (FR-010, FR-011)
+- [x] T001 `crates/xtask/src/tsc_agree.rs`: runs both checkers, compares acceptance and error positions, `--select` writes `selection.tsv`; tests on fixture programs (FR-010, FR-011)
 - [x] T002 fetch the conformance tests of the pinned version through `scripts/fetch-pinned.sh` with SHA-256; selection computed and committed (FR-011)
 
 ## Phase 2: story 1 and 2, M0 coverage (P1)

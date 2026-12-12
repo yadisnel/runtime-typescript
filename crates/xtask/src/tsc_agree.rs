@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use rtc_syntax::parse::{FileKind, parse_file};
+use rtc_syntax::source_map::LineIndex;
 
 /// One test: its files, in order, and its harness options.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -165,6 +166,10 @@ pub fn select(case: &Case) -> Result<(), String> {
         }
         if !parse_file(text.as_bytes(), FileKind::Ts).diagnostics.is_empty() {
             return Err(format!("syntax {name}"));
+        }
+        // `/// <reference …/>` and its kin name files and libraries outside the project.
+        if text.lines().any(|line| line.trim_start().starts_with("///") && line.contains('<')) {
+            return Err("construct triple-slash directive".to_owned());
         }
         if let Some(construct) = rejected_construct(&tokens(text)) {
             return Err(format!("construct {construct}"));
@@ -323,7 +328,7 @@ impl Tsc {
             write(&project.join(name), text)?;
         }
         for (name, text) in &case.files {
-            write(&src.join(name), text)?;
+            write(&src.join(inside(name)), text)?;
         }
         // The compiler names files relative to its folder; through a link (`/var` on macOS) the names would climb out.
         let project = project.canonicalize().map_err(|e| format!("{}: {e}", project.display()))?;
@@ -436,4 +441,99 @@ pub fn pinned_conformance(root: &Path) -> Result<PathBuf, String> {
         return Err(format!("{archive}: the test cases could not be extracted"));
     }
     Ok(dir)
+}
+
+/// rt's findings on `case`: each type error of `rtc-types` at its line and UTF-16 column, with the first official
+/// number of its code (0 for `type::other`).
+#[must_use]
+pub fn rt_findings(case: &Case) -> Vec<Finding> {
+    let files: Vec<rtc_types::File<'_>> =
+        case.files.iter().map(|(name, text)| rtc_types::File { name, text }).collect();
+    let checked = rtc_types::check(&files);
+    checked
+        .diagnostics
+        .iter()
+        .map(|d| {
+            let (name, text) = &case.files[d.file];
+            let at = LineIndex::new(text).position(d.start);
+            let code = rtc_types::codes::CODES
+                .iter()
+                .find(|c| c.name == d.code)
+                .and_then(|c| c.official.first().copied())
+                .unwrap_or(0);
+            Finding { file: name.clone(), line: at.line, column: at.column, code }
+        })
+        .collect()
+}
+
+/// The rt corpus: every `.ts` program under `dir` (`crates/rtc-tests/types`), named by its path under `dir` without
+/// the extension, sorted.
+///
+/// # Errors
+///
+/// A folder or a file that cannot be read.
+pub fn rt_cases(dir: &Path) -> Result<Vec<Case>, String> {
+    let mut files = Vec::new();
+    collect_tests(dir, &mut files)?;
+    let mut out = Vec::new();
+    for file in files.into_iter().filter(|f| f.extension().is_some_and(|e| e == "ts")) {
+        let relative = file.strip_prefix(dir).map_err(|e| format!("{}: {e}", file.display()))?;
+        let name = relative.with_extension("").to_string_lossy().replace('\\', "/");
+        let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        out.push(split_harness(&name, &text));
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(out)
+}
+
+/// The tests named in `known-differences.md`: the first cell of each table row, between backticks.
+#[must_use]
+pub fn known_differences(text: &str) -> BTreeSet<String> {
+    text.lines()
+        .filter_map(|line| line.strip_prefix("| `"))
+        .filter_map(|rest| rest.split_once('`').map(|(name, _)| name.to_owned()))
+        .collect()
+}
+
+/// The outcome of each case with `tsc`, its projects made under `work`, on `workers` threads.
+///
+/// # Errors
+///
+/// The first case the official compiler cannot check.
+///
+/// # Panics
+///
+/// When a worker panicked while it held the results.
+pub fn outcomes(cases: &[Case], tsc: &Tsc, work: &Path, workers: usize) -> Result<Vec<(String, Outcome)>, String> {
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let results = std::sync::Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..workers.max(1) {
+            scope.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let Some(case) = cases.get(i) else { break };
+                    let dir = work.join(format!("case-{i}"));
+                    let outcome = tsc.findings(case, &dir).map(|official| compare(&official, &rt_findings(case)));
+                    results.lock().expect("the results").push((case.name.clone(), outcome));
+                }
+            });
+        }
+    });
+    let mut collected = results.into_inner().expect("the results");
+    collected.sort_by(|a, b| a.0.cmp(&b.0));
+    collected.into_iter().map(|(name, outcome)| outcome.map(|o| (name, o))).collect()
+}
+
+/// A file name of a case as a path inside the project's `src`: the official tests name files from the root
+/// (`/proj/a.ts`) or climb (`../a.ts`), which here stay under `src`.
+#[must_use]
+pub fn inside(name: &str) -> PathBuf {
+    Path::new(name)
+        .components()
+        .filter_map(|part| match part {
+            std::path::Component::Normal(part) => Some(part),
+            _ => None,
+        })
+        .collect()
 }
