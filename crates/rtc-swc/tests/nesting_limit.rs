@@ -81,3 +81,18 @@ fn a_very_deep_input_stops_at_the_limit() {
     let (ok, deep) = parse(nested("parens", 100_000), false);
     assert!(!ok && deep);
 }
+
+#[test]
+fn spans_stay_in_order_after_the_limit_inside_a_speculation() {
+    // Found by the `ts_parser` fuzz target: the limit was reached inside a speculative parse of TSX, the parser went
+    // back, and the errors that followed carried the span of that later place, so a binary expression built from one
+    // of them ended before it started and a debug assertion stopped the parser.
+    let src = String::from_utf8_lossy(include_bytes!(
+        "../../../fuzz/regressions/ts_parser/e884c0099cf80122"
+    ))
+    .into_owned();
+    for tsx in [false, true] {
+        let (ok, deep) = parse(src.clone(), tsx);
+        assert!(!ok && deep, "tsx {tsx}");
+    }
+}

@@ -76,6 +76,7 @@ struct ProgramCheckpoint<I: Tokens> {
     syntax_context: SyntaxContext,
     statement_context: StatementContext,
     type_context: TypeContext,
+    too_deep: Option<Span>,
 }
 
 struct ParsedProgram {
@@ -145,7 +146,10 @@ impl<I: Tokens> Parser<I> {
     /// Runs `parse` one level of nesting deeper, or fails with `SyntaxError::TooDeep` past [`MAX_DEPTH`].
     fn with_depth<T>(&mut self, parse: impl FnOnce(&mut Self) -> PResult<T>) -> PResult<T> {
         if self.depth >= MAX_DEPTH || self.too_deep.is_some() {
-            let span = *self.too_deep.get_or_insert(self.input().cur_span());
+            // The error is at the current token: after a speculation or a retry of the whole program has gone back,
+            // the first place may lie ahead, and a node built from the error's span would end before it starts.
+            let span = self.input().cur_span();
+            self.too_deep.get_or_insert(span);
             return Err(Error::new(span, SyntaxError::TooDeep));
         }
         self.depth += 1;
@@ -200,6 +204,7 @@ impl<I: Tokens> Parser<I> {
             syntax_context: self.syntax_context,
             statement_context: self.statement_context,
             type_context: self.type_context,
+            too_deep: self.too_deep,
         }
     }
 
@@ -227,6 +232,8 @@ impl<I: Tokens> Parser<I> {
         self.syntax_context = checkpoint.syntax_context;
         self.statement_context = checkpoint.statement_context;
         self.type_context = checkpoint.type_context;
+        // A retry of the whole program reads it again and finds its own first place past the limit.
+        self.too_deep = checkpoint.too_deep;
     }
 
     fn checkpoint_save(&self) -> ParserCheckpoint<I> {
