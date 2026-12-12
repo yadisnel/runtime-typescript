@@ -33,6 +33,19 @@ fn interface_of<'a>(item: &Hoisted<'a>) -> Option<&'a TsInterfaceDecl> {
     }
 }
 
+/// A declaration of a type name: an alias, an interface, a class or an enum, with where its name is.
+pub(crate) fn declared_type_name(item: &Hoisted<'_>) -> Option<(String, bool, rtc_swc::common::Span)> {
+    match *item {
+        Hoisted::Decl(Decl::TsTypeAlias(alias)) => Some((alias.id.sym.to_string(), true, alias.id.span)),
+        Hoisted::Decl(Decl::TsInterface(i)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(i)) => {
+            Some((i.id.sym.to_string(), false, i.id.span))
+        }
+        Hoisted::Decl(Decl::Class(c)) => Some((c.ident.sym.to_string(), false, c.ident.span)),
+        Hoisted::Decl(Decl::TsEnum(e)) => Some((e.id.sym.to_string(), false, e.id.span)),
+        _ => None,
+    }
+}
+
 /// A property signature's name, when it is written as one.
 fn signature_name(signature: &rtc_swc::ast::TsPropertySignature) -> Option<String> {
     match signature.key.as_ref() {
@@ -91,6 +104,35 @@ impl Checker {
                 self.declared.interface_merges.first_of.insert(key, first);
             }
             self.declared.interface_merges.groups.insert(first, group.into_iter().cloned().collect());
+        }
+    }
+
+    /// The declarations of one type name in a list that may not share it: a type alias with any other is TS2300 at
+    /// each; declarations that merge, some exported and some not, are TS2395 at each.
+    pub(crate) fn check_type_declarations(&mut self, items: &[Hoisted<'_>]) {
+        let declarations: Vec<(String, bool, rtc_swc::common::Span)> =
+            items.iter().filter_map(declared_type_name).collect();
+        for (name, alias, span) in &declarations {
+            let same: Vec<&(String, bool, rtc_swc::common::Span)> =
+                declarations.iter().filter(|(other, ..)| other == name).collect();
+            if same.len() < 2 {
+                continue;
+            }
+            let exported = |s: &rtc_swc::common::Span| self.declared.exported_names.contains(&(self.file, s.lo));
+            let mixed = same.iter().any(|(_, _, s)| exported(s)) && !same.iter().all(|(_, _, s)| exported(s));
+            let message = if mixed {
+                (
+                    2395,
+                    format!(
+                        "Individual declarations in merged declaration '{name}' must be all exported or all local."
+                    ),
+                )
+            } else if *alias || same.iter().any(|(_, a, _)| *a) {
+                (2300, format!("Duplicate identifier '{name}'."))
+            } else {
+                continue;
+            };
+            self.report_official(message.0, *span, message.1);
         }
     }
 
