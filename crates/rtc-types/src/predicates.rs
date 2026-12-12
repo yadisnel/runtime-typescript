@@ -117,7 +117,7 @@ impl Checker {
     /// The signature with a predicate a call with arguments of types `args` uses: the only one, or the first
     /// overload they fit; a generic one instantiated by them.
     fn predicate_signature(&mut self, callee_type: TypeId, args: &[TypeId]) -> Option<Signature> {
-        let callee_type = self.types.expand(callee_type);
+        let callee_type = self.apparent_callee(callee_type);
         let Type::Object { calls, .. } = self.types.get(callee_type).clone() else { return None };
         let fits = |c: &mut Self, s: &Signature| calls.len() == 1 || c.first_misfit(s, args).is_none();
         let mut chosen = None;
