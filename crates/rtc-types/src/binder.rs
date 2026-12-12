@@ -87,8 +87,9 @@ pub(crate) struct Checker {
     pub overloaded: std::collections::HashSet<usize>,
     /// The modules of the program (`modules.rs`).
     pub modules: Vec<crate::modules::ModuleInfo>,
-    /// For each loop or switch being checked, innermost last, the definite assignment at each of its `break`s.
-    pub breaks: Vec<Vec<Vec<bool>>>,
+    /// For each loop, switch or labelled statement being checked, innermost last, its label (none for a loop or a
+    /// switch) and the definite assignment at each `break` that leaves it.
+    pub breaks: Vec<(Option<String>, Vec<Vec<bool>>)>,
 }
 
 impl Checker {

@@ -285,14 +285,16 @@ impl Checker {
                 self.check_loop(&looping.body, false, true);
                 self.check_expr(&looping.test, None);
             }
-            Stmt::Break(brk) if brk.label.is_none() => {
+            Stmt::Break(brk) => {
+                // An unlabelled `break` leaves the innermost loop or switch; a labelled one, the statement so labelled.
+                let label = brk.label.as_ref().map(|l| l.sym.to_string());
                 let state = self.assigned_state();
-                if let Some(frame) = self.breaks.last_mut() {
-                    frame.push(state);
+                if let Some(frame) = self.breaks.iter_mut().rev().find(|(own, _)| *own == label) {
+                    frame.1.push(state);
                 }
             }
             Stmt::ForIn(looping) => self.check_for_in(looping),
-            Stmt::Labeled(labeled) => self.check_stmt(&labeled.body),
+            Stmt::Labeled(labeled) => self.check_labelled(labeled),
             Stmt::Throw(throw) => {
                 self.check_expr(&throw.arg, None);
             }
@@ -375,7 +377,7 @@ impl Checker {
     fn check_switch(&mut self, switch: &rtc_swc::ast::SwitchStmt) {
         let discriminant = self.check_expr(&switch.discriminant, None);
         // A `break` in a switch leaves the switch, not a loop around it.
-        self.breaks.push(Vec::new());
+        self.breaks.push((None, Vec::new()));
         let frames = self.narrowing.len();
         self.push_scope();
         for case in &switch.cases {
@@ -405,7 +407,7 @@ impl Checker {
             }
         }
         // After the switch: each `break`, the end of the last clause, and the start when no clause is `default`.
-        let mut exits = self.breaks.pop().unwrap_or_default();
+        let mut exits = self.breaks.pop().map(|(_, states)| states).unwrap_or_default();
         exits.extend(falling);
         if !switch.cases.iter().any(|case| case.test.is_none()) {
             exits.push(before.clone());
@@ -449,6 +451,15 @@ impl Checker {
     }
 
     /// `try`, `catch` with its binding typed `unknown` (`useUnknownInCatchVariables`), and `finally`.
+    /// A labelled statement: after it, what holds where its body ends merged with each `break` to its label.
+    fn check_labelled(&mut self, labeled: &rtc_swc::ast::LabeledStmt) {
+        self.breaks.push((Some(labeled.label.sym.to_string()), Vec::new()));
+        self.check_stmt(&labeled.body);
+        let breaks = self.breaks.pop().map(|(_, states)| states).unwrap_or_default();
+        let merged = breaks.iter().fold(self.assigned_state(), |acc, state| both(&acc, state));
+        self.restore_assigned(&merged);
+    }
+
     /// A `case` value the `switch` value can never equal, without widening literals (TS2678).
     fn check_case_value(&mut self, discriminant: TypeId, value: TypeId, span: Span) {
         let nullish = |id: TypeId| id == well_known::NULL || id == well_known::UNDEFINED;
@@ -540,9 +551,9 @@ impl Checker {
     /// state at each `break` of the loop.
     fn check_loop(&mut self, body: &Stmt, endless: bool, runs_once: bool) {
         let before = self.assigned_state();
-        self.breaks.push(Vec::new());
+        self.breaks.push((None, Vec::new()));
         self.check_stmt(body);
-        let breaks = self.breaks.pop().unwrap_or_default();
+        let breaks = self.breaks.pop().map(|(_, states)| states).unwrap_or_default();
         let after = self.assigned_state();
         let mut exits: Vec<Vec<bool>> = breaks;
         if !endless {

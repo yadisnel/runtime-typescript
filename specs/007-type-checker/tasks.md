@@ -13,7 +13,7 @@
 - [x] T004 [US1] `crates/rtc-types/src/binder.rs` and `intern.rs`: scopes, symbols, interned types (FR-001)
 - [x] T005 [US1] `check_decl.rs` and `check_expr.rs` for functions, primitives, object types, arrays, tuples, strings, control flow (FR-001, FR-012)
 - [x] T006 [US1] `contextual.rs` and `infer.rs`: contextual typing, literal widening, `const` contexts (FR-002)
-- [ ] T007 [US1] `flow.rs`: control-flow graph, narrowing, definite assignment (FR-003)
+- [x] T007 [US1] `flow.rs`: control-flow graph, narrowing, definite assignment (FR-003)
 - [x] T008 [US1] `relate.rs`: assignability, excess property checks, relation cache (FR-004)
 - [x] T009 [US1] `codes.rs` with every row of `contracts/type-codes.md` and the test that keeps both equal (FR-005)
 - [ ] T010 [US2] `ir.rs`: typed IR of `contracts/typed-ir.md` with the test that no type variable stays unresolved (FR-007, SC-004)

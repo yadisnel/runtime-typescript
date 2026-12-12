@@ -125,4 +125,28 @@ function kinds(k: "a" | "b", n: number): number {
   }
   return 0;
 }
-export { kinds, labelled, attempt, caught, rethrow, fall, narrowed, thrown, late, nodefault, early, grouped };
+function endless(xs: number[]): number {
+  let first: number;
+  outer: while (true) {
+    for (const x of xs) {
+      if (x > 0) {
+        break outer;
+      }
+      first = x;
+    }
+    first = 0;
+    break;
+  }
+  return first;
+}
+function block(flag: boolean): number {
+  let v: number;
+  done: {
+    if (flag) {
+      break done;
+    }
+    v = 1;
+  }
+  return v;
+}
+export { endless, block, kinds, labelled, attempt, caught, rethrow, fall, narrowed, thrown, late, nodefault, early, grouped };
