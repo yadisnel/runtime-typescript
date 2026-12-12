@@ -1,7 +1,5 @@
 use std::mem::replace;
 
-use crate::common::{DUMMY_SP, Span};
-
 /// Helper for people who are working on `VisitMut`.
 ///
 ///
@@ -28,30 +26,12 @@ pub trait Take: Sized {
     }
 }
 
-impl<T> Take for Option<T> {
-    fn dummy() -> Self {
-        None
-    }
-}
-
 impl<T> Take for Box<T>
 where
     T: Take,
 {
     fn dummy() -> Self {
         Box::new(T::dummy())
-    }
-}
-
-impl<T> Take for Vec<T> {
-    fn dummy() -> Self {
-        Vec::new()
-    }
-}
-
-impl Take for Span {
-    fn dummy() -> Self {
-        DUMMY_SP
     }
 }
 

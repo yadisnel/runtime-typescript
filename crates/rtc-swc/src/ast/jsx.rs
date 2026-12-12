@@ -1,5 +1,5 @@
 use crate::atoms::{Atom, Wtf8Atom};
-use crate::common::{DUMMY_SP, Span, util::take::Take};
+use crate::common::Span;
 
 use crate::ast::{
     IdentName, Str,
@@ -38,21 +38,7 @@ impl From<Ident> for JSXObject {
     }
 }
 
-impl JSXObject {
-    pub fn as_ident(&self) -> Option<&Ident> {
-        match self {
-            JSXObject::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_mut_ident(&mut self) -> Option<&mut Ident> {
-        match self {
-            JSXObject::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-}
+impl JSXObject {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct JSXMemberExpr {
@@ -184,12 +170,6 @@ impl From<JSXNamespacedName> for JSXElementName {
     }
 }
 
-impl Take for JSXElementName {
-    fn dummy() -> Self {
-        JSXElementName::Ident(Take::dummy())
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct JSXOpeningElement {
     pub name: JSXElementName,
@@ -211,18 +191,6 @@ impl crate::common::Spanned for JSXOpeningElement {
     }
 }
 
-impl Take for JSXOpeningElement {
-    fn dummy() -> Self {
-        JSXOpeningElement {
-            name: Take::dummy(),
-            span: DUMMY_SP,
-            attrs: Take::dummy(),
-            self_closing: Default::default(),
-            type_args: Take::dummy(),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 #[allow(variant_size_differences)]
 pub enum JSXAttrOrSpread {
@@ -237,18 +205,6 @@ impl crate::common::Spanned for JSXAttrOrSpread {
             JSXAttrOrSpread::JSXAttr(f0) => crate::common::Spanned::span(f0),
             JSXAttrOrSpread::SpreadElement(f0) => crate::common::Spanned::span(f0),
         }
-    }
-}
-
-impl From<JSXAttr> for JSXAttrOrSpread {
-    fn from(v: JSXAttr) -> Self {
-        JSXAttrOrSpread::JSXAttr(v)
-    }
-}
-
-impl From<SpreadElement> for JSXAttrOrSpread {
-    fn from(v: SpreadElement) -> Self {
-        JSXAttrOrSpread::SpreadElement(v)
     }
 }
 
@@ -379,17 +335,6 @@ impl crate::common::Spanned for JSXElement {
     }
 }
 
-impl Take for JSXElement {
-    fn dummy() -> Self {
-        JSXElement {
-            span: DUMMY_SP,
-            opening: Take::dummy(),
-            children: Take::dummy(),
-            closing: Take::dummy(),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum JSXElementChild {
     JSXText(JSXText),
@@ -415,36 +360,6 @@ impl crate::common::Spanned for JSXElementChild {
     }
 }
 
-impl From<JSXText> for JSXElementChild {
-    fn from(v: JSXText) -> Self {
-        JSXElementChild::JSXText(v)
-    }
-}
-
-impl From<JSXExprContainer> for JSXElementChild {
-    fn from(v: JSXExprContainer) -> Self {
-        JSXElementChild::JSXExprContainer(v)
-    }
-}
-
-impl From<JSXSpreadChild> for JSXElementChild {
-    fn from(v: JSXSpreadChild) -> Self {
-        JSXElementChild::JSXSpreadChild(v)
-    }
-}
-
-impl From<Box<JSXElement>> for JSXElementChild {
-    fn from(v: Box<JSXElement>) -> Self {
-        JSXElementChild::JSXElement(v)
-    }
-}
-
-impl From<JSXFragment> for JSXElementChild {
-    fn from(v: JSXFragment) -> Self {
-        JSXElementChild::JSXFragment(v)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct JSXFragment {
     pub span: Span,
@@ -462,17 +377,6 @@ impl crate::common::Spanned for JSXFragment {
     }
 }
 
-impl Take for JSXFragment {
-    fn dummy() -> Self {
-        JSXFragment {
-            span: DUMMY_SP,
-            opening: Take::dummy(),
-            children: Take::dummy(),
-            closing: Take::dummy(),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
 pub struct JSXOpeningFragment {
     pub span: Span,
@@ -484,12 +388,6 @@ impl crate::common::Spanned for JSXOpeningFragment {
     }
 }
 
-impl Take for JSXOpeningFragment {
-    fn dummy() -> Self {
-        JSXOpeningFragment { span: DUMMY_SP }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
 pub struct JSXClosingFragment {
     pub span: Span,
@@ -498,11 +396,5 @@ pub struct JSXClosingFragment {
 impl crate::common::Spanned for JSXClosingFragment {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for JSXClosingFragment {
-    fn dummy() -> Self {
-        JSXClosingFragment { span: DUMMY_SP }
     }
 }

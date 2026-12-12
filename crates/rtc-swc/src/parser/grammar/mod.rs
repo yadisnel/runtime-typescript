@@ -1,10 +1,10 @@
 use crate::ast::*;
 use crate::atoms::Atom;
-use crate::common::{BytePos, Span, Spanned, comments::Comments, input::StringInput};
+use crate::common::{BytePos, Span, Spanned};
 use crate::macros::BitFlags;
 
 use crate::parser::{
-    Context, Syntax,
+    Context,
     error::SyntaxError,
     grammar::{
         input::Tokens,
@@ -163,12 +163,12 @@ impl<I: Tokens> Parser<I> {
 
 impl<I: Tokens> Parser<I> {
     #[inline(always)]
-    pub fn input(&self) -> &Buffer<I> {
+    pub(crate) fn input(&self) -> &Buffer<I> {
         &self.input
     }
 
     #[inline(always)]
-    pub fn input_mut(&mut self) -> &mut Buffer<I> {
+    pub(crate) fn input_mut(&mut self) -> &mut Buffer<I> {
         &mut self.input
     }
 
@@ -260,41 +260,20 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[inline(always)]
-    pub fn allow_super_call(&self) -> bool {
+    pub(crate) fn allow_super_call(&self) -> bool {
         false
     }
 
     #[inline(always)]
-    pub fn set_allow_super_call(&mut self, _value: bool) {}
-
-    #[inline(always)]
-    pub fn is_flow_syntax(&self) -> bool {
-        false
-    }
+    pub(crate) fn set_allow_super_call(&mut self, _value: bool) {}
 
     #[inline(always)]
     fn mark_found_module_item(&mut self) {
         self.found_module_item = true;
     }
-
-    /// Allows module-only syntax in a direct parser entry point without
-    /// changing the source to module code.
-    ///
-    /// Program-level entry points configure this automatically. This is
-    /// intended for callers which invoke methods such as [`Parser::parse_expr`]
-    /// directly and need constructs such as `import.meta` or top-level `await`.
-    #[inline(always)]
-    pub fn allow_module_syntax(&mut self) {
-        self.set_boundary_ctx(self.boundary_ctx() | BoundaryContext::CAN_BE_MODULE);
-    }
 }
 
-impl<'a> Parser<crate::parser::lexer::Lexer<'a>> {
-    pub fn new(syntax: Syntax, input: StringInput<'a>, comments: Option<&'a dyn Comments>) -> Self {
-        let lexer = crate::parser::lexer::Lexer::new(syntax, Default::default(), input, comments);
-        Self::new_from(lexer)
-    }
-}
+impl<'a> Parser<crate::parser::lexer::Lexer<'a>> {}
 
 impl<I: Tokens> Parser<I> {
     pub fn new_from(input: I) -> Self {
@@ -339,10 +318,6 @@ impl<I: Tokens> Parser<I> {
         self.input.iter.take_errors()
     }
 
-    pub fn take_script_module_errors(&mut self) -> Vec<Error> {
-        self.input.iter.take_script_module_errors()
-    }
-
     pub fn parse_script(&mut self) -> PResult<Script> {
         trace_cur!(self, parse_script);
         self.enter_program_syntax_context();
@@ -362,65 +337,6 @@ impl<I: Tokens> Parser<I> {
             body,
             shebang,
         })?;
-
-        debug_assert!(self.input().cur() == Token::Eof);
-        self.input_mut().bump();
-
-        Ok(ret)
-    }
-
-    pub fn parse_commonjs(&mut self) -> PResult<Script> {
-        trace_cur!(self, parse_commonjs);
-        self.enter_program_syntax_context();
-        self.program_parse_mode = ProgramParseMode::Script;
-
-        // CommonJS module is acctually in a function scope
-        let lexical_context = self.ctx() - Context::MODULE;
-        self.input_mut().set_ctx(lexical_context);
-        enter_grammar_context!(&mut self.grammar_context, ?Yield, ?Await, +Return);
-        self.syntax_context = SyntaxContext::FunctionBody;
-        self.set_boundary_ctx(
-            self.boundary_ctx() | BoundaryContext::INSIDE_NON_ARROW_FUNCTION_SCOPE,
-        );
-
-        let start = self.cur_pos();
-        let shebang = self.parse_shebang()?;
-
-        let ret = self.parse_stmt_block_body(true, None).map(|body| Script {
-            span: self.span(start),
-            body,
-            shebang,
-        })?;
-
-        debug_assert!(self.input().cur() == Token::Eof);
-        self.input_mut().bump();
-
-        Ok(ret)
-    }
-
-    pub fn parse_typescript_module(&mut self) -> PResult<Module> {
-        trace_cur!(self, parse_typescript_module);
-        self.enter_program_syntax_context();
-
-        debug_assert!(self.syntax().typescript());
-
-        //TODO: parse() -> PResult<Program>
-        let ctx = (self.ctx() | Context::MODULE) - Context::STRICT;
-        // Module code is always in strict mode
-        self.input_mut().set_ctx(ctx);
-        enter_grammar_context!(&mut self.grammar_context, ?Yield, ?Await, ~Return);
-        self.set_boundary_ctx(self.boundary_ctx() | BoundaryContext::TOP_LEVEL);
-
-        let start = self.cur_pos();
-        let shebang = self.parse_shebang()?;
-
-        let ret = self
-            .parse_module_item_block_body(true, None)
-            .map(|body| Module {
-                span: self.span(start),
-                body,
-                shebang,
-            })?;
 
         debug_assert!(self.input().cur() == Token::Eof);
         self.input_mut().bump();
@@ -672,7 +588,7 @@ impl<I: Tokens> Parser<I> {
         Ok(ret)
     }
 
-    pub fn parse_shebang(&mut self) -> PResult<Option<Atom>> {
+    pub(crate) fn parse_shebang(&mut self) -> PResult<Option<Atom>> {
         let cur = self.input().cur();
         Ok(if cur == Token::Shebang {
             let ret = self.input_mut().expect_shebang_token_and_bump();
@@ -685,7 +601,7 @@ impl<I: Tokens> Parser<I> {
 
 impl<I: Tokens> Parser<I> {
     #[inline(always)]
-    pub fn with_state<'w>(&'w mut self, state: State) -> WithState<'w, I> {
+    pub(crate) fn with_state<'w>(&'w mut self, state: State) -> WithState<'w, I> {
         let orig_state = std::mem::replace(self.state_mut(), state);
         WithState {
             orig_state,
@@ -713,12 +629,12 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[inline(always)]
-    pub fn ctx(&self) -> Context {
+    pub(crate) fn ctx(&self) -> Context {
         self.input().get_ctx()
     }
 
     #[inline(always)]
-    pub fn set_ctx(&mut self, ctx: Context) {
+    pub(crate) fn set_ctx(&mut self, ctx: Context) {
         self.input_mut().set_ctx(ctx);
     }
 
@@ -912,7 +828,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[inline]
-    pub fn do_inside_of_context<T>(
+    pub(crate) fn do_inside_of_context<T>(
         &mut self,
         context: Context,
         f: impl FnOnce(&mut Self) -> T,
@@ -925,29 +841,15 @@ impl<I: Tokens> Parser<I> {
         result
     }
 
-    #[inline]
-    pub fn do_outside_of_context<T>(
-        &mut self,
-        context: Context,
-        f: impl FnOnce(&mut Self) -> T,
-    ) -> T {
-        let ctx = self.ctx();
-        let new_ctx = ctx.difference(context);
-        self.set_ctx(new_ctx);
-        let result = f(self);
-        self.set_ctx(ctx);
-        result
-    }
-
     #[inline(always)]
-    pub fn strict_mode<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+    pub(crate) fn strict_mode<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
         self.do_inside_of_context(Context::STRICT, f)
     }
 
     /// Enters type grammar without changing tokenization. Only the type-grammar
     /// flag is restored on exit; unrelated parser state is left intact.
     #[inline(always)]
-    pub fn in_type<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+    pub(crate) fn in_type<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
         let previous = self.type_context.contains(TypeContext::IN_TYPE);
         self.type_context.insert(TypeContext::IN_TYPE);
         let result = f(self);
@@ -956,7 +858,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[inline(always)]
-    pub fn syntax(&self) -> SyntaxFlags {
+    pub(crate) fn syntax(&self) -> SyntaxFlags {
         self.input().syntax()
     }
 
@@ -1063,7 +965,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[cold]
-    pub fn emit_err(&mut self, span: Span, error: SyntaxError) {
+    pub(crate) fn emit_err(&mut self, span: Span, error: SyntaxError) {
         if self.ctx().contains(Context::IGNORE_ERROR) || !self.syntax().early_errors() {
             return;
         }
@@ -1071,7 +973,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[cold]
-    pub fn emit_error(&mut self, error: crate::parser::error::Error) {
+    pub(crate) fn emit_error(&mut self, error: crate::parser::error::Error) {
         if self.ctx().contains(Context::IGNORE_ERROR) || !self.syntax().early_errors() {
             return;
         }
@@ -1084,7 +986,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[cold]
-    pub fn emit_strict_mode_err(&mut self, span: Span, error: SyntaxError) {
+    pub(crate) fn emit_strict_mode_err(&mut self, span: Span, error: SyntaxError) {
         if self.ctx().contains(Context::IGNORE_ERROR) {
             return;
         }
@@ -1099,7 +1001,7 @@ impl<I: Tokens> Parser<I> {
     #[cold]
     /// Buffers an early error which only applies if an unambiguous Program is
     /// ultimately classified as a Module.
-    pub fn emit_module_mode_err(&mut self, span: Span, error: SyntaxError) {
+    pub(crate) fn emit_module_mode_err(&mut self, span: Span, error: SyntaxError) {
         if self.ctx().contains(Context::IGNORE_ERROR) || !self.syntax().early_errors() {
             return;
         }
@@ -1112,28 +1014,28 @@ impl<I: Tokens> Parser<I> {
         }
     }
 
-    pub fn verify_expr(&mut self, expr: Box<Expr>) -> PResult<Box<Expr>> {
+    pub(crate) fn verify_expr(&mut self, expr: Box<Expr>) -> PResult<Box<Expr>> {
         Ok(expr)
     }
 
     #[inline(always)]
-    pub fn cur_pos(&self) -> BytePos {
+    pub(crate) fn cur_pos(&self) -> BytePos {
         self.input().cur_pos()
     }
 
     #[inline(always)]
-    pub fn last_pos(&self) -> BytePos {
+    pub(crate) fn last_pos(&self) -> BytePos {
         self.input().prev_span().hi
     }
 
     #[inline]
-    pub fn is_general_semi(&mut self) -> bool {
+    pub(crate) fn is_general_semi(&mut self) -> bool {
         let cur = self.input().cur();
         matches!(cur, Token::Semi | Token::RBrace | Token::Eof)
             || self.input().had_line_break_before_cur()
     }
 
-    pub fn eat_general_semi(&mut self) -> bool {
+    pub(crate) fn eat_general_semi(&mut self) -> bool {
         let cur = self.input().cur();
         if cur == Token::Semi {
             self.bump();
@@ -1144,7 +1046,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[inline]
-    pub fn expect_general_semi(&mut self) -> PResult<()> {
+    pub(crate) fn expect_general_semi(&mut self) -> PResult<()> {
         if !self.eat_general_semi() {
             let span = self.input().cur_span();
             let cur = self.input_mut().dump_cur();
@@ -1154,7 +1056,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[inline]
-    pub fn expect(&mut self, t: Token) -> PResult<()> {
+    pub(crate) fn expect(&mut self, t: Token) -> PResult<()> {
         if !self.input_mut().eat(t) {
             let span = self.input().cur_span();
             let cur = self.input_mut().dump_cur();
@@ -1165,7 +1067,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[inline(always)]
-    pub fn expect_without_advance(&mut self, t: Token) -> PResult<()> {
+    pub(crate) fn expect_without_advance(&mut self, t: Token) -> PResult<()> {
         if !self.input_mut().is(t) {
             let span = self.input().cur_span();
             let cur = self.input_mut().dump_cur();
@@ -1176,7 +1078,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[inline(always)]
-    pub fn bump(&mut self) {
+    pub(crate) fn bump(&mut self) {
         debug_assert!(
             self.input().cur() != Token::Eof,
             "parser should not call bump() without knowing current token"
@@ -1185,7 +1087,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[inline]
-    pub fn span(&self, start: BytePos) -> Span {
+    pub(crate) fn span(&self, start: BytePos) -> Span {
         let end = self.last_pos();
         debug_assert!(
             start <= end,
@@ -1195,7 +1097,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[inline(always)]
-    pub fn assert_and_bump(&mut self, token: Token) {
+    pub(crate) fn assert_and_bump(&mut self, token: Token) {
         debug_assert!(
             self.input().is(token),
             "assertion failed: expected {token:?}, got {:?}",
@@ -1204,7 +1106,7 @@ impl<I: Tokens> Parser<I> {
         self.bump();
     }
 
-    pub fn check_assign_target(&mut self, expr: &Expr, deny_call: bool) {
+    pub(crate) fn check_assign_target(&mut self, expr: &Expr, deny_call: bool) {
         if !expr.is_valid_simple_assignment_target(self.ctx().contains(Context::STRICT)) {
             self.emit_err(expr.span(), SyntaxError::TS2406);
         }
@@ -1244,7 +1146,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     /// spec: 'PropertyName'
-    pub fn parse_prop_name(&mut self) -> PResult<PropName> {
+    pub(crate) fn parse_prop_name(&mut self) -> PResult<PropName> {
         trace_cur!(self, parse_prop_name);
         let start = self.input().cur_pos();
         let cur = self.input().cur();
@@ -1325,18 +1227,18 @@ impl<I: Tokens> Parser<I> {
     }
 
     #[inline]
-    pub fn is_ident_ref(&mut self) -> bool {
+    pub(crate) fn is_ident_ref(&mut self) -> bool {
         let cur = self.input().cur();
         cur.is_word() && !self.token_is_reserved(cur)
     }
 
     #[inline]
-    pub fn peek_is_ident_ref(&mut self) -> bool {
+    pub(crate) fn peek_is_ident_ref(&mut self) -> bool {
         peek!(self).is_some_and(|peek| peek.is_word() && !self.token_is_reserved(peek))
     }
 
     #[inline(always)]
-    pub fn eat_ident_ref(&mut self) -> bool {
+    pub(crate) fn eat_ident_ref(&mut self) -> bool {
         if self.is_ident_ref() {
             self.bump();
             true
@@ -1347,7 +1249,7 @@ impl<I: Tokens> Parser<I> {
 
     #[cold]
     #[inline(never)]
-    pub fn eof_error(&mut self) -> Error {
+    pub(crate) fn eof_error(&mut self) -> Error {
         debug_assert!(
             self.input().cur() == Token::Eof,
             "Parser should not call throw_eof_error() without knowing current token"

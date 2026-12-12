@@ -6,7 +6,7 @@ use crate::common::{BytePos, Span};
 
 use super::LexResult;
 use crate::parser::{
-    Context, Lexer,
+    Context,
     error::Error,
     input::{Buffer, Tokens},
 };
@@ -279,32 +279,12 @@ pub enum Token {
 
 impl Token {
     #[inline(always)]
-    pub const fn is_ident_ref(self, ctx: Context) -> bool {
+    pub(crate) const fn is_ident_ref(self, ctx: Context) -> bool {
         self.is_word() && !self.is_reserved(ctx)
     }
 
-    pub const fn is_other_and_before_expr_is_false(self) -> bool {
-        !self.is_keyword()
-            && !self.is_bin_op()
-            && !self.before_expr()
-            && !matches!(
-                self,
-                Token::Template
-                    | Token::Dot
-                    | Token::Colon
-                    | Token::LBrace
-                    | Token::RParen
-                    | Token::Semi
-                    | Token::JSXName
-                    | Token::JSXText
-                    | Token::JSXTagStart
-                    | Token::JSXTagEnd
-                    | Token::Arrow
-            )
-    }
-
     #[inline(always)]
-    pub const fn is_other_and_can_have_trailing_comment(self) -> bool {
+    pub(crate) const fn is_other_and_can_have_trailing_comment(self) -> bool {
         matches!(
             self,
             Token::Num
@@ -321,43 +301,30 @@ impl Token {
 
 impl<'a> Token {
     #[inline(always)]
-    pub fn jsx_name(name: &str, lexer: &mut crate::parser::Lexer) -> Self {
-        let name = lexer.atoms.atom(name);
-        lexer.set_token_value(Some(TokenValue::Word(name)));
-        Token::JSXName
-    }
-
-    #[inline(always)]
-    pub fn take_jsx_name<I: Tokens>(self, buffer: &mut Buffer<I>) -> Atom {
+    pub(crate) fn take_jsx_name<I: Tokens>(self, buffer: &mut Buffer<I>) -> Atom {
         buffer.expect_word_token_value()
     }
 
     #[inline(always)]
-    pub fn str(value: Wtf8Atom, lexer: &mut crate::parser::Lexer<'a>) -> Self {
+    pub(crate) fn str(value: Wtf8Atom, lexer: &mut crate::parser::Lexer<'a>) -> Self {
         lexer.set_token_value(Some(TokenValue::Str(value)));
         Token::Str
     }
 
     #[inline(always)]
-    pub fn template(cooked: LexResult<Wtf8Atom>, lexer: &mut crate::parser::Lexer<'a>) -> Self {
-        lexer.set_token_value(Some(TokenValue::Template(cooked)));
-        Token::Template
-    }
-
-    #[inline(always)]
-    pub fn regexp(exp_end: BytePos, lexer: &mut crate::parser::Lexer<'a>) -> Self {
+    pub(crate) fn regexp(exp_end: BytePos, lexer: &mut crate::parser::Lexer<'a>) -> Self {
         lexer.set_token_value(Some(TokenValue::Regex(exp_end)));
         Token::Regex
     }
 
     #[inline(always)]
-    pub fn num(value: f64, lexer: &mut crate::parser::Lexer<'a>) -> Self {
+    pub(crate) fn num(value: f64, lexer: &mut crate::parser::Lexer<'a>) -> Self {
         lexer.set_token_value(Some(TokenValue::Num(value)));
         Self::Num
     }
 
     #[inline(always)]
-    pub fn bigint(
+    pub(crate) fn bigint(
         value: Box<crate::ast::BigIntValue>,
         lexer: &mut crate::parser::Lexer<'a>,
     ) -> Self {
@@ -366,18 +333,18 @@ impl<'a> Token {
     }
 
     #[inline(always)]
-    pub fn unknown_ident(value: Atom, lexer: &mut crate::parser::Lexer<'a>) -> Self {
+    pub(crate) fn unknown_ident(value: Atom, lexer: &mut crate::parser::Lexer<'a>) -> Self {
         lexer.set_token_value(Some(TokenValue::Word(value)));
         Token::Ident
     }
 
     #[inline(always)]
-    pub fn take_error<I: Tokens>(self, buffer: &mut Buffer<I>) -> Error {
+    pub(crate) fn take_error<I: Tokens>(self, buffer: &mut Buffer<I>) -> Error {
         buffer.expect_error_token_value()
     }
 
     #[inline(always)]
-    pub fn take_word<I: Tokens>(self, buffer: &Buffer<I>) -> Atom {
+    pub(crate) fn take_word<I: Tokens>(self, buffer: &Buffer<I>) -> Atom {
         if let Some(TokenValue::Word(word)) = buffer.get_token_value() {
             return word.clone();
         }
@@ -388,23 +355,12 @@ impl<'a> Token {
     }
 
     #[inline(always)]
-    pub fn take_known_ident<I: Tokens>(self, buffer: &Buffer<I>) -> Atom {
+    pub(crate) fn take_known_ident<I: Tokens>(self, buffer: &Buffer<I>) -> Atom {
         self.take_word(buffer)
     }
 
     #[inline(always)]
-    pub fn take_unknown_ident_ref<'b, I: Tokens>(&'b self, buffer: &'b Buffer<I>) -> &'b Atom {
-        buffer.expect_word_token_value_ref()
-    }
-
-    #[inline(always)]
-    pub fn shebang(value: Atom, lexer: &mut Lexer) -> Self {
-        lexer.set_token_value(Some(TokenValue::Word(value)));
-        Token::Shebang
-    }
-
-    #[inline(always)]
-    pub fn take_shebang<I: Tokens>(self, buffer: &mut Buffer<I>) -> Atom {
+    pub(crate) fn take_shebang<I: Tokens>(self, buffer: &mut Buffer<I>) -> Atom {
         buffer.expect_word_token_value()
     }
 }
@@ -431,7 +387,7 @@ impl std::fmt::Debug for Token {
 }
 
 impl Token {
-    pub const fn is_reserved(self, ctx: Context) -> bool {
+    pub(crate) const fn is_reserved(self, ctx: Context) -> bool {
         match self {
             Token::Let | Token::Static => ctx.contains(Context::STRICT),
             Token::Await => ctx.contains(Context::MODULE),
@@ -492,18 +448,18 @@ impl Token {
     }
 
     #[inline(always)]
-    pub const fn is_keyword(self) -> bool {
+    pub(crate) const fn is_keyword(self) -> bool {
         let t = self as u8;
         t >= Token::Await as u8 && t <= Token::Module as u8
     }
 
     #[inline(always)]
-    pub const fn is_known_ident(self) -> bool {
+    pub(crate) const fn is_known_ident(self) -> bool {
         let t = self as u8;
         t >= Token::Abstract as u8 && t <= Token::Target as u8
     }
 
-    pub const fn is_word(self) -> bool {
+    pub(crate) const fn is_word(self) -> bool {
         matches!(
             self,
             Token::Null | Token::True | Token::False | Token::Ident
@@ -512,14 +468,14 @@ impl Token {
     }
 
     #[inline(always)]
-    pub const fn is_bin_op(self) -> bool {
+    pub(crate) const fn is_bin_op(self) -> bool {
         let t = self as u8;
         (t >= Token::EqEq as u8 && t <= Token::NullishCoalescing as u8)
             || (t >= Token::Plus as u8 && t <= Token::Ampersand as u8)
     }
 
     #[inline(always)]
-    pub const fn needs_unary_expr_prefix_parse(self) -> bool {
+    pub(crate) const fn needs_unary_expr_prefix_parse(self) -> bool {
         let t = self as u8;
         (t >= Token::Bang as u8 && t <= Token::Minus as u8)
             || (t >= Token::PlusPlus as u8 && t <= Token::MinusMinus as u8)
@@ -529,7 +485,7 @@ impl Token {
             )
     }
 
-    pub const fn as_bin_op(self) -> Option<crate::ast::BinaryOp> {
+    pub(crate) const fn as_bin_op(self) -> Option<crate::ast::BinaryOp> {
         match self {
             Token::EqEq => Some(crate::ast::BinaryOp::EqEq),
             Token::NotEq => Some(crate::ast::BinaryOp::NotEq),
@@ -561,12 +517,12 @@ impl Token {
     }
 
     #[inline(always)]
-    pub const fn is_assign_op(self) -> bool {
+    pub(crate) const fn is_assign_op(self) -> bool {
         let t = self as u8;
         matches!(self, Token::Eq) || (t >= Token::PlusEq as u8 && t <= Token::NullishEq as u8)
     }
 
-    pub fn as_assign_op(self) -> Option<crate::ast::AssignOp> {
+    pub(crate) fn as_assign_op(self) -> Option<crate::ast::AssignOp> {
         match self {
             Self::Eq => Some(AssignOp::Assign),
             Self::PlusEq => Some(AssignOp::AddAssign),
@@ -589,7 +545,7 @@ impl Token {
     }
 
     #[inline(always)]
-    pub const fn before_expr(self) -> bool {
+    pub(crate) const fn before_expr(self) -> bool {
         match self {
             Self::Await
             | Self::Case
@@ -626,7 +582,7 @@ impl Token {
     }
 
     #[inline(always)]
-    pub const fn starts_expr(self) -> bool {
+    pub(crate) const fn starts_expr(self) -> bool {
         matches!(
             self,
             Self::Ident
@@ -670,7 +626,7 @@ impl Token {
     }
 
     #[inline(always)]
-    pub const fn follows_keyword_let(self) -> bool {
+    pub(crate) const fn follows_keyword_let(self) -> bool {
         match self {
             Token::Let
             | Token::LBrace
@@ -684,7 +640,7 @@ impl Token {
     }
 
     #[inline(always)]
-    pub const fn should_rescan_into_gt_in_jsx(self) -> bool {
+    pub(crate) const fn should_rescan_into_gt_in_jsx(self) -> bool {
         matches!(
             self,
             Token::GtEq
@@ -879,7 +835,7 @@ pub struct TokenAndSpan {
 
 impl TokenAndSpan {
     #[inline(always)]
-    pub fn new(token: Token, span: Span, had_line_break: bool) -> Self {
+    pub(crate) fn new(token: Token, span: Span, had_line_break: bool) -> Self {
         Self {
             token,
             had_line_break,
@@ -896,17 +852,7 @@ pub struct NextTokenAndSpan {
 
 impl NextTokenAndSpan {
     #[inline(always)]
-    pub fn token(&self) -> Token {
-        self.token_and_span.token
-    }
-
-    #[inline(always)]
-    pub fn span(&self) -> Span {
-        self.token_and_span.span
-    }
-
-    #[inline(always)]
-    pub fn had_line_break(&self) -> bool {
+    pub(crate) fn had_line_break(&self) -> bool {
         self.token_and_span.had_line_break
     }
 }

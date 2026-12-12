@@ -8,137 +8,8 @@ pub enum Syntax {
     Typescript(TsSyntax),
 }
 
-impl Default for Syntax {
-    fn default() -> Self {
-        Syntax::Es(Default::default())
-    }
-}
-
 impl Syntax {
-    pub fn auto_accessors(self) -> bool {
-        matches!(
-            self,
-            Syntax::Es(EsSyntax {
-                auto_accessors: true,
-                ..
-            }) | Syntax::Typescript(_)
-        )
-    }
-
-    pub fn import_attributes(self) -> bool {
-        true
-    }
-
-    /// Should we parse jsx?
-    pub fn jsx(self) -> bool {
-        matches!(
-            self,
-            Syntax::Es(EsSyntax { jsx: true, .. }) | Syntax::Typescript(TsSyntax { tsx: true, .. })
-        )
-    }
-
-    pub fn fn_bind(self) -> bool {
-        matches!(self, Syntax::Es(EsSyntax { fn_bind: true, .. }))
-    }
-
-    pub fn decorators(self) -> bool {
-        matches!(
-            self,
-            Syntax::Es(EsSyntax {
-                decorators: true,
-                ..
-            }) | Syntax::Typescript(TsSyntax {
-                decorators: true,
-                ..
-            })
-        )
-    }
-
-    pub fn decorators_before_export(self) -> bool {
-        matches!(
-            self,
-            Syntax::Es(EsSyntax {
-                decorators_before_export: true,
-                ..
-            }) | Syntax::Typescript(..)
-        )
-    }
-
-    /// Should we parse typescript?
-    pub const fn typescript(self) -> bool {
-        matches!(self, Syntax::Typescript(..))
-    }
-
-    pub const fn flow(self) -> bool {
-        false
-    }
-
-    pub const fn types_like(self) -> bool {
-        self.typescript()
-    }
-
-    pub fn export_default_from(self) -> bool {
-        matches!(
-            self,
-            Syntax::Es(EsSyntax {
-                export_default_from: true,
-                ..
-            })
-        )
-    }
-
-    pub fn dts(self) -> bool {
-        match self {
-            Syntax::Typescript(t) => t.dts,
-            _ => false,
-        }
-    }
-
-    pub fn allow_super_outside_method(self) -> bool {
-        match self {
-            Syntax::Es(EsSyntax {
-                allow_super_outside_method,
-                ..
-            }) => allow_super_outside_method,
-            Syntax::Typescript(_) => true,
-        }
-    }
-
-    pub fn allow_return_outside_function(self) -> bool {
-        match self {
-            Syntax::Es(EsSyntax {
-                allow_return_outside_function,
-                ..
-            }) => allow_return_outside_function,
-            Syntax::Typescript(_) => false,
-        }
-    }
-
-    pub fn early_errors(self) -> bool {
-        match self {
-            Syntax::Typescript(t) => !t.no_early_errors,
-            Syntax::Es(..) => true,
-        }
-    }
-
-    pub fn disallow_ambiguous_jsx_like(self) -> bool {
-        match self {
-            Syntax::Typescript(t) => t.disallow_ambiguous_jsx_like,
-            _ => false,
-        }
-    }
-
-    pub fn explicit_resource_management(&self) -> bool {
-        match self {
-            Syntax::Es(EsSyntax {
-                explicit_resource_management: using_decl,
-                ..
-            }) => *using_decl,
-            Syntax::Typescript(_) => true,
-        }
-    }
-
-    pub fn into_flags(self) -> SyntaxFlags {
+    pub(crate) fn into_flags(self) -> SyntaxFlags {
         match self {
             Syntax::Es(es) => es.into_flags(),
             Syntax::Typescript(ts) => ts.into_flags(),
@@ -262,129 +133,84 @@ impl EsSyntax {
 
 impl SyntaxFlags {
     #[inline(always)]
-    pub const fn auto_accessors(&self) -> bool {
+    pub(crate) const fn auto_accessors(&self) -> bool {
         self.contains(Self::AUTO_ACCESSORS)
     }
 
     #[inline(always)]
-    pub const fn import_attributes(&self) -> bool {
+    pub(crate) const fn import_attributes(&self) -> bool {
         true
     }
 
     /// Should we parse jsx?
     #[inline(always)]
-    pub const fn jsx(&self) -> bool {
+    pub(crate) const fn jsx(&self) -> bool {
         self.contains(SyntaxFlags::JSX)
     }
 
     #[inline(always)]
-    pub const fn fn_bind(&self) -> bool {
-        self.contains(SyntaxFlags::FN_BIND)
-    }
-
-    #[inline(always)]
-    pub const fn decorators(&self) -> bool {
+    pub(crate) const fn decorators(&self) -> bool {
         self.contains(SyntaxFlags::DECORATORS) || self.flow_decorators()
     }
 
     #[inline(always)]
-    pub const fn decorators_before_export(&self) -> bool {
+    pub(crate) const fn decorators_before_export(&self) -> bool {
         self.contains(SyntaxFlags::DECORATORS_BEFORE_EXPORT) || self.flow_decorators()
     }
 
     /// Should we parse typescript?
     #[inline(always)]
-    pub const fn typescript(&self) -> bool {
+    pub(crate) const fn typescript(&self) -> bool {
         self.contains(SyntaxFlags::TS)
     }
 
     #[inline(always)]
-    pub const fn flow(&self) -> bool {
+    pub(crate) const fn flow(&self) -> bool {
         false
     }
 
     #[inline(always)]
-    pub const fn flow_all(&self) -> bool {
+    pub(crate) const fn flow_decorators(&self) -> bool {
         false
     }
 
     #[inline(always)]
-    pub const fn flow_require_directive(&self) -> bool {
-        false
-    }
-
-    #[inline(always)]
-    pub const fn flow_enums(&self) -> bool {
-        false
-    }
-
-    #[inline(always)]
-    pub const fn flow_decorators(&self) -> bool {
-        false
-    }
-
-    #[inline(always)]
-    pub const fn flow_components(&self) -> bool {
-        false
-    }
-
-    #[inline(always)]
-    pub const fn flow_pattern_matching(&self) -> bool {
-        false
-    }
-
-    #[inline(always)]
-    pub const fn flow_pragma(&self) -> bool {
-        false
-    }
-
-    #[inline(always)]
-    pub const fn flow_types_enabled(&self) -> bool {
-        false
-    }
-
-    #[inline(always)]
-    pub const fn typescript_allows_enum(&self) -> bool {
+    pub(crate) const fn typescript_allows_enum(&self) -> bool {
         self.typescript()
     }
 
     #[inline(always)]
-    pub const fn types_like(&self) -> bool {
-        self.typescript()
-    }
-
-    #[inline(always)]
-    pub const fn export_default_from(&self) -> bool {
+    pub(crate) const fn export_default_from(&self) -> bool {
         self.contains(SyntaxFlags::EXPORT_DEFAULT_FROM)
     }
 
     #[inline(always)]
-    pub const fn dts(&self) -> bool {
+    pub(crate) const fn dts(&self) -> bool {
         self.contains(SyntaxFlags::DTS)
     }
 
     #[inline(always)]
-    pub const fn allow_super_outside_method(&self) -> bool {
+    pub(crate) const fn allow_super_outside_method(&self) -> bool {
         self.contains(SyntaxFlags::ALLOW_SUPER_OUTSIDE_METHOD)
     }
 
     #[inline(always)]
-    pub const fn allow_return_outside_function(&self) -> bool {
+    pub(crate) const fn allow_return_outside_function(&self) -> bool {
         self.contains(SyntaxFlags::ALLOW_RETURN_OUTSIDE_FUNCTION)
     }
 
     #[inline(always)]
-    pub const fn early_errors(&self) -> bool {
+    pub(crate) const fn early_errors(&self) -> bool {
         !self.contains(SyntaxFlags::NO_EARLY_ERRORS)
     }
 
     #[inline(always)]
-    pub const fn disallow_ambiguous_jsx_like(&self) -> bool {
+    pub(crate) const fn disallow_ambiguous_jsx_like(&self) -> bool {
         self.contains(SyntaxFlags::TS) && self.contains(SyntaxFlags::DISALLOW_AMBIGUOUS_JSX_LIKE)
     }
 
     #[inline(always)]
-    pub const fn explicit_resource_management(&self) -> bool {
+    pub(crate) const fn explicit_resource_management(&self) -> bool {
         self.contains(SyntaxFlags::EXPLICIT_RESOURCE_MANAGEMENT)
     }
 }

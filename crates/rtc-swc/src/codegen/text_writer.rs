@@ -1,10 +1,9 @@
 use crate::common::{LineCol, Span};
 
-pub use self::{basic_impl::JsWriter, semicolon::omit_trailing_semi};
+pub use self::basic_impl::JsWriter;
 use super::*;
 
 mod basic_impl;
-mod semicolon;
 
 /// TODO
 pub type Symbol = Str;
@@ -20,7 +19,7 @@ pub enum ScopeKind {
 
 impl ScopeKind {
     #[inline]
-    pub const fn is_hoist_target(self) -> bool {
+    pub(crate) const fn is_hoist_target(self) -> bool {
         matches!(self, Self::Global | Self::Module | Self::Function)
     }
 

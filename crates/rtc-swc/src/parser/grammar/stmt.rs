@@ -629,7 +629,7 @@ impl<I: Tokens> Parser<I> {
         })
     }
 
-    pub fn parse_stmt(&mut self) -> PResult<Stmt> {
+    pub(crate) fn parse_stmt(&mut self) -> PResult<Stmt> {
         trace_cur!(self, parse_stmt);
         self.parse_stmt_like(StatementGrammar::Statement, handle_import_export)
     }
@@ -1073,7 +1073,7 @@ impl<I: Tokens> Parser<I> {
     }
 
     /// Parse a statement and maybe a declaration.
-    pub fn parse_stmt_list_item(&mut self) -> PResult<Stmt> {
+    pub(crate) fn parse_stmt_list_item(&mut self) -> PResult<Stmt> {
         trace_cur!(self, parse_stmt_list_item);
         self.parse_stmt_like(StatementGrammar::StatementListItem, handle_import_export)
     }

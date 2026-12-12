@@ -13,7 +13,7 @@ where
     W: WriteJs,
     S: SourceMapperExt,
 {
-    pub fn emit_class_trailing(&mut self, node: &Class) -> Result {
+    pub(crate) fn emit_class_trailing(&mut self, node: &Class) -> Result {
         if let Some(super_class) = &node.super_class {
             space!(self);
             keyword!(self, "extends");
@@ -663,7 +663,7 @@ where
     W: WriteJs,
     S: SourceMapperExt,
 {
-    pub fn emit_accessibility(&mut self, n: Option<Accessibility>) -> Result {
+    pub(crate) fn emit_accessibility(&mut self, n: Option<Accessibility>) -> Result {
         if let Some(a) = n {
             match a {
                 Accessibility::Public => keyword!(self, "public"),

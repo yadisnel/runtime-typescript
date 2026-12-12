@@ -34,7 +34,7 @@ macro_rules! keyword {
 /// semicolon before it (to avoid ASI issues), including type assertion and JSX
 /// openers.
 #[inline(always)]
-pub const fn punct_requires_semi_commit(s: &'static str) -> bool {
+pub(crate) const fn punct_requires_semi_commit(s: &'static str) -> bool {
     let bytes = s.as_bytes();
     if bytes.len() == 1 {
         let c = bytes[0];

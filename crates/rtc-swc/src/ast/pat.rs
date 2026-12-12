@@ -83,23 +83,9 @@ impl From<Box<Expr>> for Pat {
 }
 
 impl Pat {
-    pub fn as_ident(&self) -> Option<&BindingIdent> {
+    pub(crate) fn as_ident(&self) -> Option<&BindingIdent> {
         match self {
             Pat::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_mut_ident(&mut self) -> Option<&mut BindingIdent> {
-        match self {
-            Pat::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_expr(&self) -> Option<&Expr> {
-        match self {
-            Pat::Expr(v) => Some(v),
             _ => None,
         }
     }
@@ -236,24 +222,6 @@ impl crate::common::Spanned for ObjectPatProp {
             ObjectPatProp::Assign(f0) => crate::common::Spanned::span(f0),
             ObjectPatProp::Rest(f0) => crate::common::Spanned::span(f0),
         }
-    }
-}
-
-impl From<KeyValuePatProp> for ObjectPatProp {
-    fn from(v: KeyValuePatProp) -> Self {
-        ObjectPatProp::KeyValue(v)
-    }
-}
-
-impl From<AssignPatProp> for ObjectPatProp {
-    fn from(v: AssignPatProp) -> Self {
-        ObjectPatProp::Assign(v)
-    }
-}
-
-impl From<RestPat> for ObjectPatProp {
-    fn from(v: RestPat) -> Self {
-        ObjectPatProp::Rest(v)
     }
 }
 

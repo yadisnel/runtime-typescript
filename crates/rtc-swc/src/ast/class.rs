@@ -1,4 +1,4 @@
-use crate::common::{DUMMY_SP, Span, SyntaxContext, util::take::Take};
+use crate::common::{Span, SyntaxContext};
 
 use crate::ast::{
     BigInt, ComputedPropName, EmptyStmt, Id, Ident, IdentName, Number,
@@ -38,14 +38,6 @@ pub struct Class {
 impl crate::common::Spanned for Class {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for Class {
-    fn dummy() -> Self {
-        Class {
-            ..Default::default()
-        }
     }
 }
 
@@ -142,17 +134,7 @@ impl From<AutoAccessor> for ClassMember {
     }
 }
 
-impl ClassMember {
-    pub fn is_empty(&self) -> bool {
-        matches!(self, ClassMember::Empty(..))
-    }
-}
-
-impl Take for ClassMember {
-    fn dummy() -> Self {
-        ClassMember::Empty(EmptyStmt { span: DUMMY_SP })
-    }
-}
+impl ClassMember {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct ClassProp {
@@ -323,15 +305,6 @@ impl crate::common::Spanned for StaticBlock {
     }
 }
 
-impl Take for StaticBlock {
-    fn dummy() -> Self {
-        StaticBlock {
-            span: DUMMY_SP,
-            body: Take::dummy(),
-        }
-    }
-}
-
 /// Either a private name or a public name.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Key {
@@ -362,7 +335,7 @@ impl From<PropName> for Key {
 }
 
 impl Key {
-    pub fn is_private(&self) -> bool {
+    pub(crate) fn is_private(&self) -> bool {
         matches!(self, Key::Private(..))
     }
 }
@@ -373,12 +346,6 @@ bridge_from!(Key, PropName, Id);
 bridge_from!(Key, PropName, Number);
 bridge_from!(Key, PropName, ComputedPropName);
 bridge_from!(Key, PropName, BigInt);
-
-impl Take for Key {
-    fn dummy() -> Self {
-        Default::default()
-    }
-}
 
 impl Default for Key {
     fn default() -> Self {
@@ -413,22 +380,5 @@ pub struct AutoAccessor {
 impl crate::common::Spanned for AutoAccessor {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for AutoAccessor {
-    fn dummy() -> AutoAccessor {
-        AutoAccessor {
-            span: Take::dummy(),
-            key: Take::dummy(),
-            value: Take::dummy(),
-            type_ann: None,
-            is_static: false,
-            decorators: Take::dummy(),
-            accessibility: None,
-            is_abstract: false,
-            is_override: false,
-            definite: false,
-        }
     }
 }

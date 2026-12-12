@@ -36,7 +36,7 @@ impl<'a, W: Write> JsWriter<'a, W> {
         Self::new_with_scopes(cm, new_line, wr, srcmap, None)
     }
 
-    pub fn new_with_scopes(
+    pub(crate) fn new_with_scopes(
         _: Lrc<SourceMap>,
         new_line: &'a str,
         wr: W,
@@ -56,22 +56,6 @@ impl<'a, W: Write> JsWriter<'a, W> {
             pending_srcmap: Default::default(),
             scopes,
             scope_stack: Default::default(),
-        }
-    }
-
-    pub fn preamble(&mut self, s: &str) -> Result {
-        self.raw_write(s)?;
-        self.update_pos(s);
-
-        Ok(())
-    }
-
-    /// Sets the indentation string. Defaults to four spaces.
-    pub fn set_indent_str(&mut self, indent_str: &'static str) {
-        self.indent_str = indent_str;
-        self.indent_cache.clear();
-        for _ in 0..self.indent {
-            self.indent_cache.push_str(self.indent_str);
         }
     }
 

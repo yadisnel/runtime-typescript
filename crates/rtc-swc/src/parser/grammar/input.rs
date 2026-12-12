@@ -148,7 +148,7 @@ pub struct Buffer<I> {
 }
 
 impl<I: Tokens> Buffer<I> {
-    pub fn expect_word_token_value(&mut self) -> Atom {
+    pub(crate) fn expect_word_token_value(&mut self) -> Atom {
         let Some(crate::parser::lexer::TokenValue::Word(word)) = self.iter.take_token_value()
         else {
             unreachable!()
@@ -156,14 +156,7 @@ impl<I: Tokens> Buffer<I> {
         word
     }
 
-    pub fn expect_word_token_value_ref(&self) -> &Atom {
-        let Some(crate::parser::lexer::TokenValue::Word(word)) = self.iter.get_token_value() else {
-            unreachable!("token_value: {:?}", self.iter.get_token_value())
-        };
-        word
-    }
-
-    pub fn expect_number_token_value(&mut self) -> f64 {
+    pub(crate) fn expect_number_token_value(&mut self) -> f64 {
         let Some(crate::parser::lexer::TokenValue::Num(value)) = self.iter.take_token_value()
         else {
             unreachable!()
@@ -171,7 +164,7 @@ impl<I: Tokens> Buffer<I> {
         value
     }
 
-    pub fn expect_string_token_value(&mut self) -> Wtf8Atom {
+    pub(crate) fn expect_string_token_value(&mut self) -> Wtf8Atom {
         let Some(crate::parser::lexer::TokenValue::Str(value)) = self.iter.take_token_value()
         else {
             unreachable!()
@@ -179,7 +172,7 @@ impl<I: Tokens> Buffer<I> {
         value
     }
 
-    pub fn expect_jsx_text_token_value(&mut self) -> Wtf8Atom {
+    pub(crate) fn expect_jsx_text_token_value(&mut self) -> Wtf8Atom {
         let Some(crate::parser::lexer::TokenValue::JsxText(value)) = self.iter.take_token_value()
         else {
             unreachable!()
@@ -187,7 +180,7 @@ impl<I: Tokens> Buffer<I> {
         value
     }
 
-    pub fn expect_bigint_token_value(&mut self) -> Box<crate::ast::BigIntValue> {
+    pub(crate) fn expect_bigint_token_value(&mut self) -> Box<crate::ast::BigIntValue> {
         let Some(crate::parser::lexer::TokenValue::BigInt(value)) = self.iter.take_token_value()
         else {
             unreachable!()
@@ -195,7 +188,7 @@ impl<I: Tokens> Buffer<I> {
         value
     }
 
-    pub fn expect_regex_token_value(&mut self) -> BytePos {
+    pub(crate) fn expect_regex_token_value(&mut self) -> BytePos {
         let Some(crate::parser::lexer::TokenValue::Regex(exp_end)) = self.iter.take_token_value()
         else {
             unreachable!()
@@ -206,7 +199,7 @@ impl<I: Tokens> Buffer<I> {
     /// The cooked value of the current template token. It stays with the token: after an error the parser may read the
     /// same template again (`!` and a line break before `` `\u` ``), where SWC took the value on the first read and
     /// reached `unreachable!` on the second.
-    pub fn expect_template_token_value(&mut self) -> LexResult<Wtf8Atom> {
+    pub(crate) fn expect_template_token_value(&mut self) -> LexResult<Wtf8Atom> {
         let Some(crate::parser::lexer::TokenValue::Template(cooked)) = self.iter.get_token_value()
         else {
             unreachable!()
@@ -214,7 +207,7 @@ impl<I: Tokens> Buffer<I> {
         cooked.clone()
     }
 
-    pub fn expect_error_token_value(&mut self) -> Error {
+    pub(crate) fn expect_error_token_value(&mut self) -> Error {
         let Some(crate::parser::lexer::TokenValue::Error(error)) = self.iter.take_token_value()
         else {
             unreachable!()
@@ -222,11 +215,11 @@ impl<I: Tokens> Buffer<I> {
         error
     }
 
-    pub fn get_token_value(&self) -> Option<&TokenValue> {
+    pub(crate) fn get_token_value(&self) -> Option<&TokenValue> {
         self.iter.get_token_value()
     }
 
-    pub fn scan_jsx_token(&mut self) {
+    pub(crate) fn scan_jsx_token(&mut self) {
         let prev = self.cur;
         let t = self.iter.scan_jsx_token();
         self.prev_span = prev.span;
@@ -241,7 +234,7 @@ impl<I: Tokens> Buffer<I> {
         self.set_cur(t);
     }
 
-    pub fn rescan_jsx_open_el_terminal_token(&mut self) {
+    pub(crate) fn rescan_jsx_open_el_terminal_token(&mut self) {
         if !self.cur().should_rescan_into_gt_in_jsx() {
             return;
         }
@@ -251,13 +244,13 @@ impl<I: Tokens> Buffer<I> {
         self.set_cur(t);
     }
 
-    pub fn rescan_jsx_token(&mut self) {
+    pub(crate) fn rescan_jsx_token(&mut self) {
         let start = self.cur.span.lo;
         let t = self.iter.rescan_jsx_token(start);
         self.set_cur(t);
     }
 
-    pub fn scan_jsx_identifier(&mut self) {
+    pub(crate) fn scan_jsx_identifier(&mut self) {
         if !self.cur().is_word() {
             return;
         }
@@ -267,18 +260,18 @@ impl<I: Tokens> Buffer<I> {
         self.set_cur(cur);
     }
 
-    pub fn scan_jsx_attribute_value(&mut self) {
+    pub(crate) fn scan_jsx_attribute_value(&mut self) {
         self.cur = self.iter.scan_jsx_attribute_value();
     }
 
-    pub fn rescan_template_token(&mut self, start_with_back_tick: bool) {
+    pub(crate) fn rescan_template_token(&mut self, start_with_back_tick: bool) {
         let start = self.cur_pos();
         self.cur = self.iter.rescan_template_token(start, start_with_back_tick);
     }
 }
 
 impl<I: Tokens> Buffer<I> {
-    pub fn new(lexer: I) -> Self {
+    pub(crate) fn new(lexer: I) -> Self {
         let start_pos = lexer.start_pos();
         let prev_span = Span::new_with_checked(start_pos, start_pos);
         Buffer {
@@ -290,51 +283,41 @@ impl<I: Tokens> Buffer<I> {
     }
 
     #[inline(always)]
-    pub fn set_cur(&mut self, token: TokenAndSpan) {
+    pub(crate) fn set_cur(&mut self, token: TokenAndSpan) {
         self.cur = token
     }
 
     #[inline(always)]
-    pub fn next(&self) -> Option<&NextTokenAndSpan> {
+    pub(crate) fn next(&self) -> Option<&NextTokenAndSpan> {
         self.next.as_ref()
     }
 
     #[inline(always)]
-    pub fn set_next(&mut self, token: Option<NextTokenAndSpan>) {
-        self.next = token;
-    }
-
-    #[inline(always)]
-    pub fn next_mut(&mut self) -> &mut Option<NextTokenAndSpan> {
-        &mut self.next
-    }
-
-    #[inline(always)]
-    pub fn cur(&self) -> Token {
+    pub(crate) fn cur(&self) -> Token {
         self.cur.token
     }
 
     #[inline(always)]
-    pub fn get_cur(&self) -> &TokenAndSpan {
+    pub(crate) fn get_cur(&self) -> &TokenAndSpan {
         &self.cur
     }
 
     #[inline(always)]
-    pub fn prev_span(&self) -> Span {
+    pub(crate) fn prev_span(&self) -> Span {
         self.prev_span
     }
 
     #[inline(always)]
-    pub fn iter(&self) -> &I {
+    pub(crate) fn iter(&self) -> &I {
         &self.iter
     }
 
     #[inline(always)]
-    pub fn iter_mut(&mut self) -> &mut I {
+    pub(crate) fn iter_mut(&mut self) -> &mut I {
         &mut self.iter
     }
 
-    pub fn peek(&mut self) -> Option<Token> {
+    pub(crate) fn peek(&mut self) -> Option<Token> {
         debug_assert!(
             self.cur.token != Token::Eof,
             "parser should not call peek() without knowing current token"
@@ -353,7 +336,7 @@ impl<I: Tokens> Buffer<I> {
         self.next.as_ref().map(|ts| ts.token_and_span.token)
     }
 
-    pub fn store(&mut self, token: Token) {
+    pub(crate) fn store(&mut self, token: Token) {
         debug_assert!(self.next().is_none());
         debug_assert!(self.cur() != Token::Eof);
         let span = self.prev_span();
@@ -361,7 +344,7 @@ impl<I: Tokens> Buffer<I> {
         self.set_cur(token);
     }
 
-    pub fn first_bump(&mut self) {
+    pub(crate) fn first_bump(&mut self) {
         let first_token = self.iter.first_token();
         self.prev_span = self.cur.span;
         self.set_cur(first_token);
@@ -393,7 +376,7 @@ impl<I: Tokens> Buffer<I> {
     }
 
     #[inline]
-    pub fn bump(&mut self) {
+    pub(crate) fn bump(&mut self) {
         if self.has_escaped_keyword() {
             self.report_escaped_keyword();
         }
@@ -423,7 +406,7 @@ impl<I: Tokens> Buffer<I> {
         self.set_cur(next);
     }
 
-    pub fn expect_word_token_and_bump(&mut self) -> Atom {
+    pub(crate) fn expect_word_token_and_bump(&mut self) -> Atom {
         let cur = self.cur();
         let word = if cur == Token::Ident {
             self.expect_word_token_value()
@@ -434,21 +417,21 @@ impl<I: Tokens> Buffer<I> {
         word
     }
 
-    pub fn expect_shebang_token_and_bump(&mut self) -> crate::atoms::Atom {
+    pub(crate) fn expect_shebang_token_and_bump(&mut self) -> crate::atoms::Atom {
         let cur = self.cur();
         let ret = cur.take_shebang(self);
         self.bump();
         ret
     }
 
-    pub fn expect_jsx_name_token_and_bump(&mut self) -> Atom {
+    pub(crate) fn expect_jsx_name_token_and_bump(&mut self) -> Atom {
         let cur = self.cur();
         let word = cur.take_jsx_name(self);
         self.bump();
         word
     }
 
-    pub fn expect_error_token_and_bump(&mut self) -> Error {
+    pub(crate) fn expect_error_token_and_bump(&mut self) -> Error {
         let cur = self.cur();
         let ret = cur.take_error(self);
         self.bump();
@@ -457,19 +440,19 @@ impl<I: Tokens> Buffer<I> {
 
     #[cold]
     #[inline(never)]
-    pub fn dump_cur(&self) -> String {
+    pub(crate) fn dump_cur(&self) -> String {
         let cur = self.cur();
         cur.to_string()
     }
 }
 
 impl<I: Tokens> Buffer<I> {
-    pub fn had_line_break_before_cur(&self) -> bool {
+    pub(crate) fn had_line_break_before_cur(&self) -> bool {
         self.cur.had_line_break
     }
 
     /// This returns true on eof.
-    pub fn has_linebreak_between_cur_and_peeked(&mut self) -> bool {
+    pub(crate) fn has_linebreak_between_cur_and_peeked(&mut self) -> bool {
         let _ = self.peek();
         self.next().map(|item| item.had_line_break()).unwrap_or({
             // return true on eof.
@@ -477,7 +460,7 @@ impl<I: Tokens> Buffer<I> {
         })
     }
 
-    pub fn cut_lshift(&mut self) {
+    pub(crate) fn cut_lshift(&mut self) {
         debug_assert!(
             self.is(Token::LShift),
             "parser should only call cut_lshift when encountering LShift token"
@@ -489,7 +472,7 @@ impl<I: Tokens> Buffer<I> {
 
     /// Consumes one type-closing `>`. Rescanning is necessary because the
     /// suffix may combine with following source, as in `>=>` becoming `=>`.
-    pub fn eat_type_gt(&mut self) -> bool {
+    pub(crate) fn eat_type_gt(&mut self) -> bool {
         if self.cur().should_rescan_into_gt_in_jsx() {
             let had_line_break = self.cur.had_line_break;
             let mut token = self.iter.rescan_type_gt(self.cur.span);
@@ -504,12 +487,12 @@ impl<I: Tokens> Buffer<I> {
     }
 
     #[inline(always)]
-    pub fn is(&self, expected: Token) -> bool {
+    pub(crate) fn is(&self, expected: Token) -> bool {
         self.cur.token == expected
     }
 
     #[inline(always)]
-    pub fn eat(&mut self, expected: Token) -> bool {
+    pub(crate) fn eat(&mut self, expected: Token) -> bool {
         if self.cur.token == expected {
             self.bump();
             true
@@ -520,73 +503,67 @@ impl<I: Tokens> Buffer<I> {
 
     /// Returns start of current token.
     #[inline]
-    pub fn cur_pos(&self) -> BytePos {
+    pub(crate) fn cur_pos(&self) -> BytePos {
         self.cur.span.lo
     }
 
     #[inline]
-    pub fn cur_span(&self) -> Span {
+    pub(crate) fn cur_span(&self) -> Span {
         self.cur.span
-    }
-
-    #[inline]
-    pub fn cur_string(&self) -> &str {
-        let token_span = self.cur_span();
-        self.iter.read_string(token_span)
     }
 
     /// Returns the source text of the current token as an [`Atom`].
     ///
     /// See [`Tokens::read_atom`].
     #[inline]
-    pub fn cur_atom(&self) -> Atom {
+    pub(crate) fn cur_atom(&self) -> Atom {
         let token_span = self.cur_span();
         self.iter.read_atom(token_span)
     }
 
     /// Returns last byte position of previous token.
     #[inline]
-    pub fn last_pos(&self) -> BytePos {
+    pub(crate) fn last_pos(&self) -> BytePos {
         self.prev_span.hi
     }
 
     #[inline]
-    pub fn get_ctx(&self) -> Context {
+    pub(crate) fn get_ctx(&self) -> Context {
         self.iter().ctx()
     }
 
     #[inline]
-    pub fn set_ctx(&mut self, ctx: Context) {
+    pub(crate) fn set_ctx(&mut self, ctx: Context) {
         self.iter_mut().set_ctx(ctx);
     }
 
     #[inline]
-    pub fn syntax(&self) -> SyntaxFlags {
+    pub(crate) fn syntax(&self) -> SyntaxFlags {
         self.iter().syntax()
     }
 
     #[inline]
-    pub fn target(&self) -> EsVersion {
+    pub(crate) fn target(&self) -> EsVersion {
         self.iter().target()
     }
 
     #[inline]
-    pub fn set_expr_allowed(&mut self, allow: bool) {
+    pub(crate) fn set_expr_allowed(&mut self, allow: bool) {
         self.iter_mut().set_expr_allowed(allow)
     }
 
     #[inline]
-    pub fn set_next_regexp(&mut self, start: Option<BytePos>) {
+    pub(crate) fn set_next_regexp(&mut self, start: Option<BytePos>) {
         self.iter_mut().set_next_regexp(start);
     }
 
     #[inline]
-    pub fn end_pos(&self) -> BytePos {
+    pub(crate) fn end_pos(&self) -> BytePos {
         self.iter().end_pos()
     }
 
     #[inline]
-    pub fn token_flags(&self) -> crate::parser::lexer::TokenFlags {
+    pub(crate) fn token_flags(&self) -> crate::parser::lexer::TokenFlags {
         self.iter().token_flags()
     }
 }

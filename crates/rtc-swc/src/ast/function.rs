@@ -1,4 +1,4 @@
-use crate::common::{DUMMY_SP, Span, SyntaxContext, util::take::Take};
+use crate::common::{DUMMY_SP, Span, SyntaxContext};
 
 use crate::ast::{
     class::Decorator,
@@ -41,14 +41,6 @@ impl crate::common::Spanned for Function {
     }
 }
 
-impl Take for Function {
-    fn dummy() -> Self {
-        Function {
-            ..Default::default()
-        }
-    }
-}
-
 /// The braced body of a function, method, constructor, or block-bodied arrow
 /// function.
 ///
@@ -66,15 +58,6 @@ pub struct FunctionBody {
 impl crate::common::Spanned for FunctionBody {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for FunctionBody {
-    fn dummy() -> Self {
-        FunctionBody {
-            span: DUMMY_SP,
-            stmts: Vec::new(),
-        }
     }
 }
 
@@ -117,20 +100,8 @@ impl crate::common::Spanned for ParamOrTsParamProp {
     }
 }
 
-impl From<TsParamProp> for ParamOrTsParamProp {
-    fn from(v: TsParamProp) -> Self {
-        ParamOrTsParamProp::TsParamProp(v)
-    }
-}
-
-impl From<Param> for ParamOrTsParamProp {
-    fn from(v: Param) -> Self {
-        ParamOrTsParamProp::Param(v)
-    }
-}
-
 impl ParamOrTsParamProp {
-    pub fn is_ts_param_prop(&self) -> bool {
+    pub(crate) fn is_ts_param_prop(&self) -> bool {
         matches!(self, ParamOrTsParamProp::TsParamProp(..))
     }
 }

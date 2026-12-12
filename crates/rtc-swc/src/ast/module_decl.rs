@@ -1,6 +1,4 @@
-use crate::atoms::Atom;
-use crate::common::{DUMMY_SP, Span, util::take::Take};
-use std::borrow::Cow;
+use crate::common::Span;
 
 use crate::ast::{
     BindingIdent, IdentName, ObjectLit,
@@ -124,12 +122,6 @@ module_decl!([
     TsNamespaceExportDecl
 ]);
 
-impl Take for ModuleDecl {
-    fn dummy() -> Self {
-        ImportDecl::dummy().into()
-    }
-}
-
 /// Default exports other than **direct** function expression or class
 /// expression.
 ///
@@ -204,19 +196,6 @@ pub enum ImportPhase {
     Defer,
 }
 
-impl Take for ImportDecl {
-    fn dummy() -> Self {
-        ImportDecl {
-            span: DUMMY_SP,
-            specifiers: Take::dummy(),
-            src: Take::dummy(),
-            type_only: Default::default(),
-            with: Take::dummy(),
-            phase: Default::default(),
-        }
-    }
-}
-
 /// `export * from 'mod'`
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ExportAll {
@@ -232,17 +211,6 @@ pub struct ExportAll {
 impl crate::common::Spanned for ExportAll {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for ExportAll {
-    fn dummy() -> Self {
-        Self {
-            span: DUMMY_SP,
-            src: Take::dummy(),
-            type_only: Default::default(),
-            with: Take::dummy(),
-        }
     }
 }
 
@@ -264,18 +232,6 @@ pub struct NamedExport {
 impl crate::common::Spanned for NamedExport {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for NamedExport {
-    fn dummy() -> Self {
-        Self {
-            span: DUMMY_SP,
-            specifiers: Take::dummy(),
-            src: Take::dummy(),
-            type_only: Default::default(),
-            with: Take::dummy(),
-        }
     }
 }
 
@@ -301,39 +257,13 @@ pub enum DefaultDecl {
     TsInterfaceDecl(Box<TsInterfaceDecl>),
 }
 
-impl crate::common::Spanned for DefaultDecl {
-    fn span(&self) -> crate::common::Span {
-        match self {
-            DefaultDecl::Class(f0) => crate::common::Spanned::span(f0),
-            DefaultDecl::Fn(f0) => crate::common::Spanned::span(f0),
-            DefaultDecl::TsInterfaceDecl(f0) => crate::common::Spanned::span(f0),
-        }
-    }
-}
-
-impl From<ClassExpr> for DefaultDecl {
-    fn from(v: ClassExpr) -> Self {
-        DefaultDecl::Class(v)
-    }
-}
-
-impl From<FnExpr> for DefaultDecl {
-    fn from(v: FnExpr) -> Self {
-        DefaultDecl::Fn(v)
-    }
-}
-
 impl From<Box<TsInterfaceDecl>> for DefaultDecl {
     fn from(v: Box<TsInterfaceDecl>) -> Self {
         DefaultDecl::TsInterfaceDecl(v)
     }
 }
 
-impl DefaultDecl {
-    pub fn is_fn_expr(&self) -> bool {
-        matches!(self, DefaultDecl::Fn(..))
-    }
-}
+impl DefaultDecl {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum ImportSpecifier {
@@ -344,58 +274,7 @@ pub enum ImportSpecifier {
     Namespace(ImportStarAsSpecifier),
 }
 
-impl crate::common::Spanned for ImportSpecifier {
-    fn span(&self) -> crate::common::Span {
-        match self {
-            ImportSpecifier::Named(f0) => crate::common::Spanned::span(f0),
-            ImportSpecifier::Default(f0) => crate::common::Spanned::span(f0),
-            ImportSpecifier::Namespace(f0) => crate::common::Spanned::span(f0),
-        }
-    }
-}
-
-impl From<ImportNamedSpecifier> for ImportSpecifier {
-    fn from(v: ImportNamedSpecifier) -> Self {
-        ImportSpecifier::Named(v)
-    }
-}
-
-impl From<ImportDefaultSpecifier> for ImportSpecifier {
-    fn from(v: ImportDefaultSpecifier) -> Self {
-        ImportSpecifier::Default(v)
-    }
-}
-
-impl From<ImportStarAsSpecifier> for ImportSpecifier {
-    fn from(v: ImportStarAsSpecifier) -> Self {
-        ImportSpecifier::Namespace(v)
-    }
-}
-
-impl ImportSpecifier {
-    pub fn is_type_only(&self) -> bool {
-        match self {
-            ImportSpecifier::Named(named) => named.is_type_only,
-            ImportSpecifier::Default(..) | ImportSpecifier::Namespace(..) => false,
-        }
-    }
-
-    pub fn local(&self) -> &Ident {
-        match self {
-            ImportSpecifier::Named(named) => &named.local,
-            ImportSpecifier::Default(default) => &default.local,
-            ImportSpecifier::Namespace(ns) => &ns.local,
-        }
-    }
-
-    pub fn local_mut(&mut self) -> &mut Ident {
-        match self {
-            ImportSpecifier::Named(named) => &mut named.local,
-            ImportSpecifier::Default(default) => &mut default.local,
-            ImportSpecifier::Namespace(ns) => &mut ns.local,
-        }
-    }
-}
+impl ImportSpecifier {}
 
 /// e.g. `import foo from 'mod.js'`
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -405,11 +284,6 @@ pub struct ImportDefaultSpecifier {
     pub local: Ident,
 }
 
-impl crate::common::Spanned for ImportDefaultSpecifier {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
-}
 /// e.g. `import * as foo from 'mod.js'`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ImportStarAsSpecifier {
@@ -418,11 +292,6 @@ pub struct ImportStarAsSpecifier {
     pub local: Ident,
 }
 
-impl crate::common::Spanned for ImportStarAsSpecifier {
-    fn span(&self) -> crate::common::Span {
-        crate::common::Spanned::span(&self.span)
-    }
-}
 /// e.g. local = foo, imported = None `import { foo } from 'mod.js'`
 /// e.g. local = bar, imported = Some(foo) for `import { foo as bar } from
 /// 'mod.js'`
@@ -555,21 +424,4 @@ impl From<Str> for ModuleExportName {
 bridge_from!(ModuleExportName, Ident, BindingIdent);
 bridge_from!(ModuleExportName, Ident, IdentName);
 
-impl ModuleExportName {
-    /// Get the atom of the export name.
-    ///
-    /// If the name is a string literal that has ill-formed UTF16, it will be
-    /// converted to a UTF-8 valid string using lossy conversion (Unpaired
-    /// surrogates are replaced with Replacement Character).  This is
-    /// a SyntaxError if it's fully complied to the spec.
-    /// See: https://tc39.es/ecma262/#sec-module-semantics-static-semantics-early-errors
-    pub fn atom(&self) -> Cow<'_, Atom> {
-        match self {
-            ModuleExportName::Ident(i) => Cow::Borrowed(&i.sym),
-            ModuleExportName::Str(s) => match s.value.clone().try_into_atom() {
-                Ok(atom) => Cow::Owned(atom),
-                Err(original) => Cow::Owned(Atom::from(&*original.to_string_lossy())),
-            },
-        }
-    }
-}
+impl ModuleExportName {}

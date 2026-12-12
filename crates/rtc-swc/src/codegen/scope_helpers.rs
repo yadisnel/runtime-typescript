@@ -2,7 +2,7 @@ use crate::ast::{
     AssignPat, ObjectPatProp, Param, ParamOrTsParamProp, Pat, TsParamPropParam, VarDecl,
 };
 
-pub fn for_each_pat_binding<F>(pat: &Pat, op: &mut F)
+pub(crate) fn for_each_pat_binding<F>(pat: &Pat, op: &mut F)
 where
     F: FnMut(&str),
 {
@@ -28,7 +28,7 @@ where
     }
 }
 
-pub fn for_each_param_binding<F>(params: &[Param], op: &mut F)
+pub(crate) fn for_each_param_binding<F>(params: &[Param], op: &mut F)
 where
     F: FnMut(&str),
 {
@@ -37,7 +37,7 @@ where
     }
 }
 
-pub fn for_each_constructor_param_binding<F>(params: &[ParamOrTsParamProp], op: &mut F)
+pub(crate) fn for_each_constructor_param_binding<F>(params: &[ParamOrTsParamProp], op: &mut F)
 where
     F: FnMut(&str),
 {
@@ -52,7 +52,7 @@ where
     }
 }
 
-pub fn for_each_var_decl_binding<F>(var_decl: &VarDecl, op: &mut F)
+pub(crate) fn for_each_var_decl_binding<F>(var_decl: &VarDecl, op: &mut F)
 where
     F: FnMut(&str),
 {

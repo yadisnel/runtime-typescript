@@ -32,13 +32,8 @@ impl BigIntValue {
     }
 
     /// The digits in base `radix`, with a `-` when negative, as `num_bigint::BigInt::to_str_radix` writes them.
-    pub fn to_str_radix(&self, radix: u32) -> String {
+    pub(crate) fn to_str_radix(&self, radix: u32) -> String {
         self.0.to_string_radix(radix)
-    }
-
-    /// The integer.
-    pub fn as_bigint(&self) -> &BigInt {
-        &self.0
     }
 }
 

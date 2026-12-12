@@ -11,7 +11,7 @@ const B_FF: u8 = 0x0c;
 
 // https://github.com/oxc-project/oxc/blob/ec6721c458d64c5b27b78542aa205d70b06edf9a/crates/oxc_syntax/src/identifier.rs#L70
 #[inline]
-pub fn is_irregular_whitespace(c: char) -> bool {
+pub(crate) fn is_irregular_whitespace(c: char) -> bool {
     /// U+FEFF ZERO WIDTH NO-BREAK SPACE, abbreviated `<ZWNBSP>`.
     /// Considered a whitespace character in JS.
     const ZWNBSP: char = '\u{feff}';
@@ -51,7 +51,7 @@ pub fn is_irregular_whitespace(c: char) -> bool {
 
 // https://github.com/oxc-project/oxc/blob/ec6721c458d64c5b27b78542aa205d70b06edf9a/crates/oxc_syntax/src/identifier.rs#L102
 #[inline]
-pub fn is_irregular_line_terminator(c: char) -> bool {
+pub(crate) fn is_irregular_line_terminator(c: char) -> bool {
     /// U+2028 LINE SEPARATOR, abbreviated `<LS>`.
     const LS: char = '\u{2028}';
 
@@ -152,7 +152,7 @@ impl<'a> Lexer<'a> {
     ///
     /// See https://tc39.github.io/ecma262/#sec-white-space
     #[inline]
-    pub fn skip_space(&mut self) {
+    pub(crate) fn skip_space(&mut self) {
         loop {
             let byte = match self.input.cur() {
                 Some(v) => v,

@@ -118,33 +118,7 @@ impl crate::common::Spanned for TsParamPropParam {
     }
 }
 
-impl From<BindingIdent> for TsParamPropParam {
-    fn from(v: BindingIdent) -> Self {
-        TsParamPropParam::Ident(v)
-    }
-}
-
-impl From<AssignPat> for TsParamPropParam {
-    fn from(v: AssignPat) -> Self {
-        TsParamPropParam::Assign(v)
-    }
-}
-
-impl TsParamPropParam {
-    pub fn as_ident(&self) -> Option<&BindingIdent> {
-        match self {
-            TsParamPropParam::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_mut_ident(&mut self) -> Option<&mut BindingIdent> {
-        match self {
-            TsParamPropParam::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-}
+impl TsParamPropParam {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsQualifiedName {
@@ -176,33 +150,7 @@ impl crate::common::Spanned for TsEntityName {
     }
 }
 
-impl From<Box<TsQualifiedName>> for TsEntityName {
-    fn from(v: Box<TsQualifiedName>) -> Self {
-        TsEntityName::TsQualifiedName(v)
-    }
-}
-
-impl From<Ident> for TsEntityName {
-    fn from(v: Ident) -> Self {
-        TsEntityName::Ident(v)
-    }
-}
-
-impl TsEntityName {
-    pub fn as_ident(&self) -> Option<&Ident> {
-        match self {
-            TsEntityName::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_mut_ident(&mut self) -> Option<&mut Ident> {
-        match self {
-            TsEntityName::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-}
+impl TsEntityName {}
 
 // ================
 // TypeScript type members (for type literal / interface / class)
@@ -460,18 +408,6 @@ impl crate::common::Spanned for TsType {
     }
 }
 
-impl From<TsKeywordType> for TsType {
-    fn from(v: TsKeywordType) -> Self {
-        TsType::TsKeywordType(v)
-    }
-}
-
-impl From<TsThisType> for TsType {
-    fn from(v: TsThisType) -> Self {
-        TsType::TsThisType(v)
-    }
-}
-
 impl From<TsFnOrConstructorType> for TsType {
     fn from(v: TsFnOrConstructorType) -> Self {
         TsType::TsFnOrConstructorType(v)
@@ -484,51 +420,15 @@ impl From<TsTypeRef> for TsType {
     }
 }
 
-impl From<TsTypeQuery> for TsType {
-    fn from(v: TsTypeQuery) -> Self {
-        TsType::TsTypeQuery(v)
-    }
-}
-
 impl From<TsTypeLit> for TsType {
     fn from(v: TsTypeLit) -> Self {
         TsType::TsTypeLit(v)
     }
 }
 
-impl From<TsArrayType> for TsType {
-    fn from(v: TsArrayType) -> Self {
-        TsType::TsArrayType(v)
-    }
-}
-
 impl From<TsTupleType> for TsType {
     fn from(v: TsTupleType) -> Self {
         TsType::TsTupleType(v)
-    }
-}
-
-impl From<TsOptionalType> for TsType {
-    fn from(v: TsOptionalType) -> Self {
-        TsType::TsOptionalType(v)
-    }
-}
-
-impl From<TsRestType> for TsType {
-    fn from(v: TsRestType) -> Self {
-        TsType::TsRestType(v)
-    }
-}
-
-impl From<TsUnionOrIntersectionType> for TsType {
-    fn from(v: TsUnionOrIntersectionType) -> Self {
-        TsType::TsUnionOrIntersectionType(v)
-    }
-}
-
-impl From<TsConditionalType> for TsType {
-    fn from(v: TsConditionalType) -> Self {
-        TsType::TsConditionalType(v)
     }
 }
 
@@ -547,12 +447,6 @@ impl From<TsParenthesizedType> for TsType {
 impl From<TsTypeOperator> for TsType {
     fn from(v: TsTypeOperator) -> Self {
         TsType::TsTypeOperator(v)
-    }
-}
-
-impl From<TsIndexedAccessType> for TsType {
-    fn from(v: TsIndexedAccessType) -> Self {
-        TsType::TsIndexedAccessType(v)
     }
 }
 
@@ -623,42 +517,6 @@ impl crate::common::Spanned for TsFnOrConstructorType {
             TsFnOrConstructorType::TsFnType(f0) => crate::common::Spanned::span(f0),
             TsFnOrConstructorType::TsConstructorType(f0) => crate::common::Spanned::span(f0),
         }
-    }
-}
-
-impl From<TsFnType> for TsFnOrConstructorType {
-    fn from(v: TsFnType) -> Self {
-        TsFnOrConstructorType::TsFnType(v)
-    }
-}
-
-impl From<TsConstructorType> for TsFnOrConstructorType {
-    fn from(v: TsConstructorType) -> Self {
-        TsFnOrConstructorType::TsConstructorType(v)
-    }
-}
-
-impl From<TsFnType> for TsType {
-    fn from(t: TsFnType) -> Self {
-        TsFnOrConstructorType::TsFnType(t).into()
-    }
-}
-
-impl From<TsConstructorType> for TsType {
-    fn from(t: TsConstructorType) -> Self {
-        TsFnOrConstructorType::TsConstructorType(t).into()
-    }
-}
-
-impl From<TsUnionType> for TsType {
-    fn from(t: TsUnionType) -> Self {
-        TsUnionOrIntersectionType::TsUnionType(t).into()
-    }
-}
-
-impl From<TsIntersectionType> for TsType {
-    fn from(t: TsIntersectionType) -> Self {
-        TsUnionOrIntersectionType::TsIntersectionType(t).into()
     }
 }
 
@@ -736,45 +594,7 @@ impl crate::common::Spanned for TsFnParam {
     }
 }
 
-impl From<BindingIdent> for TsFnParam {
-    fn from(v: BindingIdent) -> Self {
-        TsFnParam::Ident(v)
-    }
-}
-
-impl From<ArrayPat> for TsFnParam {
-    fn from(v: ArrayPat) -> Self {
-        TsFnParam::Array(v)
-    }
-}
-
-impl From<RestPat> for TsFnParam {
-    fn from(v: RestPat) -> Self {
-        TsFnParam::Rest(v)
-    }
-}
-
-impl From<ObjectPat> for TsFnParam {
-    fn from(v: ObjectPat) -> Self {
-        TsFnParam::Object(v)
-    }
-}
-
-impl TsFnParam {
-    pub fn as_ident(&self) -> Option<&BindingIdent> {
-        match self {
-            TsFnParam::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_mut_ident(&mut self) -> Option<&mut BindingIdent> {
-        match self {
-            TsFnParam::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-}
+impl TsFnParam {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsFnType {
@@ -850,33 +670,7 @@ impl crate::common::Spanned for TsThisTypeOrIdent {
     }
 }
 
-impl From<TsThisType> for TsThisTypeOrIdent {
-    fn from(v: TsThisType) -> Self {
-        TsThisTypeOrIdent::TsThisType(v)
-    }
-}
-
-impl From<Ident> for TsThisTypeOrIdent {
-    fn from(v: Ident) -> Self {
-        TsThisTypeOrIdent::Ident(v)
-    }
-}
-
-impl TsThisTypeOrIdent {
-    pub fn as_ident(&self) -> Option<&Ident> {
-        match self {
-            TsThisTypeOrIdent::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_mut_ident(&mut self) -> Option<&mut Ident> {
-        match self {
-            TsThisTypeOrIdent::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-}
+impl TsThisTypeOrIdent {}
 
 /// `typeof` operator
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -1037,18 +831,6 @@ impl crate::common::Spanned for TsUnionOrIntersectionType {
     }
 }
 
-impl From<TsUnionType> for TsUnionOrIntersectionType {
-    fn from(v: TsUnionType) -> Self {
-        TsUnionOrIntersectionType::TsUnionType(v)
-    }
-}
-
-impl From<TsIntersectionType> for TsUnionOrIntersectionType {
-    fn from(v: TsIntersectionType) -> Self {
-        TsUnionOrIntersectionType::TsIntersectionType(v)
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsUnionType {
     pub span: Span,
@@ -1145,28 +927,9 @@ impl TsTypeOperatorOp {
     }
 }
 
-impl std::str::FromStr for TsTypeOperatorOp {
-    type Err = ();
-
-    fn from_str(s: &str) -> Result<Self, ()> {
-        match s {
-            "keyof" => Ok(TsTypeOperatorOp::KeyOf),
-            "unique" => Ok(TsTypeOperatorOp::Unique),
-            "readonly" => Ok(TsTypeOperatorOp::ReadOnly),
-            _ => Err(()),
-        }
-    }
-}
-
 impl std::fmt::Debug for TsTypeOperatorOp {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Debug::fmt(self.as_str(), f)
-    }
-}
-
-impl std::fmt::Display for TsTypeOperatorOp {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(self.as_str(), f)
     }
 }
 
@@ -1275,10 +1038,6 @@ impl From<TsTplLitType> for TsLit {
 }
 
 impl TsLit {
-    pub fn is_str(&self) -> bool {
-        matches!(self, TsLit::Str(..))
-    }
-
     pub fn as_str(&self) -> Option<&Str> {
         match self {
             TsLit::Str(v) => Some(v),
@@ -1421,24 +1180,6 @@ impl From<Str> for TsEnumMemberId {
 }
 
 impl TsEnumMemberId {
-    pub fn as_ident(&self) -> Option<&Ident> {
-        match self {
-            TsEnumMemberId::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_mut_ident(&mut self) -> Option<&mut Ident> {
-        match self {
-            TsEnumMemberId::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn is_str(&self) -> bool {
-        matches!(self, TsEnumMemberId::Str(..))
-    }
-
     pub fn as_str(&self) -> Option<&Str> {
         match self {
             TsEnumMemberId::Str(v) => Some(v),
@@ -1552,24 +1293,6 @@ impl From<Str> for TsModuleName {
 }
 
 impl TsModuleName {
-    pub fn as_ident(&self) -> Option<&Ident> {
-        match self {
-            TsModuleName::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_mut_ident(&mut self) -> Option<&mut Ident> {
-        match self {
-            TsModuleName::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn is_str(&self) -> bool {
-        matches!(self, TsModuleName::Str(..))
-    }
-
     pub fn as_str(&self) -> Option<&Str> {
         match self {
             TsModuleName::Str(v) => Some(v),
@@ -1621,11 +1344,7 @@ impl From<TsExternalModuleRef> for TsModuleRef {
     }
 }
 
-impl TsModuleRef {
-    pub fn is_ts_external_module_ref(&self) -> bool {
-        matches!(self, TsModuleRef::TsExternalModuleRef(..))
-    }
-}
+impl TsModuleRef {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct TsExternalModuleRef {

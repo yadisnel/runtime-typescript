@@ -25,7 +25,7 @@ impl fmt::Debug for CodePoint {
 
 impl CodePoint {
     /// The code point `value`, or `None` above U+10FFFF.
-    pub const fn from_u32(value: u32) -> Option<CodePoint> {
+    pub(crate) const fn from_u32(value: u32) -> Option<CodePoint> {
         if value <= LAST {
             Some(CodePoint { value })
         } else {
@@ -34,7 +34,7 @@ impl CodePoint {
     }
 
     /// The code point of a `char`.
-    pub const fn from_char(value: char) -> CodePoint {
+    pub(crate) const fn from_char(value: char) -> CodePoint {
         CodePoint {
             value: value as u32,
         }
@@ -46,17 +46,12 @@ impl CodePoint {
     }
 
     /// The `char`, or `None` for a surrogate.
-    pub fn to_char(&self) -> Option<char> {
+    pub(crate) fn to_char(self) -> Option<char> {
         char::from_u32(self.value)
     }
 
-    /// The `char`, or U+FFFD for a surrogate.
-    pub fn to_char_lossy(&self) -> char {
-        self.to_char().unwrap_or('\u{FFFD}')
-    }
-
     /// Whether the code point is ASCII.
-    pub fn is_ascii(&self) -> bool {
+    pub(crate) fn is_ascii(&self) -> bool {
         self.value < 0x80
     }
 }
@@ -83,31 +78,31 @@ impl From<&str> for Wtf8Buf {
 
 impl Wtf8Buf {
     /// An empty string.
-    pub fn new() -> Wtf8Buf {
+    pub(crate) fn new() -> Wtf8Buf {
         Wtf8Buf::default()
     }
 
     /// An empty string with room for `n` bytes.
-    pub fn with_capacity(n: usize) -> Wtf8Buf {
+    pub(crate) fn with_capacity(n: usize) -> Wtf8Buf {
         Wtf8Buf {
             bytes: Vec::with_capacity(n),
         }
     }
 
     /// Appends UTF-8 text.
-    pub fn push_str(&mut self, other: &str) {
+    pub(crate) fn push_str(&mut self, other: &str) {
         self.bytes.extend_from_slice(other.as_bytes());
     }
 
     /// Appends a `char`.
-    pub fn push_char(&mut self, c: char) {
+    pub(crate) fn push_char(&mut self, c: char) {
         let mut buf = [0; 4];
         self.push_str(c.encode_utf8(&mut buf));
     }
 
     /// Appends a code point; a trail surrogate right after a lone lead joins it into one code point, as the same
     /// UTF-16 units would read.
-    pub fn push(&mut self, code_point: CodePoint) {
+    pub(crate) fn push(&mut self, code_point: CodePoint) {
         let trail = code_point.value;
         if (TRAILS..AFTER_SURROGATES).contains(&trail)
             && let Some(lead) = self.final_lead_surrogate()
@@ -134,7 +129,7 @@ impl Wtf8Buf {
     }
 
     /// The WTF-8 bytes.
-    pub fn as_bytes(&self) -> &[u8] {
+    pub(crate) fn as_bytes(&self) -> &[u8] {
         &self.bytes
     }
 
@@ -143,18 +138,8 @@ impl Wtf8Buf {
         std::str::from_utf8(&self.bytes).ok()
     }
 
-    /// The text with U+FFFD in place of each lone surrogate.
-    pub fn to_string_lossy(&self) -> Cow<'_, str> {
-        to_string_lossy(&self.bytes)
-    }
-
-    /// The length in bytes.
-    pub fn len(&self) -> usize {
-        self.bytes.len()
-    }
-
     /// Whether the string is empty.
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 }
@@ -206,7 +191,7 @@ fn pieces(bytes: &[u8]) -> impl Iterator<Item = Result<&str, u32>> {
 }
 
 /// The text of WTF-8 bytes with U+FFFD in place of each lone surrogate.
-pub fn to_string_lossy(bytes: &[u8]) -> Cow<'_, str> {
+pub(crate) fn to_string_lossy(bytes: &[u8]) -> Cow<'_, str> {
     if let Ok(text) = std::str::from_utf8(bytes) {
         return Cow::Borrowed(text);
     }
@@ -222,7 +207,7 @@ pub fn to_string_lossy(bytes: &[u8]) -> Cow<'_, str> {
 
 /// The `Debug` text of `Wtf8` in the original: the text between quotes, unescaped, each lone surrogate as
 /// `\u{XXXX}`.
-pub fn debug(bytes: &[u8], f: &mut fmt::Formatter<'_>) -> fmt::Result {
+pub(crate) fn debug(bytes: &[u8], f: &mut fmt::Formatter<'_>) -> fmt::Result {
     f.write_str("\"")?;
     for piece in pieces(bytes) {
         match piece {
@@ -234,7 +219,7 @@ pub fn debug(bytes: &[u8], f: &mut fmt::Formatter<'_>) -> fmt::Result {
 }
 
 /// The code points of WTF-8 bytes this crate wrote, lone surrogates included.
-pub fn code_points(bytes: &[u8]) -> impl Iterator<Item = CodePoint> + '_ {
+pub(crate) fn code_points(bytes: &[u8]) -> impl Iterator<Item = CodePoint> + '_ {
     let mut at = 0;
     std::iter::from_fn(move || {
         let lead = *bytes.get(at)?;
