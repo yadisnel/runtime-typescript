@@ -102,6 +102,10 @@ impl Checker {
             }
         }
         for group in groups.into_iter().filter(|g| g.len() > 1) {
+            // Declarations of different type parameters do not merge (TS2428): each keeps its own.
+            if !self.check_merged_type_params(&group) {
+                continue;
+            }
             let first = self.interface_key(group[0]);
             for later in &group[1..] {
                 let key = self.interface_key(later);
@@ -109,6 +113,33 @@ impl Checker {
             }
             self.declared.interface_merges.groups.insert(first, group.into_iter().cloned().collect());
         }
+    }
+
+    /// TS2428 at each declaration of a merged interface when they do not declare the same type parameters: as many,
+    /// of the same names, with the same constraints; whether they do.
+    fn check_merged_type_params(&mut self, group: &[&TsInterfaceDecl]) -> bool {
+        let text = self.modules.get(self.file).map(|m| m.text.clone()).unwrap_or_default();
+        let source = |span: rtc_swc::common::Span| {
+            let (lo, hi) = (crate::binder::offset(span.lo) as usize, crate::binder::offset(span.hi) as usize);
+            text.get(lo..hi).unwrap_or_default().to_owned()
+        };
+        let shape = |interface: &TsInterfaceDecl| -> Vec<(String, Option<String>)> {
+            interface
+                .type_params
+                .iter()
+                .flat_map(|p| &p.params)
+                .map(|p| (p.name.sym.to_string(), p.constraint.as_ref().map(|c| source(c.span()))))
+                .collect()
+        };
+        let first = shape(group[0]);
+        if group.iter().all(|interface| shape(interface) == first) {
+            return true;
+        }
+        for interface in group {
+            let message = format!("All declarations of '{}' must have identical type parameters.", interface.id.sym);
+            self.report_official(2428, interface.id.span, message);
+        }
+        false
     }
 
     /// The declarations of one type name in a list that may not share it: a type alias with any other is TS2300 at

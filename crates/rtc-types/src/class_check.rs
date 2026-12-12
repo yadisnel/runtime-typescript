@@ -297,6 +297,12 @@ impl Checker {
             }
             ClassMember::Constructor(constructor) => self.check_constructor(id, constructor),
             ClassMember::StaticBlock(block) => {
+                // A static block is a function of its own: a jump may not leave it (TS1107).
+                let mut jumps = Vec::new();
+                escaping_jumps(&block.body.stmts, &mut Vec::new(), false, &mut jumps);
+                for at in jumps {
+                    self.report_official(1107, at, "Jump target cannot cross function boundary.".to_owned());
+                }
                 self.uninitialized_fields = statics_not_yet_initialized(block.span.lo, body);
                 self.push_this(ThisContext::Typed(info.value));
                 self.check_body(&block.body.stmts);
@@ -1352,4 +1358,76 @@ fn returns_own(stmts: &[Stmt], name: &str) -> bool {
         crate::walk::Visit::stmt(&mut reads, stmt);
     }
     reads.found
+}
+
+/// The `break` and `continue` statements of `stmts` whose target is outside them: with a label they do not declare,
+/// or without one outside any loop (`break` also outside a `switch`) of theirs.
+fn escaping_jumps(stmts: &[Stmt], labels: &mut Vec<String>, in_loop: bool, out: &mut Vec<Span>) {
+    for stmt in stmts {
+        escaping_jump(stmt, labels, (in_loop, false), out);
+    }
+}
+
+fn escaping_jump(stmt: &Stmt, labels: &mut Vec<String>, (in_loop, in_switch): (bool, bool), out: &mut Vec<Span>) {
+    match stmt {
+        Stmt::Break(jump) => {
+            if !jump.label.as_ref().map_or(in_loop || in_switch, |l| labels.contains(&l.sym.to_string())) {
+                out.push(jump.span);
+            }
+        }
+        Stmt::Continue(jump) => {
+            if !jump.label.as_ref().map_or(in_loop, |l| labels.contains(&l.sym.to_string())) {
+                out.push(jump.span);
+            }
+        }
+        Stmt::Labeled(labeled) => {
+            labels.push(labeled.label.sym.to_string());
+            escaping_jump(&labeled.body, labels, (in_loop, in_switch), out);
+            labels.pop();
+        }
+        Stmt::Block(block) => {
+            for inner in &block.stmts {
+                escaping_jump(inner, labels, (in_loop, in_switch), out);
+            }
+        }
+        Stmt::If(branch) => {
+            escaping_jump(&branch.cons, labels, (in_loop, in_switch), out);
+            if let Some(alt) = &branch.alt {
+                escaping_jump(alt, labels, (in_loop, in_switch), out);
+            }
+        }
+        Stmt::While(_) | Stmt::DoWhile(_) | Stmt::For(_) | Stmt::ForIn(_) | Stmt::ForOf(_) => {
+            if let Some(body) = loop_body(stmt) {
+                escaping_jump(body, labels, (true, in_switch), out);
+            }
+        }
+        Stmt::Switch(switch) => {
+            for case in &switch.cases {
+                for inner in &case.cons {
+                    escaping_jump(inner, labels, (in_loop, true), out);
+                }
+            }
+        }
+        Stmt::Try(attempt) => {
+            let blocks = [Some(&attempt.block), attempt.handler.as_ref().map(|h| &h.body), attempt.finalizer.as_ref()];
+            for block in blocks.into_iter().flatten() {
+                for inner in &block.stmts {
+                    escaping_jump(inner, labels, (in_loop, in_switch), out);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The body of a loop statement.
+fn loop_body(stmt: &Stmt) -> Option<&Stmt> {
+    Some(match stmt {
+        Stmt::While(l) => &l.body,
+        Stmt::DoWhile(l) => &l.body,
+        Stmt::For(l) => &l.body,
+        Stmt::ForIn(l) => &l.body,
+        Stmt::ForOf(l) => &l.body,
+        _ => return None,
+    })
 }
