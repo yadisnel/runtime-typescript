@@ -446,9 +446,26 @@ impl Checker {
                     self.report_numbered(codes::IMPLICIT_ANY, 7015, computed.expr.span(), message.to_owned());
                     return well_known::ERROR;
                 }
+                if let Type::NumberLiteral(bits) = self.types.get(index) {
+                    let position = f64::from_bits(*bits);
+                    self.check_tuple_index(object, position, computed.expr.span());
+                }
                 self.indexed(object, index)
             }
             MemberProp::PrivateName(name) => self.private_member(object, &name.name, name.span),
+        }
+    }
+
+    /// TS2493 for an element read past the end of a tuple, at a whole index.
+    pub(crate) fn check_tuple_index(&mut self, object: TypeId, position: f64, at: Span) {
+        let expanded = self.types.expand(object);
+        let Type::Tuple { elements, .. } = self.types.get(expanded).clone() else { return };
+        let length = elements.len();
+        let past_end = u32::try_from(length).is_ok_and(|n| position >= f64::from(n)) && position.fract() == 0.0;
+        if past_end {
+            let shown = self.types.display(object);
+            let message = format!("Tuple type '{shown}' of length '{length}' has no element at index '{position}'.");
+            self.report_official(2493, at, message);
         }
     }
 
@@ -1073,17 +1090,70 @@ impl Checker {
             BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => {
                 self.logical(binary.op, left, right)
             }
-            BinaryOp::In | BinaryOp::InstanceOf => well_known::BOOLEAN,
-            op => {
-                let left = self.defined(&binary.left, left);
-                let right = self.defined(&binary.right, right);
-                match op {
-                    BinaryOp::Lt | BinaryOp::LtEq | BinaryOp::Gt | BinaryOp::GtEq => well_known::BOOLEAN,
-                    BinaryOp::Add if self.is_string_like(left) || self.is_string_like(right) => well_known::STRING,
-                    _ if left == well_known::ERROR || right == well_known::ERROR => well_known::ERROR,
-                    _ => well_known::NUMBER,
-                }
+            BinaryOp::InstanceOf => {
+                self.check_instanceof_operand(left, binary.left.span());
+                well_known::BOOLEAN
             }
+            BinaryOp::In => well_known::BOOLEAN,
+            _ => self.arithmetic(binary, left, right),
+        }
+    }
+
+    /// An arithmetic or relational operator: its operands may not be `null` or `undefined`, `+` with a string
+    /// makes a string, and a relational one compares numbers or overlapping types.
+    fn arithmetic(&mut self, binary: &rtc_swc::ast::BinExpr, left: TypeId, right: TypeId) -> TypeId {
+        let left = self.defined(&binary.left, left);
+        let right = self.defined(&binary.right, right);
+        match binary.op {
+            BinaryOp::Lt | BinaryOp::LtEq | BinaryOp::Gt | BinaryOp::GtEq => {
+                self.check_relational(binary, left, right);
+                well_known::BOOLEAN
+            }
+            BinaryOp::Add if self.is_string_like(left) || self.is_string_like(right) => well_known::STRING,
+            _ if left == well_known::ERROR || right == well_known::ERROR => well_known::ERROR,
+            _ => well_known::NUMBER,
+        }
+    }
+
+    /// TS2365 for `<`, `<=`, `>` or `>=` between operands that are not both numbers (or bigints) and do not
+    /// overlap.
+    fn check_relational(&mut self, binary: &rtc_swc::ast::BinExpr, left: TypeId, right: TypeId) {
+        let (wide_left, wide_right) = (self.types.widen(left), self.types.widen(right));
+        let unchecked = [well_known::ERROR, well_known::UNKNOWN];
+        if unchecked.contains(&wide_left) || unchecked.contains(&wide_right) {
+            return;
+        }
+        let numeric = self.types.union(&[well_known::NUMBER, well_known::BIGINT]);
+        let both_numeric = self.assignable(wide_left, numeric) && self.assignable(wide_right, numeric);
+        if both_numeric || self.comparable(wide_left, wide_right) {
+            return;
+        }
+        let (a, b) = (self.types.display(left), self.types.display(wide_right));
+        let message = format!("Operator '{}' cannot be applied to types '{a}' and '{b}'.", binary.op.as_str());
+        self.report_official(2365, binary.span, message);
+    }
+
+    /// TS2358 for a left operand of `instanceof` that is a primitive in every member: no object can be one.
+    fn check_instanceof_operand(&mut self, left: TypeId, at: Span) {
+        let primitive = self.types.members(left).iter().all(|m| {
+            matches!(
+                self.types.get(*m),
+                Type::String
+                    | Type::StringLiteral(_)
+                    | Type::Number
+                    | Type::NumberLiteral(_)
+                    | Type::Boolean
+                    | Type::BooleanLiteral(_)
+                    | Type::BigInt
+                    | Type::Null
+                    | Type::Undefined
+                    | Type::Void
+                    | Type::EnumMember { .. }
+            )
+        });
+        if primitive {
+            let message = "The left-hand side of an 'instanceof' expression must be of type 'any', an object type or a type parameter.";
+            self.report_official(2358, at, message.to_owned());
         }
     }
 
