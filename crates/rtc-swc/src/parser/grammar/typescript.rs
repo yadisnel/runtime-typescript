@@ -282,23 +282,10 @@ impl<I: Tokens> Parser<I> {
         let ty = parse_constituent_type(self)?;
         trace_cur!(self, parse_ts_union_or_intersection_type__after_first);
 
-        let is_flow_exact_object_end = |p: &mut Self| {
-            false
-                && operator == Token::Pipe
-                && p.input().is(Token::Pipe)
-                && peek!(p).is_some_and(|peek| peek == Token::RBrace)
-        };
-        if is_flow_exact_object_end(self) {
-            return Ok(ty);
-        }
-
         if self.input().is(operator) {
             let mut types = vec![ty];
 
             while self.input().is(operator) {
-                if is_flow_exact_object_end(self) {
-                    break;
-                }
                 self.bump();
                 trace_cur!(self, parse_ts_union_or_intersection_type__constituent);
 
@@ -672,10 +659,6 @@ impl<I: Tokens> Parser<I> {
 
     /// `tsEatThenParseType`
     fn eat_then_parse_ts_type(&mut self, token_to_eat: Token) -> PResult<Option<Box<TsType>>> {
-        if !true {
-            return Ok(Default::default());
-        }
-
         self.in_type(|p| {
             if !p.input_mut().eat(token_to_eat) {
                 return Ok(None);
@@ -847,10 +830,6 @@ impl<I: Tokens> Parser<I> {
         permit_in_out: bool,
         permit_const: bool,
     ) -> PResult<Option<Box<TsTypeParamDecl>>> {
-        if !true {
-            return Ok(None);
-        }
-
         if self.input().cur() == Token::Lt {
             return self
                 .parse_ts_type_params(permit_in_out, permit_const)
@@ -987,19 +966,11 @@ impl<I: Tokens> Parser<I> {
 
     /// `tsTryParseType`
     fn try_parse_ts_type(&mut self) -> PResult<Option<Box<TsType>>> {
-        if !true {
-            return Ok(None);
-        }
-
         self.eat_then_parse_ts_type(Token::Colon)
     }
 
     /// `tsTryParseTypeAnnotation`
     pub(crate) fn try_parse_ts_type_ann(&mut self) -> PResult<Option<Box<TsTypeAnn>>> {
-        if !true {
-            return Ok(None);
-        }
-
         if self.input().is(Token::Colon) {
             let pos = self.cur_pos();
             return self.parse_ts_type_ann(/* eat_colon */ true, pos).map(Some);
@@ -1147,10 +1118,6 @@ impl<I: Tokens> Parser<I> {
     ///
     /// Used for parsing return types.
     fn try_parse_ts_type_or_type_predicate_ann(&mut self) -> PResult<Option<Box<TsTypeAnn>>> {
-        if !true {
-            return Ok(None);
-        }
-
         if self.input().is(Token::Colon) {
             self.parse_ts_type_or_type_predicate_ann(Token::Colon)
                 .map(Some)
@@ -1239,25 +1206,10 @@ impl<I: Tokens> Parser<I> {
         debug_assert!(self.input().syntax().typescript());
 
         let start = self.cur_pos();
-        let is_flow = false;
-        let expr = if is_flow {
-            // Flow heritage references are type names, where JavaScript
-            // reserved words such as `switch` remain valid identifiers.
-            let ident = self.parse_ident_name_with_escape_check()?.into();
-            let expr = self.parse_subscripts(Callee::Expr(ident), true, true)?;
-            if !matches!(
-                &*expr,
-                Expr::Ident(..) | Expr::Member(..) | Expr::TsInstantiation(..)
-            ) {
-                self.emit_err(self.span(start), SyntaxError::TS2499);
-            }
-            expr
-        } else {
-            // TypeScript parses a complete left-hand-side expression before
-            // validating a type heritage reference. Retain that expression for
-            // recovery instead of failing on its first non-identifier token.
-            self.parse_lhs_expr()?
-        };
+        // TypeScript parses a complete left-hand-side expression before
+        // validating a type heritage reference. Retain that expression for
+        // recovery instead of failing on its first non-identifier token.
+        let expr = self.parse_lhs_expr()?;
 
         let heritage = match *expr {
             Expr::TsInstantiation(v) => TsExprWithTypeArgs {
@@ -1280,7 +1232,7 @@ impl<I: Tokens> Parser<I> {
             }
         };
 
-        if !is_flow && !is_ts_heritage_entity_name(&heritage.expr) {
+        if !is_ts_heritage_entity_name(&heritage.expr) {
             self.emit_err(heritage.span, SyntaxError::TS2499);
         }
         Ok(heritage)
@@ -1314,7 +1266,7 @@ impl<I: Tokens> Parser<I> {
             return true;
         }
 
-        true && self.input().cur() == Token::LParen
+        self.input().cur() == Token::LParen
             && self.ts_look_ahead(|p| {
                 p.with_computed_key_lookahead(|p| {
                     p.is_function_type_after_pattern().unwrap_or_default()
@@ -1345,10 +1297,6 @@ impl<I: Tokens> Parser<I> {
         readonly: bool,
         is_static: bool,
     ) -> PResult<Option<TsIndexSignature>> {
-        if !true {
-            return Ok(Default::default());
-        }
-
         if !(self.input().cur() == Token::LBracket
             && self.ts_look_ahead(Self::is_ts_unambiguously_index_signature))
         {
@@ -1467,10 +1415,6 @@ impl<I: Tokens> Parser<I> {
     }
 
     fn parse_ts_binding_list_for_signature_inner(&mut self) -> PResult<Vec<TsFnParam>> {
-        if !true {
-            return Ok(Default::default());
-        }
-
         debug_assert!(self.input().syntax().typescript());
 
         let list = self.parse_formal_params_inner(|p, param| p.ts_fn_param_from_pat(param.pat))?;
@@ -1563,10 +1507,6 @@ impl<I: Tokens> Parser<I> {
     }
 
     fn try_parse_ts_tuple_element_name(&mut self) -> Option<Pat> {
-        if !true {
-            return Default::default();
-        }
-
         self.try_parse_ts(|p| {
             let start = p.cur_pos();
 
@@ -2627,9 +2567,6 @@ impl<I: Tokens> Parser<I> {
 
     /// `tsParseNonArrayType`
     fn parse_ts_non_array_type(&mut self) -> PResult<Box<TsType>> {
-        if !true {
-            unreachable!()
-        }
         trace_cur!(self, parse_ts_non_array_type);
         debug_assert!(self.input().syntax().typescript());
 
@@ -2814,10 +2751,6 @@ impl<I: Tokens> Parser<I> {
         decorators: Vec<Decorator>,
         expr: Ident,
     ) -> PResult<Option<Decl>> {
-        if !true {
-            return Ok(Default::default());
-        }
-
         let start = expr.span_lo();
 
         match &*expr.sym {
@@ -2994,10 +2927,6 @@ impl<I: Tokens> Parser<I> {
         decorators: Vec<Decorator>,
         value: Atom,
     ) -> Option<Decl> {
-        if !true {
-            return None;
-        }
-
         self.try_parse_ts(|p| {
             let start = p.cur_pos();
             let opt = p.parse_ts_decl(start, decorators, value, true)?;
@@ -3017,10 +2946,6 @@ impl<I: Tokens> Parser<I> {
         value: Atom,
         next: bool,
     ) -> PResult<Option<Decl>> {
-        if !true {
-            return Ok(Default::default());
-        }
-
         match &*value {
             "abstract" => {
                 if next
@@ -3118,10 +3043,6 @@ impl<I: Tokens> Parser<I> {
         &mut self,
         start: BytePos,
     ) -> PResult<Option<ArrowExpr>> {
-        if !true {
-            return Ok(Default::default());
-        }
-
         let cur = self.input().cur();
         let res = if cur == Token::Lt || cur == Token::JSXTagStart {
             self.try_parse_arrow(true, None, None, |p| {

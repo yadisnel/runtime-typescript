@@ -39,37 +39,25 @@ fn parse_ts_this_param<I: Tokens>(p: &mut Parser<I>) -> PResult<Option<Box<TsThi
 
     let start = p.cur_pos();
     let this_span = p.input().cur_span();
-    let is_flow = false;
     p.bump();
 
     let is_optional = p.input_mut().eat(Token::QuestionMark);
     if is_optional {
-        let error = if is_flow {
-            SyntaxError::TS1003
-        } else {
-            SyntaxError::Expected(",".into(), "?".into())
-        };
-        p.emit_err(p.input().prev_span(), error);
+        p.emit_err(
+            p.input().prev_span(),
+            SyntaxError::Expected(",".into(), "?".into()),
+        );
     }
 
     let type_ann = p.try_parse_ts_type_ann()?;
-    if is_flow
-        && type_ann.is_none()
-        && !p.type_ctx().contains(TypeContext::IN_TYPE)
-        && !p.type_ctx().contains(TypeContext::IN_DECLARE)
-    {
-        p.emit_err(this_span, SyntaxError::TS1003);
-    }
 
     let span = p.span(start);
     if p.input_mut().eat(Token::Eq) {
         if !is_optional {
-            let error = if is_flow {
-                SyntaxError::TS1003
-            } else {
-                SyntaxError::Expected(",".into(), "=".into())
-            };
-            p.emit_err(p.input().prev_span(), error);
+            p.emit_err(
+                p.input().prev_span(),
+                SyntaxError::Expected(",".into(), "=".into()),
+            );
         }
         with_grammar_context!(p, [+In, ?Yield, ?Await], |p| p.parse_assignment_expr())?;
     }
@@ -77,12 +65,7 @@ fn parse_ts_this_param<I: Tokens>(p: &mut Parser<I>) -> PResult<Option<Box<TsThi
     if !p.input().is(Token::RParen) {
         expect!(p, Token::Comma);
         if p.input().is(Token::This) {
-            let error = if is_flow {
-                SyntaxError::TS1003
-            } else {
-                SyntaxError::TS2680
-            };
-            p.emit_err(p.input().cur_span(), error);
+            p.emit_err(p.input().cur_span(), SyntaxError::TS2680);
         }
     }
 
@@ -757,11 +740,7 @@ impl<I: Tokens> Parser<I> {
             is_simple_parameter_list,
             |p, is_simple_parameter_list| {
                 // allow omitting body and allow placing `{` on next line
-                let has_explicit_body_terminator = p.input_mut().eat(Token::Semi)
-                    || (false
-                        && p.type_ctx().contains(TypeContext::IN_DECLARE)
-                        && p.boundary_ctx().contains(BoundaryContext::IN_CLASS)
-                        && p.input_mut().eat(Token::Comma));
+                let has_explicit_body_terminator = p.input_mut().eat(Token::Semi);
                 let omitted_body_terminator = has_explicit_body_terminator
                     || p.input().is(Token::RBrace)
                     || p.input().had_line_break_before_cur()
