@@ -1,0 +1,97 @@
+//! The codes of type errors (007 FR-005): each one names a family of the official compiler's error numbers, listed in
+//! `contracts/type-codes.md`, which a test keeps equal to [`CODES`].
+
+/// A code of the `type::` family.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Code {
+    /// The code, `type::<name>`.
+    pub name: &'static str,
+    /// The official error numbers it corresponds to; empty for [`OTHER`], which takes any other.
+    pub official: &'static [u32],
+    /// What it means, as the contract says.
+    pub meaning: &'static str,
+}
+
+/// `type::not-assignable`: A value of type A where B is expected.
+pub const NOT_ASSIGNABLE: &str = "type::not-assignable";
+/// `type::no-property`: The type has no such property.
+pub const NO_PROPERTY: &str = "type::no-property";
+/// `type::possibly-undefined`: The value may be `undefined`.
+pub const POSSIBLY_UNDEFINED: &str = "type::possibly-undefined";
+/// `type::possibly-null`: The value may be `null`.
+pub const POSSIBLY_NULL: &str = "type::possibly-null";
+/// `type::not-callable`: The value is not a function.
+pub const NOT_CALLABLE: &str = "type::not-callable";
+/// `type::wrong-arity`: Wrong number of arguments.
+pub const WRONG_ARITY: &str = "type::wrong-arity";
+/// `type::no-overload`: No overload matches.
+pub const NO_OVERLOAD: &str = "type::no-overload";
+/// `type::excess-property`: Object literal has an unknown property.
+pub const EXCESS_PROPERTY: &str = "type::excess-property";
+/// `type::implicit-any`: A parameter or binding has no type.
+pub const IMPLICIT_ANY: &str = "type::implicit-any";
+/// `type::unassigned`: Used before being assigned.
+pub const UNASSIGNED: &str = "type::unassigned";
+/// `type::not-all-paths-return`: A path does not return.
+pub const NOT_ALL_PATHS_RETURN: &str = "type::not-all-paths-return";
+/// `type::readonly`: Assignment to a readonly member.
+pub const READONLY: &str = "type::readonly";
+/// `type::private`: Access to a private member.
+pub const PRIVATE: &str = "type::private";
+/// `type::abstract`: Abstract class or member misuse.
+pub const ABSTRACT: &str = "type::abstract";
+/// `type::override`: `override` missing or wrong.
+pub const OVERRIDE: &str = "type::override";
+/// `type::circular`: Circular type reference.
+pub const CIRCULAR: &str = "type::circular";
+/// `type::too-complex`: Union too large.
+pub const TOO_COMPLEX: &str = "type::too-complex";
+/// `type::unknown-name`: Name not found.
+pub const UNKNOWN_NAME: &str = "type::unknown-name";
+/// `type::duplicate`: Duplicate identifier.
+pub const DUPLICATE: &str = "type::duplicate";
+/// `type::comparison`: Comparison that is always false.
+pub const COMPARISON: &str = "type::comparison";
+/// `type::await-non-promise`: `await` misuse.
+pub const AWAIT_NON_PROMISE: &str = "type::await-non-promise";
+/// `type::jsx`: Invalid JSX element or props.
+pub const JSX: &str = "type::jsx";
+/// `type::other`: The official message, for rare errors.
+pub const OTHER: &str = "type::other";
+
+/// Every code, in the order of the contract.
+pub const CODES: &[Code] = &[
+    Code {
+        name: NOT_ASSIGNABLE,
+        official: &[2322, 2345, 2741, 2739, 2740],
+        meaning: "A value of type A where B is expected",
+    },
+    Code { name: NO_PROPERTY, official: &[2339, 2551], meaning: "The type has no such property" },
+    Code { name: POSSIBLY_UNDEFINED, official: &[2532, 18048], meaning: "The value may be `undefined`" },
+    Code { name: POSSIBLY_NULL, official: &[2531, 18047], meaning: "The value may be `null`" },
+    Code { name: NOT_CALLABLE, official: &[2349], meaning: "The value is not a function" },
+    Code { name: WRONG_ARITY, official: &[2554, 2555], meaning: "Wrong number of arguments" },
+    Code { name: NO_OVERLOAD, official: &[2769], meaning: "No overload matches" },
+    Code { name: EXCESS_PROPERTY, official: &[2353], meaning: "Object literal has an unknown property" },
+    Code { name: IMPLICIT_ANY, official: &[7006, 7005, 7031], meaning: "A parameter or binding has no type" },
+    Code { name: UNASSIGNED, official: &[2454], meaning: "Used before being assigned" },
+    Code { name: NOT_ALL_PATHS_RETURN, official: &[7030, 2366], meaning: "A path does not return" },
+    Code { name: READONLY, official: &[2540, 2542], meaning: "Assignment to a readonly member" },
+    Code { name: PRIVATE, official: &[2341, 18013], meaning: "Access to a private member" },
+    Code { name: ABSTRACT, official: &[2511, 2515], meaning: "Abstract class or member misuse" },
+    Code { name: OVERRIDE, official: &[4114, 4113], meaning: "`override` missing or wrong" },
+    Code { name: CIRCULAR, official: &[2456, 2502], meaning: "Circular type reference" },
+    Code { name: TOO_COMPLEX, official: &[2590], meaning: "Union too large" },
+    Code { name: UNKNOWN_NAME, official: &[2304, 2552], meaning: "Name not found" },
+    Code { name: DUPLICATE, official: &[2300, 2451], meaning: "Duplicate identifier" },
+    Code { name: COMPARISON, official: &[2367], meaning: "Comparison that is always false" },
+    Code { name: AWAIT_NON_PROMISE, official: &[1308, 2801], meaning: "`await` misuse" },
+    Code { name: JSX, official: &[2604, 2786, 2769], meaning: "Invalid JSX element or props" },
+    Code { name: OTHER, official: &[], meaning: "The official message, for rare errors" },
+];
+
+/// The code that takes the official error `number`: the first whose list holds it, or [`OTHER`].
+#[must_use]
+pub fn for_official(number: u32) -> &'static str {
+    CODES.iter().find(|code| code.official.contains(&number)).map_or(OTHER, |code| code.name)
+}

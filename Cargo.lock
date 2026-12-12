@@ -85,6 +85,14 @@ name = "rtc-tests"
 version = "0.1.0"
 
 [[package]]
+name = "rtc-types"
+version = "0.1.0"
+dependencies = [
+ "rtc-swc",
+ "rtc-syntax",
+]
+
+[[package]]
 name = "xtask"
 version = "0.1.0"
 dependencies = [

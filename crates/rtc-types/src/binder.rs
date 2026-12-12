@@ -1,0 +1,348 @@
+//! The binder and the state of a check (007 T004): the types, the relation cache, the scopes and symbols of the binder, the
+//! diagnostics, and the resolution of type annotations.
+
+use std::collections::HashMap;
+
+use rtc_swc::ast::{
+    Expr, Lit, TsEntityName, TsFnOrConstructorType, TsFnParam, TsKeywordTypeKind, TsLit, TsType, TsTypeElement,
+    TsTypeOperatorOp, TsUnionOrIntersectionType,
+};
+use rtc_swc::common::{BytePos, Span};
+use rtc_syntax::parse::FIRST;
+
+use crate::Diagnostic;
+use crate::codes;
+use crate::intern::{Interner, Parameter, Property, Signature, Type, TypeId, well_known};
+use crate::relate::Relations;
+
+/// What a name binds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SymbolKind {
+    /// A `let` binding.
+    Let,
+    /// A `const` binding.
+    Const,
+    /// A function declaration.
+    Function,
+    /// A parameter.
+    Parameter,
+}
+
+/// A value binding.
+#[derive(Clone, Debug)]
+pub(crate) struct Symbol {
+    /// The declared or inferred type.
+    pub ty: TypeId,
+    /// What it binds.
+    pub kind: SymbolKind,
+    /// The span of its name at the declaration.
+    pub decl: Span,
+    /// Whether it is definitely assigned at the point being checked.
+    pub assigned: bool,
+    /// Whether its declaration was reached (`let` and `const` are in their temporal dead zone before).
+    pub reached: bool,
+    /// Whether a duplicate declaration was reported at its name.
+    pub duplicate_reported: bool,
+}
+
+/// One scope: its value names and its type names.
+#[derive(Debug, Default)]
+pub(crate) struct Scope {
+    values: HashMap<String, usize>,
+    types: HashMap<String, TypeId>,
+}
+
+/// What the function being checked returns.
+#[derive(Debug)]
+pub(crate) struct ReturnContext {
+    /// The annotation, if the function has one.
+    pub declared: Option<TypeId>,
+    /// The types of its `return` expressions, for an inferred return type.
+    pub returned: Vec<TypeId>,
+}
+
+/// The checker of one program.
+pub(crate) struct Checker {
+    /// The interned types.
+    pub types: Interner,
+    /// The relation cache.
+    pub relations: Relations,
+    /// The type errors found so far.
+    pub diagnostics: Vec<Diagnostic>,
+    /// The index of the file being checked.
+    pub file: usize,
+    /// The scopes, innermost last.
+    pub scopes: Vec<Scope>,
+    /// Every symbol of the file.
+    pub symbols: Vec<Symbol>,
+    /// The functions being checked, innermost last.
+    pub returns: Vec<ReturnContext>,
+}
+
+impl Checker {
+    /// A checker for one file, with an empty module scope.
+    pub fn new(file: usize) -> Self {
+        Checker {
+            types: Interner::default(),
+            relations: Relations::default(),
+            diagnostics: Vec::new(),
+            file,
+            scopes: vec![Scope::default()],
+            symbols: Vec::new(),
+            returns: Vec::new(),
+        }
+    }
+
+    /// Reports `code` over `span`.
+    pub fn report(&mut self, code: &'static str, span: Span, message: String) {
+        self.diagnostics.push(Diagnostic {
+            code,
+            file: self.file,
+            start: offset(span.lo),
+            end: offset(span.hi),
+            message,
+        });
+    }
+
+    /// Whether `source` is assignable to `target`.
+    pub fn assignable(&mut self, source: TypeId, target: TypeId) -> bool {
+        self.relations.assignable(&self.types, source, target)
+    }
+
+    /// Opens a scope.
+    pub fn push_scope(&mut self) {
+        self.scopes.push(Scope::default());
+    }
+
+    /// Closes the innermost scope.
+    pub fn pop_scope(&mut self) {
+        self.scopes.pop();
+    }
+
+    /// Declares a value in the innermost scope; a second declaration of a name in the same scope is
+    /// `type::duplicate`, reported at both names (TS2451).
+    pub fn declare(&mut self, name: &str, ty: TypeId, kind: SymbolKind, decl: Span) -> usize {
+        let index = self.symbols.len();
+        let reached = matches!(kind, SymbolKind::Function | SymbolKind::Parameter);
+        let assigned = reached;
+        self.symbols.push(Symbol { ty, kind, decl, assigned, reached, duplicate_reported: false });
+        let scope = self.scopes.last_mut().expect("a scope");
+        if let Some(previous) = scope.values.get(name).copied() {
+            let message = format!("Cannot redeclare block-scoped variable '{name}'.");
+            if !self.symbols[previous].duplicate_reported {
+                self.symbols[previous].duplicate_reported = true;
+                let span = self.symbols[previous].decl;
+                self.report(codes::DUPLICATE, span, message.clone());
+            }
+            self.symbols[index].duplicate_reported = true;
+            self.report(codes::DUPLICATE, decl, message);
+            return previous;
+        }
+        scope.values.insert(name.to_owned(), index);
+        index
+    }
+
+    /// The symbol `name` resolves to, innermost scope first.
+    pub fn lookup(&self, name: &str) -> Option<usize> {
+        self.scopes.iter().rev().find_map(|scope| scope.values.get(name).copied())
+    }
+
+    /// The value names in scope, for spelling suggestions.
+    pub fn names_in_scope(&self) -> Vec<String> {
+        self.scopes.iter().flat_map(|scope| scope.values.keys().cloned()).collect()
+    }
+
+    /// Declares a type alias or an interface in the innermost scope.
+    pub fn declare_type(&mut self, name: &str, ty: TypeId) {
+        self.scopes.last_mut().expect("a scope").types.insert(name.to_owned(), ty);
+    }
+
+    fn lookup_type(&self, name: &str) -> Option<TypeId> {
+        self.scopes.iter().rev().find_map(|scope| scope.types.get(name).copied())
+    }
+
+    /// The type an annotation denotes.
+    pub fn resolve(&mut self, ty: &TsType) -> TypeId {
+        match ty {
+            TsType::TsKeywordType(keyword) => keyword_type(keyword.kind),
+            TsType::TsTypeLit(literal) => self.object_type(&literal.members),
+            TsType::TsArrayType(array) => {
+                let element = self.resolve(&array.elem_type);
+                self.types.intern(Type::Array { element, readonly: false })
+            }
+            TsType::TsTupleType(tuple) => {
+                let elements = tuple.elem_types.iter().map(|e| self.resolve(&e.ty)).collect();
+                self.types.intern(Type::Tuple { elements, readonly: false })
+            }
+            TsType::TsTypeOperator(operator) if operator.op == TsTypeOperatorOp::ReadOnly => {
+                let inner = self.resolve(&operator.type_ann);
+                self.readonly(inner)
+            }
+            TsType::TsParenthesizedType(inner) => self.resolve(&inner.type_ann),
+            TsType::TsUnionOrIntersectionType(TsUnionOrIntersectionType::TsUnionType(union)) => {
+                let members: Vec<TypeId> = union.types.iter().map(|t| self.resolve(t)).collect();
+                self.types.union(&members)
+            }
+            TsType::TsLitType(literal) => match &literal.lit {
+                TsLit::Number(n) => self.types.intern(Type::NumberLiteral(n.value.to_bits())),
+                TsLit::Str(s) => self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())),
+                TsLit::Bool(b) => self.types.intern(Type::BooleanLiteral(b.value)),
+                _ => well_known::ERROR,
+            },
+            TsType::TsFnOrConstructorType(TsFnOrConstructorType::TsFnType(function)) => {
+                let params = self.fn_params(&function.params);
+                let ret = self.resolve(&function.type_ann.type_ann);
+                self.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] })
+            }
+            TsType::TsTypeRef(reference) => match &reference.type_name {
+                TsEntityName::Ident(name) => self.lookup_type(&name.sym).unwrap_or(well_known::ERROR),
+                TsEntityName::TsQualifiedName(_) => well_known::ERROR,
+            },
+            _ => well_known::ERROR,
+        }
+    }
+
+    /// The readonly form of an array or tuple type.
+    fn readonly(&mut self, ty: TypeId) -> TypeId {
+        match self.types.get(ty).clone() {
+            Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: true }),
+            Type::Tuple { elements, .. } => self.types.intern(Type::Tuple { elements, readonly: true }),
+            _ => ty,
+        }
+    }
+
+    /// The object type of the members of a type literal or an interface.
+    pub fn object_type(&mut self, members: &[TsTypeElement]) -> TypeId {
+        let mut properties = Vec::new();
+        let mut calls = Vec::new();
+        for member in members {
+            match member {
+                TsTypeElement::TsPropertySignature(p) => {
+                    let ty = p.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
+                    if let Some(name) = key_name(&p.key) {
+                        properties.push(Property { name, ty, optional: p.optional, readonly: p.readonly });
+                    }
+                }
+                TsTypeElement::TsMethodSignature(m) => {
+                    let params = self.fn_params(&m.params);
+                    let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
+                    let ty = self
+                        .types
+                        .intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] });
+                    if let Some(name) = key_name(&m.key) {
+                        properties.push(Property { name, ty, optional: m.optional, readonly: false });
+                    }
+                }
+                TsTypeElement::TsCallSignatureDecl(c) => {
+                    let params = self.fn_params(&c.params);
+                    let ret = c.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
+                    calls.push(Signature { params, ret });
+                }
+                _ => {}
+            }
+        }
+        properties.sort_by(|a: &Property, b: &Property| a.name.cmp(&b.name));
+        self.types.intern(Type::Object { properties, calls })
+    }
+
+    fn fn_params(&mut self, params: &[TsFnParam]) -> Vec<Parameter> {
+        params
+            .iter()
+            .map(|param| match param {
+                TsFnParam::Ident(binding) => Parameter {
+                    name: binding.id.sym.to_string(),
+                    ty: binding.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann)),
+                    optional: binding.id.optional,
+                    rest: false,
+                },
+                TsFnParam::Rest(rest) => Parameter {
+                    name: "args".to_owned(),
+                    ty: rest.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann)),
+                    optional: false,
+                    rest: true,
+                },
+                TsFnParam::Array(_) | TsFnParam::Object(_) => {
+                    Parameter { name: "__0".to_owned(), ty: well_known::ERROR, optional: false, rest: false }
+                }
+            })
+            .collect()
+    }
+}
+
+/// The byte offset of `pos` in its file.
+pub(crate) fn offset(pos: BytePos) -> u32 {
+    pos.0.saturating_sub(FIRST)
+}
+
+/// The name of a property key that is a name or a string.
+pub(crate) fn key_name(key: &Expr) -> Option<String> {
+    match key {
+        Expr::Ident(ident) => Some(ident.sym.to_string()),
+        Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
+        _ => None,
+    }
+}
+
+fn keyword_type(kind: TsKeywordTypeKind) -> TypeId {
+    match kind {
+        TsKeywordTypeKind::TsNumberKeyword => well_known::NUMBER,
+        TsKeywordTypeKind::TsStringKeyword => well_known::STRING,
+        TsKeywordTypeKind::TsBooleanKeyword => well_known::BOOLEAN,
+        TsKeywordTypeKind::TsBigIntKeyword => well_known::BIGINT,
+        TsKeywordTypeKind::TsVoidKeyword => well_known::VOID,
+        TsKeywordTypeKind::TsUndefinedKeyword => well_known::UNDEFINED,
+        TsKeywordTypeKind::TsNullKeyword => well_known::NULL,
+        TsKeywordTypeKind::TsNeverKeyword => well_known::NEVER,
+        TsKeywordTypeKind::TsUnknownKeyword => well_known::UNKNOWN,
+        // `any` relates to everything as the error type does; 003 rejects it after checking.
+        _ => well_known::ERROR,
+    }
+}
+
+/// The closest of `candidates` to `name`, as the official compiler suggests one ("Did you mean ...?"): within about
+/// 40 % of the name's length in edit distance, with a case change costing a tenth. Distances count in tenths.
+pub(crate) fn suggestion<'a>(name: &str, candidates: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    let length = name.chars().count();
+    let max_length_difference = (length * 34 / 100).max(2);
+    let mut best_distance = (length * 4 / 10 + 1) * TENTHS;
+    let mut best = None;
+    for candidate in candidates {
+        let candidate_length = candidate.chars().count();
+        if candidate == name || candidate_length.abs_diff(length) > max_length_difference {
+            continue;
+        }
+        if candidate_length < 3 && candidate.to_lowercase() != name.to_lowercase() {
+            continue;
+        }
+        if let Some(distance) = distance_within(name, candidate, best_distance - 1) {
+            best_distance = distance;
+            best = Some(candidate);
+        }
+    }
+    best
+}
+
+/// A unit of edit distance in [`suggestion`], counted in tenths so a case change costs one.
+const TENTHS: usize = 10;
+
+/// The edit distance of `a` and `b` in tenths, a case change costing one tenth, if it is at most `max`.
+fn distance_within(a: &str, b: &str, max: usize) -> Option<usize> {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut previous: Vec<usize> = (0..=b.len()).map(|j| j * TENTHS).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut current = vec![(i + 1) * TENTHS; b.len() + 1];
+        for (j, cb) in b.iter().enumerate() {
+            let substitution = if ca == cb {
+                0
+            } else if ca.to_lowercase().eq(cb.to_lowercase()) {
+                1
+            } else {
+                TENTHS
+            };
+            current[j + 1] = (previous[j] + substitution).min(previous[j + 1] + TENTHS).min(current[j] + TENTHS);
+        }
+        previous = current;
+    }
+    let distance = previous[b.len()];
+    (distance <= max).then_some(distance)
+}

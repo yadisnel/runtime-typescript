@@ -1,0 +1,19 @@
+[package]
+name = "rtc-types"
+description = "rt's type checker (007): binder, types, checking of declarations and expressions, narrowing, relations and the typed IR, for the subset of 003."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rtc-swc = { path = "../rtc-swc" }
+rtc-syntax = { path = "../rtc-syntax" }
