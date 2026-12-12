@@ -16,8 +16,9 @@
 
 ## Graph
 
-Modules in topological post-order (initialization order), the list of strongly connected components for cycles, and
-the list of entry points.
+Modules in topological post-order over value imports (initialization order; a module that only type imports reach is
+in the graph and not in the order), the list of strongly connected components for cycles, the list of entry points and
+the diagnostics, each with its module and span.
 
 ## Resolution context
 

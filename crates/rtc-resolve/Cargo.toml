@@ -15,4 +15,5 @@ io = false
 workspace = true
 
 [dependencies]
+rtc-swc = { path = "../rtc-swc" }
 rtc-syntax = { path = "../rtc-syntax" }

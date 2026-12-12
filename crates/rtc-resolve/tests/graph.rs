@@ -1,0 +1,223 @@
+//! The module graph (006 FR-012, FR-013, T014): reachability from the entry points, ECMAScript post-order, cycles,
+//! server-only modules, `module::server-in-client` and `module::tdz-certain`.
+
+use rtc_resolve::codes;
+use rtc_resolve::entries::entries;
+use rtc_resolve::graph::{Graph, build, server_in_client};
+use rtc_resolve::provider::MemoryProvider;
+use rtc_resolve::rules::Context;
+
+fn graph(files: &[(&str, &str)]) -> Graph {
+    let mut provider = MemoryProvider::default();
+    for (path, text) in files {
+        provider.insert_file(&format!("/p/{path}"), text.as_bytes().to_vec());
+    }
+    let context = Context { project: "/p".to_owned(), toolchain: "/t".to_owned(), ..Context::default() };
+    std::thread::Builder::new()
+        .stack_size(rtc_syntax::parse::PARSER_STACK)
+        .spawn(move || build(&provider, &context, &entries(&provider, "/p")))
+        .expect("a thread")
+        .join()
+        .expect("no panic")
+}
+
+fn paths(g: &Graph, ids: &[usize]) -> Vec<String> {
+    ids.iter().map(|&id| g.modules[id].path.clone()).collect()
+}
+
+#[test]
+fn only_reachable_modules_are_in_the_graph() {
+    let g = graph(&[
+        ("src/main.ts", "import { a } from \"./a\";\nimport type { T } from \"./types\";\nconsole.log(a);\n"),
+        ("src/a.ts", "export const a = 1;\n"),
+        ("src/types.ts", "export type T = number;\n"),
+        ("src/unused.ts", "export const u = 2;\n"),
+        ("src/routes/index.tsx", "import { a } from \"../a\";\nexport default () => a;\n"),
+    ]);
+    assert!(g.diagnostics.is_empty(), "{:?}", g.diagnostics);
+    let mut all: Vec<&str> = g.modules.iter().map(|m| m.path.as_str()).collect();
+    all.sort_unstable();
+    assert_eq!(all, ["src/a.ts", "src/main.ts", "src/routes/index.tsx", "src/types.ts"]);
+    assert_eq!(paths(&g, &g.order), ["src/a.ts", "src/main.ts", "src/routes/index.tsx"], "types do not run");
+}
+
+#[test]
+fn modules_initialize_in_post_order_and_cycles_are_found() {
+    let g = graph(&[
+        ("src/main.ts", "import \"./a\";\nimport \"./c\";\n"),
+        ("src/a.ts", "import \"./b\";\nexport function fa() {}\n"),
+        ("src/b.ts", "import \"./a\";\nexport function fb() {}\n"),
+        ("src/c.ts", "export const c = 1;\n"),
+    ]);
+    assert!(g.diagnostics.is_empty(), "{:?}", g.diagnostics);
+    assert_eq!(paths(&g, &g.order), ["src/b.ts", "src/a.ts", "src/c.ts", "src/main.ts"]);
+    assert_eq!(g.cycles.len(), 1);
+    let mut cycle = paths(&g, &g.cycles[0]);
+    cycle.sort();
+    assert_eq!(cycle, ["src/a.ts", "src/b.ts"]);
+}
+
+#[test]
+fn server_modules_are_marked_and_kept_out_of_client_code() {
+    let g = graph(&[
+        (
+            "src/main.ts",
+            "import { Island } from \"./island\";\nimport { save } from \"./data.server\";\nexport { Island, save };\n",
+        ),
+        ("src/island.tsx", "import { load } from \"./helper\";\nexport const Island = () => load();\n"),
+        ("src/helper.ts", "import { load } from \"./data.server\";\nexport { load };\n"),
+        ("src/data.server.ts", "export function load() { return 1; }\nexport function save() {}\n"),
+    ]);
+    let server = g.modules.iter().find(|m| m.path == "src/data.server.ts").expect("the server module");
+    assert!(server.server_only);
+    let island = g.modules.iter().position(|m| m.path == "src/island.tsx").expect("the island");
+    let found = server_in_client(&g, &[island], &|_, _| false);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!((found[0].code, found[0].module.as_str()), (codes::SERVER_IN_CLIENT, "src/helper.ts"));
+    assert!(server_in_client(&g, &[island], &|_, _| true).is_empty(), "044 may allow an import");
+    let main = g.modules.iter().position(|m| m.path == "src/main.ts").expect("main");
+    assert!(server_in_client(&g, &[], &|_, _| false).is_empty());
+    assert_eq!(server_in_client(&g, &[main], &|_, _| false).len(), 2, "main and helper import it");
+}
+
+#[test]
+fn a_certain_read_before_initialization_is_reported() {
+    let g = graph(&[
+        ("src/main.ts", "import \"./a\";\n"),
+        (
+            "src/a.ts",
+            "import { b } from \"./b\";\nexport const a = 1;\nexport function f() {}\nexport var v = 3;\nexport class A {}\nexport const usesB = () => b;\n",
+        ),
+        (
+            "src/b.ts",
+            "import { a, f, v, A } from \"./a\";\nimport * as ns from \"./a\";\nexport const b = a + 1;\nf();\nconsole.log(v, ns.a);\nif (b) { a; }\nconst later = () => a;\nconst maybe = b > 0 ? a : 0;\nclass K extends A {}\n",
+        ),
+    ]);
+    let tdz: Vec<String> = g
+        .diagnostics
+        .iter()
+        .filter(|d| d.code == codes::TDZ_CERTAIN)
+        .map(|d| format!("{} {}", d.module, d.message.split('`').nth(1).unwrap_or_default()))
+        .collect();
+    // b.ts runs first in the cycle main → a → b → a, so its top level reads a.ts before a.ts has run.
+    assert_eq!(tdz, ["src/b.ts a", "src/b.ts a", "src/b.ts A"], "{:?}", g.diagnostics);
+}
+
+#[test]
+fn syntax_and_resolution_errors_are_reported_with_their_module() {
+    let g = graph(&[
+        ("src/main.ts", "import { x } from \"./missing\";\nimport \"./broken\";\n"),
+        ("src/broken.ts", "let = ;\n"),
+    ]);
+    let codes_found: Vec<(&str, &str)> = g.diagnostics.iter().map(|d| (d.code, d.module.as_str())).collect();
+    assert!(codes_found.contains(&(codes::NOT_FOUND, "src/main.ts")), "{codes_found:?}");
+    assert!(codes_found.iter().any(|(c, m)| c.starts_with("syntax::") && *m == "src/broken.ts"), "{codes_found:?}");
+    let missing = g.diagnostics.iter().find(|d| d.code == codes::NOT_FOUND).expect("not found");
+    assert_eq!((missing.start, missing.end), (18, 29), "the span of the specifier");
+}
+
+#[test]
+fn json_assets_and_declarations_join_without_running() {
+    let g = graph(&[
+        (
+            "src/main.ts",
+            "import data from \"./d.json\" with { type: \"json\" };\nimport logo from \"./logo.png\";\nimport type { T } from \"./t.d.ts\";\nconsole.log(data, logo);\n",
+        ),
+        ("src/d.json", "{\"a\": 1}"),
+        ("src/logo.png", "png"),
+        ("src/t.d.ts", "export type T = 1;\n"),
+    ]);
+    assert!(g.diagnostics.is_empty(), "{:?}", g.diagnostics);
+    assert_eq!(g.modules.len(), 4);
+    assert_eq!(paths(&g, &g.order), ["src/d.json", "src/logo.png", "src/main.ts"]);
+}
+
+/// The exported names of the `module::tdz-certain` reports of a graph, in order.
+fn tdz_names(g: &Graph) -> Vec<String> {
+    g.diagnostics
+        .iter()
+        .filter(|d| d.code == codes::TDZ_CERTAIN)
+        .map(|d| d.message.split('`').nth(1).unwrap_or_default().to_owned())
+        .collect()
+}
+
+#[test]
+fn every_form_of_a_certain_read_is_found() {
+    let a = "import \"./b\";\nexport default 1;\nexport function f() {}\nexport class A {}\nlet l = 1;\nconst c2 = 2;\nvar vv = 3;\nfunction ff() {}\nexport { l as ll, c2, vv, ff };\nexport const [d1] = [1];\nexport * from \"./other\";\n";
+    let b = "import def, { A, ll, c2, vv, ff, f } from \"./a\";\nimport * as ns from \"./a\";\nconst o = { [ll]: c2, ...{ q: vv }, short: 1, def };\nclass K { static s = A; [c2] = 1; m() { return ll; } }\nconst t = `${ll}`;\ntag`${c2}`;\nnew A();\n(ll as number);\nll!;\n(c2 satisfies number);\nawait ff;\nconst z = ns.default;\nns[\"ll\"];\nconst opt = ll?.x;\nf?.();\nconst s = (c2, vv);\nexport default ll;\n";
+    let g = graph(&[
+        ("src/main.ts", "import \"./a\";\n"),
+        ("src/a.ts", a),
+        ("src/b.ts", b),
+        ("src/other.ts", "export const other = 1;\n"),
+    ]);
+    assert_eq!(
+        tdz_names(&g),
+        ["ll", "c2", "default", "A", "c2", "ll", "c2", "A", "ll", "ll", "c2", "default", "ll", "c2", "ll"],
+        "{:?}",
+        g.diagnostics
+    );
+}
+
+#[test]
+fn reads_of_modules_that_already_ran_are_fine() {
+    let g = graph(&[
+        ("src/main.ts", "import { b } from \"./b\";\nconst x = b;\nexport default class C {}\nexport { x };\n"),
+        ("src/b.ts", "export const b = 1;\nconst local = 2;\nexport { local as renamed, missing };\n"),
+    ]);
+    assert!(tdz_names(&g).is_empty(), "{:?}", g.diagnostics);
+}
+
+#[test]
+fn an_entry_that_another_entry_imports_runs_once() {
+    let g = graph(&[
+        ("src/main.ts", "import \"./routes/index\";\n"),
+        ("src/routes/index.tsx", "export default () => 1;\n"),
+        ("src/self.server.ts", "import \"./self.server\";\nexport const s = 1;\n"),
+    ]);
+    assert_eq!(g.entries.len(), 3);
+    assert_eq!(paths(&g, &g.order), ["src/routes/index.tsx", "src/main.ts", "src/self.server.ts"]);
+    assert_eq!(paths(&g, &g.cycles[0]), ["src/self.server.ts"], "a module that imports itself");
+}
+
+#[test]
+fn islands_reached_twice_are_walked_once() {
+    let g = graph(&[
+        ("src/main.ts", "import \"./i\";\n"),
+        ("src/i.tsx", "import \"./j\";\nimport type { T } from \"./t.server\";\nimport \"./gone\";\n"),
+        ("src/j.ts", "import \"./i\";\n"),
+        ("src/t.server.ts", "export type T = 1;\n"),
+    ]);
+    let island = g.modules.iter().position(|m| m.path == "src/i.tsx").expect("island");
+    assert!(server_in_client(&g, &[island, island], &|_, _| false).is_empty(), "a type import does not ship");
+}
+
+#[test]
+fn defaults_wrappers_and_failed_imports_are_read_as_they_run() {
+    let a = "import \"./b\";\nexport class A {}\nlet l = 1;\nconst c2 = 2;\nfunction ff() {}\nexport { l as ll, c2, ff };\nexport { other } from \"./other\";\n";
+    let b = "import { A, ll, c2, ff } from \"./a\";\nimport { gone } from \"./missing\";\nimport { s } from \"./b\";\nimport df from \"./df\";\nimport dc from \"./dc\";\nexport { x } from \"./other\";\nexport const s = 1;\nexport default class DK extends A {}\nfunction g() {}\nconst om = { m() {}, get x() { return 1; } };\nconst u = -ll;\nlet x2;\nconst asg = (x2 = c2);\nconst cnd = c2 ? 1 : 2;\nconst oc = ff?.();\nconst k2 = c2 as const;\nconst k3 = <number>ll;\nconst k4 = A<number>;\nconst mm = (om as any)[ll];\n(om as any).y;\nconst lz = ll && c2;\nimport(\"./other\");\nclass S { static s2; }\ngone;\ns;\ndf;\ndc;\n";
+    let g = graph(&[
+        ("src/main.ts", "import \"./a\";\n"),
+        ("src/a.ts", a),
+        ("src/b.ts", b),
+        ("src/other.ts", "export const other = 1;\nexport const x = 2;\n"),
+        ("src/df.ts", "import \"./b\";\nexport default function () {}\n"),
+        ("src/dc.ts", "import \"./b\";\nexport default class {}\n"),
+    ]);
+    // df.ts and dc.ts import b.ts inside the cycle, so they run before it and its reads of them are fine.
+    assert_eq!(tdz_names(&g), ["A", "ll", "c2", "c2", "c2", "ll", "A", "ll", "ll"], "{:?}", g.diagnostics);
+}
+
+#[test]
+fn reads_of_types_and_of_names_nobody_exports_are_not_reported() {
+    let g = graph(&[
+        ("src/main.ts", "import \"./a\";\n"),
+        ("src/a.ts", "import \"./b\";\nexport type TT = number;\nexport const real = 1;\nexport { notDeclared };\n"),
+        (
+            "src/b.ts",
+            "import type { TT } from \"./a\";\nimport { notDeclared, real } from \"./a\";\nimport type { Only } from \"./types-only\";\nTT;\nnotDeclared;\nOnly;\nreal;\n",
+        ),
+        ("src/types-only.ts", "export type Only = 1;\n"),
+    ]);
+    assert_eq!(tdz_names(&g), ["real"], "{:?}", g.diagnostics);
+}

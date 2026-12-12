@@ -95,10 +95,14 @@ Acceptance scenarios:
   `page`, `endpoint`, `middleware`, `layout`, `config`, `test`, `server-functions`); a middleware or a layout records the
   pattern of the folder it covers.
 - **FR-012**: Only modules reachable from the entry points are part of the graph; `*.server.ts` modules are marked
-  server-only, and an import of one from island code is `module::server-in-client` (044).
+  server-only, and an import of one from island code is `module::server-in-client` (044). Island code is every module
+  that the island modules of 043 reach through value imports; 044 names the imports it accepts (queries, actions and
+  streams).
 - **FR-013**: Import cycles are allowed; modules initialize in ECMAScript post-order; a read of a binding before its
   module ran throws `ReferenceError` `ERR_TDZ`, and the compiler reports `module::tdz-certain` when the read is certain at
-  compile time.
+  compile time: a `let`, `const`, `class` or default-expression binding of a module of the same cycle that runs later,
+  read at the top level outside functions and outside branches that may not run (the right of `&&`, `||` and `??`, the
+  arms of `?:`, statements under `if` or a loop).
 - **FR-014**: Each module has a content hash: BLAKE3 of its bytes, the hashes of its direct imports' interface
   (exported types and signatures) and the compiler options that affect it (018).
 - **FR-015**: Parsing and resolution run in parallel on all host cores; the graph of a 200-module project builds in

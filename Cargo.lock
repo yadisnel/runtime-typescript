@@ -59,6 +59,7 @@ version = "0.1.0"
 name = "rtc-resolve"
 version = "0.1.0"
 dependencies = [
+ "rtc-swc",
  "rtc-syntax",
 ]
 

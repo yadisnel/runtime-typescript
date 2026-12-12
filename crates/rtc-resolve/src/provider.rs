@@ -135,7 +135,8 @@ impl SourceProvider for MemoryProvider {
         let entries = self
             .nodes
             .keys()
-            .filter_map(|key| key.strip_prefix(&prefix).filter(|rest| !rest.is_empty() && !rest.contains('/')))
+            // Keys never end with `/`, so what follows the prefix is never empty.
+            .filter_map(|key| key.strip_prefix(&prefix).filter(|rest| !rest.contains('/')))
             .map(|name| {
                 let path = format!("{prefix}{name}");
                 let dir = matches!(self.resolve(&path), Some((_, Node::Dir)));
