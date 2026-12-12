@@ -102,3 +102,23 @@ fn none_stores_nothing_and_finds_nothing() {
         (None, None, None, None)
     );
 }
+
+#[test]
+fn a_flag_is_a_block_comment_line_that_is_the_flag_between_its_markers() {
+    let cases = [
+        (block("@__PURE__"), true),
+        (block("* #__PURE__ "), true),
+        (block("first\n * @__PURE__\n"), true),
+        (line("@__PURE__"), false),
+        (block("@__PURE__ x"), false),
+        (block("@@_PURE__"), false),
+        (block("@__PURE_x"), false),
+        (block("#__NOPE__"), false),
+    ];
+    for (index, (comment, flagged)) in cases.into_iter().enumerate() {
+        let store = SingleThreadedComments::default();
+        let pos = BytePos(u32::try_from(index).expect("a few cases") + 1);
+        store.add_leading(pos, comment.clone());
+        assert_eq!(store.has_flag(pos, "PURE"), flagged, "{:?}", comment.text);
+    }
+}
