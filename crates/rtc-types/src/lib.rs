@@ -12,6 +12,7 @@ mod binder;
 mod builtins;
 mod check_decl;
 mod check_expr;
+mod circular;
 mod class_check;
 mod classes;
 pub mod codes;

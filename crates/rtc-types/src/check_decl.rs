@@ -41,6 +41,7 @@ impl Checker {
     /// signature may name a type declared further down; then the types, in order; then the values.
     pub(crate) fn hoist_all(&mut self, items: &[Hoisted<'_>]) {
         self.group_interfaces(items);
+        self.check_circular_bases(items);
         // A later declaration of an interface names the type and the generic its first one declares.
         let firsts: Vec<&Hoisted<'_>> = items.iter().filter(|item| !self.is_later_hoisted(item)).collect();
         for item in firsts {
