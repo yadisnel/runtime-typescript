@@ -88,6 +88,23 @@ impl Checker {
         self.declared.imported.iter().any(|i| i.symbol == Some(symbol))
     }
 
+    /// Gives the names this module imports from an `export * as name from "m"` the object of `m`, whose values have
+    /// their types once `m` is checked, before this module is.
+    pub(crate) fn type_namespace_imports(&mut self) {
+        let file = self.file;
+        let symbols: Vec<usize> =
+            self.declared.imported.iter().filter(|i| i.file == file).filter_map(|i| i.symbol).collect();
+        for symbol in symbols {
+            // A read of an imported name reads the symbol it is an alias of.
+            let Some(exported) = self.symbols[symbol].alias else { continue };
+            if let Some(module) = self.declared.namespace_exports.get(&exported).copied() {
+                let ty = self.namespace_type(module);
+                self.symbols[exported].ty = ty;
+                self.symbols[symbol].ty = ty;
+            }
+        }
+    }
+
     /// TS2440 at each import of the module a declaration of its own conflicts with.
     pub(crate) fn check_import_conflicts(&mut self, module: &Module) {
         let declared = declared_meanings(module);

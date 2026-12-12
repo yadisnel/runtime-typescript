@@ -490,6 +490,11 @@ impl Checker {
                 let constraint = self.types.constraint(param)?;
                 self.property(constraint, name)
             }
+            // A member of a utility over type parameters is a member of the utility over their constraints.
+            Type::Utility { .. } => {
+                let apparent = self.apparent_utility(object);
+                if apparent == object { Some(well_known::ERROR) } else { self.property(apparent, name) }
+            }
             Type::Tuple { elements, readonly } => {
                 let element = self.types.union(&elements);
                 builtins::array_member(&mut self.types, element, readonly, name)

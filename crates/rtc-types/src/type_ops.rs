@@ -77,6 +77,19 @@ impl Checker {
         }
     }
 
+    /// A utility type over type parameters with each parameter replaced by its constraint (`unknown` without one),
+    /// worked out; the utility itself when that still names type parameters.
+    pub(crate) fn apparent_utility(&mut self, ty: TypeId) -> TypeId {
+        let map: Vec<(u32, TypeId)> = self
+            .types
+            .params_in(ty)
+            .into_iter()
+            .map(|param| (param, self.types.constraint(param).unwrap_or(well_known::UNKNOWN)))
+            .collect();
+        let substituted = self.types.substitute(ty, &map);
+        self.settle(substituted)
+    }
+
     /// A utility type that cannot be worked out yet: the error type for an argument that is one, and the utility
     /// itself, waiting for the instantiation, over a type parameter.
     fn pending_utility(&mut self, name: &str, args: &[TypeId]) -> Option<TypeId> {

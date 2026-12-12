@@ -57,6 +57,8 @@ pub(crate) struct DeclaredState {
     pub reassigned: std::collections::HashSet<usize>,
     /// The names destructured together from one value of a union type.
     pub groups: Vec<crate::aliases::DestructuredGroup>,
+    /// The values `export * as name from "m"` exports, with the module `m` whose object each is.
+    pub namespace_exports: HashMap<usize, usize>,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
@@ -660,7 +662,11 @@ impl Checker {
     /// The type a type name refers to: TS2304 when neither the program nor the library declares it.
     pub(crate) fn named_type(&mut self, name: &rtc_swc::ast::Ident) -> TypeId {
         self.lookup_type(&name.sym).unwrap_or_else(|| {
-            if !crate::builtins::lib_type(&name.sym) {
+            // A namespace (`import * as ns`) holds types but is none.
+            if self.lookup_namespace(&name.sym).is_some() {
+                let message = format!("Cannot use namespace '{}' as a type.", name.sym);
+                self.report_official(2709, name.span, message);
+            } else if !crate::builtins::lib_type(&name.sym) {
                 let message = format!("Cannot find name '{}'.", name.sym);
                 self.report(codes::UNKNOWN_NAME, name.span, message);
             }

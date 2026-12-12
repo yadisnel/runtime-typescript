@@ -387,6 +387,28 @@ impl Interner {
         false
     }
 
+    /// The type parameters a type names, in the order met, not looking inside generic instances.
+    #[must_use]
+    pub fn params_in(&self, id: TypeId) -> Vec<u32> {
+        let mut seen = std::collections::HashSet::new();
+        let mut params = Vec::new();
+        let mut pending = vec![id];
+        while let Some(current) = pending.pop() {
+            if !seen.insert(current) {
+                continue;
+            }
+            match self.get(current) {
+                Type::Param(param) if !params.contains(param) => params.push(*param),
+                Type::Array { element, .. } => pending.push(*element),
+                Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
+                Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
+                Type::Utility { args, .. } => pending.extend(args),
+                _ => {}
+            }
+        }
+        params
+    }
+
     /// Whether a type holds a utility type waiting for its arguments, not looking inside generic instances.
     #[must_use]
     pub fn mentions_utility(&self, id: TypeId) -> bool {
