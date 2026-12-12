@@ -104,11 +104,22 @@ fn record(src: &str, path: &str, alt: bool) -> String {
         "{result:#?}\nerrors: {errors:#?}\nleading: {leading:#?}\ntrailing: {trailing:#?}\n"
     );
     if let Ok(program) = &result {
-        for minify in [false, true] {
+        // The default output and the minified one, then both again with every other option of the generator
+        // turned from its default, so the reference also checks the branches those options take.
+        for (minify, extra) in [(false, false), (true, false), (false, true), (true, true)] {
+            let mut cfg = Config::default().with_minify(minify).with_target(target);
+            if extra {
+                cfg.target = EsVersion::Es5;
+                cfg.ascii_only = true;
+                cfg.inline_script = true;
+                cfg.omit_last_semi = true;
+                cfg.emit_assert_for_import_attributes = true;
+                cfg.reduce_escaped_newline = false;
+            }
             let mut buf = Vec::new();
             let emitted = {
                 let mut emitter = Emitter {
-                    cfg: Config::default().with_minify(minify).with_target(target),
+                    cfg,
                     cm: cm.clone(),
                     comments: if minify { None } else { Some(&comments) },
                     wr: JsWriter::new(cm.clone(), "\n", &mut buf, None),
@@ -116,7 +127,9 @@ fn record(src: &str, path: &str, alt: bool) -> String {
                 emitter.emit_program(program)
             };
             text.push_str(&format!(
-                "code (minify {minify}): {emitted:?}\n{}\n",
+                "code (minify {minify}, extra {extra}): {emitted:?}
+{}
+",
                 String::from_utf8_lossy(&buf)
             ));
         }
