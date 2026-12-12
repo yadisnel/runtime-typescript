@@ -10,7 +10,7 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 | --- | --- |
 | Closed tasks | 007 T001 to T021 |
 | Open in 007 | T022 (the measurement on an idle Linux machine; the scenario and its example are in place), T023 (the agreement gate), T024 (coverage) |
-| Tests | 39 programs of the rt corpus (`m0`, `m1`, `m3`) with the errors of the official compiler 7.0.2, each at its line, column and number; the strict suite of 003 (every rejected program with its exact diagnostic, every fixed and accepted program with none); the typed IR over the corpus (a type for every expression, none of the error type in accepted programs); summaries, cached declarations and `tsc-agree` with their own tests |
+| Tests | 39 programs of the rt corpus (`m0`, `m1`, `m3`) with the errors of the official compiler 7.0.2, each at the position and with the number the official compiler gives; the strict suite of 003 (every rejected program with its exact diagnostic, every fixed and accepted program with none); the typed IR over the corpus (a type for every expression, none of the error type in accepted programs); summaries, cached declarations and `tsc-agree` with their own tests |
 | Agreement | on the 2,993 selected conformance tests, programs rt accepts and the official compiler rejects went from 962 to 353; the rt corpus agrees on every program; no conformance program takes more than five seconds |
 | Benchmarks | on a loaded laptop, a full check of `examples/modules-200` in about 40 ms against the 250 of SC-003 |
 | Gates | `cargo xtask ci --quick` passes on macOS |
@@ -24,9 +24,10 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 - In `rtc-resolve`, `MemoryProvider` resolved a path in time cubic in its depth, so the `module_resolution` fuzz
   target timed out; it is now a tree with a node per folder.
 - In `rtc-types`: a recursive generic type grew without end at each instantiation (six conformance programs never
-  finished), walking a recursive type for type parameters was exponential, and the comparison of instances of one
-  generic could recurse without bound; instances of generic types are now references expanded where needed, walks
-  visit each type once, and comparisons stop at the depth the official compiler stops at.
+  finished), walking a recursive type for type parameters was exponential, and comparing two uses of one generic
+  type could recurse without bound. A use of a generic type is now a reference expanded where needed, a walk visits
+  each type once, and a comparison takes a generic met three times deep as related, as the official compiler
+  does.
 - Also in `rtc-types`: class names were not bound, so `new C()` was an unknown name; signatures named imported types
   before the imports were bound; the hoisting passes reported each error once per pass; a call reported every
   argument that did not fit where the official compiler reports the first; a `type::other` error lost its official
