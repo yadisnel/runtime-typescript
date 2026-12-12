@@ -1,0 +1,26 @@
+const zero = 0;
+const one = zero === 1;
+
+function choose<T extends "a" | "b">(value: T): boolean {
+  const allowed = value === "a";
+  const never = value === "x";
+  return allowed && never;
+}
+
+function overlap(left: "a" | "b", right: "b" | "c", other: "c" | "d"): boolean {
+  return left === right || left === other;
+}
+
+let counter = 0;
+counter += 1;
+const plain = counter === 2;
+
+enum Mode {
+  On,
+  Off,
+}
+function mode(value: Mode): boolean {
+  return value === Mode.On || value === 0;
+}
+
+export { one, choose, overlap, plain, mode };

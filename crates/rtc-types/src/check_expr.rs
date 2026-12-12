@@ -1049,15 +1049,31 @@ impl Checker {
         matches!(self.types.get(ty), Type::String | Type::StringLiteral(_))
     }
 
-    /// Whether two operands of an equality may be equal: one is assignable to the other once literals widen, or one
-    /// is `null` or `undefined`, which strict null checks let any operand meet.
+    /// Whether two operands of an equality may be equal, as the official compiler's comparable relation says: some
+    /// member of one fits some member of the other (a type parameter by the members of its constraint), or one is
+    /// `null` or `undefined`, which strict null checks let any operand meet. Two different literals do not overlap.
     fn comparable(&mut self, left: TypeId, right: TypeId) -> bool {
         let nullish = |id: TypeId| id == well_known::NULL || id == well_known::UNDEFINED;
         if nullish(left) || nullish(right) {
             return true;
         }
-        let (wide_left, wide_right) = (self.types.widen(left), self.types.widen(right));
-        self.assignable(left, wide_right) || self.assignable(right, wide_left)
+        let (lefts, rights) = (self.compared_members(left), self.compared_members(right));
+        lefts.iter().any(|l| rights.iter().any(|r| self.assignable(*l, *r) || self.assignable(*r, *l)))
+    }
+
+    /// The members an operand of an equality is compared by: a type parameter's are its constraint's.
+    fn compared_members(&mut self, ty: TypeId) -> Vec<TypeId> {
+        let mut out = Vec::new();
+        for member in self.types.members(ty) {
+            match self.types.get(member) {
+                Type::Param(param) => match self.types.constraint(*param) {
+                    Some(constraint) if constraint != member => out.extend(self.compared_members(constraint)),
+                    _ => out.push(member),
+                },
+                _ => out.push(member),
+            }
+        }
+        out
     }
 
     /// An assignment: to a constant (TS2588), to a readonly property (TS2540) or a readonly element (TS2542), and the
