@@ -426,6 +426,7 @@ impl Checker {
                 yielded: Vec::new(),
                 start: body.span.lo,
                 has_return: false,
+                instance: Some(info.instance),
             });
             self.check_body(&body.stmts);
             self.returns.pop();

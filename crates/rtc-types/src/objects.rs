@@ -59,9 +59,14 @@ impl Checker {
                     let ty = self.check_expr(&spread.expr, None);
                     // A spread copies own properties: an instance's methods and accessors stay on its prototype.
                     let prototype = self.classes.iter().find(|c| c.instance == ty).map(|c| c.prototype_members.clone());
-                    if let Type::Object { properties: spread, .. } = self.types.get(ty).clone() {
-                        for property in spread {
-                            if prototype.as_ref().is_none_or(|names| !names.contains(&property.name)) {
+                    if let Type::Object { properties: spread_props, .. } = self.types.get(ty).clone() {
+                        // Private and protected members are not copied either; `this`, whose type is the class's
+                        // own polymorphic one, keeps them all.
+                        let whole = matches!(spread.expr.as_ref(), Expr::This(_));
+                        for property in spread_props {
+                            let public = property.access == crate::intern::Access::Public;
+                            let own = prototype.as_ref().is_none_or(|names| !names.contains(&property.name));
+                            if whole || (public && own) {
                                 put(&mut properties, property);
                             }
                         }

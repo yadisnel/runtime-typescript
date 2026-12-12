@@ -180,7 +180,12 @@ impl Checker {
         if ty == well_known::UNKNOWN {
             return equal.then(|| (symbol, self.typeof_type(&tag)));
         }
-        let kept = self.filter(ty, |types, member| (typeof_tag(types.get(member)) == tag) == equal);
+        // A type parameter may hold any member of its constraint, and anything without one: it stays where some
+        // of those may have the tag, and where some may not.
+        let kept = self.filter(ty, |types, member| {
+            let tags = possible_tags(types, member);
+            if equal { tags.iter().any(|t| *t == tag) } else { tags.iter().any(|t| *t != tag) }
+        });
         Some((symbol, kept))
     }
 
@@ -411,6 +416,18 @@ fn truthiness(ty: &Type) -> Option<bool> {
 }
 
 /// The result of `typeof` for a value of `ty`.
+/// The tags `typeof` may give a value of type `id`: one for a concrete type, those of a type parameter's
+/// constraint's members, and every tag for one without a constraint.
+fn possible_tags(types: &crate::intern::Interner, id: TypeId) -> Vec<&'static str> {
+    let Type::Param(param) = types.get(id) else { return vec![typeof_tag(types.get(id))] };
+    match types.constraint(*param) {
+        Some(constraint) if constraint != id => {
+            types.members(constraint).into_iter().flat_map(|m| possible_tags(types, m)).collect()
+        }
+        _ => vec!["string", "number", "boolean", "bigint", "undefined", "object", "function"],
+    }
+}
+
 fn typeof_tag(ty: &Type) -> &'static str {
     match ty {
         Type::String | Type::StringLiteral(_) => "string",

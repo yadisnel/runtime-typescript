@@ -1272,6 +1272,19 @@ impl Checker {
         }
     }
 
+    /// A value a constructor returns must fit the instance type of its class: TS2322 and TS2409 at the `return`
+    /// otherwise.
+    fn check_constructor_return(&mut self, arg: &rtc_swc::ast::Expr, instance: TypeId, at: Span) {
+        let ty = self.check_expr(arg, Some(instance));
+        if self.assignable(ty, instance) {
+            return;
+        }
+        let message = self.not_assignable(ty, instance, false);
+        self.report(codes::NOT_ASSIGNABLE, at, message);
+        let message = "Return type of constructor signature must be assignable to the instance type of the class.";
+        self.report_official(2409, at, message.to_owned());
+    }
+
     fn check_return(&mut self, span: Span, arg: Option<&rtc_swc::ast::Expr>) {
         if let Some(context) = self.returns.last_mut() {
             context.has_return = true;
@@ -1280,6 +1293,11 @@ impl Checker {
         let kind = self.returns.last().map(|r| r.kind).unwrap_or_default();
         let keyword = Span { lo: span.lo, hi: span.lo + rtc_swc::common::BytePos(RETURN_KEYWORD) };
         // A bare `return` returns `undefined`, which the declared type must take.
+        if let (Some(arg), Some(instance)) = (arg, self.returns.last().and_then(|r| r.instance)) {
+            let keyword = Span { lo: span.lo, hi: span.lo + rtc_swc::common::BytePos(RETURN_KEYWORD) };
+            self.check_constructor_return(arg, instance, keyword);
+            return;
+        }
         let Some(arg) = arg else {
             if let Some(target) = declared.map(|d| self.return_target(kind, d))
                 && !self.assignable(well_known::UNDEFINED, target)
@@ -1359,6 +1377,7 @@ impl Checker {
             yielded: Vec::new(),
             start,
             has_return: false,
+            instance: None,
         });
         let mut expression_type = None;
         match body {
