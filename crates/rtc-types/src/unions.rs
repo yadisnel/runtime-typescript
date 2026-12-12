@@ -1,0 +1,166 @@
+//! Unions and intersections (007 T015, FR-001, FR-003): narrowing by a discriminant property (`x.kind === "a"`, and
+//! the clauses of a `switch` on it), exhaustive `switch`es that leave every path, intersections of object types, and
+//! object literals checked against a discriminated union by the member their discriminant selects.
+
+use rtc_swc::ast::{Expr, Lit, MemberProp, ObjectLit, Prop, PropOrSpread};
+use rtc_swc::common::Spanned;
+
+use crate::binder::Checker;
+use crate::codes;
+use crate::flow::Fact;
+use crate::intern::{Property, Type, TypeId, well_known};
+
+impl Checker {
+    /// `name.key === value` (or `!==` when not `equal`): the members of the name's union whose property `key` may
+    /// hold `value`, or those whose property is not that one value.
+    pub(crate) fn discriminant_fact(&mut self, member: &Expr, value: TypeId, equal: bool) -> Option<Fact> {
+        self.clause_fact(member, &[value], !equal)
+    }
+
+    /// What a `switch` clause tells about its discriminant, `name.key` or `name`: in a clause of the `values`, the
+    /// members that may hold one of them; in the `default` clause, the members that hold none of them.
+    pub(crate) fn clause_fact(&mut self, discriminant: &Expr, values: &[TypeId], default: bool) -> Option<Fact> {
+        let (object, key) = match discriminant {
+            Expr::Member(member) => match (member.obj.as_ref(), &member.prop) {
+                (Expr::Ident(object), MemberProp::Ident(key)) => (object, Some(key.sym.to_string())),
+                _ => return None,
+            },
+            Expr::Ident(object) => (object, None),
+            Expr::Paren(paren) => return self.clause_fact(&paren.expr, values, default),
+            _ => return None,
+        };
+        let symbol = self.lookup(&object.sym)?;
+        let ty = self.narrowed(symbol).unwrap_or(self.symbols[symbol].ty);
+        if !matches!(self.types.get(ty), Type::Union(_)) {
+            return None;
+        }
+        let mut kept = Vec::new();
+        for candidate in self.types.members(ty) {
+            let held = match &key {
+                Some(key) => {
+                    let Some(property) = self.property(candidate, key) else {
+                        kept.push(candidate);
+                        continue;
+                    };
+                    property
+                }
+                None => candidate,
+            };
+            let keep = if default {
+                !values.contains(&held)
+            } else {
+                values.iter().any(|v| self.types.members(held).contains(v) || self.assignable(*v, held))
+            };
+            if keep {
+                kept.push(candidate);
+            }
+        }
+        Some((symbol, self.types.union(&kept)))
+    }
+
+    /// Whether a `switch` leaves on every path because its clauses cover every value of its discriminant, a union
+    /// of literal types, and each clause leaves.
+    pub(crate) fn exhaustive_switch(&self, switch: &rtc_swc::ast::SwitchStmt) -> bool {
+        if switch.cases.iter().any(|c| c.test.is_none()) {
+            return false;
+        }
+        let Some(ty) = self.ir.type_of(self.file, &switch.discriminant) else { return false };
+        let covered: Vec<TypeId> = switch
+            .cases
+            .iter()
+            .filter_map(|c| c.test.as_deref())
+            .filter_map(|t| self.ir.type_of(self.file, t))
+            .collect();
+        let members = self.types.members(ty);
+        let all_literal = members.iter().all(|m| {
+            matches!(self.types.get(*m), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_))
+        });
+        let last_leaves = switch.cases.last().is_some_and(|c| c.cons.iter().any(crate::check_decl::always_leaves));
+        let each_leaves =
+            switch.cases.iter().all(|c| c.cons.is_empty() || c.cons.iter().any(crate::check_decl::always_leaves));
+        all_literal && members.iter().all(|m| covered.contains(m)) && last_leaves && each_leaves
+    }
+
+    /// The type of `A & B`: the properties and call signatures of object members together; any other intersection
+    /// reads as the error type.
+    pub(crate) fn intersection(&mut self, members: &[TypeId]) -> TypeId {
+        let mut properties: Vec<Property> = Vec::new();
+        let mut calls = Vec::new();
+        for member in members {
+            match self.types.get(*member).clone() {
+                Type::Object { properties: own, calls: own_calls } => {
+                    for property in own {
+                        properties.retain(|p| p.name != property.name);
+                        properties.push(property);
+                    }
+                    calls.extend(own_calls);
+                }
+                _ => return well_known::ERROR,
+            }
+        }
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        self.types.intern(Type::Object { properties, calls })
+    }
+
+    /// An object literal against a discriminated union: the member its discriminant selects, or TS2322 at the
+    /// discriminant's key when its value selects none. `None` when the union has no discriminant the literal sets.
+    pub(crate) fn discriminated(&mut self, object: &ObjectLit, union: TypeId) -> Option<TypeId> {
+        let members = self.types.members(union);
+        if !members.iter().all(|m| matches!(self.types.get(*m), Type::Object { .. })) {
+            return None;
+        }
+        for prop in &object.props {
+            let PropOrSpread::Prop(prop) = prop else { continue };
+            let Prop::KeyValue(kv) = prop.as_ref() else { continue };
+            let Some(key) = crate::check_expr::prop_name(&kv.key) else { continue };
+            let Expr::Lit(lit @ (Lit::Str(_) | Lit::Num(_) | Lit::Bool(_))) = kv.value.as_ref() else { continue };
+            let value = self.literal_type(lit);
+            let discriminants: Vec<Option<TypeId>> = members.iter().map(|m| self.property(*m, &key)).collect();
+            let is_discriminant = discriminants.iter().all(|d| {
+                d.is_some_and(|d| {
+                    self.types.members(d).iter().all(|m| {
+                        matches!(
+                            self.types.get(*m),
+                            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
+                        )
+                    })
+                })
+            });
+            if !is_discriminant {
+                continue;
+            }
+            if let Some(i) =
+                discriminants.iter().position(|d| d.is_some_and(|d| self.types.members(d).contains(&value)))
+            {
+                return Some(members[i]);
+            }
+            let all: Vec<TypeId> = discriminants.into_iter().flatten().collect();
+            let wanted = self.types.union(&all);
+            let (shown, target) = (self.types.display(value), self.types.display(wanted));
+            let message = format!("Type '{shown}' is not assignable to type '{target}'.");
+            self.report(codes::NOT_ASSIGNABLE, kv.key.span(), message);
+            return Some(well_known::ERROR);
+        }
+        None
+    }
+
+    /// Checks an object literal against the member of a discriminated union its discriminant selects; whether the
+    /// union has a discriminant the literal sets.
+    pub(crate) fn against_discriminated(
+        &mut self,
+        expr: &Expr,
+        object: &ObjectLit,
+        target: TypeId,
+        at: rtc_swc::common::Span,
+        argument: bool,
+    ) -> bool {
+        let Some(member) = self.discriminated(object, target) else { return false };
+        if member == well_known::ERROR {
+            self.check_expr(expr, Some(target));
+        } else {
+            self.check_against(expr, member, at, argument);
+        }
+        self.ir.expression(self.file, expr, target);
+        true
+    }
+}

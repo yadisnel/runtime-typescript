@@ -26,6 +26,7 @@ mod patterns;
 pub mod relate;
 mod strict_calls;
 mod strict_rules;
+mod unions;
 pub mod walk;
 
 /// One module of the program: its name, as imports name it, and its text.

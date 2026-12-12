@@ -45,7 +45,7 @@ impl Checker {
 
     /// An object literal: its properties with widened types, the properties of what it spreads, and methods and
     /// getters, checked with `this` as the literal's type.
-    pub fn object_literal(&mut self, object: &ObjectLit) -> TypeId {
+    pub fn object_literal(&mut self, object: &ObjectLit, expected: Option<TypeId>) -> TypeId {
         let mut properties: Vec<Property> = Vec::new();
         let put = |properties: &mut Vec<Property>, property: Property| {
             properties.retain(|p| p.name != property.name);
@@ -62,7 +62,7 @@ impl Checker {
                     }
                 }
                 PropOrSpread::Prop(prop) => {
-                    if let Some(property) = self.literal_property(prop) {
+                    if let Some(property) = self.literal_property(prop, expected) {
                         put(&mut properties, property);
                     }
                 }
@@ -76,11 +76,30 @@ impl Checker {
 
     /// A property of an object literal; a method or getter takes its declared signature here and is checked once the
     /// literal's type is known.
-    fn literal_property(&mut self, prop: &Prop) -> Option<Property> {
+    /// The type the context gives property `name` of an object literal: the union of that property in the members
+    /// of the expected type that have it.
+    fn contextual_property(&mut self, expected: TypeId, name: &str) -> Option<TypeId> {
+        let found: Vec<TypeId> =
+            self.types.members(expected).into_iter().filter_map(|m| self.property(m, name)).collect();
+        if found.is_empty() { None } else { Some(self.types.union(&found)) }
+    }
+
+    fn literal_property(&mut self, prop: &Prop, expected: Option<TypeId>) -> Option<Property> {
         let (name, ty) = match prop {
             Prop::KeyValue(kv) => {
-                let ty = self.check_expr(&kv.value, None);
-                (prop_name(&kv.key)?, self.types.widen(ty))
+                let name = prop_name(&kv.key)?;
+                // A literal stays literal where the context expects literal types of its kind.
+                let contextual = expected.and_then(|e| self.contextual_property(e, &name));
+                let ty = self.check_expr(&kv.value, contextual);
+                let keep = contextual.is_some_and(|c| {
+                    self.types.members(c).iter().any(|m| {
+                        matches!(
+                            self.types.get(*m),
+                            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
+                        )
+                    })
+                });
+                (name, if keep { ty } else { self.types.widen(ty) })
             }
             Prop::Shorthand(ident) => {
                 let ty = self.read_name(ident);

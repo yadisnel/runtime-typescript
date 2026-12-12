@@ -35,7 +35,7 @@ impl Checker {
                 well_known::STRING
             }
             Expr::Array(array) => self.array_literal(array, expected),
-            Expr::Object(object) => self.object_literal(object),
+            Expr::Object(object) => self.object_literal(object, expected),
             Expr::Member(member) => self.member(member),
             Expr::Call(call) => match &call.callee {
                 Callee::Expr(callee) => {
@@ -501,6 +501,12 @@ impl Checker {
                 let ty = self.check_against(&paren.expr, target, at, argument);
                 self.ir.expression(self.file, expr, ty);
                 return ty;
+            }
+            // A discriminated union: the member the literal's discriminant selects.
+            (Expr::Object(object), Type::Union(_)) => {
+                if self.against_discriminated(expr, object, target, at, argument) {
+                    return target;
+                }
             }
             (Expr::Object(object), Type::Object { properties, calls }) if calls.is_empty() => {
                 self.elaborate_object(object, &properties, target, at);
