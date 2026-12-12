@@ -149,7 +149,7 @@ impl Checker {
         }
         self.enum_objects.insert(id, object);
         if decl.is_const {
-            self.const_enum_names.insert(decl.id.span);
+            self.const_enum_names.insert((self.file, decl.id.span));
         }
         let ty = self.types.union(&members);
         self.types.set_name(ty, &decl.id.sym);
@@ -159,7 +159,7 @@ impl Checker {
     /// The index of an enum by the span of its name.
     fn enum_id(&mut self, decl: &TsEnumDecl) -> u32 {
         let next = u32::try_from(self.enum_ids.len()).expect("fewer enums than u32::MAX");
-        *self.enum_ids.entry(decl.id.span).or_insert(next)
+        *self.enum_ids.entry((self.file, decl.id.span)).or_insert(next)
     }
 
     /// The object of an enum, its value.

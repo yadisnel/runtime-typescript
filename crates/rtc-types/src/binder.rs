@@ -67,6 +67,8 @@ pub(crate) struct DeclaredState {
     pub compound_target: bool,
     /// Whether a computed name of a class member is being checked: `this` and `super` there are TS2465 and TS2466.
     pub in_computed_name: bool,
+    /// The classes of a base cycle already reported (TS2506), with the file where it was first met.
+    pub cyclic_classes: HashMap<u32, usize>,
     /// The `let` and `const` names read before their declaration (TS2448).
     pub early_reads: std::collections::HashSet<usize>,
     /// The declarations a module exports where they are declared, by file and where their name starts.
@@ -208,16 +210,16 @@ pub(crate) struct Checker {
     /// The kind of the next function to check, set by the caller that knows its declaration.
     pub function_kind: crate::lib_types::FunctionKind,
     /// The index of each enum by the span of its name.
-    pub enum_ids: HashMap<Span, u32>,
+    pub enum_ids: HashMap<(usize, Span), u32>,
     /// The object of each enum, its value.
     pub enum_objects: HashMap<u32, TypeId>,
     /// The objects of the numeric enums, which read a member's name by its value.
     pub numeric_enum_objects: std::collections::HashSet<TypeId>,
     /// The names of the `const` enums, by the span of their declaration: their objects have no members of
     /// `Object.prototype`.
-    pub const_enum_names: std::collections::HashSet<Span>,
+    pub const_enum_names: std::collections::HashSet<(usize, Span)>,
     /// The interner's index of each generic type by the span of its name.
-    pub generic_ids: HashMap<Span, u32>,
+    pub generic_ids: HashMap<(usize, Span), u32>,
     /// Whether the types of a list of declarations are being built.
     pub building_types: bool,
     /// The type parameters of the deferred aliases being read, innermost last.
@@ -244,11 +246,11 @@ pub(crate) struct Checker {
     /// The type parameters of the program (`generics.rs`).
     pub type_params: Vec<crate::generics::TypeParamInfo>,
     /// The index of each type parameter by the span of its name.
-    pub type_param_ids: HashMap<Span, u32>,
+    pub type_param_ids: HashMap<(usize, Span), u32>,
     /// The classes of the program (`classes.rs`).
     pub classes: Vec<crate::classes::ClassInfo>,
     /// The index of each class by the span of its name, or of the class when it has none.
-    pub class_ids: HashMap<Span, u32>,
+    pub class_ids: HashMap<(usize, Span), u32>,
     /// The classes whose bodies enclose the point being checked, innermost last.
     pub class_stack: Vec<u32>,
     /// The class whose computed member name is being checked: there `super` is the enclosing class's.
@@ -478,11 +480,12 @@ impl Checker {
 
     /// The interner's index of the generic type declared at `span`, added on first use.
     pub fn generic_id(&mut self, span: Span, name: &str, params: Vec<u32>) -> u32 {
-        if let Some(id) = self.generic_ids.get(&span) {
+        // A span is an offset within a file: two files may have declarations at the same one.
+        if let Some(id) = self.generic_ids.get(&(self.file, span)) {
             return *id;
         }
         let id = self.types.new_generic(name, params);
-        self.generic_ids.insert(span, id);
+        self.generic_ids.insert((self.file, span), id);
         id
     }
 
