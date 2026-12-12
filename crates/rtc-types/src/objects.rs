@@ -1,8 +1,8 @@
 //! Object and array literals (007 T005, T006): their types with the context's help, spreads, methods and getters
 //! whose `this` is the literal, and calls that spread an array into a rest parameter.
 
-use rtc_swc::ast::{ArrayLit, ExprOrSpread, ObjectLit, Prop, PropOrSpread};
-use rtc_swc::common::Spanned;
+use rtc_swc::ast::{ArrayLit, Expr, ExprOrSpread, ObjectLit, Prop, PropOrSpread};
+use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::check_decl::Body;
@@ -181,19 +181,34 @@ impl Checker {
     /// A call that spreads arguments: each spread array must reach a rest parameter (TS2556 otherwise), and its
     /// elements must fit the rest parameter's elements.
     pub fn spread_call(&mut self, signature: &Signature, args: &[ExprOrSpread]) -> TypeId {
-        for (i, arg) in args.iter().enumerate() {
-            let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
-            if arg.spread.is_none() {
-                let target = match param {
-                    Some(p) if p.rest => self.element_of(p.ty),
-                    Some(p) => p.ty,
-                    None => well_known::ERROR,
-                };
+        // The position of the next argument: a spread array literal takes one per element.
+        let mut position = 0;
+        for arg in args {
+            let param = |at: usize| signature.params.get(at).or_else(|| signature.params.last().filter(|p| p.rest));
+            let Some(spread_at) = arg.spread else {
+                let target = self.param_target(param(position));
                 self.check_against(&arg.expr, target, arg.expr.span(), true);
+                position += 1;
+                continue;
+            };
+            // `...[a, b]` passes its elements one by one, as a tuple would.
+            if let Expr::Array(array) = arg.expr.as_ref()
+                && array.elems.iter().all(|e| e.as_ref().is_some_and(|e| e.spread.is_none()))
+            {
+                let at = Span { lo: spread_at.lo, hi: arg.expr.span().hi };
+                for element in array.elems.iter().flatten() {
+                    let ty = self.check_expr(&element.expr, None);
+                    let target = self.param_target(param(position));
+                    if !self.assignable(ty, target) {
+                        let message = self.not_assignable(ty, target, true);
+                        self.report(codes::NOT_ASSIGNABLE, at, message);
+                    }
+                    position += 1;
+                }
                 continue;
             }
             let spread = self.check_expr(&arg.expr, None);
-            match param {
+            match param(position) {
                 Some(p) if p.rest => {
                     let (source, target) = (self.element_of(spread), self.element_of(p.ty));
                     if !self.assignable(source, target) {
@@ -207,7 +222,17 @@ impl Checker {
                     self.report_official(2556, arg.expr.span(), message.to_owned());
                 }
             }
+            position += 1;
         }
         signature.ret
+    }
+
+    /// The type an argument meets at `param`: the parameter's, or the element of a rest parameter.
+    fn param_target(&mut self, param: Option<&Parameter>) -> TypeId {
+        match param {
+            Some(p) if p.rest => self.element_of(p.ty),
+            Some(p) => p.ty,
+            None => well_known::ERROR,
+        }
     }
 }

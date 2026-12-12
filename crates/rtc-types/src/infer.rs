@@ -43,11 +43,13 @@ impl Checker {
             self.check_against(&satisfies.expr, target, satisfies.expr.span(), false);
         } else if !self.assignable(ty, target) {
             let (s, t) = (self.types.display(ty), self.types.display(target));
-            self.report_official(
-                1360,
-                satisfies.expr.span(),
-                format!("Type '{s}' does not satisfy the expected type '{t}'."),
-            );
+            // The official compiler reports it from the `satisfies` keyword, which has no span of its own.
+            let (after, before) = (satisfies.expr.span().hi, satisfies.type_ann.span().lo);
+            let gap = (crate::binder::offset(after) as usize, crate::binder::offset(before) as usize);
+            let keyword = self.modules[self.file].text.get(gap.0..gap.1).and_then(|between| between.find("satisfies"));
+            let lo = keyword.map_or(after, |k| after + rtc_swc::common::BytePos(u32::try_from(k).unwrap_or(0)));
+            let at = Span { lo, hi: satisfies.type_ann.span().hi };
+            self.report_official(1360, at, format!("Type '{s}' does not satisfy the expected type '{t}'."));
         }
         ty
     }
