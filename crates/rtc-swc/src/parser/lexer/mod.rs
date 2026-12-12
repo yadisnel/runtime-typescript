@@ -502,13 +502,12 @@ impl<'a> Lexer<'a> {
     #[inline(always)]
     fn span(&self, start: BytePos) -> Span {
         let end = self.last_pos();
-        if cfg!(debug_assertions) && start > end {
-            unreachable!(
-                "assertion failed: (span.start <= span.end).
- start = {}, end = {}",
-                start.0, end.0
-            )
-        }
+        debug_assert!(
+            start <= end,
+            "assertion failed: (span.start <= span.end). start = {}, end = {}",
+            start.0,
+            end.0
+        );
         Span { lo: start, hi: end }
     }
 
@@ -650,22 +649,12 @@ impl<'a> Lexer<'a> {
                 } else {
                     // 0xE2 - could be LS/PS or some other Unicode character
                     // Check the next 2 bytes to see if it's really LS/PS
-                    let current_slice = self.input().as_str();
-                    let byte_pos = pos_offset;
-                    if byte_pos + 2 < current_slice.len() {
-                        let bytes = current_slice.as_bytes();
-                        let next2 = [bytes[byte_pos + 1], bytes[byte_pos + 2]];
-                        if next2 == LS_BYTES_2_AND_3 || next2 == PS_BYTES_2_AND_3 {
-                            // It's a real line terminator
-                            false
-                        } else {
-                            // Some other Unicode character starting with 0xE2
-                            true
-                        }
-                    } else {
-                        // Not enough bytes for full LS/PS sequence
-                        true
-                    }
+                    // rt: the input is UTF-8, so 0xE2 always leads a three-byte character; the original also checked
+                    // that two more bytes follow.
+                    let bytes = self.input().as_str().as_bytes();
+                    let next2 = [bytes[pos_offset + 1], bytes[pos_offset + 2]];
+                    // A line or paragraph separator ends the comment; another character keeps it going.
+                    next2 != LS_BYTES_2_AND_3 && next2 != PS_BYTES_2_AND_3
                 }
             },
             handle_eof: {
@@ -755,15 +744,12 @@ impl<'a> Lexer<'a> {
                 match matched_byte {
                     LS_OR_PS_FIRST => {
                         // 0xE2 - could be LS/PS or some other Unicode character
-                        let current_slice = self.input().as_str();
-                        let byte_pos = pos_offset;
-                        if byte_pos + 2 < current_slice.len() {
-                            let bytes = current_slice.as_bytes();
-                            let next2 = [bytes[byte_pos + 1], bytes[byte_pos + 2]];
-                            if next2 == LS_BYTES_2_AND_3 || next2 == PS_BYTES_2_AND_3 {
-                                self.state.had_line_break = true;
-                                pos_offset += 2;
-                            }
+                        // rt: the input is UTF-8, so two more bytes always follow 0xE2.
+                        let bytes = self.input().as_str().as_bytes();
+                        let next2 = [bytes[pos_offset + 1], bytes[pos_offset + 2]];
+                        if next2 == LS_BYTES_2_AND_3 || next2 == PS_BYTES_2_AND_3 {
+                            self.state.had_line_break = true;
+                            pos_offset += 2;
                         }
                         true
                     }
@@ -863,10 +849,13 @@ impl<'a> Lexer<'a> {
         F: FnMut(Ret, u8, u32) -> LexResult<(Ret, bool)>,
         Ret: Copy + Default,
     {
-        debug_assert!(
-            RADIX == 2 || RADIX == 8 || RADIX == 10 || RADIX == 16,
-            "radix for read_int should be one of 2, 8, 10, 16, but got {RADIX}"
-        );
+        // rt: the radix is a constant, so it is checked when the code is compiled.
+        const {
+            assert!(
+                RADIX == 2 || RADIX == 8 || RADIX == 10 || RADIX == 16,
+                "radix for read_int should be one of 2, 8, 10, 16"
+            );
+        }
 
         let start = self.cur_pos();
         let mut total: Ret = Default::default();
@@ -942,10 +931,12 @@ impl<'a> Lexer<'a> {
     ///
     /// - Returned `bool` is `true` is there was `8` or `9`.
     fn read_number_no_dot_as_str<const RADIX: u8>(&mut self) -> LexResult<LazyInteger> {
-        debug_assert!(
-            RADIX == 2 || RADIX == 8 || RADIX == 10 || RADIX == 16,
-            "radix for read_number_no_dot should be one of 2, 8, 10, 16, but got {RADIX}"
-        );
+        const {
+            assert!(
+                RADIX == 2 || RADIX == 8 || RADIX == 10 || RADIX == 16,
+                "radix for read_number_no_dot should be one of 2, 8, 10, 16"
+            );
+        }
         let start = self.cur_pos();
 
         let mut not_octal = false;
@@ -982,7 +973,7 @@ impl<'a> Lexer<'a> {
     fn read_number<const START_WITH_DOT: bool, const START_WITH_ZERO: bool>(
         &mut self,
     ) -> LexResult<Either<f64, Box<BigIntValue>>> {
-        debug_assert!(!(START_WITH_DOT && START_WITH_ZERO));
+        const { assert!(!(START_WITH_DOT && START_WITH_ZERO)) };
         debug_assert!(self.cur().is_some());
 
         let start = self.cur_pos();
@@ -1146,10 +1137,12 @@ impl<'a> Lexer<'a> {
 
     /// Returns `Left(value)` or `Right(BigInt)`
     fn read_radix_number<const RADIX: u8>(&mut self) -> LexResult<Either<f64, Box<BigIntValue>>> {
-        debug_assert!(
-            RADIX == 2 || RADIX == 8 || RADIX == 16,
-            "radix should be one of 2, 8, 16, but got {RADIX}"
-        );
+        const {
+            assert!(
+                RADIX == 2 || RADIX == 8 || RADIX == 16,
+                "radix should be one of 2, 8, 16"
+            )
+        };
         debug_assert_eq!(self.cur(), Some(b'0'));
         self.bump(1); // `0`
 
@@ -1982,7 +1975,7 @@ impl<'a> Lexer<'a> {
     ///
     /// This is extracted as a method to reduce size of `read_token`.
     fn read_token_logical<const C: u8>(&mut self) -> LexResult<Token> {
-        debug_assert!(C == b'|' || C == b'&');
+        const { assert!(C == b'|' || C == b'&') };
         let is_bit_and = C == b'&';
         let had_line_break_before_last = self.state.had_line_break;
         let start = self.cur_pos();

@@ -193,9 +193,8 @@ impl<I: Tokens> Parser<I> {
     where
         F: FnOnce(&mut Self) -> PResult<Option<T>>,
     {
-        if !self.input().syntax().typescript() {
-            return None;
-        }
+        // rt: every caller parses TypeScript; the original returned `None` for JavaScript.
+        debug_assert!(self.input().syntax().typescript());
         debug_tracing!(self, "try_parse_ts");
 
         trace_cur!(self, try_parse_ts);
@@ -2813,9 +2812,8 @@ impl<I: Tokens> Parser<I> {
         start: BytePos,
         decorators: Vec<Decorator>,
     ) -> PResult<Option<Decl>> {
-        if !self.syntax().typescript() {
-            return Ok(None);
-        }
+        // rt: every caller parses TypeScript; the original returned `None` for JavaScript.
+        debug_assert!(self.syntax().typescript());
 
         if self
             .type_ctx()

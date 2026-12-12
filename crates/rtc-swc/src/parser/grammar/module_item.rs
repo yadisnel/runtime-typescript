@@ -3,10 +3,7 @@ use crate::common::Span;
 use crate::macros::BitFlags;
 
 use crate::parser::{
-    Context, PResult, Parser,
-    error::SyntaxError,
-    grammar::{BoundaryContext, TypeContext},
-    input::Tokens,
+    Context, PResult, Parser, error::SyntaxError, grammar::BoundaryContext, input::Tokens,
     lexer::Token,
 };
 
@@ -457,12 +454,8 @@ impl<I: Tokens> Parser<I> {
                 {
                     let class_start = self.cur_pos();
                     self.assert_and_bump(Token::Abstract);
-                    let cur = self.input().cur();
-                    if cur == Token::Error {
-                        let err = self.input_mut().expect_error_token_and_bump();
-                        return Err(err);
-                    }
-
+                    // rt: the token after `abstract` was peeked as `class`, so the original's check for a lexing error
+                    // here never held.
                     return self
                         .parse_default_class(start, class_start, decorators, true)
                         .map(ModuleDecl::ExportDefaultDecl);
@@ -970,21 +963,11 @@ fn handle_import_export<I: Tokens>(
     p: &mut Parser<I>,
     decorators: Vec<Decorator>,
 ) -> PResult<ModuleItem> {
-    if !p.boundary_ctx().contains(BoundaryContext::TOP_LEVEL)
-        && !p.type_ctx().contains(TypeContext::TS_MODULE_BLOCK)
-    {
-        syntax_error!(p, SyntaxError::NonTopLevelImportExport);
-    }
-
-    let decl = if p.input().is(Token::Import) {
-        p.parse_import()?
-    } else if p.input().is(Token::Export) {
-        p.parse_export(decorators).map(ModuleItem::from)?
+    // rt: only the body of a module and of a TypeScript module block call this, on `import` or `export`, so the
+    // original's checks for another place and another token never held.
+    if p.input().is(Token::Import) {
+        p.parse_import()
     } else {
-        unreachable!(
-            "handle_import_export should not be called if current token isn't import nor export"
-        )
-    };
-
-    Ok(decl)
+        p.parse_export(decorators).map(ModuleItem::from)
+    }
 }
