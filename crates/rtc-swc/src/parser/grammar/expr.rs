@@ -532,10 +532,10 @@ impl<I: Tokens> Parser<I> {
         if cur == Token::Super {
             let start = self.input().cur_pos();
             self.bump(); // eat `super`
-            let obj = Callee::Super(Super {
+            let obj = Super {
                 span: self.span(start),
-            });
-            return self.parse_subscripts(obj, false, false);
+            };
+            return self.parse_super_subscripts(obj, false);
         } else if cur == Token::Import {
             let start = self.input().cur_pos();
             self.bump(); // eat `import`
@@ -1055,7 +1055,9 @@ impl<I: Tokens> Parser<I> {
                 value,
                 raw: Some(raw),
             })
-        } else if cur == Token::BigInt {
+        } else {
+            // rt: every caller checks for a literal token first, so the rest is a bigint, and reading its value stops on
+            // any other token; the original also took an error or the end of the file here, which no caller passes.
             let raw = self.input.cur_atom();
             let value = self.input_mut().expect_bigint_token_value();
             self.bump();
@@ -1065,13 +1067,6 @@ impl<I: Tokens> Parser<I> {
                 value,
                 raw: Some(raw),
             })
-        } else if cur == Token::Error {
-            let err = self.input_mut().expect_error_token_and_bump();
-            return Err(err);
-        } else if cur == Token::Eof {
-            return Err(self.eof_error());
-        } else {
-            unreachable!("parse_lit should not be called for {:?}", cur)
         };
         Ok(v)
     }
@@ -1210,38 +1205,22 @@ impl<I: Tokens> Parser<I> {
         }
     }
 
-    pub(crate) fn parse_subscripts(
-        &mut self,
-        obj: Callee,
-        no_call: bool,
-        no_computed_member: bool,
-    ) -> PResult<Box<Expr>> {
-        let expr = match obj {
-            Callee::Import(import) => {
-                let start = import.span.lo;
-                self.parse_subscript_import_call(start, import)?
-            }
-            Callee::Super(s) => {
-                let start = s.span.lo;
-                self.parse_subscript_super(start, s, no_call)?
-            }
-            Callee::Expr(expr) => {
-                return if no_computed_member {
-                    self.parse_subscripts_expr::<true>(expr, no_call)
-                } else {
-                    self.parse_subscripts_expr::<false>(expr, no_call)
-                };
-            }
-        };
-
-        if no_computed_member {
-            self.parse_subscripts_expr::<true>(expr, no_call)
-        } else {
-            self.parse_subscripts_expr::<false>(expr, no_call)
-        }
+    /// The subscripts after `super`. rt: `super`, `import` and a decorator, the three callers the original's
+    /// `parse_subscripts` served through one `Callee`, each have their own entry.
+    fn parse_super_subscripts(&mut self, s: Super, no_call: bool) -> PResult<Box<Expr>> {
+        let start = s.span.lo;
+        let expr = self.parse_subscript_super(start, s, no_call)?;
+        self.parse_subscripts_expr::<false>(expr, no_call)
     }
 
-    fn parse_subscripts_expr<const NO_COMPUTED: bool>(
+    /// The subscripts after `import`.
+    fn parse_import_subscripts(&mut self, import: Import) -> PResult<Box<Expr>> {
+        let start = import.span.lo;
+        let expr = self.parse_subscript_import_call(start, import)?;
+        self.parse_subscripts_expr::<false>(expr, false)
+    }
+
+    pub(crate) fn parse_subscripts_expr<const NO_COMPUTED: bool>(
         &mut self,
         expr: Box<Expr>,
         no_call: bool,
@@ -1867,11 +1846,11 @@ impl<I: Tokens> Parser<I> {
         start: BytePos,
         phase: ImportPhase,
     ) -> PResult<Box<Expr>> {
-        let import = Callee::Import(Import {
+        let import = Import {
             span: self.span(start),
             phase,
-        });
-        self.parse_subscripts(import, false, false)
+        };
+        self.parse_import_subscripts(import)
     }
 
     /// `is_new_expr`: true iff we are parsing production 'NewExpression'.
@@ -1984,10 +1963,10 @@ impl<I: Tokens> Parser<I> {
         if cur == Token::Super {
             self.bump();
             let start = self.input().prev_span().lo;
-            let base = Callee::Super(Super {
+            let base = Super {
                 span: self.span(start),
-            });
-            return self.parse_subscripts(base, true, false).map(Into::into);
+            };
+            return self.parse_super_subscripts(base, true).map(Into::into);
         } else if cur == Token::Import {
             self.bump();
             let start = self.input().prev_span().lo;
@@ -2840,9 +2819,7 @@ impl<I: Tokens> Parser<I> {
             };
             if let ArrowFunctionBody::FunctionBody(..) = &*arrow_expr.body {
                 let cur = self.input().cur();
-                let should_parse_bin_op_after_arrow = cur.is_bin_op()
-                    && !(false && self.input().had_line_break_before_cur() && cur == Token::Lt);
-                if should_parse_bin_op_after_arrow {
+                if cur.is_bin_op() {
                     // ) is required
                     self.emit_err(self.input().cur_span(), SyntaxError::TS1005);
                     let errorred_expr =
