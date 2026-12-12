@@ -16,7 +16,7 @@ pub struct Code {
 pub const NOT_ASSIGNABLE: &str = "type::not-assignable";
 /// `type::no-property`: The type has no such property.
 pub const NO_PROPERTY: &str = "type::no-property";
-/// `type::possibly-undefined`: The value may be `undefined`.
+/// `type::possibly-undefined`: The value may be `undefined`, or `null` and `undefined`.
 pub const POSSIBLY_UNDEFINED: &str = "type::possibly-undefined";
 /// `type::possibly-null`: The value may be `null`.
 pub const POSSIBLY_NULL: &str = "type::possibly-null";
@@ -71,8 +71,12 @@ pub const CODES: &[Code] = &[
         meaning: "A value of type A where B is expected",
     },
     Code { name: NO_PROPERTY, official: &[2339, 2551], meaning: "The type has no such property" },
-    Code { name: POSSIBLY_UNDEFINED, official: &[2532, 18048], meaning: "The value may be `undefined`" },
-    Code { name: POSSIBLY_NULL, official: &[2531, 18047], meaning: "The value may be `null`" },
+    Code {
+        name: POSSIBLY_UNDEFINED,
+        official: &[2532, 18048, 2533, 18049, 18050],
+        meaning: "The value may be `undefined`, or `null` and `undefined`",
+    },
+    Code { name: POSSIBLY_NULL, official: &[2531, 18047, 18050], meaning: "The value may be `null`" },
     Code { name: NOT_CALLABLE, official: &[2349], meaning: "The value is not a function" },
     Code { name: WRONG_ARITY, official: &[2554, 2555], meaning: "Wrong number of arguments" },
     Code { name: NO_OVERLOAD, official: &[2769], meaning: "No overload matches" },

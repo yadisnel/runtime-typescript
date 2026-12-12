@@ -136,7 +136,7 @@ impl Checker {
         Some(Property { name, ty, optional: false, readonly: false, access: crate::intern::Access::Public })
     }
 
-    fn check_methods(&mut self, object: &ObjectLit, this: TypeId) {
+    pub(crate) fn check_methods(&mut self, object: &ObjectLit, this: TypeId) {
         self.this_types.push(this);
         for prop in &object.props {
             let PropOrSpread::Prop(prop) = prop else { continue };

@@ -139,6 +139,16 @@ impl Checker {
         let ClassMember::Method(method) = member else { return };
         let name = prop_name(&method.key);
         let same = |m: &ClassMember| matches!(m, ClassMember::Method(o) if prop_name(&o.key) == name && o.is_static == method.is_static);
+        // A method without a body has no return to infer from (TS7010, as `noImplicitAny` asks).
+        if method.function.body.is_none()
+            && method.function.return_type.is_none()
+            && method.kind == MethodKind::Method
+            && let Some(shown) = name.clone().or_else(|| member_key_name(&method.key))
+        {
+            let message =
+                format!("'{shown}', which lacks return-type annotation, implicitly has an 'any' return type.");
+            self.report(codes::IMPLICIT_ANY, method.key.span(), message);
+        }
         // An overload needs its implementation, or another overload, right after it.
         if method.function.body.is_none() && !method.is_abstract && !self.ambient && method.kind == MethodKind::Method {
             let implemented =

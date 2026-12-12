@@ -140,20 +140,26 @@ impl Checker {
     /// `a?.b` and `f?.()`: the chain stops at `null` or `undefined`, which joins the result's type.
     fn optional_chain(&mut self, chain: &rtc_swc::ast::OptChainExpr) -> TypeId {
         use rtc_swc::ast::OptChainBase;
-        let (object, result) = match chain.base.as_ref() {
+        let (object, inner, result) = match chain.base.as_ref() {
             OptChainBase::Member(member) => {
                 let object = self.check_expr(&member.obj, None);
                 let defined = self.non_null(object);
-                (object, self.member_of(member, defined))
+                (object, member.obj.as_ref(), self.member_of(member, defined))
             }
             OptChainBase::Call(call) => {
                 let callee = self.check_expr(&call.callee, None);
                 let defined = self.non_null(callee);
-                (callee, self.call_type(call.span, &call.callee, defined, &call.args))
+                (callee, call.callee.as_ref(), self.call_type(call.span, &call.callee, defined, &call.args))
             }
         };
         let may_stop = self.types.members(object).iter().any(|m| *m == well_known::NULL || *m == well_known::UNDEFINED);
-        if chain.optional && may_stop { self.types.union(&[result, well_known::UNDEFINED]) } else { result }
+        // A link without `?.` continues the chain around it: where that chain stops, so does this link.
+        let continues = matches!(inner, Expr::OptChain(_));
+        if may_stop && (chain.optional || continues) {
+            self.types.union(&[result, well_known::UNDEFINED])
+        } else {
+            result
+        }
     }
 
     /// `test ? cons : alt`, each branch under what the test tells.
@@ -416,15 +422,38 @@ impl Checker {
     /// `ty` without `undefined`, reporting `type::possibly-undefined` at `expr` when it had it: TS18048 with the
     /// expression's name for a name or a property read, TS2532 otherwise.
     fn defined(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
-        if !self.types.members(ty).contains(&well_known::UNDEFINED) || ty == well_known::UNDEFINED {
+        let members = self.types.members(ty);
+        let (null, undefined) = (members.contains(&well_known::NULL), members.contains(&well_known::UNDEFINED));
+        if !null && !undefined {
             return ty;
         }
-        let message = match entity_name(expr) {
-            Some(name) => format!("'{name}' is possibly 'undefined'."),
-            None => "Object is possibly 'undefined'.".to_owned(),
+        let rest: Vec<TypeId> =
+            members.into_iter().filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED).collect();
+        let rest = self.types.union(&rest);
+        let rest = if rest == well_known::NEVER { well_known::ERROR } else { rest };
+        // The literal itself cannot be used (TS18050); a name or an expression may be null or undefined.
+        let literal = match strip_parens(expr) {
+            Expr::Lit(rtc_swc::ast::Lit::Null(_)) => Some("null"),
+            Expr::Ident(ident) if &*ident.sym == "undefined" && self.lookup("undefined").is_none() => Some("undefined"),
+            _ => None,
         };
-        self.report(codes::POSSIBLY_UNDEFINED, expr.span(), message);
-        self.types.without_undefined(ty)
+        let code = if null && !undefined { codes::POSSIBLY_NULL } else { codes::POSSIBLY_UNDEFINED };
+        if let Some(value) = literal {
+            let message = format!("The value '{value}' cannot be used here.");
+            self.report_numbered(code, 18050, expr.span(), message);
+            return rest;
+        }
+        let (what, named, unnamed) = match (null, undefined) {
+            (true, false) => ("'null'", 18047, 2531),
+            (false, true) => ("'undefined'", 18048, 2532),
+            _ => ("'null' or 'undefined'", 18049, 2533),
+        };
+        let (official, message) = match entity_name(expr) {
+            Some(name) => (named, format!("'{name}' is possibly {what}.")),
+            None => (unnamed, format!("Object is possibly {what}.")),
+        };
+        self.report_numbered(code, official, expr.span(), message);
+        rest
     }
 
     /// An expression in a place the official compiler gives a contextual type rt does not describe, such as the
@@ -607,6 +636,7 @@ impl Checker {
             }
             (Expr::Object(object), Type::Object { properties, calls }) if calls.is_empty() => {
                 self.elaborate_object(object, &properties, target, at);
+                self.check_methods(object, target);
                 self.ir.expression(self.file, expr, target);
                 return target;
             }
@@ -678,9 +708,21 @@ impl Checker {
         for prop in &object.props {
             let PropOrSpread::Prop(prop) = prop else { continue };
             let (name, key_span, value) = match prop.as_ref() {
-                Prop::KeyValue(kv) => (prop_name(&kv.key), kv.key.span(), Some(kv.value.as_ref())),
-                Prop::Shorthand(ident) => (Some(ident.sym.to_string()), ident.span, None),
-                _ => continue,
+                Prop::KeyValue(kv) => (prop_name(&kv.key), kv.key.span(), Supplied::Value(kv.value.as_ref())),
+                Prop::Shorthand(ident) => (Some(ident.sym.to_string()), ident.span, Supplied::Shorthand),
+                Prop::Method(method) => {
+                    let ty = self.declared_signature(&method.function);
+                    (prop_name(&method.key), method.key.span(), Supplied::Typed(ty))
+                }
+                // An accessor supplies its property: a getter with its declared type, a setter with any.
+                Prop::Getter(getter) => {
+                    let ty =
+                        getter.function.return_type.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
+                    (prop_name(&getter.key), getter.key.span(), Supplied::Typed(ty))
+                }
+                Prop::Setter(setter) => (prop_name(&setter.key), setter.key.span(), Supplied::Typed(well_known::ERROR)),
+                // `{ a = 1 }` is only valid as a destructuring target; the parser reports it elsewhere.
+                Prop::Assign(_) => continue,
             };
             let Some(name) = name else { continue };
             self.elaborate_property(&name, key_span, value, properties, target);
@@ -705,12 +747,12 @@ impl Checker {
         &mut self,
         name: &str,
         key_span: Span,
-        value: Option<&Expr>,
+        value: Supplied<'_>,
         properties: &[Property],
         target: TypeId,
     ) {
         let Some(wanted) = properties.iter().find(|p| p.name == name) else {
-            if let Some(value) = value {
+            if let Supplied::Value(value) = value {
                 self.check_expr(value, None);
             }
             let shown = self.types.display(target);
@@ -720,12 +762,17 @@ impl Checker {
             self.report(codes::EXCESS_PROPERTY, key_span, message);
             return;
         };
-        if let Some(value) = value {
-            self.check_against(value, wanted.ty, key_span, false);
-            return;
-        }
-        let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
-        let ty = self.read_name(&ident);
+        let ty = match value {
+            Supplied::Value(value) => {
+                self.check_against(value, wanted.ty, key_span, false);
+                return;
+            }
+            Supplied::Typed(ty) => ty,
+            Supplied::Shorthand => {
+                let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
+                self.read_name(&ident)
+            }
+        };
         if !self.assignable(ty, wanted.ty) {
             let message = self.not_assignable(ty, wanted.ty, false);
             self.report(codes::NOT_ASSIGNABLE, key_span, message);
@@ -850,6 +897,8 @@ impl Checker {
         if symbol.kind == SymbolKind::Const {
             let message = format!("Cannot assign to '{}' because it is a constant.", ident.sym);
             self.report_official(2588, ident.span, message);
+            // The assignment is the error; what is assigned is not compared with the constant's type.
+            return well_known::ERROR;
         }
         self.symbols[index].ty
     }
@@ -942,4 +991,21 @@ fn holds_literals(types: &Interner, target: TypeId) -> bool {
         | Type::Null => true,
         _ => false,
     }
+}
+
+/// `expr` without the parentheses around it.
+fn strip_parens(expr: &Expr) -> &Expr {
+    match expr {
+        Expr::Paren(paren) => strip_parens(&paren.expr),
+        other => other,
+    }
+}
+
+/// What an object literal gives one of its properties: an expression, a name read in place (`{ name }`), or the
+/// type of a method.
+#[derive(Clone, Copy)]
+enum Supplied<'a> {
+    Value(&'a Expr),
+    Shorthand,
+    Typed(TypeId),
 }

@@ -7,8 +7,8 @@ Each code maps to the official error numbers it corresponds to. The full table l
 | --- | --- | --- |
 | `type::not-assignable` | 2322, 2345, 2741, 2739, 2740, 2420, 2416, 2430, 2820 | A value of type A where B is expected |
 | `type::no-property` | 2339, 2551 | The type has no such property |
-| `type::possibly-undefined` | 2532, 18048 | The value may be `undefined` |
-| `type::possibly-null` | 2531, 18047 | The value may be `null` |
+| `type::possibly-undefined` | 2532, 18048, 2533, 18049, 18050 | The value may be `undefined`, or `null` and `undefined` |
+| `type::possibly-null` | 2531, 18047, 18050 | The value may be `null` |
 | `type::not-callable` | 2349 | The value is not a function |
 | `type::wrong-arity` | 2554, 2555 | Wrong number of arguments |
 | `type::no-overload` | 2769 | No overload matches |
