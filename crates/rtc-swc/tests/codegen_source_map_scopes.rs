@@ -80,3 +80,67 @@ fn scopes_record_the_functions_and_their_bindings() {
     );
     assert_eq!(ScopeKind::Block.as_str(), "block");
 }
+
+#[test]
+fn a_property_with_one_synthetic_side_maps_its_other_side() {
+    use rtc_swc::ast::{Expr, ModuleItem, Prop, PropOrSpread, Stmt};
+    use rtc_swc::common::{DUMMY_SP, Spanned};
+
+    let cm = Lrc::new(SourceMap::default());
+    let fm = cm.new_source_file("({ a: 1, b: 2 });");
+    let input = StringInput::new(&fm.src, fm.start_pos, fm.end_pos);
+    let mut parser = Parser::new_from(Lexer::new(
+        Syntax::Es(Default::default()),
+        EsVersion::latest(),
+        input,
+        None,
+    ));
+    let mut module = parser.parse_module().expect("a module");
+    let ModuleItem::Stmt(Stmt::Expr(stmt)) = &mut module.body[0] else {
+        panic!("an expression statement")
+    };
+    let Expr::Paren(paren) = &mut *stmt.expr else {
+        panic!("parentheses")
+    };
+    let Expr::Object(object) = &mut *paren.expr else {
+        panic!("an object")
+    };
+    let mut kept = Vec::new();
+    for (index, prop) in object.props.iter_mut().enumerate() {
+        let PropOrSpread::Prop(prop) = prop else {
+            panic!("a property")
+        };
+        let Prop::KeyValue(kv) = &mut **prop else {
+            panic!("a key and a value")
+        };
+        let Expr::Lit(rtc_swc::ast::Lit::Num(value)) = &mut *kv.value else {
+            panic!("a number")
+        };
+        if index == 0 {
+            // A synthetic value: the end of the key is mapped before the colon.
+            kept.push(kv.key.span().hi);
+            value.span = DUMMY_SP;
+        } else {
+            // A synthetic key: the start of the value is mapped after the colon.
+            kept.push(value.span.lo);
+            let rtc_swc::ast::PropName::Ident(key) = &mut kv.key else {
+                panic!("a name")
+            };
+            key.span = DUMMY_SP;
+        }
+    }
+    let (mut buf, mut srcmap) = (Vec::new(), Vec::new());
+    let mut emitter = Emitter {
+        cfg: Config::default(),
+        cm: cm.clone(),
+        comments: None,
+        wr: JsWriter::new(cm, "\n", &mut buf, Some(&mut srcmap)),
+    };
+    emitter.emit_module(&module).expect("printed");
+    for pos in kept {
+        assert!(
+            srcmap.iter().any(|(p, _)| *p == pos),
+            "{pos:?} in {srcmap:?}"
+        );
+    }
+}
