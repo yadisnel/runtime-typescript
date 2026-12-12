@@ -28,7 +28,7 @@
 - [x] T013 [US3] `crates/rtc-resolve/src/entries.rs` and `routes.rs` (FR-010, FR-011)
 - [x] T014 [US3] `crates/rtc-resolve/src/graph.rs`: reachability, server-only marking, `module::server-in-client`, cycles in post-order, `module::tdz-certain` (FR-012, FR-013)
 - [x] T015 [US3] `crates/rtc-resolve/src/hash.rs`: content and interface hashes with tests that an implementation change does not change importers' hashes (FR-014)
-- [ ] T016 [US3] `crates/rtc-resolve/src/graph.rs`: parallel parsing and resolution on host cores, on threads with the 256 MiB stack of FR-003 (FR-003, FR-015)
+- [x] T016 [US3] `crates/rtc-resolve/src/graph.rs`: parallel parsing and resolution on host cores, on threads with the 256 MiB stack of FR-003 (FR-003, FR-015)
 
 ## Fuzzing (D-054)
 

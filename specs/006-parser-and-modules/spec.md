@@ -109,8 +109,9 @@ Acceptance scenarios:
   initializers of variables whose type is written left out, constructor bodies emptied and loose top-level statements
   dropped; what a type is inferred from stays. A module without a syntax tree (an asset, a file that does not parse)
   has its bytes as its interface.
-- **FR-015**: Parsing and resolution run in parallel on all host cores; the graph of a 200-module project builds in
-  under 150 ms.
+- **FR-015**: Parsing and resolution run in parallel on all host cores: the graph loads each frontier of new modules
+  through a pool the driver gives, and is the same whatever the pool; the graph of a 200-module project builds in under
+  150 ms.
 
 ### Success criteria
 

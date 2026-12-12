@@ -6,13 +6,13 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 
 use rtc_swc::ast::{ImportSpecifier, Module, ModuleDecl, ModuleItem};
 use rtc_swc::common::BytePos;
-use rtc_syntax::imports::{ImportKind, imports};
+use rtc_syntax::imports::{Import, ImportKind, imports};
 use rtc_syntax::parse::{FileKind, Parsed, parse_file};
 
 use crate::codes;
 use crate::entries::{Entries, EntryKind};
 use crate::provider::SourceProvider;
-use crate::rules::{Context, ModuleRef, Root, TargetKind, resolve, root_folder};
+use crate::rules::{Context, ModuleRef, ResolveError, Root, Target, TargetKind, resolve, root_folder};
 use crate::tdz::{Binding, exported_bindings, name, top_level_reads};
 
 /// An import of a module in the graph.
@@ -86,9 +86,50 @@ pub(crate) fn offset(pos: BytePos) -> u32 {
     pos.0.saturating_sub(1)
 }
 
-/// Builds the graph of the project from its entry points. The caller's thread must have the parser's stack.
+/// What loading one module gives, before it joins the graph: its bytes, its tree, its syntax diagnostics and each
+/// import with its resolution.
+pub struct Loaded {
+    source: Vec<u8>,
+    program: Option<Module>,
+    diagnostics: Vec<GraphDiagnostic>,
+    imports: Vec<(Import, Result<Target, ResolveError>)>,
+}
+
+/// One module to load.
+pub type Job<'a> = Box<dyn FnOnce() -> Loaded + Send + 'a>;
+
+/// Runs the loading of a frontier of modules and gives the results in the order of the jobs (FR-015). The driver runs
+/// them on threads with the parser's stack, one per host core; [`Serial`] runs them in order on the caller's thread,
+/// whose stack must then be the parser's.
+pub trait Pool {
+    /// The results of `jobs`, in their order.
+    fn run(&self, jobs: Vec<Job<'_>>) -> Vec<Loaded>;
+}
+
+/// A pool that runs every job on the caller's thread, in order.
+pub struct Serial;
+
+impl Pool for Serial {
+    fn run(&self, jobs: Vec<Job<'_>>) -> Vec<Loaded> {
+        jobs.into_iter().map(|job| job()).collect()
+    }
+}
+
+/// Builds the graph of the project from its entry points on the caller's thread, whose stack must be the parser's.
 #[must_use]
-pub fn build(provider: &dyn SourceProvider, context: &Context, found: &Entries) -> Graph {
+pub fn build(provider: &(dyn SourceProvider + Sync), context: &Context, found: &Entries) -> Graph {
+    build_with(provider, context, found, &Serial)
+}
+
+/// Builds the graph, loading each frontier of new modules through `pool`. The graph is the same whatever the pool:
+/// modules get their ids in the order of the frontier and of their imports.
+#[must_use]
+pub fn build_with(
+    provider: &(dyn SourceProvider + Sync),
+    context: &Context,
+    found: &Entries,
+    pool: &dyn Pool,
+) -> Graph {
     let mut graph = Graph::default();
     let mut ids: HashMap<(Root, String), usize> = HashMap::new();
     let mut queue = VecDeque::new();
@@ -97,8 +138,19 @@ pub fn build(provider: &dyn SourceProvider, context: &Context, found: &Entries) 
         graph.modules[id].entry = Some(entry.kind);
         graph.entries.push(id);
     }
-    while let Some(id) = queue.pop_front() {
-        load(provider, context, &mut graph, &mut ids, id, &mut queue);
+    while !queue.is_empty() {
+        let frontier: Vec<usize> = queue.drain(..).collect();
+        let jobs: Vec<Job<'_>> = frontier
+            .iter()
+            .map(|&id| {
+                let m = &graph.modules[id];
+                let (root, path, kind) = (m.root.clone(), m.path.clone(), m.kind);
+                Box::new(move || load(provider, context, root, path, kind)) as Job<'_>
+            })
+            .collect();
+        for (id, loaded) in frontier.into_iter().zip(pool.run(jobs)) {
+            join(&mut graph, &mut ids, id, loaded, &mut queue);
+        }
     }
     graph.order = post_order(&graph);
     graph.cycles = cycles(&graph);
@@ -134,57 +186,75 @@ fn add(
     })
 }
 
-/// Reads, parses and resolves one module.
+/// Reads, parses and resolves one module; it touches nothing shared, so modules load in parallel.
 fn load(
-    provider: &dyn SourceProvider,
+    provider: &(dyn SourceProvider + Sync),
     context: &Context,
+    root: Root,
+    path: String,
+    kind: TargetKind,
+) -> Loaded {
+    let folder = root_folder(context, &root).unwrap_or_default();
+    let source = provider.read(&format!("{folder}/{path}")).unwrap_or_default();
+    let Some(Parsed { program, diagnostics, .. }) = parse(kind, &path, &source) else {
+        return Loaded { source, program: None, diagnostics: Vec::new(), imports: Vec::new() };
+    };
+    let diagnostics = diagnostics
+        .into_iter()
+        .map(|d| GraphDiagnostic { code: d.code, message: d.message, module: path.clone(), start: d.start, end: d.end })
+        .collect();
+    let from = ModuleRef { root, path };
+    let imports = program
+        .as_ref()
+        .map(imports)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|import| {
+            let target = resolve(provider, context, &from, &import.specifier, import.json);
+            (import, target)
+        })
+        .collect();
+    Loaded { source, program, diagnostics, imports }
+}
+
+/// Adds a loaded module to the graph: its diagnostics, its edges, and the new modules it imports to the queue.
+fn join(
     graph: &mut Graph,
     ids: &mut HashMap<(Root, String), usize>,
     id: usize,
+    loaded: Loaded,
     queue: &mut VecDeque<usize>,
 ) {
-    let (root, path, kind) = {
-        let m = &graph.modules[id];
-        (m.root.clone(), m.path.clone(), m.kind)
-    };
-    let folder = root_folder(context, &root).unwrap_or_default();
-    let source = provider.read(&format!("{folder}/{path}")).unwrap_or_default();
-    let parsed = parse(kind, &path, &source);
+    let path = graph.modules[id].path.clone();
+    graph.diagnostics.extend(loaded.diagnostics);
     let mut edges = Vec::new();
-    if let Some(Parsed { program, diagnostics, .. }) = parsed {
-        for d in diagnostics {
-            let diagnostic =
-                GraphDiagnostic { code: d.code, message: d.message, module: path.clone(), start: d.start, end: d.end };
-            graph.diagnostics.push(diagnostic);
-        }
-        let from = ModuleRef { root: root.clone(), path: path.clone() };
-        for import in program.as_ref().map(imports).unwrap_or_default() {
-            let target = match resolve(provider, context, &from, &import.specifier, import.json) {
-                Ok(t) => Some(add(graph, ids, t.root, t.path, t.kind, queue)),
-                Err(e) => {
-                    let (start, end) = (import.start, import.end);
-                    graph.diagnostics.push(GraphDiagnostic {
-                        code: e.code,
-                        message: e.message,
-                        module: path.clone(),
-                        start,
-                        end,
-                    });
-                    None
-                }
-            };
-            edges.push(Edge {
-                specifier: import.specifier,
-                start: import.start,
-                end: import.end,
-                kind: import.kind,
-                target,
-            });
-        }
-        graph.modules[id].program = program;
+    for (import, target) in loaded.imports {
+        let target = match target {
+            Ok(t) => Some(add(graph, ids, t.root, t.path, t.kind, queue)),
+            Err(e) => {
+                let (start, end) = (import.start, import.end);
+                graph.diagnostics.push(GraphDiagnostic {
+                    code: e.code,
+                    message: e.message,
+                    module: path.clone(),
+                    start,
+                    end,
+                });
+                None
+            }
+        };
+        edges.push(Edge {
+            specifier: import.specifier,
+            start: import.start,
+            end: import.end,
+            kind: import.kind,
+            target,
+        });
     }
-    graph.modules[id].source = source;
-    graph.modules[id].imports = edges;
+    let module = &mut graph.modules[id];
+    module.source = loaded.source;
+    module.program = loaded.program;
+    module.imports = edges;
 }
 
 /// The parse of a module by its kind; an asset has none.
