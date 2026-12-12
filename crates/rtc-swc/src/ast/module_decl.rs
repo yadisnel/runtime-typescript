@@ -331,21 +331,9 @@ impl crate::common::Spanned for ExportSpecifier {
     }
 }
 
-impl From<ExportNamespaceSpecifier> for ExportSpecifier {
-    fn from(v: ExportNamespaceSpecifier) -> Self {
-        ExportSpecifier::Namespace(v)
-    }
-}
-
 impl From<ExportDefaultSpecifier> for ExportSpecifier {
     fn from(v: ExportDefaultSpecifier) -> Self {
         ExportSpecifier::Default(v)
-    }
-}
-
-impl From<ExportNamedSpecifier> for ExportSpecifier {
-    fn from(v: ExportNamedSpecifier) -> Self {
-        ExportSpecifier::Named(v)
     }
 }
 

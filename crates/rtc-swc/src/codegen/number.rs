@@ -1,13 +1,7 @@
 /// <https://tc39.es/ecma262/#sec-numeric-types-number-tostring>
-pub trait ToJsString {
-    fn to_js_string(&self) -> String;
-}
+pub trait ToJsString {}
 
-impl ToJsString for f64 {
-    fn to_js_string(&self) -> String {
-        rt_jsnum::number::to_string(*self)
-    }
-}
+impl ToJsString for f64 {}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct JsNumber(f64);

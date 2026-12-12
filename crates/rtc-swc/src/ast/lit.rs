@@ -256,7 +256,6 @@ impl crate::common::Spanned for Regex {
 ///
 /// All of `Box<Expr>`, `Expr`, `Lit`, `Number` implements `From<64>` and
 /// `From<usize>`.
-
 #[derive(Clone, Debug)]
 pub struct Number {
     pub span: Span,

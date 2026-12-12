@@ -45,46 +45,6 @@ pub trait Comments {
 
     fn add_pure_comment(&self, pos: BytePos);
 
-    fn with_leading<F, Ret>(&self, pos: BytePos, f: F) -> Ret
-    where
-        Self: Sized,
-        F: FnOnce(&[Comment]) -> Ret,
-    {
-        let cmts = self.take_leading(pos);
-
-        let ret = if let Some(cmts) = &cmts {
-            f(cmts)
-        } else {
-            f(&[])
-        };
-
-        if let Some(cmts) = cmts {
-            self.add_leading_comments(pos, cmts);
-        }
-
-        ret
-    }
-
-    fn with_trailing<F, Ret>(&self, pos: BytePos, f: F) -> Ret
-    where
-        Self: Sized,
-        F: FnOnce(&[Comment]) -> Ret,
-    {
-        let cmts = self.take_trailing(pos);
-
-        let ret = if let Some(cmts) = &cmts {
-            f(cmts)
-        } else {
-            f(&[])
-        };
-
-        if let Some(cmts) = cmts {
-            self.add_trailing_comments(pos, cmts);
-        }
-
-        ret
-    }
-
     /// This method is used to check if a comment with the given flag exist.
     ///
     /// If `flag` is `PURE`, this method will look for `@__PURE__` and
@@ -316,30 +276,6 @@ where
         }
     }
 
-    fn with_leading<F, Ret>(&self, pos: BytePos, f: F) -> Ret
-    where
-        Self: Sized,
-        F: FnOnce(&[Comment]) -> Ret,
-    {
-        if let Some(c) = self {
-            c.with_leading(pos, f)
-        } else {
-            f(&[])
-        }
-    }
-
-    fn with_trailing<F, Ret>(&self, pos: BytePos, f: F) -> Ret
-    where
-        Self: Sized,
-        F: FnOnce(&[Comment]) -> Ret,
-    {
-        if let Some(c) = self {
-            c.with_trailing(pos, f)
-        } else {
-            f(&[])
-        }
-    }
-
     #[inline]
     fn has_flag(&self, lo: BytePos, flag: &str) -> bool {
         if let Some(c) = self {
@@ -454,36 +390,6 @@ impl Comments for SingleThreadedComments {
 
         if !leading.iter().any(|c| c.text == pure_comment.text) {
             leading.push(pure_comment);
-        }
-    }
-
-    fn with_leading<F, Ret>(&self, pos: BytePos, f: F) -> Ret
-    where
-        Self: Sized,
-        F: FnOnce(&[Comment]) -> Ret,
-    {
-        let b = self.leading.borrow();
-        let cmts = b.get(&pos);
-
-        if let Some(cmts) = &cmts {
-            f(cmts)
-        } else {
-            f(&[])
-        }
-    }
-
-    fn with_trailing<F, Ret>(&self, pos: BytePos, f: F) -> Ret
-    where
-        Self: Sized,
-        F: FnOnce(&[Comment]) -> Ret,
-    {
-        let b = self.trailing.borrow();
-        let cmts = b.get(&pos);
-
-        if let Some(cmts) = &cmts {
-            f(cmts)
-        } else {
-            f(&[])
         }
     }
 

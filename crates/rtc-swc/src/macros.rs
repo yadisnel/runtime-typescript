@@ -114,15 +114,7 @@ pub trait BitFlags: Copy + Sized {
     }
 
     /// Whether no flag is set.
-    fn is_empty(&self) -> bool {
-        self.bits() == Self::Bits::default()
-    }
-
     /// Whether every flag of `other` is set.
-    fn contains(&self, other: Self) -> bool {
-        self.bits() & other.bits() == other.bits()
-    }
-
     /// Whether a flag of `other` is set.
     fn intersects(&self, other: Self) -> bool {
         self.bits() & other.bits() != Self::Bits::default()
@@ -151,11 +143,5 @@ pub trait BitFlags: Copy + Sized {
     #[must_use]
     fn union(self, other: Self) -> Self {
         Self::from_bits(self.bits() | other.bits())
-    }
-
-    /// The flags of `self` that `other` does not have.
-    #[must_use]
-    fn difference(self, other: Self) -> Self {
-        Self::from_bits(self.bits() & !other.bits())
     }
 }

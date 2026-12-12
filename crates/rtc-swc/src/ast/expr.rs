@@ -588,7 +588,6 @@ impl ObjectLit {}
 /// According to the current spec `with` of [crate::ast::ImportDecl] can only have
 /// strings or idents as keys, can't be nested, can only have string literals as
 /// values:
-
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ImportWith {
     pub span: Span,
@@ -617,12 +616,6 @@ impl crate::common::Spanned for PropOrSpread {
             PropOrSpread::Spread(f0) => crate::common::Spanned::span(f0),
             PropOrSpread::Prop(f0) => crate::common::Spanned::span(f0),
         }
-    }
-}
-
-impl From<SpreadElement> for PropOrSpread {
-    fn from(v: SpreadElement) -> Self {
-        PropOrSpread::Spread(v)
     }
 }
 
@@ -802,12 +795,6 @@ impl crate::common::Spanned for MemberProp {
 impl From<IdentName> for MemberProp {
     fn from(v: IdentName) -> Self {
         MemberProp::Ident(v)
-    }
-}
-
-impl From<PrivateName> for MemberProp {
-    fn from(v: PrivateName) -> Self {
-        MemberProp::PrivateName(v)
     }
 }
 
@@ -1125,12 +1112,6 @@ impl crate::common::Spanned for Callee {
     }
 }
 
-impl From<Super> for Callee {
-    fn from(v: Super) -> Self {
-        Callee::Super(v)
-    }
-}
-
 impl From<Import> for Callee {
     fn from(v: Import) -> Self {
         Callee::Import(v)
@@ -1227,12 +1208,6 @@ impl crate::common::Spanned for ArrowFunctionBody {
             ArrowFunctionBody::FunctionBody(f0) => crate::common::Spanned::span(f0),
             ArrowFunctionBody::Expr(f0) => crate::common::Spanned::span(f0),
         }
-    }
-}
-
-impl From<FunctionBody> for ArrowFunctionBody {
-    fn from(v: FunctionBody) -> Self {
-        ArrowFunctionBody::FunctionBody(v)
     }
 }
 
@@ -1455,12 +1430,6 @@ impl From<SuperPropExpr> for SimpleAssignTarget {
 impl From<ParenExpr> for SimpleAssignTarget {
     fn from(v: ParenExpr) -> Self {
         SimpleAssignTarget::Paren(v)
-    }
-}
-
-impl From<OptChainExpr> for SimpleAssignTarget {
-    fn from(v: OptChainExpr) -> Self {
-        SimpleAssignTarget::OptChain(v)
     }
 }
 

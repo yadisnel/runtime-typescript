@@ -74,8 +74,6 @@ pub trait WriteJs {
     fn write_space(&mut self) -> Result;
     fn write_keyword(&mut self, span: Option<Span>, s: &'static str) -> Result;
     fn write_operator(&mut self, span: Option<Span>, s: &str) -> Result;
-    fn write_param(&mut self, s: &str) -> Result;
-    fn write_property(&mut self, s: &str) -> Result;
 
     fn write_line(&mut self) -> Result;
 
@@ -187,16 +185,6 @@ where
     #[inline]
     fn write_operator(&mut self, span: Option<Span>, s: &str) -> Result {
         (**self).write_operator(span, s)
-    }
-
-    #[inline]
-    fn write_param(&mut self, s: &str) -> Result {
-        (**self).write_param(s)
-    }
-
-    #[inline]
-    fn write_property(&mut self, s: &str) -> Result {
-        (**self).write_property(s)
     }
 
     #[inline]
@@ -323,16 +311,6 @@ where
     #[inline]
     fn write_operator(&mut self, span: Option<Span>, s: &str) -> Result {
         (**self).write_operator(span, s)
-    }
-
-    #[inline]
-    fn write_param(&mut self, s: &str) -> Result {
-        (**self).write_param(s)
-    }
-
-    #[inline]
-    fn write_property(&mut self, s: &str) -> Result {
-        (**self).write_property(s)
     }
 
     #[inline]

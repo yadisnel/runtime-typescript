@@ -112,11 +112,6 @@ impl crate::parser::input::Tokens for Lexer<'_> {
     }
 
     #[inline]
-    fn ctx_mut(&mut self) -> &mut Context {
-        &mut self.ctx
-    }
-
-    #[inline]
     fn syntax(&self) -> SyntaxFlags {
         self.syntax
     }
@@ -177,11 +172,6 @@ impl crate::parser::input::Tokens for Lexer<'_> {
     }
 
     #[inline]
-    fn take_script_module_errors(&mut self) -> Vec<Error> {
-        take(&mut self.module_errors)
-    }
-
-    #[inline]
     fn set_defer_comments(&mut self, defer: bool) {
         self.defer_comments = defer;
     }
@@ -208,10 +198,6 @@ impl crate::parser::input::Tokens for Lexer<'_> {
     #[inline]
     fn token_flags(&self) -> TokenFlags {
         self.token_flags
-    }
-
-    fn clone_token_value(&self) -> Option<TokenValue> {
-        self.state.token_value.clone()
     }
 
     fn get_token_value(&self) -> Option<&TokenValue> {

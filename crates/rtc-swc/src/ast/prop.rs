@@ -45,36 +45,6 @@ impl From<Ident> for Prop {
     }
 }
 
-impl From<KeyValueProp> for Prop {
-    fn from(v: KeyValueProp) -> Self {
-        Prop::KeyValue(v)
-    }
-}
-
-impl From<AssignProp> for Prop {
-    fn from(v: AssignProp) -> Self {
-        Prop::Assign(v)
-    }
-}
-
-impl From<GetterProp> for Prop {
-    fn from(v: GetterProp) -> Self {
-        Prop::Getter(v)
-    }
-}
-
-impl From<SetterProp> for Prop {
-    fn from(v: SetterProp) -> Self {
-        Prop::Setter(v)
-    }
-}
-
-impl From<MethodProp> for Prop {
-    fn from(v: MethodProp) -> Self {
-        Prop::Method(v)
-    }
-}
-
 bridge_from!(Prop, Ident, IdentName);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

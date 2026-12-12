@@ -16,7 +16,6 @@ pub trait Tokens: Clone {
 
     fn set_ctx(&mut self, ctx: Context);
     fn ctx(&self) -> Context;
-    fn ctx_mut(&mut self) -> &mut Context;
     fn syntax(&self) -> SyntaxFlags;
     fn target(&self) -> EsVersion;
 
@@ -88,10 +87,6 @@ pub trait Tokens: Clone {
     /// Discards diagnostics emitted after a parser checkpoint.
     fn diagnostic_checkpoint_load(&mut self, _checkpoint: (usize, usize)) {}
 
-    /// If the program was parsed as a script, this contains the module
-    /// errors should the program be identified as a module in the future.
-    fn take_script_module_errors(&mut self) -> Vec<Error>;
-
     /// Defers publishing buffered comments while a parse may be rewound.
     fn set_defer_comments(&mut self, _defer: bool) {}
 
@@ -107,7 +102,6 @@ pub trait Tokens: Clone {
     fn update_token_flags(&mut self, f: impl FnOnce(&mut TokenFlags));
     fn token_flags(&self) -> TokenFlags;
 
-    fn clone_token_value(&self) -> Option<TokenValue>;
     fn take_token_value(&mut self) -> Option<TokenValue>;
     fn get_token_value(&self) -> Option<&TokenValue>;
     fn set_token_value(&mut self, token_value: Option<TokenValue>);
