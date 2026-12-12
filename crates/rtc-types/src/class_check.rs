@@ -26,6 +26,7 @@ impl Checker {
         let info = self.classes[id as usize].clone();
         // The official compiler checks the heritage before the members.
         self.check_class_heritage(id, class, name_span);
+        self.check_decorators(id, class);
         self.class_stack.push(id);
         self.current_body.push(class.body.clone());
         self.check_duplicate_members(&class.body);

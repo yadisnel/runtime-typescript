@@ -31,7 +31,7 @@
 ## Phase 4: M3 coverage (P1)
 
 - [ ] T018 [US1] `jsx.rs`: element types and props with `rt:ui` declarations (FR-001, FR-012)
-- [ ] T019 [US1] `decorators.rs`: standard decorator contexts, and the rules `strict::decorator-shape` and `strict::legacy-decorator` (FR-001, FR-006, FR-012)
+- [x] T019 [US1] `decorators.rs`: standard decorator contexts, and the rules `strict::decorator-shape` and `strict::legacy-decorator` (FR-001, FR-006, FR-012)
 
 ## Phase 5: story 3, incremental and speed (P2)
 

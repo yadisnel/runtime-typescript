@@ -11,9 +11,6 @@ fn suite(folder: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../rtc-tests/strict").join(folder)
 }
 
-/// The rejected programs whose rule comes with a later task of 007, each with that task.
-const LATER: [(&str, &str); 2] = [("decorator-shape", "T019, decorators"), ("legacy-decorator", "T019, decorators")];
-
 /// The files of a program: `<name>.ts` as `main.ts`, or every file of the folder `<name>`.
 fn program(path: &Path) -> Vec<(String, String)> {
     if path.is_dir() {
@@ -105,9 +102,6 @@ fn each_rejected_program_gets_its_diagnostic_where_the_suite_expects_it() {
     let mut failures = Vec::new();
     let mut checked = 0;
     for name in rejected_names() {
-        if LATER.iter().any(|(later, _)| *later == name) {
-            continue;
-        }
         checked += 1;
         let (path, _) = rejected_paths(&name);
         let want = expected(&std::fs::read_to_string(suite("rejected").join(format!("{name}.expected"))).expect("e"));
@@ -166,12 +160,4 @@ fn an_accepted_program_gets_no_strict_diagnostic() {
     }
     assert!(checked > 30, "{checked}");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-}
-
-#[test]
-fn the_rejected_programs_left_for_later_tasks_are_still_in_the_suite() {
-    let names = rejected_names();
-    for (name, task) in LATER {
-        assert!(names.iter().any(|n| n == name), "{name} ({task})");
-    }
 }

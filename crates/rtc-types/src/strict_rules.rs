@@ -247,6 +247,13 @@ impl<'a> Rules<'a> {
     fn return_rule(&mut self, ret: &rtc_swc::ast::ReturnStmt) {
         if let Some(Expr::Class(class)) = ret.arg.as_deref().map(strip)
             && self.functions > 0
+            && self.decorators.last() == Some(&true)
+        {
+            self.decorator_shape(ret, class);
+            return;
+        }
+        if let Some(Expr::Class(class)) = ret.arg.as_deref().map(strip)
+            && self.functions > 0
         {
             let end = offset(class.class.span.lo) + 5;
             let message = "a function that returns a class makes a type at run time".to_owned();
@@ -255,6 +262,50 @@ impl<'a> Rules<'a> {
                 .last()
                 .map_or_else(|| "class returned by a function".to_owned(), |n| format!("class returned by '{n}'"));
             self.emit("strict::class-factory", offset(ret.span.lo), end, message, label);
+        }
+    }
+
+    /// A class decorator that returns a class with fields of its own: the decorated class changes shape
+    /// (`strict::decorator-shape`), at the `return` up to the class's parent.
+    fn decorator_shape(&mut self, ret: &rtc_swc::ast::ReturnStmt, class: &rtc_swc::ast::ClassExpr) {
+        let added = class.class.body.iter().find_map(|member| match member {
+            rtc_swc::ast::ClassMember::ClassProp(prop) if !prop.is_static => crate::classes::prop_name(&prop.key),
+            _ => None,
+        });
+        let Some(added) = added else { return };
+        let end = class.class.super_class.as_ref().map_or(offset(class.class.span.lo) + 5, |s| offset(s.span().hi));
+        let decorated = self.function_names.last().and_then(|f| self.decorated_by(f)).unwrap_or_default();
+        let message = "a class decorator returns a class of another shape".to_owned();
+        let label = format!("adds the field '{added}' to '{decorated}'");
+        self.emit("strict::decorator-shape", offset(ret.span.lo), end, message, label);
+    }
+
+    /// The class of the module that the decorator `function` decorates.
+    fn decorated_by(&self, function: &str) -> Option<String> {
+        let module = self.program.module(self.file)?;
+        module.ast.body.iter().find_map(|item| {
+            let class = match item {
+                ModuleItem::Stmt(Stmt::Decl(Decl::Class(c))) => c,
+                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(e)) => match &e.decl {
+                    Decl::Class(c) => c,
+                    _ => return None,
+                },
+                _ => return None,
+            };
+            class
+                .class
+                .decorators
+                .iter()
+                .any(|d| matches!(d.expr.as_ref(), Expr::Ident(i) if *i.sym == *function))
+                .then(|| class.ident.sym.to_string())
+        })
+    }
+
+    /// A decorator on a parameter, which only the legacy proposal has (`strict::legacy-decorator`).
+    fn parameter_decorators(&mut self, decorators: &[rtc_swc::ast::Decorator]) {
+        for decorator in decorators {
+            let message = "parameter decorators exist only in the legacy decorator proposal".to_owned();
+            self.emit_at("strict::legacy-decorator", decorator.span, message, "parameter decorator".to_owned());
         }
     }
 
@@ -424,6 +475,9 @@ impl<'a> Visit<'a> for Rules<'a> {
         // member, has a known `this`.
         let method = self.class_members.last() == Some(&self.functions) || self.decorators.last() == Some(&true);
         self.decorators.push(is_decorator(function));
+        for param in &function.params {
+            self.parameter_decorators(&param.decorators);
+        }
         self.this.push(if method { ThisContext::Class } else { ThisContext::Function });
         self.functions += 1;
         walk_function(self, function);
@@ -433,6 +487,16 @@ impl<'a> Visit<'a> for Rules<'a> {
     }
 
     fn class(&mut self, class: &'a Class) {
+        for member in &class.body {
+            if let rtc_swc::ast::ClassMember::Constructor(constructor) = member {
+                for param in &constructor.params {
+                    match param {
+                        rtc_swc::ast::ParamOrTsParamProp::Param(p) => self.parameter_decorators(&p.decorators),
+                        rtc_swc::ast::ParamOrTsParamProp::TsParamProp(p) => self.parameter_decorators(&p.decorators),
+                    }
+                }
+            }
+        }
         // In the members of a class `this` is the instance: its methods are the functions met at this depth.
         self.this.push(ThisContext::Class);
         self.class_members.push(self.functions);
