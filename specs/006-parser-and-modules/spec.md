@@ -104,7 +104,11 @@ Acceptance scenarios:
   read at the top level outside functions and outside branches that may not run (the right of `&&`, `||` and `??`, the
   arms of `?:`, statements under `if` or a loop).
 - **FR-014**: Each module has a content hash: BLAKE3 of its bytes, the hashes of its direct imports' interface
-  (exported types and signatures) and the compiler options that affect it (018).
+  (exported types and signatures) and the compiler options that affect it (018). The interface is the module printed
+  back without comments, with the bodies of functions and methods whose return type is written emptied, the
+  initializers of variables whose type is written left out, constructor bodies emptied and loose top-level statements
+  dropped; what a type is inferred from stays. A module without a syntax tree (an asset, a file that does not parse)
+  has its bytes as its interface.
 - **FR-015**: Parsing and resolution run in parallel on all host cores; the graph of a 200-module project builds in
   under 150 ms.
 
