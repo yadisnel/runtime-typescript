@@ -101,7 +101,11 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
     let mut checker = binder::Checker::new(0);
     checker.modules = files
         .iter()
-        .map(|file| modules::ModuleInfo { name: file.name.replace('\\', "/"), ..Default::default() })
+        .map(|file| modules::ModuleInfo {
+            name: file.name.replace('\\', "/"),
+            text: file.text.to_owned(),
+            ..Default::default()
+        })
         .collect();
     // Hoisting first, dependencies before the modules that import them, so a module's imports are bound before
     // its signatures name what they import; an import in a cycle is bound when the module is checked.

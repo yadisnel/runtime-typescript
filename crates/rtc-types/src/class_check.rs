@@ -143,7 +143,7 @@ impl Checker {
         if method.function.body.is_none()
             && method.function.return_type.is_none()
             && method.kind == MethodKind::Method
-            && let Some(shown) = name.clone().or_else(|| member_key_name(&method.key))
+            && let Some(shown) = name.clone().or_else(|| self.key_text(&method.key))
         {
             let message =
                 format!("'{shown}', which lacks return-type annotation, implicitly has an 'any' return type.");
@@ -162,7 +162,7 @@ impl Checker {
             && let Some(rtc_swc::ast::Pat::Ident(param)) = method.function.params.first().map(|p| &p.pat)
             && param.type_ann.is_none()
             && !has_getter(method, all)
-            && let Some(name) = name.or_else(|| member_key_name(&method.key))
+            && let Some(name) = name.or_else(|| self.key_text(&method.key))
         {
             let message = format!(
                 "Property '{name}' implicitly has type 'any', because its set accessor lacks a parameter type annotation."
@@ -200,13 +200,21 @@ impl Checker {
         self.report_official(2391, method.key.span(), message.to_owned());
     }
 
+    /// The name of a member as messages write it: its key, or a computed key's source text between brackets.
+    fn key_text(&self, key: &rtc_swc::ast::PropName) -> Option<String> {
+        let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
+        let span = computed.expr.span();
+        let (lo, hi) = (crate::binder::offset(span.lo) as usize, crate::binder::offset(span.hi) as usize);
+        self.modules.get(self.file).and_then(|m| m.text.get(lo..hi)).map(|text| format!("[{text}]"))
+    }
+
     /// A public field: `override`, and its initializer against its type, with `this` its class's instance (or the
     /// class, for a static field).
     fn check_field(&mut self, id: u32, prop: &rtc_swc::ast::ClassProp, body: &[ClassMember]) {
         let info = self.classes[id as usize].clone();
         if prop.type_ann.is_none()
             && prop.value.is_none()
-            && let Some(name) = prop_name(&prop.key)
+            && let Some(name) = self.key_text(&prop.key)
         {
             let message = format!("Member '{name}' implicitly has an 'any' type.");
             self.report(codes::IMPLICIT_ANY, prop.key.span(), message);
@@ -426,8 +434,7 @@ impl Checker {
             }
             let Some(annotation) = &prop.type_ann else { continue };
             // A computed name is written as its expression, between brackets.
-            let name =
-                prop_name(&prop.key).or_else(|| member_key_name(&prop.key)).unwrap_or_else(|| "[computed]".to_owned());
+            let name = prop_name(&prop.key).or_else(|| self.key_text(&prop.key)).unwrap_or_default();
             if assigned.contains(&name) {
                 continue;
             }
@@ -742,15 +749,7 @@ fn this_members_in(pat: &rtc_swc::ast::Pat, out: &mut Vec<String>) {
     }
 }
 
-/// The name of a member as messages write it: its key, or a computed key between brackets.
-fn member_key_name(key: &rtc_swc::ast::PropName) -> Option<String> {
-    match key {
-        rtc_swc::ast::PropName::Computed(computed) => computed_name(&computed.expr),
-        other => prop_name(other),
-    }
-}
-
-/// How a field with a computed name is named in messages and matched with `this[...]` assignments: its key,
+/// How a field with a computed name is matched with `this[...]` assignments: its key,
 /// a name or a chain of property reads, between brackets.
 fn computed_name(expr: &Expr) -> Option<String> {
     fn text(expr: &Expr) -> Option<String> {

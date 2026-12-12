@@ -69,7 +69,8 @@ impl Checker {
                 let piece = self.types.union(&[defined, default]);
                 self.bind_pattern_in(&assign.left, piece, declare, implicit);
             }
-            Pat::Rest(rest) => self.bind_pattern(&rest.arg, ty, declare),
+            // The rest of an array pattern is a binding element like the others (TS7031 when untyped).
+            Pat::Rest(rest) => self.bind_pattern_in(&rest.arg, ty, declare, implicit),
             Pat::Invalid(_) | Pat::Expr(_) => {}
         }
     }

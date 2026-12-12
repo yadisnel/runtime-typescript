@@ -46,6 +46,8 @@ pub(crate) struct ModuleInfo {
     pub imports: Vec<usize>,
     /// The namespaces it exports, by name, with their index in the table of namespaces.
     pub namespaces: HashMap<String, usize>,
+    /// Its source text, from which messages quote what they name (a computed key, `[1 + 1]`).
+    pub text: String,
 }
 
 /// The value and the type a module exports under a name, after re-exports.
@@ -83,7 +85,9 @@ pub(crate) fn resolve_specifier(names: &[String], from: &str, specifier: &str) -
     let stem = joined.strip_suffix(".js").map_or_else(|| joined.clone(), |s| format!("{s}.ts"));
     for base in [&stem, &joined] {
         for extension in EXTENSIONS {
+            // A program may name its files from the root (`/a.ts`): both sides are compared without it.
             let candidate = format!("{base}{extension}");
+            let candidate = candidate.trim_start_matches('/');
             if let Some(index) = names.iter().position(|n| n.trim_start_matches('/') == candidate) {
                 return Some(index);
             }
