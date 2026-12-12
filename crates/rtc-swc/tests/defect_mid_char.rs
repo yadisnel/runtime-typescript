@@ -205,3 +205,19 @@ fn an_enum_member_followed_by_a_last_token_is_an_error_not_a_panic() {
         );
     }
 }
+
+#[test]
+fn a_type_annotation_in_javascript_is_an_error_not_a_panic() {
+    // Found by the `ts_parser` fuzz target: a JavaScript class field with `: string` reached the TypeScript parser.
+    for src in [
+        "class C { y\n : string; }",
+        "class C { static z: number = 1 }",
+    ] {
+        assert!(errors(src, Syntax::Es(EsSyntax::default())) > 0, "{src}");
+        assert_eq!(
+            errors(src, Syntax::Typescript(TsSyntax::default())),
+            0,
+            "{src}"
+        );
+    }
+}
