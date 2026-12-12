@@ -309,9 +309,9 @@ const UNI: ByteHandler = |lexer| {
             .unwrap_or(char::REPLACEMENT_CHARACTER)
     };
 
-    // Identifier or keyword. '\uXXXX' sequences are allowed in
-    // identifiers, so '\' also dispatches to that.
-    if c == '\\' || c.is_ident_start() {
+    // Identifier or keyword. rt: this handler only takes bytes outside ASCII, so the original's check for `\`,
+    // which has its own handler, never held.
+    if c.is_ident_start() {
         return lexer.read_ident_unknown();
     }
 
