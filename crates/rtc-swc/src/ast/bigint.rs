@@ -31,6 +31,11 @@ impl BigIntValue {
         Some(BigIntValue(if negative { value.neg() } else { value }))
     }
 
+    /// Whether the value is below zero.
+    pub(crate) fn is_negative(&self) -> bool {
+        self.0.is_neg()
+    }
+
     /// The digits in base `radix`, with a `-` when negative, as `num_bigint::BigInt::to_str_radix` writes them.
     pub(crate) fn to_str_radix(&self, radix: u32) -> String {
         self.0.to_string_radix(radix)
