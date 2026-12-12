@@ -404,6 +404,7 @@ impl Checker {
                 scope: self.scopes.len(),
                 kind: crate::lib_types::FunctionKind::default(),
                 yielded: Vec::new(),
+                start: body.span.lo,
             });
             self.check_body(&body.stmts);
             self.returns.pop();

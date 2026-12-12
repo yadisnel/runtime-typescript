@@ -614,3 +614,37 @@ pub(crate) fn member_path(member: &rtc_swc::ast::MemberExpr) -> Option<(String, 
         }
     }
 }
+
+/// Where each name the statements assign is assigned last, nested functions included.
+pub(crate) fn last_assignments(stmts: &[rtc_swc::ast::Stmt]) -> HashMap<String, rtc_swc::common::BytePos> {
+    let mut found = LastAssignments(HashMap::new());
+    for stmt in stmts {
+        crate::walk::Visit::stmt(&mut found, stmt);
+    }
+    found.0
+}
+
+/// The walk of [`last_assignments`].
+struct LastAssignments(HashMap<String, rtc_swc::common::BytePos>);
+
+impl<'a> crate::walk::Visit<'a> for LastAssignments {
+    fn expr(&mut self, expr: &'a Expr) {
+        use rtc_swc::ast::{AssignTarget, SimpleAssignTarget};
+        let assigned = match expr {
+            Expr::Assign(assign) => match &assign.left {
+                AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => Some((&binding.id.sym, assign.span.lo)),
+                _ => None,
+            },
+            Expr::Update(update) => match update.arg.as_ref() {
+                Expr::Ident(name) => Some((&name.sym, update.span.lo)),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some((name, at)) = assigned {
+            let last = self.0.entry(name.to_string()).or_insert(at);
+            *last = (*last).max(at);
+        }
+        crate::walk::walk_expr(self, expr);
+    }
+}

@@ -488,6 +488,7 @@ impl Checker {
         let frames = self.narrowing.len();
         let names = assigned_names(stmts.iter());
         self.declared.auto_lets.assigned_names.push(names.clone());
+        self.declared.block_assignments.push(crate::flow::last_assignments(stmts));
         self.push_scope();
         self.hoist_stmts(stmts.iter());
         let functions: Vec<Option<&rtc_swc::ast::FnDecl>> = stmts
@@ -503,6 +504,7 @@ impl Checker {
         }
         // What the block assigns keeps the type it was narrowed to after the block, unlike what its conditions tell.
         self.declared.auto_lets.assigned_names.pop();
+        self.declared.block_assignments.pop();
         let kept: Vec<(usize, TypeId)> = names
             .iter()
             .filter_map(|name| self.lookup(name))
@@ -781,6 +783,9 @@ impl Checker {
                 self.mark_assigned(index);
                 if assigned_names(handler.body.stmts.iter()).iter().any(|n| *n == *binding.id.sym) {
                     self.declared.reassigned.insert(index);
+                }
+                if let Some(at) = crate::flow::last_assignments(&handler.body.stmts).get(&*binding.id.sym) {
+                    self.declared.last_assigned.insert(index, *at);
                 }
             }
             self.check_block(&handler.body.stmts);
@@ -1082,12 +1087,17 @@ impl Checker {
     /// is checked (auto-typed `let`s and aliased conditions read them).
     pub(crate) fn check_body(&mut self, stmts: &[Stmt]) {
         let names = assigned_names(stmts.iter());
-        // A parameter the body assigns again holds no condition an alias tested.
+        let last = crate::flow::last_assignments(stmts);
+        // A parameter the body assigns again holds no condition an alias tested, nor, after its last assignment,
+        // a narrowing in the functions inside it.
         for name in &names {
             if let Some(index) = self.lookup_local(name)
                 && self.symbols[index].kind == SymbolKind::Parameter
             {
                 self.declared.reassigned.insert(index);
+                if let Some(at) = last.get(name) {
+                    self.declared.last_assigned.insert(index, *at);
+                }
             }
         }
         self.declared.auto_lets.assigned_names.push(names);
@@ -1139,6 +1149,10 @@ impl Checker {
                     && names.is_some_and(|names| names.iter().any(|n| *n == *binding.id.sym))
                 {
                     self.declared.reassigned.insert(index);
+                }
+                let last = self.declared.block_assignments.last().and_then(|block| block.get(&*binding.id.sym));
+                if let (VarDeclKind::Let, Some(at)) = (var.kind, last.copied()) {
+                    self.declared.last_assigned.insert(index, at);
                 }
                 self.record_alias(var.kind, declarator, index);
                 let symbol = &mut self.symbols[index];
@@ -1284,12 +1298,18 @@ impl Checker {
         let signature_params = self.bind_params(params, contextual);
         let declared = return_type.map(|t| self.resolve(&t.type_ann));
         let predicate = self.predicate(return_type, &signature_params);
+        let start = match body {
+            Some(Body::Block(stmts)) => stmts.first().map_or(rtc_swc::common::BytePos(u32::MAX), |s| s.span().lo),
+            Some(Body::Expr(expr)) => expr.span().lo,
+            None => rtc_swc::common::BytePos(u32::MAX),
+        };
         self.returns.push(ReturnContext {
             declared,
             returned: Vec::new(),
             scope: self.scopes.len(),
             kind,
             yielded: Vec::new(),
+            start,
         });
         let mut expression_type = None;
         match body {
