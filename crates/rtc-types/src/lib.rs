@@ -13,7 +13,10 @@ mod check_decl;
 mod check_expr;
 pub mod codes;
 mod flow;
+mod infer;
 pub mod intern;
+mod objects;
+mod patterns;
 pub mod relate;
 
 /// One module of the program: its name, as imports name it, and its text.
@@ -61,6 +64,8 @@ pub fn check(files: &[File<'_>]) -> Checked {
         checker.check_module(&module);
         let mut found = checker.diagnostics;
         found.sort_by_key(|d| (d.start, d.end));
+        // A part checked twice (the elaboration of `satisfies`) reports the same error once, as the official compiler does.
+        found.dedup();
         diagnostics.extend(found);
     }
     Checked { diagnostics }

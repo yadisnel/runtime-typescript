@@ -1,0 +1,132 @@
+//! Inference of expression types beyond the plain rules (007 T006, FR-002): `const` contexts, type assertions,
+//! `satisfies`, non-null assertions, the types of `&&`, `||` and `??`, and the result of compound assignments.
+
+use rtc_swc::ast::{AssignOp, BinaryOp, Expr, ObjectLit, Prop, PropOrSpread, TsAsExpr, TsSatisfiesExpr};
+use rtc_swc::common::{Span, Spanned};
+
+use crate::binder::Checker;
+use crate::codes;
+use crate::intern::{Property, Type, TypeId, well_known};
+
+impl Checker {
+    /// `expr as T`: the expression is checked with `T` as its context, and TS2352 when neither type converts to the
+    /// other.
+    pub fn assertion(&mut self, assertion: &TsAsExpr) -> TypeId {
+        let target = self.resolve(&assertion.type_ann);
+        let source = self.check_expr(&assertion.expr, Some(target));
+        let (wide_source, wide_target) = (self.types.widen(source), self.types.widen(target));
+        let converts = self.assignable(source, wide_target) || self.assignable(target, wide_source);
+        if !converts {
+            let (s, t) = (self.types.display(wide_source), self.types.display(target));
+            let message = format!(
+                "Conversion of type '{s}' to type '{t}' may be a mistake because neither type sufficiently overlaps with \
+                 the other. If this was intentional, convert the expression to 'unknown' first."
+            );
+            self.report(codes::OTHER, assertion.span, message);
+        }
+        target
+    }
+
+    /// `expr satisfies T`: the expression must fit `T`, part by part for a literal, and keeps its own type.
+    pub fn satisfies(&mut self, satisfies: &TsSatisfiesExpr) -> TypeId {
+        let target = self.resolve(&satisfies.type_ann);
+        let ty = self.check_expr(&satisfies.expr, Some(target));
+        let literal = matches!(satisfies.expr.as_ref(), Expr::Object(_) | Expr::Array(_));
+        if literal {
+            // The elaboration names the part that does not fit; its diagnostics equal to those of the first walk
+            // are dropped once the file is checked.
+            self.check_against(&satisfies.expr, target, satisfies.expr.span(), false);
+        } else if !self.assignable(ty, target) {
+            let (s, t) = (self.types.display(ty), self.types.display(target));
+            self.report(
+                codes::OTHER,
+                satisfies.expr.span(),
+                format!("Type '{s}' does not satisfy the expected type '{t}'."),
+            );
+        }
+        ty
+    }
+
+    /// The type of `expr as const`: literals keep their literal types, arrays become readonly tuples and objects get
+    /// readonly properties, recursively.
+    pub fn const_context(&mut self, expr: &Expr) -> TypeId {
+        match expr {
+            Expr::Paren(paren) => self.const_context(&paren.expr),
+            Expr::Array(array) => {
+                let elements = array.elems.iter().flatten().map(|e| self.const_context(&e.expr)).collect();
+                self.types.intern(Type::Tuple { elements, readonly: true })
+            }
+            Expr::Object(object) => self.const_object(object),
+            _ => self.check_expr(expr, None),
+        }
+    }
+
+    fn const_object(&mut self, object: &ObjectLit) -> TypeId {
+        let mut properties: Vec<Property> = Vec::new();
+        for prop in &object.props {
+            let PropOrSpread::Prop(prop) = prop else { continue };
+            if let Prop::KeyValue(kv) = prop.as_ref()
+                && let Some(name) = crate::check_expr::prop_name(&kv.key)
+            {
+                let ty = self.const_context(&kv.value);
+                properties.retain(|p| p.name != name);
+                properties.push(Property { name, ty, optional: false, readonly: true });
+            }
+        }
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        self.types.intern(Type::Object { properties, calls: Vec::new() })
+    }
+
+    /// `expr!`: the type without `null` and `undefined`.
+    pub fn non_null(&mut self, ty: TypeId) -> TypeId {
+        let kept: Vec<TypeId> = self
+            .types
+            .members(ty)
+            .into_iter()
+            .filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED)
+            .collect();
+        self.types.union(&kept)
+    }
+
+    /// The type of `left op right` for `&&`, `||` and `??`.
+    pub fn logical(&mut self, op: BinaryOp, left: TypeId, right: TypeId) -> TypeId {
+        let falsy = |types: &crate::intern::Interner, m: TypeId| match types.get(m) {
+            Type::Undefined | Type::Null | Type::Void => true,
+            Type::BooleanLiteral(value) => !value,
+            Type::NumberLiteral(bits) => f64::from_bits(*bits) == 0.0,
+            Type::StringLiteral(text) => text.is_empty(),
+            _ => false,
+        };
+        let kept: Vec<TypeId> = match op {
+            BinaryOp::NullishCoalescing => self
+                .types
+                .members(left)
+                .into_iter()
+                .filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED)
+                .collect(),
+            BinaryOp::LogicalOr => self.types.members(left).into_iter().filter(|m| !falsy(&self.types, *m)).collect(),
+            _ => self.types.members(left).into_iter().filter(|m| falsy(&self.types, *m)).collect(),
+        };
+        let kept = self.types.union(&kept);
+        self.types.union(&[kept, right])
+    }
+
+    /// `target op= value`: the result's type, and TS2322 at the target when it does not fit the target's type.
+    pub fn compound(&mut self, op: AssignOp, target: TypeId, value: TypeId, at: Span) -> TypeId {
+        let string_like =
+            |types: &crate::intern::Interner, t: TypeId| matches!(types.get(t), Type::String | Type::StringLiteral(_));
+        let result = match op {
+            AssignOp::AddAssign if string_like(&self.types, target) || string_like(&self.types, value) => {
+                well_known::STRING
+            }
+            AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign => self.types.union(&[target, value]),
+            _ if target == well_known::ERROR || value == well_known::ERROR => well_known::ERROR,
+            _ => well_known::NUMBER,
+        };
+        if !self.assignable(result, target) {
+            let (s, t) = (self.types.display(result), self.types.display(target));
+            self.report(codes::NOT_ASSIGNABLE, at, format!("Type '{s}' is not assignable to type '{t}'."));
+        }
+        result
+    }
+}

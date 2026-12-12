@@ -79,6 +79,8 @@ pub(crate) struct Checker {
     pub returns: Vec<ReturnContext>,
     /// The frames of narrowed types, innermost last (`flow.rs`).
     pub narrowing: Vec<HashMap<usize, TypeId>>,
+    /// The types of `this` in the methods being checked, innermost last.
+    pub this_types: Vec<TypeId>,
 }
 
 impl Checker {
@@ -93,6 +95,7 @@ impl Checker {
             symbols: Vec::new(),
             returns: Vec::new(),
             narrowing: vec![HashMap::new()],
+            this_types: Vec::new(),
         }
     }
 

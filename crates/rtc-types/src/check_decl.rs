@@ -68,8 +68,10 @@ impl Checker {
             Decl::Var(var) => {
                 let kind = if var.kind == VarDeclKind::Const { SymbolKind::Const } else { SymbolKind::Let };
                 for declarator in &var.decls {
-                    if let Pat::Ident(binding) = &declarator.name {
-                        self.declare(&binding.id.sym, well_known::ERROR, kind, binding.id.span);
+                    let mut names = Vec::new();
+                    crate::patterns::pattern_names(&declarator.name, &mut names);
+                    for (name, span) in names {
+                        self.declare(&name, well_known::ERROR, kind, span);
                     }
                 }
             }
@@ -86,7 +88,7 @@ impl Checker {
     }
 
     /// The type of a function from its annotations, before its body is checked.
-    fn declared_signature(&mut self, function: &Function) -> TypeId {
+    pub(crate) fn declared_signature(&mut self, function: &Function) -> TypeId {
         let params = function.params.iter().map(|param| self.parameter(&param.pat, None)).collect();
         let ret = function.return_type.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
         self.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] })
@@ -151,30 +153,13 @@ impl Checker {
                 self.check_stmt(&looping.body);
                 self.check_expr(&looping.test, None);
             }
-            Stmt::ForIn(looping) => {
-                self.check_expr(&looping.right, None);
-                self.push_scope();
-                if let ForHead::VarDecl(var) = &looping.left {
-                    self.bind_loop_variable(var, well_known::STRING);
-                }
-                self.check_loop_body(&looping.body);
-                self.pop_scope();
-            }
+            Stmt::ForIn(looping) => self.check_for_in(looping),
             Stmt::Labeled(labeled) => self.check_stmt(&labeled.body),
             Stmt::Throw(throw) => {
                 self.check_expr(&throw.arg, None);
             }
             Stmt::Try(attempt) => self.check_try(attempt),
-            Stmt::ForOf(looping) => {
-                let iterated = self.check_expr(&looping.right, None);
-                let element = self.element_of(iterated);
-                self.push_scope();
-                if let ForHead::VarDecl(var) = &looping.left {
-                    self.bind_loop_variable(var, element);
-                }
-                self.check_loop_body(&looping.body);
-                self.pop_scope();
-            }
+            Stmt::ForOf(looping) => self.check_for_of(looping),
             _ => {}
         }
     }
@@ -276,6 +261,33 @@ impl Checker {
         }
     }
 
+    fn check_for_in(&mut self, looping: &rtc_swc::ast::ForInStmt) {
+        self.check_expr(&looping.right, None);
+        self.push_scope();
+        if let ForHead::VarDecl(var) = &looping.left {
+            self.bind_loop_variable(var, well_known::STRING);
+        }
+        self.check_loop_body(&looping.body);
+        self.pop_scope();
+    }
+
+    /// A `for…of`: its variable takes the element type of what it iterates, and TS2488 when that is not iterable.
+    fn check_for_of(&mut self, looping: &rtc_swc::ast::ForOfStmt) {
+        let iterated = self.check_expr(&looping.right, None);
+        if !self.iterable(iterated) {
+            let shown = self.types.display(iterated);
+            let message = format!("Type '{shown}' must have a '[Symbol.iterator]()' method that returns an iterator.");
+            self.report(codes::OTHER, looping.right.span(), message);
+        }
+        let element = self.element_of(iterated);
+        self.push_scope();
+        if let ForHead::VarDecl(var) = &looping.left {
+            self.bind_loop_variable(var, element);
+        }
+        self.check_loop_body(&looping.body);
+        self.pop_scope();
+    }
+
     /// Checks the body of a loop, which may not run: what it assigns is not definitely assigned after it.
     fn check_loop_body(&mut self, body: &Stmt) {
         let before = self.assigned_state();
@@ -337,9 +349,17 @@ impl Checker {
     fn check_var(&mut self, var: &VarDecl) {
         for declarator in &var.decls {
             let Pat::Ident(binding) = &declarator.name else {
-                if let Some(init) = &declarator.init {
-                    self.check_expr(init, None);
-                }
+                let declared = pattern_annotation(&declarator.name).map(|t| self.resolve(&t.type_ann));
+                let ty = match (&declarator.init, declared) {
+                    (Some(init), Some(target)) => {
+                        self.check_against(init, target, declarator.name.span(), false);
+                        target
+                    }
+                    (Some(init), None) => self.check_expr(init, None),
+                    (None, Some(target)) => target,
+                    (None, None) => well_known::ERROR,
+                };
+                self.bind_pattern(&declarator.name, ty, None);
                 continue;
             };
             let declared = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann));
@@ -403,22 +423,7 @@ impl Checker {
         contextual: Option<&Signature>,
     ) -> TypeId {
         self.push_scope();
-        let mut signature_params = Vec::new();
-        for (i, pat) in params.iter().enumerate() {
-            let context = contextual.and_then(|c| c.params.get(i));
-            let param = self.parameter(pat, context);
-            if let Pat::Ident(binding) = pat
-                && binding.type_ann.is_none()
-                && context.is_none()
-            {
-                let message = format!("Parameter '{}' implicitly has an 'any' type.", binding.id.sym);
-                self.report(codes::IMPLICIT_ANY, binding.id.span, message);
-            }
-            if let Some(name) = binding_name(pat) {
-                self.declare(&name.0, param.ty, SymbolKind::Parameter, name.1);
-            }
-            signature_params.push(param);
-        }
+        let signature_params = self.bind_params(params, contextual);
         let declared = return_type.map(|t| self.resolve(&t.type_ann));
         self.returns.push(ReturnContext { declared, returned: Vec::new() });
         let mut expression_type = None;
@@ -451,6 +456,33 @@ impl Checker {
             .intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params: signature_params, ret }] })
     }
 
+    /// Declares the parameters of a function in its scope and returns them for its signature.
+    fn bind_params(&mut self, params: &[&Pat], contextual: Option<&Signature>) -> Vec<Parameter> {
+        let mut signature_params = Vec::new();
+        for (i, pat) in params.iter().enumerate() {
+            let context = contextual.and_then(|c| c.params.get(i));
+            let param = self.parameter(pat, context);
+            if let Pat::Ident(binding) = pat
+                && binding.type_ann.is_none()
+                && context.is_none()
+            {
+                let message = format!("Parameter '{}' implicitly has an 'any' type.", binding.id.sym);
+                self.report(codes::IMPLICIT_ANY, binding.id.span, message);
+            }
+            match pat {
+                Pat::Ident(binding) => {
+                    self.declare(&binding.id.sym, param.ty, SymbolKind::Parameter, binding.id.span);
+                }
+                _ if param.ty == well_known::ERROR && context.is_none() && !annotated(pat) => {
+                    self.bind_untyped_pattern(pat);
+                }
+                _ => self.bind_pattern(pat, param.ty, Some(SymbolKind::Parameter)),
+            }
+            signature_params.push(param);
+        }
+        signature_params
+    }
+
     /// TS2366: a function whose return type does not take `undefined` must not reach the end of its body.
     fn check_all_paths_return(&mut self, stmts: &[Stmt], annotation: &TsTypeAnn, target: TypeId) {
         let takes_undefined =
@@ -476,12 +508,19 @@ pub enum Body<'a> {
     Expr(&'a rtc_swc::ast::Expr),
 }
 
-/// The name a parameter binds and its span.
-fn binding_name(pat: &Pat) -> Option<(String, Span)> {
+/// Whether a parameter's pattern has its own annotation.
+fn annotated(pat: &Pat) -> bool {
     match pat {
-        Pat::Ident(binding) => Some((binding.id.sym.to_string(), binding.id.span)),
-        Pat::Assign(assign) => binding_name(&assign.left),
-        Pat::Rest(rest) => binding_name(&rest.arg),
+        Pat::Assign(assign) => annotated(&assign.left),
+        _ => pattern_annotation(pat).is_some(),
+    }
+}
+
+/// The annotation of a destructuring pattern.
+fn pattern_annotation(pat: &Pat) -> Option<&TsTypeAnn> {
+    match pat {
+        Pat::Array(array) => array.type_ann.as_deref(),
+        Pat::Object(object) => object.type_ann.as_deref(),
         _ => None,
     }
 }

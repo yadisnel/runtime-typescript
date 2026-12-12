@@ -1,0 +1,151 @@
+//! Object and array literals (007 T005, T006): their types with the context's help, spreads, methods and getters
+//! whose `this` is the literal, and calls that spread an array into a rest parameter.
+
+use rtc_swc::ast::{ArrayLit, ExprOrSpread, ObjectLit, Prop, PropOrSpread};
+use rtc_swc::common::Spanned;
+
+use crate::binder::Checker;
+use crate::check_decl::Body;
+use crate::check_expr::prop_name;
+use crate::codes;
+use crate::intern::{Property, Signature, Type, TypeId, well_known};
+
+impl Checker {
+    /// An array literal: a tuple where the context expects one, otherwise an array of the widened element types;
+    /// a spread adds the elements of what it spreads.
+    pub fn array_literal(&mut self, array: &ArrayLit, expected: Option<TypeId>) -> TypeId {
+        let tuple_context = expected.and_then(|e| match self.types.get(e) {
+            Type::Tuple { elements, .. } => Some(elements.clone()),
+            _ => None,
+        });
+        let element_context = expected.and_then(|e| match self.types.get(e) {
+            Type::Array { element, .. } => Some(*element),
+            _ => None,
+        });
+        let mut elements = Vec::new();
+        let mut spread = false;
+        for (i, element) in array.elems.iter().enumerate() {
+            let Some(element) = element else { continue };
+            if element.spread.is_some() {
+                spread = true;
+                let iterated = self.check_expr(&element.expr, None);
+                elements.push(self.element_of(iterated));
+                continue;
+            }
+            let context = tuple_context.as_ref().and_then(|t| t.get(i).copied()).or(element_context);
+            elements.push(self.check_expr(&element.expr, context));
+        }
+        if tuple_context.is_some() && !spread {
+            return self.types.intern(Type::Tuple { elements, readonly: false });
+        }
+        let widened: Vec<TypeId> = elements.iter().map(|e| self.types.widen(*e)).collect();
+        let element = if widened.is_empty() { well_known::NEVER } else { self.types.union(&widened) };
+        self.types.intern(Type::Array { element, readonly: false })
+    }
+
+    /// An object literal: its properties with widened types, the properties of what it spreads, and methods and
+    /// getters, checked with `this` as the literal's type.
+    pub fn object_literal(&mut self, object: &ObjectLit) -> TypeId {
+        let mut properties: Vec<Property> = Vec::new();
+        let put = |properties: &mut Vec<Property>, property: Property| {
+            properties.retain(|p| p.name != property.name);
+            properties.push(property);
+        };
+        for prop in &object.props {
+            match prop {
+                PropOrSpread::Spread(spread) => {
+                    let ty = self.check_expr(&spread.expr, None);
+                    if let Type::Object { properties: spread, .. } = self.types.get(ty).clone() {
+                        for property in spread {
+                            put(&mut properties, property);
+                        }
+                    }
+                }
+                PropOrSpread::Prop(prop) => {
+                    if let Some(property) = self.literal_property(prop) {
+                        put(&mut properties, property);
+                    }
+                }
+            }
+        }
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        let ty = self.types.intern(Type::Object { properties, calls: Vec::new() });
+        self.check_methods(object, ty);
+        ty
+    }
+
+    /// A property of an object literal; a method or getter takes its declared signature here and is checked once the
+    /// literal's type is known.
+    fn literal_property(&mut self, prop: &Prop) -> Option<Property> {
+        let (name, ty) = match prop {
+            Prop::KeyValue(kv) => {
+                let ty = self.check_expr(&kv.value, None);
+                (prop_name(&kv.key)?, self.types.widen(ty))
+            }
+            Prop::Shorthand(ident) => {
+                let ty = self.read_name(ident);
+                (ident.sym.to_string(), self.types.widen(ty))
+            }
+            Prop::Method(method) => (prop_name(&method.key)?, self.declared_signature(&method.function)),
+            Prop::Getter(getter) => {
+                let ty = getter.function.return_type.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
+                (prop_name(&getter.key)?, ty)
+            }
+            _ => return None,
+        };
+        Some(Property { name, ty, optional: false, readonly: false })
+    }
+
+    fn check_methods(&mut self, object: &ObjectLit, this: TypeId) {
+        self.this_types.push(this);
+        for prop in &object.props {
+            let PropOrSpread::Prop(prop) = prop else { continue };
+            match prop.as_ref() {
+                Prop::Method(method) => {
+                    let function = &method.function;
+                    let body = function.body.as_ref().map(|b| b.stmts.as_slice());
+                    self.check_function(&function.params, body, function.return_type.as_deref(), None);
+                }
+                Prop::Getter(getter) => {
+                    let body = getter.function.body.as_ref().map(|b| Body::Block(&b.stmts));
+                    self.check_callable(&[], body, getter.function.return_type.as_deref(), None);
+                }
+                _ => {}
+            }
+        }
+        self.this_types.pop();
+    }
+
+    /// A call that spreads arguments: each spread array must reach a rest parameter (TS2556 otherwise), and its
+    /// elements must fit the rest parameter's elements.
+    pub fn spread_call(&mut self, signature: &Signature, args: &[ExprOrSpread]) -> TypeId {
+        for (i, arg) in args.iter().enumerate() {
+            let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
+            if arg.spread.is_none() {
+                let target = match param {
+                    Some(p) if p.rest => self.element_of(p.ty),
+                    Some(p) => p.ty,
+                    None => well_known::ERROR,
+                };
+                self.check_against(&arg.expr, target, arg.expr.span(), true);
+                continue;
+            }
+            let spread = self.check_expr(&arg.expr, None);
+            match param {
+                Some(p) if p.rest => {
+                    let (source, target) = (self.element_of(spread), self.element_of(p.ty));
+                    if !self.assignable(source, target) {
+                        let (s, t) = (self.types.display(spread), self.types.display(p.ty));
+                        let message = format!("Argument of type '{s}' is not assignable to parameter of type '{t}'.");
+                        self.report(codes::NOT_ASSIGNABLE, arg.expr.span(), message);
+                    }
+                }
+                _ => {
+                    let message = "A spread argument must either have a tuple type or be passed to a rest parameter.";
+                    self.report(codes::OTHER, arg.expr.span(), message.to_owned());
+                }
+            }
+        }
+        signature.ret
+    }
+}

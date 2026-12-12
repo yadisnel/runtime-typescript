@@ -35,15 +35,7 @@ impl Checker {
                 _ => well_known::ERROR,
             },
             Expr::Bin(binary) => self.binary(binary),
-            Expr::Unary(unary) => {
-                self.check_expr(&unary.arg, None);
-                match unary.op {
-                    UnaryOp::Bang | UnaryOp::Delete => well_known::BOOLEAN,
-                    UnaryOp::TypeOf => well_known::STRING,
-                    UnaryOp::Void => well_known::UNDEFINED,
-                    UnaryOp::Minus | UnaryOp::Plus | UnaryOp::Tilde => well_known::NUMBER,
-                }
-            }
+            Expr::Unary(unary) => self.unary(unary),
             Expr::Update(update) => {
                 self.check_expr(&update.arg, None);
                 well_known::NUMBER
@@ -51,8 +43,72 @@ impl Checker {
             Expr::Assign(assign) => self.assign(assign),
             Expr::Cond(cond) => self.conditional(cond, expected),
             Expr::Arrow(arrow) => self.arrow(arrow, expected),
+            _ => self.other_expr(expr, expected),
+        }
+    }
+
+    fn unary(&mut self, unary: &rtc_swc::ast::UnaryExpr) -> TypeId {
+        self.check_expr(&unary.arg, None);
+        match unary.op {
+            UnaryOp::Bang | UnaryOp::Delete => well_known::BOOLEAN,
+            UnaryOp::TypeOf => well_known::STRING,
+            UnaryOp::Void => well_known::UNDEFINED,
+            UnaryOp::Minus | UnaryOp::Plus | UnaryOp::Tilde => well_known::NUMBER,
+        }
+    }
+
+    /// Assertions, function expressions, `this`, optional chains, sequences and `new`.
+    fn other_expr(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
+        match expr {
+            Expr::TsAs(assertion) => self.assertion(assertion),
+            Expr::TsConstAssertion(assertion) => self.const_context(&assertion.expr),
+            Expr::TsSatisfies(satisfies) => self.satisfies(satisfies),
+            Expr::TsNonNull(non_null) => {
+                let ty = self.check_expr(&non_null.expr, expected);
+                self.non_null(ty)
+            }
+            Expr::Fn(function) => {
+                let contextual = expected.and_then(|e| self.first_signature(e));
+                let body = function.function.body.as_ref().map(|b| b.stmts.as_slice());
+                let ret = function.function.return_type.as_deref();
+                self.check_function(&function.function.params, body, ret, contextual.as_ref())
+            }
+            Expr::This(_) => self.this_types.last().copied().unwrap_or(well_known::ERROR),
+            Expr::OptChain(chain) => self.optional_chain(chain),
+            Expr::Seq(seq) => {
+                let mut last = well_known::UNDEFINED;
+                for part in &seq.exprs {
+                    last = self.check_expr(part, None);
+                }
+                last
+            }
+            Expr::New(new) => {
+                for arg in new.args.iter().flatten() {
+                    self.check_expr(&arg.expr, None);
+                }
+                well_known::ERROR
+            }
             _ => well_known::ERROR,
         }
+    }
+
+    /// `a?.b` and `f?.()`: the chain stops at `null` or `undefined`, which joins the result's type.
+    fn optional_chain(&mut self, chain: &rtc_swc::ast::OptChainExpr) -> TypeId {
+        use rtc_swc::ast::OptChainBase;
+        let (object, result) = match chain.base.as_ref() {
+            OptChainBase::Member(member) => {
+                let object = self.check_expr(&member.obj, None);
+                let defined = self.non_null(object);
+                (object, self.member_of(member, defined))
+            }
+            OptChainBase::Call(call) => {
+                let callee = self.check_expr(&call.callee, None);
+                let defined = self.non_null(callee);
+                (callee, self.call_type(call.span, &call.callee, defined, &call.args))
+            }
+        };
+        let may_stop = self.types.members(object).iter().any(|m| *m == well_known::NULL || *m == well_known::UNDEFINED);
+        if chain.optional && may_stop { self.types.union(&[result, well_known::UNDEFINED]) } else { result }
     }
 
     /// `test ? cons : alt`, each branch under what the test tells.
@@ -120,59 +176,16 @@ impl Checker {
         }
     }
 
-    fn array_literal(&mut self, array: &rtc_swc::ast::ArrayLit, expected: Option<TypeId>) -> TypeId {
-        let tuple_context = expected.and_then(|e| match self.types.get(e) {
-            Type::Tuple { elements, .. } => Some(elements.clone()),
-            _ => None,
-        });
-        let element_context = expected.and_then(|e| match self.types.get(e) {
-            Type::Array { element, .. } => Some(*element),
-            _ => None,
-        });
-        let mut elements = Vec::new();
-        for (i, element) in array.elems.iter().enumerate() {
-            let Some(element) = element else { continue };
-            let context = tuple_context.as_ref().and_then(|t| t.get(i).copied()).or(element_context);
-            let ty = self.check_expr(&element.expr, context);
-            elements.push(ty);
-        }
-        if tuple_context.is_some() {
-            return self.types.intern(Type::Tuple { elements, readonly: false });
-        }
-        let widened: Vec<TypeId> = elements.iter().map(|e| self.types.widen(*e)).collect();
-        let element = if widened.is_empty() { well_known::NEVER } else { self.types.union(&widened) };
-        self.types.intern(Type::Array { element, readonly: false })
-    }
-
-    fn object_literal(&mut self, object: &ObjectLit) -> TypeId {
-        let mut properties = Vec::new();
-        for prop in &object.props {
-            let PropOrSpread::Prop(prop) = prop else { continue };
-            let (name, ty) = match prop.as_ref() {
-                Prop::KeyValue(kv) => {
-                    let ty = self.check_expr(&kv.value, None);
-                    (prop_name(&kv.key), self.types.widen(ty))
-                }
-                Prop::Shorthand(ident) => {
-                    let ty = self.read_name(ident);
-                    (Some(ident.sym.to_string()), self.types.widen(ty))
-                }
-                _ => continue,
-            };
-            if let Some(name) = name {
-                properties.retain(|p: &Property| p.name != name);
-                properties.push(Property { name, ty, optional: false, readonly: false });
-            }
-        }
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
-        self.types.intern(Type::Object { properties, calls: Vec::new() })
-    }
-
     /// The type of a property read, with `type::no-property` when the object's type has no such member (TS2339, or
     /// TS2551 with a suggestion) and `type::possibly-undefined` when the object may be `undefined`.
     fn member(&mut self, member: &MemberExpr) -> TypeId {
         let object = self.check_expr(&member.obj, None);
         let object = self.defined(&member.obj, object);
+        self.member_of(member, object)
+    }
+
+    /// The property `member` reads from a value of type `object`.
+    fn member_of(&mut self, member: &MemberExpr, object: TypeId) -> TypeId {
         match &member.prop {
             MemberProp::Ident(name) => {
                 let found = self.property(object, &name.sym);
@@ -234,7 +247,7 @@ impl Checker {
         }
     }
 
-    fn missing_property(&mut self, object: TypeId, name: &str, at: Span) {
+    pub(crate) fn missing_property(&mut self, object: TypeId, name: &str, at: Span) {
         let names: Vec<String> = match self.types.get(object) {
             Type::Object { properties, .. } => properties.iter().map(|p| p.name.clone()).collect(),
             Type::String | Type::StringLiteral(_) => builtins::STRING_MEMBERS.iter().map(|m| (*m).to_owned()).collect(),
@@ -273,6 +286,17 @@ impl Checker {
     /// of arguments does not fit (TS2554), and each argument checked against its parameter (TS2345).
     fn call(&mut self, span: Span, callee: &Expr, args: &[rtc_swc::ast::ExprOrSpread]) -> TypeId {
         let callee_type = self.check_expr(callee, None);
+        self.call_type(span, callee, callee_type, args)
+    }
+
+    /// A call of a callee of type `callee_type`.
+    fn call_type(
+        &mut self,
+        span: Span,
+        callee: &Expr,
+        callee_type: TypeId,
+        args: &[rtc_swc::ast::ExprOrSpread],
+    ) -> TypeId {
         if callee_type == well_known::ERROR {
             for arg in args {
                 self.check_expr(&arg.expr, None);
@@ -285,6 +309,9 @@ impl Checker {
             self.report(codes::NOT_CALLABLE, callee.span(), message);
             return well_known::ERROR;
         };
+        if args.iter().any(|a| a.spread.is_some()) {
+            return self.spread_call(&signature, args);
+        }
         let (min, max) = (signature.min_args(), signature.max_args());
         if args.len() < min || max.is_some_and(|max| args.len() > max) {
             let expected = match max {
@@ -428,7 +455,7 @@ impl Checker {
                 well_known::BOOLEAN
             }
             BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => {
-                self.types.union(&[left, right])
+                self.logical(binary.op, left, right)
             }
             BinaryOp::In | BinaryOp::InstanceOf => well_known::BOOLEAN,
             op => {
@@ -470,7 +497,8 @@ impl Checker {
         let value = if assign.op == AssignOp::Assign {
             self.check_against(&assign.right, target, assign.left.span(), false)
         } else {
-            self.check_expr(&assign.right, None)
+            let value = self.check_expr(&assign.right, None);
+            self.compound(assign.op, target, value, assign.left.span())
         };
         if let AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) = &assign.left
             && let Some(index) = self.lookup(&binding.id.sym)
@@ -553,7 +581,7 @@ impl Checker {
 }
 
 /// The name of a property key.
-fn prop_name(key: &PropName) -> Option<String> {
+pub(crate) fn prop_name(key: &PropName) -> Option<String> {
     match key {
         PropName::Ident(name) => Some(name.sym.to_string()),
         PropName::Str(s) => Some(s.value.to_string_lossy().into_owned()),
