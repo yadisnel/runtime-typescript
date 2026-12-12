@@ -39,7 +39,13 @@ impl Checker {
             Expr::Member(member) => self.member(member),
             Expr::Call(call) => match &call.callee {
                 Callee::Expr(callee) => self.call(call.span, callee, &call.args),
-                _ => well_known::ERROR,
+                Callee::Super(_) => self.super_call(call),
+                Callee::Import(_) => {
+                    for arg in &call.args {
+                        self.check_expr(&arg.expr, None);
+                    }
+                    well_known::ERROR
+                }
             },
             Expr::Bin(binary) => self.binary(binary),
             Expr::Unary(unary) => self.unary(unary),
@@ -87,7 +93,9 @@ impl Checker {
                     c.check_function(&function.function.params, body, ret, contextual.as_ref())
                 })
             }
-            Expr::This(_) => self.this_types.last().copied().unwrap_or(well_known::ERROR),
+            Expr::This(this) => self.this_value(this.span),
+            Expr::SuperProp(prop) => self.super_member(prop),
+            Expr::Class(class) => self.class_expr(class),
             Expr::OptChain(chain) => self.optional_chain(chain),
             Expr::Seq(seq) => {
                 let mut last = well_known::UNDEFINED;
@@ -96,14 +104,7 @@ impl Checker {
                 }
                 last
             }
-            Expr::New(new) => {
-                // Constructors come with classes (T013); the callee is checked so its names resolve.
-                self.check_expr(&new.callee, None);
-                for arg in new.args.iter().flatten() {
-                    self.check_expr(&arg.expr, None);
-                }
-                well_known::ERROR
-            }
+            Expr::New(new) => self.new_instance(new),
             _ => well_known::ERROR,
         }
     }
@@ -189,12 +190,12 @@ impl Checker {
         // declaration's point nor the assignments before it apply, as in the official compiler.
         let deferred = self.returns.last().is_some_and(|function| symbol.depth < function.scope);
         if !symbol.reached && !deferred {
-            let message = if symbol.kind == SymbolKind::Class {
-                format!("Class '{name}' used before its declaration.")
+            let (official, message) = if symbol.kind == SymbolKind::Class {
+                (2449, format!("Class '{name}' used before its declaration."))
             } else {
-                format!("Block-scoped variable '{name}' used before its declaration.")
+                (2448, format!("Block-scoped variable '{name}' used before its declaration."))
             };
-            self.report(codes::OTHER, ident.span, message);
+            self.report_official(official, ident.span, message);
             return well_known::ERROR;
         }
         let ty = symbol.ty;
@@ -235,6 +236,9 @@ impl Checker {
         match &member.prop {
             MemberProp::Ident(name) => {
                 let found = self.property(object, &name.sym);
+                if found.is_some() {
+                    self.check_access(object, member);
+                }
                 found.unwrap_or_else(|| {
                     self.missing_property(object, &name.sym, name.span);
                     well_known::ERROR
@@ -289,6 +293,7 @@ impl Checker {
             Type::String | Type::StringLiteral(_) => builtins::string_member(&mut self.types, name),
             Type::Number | Type::NumberLiteral(_) => builtins::number_member(&mut self.types, name),
             Type::Array { element, readonly } => builtins::array_member(&mut self.types, element, readonly, name),
+            Type::Class(id) => self.static_member(id, name),
             Type::Tuple { elements, readonly } => {
                 let element = self.types.union(&elements);
                 builtins::array_member(&mut self.types, element, readonly, name)
@@ -305,9 +310,11 @@ impl Checker {
             Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. } => {
                 builtins::READONLY_ARRAY_MEMBERS.iter().map(|m| (*m).to_owned()).collect()
             }
-            Type::Array { .. } | Type::Tuple { .. } => {
-                builtins::ARRAY_MEMBERS.iter().map(|m| (*m).to_owned()).collect()
-            }
+            Type::Array { .. } | Type::Tuple { .. } => builtins::READONLY_ARRAY_MEMBERS
+                .iter()
+                .chain(builtins::MUTATING_ARRAY_MEMBERS)
+                .map(|m| (*m).to_owned())
+                .collect(),
             _ => Vec::new(),
         };
         let shown = self.types.display(object);
@@ -340,7 +347,7 @@ impl Checker {
     }
 
     /// A call of a callee of type `callee_type`.
-    fn call_type(
+    pub(crate) fn call_type(
         &mut self,
         span: Span,
         callee: &Expr,
@@ -657,7 +664,7 @@ impl Checker {
         let symbol = &self.symbols[index];
         if symbol.kind == SymbolKind::Const {
             let message = format!("Cannot assign to '{}' because it is a constant.", ident.sym);
-            self.report(codes::OTHER, ident.span, message);
+            self.report_official(2588, ident.span, message);
         }
         self.symbols[index].ty
     }
@@ -671,7 +678,8 @@ impl Checker {
                     Type::Object { properties, .. } => properties.iter().any(|p| p.name == *name.sym && p.readonly),
                     _ => false,
                 });
-                if readonly {
+                self.check_access(object, member);
+                if readonly && !self.initializing(member) {
                     let message = format!("Cannot assign to '{}' because it is a read-only property.", name.sym);
                     self.report(codes::READONLY, name.span, message);
                     return well_known::ERROR;

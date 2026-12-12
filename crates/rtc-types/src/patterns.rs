@@ -78,7 +78,7 @@ impl Checker {
         if !self.iterable(ty) {
             let shown = self.types.display(ty);
             let message = format!("Type '{shown}' must have a '[Symbol.iterator]()' method that returns an iterator.");
-            self.report(codes::OTHER, array.span, message);
+            self.report_official(2488, array.span, message);
         }
         for (i, element) in array.elems.iter().enumerate() {
             let Some(element) = element else { continue };

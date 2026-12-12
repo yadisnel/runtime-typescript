@@ -11,6 +11,8 @@ mod binder;
 mod builtins;
 mod check_decl;
 mod check_expr;
+mod class_check;
+mod classes;
 pub mod codes;
 mod flow;
 mod infer;
@@ -48,6 +50,9 @@ pub struct Diagnostic {
     pub message: String,
     /// What the span shows, for the line under it; empty for type errors.
     pub label: String,
+    /// The number the official compiler gives this error, for a `type::other` error; 0 otherwise, where the
+    /// code's row of [`codes::CODES`] tells the numbers.
+    pub official: u32,
 }
 
 /// What checking a program gives.
@@ -137,7 +142,17 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
             }
         })
         .collect();
+    let classes = checker
+        .classes
+        .iter()
+        .map(|c| ir::ClassIr {
+            name: c.name.clone(),
+            instance: c.instance,
+            value: c.value,
+            base: c.base.map(|b| b as usize),
+        })
+        .collect();
     let types = std::mem::take(&mut checker.types);
     let tables = std::mem::take(&mut checker.ir);
-    ir::Program::new(parsed, symbols, types, Vec::new(), tables)
+    ir::Program::new(parsed, symbols, types, Vec::new(), classes, tables)
 }

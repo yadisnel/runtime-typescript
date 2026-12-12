@@ -13,12 +13,13 @@ Each code maps to the official error numbers it corresponds to. The full table l
 | `type::wrong-arity` | 2554, 2555 | Wrong number of arguments |
 | `type::no-overload` | 2769 | No overload matches |
 | `type::excess-property` | 2353 | Object literal has an unknown property |
-| `type::implicit-any` | 7006, 7005, 7031, 7008, 7010, 7019 | A parameter, binding, member or return has no type |
+| `type::implicit-any` | 7006, 7005, 7031, 7008, 7010, 7019, 7032 | A parameter, binding, member or return has no type |
 | `type::unassigned` | 2454 | Used before being assigned |
 | `type::not-all-paths-return` | 7030, 2366 | A path does not return |
 | `type::readonly` | 2540, 2542 | Assignment to a readonly member |
-| `type::private` | 2341, 18013 | Access to a private member |
+| `type::private` | 2341, 18013, 2445 | Access to a private or protected member |
 | `type::abstract` | 2511, 2515 | Abstract class or member misuse |
+| `type::uninitialized` | 2564 | A field with no initializer and no assignment in the constructor |
 | `type::override` | 4114, 4113 | `override` missing or wrong |
 | `type::circular` | 2456, 2502 | Circular type reference |
 | `type::too-complex` | 2590 | Union too large |

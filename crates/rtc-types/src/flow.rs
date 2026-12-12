@@ -45,7 +45,7 @@ impl Checker {
                 BinaryOp::LogicalOr if !truthy => self.both(&binary.left, &binary.right, false),
                 BinaryOp::EqEqEq | BinaryOp::EqEq => self.equality(&binary.left, &binary.right, truthy, binary.op),
                 BinaryOp::NotEqEq | BinaryOp::NotEq => self.equality(&binary.left, &binary.right, !truthy, binary.op),
-                BinaryOp::InstanceOf => self.instance_test(&binary.left, truthy).into_iter().collect(),
+                BinaryOp::InstanceOf => self.instance_test(&binary.left, &binary.right, truthy).into_iter().collect(),
                 BinaryOp::In => self.in_test(&binary.left, &binary.right, truthy).into_iter().collect(),
                 _ => Vec::new(),
             },
@@ -142,10 +142,18 @@ impl Checker {
 
     /// `name instanceof C`: where it holds, a value of a class, whose type comes with classes (T013) and reads as
     /// the error type; the members of a union that are objects otherwise.
-    fn instance_test(&mut self, operand: &Expr, truthy: bool) -> Option<Fact> {
+    fn instance_test(&mut self, operand: &Expr, class: &Expr, truthy: bool) -> Option<Fact> {
         let (symbol, ty) = self.reference(operand)?;
+        let class_instance = self.instance_of_class(class);
         if !truthy {
-            return None;
+            // Where it does not hold, the members that are instances of the class are gone.
+            let instance = class_instance?;
+            let members = self.types.members(ty);
+            let kept: Vec<TypeId> = members.into_iter().filter(|m| !self.assignable(*m, instance)).collect();
+            return Some((symbol, self.types.union(&kept)));
+        }
+        if let Some(instance) = class_instance {
+            return Some((symbol, instance));
         }
         let objects = self.filter(ty, |types, member| matches!(types.get(member), Type::Object { .. }));
         let kept = if objects == well_known::NEVER || ty == well_known::UNKNOWN { well_known::ERROR } else { objects };
@@ -179,6 +187,7 @@ impl Checker {
             ty: well_known::UNKNOWN,
             optional: false,
             readonly: false,
+            access: crate::intern::Access::Public,
         });
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         Some((symbol, self.types.intern(Type::Object { properties, calls })))

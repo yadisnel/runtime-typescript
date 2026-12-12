@@ -104,6 +104,18 @@ pub(crate) struct Checker {
     pub deferred_reads: Vec<(usize, usize, Span)>,
     /// What the typed IR records (`ir.rs`).
     pub ir: crate::ir::Tables,
+    /// The classes of the program (`classes.rs`).
+    pub classes: Vec<crate::classes::ClassInfo>,
+    /// The index of each class by the span of its name, or of the class when it has none.
+    pub class_ids: HashMap<Span, u32>,
+    /// The classes whose bodies enclose the point being checked, innermost last.
+    pub class_stack: Vec<u32>,
+    /// In the constructor of a derived class, whether `super()` has yet to be called.
+    pub super_pending: bool,
+    /// The classes whose constructors enclose the point being checked, innermost last.
+    pub constructors: Vec<u32>,
+    /// The members of the class bodies being checked, innermost last.
+    pub current_body: Vec<Vec<rtc_swc::ast::ClassMember>>,
     /// For each loop, switch or labelled statement being checked, innermost last, its label (none for a loop or a
     /// switch) and the definite assignment at each `break` that leaves it.
     pub breaks: Vec<(Option<String>, Vec<Vec<bool>>)>,
@@ -126,6 +138,12 @@ impl Checker {
             modules: Vec::new(),
             breaks: Vec::new(),
             ir: crate::ir::Tables::default(),
+            classes: Vec::new(),
+            class_ids: HashMap::new(),
+            class_stack: Vec::new(),
+            super_pending: false,
+            constructors: Vec::new(),
+            current_body: Vec::new(),
             ever_assigned: std::collections::HashSet::new(),
             deferred_reads: Vec::new(),
         }
@@ -140,7 +158,16 @@ impl Checker {
             end: offset(span.hi),
             message,
             label: String::new(),
+            official: 0,
         });
+    }
+
+    /// Reports a `type::other` error with the number the official compiler gives it.
+    pub fn report_official(&mut self, official: u32, span: Span, message: String) {
+        self.report(codes::OTHER, span, message);
+        if let Some(last) = self.diagnostics.last_mut() {
+            last.official = official;
+        }
     }
 
     /// Whether `source` is assignable to `target`.
@@ -330,6 +357,15 @@ impl Checker {
         }
     }
 
+    /// The type of a method signature: an object with its one call signature.
+    fn method_signature_type(&mut self, m: &rtc_swc::ast::TsMethodSignature) -> TypeId {
+        self.with_type_params(m.type_params.as_deref(), |c| {
+            let params = c.fn_params(&m.params);
+            let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
+            c.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] })
+        })
+    }
+
     /// The object type of the members of a type literal or an interface.
     pub fn object_type(&mut self, members: &[TsTypeElement]) -> TypeId {
         let mut properties = Vec::new();
@@ -345,7 +381,11 @@ impl Checker {
                     }
                     let ty = p.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
                     if let Some(name) = key_name(&p.key) {
-                        properties.push(Property { name, ty, optional: p.optional, readonly: p.readonly });
+                        properties.push(Property {
+                            optional: p.optional,
+                            readonly: p.readonly,
+                            ..Property::new(name, ty)
+                        });
                     }
                 }
                 TsTypeElement::TsMethodSignature(m) => {
@@ -357,13 +397,9 @@ impl Checker {
                         );
                         self.report(codes::IMPLICIT_ANY, m.key.span(), message);
                     }
-                    let ty = self.with_type_params(m.type_params.as_deref(), |c| {
-                        let params = c.fn_params(&m.params);
-                        let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
-                        c.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] })
-                    });
+                    let ty = self.method_signature_type(m);
                     if let Some(name) = key_name(&m.key) {
-                        properties.push(Property { name, ty, optional: m.optional, readonly: false });
+                        properties.push(Property { optional: m.optional, ..Property::new(name, ty) });
                     }
                 }
                 TsTypeElement::TsCallSignatureDecl(c) => {

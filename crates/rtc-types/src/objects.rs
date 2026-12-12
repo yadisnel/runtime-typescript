@@ -93,7 +93,7 @@ impl Checker {
             }
             _ => return None,
         };
-        Some(Property { name, ty, optional: false, readonly: false })
+        Some(Property { name, ty, optional: false, readonly: false, access: crate::intern::Access::Public })
     }
 
     fn check_methods(&mut self, object: &ObjectLit, this: TypeId) {
@@ -144,7 +144,7 @@ impl Checker {
                 }
                 _ => {
                     let message = "A spread argument must either have a tuple type or be passed to a rest parameter.";
-                    self.report(codes::OTHER, arg.expr.span(), message.to_owned());
+                    self.report_official(2556, arg.expr.span(), message.to_owned());
                 }
             }
         }

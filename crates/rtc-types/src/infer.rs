@@ -22,7 +22,7 @@ impl Checker {
                 "Conversion of type '{s}' to type '{t}' may be a mistake because neither type sufficiently overlaps with \
                  the other. If this was intentional, convert the expression to 'unknown' first."
             );
-            self.report(codes::OTHER, assertion.span, message);
+            self.report_official(2352, assertion.span, message);
         }
         target
     }
@@ -38,8 +38,8 @@ impl Checker {
             self.check_against(&satisfies.expr, target, satisfies.expr.span(), false);
         } else if !self.assignable(ty, target) {
             let (s, t) = (self.types.display(ty), self.types.display(target));
-            self.report(
-                codes::OTHER,
+            self.report_official(
+                1360,
                 satisfies.expr.span(),
                 format!("Type '{s}' does not satisfy the expected type '{t}'."),
             );

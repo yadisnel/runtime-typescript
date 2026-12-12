@@ -251,7 +251,7 @@ impl Checker {
         let target = resolve_specifier(&module_names, &module_names[self.file], &module_name);
         if target.is_none() {
             let message = format!("Cannot find module '{module_name}' or its corresponding type declarations.");
-            self.report(codes::OTHER, import.src.span, message);
+            self.report_official(2307, import.src.span, message);
         }
         if let Some(module) = target {
             let file = self.file;
@@ -265,9 +265,10 @@ impl Checker {
                     let imported = named.imported.as_ref().map_or_else(|| named.local.sym.to_string(), export_name);
                     let found = target.map(|m| self.exported(m, &imported, 0));
                     if let Some(None) = found {
-                        let message = format!("Module '\"{module_name}\"' has no exported member '{imported}'.");
+                        let has_default = target.is_some_and(|m| self.exported(m, "default", 0).is_some());
+                        let (official, message) = missing_export(&module_name, &imported, has_default);
                         let at = named.imported.as_ref().map_or(named.local.span, Spanned::span);
-                        self.report(codes::OTHER, at, message);
+                        self.report_official(official, at, message);
                     }
                     self.bind_imported(&named.local, found.flatten());
                 }
@@ -275,7 +276,7 @@ impl Checker {
                     let found = target.map(|m| self.exported(m, "default", 0));
                     if let Some(None) = found {
                         let message = format!("Module '\"{module_name}\"' has no default export.");
-                        self.report(codes::OTHER, default.local.span, message);
+                        self.report_official(1192, default.local.span, message);
                     }
                     self.bind_imported(&default.local, found.flatten());
                 }
@@ -309,7 +310,13 @@ impl Checker {
             .into_iter()
             .filter_map(|name| {
                 let value = self.exported(module, &name, 0)?.value?;
-                Some(Property { name, ty: self.symbols[value].ty, optional: false, readonly: true })
+                Some(Property {
+                    name,
+                    ty: self.symbols[value].ty,
+                    optional: false,
+                    readonly: true,
+                    access: crate::intern::Access::Public,
+                })
             })
             .collect();
         properties.sort_by(|a, b| a.name.cmp(&b.name));
@@ -344,5 +351,18 @@ pub(crate) fn as_import(item: &ModuleItem) -> Option<&ImportDecl> {
     match item {
         ModuleItem::ModuleDecl(ModuleDecl::Import(import)) => Some(import),
         _ => None,
+    }
+}
+
+/// TS2305 for a name a module does not export; TS2614 when the module has a default export, which the message
+/// suggests importing instead.
+fn missing_export(module_name: &str, imported: &str, has_default: bool) -> (u32, String) {
+    if has_default {
+        let message = format!(
+            "Module '\"{module_name}\"' has no exported member '{imported}'. Did you mean to use 'import {imported} from \"{module_name}\"' instead?"
+        );
+        (2614, message)
+    } else {
+        (2305, format!("Module '\"{module_name}\"' has no exported member '{imported}'."))
     }
 }

@@ -95,50 +95,81 @@ pub fn number_member(types: &mut Interner, name: &str) -> Option<TypeId> {
     }
 }
 
-/// The names of the members of a readonly array.
-pub const READONLY_ARRAY_MEMBERS: &[&str] =
-    &["at", "filter", "forEach", "includes", "indexOf", "join", "length", "slice"];
+/// The names of the members of a readonly array, as the library of ES2024 declares them.
+pub const READONLY_ARRAY_MEMBERS: &[&str] = &[
+    "at",
+    "concat",
+    "entries",
+    "every",
+    "filter",
+    "find",
+    "findIndex",
+    "findLast",
+    "findLastIndex",
+    "flat",
+    "flatMap",
+    "forEach",
+    "includes",
+    "indexOf",
+    "join",
+    "keys",
+    "lastIndexOf",
+    "length",
+    "map",
+    "reduce",
+    "reduceRight",
+    "slice",
+    "some",
+    "toLocaleString",
+    "toReversed",
+    "toSorted",
+    "toSpliced",
+    "toString",
+    "values",
+    "with",
+];
 
-/// The names of the members of a mutable array: those of a readonly one and the mutators.
-pub const ARRAY_MEMBERS: &[&str] =
-    &["at", "filter", "forEach", "includes", "indexOf", "join", "length", "pop", "push", "reverse", "shift", "slice"];
+/// The names of the members only a mutable array has.
+pub const MUTATING_ARRAY_MEMBERS: &[&str] =
+    &["copyWithin", "fill", "pop", "push", "reverse", "shift", "sort", "splice", "unshift"];
 
-/// The type of the member `name` of an array of `element`, `readonly` or not.
+/// The type of the member `name` of an array of `element`, `readonly` or not. The members whose result depends on a
+/// type argument (`map`, `flatMap`, `flat`, `reduce`, `reduceRight`) give their callbacks the element type and
+/// return the error type until generics are checked (T014); iterators come with the library's declarations.
 pub fn array_member(types: &mut Interner, element: TypeId, readonly: bool, name: &str) -> Option<TypeId> {
-    use well_known::{BOOLEAN as B, NUMBER as N, STRING as S};
-    let members = if readonly { READONLY_ARRAY_MEMBERS } else { ARRAY_MEMBERS };
-    if !members.contains(&name) {
+    use well_known::{BOOLEAN as B, NUMBER as N};
+    if !READONLY_ARRAY_MEMBERS.contains(&name) && (readonly || !MUTATING_ARRAY_MEMBERS.contains(&name)) {
         return None;
     }
     let this_array = types.intern(Type::Array { element, readonly });
     let mutable = array_of(types, element);
     let maybe = types.union(&[element, well_known::UNDEFINED]);
+    let walk = |types: &mut Interner, ret| {
+        function(
+            types,
+            &[("value", element, false, false), ("index", N, false, false), ("array", this_array, false, false)],
+            ret,
+        )
+    };
     let ty = match name {
         "length" => N,
         "at" => function(types, &[("index", N, false, false)], maybe),
-        "filter" => {
-            let predicate = function(
-                types,
-                &[("value", element, false, false), ("index", N, false, false), ("array", this_array, false, false)],
-                well_known::UNKNOWN,
-            );
-            function(types, &[("predicate", predicate, false, false)], mutable)
+        "every" | "some" | "filter" | "find" | "findLast" | "findIndex" | "findLastIndex" => {
+            let predicate = walk(types, well_known::UNKNOWN);
+            let ret = match name {
+                "every" | "some" => B,
+                "filter" => mutable,
+                "find" | "findLast" => maybe,
+                _ => N,
+            };
+            function(types, &[("predicate", predicate, false, false)], ret)
         }
         "forEach" => {
-            let callback = function(
-                types,
-                &[("value", element, false, false), ("index", N, false, false), ("array", this_array, false, false)],
-                well_known::VOID,
-            );
+            let callback = walk(types, well_known::VOID);
             function(types, &[("callbackfn", callback, false, false)], well_known::VOID)
         }
-        "includes" => function(types, &[("searchElement", element, false, false), ("fromIndex", N, true, false)], B),
-        "indexOf" => function(types, &[("searchElement", element, false, false), ("fromIndex", N, true, false)], N),
-        "join" => function(types, &[("separator", S, true, false)], S),
-        "pop" | "shift" => function(types, &[], maybe),
-        "push" => function(types, &[("items", mutable, false, true)], N),
-        "reverse" => function(types, &[], mutable),
-        _ => function(types, &[("start", N, true, false), ("end", N, true, false)], mutable),
+        "map" | "flatMap" | "reduce" | "reduceRight" | "flat" => array_generic_member(types, element, this_array, name),
+        _ => return Some(array_other_member(types, element, this_array, name)),
     };
     Some(ty)
 }
@@ -155,10 +186,7 @@ pub fn global(types: &mut Interner, name: &str) -> Option<TypeId> {
         "console" => {
             let data = array_of(types, well_known::UNKNOWN);
             let log = function(types, &[("data", data, false, true)], well_known::VOID);
-            let properties = ["error", "info", "log", "warn"]
-                .iter()
-                .map(|name| Property { name: (*name).to_owned(), ty: log, optional: false, readonly: false })
-                .collect();
+            let properties = ["error", "info", "log", "warn"].iter().map(|name| Property::new(*name, log)).collect();
             types.intern(Type::Object { properties, calls: Vec::new() })
         }
         "Math" => {
@@ -180,9 +208,9 @@ pub fn global(types: &mut Interner, name: &str) -> Option<TypeId> {
                 ("sqrt", one),
             ]
             .iter()
-            .map(|(name, ty)| Property { name: (*name).to_owned(), ty: *ty, optional: false, readonly: false })
+            .map(|(name, ty)| Property::new(*name, *ty))
             .collect();
-            properties.push(Property { name: "PI".to_owned(), ty: n, optional: false, readonly: true });
+            properties.push(Property { readonly: true, ..Property::new("PI", n) });
             properties.sort_by(|a, b| a.name.cmp(&b.name));
             types.intern(Type::Object { properties, calls: Vec::new() })
         }
@@ -235,5 +263,92 @@ pub fn function_member(name: &str) -> Option<TypeId> {
         "length" => Some(well_known::NUMBER),
         "name" => Some(well_known::STRING),
         _ => None,
+    }
+}
+
+/// The members of an array that search, convert or change it, and `slice`.
+fn array_other_member(types: &mut Interner, element: TypeId, this_array: TypeId, name: &str) -> TypeId {
+    use well_known::{BOOLEAN as B, NUMBER as N, STRING as S};
+    let mutable = array_of(types, element);
+    let maybe = types.union(&[element, well_known::UNDEFINED]);
+    match name {
+        "includes" | "indexOf" | "lastIndexOf" => {
+            let ret = if name == "includes" { B } else { N };
+            function(types, &[("searchElement", element, false, false), ("fromIndex", N, true, false)], ret)
+        }
+        "join" => function(types, &[("separator", S, true, false)], S),
+        "toString" | "toLocaleString" => function(types, &[], S),
+        "concat" => {
+            let items = array_of(types, well_known::ERROR);
+            function(types, &[("items", items, false, true)], mutable)
+        }
+        "entries" | "keys" | "values" => function(types, &[], well_known::ERROR),
+        "toReversed" => function(types, &[], mutable),
+        "toSorted" | "sort" => {
+            let compare = function(types, &[("a", element, false, false), ("b", element, false, false)], N);
+            let ret = if name == "sort" { this_array } else { mutable };
+            function(types, &[("compareFn", compare, true, false)], ret)
+        }
+        "toSpliced" | "splice" => {
+            let items = array_of(types, element);
+            function(
+                types,
+                &[("start", N, false, false), ("deleteCount", N, true, false), ("items", items, false, true)],
+                mutable,
+            )
+        }
+        "with" => function(types, &[("index", N, false, false), ("value", element, false, false)], mutable),
+        "copyWithin" => function(
+            types,
+            &[("target", N, false, false), ("start", N, false, false), ("end", N, true, false)],
+            this_array,
+        ),
+        "fill" => function(
+            types,
+            &[("value", element, false, false), ("start", N, true, false), ("end", N, true, false)],
+            this_array,
+        ),
+        "pop" | "shift" => function(types, &[], maybe),
+        "push" | "unshift" => function(types, &[("items", mutable, false, true)], N),
+        "reverse" => function(types, &[], this_array),
+        _ => function(types, &[("start", N, true, false), ("end", N, true, false)], mutable),
+    }
+}
+
+/// The members of an array whose result depends on a type argument: their callbacks get the element type and they
+/// return the error type until generics are checked (T014).
+fn array_generic_member(types: &mut Interner, element: TypeId, this_array: TypeId, name: &str) -> TypeId {
+    use well_known::NUMBER as N;
+    let walk = |types: &mut Interner, ret| {
+        function(
+            types,
+            &[("value", element, false, false), ("index", N, false, false), ("array", this_array, false, false)],
+            ret,
+        )
+    };
+    match name {
+        "map" | "flatMap" => {
+            let callback = walk(types, well_known::UNKNOWN);
+            let ret = array_of(types, well_known::ERROR);
+            function(types, &[("callbackfn", callback, false, false)], ret)
+        }
+        "reduce" | "reduceRight" => {
+            let callback = function(
+                types,
+                &[
+                    ("previousValue", well_known::ERROR, false, false),
+                    ("currentValue", element, false, false),
+                    ("currentIndex", N, false, false),
+                    ("array", this_array, false, false),
+                ],
+                well_known::UNKNOWN,
+            );
+            let initial = ("initialValue", well_known::ERROR, true, false);
+            function(types, &[("callbackfn", callback, false, false), initial], well_known::ERROR)
+        }
+        _ => {
+            let ret = array_of(types, well_known::ERROR);
+            function(types, &[("depth", N, true, false)], ret)
+        }
     }
 }

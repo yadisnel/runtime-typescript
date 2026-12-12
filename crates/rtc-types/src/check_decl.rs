@@ -60,6 +60,17 @@ impl Checker {
 
     /// Declares the type an alias or an interface names, and gives it.
     fn hoist_type(&mut self, item: &Hoisted<'_>) -> Option<TypeId> {
+        let class = match item {
+            Hoisted::Decl(Decl::Class(c)) => Some((&c.ident, &c.class)),
+            Hoisted::Default(DefaultDecl::Class(c)) => c.ident.as_ref().map(|i| (i, &c.class)),
+            _ => None,
+        };
+        if let Some((ident, class)) = class {
+            let id = self.class_id(ident.span, &ident.sym);
+            let ty = self.with_type_params(class.type_params.as_deref(), |c| c.build_class(id, class));
+            self.declare_type(&ident.sym, ty);
+            return Some(ty);
+        }
         let (name, ty) = match item {
             Hoisted::Decl(Decl::TsTypeAlias(alias)) => {
                 (&alias.id.sym, self.with_type_params(alias.type_params.as_deref(), |c| c.resolve(&alias.type_ann)))
@@ -95,7 +106,9 @@ impl Checker {
         match decl {
             DefaultDecl::Class(class) => {
                 if let Some(ident) = &class.ident {
-                    self.declare(&ident.sym, well_known::ERROR, SymbolKind::Class, ident.span);
+                    let id = self.class_id(ident.span, &ident.sym);
+                    let value = self.classes[id as usize].value;
+                    self.declare(&ident.sym, value, SymbolKind::Class, ident.span);
                 }
             }
             DefaultDecl::Fn(function) => {
@@ -183,7 +196,9 @@ impl Checker {
                 }
             }
             Decl::Class(class) => {
-                self.declare(&class.ident.sym, well_known::ERROR, SymbolKind::Class, class.ident.span);
+                let id = self.class_id(class.ident.span, &class.ident.sym);
+                let value = self.classes[id as usize].value;
+                self.declare(&class.ident.sym, value, SymbolKind::Class, class.ident.span);
             }
             // A namespace is `strict::namespace`; its name still resolves, so its uses are no unknown name.
             Decl::TsModule(module) => {
@@ -233,7 +248,7 @@ impl Checker {
             let continued = decls.get(i + 1).copied().flatten().is_some_and(|next| *next.ident.sym == *name);
             if !continued {
                 let message = "Function implementation is missing or not immediately following the declaration.";
-                self.report(codes::OTHER, function.ident.span, message.to_owned());
+                self.report_official(2391, function.ident.span, message.to_owned());
             }
             if function.function.return_type.is_none() {
                 let message =
@@ -260,12 +275,12 @@ impl Checker {
         let params = arity && o.params.iter().zip(&i.params).all(|(a, b)| related(self, a.ty, b.ty));
         if !returns || !params {
             let message = "This overload signature is not compatible with its implementation signature.";
-            self.report(codes::OTHER, overload.ident.span, message.to_owned());
+            self.report_official(2394, overload.ident.span, message.to_owned());
         }
     }
 
     /// The signature of a function from its annotations.
-    fn first_call(&mut self, function: &Function) -> Signature {
+    pub(crate) fn first_call(&mut self, function: &Function) -> Signature {
         self.with_type_params(function.type_params.as_deref(), |c| {
             let params = function.params.iter().map(|param| c.parameter(&param.pat, None)).collect();
             let ret = function.return_type.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
@@ -280,7 +295,7 @@ impl Checker {
     }
 
     /// A parameter's type: its annotation, else the type the context gives it, else the error type.
-    fn parameter(&mut self, pat: &Pat, contextual: Option<&Parameter>) -> Parameter {
+    pub(crate) fn parameter(&mut self, pat: &Pat, contextual: Option<&Parameter>) -> Parameter {
         match pat {
             Pat::Ident(binding) => {
                 let ty = match (&binding.type_ann, contextual) {
@@ -600,7 +615,7 @@ impl Checker {
         if !self.iterable(iterated) {
             let shown = self.types.display(iterated);
             let message = format!("Type '{shown}' must have a '[Symbol.iterator]()' method that returns an iterator.");
-            self.report(codes::OTHER, looping.right.span(), message);
+            self.report_official(2488, looping.right.span(), message);
         }
         let element = self.element_of(iterated);
         self.push_scope();
@@ -690,7 +705,11 @@ impl Checker {
                     self.symbols[index].ty = ty;
                 }
             }
-            Decl::Class(class) => self.reach_class(&class.ident),
+            Decl::Class(class) => {
+                self.reach_class(&class.ident);
+                let id = self.class_id(class.ident.span, &class.ident.sym);
+                self.check_class(id, &class.class, class.ident.span);
+            }
             _ => {}
         }
     }
@@ -699,8 +718,15 @@ impl Checker {
     fn check_default(&mut self, decl: &DefaultDecl) {
         match decl {
             DefaultDecl::Class(class) => {
+                let id = self.class_expr_id(class);
                 if let Some(ident) = &class.ident {
                     self.reach_class(ident);
+                }
+                let at = class.ident.as_ref().map_or(class.class.span, |i| i.span);
+                self.check_class(id, &class.class, at);
+                let default = self.modules.get(self.file).and_then(|m| m.exports.get("default")).cloned();
+                if let Some(crate::modules::Export::Local { value: Some(symbol), .. }) = default {
+                    self.symbols[symbol].ty = self.classes[id as usize].value;
                 }
             }
             DefaultDecl::Fn(function) => {
@@ -809,6 +835,20 @@ impl Checker {
         return_type: Option<&TsTypeAnn>,
         contextual: Option<&Signature>,
     ) -> TypeId {
+        // A function or an arrow in a derived constructor may run after `super()`: `this` there is no error.
+        let super_pending = std::mem::replace(&mut self.super_pending, false);
+        let ty = self.check_callable_body(params, body, return_type, contextual);
+        self.super_pending = super_pending;
+        ty
+    }
+
+    fn check_callable_body(
+        &mut self,
+        params: &[&Pat],
+        body: Option<Body<'_>>,
+        return_type: Option<&TsTypeAnn>,
+        contextual: Option<&Signature>,
+    ) -> TypeId {
         self.push_scope();
         let signature_params = self.bind_params(params, contextual);
         let declared = return_type.map(|t| self.resolve(&t.type_ann));
@@ -844,18 +884,37 @@ impl Checker {
     }
 
     /// Declares the parameters of a function in its scope and returns them for its signature.
-    fn bind_params(&mut self, params: &[&Pat], contextual: Option<&Signature>) -> Vec<Parameter> {
+    pub(crate) fn bind_params(&mut self, params: &[&Pat], contextual: Option<&Signature>) -> Vec<Parameter> {
         let mut signature_params = Vec::new();
         for (i, pat) in params.iter().enumerate() {
             let context = contextual.and_then(|c| c.params.get(i));
-            let param = self.parameter(pat, context);
-            if let Pat::Ident(binding) = pat
-                && binding.type_ann.is_none()
-                && context.is_none()
-            {
-                let message = format!("Parameter '{}' implicitly has an 'any' type.", binding.id.sym);
-                self.report(codes::IMPLICIT_ANY, binding.id.span, message);
+            let mut param = self.parameter(pat, context);
+            match pat {
+                Pat::Ident(binding) if binding.type_ann.is_none() && context.is_none() => {
+                    let message = format!("Parameter '{}' implicitly has an 'any' type.", binding.id.sym);
+                    self.report(codes::IMPLICIT_ANY, binding.id.span, message);
+                }
+                Pat::Rest(rest) if rest.type_ann.is_none() && context.is_none() => {
+                    if let Pat::Ident(binding) = rest.arg.as_ref() {
+                        let message = format!("Rest parameter '{}' implicitly has an 'any[]' type.", binding.id.sym);
+                        self.report(codes::IMPLICIT_ANY, rest.span, message);
+                    }
+                }
+                // A default value fits the annotation, or gives the parameter its widened type.
+                Pat::Assign(assign) => {
+                    if annotated(&assign.left) || context.is_some() {
+                        self.check_against(&assign.right, param.ty, assign.right.span(), false);
+                    } else {
+                        let value = self.check_expr(&assign.right, None);
+                        param.ty = self.types.widen(value);
+                    }
+                }
+                _ => {}
             }
+            let pat: &Pat = match pat {
+                Pat::Assign(assign) => &assign.left,
+                other => other,
+            };
             match pat {
                 Pat::Ident(binding) => {
                     self.declare(&binding.id.sym, param.ty, SymbolKind::Parameter, binding.id.span);
