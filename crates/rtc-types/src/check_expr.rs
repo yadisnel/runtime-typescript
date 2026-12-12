@@ -127,6 +127,10 @@ impl Checker {
         use rtc_swc::ast::OptChainBase;
         let (object, result) = match chain.base.as_ref() {
             OptChainBase::Member(member) => {
+                if let MemberProp::PrivateName(name) = &member.prop {
+                    let message = "An optional chain cannot contain private identifiers.".to_owned();
+                    self.report_official(18030, name.span, message);
+                }
                 let object = self.check_expr(&member.obj, None);
                 let defined = self.non_null(object);
                 (object, self.member_of(member, defined))

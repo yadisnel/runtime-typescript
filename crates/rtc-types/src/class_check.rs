@@ -1121,6 +1121,10 @@ impl Checker {
     pub(crate) fn private_member(&mut self, object: TypeId, name: &str, span: Span) -> TypeId {
         let key = format!("#{name}");
         let Some(property) = self.property_info(object, &key) else {
+            // An object or a class without it: a copy of an instance, or the instance read for a static (TS2339).
+            if matches!(self.types.get(object), Type::Object { .. } | Type::Class(_)) {
+                self.missing_property(object, &key, span);
+            }
             return well_known::ERROR;
         };
         // A class nested in the owner that declares the same private name hides the owner's (TS18014).

@@ -146,7 +146,12 @@ impl Checker {
                 _ => well_known::ERROR,
             };
         }
-        let Type::Object { properties, .. } = self.types.get(expanded).clone() else { return well_known::ERROR };
+        let properties = match self.types.get(expanded).clone() {
+            Type::Object { properties, .. } => properties,
+            // A class value copies its statics.
+            Type::Class(id) => self.classes[id as usize].statics.clone(),
+            _ => return well_known::ERROR,
+        };
         let prototype = self.classes.iter().find(|c| c.instance == expanded).map(|c| c.prototype_members.clone());
         let kept: Vec<Property> = properties
             .into_iter()
