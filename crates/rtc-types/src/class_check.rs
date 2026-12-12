@@ -200,6 +200,25 @@ impl Checker {
         self.report_official(2391, method.key.span(), message.to_owned());
     }
 
+    /// TS2612: a field of a derived class without an initializer that the base already has; as a class field it
+    /// would set the base's property to `undefined`.
+    fn check_field_overwrite(&mut self, id: u32, prop: &rtc_swc::ast::ClassProp) {
+        if prop.value.is_some() || prop.declare || prop.is_static {
+            return;
+        }
+        let Some(base) = self.classes[id as usize].base else { return };
+        let Some(name) = prop_name(&prop.key) else { return };
+        let base_info = &self.classes[base as usize];
+        let inherited = matches!(self.types.get(base_info.instance), Type::Object { properties, .. } if properties.iter().any(|p| p.name == name));
+        if inherited {
+            let message = format!(
+                "Property '{name}' will overwrite the base property in '{}'. If this is intentional, add an initializer. Otherwise, add a 'declare' modifier or remove the redundant declaration.",
+                base_info.name
+            );
+            self.report_official(2612, prop.key.span(), message);
+        }
+    }
+
     /// The name of a member as messages write it: its key, or a computed key's source text between brackets.
     fn key_text(&self, key: &rtc_swc::ast::PropName) -> Option<String> {
         let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
@@ -220,6 +239,7 @@ impl Checker {
             self.report(codes::IMPLICIT_ANY, prop.key.span(), message);
         }
         self.check_override(id, prop_name(&prop.key), prop.is_override, prop.key.span());
+        self.check_field_overwrite(id, prop);
         let Some(value) = &prop.value else { return };
         if !prop.is_static {
             self.uninitialized_fields = fields_not_yet_initialized(prop, body);

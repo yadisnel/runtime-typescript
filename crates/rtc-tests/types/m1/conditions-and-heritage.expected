@@ -1,0 +1,13 @@
+main.ts:5:6 TS18048
+main.ts:28:7 TS4104
+main.ts:32:7 TS2322
+main.ts:39:7 TS2322
+main.ts:40:7 TS2322
+main.ts:44:7 TS2322
+main.ts:51:3 TS2416
+main.ts:62:3 TS2416
+main.ts:62:3 TS2612
+main.ts:62:3 TS4114
+main.ts:63:10 TS4114
+main.ts:68:7 TS2322
+main.ts:70:7 TS2741

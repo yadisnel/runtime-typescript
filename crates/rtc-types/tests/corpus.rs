@@ -69,13 +69,21 @@ fn check_milestone(milestone: &str) {
         let same_places = got.iter().map(|(f, l, c, _, _)| (f.clone(), *l, *c)).collect::<Vec<_>>()
             == want.iter().map(|(f, l, c, _)| (f.clone(), *l, *c)).collect::<Vec<_>>();
         // A diagnostic that carries the official number must carry the right one; the others fit their code's row.
-        let same_codes = got.iter().zip(&want).all(|((_, _, _, code, official), (_, _, _, number))| {
-            if *official == 0 {
-                CODES.iter().any(|c| c.name == *code && c.official.contains(number))
-                    || STRICT_OFFICIAL.iter().any(|(c, n)| c == code && n == number)
+        // Several at one place pair in any order: each takes a number of that place no other has taken.
+        let fits = |code: &str, official: u32, number: u32| {
+            if official == 0 {
+                CODES.iter().any(|c| c.name == code && c.official.contains(&number))
+                    || STRICT_OFFICIAL.iter().any(|(c, n)| *c == code && *n == number)
             } else {
                 official == number
             }
+        };
+        let mut taken = vec![false; want.len()];
+        let same_codes = got.iter().all(|(file, line, column, code, official)| {
+            let slot = want.iter().enumerate().position(|(i, (f, l, c, number))| {
+                !taken[i] && f == file && l == line && c == column && fits(code, *official, *number)
+            });
+            slot.inspect(|i| taken[*i] = true).is_some()
         });
         if !same_places || !same_codes {
             failures.push(format!("{name}: rt {got:?}, official {want:?}"));

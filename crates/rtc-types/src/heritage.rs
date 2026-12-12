@@ -45,6 +45,13 @@ impl Checker {
     /// The type a heritage clause names, instantiated by its type arguments; an unknown name is reported where the
     /// type is resolved.
     fn heritage_type(&mut self, clause: &TsExprWithTypeArgs) -> Option<TypeId> {
+        // A qualified name (`Shapes.Shape`) names a type of a namespace or of a module imported as one.
+        if let Expr::Member(member) = clause.expr.as_ref()
+            && let (Expr::Ident(namespace), rtc_swc::ast::MemberProp::Ident(name)) = (member.obj.as_ref(), &member.prop)
+        {
+            let ty = self.qualified_type(namespace, &name.sym, name.span);
+            return (ty != crate::intern::well_known::ERROR).then(|| self.types.expand(ty));
+        }
         let Expr::Ident(ident) = clause.expr.as_ref() else { return None };
         // An unknown name is TS2304, as in any other type reference.
         let body = self.named_type(ident);
@@ -83,43 +90,52 @@ impl Checker {
         }
     }
 
-    /// TS2420 for an interface the class does not fit, TS2416 for a member that does not fit the base's.
+    /// TS2416 for a member that does not fit the same member of the base or of an interface the class implements;
+    /// TS2420 for an interface the class does not fit otherwise (a member it lacks).
     pub(crate) fn check_class_heritage(&mut self, id: u32, class: &Class, name_span: Span) {
         let info = self.classes[id as usize].clone();
         for implemented in &class.implements {
             let Some(interface) = self.heritage_type(implemented) else { continue };
-            if !self.relations.assignable(&mut self.types, info.instance, interface) {
-                let message = format!(
-                    "Class '{}' incorrectly implements interface '{}'.",
-                    info.name,
-                    self.types.display(interface)
-                );
+            if self.relations.assignable(&mut self.types, info.instance, interface) {
+                continue;
+            }
+            let shown = self.types.display(interface);
+            if !self.mismatched_members(class, info.instance, interface, (&info.name, &shown)) {
+                let message = format!("Class '{}' incorrectly implements interface '{shown}'.", info.name);
                 self.report_numbered(codes::NOT_ASSIGNABLE, 2420, name_span, message);
             }
         }
         let Some(base) = info.base else { return };
         let base_info = self.classes[base as usize].clone();
-        let Type::Object { properties: inherited, .. } = self.types.get(base_info.instance).clone() else { return };
-        let Type::Object { properties: mine, .. } = self.types.get(info.instance).clone() else { return };
+        self.mismatched_members(class, info.instance, base_info.instance, (&info.name, &base_info.name));
+    }
+
+    /// TS2416 at each instance member of `class` that `theirs` has with a type the member does not fit; whether
+    /// there was one.
+    fn mismatched_members(&mut self, class: &Class, mine: TypeId, theirs: TypeId, (name, base): (&str, &str)) -> bool {
+        let Type::Object { properties: theirs, .. } = self.types.get(theirs).clone() else { return false };
+        let Type::Object { properties: mine, .. } = self.types.get(mine).clone() else { return false };
+        let mut found = false;
         for member in &class.body {
             let (key, is_static) = match member {
                 ClassMember::ClassProp(p) => (&p.key, p.is_static),
                 ClassMember::Method(m) => (&m.key, m.is_static),
                 _ => continue,
             };
-            let Some(name) = prop_name(key).filter(|_| !is_static) else { continue };
-            let (Some(own), Some(theirs)) =
-                (mine.iter().find(|p| p.name == name), inherited.iter().find(|p| p.name == name))
+            let Some(member_name) = prop_name(key).filter(|_| !is_static) else { continue };
+            let (Some(own), Some(other)) =
+                (mine.iter().find(|p| p.name == member_name), theirs.iter().find(|p| p.name == member_name))
             else {
                 continue;
             };
-            if !self.relations.assignable(&mut self.types, own.ty, theirs.ty) {
+            if !self.relations.assignable(&mut self.types, own.ty, other.ty) {
                 let message = format!(
-                    "Property '{name}' in type '{}' is not assignable to the same property in base type '{}'.",
-                    info.name, base_info.name
+                    "Property '{member_name}' in type '{name}' is not assignable to the same property in base type '{base}'."
                 );
                 self.report_numbered(codes::NOT_ASSIGNABLE, 2416, key.span(), message);
+                found = true;
             }
         }
+        found
     }
 }

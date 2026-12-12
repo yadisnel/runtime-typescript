@@ -270,6 +270,21 @@ impl Checker {
         false
     }
 
+    /// The types module `module` exports, by name, its re-exports included.
+    fn exported_types(&self, module: usize) -> HashMap<String, TypeId> {
+        let mut names: Vec<String> = self.modules[module].exports.keys().cloned().collect();
+        for star in &self.modules[module].star {
+            names.extend(self.modules[*star].exports.keys().filter(|n| *n != "default").cloned());
+        }
+        names
+            .into_iter()
+            .filter_map(|name| {
+                let ty = self.exported(module, &name, 0)?.ty?;
+                Some((name, ty))
+            })
+            .collect()
+    }
+
     /// The exported names of module `module`, each with the type of its value, or the type it names.
     pub(crate) fn export_types(&self, module: usize) -> Vec<(String, TypeId)> {
         let mut names: Vec<String> = self.modules[module].exports.keys().cloned().collect();
@@ -357,14 +372,26 @@ impl Checker {
                     self.bind_imported(&default.local, found.flatten(), kind);
                 }
                 ImportSpecifier::Namespace(namespace) => {
-                    let ty = target.map_or(well_known::ERROR, |m| self.namespace_type(m));
                     let kind = if import.type_only { SymbolKind::TypeImport } else { SymbolKind::Const };
-                    self.bind_imported(&namespace.local, Some(Resolved { value: None, ty: None }), kind);
-                    if let Some(index) = self.lookup_local(&namespace.local.sym) {
-                        self.symbols[index].ty = ty;
-                    }
+                    self.bind_namespace_import(&namespace.local, target, kind);
                 }
             }
+        }
+    }
+
+    /// `import * as ns`: `ns` is a value, the object of the module's exported values, and the module's exported
+    /// types are read through it as through a namespace (`ns.Shape`).
+    fn bind_namespace_import(&mut self, local: &rtc_swc::ast::Ident, target: Option<usize>, kind: SymbolKind) {
+        let ty = target.map_or(well_known::ERROR, |m| self.namespace_type(m));
+        self.bind_imported(local, Some(Resolved { value: None, ty: None }), kind);
+        if let Some(index) = self.lookup_local(&local.sym) {
+            self.symbols[index].ty = ty;
+        }
+        if let Some(module) = target {
+            let types = self.exported_types(module);
+            let index = self.namespaces.len();
+            self.namespaces.push(types);
+            self.declare_namespace(&local.sym, index);
         }
     }
 
