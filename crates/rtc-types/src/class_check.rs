@@ -50,6 +50,18 @@ impl Checker {
     }
 
     fn check_class_member(&mut self, id: u32, member: &ClassMember) {
+        // A computed name is an expression of its own.
+        let key = match member {
+            ClassMember::ClassProp(p) => Some(&p.key),
+            ClassMember::Method(m) => Some(&m.key),
+            _ => None,
+        };
+        if let Some(rtc_swc::ast::PropName::Computed(computed)) = key {
+            // The official compiler's flow analysis does not see what a computed name assigns.
+            let assigned = self.assigned_now();
+            self.check_expr(&computed.expr, None);
+            self.restore_assigned_now(&assigned);
+        }
         let statics = self.static_scope(id, member);
         self.check_class_member_kind(id, member);
         self.static_params = statics;
@@ -389,7 +401,15 @@ impl Checker {
             {
                 continue;
             }
-            let (Some(name), Some(annotation)) = (prop_name(&prop.key), &prop.type_ann) else { continue };
+            let Some(annotation) = &prop.type_ann else { continue };
+            // A computed name is written as its expression, between brackets.
+            let name = prop_name(&prop.key).unwrap_or_else(|| match &prop.key {
+                rtc_swc::ast::PropName::Computed(computed) => match computed.expr.as_ref() {
+                    Expr::Ident(ident) => format!("[{}]", ident.sym),
+                    _ => "[computed]".to_owned(),
+                },
+                _ => String::new(),
+            });
             if assigned.contains(&name) {
                 continue;
             }

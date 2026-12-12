@@ -726,6 +726,14 @@ impl Checker {
         }
     }
 
+    /// The name a `for…of` assigns: TS2304 when nothing binds it; assigned from here on.
+    pub(crate) fn assign_loop_target(&mut self, ident: &Ident) {
+        self.assign_name(ident);
+        if let Some(index) = self.lookup(&ident.sym) {
+            self.mark_assigned(index);
+        }
+    }
+
     fn assign_name(&mut self, ident: &Ident) -> TypeId {
         let Some(index) = self.lookup(&ident.sym) else {
             return self.read_name(ident);

@@ -585,7 +585,7 @@ impl Checker {
     }
 
     /// The type a type name refers to: TS2304 when neither the program nor the library declares it.
-    fn named_type(&mut self, name: &rtc_swc::ast::Ident) -> TypeId {
+    pub(crate) fn named_type(&mut self, name: &rtc_swc::ast::Ident) -> TypeId {
         self.lookup_type(&name.sym).unwrap_or_else(|| {
             if !crate::builtins::lib_type(&name.sym) {
                 let message = format!("Cannot find name '{}'.", name.sym);
