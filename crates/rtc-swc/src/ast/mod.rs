@@ -124,3 +124,6 @@ impl EsVersion {
         EsVersion::EsNext
     }
 }
+
+#[cfg(test)]
+mod conversions_test;
