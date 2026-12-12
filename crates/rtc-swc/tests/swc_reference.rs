@@ -1,6 +1,7 @@
 //! The copy of SWC against the original (006 research R4): every fixture of `tests/fixtures` (SWC's own parser
 //! fixtures: TypeScript, the TypeScript compiler's cases, JSX, JavaScript, errors and recovery) and of `tests/found`
-//! (inputs the `ts_parser` fuzz target found) parses here to the same
+//! (inputs that reach code those fixtures do not: found by the `ts_parser` fuzz target, chosen from test262, TypeScript's
+//! test cases and SWC's other test suites, or written by hand in `manual/`) parses here to the same
 //! `Debug` text as in SWC at `da79677`, whose SHA-256 and length `tests/data/record.sh` recorded in
 //! `tests/data/reference.tsv`, each fixture with two syntax configurations. The text holds the result, the recovered
 //! errors and the comments by position, and the syntax is chosen with the rule of `tests/data/rt_record.rs`.
