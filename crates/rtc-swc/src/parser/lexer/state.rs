@@ -310,21 +310,13 @@ impl crate::parser::input::Tokens for Lexer<'_> {
         self.finish_next_token(self.span(start), token)
     }
 
+    /// rt: only `rescan_jsx_open_el_terminal_token` comes here, back at the start of a token that begins with `>`
+    /// (`>=`, `>>` and the like), so the token is that `>`; the original also scanned `/` or any other token.
     fn scan_jsx_open_el_terminal_token(&mut self) -> TokenAndSpan {
-        self.skip_space();
         let start = self.input.cur_pos();
-        let res = match self.scan_jsx_attrs_terminal_token() {
-            Ok(res) => Ok(res),
-            Err(error) => {
-                self.state.set_token_value(TokenValue::Error(error));
-                Err(Token::Error)
-            }
-        };
-        let token = match res {
-            Ok(t) => t,
-            Err(e) => e,
-        };
-        self.finish_next_token(self.span(start), token)
+        let at_gt = self.input.eat_byte(b'>');
+        debug_assert!(at_gt, "the rescan starts at `>`");
+        self.finish_next_token(self.span(start), Token::Gt)
     }
 
     fn scan_jsx_identifier(&mut self, start: BytePos) -> TokenAndSpan {
@@ -644,17 +636,6 @@ impl Lexer<'_> {
         let value = Wtf8Atom::new(buf);
         self.state.set_token_value(TokenValue::JsxText(value));
         Ok(Token::JSXText)
-    }
-
-    fn scan_jsx_attrs_terminal_token(&mut self) -> LexResult<Token> {
-        // Safety: b'>' and b'/' are ASCII.
-        if self.input.eat_byte(b'>') {
-            Ok(Token::Gt)
-        } else if self.input.eat_byte(b'/') {
-            Ok(Token::Slash)
-        } else {
-            self.read_token()
-        }
     }
 
     fn scan_identifier_parts_into(&mut self, v: &mut String) -> bool {

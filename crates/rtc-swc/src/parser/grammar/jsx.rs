@@ -85,7 +85,8 @@ impl<I: Tokens> Parser<I> {
         debug_assert!(self.input().syntax().jsx());
         trace_cur!(self, parse_jsx_ident);
         let cur = self.input().cur();
-        if cur == Token::JSXName || cur == Token::Ident {
+        // rt: the lexer gives a JSX name as JSXName, never as Ident.
+        if cur == Token::JSXName {
             if self.input().token_flags().contains(TokenFlags::UNICODE) {
                 syntax_error!(
                     self,
