@@ -105,6 +105,7 @@ impl Checker {
                 }
                 well_known::STRING
             }
+            Expr::TaggedTpl(tagged) => self.tagged_template(tagged),
             Expr::Await(wait) => {
                 let ty = self.check_expr(&wait.arg, None);
                 self.awaited(ty)
@@ -1133,9 +1134,24 @@ impl Checker {
         self.report_official(2365, binary.span, message);
     }
 
-    /// TS2358 for a left operand of `instanceof` that is a primitive in every member: no object can be one.
-    fn check_instanceof_operand(&mut self, left: TypeId, at: Span) {
-        let primitive = self.types.members(left).iter().all(|m| {
+    /// A tagged template: its tag is called with the template's parts; a primitive tag is TS2349.
+    fn tagged_template(&mut self, tagged: &rtc_swc::ast::TaggedTpl) -> TypeId {
+        let tag = self.check_expr(&tagged.tag, None);
+        for part in &tagged.tpl.exprs {
+            self.check_expr(part, None);
+        }
+        if self.is_primitive(tag) {
+            let shown = self.types.display(tag);
+            let message = format!("This expression is not callable.\n  Type '{shown}' has no call signatures.");
+            self.report(codes::NOT_CALLABLE, tagged.tag.span(), message);
+            return well_known::ERROR;
+        }
+        self.first_signature(tag).map_or(well_known::ERROR, |signature| signature.ret)
+    }
+
+    /// Whether a value of type `ty` is a primitive in every member.
+    pub(crate) fn is_primitive(&self, ty: TypeId) -> bool {
+        self.types.members(ty).iter().all(|m| {
             matches!(
                 self.types.get(*m),
                 Type::String
@@ -1150,8 +1166,12 @@ impl Checker {
                     | Type::Void
                     | Type::EnumMember { .. }
             )
-        });
-        if primitive {
+        })
+    }
+
+    /// TS2358 for a left operand of `instanceof` that is a primitive in every member: no object can be one.
+    fn check_instanceof_operand(&mut self, left: TypeId, at: Span) {
+        if self.is_primitive(left) {
             let message = "The left-hand side of an 'instanceof' expression must be of type 'any', an object type or a type parameter.";
             self.report_official(2358, at, message.to_owned());
         }
