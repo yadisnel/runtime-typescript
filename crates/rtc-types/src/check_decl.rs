@@ -780,6 +780,15 @@ impl Checker {
             self.push_scope();
             if let Some(Pat::Ident(binding)) = &handler.param {
                 let ty = binding.type_ann.as_ref().map_or(well_known::UNKNOWN, |t| self.resolve(&t.type_ann));
+                // What is thrown has no known type: an annotation may only say so (TS1196).
+                let open = |a: &TsTypeAnn| {
+                    matches!(a.type_ann.as_ref(), rtc_swc::ast::TsType::TsKeywordType(k)
+                        if matches!(k.kind, rtc_swc::ast::TsKeywordTypeKind::TsAnyKeyword | rtc_swc::ast::TsKeywordTypeKind::TsUnknownKeyword))
+                };
+                if let Some(annotation) = binding.type_ann.as_deref().filter(|a| !open(a)) {
+                    let message = "Catch clause variable type annotation must be 'any' or 'unknown' if specified.";
+                    self.report_official(1196, annotation.type_ann.span(), message.to_owned());
+                }
                 let index = self.declare(&binding.id.sym, ty, SymbolKind::Let, binding.id.span);
                 self.symbols[index].reached = true;
                 self.mark_assigned(index);

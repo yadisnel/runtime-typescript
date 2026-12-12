@@ -23,6 +23,7 @@ impl Checker {
         self.check_own_base(id, class, name_span);
         self.check_private_base(id, class);
         self.check_constructor_overloads(&class.body);
+        self.check_private_abstract(&class.body);
         self.check_accessor_visibility(&class.body);
         if let Some(parent) = &class.super_class {
             // A class extends a value: an interface of that name, with no value, is TS2689.
@@ -132,6 +133,40 @@ impl Checker {
             let name = self.classes[base as usize].name.clone();
             let message = format!("Cannot extend a class '{name}'. Class constructor is marked as private.");
             self.report_official(2675, parent.span(), message);
+        }
+    }
+
+    /// TS1243 for a member both `private` and `abstract`, at its `abstract`.
+    fn check_private_abstract(&mut self, body: &[ClassMember]) {
+        for member in body {
+            let (span, private, is_abstract) = match member {
+                ClassMember::ClassProp(p) => (p.span, p.accessibility, p.is_abstract),
+                ClassMember::Method(m) => (m.span, m.accessibility, m.is_abstract),
+                _ => continue,
+            };
+            if !is_abstract || private != Some(rtc_swc::ast::Accessibility::Private) {
+                continue;
+            }
+            let text = self.modules.get(self.file).map(|m| m.text.clone()).unwrap_or_default();
+            let start = crate::binder::offset(span.lo) as usize;
+            let Some(found) = text.get(start..).and_then(|rest| rest.find("abstract")) else { continue };
+            let lo = rtc_swc::common::BytePos(span.lo.0 + u32::try_from(found).unwrap_or(0));
+            let at = Span { lo, hi: lo + rtc_swc::common::BytePos(8) };
+            let message = "'private' modifier cannot be used with 'abstract' modifier.".to_owned();
+            self.report_official(1243, at, message);
+        }
+    }
+
+    /// A parameter property named `constructor` would replace the class's constructor (TS2398).
+    fn check_constructor_property_names(&mut self, constructor: &rtc_swc::ast::Constructor) {
+        for param in &constructor.params {
+            if let ParamOrTsParamProp::TsParamProp(prop) = param
+                && let TsParamPropParam::Ident(binding) = &prop.param
+                && &*binding.id.sym == "constructor"
+            {
+                let message = "'constructor' cannot be used as a parameter property name.".to_owned();
+                self.report_official(2398, binding.id.span, message);
+            }
         }
     }
 
@@ -600,6 +635,7 @@ impl Checker {
             })
             .collect();
         let refs: Vec<&rtc_swc::ast::Pat> = pats.iter().collect();
+        self.check_constructor_property_names(constructor);
         // The parameters' defaults run in the constructor: `this` there is the instance, still unready in a
         // derived class before `super()` (TS17009).
         let derived = info.base.is_some();
@@ -942,6 +978,13 @@ impl Checker {
             self.report_official(2466, at, "'super' cannot be referenced in a computed property name.".to_owned());
             return well_known::ERROR;
         }
+        // A plain function has a `this` of its own and no `super` (TS2660).
+        if matches!(self.this_types.last(), Some(ThisContext::Implicit)) {
+            let at = Span { lo: prop.span.lo, hi: prop.span.lo + rtc_swc::common::BytePos(5) };
+            let message = "'super' can only be referenced in members of derived classes or object literal expressions.";
+            self.report_official(2660, at, message.to_owned());
+            return well_known::ERROR;
+        }
         let base = self.super_class().and_then(|id| self.classes[id as usize].base);
         let Some(base) = base else {
             let class = self.super_class();
@@ -954,7 +997,19 @@ impl Checker {
         };
         let instance = self.classes[base as usize].instance;
         match &prop.prop {
-            rtc_swc::ast::SuperProp::Ident(name) => self.property(instance, &name.sym).unwrap_or(well_known::ERROR),
+            rtc_swc::ast::SuperProp::Ident(name) => {
+                // `super` reads the base's prototype: a field the base defines on its instances is not there.
+                let field = !self.classes[base as usize].prototype_members.contains(&name.sym.to_string())
+                    && self.own_property(instance, &name.sym).is_some();
+                if field {
+                    let message = format!(
+                        "Class field '{}' defined by the parent class is not accessible in the child class via super.",
+                        name.sym
+                    );
+                    self.report_official(2855, name.span, message);
+                }
+                self.property(instance, &name.sym).unwrap_or(well_known::ERROR)
+            }
             rtc_swc::ast::SuperProp::Computed(computed) => {
                 self.check_expr(&computed.expr, None);
                 well_known::ERROR
