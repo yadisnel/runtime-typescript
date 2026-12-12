@@ -78,7 +78,7 @@ impl Checker {
             Hoisted::Decl(Decl::TsInterface(interface)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(interface)) => {
                 (
                     &interface.id.sym,
-                    self.with_type_params(interface.type_params.as_deref(), |c| c.object_type(&interface.body.body)),
+                    self.with_type_params(interface.type_params.as_deref(), |c| c.interface_type(interface)),
                 )
             }
             _ => return None,
@@ -704,6 +704,9 @@ impl Checker {
                 {
                     self.symbols[index].ty = ty;
                 }
+            }
+            Decl::TsInterface(interface) => {
+                self.with_type_params(interface.type_params.as_deref(), |c| c.check_interface_heritage(interface));
             }
             Decl::Class(class) => {
                 self.reach_class(&class.ident);

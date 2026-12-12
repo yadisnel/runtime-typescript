@@ -67,7 +67,7 @@ pub const OTHER: &str = "type::other";
 pub const CODES: &[Code] = &[
     Code {
         name: NOT_ASSIGNABLE,
-        official: &[2322, 2345, 2741, 2739, 2740],
+        official: &[2322, 2345, 2741, 2739, 2740, 2420, 2416, 2430],
         meaning: "A value of type A where B is expected",
     },
     Code { name: NO_PROPERTY, official: &[2339, 2551], meaning: "The type has no such property" },

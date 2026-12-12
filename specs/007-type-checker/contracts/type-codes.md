@@ -5,7 +5,7 @@ Each code maps to the official error numbers it corresponds to. The full table l
 
 | Code | Official numbers | Meaning |
 | --- | --- | --- |
-| `type::not-assignable` | 2322, 2345, 2741, 2739, 2740 | A value of type A where B is expected |
+| `type::not-assignable` | 2322, 2345, 2741, 2739, 2740, 2420, 2416, 2430 | A value of type A where B is expected |
 | `type::no-property` | 2339, 2551 | The type has no such property |
 | `type::possibly-undefined` | 2532, 18048 | The value may be `undefined` |
 | `type::possibly-null` | 2531, 18047 | The value may be `null` |
