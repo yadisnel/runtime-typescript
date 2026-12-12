@@ -916,13 +916,24 @@ impl crate::codegen::Node for TsModuleDecl {
         }
 
         if let Some(mut body) = self.body.as_ref() {
-            while let TsNamespaceBody::TsNamespaceDecl(decl) = body {
-                punct!(emitter, ".");
-                emit_node_inner!(emitter, true, decl.id);
-                body = &*decl.body;
-            }
+            // rt: `namespace A.B {}` nests its names; they print here, so the block is the only body left to print.
+            let block = loop {
+                match body {
+                    TsNamespaceBody::TsNamespaceDecl(decl) => {
+                        punct!(emitter, ".");
+                        emit_node_inner!(emitter, true, decl.id);
+                        body = &*decl.body;
+                    }
+                    TsNamespaceBody::TsModuleBlock(block) => break block,
+                }
+            };
             formatting_space!(emitter);
-            emit_node_inner!(emitter, true, body);
+            emitter.emit_leading_comments_of_span(block.span(), false)?;
+            punct!(emitter, "{");
+            emitter.wr.increase_indent()?;
+            emit_node_inner!(emitter, true, block);
+            emitter.wr.decrease_indent()?;
+            punct!(emitter, "}");
         }
         Ok(())
     }
@@ -960,55 +971,6 @@ impl crate::codegen::Node for TsModuleRef {
             TsModuleRef::TsEntityName(n) => emit_node_inner!(emitter, true, n),
             TsModuleRef::TsExternalModuleRef(n) => emit_node_inner!(emitter, true, n),
         }
-        Ok(())
-    }
-}
-
-impl crate::codegen::Node for TsNamespaceBody {
-    fn emit_with<W, S>(
-        &self,
-        emitter: &mut crate::codegen::Emitter<'_, W, S>,
-    ) -> crate::codegen::Result
-    where
-        W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper,
-    {
-        emitter.emit_leading_comments_of_span(self.span(), false)?;
-
-        punct!(emitter, "{");
-        emitter.wr.increase_indent()?;
-        match self {
-            TsNamespaceBody::TsModuleBlock(n) => emit_node_inner!(emitter, true, n),
-            TsNamespaceBody::TsNamespaceDecl(n) => emit_node_inner!(emitter, true, n),
-        }
-        emitter.wr.decrease_indent()?;
-        punct!(emitter, "}");
-        Ok(())
-    }
-}
-
-impl crate::codegen::Node for TsNamespaceDecl {
-    fn emit_with<W, S>(
-        &self,
-        emitter: &mut crate::codegen::Emitter<'_, W, S>,
-    ) -> crate::codegen::Result
-    where
-        W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper,
-    {
-        emitter.emit_leading_comments_of_span(self.span(), false)?;
-
-        if self.declare {
-            keyword!(emitter, "declare");
-            space!(emitter);
-        }
-
-        keyword!(emitter, "namespace");
-        space!(emitter);
-        emit_node_inner!(emitter, true, self.id);
-        formatting_space!(emitter);
-
-        emit_node_inner!(emitter, true, self.body);
         Ok(())
     }
 }
