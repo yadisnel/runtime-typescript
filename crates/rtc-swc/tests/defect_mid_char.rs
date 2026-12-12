@@ -162,3 +162,20 @@ fn a_tagged_template_rescanned_into_a_head_is_an_error_not_a_panic() {
         let _ = errors("_<!--${\n``", syntax);
     }
 }
+
+#[test]
+fn import_attributes_without_a_brace_are_an_error_not_a_panic() {
+    // Found by the `ts_parser` fuzz target: after `with`, the attributes were parsed as an object from any token.
+    for src in [
+        "import foo from \"foo.json\" with ~ type: \"json\";",
+        "export * from \"a\" with x;",
+        "import \"a\" with;",
+    ] {
+        for syntax in [
+            Syntax::Typescript(TsSyntax::default()),
+            Syntax::Es(EsSyntax::default()),
+        ] {
+            assert!(errors(src, syntax) > 0, "{src}");
+        }
+    }
+}
