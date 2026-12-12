@@ -1,0 +1,18 @@
+enum E {
+    AwaitAsInType = await as inType,
+    AwaitSatisfiesInstanceofType = await satisfies instanceofType,
+    AwaitAsEscapedInType = await as i\u006eType,
+    AwaitAsUnicodeInType = await as in类型,
+    AwaitAsUnderscore = await as _Type,
+    AwaitAsDollar = await as $Type,
+    AwaitAsTypeof = await as type类型,
+    AwaitAsUnderscore = await as _Type,
+    AwaitAsDollar = await as ructor = await as new () => Tyye,
+    AwaitAsAbstractConstructor = await as abstract new () => Type,
+    AwaitAsInfer = await as(infer Type,
+    AwaitAsConst = await as const,
+    AwaitAsNull = await as null,
+    AwaitAsBoolean = await as true,
+    AwaitAsCommentType = await as /* type */ inType,
+    AwaitAsUnicodeType = await as instanceofType,
+}

@@ -1,0 +1,1 @@
+const fn = <T extends string | numbår>(x: T) => x;
