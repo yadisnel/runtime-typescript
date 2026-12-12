@@ -311,7 +311,9 @@ impl Checker {
             }
             Decl::TsEnum(decl) => {
                 let object = self.enum_object(decl);
-                self.declare(&decl.id.sym, object, SymbolKind::Function, decl.id.span);
+                // A `const` enum is inlined where it is read, so it may be read before its declaration.
+                let kind = if decl.is_const { SymbolKind::Function } else { SymbolKind::Enum };
+                self.declare(&decl.id.sym, object, kind, decl.id.span);
             }
             // A namespace is `strict::namespace`; its name still resolves, so its uses are no unknown name.
             Decl::TsModule(module) => {
@@ -923,6 +925,7 @@ impl Checker {
                 for init in decl.members.iter().filter_map(|m| m.init.as_deref()) {
                     self.check_expr(init, None);
                 }
+                self.reach_declaration(&decl.id);
             }
             Decl::TsInterface(interface) => {
                 for member in &interface.body.body {
@@ -938,7 +941,7 @@ impl Checker {
                 self.with_type_params(interface.type_params.as_deref(), |c| c.check_interface_heritage(interface));
             }
             Decl::Class(class) => {
-                self.reach_class(&class.ident);
+                self.reach_declaration(&class.ident);
                 let id = self.class_id(class.ident.span, &class.ident.sym);
                 // A `declare class` is ambient: its members have no bodies to ask for.
                 let ambient = self.ambient;
@@ -956,7 +959,7 @@ impl Checker {
             DefaultDecl::Class(class) => {
                 let id = self.class_expr_id(class);
                 if let Some(ident) = &class.ident {
-                    self.reach_class(ident);
+                    self.reach_declaration(ident);
                 }
                 let at = class.ident.as_ref().map_or(class.class.span, |i| i.span);
                 self.check_class(id, &class.class, at);
@@ -987,8 +990,8 @@ impl Checker {
         }
     }
 
-    /// The point of a class declaration: from here on its name may be read.
-    pub fn reach_class(&mut self, name: &rtc_swc::ast::Ident) {
+    /// The point of a class or enum declaration: from here on its name may be read.
+    pub fn reach_declaration(&mut self, name: &rtc_swc::ast::Ident) {
         if let Some(index) = self.lookup_local(&name.sym) {
             self.symbols[index].reached = true;
             self.mark_assigned(index);
