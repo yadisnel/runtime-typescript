@@ -22,6 +22,7 @@ mod enums;
 mod flow;
 mod generics;
 mod heritage;
+mod imports;
 mod infer;
 pub mod intern;
 pub mod ir;
