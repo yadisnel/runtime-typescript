@@ -389,18 +389,6 @@ impl<I: Tokens> Parser<I> {
                 };
 
                 if op == op!("delete") {
-                    if false
-                        && matches!(
-                            arg.as_ref(),
-                            Expr::Member(MemberExpr {
-                                prop: MemberProp::PrivateName(..),
-                                ..
-                            })
-                        )
-                    {
-                        self.emit_err(arg.span(), SyntaxError::TS1003);
-                    }
-
                     // Skip emitting TS1102 in TypeScript mode because it's a
                     // semantic error that should be handled
                     // by the type checker, not the parser. See: https://github.com/swc-project/swc/issues/10558
@@ -1294,9 +1282,7 @@ impl<I: Tokens> Parser<I> {
 
         if !syntax.typescript() {
             loop {
-                expr = match self
-                    .parse_subscript_without_type_args::<NO_COMPUTED>(expr, no_call, syntax)?
-                {
+                expr = match self.parse_subscript_without_type_args::<NO_COMPUTED>(expr, no_call)? {
                     (expr, false) => return Ok(expr.into()),
                     (expr, true) => expr,
                 }
@@ -1327,7 +1313,7 @@ impl<I: Tokens> Parser<I> {
 
         if !syntax.typescript() {
             return self
-                .parse_subscript_without_type_args::<NO_COMPUTED>(callee, no_call, syntax)
+                .parse_subscript_without_type_args::<NO_COMPUTED>(callee, no_call)
                 .map(|(expr, again)| {
                     if again {
                         PostfixStep::Continue(expr)
@@ -1535,12 +1521,6 @@ impl<I: Tokens> Parser<I> {
                 Either::Left(p) => MemberProp::PrivateName(p),
                 Either::Right(i) => MemberProp::Ident(i),
             })?;
-            if syntax.flow()
-                && matches!(prop, MemberProp::PrivateName(..))
-                && !self.boundary_ctx().contains(BoundaryContext::IN_CLASS)
-            {
-                self.emit_err(self.input().prev_span(), SyntaxError::TS1003);
-            }
             let span = self.span(callee.span_lo());
             debug_assert_eq!(callee.span_lo(), span.lo());
             debug_assert_eq!(prop.span_hi(), span.hi());
@@ -1588,7 +1568,6 @@ impl<I: Tokens> Parser<I> {
         &mut self,
         callee: Box<Expr>,
         no_call: bool,
-        syntax: SyntaxFlags,
     ) -> PResult<(Box<Expr>, bool)> {
         let mut cur = self.input().cur();
         let question_dot = match cur {
@@ -1613,12 +1592,6 @@ impl<I: Tokens> Parser<I> {
                 Either::Left(p) => MemberProp::PrivateName(p),
                 Either::Right(i) => MemberProp::Ident(i),
             })?;
-            if syntax.flow()
-                && matches!(prop, MemberProp::PrivateName(..))
-                && !self.boundary_ctx().contains(BoundaryContext::IN_CLASS)
-            {
-                self.emit_err(self.input().prev_span(), SyntaxError::TS1003);
-            }
             let span = self.span(callee.span_lo());
             debug_assert_eq!(callee.span_lo(), span.lo());
             debug_assert_eq!(prop.span_hi(), span.hi());
@@ -1707,12 +1680,6 @@ impl<I: Tokens> Parser<I> {
                 Either::Left(p) => MemberProp::PrivateName(p),
                 Either::Right(i) => MemberProp::Ident(i),
             })?;
-            if syntax.flow()
-                && matches!(prop, MemberProp::PrivateName(..))
-                && !self.boundary_ctx().contains(BoundaryContext::IN_CLASS)
-            {
-                self.emit_err(self.input().prev_span(), SyntaxError::TS1003);
-            }
             let span = self.span(callee.span_lo());
             debug_assert_eq!(callee.span_lo(), span.lo());
             debug_assert_eq!(prop.span_hi(), span.hi());
@@ -2906,24 +2873,6 @@ impl<I: Tokens> Parser<I> {
                         }
                     }
                 }
-            }
-
-            if false
-                && paren_items.len() > 1
-                && paren_items.iter().any(|expr_or_spread| {
-                    matches!(
-                        expr_or_spread,
-                        AssignTargetOrSpread::ExprOrSpread(ExprOrSpread {
-                            spread: None,
-                            expr
-                        }) if matches!(expr.as_ref(), Expr::TsAs(..))
-                    )
-                })
-            {
-                // Flow type casts in grouped sequence expressions must be
-                // parenthesized individually, e.g. `((x: T),
-                // y)`.
-                self.emit_err(paren_items[0].span(), SyntaxError::TS1109);
             }
 
             if let Some(trailing_comma) = trailing_comma {
