@@ -42,6 +42,7 @@ mod strict_rules;
 pub mod summary;
 mod type_ops;
 mod unions;
+mod using;
 pub mod walk;
 
 /// One module of the program: its name, as imports name it, and its text.

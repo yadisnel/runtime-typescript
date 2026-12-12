@@ -368,6 +368,7 @@ impl Checker {
     fn hoist_decl(&mut self, decl: &Decl) {
         match decl {
             Decl::Fn(function) => self.hoist_function(function),
+            Decl::Using(using) => self.hoist_decl(&Decl::Var(Box::new(crate::using::as_const(using)))),
             Decl::Var(var) => {
                 let kind = if var.kind == VarDeclKind::Const { SymbolKind::Const } else { SymbolKind::Let };
                 for declarator in &var.decls {
@@ -697,6 +698,7 @@ impl Checker {
         let mut group: Vec<TypeId> = Vec::new();
         for (i, case) in switch.cases.iter().enumerate() {
             // A clause starts from the switch's start, or also from the end of the clause that falls into it.
+            self.check_using_in_case(case);
             let start = falling.take().map_or_else(|| before.clone(), |end| both(&before, &end));
             self.restore_assigned(&start);
             group.extend(values[i]);
@@ -853,6 +855,9 @@ impl Checker {
     }
 
     fn check_for_in(&mut self, looping: &rtc_swc::ast::ForInStmt) {
+        if let ForHead::UsingDecl(using) = &looping.left {
+            self.check_using_in_for_in(using);
+        }
         self.check_loop_source(&looping.left, &looping.right);
         self.widen_loop_assignments(&looping.body);
         self.push_scope();
@@ -866,7 +871,12 @@ impl Checker {
 
     /// A `for…of`: its variable takes the element type of what it iterates, and TS2488 when that is not iterable.
     fn check_for_of(&mut self, looping: &rtc_swc::ast::ForOfStmt) {
-        let iterated = self.check_loop_source(&looping.left, &looping.right);
+        // A `using` head binds its name as a `const` one does.
+        let head = match &looping.left {
+            ForHead::UsingDecl(using) => ForHead::VarDecl(Box::new(crate::using::as_const(using))),
+            other => other.clone(),
+        };
+        let iterated = self.check_loop_source(&head, &looping.right);
         self.widen_loop_assignments(&looping.body);
         if !self.iterable(iterated) {
             let shown = self.types.display(iterated);
@@ -885,7 +895,7 @@ impl Checker {
                 }
                 _ => {}
             },
-            ForHead::UsingDecl(_) => {}
+            ForHead::UsingDecl(using) => self.bind_loop_variable(&crate::using::as_const(using), element),
         }
         let joined = self.check_loop_body(&looping.body);
         self.pop_scope();
@@ -1031,6 +1041,7 @@ impl Checker {
     fn check_decl(&mut self, decl: &Decl) {
         match decl {
             Decl::Var(var) => self.check_var(var),
+            Decl::Using(using) => self.check_using(using),
             Decl::Fn(function) => {
                 let f = &function.function;
                 let ty = self.check_function_value(f, None, false);
@@ -1208,7 +1219,7 @@ impl Checker {
         }
     }
 
-    fn check_var(&mut self, var: &VarDecl) {
+    pub(crate) fn check_var(&mut self, var: &VarDecl) {
         for declarator in &var.decls {
             let Pat::Ident(binding) = &declarator.name else {
                 self.check_var_pattern(var.kind, declarator);
