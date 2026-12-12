@@ -139,7 +139,8 @@ impl Checker {
         } else if let Expr::Lit(lit) = other {
             Some(self.literal_type(lit))
         } else {
-            None
+            // An operand of a single value's type (`Mode.On`, a `const` literal) narrows as its literal would.
+            self.ir.type_of(self.file, other).filter(|ty| self.is_unit(*ty))
         };
         let value = matched?;
         let nullish = value == well_known::NULL || value == well_known::UNDEFINED;
@@ -157,6 +158,14 @@ impl Checker {
             self.filter(ty, |_, m| m != value)
         };
         Some((symbol, kept))
+    }
+
+    /// Whether a type has one value: a literal or a member of an enum.
+    fn is_unit(&self, ty: TypeId) -> bool {
+        matches!(
+            self.types.get(ty),
+            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) | Type::EnumMember { .. }
+        )
     }
 
     /// `typeof name === "tag"`.
