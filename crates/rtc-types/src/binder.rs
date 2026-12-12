@@ -139,6 +139,7 @@ impl Checker {
             start: offset(span.lo),
             end: offset(span.hi),
             message,
+            label: String::new(),
         });
     }
 

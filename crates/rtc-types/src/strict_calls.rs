@@ -1,0 +1,316 @@
+//! The strict-mode rules over expressions (007 T011): calls, `new`, members, assignments, operators and `await`.
+
+use rtc_swc::ast::{CallExpr, Callee, Expr, Lit, MemberExpr, MemberProp, NewExpr, UnaryOp};
+use rtc_swc::common::{Span, Spanned};
+
+use crate::binder::offset;
+use crate::intern::Type;
+use crate::ir::SymbolKind;
+use crate::strict_rules::{Rules, assigned_member, is_import, is_loose, is_nullish_literal, strip};
+use crate::walk::{Visit, walk_expr};
+
+/// The rules that look at one expression.
+pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
+    match expr {
+        Expr::Call(call) => call_rules(rules, call),
+        Expr::New(new) => new_rules(rules, new),
+        Expr::Array(array) if array.elems.iter().any(Option::is_none) => {
+            let message = "an array literal with holes has no value at some indices".to_owned();
+            rules.emit_at("strict::array-holes", array.span, message, "array holes".to_owned());
+        }
+        Expr::Unary(unary) if unary.op == UnaryOp::Delete => {
+            let owner = match strip(&unary.arg) {
+                Expr::Member(member) => rules.type_of(&member.obj).map(|ty| rules.type_name(ty)),
+                _ => None,
+            };
+            let label = owner.map_or_else(|| "removes a field".to_owned(), |o| format!("removes a field of '{o}'"));
+            let message = "'delete' changes the shape of an object".to_owned();
+            rules.emit_at("strict::delete", unary.span, message, label);
+        }
+        Expr::Ident(ident) if &*ident.sym == "arguments" && rules.functions > 0 && !rules.is_bound(ident) => {
+            let message = "'arguments' is an array-like object of the call".to_owned();
+            rules.emit_at("strict::arguments", ident.span, message, "'arguments'".to_owned());
+        }
+        Expr::Bin(binary) if is_loose(binary.op) => {
+            if !is_nullish_literal(&binary.left) && !is_nullish_literal(&binary.right) {
+                let op = if binary.op == rtc_swc::ast::BinaryOp::EqEq { "==" } else { "!=" };
+                let message = format!("'{op}' between values that are not 'null' or 'undefined' coerces their types");
+                rules.emit_at("strict::loose-equality", binary.span, message, "loose comparison".to_owned());
+            }
+        }
+        Expr::Assign(assign) => {
+            if let Some(member) = assigned_member(&assign.left) {
+                assign_rules(rules, member, assign.span);
+            }
+        }
+        Expr::Member(member) => member_rules(rules, member),
+        Expr::TsAs(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
+        Expr::TsTypeAssertion(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
+        Expr::Await(_) | Expr::Arrow(_) => function_rules(rules, expr),
+        _ => {}
+    }
+}
+
+/// `await` at the top level of a module, and an arrow that returns a class.
+fn function_rules(rules: &mut Rules<'_>, expr: &Expr) {
+    match expr {
+        Expr::Await(wait) if rules.functions == 0 && !may_wait_at_top(rules.name) => {
+            let start = offset(wait.span.lo);
+            let message = "top-level 'await' outside 'src/main.ts', 'rt run' scripts and tests".to_owned();
+            let file = rules.name.rsplit('/').next().unwrap_or(rules.name);
+            let label = format!("'{file}' would wait while it loads");
+            rules.emit("strict::top-level-await", start, start + 5, message, label);
+        }
+        Expr::Arrow(arrow) => {
+            if let rtc_swc::ast::ArrowFunctionBody::Expr(body) = arrow.body.as_ref()
+                && let Expr::Class(class) = strip(body)
+            {
+                let start = offset(class.class.span.lo);
+                let message = "a function that returns a class makes a type at run time".to_owned();
+                rules.emit("strict::class-factory", start, start + 5, message, "class returned by an arrow".to_owned());
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Whether a module may `await` at its top level: `src/main.ts` and the tests.
+fn may_wait_at_top(name: &str) -> bool {
+    name == "main.ts" || name.ends_with(".test.ts") || name.ends_with(".test.tsx")
+}
+
+fn call_rules(rules: &mut Rules<'_>, call: &CallExpr) {
+    if is_import(&call.callee) {
+        let literal = call.args.first().is_some_and(|a| matches!(strip(&a.expr), Expr::Lit(Lit::Str(_))));
+        if !literal {
+            let label = match call.args.first().map(|a| strip(&a.expr)) {
+                Some(Expr::Ident(ident)) => format!("the path is the value of '{}'", ident.sym),
+                _ => "a computed path".to_owned(),
+            };
+            let message = "'import()' with a computed path cannot be resolved at build time".to_owned();
+            rules.emit_at("strict::dynamic-import", call.span, message, label);
+        }
+        return;
+    }
+    let Callee::Expr(callee) = &call.callee else { return };
+    let callee = strip(callee);
+    if !global_call_rules(rules, call, callee) {
+        object_call_rules(rules, call, callee);
+    }
+}
+
+/// Calls of `eval`, `Function`, `require` and `Symbol`; whether the call was one of them.
+fn global_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) -> bool {
+    if rules.is_global(callee, "eval")
+        || is_indirect_eval(rules, callee)
+        || is_global_member(rules, callee, "globalThis", "eval")
+    {
+        let message = "'eval' runs code that was not compiled".to_owned();
+        rules.emit_at("strict::eval", call.span, message, "code evaluation".to_owned());
+    } else if rules.is_global(callee, "Function") {
+        function_constructor(rules, call.span);
+    } else if rules.is_global(callee, "require") {
+        let message = "'require' loads a CommonJS module at run time".to_owned();
+        rules.emit_at("strict::require", call.span, message, "CommonJS import".to_owned());
+    } else if rules.is_global(callee, "Symbol") || is_global_member(rules, callee, "Symbol", "for") {
+        if !rules.unique_symbols.contains(&call.span) {
+            let message = "a symbol other than the well-known ones is a key that no shape declares".to_owned();
+            rules.emit_at("strict::symbol", call.span, message, "new symbol".to_owned());
+        }
+    } else {
+        return false;
+    }
+    true
+}
+
+/// Calls of `Object.assign`, of the prototype functions of `Object`, of `Reflect` and of `Proxy.revocable`.
+fn object_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) {
+    if is_global_member(rules, callee, "Object", "assign") {
+        let onto = call.args.first().map(|a| strip(&a.expr));
+        if !matches!(onto, Some(Expr::Object(_))) {
+            let label = onto.map_or_else(
+                || "assigns onto an object".to_owned(),
+                |e| format!("assigns onto '{}'", rules.source(e.span())),
+            );
+            let message = "'Object.assign' writes fields onto an existing object".to_owned();
+            rules.emit_at("strict::object-assign", call.span, message, label);
+        }
+    } else if ["setPrototypeOf", "defineProperty", "defineProperties"]
+        .iter()
+        .any(|m| is_global_member(rules, callee, "Object", m))
+    {
+        prototype(rules, call.span);
+    } else if is_member_of_global(rules, callee, "Reflect") {
+        let message = "'Reflect' reads and writes properties by name at run time".to_owned();
+        rules.emit_at("strict::proxy", call.span, message, "reflection".to_owned());
+    } else if is_global_member(rules, callee, "Proxy", "revocable") {
+        proxy(rules, call.span);
+    }
+}
+
+fn new_rules(rules: &mut Rules<'_>, new: &NewExpr) {
+    let callee = strip(&new.callee);
+    if rules.is_global(callee, "Function") {
+        function_constructor(rules, new.span);
+    } else if rules.is_global(callee, "Proxy") {
+        proxy(rules, new.span);
+    } else if rules.is_global(callee, "Array")
+        && let Some([only]) = new.args.as_deref()
+        && only.spread.is_none()
+        && rules
+            .type_of(&only.expr)
+            .is_some_and(|ty| matches!(rules.program.types.get(ty), Type::Number | Type::NumberLiteral(_)))
+    {
+        let label = match strip(&only.expr) {
+            Expr::Lit(Lit::Num(n)) => format!("an array of {} holes", rules.source(n.span)),
+            _ => "an array of holes".to_owned(),
+        };
+        let message = "'new Array(n)' makes an array of holes".to_owned();
+        rules.emit_at("strict::array-holes", new.span, message, label);
+    }
+}
+
+fn function_constructor(rules: &mut Rules<'_>, span: Span) {
+    let message = "the 'Function' constructor builds code at run time".to_owned();
+    rules.emit_at("strict::function-constructor", span, message, "code built from strings".to_owned());
+}
+
+fn proxy(rules: &mut Rules<'_>, span: Span) {
+    let message = "'Proxy' intercepts property access at run time".to_owned();
+    rules.emit_at("strict::proxy", span, message, "an object with no fixed shape".to_owned());
+}
+
+fn prototype(rules: &mut Rules<'_>, span: Span) {
+    let message = "changing a prototype changes the shape of every object that uses it".to_owned();
+    rules.emit_at("strict::prototype", span, message, "prototype mutation".to_owned());
+}
+
+/// An assignment to `member`: to `globalThis`, to a prototype, or of a field the object's type does not have.
+fn assign_rules(rules: &mut Rules<'_>, member: &MemberExpr, assign: Span) {
+    let from_obj = offset(member.obj.span().hi);
+    let end = offset(assign.hi);
+    let (obj, cast) = match strip(&member.obj) {
+        Expr::TsAs(cast) => (strip(&cast.expr), true),
+        Expr::TsTypeAssertion(cast) => (strip(&cast.expr), true),
+        obj => (obj, false),
+    };
+    if rules.is_global(obj, "globalThis") {
+        let message = "writing to 'globalThis' shares state through a global".to_owned();
+        rules.emit("strict::global-write", from_obj, end, message, "write to 'globalThis'".to_owned());
+        return;
+    }
+    let field = match &member.prop {
+        MemberProp::Ident(name) => name.sym.to_string(),
+        _ => return,
+    };
+    if field == "__proto__"
+        || matches!(obj, Expr::Member(inner) if matches!(&inner.prop, MemberProp::Ident(p) if &*p.sym == "prototype"))
+    {
+        prototype(rules, assign);
+        return;
+    }
+    if cast
+        && let Some(ty) = rules.type_of(obj)
+        && let Type::Object { properties, .. } = rules.program.types.get(ty)
+        && !properties.iter().any(|p| p.name == field)
+    {
+        let owner = rules.source(obj.span()).to_owned();
+        let message = format!("the assignment adds the field '{field}', which the type of '{owner}' does not have");
+        let label = format!("'{field}' is not a field of '{owner}'");
+        rules.emit("strict::add-property", from_obj, end, message, label);
+    }
+}
+
+/// A read of `__proto__`, or a use of an `unknown` value that no guard narrowed.
+fn member_rules(rules: &mut Rules<'_>, member: &MemberExpr) {
+    if matches!(&member.prop, MemberProp::Ident(p) if &*p.sym == "__proto__") {
+        prototype(rules, member.span);
+        return;
+    }
+    if rules.type_of(&member.obj).is_some_and(|ty| ty == crate::intern::well_known::UNKNOWN) {
+        let message = match strip(&member.obj) {
+            Expr::Ident(ident) => format!("'{}' is 'unknown' and no guard narrows it before this use", ident.sym),
+            _ => "the value is 'unknown' and no guard narrows it before this use".to_owned(),
+        };
+        rules.emit_at("strict::unknown-use", member.span, message, "use of an unknown value".to_owned());
+    }
+}
+
+/// `(0, eval)(…)`: a sequence that ends with the global `eval`.
+fn is_indirect_eval(rules: &Rules<'_>, callee: &Expr) -> bool {
+    matches!(callee, Expr::Seq(seq) if seq.exprs.last().is_some_and(|last| rules.is_global(last, "eval")))
+}
+
+/// Whether `expr` is `global.member`, with `global` the global of that name.
+fn is_global_member(rules: &Rules<'_>, expr: &Expr, global: &str, member: &str) -> bool {
+    matches!(strip(expr), Expr::Member(m)
+        if rules.is_global(&m.obj, global) && matches!(&m.prop, MemberProp::Ident(p) if &*p.sym == member))
+}
+
+/// Whether `expr` is a member of the global `global`.
+fn is_member_of_global(rules: &Rules<'_>, expr: &Expr, global: &str) -> bool {
+    matches!(strip(expr), Expr::Member(m) if rules.is_global(&m.obj, global))
+}
+
+/// Whether `call` is `Object.freeze(…)`.
+pub(crate) fn is_freeze(rules: &Rules<'_>, call: &CallExpr) -> bool {
+    matches!(&call.callee, Callee::Expr(callee) if is_global_member(rules, callee, "Object", "freeze"))
+}
+
+/// The writes to module-level bindings in a function: each with its span and the name written.
+pub(crate) struct ModuleWrites<'r, 'a> {
+    pub rules: &'r Rules<'a>,
+    pub found: Vec<(Span, String)>,
+}
+
+impl ModuleWrites<'_, '_> {
+    fn module_binding(&self, ident: &rtc_swc::ast::Ident) -> bool {
+        self.rules
+            .program
+            .symbol_of(self.rules.file, ident)
+            .is_some_and(|s| self.rules.program.symbols[s].kind == SymbolKind::ModuleBinding)
+    }
+}
+
+impl<'a> Visit<'a> for ModuleWrites<'_, '_> {
+    fn expr(&mut self, expr: &'a Expr) {
+        match expr {
+            Expr::Update(update) => {
+                if let Expr::Ident(ident) = strip(&update.arg)
+                    && self.module_binding(ident)
+                {
+                    self.found.push((update.span, ident.sym.to_string()));
+                }
+            }
+            Expr::Assign(assign) => {
+                if let rtc_swc::ast::AssignTarget::Simple(rtc_swc::ast::SimpleAssignTarget::Ident(binding)) =
+                    &assign.left
+                    && self.module_binding(&binding.id)
+                {
+                    self.found.push((assign.span, binding.id.sym.to_string()));
+                }
+            }
+            _ => {}
+        }
+        walk_expr(self, expr);
+    }
+}
+
+/// A cast rt cannot check at run time (`strict::unchecked-cast`): neither to a supertype, which needs no check, nor
+/// to a member of a union, which rt checks.
+fn cast_rule(rules: &mut Rules<'_>, cast: &Expr, inner: &Expr, span: Span) {
+    let (Some(from), Some(to)) = (rules.type_of(inner), rules.type_of(cast)) else { return };
+    let error = crate::intern::well_known::ERROR;
+    if from == error || to == error {
+        return;
+    }
+    let types = &rules.program.types;
+    let mut relations = crate::relate::Relations::default();
+    let upcast = relations.assignable(types, from, to);
+    let member = matches!(types.get(from), Type::Union(members) if members.contains(&to));
+    if upcast || member {
+        return;
+    }
+    let label = format!("cast from '{}' to '{}'", rules.type_name(from), rules.type_name(to));
+    rules.emit_at("strict::unchecked-cast", span, "a cast that rt cannot check at run time".to_owned(), label);
+}

@@ -161,6 +161,11 @@ impl Checker {
             if let Some(ty) = builtins::global(&mut self.types, name) {
                 return ty;
             }
+            // `globalThis`, and `arguments` in a function, are values of every program; their uses are strict-mode
+            // errors (`strict::global-write`, `strict::arguments`).
+            if name == "globalThis" || (name == "arguments" && !self.returns.is_empty()) {
+                return well_known::ERROR;
+            }
             // The other globals of the library are not modelled yet: they read as the error type, which relates to
             // everything.
             if builtins::lib_value(name) {
@@ -265,7 +270,8 @@ impl Checker {
     /// The type of the property `name` of a value of type `object`, `None` when it has no such property.
     pub fn property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         match self.types.get(object).clone() {
-            Type::Error => Some(well_known::ERROR),
+            // A member of `unknown` is `strict::unknown-use` (the official TS18046), reported by the strict rules.
+            Type::Error | Type::Unknown => Some(well_known::ERROR),
             Type::Union(members) => {
                 let mut found = Vec::new();
                 for member in members {
@@ -273,10 +279,13 @@ impl Checker {
                 }
                 Some(self.types.union(&found))
             }
-            Type::Object { properties, .. } => properties
-                .iter()
-                .find(|p| p.name == name)
-                .map(|p| if p.optional { self.types.union(&[p.ty, well_known::UNDEFINED]) } else { p.ty }),
+            Type::Object { properties, calls } => {
+                let own = properties
+                    .iter()
+                    .find(|p| p.name == name)
+                    .map(|p| if p.optional { self.types.union(&[p.ty, well_known::UNDEFINED]) } else { p.ty });
+                own.or_else(|| if calls.is_empty() { None } else { builtins::function_member(name) })
+            }
             Type::String | Type::StringLiteral(_) => builtins::string_member(&mut self.types, name),
             Type::Number | Type::NumberLiteral(_) => builtins::number_member(&mut self.types, name),
             Type::Array { element, readonly } => builtins::array_member(&mut self.types, element, readonly, name),

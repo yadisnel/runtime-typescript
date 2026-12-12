@@ -73,6 +73,9 @@ impl Checker {
             _ => return None,
         };
         self.declare_type(name, ty);
+        if ty != well_known::ERROR {
+            self.types.set_name(ty, name);
+        }
         Some(ty)
     }
 
@@ -181,6 +184,12 @@ impl Checker {
             }
             Decl::Class(class) => {
                 self.declare(&class.ident.sym, well_known::ERROR, SymbolKind::Class, class.ident.span);
+            }
+            // A namespace is `strict::namespace`; its name still resolves, so its uses are no unknown name.
+            Decl::TsModule(module) => {
+                if let rtc_swc::ast::TsModuleName::Ident(ident) = &module.id {
+                    self.declare(&ident.sym, well_known::ERROR, SymbolKind::Function, ident.span);
+                }
             }
             _ => {}
         }
@@ -648,6 +657,10 @@ impl Checker {
             Type::Array { element, .. } => element,
             Type::Tuple { elements, .. } => self.types.union(&elements),
             Type::String | Type::StringLiteral(_) => well_known::STRING,
+            Type::Union(members) => {
+                let elements: Vec<TypeId> = members.iter().map(|m| self.element_of(*m)).collect();
+                self.types.union(&elements)
+            }
             _ => well_known::ERROR,
         }
     }

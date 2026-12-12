@@ -2,12 +2,10 @@
 //! a program the official compiler accepts has no expression of the error type, names resolve to their symbols,
 //! calls to their callees, and modules come in initialization order.
 
-use rtc_swc::ast::{
-    ArrowFunctionBody, Callee as AstCallee, Decl, Expr, ForHead, Function, ModuleDecl, ModuleItem, OptChainBase, Pat,
-    Prop, PropOrSpread, Stmt, VarDeclOrExpr,
-};
+use rtc_swc::ast::Expr;
 use rtc_types::intern::{Type, well_known};
 use rtc_types::ir::{Callee, Program, SymbolKind};
+use rtc_types::walk::{Visit, walk_expr, walk_module};
 use rtc_types::{File, check};
 
 mod support;
@@ -20,215 +18,10 @@ struct Walk<'a> {
     exprs: Vec<&'a Expr>,
 }
 
-impl<'a> Walk<'a> {
-    fn item(&mut self, item: &'a ModuleItem) {
-        match item {
-            ModuleItem::Stmt(stmt) => self.stmt(stmt),
-            ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => self.decl(&export.decl),
-            ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultExpr(export)) => self.expr(&export.expr),
-            ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => {
-                if let rtc_swc::ast::DefaultDecl::Fn(f) = &export.decl {
-                    self.function(&f.function);
-                }
-            }
-            ModuleItem::ModuleDecl(_) => {}
-        }
-    }
-
-    fn stmts(&mut self, stmts: &'a [Stmt]) {
-        for stmt in stmts {
-            self.stmt(stmt);
-        }
-    }
-
-    fn stmt(&mut self, stmt: &'a Stmt) {
-        match stmt {
-            Stmt::Block(block) => self.stmts(&block.stmts),
-            Stmt::Expr(expr) => self.expr(&expr.expr),
-            Stmt::Decl(decl) => self.decl(decl),
-            Stmt::Return(ret) => ret.arg.iter().for_each(|e| self.expr(e)),
-            Stmt::Throw(throw) => self.expr(&throw.arg),
-            Stmt::If(branch) => {
-                self.expr(&branch.test);
-                self.stmt(&branch.cons);
-                branch.alt.iter().for_each(|s| self.stmt(s));
-            }
-            Stmt::While(_) | Stmt::DoWhile(_) | Stmt::For(_) | Stmt::ForOf(_) | Stmt::ForIn(_) => self.looping(stmt),
-            Stmt::Labeled(labeled) => self.stmt(&labeled.body),
-            Stmt::Switch(switch) => {
-                self.expr(&switch.discriminant);
-                for case in &switch.cases {
-                    case.test.iter().for_each(|e| self.expr(e));
-                    self.stmts(&case.cons);
-                }
-            }
-            Stmt::Try(attempt) => {
-                self.stmts(&attempt.block.stmts);
-                if let Some(handler) = &attempt.handler {
-                    self.stmts(&handler.body.stmts);
-                }
-                if let Some(finalizer) = &attempt.finalizer {
-                    self.stmts(&finalizer.stmts);
-                }
-            }
-            _ => {}
-        }
-    }
-
-    fn looping(&mut self, stmt: &'a Stmt) {
-        match stmt {
-            Stmt::While(looping) => {
-                self.expr(&looping.test);
-                self.stmt(&looping.body);
-            }
-            Stmt::DoWhile(looping) => {
-                self.stmt(&looping.body);
-                self.expr(&looping.test);
-            }
-            Stmt::For(looping) => {
-                match &looping.init {
-                    Some(VarDeclOrExpr::VarDecl(var)) => self.decl_var(var),
-                    Some(VarDeclOrExpr::Expr(e)) => self.expr(e),
-                    None => {}
-                }
-                looping.test.iter().chain(&looping.update).for_each(|e| self.expr(e));
-                self.stmt(&looping.body);
-            }
-            Stmt::ForOf(looping) => {
-                self.head(&looping.left);
-                self.expr(&looping.right);
-                self.stmt(&looping.body);
-            }
-            Stmt::ForIn(looping) => {
-                self.head(&looping.left);
-                self.expr(&looping.right);
-                self.stmt(&looping.body);
-            }
-            _ => {}
-        }
-    }
-
-    fn head(&mut self, head: &'a ForHead) {
-        if let ForHead::VarDecl(var) = head {
-            self.decl_var(var);
-        }
-    }
-
-    fn decl(&mut self, decl: &'a Decl) {
-        match decl {
-            Decl::Var(var) => self.decl_var(var),
-            Decl::Fn(f) => self.function(&f.function),
-            _ => {}
-        }
-    }
-
-    fn decl_var(&mut self, var: &'a rtc_swc::ast::VarDecl) {
-        for declarator in &var.decls {
-            self.pat(&declarator.name);
-            declarator.init.iter().for_each(|e| self.expr(e));
-        }
-    }
-
-    fn pat(&mut self, pat: &'a Pat) {
-        match pat {
-            Pat::Assign(assign) => {
-                self.pat(&assign.left);
-                self.expr(&assign.right);
-            }
-            Pat::Array(array) => array.elems.iter().flatten().for_each(|p| self.pat(p)),
-            Pat::Object(object) => {
-                for prop in &object.props {
-                    match prop {
-                        rtc_swc::ast::ObjectPatProp::KeyValue(kv) => self.pat(&kv.value),
-                        rtc_swc::ast::ObjectPatProp::Assign(assign) => assign.value.iter().for_each(|e| self.expr(e)),
-                        rtc_swc::ast::ObjectPatProp::Rest(rest) => self.pat(&rest.arg),
-                    }
-                }
-            }
-            Pat::Rest(rest) => self.pat(&rest.arg),
-            _ => {}
-        }
-    }
-
-    fn function(&mut self, function: &'a Function) {
-        function.params.iter().for_each(|p| self.pat(&p.pat));
-        if let Some(body) = &function.body {
-            self.stmts(&body.stmts);
-        }
-    }
-
+impl<'a> Visit<'a> for Walk<'a> {
     fn expr(&mut self, expr: &'a Expr) {
         self.exprs.push(expr);
-        match expr {
-            Expr::Paren(e) => self.expr(&e.expr),
-            Expr::Tpl(t) => t.exprs.iter().for_each(|e| self.expr(e)),
-            Expr::Array(a) => a.elems.iter().flatten().for_each(|e| self.expr(&e.expr)),
-            Expr::Object(o) => self.object(o),
-            Expr::Member(m) => self.member(m),
-            Expr::Call(c) => {
-                if let AstCallee::Expr(callee) = &c.callee {
-                    self.expr(callee);
-                }
-                c.args.iter().for_each(|a| self.expr(&a.expr));
-            }
-            Expr::New(n) => {
-                self.expr(&n.callee);
-                n.args.iter().flatten().for_each(|a| self.expr(&a.expr));
-            }
-            Expr::Bin(b) => {
-                self.expr(&b.left);
-                self.expr(&b.right);
-            }
-            Expr::Unary(u) => self.expr(&u.arg),
-            Expr::Update(u) => self.expr(&u.arg),
-            Expr::Assign(a) => self.expr(&a.right),
-            Expr::Cond(c) => [&c.test, &c.cons, &c.alt].into_iter().for_each(|e| self.expr(e)),
-            Expr::Arrow(a) => {
-                a.params.iter().for_each(|p| self.pat(p));
-                match a.body.as_ref() {
-                    ArrowFunctionBody::FunctionBody(block) => self.stmts(&block.stmts),
-                    ArrowFunctionBody::Expr(e) => self.expr(e),
-                }
-            }
-            Expr::Fn(f) => self.function(&f.function),
-            Expr::Seq(s) => s.exprs.iter().for_each(|e| self.expr(e)),
-            Expr::TsAs(e) => self.expr(&e.expr),
-            Expr::TsNonNull(e) => self.expr(&e.expr),
-            Expr::TsSatisfies(e) => self.expr(&e.expr),
-            Expr::TsConstAssertion(e) => self.expr(&e.expr),
-            Expr::OptChain(chain) => self.chain(chain),
-            _ => {}
-        }
-    }
-
-    fn object(&mut self, o: &'a rtc_swc::ast::ObjectLit) {
-        for prop in &o.props {
-            match prop {
-                PropOrSpread::Spread(s) => self.expr(&s.expr),
-                PropOrSpread::Prop(p) => match p.as_ref() {
-                    Prop::KeyValue(kv) => self.expr(&kv.value),
-                    Prop::Method(m) => self.function(&m.function),
-                    _ => {}
-                },
-            }
-        }
-    }
-
-    fn chain(&mut self, chain: &'a rtc_swc::ast::OptChainExpr) {
-        match chain.base.as_ref() {
-            OptChainBase::Member(m) => self.member(m),
-            OptChainBase::Call(c) => {
-                self.expr(&c.callee);
-                c.args.iter().for_each(|a| self.expr(&a.expr));
-            }
-        }
-    }
-
-    fn member(&mut self, member: &'a rtc_swc::ast::MemberExpr) {
-        self.expr(&member.obj);
-        if let rtc_swc::ast::MemberProp::Computed(computed) = &member.prop {
-            self.expr(&computed.expr);
-        }
+        walk_expr(self, expr);
     }
 }
 
@@ -255,7 +48,7 @@ fn every_expression_of_the_corpus_has_a_type() {
         let mut walked = 0;
         for module in &program.modules {
             let mut walk = Walk::default();
-            module.ast.body.iter().for_each(|item| walk.item(item));
+            walk_module(&mut walk, &module.ast);
             walked += walk.exprs.len();
             for expr in walk.exprs {
                 if program.type_of(module.file, expr).is_none() {
@@ -279,7 +72,7 @@ fn an_accepted_program_has_no_expression_of_the_error_type() {
         accepted_programs += 1;
         for module in &program.modules {
             let mut walk = Walk::default();
-            module.ast.body.iter().for_each(|item| walk.item(item));
+            walk_module(&mut walk, &module.ast);
             for expr in walk.exprs {
                 let ty = program.type_of(module.file, expr).expect("a type");
                 assert_ne!(ty, well_known::ERROR, "{name}: {expr:?}");
@@ -297,7 +90,7 @@ fn one(text: &str) -> Program {
 fn find(program: &Program, file: usize, pick: impl Fn(&Expr) -> bool) -> &Expr {
     let module = program.module(file).expect("the module");
     let mut walk = Walk::default();
-    module.ast.body.iter().for_each(|item| walk.item(item));
+    walk_module(&mut walk, &module.ast);
     walk.exprs.into_iter().find(|e| pick(e)).expect("the expression")
 }
 
@@ -355,7 +148,7 @@ fn calls_resolve_to_their_callees() {
     let calls: Vec<Option<Callee>> = {
         let module = program.module(0).expect("the module");
         let mut walk = Walk::default();
-        module.ast.body.iter().for_each(|item| walk.item(item));
+        walk_module(&mut walk, &module.ast);
         walk.exprs
             .into_iter()
             .filter_map(|e| match e {

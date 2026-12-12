@@ -1,0 +1,578 @@
+//! The strict-mode rules of 003 over the typed IR (007 T011, FR-006): each construct of the "Rejected" table, and
+//! each construct of the "Accepted with limits" table past its limit, is a diagnostic with its `strict::` code, at
+//! the span and with the message and label the strict suite expects. A part of a program with a type error gets no
+//! strict-mode diagnostic.
+
+use rtc_swc::ast::{
+    AssignTarget, BinaryOp, Callee, Class, Decl, Expr, Function, Lit, MemberProp, Module, ModuleDecl, ModuleItem, Pat,
+    Prop, PropOrSpread, SimpleAssignTarget, Stmt, TsEntityName, TsKeywordTypeKind, TsModuleName, TsType, UnaryOp,
+    VarDeclKind,
+};
+use rtc_swc::common::{BytePos, Span, Spanned};
+
+use crate::Diagnostic;
+use crate::binder::offset;
+use crate::intern::{Type, TypeId, well_known};
+use crate::ir::Program;
+use crate::walk::{Visit, walk_class, walk_expr, walk_function, walk_module, walk_stmt, walk_type};
+
+/// The strict-mode diagnostics of a checked program: `texts` are the sources of its files, by index. A diagnostic
+/// inside a top-level item that has a type error among `type_errors` is dropped.
+pub(crate) fn check(program: &Program, texts: &[&str], type_errors: &[Diagnostic]) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    for module in &program.modules {
+        let mut rules = Rules::new(program, module.file, &module.name, texts[module.file]);
+        rules.module_level(&module.ast);
+        walk_module(&mut rules, &module.ast);
+        let items: Vec<(u32, u32)> =
+            module.ast.body.iter().map(|item| (offset(item.span().lo), offset(item.span().hi))).collect();
+        let broken = |d: &Diagnostic| {
+            items.iter().any(|&(start, end)| {
+                d.start >= start
+                    && d.end <= end
+                    && type_errors.iter().any(|e| e.file == d.file && e.start >= start && e.end <= end)
+            })
+        };
+        out.extend(rules.out.into_iter().filter(|d| !broken(d)));
+    }
+    out.sort_by_key(|d| (d.file, d.start, d.end));
+    out
+}
+
+/// What `this` means where the walk is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ThisContext {
+    /// The top level of a module.
+    Module,
+    /// A class member, or an arrow inside one.
+    Class,
+    /// A plain function.
+    Function,
+}
+
+/// The walk of one module.
+pub(crate) struct Rules<'a> {
+    pub program: &'a Program,
+    pub file: usize,
+    /// The module's path under `src`.
+    pub name: &'a str,
+    pub text: &'a str,
+    pub out: Vec<Diagnostic>,
+    this: Vec<ThisContext>,
+    /// The labels around the walk, innermost last, each with whether it labels a loop.
+    labels: Vec<(String, bool)>,
+    /// How many functions enclose the walk.
+    pub functions: usize,
+    /// The names of the functions around the walk, innermost last.
+    pub function_names: Vec<String>,
+    /// For each class or object literal around the walk, how many functions enclosed it: a function met at that
+    /// depth is one of its methods, where `this` has a known type.
+    class_members: Vec<usize>,
+    /// For each function around the walk, whether it is a standard decorator.
+    decorators: Vec<bool>,
+    /// How many `satisfies` types enclose the walk: a type there checks a shape and gives no value a type.
+    satisfies: usize,
+    /// The `Symbol()` calls that initialize a `const` declared `unique symbol`, which the rules accept.
+    pub unique_symbols: Vec<Span>,
+}
+
+impl<'a> Rules<'a> {
+    fn new(program: &'a Program, file: usize, name: &'a str, text: &'a str) -> Self {
+        Self {
+            program,
+            file,
+            name,
+            text,
+            out: Vec::new(),
+            this: vec![ThisContext::Module],
+            labels: Vec::new(),
+            functions: 0,
+            function_names: Vec::new(),
+            class_members: Vec::new(),
+            unique_symbols: Vec::new(),
+            satisfies: 0,
+            decorators: Vec::new(),
+        }
+    }
+
+    /// Records a diagnostic from byte `start` to byte `end` of the module's text.
+    pub fn emit(&mut self, code: &'static str, start: u32, end: u32, message: String, label: String) {
+        self.out.push(Diagnostic { code, file: self.file, start, end, message, label });
+    }
+
+    /// Records a diagnostic at a span.
+    pub fn emit_at(&mut self, code: &'static str, span: Span, message: String, label: String) {
+        self.emit(code, offset(span.lo), offset(span.hi), message, label);
+    }
+
+    /// The source text of a span.
+    pub fn source(&self, span: Span) -> &'a str {
+        let (start, end) = (offset(span.lo) as usize, offset(span.hi) as usize);
+        self.text.get(start..end).unwrap_or_default()
+    }
+
+    /// The offset just after the first `)` at or after `from`, skipping spaces.
+    fn after_paren(&self, from: BytePos) -> u32 {
+        let start = offset(from) as usize;
+        let rest = self.text.get(start..).unwrap_or_default();
+        let at = rest.find(')').map_or(0, |i| i + 1);
+        u32::try_from(start + at).unwrap_or(u32::MAX)
+    }
+
+    /// The type of an expression of this module.
+    pub fn type_of(&self, expr: &Expr) -> Option<TypeId> {
+        self.program.type_of(self.file, expr)
+    }
+
+    /// The name of a type: its declared name, or how it is displayed.
+    pub fn type_name(&self, ty: TypeId) -> String {
+        self.program.types.name(ty).map_or_else(|| self.program.types.display(ty), str::to_owned)
+    }
+
+    /// Whether `ident` names a binding of the program rather than a global.
+    pub fn is_bound(&self, ident: &rtc_swc::ast::Ident) -> bool {
+        self.program.symbol_of(self.file, ident).is_some()
+    }
+
+    /// Whether `expr` is the global named `name`, read directly.
+    pub fn is_global(&self, expr: &Expr, name: &str) -> bool {
+        matches!(strip(expr), Expr::Ident(ident) if &*ident.sym == name && !self.is_bound(ident))
+    }
+
+    /// Module-level data that a getter or a setter of a module-level object writes (`strict::shared-mutation`).
+    fn module_level(&mut self, module: &'a Module) {
+        for item in &module.body {
+            let decl = match item {
+                ModuleItem::Stmt(Stmt::Decl(Decl::Var(var))) => var,
+                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => match &export.decl {
+                    Decl::Var(var) => var,
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            for declarator in &decl.decls {
+                let (Pat::Ident(binding), Some(init)) = (&declarator.name, declarator.init.as_deref()) else {
+                    continue;
+                };
+                let Some(object) = self.shared_object(init) else { continue };
+                self.accessor_writes(&binding.id.sym, object);
+            }
+        }
+    }
+
+    /// The object literal a module-level binding holds, directly or through `Object.freeze`.
+    fn shared_object(&self, init: &'a Expr) -> Option<&'a rtc_swc::ast::ObjectLit> {
+        match strip(init) {
+            Expr::Object(object) => Some(object),
+            Expr::Call(call) if crate::strict_calls::is_freeze(self, call) => {
+                match call.args.first().map(|a| strip(&a.expr)) {
+                    Some(Expr::Object(object)) => Some(object),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    }
+
+    /// The writes to module-level data in the getters and setters of the shared object `object_name`.
+    fn accessor_writes(&mut self, object_name: &str, object: &'a rtc_swc::ast::ObjectLit) {
+        for prop in &object.props {
+            let PropOrSpread::Prop(prop) = prop else { continue };
+            let function = match prop.as_ref() {
+                Prop::Getter(getter) => &getter.function,
+                Prop::Setter(setter) => &setter.function,
+                _ => continue,
+            };
+            let mut writes = crate::strict_calls::ModuleWrites { rules: self, found: Vec::new() };
+            walk_function(&mut writes, function);
+            let found = writes.found;
+            for (span, written) in found {
+                let message = format!("a getter of the shared object '{object_name}' writes module-level data");
+                let label = format!("writes '{written}', of which each core has its own copy");
+                self.emit_at("strict::shared-mutation", span, message, label);
+            }
+        }
+    }
+
+    fn stmt_rules(&mut self, stmt: &'a Stmt) {
+        match stmt {
+            Stmt::ForIn(looping) => {
+                self.head_var(&looping.left);
+                let end = self.after_paren(looping.right.span().hi);
+                let message = "'for…in' walks the keys of an object at run time".to_owned();
+                self.emit("strict::for-in", offset(looping.span.lo), end, message, "'for…in' loop".to_owned());
+            }
+            Stmt::ForOf(looping) => self.head_var(&looping.left),
+            Stmt::For(looping) => {
+                if let Some(rtc_swc::ast::VarDeclOrExpr::VarDecl(var)) = &looping.init
+                    && var.kind == VarDeclKind::Var
+                {
+                    self.var_rule(var.span);
+                }
+            }
+            Stmt::With(with) => {
+                let end = self.after_paren(with.obj.span().hi);
+                let message = "'with' hides which object a name comes from".to_owned();
+                self.emit("strict::with", offset(with.span.lo), end, message, "'with' statement".to_owned());
+            }
+            Stmt::Continue(cont) => self.label_rule(cont),
+            Stmt::Throw(throw) => self.throw_rule(throw),
+            Stmt::Return(ret) => self.return_rule(ret),
+            Stmt::Decl(Decl::TsModule(module)) if !module.declare => self.namespace_rule(module),
+            _ => {}
+        }
+    }
+
+    /// A `var` in the head of a `for…in` or `for…of`.
+    fn head_var(&mut self, head: &rtc_swc::ast::ForHead) {
+        if let rtc_swc::ast::ForHead::VarDecl(var) = head
+            && var.kind == VarDeclKind::Var
+        {
+            self.var_rule(var.span);
+        }
+    }
+
+    /// `continue` to a label that is not on a loop (`strict::label`).
+    fn label_rule(&mut self, cont: &rtc_swc::ast::ContinueStmt) {
+        if let Some(label) = &cont.label
+            && let Some((_, false)) = self.labels.iter().rev().find(|(name, _)| *name == *label.sym)
+        {
+            let message = "'continue' names a label that is not on a loop".to_owned();
+            let what = format!("'{}' labels a block", label.sym);
+            self.emit_at("strict::label", cont.span, message, what);
+        }
+    }
+
+    /// `return class …` in a function (`strict::class-factory`).
+    fn return_rule(&mut self, ret: &rtc_swc::ast::ReturnStmt) {
+        if let Some(Expr::Class(class)) = ret.arg.as_deref().map(strip)
+            && self.functions > 0
+        {
+            let end = offset(class.class.span.lo) + 5;
+            let message = "a function that returns a class makes a type at run time".to_owned();
+            let label = self
+                .function_names
+                .last()
+                .map_or_else(|| "class returned by a function".to_owned(), |n| format!("class returned by '{n}'"));
+            self.emit("strict::class-factory", offset(ret.span.lo), end, message, label);
+        }
+    }
+
+    /// A `namespace` or `module` block (`strict::namespace`).
+    fn namespace_rule(&mut self, module: &rtc_swc::ast::TsModuleDecl) {
+        let end = match &module.id {
+            TsModuleName::Ident(ident) => ident.span.hi,
+            TsModuleName::Str(s) => s.span.hi,
+        };
+        let keyword = if module.namespace { "namespace" } else { "module" };
+        let message = format!("'{keyword}' blocks are not ES modules");
+        self.emit("strict::namespace", offset(module.span.lo), offset(end), message, format!("{keyword} block"));
+    }
+
+    /// The `Symbol()` calls that initialize a `const` annotated `unique symbol`.
+    fn unique_symbol_constants(&mut self, var: &rtc_swc::ast::VarDecl) {
+        if var.kind != VarDeclKind::Const {
+            return;
+        }
+        for declarator in &var.decls {
+            let Pat::Ident(binding) = &declarator.name else { continue };
+            let unique = binding.type_ann.as_ref().is_some_and(|ann| {
+                matches!(ann.type_ann.as_ref(), TsType::TsTypeOperator(op) if op.op == rtc_swc::ast::TsTypeOperatorOp::Unique)
+            });
+            if unique && let Some(Expr::Call(call)) = declarator.init.as_deref().map(strip) {
+                self.unique_symbols.push(call.span);
+            }
+        }
+    }
+
+    fn var_rule(&mut self, span: Span) {
+        let start = offset(span.lo);
+        let message = "'var' is scoped to the function, not to the block".to_owned();
+        self.emit("strict::var", start, start + 3, message, "'var' declaration".to_owned());
+    }
+
+    /// `throw` of a primitive, an object literal or an array (`strict::throw-non-error`).
+    fn throw_rule(&mut self, throw: &rtc_swc::ast::ThrowStmt) {
+        let thrown = match strip(&throw.arg) {
+            Expr::Object(_) => Some("an object literal"),
+            Expr::Array(_) => Some("an array"),
+            arg => self.type_of(arg).and_then(|ty| primitive_name(&self.program.types, ty)),
+        };
+        if let Some(thrown) = thrown {
+            let message = "'throw' of a value that is not an Error loses its stack and its type".to_owned();
+            self.emit_at("strict::throw-non-error", throw.span, message, format!("throws {thrown}"));
+        }
+    }
+
+    fn type_rules(&mut self, ty: &'a TsType) {
+        match ty {
+            TsType::TsKeywordType(keyword) if keyword.kind == TsKeywordTypeKind::TsAnyKeyword => {
+                let message = "the type 'any' turns off type checking".to_owned();
+                self.emit_at("strict::any", keyword.span, message, "'any' is not allowed".to_owned());
+            }
+            TsType::TsKeywordType(keyword) if keyword.kind == TsKeywordTypeKind::TsObjectKeyword => {}
+            TsType::TsTypeRef(reference) => self.type_ref_rules(reference),
+            TsType::TsTypeLit(literal) => {
+                if literal.members.is_empty() {
+                    let message = "'{}' accepts every value but null and undefined".to_owned();
+                    self.emit_at("strict::opaque-type", literal.span, message, "opaque type '{}'".to_owned());
+                }
+                let gives_types = self.satisfies == 0;
+                for member in literal.members.iter().filter(|_| gives_types) {
+                    if let rtc_swc::ast::TsTypeElement::TsIndexSignature(signature) = member {
+                        let message = "an index signature gives no fixed shape to the object".to_owned();
+                        self.emit_at("strict::index-signature", signature.span, message, "index signature".to_owned());
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// `Function` and `Object` as types (`strict::opaque-type`), and `Record` with a string key
+    /// (`strict::index-signature`).
+    fn type_ref_rules(&mut self, reference: &rtc_swc::ast::TsTypeRef) {
+        if let TsEntityName::Ident(name) = &reference.type_name
+            && reference.type_params.is_none()
+            && !self.declares_type(&name.sym)
+        {
+            let message = match &*name.sym {
+                "Function" => Some("'Function' says nothing about the parameters or the result"),
+                "Object" => Some("'Object' says nothing about the fields"),
+                _ => None,
+            };
+            if let Some(message) = message {
+                let label = format!("opaque type '{}'", name.sym);
+                self.emit_at("strict::opaque-type", reference.span, message.to_owned(), label);
+            }
+        }
+        if let TsEntityName::Ident(name) = &reference.type_name
+            && self.satisfies == 0
+            && &*name.sym == "Record"
+            && let Some(key) = reference.type_params.as_ref().and_then(|a| a.params.first())
+            && matches!(key.as_ref(), TsType::TsKeywordType(k) if matches!(k.kind, TsKeywordTypeKind::TsStringKeyword | TsKeywordTypeKind::TsNumberKeyword))
+        {
+            let message = "an index signature gives no fixed shape to the object".to_owned();
+            self.emit_at("strict::index-signature", reference.span, message, "'Record' with a string key".to_owned());
+        }
+    }
+}
+
+impl<'a> Visit<'a> for Rules<'a> {
+    fn item(&mut self, item: &'a ModuleItem) {
+        match item {
+            ModuleItem::ModuleDecl(ModuleDecl::TsExportAssignment(export)) => {
+                let message = "'export =' is a CommonJS export".to_owned();
+                self.emit_at("strict::require", export.span, message, "CommonJS export".to_owned());
+            }
+            ModuleItem::ModuleDecl(ModuleDecl::TsImportEquals(import))
+                if matches!(import.module_ref, rtc_swc::ast::TsModuleRef::TsExternalModuleRef(_)) =>
+            {
+                let message = "'import … = require()' is a CommonJS import".to_owned();
+                self.emit_at("strict::require", import.span, message, "CommonJS import".to_owned());
+            }
+            _ => {}
+        }
+        crate::walk::walk_item(self, item);
+    }
+
+    fn stmt(&mut self, stmt: &'a Stmt) {
+        self.stmt_rules(stmt);
+        match stmt {
+            Stmt::Labeled(labeled) => {
+                let is_loop = matches!(
+                    labeled.body.as_ref(),
+                    Stmt::For(_) | Stmt::ForIn(_) | Stmt::ForOf(_) | Stmt::While(_) | Stmt::DoWhile(_)
+                );
+                self.labels.push((labeled.label.sym.to_string(), is_loop));
+                walk_stmt(self, stmt);
+                self.labels.pop();
+            }
+            _ => walk_stmt(self, stmt),
+        }
+    }
+
+    fn decl(&mut self, decl: &'a Decl) {
+        match decl {
+            Decl::Var(var) => {
+                if var.kind == VarDeclKind::Var {
+                    self.var_rule(var.span);
+                }
+                self.unique_symbol_constants(var);
+            }
+            Decl::Fn(function) => {
+                self.function_names.push(function.ident.sym.to_string());
+                crate::walk::walk_decl(self, decl);
+                self.function_names.pop();
+                return;
+            }
+            Decl::TsInterface(interface) => {
+                for member in &interface.body.body {
+                    if let rtc_swc::ast::TsTypeElement::TsIndexSignature(signature) = member {
+                        let message = "an index signature gives no fixed shape to the object".to_owned();
+                        self.emit_at("strict::index-signature", signature.span, message, "index signature".to_owned());
+                    }
+                }
+            }
+            _ => {}
+        }
+        crate::walk::walk_decl(self, decl);
+    }
+
+    fn function(&mut self, function: &'a Function) {
+        // A method of a class or of an object literal, or a function a standard decorator returns to stand for a
+        // member, has a known `this`.
+        let method = self.class_members.last() == Some(&self.functions) || self.decorators.last() == Some(&true);
+        self.decorators.push(is_decorator(function));
+        self.this.push(if method { ThisContext::Class } else { ThisContext::Function });
+        self.functions += 1;
+        walk_function(self, function);
+        self.functions -= 1;
+        self.this.pop();
+        self.decorators.pop();
+    }
+
+    fn class(&mut self, class: &'a Class) {
+        // In the members of a class `this` is the instance: its methods are the functions met at this depth.
+        self.this.push(ThisContext::Class);
+        self.class_members.push(self.functions);
+        walk_class(self, class);
+        self.class_members.pop();
+        self.this.pop();
+    }
+
+    fn ts_type(&mut self, ty: &'a TsType) {
+        self.type_rules(ty);
+        walk_type(self, ty);
+    }
+
+    fn expr(&mut self, expr: &'a Expr) {
+        if let Expr::Member(member) = expr
+            && matches!(member.obj.as_ref(), Expr::This(_))
+            && *self.this.last().unwrap_or(&ThisContext::Module) != ThisContext::Class
+        {
+            self.free_this(member.span);
+            if let MemberProp::Computed(computed) = &member.prop {
+                self.expr(&computed.expr);
+            }
+            return;
+        }
+        if let Expr::This(this) = expr
+            && *self.this.last().unwrap_or(&ThisContext::Module) != ThisContext::Class
+        {
+            self.free_this(this.span);
+        }
+        crate::strict_calls::expr_rules(self, expr);
+        match expr {
+            Expr::Arrow(_) => {
+                self.functions += 1;
+                walk_expr(self, expr);
+                self.functions -= 1;
+            }
+            Expr::Object(_) => {
+                self.class_members.push(self.functions);
+                walk_expr(self, expr);
+                self.class_members.pop();
+            }
+            Expr::TsSatisfies(satisfies) => {
+                self.expr(&satisfies.expr);
+                self.satisfies += 1;
+                self.ts_type(&satisfies.type_ann);
+                self.satisfies -= 1;
+            }
+            _ => walk_expr(self, expr),
+        }
+    }
+}
+
+impl Rules<'_> {
+    /// Whether the module declares a type named `name` at its top level.
+    fn declares_type(&self, name: &str) -> bool {
+        let Some(module) = self.program.module(self.file) else { return false };
+        module.ast.body.iter().any(|item| {
+            let decl = match item {
+                ModuleItem::Stmt(Stmt::Decl(decl)) => decl,
+                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => &export.decl,
+                _ => return false,
+            };
+            match decl {
+                Decl::TsInterface(i) => &*i.id.sym == name,
+                Decl::TsTypeAlias(a) => &*a.id.sym == name,
+                Decl::Class(c) => &*c.ident.sym == name,
+                _ => false,
+            }
+        })
+    }
+
+    fn free_this(&mut self, span: Span) {
+        let label = if *self.this.last().unwrap_or(&ThisContext::Module) == ThisContext::Module {
+            "'this' at the top level of a module"
+        } else {
+            "'this' in a plain function"
+        };
+        let message = "'this' outside a class has no known type".to_owned();
+        self.emit_at("strict::free-this", span, message, label.to_owned());
+    }
+}
+
+/// An expression without the parentheses and assertions around it.
+pub(crate) fn strip(expr: &Expr) -> &Expr {
+    match expr {
+        Expr::Paren(paren) => strip(&paren.expr),
+        Expr::TsNonNull(e) => strip(&e.expr),
+        _ => expr,
+    }
+}
+
+/// How a thrown primitive is named: "a string", "a number" and so on; `None` for any other type.
+fn primitive_name(types: &crate::intern::Interner, ty: TypeId) -> Option<&'static str> {
+    match types.get(ty) {
+        Type::String | Type::StringLiteral(_) => Some("a string"),
+        Type::Number | Type::NumberLiteral(_) => Some("a number"),
+        Type::Boolean | Type::BooleanLiteral(_) => Some("a boolean"),
+        Type::BigInt => Some("a bigint"),
+        Type::Null => Some("null"),
+        Type::Undefined | Type::Void => Some("undefined"),
+        _ if ty == well_known::ERROR => None,
+        _ => None,
+    }
+}
+
+/// Whether `expr` is `null` or `undefined` written as such.
+pub(crate) fn is_nullish_literal(expr: &Expr) -> bool {
+    match strip(expr) {
+        Expr::Lit(Lit::Null(_)) => true,
+        Expr::Ident(ident) => &*ident.sym == "undefined",
+        Expr::Unary(unary) => unary.op == UnaryOp::Void,
+        _ => false,
+    }
+}
+
+/// Whether `op` is `==` or `!=`.
+pub(crate) fn is_loose(op: BinaryOp) -> bool {
+    matches!(op, BinaryOp::EqEq | BinaryOp::NotEq)
+}
+
+/// The target member of an assignment, if it is one.
+pub(crate) fn assigned_member(target: &AssignTarget) -> Option<&rtc_swc::ast::MemberExpr> {
+    match target {
+        AssignTarget::Simple(SimpleAssignTarget::Member(member)) => Some(member),
+        _ => None,
+    }
+}
+
+/// Whether `callee` is `import`.
+pub(crate) fn is_import(callee: &Callee) -> bool {
+    matches!(callee, Callee::Import(_))
+}
+
+/// Whether a function is a standard decorator: one of its parameters is a `Class…DecoratorContext`.
+fn is_decorator(function: &Function) -> bool {
+    function.params.iter().any(|param| {
+        let Pat::Ident(binding) = &param.pat else { return false };
+        binding.type_ann.as_ref().is_some_and(|ann| {
+            matches!(ann.type_ann.as_ref(), TsType::TsTypeRef(r)
+                if matches!(&r.type_name, TsEntityName::Ident(n) if n.sym.starts_with("Class") && n.sym.ends_with("DecoratorContext")))
+        })
+    })
+}

@@ -1,0 +1,502 @@
+//! A walk over the syntax tree of a module (007 T011): a [`Visit`] implementation overrides the hooks it needs and
+//! calls the `walk_*` function of a hook to go on into its children. The strict-mode rules and the tests of the
+//! typed IR walk modules with it.
+
+use rtc_swc::ast::{
+    ArrowFunctionBody, Callee, Class, ClassMember, Decl, DefaultDecl, Expr, ForHead, Function, MemberProp, Module,
+    ModuleDecl, ModuleItem, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat, Prop, PropOrSpread, Stmt,
+    TsFnOrConstructorType, TsFnParam, TsNamespaceBody, TsParamPropParam, TsType, TsTypeElement,
+    TsUnionOrIntersectionType, VarDecl, VarDeclOrExpr,
+};
+
+/// The hooks of a walk; each one's default goes on into the node's children.
+pub trait Visit<'a> {
+    /// A module item.
+    fn item(&mut self, item: &'a ModuleItem) {
+        walk_item(self, item);
+    }
+    /// A statement.
+    fn stmt(&mut self, stmt: &'a Stmt) {
+        walk_stmt(self, stmt);
+    }
+    /// A declaration.
+    fn decl(&mut self, decl: &'a Decl) {
+        walk_decl(self, decl);
+    }
+    /// An expression.
+    fn expr(&mut self, expr: &'a Expr) {
+        walk_expr(self, expr);
+    }
+    /// A binding pattern.
+    fn pat(&mut self, pat: &'a Pat) {
+        walk_pat(self, pat);
+    }
+    /// A function: declaration, expression, method, getter or setter.
+    fn function(&mut self, function: &'a Function) {
+        walk_function(self, function);
+    }
+    /// A class, declared or as an expression.
+    fn class(&mut self, class: &'a Class) {
+        walk_class(self, class);
+    }
+    /// A type.
+    fn ts_type(&mut self, ty: &'a TsType) {
+        walk_type(self, ty);
+    }
+}
+
+/// Walks every item of a module.
+pub fn walk_module<'a, V: Visit<'a> + ?Sized>(v: &mut V, module: &'a Module) {
+    for item in &module.body {
+        v.item(item);
+    }
+}
+
+/// The children of a module item.
+pub fn walk_item<'a, V: Visit<'a> + ?Sized>(v: &mut V, item: &'a ModuleItem) {
+    match item {
+        ModuleItem::Stmt(stmt) => v.stmt(stmt),
+        ModuleItem::ModuleDecl(decl) => match decl {
+            ModuleDecl::ExportDecl(export) => v.decl(&export.decl),
+            ModuleDecl::ExportDefaultExpr(export) => v.expr(&export.expr),
+            ModuleDecl::ExportDefaultDecl(export) => match &export.decl {
+                DefaultDecl::Class(class) => v.class(&class.class),
+                DefaultDecl::Fn(function) => v.function(&function.function),
+                DefaultDecl::TsInterfaceDecl(interface) => members(v, &interface.body.body),
+            },
+            ModuleDecl::TsExportAssignment(export) => v.expr(&export.expr),
+            _ => {}
+        },
+    }
+}
+
+/// The children of a statement.
+pub fn walk_stmt<'a, V: Visit<'a> + ?Sized>(v: &mut V, stmt: &'a Stmt) {
+    match stmt {
+        Stmt::Block(block) => block.stmts.iter().for_each(|s| v.stmt(s)),
+        Stmt::Expr(expr) => v.expr(&expr.expr),
+        Stmt::Decl(decl) => v.decl(decl),
+        Stmt::Return(ret) => ret.arg.iter().for_each(|e| v.expr(e)),
+        Stmt::Throw(throw) => v.expr(&throw.arg),
+        Stmt::If(branch) => {
+            v.expr(&branch.test);
+            v.stmt(&branch.cons);
+            branch.alt.iter().for_each(|s| v.stmt(s));
+        }
+        Stmt::Labeled(labeled) => v.stmt(&labeled.body),
+        Stmt::Switch(switch) => {
+            v.expr(&switch.discriminant);
+            for case in &switch.cases {
+                case.test.iter().for_each(|e| v.expr(e));
+                case.cons.iter().for_each(|s| v.stmt(s));
+            }
+        }
+        Stmt::Try(attempt) => {
+            attempt.block.stmts.iter().for_each(|s| v.stmt(s));
+            if let Some(handler) = &attempt.handler {
+                handler.param.iter().for_each(|p| v.pat(p));
+                handler.body.stmts.iter().for_each(|s| v.stmt(s));
+            }
+            if let Some(finalizer) = &attempt.finalizer {
+                finalizer.stmts.iter().for_each(|s| v.stmt(s));
+            }
+        }
+        Stmt::With(with) => {
+            v.expr(&with.obj);
+            v.stmt(&with.body);
+        }
+        _ => walk_loop(v, stmt),
+    }
+}
+
+/// The children of a loop statement.
+fn walk_loop<'a, V: Visit<'a> + ?Sized>(v: &mut V, stmt: &'a Stmt) {
+    match stmt {
+        Stmt::While(looping) => {
+            v.expr(&looping.test);
+            v.stmt(&looping.body);
+        }
+        Stmt::DoWhile(looping) => {
+            v.stmt(&looping.body);
+            v.expr(&looping.test);
+        }
+        Stmt::For(looping) => {
+            match &looping.init {
+                Some(VarDeclOrExpr::VarDecl(var)) => walk_var(v, var),
+                Some(VarDeclOrExpr::Expr(e)) => v.expr(e),
+                None => {}
+            }
+            looping.test.iter().chain(&looping.update).for_each(|e| v.expr(e));
+            v.stmt(&looping.body);
+        }
+        Stmt::ForOf(looping) => {
+            head(v, &looping.left);
+            v.expr(&looping.right);
+            v.stmt(&looping.body);
+        }
+        Stmt::ForIn(looping) => {
+            head(v, &looping.left);
+            v.expr(&looping.right);
+            v.stmt(&looping.body);
+        }
+        _ => {}
+    }
+}
+
+fn head<'a, V: Visit<'a> + ?Sized>(v: &mut V, head: &'a ForHead) {
+    match head {
+        ForHead::VarDecl(var) => walk_var(v, var),
+        ForHead::Pat(pat) => v.pat(pat),
+        ForHead::UsingDecl(using) => using.decls.iter().for_each(|d| {
+            v.pat(&d.name);
+            d.init.iter().for_each(|e| v.expr(e));
+        }),
+    }
+}
+
+/// The children of a declaration.
+pub fn walk_decl<'a, V: Visit<'a> + ?Sized>(v: &mut V, decl: &'a Decl) {
+    match decl {
+        Decl::Var(var) => walk_var(v, var),
+        Decl::Fn(f) => v.function(&f.function),
+        Decl::Class(c) => v.class(&c.class),
+        Decl::TsTypeAlias(alias) => v.ts_type(&alias.type_ann),
+        Decl::TsInterface(interface) => {
+            for parent in &interface.extends {
+                parent.type_args.iter().flat_map(|a| &a.params).for_each(|t| v.ts_type(t));
+            }
+            members(v, &interface.body.body);
+        }
+        Decl::TsEnum(e) => e.members.iter().filter_map(|m| m.init.as_deref()).for_each(|i| v.expr(i)),
+        Decl::TsModule(module) => {
+            let mut body = module.body.as_ref();
+            while let Some(next) = body {
+                match next {
+                    TsNamespaceBody::TsModuleBlock(block) => {
+                        block.body.iter().for_each(|item| v.item(item));
+                        body = None;
+                    }
+                    TsNamespaceBody::TsNamespaceDecl(inner) => body = Some(&inner.body),
+                }
+            }
+        }
+        Decl::Using(using) => using.decls.iter().for_each(|d| {
+            v.pat(&d.name);
+            d.init.iter().for_each(|e| v.expr(e));
+        }),
+    }
+}
+
+fn walk_var<'a, V: Visit<'a> + ?Sized>(v: &mut V, var: &'a VarDecl) {
+    for declarator in &var.decls {
+        v.pat(&declarator.name);
+        declarator.init.iter().for_each(|e| v.expr(e));
+    }
+}
+
+/// The children of a binding pattern, its annotation included.
+pub fn walk_pat<'a, V: Visit<'a> + ?Sized>(v: &mut V, pat: &'a Pat) {
+    match pat {
+        Pat::Ident(binding) => binding.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann)),
+        Pat::Assign(assign) => {
+            v.pat(&assign.left);
+            v.expr(&assign.right);
+        }
+        Pat::Array(array) => {
+            array.elems.iter().flatten().for_each(|p| v.pat(p));
+            array.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
+        }
+        Pat::Object(object) => {
+            for prop in &object.props {
+                match prop {
+                    ObjectPatProp::KeyValue(kv) => v.pat(&kv.value),
+                    ObjectPatProp::Assign(assign) => assign.value.iter().for_each(|e| v.expr(e)),
+                    ObjectPatProp::Rest(rest) => v.pat(&rest.arg),
+                }
+            }
+            object.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
+        }
+        Pat::Rest(rest) => {
+            v.pat(&rest.arg);
+            rest.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
+        }
+        Pat::Expr(expr) => v.expr(expr),
+        Pat::Invalid(_) => {}
+    }
+}
+
+/// The children of a function: its parameters, its return type and its body.
+pub fn walk_function<'a, V: Visit<'a> + ?Sized>(v: &mut V, function: &'a Function) {
+    for param in &function.params {
+        param.decorators.iter().for_each(|d| v.expr(&d.expr));
+        v.pat(&param.pat);
+    }
+    function.return_type.iter().for_each(|t| v.ts_type(&t.type_ann));
+    if let Some(body) = &function.body {
+        body.stmts.iter().for_each(|s| v.stmt(s));
+    }
+}
+
+/// The children of a class: its decorators, its parent, and its members.
+pub fn walk_class<'a, V: Visit<'a> + ?Sized>(v: &mut V, class: &'a Class) {
+    class.decorators.iter().for_each(|d| v.expr(&d.expr));
+    class.super_class.iter().for_each(|e| v.expr(e));
+    for member in &class.body {
+        match member {
+            ClassMember::Constructor(constructor) => walk_constructor(v, constructor),
+            ClassMember::Method(method) => v.function(&method.function),
+            ClassMember::PrivateMethod(method) => v.function(&method.function),
+            ClassMember::ClassProp(prop) => {
+                prop.decorators.iter().for_each(|d| v.expr(&d.expr));
+                prop.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
+                prop.value.iter().for_each(|e| v.expr(e));
+            }
+            ClassMember::PrivateProp(prop) => {
+                prop.decorators.iter().for_each(|d| v.expr(&d.expr));
+                prop.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
+                prop.value.iter().for_each(|e| v.expr(e));
+            }
+            ClassMember::StaticBlock(block) => block.body.stmts.iter().for_each(|s| v.stmt(s)),
+            ClassMember::TsIndexSignature(signature) => {
+                signature.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
+            }
+            ClassMember::AutoAccessor(accessor) => {
+                accessor.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
+                accessor.value.iter().for_each(|e| v.expr(e));
+            }
+            ClassMember::Empty(_) => {}
+        }
+    }
+}
+
+/// The parameters, parameter properties included, and the body of a constructor.
+fn walk_constructor<'a, V: Visit<'a> + ?Sized>(v: &mut V, constructor: &'a rtc_swc::ast::Constructor) {
+    for param in &constructor.params {
+        match param {
+            ParamOrTsParamProp::Param(param) => {
+                param.decorators.iter().for_each(|d| v.expr(&d.expr));
+                v.pat(&param.pat);
+            }
+            ParamOrTsParamProp::TsParamProp(prop) => {
+                prop.decorators.iter().for_each(|d| v.expr(&d.expr));
+                match &prop.param {
+                    TsParamPropParam::Ident(binding) => {
+                        binding.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
+                    }
+                    TsParamPropParam::Assign(assign) => {
+                        v.pat(&assign.left);
+                        v.expr(&assign.right);
+                    }
+                }
+            }
+        }
+    }
+    if let Some(body) = &constructor.body {
+        body.stmts.iter().for_each(|s| v.stmt(s));
+    }
+}
+
+/// The children of an expression.
+pub fn walk_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a Expr) {
+    match expr {
+        Expr::Paren(e) => v.expr(&e.expr),
+        Expr::Tpl(t) => t.exprs.iter().for_each(|e| v.expr(e)),
+        Expr::TaggedTpl(t) => {
+            v.expr(&t.tag);
+            t.tpl.exprs.iter().for_each(|e| v.expr(e));
+        }
+        Expr::Array(a) => a.elems.iter().flatten().for_each(|e| v.expr(&e.expr)),
+        Expr::Object(o) => o.props.iter().for_each(|p| object_prop(v, p)),
+        Expr::Member(m) => member(v, &m.obj, &m.prop),
+        Expr::SuperProp(s) => {
+            if let rtc_swc::ast::SuperProp::Computed(computed) = &s.prop {
+                v.expr(&computed.expr);
+            }
+        }
+        Expr::Call(c) => {
+            if let Callee::Expr(callee) = &c.callee {
+                v.expr(callee);
+            }
+            c.type_args.iter().flat_map(|a| &a.params).for_each(|t| v.ts_type(t));
+            c.args.iter().for_each(|a| v.expr(&a.expr));
+        }
+        Expr::New(n) => {
+            v.expr(&n.callee);
+            n.type_args.iter().flat_map(|a| &a.params).for_each(|t| v.ts_type(t));
+            n.args.iter().flatten().for_each(|a| v.expr(&a.expr));
+        }
+        Expr::Bin(b) => {
+            v.expr(&b.left);
+            v.expr(&b.right);
+        }
+        Expr::Unary(u) => v.expr(&u.arg),
+        Expr::Update(u) => v.expr(&u.arg),
+        Expr::Await(a) => v.expr(&a.arg),
+        Expr::Yield(y) => y.arg.iter().for_each(|e| v.expr(e)),
+        Expr::Assign(a) => {
+            if let rtc_swc::ast::AssignTarget::Simple(rtc_swc::ast::SimpleAssignTarget::Member(m)) = &a.left {
+                member(v, &m.obj, &m.prop);
+            }
+            v.expr(&a.right);
+        }
+        Expr::Cond(c) => [&c.test, &c.cons, &c.alt].into_iter().for_each(|e| v.expr(e)),
+        Expr::Seq(s) => s.exprs.iter().for_each(|e| v.expr(e)),
+        _ => walk_other_expr(v, expr),
+    }
+}
+
+/// The children of functions, classes, assertions, optional chains and dynamic imports.
+fn walk_other_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a Expr) {
+    match expr {
+        Expr::Arrow(a) => {
+            a.params.iter().for_each(|p| v.pat(p));
+            a.return_type.iter().for_each(|t| v.ts_type(&t.type_ann));
+            match a.body.as_ref() {
+                ArrowFunctionBody::FunctionBody(block) => block.stmts.iter().for_each(|s| v.stmt(s)),
+                ArrowFunctionBody::Expr(e) => v.expr(e),
+            }
+        }
+        Expr::Fn(f) => v.function(&f.function),
+        Expr::Class(c) => v.class(&c.class),
+        Expr::TsAs(e) => {
+            v.expr(&e.expr);
+            v.ts_type(&e.type_ann);
+        }
+        Expr::TsTypeAssertion(e) => {
+            v.expr(&e.expr);
+            v.ts_type(&e.type_ann);
+        }
+        Expr::TsSatisfies(e) => {
+            v.expr(&e.expr);
+            v.ts_type(&e.type_ann);
+        }
+        Expr::TsNonNull(e) => v.expr(&e.expr),
+        Expr::TsConstAssertion(e) => v.expr(&e.expr),
+        Expr::TsInstantiation(e) => {
+            v.expr(&e.expr);
+            e.type_args.params.iter().for_each(|t| v.ts_type(t));
+        }
+        Expr::OptChain(chain) => match chain.base.as_ref() {
+            OptChainBase::Member(m) => member(v, &m.obj, &m.prop),
+            OptChainBase::Call(c) => {
+                v.expr(&c.callee);
+                c.args.iter().for_each(|a| v.expr(&a.expr));
+            }
+        },
+        _ => {}
+    }
+}
+
+fn member<'a, V: Visit<'a> + ?Sized>(v: &mut V, obj: &'a Expr, prop: &'a MemberProp) {
+    v.expr(obj);
+    if let MemberProp::Computed(computed) = prop {
+        v.expr(&computed.expr);
+    }
+}
+
+fn object_prop<'a, V: Visit<'a> + ?Sized>(v: &mut V, prop: &'a PropOrSpread) {
+    match prop {
+        PropOrSpread::Spread(s) => v.expr(&s.expr),
+        PropOrSpread::Prop(p) => {
+            if let Some(rtc_swc::ast::PropName::Computed(computed)) = prop_key(p) {
+                v.expr(&computed.expr);
+            }
+            match p.as_ref() {
+                Prop::KeyValue(kv) => v.expr(&kv.value),
+                Prop::Assign(assign) => v.expr(&assign.value),
+                Prop::Method(m) => v.function(&m.function),
+                Prop::Getter(g) => v.function(&g.function),
+                Prop::Setter(s) => v.function(&s.function),
+                Prop::Shorthand(_) => {}
+            }
+        }
+    }
+}
+
+fn prop_key(prop: &Prop) -> Option<&rtc_swc::ast::PropName> {
+    match prop {
+        Prop::KeyValue(kv) => Some(&kv.key),
+        Prop::Method(m) => Some(&m.key),
+        Prop::Getter(g) => Some(&g.key),
+        Prop::Setter(s) => Some(&s.key),
+        Prop::Assign(_) | Prop::Shorthand(_) => None,
+    }
+}
+
+/// The children of a type.
+pub fn walk_type<'a, V: Visit<'a> + ?Sized>(v: &mut V, ty: &'a TsType) {
+    match ty {
+        TsType::TsTypeRef(reference) => {
+            reference.type_params.iter().flat_map(|a| &a.params).for_each(|t| v.ts_type(t));
+        }
+        TsType::TsTypeLit(literal) => members(v, &literal.members),
+        TsType::TsArrayType(array) => v.ts_type(&array.elem_type),
+        TsType::TsTupleType(tuple) => tuple.elem_types.iter().for_each(|e| v.ts_type(&e.ty)),
+        TsType::TsOptionalType(t) => v.ts_type(&t.type_ann),
+        TsType::TsRestType(t) => v.ts_type(&t.type_ann),
+        TsType::TsUnionOrIntersectionType(TsUnionOrIntersectionType::TsUnionType(u)) => {
+            u.types.iter().for_each(|t| v.ts_type(t));
+        }
+        TsType::TsUnionOrIntersectionType(TsUnionOrIntersectionType::TsIntersectionType(i)) => {
+            i.types.iter().for_each(|t| v.ts_type(t));
+        }
+        TsType::TsConditionalType(c) => {
+            for part in [&c.check_type, &c.extends_type, &c.true_type, &c.false_type] {
+                v.ts_type(part);
+            }
+        }
+        TsType::TsParenthesizedType(t) => v.ts_type(&t.type_ann),
+        TsType::TsTypeOperator(t) => v.ts_type(&t.type_ann),
+        TsType::TsIndexedAccessType(t) => {
+            v.ts_type(&t.obj_type);
+            v.ts_type(&t.index_type);
+        }
+        TsType::TsMappedType(m) => {
+            m.name_type.iter().chain(&m.type_ann).for_each(|t| v.ts_type(t));
+        }
+        TsType::TsFnOrConstructorType(f) => {
+            let (params, ret) = match f {
+                TsFnOrConstructorType::TsFnType(f) => (&f.params, &f.type_ann),
+                TsFnOrConstructorType::TsConstructorType(c) => (&c.params, &c.type_ann),
+            };
+            for param in params {
+                fn_param(v, param);
+            }
+            v.ts_type(&ret.type_ann);
+        }
+        _ => {}
+    }
+}
+
+fn fn_param<'a, V: Visit<'a> + ?Sized>(v: &mut V, param: &'a TsFnParam) {
+    let ann = match param {
+        TsFnParam::Ident(b) => b.type_ann.as_ref(),
+        TsFnParam::Array(a) => a.type_ann.as_ref(),
+        TsFnParam::Rest(r) => r.type_ann.as_ref(),
+        TsFnParam::Object(o) => o.type_ann.as_ref(),
+    };
+    if let Some(ann) = ann {
+        v.ts_type(&ann.type_ann);
+    }
+}
+
+/// The types in the members of a type literal or an interface.
+fn members<'a, V: Visit<'a> + ?Sized>(v: &mut V, members: &'a [TsTypeElement]) {
+    for member in members {
+        let (params, ann) = match member {
+            TsTypeElement::TsPropertySignature(p) => (&[][..], p.type_ann.as_ref()),
+            TsTypeElement::TsGetterSignature(g) => (&[][..], g.type_ann.as_ref()),
+            TsTypeElement::TsSetterSignature(s) => (std::slice::from_ref(&s.param), None),
+            TsTypeElement::TsMethodSignature(m) => (m.params.as_slice(), m.type_ann.as_ref()),
+            TsTypeElement::TsCallSignatureDecl(c) => (c.params.as_slice(), c.type_ann.as_ref()),
+            TsTypeElement::TsConstructSignatureDecl(c) => (c.params.as_slice(), c.type_ann.as_ref()),
+            TsTypeElement::TsIndexSignature(i) => (i.params.as_slice(), i.type_ann.as_ref()),
+        };
+        for param in params {
+            fn_param(v, param);
+        }
+        if let Some(ann) = ann {
+            v.ts_type(&ann.type_ann);
+        }
+    }
+}

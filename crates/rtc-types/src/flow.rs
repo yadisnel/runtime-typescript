@@ -45,8 +45,11 @@ impl Checker {
                 BinaryOp::LogicalOr if !truthy => self.both(&binary.left, &binary.right, false),
                 BinaryOp::EqEqEq | BinaryOp::EqEq => self.equality(&binary.left, &binary.right, truthy, binary.op),
                 BinaryOp::NotEqEq | BinaryOp::NotEq => self.equality(&binary.left, &binary.right, !truthy, binary.op),
+                BinaryOp::InstanceOf => self.instance_test(&binary.left, truthy).into_iter().collect(),
+                BinaryOp::In => self.in_test(&binary.left, &binary.right, truthy).into_iter().collect(),
                 _ => Vec::new(),
             },
+            Expr::Call(call) => self.is_array_test(call, truthy).into_iter().collect(),
             Expr::Ident(_) => {
                 let Some((symbol, ty)) = self.reference(test) else { return Vec::new() };
                 let kept = self.filter(ty, |types, member| truthiness(types.get(member)) != Some(!truthy));
@@ -112,7 +115,94 @@ impl Checker {
         let Expr::Lit(Lit::Str(tag)) = tag else { return None };
         let tag = tag.value.to_string_lossy().into_owned();
         let (symbol, ty) = self.reference(&unary.arg)?;
+        if ty == well_known::UNKNOWN {
+            return equal.then(|| (symbol, self.typeof_type(&tag)));
+        }
         let kept = self.filter(ty, |types, member| (typeof_tag(types.get(member)) == tag) == equal);
+        Some((symbol, kept))
+    }
+
+    /// The type of an `unknown` value whose `typeof` is `tag`: `object` reads as an object of no known field, or
+    /// `null`.
+    fn typeof_type(&mut self, tag: &str) -> TypeId {
+        match tag {
+            "string" => well_known::STRING,
+            "number" => well_known::NUMBER,
+            "boolean" => well_known::BOOLEAN,
+            "bigint" => well_known::BIGINT,
+            "undefined" => well_known::UNDEFINED,
+            "object" => {
+                let object = self.types.intern(Type::Object { properties: Vec::new(), calls: Vec::new() });
+                self.types.union(&[object, well_known::NULL])
+            }
+            // Functions and symbols come with the library's declarations.
+            _ => well_known::ERROR,
+        }
+    }
+
+    /// `name instanceof C`: where it holds, a value of a class, whose type comes with classes (T013) and reads as
+    /// the error type; the members of a union that are objects otherwise.
+    fn instance_test(&mut self, operand: &Expr, truthy: bool) -> Option<Fact> {
+        let (symbol, ty) = self.reference(operand)?;
+        if !truthy {
+            return None;
+        }
+        let objects = self.filter(ty, |types, member| matches!(types.get(member), Type::Object { .. }));
+        let kept = if objects == well_known::NEVER || ty == well_known::UNKNOWN { well_known::ERROR } else { objects };
+        Some((symbol, kept))
+    }
+
+    /// `"key" in name`, as the official compiler narrows it: the members of a union that have the key (or that do
+    /// not, where it does not hold); an object without the key, or `unknown`, gains it with the type `unknown`.
+    fn in_test(&mut self, key: &Expr, operand: &Expr, truthy: bool) -> Option<Fact> {
+        let Expr::Lit(Lit::Str(key)) = key else { return None };
+        let key = key.value.to_string_lossy().into_owned();
+        let (symbol, ty) = self.reference(operand)?;
+        if ty == well_known::ERROR {
+            return None;
+        }
+        let has = |types: &crate::intern::Interner, member: TypeId| matches!(types.get(member), Type::Object { properties, .. } if properties.iter().any(|p| p.name == key));
+        if matches!(self.types.get(ty), Type::Union(_)) {
+            let kept = self.filter(ty, |types, member| has(types, member) == truthy);
+            return Some((symbol, kept));
+        }
+        if !truthy || has(&self.types, ty) {
+            return None;
+        }
+        let (mut properties, calls) = match self.types.get(ty).clone() {
+            Type::Object { properties, calls } => (properties, calls),
+            Type::Unknown => (Vec::new(), Vec::new()),
+            _ => return None,
+        };
+        properties.push(crate::intern::Property {
+            name: key,
+            ty: well_known::UNKNOWN,
+            optional: false,
+            readonly: false,
+        });
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        Some((symbol, self.types.intern(Type::Object { properties, calls })))
+    }
+
+    /// `Array.isArray(name)`: an array of `unknown` for `unknown`, the array members of a union otherwise.
+    fn is_array_test(&mut self, call: &rtc_swc::ast::CallExpr, truthy: bool) -> Option<Fact> {
+        let rtc_swc::ast::Callee::Expr(callee) = &call.callee else { return None };
+        let Expr::Member(member) = callee.as_ref() else { return None };
+        let is_array = matches!(member.obj.as_ref(), Expr::Ident(o) if &*o.sym == "Array" && self.lookup("Array").is_none())
+            && matches!(&member.prop, rtc_swc::ast::MemberProp::Ident(p) if &*p.sym == "isArray");
+        let [argument] = call.args.as_slice() else { return None };
+        if !is_array {
+            return None;
+        }
+        let (symbol, ty) = self.reference(&argument.expr)?;
+        let array = |types: &crate::intern::Interner, m: TypeId| {
+            matches!(types.get(m), Type::Array { .. } | Type::Tuple { .. })
+        };
+        if ty == well_known::UNKNOWN {
+            return truthy
+                .then(|| (symbol, self.types.intern(Type::Array { element: well_known::UNKNOWN, readonly: false })));
+        }
+        let kept = self.filter(ty, |types, member| array(types, member) == truthy);
         Some((symbol, kept))
     }
 

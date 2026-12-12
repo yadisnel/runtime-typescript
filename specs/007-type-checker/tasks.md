@@ -17,13 +17,13 @@
 - [x] T008 [US1] `relate.rs`: assignability, excess property checks, relation cache (FR-004)
 - [x] T009 [US1] `codes.rs` with every row of `contracts/type-codes.md` and the test that keeps both equal (FR-005)
 - [x] T010 [US2] `ir.rs`: typed IR of `contracts/typed-ir.md` with the test that no type variable stays unresolved (FR-007, SC-004)
-- [ ] T011 [US2] `strict_rules.rs`: the 003 rules over the typed IR, ordered after type errors (FR-006)
+- [x] T011 [US2] `strict_rules.rs`: the 003 rules over the typed IR, ordered after type errors (FR-006)
 
 ## Phase 3: M1 coverage (P1)
 
 - [ ] T012 [US1] `crates/rtc-tests/types/`: rt corpus for M1 constructs; fail first (FR-012)
-- [ ] T013 [US1] `classes.rs`: classes, visibility, abstract, override, nominal private members (FR-001, FR-004)
-- [ ] T014 [US1] `generics.rs`: constraints, defaults, `const` type parameters, inference at calls, instantiation cache (FR-001, FR-002)
+- [ ] T013 [US1] `classes.rs`: classes, visibility, abstract, override, nominal private members, and the rule `strict::object-coercion` that needs them (FR-001, FR-004, FR-006)
+- [ ] T014 [US1] `generics.rs`: constraints, defaults, `const` type parameters, inference at calls, instantiation cache, and the rules `strict::generic-depth`, `strict::object-spread` and `strict::unknown-escape` that need them (FR-001, FR-002, FR-006)
 - [ ] T015 [US1] `crates/rtc-types/src/flow.rs`: unions, intersections, discriminants, exhaustiveness (FR-001, FR-003)
 - [ ] T016 [US1] `crates/rtc-types/src/generics.rs`: mapped, conditional, template literal and utility types (FR-001)
 - [ ] T017 [US1] `crates/rtc-types/src/check_expr.rs`: closures, async, generators, exceptions, enums (FR-001)
@@ -31,7 +31,7 @@
 ## Phase 4: M3 coverage (P1)
 
 - [ ] T018 [US1] `jsx.rs`: element types and props with `rt:ui` declarations (FR-001, FR-012)
-- [ ] T019 [US1] `decorators.rs`: standard decorator contexts (FR-001, FR-012)
+- [ ] T019 [US1] `decorators.rs`: standard decorator contexts, and the rules `strict::decorator-shape` and `strict::legacy-decorator` (FR-001, FR-006, FR-012)
 
 ## Phase 5: story 3, incremental and speed (P2)
 
