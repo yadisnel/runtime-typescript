@@ -65,18 +65,21 @@ impl Checker {
             self.report_official(official, decorator.expr.span(), message);
             return;
         }
-        // A field decorator may return an initializer, which must produce a value of the field's type.
+        // A field decorator returns nothing or an initializer, which must produce a value of the field's type.
         if target == Target::Field
             && let Some(field) = field
-            && let Some(initializer) = self.first_signature(signature.ret)
-            && initializer.ret != well_known::ERROR
-            && !self.assignable(initializer.ret, field)
-            && !matches!(self.types.get(signature.ret), Type::Void)
+            && !matches!(self.types.get(signature.ret), Type::Void | Type::Undefined | Type::Error)
         {
-            let shown = self.types.display(signature.ret);
-            let message =
-                format!("Decorator function return type '{shown}' is not assignable to the field's initializer.");
-            self.report_official(1270, decorator.expr.span(), message);
+            let fits = self.first_signature(signature.ret).is_some_and(|initializer| {
+                initializer.ret == well_known::ERROR || self.assignable(initializer.ret, field)
+            });
+            if !fits {
+                let (shown, wanted) = (self.types.display(signature.ret), self.types.display(field));
+                let message = format!(
+                    "Decorator function return type '{shown}' is not assignable to type 'void | ((value: {wanted}) => {wanted})'."
+                );
+                self.report_official(1270, decorator.expr.span(), message);
+            }
         }
     }
 }

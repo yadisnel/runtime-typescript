@@ -154,13 +154,27 @@ impl Checker {
             // A call of a function that returns a class (`extends mixin()`): the class its return type names.
             Expr::Call(call) => {
                 let rtc_swc::ast::Callee::Expr(callee) = &call.callee else { return None };
-                let Expr::Ident(name) = callee.as_ref() else { return None };
-                let function = self.symbols[self.lookup(&name.sym)?].ty;
+                let function = self.value_path_type(callee)?;
                 let Type::Object { calls, .. } = self.types.get(function) else { return None };
                 match self.types.get(calls.first()?.ret) {
                     Type::Class(id) => Some(*id),
                     _ => None,
                 }
+            }
+            _ => None,
+        }
+    }
+
+    /// The type of a name or a chain of property reads from one (`shapes.factory.make`), as declared, without
+    /// checking it: what hoisting can tell of a base class's expression.
+    fn value_path_type(&self, expr: &Expr) -> Option<TypeId> {
+        match expr {
+            Expr::Ident(name) => Some(self.symbols[self.lookup(&name.sym)?].ty),
+            Expr::Member(member) => {
+                let rtc_swc::ast::MemberProp::Ident(name) = &member.prop else { return None };
+                let object = self.value_path_type(&member.obj)?;
+                let Type::Object { properties, .. } = self.types.get(object) else { return None };
+                properties.iter().find(|p| p.name == *name.sym).map(|p| p.ty)
             }
             _ => None,
         }
@@ -317,7 +331,8 @@ impl Checker {
             Expr::Lit(Lit::Bool(_)) => well_known::BOOLEAN,
             Expr::Lit(Lit::BigInt(_)) => well_known::BIGINT,
             Expr::Unary(unary) if matches!(unary.arg.as_ref(), Expr::Lit(Lit::Num(_))) => well_known::NUMBER,
-            Expr::Array(array) if !array.elems.is_empty() => {
+            // `[]` holds nothing yet: an array of `never`, as the official compiler types it.
+            Expr::Array(array) => {
                 let elements: Vec<TypeId> =
                     array.elems.iter().flatten().map(|e| self.initializer_type(&e.expr)).collect();
                 let element = self.types.union(&elements);

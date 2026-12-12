@@ -254,3 +254,57 @@ fn a_rest_parameter_of_the_target_passes_its_elements() {
     assert!(fits(&mut types, takes_numbers, takes_numbers), "two rest parameters relate as arrays");
     assert!(!fits(&mut types, takes_pair, takes_numbers));
 }
+
+#[test]
+fn edge_relations_of_tuples_instances_and_members() {
+    let mut types = Interner::default();
+    let frozen_pair = types.intern(Type::Tuple { elements: vec![well_known::NUMBER], readonly: true });
+    let list = types.intern(Type::Array { element: well_known::NUMBER, readonly: false });
+    let frozen_list = types.intern(Type::Array { element: well_known::NUMBER, readonly: true });
+    assert!(!fits(&mut types, frozen_pair, list), "a readonly tuple is not a mutable array");
+    assert!(fits(&mut types, frozen_pair, frozen_list));
+
+    let param = types.intern(Type::Param(0));
+    let either = types.union(&[well_known::STRING, well_known::NUMBER]);
+    assert!(!fits(&mut types, param, either), "no member takes an unconstrained parameter");
+
+    let first = types.new_generic("First", vec![1]);
+    let second = types.new_generic("Second", vec![2]);
+    let (p1, p2) = (types.intern(Type::Param(1)), types.intern(Type::Param(2)));
+    let first_body = object(&mut types, vec![Property::new("a", p1)]);
+    let second_body = object(&mut types, vec![Property::new("b", p2)]);
+    types.set_generic_body(first, first_body);
+    types.set_generic_body(second, second_body);
+    let one = types.intern(Type::Instance { generic: first, args: vec![well_known::NUMBER] });
+    let two = types.intern(Type::Instance { generic: second, args: vec![well_known::NUMBER] });
+    let short = types.intern(Type::Instance { generic: first, args: Vec::new() });
+    assert!(!fits(&mut types, one, two), "instances of two generics relate by their expansions");
+    assert!(
+        !fits(&mut types, one, short),
+        "without its argument the expansion keeps a parameter, which takes nothing else"
+    );
+
+    let private_a = Property { access: Access::Private(7), ..Property::new("secret", well_known::NUMBER) };
+    let with_extra = object(&mut types, vec![private_a.clone(), Property::new("extra", well_known::STRING)]);
+    let plain_private = object(&mut types, vec![private_a]);
+    assert!(fits(&mut types, with_extra, plain_private), "the same private member of the same class fits");
+
+    let maybe = Property { optional: true, ..Property::new("m", well_known::NUMBER) };
+    let maybe_a = object(&mut types, vec![maybe.clone(), Property::new("a", well_known::NUMBER)]);
+    let maybe_only = object(&mut types, vec![maybe]);
+    assert!(fits(&mut types, maybe_a, maybe_only), "optional fits optional");
+}
+
+#[test]
+fn a_generic_nested_past_the_limit_is_related() {
+    let mut types = Interner::default();
+    let param = types.intern(Type::Param(3));
+    let generic = types.new_generic("Grow", vec![3]);
+    let wrapped = types.intern(Type::Array { element: param, readonly: false });
+    let next = types.intern(Type::Instance { generic, args: vec![wrapped] });
+    let body = object(&mut types, vec![Property::new("next", next)]);
+    types.set_generic_body(generic, body);
+    let numbers = types.intern(Type::Instance { generic, args: vec![well_known::NUMBER] });
+    let strings = types.intern(Type::Instance { generic, args: vec![well_known::STRING] });
+    assert!(fits(&mut types, numbers, strings), "past three levels the official compiler takes them as related");
+}

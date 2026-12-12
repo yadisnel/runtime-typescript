@@ -671,6 +671,16 @@ impl Checker {
 
     /// The object type of the members of a type literal or an interface.
     pub fn object_type(&mut self, members: &[TsTypeElement], interface: bool) -> TypeId {
+        let (properties, calls) = self.object_members(members, interface);
+        self.types.intern(Type::Object { properties, calls })
+    }
+
+    /// The properties, sorted by name, and the call signatures of the members of a type literal or an interface.
+    pub(crate) fn object_members(
+        &mut self,
+        members: &[TsTypeElement],
+        interface: bool,
+    ) -> (Vec<Property>, Vec<Signature>) {
         let mut properties = Vec::new();
         for member in members {
             let key = match member {
@@ -717,7 +727,7 @@ impl Checker {
             }
         }
         properties.sort_by(|a: &Property, b: &Property| a.name.cmp(&b.name));
-        self.types.intern(Type::Object { properties, calls })
+        (properties, calls)
     }
 
     /// A computed key of a type literal or an interface that is not a name or a chain of reads must have a literal or
