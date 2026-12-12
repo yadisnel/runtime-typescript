@@ -213,3 +213,19 @@ fn a_non_finite_key_and_a_large_negative_bigint_print_as_code_of_the_same_meanin
         }
     }
 }
+
+#[test]
+fn negative_numbers_minify_to_their_shortest_form() {
+    let cases = [
+        (-12_345_678.0, "-12345678;\n", "-0xbc614e;"),
+        (-0.000_123, "-0.000123;\n", "-123e-6;"),
+        (-0.5, "-0.5;\n", "-.5;"),
+    ];
+    for (value, plain, minified) in cases {
+        for (minify, expected) in [(false, plain), (true, minified)] {
+            let printed = print(expr(num(value)), minify);
+            assert_eq!(printed, expected);
+            assert_eq!(parse_errors(&printed), 0, "{printed}");
+        }
+    }
+}
