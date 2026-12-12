@@ -49,6 +49,10 @@ impl Relations {
             | (Type::NumberLiteral(_), Type::Number)
             | (Type::StringLiteral(_), Type::String) => true,
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
+            // An enum member fits where its value fits; a numeric enum takes `number` and the literals of its values.
+            (Type::EnumMember { value, .. }, _) => self.assignable(types, *value, target),
+            (Type::Number, Type::EnumMember { value, .. }) => !matches!(types.get(*value), Type::StringLiteral(_)),
+            (Type::NumberLiteral(_), Type::EnumMember { value, .. }) => *value == source,
             // A type parameter is assignable where its constraint is, `unknown` when it has none; a target that is
             // a type parameter takes only that parameter (equal ids are handled above).
             (Type::Param(param), _) => {

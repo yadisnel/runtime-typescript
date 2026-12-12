@@ -90,6 +90,7 @@ impl Checker {
             return Some(ty);
         }
         let (name, ty) = match item {
+            Hoisted::Decl(Decl::TsEnum(decl)) => (&decl.id.sym, self.enum_type(decl)),
             Hoisted::Decl(Decl::TsTypeAlias(alias)) => {
                 (&alias.id.sym, self.with_type_params(alias.type_params.as_deref(), |c| c.resolve(&alias.type_ann)))
             }
@@ -231,6 +232,10 @@ impl Checker {
                 let id = self.class_id(class.ident.span, &class.ident.sym);
                 let value = self.classes[id as usize].value;
                 self.declare(&class.ident.sym, value, SymbolKind::Class, class.ident.span);
+            }
+            Decl::TsEnum(decl) => {
+                let object = self.enum_object(decl);
+                self.declare(&decl.id.sym, object, SymbolKind::Function, decl.id.span);
             }
             // A namespace is `strict::namespace`; its name still resolves, so its uses are no unknown name.
             Decl::TsModule(module) => {
@@ -728,6 +733,9 @@ impl Checker {
 
     /// The type of the elements a `for…of` loop over a value of type `iterated` reads.
     pub fn element_of(&mut self, iterated: TypeId) -> TypeId {
+        if let Some(element) = self.iterated(iterated) {
+            return element;
+        }
         let iterated = self.types.expand(iterated);
         match self.types.get(iterated).clone() {
             Type::Array { element, .. } => element,
@@ -758,6 +766,8 @@ impl Checker {
                 let f = &function.function;
                 let ty = self.with_type_params(f.type_params.as_deref(), |c| {
                     let body = f.body.as_ref().map(|b| b.stmts.as_slice());
+                    c.function_kind =
+                        crate::lib_types::FunctionKind { is_async: f.is_async, is_generator: f.is_generator };
                     c.check_function(&f.params, body, f.return_type.as_deref(), None)
                 });
                 let ids = self.type_param_list(f.type_params.as_deref());
@@ -766,6 +776,11 @@ impl Checker {
                     && !self.overloaded.contains(&index)
                 {
                     self.symbols[index].ty = ty;
+                }
+            }
+            Decl::TsEnum(decl) => {
+                for init in decl.members.iter().filter_map(|m| m.init.as_deref()) {
+                    self.check_expr(init, None);
                 }
             }
             Decl::TsInterface(interface) => {
@@ -799,6 +814,8 @@ impl Checker {
                 let f = &function.function;
                 let ty = self.with_type_params(f.type_params.as_deref(), |c| {
                     let body = f.body.as_ref().map(|b| b.stmts.as_slice());
+                    c.function_kind =
+                        crate::lib_types::FunctionKind { is_async: f.is_async, is_generator: f.is_generator };
                     c.check_function(&f.params, body, f.return_type.as_deref(), None)
                 });
                 let named = function.ident.as_ref().and_then(|ident| self.lookup_local(&ident.sym));
@@ -864,15 +881,55 @@ impl Checker {
         }
     }
 
+    /// The body of an arrow that is an expression: against the declared return type, or the type it returns.
+    fn expression_body(
+        &mut self,
+        expr: &rtc_swc::ast::Expr,
+        declared: Option<TypeId>,
+        contextual: Option<&Signature>,
+        kind: crate::lib_types::FunctionKind,
+    ) -> TypeId {
+        if let Some(target) = declared {
+            let target = self.return_target(kind, target);
+            self.check_returned(expr, target, expr.span(), kind);
+            return target;
+        }
+        let ty = self.check_expr(expr, contextual.map(|c| c.ret));
+        if kind.is_async { self.awaited(ty) } else { ty }
+    }
+
+    /// A returned value against what the function must return: in an `async` function, a promise of it fits too.
+    fn check_returned(
+        &mut self,
+        arg: &rtc_swc::ast::Expr,
+        target: TypeId,
+        at: Span,
+        kind: crate::lib_types::FunctionKind,
+    ) {
+        if !kind.is_async {
+            self.check_against(arg, target, at, false);
+            return;
+        }
+        let ty = self.check_expr(arg, Some(target));
+        let awaited = self.awaited(ty);
+        if !self.assignable(awaited, target) {
+            let (source, wanted) = (self.types.display(awaited), self.types.display(target));
+            self.report(codes::NOT_ASSIGNABLE, at, format!("Type '{source}' is not assignable to type '{wanted}'."));
+        }
+    }
+
     fn check_return(&mut self, span: Span, arg: Option<&rtc_swc::ast::Expr>) {
         let Some(arg) = arg else { return };
         let declared = self.returns.last().and_then(|r| r.declared);
+        let kind = self.returns.last().map(|r| r.kind).unwrap_or_default();
         let keyword = Span { lo: span.lo, hi: span.lo + rtc_swc::common::BytePos(RETURN_KEYWORD) };
         let ty = if let Some(target) = declared {
-            self.check_against(arg, target, keyword, false);
+            let target = self.return_target(kind, target);
+            self.check_returned(arg, target, keyword, kind);
             target
         } else {
             let ty = self.check_expr(arg, None);
+            let ty = if kind.is_async { self.awaited(ty) } else { ty };
             self.types.widen(ty)
         };
         if let Some(context) = self.returns.last_mut() {
@@ -918,35 +975,43 @@ impl Checker {
         return_type: Option<&TsTypeAnn>,
         contextual: Option<&Signature>,
     ) -> TypeId {
+        let kind = std::mem::take(&mut self.function_kind);
         self.push_scope();
         let signature_params = self.bind_params(params, contextual);
         let declared = return_type.map(|t| self.resolve(&t.type_ann));
-        self.returns.push(ReturnContext { declared, returned: Vec::new(), scope: self.scopes.len() });
+        self.returns.push(ReturnContext {
+            declared,
+            returned: Vec::new(),
+            scope: self.scopes.len(),
+            kind,
+            yielded: Vec::new(),
+        });
         let mut expression_type = None;
         match body {
             Some(Body::Block(stmts)) => self.check_block(stmts),
-            Some(Body::Expr(expr)) => {
-                let ty = match declared {
-                    Some(target) => {
-                        self.check_against(expr, target, expr.span(), false);
-                        target
-                    }
-                    None => self.check_expr(expr, contextual.map(|c| c.ret)),
-                };
-                expression_type = Some(ty);
-            }
+            Some(Body::Expr(expr)) => expression_type = Some(self.expression_body(expr, declared, contextual, kind)),
             None => {}
         }
         let context = self.returns.pop().expect("the function's return context");
         self.pop_scope();
         if let (Some(Body::Block(stmts)), Some(annotation), Some(target)) = (body, return_type, declared) {
-            self.check_all_paths_return(stmts, annotation, target);
+            let target = self.return_target(kind, target);
+            if !kind.is_generator {
+                self.check_all_paths_return(stmts, annotation, target);
+            }
         }
         let ret = match (declared, expression_type) {
             (Some(target), _) => target,
-            (None, Some(ty)) => self.types.widen(ty),
-            (None, None) if context.returned.is_empty() => well_known::VOID,
-            (None, None) => self.types.union(&context.returned),
+            (None, Some(ty)) => {
+                let ty = self.types.widen(ty);
+                self.inferred_return(kind, ty, well_known::NEVER)
+            }
+            (None, None) => {
+                let returned =
+                    if context.returned.is_empty() { well_known::VOID } else { self.types.union(&context.returned) };
+                let yielded = self.types.union(&context.yielded);
+                self.inferred_return(kind, returned, yielded)
+            }
         };
         self.types.intern(Type::Object {
             properties: Vec::new(),
@@ -1143,6 +1208,7 @@ impl Hoisted<'_> {
                 Some(&interface.id.sym)
             }
             Hoisted::Decl(Decl::TsTypeAlias(alias)) => Some(&alias.id.sym),
+            Hoisted::Decl(Decl::TsEnum(e)) => Some(&e.id.sym),
             Hoisted::Default(DefaultDecl::Class(class)) => class.ident.as_ref().map(|i| &*i.sym),
             _ => None,
         }

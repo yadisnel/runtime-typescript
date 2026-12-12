@@ -133,6 +133,15 @@ pub enum Type {
     },
     /// A union of two or more members, sorted by id, none of them a union.
     Union(Vec<TypeId>),
+    /// A member of an enum: nominal, it fits the primitive of its value.
+    EnumMember {
+        /// The enum's index.
+        enum_id: u32,
+        /// The member's name.
+        name: String,
+        /// Its value: a number or a string literal type, `number` for a computed one.
+        value: TypeId,
+    },
     /// A type parameter, by its index among the program's type parameters; its constraint is kept by the
     /// interner, so relations can see it.
     Param(u32),
@@ -502,6 +511,7 @@ impl Interner {
             }
             Type::Class(_) => self.names.get(&id).cloned().unwrap_or_else(|| "typeof class".to_owned()),
             Type::Param(_) => self.names.get(&id).cloned().unwrap_or_else(|| "T".to_owned()),
+            Type::EnumMember { name, .. } => self.names.get(&id).cloned().unwrap_or_else(|| name.clone()),
             Type::Instance { generic, args } => {
                 let shown: Vec<String> = args.iter().map(|a| self.display_at(*a, next)).collect();
                 format!("{}<{}>", self.generics[*generic as usize].name, shown.join(", "))
@@ -515,6 +525,7 @@ impl Interner {
                 let inner: Vec<String> = elements.iter().map(|e| self.display_at(*e, next)).collect();
                 format!("{prefix}[{}]", inner.join(", "))
             }
+            Type::Union(_) if self.names.contains_key(&id) => self.names[&id].clone(),
             Type::Union(members) => {
                 // The official compiler writes `null` and `undefined` last: `string | null | undefined`.
                 let nullish = [well_known::NULL, well_known::UNDEFINED];

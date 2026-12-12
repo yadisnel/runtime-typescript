@@ -75,6 +75,10 @@ pub(crate) struct ReturnContext {
     pub returned: Vec<TypeId>,
     /// The depth of the function's own scope: a name declared at a lower depth is read later, when it is called.
     pub scope: usize,
+    /// Whether the function is `async`, a generator, or both.
+    pub kind: crate::lib_types::FunctionKind,
+    /// The types of its `yield` expressions, for an inferred generator type.
+    pub yielded: Vec<TypeId>,
 }
 
 /// The checker of one program.
@@ -108,6 +112,16 @@ pub(crate) struct Checker {
     pub deferred_reads: Vec<(usize, usize, Span)>,
     /// What the typed IR records (`ir.rs`).
     pub ir: crate::ir::Tables,
+    /// The modelled generics of the library, by name (`lib_types.rs`).
+    pub library_generics: HashMap<String, u32>,
+    /// The kind of the next function to check, set by the caller that knows its declaration.
+    pub function_kind: crate::lib_types::FunctionKind,
+    /// The index of each enum by the span of its name.
+    pub enum_ids: HashMap<Span, u32>,
+    /// The object of each enum, its value.
+    pub enum_objects: HashMap<u32, TypeId>,
+    /// The objects of the numeric enums, which read a member's name by its value.
+    pub numeric_enum_objects: std::collections::HashSet<TypeId>,
     /// The interner's index of each generic type by the span of its name.
     pub generic_ids: HashMap<Span, u32>,
     /// Whether the types of a list of declarations are being built.
@@ -175,6 +189,11 @@ impl Checker {
             deferred_depth: 0,
             deferred_params: Vec::new(),
             generic_ids: HashMap::new(),
+            enum_ids: HashMap::new(),
+            library_generics: HashMap::new(),
+            function_kind: crate::lib_types::FunctionKind::default(),
+            enum_objects: HashMap::new(),
+            numeric_enum_objects: std::collections::HashSet::new(),
             building_types: false,
             deferred_reads_done: HashMap::new(),
             last_type_parameters: Vec::new(),
@@ -433,23 +452,40 @@ impl Checker {
         }
     }
 
+    /// `Array<T>` and `ReadonlyArray<T>` of the library, when the program does not declare those names: TS2314
+    /// without their one type argument.
+    fn library_array(&mut self, name: &rtc_swc::ast::Ident, args: &[TypeId], at: Span) -> Option<TypeId> {
+        if !(&*name.sym == "Array" || &*name.sym == "ReadonlyArray") || self.lookup_type(&name.sym).is_some() {
+            return None;
+        }
+        let readonly = &*name.sym == "ReadonlyArray";
+        let [element] = args else {
+            let message = format!("Generic type '{}<T>' requires 1 type argument(s).", name.sym);
+            self.report_official(2314, at, message);
+            return Some(well_known::ERROR);
+        };
+        Some(self.types.intern(Type::Array { element: *element, readonly }))
+    }
+
     /// A reference to a named type, with its type arguments: `Array<T>` and `ReadonlyArray<T>` of the library, or
     /// a generic type of the program instantiated by them.
     fn type_reference(&mut self, name: &rtc_swc::ast::Ident, reference: &rtc_swc::ast::TsTypeRef) -> TypeId {
         let arguments: Vec<&TsType> = reference.type_params.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
         let args: Vec<TypeId> = arguments.iter().map(|a| self.resolve(a)).collect();
         let spans: Vec<Span> = arguments.iter().map(Spanned::span).collect();
-        if (&*name.sym == "Array" || &*name.sym == "ReadonlyArray") && self.lookup_type(&name.sym).is_none() {
-            let readonly = &*name.sym == "ReadonlyArray";
-            let [element] = args.as_slice() else {
-                let message = format!("Generic type '{}<T>' requires 1 type argument(s).", name.sym);
-                self.report_official(2314, reference.span, message);
-                return well_known::ERROR;
-            };
-            return self.types.intern(Type::Array { element: *element, readonly });
+        if let Some(array) = self.library_array(name, &args, reference.span) {
+            return array;
         }
         if self.is_utility(&name.sym) {
             return self.utility(&name.sym, &args);
+        }
+        if let Some(generic) = self.library_generic(&name.sym) {
+            // A generic of the library stays an instance: `await`, generators and `for…of` read its arguments.
+            let params = self.types.generic_params(generic);
+            let building = std::mem::replace(&mut self.building_types, true);
+            let ty = self.instantiate_named(&name.sym, generic, &params, &args, &spans, reference.span);
+            self.building_types = building;
+            return ty;
         }
         if let Some((params, body)) = self.lookup_deferred(&name.sym) {
             let key = (self.file, name.sym.to_string(), args.clone());

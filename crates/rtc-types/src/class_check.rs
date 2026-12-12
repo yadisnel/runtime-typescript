@@ -255,6 +255,8 @@ impl Checker {
         self.this_types.push(this);
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
         self.with_type_params(function.type_params.as_deref(), |c| {
+            c.function_kind =
+                crate::lib_types::FunctionKind { is_async: function.is_async, is_generator: function.is_generator };
             c.check_function(&function.params, body, function.return_type.as_deref(), contextual)
         });
         self.this_types.pop();
@@ -320,6 +322,8 @@ impl Checker {
                 declared: None,
                 returned: Vec::new(),
                 scope: self.scopes.len(),
+                kind: crate::lib_types::FunctionKind::default(),
+                yielded: Vec::new(),
             });
             self.check_block(&body.stmts);
             self.returns.pop();
