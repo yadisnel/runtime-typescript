@@ -1,0 +1,15 @@
+main.ts:2:23 TS2307
+main.ts:3:1 TS2304
+main.ts:5:7 TS2322
+main.ts:7:7 TS2322
+main.ts:9:7 TS2322
+main.ts:10:19 TS2449
+main.ts:15:10 TS2304
+main.ts:19:3 TS2322
+main.ts:26:1 TS2555
+main.ts:27:11 TS2345
+main.ts:28:7 TS2322
+main.ts:29:7 TS2322
+main.ts:31:7 TS4104
+main.ts:34:3 TS2353
+main.ts:50:3 TS2564
