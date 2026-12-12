@@ -1443,6 +1443,26 @@ impl Checker {
         }
     }
 
+    /// `obj.#name = value`: a private getter without a setter, or a readonly private field outside its
+    /// initialization, is read-only (TS2540).
+    fn assign_private(&mut self, object: TypeId, member: &MemberExpr, name: &rtc_swc::ast::PrivateName) -> TypeId {
+        let key = format!("#{}", name.name);
+        let expanded = self.types.expand(object);
+        let readonly = match self.types.get(expanded) {
+            Type::Object { properties, .. } => properties.iter().any(|p| p.name == key && p.readonly),
+            Type::Class(id) => self.classes[*id as usize].statics.iter().any(|p| p.name == key && p.readonly),
+            _ => false,
+        };
+        // An accessor lives on the prototype: a constructor does not initialize it.
+        let accessor = self.classes.iter().any(|c| c.instance == expanded && c.prototype_members.contains(&key));
+        if readonly && (accessor || !self.initializing(member)) {
+            let message = format!("Cannot assign to '{key}' because it is a read-only property.");
+            self.report_numbered(codes::READONLY, 2540, name.span, message);
+            return well_known::ERROR;
+        }
+        self.private_member(object, &name.name, name.span)
+    }
+
     fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
         let object = self.check_expr(&member.obj, None);
         match &member.prop {
@@ -1476,7 +1496,7 @@ impl Checker {
                     _ => well_known::ERROR,
                 }
             }
-            MemberProp::PrivateName(name) => self.private_member(object, &name.name, name.span),
+            MemberProp::PrivateName(name) => self.assign_private(object, member, name),
         }
     }
 }
