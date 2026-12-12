@@ -17,7 +17,7 @@ use rtc_swc::ast::{EsVersion, Program};
 use rtc_swc::codegen::text_writer::JsWriter;
 use rtc_swc::codegen::{Config, Emitter};
 use rtc_swc::common::SourceMap;
-use rtc_swc::common::comments::SingleThreadedComments;
+use rtc_swc::common::comments::{Comments, SingleThreadedComments};
 use rtc_swc::common::sync::Lrc;
 use rtc_swc::parser::lexer::Lexer;
 use rtc_swc::parser::{EsSyntax, Parser, StringInput, Syntax, TsSyntax};
@@ -119,6 +119,7 @@ fn record(src: &str, path: &str, alt: bool) -> String {
                 cfg.emit_assert_for_import_attributes = true;
                 cfg.reduce_escaped_newline = false;
             }
+            let before = snapshot(&comments);
             let (mut buf, mut srcmap, mut scopes) = (Vec::new(), Vec::new(), Vec::new());
             let emitted = {
                 let mut emitter = Emitter {
@@ -150,9 +151,40 @@ fn record(src: &str, path: &str, alt: bool) -> String {
                 "srcmap: {}\nscopes: {scopes:?}\n",
                 entries.join(" ")
             ));
+            // rt: a writer that records neither prints the same code, and takes the other side of every check for
+            // a source map or for scopes.
+            let mut plain = Vec::new();
+            let mut emitter = Emitter {
+                cfg,
+                cm: cm.clone(),
+                comments: if minify { None } else { Some(&before) },
+                wr: JsWriter::new(cm.clone(), "\n", &mut plain, None),
+            };
+            assert_eq!(
+                emitter.emit_program(program).is_ok(),
+                emitted.is_ok(),
+                "{path}"
+            );
+            assert!(
+                plain == buf,
+                "{path}: the code differs without a source map"
+            );
         }
     }
     text
+}
+
+/// A copy of `comments` that printing does not take from: the generator takes each comment it prints.
+fn snapshot(comments: &SingleThreadedComments) -> SingleThreadedComments {
+    let copy = SingleThreadedComments::default();
+    let (leading, trailing) = comments.borrow_all();
+    for (pos, list) in leading.iter() {
+        copy.add_leading_comments(*pos, list.clone());
+    }
+    for (pos, list) in trailing.iter() {
+        copy.add_trailing_comments(*pos, list.clone());
+    }
+    copy
 }
 
 /// The stack of each parse: deep enough for the deepest fixture in a build without optimization.
