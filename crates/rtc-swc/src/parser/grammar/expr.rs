@@ -1288,19 +1288,7 @@ impl<I: Tokens> Parser<I> {
         let no_call = context != LhsContext::Expression;
         trace_cur!(self, parse_subscript);
 
-        let syntax = self.input().syntax();
-
-        if !syntax.typescript() {
-            return self
-                .parse_subscript_without_type_args::<NO_COMPUTED>(callee, no_call)
-                .map(|(expr, again)| {
-                    if again {
-                        PostfixStep::Continue(expr)
-                    } else {
-                        PostfixStep::Finish(expr.into())
-                    }
-                });
-        }
+        // rt: only TypeScript comes here; `parse_postfix_chain` takes JavaScript without type arguments.
 
         if !self.input().had_line_break_before_cur() && self.input().is(Token::Bang) {
             self.input_mut().set_expr_allowed(false);
@@ -1460,7 +1448,7 @@ impl<I: Tokens> Parser<I> {
             return Ok(PostfixStep::Continue(Box::new(expr)));
         }
 
-        let type_args = if syntax.typescript() && self.input().is(Token::Lt) && question_dot {
+        let type_args = if self.input().is(Token::Lt) && question_dot {
             Some(self.parse_ts_type_args_in_expr()?)
         } else {
             None
