@@ -178,7 +178,58 @@ pub fn array_member(types: &mut Interner, element: TypeId, readonly: bool, name:
 }
 
 /// The names of the globals.
-pub const GLOBALS: &[&str] = &["Infinity", "Math", "NaN", "console", "undefined"];
+pub const GLOBALS: &[&str] = &["Infinity", "Math", "NaN", "Symbol", "console", "undefined"];
+
+/// The well-known symbols, members of `Symbol`.
+const WELL_KNOWN_SYMBOLS: [&str; 15] = [
+    "asyncDispose",
+    "asyncIterator",
+    "dispose",
+    "hasInstance",
+    "isConcatSpreadable",
+    "iterator",
+    "match",
+    "matchAll",
+    "metadata",
+    "replace",
+    "search",
+    "species",
+    "split",
+    "toPrimitive",
+    "toStringTag",
+];
+
+/// A member of a `symbol`: `description`, and `toString` and `valueOf` as every value has them.
+pub fn symbol_member(types: &mut Interner, name: &str) -> Option<TypeId> {
+    match name {
+        "description" => Some(types.union(&[well_known::STRING, well_known::UNDEFINED])),
+        "valueOf" => Some(function(types, &[], well_known::SYMBOL)),
+        _ => object_member(types, name),
+    }
+}
+
+/// The global `Symbol`: called, it makes a symbol (it cannot be constructed); its members are the well-known
+/// symbols, `for` and `keyFor`.
+fn symbol_constructor(types: &mut Interner) -> TypeId {
+    use crate::intern::Property;
+    let description = types.union(&[well_known::STRING, well_known::NUMBER, well_known::UNDEFINED]);
+    let call = function(types, &[("description", description, true, false)], well_known::SYMBOL);
+    let calls = match types.get(call) {
+        Type::Object { calls, .. } => calls.clone(),
+        _ => Vec::new(),
+    };
+    let for_key = function(types, &[("key", well_known::STRING, false, false)], well_known::SYMBOL);
+    let key = types.union(&[well_known::STRING, well_known::UNDEFINED]);
+    let key_for = function(types, &[("sym", well_known::SYMBOL, false, false)], key);
+    let mut properties: Vec<Property> = WELL_KNOWN_SYMBOLS
+        .iter()
+        .map(|name| Property { readonly: true, ..Property::new(*name, well_known::SYMBOL) })
+        .collect();
+    properties.push(Property::new("for", for_key));
+    properties.push(Property::new("keyFor", key_for));
+    properties.sort_by(|a, b| a.name.cmp(&b.name));
+    types.intern(Type::Object { properties, calls })
+}
 
 /// The type of the global `name`.
 pub fn global(types: &mut Interner, name: &str) -> Option<TypeId> {
@@ -186,6 +237,7 @@ pub fn global(types: &mut Interner, name: &str) -> Option<TypeId> {
     let ty = match name {
         "undefined" => well_known::UNDEFINED,
         "NaN" | "Infinity" => well_known::NUMBER,
+        "Symbol" => symbol_constructor(types),
         "console" => {
             let data = array_of(types, well_known::UNKNOWN);
             let log = function(types, &[("data", data, false, true)], well_known::VOID);

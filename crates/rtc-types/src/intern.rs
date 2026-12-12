@@ -131,6 +131,8 @@ pub enum Type {
     String,
     /// `bigint`.
     BigInt,
+    /// `symbol`, `unique symbol` included.
+    Symbol,
     /// A boolean literal type.
     BooleanLiteral(bool),
     /// A number literal type, by the bits of its value.
@@ -246,6 +248,8 @@ pub mod well_known {
     pub const TRUE: TypeId = TypeId(10);
     /// `false`.
     pub const FALSE: TypeId = TypeId(11);
+    /// [`super::Type::Symbol`].
+    pub const SYMBOL: TypeId = TypeId(12);
 }
 
 impl Default for Interner {
@@ -271,6 +275,7 @@ impl Default for Interner {
             Type::BigInt,
             Type::BooleanLiteral(true),
             Type::BooleanLiteral(false),
+            Type::Symbol,
         ] {
             interner.intern(ty);
         }
@@ -584,16 +589,6 @@ impl Interner {
         }
         let next = depth + 1;
         match self.get(id) {
-            Type::Error => "error".to_owned(),
-            Type::Unknown => "unknown".to_owned(),
-            Type::Never => "never".to_owned(),
-            Type::Void => "void".to_owned(),
-            Type::Undefined => "undefined".to_owned(),
-            Type::Null => "null".to_owned(),
-            Type::Boolean => "boolean".to_owned(),
-            Type::Number => "number".to_owned(),
-            Type::String => "string".to_owned(),
-            Type::BigInt => "bigint".to_owned(),
             Type::BooleanLiteral(value) => value.to_string(),
             Type::NumberLiteral(bits) => f64::from_bits(*bits).to_string(),
             Type::StringLiteral(text) => format!("\"{text}\""),
@@ -631,6 +626,8 @@ impl Interner {
                 let inner: Vec<String> = ordered.map(|m| self.display_at(*m, next)).collect();
                 inner.join(" | ")
             }
+            // The rest are named by their keyword.
+            other => keyword_name(other).unwrap_or_default().to_owned(),
         }
     }
 
@@ -645,6 +642,7 @@ impl Interner {
             Type::String => named(2, String::new()),
             Type::Number => named(3, String::new()),
             Type::BigInt => named(4, String::new()),
+            Type::Symbol => named(4, "symbol".to_owned()),
             Type::StringLiteral(text) => named(5, text.clone()),
             Type::NumberLiteral(bits) => DisplayKey { rank: 6, value: ordered_bits(*bits), name: String::new(), id },
             Type::Boolean | Type::BooleanLiteral(false) => named(7, String::new()),
@@ -726,4 +724,22 @@ struct DisplayKey {
 /// The bits of a number, mapped so that their order as integers is the order of the numbers.
 fn ordered_bits(bits: u64) -> u64 {
     if bits >> 63 == 1 { !bits } else { bits | (1 << 63) }
+}
+
+/// How a type named by a keyword is written: `string`, `void`, the error type as `error`.
+fn keyword_name(ty: &Type) -> Option<&'static str> {
+    Some(match ty {
+        Type::Error => "error",
+        Type::Unknown => "unknown",
+        Type::Never => "never",
+        Type::Void => "void",
+        Type::Undefined => "undefined",
+        Type::Null => "null",
+        Type::Boolean => "boolean",
+        Type::Number => "number",
+        Type::String => "string",
+        Type::BigInt => "bigint",
+        Type::Symbol => "symbol",
+        _ => return None,
+    })
 }

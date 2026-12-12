@@ -603,6 +603,8 @@ impl Checker {
                 TsLit::Tpl(template) => self.template_type(template),
                 TsLit::BigInt(_) => well_known::BIGINT,
             },
+            // `unique symbol` is a `symbol` of its own; rt reads it as `symbol`.
+            TsType::TsTypeOperator(operator) if operator.op == TsTypeOperatorOp::Unique => well_known::SYMBOL,
             TsType::TsTypeOperator(operator) if operator.op == TsTypeOperatorOp::KeyOf => {
                 let inner = self.resolve(&operator.type_ann);
                 self.keyof(inner)
@@ -1075,6 +1077,7 @@ fn keyword_type(kind: TsKeywordTypeKind) -> TypeId {
         TsKeywordTypeKind::TsStringKeyword => well_known::STRING,
         TsKeywordTypeKind::TsBooleanKeyword => well_known::BOOLEAN,
         TsKeywordTypeKind::TsBigIntKeyword => well_known::BIGINT,
+        TsKeywordTypeKind::TsSymbolKeyword => well_known::SYMBOL,
         TsKeywordTypeKind::TsVoidKeyword => well_known::VOID,
         TsKeywordTypeKind::TsUndefinedKeyword => well_known::UNDEFINED,
         TsKeywordTypeKind::TsNullKeyword => well_known::NULL,

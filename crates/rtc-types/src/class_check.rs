@@ -1025,6 +1025,7 @@ impl Checker {
                     | Type::StringLiteral(_)
                     | Type::Number
                     | Type::NumberLiteral(_)
+                    | Type::Symbol
                     | Type::EnumMember { .. }
             )
         });

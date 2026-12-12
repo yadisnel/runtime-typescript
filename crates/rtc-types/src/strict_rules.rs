@@ -629,6 +629,7 @@ fn primitive_name(types: &crate::intern::Interner, ty: TypeId) -> Option<&'stati
         Type::Number | Type::NumberLiteral(_) => Some("a number"),
         Type::Boolean | Type::BooleanLiteral(_) => Some("a boolean"),
         Type::BigInt => Some("a bigint"),
+        Type::Symbol => Some("a symbol"),
         Type::Null => Some("null"),
         Type::Undefined | Type::Void => Some("undefined"),
         _ if ty == well_known::ERROR => None,

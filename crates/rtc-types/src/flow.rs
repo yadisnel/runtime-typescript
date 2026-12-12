@@ -197,6 +197,7 @@ impl Checker {
             "number" => well_known::NUMBER,
             "boolean" => well_known::BOOLEAN,
             "bigint" => well_known::BIGINT,
+            "symbol" => well_known::SYMBOL,
             "undefined" => well_known::UNDEFINED,
             "object" => {
                 let object = self.types.intern(Type::Object { properties: Vec::new(), calls: Vec::new() });
@@ -434,6 +435,7 @@ fn typeof_tag(ty: &Type) -> &'static str {
         Type::Number | Type::NumberLiteral(_) => "number",
         Type::Boolean | Type::BooleanLiteral(_) => "boolean",
         Type::BigInt => "bigint",
+        Type::Symbol => "symbol",
         Type::Undefined | Type::Void => "undefined",
         Type::Object { calls, .. } if !calls.is_empty() => "function",
         _ => "object",
