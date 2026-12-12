@@ -29,7 +29,9 @@ impl<I: Tokens> Parser<I> {
 
             let start = p.cur_pos();
             let mut trailing_comma = None;
-            p.assert_and_bump(Token::LBrace);
+            // rt: the brace is expected, not asserted: the attributes of an import and the options of an import type
+            // reach here after `with` or `with:` whatever the next token is.
+            expect!(p, Token::LBrace);
 
             let mut props = Vec::with_capacity(8);
 
