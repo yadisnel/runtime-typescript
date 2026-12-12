@@ -142,6 +142,9 @@ pub(crate) struct ReturnContext {
     pub yielded: Vec<TypeId>,
     /// Where its body starts: a name assigned after it holds no narrowing inside it.
     pub start: BytePos,
+    /// Whether a `return` statement of its own was met: a function expression without one whose end is never
+    /// reached returns `never`.
+    pub has_return: bool,
 }
 
 /// The checker of one program.

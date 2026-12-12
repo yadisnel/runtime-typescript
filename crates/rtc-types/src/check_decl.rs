@@ -1228,6 +1228,9 @@ impl Checker {
     }
 
     fn check_return(&mut self, span: Span, arg: Option<&rtc_swc::ast::Expr>) {
+        if let Some(context) = self.returns.last_mut() {
+            context.has_return = true;
+        }
         let declared = self.returns.last().and_then(|r| r.declared);
         let kind = self.returns.last().map(|r| r.kind).unwrap_or_default();
         let keyword = Span { lo: span.lo, hi: span.lo + rtc_swc::common::BytePos(RETURN_KEYWORD) };
@@ -1310,6 +1313,7 @@ impl Checker {
             kind,
             yielded: Vec::new(),
             start,
+            has_return: false,
         });
         let mut expression_type = None;
         match body {
@@ -1331,19 +1335,24 @@ impl Checker {
                 let ty = self.types.widen(ty);
                 self.inferred_return(kind, ty, well_known::NEVER)
             }
-            (None, None) => {
-                // A function expression whose end is never reached, and that returns nothing, returns `never`.
-                let unreachable_end = matches!(body, Some(Body::Block(stmts)) if stmts.iter().any(always_leaves));
-                let nothing = if kind.is_expression && unreachable_end { well_known::NEVER } else { well_known::VOID };
-                let returned = if context.returned.is_empty() { nothing } else { self.types.union(&context.returned) };
-                let yielded = self.types.union(&context.yielded);
-                self.inferred_return(kind, returned, yielded)
-            }
+            (None, None) => self.block_return(body, &context),
         };
         self.types.intern(Type::Object {
             properties: Vec::new(),
             calls: vec![Signature { params: signature_params, ret, type_params: Vec::new(), predicate }],
         })
+    }
+
+    /// The return type a block body without an annotation gives its function: the union of what it returns, `void`
+    /// without a value, and `never` for a function expression with no `return` whose end is never reached.
+    fn block_return(&mut self, body: Option<Body<'_>>, context: &ReturnContext) -> TypeId {
+        let kind = context.kind;
+        let unreachable_end = matches!(body, Some(Body::Block(stmts)) if stmts.iter().any(always_leaves));
+        let never = kind.is_expression && unreachable_end && !context.has_return;
+        let nothing = if never { well_known::NEVER } else { well_known::VOID };
+        let returned = if context.returned.is_empty() { nothing } else { self.types.union(&context.returned) };
+        let yielded = self.types.union(&context.yielded);
+        self.inferred_return(kind, returned, yielded)
     }
 
     /// Declares the parameters of a function in its scope and returns them for its signature.

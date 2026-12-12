@@ -405,6 +405,7 @@ impl Checker {
                 kind: crate::lib_types::FunctionKind::default(),
                 yielded: Vec::new(),
                 start: body.span.lo,
+                has_return: false,
             });
             self.check_body(&body.stmts);
             self.returns.pop();
