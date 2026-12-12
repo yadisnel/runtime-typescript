@@ -466,6 +466,8 @@ impl<I: Tokens> Parser<I> {
             if maybe_using_decl
                 // Only synchronous `using` forbids `of` as a for-of binding name.
                 && (maybe_await_using_decl || !self.input().is(Token::Of))
+                // rt: at the end of the file there is no token to peek at, which SWC asserted in debug builds.
+                && !self.input().is(Token::Eof)
                 && (peek!(self).is_some_and(|peek| peek == Token::Of || peek == Token::In))
             {
                 is_using_decl = maybe_using_decl;
