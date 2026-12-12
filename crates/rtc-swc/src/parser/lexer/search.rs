@@ -9,28 +9,8 @@ pub const SEARCH_BATCH_SIZE: usize = 32;
 pub struct SafeByteMatchTable([bool; 256]);
 
 impl SafeByteMatchTable {
+    /// A table of `bytes`, which the `safe_byte_match_table!` macro has checked when the code was compiled.
     pub(crate) const fn new(bytes: [bool; 256]) -> Self {
-        // Safety guarantee: either all leading bytes (0xC0..0xF7) match, or all
-        // continuation bytes (0x80..0xBF) *do not* match. This ensures that if
-        // we stop on a match the input cursor is on a UTF-8 char boundary.
-        let mut unicode_start_all_match = true;
-        let mut unicode_cont_all_no_match = true;
-        let mut i = 0;
-        while i < 256 {
-            let m = bytes[i];
-            if m {
-                if i >= 0x80 && i < 0xc0 {
-                    unicode_cont_all_no_match = false;
-                }
-            } else if i >= 0xc0 && i < 0xf8 {
-                unicode_start_all_match = false;
-            }
-            i += 1;
-        }
-        assert!(
-            unicode_start_all_match || unicode_cont_all_no_match,
-            "Cannot create SafeByteMatchTable with an unsafe pattern"
-        );
         Self(bytes)
     }
 
@@ -57,6 +37,26 @@ macro_rules! safe_byte_match_table {
                 bytes[index] = $body;
                 index += 1;
             }
+            // Safety guarantee: either all leading bytes (0xC0..0xF7) match, or all continuation bytes (0x80..0xBF)
+            // *do not* match. This ensures that if we stop on a match the input cursor is on a UTF-8 char boundary.
+            // rt: the check runs here, in the constant, when the code is compiled.
+            let mut unicode_start_all_match = true;
+            let mut unicode_cont_all_no_match = true;
+            let mut i = 0;
+            while i < 256 {
+                if bytes[i] {
+                    if i >= 0x80 && i < 0xc0 {
+                        unicode_cont_all_no_match = false;
+                    }
+                } else if i >= 0xc0 && i < 0xf8 {
+                    unicode_start_all_match = false;
+                }
+                i += 1;
+            }
+            assert!(
+                unicode_start_all_match || unicode_cont_all_no_match,
+                "Cannot create SafeByteMatchTable with an unsafe pattern"
+            );
             SafeByteMatchTable::new(bytes)
         };
         TABLE

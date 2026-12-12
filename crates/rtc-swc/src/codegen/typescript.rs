@@ -10,7 +10,7 @@ impl crate::codegen::Node for ParamOrTsParamProp {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             ParamOrTsParamProp::Param(n) => emit_node_inner!(emitter, true, n),
@@ -28,7 +28,7 @@ impl crate::codegen::Node for TsArrayType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -46,7 +46,7 @@ impl crate::codegen::Node for TsAsExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -68,7 +68,7 @@ impl crate::codegen::Node for TsSatisfiesExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -90,7 +90,7 @@ impl crate::codegen::Node for TsCallSignatureDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -118,7 +118,7 @@ impl crate::codegen::Node for TsConditionalType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -151,7 +151,7 @@ impl crate::codegen::Node for TsConstructSignatureDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -181,7 +181,7 @@ impl crate::codegen::Node for TsConstructorType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -216,7 +216,7 @@ impl crate::codegen::Node for TsEntityName {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -237,7 +237,7 @@ impl crate::codegen::Node for TsEnumDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -273,7 +273,7 @@ impl crate::codegen::Node for TsEnumMember {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -296,7 +296,7 @@ impl crate::codegen::Node for TsEnumMemberId {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             TsEnumMemberId::Ident(n) => emit_node_inner!(emitter, true, n),
@@ -313,7 +313,7 @@ impl crate::codegen::Node for TsExportAssignment {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -333,7 +333,7 @@ impl crate::codegen::Node for TsExprWithTypeArgs {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -351,7 +351,7 @@ impl crate::codegen::Node for TsExternalModuleRef {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -370,7 +370,7 @@ impl crate::codegen::Node for TsFnOrConstructorType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -389,7 +389,7 @@ impl crate::codegen::Node for TsFnParam {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             TsFnParam::Ident(n) => emit_node_inner!(emitter, true, n),
@@ -408,7 +408,7 @@ impl crate::codegen::Node for TsThisParam {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -438,7 +438,7 @@ impl crate::codegen::Node for TsFnType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -464,7 +464,7 @@ impl crate::codegen::Node for TsImportEqualsDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -501,7 +501,7 @@ impl crate::codegen::Node for TsIndexSignature {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -530,7 +530,7 @@ impl crate::codegen::Node for TsIndexedAccessType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -550,7 +550,7 @@ impl crate::codegen::Node for TsInferType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -568,7 +568,7 @@ impl crate::codegen::Node for TsInterfaceBody {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -588,7 +588,7 @@ impl crate::codegen::Node for TsInterfaceDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -630,7 +630,7 @@ impl crate::codegen::Node for TsIntersectionType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -650,7 +650,7 @@ impl crate::codegen::Node for TsKeywordType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -680,7 +680,7 @@ impl crate::codegen::Node for TsLit {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             TsLit::BigInt(n) => emit_node_inner!(emitter, true, n),
@@ -700,7 +700,7 @@ impl crate::codegen::Node for TsTplLitType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -728,7 +728,7 @@ impl crate::codegen::Node for TsLitType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -744,7 +744,7 @@ impl crate::codegen::Node for TsMappedType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -838,7 +838,7 @@ impl crate::codegen::Node for TsMethodSignature {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -878,7 +878,7 @@ impl crate::codegen::Node for TsModuleBlock {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_list(self.span, &self.body, ListFormat::SOURCE_FILE_STATEMENTS)?;
         emitter.emit_leading_comments_of_span(self.span(), false)?;
@@ -893,7 +893,7 @@ impl crate::codegen::Node for TsModuleDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -935,7 +935,7 @@ impl crate::codegen::Node for TsModuleName {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             TsModuleName::Ident(n) => emit_node_inner!(emitter, true, n),
@@ -952,7 +952,7 @@ impl crate::codegen::Node for TsModuleRef {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -971,7 +971,7 @@ impl crate::codegen::Node for TsNamespaceBody {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -994,7 +994,7 @@ impl crate::codegen::Node for TsNamespaceDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1020,7 +1020,7 @@ impl crate::codegen::Node for TsNamespaceExportDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1043,7 +1043,7 @@ impl crate::codegen::Node for TsNonNullExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1060,7 +1060,7 @@ impl crate::codegen::Node for TsOptionalType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1077,7 +1077,7 @@ impl crate::codegen::Node for TsParamProp {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1114,7 +1114,7 @@ impl crate::codegen::Node for TsParamPropParam {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1133,7 +1133,7 @@ impl crate::codegen::Node for TsParenthesizedType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1151,7 +1151,7 @@ impl crate::codegen::Node for TsPropertySignature {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1188,7 +1188,7 @@ impl crate::codegen::Node for TsQualifiedName {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1206,7 +1206,7 @@ impl crate::codegen::Node for TsRestType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1223,7 +1223,7 @@ impl crate::codegen::Node for TsThisType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1239,7 +1239,7 @@ impl crate::codegen::Node for TsThisTypeOrIdent {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1258,7 +1258,7 @@ impl crate::codegen::Node for TsTupleType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1276,7 +1276,7 @@ impl crate::codegen::Node for TsTupleElement {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1298,7 +1298,7 @@ impl crate::codegen::Node for TsType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             TsType::TsKeywordType(n) => emit_node_inner!(emitter, true, n),
@@ -1333,7 +1333,7 @@ impl crate::codegen::Node for TsImportType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1364,7 +1364,7 @@ impl crate::codegen::Node for TsImportCallOptions {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         punct!(emitter, "{");
         if !emitter.cfg.minify {
@@ -1393,7 +1393,7 @@ impl crate::codegen::Node for TsTypeAliasDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1430,7 +1430,7 @@ impl crate::codegen::Node for TsTypeAnn {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1446,7 +1446,7 @@ impl crate::codegen::Node for TsTypeAssertion {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1470,7 +1470,7 @@ impl crate::codegen::Node for TsConstAssertion {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1491,7 +1491,7 @@ impl crate::codegen::Node for TsTypeElement {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             TsTypeElement::TsCallSignatureDecl(n) => emit_node_inner!(emitter, true, n),
@@ -1518,7 +1518,7 @@ impl crate::codegen::Node for TsGetterSignature {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         keyword!(emitter, "get");
         space!(emitter);
@@ -1551,7 +1551,7 @@ impl crate::codegen::Node for TsSetterSignature {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         keyword!(emitter, "set");
         space!(emitter);
@@ -1578,7 +1578,7 @@ impl crate::codegen::Node for TsTypeLit {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1600,7 +1600,7 @@ impl crate::codegen::Node for TsTypeOperator {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1622,7 +1622,7 @@ impl crate::codegen::Node for TsTypeParam {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1667,7 +1667,7 @@ impl crate::codegen::Node for TsTypeParamDecl {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_ts_type_param_decl(self, ListFormat::TYPE_PARAMETERS)
     }
@@ -1680,7 +1680,7 @@ impl crate::codegen::Node for TsTypeParamInstantiation {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1695,7 +1695,7 @@ impl crate::codegen::Node for TsTypePredicate {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1723,7 +1723,7 @@ impl crate::codegen::Node for TsTypeQuery {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1742,7 +1742,7 @@ impl crate::codegen::Node for TsTypeQueryExpr {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             TsTypeQueryExpr::TsEntityName(n) => emit_node_inner!(emitter, true, n),
@@ -1759,7 +1759,7 @@ impl crate::codegen::Node for TsTypeRef {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1779,7 +1779,7 @@ impl crate::codegen::Node for TsUnionOrIntersectionType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             TsUnionOrIntersectionType::TsUnionType(n) => emit_node_inner!(emitter, true, n),
@@ -1796,7 +1796,7 @@ impl crate::codegen::Node for TsUnionType {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -1812,7 +1812,7 @@ impl crate::codegen::Node for TsInstantiation {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 

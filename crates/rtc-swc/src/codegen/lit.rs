@@ -5,7 +5,7 @@ use crate::atoms::wtf8::{self, CodePoint};
 use crate::codegen::number::minify_number;
 use crate::common::{DUMMY_SP, Spanned};
 
-use crate::codegen::{CowStr, Emitter, ExprPrecedence, SourceMapperExt, text_writer::WriteJs};
+use crate::codegen::{CowStr, Emitter, ExprPrecedence, text_writer::WriteJs};
 
 #[derive(Clone, Copy)]
 enum NonFiniteNumber {
@@ -48,7 +48,7 @@ impl crate::codegen::Node for Lit {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -96,7 +96,7 @@ impl crate::codegen::Node for Str {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.wr.commit_pending_semi()?;
 
@@ -168,7 +168,7 @@ impl crate::codegen::Node for Number {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_num_lit_internal(self, false)?;
 
@@ -183,7 +183,7 @@ impl crate::codegen::Node for BigInt {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span, false)?;
 
@@ -225,7 +225,7 @@ impl crate::codegen::Node for Bool {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -296,7 +296,6 @@ fn replace_close_inline_script(raw: &str) -> CowStr<'_> {
 impl<W, S: crate::common::SourceMapper> Emitter<'_, W, S>
 where
     W: WriteJs,
-    S: SourceMapperExt,
 {
     /// Emits a numeric literal in expression position.
     ///

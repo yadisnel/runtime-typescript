@@ -57,7 +57,6 @@ macro_rules! write_comments {
 impl<W, S: SourceMapper> Emitter<'_, W, S>
 where
     W: WriteJs,
-    S: SourceMapperExt,
 {
     pub(super) fn emit_trailing_comments_of_pos(
         &mut self,

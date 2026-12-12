@@ -10,7 +10,7 @@ impl crate::codegen::Node for Param {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -33,7 +33,7 @@ impl crate::codegen::Node for Pat {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             Pat::Array(n) => emit_node_inner!(emitter, true, n),
@@ -60,7 +60,7 @@ impl crate::codegen::Node for RestPat {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -84,7 +84,7 @@ impl crate::codegen::Node for PropOrSpread {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             PropOrSpread::Prop(n) => emit_node_inner!(emitter, true, n),
@@ -102,7 +102,7 @@ impl crate::codegen::Node for SpreadElement {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         if emitter.comments.is_some() {
             emitter.emit_leading_comments_of_span(self.span(), false)?;
@@ -126,7 +126,7 @@ impl crate::codegen::Node for AssignTarget {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             AssignTarget::Simple(n) => emit_node_inner!(emitter, true, n),
@@ -144,7 +144,7 @@ impl crate::codegen::Node for SimpleAssignTarget {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             SimpleAssignTarget::Ident(n) => emit_node_inner!(emitter, true, n),
@@ -171,7 +171,7 @@ impl crate::codegen::Node for AssignTargetPat {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             AssignTargetPat::Array(n) => emit_node_inner!(emitter, true, n),
@@ -190,7 +190,7 @@ impl crate::codegen::Node for ArrayPat {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -229,7 +229,7 @@ impl crate::codegen::Node for AssignPat {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -258,7 +258,7 @@ impl crate::codegen::Node for ObjectPat {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -296,7 +296,7 @@ impl crate::codegen::Node for ObjectPatProp {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             ObjectPatProp::KeyValue(node) => emit_node_inner!(emitter, true, node),
@@ -315,7 +315,7 @@ impl crate::codegen::Node for KeyValuePatProp {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -339,7 +339,7 @@ impl crate::codegen::Node for AssignPatProp {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
@@ -366,7 +366,7 @@ impl crate::codegen::Node for ForHead {
     ) -> crate::codegen::Result
     where
         W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
+        S: crate::common::SourceMapper,
     {
         match self {
             ForHead::Pat(n) => emit_node_inner!(emitter, true, n),
