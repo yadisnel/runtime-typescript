@@ -155,9 +155,35 @@ impl Checker {
         format!("{name}<{}>", shown.join(", "))
     }
 
+    /// The type arguments of `extends Base<…>`, as a reference to the type `Base` takes them: TS2314 for a generic
+    /// base given too few or too many, TS2344 for one that breaks its constraint, TS2315 for a base that is not
+    /// generic.
+    fn check_base_type_arguments(&mut self, class: &Class) {
+        let Some(Expr::Ident(base)) = class.super_class.as_deref() else { return };
+        if self.lookup_type_name(&base.sym).is_none() {
+            return;
+        }
+        let arguments: Vec<&rtc_swc::ast::TsType> =
+            class.super_type_params.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
+        let args: Vec<TypeId> = arguments.iter().map(|a| self.resolve(a)).collect();
+        let spans: Vec<Span> = arguments.iter().map(|a| Spanned::span(*a)).collect();
+        let end = class.super_type_params.as_ref().map_or(base.span.hi, |a| a.span.hi);
+        let at = Span { lo: base.span.lo, hi: end };
+        match self.lookup_generic(&base.sym) {
+            Some((params, generic)) if !params.is_empty() => {
+                self.instantiate_named(&base.sym, generic, &params, &args, &spans, at);
+            }
+            _ if !args.is_empty() => {
+                self.report_official(2315, at, format!("Type '{}' is not generic.", base.sym));
+            }
+            _ => {}
+        }
+    }
+
     /// TS2416 for a member that does not fit the same member of the base or of an interface the class implements;
     /// TS2420 for an interface the class does not fit otherwise (a member it lacks).
     pub(crate) fn check_class_heritage(&mut self, id: u32, class: &Class, name_span: Span) {
+        self.check_base_type_arguments(class);
         let info = self.classes[id as usize].clone();
         for implemented in &class.implements {
             let Some(interface) = self.heritage_type(implemented) else { continue };

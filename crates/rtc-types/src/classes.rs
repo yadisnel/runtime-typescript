@@ -32,6 +32,8 @@ pub(crate) struct ClassInfo {
     pub base: Option<u32>,
     /// Whether it has an `extends` clause, whether or not its base is a class of the program.
     pub derived: bool,
+    /// Whether its `extends` clause is `null`: its constructor may not call `super()` (TS17005).
+    pub extends_null: bool,
     /// The names of the instance methods and accessors it declares or inherits: they live on the prototype, so a
     /// spread of an instance does not copy them.
     pub prototype_members: Vec<String>,
@@ -81,6 +83,7 @@ impl Checker {
             abstract_members: Vec::new(),
             base: None,
             derived: false,
+            extends_null: false,
             prototype_members: Vec::new(),
         });
         self.class_ids.insert(span, id);
@@ -136,6 +139,7 @@ impl Checker {
         info.abstract_members = abstracts;
         info.base = base;
         info.derived = class.super_class.is_some();
+        info.extends_null = matches!(class.super_class.as_deref(), Some(Expr::Lit(Lit::Null(_))));
         self.classes[id as usize].prototype_members = self.prototype_members(class, base);
         instance_type
     }

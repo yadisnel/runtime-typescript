@@ -288,6 +288,7 @@ impl Checker {
 
     /// Two fields of one name on one side of a class (TS2300 at each), and a getter that returns no value (TS2378).
     fn check_duplicate_members(&mut self, body: &[ClassMember]) {
+        self.check_duplicate_methods(body);
         let mut seen: Vec<(String, bool, Span)> = Vec::new();
         for member in body {
             let (key, is_static) = match member {
@@ -317,6 +318,24 @@ impl Checker {
                 self.report(codes::DUPLICATE, key.span(), message);
             } else {
                 seen.push((name, is_static, key.span()));
+            }
+        }
+    }
+
+    /// TS2393 at each method with a body whose name another method with a body has on the same side of the class.
+    fn check_duplicate_methods(&mut self, body: &[ClassMember]) {
+        let methods: Vec<(String, bool, Span)> = body
+            .iter()
+            .filter_map(|member| match member {
+                ClassMember::Method(m) if m.kind == MethodKind::Method && m.function.body.is_some() => {
+                    prop_name(&m.key).map(|name| (name, m.is_static, m.key.span()))
+                }
+                _ => None,
+            })
+            .collect();
+        for (name, is_static, span) in &methods {
+            if methods.iter().filter(|(n, s, _)| n == name && s == is_static).count() > 1 {
+                self.report_official(2393, *span, "Duplicate function implementation.".to_owned());
             }
         }
     }
@@ -628,6 +647,7 @@ impl Checker {
                 self.check_expr(&arg.expr, None);
             }
             self.super_pending = false;
+            self.report_super_call_without_base(call.span);
             return well_known::VOID;
         };
         let construct = self.classes[base as usize].construct.clone();
@@ -637,6 +657,19 @@ impl Checker {
         // The arguments run before the base constructor: `this` among them is still an error.
         self.super_pending = false;
         well_known::VOID
+    }
+
+    /// `super()` in a class with no base class to call: one that extends nothing is TS2335, one that extends `null`
+    /// TS17005.
+    fn report_super_call_without_base(&mut self, span: Span) {
+        let Some(class) = self.super_class().map(|id| self.classes[id as usize].clone()) else { return };
+        let at = Span { lo: span.lo, hi: span.lo + rtc_swc::common::BytePos(5) };
+        if class.extends_null {
+            let message = "A constructor cannot contain a 'super' call when its class extends 'null'.";
+            self.report_official(17005, at, message.to_owned());
+        } else if !class.derived {
+            self.report_official(2335, at, "'super' can only be referenced in a derived class.".to_owned());
+        }
     }
 
     /// `this`: TS17009 before `super()` in a derived constructor.
