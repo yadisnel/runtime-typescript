@@ -268,16 +268,14 @@ impl Checker {
                 }
             }
             // A module another one re-exports from must be in the program (TS2307), and a name it re-exports
-            // must not come back to itself (TS2303).
+            // must be one it exports (TS2305) and must not come back to itself (TS2303).
             ModuleDecl::ExportNamed(rtc_swc::ast::NamedExport { src: Some(src), specifiers, .. }) => {
                 let Some(target) = self.resolve_source(src) else { return };
                 for specifier in specifiers {
                     if let ExportSpecifier::Named(named) = specifier
                         && let ModuleExportName::Ident(ident) = &named.orig
-                        && self.reexport_cycle(target, &ident.sym)
                     {
-                        let message = format!("Circular definition of import alias '{}'.", ident.sym);
-                        self.report_official(2303, ident.span, message);
+                        self.check_reexported(target, src, ident);
                     }
                 }
             }
@@ -285,6 +283,20 @@ impl Checker {
                 self.resolve_source(src);
             }
             _ => {}
+        }
+    }
+
+    /// A name `export { name } from` re-exports from module `target`: TS2303 when its re-exports come back to it,
+    /// TS2305 (or TS2614) when that module does not export it.
+    fn check_reexported(&mut self, target: usize, src: &rtc_swc::ast::Str, name: &rtc_swc::ast::Ident) {
+        if self.reexport_cycle(target, &name.sym) {
+            let message = format!("Circular definition of import alias '{}'.", name.sym);
+            self.report_official(2303, name.span, message);
+        } else if self.exported(target, &name.sym, 0).is_none() {
+            let module_name = src.value.to_string_lossy().into_owned();
+            let has_default = &*name.sym != "default" && self.exported(target, "default", 0).is_some();
+            let (official, message) = crate::modules::missing_export(&module_name, &name.sym, has_default);
+            self.report_official(official, name.span, message);
         }
     }
 
