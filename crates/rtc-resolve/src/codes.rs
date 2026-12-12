@@ -20,3 +20,7 @@ pub const NO_EXPORT: &str = "module::no-export";
 pub const UNSUPPORTED_SCHEME: &str = "module::unsupported-scheme";
 /// An extension rt does not import (006 FR-002).
 pub const UNSUPPORTED_EXTENSION: &str = rtc_syntax::ext::UNSUPPORTED_EXTENSION;
+/// An import of a server-only module into code that reaches the browser.
+pub const SERVER_IN_CLIENT: &str = "module::server-in-client";
+/// A certain read of a binding before the module that declares it has run.
+pub const TDZ_CERTAIN: &str = "module::tdz-certain";

@@ -46,3 +46,17 @@ pub fn note(package: &str) -> Option<String> {
         None => format!("{base}: look for an `rt:` module, or a package of the rt registry"),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::parse_line;
+
+    #[test]
+    fn a_malformed_line_is_left_out() {
+        for line in ["\"a\" = [\"x\"", "\"a\" [\"x\"]", "a = [\"x\"]", "\"a = [\"x\"]", "\"a\" = [x]", "\"a\" = [\"x]"]
+        {
+            assert_eq!(parse_line(line), None, "{line}");
+        }
+        assert_eq!(parse_line("\"a\" = [\"x\", \"y\"]"), Some(("a", vec!["x".to_owned(), "y".to_owned()])));
+    }
+}
