@@ -10,14 +10,30 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 | --- | --- |
 | Closed tasks | 007 T001 to T021, T024 |
 | Open in 007 | T022 (the measurement on an idle Linux machine; the scenario and its example are in place), T023 (the agreement gate) |
-| Tests | 66 programs of the rt corpus (`m0`, `m1`, `m3`) with the errors of the official compiler 7.0.2, each at the position and with the number the official compiler gives; the strict suite of 003 (every rejected program with its exact diagnostic, every fixed and accepted program with none); the typed IR over the corpus (a type for every expression, none of the error type in accepted programs); summaries, cached declarations and `tsc-agree` with their own tests |
-| Agreement | on the 2,993 selected conformance tests, programs rt accepts and the official compiler rejects went from 962 to 318, and programs with errors at other places from 795 to 718; the rt corpus agrees on every program; no conformance program takes more than five seconds |
-| Coverage | `rtc-types` at 97.2 % of lines (8,449 of 8,690), 97.5 % of functions (1,195 of 1,226) and 95.0 % of branches (2,016 of 2,122), measured with `cargo xtask coverage --min 95 --unit rtc-types`; T024 closed |
+| Tests | 102 programs of the rt corpus (`m0`, `m1`, `m3`) with the errors of the official compiler 7.0.2, each at the position and with the number the official compiler gives; the strict suite of 003 (every rejected program with its exact diagnostic, every fixed and accepted program with none); the typed IR over the corpus (a type for every expression, none of the error type in accepted programs); summaries, cached declarations and `tsc-agree` with their own tests |
+| Agreement | on the 2,993 selected conformance tests, programs rt accepts and the official compiler rejects went from 962 to 205, and programs with errors at other places from 795 to 637 (run 63); the rt corpus agrees on every program; no conformance program takes more than five seconds |
+| Coverage | `rtc-types` at 97.2 % of lines (8,449 of 8,690), 97.5 % of functions (1,195 of 1,226) and 95.0 % of branches (2,016 of 2,122) when T024 closed, measured with `cargo xtask coverage --min 95 --unit rtc-types`; measured again before 007 closes |
 | Benchmarks | on a loaded laptop, a full check of `examples/modules-200` in about 40 ms against the 250 of SC-003 |
 | Gates | `cargo xtask ci --quick` passes on macOS |
 
 ### Defects found and fixed in the cycle
 
+- Found by the agreement runs 49 to 63, each checked against the official compiler and carried by a corpus program:
+  interfaces declared twice did not merge, and method signatures repeated in one interface were not overloads; a
+  call of overloads did not infer a generic overload's type parameters; type predicates (`x is T`, `asserts x`,
+  `this is T`) were read as the error type; utility types and `keyof` over a type parameter were the error type, so
+  generic functions returning them accepted anything; conditions held in a `const` (aliased conditions), discriminants
+  of property paths and of `this`, `a || b` when true, and names destructured together did not narrow; narrowing
+  inside a closure held even when the name was assigned after it; a `let` without a type or a value was the error
+  type; enum members had no constant evaluation (TS18033, TS1061, TS2474); an import and a local declaration of one
+  name were a duplicate where the official compiler merges them or reports TS2440; `export type` and `export * as
+  ns` were not followed; comparisons widened literals before relating them; a function expression that never ends
+  returned `void`, and one that may end without a value did not return `undefined`; `for…of` heads that destructure
+  bound nothing; computed keys of object literals were not checked; object rest patterns had the error type.
+- Errors the official compiler reports that rt did not know, now reported: TS2310, TS2456 and TS2313 for circular
+  bases; TS2344 at calls; TS2493; TS2358; TS2365; TS2409; TS2465, TS2466 and TS2464 in computed member names;
+  TS2729 for parameter properties and statics; TS1345; TS1362; TS2709; TS7009, TS2351 and TS2349 for `new` and
+  tagged templates; TS2395 and TS2300 for duplicate declarations; TS2564 and TS2540 for private members.
 - In `rtc-swc` (fix log of `docs/origin.md`), found by the 24-hour fuzz runs: the error for `void` read as a type name
   followed by space had an inverted span; `for (using` and `import defer` at the end of the file peeked past the last
   token (fixed in `peek` for every caller); a JSX terminal rescanned after a conflict marker met a debug assertion
