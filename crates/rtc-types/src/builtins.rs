@@ -258,11 +258,11 @@ pub fn lib_value(name: &str) -> bool {
     lib_names().1.binary_search(&name).is_ok()
 }
 
-/// A member every function has: `call`, `apply` and `bind`, whose types come with the library's declarations and
-/// read as the error type, `length` and `name`.
+/// A member every function has: `call`, `apply`, `bind` and `prototype`, whose types come with the library's
+/// declarations and read as the error type, `length` and `name`.
 pub fn function_member(name: &str) -> Option<TypeId> {
     match name {
-        "call" | "apply" | "bind" => Some(well_known::ERROR),
+        "call" | "apply" | "bind" | "prototype" => Some(well_known::ERROR),
         "length" => Some(well_known::NUMBER),
         "name" => Some(well_known::STRING),
         _ => None,

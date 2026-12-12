@@ -156,6 +156,11 @@ impl Checker {
                     let body = getter.function.body.as_ref().map(|b| Body::Block(&b.stmts));
                     self.check_callable(&[], body, getter.function.return_type.as_deref(), None);
                 }
+                Prop::Setter(setter) => {
+                    let function = &setter.function;
+                    let body = function.body.as_ref().map(|b| b.stmts.as_slice());
+                    self.check_function(&function.params, body, None, None);
+                }
                 _ => {}
             }
         }

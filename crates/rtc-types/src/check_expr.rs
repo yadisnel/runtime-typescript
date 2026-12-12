@@ -94,6 +94,7 @@ impl Checker {
             Expr::JSXElement(element) => self.jsx_element(element),
             Expr::JSXFragment(fragment) => self.jsx_fragment(fragment),
             Expr::TsAs(assertion) => self.assertion(assertion),
+            Expr::TsTypeAssertion(assertion) => self.cast(&assertion.expr, &assertion.type_ann, assertion.span),
             Expr::TsConstAssertion(assertion) => self.const_context(&assertion.expr),
             Expr::TsSatisfies(satisfies) => self.satisfies(satisfies),
             Expr::TsNonNull(non_null) => {
@@ -178,32 +179,46 @@ impl Checker {
         self.generic_signature(ty, ids)
     }
 
+    /// A read of a name no scope binds: a global, a name of the library, or `type::unknown-name`.
+    fn unbound_name(&mut self, ident: &Ident) -> TypeId {
+        let name: &str = &ident.sym;
+        if let Some(ty) = builtins::global(&mut self.types, name) {
+            return ty;
+        }
+        // The globals of Node.js are not in an rt project's library: the official compiler suggests its types.
+        if NODE_GLOBALS.contains(&name) {
+            let message = format!(
+                "Cannot find name '{name}'. Do you need to install type definitions for node? Try `npm i --save-dev @types/node` and then add 'node' to the types field in your tsconfig."
+            );
+            self.report_numbered(codes::UNKNOWN_NAME, 2591, ident.span, message);
+            return well_known::ERROR;
+        }
+        // `globalThis`, and `arguments` in a function, are values of every program; their uses are strict-mode
+        // errors (`strict::global-write`, `strict::arguments`).
+        if name == "globalThis" || (name == "arguments" && !self.returns.is_empty()) {
+            return well_known::ERROR;
+        }
+        // The other globals of the library are not modelled yet: they read as the error type, which relates to
+        // everything.
+        if builtins::lib_value(name) {
+            return well_known::ERROR;
+        }
+        let mut candidates = self.names_in_scope();
+        candidates.extend(builtins::GLOBALS.iter().map(|g| (*g).to_owned()));
+        let message = match suggestion(name, candidates.iter().map(String::as_str)) {
+            Some(close) => format!("Cannot find name '{name}'. Did you mean '{close}'?"),
+            None => format!("Cannot find name '{name}'."),
+        };
+        self.report(codes::UNKNOWN_NAME, ident.span, message);
+        well_known::ERROR
+    }
+
     /// The type of a read of `ident`: `type::unknown-name` when nothing binds it (TS2304, or TS2552 with a
     /// suggestion), and `type::unassigned` when a `let` is read before every path assigns it (TS2454).
     pub fn read_name(&mut self, ident: &Ident) -> TypeId {
         let name: &str = &ident.sym;
         let Some(index) = self.lookup(name) else {
-            if let Some(ty) = builtins::global(&mut self.types, name) {
-                return ty;
-            }
-            // `globalThis`, and `arguments` in a function, are values of every program; their uses are strict-mode
-            // errors (`strict::global-write`, `strict::arguments`).
-            if name == "globalThis" || (name == "arguments" && !self.returns.is_empty()) {
-                return well_known::ERROR;
-            }
-            // The other globals of the library are not modelled yet: they read as the error type, which relates to
-            // everything.
-            if builtins::lib_value(name) {
-                return well_known::ERROR;
-            }
-            let mut candidates = self.names_in_scope();
-            candidates.extend(builtins::GLOBALS.iter().map(|g| (*g).to_owned()));
-            let message = match suggestion(name, candidates.iter().map(String::as_str)) {
-                Some(close) => format!("Cannot find name '{name}'. Did you mean '{close}'?"),
-                None => format!("Cannot find name '{name}'."),
-            };
-            self.report(codes::UNKNOWN_NAME, ident.span, message);
-            return well_known::ERROR;
+            return self.unbound_name(ident);
         };
         self.ir.reference(self.file, ident, index);
         if let Some(target) = self.symbols[index].alias {
@@ -811,3 +826,7 @@ fn entity_name(expr: &Expr) -> Option<String> {
         _ => key_name(expr),
     }
 }
+
+/// The globals of Node.js for which the official compiler suggests installing their types; the others are
+/// unknown names like any other.
+const NODE_GLOBALS: [&str; 4] = ["require", "process", "module", "Buffer"];

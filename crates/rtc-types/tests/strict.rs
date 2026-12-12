@@ -161,3 +161,78 @@ fn an_accepted_program_gets_no_strict_diagnostic() {
     assert!(checked > 30, "{checked}");
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// One program per form of a rule the suite's programs do not use: the code and the line and column of a
+/// diagnostic it must give; a line of 0 asks for none.
+const FORMS: &[(&str, &str, u32, u32)] = &[
+    ("const holes = [1, , 3];\nexport { holes };\n", "strict::array-holes", 1, 15),
+    ("const n = 3;\nconst slots: number[] = new Array(n);\nexport { slots };\n", "strict::array-holes", 2, 25),
+    ("const value: unknown = 1;\nconst n = <number>value;\nexport { n };\n", "strict::unchecked-cast", 2, 11),
+    ("const name = \"x\";\nexport const m = import(`./${name}`);\n", "strict::dynamic-import", 2, 18),
+    ("export const f = Function(\"return 1\");\n", "strict::function-constructor", 1, 18),
+    ("export const a: unknown = Object.assign();\n", "strict::object-assign", 1, 27),
+    ("const o = { a: 1 };\nexport const v: unknown = Reflect.get(o, \"a\");\n", "strict::proxy", 2, 27),
+    ("export const r: unknown = Proxy.revocable({}, {});\n", "strict::proxy", 1, 27),
+    (
+        "const point = { x: 1 };\n(<{ x: number; z?: number }>point).z = 2;\nexport { point };\n",
+        "strict::add-property",
+        2,
+        35,
+    ),
+    ("function Shape(): void {}\nShape.prototype.area = 1;\nexport { Shape };\n", "strict::prototype", 2, 1),
+    ("declare const o: { __proto__: object };\nexport const p: unknown = o.__proto__;\n", "strict::prototype", 2, 27),
+    (
+        "function read(): unknown {\n  return 1;\n}\nexport const n: unknown = read().length;\n",
+        "strict::unknown-use",
+        4,
+        27,
+    ),
+    ("export const r: unknown = (0, eval)(\"1\");\n", "strict::eval", 1, 27),
+    ("export const r: unknown = globalThis.eval(\"1\");\n", "strict::eval", 1, 27),
+    ("function copy(u: unknown): object {\n  return { ...u };\n}\nexport { copy };\n", "strict::object-spread", 2, 12),
+    ("export const make = (): unknown => class {};\n", "strict::class-factory", 1, 36),
+    (
+        "let count = 0;\nexport const SHARED = {\n  set value(v: number) {\n    count = v;\n  },\n};\n",
+        "strict::shared-mutation",
+        4,
+        5,
+    ),
+    ("for (var i = 0; i < 1; i++) {}\n", "strict::var", 1, 6),
+    ("for (var k in { a: 1 }) {}\n", "strict::var", 1, 6),
+    ("for (var v of [1]) {}\n", "strict::var", 1, 6),
+    ("declare const s: symbol;\nmodule \"plugins\" {}\nexport { s };\n", "strict::namespace", 2, 1),
+    ("function fail(): never {\n  throw { code: 1 };\n}\nexport { fail };\n", "strict::throw-non-error", 2, 3),
+    ("function fail(): never {\n  throw [1];\n}\nexport { fail };\n", "strict::throw-non-error", 2, 3),
+    ("function fail(): never {\n  throw 404;\n}\nexport { fail };\n", "strict::throw-non-error", 2, 3),
+    ("export const anything: {} = 1;\n", "strict::opaque-type", 1, 24),
+    ("export const box: Object = 1;\n", "strict::opaque-type", 1, 19),
+    ("export const map: { [k: string]: number } = {};\n", "strict::index-signature", 1, 21),
+    ("export interface Table {\n  [k: string]: number;\n}\n", "strict::index-signature", 2, 3),
+    ("import fs = require(\"fs\");\nexport { fs };\n", "strict::require", 1, 1),
+    ("export const t: unknown = this;\n", "strict::free-this", 1, 27),
+    (
+        "const k = \"a\";\nfunction get(): unknown {\n  return this[k];\n}\nexport { get };\n",
+        "strict::free-this",
+        3,
+        10,
+    ),
+    ("const n = 1;\nexport const same = n == void 0 ? 1 : 2;\n", "strict::loose-equality", 0, 0),
+];
+
+#[test]
+fn each_form_of_a_rule_reports_where_its_construct_is() {
+    let mut failures = Vec::new();
+    for (source, code, line, column) in FORMS {
+        let got = diagnostics(&[("main.ts".to_owned(), (*source).to_owned())]);
+        let strict: Vec<_> = got.iter().filter(|d| d.0.starts_with("strict::")).collect();
+        let fits = if *line == 0 {
+            strict.is_empty()
+        } else {
+            strict.iter().any(|d| d.0 == *code && d.2 == *line && d.3 == *column)
+        };
+        if !fits {
+            failures.push(format!("{source:?}: want {code} {line}:{column}, got {got:?}"));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}

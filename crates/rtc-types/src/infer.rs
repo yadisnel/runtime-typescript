@@ -12,8 +12,13 @@ impl Checker {
     /// `expr as T`: the expression is checked with `T` as its context, and TS2352 when neither type converts to the
     /// other.
     pub fn assertion(&mut self, assertion: &TsAsExpr) -> TypeId {
-        let target = self.resolve(&assertion.type_ann);
-        let source = self.check_expr(&assertion.expr, Some(target));
+        self.cast(&assertion.expr, &assertion.type_ann, assertion.span)
+    }
+
+    /// `expr as T` or `<T>expr`: TS2352 when neither type overlaps the other; the type is `T`.
+    pub fn cast(&mut self, expr: &Expr, type_ann: &rtc_swc::ast::TsType, span: Span) -> TypeId {
+        let target = self.resolve(type_ann);
+        let source = self.check_expr(expr, Some(target));
         let (wide_source, wide_target) = (self.types.widen(source), self.types.widen(target));
         let converts = self.assignable(source, wide_target) || self.assignable(target, wide_source);
         if !converts {
@@ -22,7 +27,7 @@ impl Checker {
                 "Conversion of type '{s}' to type '{t}' may be a mistake because neither type sufficiently overlaps with \
                  the other. If this was intentional, convert the expression to 'unknown' first."
             );
-            self.report_official(2352, assertion.span, message);
+            self.report_official(2352, span, message);
         }
         target
     }
