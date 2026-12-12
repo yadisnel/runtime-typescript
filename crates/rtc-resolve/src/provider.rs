@@ -142,10 +142,13 @@ impl SourceProvider for MemoryProvider {
             return None;
         }
         let prefix = if real == "/" { real.clone() } else { format!("{real}/") };
+        // The keys under the folder are one range of the sorted map; keys never end with `/`, so what follows the
+        // prefix is never empty.
         let entries = self
             .nodes
-            .keys()
-            // Keys never end with `/`, so what follows the prefix is never empty.
+            .range::<str, _>((std::ops::Bound::Included(prefix.as_str()), std::ops::Bound::Unbounded))
+            .map(|(key, _)| key)
+            .take_while(|key| key.starts_with(&prefix))
             .filter_map(|key| key.strip_prefix(&prefix).filter(|rest| !rest.contains('/')))
             .map(|name| {
                 let path = format!("{prefix}{name}");

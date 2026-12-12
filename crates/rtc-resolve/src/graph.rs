@@ -101,16 +101,16 @@ pub type Job<'a> = Box<dyn FnOnce() -> Loaded + Send + 'a>;
 /// Runs the loading of a frontier of modules and gives the results in the order of the jobs (FR-015). The driver runs
 /// them on threads with the parser's stack, one per host core; [`Serial`] runs them in order on the caller's thread,
 /// whose stack must then be the parser's.
-pub trait Pool {
+pub trait Pool<'a> {
     /// The results of `jobs`, in their order.
-    fn run(&self, jobs: Vec<Job<'_>>) -> Vec<Loaded>;
+    fn run(&self, jobs: Vec<Job<'a>>) -> Vec<Loaded>;
 }
 
 /// A pool that runs every job on the caller's thread, in order.
 pub struct Serial;
 
-impl Pool for Serial {
-    fn run(&self, jobs: Vec<Job<'_>>) -> Vec<Loaded> {
+impl<'a> Pool<'a> for Serial {
+    fn run(&self, jobs: Vec<Job<'a>>) -> Vec<Loaded> {
         jobs.into_iter().map(|job| job()).collect()
     }
 }
@@ -124,11 +124,11 @@ pub fn build(provider: &(dyn SourceProvider + Sync), context: &Context, found: &
 /// Builds the graph, loading each frontier of new modules through `pool`. The graph is the same whatever the pool:
 /// modules get their ids in the order of the frontier and of their imports.
 #[must_use]
-pub fn build_with(
-    provider: &(dyn SourceProvider + Sync),
-    context: &Context,
+pub fn build_with<'a>(
+    provider: &'a (dyn SourceProvider + Sync),
+    context: &'a Context,
     found: &Entries,
-    pool: &dyn Pool,
+    pool: &dyn Pool<'a>,
 ) -> Graph {
     let mut graph = Graph::default();
     let mut ids: HashMap<(Root, String), usize> = HashMap::new();
@@ -140,12 +140,12 @@ pub fn build_with(
     }
     while !queue.is_empty() {
         let frontier: Vec<usize> = queue.drain(..).collect();
-        let jobs: Vec<Job<'_>> = frontier
+        let jobs: Vec<Job<'a>> = frontier
             .iter()
             .map(|&id| {
                 let m = &graph.modules[id];
                 let (root, path, kind) = (m.root.clone(), m.path.clone(), m.kind);
-                Box::new(move || load(provider, context, root, path, kind)) as Job<'_>
+                Box::new(move || load(provider, context, root, path, kind)) as Job<'a>
             })
             .collect();
         for (id, loaded) in frontier.into_iter().zip(pool.run(jobs)) {
