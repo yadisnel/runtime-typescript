@@ -26,10 +26,7 @@ pub trait Tokens: Clone {
     /// preserving the current diagnostics, comments, and captured-token prefix.
     /// Return false without changing state when this operation is unsupported.
     #[doc(hidden)]
-    fn try_load_lookahead(&mut self, _checkpoint: Self::Checkpoint) -> bool {
-        false
-    }
-
+    fn try_load_lookahead(&mut self, _checkpoint: Self::Checkpoint) -> bool;
     fn read_string(&self, span: Span) -> &str;
 
     /// Returns the source text of `span` as an [`Atom`].
@@ -40,14 +37,8 @@ pub trait Tokens: Clone {
     /// until the embedder runs a global atom store GC. Token sources that own
     /// a local atom store, such as [`Lexer`](crate::parser::lexer::Lexer), should
     /// override this method so the text is freed with the AST.
-    fn read_atom(&self, span: Span) -> Atom {
-        Atom::new(self.read_string(span))
-    }
-
-    fn start_pos(&self) -> BytePos {
-        BytePos(0)
-    }
-
+    fn read_atom(&self, span: Span) -> Atom;
+    fn start_pos(&self) -> BytePos;
     fn set_expr_allowed(&mut self, allow: bool);
     fn set_next_regexp(&mut self, start: Option<BytePos>);
 
@@ -74,31 +65,20 @@ pub trait Tokens: Clone {
     ///
     /// Custom token sources which buffer recoverable errors should override
     /// this together with the diagnostic checkpoint methods.
-    fn has_errors(&self) -> bool {
-        false
-    }
-
+    fn has_errors(&self) -> bool;
     /// Saves the diagnostic buffer lengths for speculative parsing or a
     /// whole-program retry.
-    fn diagnostic_checkpoint_save(&self) -> (usize, usize) {
-        (0, 0)
-    }
-
+    fn diagnostic_checkpoint_save(&self) -> (usize, usize);
     /// Discards diagnostics emitted after a parser checkpoint.
-    fn diagnostic_checkpoint_load(&mut self, _checkpoint: (usize, usize)) {}
-
+    fn diagnostic_checkpoint_load(&mut self, _checkpoint: (usize, usize));
     /// Defers publishing buffered comments while a parse may be rewound.
-    fn set_defer_comments(&mut self, _defer: bool) {}
-
+    fn set_defer_comments(&mut self, _defer: bool);
     /// Temporarily changes comment publication for a disposable probe.
     /// Implementations without comment publication can leave this unsupported.
     #[doc(hidden)]
-    fn swap_defer_comments(&mut self, _defer: bool) -> Option<bool> {
-        None
-    }
-
+    fn swap_defer_comments(&mut self, _defer: bool) -> Option<bool>;
     /// Publishes all buffered comments after the parser commits a parse.
-    fn finalize_comments(&mut self) {}
+    fn finalize_comments(&mut self);
     fn update_token_flags(&mut self, f: impl FnOnce(&mut TokenFlags));
     fn token_flags(&self) -> TokenFlags;
 
