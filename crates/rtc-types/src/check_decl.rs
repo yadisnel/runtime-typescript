@@ -18,6 +18,12 @@ const RETURN_KEYWORD: u32 = 6;
 impl Checker {
     /// Checks a module.
     pub fn hoist_module(&mut self, module: &Module) {
+        let file = self.file;
+        for (name, index, exported) in self.module_namespaces(module) {
+            if exported && let Some(info) = self.modules.get_mut(file) {
+                info.namespaces.insert(name, index);
+            }
+        }
         let items: Vec<Hoisted<'_>> = module
             .body
             .iter()
@@ -33,7 +39,7 @@ impl Checker {
 
     /// Declares what the declarations of a list bind before its statements run: first every type name, so a
     /// signature may name a type declared further down; then the types, in order; then the values.
-    fn hoist_all(&mut self, items: &[Hoisted<'_>]) {
+    pub(crate) fn hoist_all(&mut self, items: &[Hoisted<'_>]) {
         for item in items {
             if let Some(name) = item.type_name() {
                 self.declare_type(name, well_known::ERROR);
@@ -157,7 +163,9 @@ impl Checker {
     /// Checks the statements of a module whose declarations are hoisted and whose imports are bound here.
     pub fn check_module(&mut self, module: &Module) {
         for import in module.body.iter().filter_map(crate::modules::as_import) {
-            self.bind_import(import);
+            if !self.early_imports.contains(&(self.file, import.span)) {
+                self.bind_import(import);
+            }
         }
         let functions: Vec<Option<&rtc_swc::ast::FnDecl>> = module
             .body
@@ -283,7 +291,8 @@ impl Checker {
             }
             let name: &str = &function.ident.sym;
             let continued = decls.get(i + 1).copied().flatten().is_some_and(|next| *next.ident.sym == *name);
-            if !continued {
+            // A declaration file, or `declare function`, declares without implementing.
+            if !continued && !self.ambient && !function.declare {
                 let message = "Function implementation is missing or not immediately following the declaration.";
                 self.report_official(2391, function.ident.span, message.to_owned());
             }
@@ -1178,7 +1187,7 @@ fn both(a: &[bool], b: &[bool]) -> Vec<bool> {
 
 /// A declaration of a list being hoisted.
 #[derive(Clone, Copy)]
-enum Hoisted<'a> {
+pub(crate) enum Hoisted<'a> {
     Decl(&'a Decl),
     Default(&'a DefaultDecl),
 }

@@ -8,7 +8,7 @@ pub fn programs(milestone: &str) -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::fs::read_dir(&dir)
         .expect("the corpus")
         .map(|entry| entry.expect("an entry").path())
-        .filter(|path| path.extension().is_some_and(|e| e == "ts"))
+        .filter(|path| path.extension().is_some_and(|e| e == "ts" || e == "tsx"))
         .collect();
     out.sort();
     out

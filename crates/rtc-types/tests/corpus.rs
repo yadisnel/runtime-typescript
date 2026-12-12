@@ -40,6 +40,11 @@ fn every_m1_program_gets_the_official_errors() {
     check_milestone("m1");
 }
 
+#[test]
+fn every_m3_program_gets_the_official_errors() {
+    check_milestone("m3");
+}
+
 fn check_milestone(milestone: &str) {
     let mut failures = Vec::new();
     for path in programs(milestone) {

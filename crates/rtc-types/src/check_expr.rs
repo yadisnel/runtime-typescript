@@ -91,6 +91,8 @@ impl Checker {
                 self.awaited(ty)
             }
             Expr::Yield(value) => self.yield_expr(value),
+            Expr::JSXElement(element) => self.jsx_element(element),
+            Expr::JSXFragment(fragment) => self.jsx_fragment(fragment),
             Expr::TsAs(assertion) => self.assertion(assertion),
             Expr::TsConstAssertion(assertion) => self.const_context(&assertion.expr),
             Expr::TsSatisfies(satisfies) => self.satisfies(satisfies),

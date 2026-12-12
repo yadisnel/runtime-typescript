@@ -22,8 +22,10 @@ mod heritage;
 mod infer;
 pub mod intern;
 pub mod ir;
+mod jsx;
 mod lib_types;
 mod modules;
+mod namespaces;
 mod objects;
 mod patterns;
 pub mod relate;
@@ -79,7 +81,13 @@ pub fn check(files: &[File<'_>]) -> Checked {
         .iter()
         .map(|file| {
             let tsx = std::path::Path::new(file.name).extension().is_some_and(|e| e.eq_ignore_ascii_case("tsx"));
-            let kind = if tsx { FileKind::Tsx } else { FileKind::Ts };
+            let kind = if file.name.ends_with(".d.ts") {
+                FileKind::Dts
+            } else if tsx {
+                FileKind::Tsx
+            } else {
+                FileKind::Ts
+            };
             parse_file(file.text.as_bytes(), kind).program
         })
         .collect();
@@ -88,13 +96,17 @@ pub fn check(files: &[File<'_>]) -> Checked {
         .iter()
         .map(|file| modules::ModuleInfo { name: file.name.replace('\\', "/"), ..Default::default() })
         .collect();
-    // Hoisting first, so every module's exports are known before any import is bound.
-    for (index, module) in modules.iter().enumerate() {
+    // Hoisting first, dependencies before the modules that import them, so a module's imports are bound before
+    // its signatures name what they import; an import in a cycle is bound when the module is checked.
+    let mut hoisted = vec![false; modules.len()];
+    for index in modules::hoisting_order(&checker.modules, &modules) {
         checker.enter_module(index);
-        if let Some(module) = module {
+        if let Some(module) = &modules[index] {
+            checker.bind_early_imports(module, &hoisted);
             checker.hoist_module(module);
             checker.collect_exports(index, module);
         }
+        hoisted[index] = true;
         checker.leave_module();
     }
     for (index, module) in modules.iter().enumerate() {

@@ -20,7 +20,8 @@ use crate::walk::{Visit, walk_class, walk_expr, walk_function, walk_module, walk
 /// inside a top-level item that has a type error among `type_errors` is dropped.
 pub(crate) fn check(program: &Program, texts: &[&str], type_errors: &[Diagnostic]) -> Vec<Diagnostic> {
     let mut out = Vec::new();
-    for module in &program.modules {
+    // A declaration file declares the library's types; the rules are for the program's code.
+    for module in program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")) {
         let mut rules = Rules::new(program, module.file, &module.name, texts[module.file]);
         rules.module_level(&module.ast);
         walk_module(&mut rules, &module.ast);
