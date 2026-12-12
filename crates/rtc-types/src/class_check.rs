@@ -200,8 +200,8 @@ impl Checker {
         self.report_official(2391, method.key.span(), message.to_owned());
     }
 
-    /// TS2612: a field of a derived class without an initializer that the base already has; as a class field it
-    /// would set the base's property to `undefined`.
+    /// TS2612: a field of a derived class without an initializer that the base already has, not as an abstract
+    /// member; as a class field it would set the base's property to `undefined`.
     fn check_field_overwrite(&mut self, id: u32, prop: &rtc_swc::ast::ClassProp) {
         if prop.value.is_some() || prop.declare || prop.is_static {
             return;
@@ -209,7 +209,9 @@ impl Checker {
         let Some(base) = self.classes[id as usize].base else { return };
         let Some(name) = prop_name(&prop.key) else { return };
         let base_info = &self.classes[base as usize];
-        let inherited = matches!(self.types.get(base_info.instance), Type::Object { properties, .. } if properties.iter().any(|p| p.name == name));
+        // Implementing an abstract member of the base overwrites nothing.
+        let inherited = !base_info.abstract_members.contains(&name)
+            && matches!(self.types.get(base_info.instance), Type::Object { properties, .. } if properties.iter().any(|p| p.name == name));
         if inherited {
             let message = format!(
                 "Property '{name}' will overwrite the base property in '{}'. If this is intentional, add an initializer. Otherwise, add a 'declare' modifier or remove the redundant declaration.",

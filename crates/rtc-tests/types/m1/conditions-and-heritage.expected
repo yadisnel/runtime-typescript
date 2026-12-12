@@ -9,5 +9,5 @@ main.ts:62:3 TS2416
 main.ts:62:3 TS2612
 main.ts:62:3 TS4114
 main.ts:63:10 TS4114
-main.ts:68:7 TS2322
-main.ts:70:7 TS2741
+main.ts:74:7 TS2322
+main.ts:76:7 TS2741
