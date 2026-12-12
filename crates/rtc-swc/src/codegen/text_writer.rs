@@ -103,11 +103,6 @@ pub trait WriteJs {
 
     fn commit_pending_semi(&mut self) -> Result;
 
-    /// If true, the code generator will skip **modification** of invalid
-    /// unicode characters.
-    ///
-    /// Defaults to `false``
-    fn can_ignore_invalid_unicodes(&mut self) -> bool;
     /// Returns true if scope tracking hooks should be emitted.
     ///
     /// This is used to avoid scope-tracking overhead on the hot codegen path

@@ -323,11 +323,6 @@ impl<W: Write> WriteJs for JsWriter<'_, W> {
     }
 
     #[inline(always)]
-    fn can_ignore_invalid_unicodes(&mut self) -> bool {
-        false
-    }
-
-    #[inline(always)]
     fn has_scope_tracking(&self) -> bool {
         self.scopes.is_some()
     }
