@@ -59,8 +59,14 @@ impl Checker {
         if let Some(rtc_swc::ast::PropName::Computed(computed)) = key {
             // The official compiler's flow analysis does not see what a computed name assigns.
             let assigned = self.assigned_now();
-            self.check_expr(&computed.expr, None);
+            let ty = self.check_expr(&computed.expr, None);
             self.restore_assigned_now(&assigned);
+            // A field's computed name must be a literal or a unique symbol (TS1166).
+            let literal = matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::Error);
+            if matches!(member, ClassMember::ClassProp(_)) && !literal {
+                let message = "A computed property name in a class property declaration must have a simple literal type or a 'unique symbol' type.";
+                self.report_official(1166, computed.span, message.to_owned());
+            }
         }
         let statics = self.static_scope(id, member);
         self.check_class_member_kind(id, member);
@@ -285,7 +291,7 @@ impl Checker {
                 let message = format!(
                     "This member cannot have an 'override' modifier because its containing class '{class}' does not extend another class."
                 );
-                self.report(codes::OVERRIDE, at, message);
+                self.report_numbered(codes::OVERRIDE, 4112, at, message);
             }
             return;
         };
@@ -518,7 +524,14 @@ impl Checker {
     /// `super.name`: a member of the base class's instance.
     pub(crate) fn super_member(&mut self, prop: &rtc_swc::ast::SuperPropExpr) -> TypeId {
         let base = self.class_stack.last().and_then(|id| self.classes[*id as usize].base);
-        let Some(base) = base else { return well_known::ERROR };
+        let Some(base) = base else {
+            if !self.class_stack.is_empty() {
+                let at = Span { lo: prop.span.lo, hi: prop.span.lo + rtc_swc::common::BytePos(5) };
+                let message = "'super' can only be referenced in a derived class.".to_owned();
+                self.report_official(2335, at, message);
+            }
+            return well_known::ERROR;
+        };
         let instance = self.classes[base as usize].instance;
         match &prop.prop {
             rtc_swc::ast::SuperProp::Ident(name) => self.property(instance, &name.sym).unwrap_or(well_known::ERROR),

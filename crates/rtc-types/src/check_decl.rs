@@ -1205,6 +1205,10 @@ pub(crate) fn always_leaves(stmt: &Stmt) -> bool {
             finally_leaves || body_leaves
         }
         Stmt::Switch(switch) => switch_leaves(switch),
+        // An endless loop that nothing breaks out of never lets control past it.
+        Stmt::While(l) => is_true(&l.test) && !breaks_out(&l.body),
+        Stmt::DoWhile(l) => is_true(&l.test) && !breaks_out(&l.body),
+        Stmt::For(l) => l.test.as_deref().is_none_or(is_true) && !breaks_out(&l.body),
         _ => false,
     }
 }
