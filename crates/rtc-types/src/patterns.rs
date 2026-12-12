@@ -87,9 +87,12 @@ impl Checker {
         }
         for (i, element) in array.elems.iter().enumerate() {
             let Some(element) = element else { continue };
-            let piece = match element {
-                Pat::Rest(_) => self.rest_of(ty, i),
-                _ => self.element_at(ty, i),
+            let piece = if let Pat::Rest(_) = element {
+                self.rest_of(ty, i)
+            } else {
+                let position = u32::try_from(i).map_or(f64::INFINITY, f64::from);
+                self.check_tuple_index(ty, position, element.span());
+                self.element_at(ty, i)
             };
             self.bind_pattern_in(element, piece, declare, implicit);
         }

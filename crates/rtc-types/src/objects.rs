@@ -87,9 +87,9 @@ impl Checker {
     /// property.
     fn duplicate_key(&mut self, prop: &Prop, keys: &mut Vec<String>) {
         let (name, span) = match prop {
-            Prop::KeyValue(kv) => (prop_name(&kv.key), kv.key.span()),
+            Prop::KeyValue(kv) => (literal_key(&kv.key), kv.key.span()),
             Prop::Shorthand(ident) => (Some(ident.sym.to_string()), ident.span),
-            Prop::Method(m) => (prop_name(&m.key), m.key.span()),
+            Prop::Method(m) => (literal_key(&m.key), m.key.span()),
             Prop::Assign(_) | Prop::Getter(_) | Prop::Setter(_) => return,
         };
         let Some(name) = name else { return };
@@ -238,5 +238,21 @@ impl Checker {
             Some(p) => p.ty,
             None => well_known::ERROR,
         }
+    }
+}
+
+/// The name a key gives its property, a computed key of a literal included: `[1]` and `[+1]` name `1`, `[-1]` names
+/// `-1`, `["a"]` names `a`, as the official compiler reads them for duplicates.
+fn literal_key(key: &rtc_swc::ast::PropName) -> Option<String> {
+    let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
+    match computed.expr.as_ref() {
+        Expr::Lit(rtc_swc::ast::Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
+        Expr::Lit(rtc_swc::ast::Lit::Num(n)) => Some(n.value.to_string()),
+        Expr::Unary(unary) => match (unary.op, unary.arg.as_ref()) {
+            (rtc_swc::ast::UnaryOp::Plus, Expr::Lit(rtc_swc::ast::Lit::Num(n))) => Some(n.value.to_string()),
+            (rtc_swc::ast::UnaryOp::Minus, Expr::Lit(rtc_swc::ast::Lit::Num(n))) => Some((-n.value).to_string()),
+            _ => None,
+        },
+        _ => prop_name(key),
     }
 }
