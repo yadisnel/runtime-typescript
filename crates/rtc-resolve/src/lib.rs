@@ -7,6 +7,7 @@
 pub mod codes;
 pub mod entries;
 pub mod graph;
+pub mod hash;
 pub mod npm;
 pub mod provider;
 pub mod routes;
