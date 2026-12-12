@@ -242,3 +242,12 @@ fn import_type_options_without_a_brace_are_an_error_not_a_panic() {
         0
     );
 }
+
+#[test]
+fn constructor_type_parameters_are_reported_even_when_empty() {
+    // An empty list `<>` on a constructor passed with no error, and `< <` tripped a debug assertion.
+    let ts = || Syntax::Typescript(TsSyntax::default());
+    assert_eq!(errors("class C { constructor<>() {} }", ts()), 2);
+    assert_eq!(errors("class C { constructor<T>() {} }", ts()), 1);
+    assert!(errors("class C { constructor< <T>() {} }", ts()) > 0);
+}
