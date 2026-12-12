@@ -466,7 +466,7 @@ where
     fn emit_ts_type_param_decl(&mut self, node: &TsTypeParamDecl, format: ListFormat) -> Result {
         self.emit_leading_comments_of_span(node.span(), false)?;
         punct!(self, "<");
-        self.emit_list(node.span, Some(&node.params), format)?;
+        self.emit_list(node.span, &node.params, format)?;
         punct!(self, ">");
         Ok(())
     }
@@ -487,7 +487,7 @@ where
         {
             space!(self);
         }
-        self.emit_list(node.span, Some(&node.params), format)?;
+        self.emit_list(node.span, &node.params, format)?;
         punct!(self, ">");
         Ok(())
     }
@@ -501,11 +501,7 @@ where
                 formatting_space!(self);
             }
         }
-        self.emit_list(
-            node.span,
-            Some(&node.params),
-            ListFormat::COMMA_LIST_ELEMENTS,
-        )?;
+        self.emit_list(node.span, &node.params, ListFormat::COMMA_LIST_ELEMENTS)?;
         punct!(self, ")");
 
         Ok(())
@@ -563,7 +559,7 @@ where
         }
 
         punct!(self, "(");
-        self.emit_list(parent_node, Some(nodes), format)?;
+        self.emit_list(parent_node, nodes, format)?;
         punct!(self, ")");
         Ok(())
     }
@@ -607,72 +603,10 @@ where
         Ok(())
     }
 
-    fn emit_list<N: Node>(
-        &mut self,
-        parent_node: Span,
-        children: Option<&[N]>,
-        format: ListFormat,
-    ) -> Result {
-        self.emit_list5(
-            parent_node,
-            children,
-            format,
-            0,
-            children.map(|c| c.len()).unwrap_or(0),
-        )
-    }
-
-    /// This method exists to reduce compile time.
-    #[inline(never)]
-    fn emit_first_of_list5(
-        &mut self,
-        parent_node: Span,
-        children: Option<usize>,
-        format: ListFormat,
-        start: usize,
-        count: usize,
-    ) -> Option<Result> {
-        if children.is_none() && format.contains(ListFormat::OPTIONAL_IF_UNDEFINED) {
-            return Some(Ok(()));
-        }
-
-        let is_empty = children.is_none() || start > children.unwrap() || count == 0;
-        if is_empty && format.contains(ListFormat::OPTIONAL_IF_EMPTY) {
-            return Some(Ok(()));
-        }
-
-        if format.contains(ListFormat::BRACKETS_MASK) {
-            if let Err(err) = self.wr.write_punct(
-                None,
-                format.opening_bracket(),
-                format.opening_bracket_requires_semi_commit(),
-            ) {
-                return Some(Err(err));
-            }
-
-            if is_empty
-                && let Err(err) = self.emit_trailing_comments_of_pos(
-                    {
-                        // TODO: children.lo()
-
-                        parent_node.lo()
-                    },
-                    true,
-                    false,
-                )
-            {
-                return Some(Err(err));
-            }
-        }
-
-        None
-    }
-
     /// This method exists to reduce compile time.
     #[inline(never)]
     fn emit_pre_child_for_list5(
         &mut self,
-        parent_node: Span,
         format: ListFormat,
         previous_sibling: Option<Span>,
         child: Span,
@@ -688,13 +622,6 @@ where
             // /* End of parameter a */
             // -> this comment isn't considered to be trailing comment of
             // parameter "a" due to newline ,
-            if format.contains(ListFormat::DELIMITERS_MASK)
-                && previous_sibling.hi != parent_node.hi()
-                && self.comments.is_some()
-            {
-                self.emit_leading_comments(previous_sibling.hi(), true)?;
-            }
-
             self.write_delim(format)?;
 
             // Write either a line terminator or whitespace to separate the
@@ -733,7 +660,6 @@ where
         &mut self,
         parent_node: Span,
         format: ListFormat,
-        previous_sibling: Option<Span>,
         last_child: Option<Span>,
     ) -> Result {
         // Write a trailing comma, if requested.
@@ -766,33 +692,6 @@ where
             formatting_space!(self);
         }
 
-        {
-            // Emit any trailing comment of the last element in the list
-            // i.e
-            //       var array = [...
-            //          2
-            //          /* end of element 2 */
-            //       ];
-
-            let emit_trailing_comments = {
-                // TODO:
-                //
-                // !(getEmitFlags(previousSibling).
-                // contains(EmitFlags::NoTrailingComments))
-
-                true
-            };
-
-            if let Some(previous_sibling) = previous_sibling
-                && format.contains(ListFormat::DELIMITERS_MASK)
-                && previous_sibling.hi() != parent_node.hi()
-                && emit_trailing_comments
-                && self.comments.is_some()
-            {
-                self.emit_leading_comments(previous_sibling.hi(), true)?;
-            }
-        }
-
         // Decrease the indent, if requested.
         if format.contains(ListFormat::INDENTED) && !self.cfg.minify {
             self.wr.decrease_indent()?;
@@ -813,51 +712,20 @@ where
         Ok(())
     }
 
-    /// This method exists to reduce compile time.
-    #[inline(never)]
-    fn emit_last_of_list5(
+    /// Prints `children` in `format`. rt: every caller gives the list and writes its own brackets; the original took an
+    /// optional list with a start and a count, and wrote the brackets of a format that held all four kinds of bracket at
+    /// once, which none does (`contains` asks for every bit of the mask).
+    fn emit_list<N: Node>(
         &mut self,
         parent_node: Span,
-        is_empty: bool,
+        children: &[N],
         format: ListFormat,
-        _start: usize,
-        _count: usize,
     ) -> Result {
-        if format.contains(ListFormat::BRACKETS_MASK) {
-            if is_empty {
-                self.emit_leading_comments(
-                    {
-                        //TODO: children.hi()
-
-                        parent_node.hi()
-                    },
-                    true,
-                )?; // Emit leading comments within empty lists
-            }
-            // Closing brackets never require committing pending semi
-            self.wr.write_punct(None, format.closing_bracket(), false)?;
+        if children.is_empty() && format.contains(ListFormat::OPTIONAL_IF_EMPTY) {
+            return Ok(());
         }
 
-        Ok(())
-    }
-
-    fn emit_list5<N: Node>(
-        &mut self,
-        parent_node: Span,
-        children: Option<&[N]>,
-        format: ListFormat,
-        start: usize,
-        count: usize,
-    ) -> Result {
-        if let Some(result) =
-            self.emit_first_of_list5(parent_node, children.map(|v| v.len()), format, start, count)
-        {
-            return result;
-        }
-
-        let is_empty = children.is_none() || start > children.unwrap().len() || count == 0;
-
-        if is_empty {
+        if children.is_empty() {
             // Write a line terminator if the parent node was multi-line
 
             if format.contains(ListFormat::MULTI_LINE) {
@@ -871,8 +739,6 @@ where
                 self.wr.write_space()?;
             }
         } else {
-            let children = children.unwrap();
-
             // Write the opening line terminator or leading whitespace.
             let may_emit_intervening_comments =
                 !format.intersects(ListFormat::NO_INTERVENING_COMMENTS);
@@ -898,11 +764,8 @@ where
             // Emit each child.
             let mut previous_sibling: Option<Span> = None;
             let mut should_decrease_indent_after_emit = false;
-            for i in 0..count {
-                let child = &children[start + i];
-
+            for child in children {
                 self.emit_pre_child_for_list5(
-                    parent_node,
                     format,
                     previous_sibling,
                     child.span(),
@@ -933,14 +796,12 @@ where
             self.emit_list_finisher_of_list5(
                 parent_node,
                 format,
-                previous_sibling,
                 children.last().map(|v| v.span()),
             )?;
         }
 
         // self.handlers.onAfterEmitNodeArray(children);
 
-        self.emit_last_of_list5(parent_node, is_empty, format, start, count)?;
         Ok(())
     }
 }
@@ -990,7 +851,7 @@ where
             list_format -= ListFormat::MULTI_LINE | ListFormat::INDENTED;
         }
 
-        self.emit_list(span, Some(stmts), list_format)?;
+        self.emit_list(span, stmts, list_format)?;
 
         self.emit_leading_comments_of_span(span, true)?;
 
@@ -2172,11 +2033,7 @@ impl crate::codegen::Node for ArrowExpr {
             punct!(emitter, "(");
         }
 
-        emitter.emit_list(
-            self.span,
-            Some(&self.params),
-            ListFormat::COMMA_LIST_ELEMENTS,
-        )?;
+        emitter.emit_list(self.span, &self.params, ListFormat::COMMA_LIST_ELEMENTS)?;
         if parens {
             punct!(emitter, ")");
         }
@@ -2765,7 +2622,7 @@ impl crate::codegen::Node for ArrayLit {
             format |= ListFormat::FORCE_TRAILING_COMMA;
         }
 
-        emitter.emit_list(self.span(), Some(&self.elems), format)?;
+        emitter.emit_list(self.span(), &self.elems, format)?;
         punct!(emitter, "]");
 
         srcmap!(emitter, self, false);

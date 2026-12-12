@@ -89,7 +89,7 @@ where
 
         self.emit_list(
             node.span(),
-            Some(&node.decls),
+            &node.decls,
             ListFormat::VARIABLE_DECLARATION_LIST,
         )?;
 
@@ -162,7 +162,7 @@ impl crate::codegen::Node for UsingDecl {
 
         emitter.emit_list(
             self.span,
-            Some(&self.decls),
+            &self.decls,
             ListFormat::VARIABLE_DECLARATION_LIST,
         )?;
 

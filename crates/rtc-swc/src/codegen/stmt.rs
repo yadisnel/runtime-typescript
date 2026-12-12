@@ -264,11 +264,7 @@ impl crate::codegen::Node for SwitchStmt {
         punct!(emitter, ")");
 
         punct!(emitter, "{");
-        emitter.emit_list(
-            self.span(),
-            Some(&self.cases),
-            ListFormat::CASE_BLOCK_CLAUSES,
-        )?;
+        emitter.emit_list(self.span(), &self.cases, ListFormat::CASE_BLOCK_CLAUSES)?;
 
         srcmap!(emitter, self, false, true);
         punct!(emitter, "}");
@@ -365,7 +361,7 @@ impl crate::codegen::Node for SwitchCase {
         } else {
             punct!(emitter, ":");
         }
-        emitter.emit_list(self.span(), Some(&self.cons), format)?;
+        emitter.emit_list(self.span(), &self.cons, format)?;
 
         Ok(())
     }

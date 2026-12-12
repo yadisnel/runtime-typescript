@@ -215,7 +215,7 @@ impl crate::codegen::Node for ImportDecl {
             punct!(emitter, "{");
             emitter.emit_list(
                 self.span(),
-                Some(&specifiers),
+                &specifiers,
                 ListFormat::NAMED_IMPORTS_OR_EXPORTS_ELEMENTS,
             )?;
             punct!(emitter, "}");
@@ -423,7 +423,7 @@ impl crate::codegen::Node for NamedExport {
             punct!(emitter, "{");
             emitter.emit_list(
                 self.span,
-                Some(&named_specs),
+                &named_specs,
                 ListFormat::NAMED_IMPORTS_OR_EXPORTS_ELEMENTS,
             )?;
             punct!(emitter, "}");

@@ -16,7 +16,7 @@ impl crate::codegen::Node for Param {
 
         srcmap!(emitter, self, true);
 
-        emitter.emit_list(self.span, Some(&self.decorators), ListFormat::DECORATORS)?;
+        emitter.emit_list(self.span, &self.decorators, ListFormat::DECORATORS)?;
 
         emit_node_inner!(emitter, true, self.pat);
 
@@ -204,7 +204,7 @@ impl crate::codegen::Node for ArrayPat {
             format |= ListFormat::FORCE_TRAILING_COMMA;
         }
 
-        emitter.emit_list(self.span(), Some(&self.elems), format)?;
+        emitter.emit_list(self.span(), &self.elems, format)?;
         punct!(emitter, "]");
         if self.optional {
             punct!(emitter, "?");
@@ -267,7 +267,7 @@ impl crate::codegen::Node for ObjectPat {
 
         emitter.emit_list(
             self.span(),
-            Some(&self.props),
+            &self.props,
             ListFormat::OBJECT_BINDING_PATTERN_ELEMENTS | ListFormat::CAN_SKIP_TRAILING_COMMA,
         )?;
 

@@ -36,7 +36,7 @@ impl crate::codegen::Node for ObjectLit {
             list_format -= ListFormat::MULTI_LINE | ListFormat::INDENTED;
         }
 
-        emitter.emit_list(self.span(), Some(&self.props), list_format)?;
+        emitter.emit_list(self.span(), &self.props, list_format)?;
 
         if emit_new_line {
             emitter.wr.write_line()?;
