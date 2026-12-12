@@ -60,7 +60,10 @@ impl Relations {
             // A type parameter is assignable where its constraint is, `unknown` when it has none; a target that is
             // a type parameter takes only that parameter (equal ids are handled above).
             (Type::Param(param), _) => self.param_fits(types, *param, source, (&to, target)),
-            (_, Type::Union(members)) => members.iter().any(|m| self.assignable(types, source, *m)),
+            (_, Type::Union(members)) => {
+                members.iter().any(|m| self.assignable(types, source, *m))
+                    || self.fits_by_discriminant(types, source, &from, target)
+            }
             // A primitive, an array or a tuple fits an object type through its apparent members.
             (
                 Type::String
@@ -151,6 +154,38 @@ impl Relations {
         None
     }
 
+    /// An object whose property is a union of literals (`{ flag: boolean }`) fits a union of objects when each
+    /// object it stands for, one per literal of that property, fits it (`{ flag: true } | { flag: false }`), as the
+    /// official compiler relates discriminated unions.
+    fn fits_by_discriminant(&mut self, types: &mut Interner, source: TypeId, from: &Type, target: TypeId) -> bool {
+        let Type::Object { properties, calls } = from else { return false };
+        if !calls.is_empty() {
+            return false;
+        }
+        for (i, property) in properties.iter().enumerate() {
+            let literals = match types.get(property.ty) {
+                Type::Boolean => {
+                    vec![types.intern(Type::BooleanLiteral(true)), types.intern(Type::BooleanLiteral(false))]
+                }
+                Type::Union(members) if members.len() <= DISCRIMINANT_LIMIT => members.clone(),
+                _ => continue,
+            };
+            if !literals.iter().all(|l| is_unit(types.get(*l))) {
+                continue;
+            }
+            let fits = literals.iter().all(|literal| {
+                let mut narrowed = properties.clone();
+                narrowed[i] = Property { ty: *literal, ..narrowed[i].clone() };
+                let part = types.intern(Type::Object { properties: narrowed, calls: Vec::new() });
+                part != source && self.assignable(types, part, target)
+            });
+            if fits {
+                return true;
+            }
+        }
+        false
+    }
+
     fn object_to_object(
         &mut self,
         types: &mut Interner,
@@ -228,4 +263,12 @@ fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<T
         matches!(types.get(source), Type::Array { readonly: false, .. } | Type::Tuple { readonly: false, .. });
     let mutating = mutable && crate::builtins::MUTATING_ARRAY_MEMBERS.contains(&name);
     (names.contains(&name) || mutating).then_some(well_known::ERROR)
+}
+
+/// How many values a discriminant property may have for an object to be related member by member.
+const DISCRIMINANT_LIMIT: usize = 25;
+
+/// Whether a type has one value: a literal or an enum member.
+fn is_unit(ty: &Type) -> bool {
+    matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) | Type::EnumMember { .. })
 }
