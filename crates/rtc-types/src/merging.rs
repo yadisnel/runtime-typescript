@@ -33,6 +33,10 @@ fn interface_of<'a>(item: &Hoisted<'a>) -> Option<&'a TsInterfaceDecl> {
     }
 }
 
+/// The names of the language's own types, which a type alias may not take.
+const RESERVED_TYPE_NAMES: [&str; 11] =
+    ["any", "unknown", "never", "void", "undefined", "string", "number", "boolean", "bigint", "symbol", "object"];
+
 /// A declaration of a type name: an alias, an interface, a class or an enum, with where its name is.
 pub(crate) fn declared_type_name(item: &Hoisted<'_>) -> Option<(String, bool, rtc_swc::common::Span)> {
     match *item {
@@ -110,6 +114,15 @@ impl Checker {
     /// The declarations of one type name in a list that may not share it: a type alias with any other is TS2300 at
     /// each; declarations that merge, some exported and some not, are TS2395 at each.
     pub(crate) fn check_type_declarations(&mut self, items: &[Hoisted<'_>]) {
+        // A type alias may not take the name of a type of the language (TS2457).
+        for item in items {
+            if let Hoisted::Decl(Decl::TsTypeAlias(alias)) = item
+                && RESERVED_TYPE_NAMES.contains(&&*alias.id.sym)
+            {
+                let message = format!("Type alias name cannot be '{}'.", alias.id.sym);
+                self.report_official(2457, alias.id.span, message);
+            }
+        }
         let declarations: Vec<(String, bool, rtc_swc::common::Span)> =
             items.iter().filter_map(declared_type_name).collect();
         for (name, alias, span) in &declarations {

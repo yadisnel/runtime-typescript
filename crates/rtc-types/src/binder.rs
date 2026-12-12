@@ -63,6 +63,8 @@ pub(crate) struct DeclaredState {
     pub namespace_exports: HashMap<usize, usize>,
     /// The type a getter without an annotation is checked to return: its setter's annotated parameter type.
     pub getter_return: Option<TypeId>,
+    /// Whether the target of the assignment being checked is also read (`x += 1`).
+    pub compound_target: bool,
     /// Whether a computed name of a class member is being checked: `this` and `super` there are TS2465 and TS2466.
     pub in_computed_name: bool,
     /// The `let` and `const` names read before their declaration (TS2448).

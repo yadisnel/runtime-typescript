@@ -34,6 +34,8 @@ pub(crate) struct ClassInfo {
     pub derived: bool,
     /// Whether its `extends` clause is `null`: its constructor may not call `super()` (TS17005).
     pub extends_null: bool,
+    /// Its private accessors with a setter and no getter: reading one is TS2806.
+    pub write_only: Vec<String>,
     /// The names of the instance methods and accessors it declares or inherits: they live on the prototype, so a
     /// spread of an instance does not copy them.
     pub prototype_members: Vec<String>,
@@ -84,6 +86,7 @@ impl Checker {
             base: None,
             derived: false,
             extends_null: false,
+            write_only: Vec::new(),
             prototype_members: Vec::new(),
         });
         self.class_ids.insert(span, id);
@@ -140,6 +143,7 @@ impl Checker {
         info.base = base;
         info.derived = class.super_class.is_some();
         info.extends_null = matches!(class.super_class.as_deref(), Some(Expr::Lit(Lit::Null(_))));
+        info.write_only = write_only_private(class);
         self.classes[id as usize].prototype_members = self.prototype_members(class, base);
         instance_type
     }
@@ -421,4 +425,20 @@ pub(crate) fn prop_name(key: &PropName) -> Option<String> {
         },
         PropName::BigInt(_) => None,
     }
+}
+
+/// The private accessors of a class that have a setter and no getter.
+fn write_only_private(class: &Class) -> Vec<String> {
+    let accessors = |kind: MethodKind| -> Vec<String> {
+        class
+            .body
+            .iter()
+            .filter_map(|member| match member {
+                ClassMember::PrivateMethod(m) if m.kind == kind => Some(format!("#{}", m.key.name)),
+                _ => None,
+            })
+            .collect()
+    };
+    let getters = accessors(MethodKind::Getter);
+    accessors(MethodKind::Setter).into_iter().filter(|name| !getters.contains(name)).collect()
 }

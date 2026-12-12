@@ -20,6 +20,8 @@ impl Checker {
     }
 
     fn check_class_body(&mut self, id: u32, class: &Class, name_span: Span) {
+        self.check_own_base(id, class, name_span);
+        self.check_accessor_visibility(&class.body);
         if let Some(parent) = &class.super_class {
             self.check_expr(parent, None);
         }
@@ -107,6 +109,61 @@ impl Checker {
         self.check_accessor_shape(method);
         self.check_method_with(&method.function, this, contextual.as_ref());
         self.declared.getter_return = None;
+    }
+
+    /// TS2506 for a class whose base classes lead back to it.
+    fn check_own_base(&mut self, id: u32, class: &Class, name_span: Span) {
+        let mut seen = Vec::new();
+        let mut current = self.classes[id as usize].base;
+        // A generic class naming itself as its base is not resolved to a class: its name says it.
+        let names_itself = matches!(class.super_class.as_deref(), Some(Expr::Ident(base)) if *base.sym == *self.classes[id as usize].name);
+        if names_itself {
+            current = Some(id);
+        }
+        while let Some(base) = current {
+            if base == id {
+                let name = self.classes[id as usize].name.clone();
+                let message = format!("'{name}' is referenced directly or indirectly in its own base expression.");
+                self.report_official(2506, name_span, message);
+                return;
+            }
+            if seen.contains(&base) {
+                return;
+            }
+            seen.push(base);
+            current = self.classes[base as usize].base;
+        }
+    }
+
+    /// TS2808 at a getter and its setter when the getter is less visible than the setter.
+    fn check_accessor_visibility(&mut self, body: &[ClassMember]) {
+        let rank = |a: Option<rtc_swc::ast::Accessibility>| match a {
+            Some(rtc_swc::ast::Accessibility::Private) => 0,
+            Some(rtc_swc::ast::Accessibility::Protected) => 1,
+            _ => 2,
+        };
+        for getter in body.iter().filter_map(|m| match m {
+            ClassMember::Method(g) if g.kind == MethodKind::Getter => Some(g),
+            _ => None,
+        }) {
+            let setter = body.iter().find_map(|m| match m {
+                ClassMember::Method(s)
+                    if s.kind == MethodKind::Setter
+                        && s.is_static == getter.is_static
+                        && prop_name(&s.key) == prop_name(&getter.key) =>
+                {
+                    Some(s)
+                }
+                _ => None,
+            });
+            if let Some(setter) = setter
+                && rank(getter.accessibility) < rank(setter.accessibility)
+            {
+                let message = "A get accessor must be at least as accessible as the setter.".to_owned();
+                self.report_official(2808, getter.key.span(), message.clone());
+                self.report_official(2808, setter.key.span(), message);
+            }
+        }
     }
 
     /// A setter's parameter may not have a default (TS1052); a getter without an annotation that returns its own
@@ -702,6 +759,18 @@ impl Checker {
             }
             return well_known::ERROR;
         }
+        // A `super()` call belongs in a constructor, not in a nested function nor a field (TS2337).
+        let in_constructor = self.returns.iter().any(|r| r.instance.is_some());
+        if !in_constructor {
+            let at = Span { lo: call.span.lo, hi: call.span.lo + rtc_swc::common::BytePos(5) };
+            let message =
+                "Super calls are not permitted outside constructors or in nested functions inside constructors.";
+            self.report_official(2337, at, message.to_owned());
+            for arg in &call.args {
+                self.check_expr(&arg.expr, None);
+            }
+            return well_known::VOID;
+        }
         let base = self.super_class().and_then(|id| self.classes[id as usize].base);
         let Some(base) = base else {
             for arg in &call.args {
@@ -773,6 +842,13 @@ impl Checker {
 
     /// `super.name`: a member of the base class's instance.
     pub(crate) fn super_member(&mut self, prop: &rtc_swc::ast::SuperPropExpr) -> TypeId {
+        // A derived constructor reads its base's members only once `super()` has run (TS17011).
+        if self.super_pending {
+            let at = Span { lo: prop.span.lo, hi: prop.span.lo + rtc_swc::common::BytePos(5) };
+            let message =
+                "'super' must be called before accessing a property of 'super' in the constructor of a derived class.";
+            self.report_official(17011, at, message.to_owned());
+        }
         // A computed name is evaluated outside its class: `super` there is the enclosing class's, and with none it
         // is TS2466.
         if self.declared.in_computed_name && self.super_class().is_none() {

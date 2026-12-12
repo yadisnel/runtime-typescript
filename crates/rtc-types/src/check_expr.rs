@@ -458,7 +458,10 @@ impl Checker {
                 }
                 self.indexed(object, index)
             }
-            MemberProp::PrivateName(name) => self.private_member(object, &name.name, name.span),
+            MemberProp::PrivateName(name) => {
+                self.check_private_read(object, member, name);
+                self.private_member(object, &name.name, name.span)
+            }
         }
     }
 
@@ -1270,6 +1273,7 @@ impl Checker {
             self.bind_pattern(&pattern, value, None);
             return value;
         }
+        self.declared.compound_target = assign.op != AssignOp::Assign;
         let target = match &assign.left {
             AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.assign_name(&binding.id),
             AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.assign_member(member),
@@ -1443,9 +1447,23 @@ impl Checker {
         }
     }
 
+    /// A private accessor with a setter only cannot be read (TS2806).
+    fn check_private_read(&mut self, object: TypeId, member: &MemberExpr, name: &rtc_swc::ast::PrivateName) {
+        let key = format!("#{}", name.name);
+        let expanded = self.types.expand(object);
+        if self.classes.iter().any(|c| c.instance == expanded && c.write_only.contains(&key)) {
+            let message = "Private accessor was defined without a getter.".to_owned();
+            self.report_official(2806, member.span, message);
+        }
+    }
+
     /// `obj.#name = value`: a private getter without a setter, or a readonly private field outside its
     /// initialization, is read-only (TS2540).
     fn assign_private(&mut self, object: TypeId, member: &MemberExpr, name: &rtc_swc::ast::PrivateName) -> TypeId {
+        // A compound assignment reads the member first.
+        if self.declared.compound_target {
+            self.check_private_read(object, member, name);
+        }
         let key = format!("#{}", name.name);
         let expanded = self.types.expand(object);
         let readonly = match self.types.get(expanded) {
