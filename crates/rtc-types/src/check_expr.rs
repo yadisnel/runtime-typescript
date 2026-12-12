@@ -285,7 +285,9 @@ impl Checker {
         // A read inside a function of a name declared outside it happens when the function is called: neither the
         // declaration's point nor the assignments before it apply, as in the official compiler.
         let deferred = self.returns.last().is_some_and(|function| symbol.depth < function.scope);
-        if !symbol.reached && !deferred {
+        // While types are built (an interface's computed key), the program's order does not apply.
+        let in_types = self.building_types && symbol.kind == SymbolKind::Enum;
+        if !symbol.reached && !deferred && !in_types {
             // A variable read before its declaration is also read before any assignment (TS2454).
             if symbol.kind == SymbolKind::Class {
                 self.report_official(2449, ident.span, format!("Class '{name}' used before its declaration."));

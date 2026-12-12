@@ -927,11 +927,12 @@ impl Checker {
                     self.symbols[index].ty = ty;
                 }
             }
+            // The enum's own initializers may read the members declared before them.
             Decl::TsEnum(decl) => {
+                self.reach_declaration(&decl.id);
                 for init in decl.members.iter().filter_map(|m| m.init.as_deref()) {
                     self.check_expr(init, None);
                 }
-                self.reach_declaration(&decl.id);
             }
             Decl::TsInterface(interface) => {
                 for member in &interface.body.body {
@@ -940,8 +941,11 @@ impl Checker {
                         rtc_swc::ast::TsTypeElement::TsMethodSignature(m) if m.computed => Some(&m.key),
                         _ => None,
                     };
+                    // A key of a type is read out of the program's order: an enum declared later is no error.
                     if let Some(key) = key {
+                        let building = std::mem::replace(&mut self.building_types, true);
                         self.check_expr(key, None);
+                        self.building_types = building;
                     }
                 }
                 self.with_type_params(interface.type_params.as_deref(), |c| c.check_interface_heritage(interface));

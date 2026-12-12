@@ -17,4 +17,15 @@ enum Late {
 function later(): number {
   return Late.B;
 }
-export { early, inlined, atTop, later };
+enum SelfRead {
+  A = 1,
+  B = SelfRead.A + 1,
+}
+interface Keyed {
+  [Later.Key]: number;
+}
+enum Later {
+  Key = "key",
+}
+export { early, inlined, atTop, later, SelfRead };
+export type { Keyed };
