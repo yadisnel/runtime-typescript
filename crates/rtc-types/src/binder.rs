@@ -77,6 +77,8 @@ pub(crate) struct Checker {
     pub symbols: Vec<Symbol>,
     /// The functions being checked, innermost last.
     pub returns: Vec<ReturnContext>,
+    /// The frames of narrowed types, innermost last (`flow.rs`).
+    pub narrowing: Vec<HashMap<usize, TypeId>>,
 }
 
 impl Checker {
@@ -90,6 +92,7 @@ impl Checker {
             scopes: vec![Scope::default()],
             symbols: Vec::new(),
             returns: Vec::new(),
+            narrowing: vec![HashMap::new()],
         }
     }
 
