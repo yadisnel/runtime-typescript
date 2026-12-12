@@ -155,7 +155,8 @@ impl Checker {
     }
 
     /// `yield value`: the value against what the generator yields (TS2322 at it), recorded for an inferred
-    /// generator type; the value the caller sends back is not modelled and reads as the error type.
+    /// generator type; the value the caller sends back is not modelled and reads as the error type. `yield* source`:
+    /// what the source yields against the same, and its value what a delegated generator returns.
     pub(crate) fn yield_expr(&mut self, value: &rtc_swc::ast::YieldExpr, typed_context: bool) -> TypeId {
         let (kind, declared) = self.returns.last().map_or((FunctionKind::default(), None), |r| (r.kind, r.declared));
         // Its value used where nothing types it, in a generator without a return type, is implicitly any (TS7057).
@@ -164,20 +165,37 @@ impl Checker {
             self.report_numbered(crate::codes::IMPLICIT_ANY, 7057, value.span, message.to_owned());
         }
         let target = self.yield_target(kind, declared);
+        let mut result = well_known::ERROR;
         let ty = match (&value.arg, target) {
             (Some(arg), Some(target)) if !value.delegate => {
                 use rtc_swc::common::Spanned;
                 self.check_against(arg, target, arg.span(), false)
             }
+            // `yield* source` yields what the source yields, which must fit, and is what a delegated generator
+            // returns.
+            (Some(arg), target) if value.delegate => {
+                use rtc_swc::common::Spanned;
+                let source = self.check_expr(arg, None);
+                let element = self.element_of(source);
+                if let Some(target) = target
+                    && !self.assignable(element, target)
+                {
+                    let message = self.not_assignable(element, target, false);
+                    self.report(crate::codes::NOT_ASSIGNABLE, arg.span(), message);
+                }
+                let names = ["Generator", "AsyncGenerator"];
+                result = self.library_argument(source, &names, 1).unwrap_or(well_known::ERROR);
+                element
+            }
             (Some(arg), _) => {
                 let ty = self.check_expr(arg, None);
-                if value.delegate { self.iterated(ty).unwrap_or(well_known::ERROR) } else { self.types.widen(ty) }
+                self.types.widen(ty)
             }
             (None, _) => well_known::UNDEFINED,
         };
         if let Some(context) = self.returns.last_mut() {
             context.yielded.push(ty);
         }
-        well_known::ERROR
+        result
     }
 }

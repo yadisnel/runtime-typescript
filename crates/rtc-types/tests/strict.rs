@@ -253,6 +253,16 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("class Plain {\n  a = 1;\n}\nexport const text = String(new Plain());\n", "strict::object-coercion", 4, 28),
     ("declare const fn: () => number;\nexport const product = fn * 2;\n", "", 0, 0),
     ("declare const point: { x: number };\nexport const product = point * 2;\n", "strict::object-coercion", 2, 24),
+    ("declare module \"ext\" {\n  export const v: number;\n}\nexport {};\n", "", 0, 0),
+    ("declare const s: unique symbol;\nexport { s };\n", "", 0, 0),
+    ("type R = Record;\nexport type { R };\n", "", 0, 0),
+    ("export type R = Record<\"a\", number>;\n", "", 0, 0),
+    (
+        "function withStatic<T extends new (...args: never[]) => object>(target: T, _context: ClassDecoratorContext<T>) {\n  return class extends target {\n    static count = 1;\n  };\n}\nfunction other(_target: unknown, _context: ClassDecoratorContext): void {}\n@other\n@withStatic\nclass User {\n  name = \"ada\";\n}\nexport { User };\n",
+        "",
+        0,
+        0,
+    ),
 ];
 
 #[test]
