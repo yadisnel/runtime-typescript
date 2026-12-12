@@ -392,7 +392,15 @@ impl Checker {
                 let ty = rest.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
                 Parameter { name: "args".to_owned(), ty, optional: false, rest: true }
             }
-            _ => Parameter { name: "__0".to_owned(), ty: well_known::ERROR, optional: false, rest: false },
+            // A destructured parameter has the type of its annotation, or the contextual one.
+            _ => {
+                let ty = match (pattern_annotation(pat), contextual) {
+                    (Some(annotation), _) => self.resolve(&annotation.type_ann),
+                    (None, Some(context)) => context.ty,
+                    (None, None) => well_known::ERROR,
+                };
+                Parameter { name: "__0".to_owned(), ty, optional: false, rest: false }
+            }
         }
     }
 
@@ -992,8 +1000,8 @@ impl Checker {
         let ty = self.check_expr(arg, Some(target));
         let awaited = self.awaited(ty);
         if !self.assignable(awaited, target) {
-            let (source, wanted) = (self.types.display(awaited), self.types.display(target));
-            self.report(codes::NOT_ASSIGNABLE, at, format!("Type '{source}' is not assignable to type '{wanted}'."));
+            let message = self.not_assignable(awaited, target, false);
+            self.report(codes::NOT_ASSIGNABLE, at, message);
         }
     }
 
@@ -1117,7 +1125,14 @@ impl Checker {
                 }
                 // A default value fits the annotation, or gives the parameter its widened type.
                 Pat::Assign(assign) => {
-                    if annotated(&assign.left) || context.is_some() {
+                    if annotated(&assign.left) {
+                        // As in a declaration, a default that does not fit is reported at the annotated name.
+                        let at = match assign.left.as_ref() {
+                            Pat::Ident(binding) => binding.id.span,
+                            other => other.span(),
+                        };
+                        self.check_against(&assign.right, param.ty, at, false);
+                    } else if context.is_some() {
                         self.check_against(&assign.right, param.ty, assign.right.span(), false);
                     } else {
                         let value = self.check_expr(&assign.right, None);
@@ -1178,6 +1193,7 @@ pub enum Body<'a> {
 fn annotated(pat: &Pat) -> bool {
     match pat {
         Pat::Assign(assign) => annotated(&assign.left),
+        Pat::Ident(binding) => binding.type_ann.is_some(),
         _ => pattern_annotation(pat).is_some(),
     }
 }

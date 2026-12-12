@@ -50,6 +50,10 @@ impl Relations {
             | (Type::StringLiteral(_), Type::String) => true,
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
             // An enum member fits where its value fits; a numeric enum takes `number` and the literals of its values.
+            // A member fits a union that has it, or one of whose members takes its value.
+            (Type::EnumMember { .. }, Type::Union(members)) => {
+                members.iter().any(|m| self.assignable(types, source, *m))
+            }
             (Type::EnumMember { value, .. }, _) => self.assignable(types, *value, target),
             (Type::Number, Type::EnumMember { value, .. }) => !matches!(types.get(*value), Type::StringLiteral(_)),
             (Type::NumberLiteral(_), Type::EnumMember { value, .. }) => *value == source,
