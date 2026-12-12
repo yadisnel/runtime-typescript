@@ -4,6 +4,34 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 12-12-2026: the type checker (007)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 007 T001 to T021 |
+| Open in 007 | T022 (the measurement on an idle Linux machine; the scenario and its example are in place), T023 (the agreement gate), T024 (coverage) |
+| Tests | 39 programs of the rt corpus (`m0`, `m1`, `m3`) with the errors of the official compiler 7.0.2, each at its line, column and number; the strict suite of 003 (every rejected program with its exact diagnostic, every fixed and accepted program with none); the typed IR over the corpus (a type for every expression, none of the error type in accepted programs); summaries, cached declarations and `tsc-agree` with their own tests |
+| Agreement | on the 2,993 selected conformance tests, programs rt accepts and the official compiler rejects went from 962 to 353; the rt corpus agrees on every program; no conformance program takes more than five seconds |
+| Benchmarks | on a loaded laptop, a full check of `examples/modules-200` in about 40 ms against the 250 of SC-003 |
+| Gates | `cargo xtask ci --quick` passes on macOS |
+
+### Defects found and fixed in the cycle
+
+- In `rtc-swc` (fix log of `docs/origin.md`), found by the 24-hour fuzz runs: the error for `void` read as a type name
+  followed by space had an inverted span; `for (using` and `import defer` at the end of the file peeked past the last
+  token (fixed in `peek` for every caller); a JSX terminal rescanned after a conflict marker met a debug assertion
+  that an earlier refactor of this copy had introduced.
+- In `rtc-resolve`, `MemoryProvider` resolved a path in time cubic in its depth, so the `module_resolution` fuzz
+  target timed out; it is now a tree with a node per folder.
+- In `rtc-types`: a recursive generic type grew without end at each instantiation (six conformance programs never
+  finished), walking a recursive type for type parameters was exponential, and the comparison of instances of one
+  generic could recurse without bound; instances of generic types are now references expanded where needed, walks
+  visit each type once, and comparisons stop at the depth the official compiler stops at.
+- Also in `rtc-types`: class names were not bound, so `new C()` was an unknown name; signatures named imported types
+  before the imports were bound; the hoisting passes reported each error once per pass; a call reported every
+  argument that did not fit where the official compiler reports the first; a `type::other` error lost its official
+  number in `tsc-agree`.
+
 ## 12-12-2026: parser and module graph (006)
 
 | Item | Result |
