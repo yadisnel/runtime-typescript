@@ -139,6 +139,8 @@ pub(crate) struct Checker {
     pub path_symbols: HashMap<(usize, String), usize>,
     /// The `let`s without a type or a value, and what types them.
     pub auto_lets: AutoLets,
+    /// The enum whose initializers are being checked: its name, its members and the one initialized.
+    pub enum_init: Option<crate::enums::EnumInit>,
     pub ever_assigned: std::collections::HashSet<usize>,
     /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
     /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
@@ -261,6 +263,7 @@ impl Checker {
             ever_assigned: std::collections::HashSet::new(),
             path_symbols: HashMap::new(),
             auto_lets: AutoLets::default(),
+            enum_init: None,
             deferred_reads: Vec::new(),
         }
     }

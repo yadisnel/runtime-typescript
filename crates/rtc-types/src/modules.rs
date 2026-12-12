@@ -121,6 +121,11 @@ impl Checker {
                     };
                     self.modules[index].exports.insert("default".to_owned(), export);
                 }
+                // `export =` is the module's default to an `import x from` (esModuleInterop).
+                ModuleDecl::TsExportAssignment(_) => {
+                    let export = Export::Local { value: Some(self.default_symbol()), ty: None };
+                    self.modules[index].exports.insert("default".to_owned(), export);
+                }
                 ModuleDecl::ExportNamed(named) => self.collect_named(index, named),
                 ModuleDecl::ExportAll(all) => {
                     let source = all.src.value.to_string_lossy().into_owned();
@@ -237,6 +242,9 @@ impl Checker {
                 out.push((alias.id.sym.to_string(), None, self.lookup_type_name(&alias.id.sym)));
             }
             Decl::TsInterface(i) => out.push((i.id.sym.to_string(), None, self.lookup_type_name(&i.id.sym))),
+            Decl::TsEnum(e) => {
+                out.push((e.id.sym.to_string(), self.lookup(&e.id.sym), self.lookup_type_name(&e.id.sym)));
+            }
             _ => {}
         }
         out

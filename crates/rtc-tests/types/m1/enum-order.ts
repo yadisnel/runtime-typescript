@@ -20,6 +20,12 @@ function later(): number {
 enum SelfRead {
   A = 1,
   B = SelfRead.A + 1,
+  C = A + 1,
+  D = D,
+  E = SelfRead.F,
+  F = SelfRead["F"],
+  G = H,
+  H = 2,
 }
 interface Keyed {
   [Later.Key]: number;

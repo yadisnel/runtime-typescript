@@ -209,6 +209,7 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("export const map: { [k: string]: number } = {};\n", "strict::index-signature", 1, 21),
     ("export interface Table {\n  [k: string]: number;\n}\n", "strict::index-signature", 2, 3),
     ("import fs = require(\"fs\");\nexport { fs };\n", "strict::require", 1, 1),
+    ("const value = 1;\nexport = value;\n", "strict::require", 2, 1),
     ("export const t: unknown = this;\n", "strict::free-this", 1, 27),
     (
         "const k = \"a\";\nfunction get(): unknown {\n  return this[k];\n}\nexport { get };\n",
