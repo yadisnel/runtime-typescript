@@ -59,3 +59,16 @@ fn an_astral_name_prints_as_code_that_parses() {
         parse(&print(&program, target, true));
     }
 }
+
+#[test]
+fn an_astral_string_prints_as_a_code_point_escape_from_es2015() {
+    let program = parse("x = \"\u{1F600}\u{7F}\";");
+    assert_eq!(
+        print(&program, EsVersion::Es2015, false),
+        "x = \"\\u{1F600}\\x7f\";\n"
+    );
+    assert_eq!(
+        print(&program, EsVersion::Es5, false),
+        "x = \"\\uD83D\\uDE00\\x7f\";\n"
+    );
+}

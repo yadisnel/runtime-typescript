@@ -3,8 +3,9 @@
 //! parses again with no error.
 
 use rtc_swc::ast::{
-    BinExpr, BinaryOp, CallExpr, Callee, Class, ClassDecl, Decl, EsVersion, Expr, ExprStmt, Ident,
-    Lit, Module, ModuleItem, Number, Stmt, UnaryExpr, UnaryOp,
+    BigInt, BigIntValue, BinExpr, BinaryOp, CallExpr, Callee, Class, ClassDecl, Decl, EsVersion,
+    Expr, ExprStmt, Ident, KeyValueProp, Lit, Module, ModuleItem, Number, ObjectLit, ParenExpr,
+    Prop, PropName, PropOrSpread, Stmt, UnaryExpr, UnaryOp,
 };
 use rtc_swc::codegen::text_writer::JsWriter;
 use rtc_swc::codegen::{Config, Emitter};
@@ -160,6 +161,48 @@ fn built_trees_print_as_code_of_the_same_meaning() {
             expr(unary(UnaryOp::Void, num(inf))),
             "void 2e308;\n",
             "void 2e308;",
+        ),
+    ];
+    for (stmt, plain, minified) in cases {
+        for (minify, expected) in [(false, plain), (true, minified)] {
+            let printed = print(stmt.clone(), minify);
+            assert_eq!(printed, expected);
+            assert_eq!(parse_errors(&printed), 0, "{printed}");
+        }
+    }
+}
+
+#[test]
+fn a_non_finite_key_and_a_large_negative_bigint_print_as_code_of_the_same_meaning() {
+    let key = PropName::Num(Number {
+        span: DUMMY_SP,
+        value: f64::INFINITY,
+        raw: None,
+    });
+    let prop = PropOrSpread::Prop(Box::new(Prop::KeyValue(KeyValueProp {
+        key,
+        value: num(1.0),
+    })));
+    let object = Box::new(Expr::Object(ObjectLit {
+        span: DUMMY_SP,
+        props: vec![prop],
+    }));
+    let paren = Box::new(Expr::Paren(ParenExpr {
+        span: DUMMY_SP,
+        expr: object,
+    }));
+    let value = BigIntValue::parse_bytes(b"-12345678901234567890", 10).expect("digits");
+    let big = Box::new(Expr::Lit(Lit::BigInt(BigInt {
+        span: DUMMY_SP,
+        value: Box::new(value),
+        raw: None,
+    })));
+    let cases: Vec<(Stmt, &str, &str)> = vec![
+        (expr(paren), "({\n    Infinity: 1\n});\n", "({Infinity:1});"),
+        (
+            expr(big),
+            "-12345678901234567890n;\n",
+            "-0xab54a98ceb1f0ad2n;",
         ),
     ];
     for (stmt, plain, minified) in cases {

@@ -29,3 +29,6 @@ const c1 = "\x01\x08\x0b\x0c\x0e\x1f\x7f\x80\x85\x9f\xa0\xad";
 const c2 = "\u0000\u0007\u001b\u0085 ؜​‎﻿￿";
 const c3 = "éé\u{10FFFF}\u{1F600}" + 'ü' + `\u{2028}`;
 const k1 = { "\x01": 1, "\u0085": 2, "é": 3 };
+class B extends 1e999 {}
+(1e999)();
+1e999 .x;
