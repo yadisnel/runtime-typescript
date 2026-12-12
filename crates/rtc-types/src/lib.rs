@@ -31,6 +31,7 @@ mod modules;
 mod namespaces;
 mod objects;
 mod patterns;
+mod predicates;
 pub mod relate;
 mod strict_calls;
 mod strict_rules;

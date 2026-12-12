@@ -65,6 +65,7 @@ impl Checker {
                 }],
                 ret: well_known::ERROR,
                 type_params: Vec::new(),
+                predicate: None,
             }],
         });
         let mut properties: Vec<Property> = members.iter().map(|m| Property::new(*m, loose)).collect();

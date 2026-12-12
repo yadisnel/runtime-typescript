@@ -20,7 +20,7 @@ pub fn function(types: &mut Interner, params: &[Param], ret: TypeId) -> TypeId {
         .collect();
     types.intern(Type::Object {
         properties: Vec::new(),
-        calls: vec![Signature { params, ret, type_params: Vec::new() }],
+        calls: vec![Signature { params, ret, type_params: Vec::new(), predicate: None }],
     })
 }
 

@@ -435,9 +435,10 @@ impl Checker {
     pub(crate) fn first_call(&mut self, function: &Function) -> Signature {
         let type_params = self.type_param_list(function.type_params.as_deref());
         self.with_type_params(function.type_params.as_deref(), |c| {
-            let params = function.params.iter().map(|param| c.parameter(&param.pat, None)).collect();
+            let params: Vec<Parameter> = function.params.iter().map(|param| c.parameter(&param.pat, None)).collect();
             let ret = function.return_type.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
-            Signature { params, ret, type_params }
+            let predicate = c.predicate(function.return_type.as_deref(), &params);
+            Signature { params, ret, type_params, predicate }
         })
     }
 
@@ -520,6 +521,7 @@ impl Checker {
                     self.ir.expression(self.file, &expr.expr, well_known::ERROR);
                 } else {
                     self.check_expr(&expr.expr, None);
+                    self.apply_assertion(&expr.expr);
                 }
             }
             Stmt::Block(block) => self.check_block(&block.stmts),
@@ -1245,6 +1247,7 @@ impl Checker {
         self.push_scope();
         let signature_params = self.bind_params(params, contextual);
         let declared = return_type.map(|t| self.resolve(&t.type_ann));
+        let predicate = self.predicate(return_type, &signature_params);
         self.returns.push(ReturnContext {
             declared,
             returned: Vec::new(),
@@ -1281,7 +1284,7 @@ impl Checker {
         };
         self.types.intern(Type::Object {
             properties: Vec::new(),
-            calls: vec![Signature { params: signature_params, ret, type_params: Vec::new() }],
+            calls: vec![Signature { params: signature_params, ret, type_params: Vec::new(), predicate }],
         })
     }
 

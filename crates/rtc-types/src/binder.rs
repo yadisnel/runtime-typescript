@@ -471,6 +471,14 @@ impl Checker {
     /// The type an annotation denotes.
     pub fn resolve(&mut self, ty: &TsType) -> TypeId {
         match ty {
+            // A function that returns `x is T` returns a `boolean`; one that asserts it returns nothing.
+            TsType::TsTypePredicate(predicate) => {
+                if predicate.asserts {
+                    well_known::VOID
+                } else {
+                    well_known::BOOLEAN
+                }
+            }
             TsType::TsKeywordType(keyword) => keyword_type(keyword.kind),
             TsType::TsTypeLit(literal) => self.object_type(&literal.members, false),
             TsType::TsArrayType(array) => {
@@ -494,17 +502,7 @@ impl Checker {
                 let members: Vec<TypeId> = intersection.types.iter().map(|t| self.resolve(t)).collect();
                 self.intersection(&members)
             }
-            TsType::TsFnOrConstructorType(TsFnOrConstructorType::TsFnType(function)) => {
-                let type_params = self.type_param_list(function.type_params.as_deref());
-                self.with_type_params(function.type_params.as_deref(), |c| {
-                    let params = c.fn_params(&function.params);
-                    let ret = c.resolve(&function.type_ann.type_ann);
-                    c.types.intern(Type::Object {
-                        properties: Vec::new(),
-                        calls: vec![Signature { params, ret, type_params }],
-                    })
-                })
-            }
+            TsType::TsFnOrConstructorType(TsFnOrConstructorType::TsFnType(function)) => self.function_type(function),
             // `infer U` is the type parameter its conditional type declared.
             TsType::TsInferType(infer) => {
                 self.lookup_type_name(&infer.type_param.name.sym).unwrap_or(well_known::ERROR)
@@ -690,7 +688,23 @@ impl Checker {
         self.with_type_params(m.type_params.as_deref(), |c| {
             let params = c.fn_params(&m.params);
             let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
-            c.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret, type_params }] })
+            let predicate = c.predicate(m.type_ann.as_deref(), &params);
+            let calls = vec![Signature { params, ret, type_params, predicate }];
+            c.types.intern(Type::Object { properties: Vec::new(), calls })
+        })
+    }
+
+    /// A function type, `(x: A) => B`.
+    fn function_type(&mut self, function: &rtc_swc::ast::TsFnType) -> TypeId {
+        let type_params = self.type_param_list(function.type_params.as_deref());
+        self.with_type_params(function.type_params.as_deref(), |c| {
+            let params = c.fn_params(&function.params);
+            let ret = c.resolve(&function.type_ann.type_ann);
+            let predicate = c.predicate(Some(&function.type_ann), &params);
+            c.types.intern(Type::Object {
+                properties: Vec::new(),
+                calls: vec![Signature { params, ret, type_params, predicate }],
+            })
         })
     }
 
@@ -767,7 +781,8 @@ impl Checker {
                     let signature = self.with_type_params(c.type_params.as_deref(), |checker| {
                         let params = checker.fn_params(&c.params);
                         let ret = c.type_ann.as_ref().map_or(well_known::ERROR, |t| checker.resolve(&t.type_ann));
-                        Signature { params, ret, type_params }
+                        let predicate = checker.predicate(c.type_ann.as_deref(), &params);
+                        Signature { params, ret, type_params, predicate }
                     });
                     calls.push(signature);
                 }
