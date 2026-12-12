@@ -451,8 +451,10 @@ pub fn walk_type<'a, V: Visit<'a> + ?Sized>(v: &mut V, ty: &'a TsType) {
             v.ts_type(&t.obj_type);
             v.ts_type(&t.index_type);
         }
+        // The keys a mapped type maps over (`[K in keyof T]`) are a type too.
         TsType::TsMappedType(m) => {
-            m.name_type.iter().chain(&m.type_ann).for_each(|t| v.ts_type(t));
+            let keys = m.type_param.constraint.iter().chain(&m.type_param.default);
+            keys.chain(&m.name_type).chain(&m.type_ann).for_each(|t| v.ts_type(t));
         }
         TsType::TsFnOrConstructorType(f) => {
             let (params, ret) = match f {
