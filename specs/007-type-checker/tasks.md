@@ -5,17 +5,17 @@
 ## Phase 1: agreement gate first
 
 - [ ] T001 `crates/xtask/src/tsc_agree.rs`: runs both checkers, compares acceptance and error positions, `--select` writes `selection.tsv`; tests on fixture programs (FR-010, FR-011)
-- [ ] T002 fetch the conformance tests of the pinned version through `scripts/fetch-pinned.sh` with SHA-256; selection computed and committed (FR-011)
+- [x] T002 fetch the conformance tests of the pinned version through `scripts/fetch-pinned.sh` with SHA-256; selection computed and committed (FR-011)
 
 ## Phase 2: story 1 and 2, M0 coverage (P1)
 
-- [ ] T003 [US1] rt corpus for M0 type errors (one program per `type::` code that M0 constructs can raise); fail first (FR-005, FR-012)
-- [ ] T004 [US1] `crates/rtc-types/src/binder.rs` and `intern.rs`: scopes, symbols, interned types (FR-001)
+- [x] T003 [US1] rt corpus for M0 type errors (one program per `type::` code that M0 constructs can raise); fail first (FR-005, FR-012)
+- [x] T004 [US1] `crates/rtc-types/src/binder.rs` and `intern.rs`: scopes, symbols, interned types (FR-001)
 - [ ] T005 [US1] `check_decl.rs` and `check_expr.rs` for functions, primitives, object types, arrays, tuples, strings, control flow (FR-001, FR-012)
 - [ ] T006 [US1] `contextual.rs` and `infer.rs`: contextual typing, literal widening, `const` contexts (FR-002)
 - [ ] T007 [US1] `flow.rs`: control-flow graph, narrowing, definite assignment (FR-003)
 - [ ] T008 [US1] `relate.rs`: assignability, excess property checks, relation cache (FR-004)
-- [ ] T009 [US1] `codes.rs` with every row of `contracts/type-codes.md` and the test that keeps both equal (FR-005)
+- [x] T009 [US1] `codes.rs` with every row of `contracts/type-codes.md` and the test that keeps both equal (FR-005)
 - [ ] T010 [US2] `ir.rs`: typed IR of `contracts/typed-ir.md` with the test that no type variable stays unresolved (FR-007, SC-004)
 - [ ] T011 [US2] `strict_rules.rs`: the 003 rules over the typed IR, ordered after type errors (FR-006)
 

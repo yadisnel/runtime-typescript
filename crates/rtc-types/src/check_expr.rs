@@ -1,0 +1,534 @@
+//! Checking of expressions (007 T005, T006): the type of each expression, with contextual typing of arrows and
+//! literals, member access, calls, operators and assignments, and the elaboration of object and array literals that
+//! puts an error on the part that does not fit, as the official compiler does.
+
+use rtc_swc::ast::{
+    ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, Expr, Ident, Lit, MemberExpr, MemberProp, ObjectLit,
+    Pat, Prop, PropName, PropOrSpread, SimpleAssignTarget, UnaryOp,
+};
+use rtc_swc::common::{Span, Spanned, SyntaxContext};
+
+use crate::binder::{Checker, SymbolKind, key_name, suggestion};
+use crate::builtins;
+use crate::check_decl::Body;
+use crate::codes;
+use crate::intern::{Property, Signature, Type, TypeId, well_known};
+
+impl Checker {
+    /// The type of `expr`; `expected` is the type the context expects, which types arrows and literals.
+    pub fn check_expr(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
+        match expr {
+            Expr::Lit(lit) => self.literal(lit),
+            Expr::Ident(ident) => self.read_name(ident),
+            Expr::Paren(paren) => self.check_expr(&paren.expr, expected),
+            Expr::Tpl(template) => {
+                for part in &template.exprs {
+                    self.check_expr(part, None);
+                }
+                well_known::STRING
+            }
+            Expr::Array(array) => self.array_literal(array, expected),
+            Expr::Object(object) => self.object_literal(object),
+            Expr::Member(member) => self.member(member),
+            Expr::Call(call) => match &call.callee {
+                Callee::Expr(callee) => self.call(call.span, callee, &call.args),
+                _ => well_known::ERROR,
+            },
+            Expr::Bin(binary) => self.binary(binary),
+            Expr::Unary(unary) => {
+                self.check_expr(&unary.arg, None);
+                match unary.op {
+                    UnaryOp::Bang | UnaryOp::Delete => well_known::BOOLEAN,
+                    UnaryOp::TypeOf => well_known::STRING,
+                    UnaryOp::Void => well_known::UNDEFINED,
+                    UnaryOp::Minus | UnaryOp::Plus | UnaryOp::Tilde => well_known::NUMBER,
+                }
+            }
+            Expr::Update(update) => {
+                self.check_expr(&update.arg, None);
+                well_known::NUMBER
+            }
+            Expr::Assign(assign) => self.assign(assign),
+            Expr::Cond(cond) => {
+                self.check_expr(&cond.test, None);
+                let a = self.check_expr(&cond.cons, expected);
+                let b = self.check_expr(&cond.alt, expected);
+                self.types.union(&[a, b])
+            }
+            Expr::Arrow(arrow) => {
+                let contextual = expected.and_then(|e| self.first_signature(e));
+                let params: Vec<&Pat> = arrow.params.iter().collect();
+                let body = match arrow.body.as_ref() {
+                    ArrowFunctionBody::FunctionBody(body) => Body::Block(&body.stmts),
+                    ArrowFunctionBody::Expr(expr) => Body::Expr(expr),
+                };
+                self.check_callable(&params, Some(body), arrow.return_type.as_deref(), contextual.as_ref())
+            }
+            _ => well_known::ERROR,
+        }
+    }
+
+    fn literal(&mut self, lit: &Lit) -> TypeId {
+        match lit {
+            Lit::Num(n) => self.types.intern(Type::NumberLiteral(n.value.to_bits())),
+            Lit::Str(s) => self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())),
+            Lit::Bool(b) => self.types.intern(Type::BooleanLiteral(b.value)),
+            Lit::Null(_) => well_known::NULL,
+            Lit::BigInt(_) => well_known::BIGINT,
+            _ => well_known::ERROR,
+        }
+    }
+
+    /// The type of a read of `ident`: `type::unknown-name` when nothing binds it (TS2304, or TS2552 with a
+    /// suggestion), and `type::unassigned` when a `let` is read before every path assigns it (TS2454).
+    pub fn read_name(&mut self, ident: &Ident) -> TypeId {
+        let name: &str = &ident.sym;
+        let Some(index) = self.lookup(name) else {
+            if let Some(ty) = builtins::global(&mut self.types, name) {
+                return ty;
+            }
+            let mut candidates = self.names_in_scope();
+            candidates.extend(builtins::GLOBALS.iter().map(|g| (*g).to_owned()));
+            let message = match suggestion(name, candidates.iter().map(String::as_str)) {
+                Some(close) => format!("Cannot find name '{name}'. Did you mean '{close}'?"),
+                None => format!("Cannot find name '{name}'."),
+            };
+            self.report(codes::UNKNOWN_NAME, ident.span, message);
+            return well_known::ERROR;
+        };
+        let symbol = &self.symbols[index];
+        if !symbol.reached {
+            let message = format!("Block-scoped variable '{name}' used before its declaration.");
+            self.report(codes::OTHER, ident.span, message);
+            return well_known::ERROR;
+        }
+        let ty = symbol.ty;
+        if symbol.kind == SymbolKind::Let
+            && !symbol.assigned
+            && !self.types.members(ty).contains(&well_known::UNDEFINED)
+        {
+            let message = format!("Variable '{name}' is used before being assigned.");
+            self.report(codes::UNASSIGNED, ident.span, message);
+        }
+        ty
+    }
+
+    fn first_signature(&self, ty: TypeId) -> Option<Signature> {
+        match self.types.get(ty) {
+            Type::Object { calls, .. } => calls.first().cloned(),
+            _ => None,
+        }
+    }
+
+    fn array_literal(&mut self, array: &rtc_swc::ast::ArrayLit, expected: Option<TypeId>) -> TypeId {
+        let tuple_context = expected.and_then(|e| match self.types.get(e) {
+            Type::Tuple { elements, .. } => Some(elements.clone()),
+            _ => None,
+        });
+        let element_context = expected.and_then(|e| match self.types.get(e) {
+            Type::Array { element, .. } => Some(*element),
+            _ => None,
+        });
+        let mut elements = Vec::new();
+        for (i, element) in array.elems.iter().enumerate() {
+            let Some(element) = element else { continue };
+            let context = tuple_context.as_ref().and_then(|t| t.get(i).copied()).or(element_context);
+            let ty = self.check_expr(&element.expr, context);
+            elements.push(ty);
+        }
+        if tuple_context.is_some() {
+            return self.types.intern(Type::Tuple { elements, readonly: false });
+        }
+        let widened: Vec<TypeId> = elements.iter().map(|e| self.types.widen(*e)).collect();
+        let element = if widened.is_empty() { well_known::NEVER } else { self.types.union(&widened) };
+        self.types.intern(Type::Array { element, readonly: false })
+    }
+
+    fn object_literal(&mut self, object: &ObjectLit) -> TypeId {
+        let mut properties = Vec::new();
+        for prop in &object.props {
+            let PropOrSpread::Prop(prop) = prop else { continue };
+            let (name, ty) = match prop.as_ref() {
+                Prop::KeyValue(kv) => {
+                    let ty = self.check_expr(&kv.value, None);
+                    (prop_name(&kv.key), self.types.widen(ty))
+                }
+                Prop::Shorthand(ident) => {
+                    let ty = self.read_name(ident);
+                    (Some(ident.sym.to_string()), self.types.widen(ty))
+                }
+                _ => continue,
+            };
+            if let Some(name) = name {
+                properties.retain(|p: &Property| p.name != name);
+                properties.push(Property { name, ty, optional: false, readonly: false });
+            }
+        }
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        self.types.intern(Type::Object { properties, calls: Vec::new() })
+    }
+
+    /// The type of a property read, with `type::no-property` when the object's type has no such member (TS2339, or
+    /// TS2551 with a suggestion) and `type::possibly-undefined` when the object may be `undefined`.
+    fn member(&mut self, member: &MemberExpr) -> TypeId {
+        let object = self.check_expr(&member.obj, None);
+        let object = self.defined(&member.obj, object);
+        match &member.prop {
+            MemberProp::Ident(name) => {
+                let found = self.property(object, &name.sym);
+                found.unwrap_or_else(|| {
+                    self.missing_property(object, &name.sym, name.span);
+                    well_known::ERROR
+                })
+            }
+            MemberProp::Computed(computed) => {
+                let index = self.check_expr(&computed.expr, None);
+                self.indexed(object, index)
+            }
+            MemberProp::PrivateName(_) => well_known::ERROR,
+        }
+    }
+
+    /// The type of `object[index]`: an element of a tuple at a literal index, or an array or string element that
+    /// may be `undefined` (`noUncheckedIndexedAccess`).
+    fn indexed(&mut self, object: TypeId, index: TypeId) -> TypeId {
+        match self.types.get(object).clone() {
+            Type::Tuple { elements, .. } => {
+                if let Type::NumberLiteral(bits) = self.types.get(index) {
+                    let bits = *bits;
+                    let position = |i: usize| u32::try_from(i).is_ok_and(|i| f64::from(i).to_bits() == bits);
+                    return (0..elements.len()).find(|i| position(*i)).map_or(well_known::UNDEFINED, |i| elements[i]);
+                }
+                let union = self.types.union(&elements);
+                self.types.union(&[union, well_known::UNDEFINED])
+            }
+            Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
+            Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
+            _ => well_known::ERROR,
+        }
+    }
+
+    /// The type of the property `name` of a value of type `object`, `None` when it has no such property.
+    pub fn property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
+        match self.types.get(object).clone() {
+            Type::Error => Some(well_known::ERROR),
+            Type::Object { properties, .. } => properties
+                .iter()
+                .find(|p| p.name == name)
+                .map(|p| if p.optional { self.types.union(&[p.ty, well_known::UNDEFINED]) } else { p.ty }),
+            Type::String | Type::StringLiteral(_) => builtins::string_member(&mut self.types, name),
+            Type::Number | Type::NumberLiteral(_) => builtins::number_member(&mut self.types, name),
+            Type::Array { element, readonly } => builtins::array_member(&mut self.types, element, readonly, name),
+            Type::Tuple { elements, readonly } => {
+                let element = self.types.union(&elements);
+                builtins::array_member(&mut self.types, element, readonly, name)
+            }
+            _ => None,
+        }
+    }
+
+    fn missing_property(&mut self, object: TypeId, name: &str, at: Span) {
+        let names: Vec<String> = match self.types.get(object) {
+            Type::Object { properties, .. } => properties.iter().map(|p| p.name.clone()).collect(),
+            Type::String | Type::StringLiteral(_) => builtins::STRING_MEMBERS.iter().map(|m| (*m).to_owned()).collect(),
+            Type::Number | Type::NumberLiteral(_) => builtins::NUMBER_MEMBERS.iter().map(|m| (*m).to_owned()).collect(),
+            Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. } => {
+                builtins::READONLY_ARRAY_MEMBERS.iter().map(|m| (*m).to_owned()).collect()
+            }
+            Type::Array { .. } | Type::Tuple { .. } => {
+                builtins::ARRAY_MEMBERS.iter().map(|m| (*m).to_owned()).collect()
+            }
+            _ => Vec::new(),
+        };
+        let shown = self.types.display(object);
+        let message = match suggestion(name, names.iter().map(String::as_str)) {
+            Some(close) => format!("Property '{name}' does not exist on type '{shown}'. Did you mean '{close}'?"),
+            None => format!("Property '{name}' does not exist on type '{shown}'."),
+        };
+        self.report(codes::NO_PROPERTY, at, message);
+    }
+
+    /// `ty` without `undefined`, reporting `type::possibly-undefined` at `expr` when it had it: TS18048 with the
+    /// expression's name for a name or a property read, TS2532 otherwise.
+    fn defined(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
+        if !self.types.members(ty).contains(&well_known::UNDEFINED) || ty == well_known::UNDEFINED {
+            return ty;
+        }
+        let message = match entity_name(expr) {
+            Some(name) => format!("'{name}' is possibly 'undefined'."),
+            None => "Object is possibly 'undefined'.".to_owned(),
+        };
+        self.report(codes::POSSIBLY_UNDEFINED, expr.span(), message);
+        self.types.without_undefined(ty)
+    }
+
+    /// A call: `type::not-callable` when the callee has no signature (TS2349), `type::wrong-arity` when the number
+    /// of arguments does not fit (TS2554), and each argument checked against its parameter (TS2345).
+    fn call(&mut self, span: Span, callee: &Expr, args: &[rtc_swc::ast::ExprOrSpread]) -> TypeId {
+        let callee_type = self.check_expr(callee, None);
+        if callee_type == well_known::ERROR {
+            for arg in args {
+                self.check_expr(&arg.expr, None);
+            }
+            return well_known::ERROR;
+        }
+        let Some(signature) = self.first_signature(callee_type) else {
+            let shown = self.types.display(callee_type);
+            let message = format!("This expression is not callable.\n  Type '{shown}' has no call signatures.");
+            self.report(codes::NOT_CALLABLE, callee.span(), message);
+            return well_known::ERROR;
+        };
+        let (min, max) = (signature.min_args(), signature.max_args());
+        if args.len() < min || max.is_some_and(|max| args.len() > max) {
+            let expected = match max {
+                Some(max) if max != min => format!("{min}-{max}"),
+                _ => min.to_string(),
+            };
+            let message = format!("Expected {expected} arguments, but got {}.", args.len());
+            let at = if args.len() < min { span } else { args[max.unwrap_or(min)].expr.span() };
+            self.report(codes::WRONG_ARITY, at, message);
+            return signature.ret;
+        }
+        for (i, arg) in args.iter().enumerate() {
+            let param = signature.params.get(i).or_else(|| signature.params.last());
+            let target = match param {
+                Some(p) if p.rest => self.element_of(p.ty),
+                Some(p) => p.ty,
+                None => well_known::ERROR,
+            };
+            self.check_against(&arg.expr, target, arg.expr.span(), true);
+        }
+        signature.ret
+    }
+
+    /// Checks that `expr` fits `target`. An object or array literal is checked part by part, so an error sits on the
+    /// property or the element that does not fit; any other expression reports `type::not-assignable` at `at`
+    /// (TS2345 for an argument, TS2322 otherwise).
+    pub fn check_against(&mut self, expr: &Expr, target: TypeId, at: Span, argument: bool) -> TypeId {
+        match (expr, self.types.get(target).clone()) {
+            (Expr::Paren(paren), _) => return self.check_against(&paren.expr, target, at, argument),
+            (Expr::Object(object), Type::Object { properties, calls }) if calls.is_empty() => {
+                self.elaborate_object(object, &properties, target, at);
+                return target;
+            }
+            (Expr::Array(array), Type::Array { element, .. }) => {
+                for item in array.elems.iter().flatten() {
+                    self.check_against(&item.expr, element, item.expr.span(), false);
+                }
+                return target;
+            }
+            _ => {}
+        }
+        let ty = self.check_expr(expr, Some(target));
+        if !self.assignable(ty, target) {
+            let (source, wanted) = (self.types.display(ty), self.types.display(target));
+            let message = if argument {
+                format!("Argument of type '{source}' is not assignable to parameter of type '{wanted}'.")
+            } else {
+                format!("Type '{source}' is not assignable to type '{wanted}'.")
+            };
+            self.report(codes::NOT_ASSIGNABLE, at, message);
+        }
+        ty
+    }
+
+    fn elaborate_object(&mut self, object: &ObjectLit, properties: &[Property], target: TypeId, at: Span) {
+        let mut seen = Vec::new();
+        for prop in &object.props {
+            let PropOrSpread::Prop(prop) = prop else { continue };
+            let (name, key_span, value) = match prop.as_ref() {
+                Prop::KeyValue(kv) => (prop_name(&kv.key), kv.key.span(), Some(kv.value.as_ref())),
+                Prop::Shorthand(ident) => (Some(ident.sym.to_string()), ident.span, None),
+                _ => continue,
+            };
+            let Some(name) = name else { continue };
+            self.elaborate_property(&name, key_span, value, properties, target);
+            seen.push(name);
+        }
+        let missing: Vec<&Property> = properties.iter().filter(|p| !p.optional && !seen.contains(&p.name)).collect();
+        if let Some(first) = missing.first() {
+            let shown = self.types.display(target);
+            let message =
+                format!("Property '{}' is missing in type '{{}}' but required in type '{shown}'.", first.name);
+            self.report(codes::NOT_ASSIGNABLE, at, message);
+        }
+    }
+
+    /// One property of an object literal checked against the target's property of that name: TS2322 at its key when
+    /// its value does not fit, `type::excess-property` (TS2353) when the target has no such property.
+    fn elaborate_property(
+        &mut self,
+        name: &str,
+        key_span: Span,
+        value: Option<&Expr>,
+        properties: &[Property],
+        target: TypeId,
+    ) {
+        let Some(wanted) = properties.iter().find(|p| p.name == name) else {
+            if let Some(value) = value {
+                self.check_expr(value, None);
+            }
+            let shown = self.types.display(target);
+            let message = format!(
+                "Object literal may only specify known properties, and '{name}' does not exist in type '{shown}'."
+            );
+            self.report(codes::EXCESS_PROPERTY, key_span, message);
+            return;
+        };
+        if let Some(value) = value {
+            self.check_against(value, wanted.ty, key_span, false);
+            return;
+        }
+        let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
+        let ty = self.read_name(&ident);
+        if !self.assignable(ty, wanted.ty) {
+            let message = format!(
+                "Type '{}' is not assignable to type '{}'.",
+                self.types.display(ty),
+                self.types.display(wanted.ty)
+            );
+            self.report(codes::NOT_ASSIGNABLE, key_span, message);
+        }
+    }
+
+    /// A binary operation: operands that may be `undefined` in arithmetic and relations (TS18048, TS2532), and
+    /// equality between types with no overlap, `type::comparison` (TS2367).
+    fn binary(&mut self, binary: &rtc_swc::ast::BinExpr) -> TypeId {
+        let left = self.check_expr(&binary.left, None);
+        let right = self.check_expr(&binary.right, None);
+        match binary.op {
+            BinaryOp::EqEq | BinaryOp::NotEq | BinaryOp::EqEqEq | BinaryOp::NotEqEq => {
+                if !self.comparable(left, right) {
+                    let (a, b) = (self.types.display(left), self.types.display(right));
+                    let message = format!(
+                        "This comparison appears to be unintentional because the types '{a}' and '{b}' have no overlap."
+                    );
+                    self.report(codes::COMPARISON, binary.span, message);
+                }
+                well_known::BOOLEAN
+            }
+            BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => {
+                self.types.union(&[left, right])
+            }
+            BinaryOp::In | BinaryOp::InstanceOf => well_known::BOOLEAN,
+            op => {
+                let left = self.defined(&binary.left, left);
+                let right = self.defined(&binary.right, right);
+                match op {
+                    BinaryOp::Lt | BinaryOp::LtEq | BinaryOp::Gt | BinaryOp::GtEq => well_known::BOOLEAN,
+                    BinaryOp::Add if self.is_string_like(left) || self.is_string_like(right) => well_known::STRING,
+                    _ if left == well_known::ERROR || right == well_known::ERROR => well_known::ERROR,
+                    _ => well_known::NUMBER,
+                }
+            }
+        }
+    }
+
+    fn is_string_like(&self, ty: TypeId) -> bool {
+        matches!(self.types.get(ty), Type::String | Type::StringLiteral(_))
+    }
+
+    /// Whether two operands of an equality may be equal: one is assignable to the other once literals widen, or one
+    /// is `null` or `undefined`, which strict null checks let any operand meet.
+    fn comparable(&mut self, left: TypeId, right: TypeId) -> bool {
+        let nullish = |id: TypeId| id == well_known::NULL || id == well_known::UNDEFINED;
+        if nullish(left) || nullish(right) {
+            return true;
+        }
+        let (wide_left, wide_right) = (self.types.widen(left), self.types.widen(right));
+        self.assignable(left, wide_right) || self.assignable(right, wide_left)
+    }
+
+    /// An assignment: to a constant (TS2588), to a readonly property (TS2540) or a readonly element (TS2542), and the
+    /// value checked against the target's type.
+    fn assign(&mut self, assign: &rtc_swc::ast::AssignExpr) -> TypeId {
+        let target = match &assign.left {
+            AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.assign_name(&binding.id),
+            AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.assign_member(member),
+            _ => well_known::ERROR,
+        };
+        let value = if assign.op == AssignOp::Assign {
+            self.check_against(&assign.right, target, assign.left.span(), false)
+        } else {
+            self.check_expr(&assign.right, None)
+        };
+        if let AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) = &assign.left
+            && let Some(index) = self.lookup(&binding.id.sym)
+        {
+            self.symbols[index].assigned = true;
+        }
+        value
+    }
+
+    fn assign_name(&mut self, ident: &Ident) -> TypeId {
+        let Some(index) = self.lookup(&ident.sym) else {
+            return self.read_name(ident);
+        };
+        let symbol = &self.symbols[index];
+        if symbol.kind == SymbolKind::Const {
+            let message = format!("Cannot assign to '{}' because it is a constant.", ident.sym);
+            self.report(codes::OTHER, ident.span, message);
+        }
+        self.symbols[index].ty
+    }
+
+    fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
+        let object = self.check_expr(&member.obj, None);
+        match &member.prop {
+            MemberProp::Ident(name) => {
+                if let Type::Object { properties, .. } = self.types.get(object)
+                    && properties.iter().any(|p| p.name == *name.sym && p.readonly)
+                {
+                    let message = format!("Cannot assign to '{}' because it is a read-only property.", name.sym);
+                    self.report(codes::READONLY, name.span, message);
+                    return well_known::ERROR;
+                }
+                if let Some(ty) = self.property(object, &name.sym) {
+                    ty
+                } else {
+                    self.missing_property(object, &name.sym, name.span);
+                    well_known::ERROR
+                }
+            }
+            MemberProp::Computed(computed) => {
+                self.check_expr(&computed.expr, None);
+                if matches!(
+                    self.types.get(object),
+                    Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. }
+                ) {
+                    let shown = self.types.display(object);
+                    let message = format!("Index signature in type '{shown}' only permits reading.");
+                    self.report(codes::READONLY, member.span, message);
+                    return well_known::ERROR;
+                }
+                match self.types.get(object).clone() {
+                    Type::Array { element, .. } => element,
+                    _ => well_known::ERROR,
+                }
+            }
+            MemberProp::PrivateName(_) => well_known::ERROR,
+        }
+    }
+}
+
+/// The name of a property key.
+fn prop_name(key: &PropName) -> Option<String> {
+    match key {
+        PropName::Ident(name) => Some(name.sym.to_string()),
+        PropName::Str(s) => Some(s.value.to_string_lossy().into_owned()),
+        PropName::Num(n) => Some(n.value.to_string()),
+        _ => None,
+    }
+}
+
+/// The text of a name or of a chain of property reads, as messages quote it.
+fn entity_name(expr: &Expr) -> Option<String> {
+    match expr {
+        Expr::Ident(ident) => Some(ident.sym.to_string()),
+        Expr::Member(member) => match &member.prop {
+            MemberProp::Ident(name) => entity_name(&member.obj).map(|object| format!("{object}.{}", name.sym)),
+            _ => None,
+        },
+        _ => key_name(expr),
+    }
+}

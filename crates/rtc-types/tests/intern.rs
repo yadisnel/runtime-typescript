@@ -1,0 +1,73 @@
+//! The interned types (007 T004): one id per distinct type, unions reduced as the official compiler reduces them,
+//! literals widened, and the text messages show.
+
+use rtc_types::intern::{Interner, Property, Type, well_known};
+
+#[test]
+fn equal_types_share_one_id() {
+    let mut types = Interner::default();
+    let a = types.intern(Type::Array { element: well_known::NUMBER, readonly: false });
+    let b = types.intern(Type::Array { element: well_known::NUMBER, readonly: false });
+    let c = types.intern(Type::Array { element: well_known::NUMBER, readonly: true });
+    assert_eq!(a, b);
+    assert_ne!(a, c);
+    assert_eq!(types.intern(Type::Number), well_known::NUMBER);
+}
+
+#[test]
+fn unions_flatten_absorb_and_sort() {
+    let mut types = Interner::default();
+    let one = types.intern(Type::NumberLiteral(1.0_f64.to_bits()));
+    let text = types.intern(Type::StringLiteral("a".to_owned()));
+    assert_eq!(types.union(&[]), well_known::NEVER);
+    assert_eq!(types.union(&[one]), one);
+    assert_eq!(types.union(&[one, well_known::NUMBER]), well_known::NUMBER, "a literal joins its primitive");
+    assert_eq!(types.union(&[well_known::TRUE, well_known::FALSE]), well_known::BOOLEAN);
+    assert_eq!(types.union(&[text, well_known::NEVER]), text, "never adds nothing");
+    assert_eq!(types.union(&[text, well_known::ERROR]), well_known::ERROR);
+    let both = types.union(&[text, one]);
+    assert_eq!(types.union(&[one, text]), both, "the order of members does not matter");
+    let nested = types.union(&[both, well_known::UNDEFINED]);
+    assert_eq!(types.members(nested).len(), 3);
+    assert_eq!(types.without_undefined(nested), both);
+    assert_eq!(types.widen(both), types.union(&[well_known::NUMBER, well_known::STRING]));
+}
+
+#[test]
+fn types_show_as_the_official_messages_write_them() {
+    let mut types = Interner::default();
+    let list = types.intern(Type::Array { element: well_known::NUMBER, readonly: true });
+    let maybe = types.union(&[well_known::STRING, well_known::UNDEFINED]);
+    let maybe_list = types.intern(Type::Array { element: maybe, readonly: false });
+    let pair = types.intern(Type::Tuple { elements: vec![well_known::STRING, well_known::NUMBER], readonly: false });
+    let point = types.intern(Type::Object {
+        properties: vec![
+            Property { name: "x".to_owned(), ty: well_known::NUMBER, optional: false, readonly: true },
+            Property { name: "y".to_owned(), ty: well_known::NUMBER, optional: true, readonly: false },
+        ],
+        calls: Vec::new(),
+    });
+    let empty = types.intern(Type::Object { properties: Vec::new(), calls: Vec::new() });
+    let one = types.intern(Type::NumberLiteral(1.5_f64.to_bits()));
+    let hi = types.intern(Type::StringLiteral("hi".to_owned()));
+    let shown = |types: &Interner, id| types.display(id);
+    assert_eq!(shown(&types, list), "readonly number[]");
+    assert_eq!(shown(&types, maybe_list), "(string | undefined)[]");
+    assert_eq!(shown(&types, pair), "[string, number]");
+    assert_eq!(shown(&types, point), "{ readonly x: number; y?: number; }");
+    assert_eq!(shown(&types, empty), "{}");
+    assert_eq!(shown(&types, one), "1.5");
+    assert_eq!(shown(&types, hi), "\"hi\"");
+    for (id, text) in [
+        (well_known::ERROR, "error"),
+        (well_known::UNKNOWN, "unknown"),
+        (well_known::NEVER, "never"),
+        (well_known::VOID, "void"),
+        (well_known::NULL, "null"),
+        (well_known::BOOLEAN, "boolean"),
+        (well_known::BIGINT, "bigint"),
+        (well_known::TRUE, "true"),
+    ] {
+        assert_eq!(shown(&types, id), text);
+    }
+}
