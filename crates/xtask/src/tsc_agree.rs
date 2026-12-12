@@ -130,30 +130,6 @@ pub fn compare(official: &[Finding], rt: &[Finding]) -> Outcome {
     if places(official) == places(rt) { Outcome::Agree } else { Outcome::Positions }
 }
 
-/// The harness options a selected test may set, with the values of rt's `tsconfig.json` (003
-/// `contracts/project-config.md`), in lower case. Options that only shape the emitted files do not change checking.
-const ALLOWED_OPTIONS: &[(&str, &[&str])] = &[
-    ("strict", &["true"]),
-    ("noimplicitany", &["true"]),
-    ("strictnullchecks", &["true"]),
-    ("strictfunctiontypes", &["true"]),
-    ("strictbindcallapply", &["true"]),
-    ("strictpropertyinitialization", &["true"]),
-    ("noimplicitthis", &["true"]),
-    ("alwaysstrict", &["true"]),
-    ("useunknownincatchvariables", &["true"]),
-    ("nouncheckedindexedaccess", &["true"]),
-    ("exactoptionalpropertytypes", &["true"]),
-    ("noimplicitoverride", &["true"]),
-    ("nofallthroughcasesinswitch", &["true"]),
-    ("target", &["es2024"]),
-    ("moduledetection", &["force"]),
-    ("noemit", &["true", "false"]),
-    ("declaration", &["true", "false"]),
-    ("sourcemap", &["true", "false"]),
-    ("removecomments", &["true", "false"]),
-];
-
 /// Words that name a construct outside the subset (003 `contracts/strict-rules.md`, "Rejected"), and ambient
 /// declarations, which rt projects do not write.
 const REJECTED_WORDS: &[&str] = &[
@@ -173,28 +149,21 @@ const REJECTED_WORDS: &[&str] = &[
     "defineProperty",
 ];
 
-/// Whether `case` is inside the subset: `Ok` to keep it, or the reason to leave it out. The checks are conservative:
+/// Whether `case` is inside the subset (FR-011): `Ok` to keep it, or the reason to leave it out. Both checkers run
+/// with rt's `tsconfig.json`, so the harness options change neither and are not judged. The checks are conservative:
 /// a case is left out when a word or a shape of a rejected construct appears outside strings and comments.
 ///
 /// # Errors
 ///
-/// The first reason, in the order: an option, a file kind, a syntax error, a construct.
+/// The first reason, in the order: a file kind, a syntax error, a construct.
 pub fn select(case: &Case) -> Result<(), String> {
-    for (key, value) in &case.options {
-        let allowed = ALLOWED_OPTIONS
-            .iter()
-            .any(|(name, values)| name == key && values.contains(&value.to_ascii_lowercase().as_str()));
-        if !allowed {
-            return Err(format!("option {key}: {value}"));
-        }
-    }
     for (name, text) in &case.files {
-        let kind = match name.rsplit('.').next() {
-            Some("ts" | "mts") if !name.ends_with(".d.ts") => FileKind::Ts,
-            Some("tsx") => FileKind::Tsx,
-            _ => return Err(format!("file {name}")),
-        };
-        if !parse_file(text.as_bytes(), kind).diagnostics.is_empty() {
+        // `.tsx` tests use React's JSX; rt's JSX is rt:ui's (003 FR-026).
+        let is_ts = name.rsplit('.').next().is_some_and(|e| e == "ts" || e == "mts") && !name.ends_with(".d.ts");
+        if !is_ts {
+            return Err(format!("file {name}"));
+        }
+        if !parse_file(text.as_bytes(), FileKind::Ts).diagnostics.is_empty() {
             return Err(format!("syntax {name}"));
         }
         if let Some(construct) = rejected_construct(&tokens(text)) {
@@ -372,4 +341,99 @@ impl Tsc {
         }
         Ok(findings)
     }
+}
+
+/// The folders of the official repository whose tests make the conformance corpus (research R2).
+const CONFORMANCE_FOLDERS: [&str; 2] = ["tests/cases/conformance", "tests/cases/compiler"];
+
+/// The cases of the conformance corpus in `repo`, an extraction of the official repository: every `.ts` and `.tsx`
+/// file under [`CONFORMANCE_FOLDERS`], named by its path under `tests/cases` without the extension, sorted.
+///
+/// # Errors
+///
+/// A folder or a file that cannot be read.
+pub fn conformance_cases(repo: &Path) -> Result<Vec<Case>, String> {
+    let mut files = Vec::new();
+    for folder in CONFORMANCE_FOLDERS {
+        collect_tests(&repo.join(folder), &mut files)?;
+    }
+    let cases = repo.join("tests/cases");
+    let mut out = Vec::new();
+    for file in files {
+        let relative = file.strip_prefix(&cases).map_err(|e| format!("{}: {e}", file.display()))?;
+        let name = relative.with_extension("").to_string_lossy().replace('\\', "/");
+        let bytes = std::fs::read(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+        out.push(split_harness(&name, &String::from_utf8_lossy(&bytes)));
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(out)
+}
+
+fn collect_tests(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for entry in entries {
+        let path = entry.map_err(|e| format!("{}: {e}", dir.display()))?.path();
+        if path.is_dir() {
+            collect_tests(&path, out)?;
+        } else if path.extension().is_some_and(|e| e == "ts" || e == "tsx") {
+            out.push(path);
+        }
+    }
+    Ok(())
+}
+
+/// Writes the selection of `cases` to `out` and returns how many were kept.
+///
+/// # Errors
+///
+/// A file that cannot be written.
+pub fn write_selection(cases: &[Case], out: &Path) -> Result<usize, String> {
+    let rows: Vec<(String, Result<(), String>)> = cases.iter().map(|case| (case.name.clone(), select(case))).collect();
+    let kept = rows.iter().filter(|(_, verdict)| verdict.is_ok()).count();
+    if let Some(parent) = out.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    std::fs::write(out, selection_tsv(&rows)).map_err(|e| format!("{}: {e}", out.display()))?;
+    Ok(kept)
+}
+
+/// The commit of the official repository pinned as `typescript-tests` in `scripts/fetch-pinned.sh`.
+const TESTS_COMMIT: &str = "1e4744d68260a7cb91b62b12edc3f6a2187faaf1";
+
+/// The extraction of the pinned official repository's test cases under `root/target/tools/typescript-tests`,
+/// downloaded and checked with `scripts/fetch-pinned.sh` the first time.
+///
+/// # Errors
+///
+/// A download, checksum or extraction that fails.
+pub fn pinned_conformance(root: &Path) -> Result<PathBuf, String> {
+    let dir = root.join("target/tools/typescript-tests");
+    if dir.join(CONFORMANCE_FOLDERS[0]).is_dir() {
+        return Ok(dir);
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let fetched = Command::new("bash")
+        .current_dir(root)
+        .args(["scripts/fetch-pinned.sh", "typescript-tests"])
+        .arg(&dir)
+        .output()
+        .map_err(|e| format!("fetch-pinned.sh: {e}"))?;
+    if !fetched.status.success() {
+        return Err(format!("fetch-pinned.sh typescript-tests: {}", String::from_utf8_lossy(&fetched.stderr)));
+    }
+    let archive = String::from_utf8_lossy(&fetched.stdout).trim().to_owned();
+    let top = format!("TypeScript-{TESTS_COMMIT}");
+    let untar = Command::new("tar")
+        .arg("-xzf")
+        .arg(&archive)
+        .arg("-C")
+        .arg(&dir)
+        .arg("--strip-components=1")
+        .args(CONFORMANCE_FOLDERS.map(|folder| format!("{top}/{folder}")))
+        .status()
+        .map_err(|e| format!("tar: {e}"))?;
+    if !untar.success() {
+        return Err(format!("{archive}: the test cases could not be extracted"));
+    }
+    Ok(dir)
 }

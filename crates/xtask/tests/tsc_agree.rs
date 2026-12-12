@@ -61,7 +61,10 @@ fn case(files: &[(&str, &str)], options: &[(&str, &str)]) -> Case {
 fn the_selection_keeps_a_case_inside_the_subset_and_names_why_it_drops_another() {
     assert_eq!(select(&case(&[("a.ts", "const n: number = 1;\n")], &[("strict", "true")])), Ok(()));
     let reason = |files: &[(&str, &str)], options: &[(&str, &str)]| select(&case(files, options)).unwrap_err();
-    assert_eq!(reason(&[("a.ts", "let n = 1;\n")], &[("target", "es5")]), "option target: es5");
+    // Both checkers run with rt's tsconfig.json, so a harness option changes neither.
+    assert_eq!(select(&case(&[("a.ts", "let n = 1;\n")], &[("target", "es5")])), Ok(()));
+    // The JSX of the official tests is React's; rt's is rt:ui (003 FR-026).
+    assert_eq!(reason(&[("a.tsx", "const e = <div />;\n")], &[]), "file a.tsx");
     assert_eq!(reason(&[("a.ts", "let n: any = 1;\n")], &[]), "construct any");
     assert_eq!(reason(&[("a.ts", "var n = 1;\n")], &[]), "construct var");
     assert_eq!(reason(&[("a.ts", "namespace N {}\n")], &[]), "construct namespace");
@@ -100,4 +103,26 @@ fn the_rt_corpus_allows_no_difference_and_the_conformance_corpus_one_per_cent() 
     let mut listed = vec![Outcome::Agree; 50];
     listed[0] = Outcome::Positions;
     assert!(evaluate(Corpus::Conformance, &results(&listed), &known).is_ok());
+}
+
+#[test]
+fn the_conformance_cases_are_the_typescript_files_under_the_two_folders() {
+    let root = std::env::temp_dir().join(format!("rt-conformance-{}", std::process::id()));
+    let write = |path: &str, text: &str| {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().expect("a folder")).expect("folders");
+        std::fs::write(file, text).expect("a file");
+    };
+    write("tests/cases/conformance/types/a.ts", "const n: number = 1;\n");
+    write("tests/cases/compiler/b.ts", "// @target: es5\nconst e = 1;\n");
+    write("tests/cases/compiler/readme.md", "not a test\n");
+    write("tests/cases/fourslash/c.ts", "not selected\n");
+    let cases = xtask::tsc_agree::conformance_cases(&root).expect("the cases");
+    let names: Vec<&str> = cases.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["compiler/b", "conformance/types/a"]);
+    assert_eq!(cases[0].options, vec![("target".to_owned(), "es5".to_owned())]);
+    let out = root.join("selection.tsv");
+    let kept = xtask::tsc_agree::write_selection(&cases, &out).expect("written");
+    assert_eq!(kept, 2);
+    assert_eq!(std::fs::read_to_string(&out).expect("the selection"), "compiler/b\tkept\nconformance/types/a\tkept\n");
 }
