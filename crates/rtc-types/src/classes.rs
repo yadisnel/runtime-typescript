@@ -241,6 +241,10 @@ impl Checker {
                 let Some(name) = prop_name(&prop.key) else { return };
                 let ty = match (&prop.type_ann, &prop.value) {
                     (Some(annotation), _) => self.resolve(&annotation.type_ann),
+                    // A readonly field keeps the literal it is given, as a `const` does.
+                    (None, Some(value)) if prop.readonly => {
+                        self.literal_initializer(value).unwrap_or_else(|| self.initializer_type(value))
+                    }
                     (None, Some(value)) => self.initializer_type(value),
                     (None, None) => well_known::ERROR,
                 };
@@ -330,6 +334,21 @@ impl Checker {
     /// The type of a field's initializer, as hoisting can tell it before any value is declared: a literal widened,
     /// a template string, an array of such values, or a new instance of a class; the error type otherwise, until
     /// the body is checked.
+    /// The literal type of an initializer that is a literal (a negated number included).
+    fn literal_initializer(&mut self, value: &Expr) -> Option<TypeId> {
+        Some(match value {
+            Expr::Lit(Lit::Str(s)) => self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())),
+            Expr::Lit(Lit::Num(n)) => self.types.intern(Type::NumberLiteral(n.value.to_bits())),
+            Expr::Lit(Lit::Bool(b)) => self.types.intern(Type::BooleanLiteral(b.value)),
+            Expr::Unary(unary) if unary.op == rtc_swc::ast::UnaryOp::Minus => match unary.arg.as_ref() {
+                Expr::Lit(Lit::Num(n)) => self.types.intern(Type::NumberLiteral((-n.value).to_bits())),
+                _ => return None,
+            },
+            Expr::Paren(paren) => return self.literal_initializer(&paren.expr),
+            _ => return None,
+        })
+    }
+
     pub(crate) fn initializer_type(&mut self, value: &Expr) -> TypeId {
         match value {
             Expr::Lit(Lit::Str(_)) | Expr::Tpl(_) => well_known::STRING,
