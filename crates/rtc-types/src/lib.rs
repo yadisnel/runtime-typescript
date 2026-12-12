@@ -26,6 +26,7 @@ mod patterns;
 pub mod relate;
 mod strict_calls;
 mod strict_rules;
+mod type_ops;
 mod unions;
 pub mod walk;
 

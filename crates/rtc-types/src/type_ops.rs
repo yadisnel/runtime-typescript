@@ -1,0 +1,280 @@
+//! Type operators (007 T016, FR-001): `keyof`, `typeof`, indexed access `T[K]`, mapped types, conditional types,
+//! template literal types and the utility types of the library (`Partial`, `Required`, `Readonly`, `Pick`, `Omit`,
+//! `Record`, `NonNullable`, `Exclude`, `Extract`, `ReturnType`, `Parameters`, `InstanceType`). Over concrete types
+//! they are evaluated as the official compiler evaluates them; over a type parameter still open they read as the
+//! error type, which relates to everything.
+
+use rtc_swc::ast::{
+    TruePlusMinus, TsConditionalType, TsEntityName, TsIndexedAccessType, TsMappedType, TsTplLitType, TsType,
+    TsTypeOperatorOp, TsTypeQuery, TsTypeQueryExpr,
+};
+
+use crate::binder::Checker;
+use crate::intern::{Property, Type, TypeId, well_known};
+
+/// The utility types of the library this module evaluates.
+const UTILITIES: &[&str] = &[
+    "Partial",
+    "Required",
+    "Readonly",
+    "Pick",
+    "Omit",
+    "Record",
+    "NonNullable",
+    "Exclude",
+    "Extract",
+    "ReturnType",
+    "Parameters",
+    "InstanceType",
+];
+
+impl Checker {
+    /// Whether `name` is a utility type of the library that the program does not declare itself.
+    pub(crate) fn is_utility(&self, name: &str) -> bool {
+        UTILITIES.contains(&name) && self.lookup_type_name(name).is_none()
+    }
+
+    /// A utility type of the library with its arguments.
+    pub(crate) fn utility(&mut self, name: &str, args: &[TypeId]) -> TypeId {
+        if args.iter().any(|a| self.types.mentions_param(*a) || *a == well_known::ERROR) {
+            return well_known::ERROR;
+        }
+        match (name, args) {
+            ("Partial" | "Required" | "Readonly", [object]) => self.modify(*object, name),
+            ("Pick" | "Omit", [object, keys]) => {
+                let keys = self.literal_keys(*keys);
+                let keep = name == "Pick";
+                self.select(*object, |p| keys.contains(&p.name) == keep)
+            }
+            ("Record", [keys, value]) => {
+                let names = self.literal_keys(*keys);
+                if names.is_empty() {
+                    return well_known::ERROR;
+                }
+                let properties = names.into_iter().map(|n| Property::new(n, *value)).collect();
+                self.object_of(properties)
+            }
+            ("NonNullable", [ty]) => {
+                let kept: Vec<TypeId> = self
+                    .types
+                    .members(*ty)
+                    .into_iter()
+                    .filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED)
+                    .collect();
+                self.types.union(&kept)
+            }
+            ("Exclude" | "Extract", [ty, other]) => {
+                let keep = name == "Extract";
+                let kept: Vec<TypeId> =
+                    self.types.members(*ty).into_iter().filter(|m| self.assignable(*m, *other) == keep).collect();
+                self.types.union(&kept)
+            }
+            ("ReturnType", [function]) => self.signature_of(*function).map_or(well_known::ERROR, |s| s.ret),
+            ("Parameters", [function]) => match self.signature_of(*function) {
+                Some(signature) => {
+                    let elements = signature.params.iter().map(|p| p.ty).collect();
+                    self.types.intern(Type::Tuple { elements, readonly: false })
+                }
+                None => well_known::ERROR,
+            },
+            ("InstanceType", [class]) => match self.types.get(*class) {
+                Type::Class(id) => self.classes[*id as usize].instance,
+                _ => well_known::ERROR,
+            },
+            _ => well_known::ERROR,
+        }
+    }
+
+    fn signature_of(&self, function: TypeId) -> Option<crate::intern::Signature> {
+        match self.types.get(function) {
+            Type::Object { calls, .. } => calls.first().cloned(),
+            _ => None,
+        }
+    }
+
+    /// `Partial`, `Required` or `Readonly` of an object type.
+    fn modify(&mut self, object: TypeId, how: &str) -> TypeId {
+        let Type::Object { properties, calls } = self.types.get(object).clone() else {
+            return if how == "Readonly" { self.readonly_of(object) } else { well_known::ERROR };
+        };
+        let properties = properties
+            .into_iter()
+            .map(|p| match how {
+                "Partial" => Property { optional: true, ..p },
+                "Required" => Property { optional: false, ..p },
+                _ => Property { readonly: true, ..p },
+            })
+            .collect();
+        self.types.intern(Type::Object { properties, calls })
+    }
+
+    fn readonly_of(&mut self, ty: TypeId) -> TypeId {
+        match self.types.get(ty).clone() {
+            Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: true }),
+            Type::Tuple { elements, .. } => self.types.intern(Type::Tuple { elements, readonly: true }),
+            _ => well_known::ERROR,
+        }
+    }
+
+    /// The properties of an object type that `keep` keeps.
+    fn select(&mut self, object: TypeId, keep: impl Fn(&Property) -> bool) -> TypeId {
+        let Type::Object { properties, .. } = self.types.get(object).clone() else { return well_known::ERROR };
+        let properties = properties.into_iter().filter(|p| keep(p)).collect();
+        self.object_of(properties)
+    }
+
+    fn object_of(&mut self, mut properties: Vec<Property>) -> TypeId {
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        self.types.intern(Type::Object { properties, calls: Vec::new() })
+    }
+
+    /// The names a union of string or number literal types holds.
+    fn literal_keys(&self, keys: TypeId) -> Vec<String> {
+        self.types
+            .members(keys)
+            .into_iter()
+            .filter_map(|m| match self.types.get(m) {
+                Type::StringLiteral(s) => Some(s.clone()),
+                Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// `keyof T`: the union of the names of an object type's properties.
+    pub(crate) fn keyof(&mut self, ty: TypeId) -> TypeId {
+        let Type::Object { properties, .. } = self.types.get(ty).clone() else { return well_known::ERROR };
+        let names: Vec<TypeId> =
+            properties.into_iter().map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();
+        self.types.union(&names)
+    }
+
+    /// `typeof name` in a type: the type of the value, or of its property for `typeof name.key`; the error type for
+    /// a value not declared yet.
+    pub(crate) fn type_query(&mut self, query: &TsTypeQuery) -> TypeId {
+        let TsTypeQueryExpr::TsEntityName(name) = &query.expr_name else { return well_known::ERROR };
+        self.entity_value(name)
+    }
+
+    fn entity_value(&mut self, name: &TsEntityName) -> TypeId {
+        match name {
+            TsEntityName::Ident(ident) => self.lookup(&ident.sym).map_or(well_known::ERROR, |s| self.symbols[s].ty),
+            TsEntityName::TsQualifiedName(qualified) => {
+                let object = self.entity_value(&qualified.left);
+                self.property(object, &qualified.right.sym).unwrap_or(well_known::ERROR)
+            }
+        }
+    }
+
+    /// `T[K]`: the type of the properties of `T` named by the literal types of `K`, the element of an array or a
+    /// tuple for `number`.
+    pub(crate) fn indexed_access(&mut self, access: &TsIndexedAccessType) -> TypeId {
+        let object = self.resolve(&access.obj_type);
+        let index = self.resolve(&access.index_type);
+        if self.types.mentions_param(object) || self.types.mentions_param(index) {
+            return well_known::ERROR;
+        }
+        if index == well_known::NUMBER && matches!(self.types.get(object), Type::Array { .. } | Type::Tuple { .. }) {
+            return self.element_of(object);
+        }
+        let found: Vec<TypeId> = self.literal_keys(index).iter().filter_map(|k| self.property(object, k)).collect();
+        if found.is_empty() { well_known::ERROR } else { self.types.union(&found) }
+    }
+
+    /// `{ [K in U]: X }`: an object with a property for each literal of `U`, `X` read with `K` that literal; over
+    /// `keyof T` it keeps the modifiers of `T`'s properties, which `?`, `-?`, `readonly` and `-readonly` change.
+    pub(crate) fn mapped(&mut self, mapped: &TsMappedType) -> TypeId {
+        let Some(constraint) = &mapped.type_param.constraint else { return well_known::ERROR };
+        if mapped.name_type.is_some() {
+            return well_known::ERROR;
+        }
+        let source = match constraint.as_ref() {
+            TsType::TsTypeOperator(op) if op.op == TsTypeOperatorOp::KeyOf => Some(self.resolve(&op.type_ann)),
+            _ => None,
+        };
+        let keys = self.resolve(constraint);
+        if keys == well_known::ERROR || self.types.mentions_param(keys) {
+            return well_known::ERROR;
+        }
+        let names = self.literal_keys(keys);
+        let mut properties = Vec::new();
+        for name in names {
+            let original = source.and_then(|s| match self.types.get(s) {
+                Type::Object { properties, .. } => properties.iter().find(|p| p.name == name).cloned(),
+                _ => None,
+            });
+            self.push_scope();
+            let literal = self.types.intern(Type::StringLiteral(name.clone()));
+            self.declare_type(&mapped.type_param.name.sym, literal);
+            let ty = mapped.type_ann.as_deref().map_or(well_known::ERROR, |t| self.resolve(t));
+            self.pop_scope();
+            let optional = modifier(mapped.optional, original.as_ref().is_some_and(|p| p.optional));
+            let readonly = modifier(mapped.readonly, original.as_ref().is_some_and(|p| p.readonly));
+            properties.push(Property { optional, readonly, ..Property::new(name, ty) });
+        }
+        self.object_of(properties)
+    }
+
+    /// `A extends B ? X : Y` over concrete types.
+    pub(crate) fn conditional_type(&mut self, conditional: &TsConditionalType) -> TypeId {
+        let check = self.resolve(&conditional.check_type);
+        let extends = self.resolve(&conditional.extends_type);
+        if self.types.mentions_param(check) || self.types.mentions_param(extends) || check == well_known::ERROR {
+            return well_known::ERROR;
+        }
+        if self.assignable(check, extends) {
+            self.resolve(&conditional.true_type)
+        } else {
+            self.resolve(&conditional.false_type)
+        }
+    }
+
+    /// A template literal type: a string literal type when it has no holes, the error type otherwise.
+    pub(crate) fn template_type(&mut self, template: &TsTplLitType) -> TypeId {
+        for ty in &template.types {
+            self.resolve(ty);
+        }
+        if !template.types.is_empty() {
+            return well_known::ERROR;
+        }
+        let text: String = template
+            .quasis
+            .iter()
+            .map(|q| q.cooked.as_ref().map(|c| c.to_string_lossy().into_owned()).unwrap_or_default())
+            .collect();
+        self.types.intern(Type::StringLiteral(text))
+    }
+}
+
+/// A modifier of a mapped type applied to what the property had: `?` and `+?` set it, `-?` clears it.
+fn modifier(modifier: Option<TruePlusMinus>, had: bool) -> bool {
+    match modifier {
+        Some(TruePlusMinus::True | TruePlusMinus::Plus) => true,
+        Some(TruePlusMinus::Minus) => false,
+        None => had,
+    }
+}
+
+/// Whether a type uses a type operator that needs its operands known: `typeof`, `keyof`, an indexed access, a
+/// mapped or a conditional type.
+pub(crate) fn uses_operators(ty: &TsType) -> bool {
+    struct Finder(bool);
+    impl<'a> crate::walk::Visit<'a> for Finder {
+        fn ts_type(&mut self, ty: &'a TsType) {
+            if matches!(
+                ty,
+                TsType::TsTypeQuery(_)
+                    | TsType::TsIndexedAccessType(_)
+                    | TsType::TsMappedType(_)
+                    | TsType::TsConditionalType(_)
+            ) || matches!(ty, TsType::TsTypeOperator(op) if op.op == TsTypeOperatorOp::KeyOf)
+            {
+                self.0 = true;
+            }
+            crate::walk::walk_type(self, ty);
+        }
+    }
+    let mut finder = Finder(false);
+    crate::walk::Visit::ts_type(&mut finder, ty);
+    finder.0
+}

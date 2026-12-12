@@ -9,11 +9,20 @@ use crate::intern::{Access, Interner, Property, Signature, Type, TypeId, well_kn
 #[derive(Debug, Default)]
 pub struct Relations {
     cache: HashMap<(TypeId, TypeId), bool>,
+    /// The generics whose instances are being expanded on the way to the current comparison, outermost first.
+    expanding: Vec<u32>,
 }
+
+/// How many times one generic may be expanded on one comparison path before its instances are taken as related,
+/// as the official compiler's check for deeply nested types does.
+const NESTING: usize = 3;
+
+/// How deep one comparison may expand instances at all.
+const MAX_EXPANSIONS: usize = 100;
 
 impl Relations {
     /// Whether a value of type `source` may be assigned where `target` is expected.
-    pub fn assignable(&mut self, types: &Interner, source: TypeId, target: TypeId) -> bool {
+    pub fn assignable(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
         if source == target {
             return true;
         }
@@ -27,28 +36,26 @@ impl Relations {
         result
     }
 
-    fn decide(&mut self, types: &Interner, source: TypeId, target: TypeId) -> bool {
-        match (types.get(source), types.get(target)) {
+    fn decide(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
+        let (from, to) = (types.get(source).clone(), types.get(target).clone());
+        if let Some(related) = self.instances(types, (&from, source), (&to, target)) {
+            return related;
+        }
+        match (&from, &to) {
             (Type::Error | Type::Never, _)
             | (_, Type::Error | Type::Unknown)
             | (Type::Undefined, Type::Void)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::NumberLiteral(_), Type::Number)
             | (Type::StringLiteral(_), Type::String) => true,
-            (Type::Union(members), _) => {
-                let members = members.clone();
-                members.iter().all(|m| self.assignable(types, *m, target))
-            }
+            (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
             // A type parameter is assignable where its constraint is, `unknown` when it has none; a target that is
             // a type parameter takes only that parameter (equal ids are handled above).
             (Type::Param(param), _) => {
                 let constraint = types.constraint(*param).unwrap_or(well_known::UNKNOWN);
                 constraint != source && self.assignable(types, constraint, target)
             }
-            (_, Type::Union(members)) => {
-                let members = members.clone();
-                members.iter().any(|m| self.assignable(types, source, *m))
-            }
+            (_, Type::Union(members)) => members.iter().any(|m| self.assignable(types, source, *m)),
             // A primitive, an array or a tuple fits an object type through its apparent members.
             (
                 Type::String
@@ -58,25 +65,18 @@ impl Relations {
                 | Type::Array { .. }
                 | Type::Tuple { .. },
                 Type::Object { properties, calls },
-            ) if calls.is_empty() => {
-                let properties = properties.clone();
-                self.apparent_fit(types, source, &properties)
-            }
+            ) if calls.is_empty() => self.apparent_fit(types, source, properties),
             (Type::Object { properties: sp, calls: sc }, Type::Object { properties: tp, calls: tc }) => {
-                let (sp, sc, tp, tc) = (sp.clone(), sc.clone(), tp.clone(), tc.clone());
-                self.object_to_object(types, &sp, &sc, &tp, &tc)
+                self.object_to_object(types, sp, sc, tp, tc)
             }
             (Type::Array { element: se, readonly: sr }, Type::Array { element: te, readonly: tr }) => {
-                let (se, te, fits) = (*se, *te, *tr || !*sr);
-                fits && self.assignable(types, se, te)
+                (*tr || !*sr) && self.assignable(types, *se, *te)
             }
             (Type::Tuple { elements, readonly: sr }, Type::Array { element, readonly: tr }) => {
-                let (elements, element, fits) = (elements.clone(), *element, *tr || !*sr);
-                fits && elements.iter().all(|e| self.assignable(types, *e, element))
+                (*tr || !*sr) && elements.iter().all(|e| self.assignable(types, *e, *element))
             }
             (Type::Tuple { elements: se, readonly: sr }, Type::Tuple { elements: te, readonly: tr }) => {
-                let (se, te, fits) = (se.clone(), te.clone(), *tr || !*sr);
-                fits && se.len() == te.len() && se.iter().zip(&te).all(|(a, b)| self.assignable(types, *a, *b))
+                (*tr || !*sr) && se.len() == te.len() && se.iter().zip(te).all(|(a, b)| self.assignable(types, *a, *b))
             }
             // A class value is the class itself (equal ids are handled above): another class is another value,
             // whatever its statics.
@@ -85,7 +85,7 @@ impl Relations {
     }
 
     /// Whether the apparent members of `source` fit `properties`.
-    fn apparent_fit(&mut self, types: &Interner, source: TypeId, properties: &[Property]) -> bool {
+    fn apparent_fit(&mut self, types: &mut Interner, source: TypeId, properties: &[Property]) -> bool {
         properties.iter().all(|wanted| {
             wanted.optional
                 || apparent_member(types, source, &wanted.name)
@@ -93,9 +93,47 @@ impl Relations {
         })
     }
 
+    /// The relation when either side is an instance of a generic type: by the arguments of two instances of one
+    /// generic, otherwise by the expansion; `None` when neither side is an instance.
+    fn instances(
+        &mut self,
+        types: &mut Interner,
+        (from, source): (&Type, TypeId),
+        (to, target): (&Type, TypeId),
+    ) -> Option<bool> {
+        // Two instances of one generic relate by their arguments; any other instance by its expansion.
+        if let (Type::Instance { generic: g, args: a }, Type::Instance { generic: h, args: b }) = (from, to)
+            && g == h
+            && a.len() == b.len()
+            && a.iter().zip(b).all(|(x, y)| self.assignable(types, *x, *y))
+        {
+            return Some(true);
+        }
+        for (ty, id) in [(from, source), (to, target)] {
+            let Type::Instance { generic, .. } = ty else { continue };
+            let seen = self.expanding.iter().filter(|g| *g == generic).count();
+            if seen >= NESTING || self.expanding.len() >= MAX_EXPANSIONS {
+                return Some(true);
+            }
+            let expanded = types.expand(id);
+            if expanded == id {
+                return Some(false);
+            }
+            self.expanding.push(*generic);
+            let related = if id == source {
+                self.assignable(types, expanded, target)
+            } else {
+                self.assignable(types, source, expanded)
+            };
+            self.expanding.pop();
+            return Some(related);
+        }
+        None
+    }
+
     fn object_to_object(
         &mut self,
-        types: &Interner,
+        types: &mut Interner,
         source: &[Property],
         source_calls: &[Signature],
         target: &[Property],
@@ -123,7 +161,7 @@ impl Relations {
     /// A function of `source` where one of `target` is expected: no more required parameters than the target passes,
     /// each target parameter assignable to the source one (`strictFunctionTypes`), and the return assignable unless
     /// the target returns `void`.
-    fn signature(&mut self, types: &Interner, source: &Signature, target: &Signature) -> bool {
+    fn signature(&mut self, types: &mut Interner, source: &Signature, target: &Signature) -> bool {
         if target.max_args().is_some_and(|max| source.min_args() > max) {
             return false;
         }
@@ -134,7 +172,7 @@ impl Relations {
 
 /// The type of member `name` of a primitive, an array or a tuple, as far as relations need it: `length` is a
 /// number; the other members the library declares read as the error type, which fits any target.
-fn apparent_member(types: &Interner, source: TypeId, name: &str) -> Option<TypeId> {
+fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
     let names: &[&str] = match types.get(source) {
         Type::String | Type::StringLiteral(_) => crate::builtins::STRING_MEMBERS,
         Type::Number | Type::NumberLiteral(_) => crate::builtins::NUMBER_MEMBERS,

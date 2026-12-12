@@ -83,7 +83,7 @@ impl Checker {
     pub(crate) fn instantiate_named(
         &mut self,
         name: &str,
-        body: TypeId,
+        generic: u32,
         params: &[u32],
         args: &[TypeId],
         spans: &[Span],
@@ -119,7 +119,8 @@ impl Checker {
             }
             map.push((*param, ty));
         }
-        self.types.substitute(body, &map)
+        let instance = self.types.intern(Type::Instance { generic, args: map.into_iter().map(|(_, ty)| ty).collect() });
+        if self.building_types { instance } else { self.types.expand(instance) }
     }
 
     /// The signature a generic signature takes at a call: its type parameters replaced by the type arguments given,

@@ -52,8 +52,9 @@ impl Checker {
         let args: Vec<TypeId> = arguments.iter().map(|a| self.resolve(a)).collect();
         let spans: Vec<Span> = arguments.iter().map(Spanned::span).collect();
         match self.lookup_generic(&ident.sym) {
-            Some(params) if !params.is_empty() => {
-                Some(self.instantiate_named(&ident.sym, body, &params, &args, &spans, clause.span))
+            Some((params, generic)) if !params.is_empty() => {
+                let instance = self.instantiate_named(&ident.sym, generic, &params, &args, &spans, clause.span);
+                Some(self.types.expand(instance))
             }
             _ => Some(body),
         }
@@ -67,7 +68,7 @@ impl Checker {
             let Some(parent_type) = self.heritage_type(parent) else { continue };
             let Type::Object { properties: theirs, .. } = self.types.get(parent_type).clone() else { continue };
             let clash = mine.iter().any(|p| {
-                theirs.iter().any(|q| q.name == p.name && !self.relations.assignable(&self.types, p.ty, q.ty))
+                theirs.iter().any(|q| q.name == p.name && !self.relations.assignable(&mut self.types, p.ty, q.ty))
             });
             if clash {
                 let parent_name = self.types.display(parent_type);
@@ -83,7 +84,7 @@ impl Checker {
         let info = self.classes[id as usize].clone();
         for implemented in &class.implements {
             let Some(interface) = self.heritage_type(implemented) else { continue };
-            if !self.relations.assignable(&self.types, info.instance, interface) {
+            if !self.relations.assignable(&mut self.types, info.instance, interface) {
                 let message = format!(
                     "Class '{}' incorrectly implements interface '{}'.",
                     info.name,
@@ -108,7 +109,7 @@ impl Checker {
             else {
                 continue;
             };
-            if !self.relations.assignable(&self.types, own.ty, theirs.ty) {
+            if !self.relations.assignable(&mut self.types, own.ty, theirs.ty) {
                 let message = format!(
                     "Property '{name}' in type '{}' is not assignable to the same property in base type '{}'.",
                     info.name, base_info.name

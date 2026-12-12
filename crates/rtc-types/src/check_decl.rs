@@ -37,8 +37,15 @@ impl Checker {
         for item in items {
             if let Some(name) = item.type_name() {
                 self.declare_type(name, well_known::ERROR);
+                if let Some((params, span)) = item.generic() {
+                    let ids = self.type_param_list(Some(params));
+                    let generic = self.generic_id(span, name, ids.clone());
+                    self.declare_generic(name, ids, generic);
+                }
             }
         }
+        // While types are built, a reference to a generic type stays an instance, so a recursive one stays finite.
+        let building = std::mem::replace(&mut self.building_types, true);
         // A type that names one declared further down reads its placeholder on the first pass: the types are
         // resolved again until none changes, a pass per declaration at most, so a chain of references settles and
         // a recursive type stops at that depth.
@@ -50,11 +57,21 @@ impl Checker {
             }
             previous = current;
         }
+        self.building_types = building;
         for item in items {
             match item {
                 Hoisted::Decl(decl) => self.hoist_decl(decl),
                 Hoisted::Default(decl) => self.hoist_default(decl),
             }
+        }
+    }
+
+    /// Records the body of a generic type declaration in the interner.
+    fn set_body(&mut self, item: &Hoisted<'_>, body: TypeId) {
+        if let (Some(name), Some((params, span))) = (item.type_name(), item.generic()) {
+            let ids = self.type_param_list(Some(params));
+            let generic = self.generic_id(span, name, ids);
+            self.types.set_generic_body(generic, body);
         }
     }
 
@@ -69,8 +86,7 @@ impl Checker {
             let id = self.class_id(ident.span, &ident.sym);
             let ty = self.with_type_params(class.type_params.as_deref(), |c| c.build_class(id, class));
             self.declare_type(&ident.sym, ty);
-            let params = self.type_param_list(class.type_params.as_deref());
-            self.declare_generic(&ident.sym, params);
+            self.set_body(item, ty);
             return Some(ty);
         }
         let (name, ty) = match item {
@@ -93,8 +109,13 @@ impl Checker {
             }
             _ => None,
         };
-        let params = self.type_param_list(decl);
-        self.declare_generic(name, params);
+        let _ = decl;
+        self.set_body(item, ty);
+        if let Hoisted::Decl(Decl::TsTypeAlias(alias)) = item
+            && crate::type_ops::uses_operators(&alias.type_ann)
+        {
+            self.declare_deferred(name, alias.type_params.as_deref().cloned(), (*alias.type_ann).clone());
+        }
         if ty != well_known::ERROR {
             self.types.set_name(ty, name);
         }
@@ -590,8 +611,8 @@ impl Checker {
         if nullish(discriminant) || nullish(value) {
             return;
         }
-        if self.relations.assignable(&self.types, discriminant, value)
-            || self.relations.assignable(&self.types, value, discriminant)
+        if self.relations.assignable(&mut self.types, discriminant, value)
+            || self.relations.assignable(&mut self.types, value, discriminant)
         {
             return;
         }
@@ -707,6 +728,7 @@ impl Checker {
 
     /// The type of the elements a `for…of` loop over a value of type `iterated` reads.
     pub fn element_of(&mut self, iterated: TypeId) -> TypeId {
+        let iterated = self.types.expand(iterated);
         match self.types.get(iterated).clone() {
             Type::Array { element, .. } => element,
             Type::Tuple { elements, .. } => self.types.union(&elements),
@@ -1099,6 +1121,21 @@ enum Hoisted<'a> {
 impl Hoisted<'_> {
     /// The type name it declares: a class's instance type (its members come with classes, T013), an interface or an
     /// alias.
+    /// The type parameters and the span of the name of a generic type declaration.
+    fn generic(&self) -> Option<(&rtc_swc::ast::TsTypeParamDecl, Span)> {
+        match self {
+            Hoisted::Decl(Decl::Class(c)) => c.class.type_params.as_deref().map(|p| (p, c.ident.span)),
+            Hoisted::Decl(Decl::TsInterface(i)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(i)) => {
+                i.type_params.as_deref().map(|p| (p, i.id.span))
+            }
+            Hoisted::Decl(Decl::TsTypeAlias(a)) => a.type_params.as_deref().map(|p| (p, a.id.span)),
+            Hoisted::Default(DefaultDecl::Class(c)) => {
+                c.class.type_params.as_deref().zip(c.ident.as_ref().map(|i| i.span))
+            }
+            _ => None,
+        }
+    }
+
     fn type_name(&self) -> Option<&str> {
         match self {
             Hoisted::Decl(Decl::Class(class)) => Some(&class.ident.sym),
