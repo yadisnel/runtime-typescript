@@ -1,0 +1,9 @@
+cls.ts:2:3 TS2322
+fn.ts:2:3 TS2322
+main.ts:4:7 TS2322
+main.ts:5:7 TS2322
+main.ts:6:7 TS2322
+main.ts:9:9 TS2322
+main.ts:14:42 TS2322
+main.ts:15:38 TS2322
+main.ts:20:3 TS2322
