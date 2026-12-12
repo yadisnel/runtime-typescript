@@ -150,7 +150,7 @@ impl Checker {
             self.report(codes::IMPLICIT_ANY, method.key.span(), message);
         }
         // An overload needs its implementation, or another overload, right after it.
-        if method.function.body.is_none() && !method.is_abstract && !self.ambient && method.kind == MethodKind::Method {
+        if method.kind == MethodKind::Method && method.function.body.is_none() && !method.is_abstract && !self.ambient {
             let implemented =
                 later.iter().any(|m| same(m) && matches!(m, ClassMember::Method(o) if o.function.body.is_some()));
             let adjacent = later.first().is_some_and(same);
