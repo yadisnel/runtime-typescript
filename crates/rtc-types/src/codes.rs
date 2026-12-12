@@ -92,7 +92,7 @@ pub const CODES: &[Code] = &[
         official: &[2564],
         meaning: "A field with no initializer and no assignment in the constructor",
     },
-    Code { name: OVERRIDE, official: &[4114, 4113], meaning: "`override` missing or wrong" },
+    Code { name: OVERRIDE, official: &[4114, 4113, 4115], meaning: "`override` missing or wrong" },
     Code { name: CIRCULAR, official: &[2456, 2502], meaning: "Circular type reference" },
     Code { name: TOO_COMPLEX, official: &[2590], meaning: "Union too large" },
     Code { name: UNKNOWN_NAME, official: &[2304, 2552], meaning: "Name not found" },

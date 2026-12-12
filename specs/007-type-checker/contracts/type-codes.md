@@ -20,7 +20,7 @@ Each code maps to the official error numbers it corresponds to. The full table l
 | `type::private` | 2341, 18013, 2445 | Access to a private or protected member |
 | `type::abstract` | 2511, 2515 | Abstract class or member misuse |
 | `type::uninitialized` | 2564 | A field with no initializer and no assignment in the constructor |
-| `type::override` | 4114, 4113 | `override` missing or wrong |
+| `type::override` | 4114, 4113, 4115 | `override` missing or wrong |
 | `type::circular` | 2456, 2502 | Circular type reference |
 | `type::too-complex` | 2590 | Union too large |
 | `type::unknown-name` | 2304, 2552 | Name not found |

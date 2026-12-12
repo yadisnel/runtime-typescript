@@ -53,6 +53,10 @@ impl Checker {
         match member {
             ClassMember::ClassProp(prop) => self.check_field(id, prop),
             ClassMember::PrivateProp(prop) => {
+                if prop.type_ann.is_none() && prop.value.is_none() {
+                    let message = format!("Member '#{}' implicitly has an 'any' type.", prop.key.name);
+                    self.report(codes::IMPLICIT_ANY, prop.key.span, message);
+                }
                 if let Some(value) = &prop.value {
                     self.this_types.push(if prop.is_static { info.value } else { info.instance });
                     self.check_expr(value, None);
@@ -96,6 +100,12 @@ impl Checker {
     /// A method without a body that no later member of its name implements (TS2391), and a setter without a
     /// parameter type and no getter (TS7032, as `noImplicitAny` asks).
     fn check_method_shape(&mut self, member: &ClassMember, later: &[ClassMember], all: &[ClassMember]) {
+        if let ClassMember::Constructor(constructor) = member
+            && constructor.body.is_none()
+            && !later.iter().any(|m| matches!(m, ClassMember::Constructor(c) if c.body.is_some()))
+        {
+            self.report_official(2390, constructor.span, "Constructor implementation is missing.".to_owned());
+        }
         let ClassMember::Method(method) = member else { return };
         let name = prop_name(&method.key);
         let same = |m: &ClassMember| matches!(m, ClassMember::Method(o) if prop_name(&o.key) == name && o.is_static == method.is_static);
@@ -138,6 +148,9 @@ impl Checker {
         }
         self.check_override(id, prop_name(&prop.key), prop.is_override, prop.key.span());
         let Some(value) = &prop.value else { return };
+        if !prop.is_static {
+            self.uninitialized_fields = self.fields_not_yet_initialized(prop);
+        }
         self.this_types.push(if prop.is_static { info.value } else { info.instance });
         match &prop.type_ann {
             Some(annotation) => {
@@ -149,6 +162,7 @@ impl Checker {
             }
         }
         self.this_types.pop();
+        self.uninitialized_fields.clear();
     }
 
     /// Two fields of one name on one side of a class (TS2300 at each), and a getter that returns no value (TS2378).
@@ -183,6 +197,41 @@ impl Checker {
             } else {
                 seen.push((name, is_static, key.span()));
             }
+        }
+    }
+
+    /// The fields of the class being checked that are not initialized when `field`'s initializer runs: those
+    /// declared from it on, and earlier ones with neither an initializer nor a definite assertion.
+    fn fields_not_yet_initialized(&self, field: &rtc_swc::ast::ClassProp) -> Vec<String> {
+        let Some(body) = self.current_body.last() else { return Vec::new() };
+        let mut reached = false;
+        let mut out = Vec::new();
+        for member in body {
+            let ClassMember::ClassProp(prop) = member else { continue };
+            if prop.is_static {
+                continue;
+            }
+            if prop.key.span() == field.key.span() {
+                reached = true;
+            }
+            let open = reached || (prop.value.is_none() && !prop.definite && !prop.is_optional && !prop.declare);
+            if let Some(name) = prop_name(&prop.key).filter(|_| open) {
+                out.push(name);
+            }
+        }
+        out
+    }
+
+    /// TS2729: `this.name` in a field initializer, for a field not initialized yet.
+    pub(crate) fn check_field_order(&mut self, member: &MemberExpr) {
+        if !matches!(member.obj.as_ref(), Expr::This(_)) {
+            return;
+        }
+        if let MemberProp::Ident(name) = &member.prop
+            && self.uninitialized_fields.iter().any(|f| *f == *name.sym)
+        {
+            let message = format!("Property '{}' is used before its initialization.", name.sym);
+            self.report_official(2729, name.span, message);
         }
     }
 
@@ -254,6 +303,7 @@ impl Checker {
             .collect();
         let refs: Vec<&rtc_swc::ast::Pat> = pats.iter().collect();
         self.bind_params(&refs, None);
+        self.check_parameter_overrides(id, constructor);
         let derived = info.base.is_some();
         let saved = std::mem::replace(&mut self.super_pending, derived);
         self.this_types.push(info.instance);
@@ -275,6 +325,33 @@ impl Checker {
         self.this_types.pop();
         self.super_pending = saved;
         self.pop_scope();
+    }
+
+    /// TS4115: a parameter property that overrides a member of the base class without `override`.
+    fn check_parameter_overrides(&mut self, id: u32, constructor: &rtc_swc::ast::Constructor) {
+        let Some(base) = self.classes[id as usize].base else { return };
+        let base_info = self.classes[base as usize].clone();
+        for param in &constructor.params {
+            let ParamOrTsParamProp::TsParamProp(prop) = param else { continue };
+            if prop.is_override {
+                continue;
+            }
+            let ident = match &prop.param {
+                TsParamPropParam::Ident(binding) => &binding.id,
+                TsParamPropParam::Assign(assign) => match assign.left.as_ref() {
+                    rtc_swc::ast::Pat::Ident(binding) => &binding.id,
+                    _ => continue,
+                },
+            };
+            let inherited = matches!(self.types.get(base_info.instance), Type::Object { properties, .. } if properties.iter().any(|p| *p.name == *ident.sym));
+            if inherited {
+                let message = format!(
+                    "This parameter property must have an 'override' modifier because it overrides a member in base class '{}'.",
+                    base_info.name
+                );
+                self.report_numbered(codes::OVERRIDE, 4115, prop.span, message);
+            }
+        }
     }
 
     /// Fields with a type that holds no `undefined`, no initializer and no assignment at the top level of the
