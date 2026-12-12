@@ -20,6 +20,7 @@ impl Checker {
     }
 
     fn check_class_body(&mut self, id: u32, class: &Class, name_span: Span) {
+        self.check_type_parameters(class.type_params.as_deref());
         self.check_own_base(id, class, name_span);
         self.check_private_base(id, class);
         self.check_constructor_overloads(&class.body);
@@ -257,6 +258,11 @@ impl Checker {
     /// value is TS7023.
     fn check_accessor_shape(&mut self, method: &rtc_swc::ast::ClassMethod) {
         let name = prop_name(&method.key).unwrap_or_default();
+        if method.kind == MethodKind::Setter
+            && let Some(param) = method.function.params.first()
+        {
+            self.check_setter_parameter(&param.pat);
+        }
         if method.kind == MethodKind::Setter
             && let Some(param) = method.function.params.first()
             && let rtc_swc::ast::Pat::Assign(_) = &param.pat
@@ -784,6 +790,7 @@ impl Checker {
     /// `new C(…)`: the instance of a class (TS2511 for an abstract one), its arguments checked against the
     /// constructor's parameters.
     pub(crate) fn new_instance(&mut self, new: &rtc_swc::ast::NewExpr) -> TypeId {
+        self.check_type_arguments(new.type_args.as_deref());
         let callee = self.check_expr(&new.callee, None);
         let args = new.args.as_deref().unwrap_or_default();
         let Type::Class(id) = *self.types.get(callee) else {

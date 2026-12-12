@@ -330,6 +330,9 @@ impl Checker {
 
     /// A name an `export { … }` lists: it must exist, and exporting it is no read, so it needs no assignment.
     fn export_name(&mut self, ident: &rtc_swc::ast::Ident) {
+        if self.check_exported_global(ident) {
+            return;
+        }
         // A name that is only a type (an imported interface) exports that type.
         if self.lookup(&ident.sym).is_none() && self.lookup_type_name(&ident.sym).is_none() {
             self.read_name(ident);
@@ -1017,10 +1020,12 @@ impl Checker {
             }
             // The enum's own initializers may read the members declared before them.
             Decl::TsEnum(decl) => {
+                self.check_enum_name(decl);
                 self.reach_declaration(&decl.id);
                 self.check_enum_initializers(decl);
             }
             Decl::TsInterface(interface) => {
+                self.check_extends_list(interface);
                 for member in &interface.body.body {
                     let key = match member {
                         rtc_swc::ast::TsTypeElement::TsPropertySignature(p) if p.computed => Some(&p.key),
