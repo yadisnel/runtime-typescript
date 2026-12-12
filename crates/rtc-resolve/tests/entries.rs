@@ -131,3 +131,13 @@ fn a_project_without_src_has_no_entries() {
     let found = entries(&MemoryProvider::default(), "/p");
     assert!(found.entries.is_empty() && found.routes.is_empty() && found.diagnostics.is_empty());
 }
+
+#[test]
+fn a_link_back_to_a_parent_folder_is_walked_once() {
+    let mut p = project(&["src/main.ts", "src/routes/index.tsx"]);
+    p.insert_link("/p/src/routes/again", "..");
+    p.insert_link("/p/tests/loop", ".");
+    let found = entries(&p, "/p");
+    let paths: Vec<&str> = found.entries.iter().map(|e| e.path.as_str()).collect();
+    assert_eq!(paths, ["src/main.ts", "src/routes/index.tsx"]);
+}

@@ -57,3 +57,15 @@ fn entries_list_exact_names_and_kinds() {
     assert!(entries.contains(&Entry { name: "rel".to_owned(), dir: false }));
     assert!(entries.contains(&Entry { name: "loop".to_owned(), dir: false }));
 }
+
+#[test]
+fn inserted_paths_take_their_normal_form() {
+    let mut p = MemoryProvider::default();
+    p.insert_file("/p/src/Util/./util ..til/../x.ts", b"x".to_vec());
+    p.insert_file("/../../top.ts", b"t".to_vec());
+    p.insert_dir("/");
+    let names = |dir: &str| p.entries(dir).map(|e| e.into_iter().map(|e| e.name).collect::<Vec<_>>());
+    assert_eq!(names("/p/src/Util"), Some(vec!["x.ts".to_owned()]), "the folder that `..` cancels is not made");
+    assert_eq!(names("/"), Some(vec!["p".to_owned(), "top.ts".to_owned()]));
+    assert_eq!(p.read("/top.ts").as_deref(), Some(&b"t"[..]));
+}
