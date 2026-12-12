@@ -65,15 +65,17 @@ const EXTENSIONS: [&str; 4] = ["", ".ts", ".tsx", "/index.ts"];
 /// The module `specifier` names from the module named `from`, among `names`: relative specifiers only, with or
 /// without an extension, a `.js` one standing for `.ts`.
 pub(crate) fn resolve_specifier(names: &[String], from: &str, specifier: &str) -> Option<usize> {
-    if !(specifier.starts_with("./") || specifier.starts_with("../") || specifier.starts_with('/')) {
+    // A path from the root of the file system (`/lib/values`) is outside the project, as the official compiler
+    // reads it.
+    if specifier.starts_with('/') {
+        return None;
+    }
+    if !(specifier.starts_with("./") || specifier.starts_with("../")) {
         // A module of the standard library (`rt:ui/jsx-runtime`) is the program's file of that name.
         return names.iter().position(|n| [".d.ts", ".ts", ".tsx"].iter().any(|e| *n == format!("{specifier}{e}")));
     }
-    let mut parts: Vec<&str> = if specifier.starts_with('/') {
-        Vec::new()
-    } else {
-        from.split('/').collect::<Vec<_>>().split_last().map(|(_, dir)| dir.to_vec()).unwrap_or_default()
-    };
+    let mut parts: Vec<&str> =
+        from.split('/').collect::<Vec<_>>().split_last().map(|(_, dir)| dir.to_vec()).unwrap_or_default();
     for part in specifier.split('/') {
         match part {
             "" | "." => {}
