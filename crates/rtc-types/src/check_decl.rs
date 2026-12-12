@@ -455,8 +455,9 @@ impl Checker {
                 self.check_expr(&looping.test, None);
                 let (yes, no) = (self.facts(&looping.test, true), self.facts(&looping.test, false));
                 self.push_facts(yes);
-                self.check_loop(&looping.body, is_true(&looping.test), false);
+                let joined = self.check_loop(&looping.body, is_true(&looping.test), false);
                 self.pop_facts();
+                self.push_facts(joined);
                 // The loop ends when its test is false: that holds after it, until the block ends.
                 self.push_facts(no);
             }
@@ -465,8 +466,9 @@ impl Checker {
             Stmt::DoWhile(looping) => {
                 self.widen_loop_assignments(&looping.body);
                 // The body runs at least once, so what it assigns is assigned after the loop.
-                self.check_loop(&looping.body, false, true);
+                let joined = self.check_loop(&looping.body, false, true);
                 self.check_expr(&looping.test, None);
+                self.push_facts(joined);
             }
             Stmt::Break(brk) => {
                 // An unlabelled `break` leaves the innermost loop or switch; a labelled one, the statement so labelled.
@@ -633,12 +635,13 @@ impl Checker {
             self.push_facts(facts);
         }
         let endless = looping.test.as_deref().is_none_or(is_true);
-        self.check_loop(&looping.body, endless, false);
+        let joined = self.check_loop(&looping.body, endless, false);
         if let Some(update) = &looping.update {
             self.check_expr(update, None);
         }
         self.pop_scope();
         self.narrowing.truncate(frames);
+        self.push_facts(joined);
     }
 
     /// `try`, `catch` with its binding typed `unknown` (`useUnknownInCatchVariables`), and `finally`.
@@ -725,8 +728,9 @@ impl Checker {
         if let ForHead::VarDecl(var) = &looping.left {
             self.bind_loop_variable(var, well_known::STRING);
         }
-        self.check_loop_body(&looping.body);
+        let joined = self.check_loop_body(&looping.body);
         self.pop_scope();
+        self.push_facts(joined);
     }
 
     /// A `for…of`: its variable takes the element type of what it iterates, and TS2488 when that is not iterable.
@@ -752,22 +756,24 @@ impl Checker {
             },
             ForHead::UsingDecl(_) => {}
         }
-        self.check_loop_body(&looping.body);
+        let joined = self.check_loop_body(&looping.body);
         self.pop_scope();
+        self.push_facts(joined);
     }
 
     /// Checks the body of a loop, which may not run: what it assigns is not definitely assigned after it.
-    fn check_loop_body(&mut self, body: &Stmt) {
-        self.check_loop(body, false, false);
+    fn check_loop_body(&mut self, body: &Stmt) -> Vec<Fact> {
+        self.check_loop(body, false, false)
     }
 
     /// Checks the body of a loop and sets the definite assignment after it: where its test is false (`endless`
     /// loops have none) — the state before the body, or after it for a `do…while` (`runs_once`) — merged with the
     /// state at each `break` of the loop.
-    fn check_loop(&mut self, body: &Stmt, endless: bool, runs_once: bool) {
+    fn check_loop(&mut self, body: &Stmt, endless: bool, runs_once: bool) -> Vec<Fact> {
         let before = self.assigned_state();
         self.breaks.push((None, Vec::new()));
         self.check_stmt(body);
+        let joined = self.join_loop_assignments();
         let breaks = self.breaks.pop().map(|(_, states)| states).unwrap_or_default();
         let after = self.assigned_state();
         let mut exits: Vec<Vec<bool>> = breaks;
@@ -783,6 +789,7 @@ impl Checker {
             })
             .collect();
         self.restore_assigned(&merged);
+        joined
     }
 
     fn bind_loop_variable(&mut self, var: &VarDecl, element: TypeId) {

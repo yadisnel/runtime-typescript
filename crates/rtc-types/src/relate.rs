@@ -59,10 +59,7 @@ impl Relations {
             (Type::NumberLiteral(_), Type::EnumMember { value, .. }) => *value == source,
             // A type parameter is assignable where its constraint is, `unknown` when it has none; a target that is
             // a type parameter takes only that parameter (equal ids are handled above).
-            (Type::Param(param), _) => {
-                let constraint = types.constraint(*param).unwrap_or(well_known::UNKNOWN);
-                constraint != source && self.assignable(types, constraint, target)
-            }
+            (Type::Param(param), _) => self.param_fits(types, *param, source, (&to, target)),
             (_, Type::Union(members)) => members.iter().any(|m| self.assignable(types, source, *m)),
             // A primitive, an array or a tuple fits an object type through its apparent members.
             (
@@ -90,6 +87,18 @@ impl Relations {
             // whatever its statics.
             _ => false,
         }
+    }
+
+    /// A type parameter where `target` is expected: a union that has it takes it; otherwise its constraint (or
+    /// `unknown`) must fit.
+    fn param_fits(&mut self, types: &mut Interner, param: u32, source: TypeId, (to, target): (&Type, TypeId)) -> bool {
+        if let Type::Union(members) = to
+            && members.iter().any(|m| self.assignable(types, source, *m))
+        {
+            return true;
+        }
+        let constraint = types.constraint(param).unwrap_or(well_known::UNKNOWN);
+        constraint != source && self.assignable(types, constraint, target)
     }
 
     /// Whether the apparent members of `source` fit `properties`.

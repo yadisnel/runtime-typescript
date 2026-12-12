@@ -92,10 +92,23 @@ impl Checker {
         }
     }
 
-    /// `Partial`, `Required` or `Readonly` of an object type.
+    /// `Partial`, `Required` or `Readonly` of an object type; a primitive stays as it is, as a mapped type over a
+    /// primitive gives the primitive.
     fn modify(&mut self, object: TypeId, how: &str) -> TypeId {
         let Type::Object { properties, calls } = self.types.get(object).clone() else {
-            return if how == "Readonly" { self.readonly_of(object) } else { well_known::ERROR };
+            return match self.types.get(object) {
+                Type::String
+                | Type::Number
+                | Type::Boolean
+                | Type::BigInt
+                | Type::StringLiteral(_)
+                | Type::NumberLiteral(_)
+                | Type::BooleanLiteral(_)
+                | Type::Undefined
+                | Type::Null => object,
+                _ if how == "Readonly" => self.readonly_of(object),
+                _ => well_known::ERROR,
+            };
         };
         let properties = properties
             .into_iter()
