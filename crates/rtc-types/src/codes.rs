@@ -85,7 +85,7 @@ pub const CODES: &[Code] = &[
     Code { name: UNASSIGNED, official: &[2454], meaning: "Used before being assigned" },
     Code { name: NOT_ALL_PATHS_RETURN, official: &[7030, 2366, 2355], meaning: "A path does not return" },
     Code { name: READONLY, official: &[2540, 2542], meaning: "Assignment to a readonly member" },
-    Code { name: PRIVATE, official: &[2341, 18013, 2445], meaning: "Access to a private or protected member" },
+    Code { name: PRIVATE, official: &[2341, 18013, 2445, 2446], meaning: "Access to a private or protected member" },
     Code { name: ABSTRACT, official: &[2511, 2515], meaning: "Abstract class or member misuse" },
     Code {
         name: UNINITIALIZED,
