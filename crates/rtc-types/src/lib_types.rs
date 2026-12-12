@@ -155,8 +155,9 @@ impl Checker {
     }
 
     /// `yield value`: the value against what the generator yields (TS2322 at it), recorded for an inferred
-    /// generator type; the value the caller sends back is not modelled and reads as the error type. `yield* source`:
-    /// what the source yields against the same, and its value what a delegated generator returns.
+    /// generator type; its own value is what the caller sends back, the declared generator's third argument (the
+    /// error type without one). `yield* source`: what the source yields against the same, and its value what a
+    /// delegated generator returns.
     pub(crate) fn yield_expr(&mut self, value: &rtc_swc::ast::YieldExpr, typed_context: bool) -> TypeId {
         let (kind, declared) = self.returns.last().map_or((FunctionKind::default(), None), |r| (r.kind, r.declared));
         // Its value used where nothing types it, in a generator without a return type, is implicitly any (TS7057).
@@ -165,7 +166,9 @@ impl Checker {
             self.report_numbered(crate::codes::IMPLICIT_ANY, 7057, value.span, message.to_owned());
         }
         let target = self.yield_target(kind, declared);
-        let mut result = well_known::ERROR;
+        // The value of `yield` is what the caller sends back: the declared generator's third argument.
+        let sent = declared.and_then(|d| self.library_argument(d, &["Generator", "AsyncGenerator"], 2));
+        let mut result = sent.unwrap_or(well_known::ERROR);
         let ty = match (&value.arg, target) {
             (Some(arg), Some(target)) if !value.delegate => {
                 use rtc_swc::common::Spanned;

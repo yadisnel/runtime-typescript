@@ -165,7 +165,8 @@ impl Checker {
             return Some((symbol, instance));
         }
         let objects = self.filter(ty, |types, member| matches!(types.get(member), Type::Object { .. }));
-        let kept = if objects == well_known::NEVER || ty == well_known::UNKNOWN { well_known::ERROR } else { objects };
+        // `unknown` has no object members either: nothing is known on the true side.
+        let kept = if objects == well_known::NEVER { well_known::ERROR } else { objects };
         Some((symbol, kept))
     }
 
