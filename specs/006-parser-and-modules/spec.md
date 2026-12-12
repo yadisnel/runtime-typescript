@@ -88,10 +88,12 @@ Acceptance scenarios:
 - **FR-009**: Asset imports (`.png`, `.jpg`, `.jpeg`, `.webp`, `.avif`, `.gif`, `.svg`, `.css`, `.module.css`,
   `.woff2`, `.ttf`, `.otf`, `.txt`, `.md`) become asset modules of 045; a missing asset file is `module::not-found`.
 - **FR-010**: The entry points are `src/main.ts` if present, every `.ts` and `.tsx` file under `src/routes/`,
-  `src/middleware.ts` and every `middleware.ts` under `src/routes/`, `src/config.ts`, and for tests every file under
-  `tests/` and every `*.test.ts` and `*.test.tsx` under `src/`.
+  `src/middleware.ts` and every `middleware.ts` under `src/routes/`, `src/config.ts`, every `*.server.ts` under `src/`
+  (the server functions of 044), and for tests every `.ts` and `.tsx` file under `tests/` and every `*.test.ts` and
+  `*.test.tsx` under `src/`. Declaration files are not entry points.
 - **FR-011**: Route files map to patterns by `contracts/routes.md`; the graph records each entry point's kind (`main`,
-  `page`, `endpoint`, `middleware`, `config`, `test`, `server-functions`).
+  `page`, `endpoint`, `middleware`, `layout`, `config`, `test`, `server-functions`); a middleware or a layout records the
+  pattern of the folder it covers.
 - **FR-012**: Only modules reachable from the entry points are part of the graph; `*.server.ts` modules are marked
   server-only, and an import of one from island code is `module::server-in-client` (044).
 - **FR-013**: Import cycles are allowed; modules initialize in ECMAScript post-order; a read of a binding before its

@@ -24,8 +24,8 @@
 
 ## Phase 4: story 3, entry points and graph (P1)
 
-- [ ] T012 [US3] `crates/rtc-resolve/tests/entries.rs`: entry kinds, route patterns of `contracts/routes.md`, duplicates, unreachable modules; fail first (FR-010, FR-011, FR-012)
-- [ ] T013 [US3] `crates/rtc-resolve/src/entries.rs` and `routes.rs` (FR-010, FR-011)
+- [x] T012 [US3] `crates/rtc-resolve/tests/entries.rs`: entry kinds, route patterns of `contracts/routes.md`, duplicates, unreachable modules; fail first (FR-010, FR-011, FR-012)
+- [x] T013 [US3] `crates/rtc-resolve/src/entries.rs` and `routes.rs` (FR-010, FR-011)
 - [ ] T014 [US3] `crates/rtc-resolve/src/graph.rs`: reachability, server-only marking, `module::server-in-client`, cycles in post-order, `module::tdz-certain` (FR-012, FR-013)
 - [ ] T015 [US3] `crates/rtc-resolve/src/hash.rs`: content and interface hashes with tests that an implementation change does not change importers' hashes (FR-014)
 - [ ] T016 [US3] `crates/rtc-resolve/src/graph.rs`: parallel parsing and resolution on host cores, on threads with the 256 MiB stack of FR-003 (FR-003, FR-015)

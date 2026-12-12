@@ -13,4 +13,6 @@
 | `_layout.tsx` | layout of its folder and below | layout |
 | `_error.tsx` | error page of its folder and below | layout |
 
-Static segments win over parameters, parameters over catch-alls; equal patterns are `route::duplicate`.
+Static segments win over parameters, parameters over catch-alls; equal patterns, whatever the parameter names, are
+`route::duplicate` naming both files. A `*.test.ts` or `*.test.tsx` file under `src/routes/` is a test and a
+`*.server.ts` file holds server functions; neither has a pattern.

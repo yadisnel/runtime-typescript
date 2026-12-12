@@ -1,0 +1,133 @@
+//! Entry points and routes (006 FR-010, FR-011, T012): every kind of entry, the patterns of `contracts/routes.md`,
+//! their order, and two files with one pattern.
+
+use rtc_resolve::entries::entries;
+use rtc_resolve::provider::MemoryProvider;
+use rtc_resolve::routes::DUPLICATE;
+
+fn project(files: &[&str]) -> MemoryProvider {
+    let mut p = MemoryProvider::default();
+    for file in files {
+        p.insert_file(&format!("/p/{file}"), Vec::new());
+    }
+    p
+}
+
+/// The entries of a project as `path kind patterns` lines, sorted by path.
+fn listed(files: &[&str]) -> Vec<String> {
+    let found = entries(&project(files), "/p");
+    assert!(found.diagnostics.is_empty(), "{:?}", found.diagnostics);
+    let mut lines: Vec<String> = found
+        .entries
+        .iter()
+        .map(|e| format!("{} {:?} {}", e.path, e.kind, e.patterns.join(" ")).trim_end().to_owned())
+        .collect();
+    lines.sort();
+    lines
+}
+
+#[test]
+fn every_kind_of_entry_point_is_found() {
+    let files = [
+        "src/main.ts",
+        "src/config.ts",
+        "src/middleware.ts",
+        "src/lib/util.ts",
+        "src/lib/util.test.ts",
+        "src/lib/data.server.ts",
+        "src/routes/index.tsx",
+        "src/routes/api/health.ts",
+        "src/routes/_layout.tsx",
+        "src/routes/_error.tsx",
+        "src/routes/admin/middleware.ts",
+        "src/routes/notes.server.ts",
+        "src/routes/notes.test.tsx",
+        "src/routes/logo.png",
+        "src/routes/types.d.ts",
+        "tests/api.ts",
+        "tests/deep/ui.tsx",
+        "tests/fixture.json",
+        "README.md",
+    ];
+    assert_eq!(
+        listed(&files),
+        [
+            "src/config.ts Config",
+            "src/lib/data.server.ts ServerFunctions",
+            "src/lib/util.test.ts Test",
+            "src/main.ts Main",
+            "src/middleware.ts Middleware /",
+            "src/routes/_error.tsx Layout /",
+            "src/routes/_layout.tsx Layout /",
+            "src/routes/admin/middleware.ts Middleware /admin",
+            "src/routes/api/health.ts Endpoint /api/health",
+            "src/routes/index.tsx Page /",
+            "src/routes/notes.server.ts ServerFunctions",
+            "src/routes/notes.test.tsx Test",
+            "tests/api.ts Test",
+            "tests/deep/ui.tsx Test",
+        ]
+    );
+}
+
+#[test]
+fn route_files_map_to_the_patterns_of_the_contract() {
+    let files = [
+        "src/routes/index.tsx",
+        "src/routes/about.tsx",
+        "src/routes/perfil/[id].tsx",
+        "src/routes/docs/[...slug].tsx",
+        "src/routes/wiki/[[...slug]].tsx",
+        "src/routes/api/health.ts",
+        "src/routes/(group)/x.tsx",
+        "src/routes/blog/index.tsx",
+    ];
+    assert_eq!(
+        listed(&files),
+        [
+            "src/routes/(group)/x.tsx Page /x",
+            "src/routes/about.tsx Page /about",
+            "src/routes/api/health.ts Endpoint /api/health",
+            "src/routes/blog/index.tsx Page /blog",
+            "src/routes/docs/[...slug].tsx Page /docs/*slug",
+            "src/routes/index.tsx Page /",
+            "src/routes/perfil/[id].tsx Page /perfil/:id",
+            "src/routes/wiki/[[...slug]].tsx Page /wiki /wiki/*slug",
+        ]
+    );
+}
+
+#[test]
+fn static_segments_come_before_parameters_and_parameters_before_catch_alls() {
+    let files = [
+        "src/routes/a/[...rest].tsx",
+        "src/routes/a/[id].tsx",
+        "src/routes/a/new.tsx",
+        "src/routes/b.tsx",
+        "src/routes/a/[id]/edit.tsx",
+    ];
+    let found = entries(&project(&files), "/p");
+    let order: Vec<&str> = found.routes.iter().map(|r| r.pattern.as_str()).collect();
+    assert_eq!(order, ["/a/new", "/a/:id", "/a/:id/edit", "/a/*rest", "/b"]);
+}
+
+#[test]
+fn two_files_with_one_pattern_are_a_duplicate_naming_both() {
+    for files in [
+        &["src/routes/a/index.ts", "src/routes/a.ts"][..],
+        &["src/routes/u/[id].tsx", "src/routes/u/[slug].tsx"][..],
+        &["src/routes/(x)/p.tsx", "src/routes/p.tsx"][..],
+    ] {
+        let found = entries(&project(files), "/p");
+        assert_eq!(found.diagnostics.len(), 1, "{files:?}");
+        let d = &found.diagnostics[0];
+        assert_eq!(d.code, DUPLICATE);
+        assert!(files.iter().all(|f| d.message.contains(f)), "{}", d.message);
+    }
+}
+
+#[test]
+fn a_project_without_src_has_no_entries() {
+    let found = entries(&MemoryProvider::default(), "/p");
+    assert!(found.entries.is_empty() && found.routes.is_empty() && found.diagnostics.is_empty());
+}
