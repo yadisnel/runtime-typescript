@@ -4,10 +4,10 @@
 use std::collections::HashMap;
 
 use rtc_swc::ast::{
-    Expr, Lit, TsEntityName, TsFnOrConstructorType, TsFnParam, TsKeywordTypeKind, TsLit, TsType, TsTypeElement,
+    Expr, Lit, Pat, TsEntityName, TsFnOrConstructorType, TsFnParam, TsKeywordTypeKind, TsLit, TsType, TsTypeElement,
     TsTypeOperatorOp, TsUnionOrIntersectionType,
 };
-use rtc_swc::common::{BytePos, Span};
+use rtc_swc::common::{BytePos, Span, Spanned};
 use rtc_syntax::parse::FIRST;
 
 use crate::Diagnostic;
@@ -81,6 +81,8 @@ pub(crate) struct Checker {
     pub narrowing: Vec<HashMap<usize, TypeId>>,
     /// The types of `this` in the methods being checked, innermost last.
     pub this_types: Vec<TypeId>,
+    /// The function symbols declared with overload signatures: their type is the overloads', not the body's.
+    pub overloaded: std::collections::HashSet<usize>,
 }
 
 impl Checker {
@@ -96,6 +98,7 @@ impl Checker {
             returns: Vec::new(),
             narrowing: vec![HashMap::new()],
             this_types: Vec::new(),
+            overloaded: std::collections::HashSet::new(),
         }
     }
 
@@ -151,6 +154,11 @@ impl Checker {
     /// The symbol `name` resolves to, innermost scope first.
     pub fn lookup(&self, name: &str) -> Option<usize> {
         self.scopes.iter().rev().find_map(|scope| scope.values.get(name).copied())
+    }
+
+    /// The symbol `name` resolves to in the innermost scope only.
+    pub fn lookup_local(&self, name: &str) -> Option<usize> {
+        self.scopes.last().and_then(|scope| scope.values.get(name).copied())
     }
 
     /// The value names in scope, for spelling suggestions.
@@ -224,12 +232,26 @@ impl Checker {
         for member in members {
             match member {
                 TsTypeElement::TsPropertySignature(p) => {
+                    if p.type_ann.is_none()
+                        && let Some(name) = key_name(&p.key)
+                    {
+                        let message = format!("Member '{name}' implicitly has an 'any' type.");
+                        self.report(codes::IMPLICIT_ANY, p.key.span(), message);
+                    }
                     let ty = p.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
                     if let Some(name) = key_name(&p.key) {
                         properties.push(Property { name, ty, optional: p.optional, readonly: p.readonly });
                     }
                 }
                 TsTypeElement::TsMethodSignature(m) => {
+                    if m.type_ann.is_none()
+                        && let Some(name) = key_name(&m.key)
+                    {
+                        let message = format!(
+                            "'{name}', which lacks return-type annotation, implicitly has an 'any' return type."
+                        );
+                        self.report(codes::IMPLICIT_ANY, m.key.span(), message);
+                    }
                     let params = self.fn_params(&m.params);
                     let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
                     let ty = self
@@ -255,6 +277,23 @@ impl Checker {
         params
             .iter()
             .map(|param| match param {
+                TsFnParam::Ident(binding) if binding.type_ann.is_none() => {
+                    let message = format!("Parameter '{}' implicitly has an 'any' type.", binding.id.sym);
+                    self.report(codes::IMPLICIT_ANY, binding.id.span, message);
+                    Parameter {
+                        name: binding.id.sym.to_string(),
+                        ty: well_known::ERROR,
+                        optional: binding.id.optional,
+                        rest: false,
+                    }
+                }
+                TsFnParam::Rest(rest) if rest.type_ann.is_none() => {
+                    if let Pat::Ident(binding) = rest.arg.as_ref() {
+                        let message = format!("Rest parameter '{}' implicitly has an 'any[]' type.", binding.id.sym);
+                        self.report(codes::IMPLICIT_ANY, rest.span, message);
+                    }
+                    Parameter { name: "args".to_owned(), ty: well_known::ERROR, optional: false, rest: true }
+                }
                 TsFnParam::Ident(binding) => Parameter {
                     name: binding.id.sym.to_string(),
                     ty: binding.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann)),

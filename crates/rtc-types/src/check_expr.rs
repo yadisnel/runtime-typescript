@@ -309,6 +309,12 @@ impl Checker {
             self.report(codes::NOT_CALLABLE, callee.span(), message);
             return well_known::ERROR;
         };
+        if let Type::Object { calls, .. } = self.types.get(callee_type)
+            && calls.len() > 1
+        {
+            let calls = calls.clone();
+            return self.overloaded_call(span, &calls, args);
+        }
         if args.iter().any(|a| a.spread.is_some()) {
             return self.spread_call(&signature, args);
         }
@@ -333,6 +339,38 @@ impl Checker {
             self.check_against(&arg.expr, target, arg.expr.span(), true);
         }
         signature.ret
+    }
+
+    /// A call of a function with overloads: the first signature whose arity and parameter types the arguments
+    /// fit, or `type::no-overload` at the call (TS2769).
+    fn overloaded_call(&mut self, span: Span, calls: &[Signature], args: &[rtc_swc::ast::ExprOrSpread]) -> TypeId {
+        let arg_types: Vec<TypeId> = args.iter().map(|a| self.check_expr(&a.expr, None)).collect();
+        for signature in calls {
+            let arity = arg_types.len() >= signature.min_args()
+                && signature.max_args().is_none_or(|max| arg_types.len() <= max);
+            let fits = arity
+                && arg_types.iter().enumerate().all(|(i, ty)| {
+                    let param = signature.params.get(i).or_else(|| signature.params.last());
+                    let target = match param {
+                        Some(p) if p.rest => self.element_of(p.ty),
+                        Some(p) => p.ty,
+                        None => well_known::ERROR,
+                    };
+                    self.assignable(*ty, target)
+                });
+            if fits {
+                return signature.ret;
+            }
+        }
+        // The official compiler names the argument the last overload rejects, or the call when no arity fits.
+        let last = calls.last().expect("two or more overloads");
+        let at = arg_types
+            .iter()
+            .enumerate()
+            .find(|(i, ty)| last.params.get(*i).is_some_and(|p| !p.rest && !self.assignable(**ty, p.ty)))
+            .map_or(span, |(i, _)| args[i].expr.span());
+        self.report(codes::NO_OVERLOAD, at, "No overload matches this call.".to_owned());
+        well_known::ERROR
     }
 
     /// Checks that `expr` fits `target`. An object or array literal is checked part by part, so an error sits on the
