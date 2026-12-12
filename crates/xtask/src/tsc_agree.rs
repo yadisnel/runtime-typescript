@@ -458,7 +458,7 @@ pub fn rt_findings(case: &Case) -> Vec<Finding> {
             // A strict-mode rule is rt's own unless the official compiler reports the same use as a type error.
             let code = match rtc_types::codes::STRICT_OFFICIAL.iter().find(|(code, _)| *code == d.code) {
                 Some((_, official)) => *official,
-                None if d.code.starts_with("strict::") => return None,
+                None if d.code.starts_with("strict::") && d.official == 0 => return None,
                 None if d.official != 0 => d.official,
                 None => rtc_types::codes::CODES
                     .iter()

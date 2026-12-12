@@ -158,6 +158,7 @@ pub const STRICT: &[&str] = &[
     "strict::with",
 ];
 
-/// The strict-mode codes the official compiler reports as a type error of its own, with that error's number: a use
-/// of an `unknown` value is its TS18046, and `this` in a plain function its TS2683.
-pub const STRICT_OFFICIAL: &[(&str, u32)] = &[("strict::unknown-use", 18046), ("strict::free-this", 2683)];
+/// The strict-mode codes the official compiler always reports as a type error of its own, with that error's number:
+/// a use of an `unknown` value is its TS18046. A strict diagnostic the official compiler reports only in some cases
+/// carries the number in its `official` field (`this` in a plain function without a `this` parameter, TS2683).
+pub const STRICT_OFFICIAL: &[(&str, u32)] = &[("strict::unknown-use", 18046)];

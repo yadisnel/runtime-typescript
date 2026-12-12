@@ -653,13 +653,13 @@ impl Checker {
             let start = falling.take().map_or_else(|| before.clone(), |end| both(&before, &end));
             self.restore_assigned(&start);
             group.extend(values[i]);
-            let fact = if case.test.is_none() {
-                self.clause_fact(&switch.discriminant, &all_values, true)
+            let facts = if case.test.is_none() {
+                self.switch_facts(&switch.discriminant, &all_values, true)
             } else {
-                self.clause_fact(&switch.discriminant, &group, false)
+                self.switch_facts(&switch.discriminant, &group, false)
             };
             let clause_frames = self.narrowing.len();
-            self.push_facts(fact.into_iter().collect());
+            self.push_facts(facts);
             for stmt in &case.cons {
                 self.check_stmt(stmt);
             }
@@ -1024,14 +1024,32 @@ impl Checker {
     /// type parameters (`generic_signature` adds them).
     pub(crate) fn check_function_value(&mut self, f: &Function, contextual: Option<&Signature>) -> TypeId {
         let this = self.function_this(f);
-        self.this_types.push(this);
+        self.push_this(this);
         let ty = self.with_type_params(f.type_params.as_deref(), |c| {
             let body = f.body.as_ref().map(|b| b.stmts.as_slice());
             c.function_kind = crate::lib_types::FunctionKind { is_async: f.is_async, is_generator: f.is_generator };
             c.check_function(&f.params, body, f.return_type.as_deref(), contextual)
         });
-        self.this_types.pop();
+        self.pop_this();
         ty
+    }
+
+    /// `let x;` with neither a type nor a value: its type comes from what its body assigns to it.
+    fn record_auto_let(&mut self, declarator: &rtc_swc::ast::VarDeclarator, name: &str, index: usize) {
+        if declarator.init.is_some() || declarator.definite {
+            return;
+        }
+        let assigned =
+            self.declared.auto_lets.assigned_names.last().is_some_and(|names| names.iter().any(|n| n == name));
+        self.declared.auto_lets.typed.insert(index, assigned);
+    }
+
+    /// The body of a function, a constructor or a static block, with the names it assigns anywhere known while it
+    /// is checked (auto-typed `let`s and aliased conditions read them).
+    pub(crate) fn check_body(&mut self, stmts: &[Stmt]) {
+        self.declared.auto_lets.assigned_names.push(assigned_names(stmts.iter()));
+        self.check_block(stmts);
+        self.declared.auto_lets.assigned_names.pop();
     }
 
     /// What `this` is in a plain function: the type of its `this` parameter, or nothing (TS2683 when read).
@@ -1064,6 +1082,7 @@ impl Checker {
                     (None, None) => well_known::ERROR,
                 };
                 self.bind_pattern(&declarator.name, ty, None);
+                self.record_destructured_aliases(var.kind, declarator);
                 continue;
             };
             let declared = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann));
@@ -1080,20 +1099,10 @@ impl Checker {
                 (None, None) => well_known::ERROR,
             };
             if let Some(index) = self.lookup(&binding.id.sym) {
-                // `let x;`: its type comes from what its body assigns to it.
-                if var.kind == VarDeclKind::Let
-                    && declared.is_none()
-                    && declarator.init.is_none()
-                    && !declarator.definite
-                {
-                    let assigned = self
-                        .declared
-                        .auto_lets
-                        .assigned_names
-                        .last()
-                        .is_some_and(|names| names.iter().any(|n| *n == *binding.id.sym));
-                    self.declared.auto_lets.typed.insert(index, assigned);
+                if var.kind == VarDeclKind::Let && declared.is_none() {
+                    self.record_auto_let(declarator, &binding.id.sym, index);
                 }
+                self.record_alias(var.kind, declarator, index);
                 let symbol = &mut self.symbols[index];
                 symbol.ty = ty;
                 symbol.reached = true;
@@ -1245,11 +1254,7 @@ impl Checker {
         });
         let mut expression_type = None;
         match body {
-            Some(Body::Block(stmts)) => {
-                self.declared.auto_lets.assigned_names.push(assigned_names(stmts.iter()));
-                self.check_block(stmts);
-                self.declared.auto_lets.assigned_names.pop();
-            }
+            Some(Body::Block(stmts)) => self.check_body(stmts),
             Some(Body::Expr(expr)) => expression_type = Some(self.expression_body(expr, declared, contextual, kind)),
             None => {}
         }

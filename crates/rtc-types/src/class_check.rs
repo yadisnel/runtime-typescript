@@ -87,13 +87,13 @@ impl Checker {
                     self.report_numbered(codes::IMPLICIT_ANY, 7008, prop.key.span, message);
                 }
                 if let Some(value) = &prop.value {
-                    self.this_types.push(crate::binder::ThisContext::Typed(if prop.is_static {
+                    self.push_this(crate::binder::ThisContext::Typed(if prop.is_static {
                         info.value
                     } else {
                         info.instance
                     }));
                     self.check_expr(value, None);
-                    self.this_types.pop();
+                    self.pop_this();
                 }
             }
             ClassMember::Method(method) => {
@@ -123,9 +123,9 @@ impl Checker {
             }
             ClassMember::Constructor(constructor) => self.check_constructor(id, constructor),
             ClassMember::StaticBlock(block) => {
-                self.this_types.push(crate::binder::ThisContext::Typed(info.value));
-                self.check_block(&block.body.stmts);
-                self.this_types.pop();
+                self.push_this(crate::binder::ThisContext::Typed(info.value));
+                self.check_body(&block.body.stmts);
+                self.pop_this();
             }
             _ => {}
         }
@@ -261,11 +261,7 @@ impl Checker {
         if !prop.is_static {
             self.uninitialized_fields = fields_not_yet_initialized(prop, body);
         }
-        self.this_types.push(crate::binder::ThisContext::Typed(if prop.is_static {
-            info.value
-        } else {
-            info.instance
-        }));
+        self.push_this(crate::binder::ThisContext::Typed(if prop.is_static { info.value } else { info.instance }));
         match &prop.type_ann {
             Some(annotation) => {
                 let declared = self.resolve(&annotation.type_ann);
@@ -275,7 +271,7 @@ impl Checker {
                 self.check_expr(value, None);
             }
         }
-        self.this_types.pop();
+        self.pop_this();
         self.uninitialized_fields.clear();
     }
 
@@ -335,14 +331,14 @@ impl Checker {
         this: TypeId,
         contextual: Option<&crate::intern::Signature>,
     ) {
-        self.this_types.push(crate::binder::ThisContext::Typed(this));
+        self.push_this(crate::binder::ThisContext::Typed(this));
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
         self.with_type_params(function.type_params.as_deref(), |c| {
             c.function_kind =
                 crate::lib_types::FunctionKind { is_async: function.is_async, is_generator: function.is_generator };
             c.check_function(&function.params, body, function.return_type.as_deref(), contextual)
         });
-        self.this_types.pop();
+        self.pop_this();
     }
 
     /// `override` on a member the base has not (TS4113), or a member that overrides one without it (TS4114, as
@@ -398,7 +394,7 @@ impl Checker {
         self.check_parameter_overrides(id, constructor);
         let derived = info.base.is_some();
         let saved = std::mem::replace(&mut self.super_pending, derived);
-        self.this_types.push(crate::binder::ThisContext::Typed(info.instance));
+        self.push_this(crate::binder::ThisContext::Typed(info.instance));
         self.constructors.push(id);
         if let Some(body) = &constructor.body {
             self.returns.push(crate::binder::ReturnContext {
@@ -408,7 +404,7 @@ impl Checker {
                 kind: crate::lib_types::FunctionKind::default(),
                 yielded: Vec::new(),
             });
-            self.check_block(&body.stmts);
+            self.check_body(&body.stmts);
             self.returns.pop();
             if derived && !body.stmts.iter().any(calls_super) {
                 let message = "Constructors for derived classes must contain a 'super' call.".to_owned();
@@ -416,7 +412,7 @@ impl Checker {
             }
         }
         self.constructors.pop();
-        self.this_types.pop();
+        self.pop_this();
         self.super_pending = saved;
         self.pop_scope();
     }

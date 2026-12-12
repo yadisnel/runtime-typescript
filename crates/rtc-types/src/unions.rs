@@ -17,20 +17,28 @@ impl Checker {
         self.clause_fact(member, &[value], !equal)
     }
 
+    /// What a `switch` clause tells: about its discriminant, and about the object whose property a `const`
+    /// discriminant stands for (`const { kind } = obj; switch (kind)`).
+    pub(crate) fn switch_facts(&mut self, discriminant: &Expr, values: &[TypeId], default: bool) -> Vec<Fact> {
+        let mut facts: Vec<Fact> = self.clause_fact(discriminant, values, default).into_iter().collect();
+        if let Some(read) = self.alias_of(discriminant, false).filter(|init| matches!(init, Expr::Member(_))) {
+            facts.extend(self.clause_fact(&read, values, default));
+        }
+        facts
+    }
+
     /// What a `switch` clause tells about its discriminant, `name.key` or `name`: in a clause of the `values`, the
     /// members that may hold one of them; in the `default` clause, the members that hold none of them.
     pub(crate) fn clause_fact(&mut self, discriminant: &Expr, values: &[TypeId], default: bool) -> Option<Fact> {
-        let (object, key) = match discriminant {
-            Expr::Member(member) => match (member.obj.as_ref(), &member.prop) {
-                (Expr::Ident(object), MemberProp::Ident(key)) => (object, Some(key.sym.to_string())),
+        // The object may be a name, a property read (`a.b.kind`) or `this`.
+        let (object, key) = match crate::flow::unparenthesized(discriminant) {
+            Expr::Member(member) => match &member.prop {
+                MemberProp::Ident(key) => (member.obj.as_ref(), Some(key.sym.to_string())),
                 _ => return None,
             },
-            Expr::Ident(object) => (object, None),
-            Expr::Paren(paren) => return self.clause_fact(&paren.expr, values, default),
-            _ => return None,
+            other => (other, None),
         };
-        let symbol = self.lookup(&object.sym)?;
-        let ty = self.narrowed(symbol).unwrap_or(self.symbols[symbol].ty);
+        let (symbol, ty) = self.reference(object)?;
         if !matches!(self.types.get(ty), Type::Union(_)) {
             return None;
         }

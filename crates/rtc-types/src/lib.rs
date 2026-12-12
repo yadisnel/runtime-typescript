@@ -7,6 +7,7 @@
 
 use rtc_syntax::parse::{FileKind, parse_file};
 
+mod aliases;
 mod binder;
 mod builtins;
 mod check_decl;

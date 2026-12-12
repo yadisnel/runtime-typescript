@@ -43,6 +43,8 @@ impl Checker {
             Expr::Bin(binary) => match binary.op {
                 BinaryOp::LogicalAnd if truthy => self.both(&binary.left, &binary.right, true),
                 BinaryOp::LogicalOr if !truthy => self.both(&binary.left, &binary.right, false),
+                BinaryOp::LogicalOr => self.either(&binary.left, &binary.right, true),
+                BinaryOp::LogicalAnd => self.either(&binary.left, &binary.right, false),
                 BinaryOp::EqEqEq | BinaryOp::EqEq => self.equality(&binary.left, &binary.right, truthy, binary.op),
                 BinaryOp::NotEqEq | BinaryOp::NotEq => self.equality(&binary.left, &binary.right, !truthy, binary.op),
                 BinaryOp::InstanceOf => self.instance_test(&binary.left, &binary.right, truthy).into_iter().collect(),
@@ -51,9 +53,13 @@ impl Checker {
             },
             Expr::Call(call) => self.is_array_test(call, truthy).into_iter().collect(),
             Expr::Ident(_) | Expr::Member(_) => {
-                let Some((symbol, ty)) = self.reference(test) else { return Vec::new() };
+                // A `const` that holds a condition tells what the condition tells, and its own truthiness.
+                let mut facts =
+                    self.alias_of(test, true).map(|init| self.alias_facts(&init, truthy)).unwrap_or_default();
+                let Some((symbol, ty)) = self.reference(test) else { return facts };
                 let kept = self.filter(ty, |types, member| truthiness(types.get(member)) != Some(!truthy));
-                vec![(symbol, kept)]
+                facts.push((symbol, kept));
+                facts
             }
             _ => Vec::new(),
         }
@@ -67,25 +73,58 @@ impl Checker {
         facts
     }
 
+    /// `left || right` when `truthy` is true, `left && right` falsy otherwise: one side has that value, or the left
+    /// one the other value and the right one this value. A name either side narrows holds the union of the two.
+    fn either(&mut self, left: &Expr, right: &Expr, truthy: bool) -> Vec<Fact> {
+        let first = self.facts(left, truthy);
+        let otherwise = self.facts(left, !truthy);
+        self.push_facts(otherwise);
+        let second = self.facts(right, truthy);
+        self.pop_facts();
+        let mut joined: Vec<Fact> = Vec::new();
+        // A later fact about a name holds over an earlier one, as in a frame.
+        for (symbol, ty) in first.into_iter().rev() {
+            if joined.iter().any(|(s, _)| *s == symbol) {
+                continue;
+            }
+            if let Some((_, other)) = second.iter().rev().find(|(s, _)| *s == symbol) {
+                joined.push((symbol, self.types.union(&[ty, *other])));
+            }
+        }
+        joined
+    }
+
     /// `left == right` when `equal`, `left != right` otherwise, `loose` for `==` and `!=`.
     fn equality(&mut self, left: &Expr, right: &Expr, equal: bool, op: BinaryOp) -> Vec<Fact> {
         let loose = matches!(op, BinaryOp::EqEq | BinaryOp::NotEq);
         if let Some(fact) = self.typeof_test(left, right, equal).or_else(|| self.typeof_test(right, left, equal)) {
             return vec![fact];
         }
-        // `name.key === literal`: a discriminant of the name's union.
+        // `name.key === literal`: a discriminant of the name's union, read directly or through a `const`, which
+        // narrows as well.
+        let mut aliased_facts = Vec::new();
         for (member, other) in [(left, right), (right, left)] {
-            if let (Expr::Member(_), Expr::Lit(lit)) = (member, other) {
+            let aliased = self.alias_of(member, false).filter(|init| matches!(init, Expr::Member(_)));
+            let read = aliased.as_ref().unwrap_or(member);
+            if let (Expr::Member(_), Expr::Lit(lit)) = (read, other) {
                 let value = self.literal_type(lit);
-                if let Some(fact) = self.discriminant_fact(member, value, equal) {
-                    return vec![fact];
+                match self.discriminant_fact(read, value, equal) {
+                    Some(fact) if aliased.is_none() => return vec![fact],
+                    Some(fact) => aliased_facts.push(fact),
+                    None => {}
                 }
             }
         }
+        aliased_facts.extend(self.value_equality(left, right, equal, loose));
+        aliased_facts
+    }
+
+    /// `name === value` for a literal, `null` or `undefined`: what `name` may hold.
+    fn value_equality(&mut self, left: &Expr, right: &Expr, equal: bool, loose: bool) -> Option<Fact> {
         let (name, other) = match (self.reference(left), self.reference(right)) {
             (Some(name), _) => (name, right),
             (_, Some(name)) => (name, left),
-            _ => return Vec::new(),
+            _ => return None,
         };
         let (symbol, ty) = name;
         let matched: Option<TypeId> = if is_undefined(other) {
@@ -97,7 +136,7 @@ impl Checker {
         } else {
             None
         };
-        let Some(value) = matched else { return Vec::new() };
+        let value = matched?;
         let nullish = value == well_known::NULL || value == well_known::UNDEFINED;
         let kept = if equal {
             if loose && nullish {
@@ -112,7 +151,7 @@ impl Checker {
         } else {
             self.filter(ty, |_, m| m != value)
         };
-        vec![(symbol, kept)]
+        Some((symbol, kept))
     }
 
     /// `typeof name === "tag"`.
@@ -226,10 +265,11 @@ impl Checker {
     }
 
     /// The symbol a name refers to and its type at this point.
-    fn reference(&mut self, expr: &Expr) -> Option<(usize, TypeId)> {
-        let symbol = match expr {
+    pub(crate) fn reference(&mut self, expr: &Expr) -> Option<(usize, TypeId)> {
+        let symbol = match unparenthesized(expr) {
             Expr::Ident(ident) => self.lookup(&ident.sym)?,
             Expr::Member(_) => self.path_symbol(expr)?,
+            Expr::This(_) => self.this_symbol()?,
             _ => return None,
         };
         Some((symbol, self.narrowed(symbol).unwrap_or(self.symbols[symbol].ty)))
@@ -238,7 +278,8 @@ impl Checker {
     /// The symbol a condition gave the property read `root.a.b`, if any.
     pub(crate) fn narrowed_path(&self, member: &rtc_swc::ast::MemberExpr) -> Option<usize> {
         let (root, path) = member_path(member)?;
-        let root = self.lookup(&root)?;
+        let root =
+            if root == THIS { self.declared.this_symbols.last().copied().flatten()? } else { self.lookup(&root)? };
         self.path_symbols.get(&(root, path)).copied()
     }
 
@@ -246,7 +287,7 @@ impl Checker {
     /// declared type.
     fn path_symbol(&mut self, expr: &Expr) -> Option<usize> {
         let (root, path) = property_path(expr)?;
-        let root = self.lookup(&root)?;
+        let root = if root == THIS { self.this_symbol()? } else { self.lookup(&root)? };
         if let Some(symbol) = self.path_symbols.get(&(root, path.clone())) {
             return Some(*symbol);
         }
@@ -259,6 +300,44 @@ impl Checker {
         self.symbols.push(symbol);
         self.path_symbols.insert((root, path), index);
         Some(index)
+    }
+
+    /// The symbol `this` stands for in the function being checked, made the first time a path needs it; none where
+    /// `this` has no type.
+    fn this_symbol(&mut self) -> Option<usize> {
+        let Some(crate::binder::ThisContext::Typed(ty)) = self.this_types.last().copied() else { return None };
+        if let Some(Some(symbol)) = self.declared.this_symbols.last() {
+            return Some(*symbol);
+        }
+        let index = self.symbols.len();
+        self.symbols.push(crate::binder::Symbol {
+            ty,
+            kind: crate::binder::SymbolKind::Const,
+            decl: rtc_swc::common::DUMMY_SP,
+            assigned: true,
+            reached: true,
+            duplicate_reported: false,
+            alias: None,
+            name: THIS.to_owned(),
+            file: self.file,
+            depth: self.scopes.len(),
+        });
+        if let Some(slot) = self.declared.this_symbols.last_mut() {
+            *slot = Some(index);
+        }
+        Some(index)
+    }
+
+    /// Enters a function or member where `this` is `context`.
+    pub(crate) fn push_this(&mut self, context: crate::binder::ThisContext) {
+        self.this_types.push(context);
+        self.declared.this_symbols.push(None);
+    }
+
+    /// Leaves the function or member [`Checker::push_this`] entered.
+    pub(crate) fn pop_this(&mut self) {
+        self.this_types.pop();
+        self.declared.this_symbols.pop();
     }
 
     /// After an assignment to `name`, the property reads rooted at it hold their declared types again.
@@ -485,18 +564,39 @@ impl Checker {
 
 /// The root name and the path of a chain of property reads, `a.b.c` as `("a", "b.c")`.
 fn property_path(expr: &Expr) -> Option<(String, String)> {
-    let Expr::Member(member) = expr else { return None };
+    let Expr::Member(member) = unparenthesized(expr) else { return None };
     member_path(member)
+}
+
+/// The root of a property path that reads `this`, which no name can spell.
+const THIS: &str = "this";
+
+/// An expression without the parentheses around it.
+pub(crate) fn unparenthesized(expr: &Expr) -> &Expr {
+    match expr {
+        Expr::Paren(paren) => unparenthesized(&paren.expr),
+        other => other,
+    }
 }
 
 /// [`property_path`] of a property read.
 pub(crate) fn member_path(member: &rtc_swc::ast::MemberExpr) -> Option<(String, String)> {
-    let rtc_swc::ast::MemberProp::Ident(name) = &member.prop else { return None };
-    match member.obj.as_ref() {
-        Expr::Ident(root) => Some((root.sym.to_string(), name.sym.to_string())),
+    // `a["x"]` reads what `a.x` reads; `a[0]` an element, written `[0]` in the path.
+    let name = match &member.prop {
+        rtc_swc::ast::MemberProp::Ident(name) => name.sym.to_string(),
+        rtc_swc::ast::MemberProp::Computed(computed) => match computed.expr.as_ref() {
+            Expr::Lit(Lit::Str(key)) => key.value.to_string_lossy().into_owned(),
+            Expr::Lit(Lit::Num(index)) => format!("[{}]", index.value),
+            _ => return None,
+        },
+        rtc_swc::ast::MemberProp::PrivateName(_) => return None,
+    };
+    match unparenthesized(member.obj.as_ref()) {
+        Expr::Ident(root) => Some((root.sym.to_string(), name)),
+        Expr::This(_) => Some((THIS.to_owned(), name)),
         inner => {
             let (root, path) = property_path(inner)?;
-            Some((root, format!("{path}.{}", name.sym)))
+            Some((root, format!("{path}.{name}")))
         }
     }
 }

@@ -40,6 +40,9 @@ pub(crate) fn check(program: &Program, texts: &[&str], type_errors: &[Diagnostic
     out
 }
 
+/// The official number of `this` whose type is implicitly `any`.
+const FREE_THIS_OFFICIAL: u32 = 2683;
+
 /// What `this` means where the walk is.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum ThisContext {
@@ -49,6 +52,8 @@ enum ThisContext {
     Class,
     /// A plain function.
     Function,
+    /// A plain function that declares the type of `this` with a `this` parameter.
+    TypedFunction,
 }
 
 /// The walk of one module.
@@ -479,7 +484,12 @@ impl<'a> Visit<'a> for Rules<'a> {
         for param in &function.params {
             self.parameter_decorators(&param.decorators);
         }
-        self.this.push(if method { ThisContext::Class } else { ThisContext::Function });
+        let typed = function.this_param.as_ref().is_some_and(|this| this.type_ann.is_some());
+        self.this.push(match (method, typed) {
+            (true, _) => ThisContext::Class,
+            (false, true) => ThisContext::TypedFunction,
+            (false, false) => ThisContext::Function,
+        });
         self.functions += 1;
         walk_function(self, function);
         self.functions -= 1;
@@ -569,14 +579,21 @@ impl Rules<'_> {
         })
     }
 
+    /// `this` outside a class: the official compiler's TS2683 too, unless a `this` parameter gives it a type.
     fn free_this(&mut self, span: Span) {
-        let label = if *self.this.last().unwrap_or(&ThisContext::Module) == ThisContext::Module {
+        let context = *self.this.last().unwrap_or(&ThisContext::Module);
+        let label = if context == ThisContext::Module {
             "'this' at the top level of a module"
         } else {
             "'this' in a plain function"
         };
         let message = "'this' outside a class has no known type".to_owned();
         self.emit_at("strict::free-this", span, message, label.to_owned());
+        if context != ThisContext::TypedFunction
+            && let Some(last) = self.out.last_mut()
+        {
+            last.official = FREE_THIS_OFFICIAL;
+        }
     }
 }
 

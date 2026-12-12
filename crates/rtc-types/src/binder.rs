@@ -43,6 +43,12 @@ pub(crate) struct DeclaredState {
     pub enum_init: Option<crate::enums::EnumInit>,
     /// The interfaces declared more than once in a list, whose declarations make one type.
     pub interface_merges: crate::merging::InterfaceMerges,
+    /// For each entry of `this_types`, the symbol a condition narrows `this.a.b` through, once one needs it.
+    pub this_symbols: Vec<Option<usize>>,
+    /// The `const`s whose value can stand for a condition where they are tested, with that value.
+    pub aliases: HashMap<usize, Expr>,
+    /// How many aliases the condition being read has followed.
+    pub alias_depth: usize,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the

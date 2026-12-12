@@ -1,0 +1,175 @@
+//! Aliased conditions (007 T007, FR-003): a `const` without a type whose value is a condition or a property read
+//! narrows as that expression would, where it is tested, as long as the names it reads are not assigned again: a
+//! `const`, or a parameter its function never assigns. An alias of an alias counts up to five levels deep, as in the
+//! official compiler.
+
+use rtc_swc::ast::{Expr, IdentName, MemberExpr, MemberProp, ObjectPatProp, Pat, PropName, VarDeclKind, VarDeclarator};
+
+use crate::binder::{Checker, SymbolKind};
+use crate::intern::{Type, TypeId};
+
+/// The deepest chain of aliases a condition follows.
+const ALIAS_DEPTH: usize = 5;
+
+/// Whether an initializer can stand for a condition or a discriminant where its `const` is tested.
+fn aliasable(init: &Expr) -> bool {
+    match init {
+        Expr::Paren(paren) => aliasable(&paren.expr),
+        Expr::Bin(_) | Expr::Unary(_) | Expr::Member(_) | Expr::Call(_) => true,
+        _ => false,
+    }
+}
+
+/// Whether an expression is a reference a condition can narrow: a name, `this` or a chain of property reads.
+fn is_reference(expr: &Expr) -> bool {
+    match expr {
+        Expr::Ident(_) | Expr::This(_) => true,
+        Expr::Paren(paren) => is_reference(&paren.expr),
+        Expr::Member(member) => matches!(member.prop, MemberProp::Ident(_)) && is_reference(&member.obj),
+        _ => false,
+    }
+}
+
+/// The names an expression reads at the root of its references, and whether it reads `this`.
+fn roots<'a>(expr: &'a Expr, out: &mut Vec<&'a str>) {
+    match expr {
+        Expr::Ident(ident) => out.push(&ident.sym),
+        Expr::Paren(paren) => roots(&paren.expr, out),
+        Expr::Unary(unary) => roots(&unary.arg, out),
+        Expr::Bin(binary) => {
+            roots(&binary.left, out);
+            roots(&binary.right, out);
+        }
+        Expr::Member(member) => {
+            roots(&member.obj, out);
+            if let MemberProp::Computed(computed) = &member.prop {
+                roots(&computed.expr, out);
+            }
+        }
+        Expr::Call(call) => call.args.iter().for_each(|arg| roots(&arg.expr, out)),
+        _ => {}
+    }
+}
+
+impl Checker {
+    /// Records `const name = init` as an alias when its value can stand for a condition.
+    /// A `const` with a type of its own holds a `boolean` or the like, not the condition.
+    pub(crate) fn record_alias(&mut self, kind: VarDeclKind, declarator: &VarDeclarator, index: usize) {
+        let Some(init) = declarator.init.as_deref() else { return };
+        let annotated = matches!(&declarator.name, Pat::Ident(binding) if binding.type_ann.is_some());
+        if kind == VarDeclKind::Const && !annotated && aliasable(init) {
+            self.declared.aliases.insert(index, crate::flow::unparenthesized(init).clone());
+        }
+    }
+
+    /// `const { kind, value: v } = obj`: each name stands for the property it reads (`obj.kind`), as a discriminant
+    /// of `obj` where it is tested.
+    pub(crate) fn record_destructured_aliases(&mut self, kind: VarDeclKind, declarator: &VarDeclarator) {
+        let (Pat::Object(pattern), Some(init)) = (&declarator.name, declarator.init.as_deref()) else { return };
+        if kind != VarDeclKind::Const || pattern.type_ann.is_some() || !is_reference(init) {
+            return;
+        }
+        for prop in &pattern.props {
+            let (key, local) = match prop {
+                ObjectPatProp::KeyValue(pair) => match (&pair.key, pair.value.as_ref()) {
+                    (PropName::Ident(key), Pat::Ident(local)) => (key.clone(), &local.id),
+                    _ => continue,
+                },
+                ObjectPatProp::Assign(assign) if assign.value.is_none() => {
+                    (IdentName { span: assign.key.id.span, sym: assign.key.id.sym.clone() }, &assign.key.id)
+                }
+                _ => continue,
+            };
+            let Some(index) = self.lookup(&local.sym) else { continue };
+            let object = Box::new(crate::flow::unparenthesized(init).clone());
+            let read = MemberExpr { span: key.span, obj: object, prop: MemberProp::Ident(key) };
+            self.declared.aliases.insert(index, Expr::Member(read));
+        }
+    }
+
+    /// The expression a tested `const` stands for, when the names it reads still hold what they held: for a
+    /// condition (`const isFoo = obj.kind === "foo"`), also the properties it reads; for a discriminant
+    /// (`const kind = obj.kind`), whose test compares the property itself, they need not.
+    pub(crate) fn alias_of(&self, expr: &Expr, condition: bool) -> Option<Expr> {
+        let Expr::Ident(ident) = crate::flow::unparenthesized(expr) else { return None };
+        if self.declared.alias_depth >= ALIAS_DEPTH {
+            return None;
+        }
+        let symbol = self.lookup(&ident.sym)?;
+        let init = self.declared.aliases.get(&symbol)?;
+        let mut names = Vec::new();
+        roots(init, &mut names);
+        let assigned = self.declared.auto_lets.assigned_names.last();
+        // A name the program does not declare (`undefined`) is not assigned by it either.
+        let steady = names.iter().all(|name| {
+            self.lookup(name).is_none_or(|root| match self.symbols[root].kind {
+                SymbolKind::Const | SymbolKind::Function | SymbolKind::Class | SymbolKind::Enum => true,
+                SymbolKind::Parameter | SymbolKind::Let => assigned.is_none_or(|names| names.iter().all(|n| n != name)),
+                SymbolKind::TypeImport => false,
+            })
+        });
+        (steady && (!condition || self.readonly_reads(init))).then(|| init.clone())
+    }
+
+    /// Whether the property reads of an alias's value hold still: each property on the way to what is narrowed is
+    /// `readonly`; the last one of a read of a union, its discriminant, need not be.
+    fn readonly_reads(&self, init: &Expr) -> bool {
+        match init {
+            Expr::Paren(paren) => self.readonly_reads(&paren.expr),
+            Expr::Unary(unary) => self.readonly_reads(&unary.arg),
+            Expr::Bin(binary) => self.readonly_reads(&binary.left) && self.readonly_reads(&binary.right),
+            Expr::Call(call) => call.args.iter().all(|arg| self.readonly_reads(&arg.expr)),
+            Expr::Member(member) => self.readonly_chain(member, true),
+            _ => true,
+        }
+    }
+
+    /// A chain of reads `a.b.c`: `c` must be `readonly` unless `last` may be a discriminant, and so must every
+    /// property before it.
+    fn readonly_chain(&self, member: &MemberExpr, last: bool) -> bool {
+        let Some(object) = self.ir.type_of(self.file, &member.obj) else { return false };
+        let discriminant = last && matches!(self.types.get(object), Type::Union(_));
+        let held = discriminant
+            || match &member.prop {
+                MemberProp::Ident(name) => self.readonly_property(object, &name.sym),
+                // An element of a `readonly` tuple or array.
+                MemberProp::Computed(_) => {
+                    matches!(
+                        self.types.get(object),
+                        Type::Tuple { readonly: true, .. } | Type::Array { readonly: true, .. }
+                    )
+                }
+                MemberProp::PrivateName(_) => false,
+            };
+        let before = match member.obj.as_ref() {
+            Expr::Member(inner) => self.readonly_chain(inner, false),
+            Expr::Paren(paren) => match paren.expr.as_ref() {
+                Expr::Member(inner) => self.readonly_chain(inner, false),
+                _ => true,
+            },
+            _ => true,
+        };
+        held && before
+    }
+
+    /// Whether property `name` of a value of type `object` is `readonly` in every member of it.
+    fn readonly_property(&self, object: TypeId, name: &str) -> bool {
+        let members = match self.types.get(object) {
+            Type::Union(members) => members.clone(),
+            _ => vec![object],
+        };
+        members.iter().all(|member| match self.types.get(*member) {
+            Type::Object { properties, .. } => properties.iter().any(|p| p.name == name && p.readonly),
+            Type::Class(_) => true,
+            _ => false,
+        })
+    }
+
+    /// What testing an alias tells: what its expression tells, one level deeper.
+    pub(crate) fn alias_facts(&mut self, init: &Expr, truthy: bool) -> Vec<crate::flow::Fact> {
+        self.declared.alias_depth += 1;
+        let facts = self.facts(init, truthy);
+        self.declared.alias_depth -= 1;
+        facts
+    }
+}
