@@ -481,6 +481,7 @@ impl Checker {
             }
             MemberProp::PrivateName(name) => {
                 self.check_private_read(object, member, name);
+                self.check_private_field_order(member, name);
                 self.private_member(object, &name.name, name.span)
             }
         }

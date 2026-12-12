@@ -20,6 +20,7 @@ pub mod declarations;
 mod decorators;
 mod enum_constants;
 mod enums;
+mod field_cycles;
 mod flow;
 mod generics;
 mod grammar;

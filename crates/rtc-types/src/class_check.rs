@@ -24,6 +24,7 @@ impl Checker {
         self.check_own_base(id, class, name_span);
         self.check_private_base(id, class);
         self.check_base_access(id, name_span);
+        self.check_field_cycles(&class.body);
         self.check_constructor_overloads(&class.body);
         self.check_private_abstract(&class.body);
         self.check_accessor_visibility(&class.body);
@@ -305,9 +306,13 @@ impl Checker {
                 }
                 if let Some(value) = &prop.value {
                     let this = if prop.is_static { info.value } else { info.instance };
+                    if !prop.is_static {
+                        self.uninitialized_fields = fields_not_yet_initialized(prop.key.span, body);
+                    }
                     self.push_this(ThisContext::Typed(this));
                     self.check_expr(value, None);
                     self.pop_this();
+                    self.uninitialized_fields.clear();
                 }
             }
             ClassMember::Method(method) => self.check_class_method(id, method, body),
@@ -463,7 +468,7 @@ impl Checker {
         self.uninitialized_fields = if prop.is_static {
             statics_not_yet_initialized(prop.span.lo, body)
         } else {
-            fields_not_yet_initialized(prop, body)
+            fields_not_yet_initialized(prop.key.span(), body)
         };
         self.push_this(ThisContext::Typed(if prop.is_static { info.value } else { info.instance }));
         match &prop.type_ann {
@@ -606,6 +611,15 @@ impl Checker {
             if methods.iter().filter(|(n, s, _)| n == name && s == is_static).count() > 1 {
                 self.report_official(2393, *span, "Duplicate function implementation.".to_owned());
             }
+        }
+    }
+
+    /// TS2729: `this.#name` in a field initializer, for a `#name` field not initialized yet.
+    pub(crate) fn check_private_field_order(&mut self, member: &MemberExpr, name: &rtc_swc::ast::PrivateName) {
+        let key = format!("#{}", name.name);
+        if matches!(member.obj.as_ref(), Expr::This(_)) && self.uninitialized_fields.contains(&key) {
+            let message = format!("Property '{key}' is used before its initialization.");
+            self.report_official(2729, name.span, message);
         }
     }
 
@@ -1389,7 +1403,7 @@ pub(crate) fn returns_value(stmt: &Stmt) -> bool {
 
 /// The fields of a class body that are not initialized when `field`'s initializer runs: those
 /// declared from it on, and earlier ones with neither an initializer nor a definite assertion.
-fn fields_not_yet_initialized(field: &rtc_swc::ast::ClassProp, body: &[ClassMember]) -> Vec<String> {
+fn fields_not_yet_initialized(field: Span, body: &[ClassMember]) -> Vec<String> {
     let mut reached = false;
     // The constructor's parameter properties are assigned after every field initializer has run.
     let mut out: Vec<String> = body
@@ -1411,11 +1425,21 @@ fn fields_not_yet_initialized(field: &rtc_swc::ast::ClassProp, body: &[ClassMemb
         })
         .collect();
     for member in body {
+        // A `#name` field is read as `this.#name`; one without an initializer holds `undefined` from the start.
+        if let ClassMember::PrivateProp(prop) = member
+            && !prop.is_static
+        {
+            reached |= prop.key.span == field;
+            if reached {
+                out.push(format!("#{}", prop.key.name));
+            }
+            continue;
+        }
         let ClassMember::ClassProp(prop) = member else { continue };
         if prop.is_static {
             continue;
         }
-        if prop.key.span() == field.key.span() {
+        if prop.key.span() == field {
             reached = true;
         }
         let open = reached || (prop.value.is_none() && !prop.definite && !prop.is_optional && !prop.declare);
