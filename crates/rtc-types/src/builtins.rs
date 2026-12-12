@@ -18,7 +18,10 @@ pub fn function(types: &mut Interner, params: &[Param], ret: TypeId) -> TypeId {
             rest: *rest,
         })
         .collect();
-    types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] })
+    types.intern(Type::Object {
+        properties: Vec::new(),
+        calls: vec![Signature { params, ret, type_params: Vec::new() }],
+    })
 }
 
 fn array_of(types: &mut Interner, element: TypeId) -> TypeId {

@@ -81,6 +81,7 @@ impl Checker {
                             rest: false,
                         }],
                         ret: well_known::VOID,
+                        type_params: Vec::new(),
                     });
                 self.check_method_with(&method.function, this, contextual.as_ref());
             }
@@ -435,9 +436,19 @@ impl Checker {
         if info.is_abstract {
             self.report(codes::ABSTRACT, new.span, "Cannot create an instance of an abstract class.".to_owned());
         }
-        let signature = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![info.construct.clone()] });
+        let given: Vec<TypeId> = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+        if info.construct.type_params.is_empty() {
+            let signature =
+                self.types.intern(Type::Object { properties: Vec::new(), calls: vec![info.construct.clone()] });
+            self.call_type(new.span, &new.callee, signature, args);
+            return info.instance;
+        }
+        // A generic class: its type arguments, given or inferred, make the instance.
+        let construct = self.instantiate_at_call(&info.construct, &given, args);
+        let instance = construct.ret;
+        let signature = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![construct] });
         self.call_type(new.span, &new.callee, signature, args);
-        info.instance
+        instance
     }
 
     /// `super(…)` in a derived constructor: its arguments against the base constructor's parameters.

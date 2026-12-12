@@ -2,7 +2,7 @@
 //! members must fit theirs (TS2430); a class must fit the interfaces it implements (TS2420), and its members those
 //! of its base class (TS2416).
 
-use rtc_swc::ast::{Class, ClassMember, Expr, TsInterfaceDecl};
+use rtc_swc::ast::{Class, ClassMember, Expr, TsExprWithTypeArgs, TsInterfaceDecl};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
@@ -20,10 +20,7 @@ impl Checker {
         let mut properties: Vec<Property> = Vec::new();
         let mut calls = Vec::new();
         for parent in &interface.extends {
-            for argument in parent.type_args.iter().flat_map(|a| &a.params) {
-                self.resolve(argument);
-            }
-            let Some(parent) = self.heritage_type(&parent.expr) else { continue };
+            let Some(parent) = self.heritage_type(parent) else { continue };
             if let Type::Object { properties: inherited, calls: inherited_calls } = self.types.get(parent).clone() {
                 for property in inherited {
                     properties.retain(|p| p.name != property.name);
@@ -45,11 +42,20 @@ impl Checker {
         self.types.intern(Type::Object { properties, calls })
     }
 
-    /// The type a heritage clause names, without reporting: an unknown name is reported where the type is resolved.
-    fn heritage_type(&self, expr: &Expr) -> Option<TypeId> {
-        match expr {
-            Expr::Ident(ident) => self.lookup_type_name(&ident.sym),
-            _ => None,
+    /// The type a heritage clause names, instantiated by its type arguments; an unknown name is reported where the
+    /// type is resolved.
+    fn heritage_type(&mut self, clause: &TsExprWithTypeArgs) -> Option<TypeId> {
+        let Expr::Ident(ident) = clause.expr.as_ref() else { return None };
+        let body = self.lookup_type_name(&ident.sym)?;
+        let arguments: Vec<&rtc_swc::ast::TsType> =
+            clause.type_args.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
+        let args: Vec<TypeId> = arguments.iter().map(|a| self.resolve(a)).collect();
+        let spans: Vec<Span> = arguments.iter().map(Spanned::span).collect();
+        match self.lookup_generic(&ident.sym) {
+            Some(params) if !params.is_empty() => {
+                Some(self.instantiate_named(&ident.sym, body, &params, &args, &spans, clause.span))
+            }
+            _ => Some(body),
         }
     }
 
@@ -58,7 +64,7 @@ impl Checker {
         let own = self.object_type(&interface.body.body);
         let Type::Object { properties: mine, .. } = self.types.get(own).clone() else { return };
         for parent in &interface.extends {
-            let Some(parent_type) = self.heritage_type(&parent.expr) else { continue };
+            let Some(parent_type) = self.heritage_type(parent) else { continue };
             let Type::Object { properties: theirs, .. } = self.types.get(parent_type).clone() else { continue };
             let clash = mine.iter().any(|p| {
                 theirs.iter().any(|q| q.name == p.name && !self.relations.assignable(&self.types, p.ty, q.ty))
@@ -76,10 +82,7 @@ impl Checker {
     pub(crate) fn check_class_heritage(&mut self, id: u32, class: &Class, name_span: Span) {
         let info = self.classes[id as usize].clone();
         for implemented in &class.implements {
-            for argument in implemented.type_args.iter().flat_map(|a| &a.params) {
-                self.resolve(argument);
-            }
-            let Some(interface) = self.heritage_type(&implemented.expr) else { continue };
+            let Some(interface) = self.heritage_type(implemented) else { continue };
             if !self.relations.assignable(&self.types, info.instance, interface) {
                 let message = format!(
                     "Class '{}' incorrectly implements interface '{}'.",
