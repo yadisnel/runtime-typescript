@@ -235,17 +235,28 @@ pub struct SingleThreadedComments {
     trailing: SingleThreadedCommentsMap,
 }
 
+/// Adds a comment to a position's list unless the list holds it already. rt: a speculative parse that goes back reads
+/// the comments of the tokens it reads again, and SWC added them again, so one comment could be listed many times.
+fn push_once(list: &mut Vec<Comment>, cmt: Comment) {
+    if !list
+        .iter()
+        .any(|c| c.span == cmt.span && c.kind == cmt.kind && c.text == cmt.text)
+    {
+        list.push(cmt);
+    }
+}
+
 impl Comments for SingleThreadedComments {
     fn add_leading(&self, pos: BytePos, cmt: Comment) {
-        self.leading.borrow_mut().entry(pos).or_default().push(cmt);
+        push_once(self.leading.borrow_mut().entry(pos).or_default(), cmt);
     }
 
     fn add_leading_comments(&self, pos: BytePos, comments: Vec<Comment>) {
-        self.leading
-            .borrow_mut()
-            .entry(pos)
-            .or_default()
-            .extend(comments);
+        let mut map = self.leading.borrow_mut();
+        let list = map.entry(pos).or_default();
+        for cmt in comments {
+            push_once(list, cmt);
+        }
     }
 
     fn has_leading(&self, pos: BytePos) -> bool {
@@ -277,15 +288,15 @@ impl Comments for SingleThreadedComments {
     }
 
     fn add_trailing(&self, pos: BytePos, cmt: Comment) {
-        self.trailing.borrow_mut().entry(pos).or_default().push(cmt);
+        push_once(self.trailing.borrow_mut().entry(pos).or_default(), cmt);
     }
 
     fn add_trailing_comments(&self, pos: BytePos, comments: Vec<Comment>) {
-        self.trailing
-            .borrow_mut()
-            .entry(pos)
-            .or_default()
-            .extend(comments);
+        let mut map = self.trailing.borrow_mut();
+        let list = map.entry(pos).or_default();
+        for cmt in comments {
+            push_once(list, cmt);
+        }
     }
 
     fn has_trailing(&self, pos: BytePos) -> bool {
@@ -465,6 +476,27 @@ mod tests {
         exercise(&SingleThreadedComments::default());
         exercise(&&SingleThreadedComments::default());
         exercise(&Some(SingleThreadedComments::default()));
+    }
+
+    #[test]
+    fn a_comment_read_again_is_kept_once() {
+        // A speculative parse that goes back reads the comments of its tokens again.
+        let c = SingleThreadedComments::default();
+        let (a, b) = (BytePos(1), BytePos(2));
+        c.add_leading(a, line(" one"));
+        c.add_leading(a, line(" one"));
+        c.add_leading_comments(a, vec![block("two"), line(" one"), block("two")]);
+        assert_eq!(c.get_leading(a).map(|v| v.len()), Some(2));
+        c.add_trailing(b, line(" three"));
+        c.add_trailing_comments(b, vec![line(" three"), line(" four")]);
+        assert_eq!(c.get_trailing(b).map(|v| v.len()), Some(2));
+        c.add_leading(b, line(" one"));
+        c.move_leading(a, b);
+        assert_eq!(
+            c.get_leading(b).map(|v| v.len()),
+            Some(2),
+            "moving merges without repeating"
+        );
     }
 
     #[test]
