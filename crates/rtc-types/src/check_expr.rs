@@ -481,7 +481,8 @@ impl Checker {
     /// Whether `expr` names a `const` enum.
     fn names_const_enum(&self, expr: &Expr) -> bool {
         let Expr::Ident(ident) = expr else { return false };
-        self.lookup(&ident.sym).is_some_and(|index| self.const_enum_names.contains(&self.symbols[index].decl))
+        self.lookup(&ident.sym)
+            .is_some_and(|index| self.const_enum_names.contains(&(self.symbols[index].file, self.symbols[index].decl)))
     }
 
     /// The type of a property an object type declares itself, without the members every object has.

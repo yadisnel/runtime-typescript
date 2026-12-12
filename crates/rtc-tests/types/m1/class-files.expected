@@ -1,0 +1,7 @@
+cycle.ts:4:20 TS2689
+cycle.ts:5:7 TS2506
+cycle.ts:5:19 TS2449
+cycle.ts:6:7 TS2506
+cycle.ts:6:19 TS2449
+cycle.ts:7:7 TS2506
+main.ts:4:7 TS2322

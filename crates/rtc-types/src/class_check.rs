@@ -25,7 +25,16 @@ impl Checker {
         self.check_constructor_overloads(&class.body);
         self.check_accessor_visibility(&class.body);
         if let Some(parent) = &class.super_class {
-            self.check_expr(parent, None);
+            // A class extends a value: an interface of that name, with no value, is TS2689.
+            match parent.as_ref() {
+                Expr::Ident(base) if self.lookup(&base.sym).is_none() && self.lookup_type_name(&base.sym).is_some() => {
+                    let message = format!("Cannot extend an interface '{}'. Did you mean 'implements'?", base.sym);
+                    self.report_official(2689, base.span, message);
+                }
+                _ => {
+                    self.check_expr(parent, None);
+                }
+            }
         }
         let info = self.classes[id as usize].clone();
         // The official compiler checks the heritage before the members.
@@ -156,6 +165,15 @@ impl Checker {
         }
         while let Some(base) = current {
             if base == id {
+                // A cycle is reported at each of its classes in the file where it is first met; a class of it in
+                // another file is not reported again, as in the official compiler.
+                if self.declared.cyclic_classes.get(&id).is_some_and(|file| *file != self.file) {
+                    return;
+                }
+                let file = self.file;
+                for member in seen.iter().copied().chain([id]) {
+                    self.declared.cyclic_classes.entry(member).or_insert(file);
+                }
                 let name = self.classes[id as usize].name.clone();
                 let message = format!("'{name}' is referenced directly or indirectly in its own base expression.");
                 self.report_official(2506, name_span, message);
@@ -705,7 +723,7 @@ impl Checker {
             Some(ident) => (ident.span, ident.sym.to_string()),
             None => (class.class.span, "(Anonymous class)".to_owned()),
         };
-        let known = self.class_ids.contains_key(&span);
+        let known = self.class_ids.contains_key(&(self.file, span));
         let id = self.class_id(span, &name);
         if !known || self.classes[id as usize].instance == well_known::ERROR {
             self.with_type_params(class.class.type_params.as_deref(), |c| c.build_class(id, &class.class));

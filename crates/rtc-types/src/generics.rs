@@ -23,7 +23,7 @@ pub(crate) struct TypeParamInfo {
 impl Checker {
     /// The index of the type parameter declared at `param`, added on first use; its type is [`Type::Param`].
     pub(crate) fn type_param_id(&mut self, param: &TsTypeParam) -> u32 {
-        if let Some(id) = self.type_param_ids.get(&param.name.span) {
+        if let Some(id) = self.type_param_ids.get(&(self.file, param.name.span)) {
             return *id;
         }
         let id = u32::try_from(self.type_params.len()).expect("fewer type parameters than u32::MAX");
@@ -34,7 +34,7 @@ impl Checker {
             default: None,
             is_const: param.is_const,
         });
-        self.type_param_ids.insert(param.name.span, id);
+        self.type_param_ids.insert((self.file, param.name.span), id);
         id
     }
 

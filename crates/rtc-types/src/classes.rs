@@ -66,7 +66,7 @@ impl Checker {
     /// The index of the class declared at `span` (its name, or the class itself when it has none), added to the
     /// table on first use.
     pub(crate) fn class_id(&mut self, span: Span, name: &str) -> u32 {
-        if let Some(id) = self.class_ids.get(&span) {
+        if let Some(id) = self.class_ids.get(&(self.file, span)) {
             return *id;
         }
         let id = u32::try_from(self.classes.len()).expect("fewer classes than u32::MAX");
@@ -92,7 +92,7 @@ impl Checker {
             constructor_access: None,
             prototype_members: Vec::new(),
         });
-        self.class_ids.insert(span, id);
+        self.class_ids.insert((self.file, span), id);
         id
     }
 
@@ -167,9 +167,11 @@ impl Checker {
             Expr::Ident(ident) => {
                 let instance = self.lookup_type_name(&ident.sym)?;
                 let named = self.classes.iter().position(|c| c.instance == instance && *c.name == *ident.sym);
-                named
-                    .or_else(|| self.classes.iter().position(|c| c.instance == instance))
-                    .and_then(|i| u32::try_from(i).ok())
+                // Under another name (an import's alias) it is the class of that shape, when only one has it.
+                let shaped: Vec<usize> =
+                    self.classes.iter().enumerate().filter(|(_, c)| c.instance == instance).map(|(i, _)| i).collect();
+                let only = if let [only] = shaped.as_slice() { Some(*only) } else { None };
+                named.or(only).and_then(|i| u32::try_from(i).ok())
             }
             // A call of a function that returns a class (`extends mixin()`): the class its return type names.
             Expr::Call(call) => {
