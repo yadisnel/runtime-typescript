@@ -575,17 +575,10 @@ where
         // TODO: span
 
         if self.cfg.ascii_only {
-            if self.wr.can_ignore_invalid_unicodes() {
-                self.wr
-                    .write_symbol(DUMMY_SP, &get_ascii_only_ident(sym, false, self.cfg.target))?;
-            } else {
-                self.wr.write_symbol(
-                    DUMMY_SP,
-                    &get_ascii_only_ident(&handle_invalid_unicodes(sym), false, self.cfg.target),
-                )?;
-            }
-        } else if self.wr.can_ignore_invalid_unicodes() {
-            self.wr.write_symbol(DUMMY_SP, sym)?;
+            self.wr.write_symbol(
+                DUMMY_SP,
+                &get_ascii_only_ident(&handle_invalid_unicodes(sym), false, self.cfg.target),
+            )?;
         } else {
             self.wr
                 .write_symbol(DUMMY_SP, &handle_invalid_unicodes(sym))?;

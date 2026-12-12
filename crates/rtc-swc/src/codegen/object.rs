@@ -292,25 +292,14 @@ impl crate::codegen::Node for PropName {
                 srcmap!(emitter, ident, true);
 
                 if emitter.cfg.ascii_only {
-                    if emitter.wr.can_ignore_invalid_unicodes() {
-                        emitter.wr.write_symbol(
-                            DUMMY_SP,
-                            &crate::codegen::get_ascii_only_ident(
-                                &ident.sym,
-                                true,
-                                emitter.cfg.target,
-                            ),
-                        )?;
-                    } else {
-                        emitter.wr.write_symbol(
-                            DUMMY_SP,
-                            &crate::codegen::get_ascii_only_ident(
-                                &crate::codegen::handle_invalid_unicodes(&ident.sym),
-                                true,
-                                emitter.cfg.target,
-                            ),
-                        )?;
-                    }
+                    emitter.wr.write_symbol(
+                        DUMMY_SP,
+                        &crate::codegen::get_ascii_only_ident(
+                            &crate::codegen::handle_invalid_unicodes(&ident.sym),
+                            true,
+                            emitter.cfg.target,
+                        ),
+                    )?;
                 } else {
                     emit_node_inner!(emitter, true, ident);
                 }
