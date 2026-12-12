@@ -3057,7 +3057,7 @@ impl<I: Tokens> Parser<I> {
 
     fn try_parse_regexp(&mut self, start: BytePos) -> Option<Box<Expr>> {
         // Regexp
-        debug_assert!(self.input().cur() == Token::Slash || self.input().cur() == Token::DivEq);
+        debug_assert!(matches!(self.input().cur(), Token::Slash | Token::DivEq));
 
         self.input_mut().set_next_regexp(Some(start));
 

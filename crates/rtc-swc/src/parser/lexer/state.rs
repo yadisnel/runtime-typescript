@@ -90,7 +90,8 @@ impl crate::parser::input::Tokens for Lexer<'_> {
 
     #[inline]
     fn read_string(&self, span: Span) -> &str {
-        assert!(span.lo >= self.input.start_pos() && span.hi <= self.input.end_pos());
+        assert!(span.lo >= self.input.start_pos());
+        assert!(span.hi <= self.input.end_pos());
         self.input_slice_str(span.lo, span.hi)
     }
 
