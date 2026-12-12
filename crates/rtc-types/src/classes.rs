@@ -144,6 +144,7 @@ impl Checker {
     fn prototype_members(&self, class: &Class, base: Option<u32>) -> Vec<String> {
         let own = class.body.iter().filter_map(|member| match member {
             ClassMember::Method(method) if !method.is_static => prop_name(&method.key),
+            ClassMember::PrivateMethod(method) if !method.is_static => Some(format!("#{}", method.key.name)),
             _ => None,
         });
         let inherited = base.map(|b| self.classes[b as usize].prototype_members.clone()).unwrap_or_default();
@@ -255,6 +256,9 @@ impl Checker {
             ClassMember::PrivateProp(prop) => {
                 let ty = match (&prop.type_ann, &prop.value) {
                     (Some(annotation), _) => self.resolve(&annotation.type_ann),
+                    (None, Some(value)) if prop.readonly => {
+                        self.literal_initializer(value).unwrap_or_else(|| self.initializer_type(value))
+                    }
                     (None, Some(value)) => self.initializer_type(value),
                     (None, None) => well_known::ERROR,
                 };

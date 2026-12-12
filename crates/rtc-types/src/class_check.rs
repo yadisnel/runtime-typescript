@@ -481,19 +481,32 @@ impl Checker {
             .map(|body| body.stmts.iter().flat_map(this_assignments).collect())
             .unwrap_or_default();
         for member in &class.body {
-            let ClassMember::ClassProp(prop) = member else { continue };
-            if prop.value.is_some()
-                || prop.is_optional
-                || prop.is_static
-                || prop.is_abstract
-                || prop.declare
-                || prop.definite
-            {
-                continue;
-            }
-            let Some(annotation) = &prop.type_ann else { continue };
-            // A computed name is written as its expression, between brackets.
-            let name = prop_name(&prop.key).or_else(|| self.key_text(&prop.key)).unwrap_or_default();
+            // A field that needs a value: neither given one, nor optional, static, abstract, declared or definite.
+            let (name, annotation, at) = match member {
+                ClassMember::ClassProp(prop) => {
+                    let skipped = prop.value.is_some()
+                        || prop.is_optional
+                        || prop.is_static
+                        || prop.is_abstract
+                        || prop.declare
+                        || prop.definite;
+                    // A computed name is written as its expression, between brackets.
+                    let name = prop_name(&prop.key).or_else(|| self.key_text(&prop.key)).unwrap_or_default();
+                    if skipped {
+                        continue;
+                    }
+                    (name, &prop.type_ann, prop.key.span())
+                }
+                ClassMember::PrivateProp(prop) => {
+                    let skipped = prop.value.is_some() || prop.is_optional || prop.is_static || prop.definite;
+                    if skipped {
+                        continue;
+                    }
+                    (format!("#{}", prop.key.name), &prop.type_ann, prop.key.span)
+                }
+                _ => continue,
+            };
+            let Some(annotation) = annotation else { continue };
             if assigned.contains(&name) {
                 continue;
             }
@@ -508,7 +521,7 @@ impl Checker {
             if !open {
                 let message =
                     format!("Property '{name}' has no initializer and is not definitely assigned in the constructor.");
-                self.report(codes::UNINITIALIZED, prop.key.span(), message);
+                self.report(codes::UNINITIALIZED, at, message);
             }
         }
     }
@@ -844,7 +857,7 @@ fn this_member(member: &MemberExpr) -> Option<String> {
     match &member.prop {
         MemberProp::Ident(name) => Some(name.sym.to_string()),
         MemberProp::Computed(computed) => computed_name(&computed.expr),
-        MemberProp::PrivateName(_) => None,
+        MemberProp::PrivateName(name) => Some(format!("#{}", name.name)),
     }
 }
 
