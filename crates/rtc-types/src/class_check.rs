@@ -80,6 +80,34 @@ impl Checker {
         self.static_params = statics;
     }
 
+    /// A method, a getter or a setter of a class: a setter without an annotation takes its getter's type, and a
+    /// getter without one returns what its setter's annotation takes.
+    fn check_class_method(&mut self, id: u32, method: &rtc_swc::ast::ClassMethod, body: &[ClassMember]) {
+        let info = self.classes[id as usize].clone();
+        if method.kind == MethodKind::Method || method.kind == MethodKind::Getter {
+            self.check_override(id, prop_name(&method.key), method.is_override, method.key.span());
+        }
+        let this = if method.is_static { info.value } else { info.instance };
+        // A setter without an annotation takes the type of its getter.
+        let contextual = (method.kind == MethodKind::Setter && has_getter(method, body))
+            .then(|| prop_name(&method.key))
+            .flatten()
+            .and_then(|name| self.property(this, &name))
+            .map(|ty| crate::intern::Signature {
+                params: vec![crate::intern::Parameter { name: "value".to_owned(), ty, optional: false, rest: false }],
+                ret: well_known::VOID,
+                type_params: Vec::new(),
+                predicate: None,
+            });
+        // A getter without an annotation returns what its setter's annotation takes.
+        if method.kind == MethodKind::Getter && method.function.return_type.is_none() {
+            let setter = setter_annotation(method, body).map(|annotation| self.resolve(&annotation.type_ann));
+            self.declared.getter_return = setter;
+        }
+        self.check_method_with(&method.function, this, contextual.as_ref());
+        self.declared.getter_return = None;
+    }
+
     fn check_class_member_kind(&mut self, id: u32, member: &ClassMember, body: &[ClassMember]) {
         let info = self.classes[id as usize].clone();
         match member {
@@ -96,29 +124,7 @@ impl Checker {
                     self.pop_this();
                 }
             }
-            ClassMember::Method(method) => {
-                if method.kind == MethodKind::Method || method.kind == MethodKind::Getter {
-                    self.check_override(id, prop_name(&method.key), method.is_override, method.key.span());
-                }
-                let this = if method.is_static { info.value } else { info.instance };
-                // A setter without an annotation takes the type of its getter.
-                let contextual = (method.kind == MethodKind::Setter && has_getter(method, body))
-                    .then(|| prop_name(&method.key))
-                    .flatten()
-                    .and_then(|name| self.property(this, &name))
-                    .map(|ty| crate::intern::Signature {
-                        params: vec![crate::intern::Parameter {
-                            name: "value".to_owned(),
-                            ty,
-                            optional: false,
-                            rest: false,
-                        }],
-                        ret: well_known::VOID,
-                        type_params: Vec::new(),
-                        predicate: None,
-                    });
-                self.check_method_with(&method.function, this, contextual.as_ref());
-            }
+            ClassMember::Method(method) => self.check_class_method(id, method, body),
             ClassMember::PrivateMethod(method) => {
                 self.check_method(&method.function, if method.is_static { info.value } else { info.instance });
             }
@@ -888,6 +894,23 @@ fn has_getter(setter: &rtc_swc::ast::ClassMethod, members: &[ClassMember]) -> bo
     members
         .iter()
         .any(|m| matches!(m, ClassMember::Method(o) if o.kind == MethodKind::Getter && prop_name(&o.key) == name))
+}
+
+/// The annotation of the parameter of the setter of a getter's name, if it has one.
+fn setter_annotation<'a>(
+    getter: &rtc_swc::ast::ClassMethod,
+    members: &'a [ClassMember],
+) -> Option<&'a rtc_swc::ast::TsTypeAnn> {
+    let name = prop_name(&getter.key);
+    members.iter().find_map(|m| match m {
+        ClassMember::Method(o) if o.kind == MethodKind::Setter && prop_name(&o.key) == name => {
+            match &o.function.params.first()?.pat {
+                rtc_swc::ast::Pat::Ident(binding) => binding.type_ann.as_deref(),
+                _ => None,
+            }
+        }
+        _ => None,
+    })
 }
 
 /// Whether a statement returns a value somewhere, outside nested functions.

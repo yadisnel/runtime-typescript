@@ -1344,7 +1344,7 @@ impl Checker {
         let kind = std::mem::take(&mut self.function_kind);
         self.push_scope();
         let signature_params = self.bind_params(params, contextual);
-        let declared = return_type.map(|t| self.resolve(&t.type_ann));
+        let declared = return_type.map(|t| self.resolve(&t.type_ann)).or_else(|| self.declared.getter_return.take());
         let predicate = self.predicate(return_type, &signature_params);
         let start = match body {
             Some(Body::Block(stmts)) => stmts.first().map_or(rtc_swc::common::BytePos(u32::MAX), |s| s.span().lo),
@@ -1395,7 +1395,12 @@ impl Checker {
         let unreachable_end = matches!(body, Some(Body::Block(stmts)) if stmts.iter().any(always_leaves));
         let never = kind.is_expression && unreachable_end && !context.has_return;
         let nothing = if never { well_known::NEVER } else { well_known::VOID };
-        let returned = if context.returned.is_empty() { nothing } else { self.types.union(&context.returned) };
+        // A function that returns values and whose end may be reached also returns `undefined` there.
+        let mut returned = context.returned.clone();
+        if !returned.is_empty() && !unreachable_end && !kind.is_generator {
+            returned.push(well_known::UNDEFINED);
+        }
+        let returned = if returned.is_empty() { nothing } else { self.types.union(&returned) };
         let yielded = self.types.union(&context.yielded);
         self.inferred_return(kind, returned, yielded)
     }
