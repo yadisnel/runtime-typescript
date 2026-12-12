@@ -486,7 +486,6 @@ impl<I: Tokens> Parser<I> {
                     | Token::Num
                     | Token::BigInt
                     | Token::Str
-                    | Token::BackQuote
                     | Token::NoSubstitutionTemplateLiteral
                     | Token::TemplateHead
                     | Token::LBrace
@@ -956,7 +955,6 @@ impl<I: Tokens> Parser<I> {
                 | Token::LParen
                 | Token::NoSubstitutionTemplateLiteral
                 | Token::TemplateHead
-                | Token::BackQuote
         ) && (self.input().had_line_break_before_cur()
                 || cur.is_bin_op()
                 // Unlike other assignments, `/=` can start a regexp on the same line.
@@ -1132,64 +1130,20 @@ impl<I: Tokens> Parser<I> {
         }
     }
 
-    /// `tsParseTemplateLiteralType`
-    fn parse_ts_tpl_lit_type(&mut self) -> PResult<TsTplLitType> {
-        debug_assert!(self.input().syntax().typescript());
-
-        let start = self.cur_pos();
-
-        self.assert_and_bump(Token::BackQuote);
-
-        let (types, quasis) = self.parse_ts_tpl_type_elements()?;
-        let types = types.into_iter().map(Box::new).collect();
-
-        expect!(self, Token::BackQuote);
-
-        Ok(TsTplLitType {
-            span: self.span(start),
-            types,
-            quasis,
-        })
-    }
-
-    fn parse_ts_tpl_type_elements(&mut self) -> PResult<(Vec<TsType>, Vec<TplElement>)> {
-        trace_cur!(self, parse_tpl_elements);
-
-        let mut types = Vec::new();
-
-        let cur_elem = self.parse_tpl_element(false)?;
-        let mut is_tail = cur_elem.tail;
-        let mut quasis = vec![cur_elem];
-
-        while !is_tail {
-            expect!(self, Token::DollarLBrace);
-            types.push(*self.parse_ts_type()?);
-            expect!(self, Token::RBrace);
-            let elem = self.parse_tpl_element(false)?;
-            is_tail = elem.tail;
-            quasis.push(elem);
-        }
-
-        Ok((types, quasis))
-    }
-
     /// `tsParseLiteralTypeNode`
     fn parse_ts_lit_type_node(&mut self) -> PResult<TsLitType> {
         debug_assert!(self.input().syntax().typescript());
 
         let start = self.cur_pos();
 
-        let lit = if self.input().is(Token::BackQuote) {
-            let tpl = self.parse_ts_tpl_lit_type()?;
-            TsLit::Tpl(tpl)
-        } else {
-            match self.parse_lit()? {
-                Lit::BigInt(n) => TsLit::BigInt(n),
-                Lit::Bool(n) => TsLit::Bool(n),
-                Lit::Num(n) => TsLit::Number(n),
-                Lit::Str(n) => TsLit::Str(n),
-                _ => unreachable!(),
-            }
+        // rt: the lexer makes no BackQuote token, so the original's branch for a template here never ran; template
+        // literal types come through `TemplateHead` and `NoSubstitutionTemplateLiteral`.
+        let lit = match self.parse_lit()? {
+            Lit::BigInt(n) => TsLit::BigInt(n),
+            Lit::Bool(n) => TsLit::Bool(n),
+            Lit::Num(n) => TsLit::Number(n),
+            Lit::Str(n) => TsLit::Str(n),
+            _ => unreachable!(),
         };
 
         Ok(TsLitType {
@@ -2649,7 +2603,7 @@ impl<I: Tokens> Parser<I> {
             }
         } else if matches!(
             cur,
-            Token::BigInt | Token::Str | Token::Num | Token::True | Token::False | Token::BackQuote
+            Token::BigInt | Token::Str | Token::Num | Token::True | Token::False
         ) {
             return self
                 .parse_ts_lit_type_node()

@@ -83,8 +83,6 @@ pub enum Token {
     At,
     /// `#`
     Hash,
-    /// '`'
-    BackQuote,
     /// `=>`
     Arrow,
     /// `...`
@@ -127,8 +125,6 @@ pub enum Token {
     LogicalAndEq,
     /// `??=`
     NullishEq,
-    /// `?.`
-    OptionalChain,
 
     /// `==`
     EqEq,
@@ -161,11 +157,8 @@ pub enum Token {
 
     /// `</`
     LessSlash,
-    /// `${`
-    DollarLBrace,
 
     // JSX-related tokens
-    JSXTagEnd,
 
     // Literals
     Str,
@@ -288,7 +281,6 @@ impl Token {
             Token::Num
                 | Token::Str
                 | Token::Ident
-                | Token::DollarLBrace
                 | Token::Regex
                 | Token::BigInt
                 | Token::JSXText
@@ -569,7 +561,6 @@ impl Token {
             | Self::Semi
             | Self::Comma
             | Self::Colon
-            | Self::DollarLBrace
             | Self::QuestionMark
             | Self::PlusPlus
             | Self::MinusMinus
@@ -593,7 +584,6 @@ impl Token {
                 | Self::LBracket
                 | Self::TemplateHead
                 | Self::NoSubstitutionTemplateLiteral
-                | Self::DollarLBrace
                 | Self::PlusPlus
                 | Self::MinusMinus
                 | Self::Tilde
@@ -616,7 +606,6 @@ impl Token {
                 | Self::Null
                 | Self::True
                 | Self::False
-                | Self::BackQuote
                 // `#x in o` (private brand check) starts an expression.
                 | Self::Hash
         ) || self.is_known_ident()
@@ -679,7 +668,6 @@ impl Display for Token {
             Token::Eq => "=",
             Token::At => "@",
             Token::Hash => "#",
-            Token::BackQuote => "`",
             Token::Arrow => "=>",
             Token::DotDotDot => "...",
             Token::PlusPlus => "++",
@@ -699,7 +687,6 @@ impl Display for Token {
             Token::LogicalOrEq => "||=",
             Token::LogicalAndEq => "&&=",
             Token::NullishEq => "??=",
-            Token::OptionalChain => "?.",
             Token::EqEq => "==",
             Token::NotEq => "!=",
             Token::EqEqEq => "===",
@@ -713,8 +700,6 @@ impl Display for Token {
             Token::LogicalOr => "||",
             Token::LogicalAnd => "&&",
             Token::NullishCoalescing => "??",
-            Token::DollarLBrace => "${",
-            Token::JSXTagEnd => "jsx tag end",
             Token::JSXText => "jsx text",
             Token::Str => "string literal",
             Token::Num => "numeric literal",
