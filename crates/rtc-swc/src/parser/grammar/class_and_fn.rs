@@ -1190,7 +1190,9 @@ impl<I: Tokens> Parser<I> {
 
                 if self.syntax().typescript() && self.input().is(Token::Lt) {
                     let start = self.cur_pos();
-                    if peek!(self).is_some_and(|cur| cur == Token::Lt) {
+                    // rt: the empty list `<>` is the case; SWC looked for a second `<`, so `constructor<>()` passed with
+                    // no error and `constructor< <T>()` tripped the assertion below.
+                    if peek!(self).is_some_and(|cur| cur == Token::Gt) {
                         self.assert_and_bump(Token::Lt);
                         let start2 = self.cur_pos();
                         self.assert_and_bump(Token::Gt);
