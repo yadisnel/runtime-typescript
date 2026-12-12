@@ -208,18 +208,20 @@ impl Checker {
                 continue;
             }
             let spread = self.check_expr(&arg.expr, None);
+            // The official compiler reports a spread argument from its `...`.
+            let at = Span { lo: spread_at.lo, hi: arg.expr.span().hi };
             match param(position) {
                 Some(p) if p.rest => {
                     let (source, target) = (self.element_of(spread), self.element_of(p.ty));
                     if !self.assignable(source, target) {
                         let (s, t) = (self.types.display(spread), self.types.display(p.ty));
                         let message = format!("Argument of type '{s}' is not assignable to parameter of type '{t}'.");
-                        self.report(codes::NOT_ASSIGNABLE, arg.expr.span(), message);
+                        self.report(codes::NOT_ASSIGNABLE, at, message);
                     }
                 }
                 _ => {
                     let message = "A spread argument must either have a tuple type or be passed to a rest parameter.";
-                    self.report_official(2556, arg.expr.span(), message.to_owned());
+                    self.report_official(2556, at, message.to_owned());
                 }
             }
             position += 1;

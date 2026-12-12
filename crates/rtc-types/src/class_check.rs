@@ -139,6 +139,17 @@ impl Checker {
         let ClassMember::Method(method) = member else { return };
         let name = prop_name(&method.key);
         let same = |m: &ClassMember| matches!(m, ClassMember::Method(o) if prop_name(&o.key) == name && o.is_static == method.is_static);
+        // A getter without a body has no return to infer its property's type from (TS7033).
+        if method.kind == MethodKind::Getter
+            && method.function.body.is_none()
+            && method.function.return_type.is_none()
+            && let Some(shown) = name.clone().or_else(|| self.key_text(&method.key))
+        {
+            let message = format!(
+                "Property '{shown}' implicitly has type 'any', because its get accessor lacks a return type annotation."
+            );
+            self.report_numbered(codes::IMPLICIT_ANY, 7033, method.key.span(), message);
+        }
         // A method without a body has no return to infer from (TS7010, as `noImplicitAny` asks).
         if method.function.body.is_none()
             && method.function.return_type.is_none()
