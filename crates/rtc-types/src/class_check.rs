@@ -21,6 +21,8 @@ impl Checker {
 
     fn check_class_body(&mut self, id: u32, class: &Class, name_span: Span) {
         self.check_own_base(id, class, name_span);
+        self.check_private_base(id, class);
+        self.check_constructor_overloads(&class.body);
         self.check_accessor_visibility(&class.body);
         if let Some(parent) = &class.super_class {
             self.check_expr(parent, None);
@@ -109,6 +111,38 @@ impl Checker {
         self.check_accessor_shape(method);
         self.check_method_with(&method.function, this, contextual.as_ref());
         self.declared.getter_return = None;
+    }
+
+    /// TS2675 for a class that extends one whose constructor is private.
+    fn check_private_base(&mut self, id: u32, class: &Class) {
+        let Some(base) = self.classes[id as usize].base else { return };
+        let Some(parent) = &class.super_class else { return };
+        // Inside the base class itself its private constructor is reachable.
+        let inside = self.class_stack.contains(&base);
+        if !inside && self.classes[base as usize].constructor_access == Some(rtc_swc::ast::Accessibility::Private) {
+            let name = self.classes[base as usize].name.clone();
+            let message = format!("Cannot extend a class '{name}'. Class constructor is marked as private.");
+            self.report_official(2675, parent.span(), message);
+        }
+    }
+
+    /// TS2385 at each constructor overload whose accessibility differs from its implementation's.
+    fn check_constructor_overloads(&mut self, body: &[ClassMember]) {
+        let constructors: Vec<&rtc_swc::ast::Constructor> = body
+            .iter()
+            .filter_map(|m| match m {
+                ClassMember::Constructor(c) => Some(c),
+                _ => None,
+            })
+            .collect();
+        let Some(implementation) = constructors.iter().find(|c| c.body.is_some()) else { return };
+        let public = |a: Option<rtc_swc::ast::Accessibility>| a.unwrap_or(rtc_swc::ast::Accessibility::Public);
+        for overload in constructors.iter().filter(|c| c.body.is_none()) {
+            if public(overload.accessibility) != public(implementation.accessibility) {
+                let message = "Overload signatures must all be public, private or protected.".to_owned();
+                self.report_official(2385, overload.span, message);
+            }
+        }
     }
 
     /// TS2506 for a class whose base classes lead back to it.
@@ -548,11 +582,13 @@ impl Checker {
             })
             .collect();
         let refs: Vec<&rtc_swc::ast::Pat> = pats.iter().collect();
-        self.bind_params(&refs, None);
-        self.check_parameter_overrides(id, constructor);
+        // The parameters' defaults run in the constructor: `this` there is the instance, still unready in a
+        // derived class before `super()` (TS17009).
         let derived = info.base.is_some();
         let saved = std::mem::replace(&mut self.super_pending, derived);
         self.push_this(ThisContext::Typed(info.instance));
+        self.bind_params(&refs, None);
+        self.check_parameter_overrides(id, constructor);
         self.constructors.push(id);
         if let Some(body) = &constructor.body {
             self.returns.push(crate::binder::ReturnContext {
@@ -701,6 +737,7 @@ impl Checker {
         if info.is_abstract {
             self.report(codes::ABSTRACT, new.span, "Cannot create an instance of an abstract class.".to_owned());
         }
+        self.check_constructor_access(id, new.span);
         let given: Vec<TypeId> = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
         if info.construct.type_params.is_empty() {
             let signature =
@@ -719,6 +756,37 @@ impl Checker {
         let signature = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![construct] });
         self.call_type(new.span, &new.callee, signature, args);
         instance
+    }
+
+    /// A private constructor is reached only inside its class (TS2673), a protected one inside its class and the
+    /// classes derived from it (TS2674).
+    fn check_constructor_access(&mut self, id: u32, at: Span) {
+        let info = &self.classes[id as usize];
+        let (official, kind) = match info.constructor_access {
+            Some(rtc_swc::ast::Accessibility::Private) => (2673, "private"),
+            Some(rtc_swc::ast::Accessibility::Protected) => (2674, "protected"),
+            _ => return,
+        };
+        let derives = |mut class: Option<u32>, classes: &[crate::classes::ClassInfo]| {
+            let mut depth = 0;
+            while let Some(current) = class {
+                if current == id || depth > classes.len() {
+                    return current == id;
+                }
+                class = classes[current as usize].base;
+                depth += 1;
+            }
+            false
+        };
+        let inside =
+            self.class_stack.iter().any(|c| *c == id || (official == 2674 && derives(Some(*c), &self.classes)));
+        if !inside {
+            let message = format!(
+                "Constructor of class '{}' is {kind} and only accessible within the class declaration.",
+                info.name
+            );
+            self.report_official(official, at, message);
+        }
     }
 
     /// `new` on a value that is not a class: a function, which has call signatures but no construct one, is
