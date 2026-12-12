@@ -254,6 +254,7 @@ impl Checker {
             Stmt::Return(ret) => self.check_return(ret.span, ret.arg.as_deref()),
             Stmt::If(branch) => self.check_if(branch),
             Stmt::While(looping) => {
+                self.widen_loop_assignments(&looping.body);
                 self.check_expr(&looping.test, None);
                 let (yes, no) = (self.facts(&looping.test, true), self.facts(&looping.test, false));
                 self.push_facts(yes);
@@ -265,6 +266,7 @@ impl Checker {
             Stmt::Switch(switch) => self.check_switch(switch),
             Stmt::For(looping) => self.check_for(looping),
             Stmt::DoWhile(looping) => {
+                self.widen_loop_assignments(&looping.body);
                 // The body runs at least once, so what it assigns is assigned after the loop.
                 self.check_loop(&looping.body, false, true);
                 self.check_expr(&looping.test, None);
@@ -361,6 +363,7 @@ impl Checker {
             }
             None => {}
         }
+        self.widen_loop_assignments(&looping.body);
         if let Some(test) = &looping.test {
             self.check_expr(test, None);
             let facts = self.facts(test, true);
@@ -396,6 +399,7 @@ impl Checker {
 
     fn check_for_in(&mut self, looping: &rtc_swc::ast::ForInStmt) {
         self.check_expr(&looping.right, None);
+        self.widen_loop_assignments(&looping.body);
         self.push_scope();
         if let ForHead::VarDecl(var) = &looping.left {
             self.bind_loop_variable(var, well_known::STRING);
@@ -407,6 +411,7 @@ impl Checker {
     /// A `for…of`: its variable takes the element type of what it iterates, and TS2488 when that is not iterable.
     fn check_for_of(&mut self, looping: &rtc_swc::ast::ForOfStmt) {
         let iterated = self.check_expr(&looping.right, None);
+        self.widen_loop_assignments(&looping.body);
         if !self.iterable(iterated) {
             let shown = self.types.display(iterated);
             let message = format!("Type '{shown}' must have a '[Symbol.iterator]()' method that returns an iterator.");
