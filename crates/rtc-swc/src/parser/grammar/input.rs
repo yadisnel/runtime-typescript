@@ -284,10 +284,11 @@ impl<I: Tokens> Buffer<I> {
     }
 
     pub(crate) fn peek(&mut self) -> Option<Token> {
-        debug_assert!(
-            self.cur.token != Token::Eof,
-            "parser should not call peek() without knowing current token"
-        );
+        // rt: at the end of the file the next token is the end too, as SWC's release builds read it; SWC asserted
+        // here in debug builds, and many callers peek after a keyword that may end the file.
+        if self.cur.token == Token::Eof {
+            return Some(Token::Eof);
+        }
 
         if self.next.is_none() {
             let old = self.iter.take_token_value();
