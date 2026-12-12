@@ -28,7 +28,7 @@ use gates::{Shell, System};
 
 /// Help text printed on a usage error.
 pub const USAGE: &str = "usage: cargo xtask <command>\n\ncommands: ci, fmt, lint, check-deps, test, coverage, miri, \
-fuzz, origin, import, specs, strict-suite, differential, bench-reference, check-workflows, check-pinned";
+fuzz, origin, import, specs, strict-suite, differential, bench-reference, tsc-agree, check-workflows, check-pinned";
 
 /// Commands of the contract `xtask-cli.md` of 001, in the order of `USAGE`.
 pub const COMMANDS: &[&str] = &[
@@ -47,6 +47,7 @@ pub const COMMANDS: &[&str] = &[
     "strict-suite",
     "differential",
     "bench-reference",
+    "tsc-agree",
     "check-workflows",
     "check-pinned",
 ];
@@ -114,6 +115,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "fuzz" => run_fuzz(root, rest),
         "engine-compare" => run_engine_compare(root, rest),
         "strict-suite" => run_strict_suite(root, shell, rest),
+        "tsc-agree" => run_tsc_agree(root, rest),
         name => run_suite_or_pending(root, shell, name),
     }
 }
@@ -195,6 +197,25 @@ fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Resu
         }
         Err(text) => Err(Error::Failed(text)),
     }
+}
+
+/// `tsc-agree --select` (007 FR-011): selects the conformance tests of the pinned official repository and writes
+/// `crates/rtc-types/conformance/selection.tsv`. The agreement itself compares rt's type checker with the official
+/// compiler, and runs once that checker answers (007 T001).
+fn run_tsc_agree(root: &Path, args: &[String]) -> Result<(), Error> {
+    if args != ["--select"] {
+        return Err(Error::Failed(
+            "cargo xtask tsc-agree: the agreement compares rt's type checker, which crates/rtc-types does not hold \
+             yet (007 T001); `--select` writes the selection"
+                .to_owned(),
+        ));
+    }
+    let repo = tsc_agree::pinned_conformance(root).map_err(Error::Failed)?;
+    let cases = tsc_agree::conformance_cases(&repo).map_err(Error::Failed)?;
+    let out = root.join("crates/rtc-types/conformance/selection.tsv");
+    let kept = tsc_agree::write_selection(&cases, &out).map_err(Error::Failed)?;
+    println!("tsc-agree: {kept} of {} conformance tests kept in {}", cases.len(), out.display());
+    Ok(())
 }
 
 fn run_tests(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {
