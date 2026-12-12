@@ -73,6 +73,15 @@ impl Checker {
         if let Some(fact) = self.typeof_test(left, right, equal).or_else(|| self.typeof_test(right, left, equal)) {
             return vec![fact];
         }
+        // `name.key === literal`: a discriminant of the name's union.
+        for (member, other) in [(left, right), (right, left)] {
+            if let (Expr::Member(_), Expr::Lit(lit)) = (member, other) {
+                let value = self.literal_type(lit);
+                if let Some(fact) = self.discriminant_fact(member, value, equal) {
+                    return vec![fact];
+                }
+            }
+        }
         let (name, other) = match (self.reference(left), self.reference(right)) {
             (Some(name), _) if !is_undefined(left) => (name, right),
             (_, Some(name)) if !is_undefined(right) => (name, left),

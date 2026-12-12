@@ -66,7 +66,7 @@ impl Checker {
     /// An object literal in a const context: the literal's own type, with each property readonly and each value of
     /// a `key: value` property in a const context too.
     fn const_object(&mut self, object: &ObjectLit) -> TypeId {
-        let plain = self.object_literal(object);
+        let plain = self.object_literal(object, None);
         let mut properties: Vec<Property> = match self.types.get(plain) {
             Type::Object { properties, .. } => properties.clone(),
             _ => Vec::new(),

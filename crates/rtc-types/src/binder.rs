@@ -350,6 +350,10 @@ impl Checker {
                 let members: Vec<TypeId> = union.types.iter().map(|t| self.resolve(t)).collect();
                 self.types.union(&members)
             }
+            TsType::TsUnionOrIntersectionType(TsUnionOrIntersectionType::TsIntersectionType(intersection)) => {
+                let members: Vec<TypeId> = intersection.types.iter().map(|t| self.resolve(t)).collect();
+                self.intersection(&members)
+            }
             TsType::TsLitType(literal) => match &literal.lit {
                 TsLit::Number(n) => self.types.intern(Type::NumberLiteral(n.value.to_bits())),
                 TsLit::Str(s) => self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())),

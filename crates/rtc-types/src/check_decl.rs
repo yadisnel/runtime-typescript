@@ -485,16 +485,28 @@ impl Checker {
         let before = self.assigned_state();
         let mut falling: Option<Vec<bool>> = None;
         let last = switch.cases.len().saturating_sub(1);
+        let values = self.case_values(switch, discriminant);
+        let all_values: Vec<TypeId> = values.iter().flatten().copied().collect();
+        // The values of the clauses that fall into the current one, which narrow it together.
+        let mut group: Vec<TypeId> = Vec::new();
         for (i, case) in switch.cases.iter().enumerate() {
             // A clause starts from the switch's start, or also from the end of the clause that falls into it.
             let start = falling.take().map_or_else(|| before.clone(), |end| both(&before, &end));
             self.restore_assigned(&start);
-            if let Some(test) = &case.test {
-                let value = self.check_expr(test, None);
-                self.check_case_value(discriminant, value, test.span());
-            }
+            group.extend(values[i]);
+            let fact = if case.test.is_none() {
+                self.clause_fact(&switch.discriminant, &all_values, true)
+            } else {
+                self.clause_fact(&switch.discriminant, &group, false)
+            };
+            let clause_frames = self.narrowing.len();
+            self.push_facts(fact.into_iter().collect());
             for stmt in &case.cons {
                 self.check_stmt(stmt);
+            }
+            self.narrowing.truncate(clause_frames);
+            if !case.cons.is_empty() {
+                group.clear();
             }
             if !case.cons.iter().any(ends_abruptly) {
                 if i < last && !case.cons.is_empty() {
@@ -555,6 +567,21 @@ impl Checker {
         let breaks = self.breaks.pop().map(|(_, states)| states).unwrap_or_default();
         let merged = breaks.iter().fold(self.assigned_state(), |acc, state| both(&acc, state));
         self.restore_assigned(&merged);
+    }
+
+    /// The type of each clause's value, checked against the discriminant's type (`None` for `default`).
+    fn case_values(&mut self, switch: &rtc_swc::ast::SwitchStmt, discriminant: TypeId) -> Vec<Option<TypeId>> {
+        switch
+            .cases
+            .iter()
+            .map(|case| {
+                case.test.as_ref().map(|test| {
+                    let value = self.check_expr(test, None);
+                    self.check_case_value(discriminant, value, test.span());
+                    value
+                })
+            })
+            .collect()
     }
 
     /// A `case` value the `switch` value can never equal, without widening literals (TS2678).
@@ -956,7 +983,8 @@ impl Checker {
         let takes_undefined =
             matches!(self.types.get(target), Type::Void | Type::Undefined | Type::Unknown | Type::Error | Type::Never)
                 || self.types.members(target).contains(&well_known::UNDEFINED);
-        if takes_undefined || stmts.iter().any(always_leaves) {
+        let exhaustive = |s: &Stmt| matches!(s, Stmt::Switch(switch) if self.exhaustive_switch(switch));
+        if takes_undefined || stmts.iter().any(|s| always_leaves(s) || exhaustive(s)) {
             return;
         }
         // With no `return` of a value at all, the official compiler says so (TS2355); otherwise a path misses it.
@@ -998,7 +1026,7 @@ fn pattern_annotation(pat: &Pat) -> Option<&TsTypeAnn> {
 }
 
 /// Whether control never goes past `stmt`: it returns or throws on every path.
-fn always_leaves(stmt: &Stmt) -> bool {
+pub(crate) fn always_leaves(stmt: &Stmt) -> bool {
     match stmt {
         Stmt::Return(_) | Stmt::Throw(_) => true,
         Stmt::Block(block) => block.stmts.iter().any(always_leaves),
