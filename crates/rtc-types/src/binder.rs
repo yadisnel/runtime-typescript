@@ -61,6 +61,8 @@ pub(crate) struct DeclaredState {
     pub groups: Vec<crate::aliases::DestructuredGroup>,
     /// The values `export * as name from "m"` exports, with the module `m` whose object each is.
     pub namespace_exports: HashMap<usize, usize>,
+    /// The `let` and `const` names read before their declaration (TS2448).
+    pub early_reads: std::collections::HashSet<usize>,
     /// The declarations a module exports where they are declared, by file and where their name starts.
     pub exported_names: std::collections::HashSet<(usize, BytePos)>,
     /// The values exported with `export type * as name from`: types only to an importer.
@@ -395,10 +397,10 @@ impl Checker {
             if !self.symbols[previous].duplicate_reported {
                 self.symbols[previous].duplicate_reported = true;
                 let span = self.symbols[previous].decl;
-                self.report(codes::DUPLICATE, span, message.clone());
+                self.report_numbered(codes::DUPLICATE, 2451, span, message.clone());
             }
             self.symbols[index].duplicate_reported = true;
-            self.report(codes::DUPLICATE, decl, message);
+            self.report_numbered(codes::DUPLICATE, 2451, decl, message);
             return previous;
         }
         scope.values.insert(name.to_owned(), index);

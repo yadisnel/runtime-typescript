@@ -99,12 +99,7 @@ impl Checker {
     /// Assertions, function expressions, `this`, optional chains, sequences and `new`.
     fn other_expr(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
         match expr {
-            Expr::Tpl(template) => {
-                for part in &template.exprs {
-                    self.check_expr(part, None);
-                }
-                well_known::STRING
-            }
+            Expr::Tpl(template) => self.template(template),
             Expr::TaggedTpl(tagged) => self.tagged_template(tagged),
             Expr::Await(wait) => {
                 let ty = self.check_expr(&wait.arg, None);
@@ -183,6 +178,12 @@ impl Checker {
                 Some(template.quasis.iter().any(|q| q.cooked.as_ref().is_some_and(|c| !c.to_string_lossy().is_empty())))
             }
             Expr::Lit(rtc_swc::ast::Lit::Null(_)) => Some(false),
+            // `0` and `1` are written on purpose (`while (1)`); another number literal is always truthy.
+            Expr::Lit(rtc_swc::ast::Lit::Num(n))
+                if ![0.0_f64, 1.0].iter().any(|v| v.to_bits() == n.value.to_bits()) =>
+            {
+                Some(true)
+            }
             Expr::Ident(ident) if &*ident.sym == "undefined" => Some(false),
             Expr::Unary(unary) if unary.op == UnaryOp::Void => Some(false),
             _ => None,
@@ -296,8 +297,11 @@ impl Checker {
             } else {
                 let message = format!("Block-scoped variable '{name}' used before its declaration.");
                 self.report_official(2448, ident.span, message);
-                let message = format!("Variable '{name}' is used before being assigned.");
-                self.report(codes::UNASSIGNED, ident.span, message);
+                self.declared.early_reads.insert(index);
+                if !self.symbols[index].assigned {
+                    let message = format!("Variable '{name}' is used before being assigned.");
+                    self.report(codes::UNASSIGNED, ident.span, message);
+                }
             }
             return well_known::ERROR;
         }
@@ -1135,6 +1139,25 @@ impl Checker {
         self.report_official(2365, binary.span, message);
     }
 
+    /// A template: a string, or the string literal it always makes when each of its parts has a literal type, as
+    /// the official compiler types it (`abc${0}` is `"abc0"`).
+    fn template(&mut self, template: &rtc_swc::ast::Tpl) -> TypeId {
+        let parts: Vec<TypeId> = template.exprs.iter().map(|part| self.check_expr(part, None)).collect();
+        let mut text = String::new();
+        for (i, quasi) in template.quasis.iter().enumerate() {
+            let Some(cooked) = &quasi.cooked else { return well_known::STRING };
+            text.push_str(&cooked.to_string_lossy());
+            let Some(part) = parts.get(i) else { continue };
+            match self.types.get(*part) {
+                Type::StringLiteral(value) => text.push_str(value),
+                Type::NumberLiteral(bits) => text.push_str(&crate::enum_constants::number_text(f64::from_bits(*bits))),
+                Type::BooleanLiteral(value) => text.push_str(if *value { "true" } else { "false" }),
+                _ => return well_known::STRING,
+            }
+        }
+        self.types.intern(Type::StringLiteral(text))
+    }
+
     /// A tagged template: its tag is called with the template's parts; a primitive tag is TS2349.
     fn tagged_template(&mut self, tagged: &rtc_swc::ast::TaggedTpl) -> TypeId {
         let tag = self.check_expr(&tagged.tag, None);
@@ -1185,7 +1208,7 @@ impl Checker {
     /// Whether two operands of an equality may be equal, as the official compiler's comparable relation says: some
     /// member of one fits some member of the other (a type parameter by the members of its constraint), or one is
     /// `null` or `undefined`, which strict null checks let any operand meet. Two different literals do not overlap.
-    fn comparable(&mut self, left: TypeId, right: TypeId) -> bool {
+    pub(crate) fn comparable(&mut self, left: TypeId, right: TypeId) -> bool {
         let nullish = |id: TypeId| id == well_known::NULL || id == well_known::UNDEFINED;
         if nullish(left) || nullish(right) {
             return true;
@@ -1239,6 +1262,9 @@ impl Checker {
                 _ => target,
             };
             let value = self.check_expr(&assign.right, None);
+            // Its value may not be null or undefined either, unless `+=` joins strings.
+            let joins = assign.op == AssignOp::AddAssign && (self.is_string_like(read) || self.is_string_like(value));
+            let value = if arithmetic && !joins { self.defined(&assign.right, value) } else { value };
             self.compound(assign.op, read, value, assign.left.span())
         };
         // An assignment to a property read a condition narrowed narrows it to what is assigned.

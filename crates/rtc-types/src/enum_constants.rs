@@ -29,7 +29,7 @@ impl Constant {
 }
 
 /// A number as JavaScript writes it in a string, for the values constant expressions reach.
-fn number_text(n: f64) -> String {
+pub(crate) fn number_text(n: f64) -> String {
     if n.is_nan() {
         "NaN".to_owned()
     } else if n.is_infinite() {

@@ -760,19 +760,13 @@ impl Checker {
             .collect()
     }
 
-    /// A `case` value the `switch` value can never equal, without widening literals (TS2678).
+    /// A `case` value the `switch` value can never equal, as an equality compares them (TS2678).
     fn check_case_value(&mut self, discriminant: TypeId, value: TypeId, span: Span) {
-        let nullish = |id: TypeId| id == well_known::NULL || id == well_known::UNDEFINED;
-        if nullish(discriminant) || nullish(value) {
-            return;
-        }
-        if self.relations.assignable(&mut self.types, discriminant, value)
-            || self.relations.assignable(&mut self.types, value, discriminant)
-        {
+        if self.comparable(discriminant, value) {
             return;
         }
         let (a, b) = (self.types.display(value), self.types.display(discriminant));
-        self.report(codes::COMPARISON, span, format!("Type '{a}' is not comparable to type '{b}'."));
+        self.report_numbered(codes::COMPARISON, 2678, span, format!("Type '{a}' is not comparable to type '{b}'."));
     }
 
     /// A `try`: the `catch` may start before anything the `try` assigns, so what is assigned after them is what both
@@ -819,7 +813,7 @@ impl Checker {
     }
 
     fn check_for_in(&mut self, looping: &rtc_swc::ast::ForInStmt) {
-        self.check_expr(&looping.right, None);
+        self.check_loop_source(&looping.left, &looping.right);
         self.widen_loop_assignments(&looping.body);
         self.push_scope();
         if let ForHead::VarDecl(var) = &looping.left {
@@ -832,7 +826,7 @@ impl Checker {
 
     /// A `for…of`: its variable takes the element type of what it iterates, and TS2488 when that is not iterable.
     fn check_for_of(&mut self, looping: &rtc_swc::ast::ForOfStmt) {
-        let iterated = self.check_expr(&looping.right, None);
+        let iterated = self.check_loop_source(&looping.left, &looping.right);
         self.widen_loop_assignments(&looping.body);
         if !self.iterable(iterated) {
             let shown = self.types.display(iterated);
@@ -896,8 +890,43 @@ impl Checker {
                 let index = self.declare(&binding.id.sym, element, kind, binding.id.span);
                 self.symbols[index].reached = true;
                 self.mark_assigned(index);
+            } else {
+                // A pattern binds each of its names from the element (TS2451 for a name it repeats).
+                self.bind_pattern(&declarator.name, element, Some(kind));
             }
         }
+    }
+
+    /// The value a `for…of` or `for…in` loop goes over, checked where the names a `let` or `const` head declares
+    /// exist but are not yet reached: reading one there is TS2448, and TS7022 at the name it reads itself through.
+    fn check_loop_source(&mut self, head: &ForHead, source: &rtc_swc::ast::Expr) -> TypeId {
+        let ForHead::VarDecl(var) = head else { return self.check_expr(source, None) };
+        if var.kind == VarDeclKind::Var {
+            return self.check_expr(source, None);
+        }
+        self.push_scope();
+        let mut declared = Vec::new();
+        for declarator in &var.decls {
+            let mut names = Vec::new();
+            crate::patterns::pattern_names(&declarator.name, &mut names);
+            for (name, span) in names {
+                let index = self.declare(&name, well_known::ERROR, SymbolKind::Let, span);
+                // Its value comes from the loop, never unassigned: only TS2448 applies.
+                self.mark_assigned(index);
+                declared.push((index, name, span));
+            }
+        }
+        let ty = self.check_expr(source, None);
+        self.pop_scope();
+        for (index, name, span) in declared {
+            if self.declared.early_reads.contains(&index) {
+                let message = format!(
+                    "'{name}' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer."
+                );
+                self.report_numbered(codes::IMPLICIT_ANY, 7022, span, message);
+            }
+        }
+        ty
     }
 
     /// The type of the elements a `for…of` loop over a value of type `iterated` reads.
