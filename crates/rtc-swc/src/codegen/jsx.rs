@@ -24,7 +24,7 @@ impl crate::codegen::Node for JSXElement {
         emit_node_inner!(emitter, true, self.opening);
         emitter.emit_list(
             self.span(),
-            Some(&self.children),
+            &self.children,
             ListFormat::JSX_ELEMENT_OR_FRAGMENT_CHILDREN,
         )?;
         if let Some(ref closing) = self.closing {
@@ -53,11 +53,7 @@ impl crate::codegen::Node for JSXOpeningElement {
         if !self.attrs.is_empty() {
             space!(emitter);
 
-            emitter.emit_list(
-                self.span(),
-                Some(&self.attrs),
-                ListFormat::JSX_ELEMENT_ATTRIBUTES,
-            )?;
+            emitter.emit_list(self.span(), &self.attrs, ListFormat::JSX_ELEMENT_ATTRIBUTES)?;
         }
 
         if self.self_closing {
@@ -263,7 +259,7 @@ impl crate::codegen::Node for JSXFragment {
 
         emitter.emit_list(
             self.span(),
-            Some(&self.children),
+            &self.children,
             ListFormat::JSX_ELEMENT_OR_FRAGMENT_CHILDREN,
         )?;
 

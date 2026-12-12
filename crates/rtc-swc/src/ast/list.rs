@@ -183,35 +183,3 @@ bitflags! {
             | Self::SQUARE_BRACKETS.0;
     }
 }
-
-impl ListFormat {
-    pub(crate) fn opening_bracket(self) -> &'static str {
-        match self & ListFormat::BRACKETS_MASK {
-            ListFormat::BRACES => "{",
-            ListFormat::PARENTHESIS => "(",
-            ListFormat::ANGLE_BRACKETS => "<",
-            ListFormat::SQUARE_BRACKETS => "[",
-            _ => unreachable!(),
-        }
-    }
-
-    pub(crate) fn closing_bracket(self) -> &'static str {
-        match self & ListFormat::BRACKETS_MASK {
-            ListFormat::BRACES => "}",
-            ListFormat::PARENTHESIS => ")",
-            ListFormat::ANGLE_BRACKETS => ">",
-            ListFormat::SQUARE_BRACKETS => "]",
-            _ => unreachable!(),
-        }
-    }
-
-    /// Returns `true` if the opening bracket requires committing a pending
-    /// semicolon before it (to avoid ASI issues). This is true for `{`,
-    /// `(`, and `[`, but not for `<`.
-    #[inline]
-    pub(crate) fn opening_bracket_requires_semi_commit(self) -> bool {
-        // `<` is the only opening bracket that doesn't require committing a
-        // pending semicolon
-        !matches!(self & ListFormat::BRACKETS_MASK, ListFormat::ANGLE_BRACKETS)
-    }
-}

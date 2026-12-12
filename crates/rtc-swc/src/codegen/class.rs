@@ -36,7 +36,7 @@ where
 
             self.emit_list(
                 node.span,
-                Some(&node.implements),
+                &node.implements,
                 ListFormat::CLASS_HERITAGE_CLAUSES,
             )?;
         }
@@ -45,7 +45,7 @@ where
 
         punct!(self, "{");
 
-        self.emit_list(node.span, Some(&node.body), ListFormat::CLASS_MEMBERS)?;
+        self.emit_list(node.span, &node.body, ListFormat::CLASS_MEMBERS)?;
 
         srcmap!(self, node, false, true);
         punct!(self, "}");
@@ -123,7 +123,7 @@ impl crate::codegen::Node for Class {
 
             emitter.emit_list(
                 self.span,
-                Some(&self.implements),
+                &self.implements,
                 ListFormat::CLASS_HERITAGE_CLAUSES,
             )?;
         }
@@ -132,7 +132,7 @@ impl crate::codegen::Node for Class {
 
         punct!(emitter, "{");
 
-        emitter.emit_list(self.span, Some(&self.body), ListFormat::CLASS_MEMBERS)?;
+        emitter.emit_list(self.span, &self.body, ListFormat::CLASS_MEMBERS)?;
 
         srcmap!(emitter, self, false, true);
         punct!(emitter, "}");
@@ -175,7 +175,7 @@ impl crate::codegen::Node for AutoAccessor {
         W: crate::codegen::text_writer::WriteJs,
         S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
     {
-        emitter.emit_list(self.span, Some(&self.decorators), ListFormat::DECORATORS)?;
+        emitter.emit_list(self.span, &self.decorators, ListFormat::DECORATORS)?;
 
         emitter.emit_accessibility(self.accessibility)?;
 
@@ -453,7 +453,7 @@ impl crate::codegen::Node for PrivateProp {
 
         srcmap!(emitter, self, true);
 
-        emitter.emit_list(self.span, Some(&self.decorators), ListFormat::DECORATORS)?;
+        emitter.emit_list(self.span, &self.decorators, ListFormat::DECORATORS)?;
 
         emitter.emit_accessibility(self.accessibility)?;
 
@@ -622,7 +622,7 @@ impl crate::codegen::Node for Constructor {
 
         keyword!(emitter, "constructor");
         punct!(emitter, "(");
-        emitter.emit_list(self.span(), Some(&self.params), ListFormat::PARAMETERS)?;
+        emitter.emit_list(self.span(), &self.params, ListFormat::PARAMETERS)?;
         punct!(emitter, ")");
 
         if let Some(body) = &self.body {

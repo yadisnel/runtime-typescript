@@ -97,7 +97,7 @@ impl crate::codegen::Node for TsCallSignatureDecl {
         emit_node_inner!(emitter, true, self.type_params);
 
         punct!(emitter, "(");
-        emitter.emit_list(self.span, Some(&self.params), ListFormat::PARAMETERS)?;
+        emitter.emit_list(self.span, &self.params, ListFormat::PARAMETERS)?;
         punct!(emitter, ")");
 
         if let Some(type_ann) = &self.type_ann {
@@ -162,7 +162,7 @@ impl crate::codegen::Node for TsConstructSignatureDecl {
         }
 
         punct!(emitter, "(");
-        emitter.emit_list(self.span, Some(&self.params), ListFormat::PARAMETERS)?;
+        emitter.emit_list(self.span, &self.params, ListFormat::PARAMETERS)?;
         punct!(emitter, ")");
 
         if let Some(type_ann) = &self.type_ann {
@@ -197,7 +197,7 @@ impl crate::codegen::Node for TsConstructorType {
         }
 
         punct!(emitter, "(");
-        emitter.emit_list(self.span, Some(&self.params), ListFormat::PARAMETERS)?;
+        emitter.emit_list(self.span, &self.params, ListFormat::PARAMETERS)?;
         punct!(emitter, ")");
 
         formatting_space!(emitter);
@@ -259,7 +259,7 @@ impl crate::codegen::Node for TsEnumDecl {
 
         punct!(emitter, "{");
 
-        emitter.emit_list(self.span, Some(&self.members), ListFormat::ENUM_MEMBERS)?;
+        emitter.emit_list(self.span, &self.members, ListFormat::ENUM_MEMBERS)?;
 
         punct!(emitter, "}");
         Ok(())
@@ -445,7 +445,7 @@ impl crate::codegen::Node for TsFnType {
         emit_node_inner!(emitter, true, self.type_params);
 
         punct!(emitter, "(");
-        emitter.emit_list(self.span, Some(&self.params), ListFormat::PARAMETERS)?;
+        emitter.emit_list(self.span, &self.params, ListFormat::PARAMETERS)?;
         punct!(emitter, ")");
 
         formatting_space!(emitter);
@@ -511,7 +511,7 @@ impl crate::codegen::Node for TsIndexSignature {
         }
 
         punct!(emitter, "[");
-        emitter.emit_list(self.span, Some(&self.params), ListFormat::PARAMETERS)?;
+        emitter.emit_list(self.span, &self.params, ListFormat::PARAMETERS)?;
         punct!(emitter, "]");
 
         if let Some(type_ann) = &self.type_ann {
@@ -574,7 +574,7 @@ impl crate::codegen::Node for TsInterfaceBody {
 
         punct!(emitter, "{");
 
-        emitter.emit_list(self.span, Some(&self.body), ListFormat::INTERFACE_MEMBERS)?;
+        emitter.emit_list(self.span, &self.body, ListFormat::INTERFACE_MEMBERS)?;
 
         punct!(emitter, "}");
         Ok(())
@@ -613,11 +613,7 @@ impl crate::codegen::Node for TsInterfaceDecl {
 
             space!(emitter);
 
-            emitter.emit_list(
-                self.span,
-                Some(&self.extends),
-                ListFormat::HERITAGE_CLAUSE_TYPES,
-            )?;
+            emitter.emit_list(self.span, &self.extends, ListFormat::HERITAGE_CLAUSE_TYPES)?;
         }
 
         formatting_space!(emitter);
@@ -640,7 +636,7 @@ impl crate::codegen::Node for TsIntersectionType {
 
         emitter.emit_list(
             self.span,
-            Some(&self.types),
+            &self.types,
             ListFormat::INTERSECTION_TYPE_CONSTITUENTS,
         )?;
         Ok(())
@@ -863,7 +859,7 @@ impl crate::codegen::Node for TsMethodSignature {
         }
 
         punct!(emitter, "(");
-        emitter.emit_list(self.span, Some(&self.params), ListFormat::PARAMETERS)?;
+        emitter.emit_list(self.span, &self.params, ListFormat::PARAMETERS)?;
         punct!(emitter, ")");
 
         if let Some(ref type_ann) = self.type_ann {
@@ -884,11 +880,7 @@ impl crate::codegen::Node for TsModuleBlock {
         W: crate::codegen::text_writer::WriteJs,
         S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
     {
-        emitter.emit_list(
-            self.span,
-            Some(&self.body),
-            ListFormat::SOURCE_FILE_STATEMENTS,
-        )?;
+        emitter.emit_list(self.span, &self.body, ListFormat::SOURCE_FILE_STATEMENTS)?;
         emitter.emit_leading_comments_of_span(self.span(), false)?;
         Ok(())
     }
@@ -1089,7 +1081,7 @@ impl crate::codegen::Node for TsParamProp {
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
-        emitter.emit_list(self.span, Some(&self.decorators), ListFormat::DECORATORS)?;
+        emitter.emit_list(self.span, &self.decorators, ListFormat::DECORATORS)?;
 
         if let Some(accessibility) = &self.accessibility {
             match accessibility {
@@ -1271,11 +1263,7 @@ impl crate::codegen::Node for TsTupleType {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
         punct!(emitter, "[");
-        emitter.emit_list(
-            self.span,
-            Some(&self.elem_types),
-            ListFormat::TUPLE_TYPE_ELEMENTS,
-        )?;
+        emitter.emit_list(self.span, &self.elem_types, ListFormat::TUPLE_TYPE_ELEMENTS)?;
         punct!(emitter, "]");
         Ok(())
     }
@@ -1597,7 +1585,7 @@ impl crate::codegen::Node for TsTypeLit {
         punct!(emitter, "{");
         emitter.emit_list(
             self.span,
-            Some(&self.members),
+            &self.members,
             ListFormat::MULTI_LINE_TYPE_LITERAL_MEMBERS,
         )?;
         punct!(emitter, "}");
@@ -1812,11 +1800,7 @@ impl crate::codegen::Node for TsUnionType {
     {
         emitter.emit_leading_comments_of_span(self.span(), false)?;
 
-        emitter.emit_list(
-            self.span,
-            Some(&self.types),
-            ListFormat::UNION_TYPE_CONSTITUENTS,
-        )?;
+        emitter.emit_list(self.span, &self.types, ListFormat::UNION_TYPE_CONSTITUENTS)?;
         Ok(())
     }
 }
