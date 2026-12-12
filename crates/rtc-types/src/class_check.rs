@@ -62,9 +62,12 @@ impl Checker {
             // private names are still the class's own.
             let assigned = self.assigned_now();
             let outer = std::mem::replace(&mut self.computed_name_of, self.class_stack.last().copied());
+            let in_name = std::mem::replace(&mut self.declared.in_computed_name, true);
             let ty = self.check_expr(&computed.expr, None);
+            self.declared.in_computed_name = in_name;
             self.computed_name_of = outer;
             self.restore_assigned_now(&assigned);
+            self.check_computed_name_type(ty, computed.span);
             // A field's computed name must be a literal or a unique symbol (TS1166).
             let literal = matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::Error);
             if matches!(member, ClassMember::ClassProp(_)) && !literal {
@@ -579,6 +582,15 @@ impl Checker {
 
     /// `super(…)` in a derived constructor: its arguments against the base constructor's parameters.
     pub(crate) fn super_call(&mut self, call: &rtc_swc::ast::CallExpr) -> TypeId {
+        // A constructor's `super()` cannot be in a computed member name, which runs outside it.
+        if self.declared.in_computed_name {
+            let at = Span { lo: call.span.lo, hi: call.span.lo + rtc_swc::common::BytePos(5) };
+            self.report_official(2466, at, "'super' cannot be referenced in a computed property name.".to_owned());
+            for arg in &call.args {
+                self.check_expr(&arg.expr, None);
+            }
+            return well_known::ERROR;
+        }
         let base = self.super_class().and_then(|id| self.classes[id as usize].base);
         let Some(base) = base else {
             for arg in &call.args {
@@ -597,7 +609,32 @@ impl Checker {
     }
 
     /// `this`: TS17009 before `super()` in a derived constructor.
+    /// TS2464 for a computed member name whose type is not a string, a number or a symbol.
+    fn check_computed_name_type(&mut self, ty: TypeId, at: Span) {
+        let fits = self.types.members(ty).iter().all(|m| {
+            matches!(
+                self.types.get(*m),
+                Type::Error
+                    | Type::Unknown
+                    | Type::String
+                    | Type::StringLiteral(_)
+                    | Type::Number
+                    | Type::NumberLiteral(_)
+                    | Type::EnumMember { .. }
+            )
+        });
+        if !fits {
+            let message = "A computed property name must be of type 'string', 'number', 'symbol', or 'any'.";
+            self.report_official(2464, at, message.to_owned());
+        }
+    }
+
     pub(crate) fn this_value(&mut self, span: Span) -> TypeId {
+        // A computed member name is evaluated outside the class's instances and statics.
+        if self.declared.in_computed_name {
+            self.report_official(2465, span, "'this' cannot be referenced in a computed property name.".to_owned());
+            return well_known::ERROR;
+        }
         if self.super_pending {
             let message = "'super' must be called before accessing 'this' in the constructor of a derived class.";
             self.report_official(17009, span, message.to_owned());
@@ -611,6 +648,13 @@ impl Checker {
 
     /// `super.name`: a member of the base class's instance.
     pub(crate) fn super_member(&mut self, prop: &rtc_swc::ast::SuperPropExpr) -> TypeId {
+        // A computed name is evaluated outside its class: `super` there is the enclosing class's, and with none it
+        // is TS2466.
+        if self.declared.in_computed_name && self.super_class().is_none() {
+            let at = Span { lo: prop.span.lo, hi: prop.span.lo + rtc_swc::common::BytePos(5) };
+            self.report_official(2466, at, "'super' cannot be referenced in a computed property name.".to_owned());
+            return well_known::ERROR;
+        }
         let base = self.super_class().and_then(|id| self.classes[id as usize].base);
         let Some(base) = base else {
             let class = self.super_class();
