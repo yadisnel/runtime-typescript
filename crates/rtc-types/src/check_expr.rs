@@ -248,7 +248,7 @@ impl Checker {
                 let index = self.check_expr(&computed.expr, None);
                 self.indexed(object, index)
             }
-            MemberProp::PrivateName(_) => well_known::ERROR,
+            MemberProp::PrivateName(name) => self.private_member(object, &name.name, name.span),
         }
     }
 
@@ -707,7 +707,7 @@ impl Checker {
                     _ => well_known::ERROR,
                 }
             }
-            MemberProp::PrivateName(_) => well_known::ERROR,
+            MemberProp::PrivateName(name) => self.private_member(object, &name.name, name.span),
         }
     }
 }

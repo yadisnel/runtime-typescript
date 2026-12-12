@@ -62,11 +62,13 @@ fn check_milestone(milestone: &str) {
         want.sort_by(|a, b| (&a.0, a.1, a.2).cmp(&(&b.0, b.1, b.2)));
         let same_places = got.iter().map(|(f, l, c, _, _)| (f.clone(), *l, *c)).collect::<Vec<_>>()
             == want.iter().map(|(f, l, c, _)| (f.clone(), *l, *c)).collect::<Vec<_>>();
-        // A `type::other` error carries the official number itself.
+        // A diagnostic that carries the official number must carry the right one; the others fit their code's row.
         let same_codes = got.iter().zip(&want).all(|((_, _, _, code, official), (_, _, _, number))| {
-            CODES.iter().any(|c| {
-                c.name == *code && (c.official.contains(number) || (c.official.is_empty() && official == number))
-            })
+            if *official == 0 {
+                CODES.iter().any(|c| c.name == *code && c.official.contains(number))
+            } else {
+                official == number
+            }
         });
         if !same_places || !same_codes {
             failures.push(format!("{name}: rt {got:?}, official {want:?}"));

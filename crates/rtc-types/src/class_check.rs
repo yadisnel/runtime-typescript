@@ -26,6 +26,7 @@ impl Checker {
         let info = self.classes[id as usize].clone();
         self.class_stack.push(id);
         self.current_body.push(class.body.clone());
+        self.check_duplicate_members(&class.body);
         for (i, member) in class.body.iter().enumerate() {
             self.check_class_member(id, member);
             self.check_method_shape(member, &class.body[i + 1..], &class.body);
@@ -126,6 +127,13 @@ impl Checker {
     /// class, for a static field).
     fn check_field(&mut self, id: u32, prop: &rtc_swc::ast::ClassProp) {
         let info = self.classes[id as usize].clone();
+        if prop.type_ann.is_none()
+            && prop.value.is_none()
+            && let Some(name) = prop_name(&prop.key)
+        {
+            let message = format!("Member '{name}' implicitly has an 'any' type.");
+            self.report(codes::IMPLICIT_ANY, prop.key.span(), message);
+        }
         self.check_override(id, prop_name(&prop.key), prop.is_override, prop.key.span());
         let Some(value) = &prop.value else { return };
         self.this_types.push(if prop.is_static { info.value } else { info.instance });
@@ -139,6 +147,41 @@ impl Checker {
             }
         }
         self.this_types.pop();
+    }
+
+    /// Two fields of one name on one side of a class (TS2300 at each), and a getter that returns no value (TS2378).
+    fn check_duplicate_members(&mut self, body: &[ClassMember]) {
+        let mut seen: Vec<(String, bool, Span)> = Vec::new();
+        for member in body {
+            let (key, is_static) = match member {
+                ClassMember::ClassProp(prop) => (&prop.key, prop.is_static),
+                ClassMember::Method(method) if method.kind == MethodKind::Getter => {
+                    if let Some(body) = &method.function.body
+                        && !body.stmts.iter().any(returns_value)
+                    {
+                        let message = "A 'get' accessor must return a value.".to_owned();
+                        self.report_official(2378, method.key.span(), message);
+                    }
+                    continue;
+                }
+                _ => continue,
+            };
+            let Some(name) = prop_name(key) else { continue };
+            if let Some((_, _, first)) = seen.iter().find(|(n, s, _)| *n == name && *s == is_static) {
+                let first = *first;
+                let message = format!("Duplicate identifier '{name}'.");
+                if !self
+                    .diagnostics
+                    .iter()
+                    .any(|d| d.start == crate::binder::offset(first.lo) && d.code == codes::DUPLICATE)
+                {
+                    self.report(codes::DUPLICATE, first, message.clone());
+                }
+                self.report(codes::DUPLICATE, key.span(), message);
+            } else {
+                seen.push((name, is_static, key.span()));
+            }
+        }
     }
 
     fn check_method(&mut self, function: &rtc_swc::ast::Function, this: TypeId) {
@@ -360,6 +403,24 @@ impl Checker {
         }
     }
 
+    /// `object.#name`: the private member, readable only in its class's body (TS18013 elsewhere).
+    pub(crate) fn private_member(&mut self, object: TypeId, name: &str, span: Span) -> TypeId {
+        let key = format!("#{name}");
+        let Some(property) = self.property_info(object, &key) else {
+            return well_known::ERROR;
+        };
+        if let Access::Private(owner) = property.access
+            && !self.class_stack.contains(&owner)
+        {
+            let class = self.classes[owner as usize].name.clone();
+            let message = format!(
+                "Property '{key}' is not accessible outside class '{class}' because it has a private identifier."
+            );
+            self.report(codes::PRIVATE, span, message);
+        }
+        property.ty
+    }
+
     /// The statics of a class value.
     pub(crate) fn static_member(&self, id: u32, name: &str) -> Option<TypeId> {
         self.classes[id as usize].statics.iter().find(|p| p.name == name).map(|p| p.ty)
@@ -462,4 +523,27 @@ fn has_getter(setter: &ClassMember, members: &[ClassMember]) -> bool {
     members
         .iter()
         .any(|m| matches!(m, ClassMember::Method(o) if o.kind == MethodKind::Getter && prop_name(&o.key) == name))
+}
+
+/// Whether a statement returns a value somewhere, outside nested functions.
+pub(crate) fn returns_value(stmt: &Stmt) -> bool {
+    match stmt {
+        Stmt::Return(ret) => ret.arg.is_some(),
+        Stmt::Throw(_) => true,
+        Stmt::Block(block) => block.stmts.iter().any(returns_value),
+        Stmt::If(branch) => returns_value(&branch.cons) || branch.alt.as_deref().is_some_and(returns_value),
+        Stmt::Try(attempt) => {
+            attempt.block.stmts.iter().any(returns_value)
+                || attempt.handler.as_ref().is_some_and(|h| h.body.stmts.iter().any(returns_value))
+                || attempt.finalizer.as_ref().is_some_and(|f| f.stmts.iter().any(returns_value))
+        }
+        Stmt::Switch(switch) => switch.cases.iter().flat_map(|c| &c.cons).any(returns_value),
+        Stmt::While(l) => returns_value(&l.body),
+        Stmt::DoWhile(l) => returns_value(&l.body),
+        Stmt::For(l) => returns_value(&l.body),
+        Stmt::ForOf(l) => returns_value(&l.body),
+        Stmt::ForIn(l) => returns_value(&l.body),
+        Stmt::Labeled(l) => returns_value(&l.body),
+        _ => false,
+    }
 }

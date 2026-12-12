@@ -162,6 +162,14 @@ impl Checker {
         });
     }
 
+    /// Reports an error whose code covers several official numbers, with the one the official compiler gives it.
+    pub fn report_numbered(&mut self, code: &'static str, official: u32, span: Span, message: String) {
+        self.report(code, span, message);
+        if let Some(last) = self.diagnostics.last_mut() {
+            last.official = official;
+        }
+    }
+
     /// Reports a `type::other` error with the number the official compiler gives it.
     pub fn report_official(&mut self, official: u32, span: Span, message: String) {
         self.report(codes::OTHER, span, message);

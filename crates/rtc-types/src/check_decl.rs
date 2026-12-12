@@ -937,11 +937,15 @@ impl Checker {
         if takes_undefined || stmts.iter().any(always_leaves) {
             return;
         }
-        self.report(
-            codes::NOT_ALL_PATHS_RETURN,
-            annotation.type_ann.span(),
-            "Function lacks ending return statement and return type does not include 'undefined'.".to_owned(),
-        );
+        // With no `return` of a value at all, the official compiler says so (TS2355); otherwise a path misses it.
+        if stmts.iter().any(crate::class_check::returns_value) {
+            let message = "Function lacks ending return statement and return type does not include 'undefined'.";
+            self.report_numbered(codes::NOT_ALL_PATHS_RETURN, 2366, annotation.type_ann.span(), message.to_owned());
+        } else {
+            let message =
+                "A function whose declared type is neither 'undefined', 'void', nor 'any' must return a value.";
+            self.report_numbered(codes::NOT_ALL_PATHS_RETURN, 2355, annotation.type_ann.span(), message.to_owned());
+        }
     }
 }
 
