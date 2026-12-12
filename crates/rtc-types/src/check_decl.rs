@@ -842,7 +842,11 @@ impl Checker {
                 if let Some(at) = crate::flow::last_assignments(&handler.body.stmts).get(&*binding.id.sym) {
                     self.declared.last_assigned.insert(index, *at);
                 }
+            } else if let Some(pattern) = &handler.param {
+                // A destructured binding reads what is thrown, of unknown type.
+                self.bind_pattern(pattern, well_known::UNKNOWN, Some(SymbolKind::Let));
             }
+            self.check_catch_redeclarations(handler);
             self.check_block(&handler.body.stmts);
             self.pop_scope();
             let after_catch = self.assigned_state();

@@ -112,6 +112,9 @@ impl Checker {
         if method.kind == MethodKind::Method || method.kind == MethodKind::Getter {
             self.check_override(id, &method.key, method.is_override);
         }
+        if method.kind != MethodKind::Method {
+            self.check_accessor_this(&method.function);
+        }
         let this = if method.is_static { info.value } else { info.instance };
         // A setter without an annotation takes the type of its getter.
         let contextual = (method.kind == MethodKind::Setter && has_getter(method, body))
@@ -689,6 +692,7 @@ impl Checker {
     }
 
     fn check_constructor(&mut self, id: u32, constructor: &rtc_swc::ast::Constructor) {
+        self.check_constructor_this_types(constructor);
         let info = self.classes[id as usize].clone();
         self.push_scope();
         let pats: Vec<rtc_swc::ast::Pat> = constructor

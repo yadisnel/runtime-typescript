@@ -1,8 +1,13 @@
 //! Grammar errors the official compiler reports while it checks (007 FR-001): empty type parameter and argument
 //! lists (TS1098, TS1099), an empty `extends` list (TS1097), a setter's optional parameter (TS1051), a reserved word
-//! as an enum's name (TS1359) and the export of a name that is no declaration (TS2661).
+//! as an enum's name (TS1359), the export of a name that is no declaration (TS2661), a `let` or `const` that
+//! redeclares a `catch` binding (TS2492), a `this` parameter on an accessor (TS2784) and the type `this` in a
+//! constructor's parameters (TS2526).
 
-use rtc_swc::ast::{Ident, Pat, TsEnumDecl, TsInterfaceDecl, TsTypeParamDecl, TsTypeParamInstantiation};
+use rtc_swc::ast::{
+    CatchClause, Constructor, Decl, Function, Ident, ParamOrTsParamProp, Pat, Stmt, TsEnumDecl, TsInterfaceDecl,
+    TsParamPropParam, TsType, TsTypeParamDecl, TsTypeParamInstantiation, VarDeclKind,
+};
 use rtc_swc::common::{BytePos, Span};
 
 use crate::binder::Checker;
@@ -71,5 +76,79 @@ impl Checker {
         let message = "Cannot export 'undefined'. Only local declarations can be exported from a module.".to_owned();
         self.report_official(2661, ident.span, message);
         true
+    }
+}
+
+impl Checker {
+    /// TS2492 at each name a `let` or `const` of a `catch` block declares again from its binding.
+    pub(crate) fn check_catch_redeclarations(&mut self, handler: &CatchClause) {
+        let Some(param) = &handler.param else { return };
+        let mut bound = Vec::new();
+        crate::patterns::pattern_names(param, &mut bound);
+        for stmt in &handler.body.stmts {
+            let Stmt::Decl(Decl::Var(var)) = stmt else { continue };
+            if var.kind == VarDeclKind::Var {
+                continue;
+            }
+            let mut names = Vec::new();
+            for declarator in &var.decls {
+                crate::patterns::pattern_names(&declarator.name, &mut names);
+            }
+            for (name, span) in names.into_iter().filter(|(n, _)| bound.iter().any(|(b, _)| b == n)) {
+                self.report_official(2492, span, format!("Cannot redeclare identifier '{name}' in catch clause."));
+            }
+        }
+    }
+
+    /// TS2784 at the `this` parameter of a getter or a setter.
+    pub(crate) fn check_accessor_this(&mut self, function: &Function) {
+        if let Some(this) = &function.this_param {
+            let message = "'get' and 'set' accessors cannot declare 'this' parameters.".to_owned();
+            self.report_official(2784, this.this_span, message);
+        }
+    }
+
+    /// TS2526 at each `this` type in a constructor's parameters, where no instance exists yet.
+    pub(crate) fn check_constructor_this_types(&mut self, constructor: &Constructor) {
+        let mut finder = ThisTypes(Vec::new());
+        for param in &constructor.params {
+            let annotation = match param {
+                ParamOrTsParamProp::Param(param) => pat_annotation(&param.pat),
+                ParamOrTsParamProp::TsParamProp(prop) => match &prop.param {
+                    TsParamPropParam::Ident(binding) => binding.type_ann.as_deref(),
+                    TsParamPropParam::Assign(assign) => pat_annotation(&assign.left),
+                },
+            };
+            if let Some(annotation) = annotation {
+                crate::walk::Visit::ts_type(&mut finder, &annotation.type_ann);
+            }
+        }
+        for span in finder.0 {
+            let message = "A 'this' type is available only in a non-static member of a class or interface.".to_owned();
+            self.report_official(2526, span, message);
+        }
+    }
+}
+
+/// The annotation of a parameter's binding.
+fn pat_annotation(pat: &Pat) -> Option<&rtc_swc::ast::TsTypeAnn> {
+    match pat {
+        Pat::Ident(binding) => binding.type_ann.as_deref(),
+        Pat::Array(array) => array.type_ann.as_deref(),
+        Pat::Object(object) => object.type_ann.as_deref(),
+        Pat::Assign(assign) => pat_annotation(&assign.left),
+        _ => None,
+    }
+}
+
+/// The places of the `this` types in a type.
+struct ThisTypes(Vec<Span>);
+
+impl<'a> crate::walk::Visit<'a> for ThisTypes {
+    fn ts_type(&mut self, ty: &'a TsType) {
+        if let TsType::TsThisType(this) = ty {
+            self.0.push(this.span);
+        }
+        crate::walk::walk_type(self, ty);
     }
 }

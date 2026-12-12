@@ -120,6 +120,12 @@ impl Checker {
                     self.bind_pattern_in(&Pat::Ident(assign.key.clone()), piece, declare, implicit);
                     taken.push(assign.key.id.sym.to_string());
                 }
+                // `unknown` is no object type to copy the rest of (TS2700).
+                ObjectPatProp::Rest(rest) if ty == well_known::UNKNOWN => {
+                    let message = "Rest types may only be created from object types.".to_owned();
+                    self.report_official(2700, rest.arg.span(), message);
+                    self.bind_pattern(&rest.arg, well_known::ERROR, declare);
+                }
                 ObjectPatProp::Rest(rest) => {
                     let rest_type = self.object_rest(ty, &taken);
                     self.bind_pattern(&rest.arg, rest_type, declare);
@@ -153,7 +159,8 @@ impl Checker {
 
     /// The property `name` of a value of type `ty` an object pattern reads: TS2339 when it has none.
     fn destructured(&mut self, ty: TypeId, name: &str, at: Span) -> TypeId {
-        if let Some(piece) = self.property(ty, name) {
+        // `unknown` has no properties to destructure.
+        if let Some(piece) = self.property(ty, name).filter(|_| ty != well_known::UNKNOWN) {
             return piece;
         }
         self.missing_property(ty, name, at);
