@@ -8,7 +8,7 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 007 T001 to T021 |
+| Closed tasks | 007 T001 to T021, T024 |
 | Open in 007 | T022 (the measurement on an idle Linux machine; the scenario and its example are in place), T023 (the agreement gate) |
 | Tests | 66 programs of the rt corpus (`m0`, `m1`, `m3`) with the errors of the official compiler 7.0.2, each at the position and with the number the official compiler gives; the strict suite of 003 (every rejected program with its exact diagnostic, every fixed and accepted program with none); the typed IR over the corpus (a type for every expression, none of the error type in accepted programs); summaries, cached declarations and `tsc-agree` with their own tests |
 | Agreement | on the 2,993 selected conformance tests, programs rt accepts and the official compiler rejects went from 962 to 318, and programs with errors at other places from 795 to 718; the rt corpus agrees on every program; no conformance program takes more than five seconds |
