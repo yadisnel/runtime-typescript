@@ -1,0 +1,10 @@
+rt:sql ./util ../x ./logo.png dep dep/sub crate:c node:fs @a/b ./data.json
+src/main.ts
+src/util.ts
+src/Util/index.tsx
+src/routes/[id].tsx
+src/routes/(g)/[[...all]].tsx
+src/link.ts -> ../outside.ts
+toolchain/std/sql/mod.ts
+deps/dep/src/mod.ts
+src/data.json

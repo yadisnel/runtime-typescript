@@ -45,27 +45,37 @@ pub struct MemoryProvider {
 impl MemoryProvider {
     /// Adds a file, and its folders.
     pub fn insert_file(&mut self, path: &str, bytes: Vec<u8>) {
-        self.insert_parents(path);
-        self.nodes.insert(path.to_owned(), Node::File(bytes));
+        self.insert(path, Node::File(bytes));
     }
 
     /// Adds a folder, and its parents.
     pub fn insert_dir(&mut self, path: &str) {
-        self.insert_parents(path);
-        self.nodes.insert(path.to_owned(), Node::Dir);
+        self.insert(path, Node::Dir);
     }
 
     /// Adds a symbolic link to `target`, absolute or relative to the link's folder.
     pub fn insert_link(&mut self, path: &str, target: &str) {
-        self.insert_parents(path);
-        self.nodes.insert(path.to_owned(), Node::Link(target.to_owned()));
+        self.insert(path, Node::Link(target.to_owned()));
     }
 
-    fn insert_parents(&mut self, path: &str) {
-        let mut at = 0;
-        while let Some(i) = path[at + 1..].find('/') {
-            at += i + 1;
-            self.nodes.entry(path[..at].to_owned()).or_insert(Node::Dir);
+    /// Adds a node and its folders under the path's normal form: as on Linux, no entry is named `.` or `..`, and `..`
+    /// above the root stays at the root.
+    fn insert(&mut self, path: &str, node: Node) {
+        let mut parts: Vec<String> = Vec::new();
+        for part in path.split('/') {
+            match part {
+                "" | "." => {}
+                ".." => {
+                    parts.pop();
+                }
+                name => parts.push(name.to_owned()),
+            }
+        }
+        for end in 1..parts.len() {
+            self.nodes.entry(join(&parts[..end])).or_insert(Node::Dir);
+        }
+        if !parts.is_empty() {
+            self.nodes.insert(join(&parts), node);
         }
     }
 

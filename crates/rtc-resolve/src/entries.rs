@@ -120,11 +120,16 @@ fn classify(path: &str) -> Option<Entry> {
     }
 }
 
-/// Every file under `project/<folder>`, as paths from the project's folder, in name order.
+/// Every file under `project/<folder>`, as paths from the project's folder, in name order. A folder reached again
+/// through a symbolic link is walked once.
 fn files(provider: &dyn SourceProvider, project: &str, folder: &str) -> Vec<String> {
     let mut out = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
     let mut pending = vec![folder.to_owned()];
     while let Some(dir) = pending.pop() {
+        if !seen.insert(provider.real_path(&format!("{project}/{dir}"))) {
+            continue;
+        }
         let mut list = provider.entries(&format!("{project}/{dir}")).unwrap_or_default();
         list.sort_by(|a, b| b.name.cmp(&a.name));
         for entry in list {
