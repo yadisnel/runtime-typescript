@@ -13,8 +13,8 @@ use rtc_syntax::parse::PARSER_STACK;
 /// A pool of `threads` threads that take jobs in turn, as a driver would run them on the host's cores.
 struct Threads(usize);
 
-impl Pool for Threads {
-    fn run(&self, jobs: Vec<Job<'_>>) -> Vec<Loaded> {
+impl<'a> Pool<'a> for Threads {
+    fn run(&self, jobs: Vec<Job<'a>>) -> Vec<Loaded> {
         let count = jobs.len();
         let pending = Mutex::new(jobs.into_iter().enumerate().collect::<Vec<_>>());
         let done: Mutex<Vec<Option<Loaded>>> = Mutex::new((0..count).map(|_| None).collect());

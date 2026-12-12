@@ -1,0 +1,56 @@
+import { score156, type Item156 } from "./m156";
+
+/** The records of module 157. */
+export interface Item157 {
+  readonly id: number;
+  name: string;
+  tags: string[];
+  weight?: number;
+}
+
+export type Kind157 = "small" | "medium" | "large";
+
+export enum Level157 { Low = 1, Mid = 2, High = 3 }
+
+export function score157(item: Item157): number {
+  let total = item.id * 31 + item.name.length;
+  for (const tag of item.tags) {
+    total += tag.charCodeAt(0) % 7;
+  }
+  total += score156({ id: item.id, name: item.name, tags: item.tags } as Item156);
+  return item.weight === undefined ? total : total * item.weight;
+}
+
+export function kindOf157(value: number): Kind157 {
+  if (value < 10) return "small";
+  return value < 100 ? "medium" : "large";
+}
+
+export class Store157<T extends Item157 = Item157> {
+  #items = new Map<number, T>();
+
+  add(item: T): void {
+    this.#items.set(item.id, item);
+  }
+
+  find(id: number): T | undefined {
+    return this.#items.get(id);
+  }
+
+  ranked(): Array<{ item: T; score: number; level: Level157 }> {
+    return [...this.#items.values()]
+      .map((item) => ({ item, score: score157(item), level: Level157.Mid }))
+      .sort((a, b) => b.score - a.score);
+  }
+
+  describe(id: number): string {
+    const item = this.find(id);
+    if (!item) {
+      return `module 157: no item ${id}`;
+    }
+    return `${item.name} (${kindOf157(score157(item))}) [${item.tags.join(", ")}]`;
+  }
+}
+
+export const defaults157: Readonly<Item157> = { id: 157, name: "m157", tags: ["a", "b"] };
+
