@@ -36,6 +36,8 @@ pub(crate) struct ClassInfo {
     pub extends_null: bool,
     /// Its private accessors with a setter and no getter: reading one is TS2806.
     pub write_only: Vec<String>,
+    /// The accessibility of its constructor's implementation, when it is private or protected.
+    pub constructor_access: Option<Accessibility>,
     /// The names of the instance methods and accessors it declares or inherits: they live on the prototype, so a
     /// spread of an instance does not copy them.
     pub prototype_members: Vec<String>,
@@ -87,6 +89,7 @@ impl Checker {
             derived: false,
             extends_null: false,
             write_only: Vec::new(),
+            constructor_access: None,
             prototype_members: Vec::new(),
         });
         self.class_ids.insert(span, id);
@@ -141,9 +144,7 @@ impl Checker {
         info.is_abstract = class.is_abstract;
         info.abstract_members = abstracts;
         info.base = base;
-        info.derived = class.super_class.is_some();
-        info.extends_null = matches!(class.super_class.as_deref(), Some(Expr::Lit(Lit::Null(_))));
-        info.write_only = write_only_private(class);
+        record_heritage(info, class);
         self.classes[id as usize].prototype_members = self.prototype_members(class, base);
         instance_type
     }
@@ -162,9 +163,13 @@ impl Checker {
     /// The class a `extends` clause names.
     pub(crate) fn base_class(&self, expr: &Expr) -> Option<u32> {
         match expr {
+            // Classes of one shape share their instance type: the one of this name is the base.
             Expr::Ident(ident) => {
                 let instance = self.lookup_type_name(&ident.sym)?;
-                self.classes.iter().position(|c| c.instance == instance).and_then(|i| u32::try_from(i).ok())
+                let named = self.classes.iter().position(|c| c.instance == instance && *c.name == *ident.sym);
+                named
+                    .or_else(|| self.classes.iter().position(|c| c.instance == instance))
+                    .and_then(|i| u32::try_from(i).ok())
             }
             // A call of a function that returns a class (`extends mixin()`): the class its return type names.
             Expr::Call(call) => {
@@ -441,4 +446,16 @@ fn write_only_private(class: &Class) -> Vec<String> {
     };
     let getters = accessors(MethodKind::Getter);
     accessors(MethodKind::Setter).into_iter().filter(|name| !getters.contains(name)).collect()
+}
+
+/// What a class's declaration tells about how it is extended and made: whether it extends something, whether
+/// that is `null`, its write-only private accessors and its constructor's accessibility.
+fn record_heritage(info: &mut ClassInfo, class: &Class) {
+    info.derived = class.super_class.is_some();
+    info.extends_null = matches!(class.super_class.as_deref(), Some(Expr::Lit(Lit::Null(_))));
+    info.write_only = write_only_private(class);
+    info.constructor_access = class.body.iter().find_map(|member| match member {
+        ClassMember::Constructor(c) if c.body.is_some() => c.accessibility,
+        _ => None,
+    });
 }
