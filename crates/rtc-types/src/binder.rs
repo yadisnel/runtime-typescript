@@ -26,6 +26,8 @@ pub(crate) enum SymbolKind {
     Function,
     /// A parameter.
     Parameter,
+    /// A class declaration, whose members come with classes (T013).
+    Class,
 }
 
 /// A value binding.
@@ -45,6 +47,12 @@ pub(crate) struct Symbol {
     pub duplicate_reported: bool,
     /// The symbol an import binds this name to, whose type it reads.
     pub alias: Option<usize>,
+    /// Its name.
+    pub name: String,
+    /// The index of its module's file.
+    pub file: usize,
+    /// How many scopes are open where it is declared: 1 at the top level of its module.
+    pub depth: usize,
 }
 
 /// One scope: its value names and its type names.
@@ -61,6 +69,8 @@ pub(crate) struct ReturnContext {
     pub declared: Option<TypeId>,
     /// The types of its `return` expressions, for an inferred return type.
     pub returned: Vec<TypeId>,
+    /// The depth of the function's own scope: a name declared at a lower depth is read later, when it is called.
+    pub scope: usize,
 }
 
 /// The checker of one program.
@@ -87,6 +97,13 @@ pub(crate) struct Checker {
     pub overloaded: std::collections::HashSet<usize>,
     /// The modules of the program (`modules.rs`).
     pub modules: Vec<crate::modules::ModuleInfo>,
+    /// The symbols assigned somewhere in the program, a declaration's initializer included.
+    pub ever_assigned: std::collections::HashSet<usize>,
+    /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
+    /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
+    pub deferred_reads: Vec<(usize, usize, Span)>,
+    /// What the typed IR records (`ir.rs`).
+    pub ir: crate::ir::Tables,
     /// For each loop, switch or labelled statement being checked, innermost last, its label (none for a loop or a
     /// switch) and the definite assignment at each `break` that leaves it.
     pub breaks: Vec<(Option<String>, Vec<Vec<bool>>)>,
@@ -108,6 +125,9 @@ impl Checker {
             overloaded: std::collections::HashSet::new(),
             modules: Vec::new(),
             breaks: Vec::new(),
+            ir: crate::ir::Tables::default(),
+            ever_assigned: std::collections::HashSet::new(),
+            deferred_reads: Vec::new(),
         }
     }
 
@@ -143,7 +163,19 @@ impl Checker {
         let index = self.symbols.len();
         let reached = matches!(kind, SymbolKind::Function | SymbolKind::Parameter);
         let assigned = reached;
-        self.symbols.push(Symbol { ty, kind, decl, assigned, reached, duplicate_reported: false, alias: None });
+        let (file, depth) = (self.file, self.scopes.len());
+        self.symbols.push(Symbol {
+            ty,
+            kind,
+            decl,
+            assigned,
+            reached,
+            duplicate_reported: false,
+            alias: None,
+            name: name.to_owned(),
+            file,
+            depth,
+        });
         let scope = self.scopes.last_mut().expect("a scope");
         if let Some(previous) = scope.values.get(name).copied() {
             let message = format!("Cannot redeclare block-scoped variable '{name}'.");
@@ -158,6 +190,28 @@ impl Checker {
         }
         scope.values.insert(name.to_owned(), index);
         index
+    }
+
+    /// Marks `index` as assigned at this point, and assigned somewhere in the program.
+    pub fn mark_assigned(&mut self, index: usize) {
+        self.symbols[index].assigned = true;
+        self.ever_assigned.insert(index);
+    }
+
+    /// Reports the deferred reads of names nothing in the program assigns (TS2454), as the official compiler does
+    /// for a variable declared without an initializer and never assigned.
+    pub fn report_deferred_reads(&mut self) {
+        let reads = std::mem::take(&mut self.deferred_reads);
+        let file = self.file;
+        for (index, read_file, span) in reads {
+            if self.ever_assigned.contains(&index) {
+                continue;
+            }
+            let message = format!("Variable '{}' is used before being assigned.", self.symbols[index].name);
+            self.file = read_file;
+            self.report(codes::UNASSIGNED, span, message);
+        }
+        self.file = file;
     }
 
     /// The symbol `name` resolves to, innermost scope first.
@@ -242,17 +296,28 @@ impl Checker {
                 })
             }
             TsType::TsTypeRef(reference) => match &reference.type_name {
-                TsEntityName::Ident(name) => self.lookup_type(&name.sym).unwrap_or_else(|| {
-                    if !crate::builtins::lib_type(&name.sym) {
-                        let message = format!("Cannot find name '{}'.", name.sym);
-                        self.report(codes::UNKNOWN_NAME, name.span, message);
+                TsEntityName::Ident(name) => {
+                    // Type arguments are applied with generics (T014); their names resolve now.
+                    for argument in reference.type_params.iter().flat_map(|args| &args.params) {
+                        self.resolve(argument);
                     }
-                    well_known::ERROR
-                }),
+                    self.named_type(name)
+                }
                 TsEntityName::TsQualifiedName(_) => well_known::ERROR,
             },
             _ => well_known::ERROR,
         }
+    }
+
+    /// The type a type name refers to: TS2304 when neither the program nor the library declares it.
+    fn named_type(&mut self, name: &rtc_swc::ast::Ident) -> TypeId {
+        self.lookup_type(&name.sym).unwrap_or_else(|| {
+            if !crate::builtins::lib_type(&name.sym) {
+                let message = format!("Cannot find name '{}'.", name.sym);
+                self.report(codes::UNKNOWN_NAME, name.span, message);
+            }
+            well_known::ERROR
+        })
     }
 
     /// The readonly form of an array or tuple type.

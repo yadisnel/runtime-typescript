@@ -16,7 +16,7 @@
 - [x] T007 [US1] `flow.rs`: control-flow graph, narrowing, definite assignment (FR-003)
 - [x] T008 [US1] `relate.rs`: assignability, excess property checks, relation cache (FR-004)
 - [x] T009 [US1] `codes.rs` with every row of `contracts/type-codes.md` and the test that keeps both equal (FR-005)
-- [ ] T010 [US2] `ir.rs`: typed IR of `contracts/typed-ir.md` with the test that no type variable stays unresolved (FR-007, SC-004)
+- [x] T010 [US2] `ir.rs`: typed IR of `contracts/typed-ir.md` with the test that no type variable stays unresolved (FR-007, SC-004)
 - [ ] T011 [US2] `strict_rules.rs`: the 003 rules over the typed IR, ordered after type errors (FR-006)
 
 ## Phase 3: M1 coverage (P1)

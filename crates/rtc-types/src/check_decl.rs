@@ -2,8 +2,8 @@
 //! their parameters and returns, and the control flow of definite assignment.
 
 use rtc_swc::ast::{
-    Decl, ExportSpecifier, ForHead, Function, Module, ModuleDecl, ModuleExportName, ModuleItem, Pat, Stmt, TsTypeAnn,
-    VarDecl, VarDeclKind,
+    Decl, DefaultDecl, ExportSpecifier, ForHead, Function, Module, ModuleDecl, ModuleExportName, ModuleItem, Pat, Stmt,
+    TsTypeAnn, VarDecl, VarDeclKind,
 };
 use rtc_swc::common::{Span, Spanned};
 
@@ -18,12 +18,90 @@ const RETURN_KEYWORD: u32 = 6;
 impl Checker {
     /// Checks a module.
     pub fn hoist_module(&mut self, module: &Module) {
-        for item in &module.body {
-            match item {
-                ModuleItem::Stmt(stmt) => self.hoist(stmt),
-                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => self.hoist_decl(&export.decl),
-                ModuleItem::ModuleDecl(_) => {}
+        let items: Vec<Hoisted<'_>> = module
+            .body
+            .iter()
+            .filter_map(|item| match item {
+                ModuleItem::Stmt(Stmt::Decl(decl)) => Some(Hoisted::Decl(decl)),
+                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => Some(Hoisted::Decl(&export.decl)),
+                ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => Some(Hoisted::Default(&export.decl)),
+                _ => None,
+            })
+            .collect();
+        self.hoist_all(&items);
+    }
+
+    /// Declares what the declarations of a list bind before its statements run: first every type name, so a
+    /// signature may name a type declared further down; then the types, in order; then the values.
+    fn hoist_all(&mut self, items: &[Hoisted<'_>]) {
+        for item in items {
+            if let Some(name) = item.type_name() {
+                self.declare_type(name, well_known::ERROR);
             }
+        }
+        // A type that names one declared further down reads its placeholder on the first pass: the types are
+        // resolved again until none changes, a pass per declaration at most, so a chain of references settles and
+        // a recursive type stops at that depth.
+        let mut previous: Vec<TypeId> = Vec::new();
+        for _ in 0..=items.len() {
+            let current: Vec<TypeId> = items.iter().filter_map(|item| self.hoist_type(item)).collect();
+            if current == previous {
+                break;
+            }
+            previous = current;
+        }
+        for item in items {
+            match item {
+                Hoisted::Decl(decl) => self.hoist_decl(decl),
+                Hoisted::Default(decl) => self.hoist_default(decl),
+            }
+        }
+    }
+
+    /// Declares the type an alias or an interface names, and gives it.
+    fn hoist_type(&mut self, item: &Hoisted<'_>) -> Option<TypeId> {
+        let (name, ty) = match item {
+            Hoisted::Decl(Decl::TsTypeAlias(alias)) => {
+                (&alias.id.sym, self.with_type_params(alias.type_params.as_deref(), |c| c.resolve(&alias.type_ann)))
+            }
+            Hoisted::Decl(Decl::TsInterface(interface)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(interface)) => {
+                (
+                    &interface.id.sym,
+                    self.with_type_params(interface.type_params.as_deref(), |c| c.object_type(&interface.body.body)),
+                )
+            }
+            _ => return None,
+        };
+        self.declare_type(name, ty);
+        Some(ty)
+    }
+
+    /// Declares the statements' declarations, as [`Self::hoist_all`] does.
+    fn hoist_stmts<'a>(&mut self, stmts: impl Iterator<Item = &'a Stmt>) {
+        let items: Vec<Hoisted<'a>> = stmts
+            .filter_map(|stmt| match stmt {
+                Stmt::Decl(decl) => Some(Hoisted::Decl(decl)),
+                _ => None,
+            })
+            .collect();
+        self.hoist_all(&items);
+    }
+
+    /// The value an `export default` declaration binds in its module, when it has a name.
+    fn hoist_default(&mut self, decl: &DefaultDecl) {
+        match decl {
+            DefaultDecl::Class(class) => {
+                if let Some(ident) = &class.ident {
+                    self.declare(&ident.sym, well_known::ERROR, SymbolKind::Class, ident.span);
+                }
+            }
+            DefaultDecl::Fn(function) => {
+                if let Some(ident) = &function.ident {
+                    let ty = self.declared_signature(&function.function);
+                    self.declare(&ident.sym, ty, SymbolKind::Function, ident.span);
+                }
+            }
+            DefaultDecl::TsInterfaceDecl(_) => {}
         }
     }
 
@@ -64,6 +142,7 @@ impl Checker {
                     self.symbols[symbol].ty = ty;
                 }
             }
+            ModuleDecl::ExportDefaultDecl(export) => self.check_default(&export.decl),
             ModuleDecl::ExportNamed(named) if named.src.is_none() && !named.type_only => {
                 for specifier in &named.specifiers {
                     if let ExportSpecifier::Named(named) = specifier
@@ -85,14 +164,8 @@ impl Checker {
         }
     }
 
-    /// Declares what a statement binds before the statements of its block run: functions with their signatures,
-    /// types, and `let` and `const` names in their temporal dead zone.
-    fn hoist(&mut self, stmt: &Stmt) {
-        if let Stmt::Decl(decl) = stmt {
-            self.hoist_decl(decl);
-        }
-    }
-
+    /// Declares the value a declaration binds: a function with its signature, a class, and `let` and `const` names
+    /// in their temporal dead zone.
     fn hoist_decl(&mut self, decl: &Decl) {
         match decl {
             Decl::Fn(function) => self.hoist_function(function),
@@ -106,14 +179,8 @@ impl Checker {
                     }
                 }
             }
-            Decl::TsTypeAlias(alias) => {
-                let ty = self.with_type_params(alias.type_params.as_deref(), |c| c.resolve(&alias.type_ann));
-                self.declare_type(&alias.id.sym, ty);
-            }
-            Decl::TsInterface(interface) => {
-                let ty =
-                    self.with_type_params(interface.type_params.as_deref(), |c| c.object_type(&interface.body.body));
-                self.declare_type(&interface.id.sym, ty);
+            Decl::Class(class) => {
+                self.declare(&class.ident.sym, well_known::ERROR, SymbolKind::Class, class.ident.span);
             }
             _ => {}
         }
@@ -227,9 +294,7 @@ impl Checker {
     pub fn check_block(&mut self, stmts: &[Stmt]) {
         let frames = self.narrowing.len();
         self.push_scope();
-        for stmt in stmts {
-            self.hoist(stmt);
-        }
+        self.hoist_stmts(stmts.iter());
         let functions: Vec<Option<&rtc_swc::ast::FnDecl>> = stmts
             .iter()
             .map(|stmt| match stmt {
@@ -380,11 +445,7 @@ impl Checker {
         self.breaks.push((None, Vec::new()));
         let frames = self.narrowing.len();
         self.push_scope();
-        for case in &switch.cases {
-            for stmt in &case.cons {
-                self.hoist(stmt);
-            }
-        }
+        self.hoist_stmts(switch.cases.iter().flat_map(|case| &case.cons));
         let before = self.assigned_state();
         let mut falling: Option<Vec<bool>> = None;
         let last = switch.cases.len().saturating_sub(1);
@@ -488,7 +549,7 @@ impl Checker {
                 let ty = binding.type_ann.as_ref().map_or(well_known::UNKNOWN, |t| self.resolve(&t.type_ann));
                 let index = self.declare(&binding.id.sym, ty, SymbolKind::Let, binding.id.span);
                 self.symbols[index].reached = true;
-                self.symbols[index].assigned = true;
+                self.mark_assigned(index);
             }
             self.check_block(&handler.body.stmts);
             self.pop_scope();
@@ -576,7 +637,7 @@ impl Checker {
             if let Pat::Ident(binding) = &declarator.name {
                 let index = self.declare(&binding.id.sym, element, kind, binding.id.span);
                 self.symbols[index].reached = true;
-                self.symbols[index].assigned = true;
+                self.mark_assigned(index);
             }
         }
     }
@@ -616,7 +677,44 @@ impl Checker {
                     self.symbols[index].ty = ty;
                 }
             }
+            Decl::Class(class) => self.reach_class(&class.ident),
             _ => {}
+        }
+    }
+
+    /// An `export default` declaration: a class is reached, a function checked; the default export takes its type.
+    fn check_default(&mut self, decl: &DefaultDecl) {
+        match decl {
+            DefaultDecl::Class(class) => {
+                if let Some(ident) = &class.ident {
+                    self.reach_class(ident);
+                }
+            }
+            DefaultDecl::Fn(function) => {
+                let f = &function.function;
+                let ty = self.with_type_params(f.type_params.as_deref(), |c| {
+                    let body = f.body.as_ref().map(|b| b.stmts.as_slice());
+                    c.check_function(&f.params, body, f.return_type.as_deref(), None)
+                });
+                let named = function.ident.as_ref().and_then(|ident| self.lookup_local(&ident.sym));
+                let default = self.modules.get(self.file).and_then(|m| m.exports.get("default")).cloned();
+                let unnamed = match default {
+                    Some(crate::modules::Export::Local { value: Some(symbol), .. }) => Some(symbol),
+                    _ => None,
+                };
+                if let Some(symbol) = named.or(unnamed) {
+                    self.symbols[symbol].ty = ty;
+                }
+            }
+            DefaultDecl::TsInterfaceDecl(_) => {}
+        }
+    }
+
+    /// The point of a class declaration: from here on its name may be read.
+    pub fn reach_class(&mut self, name: &rtc_swc::ast::Ident) {
+        if let Some(index) = self.lookup_local(&name.sym) {
+            self.symbols[index].reached = true;
+            self.mark_assigned(index);
         }
     }
 
@@ -653,7 +751,9 @@ impl Checker {
                 let symbol = &mut self.symbols[index];
                 symbol.ty = ty;
                 symbol.reached = true;
-                symbol.assigned = declarator.init.is_some() || declared.is_none();
+                if declarator.init.is_some() || declared.is_none() {
+                    self.mark_assigned(index);
+                }
             }
         }
     }
@@ -699,7 +799,7 @@ impl Checker {
         self.push_scope();
         let signature_params = self.bind_params(params, contextual);
         let declared = return_type.map(|t| self.resolve(&t.type_ann));
-        self.returns.push(ReturnContext { declared, returned: Vec::new() });
+        self.returns.push(ReturnContext { declared, returned: Vec::new(), scope: self.scopes.len() });
         let mut expression_type = None;
         match body {
             Some(Body::Block(stmts)) => self.check_block(stmts),
@@ -861,4 +961,27 @@ fn ends_abruptly(stmt: &Stmt) -> bool {
 /// What is assigned in both states.
 fn both(a: &[bool], b: &[bool]) -> Vec<bool> {
     a.iter().zip(b).map(|(x, y)| *x && *y).collect()
+}
+
+/// A declaration of a list being hoisted.
+#[derive(Clone, Copy)]
+enum Hoisted<'a> {
+    Decl(&'a Decl),
+    Default(&'a DefaultDecl),
+}
+
+impl Hoisted<'_> {
+    /// The type name it declares: a class's instance type (its members come with classes, T013), an interface or an
+    /// alias.
+    fn type_name(&self) -> Option<&str> {
+        match self {
+            Hoisted::Decl(Decl::Class(class)) => Some(&class.ident.sym),
+            Hoisted::Decl(Decl::TsInterface(interface)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(interface)) => {
+                Some(&interface.id.sym)
+            }
+            Hoisted::Decl(Decl::TsTypeAlias(alias)) => Some(&alias.id.sym),
+            Hoisted::Default(DefaultDecl::Class(class)) => class.ident.as_ref().map(|i| &*i.sym),
+            _ => None,
+        }
+    }
 }

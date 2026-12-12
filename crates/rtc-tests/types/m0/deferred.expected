@@ -1,0 +1,9 @@
+main.ts:4:10 TS2454
+main.ts:16:31 TS2322
+main.ts:17:21 TS2304
+mixed.ts:1:25 TS2528
+mixed.ts:4:1 TS2528
+twice.ts:1:25 TS2323
+twice.ts:1:25 TS2393
+twice.ts:4:25 TS2323
+twice.ts:4:25 TS2393

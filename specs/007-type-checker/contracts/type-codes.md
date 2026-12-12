@@ -23,7 +23,7 @@ Each code maps to the official error numbers it corresponds to. The full table l
 | `type::circular` | 2456, 2502 | Circular type reference |
 | `type::too-complex` | 2590 | Union too large |
 | `type::unknown-name` | 2304, 2552 | Name not found |
-| `type::duplicate` | 2300, 2451 | Duplicate identifier |
+| `type::duplicate` | 2300, 2451, 2323, 2393, 2528 | Duplicate identifier or default export |
 | `type::comparison` | 2367, 2678 | Comparison that is always false |
 | `type::fallthrough` | 7029 | A `case` clause falls through to the next |
 | `type::await-non-promise` | 1308, 2801 | `await` misuse |
