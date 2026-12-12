@@ -86,7 +86,8 @@ impl Checker {
         for parent in &interface.extends {
             let Some(parent_type) = self.heritage_type(parent) else { continue };
             let Type::Object { properties: theirs, .. } = self.types.get(parent_type).clone() else { continue };
-            let clash = mine.iter().any(|p| {
+            // Construct signatures are not compared as members: a derived interface adds overloads.
+            let clash = mine.iter().filter(|p| p.name != crate::intern::CONSTRUCT_KEY).any(|p| {
                 theirs.iter().any(|q| q.name == p.name && !self.relations.assignable(&mut self.types, p.ty, q.ty))
             });
             if clash {
