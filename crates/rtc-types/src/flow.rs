@@ -50,7 +50,7 @@ impl Checker {
                 _ => Vec::new(),
             },
             Expr::Call(call) => self.is_array_test(call, truthy).into_iter().collect(),
-            Expr::Ident(_) => {
+            Expr::Ident(_) | Expr::Member(_) => {
                 let Some((symbol, ty)) = self.reference(test) else { return Vec::new() };
                 let kept = self.filter(ty, |types, member| truthiness(types.get(member)) != Some(!truthy));
                 vec![(symbol, kept)]
@@ -225,10 +225,52 @@ impl Checker {
     }
 
     /// The symbol a name refers to and its type at this point.
-    fn reference(&self, expr: &Expr) -> Option<(usize, TypeId)> {
-        let Expr::Ident(ident) = expr else { return None };
-        let symbol = self.lookup(&ident.sym)?;
+    fn reference(&mut self, expr: &Expr) -> Option<(usize, TypeId)> {
+        let symbol = match expr {
+            Expr::Ident(ident) => self.lookup(&ident.sym)?,
+            Expr::Member(_) => self.path_symbol(expr, true)?,
+            _ => return None,
+        };
         Some((symbol, self.narrowed(symbol).unwrap_or(self.symbols[symbol].ty)))
+    }
+
+    /// The symbol a condition gave the property read `root.a.b`, if any.
+    pub(crate) fn narrowed_path(&self, member: &rtc_swc::ast::MemberExpr) -> Option<usize> {
+        let (root, path) = member_path(member)?;
+        let root = self.lookup(&root)?;
+        self.path_symbols.get(&(root, path)).copied()
+    }
+
+    /// The symbol of a property read `root.a.b` whose root is a name: found, or made (when `create`) with the
+    /// read's type as its declared type.
+    pub(crate) fn path_symbol(&mut self, expr: &Expr, create: bool) -> Option<usize> {
+        let (root, path) = property_path(expr)?;
+        let root = self.lookup(&root)?;
+        if let Some(symbol) = self.path_symbols.get(&(root, path.clone())) {
+            return Some(*symbol);
+        }
+        if !create {
+            return None;
+        }
+        let ty = self.ir.type_of(self.file, expr)?;
+        let index = self.symbols.len();
+        let mut symbol = self.symbols[root].clone();
+        symbol.ty = ty;
+        symbol.name = format!("{}.{path}", symbol.name);
+        symbol.alias = None;
+        self.symbols.push(symbol);
+        self.path_symbols.insert((root, path), index);
+        Some(index)
+    }
+
+    /// After an assignment to `name`, the property reads rooted at it hold their declared types again.
+    pub(crate) fn forget_paths(&mut self, root: usize) {
+        let paths: Vec<usize> =
+            self.path_symbols.iter().filter(|((r, _), _)| *r == root).map(|(_, symbol)| *symbol).collect();
+        for symbol in paths {
+            let declared = self.symbols[symbol].ty;
+            self.narrow_to(symbol, declared);
+        }
     }
 
     /// The members of `ty` that `keep` keeps, `boolean` split into `true` and `false`.
@@ -440,5 +482,23 @@ impl Checker {
                 (index, self.types.union(&[entry, end]))
             })
             .collect()
+    }
+}
+
+/// The root name and the path of a chain of property reads, `a.b.c` as `("a", "b.c")`.
+fn property_path(expr: &Expr) -> Option<(String, String)> {
+    let Expr::Member(member) = expr else { return None };
+    member_path(member)
+}
+
+/// [`property_path`] of a property read.
+pub(crate) fn member_path(member: &rtc_swc::ast::MemberExpr) -> Option<(String, String)> {
+    let rtc_swc::ast::MemberProp::Ident(name) = &member.prop else { return None };
+    match member.obj.as_ref() {
+        Expr::Ident(root) => Some((root.sym.to_string(), name.sym.to_string())),
+        inner => {
+            let (root, path) = property_path(inner)?;
+            Some((root, format!("{path}.{}", name.sym)))
+        }
     }
 }
