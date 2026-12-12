@@ -43,3 +43,23 @@ fn a_bad_escape_is_one_error_and_the_string_closes() {
         assert!(string, "{src}: one string statement");
     }
 }
+
+#[test]
+fn a_high_surrogate_before_a_braced_escape_is_two_escapes() {
+    // `\uD83D` then `\u{1F438}`: valid JavaScript (test262), which read the braced escape as the low half of a pair.
+    for src in [
+        "\"\\uD83D\\u{1F438}\";",
+        "\"\\uDC18\\uD83D\\u{1F438}\";",
+        "'\\uD83D\\u{41}';",
+    ] {
+        let (errors, string) = parse(src);
+        assert!(errors.is_empty(), "{src}: {errors:?}");
+        assert!(string, "{src}");
+    }
+    let (errors, _) = parse("\"\\uD83D\\u12\";");
+    assert_eq!(
+        errors.len(),
+        1,
+        "a short escape after a high surrogate is still an error"
+    );
+}
