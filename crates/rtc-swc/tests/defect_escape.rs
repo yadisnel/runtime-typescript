@@ -63,3 +63,36 @@ fn a_high_surrogate_before_a_braced_escape_is_two_escapes() {
         "a short escape after a high surrogate is still an error"
     );
 }
+
+#[test]
+fn the_repeated_regexp_flag_is_the_first_in_the_source() {
+    use rtc_swc::ast::{Expr, Lit, ModuleItem, Stmt};
+    for (src, flag) in [
+        ("/a/visualstudiocode;", 's'),
+        ("/a/gimsuyg;", 'g'),
+        ("/a/ii;", 'i'),
+        ("/a/dvd;", 'd'),
+    ] {
+        let end = BytePos(1 + u32::try_from(src.len()).expect("short"));
+        let input = StringInput::new(src, BytePos(1), end);
+        let mut parser = Parser::new_from(Lexer::new(
+            Syntax::Typescript(TsSyntax::default()),
+            EsVersion::latest(),
+            input,
+            None,
+        ));
+        let module = parser.parse_module().expect("a module");
+        assert!(
+            matches!(&module.body[..], [ModuleItem::Stmt(Stmt::Expr(e))] if matches!(&*e.expr, Expr::Lit(Lit::Regex(_))))
+        );
+        let repeated: Vec<char> = parser
+            .take_errors()
+            .into_iter()
+            .filter_map(|e| match e.into_kind() {
+                SyntaxError::DuplicatedRegExpFlags(c) => Some(c),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(repeated, [flag], "{src}");
+    }
+}

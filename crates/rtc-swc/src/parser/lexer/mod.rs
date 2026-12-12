@@ -1,6 +1,5 @@
 //! ECMAScript lexer.
 
-use crate::common::FxHashMap;
 use crate::macros::BitFlags;
 use crate::{byte_search, safe_byte_match_table};
 use std::{borrow::Cow, char, rc::Rc};
@@ -1733,27 +1732,24 @@ impl<'a> Lexer<'a> {
         }?;
 
         if let Some(flags) = flags {
-            let mut flags_count =
-                flags
-                    .chars()
-                    .fold(FxHashMap::<char, usize>::default(), |mut map, flag| {
-                        let key = match flag {
-                            // https://tc39.es/ecma262/#sec-isvalidregularexpressionliteral
-                            'd' | 'g' | 'i' | 'm' | 's' | 'u' | 'v' | 'y' => flag,
-                            _ => '\u{0000}', // special marker for unknown flags
-                        };
-                        map.entry(key).and_modify(|count| *count += 1).or_insert(1);
-                        map
-                    });
-
-            if flags_count.remove(&'\u{0000}').is_some() {
+            // https://tc39.es/ecma262/#sec-isvalidregularexpressionliteral
+            let known = |flag: char| matches!(flag, 'd' | 'g' | 'i' | 'm' | 's' | 'u' | 'v' | 'y');
+            if flags.chars().any(|flag| !known(flag)) {
                 let span = self.span(start);
                 self.emit_error_span(span, SyntaxError::UnknownRegExpFlags);
             }
 
-            if let Some((flag, _)) = flags_count.iter().find(|(_, count)| **count > 1) {
+            // rt: the first flag that repeats, in the order of the source; SWC took the first repeated flag in the
+            // iteration order of a hash map, which named another flag when the hasher changed.
+            let mut seen = Vec::with_capacity(8);
+            let repeated = flags.chars().filter(|flag| known(*flag)).find(|flag| {
+                let again = seen.contains(flag);
+                seen.push(*flag);
+                again
+            });
+            if let Some(flag) = repeated {
                 let span = self.span(start);
-                self.emit_error_span(span, SyntaxError::DuplicatedRegExpFlags(*flag));
+                self.emit_error_span(span, SyntaxError::DuplicatedRegExpFlags(flag));
             }
         }
 
