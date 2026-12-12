@@ -127,8 +127,10 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
     let program = typed_ir(&mut checker, modules);
     let mut diagnostics = checker.diagnostics;
     diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
-    // A part checked twice (the elaboration of `satisfies`) reports the same error once, as the official compiler does.
-    diagnostics.dedup();
+    // A part checked twice (the elaboration of `satisfies`, a type literal read again) reports the same error once,
+    // as the official compiler does; the order of the errors at one place stays that of the checks.
+    let mut seen = std::collections::HashSet::new();
+    diagnostics.retain(|d| seen.insert((d.file, d.start, d.end, d.code, d.message.clone())));
     // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
     let strict = strict_rules::check(&program, &texts, &diagnostics);

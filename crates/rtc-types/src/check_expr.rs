@@ -90,7 +90,7 @@ impl Checker {
                 let ty = self.check_expr(&wait.arg, None);
                 self.awaited(ty)
             }
-            Expr::Yield(value) => self.yield_expr(value),
+            Expr::Yield(value) => self.yield_expr(value, expected.is_some()),
             Expr::JSXElement(element) => self.jsx_element(element),
             Expr::JSXFragment(fragment) => self.jsx_fragment(fragment),
             Expr::TsAs(assertion) => self.assertion(assertion),

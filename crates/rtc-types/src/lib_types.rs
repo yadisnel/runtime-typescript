@@ -156,8 +156,13 @@ impl Checker {
 
     /// `yield value`: the value against what the generator yields (TS2322 at it), recorded for an inferred
     /// generator type; the value the caller sends back is not modelled and reads as the error type.
-    pub(crate) fn yield_expr(&mut self, value: &rtc_swc::ast::YieldExpr) -> TypeId {
+    pub(crate) fn yield_expr(&mut self, value: &rtc_swc::ast::YieldExpr, typed_context: bool) -> TypeId {
         let (kind, declared) = self.returns.last().map_or((FunctionKind::default(), None), |r| (r.kind, r.declared));
+        // Its value used where nothing types it, in a generator without a return type, is implicitly any (TS7057).
+        if !typed_context && declared.is_none() {
+            let message = "'yield' expression implicitly results in an 'any' type because its containing generator lacks a return-type annotation.";
+            self.report_numbered(crate::codes::IMPLICIT_ANY, 7057, value.span, message.to_owned());
+        }
         let target = self.yield_target(kind, declared);
         let ty = match (&value.arg, target) {
             (Some(arg), Some(target)) if !value.delegate => {

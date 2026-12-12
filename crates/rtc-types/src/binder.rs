@@ -604,6 +604,25 @@ impl Checker {
         }
     }
 
+    /// A property signature whose name an earlier one of the same type literal has: TS2300 at both, and TS2717 at
+    /// this one when its type differs.
+    fn duplicate_member(&mut self, earlier: &[(Property, Span)], name: &str, ty: TypeId, at: Span) {
+        let Some((first, first_span)) = earlier.iter().find(|(p, _)| p.name == name) else { return };
+        let (first, first_span) = (first.clone(), *first_span);
+        let message = format!("Duplicate identifier '{name}'.");
+        if !earlier.iter().filter(|(p, _)| p.name == name).skip(1).any(|_| true) {
+            self.report(codes::DUPLICATE, first_span, message.clone());
+        }
+        self.report(codes::DUPLICATE, at, message);
+        if first.ty != ty && first.ty != well_known::ERROR && ty != well_known::ERROR {
+            let (was, now) = (self.types.display(first.ty), self.types.display(ty));
+            let message = format!(
+                "Subsequent property declarations must have the same type.  Property '{name}' must be of type '{was}', but here has type '{now}'."
+            );
+            self.report_numbered(codes::DUPLICATE, 2717, at, message);
+        }
+    }
+
     /// The type of a method signature: an object with its one call signature.
     fn method_signature_type(&mut self, m: &rtc_swc::ast::TsMethodSignature) -> TypeId {
         let type_params = self.type_param_list(m.type_params.as_deref());
@@ -614,26 +633,38 @@ impl Checker {
         })
     }
 
+    /// A property signature as a property: TS7008 without a type, and the duplicates of `signatures`.
+    fn property_signature(
+        &mut self,
+        p: &rtc_swc::ast::TsPropertySignature,
+        signatures: &mut Vec<(Property, Span)>,
+    ) -> Option<Property> {
+        if p.type_ann.is_none()
+            && let Some(name) = key_name(&p.key)
+        {
+            let message = format!("Member '{name}' implicitly has an 'any' type.");
+            self.report(codes::IMPLICIT_ANY, p.key.span(), message);
+        }
+        let ty = p.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
+        if let Some(name) = key_name(&p.key) {
+            self.duplicate_member(signatures, &name, ty, p.key.span());
+            signatures.push((Property::new(name.clone(), ty), p.key.span()));
+            return Some(Property { optional: p.optional, readonly: p.readonly, ..Property::new(name, ty) });
+        }
+        None
+    }
+
     /// The object type of the members of a type literal or an interface.
     pub fn object_type(&mut self, members: &[TsTypeElement]) -> TypeId {
         let mut properties = Vec::new();
+        // The property signatures met so far, with the spans of their names, for duplicates.
+        let mut signatures: Vec<(Property, Span)> = Vec::new();
         let mut calls = Vec::new();
         for member in members {
             match member {
                 TsTypeElement::TsPropertySignature(p) => {
-                    if p.type_ann.is_none()
-                        && let Some(name) = key_name(&p.key)
-                    {
-                        let message = format!("Member '{name}' implicitly has an 'any' type.");
-                        self.report(codes::IMPLICIT_ANY, p.key.span(), message);
-                    }
-                    let ty = p.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
-                    if let Some(name) = key_name(&p.key) {
-                        properties.push(Property {
-                            optional: p.optional,
-                            readonly: p.readonly,
-                            ..Property::new(name, ty)
-                        });
+                    if let Some(property) = self.property_signature(p, &mut signatures) {
+                        properties.push(property);
                     }
                 }
                 TsTypeElement::TsMethodSignature(m) => {

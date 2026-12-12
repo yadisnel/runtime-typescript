@@ -79,7 +79,7 @@ pub const CODES: &[Code] = &[
     Code { name: EXCESS_PROPERTY, official: &[2353], meaning: "Object literal has an unknown property" },
     Code {
         name: IMPLICIT_ANY,
-        official: &[7006, 7005, 7031, 7008, 7010, 7019, 7032],
+        official: &[7006, 7005, 7031, 7008, 7010, 7019, 7032, 7057],
         meaning: "A parameter, binding, member or return has no type",
     },
     Code { name: UNASSIGNED, official: &[2454], meaning: "Used before being assigned" },
@@ -98,7 +98,7 @@ pub const CODES: &[Code] = &[
     Code { name: UNKNOWN_NAME, official: &[2304, 2552], meaning: "Name not found" },
     Code {
         name: DUPLICATE,
-        official: &[2300, 2451, 2323, 2393, 2528],
+        official: &[2300, 2451, 2323, 2393, 2528, 2717, 1117],
         meaning: "Duplicate identifier or default export",
     },
     Code { name: COMPARISON, official: &[2367, 2678], meaning: "Comparison that is always false" },
