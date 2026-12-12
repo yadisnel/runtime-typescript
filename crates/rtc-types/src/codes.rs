@@ -28,7 +28,7 @@ pub const WRONG_ARITY: &str = "type::wrong-arity";
 pub const NO_OVERLOAD: &str = "type::no-overload";
 /// `type::excess-property`: Object literal has an unknown property.
 pub const EXCESS_PROPERTY: &str = "type::excess-property";
-/// `type::implicit-any`: A parameter or binding has no type.
+/// `type::implicit-any`: A parameter, binding, member or return has no type.
 pub const IMPLICIT_ANY: &str = "type::implicit-any";
 /// `type::unassigned`: Used before being assigned.
 pub const UNASSIGNED: &str = "type::unassigned";
@@ -73,7 +73,11 @@ pub const CODES: &[Code] = &[
     Code { name: WRONG_ARITY, official: &[2554, 2555], meaning: "Wrong number of arguments" },
     Code { name: NO_OVERLOAD, official: &[2769], meaning: "No overload matches" },
     Code { name: EXCESS_PROPERTY, official: &[2353], meaning: "Object literal has an unknown property" },
-    Code { name: IMPLICIT_ANY, official: &[7006, 7005, 7031], meaning: "A parameter or binding has no type" },
+    Code {
+        name: IMPLICIT_ANY,
+        official: &[7006, 7005, 7031, 7008, 7010, 7019],
+        meaning: "A parameter, binding, member or return has no type",
+    },
     Code { name: UNASSIGNED, official: &[2454], meaning: "Used before being assigned" },
     Code { name: NOT_ALL_PATHS_RETURN, official: &[7030, 2366], meaning: "A path does not return" },
     Code { name: READONLY, official: &[2540, 2542], meaning: "Assignment to a readonly member" },

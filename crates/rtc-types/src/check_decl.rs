@@ -24,6 +24,19 @@ impl Checker {
                 ModuleItem::ModuleDecl(_) => {}
             }
         }
+        let functions: Vec<Option<&rtc_swc::ast::FnDecl>> = module
+            .body
+            .iter()
+            .map(|item| match item {
+                ModuleItem::Stmt(Stmt::Decl(Decl::Fn(function))) => Some(function),
+                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => match &export.decl {
+                    Decl::Fn(function) => Some(function),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        self.check_overloads(&functions);
         for item in &module.body {
             match item {
                 ModuleItem::Stmt(stmt) => self.check_stmt(stmt),
@@ -38,9 +51,10 @@ impl Checker {
             ModuleDecl::ExportDefaultExpr(export) => {
                 self.check_expr(&export.expr, None);
             }
-            ModuleDecl::ExportNamed(named) if named.src.is_none() => {
+            ModuleDecl::ExportNamed(named) if named.src.is_none() && !named.type_only => {
                 for specifier in &named.specifiers {
                     if let ExportSpecifier::Named(named) = specifier
+                        && !named.is_type_only
                         && let ModuleExportName::Ident(ident) = &named.orig
                     {
                         self.read_name(ident);
@@ -61,10 +75,7 @@ impl Checker {
 
     fn hoist_decl(&mut self, decl: &Decl) {
         match decl {
-            Decl::Fn(function) => {
-                let ty = self.declared_signature(&function.function);
-                self.declare(&function.ident.sym, ty, SymbolKind::Function, function.ident.span);
-            }
+            Decl::Fn(function) => self.hoist_function(function),
             Decl::Var(var) => {
                 let kind = if var.kind == VarDeclKind::Const { SymbolKind::Const } else { SymbolKind::Let };
                 for declarator in &var.decls {
@@ -87,11 +98,86 @@ impl Checker {
         }
     }
 
-    /// The type of a function from its annotations, before its body is checked.
-    pub(crate) fn declared_signature(&mut self, function: &Function) -> TypeId {
+    /// Declares a function; declarations of one name in a row are its overloads, whose signatures make its type,
+    /// the implementation's excluded.
+    fn hoist_function(&mut self, function: &rtc_swc::ast::FnDecl) {
+        let name: &str = &function.ident.sym;
+        let ty = self.declared_signature(&function.function);
+        let previous = self.lookup_local(name).filter(|i| self.symbols[*i].kind == SymbolKind::Function);
+        let Some(index) = previous else {
+            let index = self.declare(name, ty, SymbolKind::Function, function.ident.span);
+            if function.function.body.is_none() {
+                self.overloaded.insert(index);
+            }
+            return;
+        };
+        if function.function.body.is_some() {
+            return;
+        }
+        let mut calls = match self.types.get(self.symbols[index].ty) {
+            Type::Object { calls, .. } => calls.clone(),
+            _ => Vec::new(),
+        };
+        if let Type::Object { calls: own, .. } = self.types.get(ty) {
+            calls.extend(own.iter().cloned());
+        }
+        self.symbols[index].ty = self.types.intern(Type::Object { properties: Vec::new(), calls });
+    }
+
+    /// TS2391 for a function declaration without a body that the next statement does not continue with a
+    /// declaration of the same name, and TS7010 for one without a return type.
+    pub fn check_overloads(&mut self, decls: &[Option<&rtc_swc::ast::FnDecl>]) {
+        for (i, decl) in decls.iter().enumerate() {
+            let Some(function) = decl else { continue };
+            if function.function.body.is_some() {
+                continue;
+            }
+            let name: &str = &function.ident.sym;
+            let continued = decls.get(i + 1).copied().flatten().is_some_and(|next| *next.ident.sym == *name);
+            if !continued {
+                let message = "Function implementation is missing or not immediately following the declaration.";
+                self.report(codes::OTHER, function.ident.span, message.to_owned());
+            }
+            if function.function.return_type.is_none() {
+                let message =
+                    format!("'{name}', which lacks return-type annotation, implicitly has an 'any' return type.");
+                self.report(codes::IMPLICIT_ANY, function.ident.span, message);
+            }
+            let implementation = decls[i + 1..]
+                .iter()
+                .map_while(|d| d.filter(|next| *next.ident.sym == *name))
+                .find(|next| next.function.body.is_some());
+            if let Some(implementation) = implementation {
+                self.check_overload_fits(function, implementation);
+            }
+        }
+    }
+
+    /// TS2394: an overload's parameters and return must each relate to the implementation's in one direction or the
+    /// other, a `void` return relating to any.
+    fn check_overload_fits(&mut self, overload: &rtc_swc::ast::FnDecl, implementation: &rtc_swc::ast::FnDecl) {
+        let (o, i) = (self.first_call(&overload.function), self.first_call(&implementation.function));
+        let related = |checker: &mut Self, a: TypeId, b: TypeId| checker.assignable(a, b) || checker.assignable(b, a);
+        let returns = o.ret == well_known::VOID || related(self, o.ret, i.ret);
+        let arity = o.params.len() <= i.params.len() || i.params.iter().any(|p| p.rest);
+        let params = arity && o.params.iter().zip(&i.params).all(|(a, b)| related(self, a.ty, b.ty));
+        if !returns || !params {
+            let message = "This overload signature is not compatible with its implementation signature.";
+            self.report(codes::OTHER, overload.ident.span, message.to_owned());
+        }
+    }
+
+    /// The signature of a function from its annotations.
+    fn first_call(&mut self, function: &Function) -> Signature {
         let params = function.params.iter().map(|param| self.parameter(&param.pat, None)).collect();
         let ret = function.return_type.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
-        self.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] })
+        Signature { params, ret }
+    }
+
+    /// The type of a function from its annotations, before its body is checked.
+    pub(crate) fn declared_signature(&mut self, function: &Function) -> TypeId {
+        let signature = self.first_call(function);
+        self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] })
     }
 
     /// A parameter's type: its annotation, else the type the context gives it, else the error type.
@@ -121,6 +207,14 @@ impl Checker {
         for stmt in stmts {
             self.hoist(stmt);
         }
+        let functions: Vec<Option<&rtc_swc::ast::FnDecl>> = stmts
+            .iter()
+            .map(|stmt| match stmt {
+                Stmt::Decl(Decl::Fn(function)) => Some(function),
+                _ => None,
+            })
+            .collect();
+        self.check_overloads(&functions);
         for stmt in stmts {
             self.check_stmt(stmt);
         }
@@ -338,7 +432,9 @@ impl Checker {
                     function.function.return_type.as_deref(),
                     None,
                 );
-                if let Some(index) = self.lookup(&function.ident.sym) {
+                if let Some(index) = self.lookup(&function.ident.sym)
+                    && !self.overloaded.contains(&index)
+                {
                     self.symbols[index].ty = ty;
                 }
             }
