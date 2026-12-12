@@ -58,6 +58,8 @@ pub(crate) struct DeclaredState {
     /// The key names the `const`s of the scope being hoisted give, before their symbols are declared: its classes
     /// are built first.
     pub pending_keys: HashMap<String, String>,
+    /// How many type literals the type being resolved is inside.
+    pub type_literal_depth: usize,
     /// The names the imports of the program bind.
     pub imported: Vec<crate::imports::ImportedName>,
     /// The `let`s, parameters and `catch` bindings their scope assigns again after their declaration.
@@ -550,7 +552,7 @@ impl Checker {
                 }
             }
             TsType::TsKeywordType(keyword) => keyword_type(keyword.kind),
-            TsType::TsTypeLit(literal) => self.object_type(&literal.members, false),
+            TsType::TsTypeLit(literal) => self.type_literal(literal),
             TsType::TsArrayType(array) => {
                 let element = self.resolve(&array.elem_type);
                 self.types.intern(Type::Array { element, readonly: false })
@@ -759,6 +761,14 @@ impl Checker {
             );
             self.report_numbered(codes::DUPLICATE, 2717, at, message);
         }
+    }
+
+    /// A type literal. The official compiler reads no narrowing inside one: `typeof a` there is `a`'s declared type.
+    fn type_literal(&mut self, literal: &rtc_swc::ast::TsTypeLit) -> TypeId {
+        self.declared.type_literal_depth += 1;
+        let ty = self.object_type(&literal.members, false);
+        self.declared.type_literal_depth -= 1;
+        ty
     }
 
     /// The type of a method signature: an object with its one call signature.
