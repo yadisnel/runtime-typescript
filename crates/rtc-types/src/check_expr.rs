@@ -189,6 +189,10 @@ impl Checker {
             Some(false) => {
                 self.report_official(2873, expr.span(), "This kind of expression is always falsy.".to_owned());
             }
+            None if ty == well_known::VOID => {
+                let message = "An expression of type 'void' cannot be tested for truthiness.".to_owned();
+                self.report_official(1345, expr.span(), message);
+            }
             None => {}
         }
         ty
@@ -323,15 +327,46 @@ impl Checker {
     }
 
     /// What a call reads the signatures of: the type expanded, and a type parameter's constraint.
-    fn apparent_callee(&mut self, ty: TypeId) -> TypeId {
+    pub(crate) fn apparent_callee(&mut self, ty: TypeId) -> TypeId {
         let ty = self.types.expand(ty);
-        match self.types.get(ty) {
-            Type::Param(param) => match self.types.constraint(*param) {
+        match self.types.get(ty).clone() {
+            Type::Param(param) => match self.types.constraint(param) {
                 Some(constraint) if constraint != ty => self.apparent_callee(constraint),
                 _ => ty,
             },
+            Type::Union(members) => self.union_callee(&members).unwrap_or(ty),
             _ => ty,
         }
+    }
+
+    /// A union of functions called as one: each member with one signature that is not generic, all with as many
+    /// parameters; it takes what every member takes (the intersection of their parameter types) and returns any
+    /// of their results, telling what any of their predicates about one target tells.
+    fn union_callee(&mut self, members: &[TypeId]) -> Option<TypeId> {
+        let mut signatures = Vec::new();
+        for member in members {
+            let member = self.apparent_callee(*member);
+            let Type::Object { calls, .. } = self.types.get(member).clone() else { return None };
+            let [signature] = calls.as_slice() else { return None };
+            if !signature.type_params.is_empty() {
+                return None;
+            }
+            signatures.push(signature.clone());
+        }
+        let first = signatures.first()?.clone();
+        if signatures.iter().any(|s| s.params.len() != first.params.len()) {
+            return None;
+        }
+        let mut params = first.params.clone();
+        for (i, param) in params.iter_mut().enumerate() {
+            let types: Vec<TypeId> = signatures.iter().map(|s| s.params[i].ty).collect();
+            param.ty = self.intersection(&types);
+        }
+        let rets: Vec<TypeId> = signatures.iter().map(|s| s.ret).collect();
+        let ret = self.types.union(&rets);
+        let predicate = union_predicate(&signatures, &mut self.types);
+        let calls = vec![Signature { params, ret, type_params: Vec::new(), predicate }];
+        Some(self.types.intern(Type::Object { properties: Vec::new(), calls }))
     }
 
     /// The type of a property read, with `type::no-property` when the object's type has no such member (TS2339, or
@@ -1284,4 +1319,19 @@ enum Supplied<'a> {
     Value(&'a Expr),
     Shorthand,
     Typed(TypeId),
+}
+
+/// The predicate of a union of signatures: when every one has a predicate about the same target, the union of
+/// their types.
+fn union_predicate(signatures: &[Signature], types: &mut Interner) -> Option<crate::intern::Predicate> {
+    let first = signatures.first()?.predicate?;
+    let mut asked = Vec::new();
+    for signature in signatures {
+        let predicate = signature.predicate?;
+        if predicate.target != first.target || predicate.asserts != first.asserts {
+            return None;
+        }
+        asked.push(predicate.ty?);
+    }
+    Some(crate::intern::Predicate { ty: Some(types.union(&asked)), ..first })
 }

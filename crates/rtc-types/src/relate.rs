@@ -67,6 +67,9 @@ impl Relations {
                 | Type::StringLiteral(_)
                 | Type::Number
                 | Type::NumberLiteral(_)
+                | Type::Boolean
+                | Type::BooleanLiteral(_)
+                | Type::BigInt
                 | Type::Array { .. }
                 | Type::Tuple { .. },
                 Type::Object { properties, calls },
