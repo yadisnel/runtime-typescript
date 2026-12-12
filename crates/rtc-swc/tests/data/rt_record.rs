@@ -106,7 +106,12 @@ fn walk(root: &Path, dir: &Path, out: &Path) {
         for (suffix, alt) in [("", false), ("#alt", true)] {
             let target = out.join(format!("{rel}{suffix}.debug"));
             fs::create_dir_all(target.parent().expect("a parent")).expect("the output folder");
-            fs::write(target, record(&src, &rel, alt)).expect("the output");
+            // An input on which the original panics is named and left unrecorded: it belongs in the regressions of
+            // the fuzz target, where the copy must not panic, and not among the texts the copy must match.
+            match std::panic::catch_unwind(|| record(&src, &rel, alt)) {
+                Ok(text) => fs::write(target, text).expect("the output"),
+                Err(_) => eprintln!("PANIC {rel}{suffix}"),
+            }
         }
     }
 }

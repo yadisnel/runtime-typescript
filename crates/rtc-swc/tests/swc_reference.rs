@@ -5,7 +5,8 @@
 //! `tests/data/reference.tsv`, each fixture with two syntax configurations. The text holds the result, the recovered
 //! errors and the comments by position, and the syntax is chosen with the rule of `tests/data/rt_record.rs`.
 //! The fixtures that `tests/data/divergences.tsv` lists differ on purpose, where rt fixed a defect of SWC that changes
-//! the text; for them the test checks the original's recorded text and the copy's new one.
+//! the text or where an input passes rt's nesting limit; for them the test checks the original's recorded text and the
+//! copy's new one.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -137,7 +138,8 @@ struct Divergence {
 }
 
 /// The rows of `tests/data/divergences.tsv`: the path, the original's SHA-256, the copy's SHA-256 and length, and the
-/// name of the fix, which its row in the fix log of `docs/origin.md` quotes.
+/// name of the change: a fix, which its row in the fix log of `docs/origin.md` quotes, or `nesting-limit`, the limit
+/// of 006 FR-003 that rt adds (research R4).
 fn divergences(root: &Path) -> BTreeMap<String, Divergence> {
     let table =
         fs::read_to_string(root.join("tests/data/divergences.tsv")).expect("the divergences");
