@@ -94,7 +94,11 @@ impl Checker {
             Expr::JSXFragment(fragment) => self.jsx_fragment(fragment),
             Expr::TsAs(assertion) => self.assertion(assertion),
             Expr::TsTypeAssertion(assertion) => self.cast(&assertion.expr, &assertion.type_ann, assertion.span),
-            Expr::TsConstAssertion(assertion) => self.const_context(&assertion.expr),
+            Expr::TsConstAssertion(assertion) => {
+                let ty = self.const_context(&assertion.expr);
+                self.check_const_assertion(&assertion.expr, ty);
+                ty
+            }
             Expr::TsSatisfies(satisfies) => self.satisfies(satisfies),
             Expr::TsNonNull(non_null) => {
                 let ty = self.check_expr(&non_null.expr, expected);

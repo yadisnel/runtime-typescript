@@ -86,6 +86,27 @@ impl Checker {
 }
 
 impl Checker {
+    /// TS1355: `as const` applies to a literal (a string, a number, a boolean, a template, an array or an object
+    /// literal, a negative number) or a reference to an enum member.
+    pub(crate) fn check_const_assertion(&mut self, expr: &rtc_swc::ast::Expr, ty: crate::intern::TypeId) {
+        use rtc_swc::ast::{Expr, Lit, UnaryOp};
+        let valid = match crate::flow::unparenthesized(expr) {
+            Expr::Lit(Lit::Str(_) | Lit::Num(_) | Lit::Bool(_) | Lit::BigInt(_))
+            | Expr::Tpl(_)
+            | Expr::Array(_)
+            | Expr::Object(_) => true,
+            Expr::Unary(unary) => {
+                unary.op == UnaryOp::Minus && matches!(unary.arg.as_ref(), Expr::Lit(Lit::Num(_) | Lit::BigInt(_)))
+            }
+            Expr::Member(_) => matches!(self.types.get(ty), crate::intern::Type::EnumMember { .. }),
+            _ => false,
+        };
+        if !valid {
+            let message = "A 'const' assertion can only be applied to references to enum members, or string, number, boolean, array, or object literals.";
+            self.report_official(1355, rtc_swc::common::Spanned::span(expr), message.to_owned());
+        }
+    }
+
     /// TS2492 at each name a `let` or `const` of a `catch` block declares again from its binding.
     pub(crate) fn check_catch_redeclarations(&mut self, handler: &CatchClause) {
         let Some(param) = &handler.param else { return };
