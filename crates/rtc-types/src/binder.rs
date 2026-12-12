@@ -43,6 +43,8 @@ pub(crate) struct Symbol {
     pub reached: bool,
     /// Whether a duplicate declaration was reported at its name.
     pub duplicate_reported: bool,
+    /// The symbol an import binds this name to, whose type it reads.
+    pub alias: Option<usize>,
 }
 
 /// One scope: its value names and its type names.
@@ -83,6 +85,8 @@ pub(crate) struct Checker {
     pub this_types: Vec<TypeId>,
     /// The function symbols declared with overload signatures: their type is the overloads', not the body's.
     pub overloaded: std::collections::HashSet<usize>,
+    /// The modules of the program (`modules.rs`).
+    pub modules: Vec<crate::modules::ModuleInfo>,
 }
 
 impl Checker {
@@ -99,6 +103,7 @@ impl Checker {
             narrowing: vec![HashMap::new()],
             this_types: Vec::new(),
             overloaded: std::collections::HashSet::new(),
+            modules: Vec::new(),
         }
     }
 
@@ -134,7 +139,7 @@ impl Checker {
         let index = self.symbols.len();
         let reached = matches!(kind, SymbolKind::Function | SymbolKind::Parameter);
         let assigned = reached;
-        self.symbols.push(Symbol { ty, kind, decl, assigned, reached, duplicate_reported: false });
+        self.symbols.push(Symbol { ty, kind, decl, assigned, reached, duplicate_reported: false, alias: None });
         let scope = self.scopes.last_mut().expect("a scope");
         if let Some(previous) = scope.values.get(name).copied() {
             let message = format!("Cannot redeclare block-scoped variable '{name}'.");
@@ -186,6 +191,11 @@ impl Checker {
         let result = f(self);
         self.pop_scope();
         result
+    }
+
+    /// The type alias or interface `name` resolves to.
+    pub fn lookup_type_name(&self, name: &str) -> Option<TypeId> {
+        self.lookup_type(name)
     }
 
     fn lookup_type(&self, name: &str) -> Option<TypeId> {

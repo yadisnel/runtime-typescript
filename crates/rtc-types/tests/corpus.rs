@@ -19,14 +19,35 @@ fn programs(milestone: &str) -> Vec<PathBuf> {
     out
 }
 
-/// `line:column TS<number>` lines, as the official compiler reported them.
-fn expected(path: &Path) -> Vec<(u32, u32, u32)> {
+/// The files of a program: one per `// @filename: <name>` line, or the whole text under the program's own name.
+fn files(name: &str, text: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for line in text.split_inclusive('\n') {
+        if let Some(file) = line.trim().strip_prefix("// @filename:") {
+            out.push((file.trim().to_owned(), String::new()));
+        } else if let Some(last) = out.last_mut() {
+            last.1.push_str(line);
+        } else {
+            out.push((name.to_owned(), line.to_owned()));
+        }
+    }
+    out
+}
+
+/// `[file:]line:column TS<number>` lines, as the official compiler reported them; the file is the program's own
+/// when it has one file.
+fn expected(path: &Path, single: &str) -> Vec<(String, u32, u32, u32)> {
     let text = std::fs::read_to_string(path.with_extension("expected")).expect("the expected errors");
     text.lines()
         .map(|line| {
             let (place, number) = line.split_once(" TS").expect("a position and a number");
-            let (row, column) = place.split_once(':').expect("a line and a column");
-            (row.parse().expect("a line"), column.parse().expect("a column"), number.parse().expect("a number"))
+            let parts: Vec<&str> = place.split(':').collect();
+            let (file, row, column) = match parts.as_slice() {
+                [file, row, column] => ((*file).to_owned(), *row, *column),
+                [row, column] => (single.to_owned(), *row, *column),
+                _ => panic!("a position: {line}"),
+            };
+            (file, row.parse().expect("a line"), column.parse().expect("a column"), number.parse().expect("a number"))
         })
         .collect()
 }
@@ -37,21 +58,22 @@ fn every_m0_program_gets_the_official_errors() {
     for path in programs("m0") {
         let text = std::fs::read_to_string(&path).expect("a program");
         let name = path.file_name().expect("a name").to_string_lossy().into_owned();
-        let checked = check(&[File { name: &name, text: &text }]);
-        let index = LineIndex::new(&text);
-        let got: Vec<(u32, u32, &str)> = checked
+        let files = files(&name, &text);
+        let inputs: Vec<File<'_>> = files.iter().map(|(n, t)| File { name: n, text: t }).collect();
+        let checked = check(&inputs);
+        let got: Vec<(String, u32, u32, &str)> = checked
             .diagnostics
             .iter()
             .map(|d| {
-                let at = index.position(d.start);
-                (at.line, at.column, d.code)
+                let (file, text) = &files[d.file];
+                let at = LineIndex::new(text).position(d.start);
+                (file.clone(), at.line, at.column, d.code)
             })
             .collect();
-        let want = expected(&path);
-        let positions = |list: Vec<(u32, u32)>| list;
-        let same_places = positions(got.iter().map(|(l, c, _)| (*l, *c)).collect())
-            == positions(want.iter().map(|(l, c, _)| (*l, *c)).collect());
-        let same_codes = got.iter().zip(&want).all(|((_, _, code), (_, _, number))| {
+        let want = expected(&path, &name);
+        let same_places = got.iter().map(|(f, l, c, _)| (f.clone(), *l, *c)).collect::<Vec<_>>()
+            == want.iter().map(|(f, l, c, _)| (f.clone(), *l, *c)).collect::<Vec<_>>();
+        let same_codes = got.iter().zip(&want).all(|((_, _, _, code), (_, _, _, number))| {
             CODES.iter().any(|c| c.name == *code && (c.official.contains(number) || c.official.is_empty()))
         });
         if !same_places || !same_codes {

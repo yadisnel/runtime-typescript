@@ -16,13 +16,20 @@ const RETURN_KEYWORD: u32 = 6;
 
 impl Checker {
     /// Checks a module.
-    pub fn check_module(&mut self, module: &Module) {
+    pub fn hoist_module(&mut self, module: &Module) {
         for item in &module.body {
             match item {
                 ModuleItem::Stmt(stmt) => self.hoist(stmt),
                 ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => self.hoist_decl(&export.decl),
                 ModuleItem::ModuleDecl(_) => {}
             }
+        }
+    }
+
+    /// Checks the statements of a module whose declarations are hoisted and whose imports are bound here.
+    pub fn check_module(&mut self, module: &Module) {
+        for import in module.body.iter().filter_map(crate::modules::as_import) {
+            self.bind_import(import);
         }
         let functions: Vec<Option<&rtc_swc::ast::FnDecl>> = module
             .body
@@ -49,7 +56,12 @@ impl Checker {
         match decl {
             ModuleDecl::ExportDecl(export) => self.check_decl(&export.decl),
             ModuleDecl::ExportDefaultExpr(export) => {
-                self.check_expr(&export.expr, None);
+                let ty = self.check_expr(&export.expr, None);
+                let ty = self.types.widen(ty);
+                let default = self.modules.get(self.file).and_then(|m| m.exports.get("default")).cloned();
+                if let Some(crate::modules::Export::Local { value: Some(symbol), .. }) = default {
+                    self.symbols[symbol].ty = ty;
+                }
             }
             ModuleDecl::ExportNamed(named) if named.src.is_none() && !named.type_only => {
                 for specifier in &named.specifiers {

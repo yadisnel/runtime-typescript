@@ -15,6 +15,7 @@ pub mod codes;
 mod flow;
 mod infer;
 pub mod intern;
+mod modules;
 mod objects;
 mod patterns;
 pub mod relate;
@@ -54,19 +55,38 @@ pub struct Checked {
 /// reported by `rtc-syntax`.
 #[must_use]
 pub fn check(files: &[File<'_>]) -> Checked {
-    let mut diagnostics = Vec::new();
-    for (index, file) in files.iter().enumerate() {
-        let tsx = std::path::Path::new(file.name).extension().is_some_and(|e| e.eq_ignore_ascii_case("tsx"));
-        let kind = if tsx { FileKind::Tsx } else { FileKind::Ts };
-        let parsed = parse_file(file.text.as_bytes(), kind);
-        let Some(module) = parsed.program else { continue };
-        let mut checker = binder::Checker::new(index);
-        checker.check_module(&module);
-        let mut found = checker.diagnostics;
-        found.sort_by_key(|d| (d.start, d.end));
-        // A part checked twice (the elaboration of `satisfies`) reports the same error once, as the official compiler does.
-        found.dedup();
-        diagnostics.extend(found);
+    let modules: Vec<Option<rtc_swc::ast::Module>> = files
+        .iter()
+        .map(|file| {
+            let tsx = std::path::Path::new(file.name).extension().is_some_and(|e| e.eq_ignore_ascii_case("tsx"));
+            let kind = if tsx { FileKind::Tsx } else { FileKind::Ts };
+            parse_file(file.text.as_bytes(), kind).program
+        })
+        .collect();
+    let mut checker = binder::Checker::new(0);
+    checker.modules = files
+        .iter()
+        .map(|file| modules::ModuleInfo { name: file.name.replace('\\', "/"), ..Default::default() })
+        .collect();
+    // Hoisting first, so every module's exports are known before any import is bound.
+    for (index, module) in modules.iter().enumerate() {
+        checker.enter_module(index);
+        if let Some(module) = module {
+            checker.hoist_module(module);
+            checker.collect_exports(index, module);
+        }
+        checker.leave_module();
     }
+    for (index, module) in modules.iter().enumerate() {
+        checker.enter_module(index);
+        if let Some(module) = module {
+            checker.check_module(module);
+        }
+        checker.leave_module();
+    }
+    let mut diagnostics = checker.diagnostics;
+    diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
+    // A part checked twice (the elaboration of `satisfies`) reports the same error once, as the official compiler does.
+    diagnostics.dedup();
     Checked { diagnostics }
 }

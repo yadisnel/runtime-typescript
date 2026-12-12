@@ -161,6 +161,9 @@ impl Checker {
             self.report(codes::UNKNOWN_NAME, ident.span, message);
             return well_known::ERROR;
         };
+        if let Some(target) = self.symbols[index].alias {
+            return self.symbols[target].ty;
+        }
         let symbol = &self.symbols[index];
         if !symbol.reached {
             let message = format!("Block-scoped variable '{name}' used before its declaration.");
