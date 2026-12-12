@@ -1100,7 +1100,10 @@ impl Checker {
                 self.check_instanceof_operand(left, binary.left.span());
                 well_known::BOOLEAN
             }
-            BinaryOp::In => well_known::BOOLEAN,
+            BinaryOp::In => {
+                self.check_in_operand(right, binary.right.span());
+                well_known::BOOLEAN
+            }
             _ => self.arithmetic(binary, left, right),
         }
     }
@@ -1190,6 +1193,31 @@ impl Checker {
                     | Type::Void
                     | Type::EnumMember { .. }
             )
+        })
+    }
+
+    /// TS2322 for a right operand of `in` that may be a primitive: it must be an object.
+    fn check_in_operand(&mut self, right: TypeId, at: Span) {
+        if right == well_known::ERROR || right == well_known::UNKNOWN || self.is_object_like(right) {
+            return;
+        }
+        let shown = self.types.display(right);
+        self.report(codes::NOT_ASSIGNABLE, at, format!("Type '{shown}' is not assignable to type 'object'."));
+    }
+
+    /// Whether every value of type `ty` is an object: an object type, an array, a tuple or a class, or a type
+    /// parameter constrained to one.
+    fn is_object_like(&self, ty: TypeId) -> bool {
+        self.types.members(ty).iter().all(|m| match self.types.get(*m) {
+            Type::Object { .. }
+            | Type::Array { .. }
+            | Type::Tuple { .. }
+            | Type::Class(_)
+            | Type::Instance { .. }
+            | Type::Error
+            | Type::Utility { .. } => true,
+            Type::Param(param) => self.types.constraint(*param).is_some_and(|c| c != *m && self.is_object_like(c)),
+            _ => false,
         })
     }
 

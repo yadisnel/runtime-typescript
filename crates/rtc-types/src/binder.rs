@@ -153,6 +153,8 @@ pub(crate) struct ReturnContext {
     /// Whether a `return` statement of its own was met: a function expression without one whose end is never
     /// reached returns `never`.
     pub has_return: bool,
+    /// For a constructor, the instance type a value it returns must fit (TS2409).
+    pub instance: Option<TypeId>,
 }
 
 /// The checker of one program.

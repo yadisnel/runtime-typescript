@@ -7,7 +7,7 @@ use rtc_swc::common::Spanned;
 
 use crate::binder::{Checker, SymbolKind};
 use crate::codes;
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{Property, Type, TypeId, well_known};
 
 /// The names `pat` binds, with their spans, in order.
 pub(crate) fn pattern_names(pat: &Pat, out: &mut Vec<(String, Span)>) {
@@ -105,21 +105,50 @@ impl Checker {
         declare: Option<SymbolKind>,
         implicit: bool,
     ) {
+        let mut taken: Vec<String> = Vec::new();
         for prop in &object.props {
             match prop {
                 ObjectPatProp::KeyValue(kv) => {
                     let name = crate::classes::prop_name(&kv.key).unwrap_or_default();
                     let piece = self.destructured(ty, &name, kv.key.span());
                     self.bind_pattern_in(&kv.value, piece, declare, implicit);
+                    taken.push(name);
                 }
                 ObjectPatProp::Assign(assign) => {
                     let piece = self.destructured(ty, &assign.key.id.sym, assign.key.id.span);
                     let piece = if assign.value.is_some() { self.types.without_undefined(piece) } else { piece };
                     self.bind_pattern_in(&Pat::Ident(assign.key.clone()), piece, declare, implicit);
+                    taken.push(assign.key.id.sym.to_string());
                 }
-                ObjectPatProp::Rest(rest) => self.bind_pattern(&rest.arg, well_known::ERROR, declare),
+                ObjectPatProp::Rest(rest) => {
+                    let rest_type = self.object_rest(ty, &taken);
+                    self.bind_pattern(&rest.arg, rest_type, declare);
+                }
             }
         }
+    }
+
+    /// What `...rest` of an object pattern holds: the own public data properties of the value the pattern does not
+    /// name; a class's methods and accessors stay on its prototype, and its private and protected members are not
+    /// copied.
+    fn object_rest(&mut self, ty: TypeId, taken: &[String]) -> TypeId {
+        let expanded = self.types.expand(ty);
+        // A type parameter is destructured as its constraint.
+        if let Type::Param(param) = self.types.get(expanded) {
+            return match self.types.constraint(*param) {
+                Some(constraint) if constraint != expanded => self.object_rest(constraint, taken),
+                _ => well_known::ERROR,
+            };
+        }
+        let Type::Object { properties, .. } = self.types.get(expanded).clone() else { return well_known::ERROR };
+        let prototype = self.classes.iter().find(|c| c.instance == expanded).map(|c| c.prototype_members.clone());
+        let kept: Vec<Property> = properties
+            .into_iter()
+            .filter(|p| !taken.contains(&p.name))
+            .filter(|p| p.access == crate::intern::Access::Public)
+            .filter(|p| prototype.as_ref().is_none_or(|names| !names.contains(&p.name)))
+            .collect();
+        self.types.intern(Type::Object { properties: kept, calls: Vec::new() })
     }
 
     /// The property `name` of a value of type `ty` an object pattern reads: TS2339 when it has none.
