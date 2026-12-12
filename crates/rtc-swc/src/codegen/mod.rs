@@ -82,6 +82,17 @@ where
     pub wr: W,
 }
 
+/// rt: whether `expr` is a negative number or `bigint` literal. The parser never makes one, but a built tree can, and
+/// it reads as a unary minus: where a unary expression needs parentheses, so does it, or `(-1.5).x` prints as
+/// `-1.5.x`, which is `-(1.5.x)`.
+fn is_negative_literal(expr: &Expr) -> bool {
+    match expr {
+        Expr::Lit(Lit::Num(num)) => num.value.is_finite() && num.value.is_sign_negative(),
+        Expr::Lit(Lit::BigInt(big)) => big.value.is_negative(),
+        _ => false,
+    }
+}
+
 /// The minimum precedence required by an expression's parent.
 ///
 /// Most expressions are already parenthesized by the fixer, but non-finite
@@ -196,6 +207,13 @@ where
     /// continue through their existing emitters.
     #[inline]
     fn emit_expr_with_precedence(&mut self, expr: &Expr, precedence: ExprPrecedence) -> Result {
+        if precedence >= ExprPrecedence::PREFIX && is_negative_literal(expr) {
+            punct!(self, "(");
+            expr.emit_with(self)?;
+            punct!(self, ")");
+            return Ok(());
+        }
+
         if let Expr::Lit(Lit::Num(num)) = expr
             && !num.value.is_finite()
         {
@@ -2005,6 +2023,9 @@ impl crate::codegen::Node for MemberExpr {
         match &*self.obj {
             Expr::New(new) => {
                 emitter.emit_new(new, false)?;
+            }
+            obj if is_negative_literal(obj) => {
+                emitter.emit_expr_with_precedence(obj, ExprPrecedence::POSTFIX)?;
             }
             Expr::Lit(Lit::Num(num)) => {
                 needs_2dots_for_property_access =
