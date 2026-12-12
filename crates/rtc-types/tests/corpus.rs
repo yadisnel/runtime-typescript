@@ -9,7 +9,7 @@ mod support;
 use support::{files, programs};
 
 use rtc_syntax::source_map::LineIndex;
-use rtc_types::codes::CODES;
+use rtc_types::codes::{CODES, STRICT_OFFICIAL};
 use rtc_types::{File, check};
 
 /// `[file:]line:column TS<number>` lines, as the official compiler reported them; the file is the program's own
@@ -66,6 +66,7 @@ fn check_milestone(milestone: &str) {
         let same_codes = got.iter().zip(&want).all(|((_, _, _, code, official), (_, _, _, number))| {
             if *official == 0 {
                 CODES.iter().any(|c| c.name == *code && c.official.contains(number))
+                    || STRICT_OFFICIAL.iter().any(|(c, n)| c == code && n == number)
             } else {
                 official == number
             }

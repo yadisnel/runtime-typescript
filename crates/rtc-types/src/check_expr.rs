@@ -28,12 +28,6 @@ impl Checker {
             Expr::Lit(lit) => self.literal_type(lit),
             Expr::Ident(ident) => self.read_name(ident),
             Expr::Paren(paren) => self.check_expr(&paren.expr, expected),
-            Expr::Tpl(template) => {
-                for part in &template.exprs {
-                    self.check_expr(part, None);
-                }
-                well_known::STRING
-            }
             Expr::Array(array) => self.array_literal(array, expected),
             Expr::Object(object) => self.object_literal(object, expected),
             Expr::Member(member) => self.member(member),
@@ -86,6 +80,17 @@ impl Checker {
     /// Assertions, function expressions, `this`, optional chains, sequences and `new`.
     fn other_expr(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
         match expr {
+            Expr::Tpl(template) => {
+                for part in &template.exprs {
+                    self.check_expr(part, None);
+                }
+                well_known::STRING
+            }
+            Expr::Await(wait) => {
+                let ty = self.check_expr(&wait.arg, None);
+                self.awaited(ty)
+            }
+            Expr::Yield(value) => self.yield_expr(value),
             Expr::TsAs(assertion) => self.assertion(assertion),
             Expr::TsConstAssertion(assertion) => self.const_context(&assertion.expr),
             Expr::TsSatisfies(satisfies) => self.satisfies(satisfies),
@@ -98,6 +103,10 @@ impl Checker {
                 let body = function.function.body.as_ref().map(|b| b.stmts.as_slice());
                 let ret = function.function.return_type.as_deref();
                 let ty = self.with_type_params(function.function.type_params.as_deref(), |c| {
+                    c.function_kind = crate::lib_types::FunctionKind {
+                        is_async: function.function.is_async,
+                        is_generator: function.function.is_generator,
+                    };
                     c.check_function(&function.function.params, body, ret, contextual.as_ref())
                 });
                 let ids = self.type_param_list(function.function.type_params.as_deref());
@@ -160,6 +169,7 @@ impl Checker {
             ArrowFunctionBody::Expr(expr) => Body::Expr(expr),
         };
         let ty = self.with_type_params(arrow.type_params.as_deref(), |c| {
+            c.function_kind = crate::lib_types::FunctionKind { is_async: arrow.is_async, is_generator: false };
             c.check_callable(&params, Some(body), arrow.return_type.as_deref(), contextual.as_ref())
         });
         let ids = self.type_param_list(arrow.type_params.as_deref());
@@ -269,6 +279,12 @@ impl Checker {
     /// The type of `object[index]`: an element of a tuple at a literal index, or an array or string element that
     /// may be `undefined` (`noUncheckedIndexedAccess`).
     fn indexed(&mut self, object: TypeId, index: TypeId) -> TypeId {
+        // A numeric enum's object reads a member's name by its value.
+        if self.numeric_enum_objects.contains(&object)
+            && matches!(self.types.get(index), Type::Number | Type::NumberLiteral(_))
+        {
+            return self.types.union(&[well_known::STRING, well_known::UNDEFINED]);
+        }
         match self.types.get(object).clone() {
             Type::Tuple { elements, .. } => {
                 if let Type::NumberLiteral(bits) = self.types.get(index) {

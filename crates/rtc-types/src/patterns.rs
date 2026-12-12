@@ -129,7 +129,7 @@ impl Checker {
             matches!(
                 self.types.get(*m),
                 Type::Error | Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_)
-            )
+            ) || self.iterated(*m).is_some()
         })
     }
 
