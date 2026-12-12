@@ -15,6 +15,7 @@ mod class_check;
 mod classes;
 pub mod codes;
 mod flow;
+mod heritage;
 mod infer;
 pub mod intern;
 pub mod ir;

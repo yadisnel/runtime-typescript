@@ -1,0 +1,117 @@
+//! Heritage clauses (007 T013, FR-001): an interface has the members of the interfaces it extends, and its own
+//! members must fit theirs (TS2430); a class must fit the interfaces it implements (TS2420), and its members those
+//! of its base class (TS2416).
+
+use rtc_swc::ast::{Class, ClassMember, Expr, TsInterfaceDecl};
+use rtc_swc::common::{Span, Spanned};
+
+use crate::binder::Checker;
+use crate::classes::prop_name;
+use crate::codes;
+use crate::intern::{Property, Type, TypeId};
+
+impl Checker {
+    /// The type of an interface: the members of the interfaces it extends, then its own, which replace theirs.
+    pub(crate) fn interface_type(&mut self, interface: &TsInterfaceDecl) -> TypeId {
+        let own = self.object_type(&interface.body.body);
+        if interface.extends.is_empty() {
+            return own;
+        }
+        let mut properties: Vec<Property> = Vec::new();
+        let mut calls = Vec::new();
+        for parent in &interface.extends {
+            for argument in parent.type_args.iter().flat_map(|a| &a.params) {
+                self.resolve(argument);
+            }
+            let Some(parent) = self.heritage_type(&parent.expr) else { continue };
+            if let Type::Object { properties: inherited, calls: inherited_calls } = self.types.get(parent).clone() {
+                for property in inherited {
+                    properties.retain(|p| p.name != property.name);
+                    properties.push(property);
+                }
+                calls.extend(inherited_calls);
+            }
+        }
+        if let Type::Object { properties: mine, calls: my_calls } = self.types.get(own).clone() {
+            for property in mine {
+                properties.retain(|p| p.name != property.name);
+                properties.push(property);
+            }
+            if !my_calls.is_empty() {
+                calls = my_calls;
+            }
+        }
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        self.types.intern(Type::Object { properties, calls })
+    }
+
+    /// The type a heritage clause names, without reporting: an unknown name is reported where the type is resolved.
+    fn heritage_type(&self, expr: &Expr) -> Option<TypeId> {
+        match expr {
+            Expr::Ident(ident) => self.lookup_type_name(&ident.sym),
+            _ => None,
+        }
+    }
+
+    /// TS2430: a member of the interface that does not fit the member of an interface it extends.
+    pub(crate) fn check_interface_heritage(&mut self, interface: &TsInterfaceDecl) {
+        let own = self.object_type(&interface.body.body);
+        let Type::Object { properties: mine, .. } = self.types.get(own).clone() else { return };
+        for parent in &interface.extends {
+            let Some(parent_type) = self.heritage_type(&parent.expr) else { continue };
+            let Type::Object { properties: theirs, .. } = self.types.get(parent_type).clone() else { continue };
+            let clash = mine.iter().any(|p| {
+                theirs.iter().any(|q| q.name == p.name && !self.relations.assignable(&self.types, p.ty, q.ty))
+            });
+            if clash {
+                let parent_name = self.types.display(parent_type);
+                let message =
+                    format!("Interface '{}' incorrectly extends interface '{parent_name}'.", interface.id.sym);
+                self.report_numbered(codes::NOT_ASSIGNABLE, 2430, interface.id.span, message);
+            }
+        }
+    }
+
+    /// TS2420 for an interface the class does not fit, TS2416 for a member that does not fit the base's.
+    pub(crate) fn check_class_heritage(&mut self, id: u32, class: &Class, name_span: Span) {
+        let info = self.classes[id as usize].clone();
+        for implemented in &class.implements {
+            for argument in implemented.type_args.iter().flat_map(|a| &a.params) {
+                self.resolve(argument);
+            }
+            let Some(interface) = self.heritage_type(&implemented.expr) else { continue };
+            if !self.relations.assignable(&self.types, info.instance, interface) {
+                let message = format!(
+                    "Class '{}' incorrectly implements interface '{}'.",
+                    info.name,
+                    self.types.display(interface)
+                );
+                self.report_numbered(codes::NOT_ASSIGNABLE, 2420, name_span, message);
+            }
+        }
+        let Some(base) = info.base else { return };
+        let base_info = self.classes[base as usize].clone();
+        let Type::Object { properties: inherited, .. } = self.types.get(base_info.instance).clone() else { return };
+        let Type::Object { properties: mine, .. } = self.types.get(info.instance).clone() else { return };
+        for member in &class.body {
+            let (key, is_static) = match member {
+                ClassMember::ClassProp(p) => (&p.key, p.is_static),
+                ClassMember::Method(m) => (&m.key, m.is_static),
+                _ => continue,
+            };
+            let Some(name) = prop_name(key).filter(|_| !is_static) else { continue };
+            let (Some(own), Some(theirs)) =
+                (mine.iter().find(|p| p.name == name), inherited.iter().find(|p| p.name == name))
+            else {
+                continue;
+            };
+            if !self.relations.assignable(&self.types, own.ty, theirs.ty) {
+                let message = format!(
+                    "Property '{name}' in type '{}' is not assignable to the same property in base type '{}'.",
+                    info.name, base_info.name
+                );
+                self.report_numbered(codes::NOT_ASSIGNABLE, 2416, key.span(), message);
+            }
+        }
+    }
+}
