@@ -44,6 +44,8 @@ pub(crate) struct ModuleInfo {
     pub exports: HashMap<String, Export>,
     /// The modules it re-exports with `export * from`.
     pub star: Vec<usize>,
+    /// The modules it re-exports with `export type * from`, as types only.
+    pub type_star: Vec<usize>,
     /// The modules it imports or re-exports from.
     pub imports: Vec<usize>,
     /// The namespaces it exports, by name, with their index in the table of namespaces.
@@ -57,6 +59,13 @@ pub(crate) struct ModuleInfo {
 pub(crate) struct Resolved {
     pub value: Option<usize>,
     pub ty: Option<TypeId>,
+    /// Whether the name has a value that an `export type` on the way left out: reading it is TS1362.
+    pub type_only_value: bool,
+}
+
+/// What a name resolves to through an `export type`: its type, and no value to read.
+fn as_type_only(found: Resolved) -> Resolved {
+    Resolved { value: None, type_only_value: found.value.is_some() || found.type_only_value, ..found }
 }
 
 /// The extensions an import without one may name, in the order the official compiler tries them.
@@ -130,7 +139,11 @@ impl Checker {
                 ModuleDecl::ExportAll(all) => {
                     let source = all.src.value.to_string_lossy().into_owned();
                     if let Some(module) = resolve_specifier(&module_names, &from, &source) {
-                        self.modules[index].star.push(module);
+                        if all.type_only {
+                            self.modules[index].type_star.push(module);
+                        } else {
+                            self.modules[index].star.push(module);
+                        }
                         if !self.modules[index].imports.contains(&module) {
                             self.modules[index].imports.push(module);
                         }
@@ -149,7 +162,7 @@ impl Checker {
         let target = source.as_deref().and_then(|s| resolve_specifier(&module_names, &from, s));
         for listed in &named.specifiers {
             if let (ExportSpecifier::Namespace(namespace), Some(module)) = (listed, target) {
-                self.collect_namespace_export(index, export_name(&namespace.name), module);
+                self.collect_namespace_export(index, export_name(&namespace.name), module, named.type_only);
                 continue;
             }
             let ExportSpecifier::Named(spec) = listed else { continue };
@@ -176,9 +189,12 @@ impl Checker {
 
     /// `export * as name from "m"`: `name` is a value, the object of `m`'s exported values, beside a type of the
     /// same name the module may export.
-    fn collect_namespace_export(&mut self, index: usize, name: String, module: usize) {
+    fn collect_namespace_export(&mut self, index: usize, name: String, module: usize, type_only: bool) {
         let symbol = self.default_symbol();
         self.declared.namespace_exports.insert(symbol, module);
+        if type_only {
+            self.declared.type_only_exports.insert(symbol);
+        }
         let ty = match self.modules[index].exports.get(&name) {
             Some(Export::Local { ty, .. }) => *ty,
             _ => None,
@@ -244,7 +260,10 @@ impl Checker {
         let mut out = Vec::new();
         match decl {
             Decl::Fn(f) => out.push((f.ident.sym.to_string(), self.lookup(&f.ident.sym), None)),
-            Decl::Class(c) => out.push((c.ident.sym.to_string(), self.lookup(&c.ident.sym), None)),
+            // A class is a value and the type of its instances; `export type` passes on the type alone.
+            Decl::Class(c) => {
+                out.push((c.ident.sym.to_string(), self.lookup(&c.ident.sym), self.lookup_type_name(&c.ident.sym)));
+            }
             Decl::Var(var) => {
                 for declarator in &var.decls {
                     let mut names = Vec::new();
@@ -272,13 +291,19 @@ impl Checker {
             return None;
         }
         match self.modules[module].exports.get(name) {
-            Some(Export::Local { value, ty }) => Some(Resolved { value: *value, ty: *ty }),
+            Some(Export::Local { value: Some(v), ty }) if self.declared.type_only_exports.contains(v) => {
+                Some(Resolved { value: None, ty: *ty, type_only_value: true })
+            }
+            Some(Export::Local { value, ty }) => Some(Resolved { value: *value, ty: *ty, type_only_value: false }),
             Some(Export::From { module, name, type_only }) => {
                 let found = self.exported(*module, name, depth + 1)?;
-                Some(if *type_only { Resolved { value: None, ..found } } else { found })
+                Some(if *type_only { as_type_only(found) } else { found })
             }
             None if name == "default" => None,
-            None => self.modules[module].star.iter().find_map(|m| self.exported(*m, name, depth + 1)),
+            None => self.modules[module].star.iter().find_map(|m| self.exported(*m, name, depth + 1)).or_else(|| {
+                let types = &self.modules[module].type_star;
+                types.iter().find_map(|m| self.exported(*m, name, depth + 1)).map(as_type_only)
+            }),
         }
     }
 
@@ -346,7 +371,11 @@ impl Checker {
             for specifier in &import.specifiers {
                 if let ImportSpecifier::Namespace(namespace) = specifier {
                     let kind = if import.type_only { SymbolKind::TypeImport } else { SymbolKind::Const };
-                    self.bind_imported(&namespace.local, Some(Resolved { value: None, ty: None }), kind);
+                    self.bind_imported(
+                        &namespace.local,
+                        Some(Resolved { value: None, ty: None, type_only_value: false }),
+                        kind,
+                    );
                 }
             }
         }
@@ -418,7 +447,7 @@ impl Checker {
         let ty = target.map_or(well_known::ERROR, |m| self.namespace_type(m));
         let declared = self.lookup_local(&local.sym).is_some_and(|s| self.is_imported_symbol(s));
         if !declared {
-            self.bind_imported(local, Some(Resolved { value: None, ty: None }), kind);
+            self.bind_imported(local, Some(Resolved { value: None, ty: None, type_only_value: false }), kind);
         }
         if let Some(index) = self.lookup_local(&local.sym) {
             self.symbols[index].ty = ty;
@@ -432,12 +461,19 @@ impl Checker {
     }
 
     fn bind_imported(&mut self, local: &rtc_swc::ast::Ident, found: Option<Resolved>, kind: SymbolKind) {
-        let found = found.unwrap_or(Resolved { value: None, ty: Some(well_known::ERROR) });
+        let found = found.unwrap_or(Resolved { value: None, ty: Some(well_known::ERROR), type_only_value: false });
         // An export that is only a type binds no value: a local value of the same name merges with it. One that
         // could not be resolved binds both, so its reads report nothing more; `import type` binds a name whose
         // reads as a value are TS1361.
         let unresolved = found.ty.is_none_or(|ty| ty == well_known::ERROR) && found.value.is_none();
-        let binds_value = found.value.is_some() || unresolved || kind == SymbolKind::TypeImport;
+        let binds_value =
+            found.value.is_some() || unresolved || kind == SymbolKind::TypeImport || found.type_only_value;
+        // A value an `export type` left out is bound so that reading it reports TS1362.
+        let kind = if found.type_only_value && found.value.is_none() && kind == SymbolKind::Const {
+            SymbolKind::TypeExport
+        } else {
+            kind
+        };
         // An import bound after the module's own declarations (`import * as ns`) leaves a local of its name in place.
         let local_first = self.lookup_local(&local.sym).is_some_and(|s| !self.is_imported_symbol(s));
         let symbol = (binds_value && !local_first).then(|| {

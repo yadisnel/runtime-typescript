@@ -105,7 +105,7 @@ impl Checker {
             self.lookup(name).is_none_or(|root| match self.symbols[root].kind {
                 SymbolKind::Const | SymbolKind::Function | SymbolKind::Class | SymbolKind::Enum => true,
                 SymbolKind::Parameter | SymbolKind::Let => !self.declared.reassigned.contains(&root),
-                SymbolKind::TypeImport => false,
+                SymbolKind::TypeImport | SymbolKind::TypeExport => false,
             })
         });
         (steady && (!condition || self.readonly_reads(init))).then(|| init.clone())
