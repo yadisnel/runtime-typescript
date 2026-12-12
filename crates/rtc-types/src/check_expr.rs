@@ -43,9 +43,12 @@ impl Checker {
                         let (first, last) = (a.params.first()?, a.params.last()?);
                         Some(Span { lo: first.span().lo, hi: last.span().hi })
                     });
+                    self.call_type_arg_spans =
+                        call.type_args.iter().flat_map(|a| &a.params).map(Spanned::span).collect();
                     let ty = self.call_type(call.span, callee, callee_type, &call.args);
                     self.call_type_args.clear();
                     self.call_type_args_span = None;
+                    self.call_type_arg_spans.clear();
                     ty
                 }
                 Callee::Super(_) => self.super_call(call),

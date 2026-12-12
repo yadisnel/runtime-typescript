@@ -211,6 +211,8 @@ pub(crate) struct Checker {
     pub call_type_args: Vec<TypeId>,
     /// Where the explicit type arguments of that call are written, from the first to the last.
     pub call_type_args_span: Option<Span>,
+    /// Where each of those type arguments is written, for TS2344.
+    pub call_type_arg_spans: Vec<Span>,
     /// The type the context expects of the call being checked, which infers a type parameter its arguments leave
     /// open.
     pub call_expected: Option<TypeId>,
@@ -260,6 +262,7 @@ impl Checker {
             type_param_ids: HashMap::new(),
             call_type_args: Vec::new(),
             call_type_args_span: None,
+            call_type_arg_spans: Vec::new(),
             call_expected: None,
             last_type_arguments: Vec::new(),
             static_params: Vec::new(),
