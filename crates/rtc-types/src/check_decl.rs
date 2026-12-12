@@ -347,7 +347,8 @@ impl Checker {
         let (o, i) = (self.first_call(&overload.function), self.first_call(&implementation.function));
         let related = |checker: &mut Self, a: TypeId, b: TypeId| checker.assignable(a, b) || checker.assignable(b, a);
         let returns = o.ret == well_known::VOID || related(self, o.ret, i.ret);
-        let arity = o.params.len() <= i.params.len() || i.params.iter().any(|p| p.rest);
+        // The implementation may ignore parameters the overload has, not ask for more than it passes.
+        let arity = i.min_args() <= o.params.len() || o.params.iter().any(|p| p.rest);
         let params = arity && o.params.iter().zip(&i.params).all(|(a, b)| related(self, a.ty, b.ty));
         if !returns || !params {
             let message = "This overload signature is not compatible with its implementation signature.";
@@ -1052,10 +1053,19 @@ impl Checker {
     }
 
     fn check_return(&mut self, span: Span, arg: Option<&rtc_swc::ast::Expr>) {
-        let Some(arg) = arg else { return };
         let declared = self.returns.last().and_then(|r| r.declared);
         let kind = self.returns.last().map(|r| r.kind).unwrap_or_default();
         let keyword = Span { lo: span.lo, hi: span.lo + rtc_swc::common::BytePos(RETURN_KEYWORD) };
+        // A bare `return` returns `undefined`, which the declared type must take.
+        let Some(arg) = arg else {
+            if let Some(target) = declared.map(|d| self.return_target(kind, d))
+                && !self.assignable(well_known::UNDEFINED, target)
+            {
+                let message = self.not_assignable(well_known::UNDEFINED, target, false);
+                self.report(codes::NOT_ASSIGNABLE, keyword, message);
+            }
+            return;
+        };
         let ty = if let Some(target) = declared {
             let target = self.return_target(kind, target);
             self.check_returned(arg, target, keyword, kind);
