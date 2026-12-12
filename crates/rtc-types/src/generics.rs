@@ -336,12 +336,14 @@ impl Checker {
                 let first = map[i].1;
                 let nullish = [well_known::NULL, well_known::UNDEFINED];
                 let (first_core, candidate_core) = (self.without(first, &nullish), self.without(candidate, &nullish));
-                let chosen =
-                    if !self.assignable(candidate_core, first_core) && self.assignable(first_core, candidate_core) {
-                        candidate_core
-                    } else {
-                        first_core
-                    };
+                // Literals of one primitive join in a union, as the official compiler's common supertype does.
+                let chosen = if self.literals_of_one_primitive(&[first_core, candidate_core]) {
+                    self.types.union(&[first_core, candidate_core])
+                } else if !self.assignable(candidate_core, first_core) && self.assignable(first_core, candidate_core) {
+                    candidate_core
+                } else {
+                    first_core
+                };
                 let mut members = vec![chosen];
                 for both in [first, candidate] {
                     members.extend(self.types.members(both).into_iter().filter(|m| nullish.contains(m)));
@@ -349,6 +351,19 @@ impl Checker {
                 map[i].1 = self.types.union(&members);
             }
         }
+    }
+
+    /// Whether every member of `types` is a literal and all are literals of one primitive.
+    fn literals_of_one_primitive(&self, types: &[TypeId]) -> bool {
+        let base = |m: TypeId| match self.types.get(m) {
+            Type::StringLiteral(_) => Some(well_known::STRING),
+            Type::NumberLiteral(_) => Some(well_known::NUMBER),
+            Type::BooleanLiteral(_) => Some(well_known::BOOLEAN),
+            _ => None,
+        };
+        let members: Vec<TypeId> = types.iter().flat_map(|t| self.types.members(*t)).collect();
+        let bases: Vec<Option<TypeId>> = members.into_iter().map(base).collect();
+        bases.first().copied().flatten().is_some_and(|first| bases.iter().all(|b| *b == Some(first)))
     }
 
     /// `ty` without the members `left_out`.

@@ -332,7 +332,9 @@ impl Checker {
             }
             let Some(parts) = self.literal_texts(*hole) else { return well_known::STRING };
             if texts.len() * parts.len() > MAX_TEMPLATE_TEXTS {
-                return well_known::STRING;
+                let message = "Expression produces a union type that is too complex to represent.".to_owned();
+                self.report_official(2590, template.span, message);
+                return well_known::ERROR;
             }
             texts =
                 texts.iter().flat_map(|text| parts.iter().map(move |part| format!("{text}{part}{quasi}"))).collect();
@@ -361,7 +363,7 @@ impl Checker {
     }
 }
 
-/// The most string literals a template literal type is expanded to; past it, the type is `string`.
+/// The most string literals a template literal type is expanded to; past it, the type is too complex (TS2590).
 const MAX_TEMPLATE_TEXTS: usize = 100_000;
 
 /// A modifier of a mapped type applied to what the property had: `?` and `+?` set it, `-?` clears it.
