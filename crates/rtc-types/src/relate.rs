@@ -68,18 +68,9 @@ impl Relations {
                     || self.fits_by_discriminant(types, source, &from, target)
             }
             // A primitive, an array or a tuple fits an object type through its apparent members.
-            (
-                Type::String
-                | Type::StringLiteral(_)
-                | Type::Number
-                | Type::NumberLiteral(_)
-                | Type::Boolean
-                | Type::BooleanLiteral(_)
-                | Type::BigInt
-                | Type::Array { .. }
-                | Type::Tuple { .. },
-                Type::Object { properties, calls },
-            ) if calls.is_empty() => self.apparent_fit(types, source, properties),
+            (_, Type::Object { properties, calls }) if calls.is_empty() && has_apparent_members(&from) => {
+                self.apparent_fit(types, source, properties)
+            }
             (Type::Object { properties: sp, calls: sc }, Type::Object { properties: tp, calls: tc }) => {
                 self.object_to_object(types, sp, sc, tp, tc)
             }
@@ -325,4 +316,21 @@ fn is_unit(ty: &Type) -> bool {
 fn has_constructs(ty: &Type) -> bool {
     matches!(ty, Type::Object { properties, calls } if calls.is_empty()
         && properties.iter().any(|p| p.name == crate::intern::CONSTRUCT_KEY))
+}
+
+/// Whether a type fits an object type through the members its values have: a primitive, an array or a tuple.
+fn has_apparent_members(ty: &Type) -> bool {
+    matches!(
+        ty,
+        Type::String
+            | Type::StringLiteral(_)
+            | Type::Number
+            | Type::NumberLiteral(_)
+            | Type::Boolean
+            | Type::BooleanLiteral(_)
+            | Type::BigInt
+            | Type::Symbol
+            | Type::Array { .. }
+            | Type::Tuple { .. }
+    )
 }

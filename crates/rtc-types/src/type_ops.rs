@@ -169,6 +169,7 @@ impl Checker {
                 | Type::Number
                 | Type::Boolean
                 | Type::BigInt
+                | Type::Symbol
                 | Type::StringLiteral(_)
                 | Type::NumberLiteral(_)
                 | Type::BooleanLiteral(_)

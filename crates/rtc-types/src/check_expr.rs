@@ -563,6 +563,7 @@ impl Checker {
             }
             Type::String | Type::StringLiteral(_) => builtins::string_member(&mut self.types, name),
             Type::Number | Type::NumberLiteral(_) => builtins::number_member(&mut self.types, name),
+            Type::Symbol => builtins::symbol_member(&mut self.types, name),
             Type::Array { element, readonly } => builtins::array_member(&mut self.types, element, readonly, name),
             Type::Class(id) => self.static_member(id, name),
             // A member of a type parameter is a member of its constraint.
@@ -1202,6 +1203,7 @@ impl Checker {
                     | Type::Boolean
                     | Type::BooleanLiteral(_)
                     | Type::BigInt
+                    | Type::Symbol
                     | Type::Null
                     | Type::Undefined
                     | Type::Void

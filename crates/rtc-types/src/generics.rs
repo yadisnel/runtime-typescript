@@ -428,7 +428,7 @@ impl Checker {
             return true;
         }
         self.types.members(constraint).iter().all(|m| {
-            matches!(self.types.get(*m), Type::String | Type::Number | Type::Boolean | Type::BigInt)
+            matches!(self.types.get(*m), Type::String | Type::Number | Type::Boolean | Type::BigInt | Type::Symbol)
                 || matches!(
                     self.types.get(*m),
                     Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
