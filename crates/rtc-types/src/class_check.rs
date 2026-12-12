@@ -332,8 +332,11 @@ impl Checker {
         self.push_this(ThisContext::Typed(this));
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
         self.with_type_params(function.type_params.as_deref(), |c| {
-            c.function_kind =
-                crate::lib_types::FunctionKind { is_async: function.is_async, is_generator: function.is_generator };
+            c.function_kind = crate::lib_types::FunctionKind {
+                is_async: function.is_async,
+                is_generator: function.is_generator,
+                is_expression: false,
+            };
             c.check_function(&function.params, body, function.return_type.as_deref(), contextual)
         });
         self.pop_this();

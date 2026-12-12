@@ -24,3 +24,24 @@ function mode(value: Mode): boolean {
 }
 
 export { one, choose, overlap, plain, mode };
+
+type Deferred<T> = [T extends string ? Deferred<T> : never][0];
+type Listed<T> = { items: Listed<T>[] };
+
+const fails = (): never => {
+  throw new Error("always");
+};
+const inferred = function () {
+  throw new Error("always");
+};
+const kept: never = inferred();
+function declared() {
+  throw new Error("always");
+}
+const notNever: never = declared();
+if (fails()) {
+  counter += 1;
+}
+
+export type { Deferred, Listed };
+export { kept, notNever };

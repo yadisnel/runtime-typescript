@@ -951,7 +951,7 @@ impl Checker {
             Decl::Var(var) => self.check_var(var),
             Decl::Fn(function) => {
                 let f = &function.function;
-                let ty = self.check_function_value(f, None);
+                let ty = self.check_function_value(f, None, false);
                 let ids = self.type_param_list(f.type_params.as_deref());
                 let ty = self.generic_signature(ty, ids);
                 if let Some(index) = self.lookup(&function.ident.sym)
@@ -1014,7 +1014,7 @@ impl Checker {
             }
             DefaultDecl::Fn(function) => {
                 let f = &function.function;
-                let ty = self.check_function_value(f, None);
+                let ty = self.check_function_value(f, None, false);
                 let named = function.ident.as_ref().and_then(|ident| self.lookup_local(&ident.sym));
                 let default = self.modules.get(self.file).and_then(|m| m.exports.get("default")).cloned();
                 let unnamed = match default {
@@ -1031,12 +1031,18 @@ impl Checker {
 
     /// A `function` checked with what `this` is in it, its type parameters and its kind; its type, without the
     /// type parameters (`generic_signature` adds them).
-    pub(crate) fn check_function_value(&mut self, f: &Function, contextual: Option<&Signature>) -> TypeId {
+    pub(crate) fn check_function_value(
+        &mut self,
+        f: &Function,
+        contextual: Option<&Signature>,
+        is_expression: bool,
+    ) -> TypeId {
         let this = self.function_this(f);
         self.push_this(this);
         let ty = self.with_type_params(f.type_params.as_deref(), |c| {
             let body = f.body.as_ref().map(|b| b.stmts.as_slice());
-            c.function_kind = crate::lib_types::FunctionKind { is_async: f.is_async, is_generator: f.is_generator };
+            c.function_kind =
+                crate::lib_types::FunctionKind { is_async: f.is_async, is_generator: f.is_generator, is_expression };
             c.check_function(&f.params, body, f.return_type.as_deref(), contextual)
         });
         self.pop_this();
@@ -1306,8 +1312,10 @@ impl Checker {
                 self.inferred_return(kind, ty, well_known::NEVER)
             }
             (None, None) => {
-                let returned =
-                    if context.returned.is_empty() { well_known::VOID } else { self.types.union(&context.returned) };
+                // A function expression whose end is never reached, and that returns nothing, returns `never`.
+                let unreachable_end = matches!(body, Some(Body::Block(stmts)) if stmts.iter().any(always_leaves));
+                let nothing = if kind.is_expression && unreachable_end { well_known::NEVER } else { well_known::VOID };
+                let returned = if context.returned.is_empty() { nothing } else { self.types.union(&context.returned) };
                 let yielded = self.types.union(&context.yielded);
                 self.inferred_return(kind, returned, yielded)
             }

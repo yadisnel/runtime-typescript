@@ -28,6 +28,8 @@ pub(crate) struct FunctionKind {
     pub is_async: bool,
     /// Declared with `*`.
     pub is_generator: bool,
+    /// A function expression or an arrow: one whose end is never reached returns `never`, not `void`.
+    pub is_expression: bool,
 }
 
 impl Checker {
