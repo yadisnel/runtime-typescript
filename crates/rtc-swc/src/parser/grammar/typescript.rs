@@ -971,7 +971,9 @@ impl<I: Tokens> Parser<I> {
 
     /// `tsTryParseTypeAnnotation`
     pub(crate) fn try_parse_ts_type_ann(&mut self) -> PResult<Option<Box<TsTypeAnn>>> {
-        if self.input().is(Token::Colon) {
+        // rt: only TypeScript has type annotations; a JavaScript class field `y: string` reached the TypeScript parser,
+        // whose debug assertion stopped, and release builds took the annotation as valid JavaScript.
+        if self.input().is(Token::Colon) && self.input().syntax().typescript() {
             let pos = self.cur_pos();
             return self.parse_ts_type_ann(/* eat_colon */ true, pos).map(Some);
         }
