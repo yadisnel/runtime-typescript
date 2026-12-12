@@ -294,11 +294,7 @@ impl crate::codegen::Node for PropName {
                 if emitter.cfg.ascii_only {
                     emitter.wr.write_symbol(
                         DUMMY_SP,
-                        &crate::codegen::get_ascii_only_ident(
-                            &crate::codegen::handle_invalid_unicodes(&ident.sym),
-                            true,
-                            emitter.cfg.target,
-                        ),
+                        &crate::codegen::get_ascii_only_ident(&ident.sym, true, emitter.cfg.target),
                     )?;
                 } else {
                     emit_node_inner!(emitter, true, ident);
