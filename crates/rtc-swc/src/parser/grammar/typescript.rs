@@ -419,8 +419,10 @@ impl<I: Tokens> Parser<I> {
         let init_token = self.input().cur();
         let init = self.parse_ident_name_with_escape_check()?;
         if init_token == Token::Void {
+            // rt: an empty span at the next token; SWC spanned from it back to the end of `void`, which inverted
+            // the span when space came between them.
             let dot_start = self.input().cur_pos();
-            let dot_span = self.span(dot_start);
+            let dot_span = Span::new_with_checked(dot_start, dot_start);
             self.emit_err(dot_span, SyntaxError::TS1005)
         }
         let mut entity = TsEntityName::Ident(init.into());

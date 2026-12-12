@@ -294,3 +294,23 @@ fn an_escaped_name_start_must_be_able_to_start_a_name() {
         assert_eq!(errors(src, js()), 0, "{src}");
     }
 }
+
+#[test]
+fn a_dot_missing_after_void_in_a_type_is_an_error_not_a_panic() {
+    // Found by the `ts_parser` fuzz target in its 24-hour run: the error for `void` read as a type name followed by
+    // space spanned from the next token back to the end of `void`, and the span's check refused it.
+    for src in [
+        "class C {\n  f(): void ..{}] =ww;w this i th { throw \n",
+        "let x: void .a;",
+        "let x: void  x;",
+    ] {
+        assert!(
+            errors(src, Syntax::Typescript(TsSyntax::default())) > 0,
+            "{src}"
+        );
+    }
+    assert_eq!(
+        errors("let x: void;", Syntax::Typescript(TsSyntax::default())),
+        0
+    );
+}
