@@ -825,8 +825,17 @@ impl Checker {
                 return ty;
             }
             // A discriminated union: the member the literal's discriminant selects.
-            (Expr::Object(object), Type::Union(_)) => {
+            (Expr::Object(object), Type::Union(members)) => {
                 if self.against_discriminated(expr, object, target, at, argument) {
+                    return target;
+                }
+                // A union with one object type among primitives (`Props | number`): the literal is checked
+                // against that object type, its excess properties included.
+                let expanded: Vec<TypeId> = members.iter().map(|m| self.types.expand(*m)).collect();
+                let objects: Vec<TypeId> =
+                    expanded.into_iter().filter(|m| matches!(self.types.get(*m), Type::Object { .. })).collect();
+                if let [only] = objects.as_slice() {
+                    self.check_against(expr, *only, at, argument);
                     return target;
                 }
             }
