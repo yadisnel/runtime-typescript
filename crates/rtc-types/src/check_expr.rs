@@ -37,6 +37,7 @@ impl Checker {
                     let given: Vec<TypeId> =
                         call.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
                     let callee_type = self.check_expr(callee, None);
+                    self.call_expected = expected;
                     self.call_type_args = given;
                     self.call_type_args_span = call.type_args.as_ref().and_then(|a| {
                         let (first, last) = (a.params.first()?, a.params.last()?);
@@ -145,26 +146,22 @@ impl Checker {
     /// `a?.b` and `f?.()`: the chain stops at `null` or `undefined`, which joins the result's type.
     fn optional_chain(&mut self, chain: &rtc_swc::ast::OptChainExpr) -> TypeId {
         use rtc_swc::ast::OptChainBase;
-        let (object, inner, result) = match chain.base.as_ref() {
+        let (object, result) = match chain.base.as_ref() {
             OptChainBase::Member(member) => {
                 let object = self.check_expr(&member.obj, None);
                 let defined = self.non_null(object);
-                (object, member.obj.as_ref(), self.member_of(member, defined))
+                (object, self.member_of(member, defined))
             }
             OptChainBase::Call(call) => {
                 let callee = self.check_expr(&call.callee, None);
                 let defined = self.non_null(callee);
-                (callee, call.callee.as_ref(), self.call_type(call.span, &call.callee, defined, &call.args))
+                (callee, self.call_type(call.span, &call.callee, defined, &call.args))
             }
         };
+        // Where the chain may stop, the result may be `undefined`; a link without `?.` reads an object that already
+        // carries the `undefined` of the links before it.
         let may_stop = self.types.members(object).iter().any(|m| *m == well_known::NULL || *m == well_known::UNDEFINED);
-        // A link without `?.` continues the chain around it: where that chain stops, so does this link.
-        let continues = matches!(inner, Expr::OptChain(_));
-        if may_stop && (chain.optional || continues) {
-            self.types.union(&[result, well_known::UNDEFINED])
-        } else {
-            result
-        }
+        if may_stop { self.types.union(&[result, well_known::UNDEFINED]) } else { result }
     }
 
     /// `test ? cons : alt`, each branch under what the test tells.
@@ -251,12 +248,15 @@ impl Checker {
         // declaration's point nor the assignments before it apply, as in the official compiler.
         let deferred = self.returns.last().is_some_and(|function| symbol.depth < function.scope);
         if !symbol.reached && !deferred {
-            let (official, message) = if symbol.kind == SymbolKind::Class {
-                (2449, format!("Class '{name}' used before its declaration."))
+            // A variable read before its declaration is also read before any assignment (TS2454).
+            if symbol.kind == SymbolKind::Class {
+                self.report_official(2449, ident.span, format!("Class '{name}' used before its declaration."));
             } else {
-                (2448, format!("Block-scoped variable '{name}' used before its declaration."))
-            };
-            self.report_official(official, ident.span, message);
+                let message = format!("Block-scoped variable '{name}' used before its declaration.");
+                self.report_official(2448, ident.span, message);
+                let message = format!("Variable '{name}' is used before being assigned.");
+                self.report(codes::UNASSIGNED, ident.span, message);
+            }
             return well_known::ERROR;
         }
         let ty = symbol.ty;
@@ -533,6 +533,7 @@ impl Checker {
         let resolved = self.resolved_callee(callee);
         self.ir.call(self.file, span, resolved);
         let given = std::mem::take(&mut self.call_type_args);
+        let return_context = self.call_expected.take();
         if let Some(at) = self.call_type_args_span.take()
             && !self.type_argument_count_fits(&signature.type_params, given.len(), at)
         {
@@ -542,6 +543,7 @@ impl Checker {
         let signature = if signature.type_params.is_empty() {
             signature
         } else {
+            self.call_expected = return_context;
             let instantiated = self.instantiate_at_call(&signature, &given, args);
             let arguments = std::mem::take(&mut self.last_type_arguments);
             self.record_instantiation(callee, span, arguments, !given.is_empty());
@@ -607,42 +609,34 @@ impl Checker {
     /// fit, or `type::no-overload` at the call (TS2769).
     fn overloaded_call(&mut self, span: Span, calls: &[Signature], args: &[rtc_swc::ast::ExprOrSpread]) -> TypeId {
         let arg_types: Vec<TypeId> = args.iter().map(|a| self.check_expr(&a.expr, None)).collect();
+        // Each overload that takes that many arguments, with the first argument it rejects.
+        let mut by_arity: Vec<(&Signature, (usize, TypeId, TypeId))> = Vec::new();
         for (index, signature) in calls.iter().enumerate() {
-            let arity = arg_types.len() >= signature.min_args()
-                && signature.max_args().is_none_or(|max| arg_types.len() <= max);
-            let fits = arity
-                && arg_types.iter().enumerate().all(|(i, ty)| {
-                    let param = signature.params.get(i).or_else(|| signature.params.last());
-                    let target = match param {
-                        Some(p) if p.rest => self.element_of(p.ty),
-                        Some(p) => p.ty,
-                        None => well_known::ERROR,
-                    };
-                    self.assignable(*ty, target)
-                });
-            if fits {
-                self.ir.call(self.file, span, crate::ir::Callee::Overload(index));
-                return signature.ret;
+            if arg_types.len() < signature.min_args() || signature.max_args().is_some_and(|max| arg_types.len() > max) {
+                continue;
+            }
+            match self.first_misfit(signature, &arg_types) {
+                None => {
+                    self.ir.call(self.file, span, crate::ir::Callee::Overload(index));
+                    return signature.ret;
+                }
+                Some(misfit) => by_arity.push((signature, misfit)),
             }
         }
-        // No overload takes that many arguments: an arity error over all of them. Only one does: its own errors.
-        let by_arity: Vec<&Signature> = calls
-            .iter()
-            .filter(|s| arg_types.len() >= s.min_args() && s.max_args().is_none_or(|max| arg_types.len() <= max))
-            .collect();
-        if by_arity.is_empty() {
-            let min = calls.iter().map(Signature::min_args).min().unwrap_or(0);
-            let max = calls.iter().map(Signature::max_args).try_fold(0, |most, max| max.map(|m| most.max(m)));
-            self.report_arity(span, args, min, max);
-            return well_known::ERROR;
-        }
-        if let [only] = by_arity.as_slice() {
-            let only = (*only).clone();
-            if let Some((i, ty, target)) = self.first_misfit(&only, &arg_types) {
-                let message = self.not_assignable(ty, target, true);
-                self.report(codes::NOT_ASSIGNABLE, args[i].expr.span(), message);
+        // No overload takes that many arguments: an arity error over all of them. Only one does: its own error.
+        match by_arity.as_slice() {
+            [] => {
+                let min = calls.iter().map(Signature::min_args).min().unwrap_or(0);
+                let max = calls.iter().map(Signature::max_args).try_fold(0, |most, max| max.map(|m| most.max(m)));
+                self.report_arity(span, args, min, max);
+                return well_known::ERROR;
             }
-            return only.ret;
+            [(only, (i, ty, target))] => {
+                let message = self.not_assignable(*ty, *target, true);
+                self.report(codes::NOT_ASSIGNABLE, args[*i].expr.span(), message);
+                return only.ret;
+            }
+            _ => {}
         }
         // The official compiler names the argument the last overload rejects, or the call when no arity fits.
         let last = calls.last().expect("two or more overloads");
