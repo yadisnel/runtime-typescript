@@ -57,11 +57,18 @@ impl Checker {
                         && !named.is_type_only
                         && let ModuleExportName::Ident(ident) = &named.orig
                     {
-                        self.read_name(ident);
+                        self.export_name(ident);
                     }
                 }
             }
             _ => {}
+        }
+    }
+
+    /// A name an `export { … }` lists: it must exist, and exporting it is no read, so it needs no assignment.
+    fn export_name(&mut self, ident: &rtc_swc::ast::Ident) {
+        if self.lookup(&ident.sym).is_none() {
+            self.read_name(ident);
         }
     }
 
@@ -87,11 +94,12 @@ impl Checker {
                 }
             }
             Decl::TsTypeAlias(alias) => {
-                let ty = self.resolve(&alias.type_ann);
+                let ty = self.with_type_params(alias.type_params.as_deref(), |c| c.resolve(&alias.type_ann));
                 self.declare_type(&alias.id.sym, ty);
             }
             Decl::TsInterface(interface) => {
-                let ty = self.object_type(&interface.body.body);
+                let ty =
+                    self.with_type_params(interface.type_params.as_deref(), |c| c.object_type(&interface.body.body));
                 self.declare_type(&interface.id.sym, ty);
             }
             _ => {}
@@ -169,9 +177,11 @@ impl Checker {
 
     /// The signature of a function from its annotations.
     fn first_call(&mut self, function: &Function) -> Signature {
-        let params = function.params.iter().map(|param| self.parameter(&param.pat, None)).collect();
-        let ret = function.return_type.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
-        Signature { params, ret }
+        self.with_type_params(function.type_params.as_deref(), |c| {
+            let params = function.params.iter().map(|param| c.parameter(&param.pat, None)).collect();
+            let ret = function.return_type.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
+            Signature { params, ret }
+        })
     }
 
     /// The type of a function from its annotations, before its body is checked.
@@ -426,12 +436,11 @@ impl Checker {
         match decl {
             Decl::Var(var) => self.check_var(var),
             Decl::Fn(function) => {
-                let ty = self.check_function(
-                    &function.function.params,
-                    function.function.body.as_ref().map(|b| b.stmts.as_slice()),
-                    function.function.return_type.as_deref(),
-                    None,
-                );
+                let f = &function.function;
+                let ty = self.with_type_params(f.type_params.as_deref(), |c| {
+                    let body = f.body.as_ref().map(|b| b.stmts.as_slice());
+                    c.check_function(&f.params, body, f.return_type.as_deref(), None)
+                });
                 if let Some(index) = self.lookup(&function.ident.sym)
                     && !self.overloaded.contains(&index)
                 {

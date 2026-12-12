@@ -190,3 +190,39 @@ pub fn global(types: &mut Interner, name: &str) -> Option<TypeId> {
     };
     Some(ty)
 }
+
+/// The type and value names of the library declarations of an rt project (`data/lib-names.txt`).
+const LIB_NAMES: &str = include_str!("../data/lib-names.txt");
+
+/// The names of [`LIB_NAMES`], types and values apart, sorted.
+fn lib_names() -> &'static (Vec<&'static str>, Vec<&'static str>) {
+    static NAMES: std::sync::OnceLock<(Vec<&'static str>, Vec<&'static str>)> = std::sync::OnceLock::new();
+    NAMES.get_or_init(|| {
+        let lines = LIB_NAMES.lines().filter(|line| !line.starts_with('#'));
+        let mut types = Vec::new();
+        let mut values = Vec::new();
+        let mut in_values = false;
+        for line in lines {
+            if line == "====" {
+                in_values = true;
+            } else if in_values {
+                values.push(line);
+            } else {
+                types.push(line);
+            }
+        }
+        types.sort_unstable();
+        values.sort_unstable();
+        (types, values)
+    })
+}
+
+/// Whether the library declares a type named `name`.
+pub fn lib_type(name: &str) -> bool {
+    lib_names().0.binary_search(&name).is_ok()
+}
+
+/// Whether the library declares a value named `name`.
+pub fn lib_value(name: &str) -> bool {
+    lib_names().1.binary_search(&name).is_ok()
+}

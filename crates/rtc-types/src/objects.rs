@@ -104,7 +104,9 @@ impl Checker {
                 Prop::Method(method) => {
                     let function = &method.function;
                     let body = function.body.as_ref().map(|b| b.stmts.as_slice());
-                    self.check_function(&function.params, body, function.return_type.as_deref(), None);
+                    self.with_type_params(function.type_params.as_deref(), |c| {
+                        c.check_function(&function.params, body, function.return_type.as_deref(), None);
+                    });
                 }
                 Prop::Getter(getter) => {
                     let body = getter.function.body.as_ref().map(|b| Body::Block(&b.stmts));

@@ -71,7 +71,9 @@ impl Checker {
                 let contextual = expected.and_then(|e| self.first_signature(e));
                 let body = function.function.body.as_ref().map(|b| b.stmts.as_slice());
                 let ret = function.function.return_type.as_deref();
-                self.check_function(&function.function.params, body, ret, contextual.as_ref())
+                self.with_type_params(function.function.type_params.as_deref(), |c| {
+                    c.check_function(&function.function.params, body, ret, contextual.as_ref())
+                })
             }
             Expr::This(_) => self.this_types.last().copied().unwrap_or(well_known::ERROR),
             Expr::OptChain(chain) => self.optional_chain(chain),
@@ -132,7 +134,9 @@ impl Checker {
             ArrowFunctionBody::FunctionBody(body) => Body::Block(&body.stmts),
             ArrowFunctionBody::Expr(expr) => Body::Expr(expr),
         };
-        self.check_callable(&params, Some(body), arrow.return_type.as_deref(), contextual.as_ref())
+        self.with_type_params(arrow.type_params.as_deref(), |c| {
+            c.check_callable(&params, Some(body), arrow.return_type.as_deref(), contextual.as_ref())
+        })
     }
 
     /// The type of a read of `ident`: `type::unknown-name` when nothing binds it (TS2304, or TS2552 with a
@@ -142,6 +146,11 @@ impl Checker {
         let Some(index) = self.lookup(name) else {
             if let Some(ty) = builtins::global(&mut self.types, name) {
                 return ty;
+            }
+            // The other globals of the library are not modelled yet: they read as the error type, which relates to
+            // everything.
+            if builtins::lib_value(name) {
+                return well_known::ERROR;
             }
             let mut candidates = self.names_in_scope();
             candidates.extend(builtins::GLOBALS.iter().map(|g| (*g).to_owned()));
@@ -159,8 +168,11 @@ impl Checker {
             return well_known::ERROR;
         }
         let ty = symbol.ty;
+        // `any`, `unknown` and a type with `undefined` need no assignment before a read, as in the official compiler.
         if symbol.kind == SymbolKind::Let
             && !symbol.assigned
+            && ty != well_known::ERROR
+            && ty != well_known::UNKNOWN
             && !self.types.members(ty).contains(&well_known::UNDEFINED)
         {
             let message = format!("Variable '{name}' is used before being assigned.");

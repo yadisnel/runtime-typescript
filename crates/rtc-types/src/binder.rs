@@ -171,6 +171,23 @@ impl Checker {
         self.scopes.last_mut().expect("a scope").types.insert(name.to_owned(), ty);
     }
 
+    /// Runs `f` with the type parameters of `params` in scope; their types are not modelled before generics (T014)
+    /// and read as the error type.
+    pub fn with_type_params<R>(
+        &mut self,
+        params: Option<&rtc_swc::ast::TsTypeParamDecl>,
+        f: impl FnOnce(&mut Self) -> R,
+    ) -> R {
+        let Some(params) = params else { return f(self) };
+        self.push_scope();
+        for param in &params.params {
+            self.declare_type(&param.name.sym, well_known::ERROR);
+        }
+        let result = f(self);
+        self.pop_scope();
+        result
+    }
+
     fn lookup_type(&self, name: &str) -> Option<TypeId> {
         self.scopes.iter().rev().find_map(|scope| scope.types.get(name).copied())
     }
@@ -204,12 +221,20 @@ impl Checker {
                 _ => well_known::ERROR,
             },
             TsType::TsFnOrConstructorType(TsFnOrConstructorType::TsFnType(function)) => {
-                let params = self.fn_params(&function.params);
-                let ret = self.resolve(&function.type_ann.type_ann);
-                self.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] })
+                self.with_type_params(function.type_params.as_deref(), |c| {
+                    let params = c.fn_params(&function.params);
+                    let ret = c.resolve(&function.type_ann.type_ann);
+                    c.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] })
+                })
             }
             TsType::TsTypeRef(reference) => match &reference.type_name {
-                TsEntityName::Ident(name) => self.lookup_type(&name.sym).unwrap_or(well_known::ERROR),
+                TsEntityName::Ident(name) => self.lookup_type(&name.sym).unwrap_or_else(|| {
+                    if !crate::builtins::lib_type(&name.sym) {
+                        let message = format!("Cannot find name '{}'.", name.sym);
+                        self.report(codes::UNKNOWN_NAME, name.span, message);
+                    }
+                    well_known::ERROR
+                }),
                 TsEntityName::TsQualifiedName(_) => well_known::ERROR,
             },
             _ => well_known::ERROR,
@@ -252,19 +277,22 @@ impl Checker {
                         );
                         self.report(codes::IMPLICIT_ANY, m.key.span(), message);
                     }
-                    let params = self.fn_params(&m.params);
-                    let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
-                    let ty = self
-                        .types
-                        .intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] });
+                    let ty = self.with_type_params(m.type_params.as_deref(), |c| {
+                        let params = c.fn_params(&m.params);
+                        let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
+                        c.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature { params, ret }] })
+                    });
                     if let Some(name) = key_name(&m.key) {
                         properties.push(Property { name, ty, optional: m.optional, readonly: false });
                     }
                 }
                 TsTypeElement::TsCallSignatureDecl(c) => {
-                    let params = self.fn_params(&c.params);
-                    let ret = c.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
-                    calls.push(Signature { params, ret });
+                    let signature = self.with_type_params(c.type_params.as_deref(), |checker| {
+                        let params = checker.fn_params(&c.params);
+                        let ret = c.type_ann.as_ref().map_or(well_known::ERROR, |t| checker.resolve(&t.type_ann));
+                        Signature { params, ret }
+                    });
+                    calls.push(signature);
                 }
                 _ => {}
             }
