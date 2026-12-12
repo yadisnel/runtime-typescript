@@ -44,6 +44,8 @@ pub(crate) struct ModuleInfo {
     pub star: Vec<usize>,
     /// The modules it imports or re-exports from.
     pub imports: Vec<usize>,
+    /// The namespaces it exports, by name, with their index in the table of namespaces.
+    pub namespaces: HashMap<String, usize>,
 }
 
 /// The value and the type a module exports under a name, after re-exports.
@@ -60,7 +62,8 @@ const EXTENSIONS: [&str; 4] = ["", ".ts", ".tsx", "/index.ts"];
 /// without an extension, a `.js` one standing for `.ts`.
 pub(crate) fn resolve_specifier(names: &[String], from: &str, specifier: &str) -> Option<usize> {
     if !(specifier.starts_with("./") || specifier.starts_with("../") || specifier.starts_with('/')) {
-        return None;
+        // A module of the standard library (`rt:ui/jsx-runtime`) is the program's file of that name.
+        return names.iter().position(|n| [".d.ts", ".ts", ".tsx"].iter().any(|e| *n == format!("{specifier}{e}")));
     }
     let mut parts: Vec<&str> = if specifier.starts_with('/') {
         Vec::new()
@@ -243,6 +246,22 @@ impl Checker {
         }
     }
 
+    /// Binds, before the module is hoisted, the imports of modules already hoisted or not in the program.
+    pub(crate) fn bind_early_imports(&mut self, module: &Module, hoisted: &[bool]) {
+        let names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
+        for import in module.body.iter().filter_map(as_import) {
+            let specifier = import.src.value.to_string_lossy().into_owned();
+            let target = resolve_specifier(&names, &names[self.file], &specifier);
+            // `import * as name` makes an object of the exported values, whose types are known once their module is
+            // checked: it is bound then.
+            let namespace = import.specifiers.iter().any(|s| matches!(s, ImportSpecifier::Namespace(_)));
+            if !namespace && target.is_none_or(|t| hoisted[t]) {
+                self.bind_import(import);
+                self.early_imports.insert((self.file, import.span));
+            }
+        }
+    }
+
     /// Binds the names an import declaration brings into the module being checked: TS2307 for a module that is not
     /// in the program, TS2305 for a name it does not export.
     pub fn bind_import(&mut self, import: &ImportDecl) {
@@ -264,6 +283,11 @@ impl Checker {
                 ImportSpecifier::Named(named) => {
                     let imported = named.imported.as_ref().map_or_else(|| named.local.sym.to_string(), export_name);
                     let found = target.map(|m| self.exported(m, &imported, 0));
+                    let namespace = target.and_then(|m| self.modules[m].namespaces.get(&imported).copied());
+                    if let Some(index) = namespace {
+                        self.declare_namespace(&named.local.sym, index);
+                        continue;
+                    }
                     if let Some(None) = found {
                         let has_default = target.is_some_and(|m| self.exported(m, "default", 0).is_some());
                         let (official, message) = missing_export(&module_name, &imported, has_default);
@@ -326,6 +350,7 @@ impl Checker {
     /// Opens the scope of module `index` for checking: the one its hoisting filled.
     pub fn enter_module(&mut self, index: usize) {
         self.file = index;
+        self.ambient = self.modules[index].name.ends_with(".d.ts");
         let scope = self.modules[index].scope.take().unwrap_or_default();
         self.scopes = vec![scope];
     }
@@ -365,4 +390,52 @@ fn missing_export(module_name: &str, imported: &str, has_default: bool) -> (u32,
     } else {
         (2305, format!("Module '\"{module_name}\"' has no exported member '{imported}'."))
     }
+}
+
+/// The order to hoist modules in: each after the modules it imports, a cycle in the order of the files.
+pub(crate) fn hoisting_order(infos: &[ModuleInfo], modules: &[Option<Module>]) -> Vec<usize> {
+    let names: Vec<String> = infos.iter().map(|m| m.name.clone()).collect();
+    let deps: Vec<Vec<usize>> = modules
+        .iter()
+        .enumerate()
+        .map(|(i, module)| {
+            module
+                .iter()
+                .flat_map(|m| &m.body)
+                .filter_map(|item| sources(item))
+                .filter_map(|s| resolve_specifier(&names, &names[i], s))
+                .collect()
+        })
+        .collect();
+    let mut order = Vec::new();
+    let mut state = vec![0_u8; modules.len()];
+    for start in 0..modules.len() {
+        visit(start, &deps, &mut state, &mut order);
+    }
+    order
+}
+
+/// Adds `module` to `order` after its dependencies; a module met again on the path closes a cycle.
+fn visit(module: usize, deps: &[Vec<usize>], state: &mut [u8], order: &mut Vec<usize>) {
+    if state[module] != 0 {
+        return;
+    }
+    state[module] = 1;
+    for dep in &deps[module] {
+        visit(*dep, deps, state, order);
+    }
+    state[module] = 2;
+    order.push(module);
+}
+
+/// The module an import or a re-export names.
+fn sources(item: &ModuleItem) -> Option<&str> {
+    let ModuleItem::ModuleDecl(decl) = item else { return None };
+    let source = match decl {
+        ModuleDecl::Import(import) => &import.src,
+        ModuleDecl::ExportNamed(named) => named.src.as_ref()?,
+        ModuleDecl::ExportAll(all) => &all.src,
+        _ => return None,
+    };
+    source.value.as_str()
 }

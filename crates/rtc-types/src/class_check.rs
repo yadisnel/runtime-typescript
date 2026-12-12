@@ -117,7 +117,7 @@ impl Checker {
         let ClassMember::Method(method) = member else { return };
         let name = prop_name(&method.key);
         let same = |m: &ClassMember| matches!(m, ClassMember::Method(o) if prop_name(&o.key) == name && o.is_static == method.is_static);
-        if method.function.body.is_none() && !method.is_abstract {
+        if method.function.body.is_none() && !method.is_abstract && !self.ambient {
             let implemented =
                 later.iter().any(|m| same(m) && matches!(m, ClassMember::Method(o) if o.function.body.is_some()));
             if !implemented && method.kind == MethodKind::Method {

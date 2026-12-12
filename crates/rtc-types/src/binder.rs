@@ -62,6 +62,8 @@ pub(crate) struct Scope {
     types: HashMap<String, TypeId>,
     /// The type parameters of each generic type name, and the generic's index in the interner.
     generics: HashMap<String, (Vec<u32>, u32)>,
+    /// The namespaces declared in the scope, by name, with their index in the table of namespaces.
+    namespaces: HashMap<String, usize>,
     /// The aliases read again at each use, with their type parameters and body: those built with type operators.
     deferred: HashMap<String, (Option<rtc_swc::ast::TsTypeParamDecl>, TsType)>,
 }
@@ -112,6 +114,12 @@ pub(crate) struct Checker {
     pub deferred_reads: Vec<(usize, usize, Span)>,
     /// What the typed IR records (`ir.rs`).
     pub ir: crate::ir::Tables,
+    /// The imports bound before their module was hoisted, by file and span.
+    pub early_imports: std::collections::HashSet<(usize, Span)>,
+    /// Whether the module being checked is a declaration file, where declarations need no body.
+    pub ambient: bool,
+    /// The namespaces of the program (`namespaces.rs`).
+    pub namespaces: crate::namespaces::Namespaces,
     /// The modelled generics of the library, by name (`lib_types.rs`).
     pub library_generics: HashMap<String, u32>,
     /// The kind of the next function to check, set by the caller that knows its declaration.
@@ -191,6 +199,9 @@ impl Checker {
             generic_ids: HashMap::new(),
             enum_ids: HashMap::new(),
             library_generics: HashMap::new(),
+            namespaces: Vec::new(),
+            early_imports: std::collections::HashSet::new(),
+            ambient: false,
             function_kind: crate::lib_types::FunctionKind::default(),
             enum_objects: HashMap::new(),
             numeric_enum_objects: std::collections::HashSet::new(),
@@ -246,6 +257,21 @@ impl Checker {
     /// Opens a scope.
     pub fn push_scope(&mut self) {
         self.scopes.push(Scope::default());
+    }
+
+    /// The types the innermost scope declares.
+    pub fn scope_types(&self) -> HashMap<String, TypeId> {
+        self.scopes.last().map(|s| s.types.clone()).unwrap_or_default()
+    }
+
+    /// Declares a namespace in the innermost scope.
+    pub fn declare_namespace(&mut self, name: &str, index: usize) {
+        self.scopes.last_mut().expect("a scope").namespaces.insert(name.to_owned(), index);
+    }
+
+    /// The namespace `name` resolves to, innermost scope first.
+    pub fn lookup_namespace(&self, name: &str) -> Option<usize> {
+        self.scopes.iter().rev().find_map(|scope| scope.namespaces.get(name).copied())
     }
 
     /// Closes the innermost scope.
@@ -424,7 +450,12 @@ impl Checker {
             }
             TsType::TsTypeRef(reference) => match &reference.type_name {
                 TsEntityName::Ident(name) => self.type_reference(name, reference),
-                TsEntityName::TsQualifiedName(_) => well_known::ERROR,
+                TsEntityName::TsQualifiedName(qualified) => match &qualified.left {
+                    TsEntityName::Ident(namespace) => {
+                        self.qualified_type(namespace, &qualified.right.sym, qualified.right.span)
+                    }
+                    TsEntityName::TsQualifiedName(_) => well_known::ERROR,
+                },
             },
             _ => self.resolve_operator(ty),
         }

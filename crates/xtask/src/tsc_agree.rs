@@ -317,7 +317,6 @@ impl Tsc {
     /// the configuration).
     pub fn findings(&self, case: &Case, work: &Path) -> Result<Vec<Finding>, String> {
         let project = work.join("project");
-        let src = project.join("src");
         let write = |path: &Path, text: &str| -> Result<(), String> {
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
@@ -328,7 +327,7 @@ impl Tsc {
             write(&project.join(name), text)?;
         }
         for (name, text) in &case.files {
-            write(&src.join(inside(name)), text)?;
+            write(&project_path(&project, name), text)?;
         }
         // The compiler names files relative to its folder; through a link (`/var` on macOS) the names would climb out.
         let project = project.canonicalize().map_err(|e| format!("{}: {e}", project.display()))?;
@@ -482,7 +481,7 @@ pub fn rt_cases(dir: &Path) -> Result<Vec<Case>, String> {
     let mut files = Vec::new();
     collect_tests(dir, &mut files)?;
     let mut out = Vec::new();
-    for file in files.into_iter().filter(|f| f.extension().is_some_and(|e| e == "ts")) {
+    for file in files.into_iter().filter(|f| f.extension().is_some_and(|e| e == "ts" || e == "tsx")) {
         let relative = file.strip_prefix(dir).map_err(|e| format!("{}: {e}", file.display()))?;
         let name = relative.with_extension("").to_string_lossy().replace('\\', "/");
         let text = std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
@@ -531,8 +530,18 @@ pub fn outcomes(cases: &[Case], tsc: &Tsc, work: &Path, workers: usize) -> Resul
     collected.into_iter().map(|(name, outcome)| outcome.map(|o| (name, o))).collect()
 }
 
-/// A file name of a case as a path inside the project's `src`: the official tests name files from the root
-/// (`/proj/a.ts`) or climb (`../a.ts`), which here stay under `src`.
+/// Where a file of a case goes in the project: a module of the standard library (`rt:…`) under `.rt/types/rt`,
+/// where the project's `paths` find it; any other file under `src`.
+#[must_use]
+pub fn project_path(project: &Path, name: &str) -> PathBuf {
+    match name.strip_prefix("rt:") {
+        Some(module) => project.join(".rt/types/rt").join(inside(module)),
+        None => project.join("src").join(inside(name)),
+    }
+}
+
+/// A file name of a case as a relative path: the official tests name files from the root (`/proj/a.ts`) or climb
+/// (`../a.ts`), which here stay inside the folder they go to.
 #[must_use]
 pub fn inside(name: &str) -> PathBuf {
     Path::new(name)

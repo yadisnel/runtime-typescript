@@ -164,3 +164,16 @@ fn a_file_named_from_the_root_or_above_stays_inside_the_project() {
     assert_eq!(xtask::tsc_agree::inside("/proj/a.ts"), std::path::PathBuf::from("proj/a.ts"));
     assert_eq!(xtask::tsc_agree::inside("../b/./c.ts"), std::path::PathBuf::from("b/c.ts"));
 }
+
+#[test]
+fn a_file_of_the_standard_library_goes_where_the_paths_of_the_project_find_it() {
+    // `rt:ui/jsx-runtime.d.ts` is what `jsxImportSource: "rt:ui"` imports; the project's `paths` send `rt:*` to
+    // `.rt/types/rt/*`, where the driver places the standard library's declarations.
+    let project = std::path::Path::new("/p");
+    assert_eq!(
+        xtask::tsc_agree::project_path(project, "rt:ui/jsx-runtime.d.ts"),
+        std::path::PathBuf::from("/p/.rt/types/rt/ui/jsx-runtime.d.ts")
+    );
+    assert_eq!(xtask::tsc_agree::project_path(project, "main.tsx"), std::path::PathBuf::from("/p/src/main.tsx"));
+    assert_eq!(xtask::tsc_agree::project_path(project, "../x.ts"), std::path::PathBuf::from("/p/src/x.ts"));
+}
