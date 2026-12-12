@@ -384,3 +384,15 @@ fn a_keyword_at_the_end_of_the_file_is_an_error_not_a_panic() {
     }
     assert!(errors("import defer ", ts()) > 0);
 }
+
+#[test]
+fn an_import_type_cut_by_the_end_of_the_file_is_an_error_not_a_panic() {
+    // Found by the ts_parser fuzz target: after `import(` only a comment is left, so the argument's place is the end
+    // of the file, which the parser stepped over.
+    let src = "J<J<import(// \u{fffd}";
+    let syntax = Syntax::Typescript(TsSyntax {
+        decorators: true,
+        ..Default::default()
+    });
+    assert!(errors(src, syntax) > 0);
+}

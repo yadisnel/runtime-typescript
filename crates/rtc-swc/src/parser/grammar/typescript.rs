@@ -2313,7 +2313,10 @@ impl<I: Tokens> Parser<I> {
             return Err(err);
         } else {
             let arg_span = self.input().cur_span();
-            self.bump();
+            // At the end of the file there is no token to step over: the `)` expected next reports it.
+            if cur != Token::Eof {
+                self.bump();
+            }
             self.emit_err(arg_span, SyntaxError::TS1141);
             Str {
                 span: arg_span,
