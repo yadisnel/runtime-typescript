@@ -32,6 +32,9 @@ pub(crate) struct ClassInfo {
     pub base: Option<u32>,
     /// Whether it has an `extends` clause, whether or not its base is a class of the program.
     pub derived: bool,
+    /// The names of the instance methods and accessors it declares or inherits: they live on the prototype, so a
+    /// spread of an instance does not copy them.
+    pub prototype_members: Vec<String>,
 }
 
 /// The modifiers of a method, a getter or a setter.
@@ -73,6 +76,7 @@ impl Checker {
             abstract_members: Vec::new(),
             base: None,
             derived: false,
+            prototype_members: Vec::new(),
         });
         self.class_ids.insert(span, id);
         id
@@ -126,7 +130,18 @@ impl Checker {
         info.abstract_members = abstracts;
         info.base = base;
         info.derived = class.super_class.is_some();
+        self.classes[id as usize].prototype_members = self.prototype_members(class, base);
         instance_type
+    }
+
+    /// The instance methods and accessors of `class`, its own and those of its base.
+    fn prototype_members(&self, class: &Class, base: Option<u32>) -> Vec<String> {
+        let own = class.body.iter().filter_map(|member| match member {
+            ClassMember::Method(method) if !method.is_static => prop_name(&method.key),
+            _ => None,
+        });
+        let inherited = base.map(|b| self.classes[b as usize].prototype_members.clone()).unwrap_or_default();
+        own.chain(inherited).collect()
     }
 
     /// The class a `extends` clause names.

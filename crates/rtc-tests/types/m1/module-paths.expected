@@ -1,0 +1,6 @@
+main.ts:4:7 TS2322
+main.ts:5:7 TS2322
+main.ts:6:7 TS2322
+main.ts:7:7 TS2322
+shared/again.ts:5:15 TS2307
+shared/nested/deep.ts:2:14 TS2322

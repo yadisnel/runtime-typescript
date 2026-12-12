@@ -240,6 +240,11 @@ impl Checker {
                     }
                 }
             }
+            // A module another one re-exports from must be in the program (TS2307).
+            ModuleDecl::ExportNamed(rtc_swc::ast::NamedExport { src: Some(src), .. })
+            | ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, .. }) => {
+                self.resolve_source(src);
+            }
             _ => {}
         }
     }
