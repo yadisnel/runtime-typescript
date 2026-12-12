@@ -28,6 +28,8 @@ pub(crate) enum SymbolKind {
     Parameter,
     /// A class declaration, whose members come with classes (T013).
     Class,
+    /// A name imported with `import type`: a type only, never read as a value (TS1361).
+    TypeImport,
 }
 
 /// A value binding.
@@ -232,6 +234,12 @@ impl Checker {
 
     /// Reports `code` over `span`.
     pub fn report(&mut self, code: &'static str, span: Span, message: String) {
+        self.report_numbered(code, 0, span, message);
+    }
+
+    /// Reports an error whose code covers several official numbers, with the one the official compiler gives it
+    /// (0 when the code's row says it).
+    pub fn report_numbered(&mut self, code: &'static str, official: u32, span: Span, message: String) {
         self.diagnostics.push(Diagnostic {
             code,
             file: self.file,
@@ -239,24 +247,13 @@ impl Checker {
             end: offset(span.hi),
             message,
             label: String::new(),
-            official: 0,
+            official,
         });
-    }
-
-    /// Reports an error whose code covers several official numbers, with the one the official compiler gives it.
-    pub fn report_numbered(&mut self, code: &'static str, official: u32, span: Span, message: String) {
-        self.report(code, span, message);
-        if let Some(last) = self.diagnostics.last_mut() {
-            last.official = official;
-        }
     }
 
     /// Reports a `type::other` error with the number the official compiler gives it.
     pub fn report_official(&mut self, official: u32, span: Span, message: String) {
-        self.report(codes::OTHER, span, message);
-        if let Some(last) = self.diagnostics.last_mut() {
-            last.official = official;
-        }
+        self.report_numbered(codes::OTHER, official, span, message);
     }
 
     /// Whether `source` is assignable to `target`.
