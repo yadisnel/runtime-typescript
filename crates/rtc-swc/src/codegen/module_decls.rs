@@ -287,9 +287,8 @@ impl crate::codegen::Node for ExportSpecifier {
         S: crate::common::SourceMapper + crate::ast::SourceMapperExt,
     {
         match self {
-            ExportSpecifier::Default(..) => {
-                unimplemented!("codegen of `export default from 'foo';`")
-            }
+            // rt: the original stopped here (`unimplemented!`); the default of `export v from "m"` is its name.
+            ExportSpecifier::Default(node) => emit_node_inner!(emitter, true, node.exported),
             ExportSpecifier::Namespace(node) => emit_node_inner!(emitter, true, node),
             ExportSpecifier::Named(node) => emit_node_inner!(emitter, true, node),
         }
@@ -370,24 +369,31 @@ impl crate::codegen::Node for NamedExport {
         srcmap!(emitter, self, true);
 
         struct Specifiers<'a> {
+            default_spec: Option<&'a ExportSpecifier>,
             has_namespace_spec: bool,
             namespace_spec: Option<&'a ExportNamespaceSpecifier>,
             has_named_specs: bool,
             named_specs: Vec<&'a ExportSpecifier>,
         }
         let Specifiers {
+            default_spec,
             has_namespace_spec,
             namespace_spec,
             has_named_specs,
             named_specs,
         } = self.specifiers.iter().fold(
             Specifiers {
+                default_spec: None,
                 has_namespace_spec: false,
                 namespace_spec: None,
                 has_named_specs: false,
                 named_specs: Vec::new(),
             },
             |mut result, s| match s {
+                ExportSpecifier::Default(_) => {
+                    result.default_spec = Some(s);
+                    result
+                }
                 ExportSpecifier::Namespace(spec) => {
                     result.has_namespace_spec = true;
                     // There can only be one namespace export specifier.
@@ -410,7 +416,17 @@ impl crate::codegen::Node for NamedExport {
             space!(emitter);
             keyword!(emitter, "type");
         }
-        formatting_space!(emitter);
+        // rt: `export v from "m"` (with `export_default_from`) names its default first, without braces.
+        if let Some(spec) = default_spec {
+            space!(emitter);
+            emit_node_inner!(emitter, true, spec);
+            if has_namespace_spec || has_named_specs {
+                punct!(emitter, ",");
+                formatting_space!(emitter);
+            }
+        } else {
+            formatting_space!(emitter);
+        }
 
         if let Some(spec) = namespace_spec {
             emit_node_inner!(emitter, true, spec);
@@ -419,7 +435,8 @@ impl crate::codegen::Node for NamedExport {
                 formatting_space!(emitter);
             }
         }
-        if has_named_specs || !has_namespace_spec {
+        let braces = has_named_specs || !(has_namespace_spec || default_spec.is_some());
+        if braces {
             punct!(emitter, "{");
             emitter.emit_list(
                 self.span,
@@ -430,9 +447,9 @@ impl crate::codegen::Node for NamedExport {
         }
 
         if let Some(ref src) = self.src {
-            if has_named_specs || !has_namespace_spec {
+            if braces {
                 formatting_space!(emitter);
-            } else if has_namespace_spec {
+            } else {
                 space!(emitter);
             }
             keyword!(emitter, "from");
