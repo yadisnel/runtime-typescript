@@ -88,13 +88,6 @@ fn is_ts_heritage_entity_name(mut expr: &Expr) -> bool {
 }
 
 impl<I: Tokens> Parser<I> {
-    fn make_flow_any_keyword_type(&mut self, start: BytePos) -> Box<TsType> {
-        Box::new(TsType::TsKeywordType(TsKeywordType {
-            span: self.span(start),
-            kind: TsKeywordTypeKind::TsAnyKeyword,
-        }))
-    }
-
     /// `tsParseList`
     fn parse_ts_list<T, F>(&mut self, kind: ParsingContext, mut parse_element: F) -> PResult<Vec<T>>
     where
@@ -1612,25 +1605,6 @@ impl<I: Tokens> Parser<I> {
         // parses `...TsType[]`
         let start = self.cur_pos();
 
-        if false
-            && self
-                .try_parse_ts(|p| {
-                    if !p.is_ident_ref() {
-                        return Ok(None);
-                    }
-
-                    let _ = p.parse_ident_name()?;
-                    if !p.input_mut().eat(Token::QuestionMark) || p.input().is(Token::Colon) {
-                        return Ok(None);
-                    }
-
-                    Ok(Some(()))
-                })
-                .is_some()
-        {
-            self.emit_err(self.input().cur_span(), SyntaxError::TS1003);
-        }
-
         let label = self.try_parse_ts_tuple_element_name();
 
         // Validate the confirmed label outside speculative parsing.
@@ -1827,42 +1801,6 @@ impl<I: Tokens> Parser<I> {
         let type_params = self.try_parse_ts_type_params(true, false)?;
         let type_ann = self.expect_then_parse_ts_type(Token::Eq, "=")?;
         self.expect_general_semi()?;
-        Ok(Box::new(TsTypeAliasDecl {
-            declare: false,
-            span: self.span(start),
-            id: id.into(),
-            type_params,
-            type_ann,
-        }))
-    }
-
-    fn parse_flow_opaque_type_alias_decl(
-        &mut self,
-        start: BytePos,
-    ) -> PResult<Box<TsTypeAliasDecl>> {
-        debug_assert!(false);
-
-        expect!(self, Token::Type);
-        let id = self.parse_ts_binding_ident_name()?;
-
-        let type_params = self.try_parse_ts_type_params(true, false)?;
-
-        // Flow opaque type may have a supertype annotation before `=`.
-        if self.input_mut().eat(Token::Colon) {
-            let _ = self.in_type(Self::parse_ts_type)?;
-        }
-
-        let type_ann = if self.input_mut().eat(Token::Eq) {
-            if self.type_ctx().contains(TypeContext::IN_DECLARE) {
-                self.emit_err(self.input().prev_span(), SyntaxError::TS1003);
-            }
-            self.in_type(Self::parse_ts_type)?
-        } else {
-            self.make_flow_any_keyword_type(start)
-        };
-
-        self.expect_general_semi()?;
-
         Ok(Box::new(TsTypeAliasDecl {
             declare: false,
             span: self.span(start),
@@ -3164,18 +3102,6 @@ impl<I: Tokens> Parser<I> {
                     }
                     return self
                         .parse_ts_type_alias_decl(start)
-                        .map(From::from)
-                        .map(Some);
-                }
-            }
-
-            "opaque" if false => {
-                if next {
-                    self.bump();
-                }
-                if self.input().is(Token::Type) && !self.input().had_line_break_before_cur() {
-                    return self
-                        .parse_flow_opaque_type_alias_decl(start)
                         .map(From::from)
                         .map(Some);
                 }

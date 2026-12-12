@@ -150,28 +150,18 @@ impl SyntaxFlags {
 
     #[inline(always)]
     pub(crate) const fn decorators(&self) -> bool {
-        self.contains(SyntaxFlags::DECORATORS) || self.flow_decorators()
+        self.contains(SyntaxFlags::DECORATORS)
     }
 
     #[inline(always)]
     pub(crate) const fn decorators_before_export(&self) -> bool {
-        self.contains(SyntaxFlags::DECORATORS_BEFORE_EXPORT) || self.flow_decorators()
+        self.contains(SyntaxFlags::DECORATORS_BEFORE_EXPORT)
     }
 
     /// Should we parse typescript?
     #[inline(always)]
     pub(crate) const fn typescript(&self) -> bool {
         self.contains(SyntaxFlags::TS)
-    }
-
-    #[inline(always)]
-    pub(crate) const fn flow(&self) -> bool {
-        false
-    }
-
-    #[inline(always)]
-    pub(crate) const fn flow_decorators(&self) -> bool {
-        false
     }
 
     #[inline(always)]
