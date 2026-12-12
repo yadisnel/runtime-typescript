@@ -28,18 +28,73 @@ const UTILITIES: &[&str] = &[
     "InstanceType",
 ];
 
+/// The name a deferred `keyof T` is kept under, which no program can spell as a type name.
+pub(crate) const KEYOF: &str = "keyof";
+
+/// How deep inside a type [`Checker::settle`] looks for utility types.
+const SETTLE_DEPTH: usize = 8;
+
 impl Checker {
     /// Whether `name` is a utility type of the library that the program does not declare itself.
     pub(crate) fn is_utility(&self, name: &str) -> bool {
         UTILITIES.contains(&name) && self.lookup_type_name(name).is_none()
     }
 
+    /// `ty` with the utility types an instantiation gave types to worked out, inside unions, objects, arrays and
+    /// tuples too.
+    pub(crate) fn settle(&mut self, ty: TypeId) -> TypeId {
+        self.settle_at(ty, 0)
+    }
+
+    fn settle_at(&mut self, ty: TypeId, depth: usize) -> TypeId {
+        if depth > SETTLE_DEPTH || !self.types.mentions_utility(ty) {
+            return ty;
+        }
+        let next = depth + 1;
+        match self.types.get(ty).clone() {
+            Type::Utility { name, args } => {
+                let args: Vec<TypeId> = args.into_iter().map(|a| self.settle_at(a, next)).collect();
+                self.utility(&name, &args)
+            }
+            Type::Union(members) => {
+                let members: Vec<TypeId> = members.into_iter().map(|m| self.settle_at(m, next)).collect();
+                self.types.union(&members)
+            }
+            Type::Array { element, readonly } => {
+                let element = self.settle_at(element, next);
+                self.types.intern(Type::Array { element, readonly })
+            }
+            Type::Tuple { elements, readonly } => {
+                let elements = elements.into_iter().map(|e| self.settle_at(e, next)).collect();
+                self.types.intern(Type::Tuple { elements, readonly })
+            }
+            Type::Object { properties, calls } => {
+                let properties =
+                    properties.into_iter().map(|p| Property { ty: self.settle_at(p.ty, next), ..p }).collect();
+                self.types.intern(Type::Object { properties, calls })
+            }
+            _ => ty,
+        }
+    }
+
+    /// A utility type that cannot be worked out yet: the error type for an argument that is one, and the utility
+    /// itself, waiting for the instantiation, over a type parameter.
+    fn pending_utility(&mut self, name: &str, args: &[TypeId]) -> Option<TypeId> {
+        if args.contains(&well_known::ERROR) {
+            return Some(well_known::ERROR);
+        }
+        args.iter()
+            .any(|a| self.types.mentions_param(*a))
+            .then(|| self.types.intern(Type::Utility { name: name.to_owned(), args: args.to_vec() }))
+    }
+
     /// A utility type of the library with its arguments.
     pub(crate) fn utility(&mut self, name: &str, args: &[TypeId]) -> TypeId {
-        if args.iter().any(|a| self.types.mentions_param(*a) || *a == well_known::ERROR) {
-            return well_known::ERROR;
+        if let Some(pending) = self.pending_utility(name, args) {
+            return pending;
         }
         match (name, args) {
+            (KEYOF, [object]) => self.keyof(*object),
             ("Partial" | "Required" | "Readonly", [object]) => self.modify(*object, name),
             ("Pick" | "Omit", [object, keys]) => {
                 let keys = self.literal_keys(*keys);
@@ -156,6 +211,10 @@ impl Checker {
 
     /// `keyof T`: the union of the names of an object type's properties.
     pub(crate) fn keyof(&mut self, ty: TypeId) -> TypeId {
+        // `keyof T` waits for the instantiation that gives `T` a type.
+        if self.types.mentions_param(ty) {
+            return self.types.intern(Type::Utility { name: KEYOF.to_owned(), args: vec![ty] });
+        }
         let Type::Object { properties, .. } = self.types.get(ty).clone() else { return well_known::ERROR };
         let names: Vec<TypeId> =
             properties.into_iter().map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();

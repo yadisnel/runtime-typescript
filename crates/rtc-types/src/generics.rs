@@ -193,6 +193,14 @@ impl Checker {
         let mut instantiated =
             self.types.substitute_signature(&Signature { type_params: Vec::new(), ..signature.clone() }, &full);
         instantiated.type_params = Vec::new();
+        // A utility type over the parameters (`NonNullable<T>`) is worked out now that they have types.
+        for param in &mut instantiated.params {
+            param.ty = self.settle(param.ty);
+        }
+        instantiated.ret = self.settle(instantiated.ret);
+        if let Some(predicate) = &mut instantiated.predicate {
+            predicate.ty = predicate.ty.map(|ty| self.settle(ty));
+        }
         instantiated
     }
 
@@ -399,6 +407,10 @@ impl Checker {
 
     /// Whether a constraint asks for literal types to be kept: a primitive or a union of them.
     fn keeps_literals(&self, constraint: TypeId) -> bool {
+        // `keyof T` is made of literals, as the official compiler's index types are.
+        if matches!(self.types.get(constraint), Type::Utility { name, .. } if name == crate::type_ops::KEYOF) {
+            return true;
+        }
         self.types.members(constraint).iter().all(|m| {
             matches!(self.types.get(*m), Type::String | Type::Number | Type::Boolean | Type::BigInt)
                 || matches!(

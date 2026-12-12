@@ -179,6 +179,14 @@ pub enum Type {
     /// The value of a class, its static side: the class's index in the checker's table of classes, which holds its
     /// construct signature, its statics and its instance type.
     Class(u32),
+    /// A utility type of the library applied to arguments that name type parameters (`NonNullable<T>`): the
+    /// checker works it out once an instantiation gives them types; until then it relates as the error type.
+    Utility {
+        /// The utility's name.
+        name: String,
+        /// Its type arguments.
+        args: Vec<TypeId>,
+    },
 }
 
 /// How deep inside another type a type is written out before it is cut to `...`.
@@ -372,7 +380,27 @@ impl Interner {
                 Type::Array { element, .. } => pending.push(*element),
                 Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
                 Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
-                Type::Instance { args, .. } => pending.extend(args),
+                Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
+                _ => {}
+            }
+        }
+        false
+    }
+
+    /// Whether a type holds a utility type waiting for its arguments, not looking inside generic instances.
+    #[must_use]
+    pub fn mentions_utility(&self, id: TypeId) -> bool {
+        let mut seen = std::collections::HashSet::new();
+        let mut pending = vec![id];
+        while let Some(current) = pending.pop() {
+            if !seen.insert(current) {
+                continue;
+            }
+            match self.get(current) {
+                Type::Utility { .. } => return true,
+                Type::Array { element, .. } => pending.push(*element),
+                Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
+                Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
                 _ => {}
             }
         }
@@ -467,6 +495,10 @@ impl Interner {
                 let args = args.into_iter().map(|a| self.substitute(a, map)).collect();
                 self.intern(Type::Instance { generic, args })
             }
+            Type::Utility { name, args } => {
+                let args = args.into_iter().map(|a| self.substitute(a, map)).collect();
+                self.intern(Type::Utility { name, args })
+            }
             _ => id,
         };
         if result != id
@@ -510,6 +542,16 @@ impl Interner {
 
     /// The text of `id` at `depth` levels inside another type; past [`DISPLAY_DEPTH`] it is `...`, as the official
     /// compiler cuts a recursive type it writes out.
+    /// A utility type waiting for its arguments, as written: `keyof T`, `NonNullable<T>`.
+    fn display_utility(&self, name: &str, args: &[TypeId], depth: usize) -> String {
+        if name == "keyof" {
+            let shown: Vec<String> = args.iter().map(|a| self.display_operand(*a, depth)).collect();
+            return format!("keyof {}", shown.join(", "));
+        }
+        let shown: Vec<String> = args.iter().map(|a| self.display_at(*a, depth)).collect();
+        format!("{name}<{}>", shown.join(", "))
+    }
+
     fn display_at(&self, id: TypeId, depth: usize) -> String {
         if depth > DISPLAY_DEPTH {
             return "...".to_owned();
@@ -529,6 +571,7 @@ impl Interner {
             Type::BooleanLiteral(value) => value.to_string(),
             Type::NumberLiteral(bits) => f64::from_bits(*bits).to_string(),
             Type::StringLiteral(text) => format!("\"{text}\""),
+            Type::Utility { name, args } => self.display_utility(name, args, next),
             // An interface, an alias or a class is written by its name, as the official compiler writes it.
             Type::Object { properties, calls } => {
                 self.names.get(&id).cloned().unwrap_or_else(|| self.display_object(properties, calls, next))
@@ -582,7 +625,7 @@ impl Interner {
             Type::BooleanLiteral(true) => DisplayKey { rank: 7, value: 1, name: String::new(), id },
             Type::EnumMember { .. } => named(8, self.display_at(id, 1)),
             Type::Never => named(9, String::new()),
-            Type::Param(_) => named(10, self.display_at(id, 1)),
+            Type::Param(_) | Type::Utility { .. } => named(10, self.display_at(id, 1)),
             Type::Array { readonly, .. } => named(11, if *readonly { "ReadonlyArray" } else { "Array" }.to_owned()),
             Type::Instance { .. } | Type::Class(_) | Type::Object { .. } | Type::Tuple { .. } | Type::Union(_) => {
                 match self.names.get(&id) {
