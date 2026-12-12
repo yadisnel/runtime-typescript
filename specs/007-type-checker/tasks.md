@@ -36,7 +36,7 @@
 ## Phase 5: story 3, incremental and speed (P2)
 
 - [x] T020 [US3] `summary.rs`: module summaries and their hashes; tests that a body change does not recheck importers (FR-009)
-- [ ] T021 [US3] `crates/rtc-types/src/summary.rs`: cached checking of standard library and crate declarations (FR-008)
+- [x] T021 [US3] `crates/rtc-types/src/summary.rs`: cached checking of standard library and crate declarations (FR-008)
 - [ ] T022 [US3] benchmarks on `examples/modules-200`, full and incremental (SC-003)
 
 ## Phase 6: closing
