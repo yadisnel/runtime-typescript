@@ -4,6 +4,34 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 12-12-2026: parser and module graph (006)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 006 T001 to T016; 001 T027 |
+| Open in 006 | T017 (24 hours of fuzzing on both architectures, with the final code), T018 (the measurement on an idle Linux machine), T019 (coverage of `rtc-swc`) |
+| Tests | 17,166 texts of `rtc-swc` (parse, recovered errors, comments, and the printed code with four sets of options) equal to SWC's at `da79677` but for 190 listed divergences, with a test for each defect; 215 corpus files of `rtc-syntax` with its unit tests; 19 projects with 57 imports of `rtc-resolve` with the tests of each module; the official vectors of `rt-blake3`, and the tests `rt-json-core` and `rt-types` brought from TeselaDB |
+| Fuzzing | `ts_parser` about 12 million inputs over several runs, `module_resolution` 300 seconds plus the 24-hour run in progress; every failure fixed and kept as a regression |
+| Benchmarks | on a loaded laptop, 89 MB/s of parsing per core against the 50 of SC-002, and 56 ms for the graph of `examples/modules-200` with 8 threads against the 150 of SC-003 |
+| Gates | `cargo xtask ci --quick` passes on macOS |
+| Coverage | `rtc-syntax` 99.3 % lines, 100 % functions, 98.4 % branches; `rtc-resolve` 99.8 %, 100 %, 97.9 %; `rt-blake3` 98.8 %, 96.2 %, 100 %; `rt-json-core` 100 %; `rt-types` 99.1 %, 99.2 %, 100 %; `rtc-swc` 92.3 %, 92.5 %, 87.5 % (below 95 %, in progress) |
+
+### Defects found and fixed in the cycle
+
+- In SWC (fix log of `docs/origin.md`, all present in SWC), a bad escape ended its string; an unclosed JSX element was
+  reported at the end of the file; nested JSX type arguments doubled the parse time per level (94 s for 828 bytes); a
+  tagged template rescanned into another token tripped an assertion; a high surrogate before a braced escape was a bad
+  escape; the repeated regular expression flag depended on a hash map's order; a comment read again by a speculation
+  was listed again.
+- In rt's additions, errors past the nesting limit carried the span of a later place, which inverted a span after a
+  speculation went back.
+- In `rt-json-core`, copied from TeselaDB, the text `-0` was read as the integer 0.
+- In `MemoryProvider`, a path holding `./` made a folder named `.`, and the walk of the entry points never ended.
+- In `xtask`, libFuzzer reported a 216-second input as its slowest unit and passed; an input past 10 seconds now fails.
+  `check-deps` took only `tests/fixtures` as fixtures.
+- In the specifications, the resolution contract's asset rule overlapped the relative one; FR-007 left the npm note to
+  the top 500 packages only; the syntax codes had no place for a file too large or not JSON.
+
 ## 11-12-2026: number formatting, parsing and strings (004)
 
 | Item | Result |
