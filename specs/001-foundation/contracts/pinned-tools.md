@@ -41,6 +41,7 @@ a SHA-256 for both architectures; `toolchain:<name>` a `rustup toolchain install
 | Corpus | Used by | Pin | Key |
 | --- | --- | --- | --- |
 | test262 | 004, 019, 052 | git commit, SHA-256 of the archive | `fetch:test262` |
+| The test cases of TypeScript (`tests/cases` of `microsoft/TypeScript` at v7.0.2), from which `rtc-swc` takes the files that reach code SWC's fixtures do not | 006 | git commit, SHA-256 of the archive | `fetch:typescript-tests` |
 | SWC at the commit `rtc-swc` imports, whose own output is the reference of the copy | 006 | git commit, SHA-256 of the archive | `fetch:swc` |
 | Web Platform Tests | 021 | git commit, SHA-256 of the archive | `fetch:wpt` |
 | Wycheproof, NIST CAVP | 021, 046 | git commit and release files, SHA-256 | `fetch:wycheproof`, `fetch:cavp` |
