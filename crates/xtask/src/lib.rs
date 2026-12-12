@@ -199,23 +199,69 @@ fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Resu
     }
 }
 
-/// `tsc-agree --select` (007 FR-011): selects the conformance tests of the pinned official repository and writes
-/// `crates/rtc-types/conformance/selection.tsv`. The agreement itself compares rt's type checker with the official
-/// compiler, and runs once that checker answers (007 T001).
+/// `tsc-agree [--select | --case <name>]` (007 FR-010, FR-011): with `--select`, selects the conformance tests of the
+/// pinned official repository and writes `crates/rtc-types/conformance/selection.tsv`; otherwise runs rt's type
+/// checker and the official compiler of `RT_TSC` (the pinned TypeScript by default) on the rt corpus and on the
+/// selected conformance tests, or on the one case `--case` names, and judges both corpora.
 fn run_tsc_agree(root: &Path, args: &[String]) -> Result<(), Error> {
-    if args != ["--select"] {
-        return Err(Error::Failed(
-            "cargo xtask tsc-agree: the agreement compares rt's type checker, which crates/rtc-types does not hold \
-             yet (007 T001); `--select` writes the selection"
-                .to_owned(),
-        ));
-    }
+    let only = match args {
+        [flag] if flag == "--select" => {
+            let repo = tsc_agree::pinned_conformance(root).map_err(Error::Failed)?;
+            let cases = tsc_agree::conformance_cases(&repo).map_err(Error::Failed)?;
+            let out = root.join("crates/rtc-types/conformance/selection.tsv");
+            let kept = tsc_agree::write_selection(&cases, &out).map_err(Error::Failed)?;
+            println!("tsc-agree: {kept} of {} conformance tests kept in {}", cases.len(), out.display());
+            return Ok(());
+        }
+        [] => None,
+        [flag, name] if flag == "--case" => Some(name.as_str()),
+        _ => return Err(Error::Usage("tsc-agree takes --select, or --case <name>, or nothing".to_owned())),
+    };
+    // The pinned compiler is a Linux program: elsewhere the check runs inside Linux, unless RT_TSC names another.
+    let tsc = match std::env::var_os("RT_TSC") {
+        Some(exe) => PathBuf::from(exe),
+        None if cfg!(target_os = "linux") => strict_suite::pinned_tsc(root).map_err(Error::Failed)?,
+        None => {
+            let mut command = vec!["tsc-agree".to_owned()];
+            command.extend(args.iter().cloned());
+            return in_linux(root, &command);
+        }
+    };
+    agreement(root, &tsc_agree::Tsc { exe: tsc }, only)
+}
+
+/// The agreement of rt's checker with `tsc` on both corpora, or on the one case `only` names.
+fn agreement(root: &Path, tsc: &tsc_agree::Tsc, only: Option<&str>) -> Result<(), Error> {
+    let wanted = |name: &str| only.is_none_or(|only| only == name);
+    let rt: Vec<tsc_agree::Case> = tsc_agree::rt_cases(&root.join("crates/rtc-tests/types"))
+        .map_err(Error::Failed)?
+        .into_iter()
+        .filter(|case| wanted(&case.name))
+        .collect();
+    let conformance_dir = root.join("crates/rtc-types/conformance");
+    let selection = std::fs::read_to_string(conformance_dir.join("selection.tsv")).unwrap_or_default();
+    let kept: std::collections::BTreeSet<&str> =
+        selection.lines().filter_map(|line| line.strip_suffix("\tkept")).collect();
     let repo = tsc_agree::pinned_conformance(root).map_err(Error::Failed)?;
-    let cases = tsc_agree::conformance_cases(&repo).map_err(Error::Failed)?;
-    let out = root.join("crates/rtc-types/conformance/selection.tsv");
-    let kept = tsc_agree::write_selection(&cases, &out).map_err(Error::Failed)?;
-    println!("tsc-agree: {kept} of {} conformance tests kept in {}", cases.len(), out.display());
-    Ok(())
+    let conformance: Vec<tsc_agree::Case> = tsc_agree::conformance_cases(&repo)
+        .map_err(Error::Failed)?
+        .into_iter()
+        .filter(|case| kept.contains(case.name.as_str()) && wanted(&case.name))
+        .collect();
+    let known_text = std::fs::read_to_string(conformance_dir.join("known-differences.md")).unwrap_or_default();
+    let known = tsc_agree::known_differences(&known_text);
+    let work = std::env::temp_dir().join(format!("rt-tsc-agree-{}", std::process::id()));
+    let workers = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
+    let mut failed = Vec::new();
+    for (corpus, cases) in [(tsc_agree::Corpus::Rt, rt), (tsc_agree::Corpus::Conformance, conformance)] {
+        let results =
+            tsc_agree::outcomes(&cases, tsc, &work.join(format!("{corpus:?}")), workers).map_err(Error::Failed)?;
+        match tsc_agree::evaluate(corpus, &results, &known) {
+            Ok(report) => print!("{report}"),
+            Err(report) => failed.push(report),
+        }
+    }
+    if failed.is_empty() { Ok(()) } else { Err(Error::Failed(failed.concat())) }
 }
 
 fn run_tests(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(), Error> {

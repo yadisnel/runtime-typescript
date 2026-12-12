@@ -71,6 +71,10 @@ fn the_selection_keeps_a_case_inside_the_subset_and_names_why_it_drops_another()
     assert_eq!(reason(&[("a.ts", "type M = { [k: string]: number };\n")], &[]), "construct index signature");
     assert_eq!(reason(&[("a.js", "const n = 1;\n")], &[]), "file a.js");
     assert_eq!(reason(&[("a.ts", "const = ;\n")], &[]), "syntax a.ts");
+    assert_eq!(
+        reason(&[("a.ts", "/// <reference path=\"b.ts\" />\nconst n = 1;\n")], &[]),
+        "construct triple-slash directive"
+    );
     // A word inside a string or a comment is no construct.
     assert_eq!(select(&case(&[("a.ts", "// any var\nconst s = \"any\";\n")], &[])), Ok(()));
 }
@@ -125,4 +129,38 @@ fn the_conformance_cases_are_the_typescript_files_under_the_two_folders() {
     let kept = xtask::tsc_agree::write_selection(&cases, &out).expect("written");
     assert_eq!(kept, 2);
     assert_eq!(std::fs::read_to_string(&out).expect("the selection"), "compiler/b\tkept\nconformance/types/a\tkept\n");
+}
+
+#[test]
+fn rt_findings_carry_the_official_position_and_number() {
+    let case = split_harness("wrong", "const s = \"é\";\nconst n: number = s;\nexport { n };\n");
+    let findings = xtask::tsc_agree::rt_findings(&case);
+    assert_eq!(findings, vec![finding("wrong.ts", 2, 7, 2322)]);
+}
+
+#[test]
+fn the_rt_corpus_is_every_program_under_its_folder() {
+    let root = std::env::temp_dir().join(format!("rt-types-corpus-{}", std::process::id()));
+    let m0 = root.join("m0");
+    std::fs::create_dir_all(&m0).expect("folders");
+    std::fs::write(m0.join("a.ts"), "const n: number = 1;\n").expect("a program");
+    std::fs::write(m0.join("a.expected"), "").expect("its expectation");
+    let cases = xtask::tsc_agree::rt_cases(&root).expect("the cases");
+    assert_eq!(cases.len(), 1);
+    assert_eq!(cases[0].name, "m0/a");
+    assert_eq!(cases[0].files, vec![("a.ts".to_owned(), "const n: number = 1;\n".to_owned())]);
+}
+
+#[test]
+fn known_differences_are_the_names_listed_in_the_document() {
+    let text =
+        "# Known differences\n\n| Test | Cause |\n| --- | --- |\n| `compiler/a` | why |\n| `conformance/b` | why |\n";
+    let known = xtask::tsc_agree::known_differences(text);
+    assert_eq!(known.into_iter().collect::<Vec<_>>(), ["compiler/a", "conformance/b"]);
+}
+
+#[test]
+fn a_file_named_from_the_root_or_above_stays_inside_the_project() {
+    assert_eq!(xtask::tsc_agree::inside("/proj/a.ts"), std::path::PathBuf::from("proj/a.ts"));
+    assert_eq!(xtask::tsc_agree::inside("../b/./c.ts"), std::path::PathBuf::from("b/c.ts"));
 }

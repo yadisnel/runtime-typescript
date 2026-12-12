@@ -12,6 +12,7 @@ publish.workspace = true
 rt-cli = { path = "../rt-cli" }
 rt-names = { path = "../rt-names" }
 rtc-syntax = { path = "../rtc-syntax" }
+rtc-types = { path = "../rtc-types" }
 
 [lints]
 workspace = true

@@ -99,4 +99,5 @@ dependencies = [
  "rt-cli",
  "rt-names",
  "rtc-syntax",
+ "rtc-types",
 ]

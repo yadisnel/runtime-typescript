@@ -158,17 +158,17 @@ compiler/ambiguousGenericAssertion1	excluded: syntax ambiguousGenericAssertion1.
 compiler/ambiguousOverload	excluded: construct any
 compiler/ambiguousOverloadResolution	excluded: construct declare
 compiler/amdDeclarationEmitNoExtraDeclare	excluded: construct any
-compiler/amdDependencyComment1	excluded: construct require
-compiler/amdDependencyComment2	excluded: construct require
-compiler/amdDependencyCommentName1	excluded: construct require
-compiler/amdDependencyCommentName2	excluded: construct require
-compiler/amdDependencyCommentName3	excluded: construct require
-compiler/amdDependencyCommentName4	excluded: construct require
+compiler/amdDependencyComment1	excluded: construct triple-slash directive
+compiler/amdDependencyComment2	excluded: construct triple-slash directive
+compiler/amdDependencyCommentName1	excluded: construct triple-slash directive
+compiler/amdDependencyCommentName2	excluded: construct triple-slash directive
+compiler/amdDependencyCommentName3	excluded: construct triple-slash directive
+compiler/amdDependencyCommentName4	excluded: construct triple-slash directive
 compiler/amdLikeInputDeclarationEmit	excluded: file typing.d.ts
-compiler/amdModuleBundleNoDuplicateDeclarationEmitComments	kept
+compiler/amdModuleBundleNoDuplicateDeclarationEmitComments	excluded: construct triple-slash directive
 compiler/amdModuleConstEnumUsage	kept
-compiler/amdModuleName1	kept
-compiler/amdModuleName2	kept
+compiler/amdModuleName1	excluded: construct triple-slash directive
+compiler/amdModuleName2	excluded: construct triple-slash directive
 compiler/anonClassDeclarationEmitIsAnon	excluded: construct any
 compiler/anonterface	excluded: construct namespace
 compiler/anonymousClassDeclarationDoesntPrintWithReadonly	kept
@@ -257,7 +257,7 @@ compiler/arrayLiteralComments	excluded: construct var
 compiler/arrayLiteralContextualType	excluded: construct index signature
 compiler/arrayLiteralInNonVarArgParameter	kept
 compiler/arrayLiteralTypeInference	excluded: construct var
-compiler/arrayOfExportedClass	excluded: construct require
+compiler/arrayOfExportedClass	excluded: construct triple-slash directive
 compiler/arrayOfSubtypeIsAssignableToReadonlyArray	excluded: construct declare
 compiler/arrayReferenceWithoutTypeArgs	kept
 compiler/arraySigChecking	excluded: construct declare
@@ -444,7 +444,7 @@ compiler/awaitLiteralValues	excluded: syntax awaitLiteralValues.ts
 compiler/awaitUnionPromise	kept
 compiler/awaitedType	excluded: construct any
 compiler/awaitedTypeCrash	kept
-compiler/awaitedTypeJQuery	excluded: construct any
+compiler/awaitedTypeJQuery	excluded: construct triple-slash directive
 compiler/awaitedTypeNoLib	kept
 compiler/awaitedTypeStrictNull	excluded: construct any
 compiler/badArrayIndex	excluded: syntax badArrayIndex.ts
@@ -952,7 +952,7 @@ compiler/commentOnIfStatement1	kept
 compiler/commentOnImportStatement1	excluded: construct require
 compiler/commentOnImportStatement2	excluded: construct require
 compiler/commentOnImportStatement3	excluded: construct require
-compiler/commentOnInterface1	kept
+compiler/commentOnInterface1	excluded: construct triple-slash directive
 compiler/commentOnParameter1	kept
 compiler/commentOnParameter2	kept
 compiler/commentOnParameter3	kept
@@ -1083,7 +1083,7 @@ compiler/conditionalTypeGenericInSignatureTypeParameterConstraint	kept
 compiler/conditionalTypeRelaxingConstraintAssignability	excluded: construct namespace
 compiler/conditionalTypeSimplification	excluded: construct any
 compiler/conditionalTypeSubclassExtendsTypeParam	excluded: construct declare
-compiler/conditionalTypeVarianceBigArrayConstraintsPerformance	excluded: construct any
+compiler/conditionalTypeVarianceBigArrayConstraintsPerformance	excluded: construct triple-slash directive
 compiler/conditionalTypesASI	kept
 compiler/conditionalTypesSimplifyWhenTrivial	excluded: construct var
 compiler/conditionallyDuplicateOverloadsCausedByOverloadResolution	excluded: construct declare
@@ -1108,7 +1108,7 @@ compiler/constDeclarations-access	kept
 compiler/constDeclarations-access2	excluded: construct var
 compiler/constDeclarations-access3	excluded: construct namespace
 compiler/constDeclarations-access4	excluded: construct declare
-compiler/constDeclarations-access5	excluded: construct require
+compiler/constDeclarations-access5	excluded: construct triple-slash directive
 compiler/constDeclarations-ambient	excluded: construct declare
 compiler/constDeclarations-ambient-errors	excluded: construct declare
 compiler/constDeclarations-errors	excluded: syntax constDeclarations-errors.ts
@@ -1505,7 +1505,7 @@ compiler/declarationEmitAliasExportStar	kept
 compiler/declarationEmitAliasFromIndirectFile	excluded: file locale.d.ts
 compiler/declarationEmitAliasInlineing	kept
 compiler/declarationEmitAmdModuleDefault	kept
-compiler/declarationEmitAmdModuleNameDirective	kept
+compiler/declarationEmitAmdModuleNameDirective	excluded: construct triple-slash directive
 compiler/declarationEmitAnyComputedPropertyInClass	excluded: file ambient.d.ts
 compiler/declarationEmitArrayTypesFromGenericArrayUsage	kept
 compiler/declarationEmitArrowFunctionNoRenaming	excluded: construct any
@@ -1630,9 +1630,9 @@ compiler/declarationEmitInferredUndefinedPropFromFunctionInArray	kept
 compiler/declarationEmitInlinedDistributiveConditional	excluded: construct declare
 compiler/declarationEmitInterfaceWithNonEntityNameExpressionHeritage	excluded: syntax declarationEmitInterfaceWithNonEntityNameExpressionHeritage.ts
 compiler/declarationEmitInvalidExport	excluded: syntax declarationEmitInvalidExport.ts
-compiler/declarationEmitInvalidReference	excluded: construct var
-compiler/declarationEmitInvalidReference2	excluded: construct var
-compiler/declarationEmitInvalidReferenceAllowJs	excluded: construct var
+compiler/declarationEmitInvalidReference	excluded: construct triple-slash directive
+compiler/declarationEmitInvalidReference2	excluded: construct triple-slash directive
+compiler/declarationEmitInvalidReferenceAllowJs	excluded: construct triple-slash directive
 compiler/declarationEmitIsolatedDeclarationErrorNotEmittedForNonEmittedFile	excluded: file node_modules/@trpc/server/internals/config.d.ts
 compiler/declarationEmitJsReExportDefault	excluded: file /node_modules/a/package.json
 compiler/declarationEmitKeywordDestructuring	kept
@@ -1919,12 +1919,12 @@ compiler/destructuringWithConstraint	kept
 compiler/destructuringWithGenericParameter	excluded: construct var
 compiler/destructuringWithNewExpression	excluded: construct var
 compiler/destructuringWithNumberLiteral	excluded: construct var
-compiler/detachedCommentAtStartOfConstructor1	excluded: construct var
-compiler/detachedCommentAtStartOfConstructor2	excluded: construct var
-compiler/detachedCommentAtStartOfFunctionBody1	kept
-compiler/detachedCommentAtStartOfFunctionBody2	kept
-compiler/detachedCommentAtStartOfLambdaFunction1	kept
-compiler/detachedCommentAtStartOfLambdaFunction2	kept
+compiler/detachedCommentAtStartOfConstructor1	excluded: construct triple-slash directive
+compiler/detachedCommentAtStartOfConstructor2	excluded: construct triple-slash directive
+compiler/detachedCommentAtStartOfFunctionBody1	excluded: construct triple-slash directive
+compiler/detachedCommentAtStartOfFunctionBody2	excluded: construct triple-slash directive
+compiler/detachedCommentAtStartOfLambdaFunction1	excluded: construct triple-slash directive
+compiler/detachedCommentAtStartOfLambdaFunction2	excluded: construct triple-slash directive
 compiler/didYouMeanElaborationsForExpressionsWhichCouldBeCalled	excluded: construct declare
 compiler/didYouMeanStringLiteral	kept
 compiler/didYouMeanSuggestionErrors	excluded: construct require
@@ -1974,11 +1974,11 @@ compiler/doNotEmitPinnedCommentNotOnTopOfFile	excluded: construct var
 compiler/doNotEmitPinnedCommentOnNotEmittedNode	excluded: construct any
 compiler/doNotEmitPinnedCommentOnNotEmittedNodets	excluded: construct any
 compiler/doNotEmitPinnedDetachedComments	excluded: construct var
-compiler/doNotEmitTripleSlashCommentsInEmptyFile	kept
-compiler/doNotEmitTripleSlashCommentsOnNotEmittedNode	excluded: construct declare
+compiler/doNotEmitTripleSlashCommentsInEmptyFile	excluded: construct triple-slash directive
+compiler/doNotEmitTripleSlashCommentsOnNotEmittedNode	excluded: construct triple-slash directive
 compiler/doNotInferUnrelatedTypes	excluded: construct declare
 compiler/doNotWidenAtObjectLiteralPropertyAssignment	excluded: construct var
-compiler/doNotemitTripleSlashComments	excluded: construct var
+compiler/doNotemitTripleSlashComments	excluded: construct triple-slash directive
 compiler/doWhileLoop	excluded: construct var
 compiler/doWhileUnreachableCode	excluded: construct var
 compiler/doYouNeedToChangeYourTargetLibraryES2015	excluded: construct Reflect
@@ -2118,7 +2118,7 @@ compiler/emitDecoratorMetadata_isolatedModules	excluded: construct declare
 compiler/emitDecoratorMetadata_object	excluded: construct declare
 compiler/emitDecoratorMetadata_restArgs	excluded: construct declare
 compiler/emitHelpersWithLocalCollisions	excluded: construct declare
-compiler/emitMemberAccessExpression	excluded: construct namespace
+compiler/emitMemberAccessExpression	excluded: construct triple-slash directive
 compiler/emitMethodCalledNew	kept
 compiler/emitOneLineVariableDeclarationRemoveCommentsFalse	excluded: construct any
 compiler/emitPinnedCommentsOnTopOfFile	excluded: construct var
@@ -2169,7 +2169,7 @@ compiler/enumCodeGenNewLines1	kept
 compiler/enumConflictsWithGlobalIdentifier	excluded: syntax enumConflictsWithGlobalIdentifier.ts
 compiler/enumDecl1	excluded: construct declare
 compiler/enumDeclarationEmitInitializerHasImport	excluded: construct require
-compiler/enumFromExternalModule	excluded: construct require
+compiler/enumFromExternalModule	excluded: construct triple-slash directive
 compiler/enumGenericTypeClash	kept
 compiler/enumIdentifierLiterals	excluded: syntax enumIdentifierLiterals.ts
 compiler/enumIndexer	excluded: construct var
@@ -2220,7 +2220,7 @@ compiler/errorForUsingPropertyOfTypeAsType03	excluded: construct namespace
 compiler/errorForwardReferenceForwadingConstructor	excluded: construct var
 compiler/errorHandlingInInstanceOf	excluded: construct var
 compiler/errorInUnnamedClassExpression	excluded: syntax errorInUnnamedClassExpression.ts
-compiler/errorInfoForRelatedIndexTypesNoConstraintElaboration	kept
+compiler/errorInfoForRelatedIndexTypesNoConstraintElaboration	excluded: construct triple-slash directive
 compiler/errorLocationForInterfaceExtension	excluded: construct var
 compiler/errorMessageOnIntersectionsWithDiscriminants01	excluded: construct declare
 compiler/errorMessageOnObjectLiteralType	excluded: construct declare
@@ -2481,7 +2481,7 @@ compiler/exportAsNamespace_augment	excluded: file /a.d.ts
 compiler/exportAssignClassAndModule	excluded: construct namespace
 compiler/exportAssignValueAndType	excluded: construct declare
 compiler/exportAssignedNamespaceIsVisibleInDeclarationEmit	excluded: file thing.d.ts
-compiler/exportAssignedTypeAsTypeAnnotation	excluded: construct require
+compiler/exportAssignedTypeAsTypeAnnotation	excluded: construct triple-slash directive
 compiler/exportAssignmentClass	excluded: construct require
 compiler/exportAssignmentEnum	excluded: construct require
 compiler/exportAssignmentError	excluded: construct namespace
@@ -2492,7 +2492,7 @@ compiler/exportAssignmentInterface	excluded: construct require
 compiler/exportAssignmentInternalModule	excluded: construct namespace
 compiler/exportAssignmentMembersVisibleInAugmentation	excluded: file /node_modules/foo/index.d.ts
 compiler/exportAssignmentOfDeclaredExternalModule	excluded: construct any
-compiler/exportAssignmentOfGenericType1	excluded: construct require
+compiler/exportAssignmentOfGenericType1	excluded: construct triple-slash directive
 compiler/exportAssignmentVariable	excluded: construct var
 compiler/exportAssignmentWithDeclareAndExportModifiers	excluded: syntax exportAssignmentWithDeclareAndExportModifiers.ts
 compiler/exportAssignmentWithDeclareModifier	excluded: syntax exportAssignmentWithDeclareModifier.ts
@@ -2634,7 +2634,7 @@ compiler/externModule	excluded: syntax externModule.ts
 compiler/externModuleClobber	excluded: construct declare
 compiler/externSemantics	excluded: construct declare
 compiler/externSyntax	excluded: syntax externSyntax.ts
-compiler/externalModuleAssignToVar	excluded: construct require
+compiler/externalModuleAssignToVar	excluded: construct triple-slash directive
 compiler/externalModuleExportingGenericClass	excluded: construct require
 compiler/externalModuleImmutableBindings	excluded: construct var
 compiler/externalModuleQualification	excluded: construct var
@@ -2663,7 +2663,7 @@ compiler/fatarrowfunctionsOptionalArgsErrors2	excluded: syntax fatarrowfunctions
 compiler/fatarrowfunctionsOptionalArgsErrors3	excluded: syntax fatarrowfunctionsOptionalArgsErrors3.ts
 compiler/fatarrowfunctionsOptionalArgsErrors4	kept
 compiler/fieldAndGetterWithSameName	kept
-compiler/fileReferencesWithNoExtensions	excluded: construct var
+compiler/fileReferencesWithNoExtensions	excluded: construct triple-slash directive
 compiler/fileWithNextLine1	excluded: construct var
 compiler/fileWithNextLine2	excluded: construct var
 compiler/fileWithNextLine3	excluded: syntax fileWithNextLine3.ts
@@ -3024,7 +3024,7 @@ compiler/genericTypeWithMultipleBases3	excluded: construct var
 compiler/genericTypeWithNonGenericBaseMisMatch	excluded: construct var
 compiler/genericUnboundedTypeParamAssignability	excluded: construct index signature
 compiler/genericWithCallSignatureReturningSpecialization	excluded: construct var
-compiler/genericWithCallSignatures1	excluded: construct var
+compiler/genericWithCallSignatures1	excluded: construct triple-slash directive
 compiler/genericWithIndexerOfTypeParameterType1	excluded: construct index signature
 compiler/genericWithIndexerOfTypeParameterType2	excluded: construct index signature
 compiler/genericWithNoConstraintComparableWithCurlyCurly	kept
@@ -3159,7 +3159,7 @@ compiler/importDeclWithExportModifierInAmbientContext	excluded: construct declar
 compiler/importDeclarationInModuleDeclaration1	excluded: construct namespace
 compiler/importDeclarationInModuleDeclaration2	excluded: file check.js
 compiler/importDeclarationNotCheckedAsValueWhenTargetNonValue	excluded: file file.d.ts
-compiler/importDeclarationUsedAsTypeQuery	excluded: construct require
+compiler/importDeclarationUsedAsTypeQuery	excluded: construct triple-slash directive
 compiler/importElisionEnum	kept
 compiler/importElisionExportNonExportAndDefault	kept
 compiler/importEqualsError45874	excluded: construct namespace
@@ -3215,7 +3215,7 @@ compiler/importTypeResolutionJSDocEOF	excluded: file interfaces.d.ts
 compiler/importTypeTypeofClassStaticLookup	excluded: file a.d.ts
 compiler/importTypeWithUnparenthesizedGenericFunctionParsed	excluded: construct declare
 compiler/importUsedAsTypeWithErrors	kept
-compiler/importUsedInExtendsList1	excluded: construct require
+compiler/importUsedInExtendsList1	excluded: construct triple-slash directive
 compiler/importUsedInGenericImportResolves	excluded: file test1.d.ts
 compiler/importWithTrailingSlash	kept
 compiler/importWithTrailingSlash_noResolve	kept
@@ -3460,7 +3460,7 @@ compiler/innerTypeArgumentInference	kept
 compiler/innerTypeCheckOfLambdaArgument	excluded: construct any
 compiler/instanceAndStaticDeclarations1	excluded: construct var
 compiler/instanceOfAssignability	kept
-compiler/instanceOfInExternalModules	excluded: construct require
+compiler/instanceOfInExternalModules	excluded: construct triple-slash directive
 compiler/instanceSubtypeCheck1	kept
 compiler/instanceSubtypeCheck2	kept
 compiler/instanceofNarrowReadonlyArray	kept
@@ -3603,12 +3603,12 @@ compiler/invalidContinueInDownlevelAsync	excluded: syntax invalidContinueInDownl
 compiler/invalidLetInForOfAndForIn_ES5	excluded: syntax invalidLetInForOfAndForIn_ES5.ts
 compiler/invalidLetInForOfAndForIn_ES6	excluded: syntax invalidLetInForOfAndForIn_ES6.ts
 compiler/invalidOptionalChainFromNewExpression	excluded: syntax invalidOptionalChainFromNewExpression.ts
-compiler/invalidReferenceSyntax1	kept
+compiler/invalidReferenceSyntax1	excluded: construct triple-slash directive
 compiler/invalidSplice	excluded: construct var
 compiler/invalidStaticField	kept
 compiler/invalidSymbolInTypeParameter1	excluded: construct var
 compiler/invalidThisEmitInContextualObjectLiteral	excluded: construct any
-compiler/invalidTripleSlashReference	excluded: construct var
+compiler/invalidTripleSlashReference	excluded: construct triple-slash directive
 compiler/invalidTypeNames	kept
 compiler/invalidUnicodeEscapeSequance	excluded: syntax invalidUnicodeEscapeSequance.ts
 compiler/invalidUnicodeEscapeSequance2	excluded: syntax invalidUnicodeEscapeSequance2.ts
@@ -3735,9 +3735,9 @@ compiler/jsFileCompilationEmitBlockedCorrectly	excluded: file a.js
 compiler/jsFileCompilationEmitDeclarations	excluded: file b.js
 compiler/jsFileCompilationEmitTrippleSlashReference	excluded: file b.js
 compiler/jsFileCompilationEnumSyntax	excluded: file a.js
-compiler/jsFileCompilationErrorOnDeclarationsWithJsFileReferenceWithNoOut	excluded: file c.js
-compiler/jsFileCompilationErrorOnDeclarationsWithJsFileReferenceWithOut	excluded: file c.js
-compiler/jsFileCompilationErrorOnDeclarationsWithJsFileReferenceWithOutDir	excluded: file c.js
+compiler/jsFileCompilationErrorOnDeclarationsWithJsFileReferenceWithNoOut	excluded: construct triple-slash directive
+compiler/jsFileCompilationErrorOnDeclarationsWithJsFileReferenceWithOut	excluded: construct triple-slash directive
+compiler/jsFileCompilationErrorOnDeclarationsWithJsFileReferenceWithOutDir	excluded: construct triple-slash directive
 compiler/jsFileCompilationExportAssignmentSyntax	excluded: file a.js
 compiler/jsFileCompilationExternalPackageError	excluded: file moduleA/a.js
 compiler/jsFileCompilationFunctionOverloadSyntax	excluded: file a.js
@@ -3749,8 +3749,8 @@ compiler/jsFileCompilationLetDeclarationOrder	excluded: file b.js
 compiler/jsFileCompilationLetDeclarationOrder2	excluded: file b.js
 compiler/jsFileCompilationMethodOverloadSyntax	excluded: file a.js
 compiler/jsFileCompilationModuleSyntax	excluded: file a.js
-compiler/jsFileCompilationNoErrorWithoutDeclarationsWithJsFileReferenceWithNoOut	excluded: file c.js
-compiler/jsFileCompilationNoErrorWithoutDeclarationsWithJsFileReferenceWithOut	excluded: file c.js
+compiler/jsFileCompilationNoErrorWithoutDeclarationsWithJsFileReferenceWithNoOut	excluded: construct triple-slash directive
+compiler/jsFileCompilationNoErrorWithoutDeclarationsWithJsFileReferenceWithOut	excluded: construct triple-slash directive
 compiler/jsFileCompilationNonNullAssertion	excluded: file /src/a.js
 compiler/jsFileCompilationOptionalClassElementSyntaxOfClass	excluded: file a.js
 compiler/jsFileCompilationOptionalParameter	excluded: file a.js
@@ -3931,7 +3931,7 @@ compiler/keywordField	excluded: construct var
 compiler/keywordInJsxIdentifier	excluded: syntax keywordInJsxIdentifier.ts
 compiler/knockout	excluded: construct declare
 compiler/lambdaASIEmit	excluded: construct any
-compiler/lambdaArgCrash	excluded: construct any
+compiler/lambdaArgCrash	excluded: construct triple-slash directive
 compiler/lambdaExpression	excluded: construct var
 compiler/lambdaParamTypes	excluded: construct declare
 compiler/lambdaParameterWithTupleArgsHasCorrectAssignability	kept
@@ -4064,7 +4064,7 @@ compiler/matchingOfObjectLiteralConstraints	kept
 compiler/maxConstraints	excluded: construct var
 compiler/maxNodeModuleJsDepthDefaultsToZero	excluded: file /tsconfig.json
 compiler/maximum10SpellingSuggestions	excluded: construct var
-compiler/memberAccessMustUseModuleInstances	excluded: construct require
+compiler/memberAccessMustUseModuleInstances	excluded: construct triple-slash directive
 compiler/memberAccessOnConstructorType	excluded: construct var
 compiler/memberOverride	excluded: construct var
 compiler/memberScope	excluded: construct namespace
@@ -4087,7 +4087,7 @@ compiler/mergedDeclarations6	excluded: construct any
 compiler/mergedDeclarations7	excluded: file passport.d.ts
 compiler/mergedEnumDeclarationCodeGen	kept
 compiler/mergedInstantiationAssignment	excluded: construct declare
-compiler/mergedInterfaceFromMultipleFiles1	excluded: construct var
+compiler/mergedInterfaceFromMultipleFiles1	excluded: construct triple-slash directive
 compiler/mergedModuleDeclarationCodeGen	excluded: construct namespace
 compiler/mergedModuleDeclarationCodeGen2	excluded: construct namespace
 compiler/mergedModuleDeclarationCodeGen3	excluded: construct namespace
@@ -4240,7 +4240,7 @@ compiler/moduleExportsUnaryExpression	kept
 compiler/moduleIdentifiers	excluded: construct namespace
 compiler/moduleImport	excluded: construct namespace
 compiler/moduleImportedForTypeArgumentPosition	excluded: construct require
-compiler/moduleInTypePosition1	excluded: construct require
+compiler/moduleInTypePosition1	excluded: construct triple-slash directive
 compiler/moduleKeywordDeprecated	excluded: construct namespace
 compiler/moduleKeywordRepeatError	excluded: syntax moduleKeywordRepeatError.ts
 compiler/moduleLocalImportNotIncorrectlyRedirected	excluded: file node_modules/troublesome-lib/package.json
@@ -4812,7 +4812,7 @@ compiler/outModuleConcatSystem	kept
 compiler/outModuleConcatUmd	kept
 compiler/outModuleConcatUnspecifiedModuleKind	excluded: construct var
 compiler/outModuleConcatUnspecifiedModuleKindDeclarationOnly	excluded: construct var
-compiler/outModuleTripleSlashRefs	excluded: construct declare
+compiler/outModuleTripleSlashRefs	excluded: construct triple-slash directive
 compiler/overEagerReturnTypeSpecialization	excluded: construct declare
 compiler/overload1	excluded: construct namespace
 compiler/overload2	kept
@@ -5435,9 +5435,9 @@ compiler/selfNameAndImportsEmitInclusion	excluded: file /tsconfig.json
 compiler/selfRef	excluded: construct namespace
 compiler/selfReference	excluded: construct declare
 compiler/selfReferencesInFunctionParameters	kept
-compiler/selfReferencingFile	kept
-compiler/selfReferencingFile2	kept
-compiler/selfReferencingFile3	kept
+compiler/selfReferencingFile	excluded: construct triple-slash directive
+compiler/selfReferencingFile2	excluded: construct triple-slash directive
+compiler/selfReferencingFile3	excluded: construct triple-slash directive
 compiler/selfReferencingSpreadInLoop	kept
 compiler/selfReferencingTypeReferenceInference	kept
 compiler/selfReferentialDefaultNoStackOverflow	excluded: file QSpinner.js
@@ -5645,7 +5645,7 @@ compiler/staticInheritance	kept
 compiler/staticInitializersAndLegacyClassDecorators	excluded: construct declare
 compiler/staticInstanceResolution	excluded: construct var
 compiler/staticInstanceResolution2	kept
-compiler/staticInstanceResolution3	excluded: construct require
+compiler/staticInstanceResolution3	excluded: construct triple-slash directive
 compiler/staticInstanceResolution4	kept
 compiler/staticInstanceResolution5	excluded: construct require
 compiler/staticInterfaceAssignmentCompat	excluded: construct var
@@ -5713,8 +5713,8 @@ compiler/stripInternal1	kept
 compiler/stripMembersOptionality	excluded: construct declare
 compiler/structural1	excluded: construct namespace
 compiler/structuralTypeInDeclareFileForModule	excluded: construct namespace
-compiler/styleOptions	excluded: construct var
-compiler/styledComponentsInstantiaionLimitNotReached	excluded: construct prototype
+compiler/styleOptions	excluded: construct triple-slash directive
+compiler/styledComponentsInstantiaionLimitNotReached	excluded: construct triple-slash directive
 compiler/subSubClassCanAccessProtectedConstructor	kept
 compiler/subclassThisTypeAssignable01	excluded: construct index signature
 compiler/subclassThisTypeAssignable02	excluded: construct index signature
@@ -5812,7 +5812,7 @@ compiler/systemModule1	excluded: construct var
 compiler/systemModule10	excluded: construct require
 compiler/systemModule10_ES5	excluded: construct require
 compiler/systemModule11	excluded: construct var
-compiler/systemModule12	kept
+compiler/systemModule12	excluded: construct triple-slash directive
 compiler/systemModule13	kept
 compiler/systemModule14	excluded: construct var
 compiler/systemModule15	excluded: construct declare
@@ -5955,8 +5955,8 @@ compiler/transformNestedGeneratorsWithTry	excluded: file bluebird.d.ts
 compiler/transformParenthesizesConditionalSubexpression	excluded: construct var
 compiler/transformsElideNullUndefinedType	excluded: construct var
 compiler/transitiveTypeArgumentInference1	excluded: construct var
-compiler/tripleSlashInCommentNotParsed	kept
-compiler/tripleSlashReferenceAbsoluteWindowsPath	kept
+compiler/tripleSlashInCommentNotParsed	excluded: construct triple-slash directive
+compiler/tripleSlashReferenceAbsoluteWindowsPath	excluded: construct triple-slash directive
 compiler/tripleSlashTypesReferenceWithMissingExports	excluded: file node_modules/pkg/index.d.ts
 compiler/trivialSubtypeReductionNoStructuralCheck	excluded: construct declare
 compiler/trivialSubtypeReductionNoStructuralCheck2	excluded: construct declare
@@ -6178,7 +6178,7 @@ compiler/typedArrays-es6	kept
 compiler/typedArraysCrossAssignability01	kept
 compiler/typedArraysSubarray	excluded: construct var
 compiler/typedGenericPrototypeMember	excluded: construct prototype
-compiler/typeofAmbientExternalModules	excluded: construct require
+compiler/typeofAmbientExternalModules	excluded: construct triple-slash directive
 compiler/typeofClass	excluded: construct declare
 compiler/typeofEnum	excluded: construct var
 compiler/typeofExternalModules	excluded: construct require
@@ -6195,12 +6195,12 @@ compiler/typeofThisInMethodSignature	kept
 compiler/typeofUndefined	excluded: construct var
 compiler/typeofUnknownSymbol	excluded: construct var
 compiler/typeofUsedBeforeBlockScoped	kept
-compiler/umdDependencyComment2	excluded: construct require
-compiler/umdDependencyCommentName1	excluded: construct require
-compiler/umdDependencyCommentName2	excluded: construct require
+compiler/umdDependencyComment2	excluded: construct triple-slash directive
+compiler/umdDependencyCommentName1	excluded: construct triple-slash directive
+compiler/umdDependencyCommentName2	excluded: construct triple-slash directive
 compiler/umdGlobalAugmentationNoCrash	excluded: file global.d.ts
 compiler/umdGlobalConflict	excluded: file v1/index.d.ts
-compiler/umdNamedAmdMode	kept
+compiler/umdNamedAmdMode	excluded: construct triple-slash directive
 compiler/umdNamespaceMergedWithGlobalAugmentationIsNotCircular	excluded: file global.d.ts
 compiler/unaryOperators1	kept
 compiler/unaryOperatorsInStrictMode	excluded: syntax unaryOperatorsInStrictMode.ts
@@ -6499,7 +6499,7 @@ compiler/visSyntax	excluded: construct namespace
 compiler/visibilityOfCrossModuleTypeUsage	excluded: construct require
 compiler/visibilityOfTypeParameters	kept
 compiler/voidArrayLit	excluded: construct var
-compiler/voidAsNonAmbiguousReturnType	excluded: construct require
+compiler/voidAsNonAmbiguousReturnType	excluded: construct triple-slash directive
 compiler/voidAsOperator	kept
 compiler/voidConstructor	excluded: construct var
 compiler/voidFunctionAssignmentCompat	excluded: construct var
@@ -6521,7 +6521,7 @@ compiler/widenedTypes	excluded: construct var
 compiler/widenedTypes1	excluded: construct var
 compiler/wideningWithTopLevelTypeParameter	excluded: construct declare
 compiler/withExportDecl	excluded: construct var
-compiler/withImportDecl	excluded: construct var
+compiler/withImportDecl	excluded: construct triple-slash directive
 compiler/withStatement	excluded: syntax withStatement.ts
 compiler/withStatementErrors	excluded: syntax withStatementErrors.ts
 compiler/withStatementInternalComments	excluded: syntax withStatementInternalComments.ts
@@ -7292,10 +7292,10 @@ conformance/declarationEmit/declarationEmitWorkWithInlineComments	kept
 conformance/declarationEmit/exportDefaultExpressionComments	kept
 conformance/declarationEmit/exportDefaultNamespace	kept
 conformance/declarationEmit/leaveOptionalParameterAsWritten	excluded: construct declare
-conformance/declarationEmit/libReferenceDeclarationEmit	excluded: construct declare
-conformance/declarationEmit/libReferenceDeclarationEmitBundle	excluded: construct declare
-conformance/declarationEmit/libReferenceNoLib	excluded: construct declare
-conformance/declarationEmit/libReferenceNoLibBundle	excluded: construct declare
+conformance/declarationEmit/libReferenceDeclarationEmit	excluded: construct triple-slash directive
+conformance/declarationEmit/libReferenceDeclarationEmitBundle	excluded: construct triple-slash directive
+conformance/declarationEmit/libReferenceNoLib	excluded: construct triple-slash directive
+conformance/declarationEmit/libReferenceNoLibBundle	excluded: construct triple-slash directive
 conformance/declarationEmit/nullPropertyName	excluded: construct delete
 conformance/declarationEmit/typePredicates/declarationEmitIdentifierPredicates01	excluded: construct any
 conformance/declarationEmit/typePredicates/declarationEmitIdentifierPredicatesWithPrivateName01	excluded: construct any
@@ -10775,7 +10775,7 @@ conformance/parser/ecmascript5/Protected/Protected7	excluded: syntax Protected7.
 conformance/parser/ecmascript5/Protected/Protected8	kept
 conformance/parser/ecmascript5/Protected/Protected9	kept
 conformance/parser/ecmascript5/RealWorld/parserharness	excluded: syntax parserharness.ts
-conformance/parser/ecmascript5/RealWorld/parserindenter	excluded: construct namespace
+conformance/parser/ecmascript5/RealWorld/parserindenter	excluded: construct triple-slash directive
 conformance/parser/ecmascript5/RegressionTests/parser509534	excluded: construct var
 conformance/parser/ecmascript5/RegressionTests/parser509546	kept
 conformance/parser/ecmascript5/RegressionTests/parser509546_1	kept
@@ -10787,7 +10787,7 @@ conformance/parser/ecmascript5/RegressionTests/parser509668	excluded: syntax par
 conformance/parser/ecmascript5/RegressionTests/parser509669	excluded: syntax parser509669.ts
 conformance/parser/ecmascript5/RegressionTests/parser509677	excluded: construct var
 conformance/parser/ecmascript5/RegressionTests/parser509693	kept
-conformance/parser/ecmascript5/RegressionTests/parser509698	excluded: construct declare
+conformance/parser/ecmascript5/RegressionTests/parser509698	excluded: construct triple-slash directive
 conformance/parser/ecmascript5/RegressionTests/parser512084	excluded: syntax parser512084.ts
 conformance/parser/ecmascript5/RegressionTests/parser512097	excluded: syntax parser512097.ts
 conformance/parser/ecmascript5/RegressionTests/parser512325	excluded: syntax parser512325.ts
@@ -11026,19 +11026,19 @@ conformance/parser/ecmascript5/parserOptionalTypeMembers1	excluded: construct an
 conformance/parser/ecmascript5/parserOverloadOnConstants1	kept
 conformance/parser/ecmascript5/parserParenthesizedVariableAndFunctionInTernary	excluded: construct any
 conformance/parser/ecmascript5/parserParenthesizedVariableAndParenthesizedFunctionInTernary	excluded: construct any
-conformance/parser/ecmascript5/parserRealSource1	excluded: construct namespace
+conformance/parser/ecmascript5/parserRealSource1	excluded: construct triple-slash directive
 conformance/parser/ecmascript5/parserRealSource10	excluded: syntax parserRealSource10.ts
 conformance/parser/ecmascript5/parserRealSource11	excluded: syntax parserRealSource11.ts
-conformance/parser/ecmascript5/parserRealSource12	excluded: construct namespace
-conformance/parser/ecmascript5/parserRealSource13	excluded: construct namespace
-conformance/parser/ecmascript5/parserRealSource14	excluded: construct namespace
-conformance/parser/ecmascript5/parserRealSource2	excluded: construct namespace
-conformance/parser/ecmascript5/parserRealSource3	excluded: construct namespace
+conformance/parser/ecmascript5/parserRealSource12	excluded: construct triple-slash directive
+conformance/parser/ecmascript5/parserRealSource13	excluded: construct triple-slash directive
+conformance/parser/ecmascript5/parserRealSource14	excluded: construct triple-slash directive
+conformance/parser/ecmascript5/parserRealSource2	excluded: construct triple-slash directive
+conformance/parser/ecmascript5/parserRealSource3	excluded: construct triple-slash directive
 conformance/parser/ecmascript5/parserRealSource4	excluded: syntax parserRealSource4.ts
-conformance/parser/ecmascript5/parserRealSource5	excluded: construct namespace
-conformance/parser/ecmascript5/parserRealSource6	excluded: construct namespace
+conformance/parser/ecmascript5/parserRealSource5	excluded: construct triple-slash directive
+conformance/parser/ecmascript5/parserRealSource6	excluded: construct triple-slash directive
 conformance/parser/ecmascript5/parserRealSource7	excluded: syntax parserRealSource7.ts
-conformance/parser/ecmascript5/parserRealSource8	excluded: construct namespace
+conformance/parser/ecmascript5/parserRealSource8	excluded: construct triple-slash directive
 conformance/parser/ecmascript5/parserRealSource9	excluded: syntax parserRealSource9.ts
 conformance/parser/ecmascript5/parserS12.11_A3_T4	excluded: syntax parserS12.11_A3_T4.ts
 conformance/parser/ecmascript5/parserS7.2_A1.5_T2	excluded: construct eval
@@ -11383,7 +11383,7 @@ conformance/scanner/ecmascript5/scannerStringLiterals	excluded: syntax scannerSt
 conformance/scanner/ecmascript5/scannerUnexpectedNullCharacter1	excluded: syntax scannerUnexpectedNullCharacter1.ts
 conformance/scanner/ecmascript5/scannerUnicodeEscapeInKeyword1	excluded: syntax scannerUnicodeEscapeInKeyword1.ts
 conformance/scanner/ecmascript5/scannerUnicodeEscapeInKeyword2	excluded: syntax file1.ts
-conformance/scanner/ecmascript5/scannertest1	kept
+conformance/scanner/ecmascript5/scannertest1	excluded: construct triple-slash directive
 conformance/scanner/jsdocInvalidTokens	excluded: file jsdocInvalidTokens.js
 conformance/statements/VariableStatements/everyTypeWithAnnotationAndInitializer	excluded: construct namespace
 conformance/statements/VariableStatements/everyTypeWithAnnotationAndInvalidInitializer	excluded: construct namespace
