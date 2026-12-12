@@ -46,6 +46,14 @@ pub(crate) struct AutoLets {
     pub reported: std::collections::HashSet<usize>,
 }
 
+/// What `this` is where it is read: a method's, a class's or an annotated `this` parameter's type, or nothing a
+/// plain `function` declares (`strict::free-this`, the official TS2683, when read).
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum ThisContext {
+    Typed(TypeId),
+    Implicit,
+}
+
 /// A value binding.
 #[derive(Clone, Debug)]
 pub(crate) struct Symbol {
@@ -119,8 +127,8 @@ pub(crate) struct Checker {
     pub narrowing: Vec<HashMap<usize, TypeId>>,
     /// For each loop being checked, innermost last, the names its body assigns with their types on entry.
     pub loop_entries: Vec<Vec<(usize, TypeId)>>,
-    /// The types of `this` in the methods being checked, innermost last.
-    pub this_types: Vec<TypeId>,
+    /// What `this` is in the functions and methods being checked, innermost last.
+    pub this_types: Vec<ThisContext>,
     /// The function symbols declared with overload signatures: their type is the overloads', not the body's.
     pub overloaded: std::collections::HashSet<usize>,
     /// The modules of the program (`modules.rs`).
