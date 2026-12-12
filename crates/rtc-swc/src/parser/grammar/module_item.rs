@@ -208,15 +208,9 @@ impl<I: Tokens> Parser<I> {
                         let possibly_orig_name = self.parse_ident_name().map(Ident::from)?;
                         if possibly_orig_token == Token::As {
                             // `import { type as } from 'mod'`
+                            // rt: the name is `as`, which is not reserved, so the original's check for a
+                            // reserved word here never held.
                             if !self.input().cur().is_word() {
-                                if self.word_is_reserved(&possibly_orig_name.sym) {
-                                    syntax_error!(
-                                        self,
-                                        possibly_orig_name.span,
-                                        SyntaxError::ReservedWordInImport
-                                    )
-                                }
-
                                 if type_only {
                                     self.emit_err(orig_name.span, SyntaxError::TS2206);
                                 }
