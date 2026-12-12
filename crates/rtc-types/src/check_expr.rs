@@ -3,8 +3,8 @@
 //! puts an error on the part that does not fit, as the official compiler does.
 
 use rtc_swc::ast::{
-    ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, Expr, Ident, Lit, MemberExpr, MemberProp, ObjectLit,
-    Pat, Prop, PropName, PropOrSpread, SimpleAssignTarget, UnaryOp,
+    ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, Expr, Ident, MemberExpr, MemberProp, ObjectLit, Pat,
+    Prop, PropName, PropOrSpread, SimpleAssignTarget, UnaryOp,
 };
 use rtc_swc::common::{Span, Spanned, SyntaxContext};
 
@@ -18,7 +18,7 @@ impl Checker {
     /// The type of `expr`; `expected` is the type the context expects, which types arrows and literals.
     pub fn check_expr(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
         match expr {
-            Expr::Lit(lit) => self.literal(lit),
+            Expr::Lit(lit) => self.literal_type(lit),
             Expr::Ident(ident) => self.read_name(ident),
             Expr::Paren(paren) => self.check_expr(&paren.expr, expected),
             Expr::Tpl(template) => {
@@ -49,34 +49,34 @@ impl Checker {
                 well_known::NUMBER
             }
             Expr::Assign(assign) => self.assign(assign),
-            Expr::Cond(cond) => {
-                self.check_expr(&cond.test, None);
-                let a = self.check_expr(&cond.cons, expected);
-                let b = self.check_expr(&cond.alt, expected);
-                self.types.union(&[a, b])
-            }
-            Expr::Arrow(arrow) => {
-                let contextual = expected.and_then(|e| self.first_signature(e));
-                let params: Vec<&Pat> = arrow.params.iter().collect();
-                let body = match arrow.body.as_ref() {
-                    ArrowFunctionBody::FunctionBody(body) => Body::Block(&body.stmts),
-                    ArrowFunctionBody::Expr(expr) => Body::Expr(expr),
-                };
-                self.check_callable(&params, Some(body), arrow.return_type.as_deref(), contextual.as_ref())
-            }
+            Expr::Cond(cond) => self.conditional(cond, expected),
+            Expr::Arrow(arrow) => self.arrow(arrow, expected),
             _ => well_known::ERROR,
         }
     }
 
-    fn literal(&mut self, lit: &Lit) -> TypeId {
-        match lit {
-            Lit::Num(n) => self.types.intern(Type::NumberLiteral(n.value.to_bits())),
-            Lit::Str(s) => self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())),
-            Lit::Bool(b) => self.types.intern(Type::BooleanLiteral(b.value)),
-            Lit::Null(_) => well_known::NULL,
-            Lit::BigInt(_) => well_known::BIGINT,
-            _ => well_known::ERROR,
-        }
+    /// `test ? cons : alt`, each branch under what the test tells.
+    fn conditional(&mut self, cond: &rtc_swc::ast::CondExpr, expected: Option<TypeId>) -> TypeId {
+        self.check_expr(&cond.test, None);
+        let (yes, no) = (self.facts(&cond.test, true), self.facts(&cond.test, false));
+        self.push_facts(yes);
+        let a = self.check_expr(&cond.cons, expected);
+        self.pop_facts();
+        self.push_facts(no);
+        let b = self.check_expr(&cond.alt, expected);
+        self.pop_facts();
+        self.types.union(&[a, b])
+    }
+
+    /// An arrow, its parameters typed by the signature `expected` has, if any.
+    fn arrow(&mut self, arrow: &rtc_swc::ast::ArrowExpr, expected: Option<TypeId>) -> TypeId {
+        let contextual = expected.and_then(|e| self.first_signature(e));
+        let params: Vec<&Pat> = arrow.params.iter().collect();
+        let body = match arrow.body.as_ref() {
+            ArrowFunctionBody::FunctionBody(body) => Body::Block(&body.stmts),
+            ArrowFunctionBody::Expr(expr) => Body::Expr(expr),
+        };
+        self.check_callable(&params, Some(body), arrow.return_type.as_deref(), contextual.as_ref())
     }
 
     /// The type of a read of `ident`: `type::unknown-name` when nothing binds it (TS2304, or TS2552 with a
@@ -110,7 +110,7 @@ impl Checker {
             let message = format!("Variable '{name}' is used before being assigned.");
             self.report(codes::UNASSIGNED, ident.span, message);
         }
-        ty
+        self.narrowed(index).unwrap_or(ty)
     }
 
     fn first_signature(&self, ty: TypeId) -> Option<Signature> {
@@ -212,6 +212,13 @@ impl Checker {
     pub fn property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         match self.types.get(object).clone() {
             Type::Error => Some(well_known::ERROR),
+            Type::Union(members) => {
+                let mut found = Vec::new();
+                for member in members {
+                    found.push(self.property(member, name)?);
+                }
+                Some(self.types.union(&found))
+            }
             Type::Object { properties, .. } => properties
                 .iter()
                 .find(|p| p.name == name)
@@ -395,7 +402,20 @@ impl Checker {
     /// equality between types with no overlap, `type::comparison` (TS2367).
     fn binary(&mut self, binary: &rtc_swc::ast::BinExpr) -> TypeId {
         let left = self.check_expr(&binary.left, None);
+        // The right operand of `&&` runs where the left is truthy, of `||` where it is falsy.
+        let guard = match binary.op {
+            BinaryOp::LogicalAnd => Some(self.facts(&binary.left, true)),
+            BinaryOp::LogicalOr => Some(self.facts(&binary.left, false)),
+            _ => None,
+        };
+        let guarded = guard.is_some();
+        if let Some(facts) = guard {
+            self.push_facts(facts);
+        }
         let right = self.check_expr(&binary.right, None);
+        if guarded {
+            self.pop_facts();
+        }
         match binary.op {
             BinaryOp::EqEq | BinaryOp::NotEq | BinaryOp::EqEqEq | BinaryOp::NotEqEq => {
                 if !self.comparable(left, right) {
@@ -456,8 +476,26 @@ impl Checker {
             && let Some(index) = self.lookup(&binding.id.sym)
         {
             self.symbols[index].assigned = true;
+            if assign.op == AssignOp::Assign {
+                self.narrow_assigned(index, value);
+            }
         }
         value
+    }
+
+    /// After `name = value`, `name` is narrowed to the members of its declared type the value fits.
+    fn narrow_assigned(&mut self, index: usize, value: TypeId) {
+        let declared = self.symbols[index].ty;
+        let fitting: Vec<TypeId> = self
+            .types
+            .members(declared)
+            .into_iter()
+            .filter(|m| self.relations.assignable(&self.types, value, *m))
+            .collect();
+        if !fitting.is_empty() {
+            let narrowed = self.types.union(&fitting);
+            self.narrow_to(index, narrowed);
+        }
     }
 
     fn assign_name(&mut self, ident: &Ident) -> TypeId {
@@ -476,9 +514,12 @@ impl Checker {
         let object = self.check_expr(&member.obj, None);
         match &member.prop {
             MemberProp::Ident(name) => {
-                if let Type::Object { properties, .. } = self.types.get(object)
-                    && properties.iter().any(|p| p.name == *name.sym && p.readonly)
-                {
+                // A property is readonly in a union when it is readonly in any member, as the official compiler reads it.
+                let readonly = self.types.members(object).iter().any(|member| match self.types.get(*member) {
+                    Type::Object { properties, .. } => properties.iter().any(|p| p.name == *name.sym && p.readonly),
+                    _ => false,
+                });
+                if readonly {
                     let message = format!("Cannot assign to '{}' because it is a read-only property.", name.sym);
                     self.report(codes::READONLY, name.span, message);
                     return well_known::ERROR;

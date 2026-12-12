@@ -114,6 +114,7 @@ impl Checker {
 
     /// Checks the statements of a block in a new scope.
     pub fn check_block(&mut self, stmts: &[Stmt]) {
+        let frames = self.narrowing.len();
         self.push_scope();
         for stmt in stmts {
             self.hoist(stmt);
@@ -122,6 +123,7 @@ impl Checker {
             self.check_stmt(stmt);
         }
         self.pop_scope();
+        self.narrowing.truncate(frames);
     }
 
     fn check_stmt(&mut self, stmt: &Stmt) {
@@ -132,23 +134,37 @@ impl Checker {
             }
             Stmt::Block(block) => self.check_block(&block.stmts),
             Stmt::Return(ret) => self.check_return(ret.span, ret.arg.as_deref()),
-            Stmt::If(branch) => {
-                self.check_expr(&branch.test, None);
-                let before = self.assigned_state();
-                self.check_stmt(&branch.cons);
-                let then = self.assigned_state();
-                self.restore_assigned(&before);
-                if let Some(alt) = &branch.alt {
-                    self.check_stmt(alt);
-                }
-                let otherwise = self.assigned_state();
-                let merged: Vec<bool> = then.iter().zip(&otherwise).map(|(a, b)| *a && *b).collect();
-                self.restore_assigned(&merged);
-            }
+            Stmt::If(branch) => self.check_if(branch),
             Stmt::While(looping) => {
                 self.check_expr(&looping.test, None);
+                let (yes, no) = (self.facts(&looping.test, true), self.facts(&looping.test, false));
+                self.push_facts(yes);
                 self.check_loop_body(&looping.body);
+                self.pop_facts();
+                // The loop ends when its test is false: that holds after it, until the block ends.
+                self.push_facts(no);
             }
+            Stmt::Switch(switch) => self.check_switch(switch),
+            Stmt::For(looping) => self.check_for(looping),
+            Stmt::DoWhile(looping) => {
+                // The body runs at least once, so what it assigns is assigned after the loop.
+                self.check_stmt(&looping.body);
+                self.check_expr(&looping.test, None);
+            }
+            Stmt::ForIn(looping) => {
+                self.check_expr(&looping.right, None);
+                self.push_scope();
+                if let ForHead::VarDecl(var) = &looping.left {
+                    self.bind_loop_variable(var, well_known::STRING);
+                }
+                self.check_loop_body(&looping.body);
+                self.pop_scope();
+            }
+            Stmt::Labeled(labeled) => self.check_stmt(&labeled.body),
+            Stmt::Throw(throw) => {
+                self.check_expr(&throw.arg, None);
+            }
+            Stmt::Try(attempt) => self.check_try(attempt),
             Stmt::ForOf(looping) => {
                 let iterated = self.check_expr(&looping.right, None);
                 let element = self.element_of(iterated);
@@ -160,6 +176,103 @@ impl Checker {
                 self.pop_scope();
             }
             _ => {}
+        }
+    }
+
+    /// An `if`: each branch under what its test tells, merged definite assignment, and when one branch always
+    /// leaves, what the other branch's condition tells holds after the `if`, until the block ends.
+    fn check_if(&mut self, branch: &rtc_swc::ast::IfStmt) {
+        self.check_expr(&branch.test, None);
+        let (yes, no) = (self.facts(&branch.test, true), self.facts(&branch.test, false));
+        let before = self.assigned_state();
+        self.push_facts(yes.clone());
+        self.check_stmt(&branch.cons);
+        self.pop_facts();
+        let then = self.assigned_state();
+        self.restore_assigned(&before);
+        self.push_facts(no.clone());
+        if let Some(alt) = &branch.alt {
+            self.check_stmt(alt);
+        }
+        self.pop_facts();
+        let otherwise = self.assigned_state();
+        let merged: Vec<bool> = then.iter().zip(&otherwise).map(|(a, b)| *a && *b).collect();
+        self.restore_assigned(&merged);
+        let cons_leaves = always_leaves(&branch.cons);
+        let alt_leaves = branch.alt.as_deref().is_some_and(always_leaves);
+        if cons_leaves && !alt_leaves {
+            self.push_facts(no);
+        } else if alt_leaves && !cons_leaves {
+            self.push_facts(yes);
+        }
+    }
+
+    /// A `switch`: its clauses share one scope, as in the official compiler.
+    fn check_switch(&mut self, switch: &rtc_swc::ast::SwitchStmt) {
+        self.check_expr(&switch.discriminant, None);
+        let frames = self.narrowing.len();
+        self.push_scope();
+        for case in &switch.cases {
+            for stmt in &case.cons {
+                self.hoist(stmt);
+            }
+        }
+        for case in &switch.cases {
+            if let Some(test) = &case.test {
+                self.check_expr(test, None);
+            }
+            for stmt in &case.cons {
+                self.check_stmt(stmt);
+            }
+        }
+        self.pop_scope();
+        self.narrowing.truncate(frames);
+    }
+
+    /// A classic `for`: its declarations in their own scope, then the test, the update and the body, which may not
+    /// run.
+    fn check_for(&mut self, looping: &rtc_swc::ast::ForStmt) {
+        let frames = self.narrowing.len();
+        self.push_scope();
+        match &looping.init {
+            Some(rtc_swc::ast::VarDeclOrExpr::VarDecl(var)) => {
+                self.hoist_decl(&Decl::Var(var.clone()));
+                self.check_var(var);
+            }
+            Some(rtc_swc::ast::VarDeclOrExpr::Expr(expr)) => {
+                self.check_expr(expr, None);
+            }
+            None => {}
+        }
+        if let Some(test) = &looping.test {
+            self.check_expr(test, None);
+            let facts = self.facts(test, true);
+            self.push_facts(facts);
+        }
+        self.check_loop_body(&looping.body);
+        if let Some(update) = &looping.update {
+            self.check_expr(update, None);
+        }
+        self.pop_scope();
+        self.narrowing.truncate(frames);
+    }
+
+    /// `try`, `catch` with its binding typed `unknown` (`useUnknownInCatchVariables`), and `finally`.
+    fn check_try(&mut self, attempt: &rtc_swc::ast::TryStmt) {
+        self.check_block(&attempt.block.stmts);
+        if let Some(handler) = &attempt.handler {
+            self.push_scope();
+            if let Some(Pat::Ident(binding)) = &handler.param {
+                let ty = binding.type_ann.as_ref().map_or(well_known::UNKNOWN, |t| self.resolve(&t.type_ann));
+                let index = self.declare(&binding.id.sym, ty, SymbolKind::Let, binding.id.span);
+                self.symbols[index].reached = true;
+                self.symbols[index].assigned = true;
+            }
+            self.check_block(&handler.body.stmts);
+            self.pop_scope();
+        }
+        if let Some(finalizer) = &attempt.finalizer {
+            self.check_block(&finalizer.stmts);
         }
     }
 
@@ -379,6 +492,39 @@ fn always_leaves(stmt: &Stmt) -> bool {
         Stmt::Return(_) | Stmt::Throw(_) => true,
         Stmt::Block(block) => block.stmts.iter().any(always_leaves),
         Stmt::If(branch) => branch.alt.as_ref().is_some_and(|alt| always_leaves(&branch.cons) && always_leaves(alt)),
+        Stmt::Labeled(labeled) => always_leaves(&labeled.body),
+        Stmt::Try(attempt) => {
+            let finally_leaves = attempt.finalizer.as_ref().is_some_and(|f| f.stmts.iter().any(always_leaves));
+            let body_leaves = attempt.block.stmts.iter().any(always_leaves)
+                && attempt.handler.as_ref().is_none_or(|h| h.body.stmts.iter().any(always_leaves));
+            finally_leaves || body_leaves
+        }
+        Stmt::Switch(switch) => switch_leaves(switch),
+        _ => false,
+    }
+}
+
+/// Whether a `switch` never lets control past it: it has a `default`, no `break` of its own, and its last clause
+/// leaves; earlier clauses either leave or fall through to the next.
+fn switch_leaves(switch: &rtc_swc::ast::SwitchStmt) -> bool {
+    let has_default = switch.cases.iter().any(|case| case.test.is_none());
+    let breaks = switch.cases.iter().any(|case| case.cons.iter().any(breaks_out));
+    let last_leaves = switch.cases.last().is_some_and(|case| case.cons.iter().any(always_leaves));
+    has_default && !breaks && last_leaves
+}
+
+/// Whether `stmt` holds an unlabeled `break` that leaves the `switch` around it.
+fn breaks_out(stmt: &Stmt) -> bool {
+    match stmt {
+        Stmt::Break(brk) => brk.label.is_none(),
+        Stmt::Block(block) => block.stmts.iter().any(breaks_out),
+        Stmt::If(branch) => breaks_out(&branch.cons) || branch.alt.as_deref().is_some_and(breaks_out),
+        Stmt::Labeled(labeled) => breaks_out(&labeled.body),
+        Stmt::Try(attempt) => {
+            attempt.block.stmts.iter().any(breaks_out)
+                || attempt.handler.as_ref().is_some_and(|h| h.body.stmts.iter().any(breaks_out))
+                || attempt.finalizer.as_ref().is_some_and(|f| f.stmts.iter().any(breaks_out))
+        }
         _ => false,
     }
 }

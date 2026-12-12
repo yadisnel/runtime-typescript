@@ -12,6 +12,7 @@ mod builtins;
 mod check_decl;
 mod check_expr;
 pub mod codes;
+mod flow;
 pub mod intern;
 pub mod relate;
 
