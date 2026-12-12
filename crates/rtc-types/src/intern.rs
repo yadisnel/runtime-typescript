@@ -56,6 +56,10 @@ pub struct Parameter {
     pub rest: bool,
 }
 
+/// The member under which an object type keeps its construct signatures (`new (s: string): T`), as the type of a
+/// function with them: a key no program can write.
+pub const CONSTRUCT_KEY: &str = "\u{1}new";
+
 /// A call signature.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Signature {
@@ -673,8 +677,21 @@ impl Interner {
         if properties.is_empty() && calls.len() == 1 {
             return self.display_signature(&calls[0], " => ", next);
         }
+        // A construct signature is written as the official compiler writes it: `new (s: string) => T`.
+        let constructs: Vec<&Signature> = properties
+            .iter()
+            .filter(|p| p.name == CONSTRUCT_KEY)
+            .flat_map(|p| match self.get(p.ty) {
+                Type::Object { calls, .. } => calls.iter().collect(),
+                _ => Vec::new(),
+            })
+            .collect();
+        if calls.is_empty() && properties.len() == 1 && constructs.len() == 1 {
+            return format!("new {}", self.display_signature(constructs[0], " => ", next));
+        }
         let mut parts: Vec<String> = calls.iter().map(|c| self.display_signature(c, ": ", next)).collect();
-        for p in properties {
+        parts.extend(constructs.iter().map(|c| format!("new {}", self.display_signature(c, ": ", next))));
+        for p in properties.iter().filter(|p| p.name != CONSTRUCT_KEY) {
             let readonly = if p.readonly { "readonly " } else { "" };
             let optional = if p.optional { "?" } else { "" };
             parts.push(format!("{readonly}{}{optional}: {}", p.name, self.display_at(p.ty, next)));

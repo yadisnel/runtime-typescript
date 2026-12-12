@@ -550,6 +550,9 @@ impl Checker {
                 self.intersection(&members)
             }
             TsType::TsFnOrConstructorType(TsFnOrConstructorType::TsFnType(function)) => self.function_type(function),
+            TsType::TsFnOrConstructorType(TsFnOrConstructorType::TsConstructorType(constructor)) => {
+                self.constructor_type(constructor)
+            }
             // `infer U` is the type parameter its conditional type declared.
             TsType::TsInferType(infer) => {
                 self.lookup_type_name(&infer.type_param.name.sym).unwrap_or(well_known::ERROR)
@@ -745,6 +748,40 @@ impl Checker {
         })
     }
 
+    /// A call or construct signature of a type literal or an interface.
+    fn signature_decl(
+        &mut self,
+        params: &[TsFnParam],
+        annotation: Option<&rtc_swc::ast::TsTypeAnn>,
+        type_params: Option<&rtc_swc::ast::TsTypeParamDecl>,
+    ) -> Signature {
+        let ids = self.type_param_list(type_params);
+        self.with_type_params(type_params, |checker| {
+            let params = checker.fn_params(params);
+            let ret = annotation.map_or(well_known::ERROR, |t| checker.resolve(&t.type_ann));
+            let predicate = checker.predicate(annotation, &params);
+            Signature { params, ret, type_params: ids, predicate }
+        })
+    }
+
+    /// A constructor type, `new (x: A) => B`: an object with that construct signature.
+    fn constructor_type(&mut self, constructor: &rtc_swc::ast::TsConstructorType) -> TypeId {
+        let type_params = self.type_param_list(constructor.type_params.as_deref());
+        let signature = self.with_type_params(constructor.type_params.as_deref(), |c| {
+            let params = c.fn_params(&constructor.params);
+            let ret = c.resolve(&constructor.type_ann.type_ann);
+            Signature { params, ret, type_params, predicate: None }
+        });
+        self.construct_object(vec![signature])
+    }
+
+    /// An object type whose construct signatures are `signatures`.
+    pub(crate) fn construct_object(&mut self, signatures: Vec<Signature>) -> TypeId {
+        let function = self.types.intern(Type::Object { properties: Vec::new(), calls: signatures });
+        let property = Property { readonly: true, ..Property::new(crate::intern::CONSTRUCT_KEY.to_owned(), function) };
+        self.types.intern(Type::Object { properties: vec![property], calls: Vec::new() })
+    }
+
     /// A function type, `(x: A) => B`.
     fn function_type(&mut self, function: &rtc_swc::ast::TsFnType) -> TypeId {
         let type_params = self.type_param_list(function.type_params.as_deref());
@@ -830,14 +867,13 @@ impl Checker {
                     }
                 }
                 TsTypeElement::TsCallSignatureDecl(c) => {
-                    let type_params = self.type_param_list(c.type_params.as_deref());
-                    let signature = self.with_type_params(c.type_params.as_deref(), |checker| {
-                        let params = checker.fn_params(&c.params);
-                        let ret = c.type_ann.as_ref().map_or(well_known::ERROR, |t| checker.resolve(&t.type_ann));
-                        let predicate = checker.predicate(c.type_ann.as_deref(), &params);
-                        Signature { params, ret, type_params, predicate }
-                    });
-                    calls.push(signature);
+                    calls.push(self.signature_decl(&c.params, c.type_ann.as_deref(), c.type_params.as_deref()));
+                }
+                // `new (x: A): B` is kept as a member no program can name, so `new` and relations can read it.
+                TsTypeElement::TsConstructSignatureDecl(c) => {
+                    let signature = self.signature_decl(&c.params, c.type_ann.as_deref(), c.type_params.as_deref());
+                    let ty = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] });
+                    self.add_method(&mut properties, &mut methods, crate::intern::CONSTRUCT_KEY.to_owned(), ty, false);
                 }
                 _ => {}
             }
