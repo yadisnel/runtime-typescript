@@ -251,3 +251,29 @@ fn constructor_type_parameters_are_reported_even_when_empty() {
     assert_eq!(errors("class C { constructor<T>() {} }", ts()), 1);
     assert!(errors("class C { constructor< <T>() {} }", ts()) > 0);
 }
+
+#[test]
+fn this_names_no_function_or_class_in_typescript_either() {
+    // Found by the `ts_parser` fuzz target: `(class this {})` made a name of `this` without reading it, and its span
+    // ended before it began; `class this {}` passed with no error.
+    for src in [
+        "class this {}",
+        "(class this {})",
+        "function this() {}",
+        "(function this() {})",
+        "export default class this {}",
+    ] {
+        assert!(
+            errors(src, Syntax::Typescript(TsSyntax::default())) > 0,
+            "{src}"
+        );
+        assert!(errors(src, Syntax::Es(EsSyntax::default())) > 0, "{src}");
+    }
+    assert_eq!(
+        errors(
+            "function f(this: Window) {}",
+            Syntax::Typescript(TsSyntax::default())
+        ),
+        0
+    );
+}

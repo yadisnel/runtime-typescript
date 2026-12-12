@@ -153,26 +153,18 @@ impl<I: Tokens> Parser<I> {
         disallow_let: bool,
     ) -> PResult<Option<BindingIdent>> {
         trace_cur!(self, parse_opt_binding_ident);
-        let token_and_span = self.input().get_cur();
-        let cur = token_and_span.token;
-        if cur == Token::This && self.input().syntax().typescript() {
-            let start = token_and_span.span.lo;
-            Ok(Some(
-                Ident::new_no_ctxt(atom!("this"), self.span(start)).into(),
-            ))
+        let cur = self.input().cur();
+        // Strict mode alone does not reserve `await` in a function name.
+        let is_await_ident = cur == Token::Await
+            && !self.includes_await_expr()
+            && !self
+                .boundary_ctx()
+                .contains(BoundaryContext::IN_STATIC_BLOCK)
+            && !self.is_await_reserved_in_module();
+        if is_await_ident || (cur.is_word() && !self.token_is_reserved(cur)) {
+            self.parse_binding_ident(disallow_let).map(Some)
         } else {
-            // Strict mode alone does not reserve `await` in a function name.
-            let is_await_ident = cur == Token::Await
-                && !self.includes_await_expr()
-                && !self
-                    .boundary_ctx()
-                    .contains(BoundaryContext::IN_STATIC_BLOCK)
-                && !self.is_await_reserved_in_module();
-            if is_await_ident || (cur.is_word() && !self.token_is_reserved(cur)) {
-                self.parse_binding_ident(disallow_let).map(Some)
-            } else {
-                Ok(None)
-            }
+            Ok(None)
         }
     }
 

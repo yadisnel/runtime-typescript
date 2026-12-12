@@ -83,6 +83,11 @@ impl<I: Tokens> Parser<I> {
         required: bool,
         disallow_let: bool,
     ) -> PResult<Option<Ident>> {
+        // rt: `this` names no function or class. TypeScript's identifier parser takes it for the `this` parameter, so
+        // SWC accepted `class this {}` and, in an expression, made a name of it without reading the token.
+        if self.input().is(Token::This) {
+            syntax_error!(self, self.input().cur_span(), SyntaxError::ExpectedIdent);
+        }
         if required {
             self.parse_binding_ident(disallow_let)
                 .map(|v| v.id)
