@@ -871,25 +871,12 @@ impl<'a> Lexer<'a> {
                         };
                         (c as char).is_digit(RADIX as _)
                     };
-                    let is_forbidden = |c: Option<u8>| {
-                        let Some(c) = c else {
-                            return false;
-                        };
-
-                        if RADIX == 16 {
-                            matches!(c, b'.' | b'X' | b'_' | b'x')
-                        } else {
-                            matches!(c, b'.' | b'B' | b'E' | b'O' | b'_' | b'b' | b'e' | b'o')
-                        }
-                    };
-
                     let next = self.input().peek();
 
-                    if !is_allowed(prev)
-                        || !is_allowed(next)
-                        || is_forbidden(prev)
-                        || is_forbidden(next)
-                    {
+                    // rt: a separator stands between two digits of the radix. The original also refused a dot, a
+                    // radix or exponent letter or another separator next to it, none of which is a digit of the
+                    // radix it applies to.
+                    if !is_allowed(prev) || !is_allowed(next) {
                         self.emit_error(
                             start,
                             SyntaxError::NumericSeparatorIsAllowedOnlyBetweenTwoDigits,
