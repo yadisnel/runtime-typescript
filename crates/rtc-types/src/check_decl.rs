@@ -213,6 +213,7 @@ impl Checker {
             .collect();
         self.check_overloads(&functions);
         self.check_import_conflicts(module);
+        self.type_namespace_imports();
         let statements = module.body.iter().filter_map(|item| match item {
             ModuleItem::Stmt(stmt) => Some(stmt),
             ModuleItem::ModuleDecl(_) => None,

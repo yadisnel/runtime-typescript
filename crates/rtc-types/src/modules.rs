@@ -148,6 +148,10 @@ impl Checker {
         let source = named.src.as_ref().map(|s| s.value.to_string_lossy().into_owned());
         let target = source.as_deref().and_then(|s| resolve_specifier(&module_names, &from, s));
         for listed in &named.specifiers {
+            if let (ExportSpecifier::Namespace(namespace), Some(module)) = (listed, target) {
+                self.collect_namespace_export(index, export_name(&namespace.name), module);
+                continue;
+            }
             let ExportSpecifier::Named(spec) = listed else { continue };
             let orig = export_name(&spec.orig);
             let exported = spec.exported.as_ref().map_or_else(|| orig.clone(), export_name);
@@ -168,6 +172,18 @@ impl Checker {
             };
             self.modules[index].exports.insert(exported, export);
         }
+    }
+
+    /// `export * as name from "m"`: `name` is a value, the object of `m`'s exported values, beside a type of the
+    /// same name the module may export.
+    fn collect_namespace_export(&mut self, index: usize, name: String, module: usize) {
+        let symbol = self.default_symbol();
+        self.declared.namespace_exports.insert(symbol, module);
+        let ty = match self.modules[index].exports.get(&name) {
+            Some(Export::Local { ty, .. }) => *ty,
+            _ => None,
+        };
+        self.modules[index].exports.insert(name, Export::Local { value: Some(symbol), ty });
     }
 
     /// A module with more than one default value: when each is a function with a body, TS2323 and TS2393 at each
@@ -326,6 +342,13 @@ impl Checker {
                 self.bind_import(import);
                 self.early_imports.insert((self.file, import.span));
             }
+            // Its name is declared now, so `export { ns }` exports it; its type comes when it is bound.
+            for specifier in &import.specifiers {
+                if let ImportSpecifier::Namespace(namespace) = specifier {
+                    let kind = if import.type_only { SymbolKind::TypeImport } else { SymbolKind::Const };
+                    self.bind_imported(&namespace.local, Some(Resolved { value: None, ty: None }), kind);
+                }
+            }
         }
     }
 
@@ -393,7 +416,10 @@ impl Checker {
     /// types are read through it as through a namespace (`ns.Shape`).
     fn bind_namespace_import(&mut self, local: &rtc_swc::ast::Ident, target: Option<usize>, kind: SymbolKind) {
         let ty = target.map_or(well_known::ERROR, |m| self.namespace_type(m));
-        self.bind_imported(local, Some(Resolved { value: None, ty: None }), kind);
+        let declared = self.lookup_local(&local.sym).is_some_and(|s| self.is_imported_symbol(s));
+        if !declared {
+            self.bind_imported(local, Some(Resolved { value: None, ty: None }), kind);
+        }
         if let Some(index) = self.lookup_local(&local.sym) {
             self.symbols[index].ty = ty;
         }
@@ -415,7 +441,14 @@ impl Checker {
         // An import bound after the module's own declarations (`import * as ns`) leaves a local of its name in place.
         let local_first = self.lookup_local(&local.sym).is_some_and(|s| !self.is_imported_symbol(s));
         let symbol = (binds_value && !local_first).then(|| {
-            let ty = found.value.map_or(well_known::ERROR, |v| self.symbols[v].ty);
+            // `export * as ns from` exports the object of the module it names.
+            let ty = match found.value {
+                Some(v) => match self.declared.namespace_exports.get(&v).copied() {
+                    Some(module) => self.namespace_type(module),
+                    None => self.symbols[v].ty,
+                },
+                None => well_known::ERROR,
+            };
             let index = self.declare(&local.sym, ty, kind, local.span);
             self.symbols[index].reached = true;
             self.mark_assigned(index);
@@ -430,7 +463,7 @@ impl Checker {
     }
 
     /// The type of `import * as ns`: an object of the module's exported values.
-    fn namespace_type(&mut self, module: usize) -> TypeId {
+    pub(crate) fn namespace_type(&mut self, module: usize) -> TypeId {
         let names: Vec<String> = self.modules[module].exports.keys().cloned().collect();
         let mut properties: Vec<Property> = names
             .into_iter()
