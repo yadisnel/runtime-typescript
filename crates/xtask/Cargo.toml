@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 rt-cli = { path = "../rt-cli" }
 rt-names = { path = "../rt-names" }
+rtc-syntax = { path = "../rtc-syntax" }
 
 [lints]
 workspace = true

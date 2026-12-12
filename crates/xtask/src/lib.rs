@@ -19,6 +19,7 @@ pub mod sha256;
 pub mod strict_suite;
 pub mod suites;
 pub mod test_runner;
+pub mod tsc_agree;
 pub mod workflows;
 
 use std::path::{Path, PathBuf};
