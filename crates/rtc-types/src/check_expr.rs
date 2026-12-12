@@ -317,8 +317,8 @@ impl Checker {
                     self.property(object, &name.sym)
                 };
                 if found.is_some() {
-                    self.check_access(object, member);
-                    self.check_field_order(member);
+                    self.check_access(object, name);
+                    self.check_field_order(member, name);
                 }
                 found.unwrap_or_else(|| {
                     self.missing_property(object, &name.sym, name.span);
@@ -463,7 +463,8 @@ impl Checker {
         // The literal itself cannot be used (TS18050); a name or an expression may be null or undefined.
         let literal = match strip_parens(expr) {
             Expr::Lit(rtc_swc::ast::Lit::Null(_)) => Some("null"),
-            Expr::Ident(ident) if &*ident.sym == "undefined" && self.lookup("undefined").is_none() => Some("undefined"),
+            // By its name, as the official compiler checks it, even where a parameter takes that name.
+            Expr::Ident(ident) if &*ident.sym == "undefined" => Some("undefined"),
             _ => None,
         };
         let code = if null && !undefined { codes::POSSIBLY_NULL } else { codes::POSSIBLY_UNDEFINED };
@@ -1096,7 +1097,7 @@ impl Checker {
             Type::Object { properties, .. } => properties.iter().any(|p| p.name == *name.sym && p.readonly),
             _ => false,
         });
-        self.check_access(object, member);
+        self.check_access(object, name);
         if readonly && !self.initializing(member) {
             let message = format!("Cannot assign to '{}' because it is a read-only property.", name.sym);
             self.report(codes::READONLY, name.span, message);

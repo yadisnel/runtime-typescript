@@ -42,4 +42,4 @@
 ## Phase 6: closing
 
 - [ ] T023 agreement gate at zero false acceptances and the position agreement of SC-002, with `known-differences.md` written (SC-001, SC-002)
-- [ ] T024 coverage of `rtc-types` at 95 % (SC-001)
+- [x] T024 coverage of `rtc-types` at 95 % (SC-001)

@@ -9,10 +9,10 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 | Item | Result |
 | --- | --- |
 | Closed tasks | 007 T001 to T021 |
-| Open in 007 | T022 (the measurement on an idle Linux machine; the scenario and its example are in place), T023 (the agreement gate), T024 (coverage) |
+| Open in 007 | T022 (the measurement on an idle Linux machine; the scenario and its example are in place), T023 (the agreement gate) |
 | Tests | 66 programs of the rt corpus (`m0`, `m1`, `m3`) with the errors of the official compiler 7.0.2, each at the position and with the number the official compiler gives; the strict suite of 003 (every rejected program with its exact diagnostic, every fixed and accepted program with none); the typed IR over the corpus (a type for every expression, none of the error type in accepted programs); summaries, cached declarations and `tsc-agree` with their own tests |
 | Agreement | on the 2,993 selected conformance tests, programs rt accepts and the official compiler rejects went from 962 to 318, and programs with errors at other places from 795 to 718; the rt corpus agrees on every program; no conformance program takes more than five seconds |
-| Coverage | `rtc-types` at 95 % or more of lines and functions; branches at 89.5 %, below the 95 % of T024, which stays open |
+| Coverage | `rtc-types` at 97.2 % of lines (8,449 of 8,690), 97.5 % of functions (1,195 of 1,226) and 95.0 % of branches (2,016 of 2,122), measured with `cargo xtask coverage --min 95 --unit rtc-types`; T024 closed |
 | Benchmarks | on a loaded laptop, a full check of `examples/modules-200` in about 40 ms against the 250 of SC-003 |
 | Gates | `cargo xtask ci --quick` passes on macOS |
 
