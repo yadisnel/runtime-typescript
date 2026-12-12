@@ -236,6 +236,30 @@ impl Checker {
         self.generic_signature(ty, ids)
     }
 
+    /// A name `export type { … }` lists: one the module declares as a type or a value, or one of the library;
+    /// otherwise `type::unknown-name` (TS2304, or TS2552 with the closest type or value).
+    pub(crate) fn export_type_name(&mut self, ident: &Ident) {
+        if self.check_exported_global(ident) {
+            return;
+        }
+        let name: &str = &ident.sym;
+        let known = self.lookup(name).is_some()
+            || self.lookup_type_name(name).is_some()
+            || self.lookup_namespace(name).is_some()
+            || builtins::lib_type(name)
+            || builtins::lib_value(name);
+        if known {
+            return;
+        }
+        let mut candidates = self.type_names_in_scope();
+        candidates.extend(self.names_in_scope());
+        let message = match suggestion(name, candidates.iter().map(String::as_str)) {
+            Some(close) => format!("Cannot find name '{name}'. Did you mean '{close}'?"),
+            None => format!("Cannot find name '{name}'."),
+        };
+        self.report(codes::UNKNOWN_NAME, ident.span, message);
+    }
+
     /// A read of a name no scope binds: a global, a name of the library, or `type::unknown-name`.
     fn unbound_name(&mut self, ident: &Ident) -> TypeId {
         let name: &str = &ident.sym;

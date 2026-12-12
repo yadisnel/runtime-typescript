@@ -12,6 +12,10 @@ use rtc_swc::common::{BytePos, Span};
 
 use crate::binder::Checker;
 
+/// The names an export list cannot take unless the module declares them: `undefined` and the primitive types.
+const NOT_EXPORTABLE: [&str; 11] =
+    ["any", "bigint", "boolean", "never", "number", "object", "string", "symbol", "undefined", "unknown", "void"];
+
 /// The words an enum cannot take as its name.
 const RESERVED_ENUM_NAMES: [&str; 5] = ["void", "null", "true", "false", "this"];
 
@@ -68,12 +72,14 @@ impl Checker {
         }
     }
 
-    /// TS2661 for `export { undefined }`: a name the module does not declare is no export of it.
+    /// TS2661 for `export { undefined }` or `export { string }`: a global value or a primitive type's name is no
+    /// declaration of the module.
     pub(crate) fn check_exported_global(&mut self, ident: &Ident) -> bool {
-        if &*ident.sym != "undefined" || self.lookup(&ident.sym).is_some() {
+        let name = &*ident.sym;
+        if !NOT_EXPORTABLE.contains(&name) || self.lookup(name).is_some() || self.lookup_type_name(name).is_some() {
             return false;
         }
-        let message = "Cannot export 'undefined'. Only local declarations can be exported from a module.".to_owned();
+        let message = format!("Cannot export '{name}'. Only local declarations can be exported from a module.");
         self.report_official(2661, ident.span, message);
         true
     }

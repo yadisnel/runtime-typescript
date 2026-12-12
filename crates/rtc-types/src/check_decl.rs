@@ -285,6 +285,17 @@ impl Checker {
                 let ty = self.check_expr(&export.expr, None);
                 self.set_default_type(ty);
             }
+            // `export type { A }` exports a name the module declares, a type or a value (TS2304 or TS2552).
+            ModuleDecl::ExportNamed(named) if named.src.is_none() && named.type_only => {
+                self.check_duplicate_exports(named);
+                for specifier in &named.specifiers {
+                    if let ExportSpecifier::Named(named) = specifier
+                        && let ModuleExportName::Ident(ident) = &named.orig
+                    {
+                        self.export_type_name(ident);
+                    }
+                }
+            }
             ModuleDecl::ExportNamed(named) if named.src.is_none() && !named.type_only => {
                 self.check_duplicate_exports(named);
                 for specifier in &named.specifiers {
