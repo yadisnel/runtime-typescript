@@ -167,6 +167,7 @@ impl Checker {
 
     /// Checks the statements of a module whose declarations are hoisted and whose imports are bound here.
     pub fn check_module(&mut self, module: &Module) {
+        self.check_export_assignment(module);
         for import in module.body.iter().filter_map(crate::modules::as_import) {
             if !self.early_imports.contains(&(self.file, import.span)) {
                 self.bind_import(import);
@@ -193,6 +194,32 @@ impl Checker {
         }
     }
 
+    /// `export =` in a module with other exports (TS2309).
+    fn check_export_assignment(&mut self, module: &Module) {
+        let assignment = module.body.iter().find_map(|item| match item {
+            ModuleItem::ModuleDecl(ModuleDecl::TsExportAssignment(export)) => Some(export.span),
+            _ => None,
+        });
+        let others = module.body.iter().any(|item| {
+            matches!(
+                item,
+                ModuleItem::ModuleDecl(
+                    ModuleDecl::ExportDecl(_)
+                        | ModuleDecl::ExportNamed(_)
+                        | ModuleDecl::ExportDefaultDecl(_)
+                        | ModuleDecl::ExportDefaultExpr(_)
+                        | ModuleDecl::ExportAll(_)
+                )
+            )
+        });
+        if let Some(span) = assignment
+            && others
+        {
+            let message = "An export assignment cannot be used in a module with other exported elements.".to_owned();
+            self.report_official(2309, span, message);
+        }
+    }
+
     fn check_module_decl(&mut self, decl: &ModuleDecl) {
         match decl {
             ModuleDecl::ExportDecl(export) => self.check_decl(&export.decl),
@@ -205,6 +232,9 @@ impl Checker {
                 }
             }
             ModuleDecl::ExportDefaultDecl(export) => self.check_default(&export.decl),
+            ModuleDecl::TsExportAssignment(export) => {
+                self.check_expr(&export.expr, None);
+            }
             ModuleDecl::ExportNamed(named) if named.src.is_none() && !named.type_only => {
                 for specifier in &named.specifiers {
                     if let ExportSpecifier::Named(named) = specifier
@@ -704,8 +734,17 @@ impl Checker {
         }
         let element = self.element_of(iterated);
         self.push_scope();
-        if let ForHead::VarDecl(var) = &looping.left {
-            self.bind_loop_variable(var, element);
+        match &looping.left {
+            ForHead::VarDecl(var) => self.bind_loop_variable(var, element),
+            // An existing name or member the loop assigns.
+            ForHead::Pat(pat) => match pat.as_ref() {
+                Pat::Ident(binding) => self.assign_loop_target(&binding.id),
+                Pat::Expr(expr) => {
+                    self.check_expr(expr, None);
+                }
+                _ => {}
+            },
+            ForHead::UsingDecl(_) => {}
         }
         self.check_loop_body(&looping.body);
         self.pop_scope();
@@ -769,6 +808,16 @@ impl Checker {
         }
     }
 
+    /// The definite assignment of every symbol at this point, to restore later.
+    pub(crate) fn assigned_now(&self) -> Vec<bool> {
+        self.assigned_state()
+    }
+
+    /// Restores the definite assignment saved by [`Self::assigned_now`].
+    pub(crate) fn restore_assigned_now(&mut self, state: &[bool]) {
+        self.restore_assigned(state);
+    }
+
     fn assigned_state(&self) -> Vec<bool> {
         self.symbols.iter().map(|s| s.assigned).collect()
     }
@@ -804,6 +853,16 @@ impl Checker {
                 }
             }
             Decl::TsInterface(interface) => {
+                for member in &interface.body.body {
+                    let key = match member {
+                        rtc_swc::ast::TsTypeElement::TsPropertySignature(p) if p.computed => Some(&p.key),
+                        rtc_swc::ast::TsTypeElement::TsMethodSignature(m) if m.computed => Some(&m.key),
+                        _ => None,
+                    };
+                    if let Some(key) = key {
+                        self.check_expr(key, None);
+                    }
+                }
                 self.with_type_params(interface.type_params.as_deref(), |c| c.check_interface_heritage(interface));
             }
             Decl::Class(class) => {

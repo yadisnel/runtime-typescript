@@ -46,7 +46,11 @@ impl Checker {
     /// type is resolved.
     fn heritage_type(&mut self, clause: &TsExprWithTypeArgs) -> Option<TypeId> {
         let Expr::Ident(ident) = clause.expr.as_ref() else { return None };
-        let body = self.lookup_type_name(&ident.sym)?;
+        // An unknown name is TS2304, as in any other type reference.
+        let body = self.named_type(ident);
+        if body == crate::intern::well_known::ERROR {
+            return None;
+        }
         let arguments: Vec<&rtc_swc::ast::TsType> =
             clause.type_args.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
         let args: Vec<TypeId> = arguments.iter().map(|a| self.resolve(a)).collect();
