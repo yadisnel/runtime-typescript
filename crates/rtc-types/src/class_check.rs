@@ -1029,6 +1029,18 @@ impl Checker {
         let Some(property) = self.property_info(object, &key) else {
             return well_known::ERROR;
         };
+        // A class nested in the owner that declares the same private name hides the owner's (TS18014).
+        if let Access::Private(owner) = property.access
+            && let Some(position) = self.class_stack.iter().position(|c| *c == owner)
+            && self.class_stack[position + 1..].iter().any(|c| self.declares_private(*c, &key))
+        {
+            let shown = self.types.display(object);
+            let message = format!(
+                "The property '{key}' cannot be accessed on type '{shown}' within this class because it is shadowed by another private identifier with the same spelling."
+            );
+            self.report_official(18014, span, message);
+            return property.ty;
+        }
         if let Access::Private(owner) = property.access
             && !self.class_stack.contains(&owner)
         {
@@ -1039,6 +1051,15 @@ impl Checker {
             self.report(codes::PRIVATE, span, message);
         }
         property.ty
+    }
+
+    /// Whether class `id` declares the private member `key` itself, on its instances or its statics.
+    fn declares_private(&self, id: u32, key: &str) -> bool {
+        let info = &self.classes[id as usize];
+        let own = |p: &Property| p.name == key && p.access == Access::Private(id);
+        let instance =
+            matches!(self.types.get(info.instance), Type::Object { properties, .. } if properties.iter().any(own));
+        instance || info.statics.iter().any(own)
     }
 
     /// The statics of a class value.
