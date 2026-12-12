@@ -65,6 +65,29 @@ pub struct Signature {
     pub ret: TypeId,
     /// The type parameters of a generic signature, inferred at each call.
     pub type_params: Vec<u32>,
+    /// What a call tells about one of its arguments or its receiver (`x is T`, `asserts x`), if anything.
+    pub predicate: Option<Predicate>,
+}
+
+/// What a type predicate is about: a parameter, by position, or the receiver of a method.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PredicateTarget {
+    /// `this is T`.
+    This,
+    /// `x is T`, with `x` the parameter at this position.
+    Param(usize),
+}
+
+/// A type predicate: `x is T` for a call that returns `true` when `x` is a `T`; `asserts x is T` (or `asserts x`)
+/// for a call that returns only when it holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Predicate {
+    /// What it is about.
+    pub target: PredicateTarget,
+    /// The type it tells, or none for `asserts x`, which tells that `x` is truthy.
+    pub ty: Option<TypeId>,
+    /// Whether the call asserts it instead of returning it.
+    pub asserts: bool,
 }
 
 impl Signature {
@@ -464,7 +487,8 @@ impl Interner {
         let params =
             signature.params.iter().map(|p| Parameter { ty: self.substitute(p.ty, &own), ..p.clone() }).collect();
         let ret = self.substitute(signature.ret, &own);
-        Signature { params, ret, type_params: signature.type_params.clone() }
+        let predicate = signature.predicate.map(|p| Predicate { ty: p.ty.map(|ty| self.substitute(ty, &own)), ..p });
+        Signature { params, ret, type_params: signature.type_params.clone(), predicate }
     }
 
     /// The name an interface or an alias gives the type, if one does.

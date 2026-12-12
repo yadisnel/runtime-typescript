@@ -8,7 +8,7 @@ use rtc_swc::ast::{
 };
 use rtc_swc::common::{Span, Spanned};
 
-use crate::binder::Checker;
+use crate::binder::{Checker, ThisContext};
 use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Access, Property, Type, TypeId, well_known};
@@ -87,11 +87,8 @@ impl Checker {
                     self.report_numbered(codes::IMPLICIT_ANY, 7008, prop.key.span, message);
                 }
                 if let Some(value) = &prop.value {
-                    self.push_this(crate::binder::ThisContext::Typed(if prop.is_static {
-                        info.value
-                    } else {
-                        info.instance
-                    }));
+                    let this = if prop.is_static { info.value } else { info.instance };
+                    self.push_this(ThisContext::Typed(this));
                     self.check_expr(value, None);
                     self.pop_this();
                 }
@@ -115,6 +112,7 @@ impl Checker {
                         }],
                         ret: well_known::VOID,
                         type_params: Vec::new(),
+                        predicate: None,
                     });
                 self.check_method_with(&method.function, this, contextual.as_ref());
             }
@@ -123,7 +121,7 @@ impl Checker {
             }
             ClassMember::Constructor(constructor) => self.check_constructor(id, constructor),
             ClassMember::StaticBlock(block) => {
-                self.push_this(crate::binder::ThisContext::Typed(info.value));
+                self.push_this(ThisContext::Typed(info.value));
                 self.check_body(&block.body.stmts);
                 self.pop_this();
             }
@@ -261,7 +259,7 @@ impl Checker {
         if !prop.is_static {
             self.uninitialized_fields = fields_not_yet_initialized(prop, body);
         }
-        self.push_this(crate::binder::ThisContext::Typed(if prop.is_static { info.value } else { info.instance }));
+        self.push_this(ThisContext::Typed(if prop.is_static { info.value } else { info.instance }));
         match &prop.type_ann {
             Some(annotation) => {
                 let declared = self.resolve(&annotation.type_ann);
@@ -331,7 +329,7 @@ impl Checker {
         this: TypeId,
         contextual: Option<&crate::intern::Signature>,
     ) {
-        self.push_this(crate::binder::ThisContext::Typed(this));
+        self.push_this(ThisContext::Typed(this));
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
         self.with_type_params(function.type_params.as_deref(), |c| {
             c.function_kind =
@@ -394,7 +392,7 @@ impl Checker {
         self.check_parameter_overrides(id, constructor);
         let derived = info.base.is_some();
         let saved = std::mem::replace(&mut self.super_pending, derived);
-        self.push_this(crate::binder::ThisContext::Typed(info.instance));
+        self.push_this(ThisContext::Typed(info.instance));
         self.constructors.push(id);
         if let Some(body) = &constructor.body {
             self.returns.push(crate::binder::ReturnContext {
@@ -580,8 +578,8 @@ impl Checker {
         }
         // `this` in a plain function is `strict::free-this`, the official TS2683, reported by the strict rules.
         match self.this_types.last() {
-            Some(crate::binder::ThisContext::Typed(ty)) => *ty,
-            Some(crate::binder::ThisContext::Implicit) | None => well_known::ERROR,
+            Some(ThisContext::Typed(ty)) => *ty,
+            Some(ThisContext::Implicit) | None => well_known::ERROR,
         }
     }
 

@@ -51,7 +51,11 @@ impl Checker {
                 BinaryOp::In => self.in_test(&binary.left, &binary.right, truthy).into_iter().collect(),
                 _ => Vec::new(),
             },
-            Expr::Call(call) => self.is_array_test(call, truthy).into_iter().collect(),
+            Expr::Call(call) => {
+                let mut facts: Vec<Fact> = self.is_array_test(call, truthy).into_iter().collect();
+                facts.extend(self.predicate_facts(call, truthy));
+                facts
+            }
             Expr::Ident(_) | Expr::Member(_) => {
                 // A `const` that holds a condition tells what the condition tells, and its own truthiness.
                 let mut facts =

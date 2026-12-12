@@ -71,7 +71,12 @@ impl Checker {
             instance: well_known::ERROR,
             value,
             statics: Vec::new(),
-            construct: Signature { params: Vec::new(), ret: well_known::ERROR, type_params: Vec::new() },
+            construct: Signature {
+                params: Vec::new(),
+                ret: well_known::ERROR,
+                type_params: Vec::new(),
+                predicate: None,
+            },
             is_abstract: false,
             abstract_members: Vec::new(),
             base: None,
@@ -125,7 +130,8 @@ impl Checker {
         let info = &mut self.classes[id as usize];
         info.instance = instance_type;
         info.statics = statics;
-        info.construct = Signature { params: construct.unwrap_or_default(), ret: instance_type, type_params };
+        info.construct =
+            Signature { params: construct.unwrap_or_default(), ret: instance_type, type_params, predicate: None };
         info.is_abstract = class.is_abstract;
         info.abstract_members = abstracts;
         info.base = base;

@@ -20,7 +20,7 @@ fn function(types: &mut Interner, params: &[(TypeId, bool)], ret: TypeId) -> Typ
         .collect();
     types.intern(Type::Object {
         properties: Vec::new(),
-        calls: vec![Signature { params, ret, type_params: Vec::new() }],
+        calls: vec![Signature { params, ret, type_params: Vec::new(), predicate: None }],
     })
 }
 
@@ -236,7 +236,7 @@ fn a_rest_parameter_of_the_target_passes_its_elements() {
         let params = vec![Parameter { name: "args".to_owned(), ty: rest, optional: false, rest: true }];
         types.intern(Type::Object {
             properties: Vec::new(),
-            calls: vec![Signature { params, ret: well_known::VOID, type_params: Vec::new() }],
+            calls: vec![Signature { params, ret: well_known::VOID, type_params: Vec::new(), predicate: None }],
         })
     };
     let takes_pair = rest_of(&mut types, pair);

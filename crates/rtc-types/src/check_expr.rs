@@ -711,7 +711,11 @@ impl Checker {
     }
 
     /// The first argument that does not fit its parameter of `signature`, with its type and the parameter's.
-    fn first_misfit(&mut self, signature: &Signature, arg_types: &[TypeId]) -> Option<(usize, TypeId, TypeId)> {
+    pub(crate) fn first_misfit(
+        &mut self,
+        signature: &Signature,
+        arg_types: &[TypeId],
+    ) -> Option<(usize, TypeId, TypeId)> {
         arg_types.iter().enumerate().find_map(|(i, ty)| {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest))?;
             let target = if param.rest { self.element_of(param.ty) } else { param.ty };

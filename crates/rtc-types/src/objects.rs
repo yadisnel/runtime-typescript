@@ -169,6 +169,7 @@ impl Checker {
                         params: vec![Parameter { name: "value".to_owned(), ty, optional: false, rest: false }],
                         ret: well_known::VOID,
                         type_params: Vec::new(),
+                        predicate: None,
                     });
                     self.check_function(&function.params, body, None, contextual.as_ref());
                 }
