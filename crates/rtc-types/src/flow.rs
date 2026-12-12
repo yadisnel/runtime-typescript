@@ -83,8 +83,8 @@ impl Checker {
             }
         }
         let (name, other) = match (self.reference(left), self.reference(right)) {
-            (Some(name), _) if !is_undefined(left) => (name, right),
-            (_, Some(name)) if !is_undefined(right) => (name, left),
+            (Some(name), _) => (name, right),
+            (_, Some(name)) => (name, left),
             _ => return Vec::new(),
         };
         let (symbol, ty) = name;
@@ -228,7 +228,7 @@ impl Checker {
     fn reference(&mut self, expr: &Expr) -> Option<(usize, TypeId)> {
         let symbol = match expr {
             Expr::Ident(ident) => self.lookup(&ident.sym)?,
-            Expr::Member(_) => self.path_symbol(expr, true)?,
+            Expr::Member(_) => self.path_symbol(expr)?,
             _ => return None,
         };
         Some((symbol, self.narrowed(symbol).unwrap_or(self.symbols[symbol].ty)))
@@ -241,16 +241,13 @@ impl Checker {
         self.path_symbols.get(&(root, path)).copied()
     }
 
-    /// The symbol of a property read `root.a.b` whose root is a name: found, or made (when `create`) with the
-    /// read's type as its declared type.
-    pub(crate) fn path_symbol(&mut self, expr: &Expr, create: bool) -> Option<usize> {
+    /// The symbol of a property read `root.a.b` whose root is a name: found, or made with the read's type as its
+    /// declared type.
+    fn path_symbol(&mut self, expr: &Expr) -> Option<usize> {
         let (root, path) = property_path(expr)?;
         let root = self.lookup(&root)?;
         if let Some(symbol) = self.path_symbols.get(&(root, path.clone())) {
             return Some(*symbol);
-        }
-        if !create {
-            return None;
         }
         let ty = self.ir.type_of(self.file, expr)?;
         let index = self.symbols.len();

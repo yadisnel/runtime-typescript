@@ -13,7 +13,7 @@ use crate::intern::{Property, Type, TypeId};
 impl Checker {
     /// The type of an interface: the members of the interfaces it extends, then its own, which replace theirs.
     pub(crate) fn interface_type(&mut self, interface: &TsInterfaceDecl) -> TypeId {
-        let own = self.object_type(&interface.body.body);
+        let own = self.object_type(&interface.body.body, true);
         if interface.extends.is_empty() {
             return own;
         }
@@ -73,7 +73,7 @@ impl Checker {
 
     /// TS2430: a member of the interface that does not fit the member of an interface it extends.
     pub(crate) fn check_interface_heritage(&mut self, interface: &TsInterfaceDecl) {
-        let own = self.object_type(&interface.body.body);
+        let own = self.object_type(&interface.body.body, true);
         let Type::Object { properties: mine, .. } = self.types.get(own).clone() else { return };
         for parent in &interface.extends {
             let Some(parent_type) = self.heritage_type(parent) else { continue };

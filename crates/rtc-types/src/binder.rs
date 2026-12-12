@@ -426,7 +426,7 @@ impl Checker {
     pub fn resolve(&mut self, ty: &TsType) -> TypeId {
         match ty {
             TsType::TsKeywordType(keyword) => keyword_type(keyword.kind),
-            TsType::TsTypeLit(literal) => self.object_type(&literal.members),
+            TsType::TsTypeLit(literal) => self.object_type(&literal.members, false),
             TsType::TsArrayType(array) => {
                 let element = self.resolve(&array.elem_type);
                 self.types.intern(Type::Array { element, readonly: false })
@@ -670,8 +670,16 @@ impl Checker {
     }
 
     /// The object type of the members of a type literal or an interface.
-    pub fn object_type(&mut self, members: &[TsTypeElement]) -> TypeId {
+    pub fn object_type(&mut self, members: &[TsTypeElement], interface: bool) -> TypeId {
         let mut properties = Vec::new();
+        for member in members {
+            let key = match member {
+                TsTypeElement::TsPropertySignature(p) if p.computed => &p.key,
+                TsTypeElement::TsMethodSignature(m) if m.computed => &m.key,
+                _ => continue,
+            };
+            self.computed_member_key(key, interface);
+        }
         // The property signatures met so far, with the spans of their names, for duplicates.
         let mut signatures: Vec<(Property, Span)> = Vec::new();
         let mut calls = Vec::new();
@@ -712,6 +720,41 @@ impl Checker {
         self.types.intern(Type::Object { properties, calls })
     }
 
+    /// A computed key of a type literal or an interface that is not a name or a chain of reads must have a literal or
+    /// `unique symbol` type (TS1170 and TS1169).
+    fn computed_member_key(&mut self, key: &Expr, interface: bool) {
+        fn entity(expr: &Expr) -> bool {
+            match expr {
+                Expr::Ident(_) => true,
+                Expr::Member(member) => {
+                    matches!(member.prop, rtc_swc::ast::MemberProp::Ident(_)) && entity(&member.obj)
+                }
+                _ => false,
+            }
+        }
+        if entity(key) {
+            return;
+        }
+        let ty = self.check_expr(key, None);
+        let fits = matches!(
+            self.types.get(ty),
+            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::EnumMember { .. } | Type::Error
+        );
+        if fits {
+            return;
+        }
+        let (official, place) = if interface { (1169, "an interface") } else { (1170, "a type literal") };
+        let message = format!(
+            "A computed property name in {place} must refer to an expression whose type is a literal type or a 'unique symbol' type."
+        );
+        // The official compiler reports the whole computed name, from its `[`, which the key's span leaves out.
+        let span = key.span();
+        let start = offset(span.lo) as usize;
+        let bracket = self.modules.get(self.file).and_then(|m| m.text.get(..start)?.rfind('['));
+        let lo = bracket.map_or(span.lo, |b| BytePos(span.lo.0 - u32::try_from(start - b).unwrap_or(0)));
+        self.report_official(official, Span { lo, hi: span.hi }, message);
+    }
+
     fn fn_params(&mut self, params: &[TsFnParam]) -> Vec<Parameter> {
         params
             .iter()
@@ -730,6 +773,14 @@ impl Checker {
                     if let Pat::Ident(binding) = rest.arg.as_ref() {
                         let message = format!("Rest parameter '{}' implicitly has an 'any[]' type.", binding.id.sym);
                         self.report(codes::IMPLICIT_ANY, rest.span, message);
+                    } else {
+                        // A pattern without a type: each of its names is an untyped binding element (TS7031).
+                        let mut names = Vec::new();
+                        crate::patterns::pattern_names(&rest.arg, &mut names);
+                        for (name, span) in names {
+                            let message = format!("Binding element '{name}' implicitly has an 'any' type.");
+                            self.report(codes::IMPLICIT_ANY, span, message);
+                        }
                     }
                     Parameter { name: "args".to_owned(), ty: well_known::ERROR, optional: false, rest: true }
                 }
