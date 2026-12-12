@@ -88,19 +88,22 @@ fn record(src: &str, path: &str, alt: bool) -> String {
                 cfg.emit_assert_for_import_attributes = true;
                 cfg.reduce_escaped_newline = false;
             }
-            let mut buf = Vec::new();
+            let (mut buf, mut srcmap, mut scopes) = (Vec::new(), Vec::new(), Vec::new());
             let emitted = {
                 let mut emitter = Emitter {
                     cfg,
                     cm: cm.clone(),
                     comments: if minify { None } else { Some(&comments) },
-                    wr: JsWriter::new(cm.clone(), "\n", &mut buf, None),
+                    wr: JsWriter::new_with_scopes(cm.clone(), "\n", &mut buf, Some(&mut srcmap), Some(&mut scopes)),
                 };
                 emitter.emit_program(program)
             };
             text.push_str(&format!("code (minify {minify}, extra {extra}): {emitted:?}
 {}
 ", String::from_utf8_lossy(&buf)));
+            // The source map entries and the scopes, which only a writer that records them reaches.
+            let entries: Vec<String> = srcmap.iter().map(|(pos, lc)| format!("{}:{}:{}", pos.0, lc.line, lc.col)).collect();
+            text.push_str(&format!("srcmap: {}\nscopes: {scopes:?}\n", entries.join(" ")));
         }
     }
     text
