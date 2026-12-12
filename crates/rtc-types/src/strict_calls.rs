@@ -313,9 +313,11 @@ fn cast_rule(rules: &mut Rules<'_>, cast: &Expr, inner: &Expr, span: Span) {
     if from == error || to == error {
         return;
     }
-    let types = &rules.program.types;
+    // Relations expand instances of generic types, which adds types: they work on a copy of the program's.
+    let mut scratch = rules.program.types.clone();
     let mut relations = crate::relate::Relations::default();
-    let upcast = relations.assignable(types, from, to);
+    let upcast = relations.assignable(&mut scratch, from, to);
+    let types = &rules.program.types;
     let member = matches!(types.get(from), Type::Union(members) if members.contains(&to));
     // A downcast to a subclass of the value's class, or of one of its members, is checked at run time.
     let downcast = rules.program.class_of_instance(to).is_some_and(|class| {

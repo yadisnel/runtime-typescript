@@ -60,8 +60,10 @@ pub(crate) struct Symbol {
 pub(crate) struct Scope {
     values: HashMap<String, usize>,
     types: HashMap<String, TypeId>,
-    /// The type parameters of each generic type name.
-    generics: HashMap<String, Vec<u32>>,
+    /// The type parameters of each generic type name, and the generic's index in the interner.
+    generics: HashMap<String, (Vec<u32>, u32)>,
+    /// The aliases read again at each use, with their type parameters and body: those built with type operators.
+    deferred: HashMap<String, (Option<rtc_swc::ast::TsTypeParamDecl>, TsType)>,
 }
 
 /// What the function being checked returns.
@@ -106,6 +108,14 @@ pub(crate) struct Checker {
     pub deferred_reads: Vec<(usize, usize, Span)>,
     /// What the typed IR records (`ir.rs`).
     pub ir: crate::ir::Tables,
+    /// The interner's index of each generic type by the span of its name.
+    pub generic_ids: HashMap<Span, u32>,
+    /// Whether the types of a list of declarations are being built.
+    pub building_types: bool,
+    /// How many deferred aliases are being read, one inside another.
+    pub deferred_depth: usize,
+    /// The deferred aliases read so far, by file, name and arguments.
+    pub deferred_reads_done: HashMap<(usize, String, Vec<TypeId>), TypeId>,
     /// The type parameters of the class whose static member is being read: out of its reach.
     pub static_params: Vec<u32>,
     /// The type arguments of the last generic call instantiated.
@@ -160,6 +170,10 @@ impl Checker {
             call_type_args: Vec::new(),
             last_type_arguments: Vec::new(),
             static_params: Vec::new(),
+            deferred_depth: 0,
+            generic_ids: HashMap::new(),
+            building_types: false,
+            deferred_reads_done: HashMap::new(),
             last_type_parameters: Vec::new(),
             classes: Vec::new(),
             class_ids: HashMap::new(),
@@ -204,7 +218,7 @@ impl Checker {
 
     /// Whether `source` is assignable to `target`.
     pub fn assignable(&mut self, source: TypeId, target: TypeId) -> bool {
-        self.relations.assignable(&self.types, source, target)
+        self.relations.assignable(&mut self.types, source, target)
     }
 
     /// Opens a scope.
@@ -309,12 +323,33 @@ impl Checker {
     }
 
     /// Records the type parameters of the generic type `name` declared in the current scope.
-    pub fn declare_generic(&mut self, name: &str, params: Vec<u32>) {
-        self.scopes.last_mut().expect("a scope").generics.insert(name.to_owned(), params);
+    pub fn declare_generic(&mut self, name: &str, params: Vec<u32>, generic: u32) {
+        self.scopes.last_mut().expect("a scope").generics.insert(name.to_owned(), (params, generic));
+    }
+
+    /// The interner's index of the generic type declared at `span`, added on first use.
+    pub fn generic_id(&mut self, span: Span, name: &str, params: Vec<u32>) -> u32 {
+        if let Some(id) = self.generic_ids.get(&span) {
+            return *id;
+        }
+        let id = self.types.new_generic(name, params);
+        self.generic_ids.insert(span, id);
+        id
+    }
+
+    /// Records an alias to read again at each use.
+    pub fn declare_deferred(&mut self, name: &str, params: Option<rtc_swc::ast::TsTypeParamDecl>, body: TsType) {
+        self.scopes.last_mut().expect("a scope").deferred.insert(name.to_owned(), (params, body));
+    }
+
+    /// The alias `name` reads again at each use, from the scope that declares it.
+    fn lookup_deferred(&self, name: &str) -> Option<(Option<rtc_swc::ast::TsTypeParamDecl>, TsType)> {
+        let scope = self.scopes.iter().rev().find(|scope| scope.types.contains_key(name))?;
+        scope.deferred.get(name).cloned()
     }
 
     /// The type parameters of the type `name`, from the scope that declares it.
-    pub fn lookup_generic(&self, name: &str) -> Option<Vec<u32>> {
+    pub fn lookup_generic(&self, name: &str) -> Option<(Vec<u32>, u32)> {
         let scope = self.scopes.iter().rev().find(|scope| scope.types.contains_key(name))?;
         scope.generics.get(name).cloned()
     }
@@ -354,12 +389,6 @@ impl Checker {
                 let members: Vec<TypeId> = intersection.types.iter().map(|t| self.resolve(t)).collect();
                 self.intersection(&members)
             }
-            TsType::TsLitType(literal) => match &literal.lit {
-                TsLit::Number(n) => self.types.intern(Type::NumberLiteral(n.value.to_bits())),
-                TsLit::Str(s) => self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())),
-                TsLit::Bool(b) => self.types.intern(Type::BooleanLiteral(b.value)),
-                _ => well_known::ERROR,
-            },
             TsType::TsFnOrConstructorType(TsFnOrConstructorType::TsFnType(function)) => {
                 let type_params = self.type_param_list(function.type_params.as_deref());
                 self.with_type_params(function.type_params.as_deref(), |c| {
@@ -375,6 +404,28 @@ impl Checker {
                 TsEntityName::Ident(name) => self.type_reference(name, reference),
                 TsEntityName::TsQualifiedName(_) => well_known::ERROR,
             },
+            _ => self.resolve_operator(ty),
+        }
+    }
+
+    /// The literal types and the type operators.
+    fn resolve_operator(&mut self, ty: &TsType) -> TypeId {
+        match ty {
+            TsType::TsLitType(literal) => match &literal.lit {
+                TsLit::Number(n) => self.types.intern(Type::NumberLiteral(n.value.to_bits())),
+                TsLit::Str(s) => self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())),
+                TsLit::Bool(b) => self.types.intern(Type::BooleanLiteral(b.value)),
+                TsLit::Tpl(template) => self.template_type(template),
+                TsLit::BigInt(_) => well_known::BIGINT,
+            },
+            TsType::TsTypeOperator(operator) if operator.op == TsTypeOperatorOp::KeyOf => {
+                let inner = self.resolve(&operator.type_ann);
+                self.keyof(inner)
+            }
+            TsType::TsTypeQuery(query) => self.type_query(query),
+            TsType::TsIndexedAccessType(access) => self.indexed_access(access),
+            TsType::TsMappedType(mapped) => self.mapped(mapped),
+            TsType::TsConditionalType(conditional) => self.conditional_type(conditional),
             _ => well_known::ERROR,
         }
     }
@@ -394,6 +445,20 @@ impl Checker {
             };
             return self.types.intern(Type::Array { element: *element, readonly });
         }
+        if self.is_utility(&name.sym) {
+            return self.utility(&name.sym, &args);
+        }
+        if let Some((params, body)) = self.lookup_deferred(&name.sym) {
+            let key = (self.file, name.sym.to_string(), args.clone());
+            if let Some(done) = self.deferred_reads_done.get(&key) {
+                return *done;
+            }
+            // A read of the same alias with the same arguments inside itself is a cycle: the error type stops it.
+            self.deferred_reads_done.insert(key.clone(), well_known::ERROR);
+            let ty = self.read_deferred(params.as_ref(), &body, &args, reference.span);
+            self.deferred_reads_done.insert(key, ty);
+            return ty;
+        }
         let body = self.named_type(name);
         if let Type::Param(param) = *self.types.get(body)
             && self.static_params.contains(&param)
@@ -402,8 +467,8 @@ impl Checker {
             self.report_official(2302, name.span, message);
         }
         match self.lookup_generic(&name.sym) {
-            Some(params) if !params.is_empty() => {
-                self.instantiate_named(&name.sym, body, &params, &args, &spans, reference.span)
+            Some((params, generic)) if !params.is_empty() => {
+                self.instantiate_named(&name.sym, generic, &params, &args, &spans, reference.span)
             }
             _ => {
                 if !args.is_empty() && body != well_known::ERROR {
@@ -413,6 +478,37 @@ impl Checker {
                 body
             }
         }
+    }
+
+    /// An alias read again at a use: its type parameters bound to the arguments (or their defaults) in a scope of
+    /// their own, and its body resolved there. A chain of such reads deeper than the official compiler allows is
+    /// TS2589.
+    fn read_deferred(
+        &mut self,
+        params: Option<&rtc_swc::ast::TsTypeParamDecl>,
+        body: &TsType,
+        args: &[TypeId],
+        at: Span,
+    ) -> TypeId {
+        const MAX_DEPTH: usize = 50;
+        if self.deferred_depth >= MAX_DEPTH {
+            let message = "Type instantiation is excessively deep and possibly infinite.".to_owned();
+            self.report_official(2589, at, message);
+            return well_known::ERROR;
+        }
+        self.deferred_depth += 1;
+        self.push_scope();
+        for (i, param) in params.iter().flat_map(|p| &p.params).enumerate() {
+            let ty = match args.get(i) {
+                Some(arg) => *arg,
+                None => param.default.as_deref().map_or(well_known::UNKNOWN, |d| self.resolve(d)),
+            };
+            self.declare_type(&param.name.sym, ty);
+        }
+        let ty = self.resolve(body);
+        self.pop_scope();
+        self.deferred_depth -= 1;
+        ty
     }
 
     /// The type a type name refers to: TS2304 when neither the program nor the library declares it.

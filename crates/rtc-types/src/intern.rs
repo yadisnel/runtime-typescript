@@ -136,13 +136,32 @@ pub enum Type {
     /// A type parameter, by its index among the program's type parameters; its constraint is kept by the
     /// interner, so relations can see it.
     Param(u32),
+    /// A generic type with its type arguments, kept as a reference and expanded only where its structure is
+    /// needed, so a recursive generic type stays finite.
+    Instance {
+        /// The generic's index in the interner's table of generics.
+        generic: u32,
+        /// Its type arguments, one per type parameter.
+        args: Vec<TypeId>,
+    },
     /// The value of a class, its static side: the class's index in the checker's table of classes, which holds its
     /// construct signature, its statics and its instance type.
     Class(u32),
 }
 
+/// How deep inside another type a type is written out before it is cut to `...`.
+const DISPLAY_DEPTH: usize = 8;
+
+/// A generic alias, interface or class: its name, its type parameters and its body.
+#[derive(Clone, Debug)]
+struct GenericDef {
+    name: String,
+    params: Vec<u32>,
+    body: TypeId,
+}
+
 /// The table of interned types.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Interner {
     types: Vec<Type>,
     ids: HashMap<Type, TypeId>,
@@ -151,6 +170,8 @@ pub struct Interner {
     constraints: HashMap<u32, TypeId>,
     /// The instantiations made so far: a type and its substitution, and the result.
     instances: HashMap<(TypeId, Vec<(u32, TypeId)>), TypeId>,
+    /// The generic types, by index.
+    generics: Vec<GenericDef>,
 }
 
 /// The ids of the types every program uses, interned first in this order.
@@ -191,6 +212,7 @@ impl Default for Interner {
             names: HashMap::new(),
             constraints: HashMap::new(),
             instances: HashMap::new(),
+            generics: Vec::new(),
         };
         for ty in [
             Type::Error,
@@ -303,16 +325,67 @@ impl Interner {
         self.union(&kept)
     }
 
-    /// Whether `id` holds a type parameter somewhere: in itself, an element, a member or a property.
+    /// Whether `id` holds a type parameter somewhere: in itself, an element, a member, a property or a type
+    /// argument. Each type is visited once, so a recursive type is walked in linear time.
     #[must_use]
     pub fn mentions_param(&self, id: TypeId) -> bool {
-        match self.get(id) {
-            Type::Param(_) => true,
-            Type::Array { element, .. } => self.mentions_param(*element),
-            Type::Tuple { elements, .. } | Type::Union(elements) => elements.iter().any(|e| self.mentions_param(*e)),
-            Type::Object { properties, .. } => properties.iter().any(|p| self.mentions_param(p.ty)),
-            _ => false,
+        let mut seen = std::collections::HashSet::new();
+        let mut pending = vec![id];
+        while let Some(current) = pending.pop() {
+            if !seen.insert(current) {
+                continue;
+            }
+            match self.get(current) {
+                Type::Param(_) => return true,
+                Type::Array { element, .. } => pending.push(*element),
+                Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
+                Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
+                Type::Instance { args, .. } => pending.extend(args),
+                _ => {}
+            }
         }
+        false
+    }
+
+    /// Adds a generic type with its type parameters; its body comes with [`Self::set_generic_body`].
+    ///
+    /// # Panics
+    ///
+    /// With more generic types than `u32::MAX`.
+    pub fn new_generic(&mut self, name: &str, params: Vec<u32>) -> u32 {
+        let id = u32::try_from(self.generics.len()).expect("fewer generics than u32::MAX");
+        self.generics.push(GenericDef { name: name.to_owned(), params, body: well_known::ERROR });
+        id
+    }
+
+    /// Records the body of a generic type.
+    pub fn set_generic_body(&mut self, generic: u32, body: TypeId) {
+        self.generics[generic as usize].body = body;
+    }
+
+    /// The type parameters of a generic type.
+    #[must_use]
+    pub fn generic_params(&self, generic: u32) -> Vec<u32> {
+        self.generics[generic as usize].params.clone()
+    }
+
+    /// `id` with its instances of generic types expanded at the top: the body with the type arguments, which keeps
+    /// the instances inside it as they are.
+    pub fn expand(&mut self, id: TypeId) -> TypeId {
+        let mut current = id;
+        // A generic whose body is itself an instance expands again; the bound stops a cycle of aliases.
+        for _ in 0..64 {
+            let Type::Instance { generic, args } = self.get(current).clone() else { return current };
+            let def = self.generics[generic as usize].clone();
+            let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args).collect();
+            current = self.substitute(def.body, &map);
+            if self.names.get(&current).is_none_or(|n| !n.contains('<')) && !matches!(self.get(current), Type::Param(_))
+            {
+                let shown = self.display(id);
+                self.names.insert(current, shown);
+            }
+        }
+        well_known::ERROR
     }
 
     /// The constraint of type parameter `param`, if it has one.
@@ -358,6 +431,10 @@ impl Interner {
                 let members: Vec<TypeId> = members.into_iter().map(|m| self.substitute(m, map)).collect();
                 self.union(&members)
             }
+            Type::Instance { generic, args } => {
+                let args = args.into_iter().map(|a| self.substitute(a, map)).collect();
+                self.intern(Type::Instance { generic, args })
+            }
             _ => id,
         };
         if result != id
@@ -395,6 +472,16 @@ impl Interner {
     /// The text the official compiler writes for `id` in a message.
     #[must_use]
     pub fn display(&self, id: TypeId) -> String {
+        self.display_at(id, 0)
+    }
+
+    /// The text of `id` at `depth` levels inside another type; past [`DISPLAY_DEPTH`] it is `...`, as the official
+    /// compiler cuts a recursive type it writes out.
+    fn display_at(&self, id: TypeId, depth: usize) -> String {
+        if depth > DISPLAY_DEPTH {
+            return "...".to_owned();
+        }
+        let next = depth + 1;
         match self.get(id) {
             Type::Error => "error".to_owned(),
             Type::Unknown => "unknown".to_owned(),
@@ -411,17 +498,21 @@ impl Interner {
             Type::StringLiteral(text) => format!("\"{text}\""),
             // An interface, an alias or a class is written by its name, as the official compiler writes it.
             Type::Object { properties, calls } => {
-                self.names.get(&id).cloned().unwrap_or_else(|| self.display_object(properties, calls))
+                self.names.get(&id).cloned().unwrap_or_else(|| self.display_object(properties, calls, next))
             }
             Type::Class(_) => self.names.get(&id).cloned().unwrap_or_else(|| "typeof class".to_owned()),
             Type::Param(_) => self.names.get(&id).cloned().unwrap_or_else(|| "T".to_owned()),
+            Type::Instance { generic, args } => {
+                let shown: Vec<String> = args.iter().map(|a| self.display_at(*a, next)).collect();
+                format!("{}<{}>", self.generics[*generic as usize].name, shown.join(", "))
+            }
             Type::Array { element, readonly } => {
                 let prefix = if *readonly { "readonly " } else { "" };
-                format!("{prefix}{}[]", self.display_operand(*element))
+                format!("{prefix}{}[]", self.display_operand(*element, next))
             }
             Type::Tuple { elements, readonly } => {
                 let prefix = if *readonly { "readonly " } else { "" };
-                let inner: Vec<String> = elements.iter().map(|e| self.display(*e)).collect();
+                let inner: Vec<String> = elements.iter().map(|e| self.display_at(*e, next)).collect();
                 format!("{prefix}[{}]", inner.join(", "))
             }
             Type::Union(members) => {
@@ -429,42 +520,45 @@ impl Interner {
                 let nullish = [well_known::NULL, well_known::UNDEFINED];
                 let first = members.iter().filter(|m| !nullish.contains(m));
                 let last = nullish.iter().filter(|n| members.contains(n));
-                let inner: Vec<String> = first.chain(last).map(|m| self.display(*m)).collect();
+                let inner: Vec<String> = first.chain(last).map(|m| self.display_at(*m, next)).collect();
                 inner.join(" | ")
             }
         }
     }
 
-    fn display_operand(&self, id: TypeId) -> String {
+    fn display_operand(&self, id: TypeId, depth: usize) -> String {
+        let next = depth;
         match self.get(id) {
-            Type::Union(_) => format!("({})", self.display(id)),
-            _ => self.display(id),
+            Type::Union(_) => format!("({})", self.display_at(id, next)),
+            _ => self.display_at(id, next),
         }
     }
 
-    fn display_object(&self, properties: &[Property], calls: &[Signature]) -> String {
+    fn display_object(&self, properties: &[Property], calls: &[Signature], depth: usize) -> String {
+        let next = depth;
         if properties.is_empty() && calls.len() == 1 {
-            return self.display_signature(&calls[0], " => ");
+            return self.display_signature(&calls[0], " => ", next);
         }
-        let mut parts: Vec<String> = calls.iter().map(|c| self.display_signature(c, ": ")).collect();
+        let mut parts: Vec<String> = calls.iter().map(|c| self.display_signature(c, ": ", next)).collect();
         for p in properties {
             let readonly = if p.readonly { "readonly " } else { "" };
             let optional = if p.optional { "?" } else { "" };
-            parts.push(format!("{readonly}{}{optional}: {}", p.name, self.display(p.ty)));
+            parts.push(format!("{readonly}{}{optional}: {}", p.name, self.display_at(p.ty, next)));
         }
         if parts.is_empty() { "{}".to_owned() } else { format!("{{ {}; }}", parts.join("; ")) }
     }
 
-    fn display_signature(&self, sig: &Signature, arrow: &str) -> String {
+    fn display_signature(&self, sig: &Signature, arrow: &str, depth: usize) -> String {
+        let next = depth;
         let params: Vec<String> = sig
             .params
             .iter()
             .map(|p| {
                 let rest = if p.rest { "..." } else { "" };
                 let optional = if p.optional { "?" } else { "" };
-                format!("{rest}{}{optional}: {}", p.name, self.display(p.ty))
+                format!("{rest}{}{optional}: {}", p.name, self.display_at(p.ty, next))
             })
             .collect();
-        format!("({}){arrow}{}", params.join(", "), self.display(sig.ret))
+        format!("({}){arrow}{}", params.join(", "), self.display_at(sig.ret, next))
     }
 }

@@ -228,7 +228,8 @@ impl Checker {
         self.narrowed(index).unwrap_or(ty)
     }
 
-    fn first_signature(&self, ty: TypeId) -> Option<Signature> {
+    pub(crate) fn first_signature(&mut self, ty: TypeId) -> Option<Signature> {
+        let ty = self.types.expand(ty);
         match self.types.get(ty) {
             Type::Object { calls, .. } => calls.first().cloned(),
             _ => None,
@@ -286,6 +287,7 @@ impl Checker {
 
     /// The type of the property `name` of a value of type `object`, `None` when it has no such property.
     pub fn property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
+        let object = self.types.expand(object);
         match self.types.get(object).clone() {
             // A member of `unknown` is `strict::unknown-use` (the official TS18046), reported by the strict rules.
             Type::Error | Type::Unknown => Some(well_known::ERROR),
@@ -496,6 +498,7 @@ impl Checker {
     /// property or the element that does not fit; any other expression reports `type::not-assignable` at `at`
     /// (TS2345 for an argument, TS2322 otherwise).
     pub fn check_against(&mut self, expr: &Expr, target: TypeId, at: Span, argument: bool) -> TypeId {
+        let target = self.types.expand(target);
         match (expr, self.types.get(target).clone()) {
             (Expr::Paren(paren), _) => {
                 let ty = self.check_against(&paren.expr, target, at, argument);
@@ -697,7 +700,7 @@ impl Checker {
             .types
             .members(declared)
             .into_iter()
-            .filter(|m| self.relations.assignable(&self.types, value, *m))
+            .filter(|m| self.relations.assignable(&mut self.types, value, *m))
             .collect();
         if !fitting.is_empty() {
             let narrowed = self.types.union(&fitting);
