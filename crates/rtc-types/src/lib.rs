@@ -14,6 +14,7 @@ mod check_expr;
 mod class_check;
 mod classes;
 pub mod codes;
+mod decorators;
 mod enums;
 mod flow;
 mod generics;
