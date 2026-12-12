@@ -145,6 +145,7 @@ fn npm_references_on_product_paths_fail() {
     fixture.write("examples/hello/package.json", "{}\n");
     fixture.write("std/lang/bad.ts", "const x = require(\"left-pad\");\n");
     fixture.write("crates/xtask/tests/fixtures/package.json", "{}\n");
+    fixture.write("crates/rtc-swc/tests/found/typescript/a.ts", "const x = require(\"y\");\n");
     fixture.write("docs/npm.md", "npm does not exist in rt; package.json is not read.\n");
     let findings = check(fixture.root()).expect("check runs");
     assert_eq!(kinds(&findings), ["npm-reference", "npm-reference"]);

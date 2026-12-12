@@ -232,7 +232,8 @@ fn npm(root: &Path) -> std::io::Result<Vec<Finding>> {
     for top in PRODUCT_DIRS {
         for file in files(&root.join(top))? {
             let path = relative(root, &file);
-            if path.contains("/tests/fixtures/") {
+            // Test fixtures: inputs of tests, such as the parser fixtures and the inputs a parser test found.
+            if path.contains("/tests/fixtures/") || path.contains("/tests/found/") {
                 continue;
             }
             let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
