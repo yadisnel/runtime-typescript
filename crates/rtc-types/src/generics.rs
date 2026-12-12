@@ -179,6 +179,9 @@ impl Checker {
         }
         let mut full = Vec::new();
         for (i, param) in signature.type_params.iter().enumerate() {
+            if let Some(given) = given.get(i) {
+                self.check_type_argument(*param, *given, &full, i);
+            }
             let inferred = given.get(i).copied().or_else(|| map.iter().find(|(p, _)| p == param).map(|(_, t)| *t));
             let constraint = self.types.constraint(*param);
             // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
@@ -202,6 +205,19 @@ impl Checker {
             predicate.ty = predicate.ty.map(|ty| self.settle(ty));
         }
         instantiated
+    }
+
+    /// TS2344 for a type argument written at a call that breaks the constraint of its parameter, with the arguments
+    /// before it in place.
+    fn check_type_argument(&mut self, param: u32, given: TypeId, before: &[(u32, TypeId)], position: usize) {
+        let Some(constraint) = self.types.constraint(param) else { return };
+        let Some(span) = self.call_type_arg_spans.get(position).copied() else { return };
+        let constraint = self.types.substitute(constraint, before);
+        if !self.assignable(given, constraint) {
+            let (shown, wanted) = (self.types.display(given), self.types.display(constraint));
+            let message = format!("Type '{shown}' does not satisfy the constraint '{wanted}'.");
+            self.report_numbered(codes::NOT_ASSIGNABLE, 2344, span, message);
+        }
     }
 
     /// The signature a generic call uses: the arguments that are not functions are checked first and give their
