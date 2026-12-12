@@ -75,7 +75,11 @@ impl Checker {
     }
 
     fn unary(&mut self, unary: &rtc_swc::ast::UnaryExpr) -> TypeId {
-        let operand = self.check_expr(&unary.arg, None);
+        let operand = if unary.op == UnaryOp::Bang {
+            self.check_condition(&unary.arg)
+        } else {
+            self.check_expr(&unary.arg, None)
+        };
         match unary.op {
             UnaryOp::Bang | UnaryOp::Delete => well_known::BOOLEAN,
             UnaryOp::TypeOf => well_known::STRING,
@@ -164,9 +168,43 @@ impl Checker {
         if may_stop { self.types.union(&[result, well_known::UNDEFINED]) } else { result }
     }
 
+    /// An expression read for its truth (a condition, an operand of `&&`, `||` or `!`): TS2872 when its kind is
+    /// always truthy (an object, an array, a function, a class, a regular expression, a non-empty string), TS2873
+    /// when always falsy (`null`, `undefined`, `void`, the empty string), as the official compiler reads it; `0` and
+    /// `1` stay allowed.
+    pub(crate) fn check_condition(&mut self, expr: &Expr) -> TypeId {
+        let ty = self.check_expr(expr, None);
+        let truth = match strip_parens(expr) {
+            Expr::Object(_)
+            | Expr::Array(_)
+            | Expr::Arrow(_)
+            | Expr::Fn(_)
+            | Expr::Class(_)
+            | Expr::Lit(rtc_swc::ast::Lit::Regex(_)) => Some(true),
+            Expr::Lit(rtc_swc::ast::Lit::Str(s)) => Some(!s.value.to_string_lossy().is_empty()),
+            Expr::Tpl(template) if template.exprs.is_empty() => {
+                Some(template.quasis.iter().any(|q| q.cooked.as_ref().is_some_and(|c| !c.to_string_lossy().is_empty())))
+            }
+            Expr::Lit(rtc_swc::ast::Lit::Null(_)) => Some(false),
+            Expr::Ident(ident) if &*ident.sym == "undefined" => Some(false),
+            Expr::Unary(unary) if unary.op == UnaryOp::Void => Some(false),
+            _ => None,
+        };
+        match truth {
+            Some(true) => {
+                self.report_official(2872, expr.span(), "This kind of expression is always truthy.".to_owned());
+            }
+            Some(false) => {
+                self.report_official(2873, expr.span(), "This kind of expression is always falsy.".to_owned());
+            }
+            None => {}
+        }
+        ty
+    }
+
     /// `test ? cons : alt`, each branch under what the test tells.
     fn conditional(&mut self, cond: &rtc_swc::ast::CondExpr, expected: Option<TypeId>) -> TypeId {
-        self.check_expr(&cond.test, None);
+        self.check_condition(&cond.test);
         let (yes, no) = (self.facts(&cond.test, true), self.facts(&cond.test, false));
         self.push_facts(yes);
         let a = self.check_expr(&cond.cons, expected);
@@ -907,7 +945,11 @@ impl Checker {
     /// A binary operation: operands that may be `undefined` in arithmetic and relations (TS18048, TS2532), and
     /// equality between types with no overlap, `type::comparison` (TS2367).
     fn binary(&mut self, binary: &rtc_swc::ast::BinExpr) -> TypeId {
-        let left = self.check_expr(&binary.left, None);
+        let left = if matches!(binary.op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr) {
+            self.check_condition(&binary.left)
+        } else {
+            self.check_expr(&binary.left, None)
+        };
         // The right operand of `&&` runs where the left is truthy, of `||` where it is falsy.
         let guard = match binary.op {
             BinaryOp::LogicalAnd => Some(self.facts(&binary.left, true)),

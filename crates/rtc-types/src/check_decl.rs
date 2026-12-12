@@ -490,7 +490,7 @@ impl Checker {
             Stmt::If(branch) => self.check_if(branch),
             Stmt::While(looping) => {
                 self.widen_loop_assignments(&looping.body);
-                self.check_expr(&looping.test, None);
+                self.check_condition(&looping.test);
                 let (yes, no) = (self.facts(&looping.test, true), self.facts(&looping.test, false));
                 self.push_facts(yes);
                 let joined = self.check_loop(&looping.body, is_true(&looping.test), false);
@@ -505,7 +505,7 @@ impl Checker {
                 self.widen_loop_assignments(&looping.body);
                 // The body runs at least once, so what it assigns is assigned after the loop.
                 let joined = self.check_loop(&looping.body, false, true);
-                self.check_expr(&looping.test, None);
+                self.check_condition(&looping.test);
                 self.push_facts(joined);
             }
             Stmt::Break(brk) => {
@@ -530,7 +530,7 @@ impl Checker {
     /// An `if`: each branch under what its test tells, merged definite assignment, and when one branch always
     /// leaves, what the other branch's condition tells holds after the `if`, until the block ends.
     fn check_if(&mut self, branch: &rtc_swc::ast::IfStmt) {
-        self.check_expr(&branch.test, None);
+        self.check_condition(&branch.test);
         let (yes, no) = (self.facts(&branch.test, true), self.facts(&branch.test, false));
         let tracked = self.if_tracked(branch, &yes, &no);
         let frames = self.narrowing.len();
@@ -668,7 +668,7 @@ impl Checker {
         }
         self.widen_loop_assignments(&looping.body);
         if let Some(test) = &looping.test {
-            self.check_expr(test, None);
+            self.check_condition(test);
             let facts = self.facts(test, true);
             self.push_facts(facts);
         }
