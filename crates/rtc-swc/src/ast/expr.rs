@@ -1,9 +1,8 @@
 use crate::atoms::{Atom, Wtf8Atom};
-use crate::common::{BytePos, DUMMY_SP, Span, Spanned, SyntaxContext, util::take::Take};
+use crate::common::{BytePos, Span, Spanned, SyntaxContext, util::take::Take};
 
 use crate::ast::{
-    ArrayPat, BindingIdent, ComputedPropName, Id, IdentName, ImportPhase, Invalid, KeyValueProp,
-    Number, ObjectPat, PropName, Str,
+    ArrayPat, BindingIdent, ComputedPropName, Id, IdentName, ImportPhase, Invalid, ObjectPat, Str,
     class::Class,
     function::{Function, FunctionBody},
     ident::{Ident, PrivateName},
@@ -386,56 +385,38 @@ impl From<Invalid> for Expr {
 
 impl MemberProp {
     /// Whether this is a computed property, `a[b]`.
-    pub fn is_computed(&self) -> bool {
+    pub(crate) fn is_computed(&self) -> bool {
         matches!(self, MemberProp::Computed(..))
     }
 }
 
 impl Expr {
     /// Whether this is a sequence expression.
-    pub fn is_seq(&self) -> bool {
+    pub(crate) fn is_seq(&self) -> bool {
         matches!(self, Expr::Seq(..))
     }
 }
 
 impl Expr {
-    pub fn is_fn_expr(&self) -> bool {
-        matches!(self, Expr::Fn(..))
-    }
-
-    pub fn as_member(&self) -> Option<&MemberExpr> {
-        match self {
-            Expr::Member(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_ident(&self) -> Option<&Ident> {
+    pub(crate) fn as_ident(&self) -> Option<&Ident> {
         match self {
             Expr::Ident(v) => Some(v),
             _ => None,
         }
     }
 
-    pub fn as_mut_ident(&mut self) -> Option<&mut Ident> {
-        match self {
-            Expr::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn is_arrow(&self) -> bool {
+    pub(crate) fn is_arrow(&self) -> bool {
         matches!(self, Expr::Arrow(..))
     }
 
-    pub fn as_await_expr(&self) -> Option<&AwaitExpr> {
+    pub(crate) fn as_await_expr(&self) -> Option<&AwaitExpr> {
         match self {
             Expr::Await(v) => Some(v),
             _ => None,
         }
     }
 
-    pub fn is_opt_chain(&self) -> bool {
+    pub(crate) fn is_opt_chain(&self) -> bool {
         matches!(self, Expr::OptChain(..))
     }
 }
@@ -447,36 +428,7 @@ bridge_from!(Box<Expr>, Box<JSXElement>, JSXElement);
 // assert_eq_size!(Expr, [u8; 80]);
 
 impl Expr {
-    /// Creates `void 0`.
-    #[inline]
-    pub fn undefined(span: Span) -> Box<Expr> {
-        UnaryExpr {
-            span,
-            op: op!("void"),
-            arg: Lit::Num(Number {
-                span,
-                value: 0.0,
-                raw: None,
-            })
-            .into(),
-        }
-        .into()
-    }
-
-    pub fn is_null(&self) -> bool {
-        matches!(self, Expr::Lit(Lit::Null(_)))
-    }
-
-    pub fn leftmost(&self) -> Option<&Ident> {
-        match self {
-            Expr::Ident(i) => Some(i),
-            Expr::Member(MemberExpr { obj, .. }) => obj.leftmost(),
-            Expr::OptChain(opt) => opt.base.as_member()?.obj.leftmost(),
-            _ => None,
-        }
-    }
-
-    pub fn is_ident_ref_to<S>(&self, ident: &S) -> bool
+    pub(crate) fn is_ident_ref_to<S>(&self, ident: &S) -> bool
     where
         S: ?Sized,
         Atom: PartialEq<S>,
@@ -484,142 +436,6 @@ impl Expr {
         match self {
             Expr::Ident(i) => i.sym == *ident,
             _ => false,
-        }
-    }
-
-    /// Unwraps an expression with a given function.
-    ///
-    /// If the provided function returns [Some], the function is called again
-    /// with the returned value. If the provided functions returns [None],
-    /// the last expression is returned.
-    pub fn unwrap_with<'a, F>(&'a self, mut op: F) -> &'a Expr
-    where
-        F: FnMut(&'a Expr) -> Option<&'a Expr>,
-    {
-        let mut cur = self;
-        loop {
-            match op(cur) {
-                Some(next) => cur = next,
-                None => return cur,
-            }
-        }
-    }
-
-    /// Normalize parenthesized expressions.
-    ///
-    /// This will normalize `(foo)`, `((foo))`, ... to `foo`.
-    ///
-    /// If `self` is not a parenthesized expression, it will be returned as is.
-    pub fn unwrap_parens(&self) -> &Expr {
-        self.unwrap_with(|e| {
-            if let Expr::Paren(expr) = e {
-                Some(&expr.expr)
-            } else {
-                None
-            }
-        })
-    }
-
-    /// Normalize sequences and parenthesized expressions.
-    ///
-    /// This returns the last expression of a sequence expression or the
-    /// expression of a parenthesized expression.
-    pub fn unwrap_seqs_and_parens(&self) -> &Self {
-        self.unwrap_with(|expr| match expr {
-            Expr::Seq(SeqExpr { exprs, .. }) => exprs.last().map(|v| &**v),
-            Expr::Paren(ParenExpr { expr, .. }) => Some(expr),
-            _ => None,
-        })
-    }
-
-    /// Creates an expression from `exprs`. This will return first element if
-    /// the length is 1 and a sequential expression otherwise.
-    ///
-    /// # Panics
-    ///
-    /// Panics if `exprs` is empty.
-    pub fn from_exprs(mut exprs: Vec<Box<Expr>>) -> Box<Expr> {
-        debug_assert!(!exprs.is_empty(), "`exprs` must not be empty");
-
-        if exprs.len() == 1 {
-            exprs.remove(0)
-        } else {
-            SeqExpr {
-                span: DUMMY_SP,
-                exprs,
-            }
-            .into()
-        }
-    }
-
-    #[deprecated(note = "Use `directness_matters` instead")]
-    pub fn directness_maters(&self) -> bool {
-        self.directness_matters()
-    }
-
-    /// Returns true for `eval` and member expressions, including optional-chain
-    /// member expressions such as `obj?.method` and `super` property accesses
-    /// such as `super.method`.
-    ///
-    /// Wrapping such an expression in a sequence expression, e.g.
-    /// `(0, super.method)()`, changes the `this` value of the call (or turns a
-    /// direct `eval` into an indirect one), so the wrapper must be kept.
-    pub fn directness_matters(&self) -> bool {
-        self.is_ident_ref_to("eval")
-            || match self {
-                Expr::Member(..) | Expr::SuperProp(..) => true,
-                Expr::OptChain(e) => matches!(&*e.base, OptChainBase::Member(..)),
-                _ => false,
-            }
-    }
-
-    pub fn with_span(mut self, span: Span) -> Expr {
-        self.set_span(span);
-        self
-    }
-
-    pub fn set_span(&mut self, span: Span) {
-        match self {
-            Expr::Ident(i) => {
-                i.span = span;
-            }
-            Expr::This(e) => e.span = span,
-            Expr::Array(e) => e.span = span,
-            Expr::Object(e) => e.span = span,
-            Expr::Fn(e) => e.function.span = span,
-            Expr::Unary(e) => e.span = span,
-            Expr::Update(e) => e.span = span,
-            Expr::Bin(e) => e.span = span,
-            Expr::Assign(e) => e.span = span,
-            Expr::Member(e) => e.span = span,
-            Expr::SuperProp(e) => e.span = span,
-            Expr::Cond(e) => e.span = span,
-            Expr::Call(e) => e.span = span,
-            Expr::New(e) => e.span = span,
-            Expr::Seq(e) => e.span = span,
-            Expr::Tpl(e) => e.span = span,
-            Expr::TaggedTpl(e) => e.span = span,
-            Expr::Arrow(e) => e.span = span,
-            Expr::Class(e) => e.class.span = span,
-            Expr::Yield(e) => e.span = span,
-            Expr::Invalid(e) => e.span = span,
-            Expr::TsAs(e) => e.span = span,
-            Expr::TsTypeAssertion(e) => e.span = span,
-            Expr::TsConstAssertion(e) => e.span = span,
-            Expr::TsSatisfies(e) => e.span = span,
-            Expr::TsNonNull(e) => e.span = span,
-            Expr::TsInstantiation(e) => e.span = span,
-            Expr::MetaProp(e) => e.span = span,
-            Expr::Await(e) => e.span = span,
-            Expr::Paren(e) => e.span = span,
-            Expr::JSXMember(e) => e.span = span,
-            Expr::JSXNamespacedName(e) => e.span = span,
-            Expr::JSXEmpty(e) => e.span = span,
-            Expr::JSXElement(e) => e.span = span,
-            Expr::JSXFragment(e) => e.span = span,
-            Expr::PrivateName(e) => e.span = span,
-            Expr::OptChain(e) => e.span = span,
-            Expr::Lit(e) => e.set_span(span),
         }
     }
 }
@@ -669,12 +485,6 @@ impl Clone for Expr {
             Invalid(e) => Invalid(*e),
             TsSatisfies(e) => TsSatisfies(e.clone()),
         }
-    }
-}
-
-impl Take for Expr {
-    fn dummy() -> Self {
-        Invalid { span: DUMMY_SP }.into()
     }
 }
 
@@ -745,12 +555,6 @@ impl crate::common::Spanned for ThisExpr {
     }
 }
 
-impl Take for ThisExpr {
-    fn dummy() -> Self {
-        ThisExpr { span: DUMMY_SP }
-    }
-}
-
 /// Array literal.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct ArrayLit {
@@ -762,15 +566,6 @@ pub struct ArrayLit {
 impl crate::common::Spanned for ArrayLit {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for ArrayLit {
-    fn dummy() -> Self {
-        ArrayLit {
-            span: DUMMY_SP,
-            elems: Default::default(),
-        }
     }
 }
 
@@ -788,63 +583,7 @@ impl crate::common::Spanned for ObjectLit {
     }
 }
 
-impl ObjectLit {
-    /// See [ImportWith] for details.
-    ///
-    /// Returns [None] if this is not a valid for `with` of [crate::ast::ImportDecl].
-    pub fn as_import_with(&self) -> Option<ImportWith> {
-        let mut values = Vec::new();
-        for prop in &self.props {
-            match prop {
-                PropOrSpread::Spread(..) => return None,
-                PropOrSpread::Prop(prop) => match &**prop {
-                    Prop::KeyValue(kv) => {
-                        let key = match &kv.key {
-                            PropName::Ident(i) => i.clone(),
-                            PropName::Str(s) => {
-                                let name = s.value.as_str()?;
-                                IdentName::new(name.to_string().into(), s.span)
-                            }
-                            _ => return None,
-                        };
-
-                        values.push(ImportWithItem {
-                            key,
-                            value: match &*kv.value {
-                                Expr::Lit(Lit::Str(s)) => s.clone(),
-                                _ => return None,
-                            },
-                        });
-                    }
-                    _ => return None,
-                },
-            }
-        }
-
-        Some(ImportWith {
-            span: self.span,
-            values,
-        })
-    }
-}
-
-impl From<ImportWith> for ObjectLit {
-    fn from(v: ImportWith) -> Self {
-        ObjectLit {
-            span: v.span,
-            props: v
-                .values
-                .into_iter()
-                .map(|item| {
-                    PropOrSpread::Prop(Box::new(Prop::KeyValue(KeyValueProp {
-                        key: PropName::Ident(item.key),
-                        value: Lit::Str(item.value).into(),
-                    })))
-                })
-                .collect(),
-        }
-    }
-}
+impl ObjectLit {}
 
 /// According to the current spec `with` of [crate::ast::ImportDecl] can only have
 /// strings or idents as keys, can't be nested, can only have string literals as
@@ -856,31 +595,12 @@ pub struct ImportWith {
     pub values: Vec<ImportWithItem>,
 }
 
-impl ImportWith {
-    pub fn get(&self, key: &str) -> Option<&Str> {
-        self.values.iter().find_map(|item| {
-            if item.key.sym == key {
-                Some(&item.value)
-            } else {
-                None
-            }
-        })
-    }
-}
+impl ImportWith {}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ImportWithItem {
     pub key: IdentName,
     pub value: Str,
-}
-
-impl Take for ObjectLit {
-    fn dummy() -> Self {
-        ObjectLit {
-            span: DUMMY_SP,
-            props: Default::default(),
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -914,15 +634,6 @@ impl From<Box<Prop>> for PropOrSpread {
 
 bridge_from!(PropOrSpread, Box<Prop>, Prop);
 
-impl Take for PropOrSpread {
-    fn dummy() -> Self {
-        PropOrSpread::Spread(SpreadElement {
-            dot3_token: DUMMY_SP,
-            expr: Take::dummy(),
-        })
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct SpreadElement {
     pub dot3_token: Span,
@@ -934,15 +645,6 @@ impl crate::common::Spanned for SpreadElement {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.dot3_token)
             .with_hi(crate::common::Spanned::span(&self.expr).hi())
-    }
-}
-
-impl Take for SpreadElement {
-    fn dummy() -> Self {
-        SpreadElement {
-            dot3_token: DUMMY_SP,
-            expr: Take::dummy(),
-        }
     }
 }
 
@@ -958,16 +660,6 @@ pub struct UnaryExpr {
 impl crate::common::Spanned for UnaryExpr {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for UnaryExpr {
-    fn dummy() -> Self {
-        UnaryExpr {
-            span: DUMMY_SP,
-            op: op!("!"),
-            arg: Take::dummy(),
-        }
     }
 }
 
@@ -988,17 +680,6 @@ impl crate::common::Spanned for UpdateExpr {
     }
 }
 
-impl Take for UpdateExpr {
-    fn dummy() -> Self {
-        UpdateExpr {
-            span: DUMMY_SP,
-            op: op!("++"),
-            prefix: false,
-            arg: Take::dummy(),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct BinExpr {
     pub span: Span,
@@ -1016,17 +697,6 @@ impl crate::common::Spanned for BinExpr {
     }
 }
 
-impl Take for BinExpr {
-    fn dummy() -> Self {
-        BinExpr {
-            span: DUMMY_SP,
-            op: op!("*"),
-            left: Take::dummy(),
-            right: Take::dummy(),
-        }
-    }
-}
-
 /// Function expression.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct FnExpr {
@@ -1038,15 +708,6 @@ pub struct FnExpr {
 impl crate::common::Spanned for FnExpr {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.function)
-    }
-}
-
-impl Take for FnExpr {
-    fn dummy() -> Self {
-        FnExpr {
-            ident: None,
-            function: Take::dummy(),
-        }
     }
 }
 
@@ -1076,15 +737,6 @@ impl crate::common::Spanned for ClassExpr {
     }
 }
 
-impl Take for ClassExpr {
-    fn dummy() -> Self {
-        ClassExpr {
-            ident: None,
-            class: Take::dummy(),
-        }
-    }
-}
-
 impl From<Box<Class>> for ClassExpr {
     fn from(class: Box<Class>) -> Self {
         Self { ident: None, class }
@@ -1111,22 +763,7 @@ impl crate::common::Spanned for AssignExpr {
     }
 }
 
-impl Take for AssignExpr {
-    fn dummy() -> Self {
-        AssignExpr {
-            span: DUMMY_SP,
-            op: op!("="),
-            left: Take::dummy(),
-            right: Take::dummy(),
-        }
-    }
-}
-
-impl AssignExpr {
-    pub fn is_simple_assign(&self) -> bool {
-        self.op == op!("=") && self.left.as_ident().is_some()
-    }
-}
+impl AssignExpr {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct MemberExpr {
@@ -1180,27 +817,9 @@ impl From<ComputedPropName> for MemberProp {
     }
 }
 
-impl MemberProp {
-    pub fn as_ident(&self) -> Option<&IdentName> {
-        match self {
-            MemberProp::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
+impl MemberProp {}
 
-    pub fn as_mut_ident(&mut self) -> Option<&mut IdentName> {
-        match self {
-            MemberProp::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-}
-
-impl MemberProp {
-    pub fn is_ident_with(&self, sym: &str) -> bool {
-        matches!(self, MemberProp::Ident(i) if i.sym == sym)
-    }
-}
+impl MemberProp {}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct SuperPropExpr {
@@ -1245,47 +864,11 @@ impl From<ComputedPropName> for SuperProp {
     }
 }
 
-impl SuperProp {
-    pub fn as_ident(&self) -> Option<&IdentName> {
-        match self {
-            SuperProp::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_mut_ident(&mut self) -> Option<&mut IdentName> {
-        match self {
-            SuperProp::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-}
-
-impl Take for MemberExpr {
-    fn dummy() -> Self {
-        MemberExpr {
-            span: DUMMY_SP,
-            obj: Take::dummy(),
-            prop: Take::dummy(),
-        }
-    }
-}
-
-impl Take for MemberProp {
-    fn dummy() -> Self {
-        Default::default()
-    }
-}
+impl SuperProp {}
 
 impl Default for MemberProp {
     fn default() -> Self {
         MemberProp::Ident(Default::default())
-    }
-}
-
-impl Take for SuperProp {
-    fn dummy() -> Self {
-        SuperProp::Ident(Default::default())
     }
 }
 
@@ -1312,17 +895,6 @@ impl crate::common::Spanned for CondExpr {
     }
 }
 
-impl Take for CondExpr {
-    fn dummy() -> Self {
-        CondExpr {
-            span: DUMMY_SP,
-            test: Take::dummy(),
-            cons: Take::dummy(),
-            alt: Take::dummy(),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct CallExpr {
     pub span: Span,
@@ -1339,12 +911,6 @@ pub struct CallExpr {
 impl crate::common::Spanned for CallExpr {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for CallExpr {
-    fn dummy() -> Self {
-        Default::default()
     }
 }
 
@@ -1368,12 +934,6 @@ impl crate::common::Spanned for NewExpr {
     }
 }
 
-impl Take for NewExpr {
-    fn dummy() -> Self {
-        Default::default()
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct SeqExpr {
     pub span: Span,
@@ -1384,15 +944,6 @@ pub struct SeqExpr {
 impl crate::common::Spanned for SeqExpr {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for SeqExpr {
-    fn dummy() -> Self {
-        SeqExpr {
-            span: DUMMY_SP,
-            exprs: Take::dummy(),
-        }
     }
 }
 
@@ -1422,14 +973,6 @@ impl crate::common::Spanned for ArrowExpr {
     }
 }
 
-impl Take for ArrowExpr {
-    fn dummy() -> Self {
-        ArrowExpr {
-            ..Default::default()
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct YieldExpr {
     pub span: Span,
@@ -1442,16 +985,6 @@ pub struct YieldExpr {
 impl crate::common::Spanned for YieldExpr {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for YieldExpr {
-    fn dummy() -> Self {
-        YieldExpr {
-            span: DUMMY_SP,
-            arg: Take::dummy(),
-            delegate: false,
-        }
     }
 }
 
@@ -1484,27 +1017,9 @@ impl MetaPropKind {
     }
 }
 
-impl std::str::FromStr for MetaPropKind {
-    type Err = ();
-
-    fn from_str(s: &str) -> Result<Self, ()> {
-        match s {
-            "new.target" => Ok(MetaPropKind::NewTarget),
-            "import.meta" => Ok(MetaPropKind::ImportMeta),
-            _ => Err(()),
-        }
-    }
-}
-
 impl std::fmt::Debug for MetaPropKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         std::fmt::Debug::fmt(self.as_str(), f)
-    }
-}
-
-impl std::fmt::Display for MetaPropKind {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(self.as_str(), f)
     }
 }
 
@@ -1536,16 +1051,6 @@ impl crate::common::Spanned for Tpl {
     }
 }
 
-impl Take for Tpl {
-    fn dummy() -> Self {
-        Tpl {
-            span: DUMMY_SP,
-            exprs: Take::dummy(),
-            quasis: Take::dummy(),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct TaggedTpl {
     pub span: Span,
@@ -1563,12 +1068,6 @@ pub struct TaggedTpl {
 impl crate::common::Spanned for TaggedTpl {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for TaggedTpl {
-    fn dummy() -> Self {
-        Default::default()
     }
 }
 
@@ -1595,17 +1094,6 @@ impl crate::common::Spanned for TplElement {
     }
 }
 
-impl Take for TplElement {
-    fn dummy() -> Self {
-        TplElement {
-            span: DUMMY_SP,
-            tail: Default::default(),
-            cooked: None,
-            raw: Default::default(),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Default)]
 pub struct ParenExpr {
     pub span: Span,
@@ -1618,15 +1106,6 @@ impl crate::common::Spanned for ParenExpr {
         crate::common::Spanned::span(&self.span)
     }
 }
-impl Take for ParenExpr {
-    fn dummy() -> Self {
-        ParenExpr {
-            span: DUMMY_SP,
-            expr: Take::dummy(),
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Callee {
     Super(Super),
@@ -1664,24 +1143,11 @@ impl From<Box<Expr>> for Callee {
     }
 }
 
-impl Callee {
-    pub fn as_expr(&self) -> Option<&Expr> {
-        match self {
-            Callee::Expr(v) => Some(v),
-            _ => None,
-        }
-    }
-}
+impl Callee {}
 
 impl Default for Callee {
     fn default() -> Self {
         Callee::Super(Default::default())
-    }
-}
-
-impl Take for Callee {
-    fn dummy() -> Self {
-        Callee::Super(Take::dummy())
     }
 }
 
@@ -1696,12 +1162,6 @@ impl crate::common::Spanned for Super {
     }
 }
 
-impl Take for Super {
-    fn dummy() -> Self {
-        Super { span: DUMMY_SP }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Copy)]
 pub struct Import {
     pub span: Span,
@@ -1711,15 +1171,6 @@ pub struct Import {
 impl crate::common::Spanned for Import {
     fn span(&self) -> crate::common::Span {
         crate::common::Spanned::span(&self.span)
-    }
-}
-
-impl Take for Import {
-    fn dummy() -> Self {
-        Import {
-            span: DUMMY_SP,
-            phase: ImportPhase::default(),
-        }
     }
 }
 
@@ -1791,14 +1242,7 @@ impl From<Box<Expr>> for ArrowFunctionBody {
     }
 }
 
-impl ArrowFunctionBody {
-    pub fn as_expr(&self) -> Option<&Expr> {
-        match self {
-            ArrowFunctionBody::Expr(v) => Some(v),
-            _ => None,
-        }
-    }
-}
+impl ArrowFunctionBody {}
 
 /// Deprecated alias for [`ArrowFunctionBody`].
 ///
@@ -1822,12 +1266,6 @@ where
 {
     fn from(e: T) -> Self {
         Self::Expr(Box::new(e.into()))
-    }
-}
-
-impl Take for ArrowFunctionBody {
-    fn dummy() -> Self {
-        ArrowFunctionBody::Expr(Take::dummy())
     }
 }
 
@@ -1859,21 +1297,7 @@ impl From<AssignTargetPat> for AssignTarget {
     }
 }
 
-impl AssignTarget {
-    pub fn as_simple(&self) -> Option<&SimpleAssignTarget> {
-        match self {
-            AssignTarget::Simple(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_mut_simple(&mut self) -> Option<&mut SimpleAssignTarget> {
-        match self {
-            AssignTarget::Simple(v) => Some(v),
-            _ => None,
-        }
-    }
-}
+impl AssignTarget {}
 
 impl TryFrom<Pat> for AssignTarget {
     type Error = Pat;
@@ -1892,14 +1316,6 @@ impl TryFrom<Pat> for AssignTarget {
         })
     }
 }
-impl TryFrom<Box<Pat>> for AssignTarget {
-    type Error = Box<Pat>;
-
-    fn try_from(p: Box<Pat>) -> Result<Self, Self::Error> {
-        (*p).try_into().map_err(Box::new)
-    }
-}
-
 impl TryFrom<Box<Expr>> for AssignTarget {
     type Error = Box<Expr>;
 
@@ -1970,20 +1386,6 @@ impl From<AssignTargetPat> for Pat {
 impl From<AssignTargetPat> for Box<Pat> {
     fn from(pat: AssignTargetPat) -> Self {
         Box::new(pat.into())
-    }
-}
-
-impl TryFrom<Pat> for AssignTargetPat {
-    type Error = Pat;
-
-    fn try_from(p: Pat) -> Result<Self, Self::Error> {
-        Ok(match p {
-            Pat::Array(a) => AssignTargetPat::Array(a),
-            Pat::Object(o) => AssignTargetPat::Object(o),
-            Pat::Invalid(i) => AssignTargetPat::Invalid(i),
-
-            _ => return Err(p),
-        })
     }
 }
 
@@ -2098,32 +1500,7 @@ impl From<Invalid> for SimpleAssignTarget {
     }
 }
 
-impl SimpleAssignTarget {
-    pub fn as_ident(&self) -> Option<&BindingIdent> {
-        match self {
-            SimpleAssignTarget::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_mut_ident(&mut self) -> Option<&mut BindingIdent> {
-        match self {
-            SimpleAssignTarget::Ident(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn as_member(&self) -> Option<&MemberExpr> {
-        match self {
-            SimpleAssignTarget::Member(v) => Some(v),
-            _ => None,
-        }
-    }
-
-    pub fn is_opt_chain(&self) -> bool {
-        matches!(self, SimpleAssignTarget::OptChain(..))
-    }
-}
+impl SimpleAssignTarget {}
 
 impl TryFrom<Box<Expr>> for SimpleAssignTarget {
     type Error = Box<Expr>;
@@ -2147,15 +1524,7 @@ impl TryFrom<Box<Expr>> for SimpleAssignTarget {
 
 bridge_from!(SimpleAssignTarget, BindingIdent, Ident);
 
-impl SimpleAssignTarget {
-    pub fn leftmost(&self) -> Option<&Ident> {
-        match self {
-            SimpleAssignTarget::Ident(i) => Some(&i.id),
-            SimpleAssignTarget::Member(MemberExpr { obj, .. }) => obj.leftmost(),
-            _ => None,
-        }
-    }
-}
+impl SimpleAssignTarget {}
 
 impl Take for SimpleAssignTarget {
     fn dummy() -> Self {
@@ -2194,25 +1563,11 @@ impl From<SimpleAssignTarget> for Box<Expr> {
     }
 }
 
-impl AssignTarget {
-    pub fn as_ident(&self) -> Option<&BindingIdent> {
-        self.as_simple()?.as_ident()
-    }
-
-    pub fn as_ident_mut(&mut self) -> Option<&mut BindingIdent> {
-        self.as_mut_simple()?.as_mut_ident()
-    }
-}
+impl AssignTarget {}
 
 impl Default for AssignTarget {
     fn default() -> Self {
         SimpleAssignTarget::dummy().into()
-    }
-}
-
-impl Take for AssignTarget {
-    fn dummy() -> Self {
-        Default::default()
     }
 }
 
@@ -2258,14 +1613,7 @@ impl From<OptCall> for OptChainBase {
     }
 }
 
-impl OptChainBase {
-    pub fn as_member(&self) -> Option<&MemberExpr> {
-        match self {
-            OptChainBase::Member(v) => Some(v),
-            _ => None,
-        }
-    }
-}
+impl OptChainBase {}
 
 impl Default for OptChainBase {
     fn default() -> Self {
@@ -2293,16 +1641,6 @@ impl crate::common::Spanned for OptCall {
     }
 }
 
-impl Take for OptChainExpr {
-    fn dummy() -> Self {
-        Self {
-            span: DUMMY_SP,
-            optional: false,
-            base: Box::new(OptChainBase::Member(Take::dummy())),
-        }
-    }
-}
-
 impl From<OptChainBase> for Expr {
     fn from(opt: OptChainBase) -> Self {
         match opt {
@@ -2320,14 +1658,6 @@ impl From<OptChainBase> for Expr {
                 ctxt,
             }),
             OptChainBase::Member(member) => Self::Member(member),
-        }
-    }
-}
-
-impl Take for OptCall {
-    fn dummy() -> Self {
-        Self {
-            ..Default::default()
         }
     }
 }

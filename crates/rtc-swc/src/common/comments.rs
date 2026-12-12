@@ -1,5 +1,5 @@
 use std::{
-    cell::{Ref, RefCell, RefMut},
+    cell::{Ref, RefCell},
     rc::Rc,
     sync::Arc,
 };
@@ -218,64 +218,6 @@ where
 /// Implementation of [Comments] which does not store any comments.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
 pub struct NoopComments;
-
-impl Comments for NoopComments {
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn add_leading(&self, _: BytePos, _: Comment) {}
-
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn add_leading_comments(&self, _: BytePos, _: Vec<Comment>) {}
-
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn has_leading(&self, _: BytePos) -> bool {
-        false
-    }
-
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn move_leading(&self, _: BytePos, _: BytePos) {}
-
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn take_leading(&self, _: BytePos) -> Option<Vec<Comment>> {
-        None
-    }
-
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn get_leading(&self, _: BytePos) -> Option<Vec<Comment>> {
-        None
-    }
-
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn add_trailing(&self, _: BytePos, _: Comment) {}
-
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn add_trailing_comments(&self, _: BytePos, _: Vec<Comment>) {}
-
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn has_trailing(&self, _: BytePos) -> bool {
-        false
-    }
-
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn move_trailing(&self, _: BytePos, _: BytePos) {}
-
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn take_trailing(&self, _: BytePos) -> Option<Vec<Comment>> {
-        None
-    }
-
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn get_trailing(&self, _: BytePos) -> Option<Vec<Comment>> {
-        None
-    }
-
-    #[cfg_attr(not(debug_assertions), inline(always))]
-    fn add_pure_comment(&self, _: BytePos) {}
-
-    #[inline]
-    fn has_flag(&self, _: BytePos, _: &str) -> bool {
-        false
-    }
-}
 
 /// This implementation behaves like [NoopComments] if it's [None].
 impl<C> Comments for Option<C>
@@ -572,15 +514,6 @@ impl Comments for SingleThreadedComments {
 }
 
 impl SingleThreadedComments {
-    /// Creates a new `SingleThreadedComments` from the provided leading and
-    /// trailing.
-    pub fn from_leading_and_trailing(
-        leading: SingleThreadedCommentsMap,
-        trailing: SingleThreadedCommentsMap,
-    ) -> Self {
-        SingleThreadedComments { leading, trailing }
-    }
-
     /// Takes all the comments as (leading, trailing).
     pub fn take_all(self) -> (SingleThreadedCommentsMap, SingleThreadedCommentsMap) {
         (self.leading, self.trailing)
@@ -596,32 +529,11 @@ impl SingleThreadedComments {
         (self.leading.borrow(), self.trailing.borrow())
     }
 
-    /// Borrows all the comments as (leading, trailing).
-    pub fn borrow_all_mut(
-        &self,
-    ) -> (
-        RefMut<'_, SingleThreadedCommentsMapInner>,
-        RefMut<'_, SingleThreadedCommentsMapInner>,
-    ) {
-        (self.leading.borrow_mut(), self.trailing.borrow_mut())
-    }
-
-    pub fn with_leading<F, Ret>(&self, pos: BytePos, op: F) -> Ret
+    pub(crate) fn with_leading<F, Ret>(&self, pos: BytePos, op: F) -> Ret
     where
         F: FnOnce(&[Comment]) -> Ret,
     {
         if let Some(comments) = self.leading.borrow().get(&pos) {
-            op(comments)
-        } else {
-            op(&[])
-        }
-    }
-
-    pub fn with_trailing<F, Ret>(&self, pos: BytePos, op: F) -> Ret
-    where
-        F: FnOnce(&[Comment]) -> Ret,
-    {
-        if let Some(comments) = self.trailing.borrow().get(&pos) {
             op(comments)
         } else {
             op(&[])

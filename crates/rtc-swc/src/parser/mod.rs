@@ -118,8 +118,6 @@
 //! [tc39/test262]:https://github.com/tc39/test262
 
 use crate::ast::*;
-use crate::common::comments::Comments;
-use error::Error;
 
 mod context;
 pub mod either;
@@ -136,55 +134,6 @@ pub use grammar::*;
 pub use legacy::token;
 pub use lexer::Lexer;
 pub use syntax::{EsSyntax, Syntax, SyntaxFlags, TsSyntax};
-
-pub fn with_file_parser<T>(
-    input: StringInput<'_>,
-    syntax: Syntax,
-    target: EsVersion,
-    comments: Option<&dyn Comments>,
-    recovered_errors: &mut Vec<Error>,
-    op: impl FnOnce(&mut Parser<self::Lexer>) -> PResult<T>,
-) -> PResult<T> {
-    let lexer = self::Lexer::new(syntax, target, input, comments);
-    let mut p = Parser::new_from(lexer);
-    let ret = op(&mut p);
-
-    recovered_errors.append(&mut p.take_errors());
-
-    ret
-}
-
-macro_rules! expose {
-    (
-        $name:ident,
-        $T:ty,
-        $($t:tt)*
-    ) => {
-        /// Note: This is recommended way to parse a file.
-        ///
-        /// This is an alias for [Parser], [Lexer] and [StringInput], but
-        /// instantiation of generics occur in `swc_ecma_parser` crate.
-        pub fn $name(
-            input: StringInput<'_>,
-            syntax: Syntax,
-            target: EsVersion,
-            comments: Option<&dyn Comments>,
-            recovered_errors: &mut Vec<Error>,
-        ) -> PResult<$T> {
-            with_file_parser(input, syntax, target, comments, recovered_errors, $($t)*)
-        }
-    };
-}
-
-expose!(parse_file_as_expr, Box<Expr>, |p| {
-    // This allow to parse `import.meta`
-    p.allow_module_syntax();
-    p.parse_expr()
-});
-expose!(parse_file_as_module, Module, |p| { p.parse_module() });
-expose!(parse_file_as_script, Script, |p| { p.parse_script() });
-expose!(parse_file_as_commonjs, Script, |p| { p.parse_commonjs() });
-expose!(parse_file_as_program, Program, |p| { p.parse_program() });
 
 #[inline(always)]
 fn maybe_grow<R, F: FnOnce() -> R>(_red_zone: usize, _stack_size: usize, callback: F) -> R {

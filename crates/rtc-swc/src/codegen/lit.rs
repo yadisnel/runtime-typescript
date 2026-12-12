@@ -371,7 +371,7 @@ where
 
     /// `1.toString` is an invalid property access,
     /// should emit a dot after the literal if return true
-    pub fn emit_num_lit_internal(
+    pub(crate) fn emit_num_lit_internal(
         &mut self,
         num: &Number,
         mut detect_dot: bool,
@@ -481,7 +481,7 @@ where
 ///
 /// # Returns
 /// A string with non-ASCII characters encoded as Unicode escapes
-pub fn encode_regex_for_ascii(pattern: &str, ascii_only: bool) -> CowStr<'_> {
+pub(crate) fn encode_regex_for_ascii(pattern: &str, ascii_only: bool) -> CowStr<'_> {
     if !ascii_only || pattern.is_ascii() {
         return CowStr::Borrowed(pattern);
     }
@@ -559,7 +559,11 @@ const SURROGATE_START: CodePoint = code_point(0xd800);
 const SURROGATE_END: CodePoint = code_point(0xdfff);
 
 /// Returns `(quote_char, value)`
-pub fn get_quoted_utf16(v: &[u8], ascii_only: bool, target: EsVersion) -> (char, CowStr<'_>) {
+pub(crate) fn get_quoted_utf16(
+    v: &[u8],
+    ascii_only: bool,
+    target: EsVersion,
+) -> (char, CowStr<'_>) {
     // Fast path: If the string is ASCII and doesn't need escaping, we can avoid
     // allocation
     if v.is_ascii() {

@@ -23,7 +23,7 @@ macro_rules! bitflags {
             )*
 
             /// Whether every flag of `other` is set; `const`, for the `const fn`s that ask.
-            pub const fn contains(&self, other: Self) -> bool {
+            pub(crate) const fn contains(&self, other: Self) -> bool {
                 self.0 & other.0 == other.0
             }
         }

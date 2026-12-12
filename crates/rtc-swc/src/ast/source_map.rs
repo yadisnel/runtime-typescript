@@ -1,7 +1,6 @@
 use crate::macros::BitFlags;
-use std::{rc::Rc, sync::Arc};
 
-use crate::common::{BytePos, SourceMap, SourceMapper, SourceMapperDyn, Span, Spanned};
+use crate::common::{BytePos, SourceMap, SourceMapper, Span, Spanned};
 
 use crate::ast::list::ListFormat;
 
@@ -126,34 +125,5 @@ pub trait SourceMapperExt {
 impl SourceMapperExt for SourceMap {
     fn get_code_map(&self) -> &dyn SourceMapper {
         self
-    }
-}
-
-impl SourceMapperExt for dyn SourceMapper {
-    fn get_code_map(&self) -> &dyn SourceMapper {
-        self
-    }
-}
-
-impl SourceMapperExt for Arc<SourceMapperDyn> {
-    fn get_code_map(&self) -> &dyn SourceMapper {
-        &**self
-    }
-}
-impl SourceMapperExt for Rc<SourceMapperDyn> {
-    fn get_code_map(&self) -> &dyn SourceMapper {
-        &**self
-    }
-}
-
-impl SourceMapperExt for Arc<SourceMap> {
-    fn get_code_map(&self) -> &dyn SourceMapper {
-        &**self
-    }
-}
-
-impl SourceMapperExt for Rc<SourceMap> {
-    fn get_code_map(&self) -> &dyn SourceMapper {
-        &**self
     }
 }

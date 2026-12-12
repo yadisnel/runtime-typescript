@@ -36,25 +36,25 @@ impl<'a> StringInput<'a> {
 
     /// The rest of the input as bytes.
     #[inline(always)]
-    pub fn as_bytes(&self) -> &'a [u8] {
+    pub(crate) fn as_bytes(&self) -> &'a [u8] {
         &self.orig.as_bytes()[self.pos..]
     }
 
     /// The text from `start` to `end`.
     #[inline(always)]
-    pub fn slice_str(&self, start: BytePos, end: BytePos) -> &'a str {
+    pub(crate) fn slice_str(&self, start: BytePos, end: BytePos) -> &'a str {
         debug_assert!(start <= end, "Cannot slice {start:?}..{end:?}");
         let start_idx = (start - self.orig_start).0 as usize;
         let end_idx = (end - self.orig_start).0 as usize;
         &self.orig[start_idx..end_idx]
     }
 
-    pub fn start_pos(&self) -> BytePos {
+    pub(crate) fn start_pos(&self) -> BytePos {
         self.orig_start
     }
 
     #[inline(always)]
-    pub fn end_pos(&self) -> BytePos {
+    pub(crate) fn end_pos(&self) -> BytePos {
         self.orig_end
     }
 }

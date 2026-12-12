@@ -4,7 +4,7 @@ use std::{borrow::Cow, fmt::Write, io, ops::Deref, str};
 use crate::ast::*;
 use crate::atoms::Atom;
 use crate::common::{
-    BytePos, DUMMY_SP, SourceMap, SourceMapper, Span, Spanned,
+    BytePos, DUMMY_SP, SourceMapper, Span, Spanned,
     comments::{CommentKind, Comments},
     sync::Lrc,
 };
@@ -43,36 +43,6 @@ mod typescript;
 pub mod util;
 
 pub type Result = io::Result<()>;
-
-/// Generate a code from a syntax node using default options.
-pub fn to_code_default(
-    cm: Lrc<SourceMap>,
-    comments: Option<&dyn Comments>,
-    node: &impl Node,
-) -> String {
-    let mut buf = std::vec::Vec::new();
-    {
-        let mut emitter = Emitter {
-            cfg: Default::default(),
-            cm: cm.clone(),
-            comments,
-            wr: text_writer::JsWriter::new(cm, "\n", &mut buf, None),
-        };
-        node.emit_with(&mut emitter).unwrap();
-    }
-
-    String::from_utf8(buf).expect("codegen generated non-utf8 output")
-}
-
-/// Generate a code from a syntax node using default options.
-pub fn to_code_with_comments(comments: Option<&dyn Comments>, node: &impl Node) -> String {
-    to_code_default(Default::default(), comments, node)
-}
-
-/// Generate a code from a syntax node using default options.
-pub fn to_code(node: &impl Node) -> String {
-    to_code_with_comments(None, node)
-}
 
 pub trait Node: Spanned {
     fn emit_with<W, S>(&self, e: &mut Emitter<'_, W, S>) -> Result
@@ -217,10 +187,6 @@ where
     }
 
     pub fn emit_module(&mut self, node: &Module) -> Result {
-        node.emit_with(self)
-    }
-
-    pub fn emit_script(&mut self, node: &Script) -> Result {
         node.emit_with(self)
     }
 

@@ -11,7 +11,7 @@ pub struct Error {
 
 impl Error {
     #[cold]
-    pub fn new(span: Span, error: SyntaxError) -> Self {
+    pub(crate) fn new(span: Span, error: SyntaxError) -> Self {
         Self {
             error: Box::new((span, error)),
         }

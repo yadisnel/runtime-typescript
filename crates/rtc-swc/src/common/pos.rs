@@ -4,8 +4,6 @@
 use std::borrow::Cow;
 use std::fmt;
 use std::ops::{Add, Sub};
-use std::rc::Rc;
-use std::sync::Arc;
 
 /// Positions from this one up are reserved for comments.
 const DUMMY_RESERVE: u32 = u32::MAX - 2_u32.pow(16);
@@ -25,18 +23,13 @@ impl BytePos {
     pub const SYNTHESIZED: Self = BytePos(u32::MAX);
 
     /// Whether the position is synthesized.
-    pub const fn is_dummy(self) -> bool {
+    pub(crate) const fn is_dummy(self) -> bool {
         self.0 == 0
     }
 
     /// Whether the position is the one reserved for `/* #__PURE__ */`.
-    pub const fn is_pure(self) -> bool {
+    pub(crate) const fn is_pure(self) -> bool {
         self.0 == Self::PURE.0
-    }
-
-    /// Whether the position is reserved for comments.
-    pub const fn is_reserved_for_comments(self) -> bool {
-        self.0 >= DUMMY_RESERVE && self.0 != u32::MAX
     }
 }
 
@@ -85,7 +78,7 @@ impl From<(BytePos, BytePos)> for Span {
 
 impl Span {
     /// The span from `lo` to `hi`, in either order.
-    pub fn new(mut lo: BytePos, mut hi: BytePos) -> Self {
+    pub(crate) fn new(mut lo: BytePos, mut hi: BytePos) -> Self {
         if lo > hi {
             std::mem::swap(&mut lo, &mut hi);
         }
@@ -93,43 +86,43 @@ impl Span {
     }
 
     /// The span from `lo` to `hi`, which are in order.
-    pub fn new_with_checked(lo: BytePos, hi: BytePos) -> Self {
+    pub(crate) fn new_with_checked(lo: BytePos, hi: BytePos) -> Self {
         debug_assert!(lo <= hi, "lo: {lo:#?}, hi: {hi:#?}");
         Span { lo, hi }
     }
 
     /// The first byte.
-    pub fn lo(self) -> BytePos {
+    pub(crate) fn lo(self) -> BytePos {
         self.lo
     }
 
     /// The byte after the last one.
-    pub fn hi(self) -> BytePos {
+    pub(crate) fn hi(self) -> BytePos {
         self.hi
     }
 
     /// This span with `lo` as its start.
-    pub fn with_lo(&self, lo: BytePos) -> Span {
+    pub(crate) fn with_lo(&self, lo: BytePos) -> Span {
         Span::new(lo, self.hi)
     }
 
     /// This span with `hi` as its end.
-    pub fn with_hi(&self, hi: BytePos) -> Span {
+    pub(crate) fn with_hi(&self, hi: BytePos) -> Span {
         Span::new(self.lo, hi)
     }
 
     /// Whether the span starts at the position reserved for `/* #__PURE__ */`.
-    pub fn is_pure(self) -> bool {
+    pub(crate) fn is_pure(self) -> bool {
         self.lo.is_pure()
     }
 
     /// Whether this is the span of a synthesized node.
-    pub fn is_dummy(self) -> bool {
+    pub(crate) fn is_dummy(self) -> bool {
         self.lo.0 == 0 && self.hi.0 == 0 || self.lo.0 >= DUMMY_RESERVE
     }
 
     /// The span from the start of `self` to the end of `end`.
-    pub fn to(self, end: Span) -> Span {
+    pub(crate) fn to(self, end: Span) -> Span {
         Span::new(
             std::cmp::min(self.lo, end.lo),
             std::cmp::max(self.hi, end.hi),
@@ -143,13 +136,8 @@ pub struct SyntaxContext(u32);
 
 impl SyntaxContext {
     /// The empty context.
-    pub const fn empty() -> Self {
+    pub(crate) const fn empty() -> Self {
         SyntaxContext(0)
-    }
-
-    /// The context's number.
-    pub const fn as_u32(self) -> u32 {
-        self.0
     }
 }
 
@@ -187,30 +175,12 @@ impl Spanned for Span {
     }
 }
 
-impl Spanned for BytePos {
-    fn span(&self) -> Span {
-        Span::new(*self, *self)
-    }
-}
-
 impl<S: Spanned> Spanned for Option<S> {
     fn span(&self) -> Span {
         match self {
             Some(s) => s.span(),
             None => DUMMY_SP,
         }
-    }
-}
-
-impl<S: ?Sized + Spanned> Spanned for Rc<S> {
-    fn span(&self) -> Span {
-        <S as Spanned>::span(self)
-    }
-}
-
-impl<S: ?Sized + Spanned> Spanned for Arc<S> {
-    fn span(&self) -> Span {
-        <S as Spanned>::span(self)
     }
 }
 

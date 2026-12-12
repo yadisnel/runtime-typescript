@@ -61,36 +61,4 @@ impl Config {
         self.minify = minify;
         self
     }
-
-    pub fn with_ascii_only(mut self, ascii_only: bool) -> Self {
-        self.ascii_only = ascii_only;
-        self
-    }
-
-    pub fn with_omit_last_semi(mut self, omit_last_semi: bool) -> Self {
-        self.omit_last_semi = omit_last_semi;
-        self
-    }
-
-    pub fn with_emit_assert_for_import_attributes(
-        mut self,
-        emit_assert_for_import_attributes: bool,
-    ) -> Self {
-        self.emit_assert_for_import_attributes = emit_assert_for_import_attributes;
-        self
-    }
-
-    pub fn with_inline_script(mut self, inline_script: bool) -> Self {
-        self.inline_script = inline_script;
-        self
-    }
-
-    /// Transform escaped newline `'\n'` of `TplElement` to a newline character
-    /// to reduce text size of javascript code
-    ///
-    /// Defaults to `true`
-    pub fn with_reduce_escaped_newline(mut self, reduce_escaped_newline: bool) -> Self {
-        self.reduce_escaped_newline = reduce_escaped_newline;
-        self
-    }
 }

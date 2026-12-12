@@ -9,25 +9,6 @@ impl ToJsString for f64 {
     }
 }
 
-/// Parses the canonical non-negative decimal representation of a `usize`.
-///
-/// This does not apply numeric coercion, so distinct ECMAScript property keys
-/// such as `"01"`, `"1.0"`, and `"+1"` are not reinterpreted as the index `1`.
-pub fn parse_canonical_index(property_key: &str) -> Option<usize> {
-    let bytes = property_key.as_bytes();
-    let is_canonical = match bytes {
-        [b'0'] => true,
-        [b'1'..=b'9', rest @ ..] => rest.iter().all(u8::is_ascii_digit),
-        _ => false,
-    };
-
-    if !is_canonical {
-        return None;
-    }
-
-    property_key.parse().ok()
-}
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct JsNumber(f64);
 
@@ -43,181 +24,41 @@ impl From<JsNumber> for f64 {
     }
 }
 
-impl std::ops::Deref for JsNumber {
-    type Target = f64;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
 impl JsNumber {
-    /// Applies ECMAScript `ToUint16` conversion.
-    ///
-    /// <https://tc39.es/ecma262/#sec-touint16>
-    pub fn to_uint16(self) -> u16 {
-        self.as_uint32() as u16
-    }
-
     // https://tc39.es/ecma262/#sec-toint32
-    fn as_int32(&self) -> i32 {
-        self.as_uint32() as i32
-    }
 
     // https://tc39.es/ecma262/#sec-touint32
-    fn as_uint32(&self) -> u32 {
-        if !self.0.is_finite() {
-            return 0;
-        }
-
-        // pow(2, 32) = 4294967296
-        self.0.trunc().rem_euclid(4294967296.0) as u32
-    }
 }
 
 // JsNumber + JsNumber
-impl std::ops::Add<JsNumber> for JsNumber {
-    type Output = JsNumber;
-
-    fn add(self, rhs: JsNumber) -> Self::Output {
-        JsNumber(self.0 + rhs.0)
-    }
-}
-
 // JsNumber - JsNumber
-impl std::ops::Sub<JsNumber> for JsNumber {
-    type Output = JsNumber;
-
-    fn sub(self, rhs: JsNumber) -> Self::Output {
-        JsNumber(self.0 - rhs.0)
-    }
-}
-
 // JsNumber * JsNumber
-impl std::ops::Mul<JsNumber> for JsNumber {
-    type Output = JsNumber;
-
-    fn mul(self, rhs: JsNumber) -> Self::Output {
-        JsNumber(self.0 * rhs.0)
-    }
-}
-
 // JsNumber / JsNumber
-impl std::ops::Div<JsNumber> for JsNumber {
-    type Output = JsNumber;
-
-    fn div(self, rhs: JsNumber) -> Self::Output {
-        JsNumber(self.0 / rhs.0)
-    }
-}
-
 // JsNumber % JsNumber
-impl std::ops::Rem<JsNumber> for JsNumber {
-    type Output = JsNumber;
-
-    fn rem(self, rhs: JsNumber) -> Self::Output {
-        JsNumber(self.0 % rhs.0)
-    }
-}
-
 // JsNumber ** JsNumber
-impl JsNumber {
-    pub fn pow(self, rhs: JsNumber) -> JsNumber {
-        // https://tc39.es/ecma262/multipage/ecmascript-data-types-and-values.html#sec-numeric-types-number-exponentiate
-        // https://github.com/rust-lang/rust/issues/60468
-        if rhs.0.is_nan() {
-            return JsNumber(f64::NAN);
-        }
-
-        if self.0.abs() == 1f64 && rhs.0.is_infinite() {
-            return JsNumber(f64::NAN);
-        }
-
-        JsNumber(self.0.powf(rhs.0))
-    }
-}
+impl JsNumber {}
 
 // JsNumber << JsNumber
 // https://tc39.es/ecma262/#sec-numeric-types-number-leftShift
-impl std::ops::Shl<JsNumber> for JsNumber {
-    type Output = JsNumber;
-
-    fn shl(self, rhs: JsNumber) -> Self::Output {
-        JsNumber(self.as_int32().wrapping_shl(rhs.as_uint32()) as f64)
-    }
-}
-
 // JsNumber >> JsNumber
 // https://tc39.es/ecma262/#sec-numeric-types-number-signedRightShift
-impl std::ops::Shr<JsNumber> for JsNumber {
-    type Output = JsNumber;
-
-    fn shr(self, rhs: JsNumber) -> Self::Output {
-        JsNumber((self.as_int32()).wrapping_shr(rhs.as_uint32()) as f64)
-    }
-}
-
 // JsNumber >>> JsNumber
 // https://tc39.es/ecma262/#sec-numeric-types-number-unsignedRightShift
-impl JsNumber {
-    pub fn unsigned_shr(self, rhs: JsNumber) -> JsNumber {
-        JsNumber((self.as_uint32()).wrapping_shr(rhs.as_uint32()) as f64)
-    }
-}
+impl JsNumber {}
 
 // JsNumber | JsNumber
 // https://tc39.es/ecma262/#sec-numberbitwiseop
-impl std::ops::BitOr<JsNumber> for JsNumber {
-    type Output = JsNumber;
-
-    fn bitor(self, rhs: JsNumber) -> Self::Output {
-        JsNumber((self.as_int32() | rhs.as_int32()) as f64)
-    }
-}
-
 // JsNumber & JsNumber
 // https://tc39.es/ecma262/#sec-numberbitwiseop
-impl std::ops::BitAnd<JsNumber> for JsNumber {
-    type Output = JsNumber;
-
-    fn bitand(self, rhs: JsNumber) -> Self::Output {
-        JsNumber((self.as_int32() & rhs.as_int32()) as f64)
-    }
-}
-
 // JsNumber ^ JsNumber
 // https://tc39.es/ecma262/#sec-numberbitwiseop
-impl std::ops::BitXor<JsNumber> for JsNumber {
-    type Output = JsNumber;
-
-    fn bitxor(self, rhs: JsNumber) -> Self::Output {
-        JsNumber((self.as_int32() ^ rhs.as_int32()) as f64)
-    }
-}
-
 // - JsNumber
-impl std::ops::Neg for JsNumber {
-    type Output = JsNumber;
-
-    fn neg(self) -> Self::Output {
-        JsNumber(-self.0)
-    }
-}
-
 // ~ JsNumber
-impl std::ops::Not for JsNumber {
-    type Output = JsNumber;
-
-    fn not(self) -> Self::Output {
-        JsNumber(!(self.as_int32()) as f64)
-    }
-}
-
 fn clz(s: &str) -> usize {
     s.as_bytes().iter().take_while(|&&c| c == b'0').count()
 }
 
-pub fn minify_number(num: f64, detect_dot: &mut bool) -> String {
+pub(crate) fn minify_number(num: f64, detect_dot: &mut bool) -> String {
     // ddddd -> 0xhhhh
     // len(0xhhhh) == len(ddddd)
     // 10000000 <= num <= 0xffffff

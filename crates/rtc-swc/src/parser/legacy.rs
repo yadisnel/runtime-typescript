@@ -1,12 +1,9 @@
 /// This module should only be used by [swc_ecma_lexer] for compatibility.
 pub mod token {
-    use std::{
-        borrow::Cow,
-        fmt::{self, Debug, Display, Formatter},
-    };
+    use std::fmt::{self, Debug, Display, Formatter};
 
     use crate::ast::{AssignOp, BigIntValue, BinaryOp};
-    use crate::atoms::{Atom, AtomStore, Wtf8Atom};
+    use crate::atoms::{Atom, Wtf8Atom};
     use crate::common::{Span, Spanned};
 
     use self::{Keyword::*, Token::*};
@@ -310,98 +307,9 @@ pub mod token {
         Eof,
     }
 
-    impl Token {
-        pub fn kind(&self) -> TokenKind {
-            match self {
-                Self::Arrow => TokenKind::Arrow,
-                Self::Hash => TokenKind::Hash,
-                Self::At => TokenKind::At,
-                Self::Dot => TokenKind::Dot,
-                Self::DotDotDot => TokenKind::DotDotDot,
-                Self::Bang => TokenKind::Bang,
-                Self::LParen => TokenKind::LParen,
-                Self::RParen => TokenKind::RParen,
-                Self::LBracket => TokenKind::LBracket,
-                Self::RBracket => TokenKind::RBracket,
-                Self::LBrace => TokenKind::LBrace,
-                Self::RBrace => TokenKind::RBrace,
-                Self::Semi => TokenKind::Semi,
-                Self::Comma => TokenKind::Comma,
-                Self::BackQuote => TokenKind::BackQuote,
-                Self::Template { .. } => TokenKind::Template,
-                Self::Colon => TokenKind::Colon,
-                Self::BinOp(op) => TokenKind::BinOp(*op),
-                Self::AssignOp(op) => TokenKind::AssignOp(*op),
-                Self::DollarLBrace => TokenKind::DollarLBrace,
-                Self::QuestionMark => TokenKind::QuestionMark,
-                Self::PlusPlus => TokenKind::PlusPlus,
-                Self::MinusMinus => TokenKind::MinusMinus,
-                Self::Tilde => TokenKind::Tilde,
-                Self::Str { .. } => TokenKind::Str,
-                Self::Regex(..) => TokenKind::Regex,
-                Self::Num { .. } => TokenKind::Num,
-                Self::BigInt { .. } => TokenKind::BigInt,
-                Self::JSXName { .. } => TokenKind::JSXName,
-                Self::JSXText { .. } => TokenKind::JSXText,
-                Self::JSXTagStart => TokenKind::JSXTagStart,
-                Self::JSXTagEnd => TokenKind::JSXTagEnd,
-                Self::Shebang(..) => TokenKind::Shebang,
-                Self::Error(..) => TokenKind::Error,
-                Self::Eof => TokenKind::Error,
-                Self::Word(w) => TokenKind::Word(w.kind()),
-            }
-        }
-    }
+    impl Token {}
 
-    impl TokenKind {
-        pub const fn before_expr(self) -> bool {
-            match self {
-                Self::Word(w) => w.before_expr(),
-                Self::BinOp(w) => w.before_expr(),
-                Self::Arrow
-                | Self::DotDotDot
-                | Self::Bang
-                | Self::LParen
-                | Self::LBrace
-                | Self::LBracket
-                | Self::Semi
-                | Self::Comma
-                | Self::Colon
-                | Self::AssignOp(..)
-                | Self::DollarLBrace
-                | Self::QuestionMark
-                | Self::PlusPlus
-                | Self::MinusMinus
-                | Self::Tilde
-                | Self::JSXText { .. } => true,
-                _ => false,
-            }
-        }
-
-        pub const fn starts_expr(self) -> bool {
-            match self {
-                Self::Word(w) => w.starts_expr(),
-                Self::BinOp(w) => w.starts_expr(),
-                Self::Bang
-                | Self::LParen
-                | Self::LBrace
-                | Self::LBracket
-                | Self::BackQuote
-                | Self::DollarLBrace
-                | Self::PlusPlus
-                | Self::MinusMinus
-                | Self::Tilde
-                | Self::Str
-                | Self::Regex
-                | Self::Num
-                | Self::BigInt
-                | Self::JSXTagStart
-                // `#x in o` (private brand check) starts an expression.
-                | Self::Hash => true,
-                _ => false,
-            }
-        }
-    }
+    impl TokenKind {}
 
     #[derive(Debug, Clone, Copy, Eq, PartialEq, Hash)]
     pub enum BinOpToken {
@@ -464,15 +372,7 @@ pub mod token {
         NullishCoalescing,
     }
 
-    impl BinOpToken {
-        pub(crate) const fn starts_expr(self) -> bool {
-            matches!(self, Self::Add | Self::Sub)
-        }
-
-        pub const fn before_expr(self) -> bool {
-            true
-        }
-    }
+    impl BinOpToken {}
 
     #[derive(Debug, Clone, PartialEq)]
     pub struct TokenAndSpan {
@@ -514,86 +414,11 @@ pub mod token {
         }
     }
 
-    impl IdentLike {
-        pub(crate) fn from_str(atoms: &mut AtomStore, s: &str) -> IdentLike {
-            s.parse::<KnownIdent>()
-                .map(Self::Known)
-                .unwrap_or_else(|_| Self::Other(atoms.atom(s)))
-        }
-    }
+    impl IdentLike {}
 
-    impl Word {
-        pub fn from_str(atoms: &mut AtomStore, s: &str) -> Self {
-            match s {
-                "null" => Word::Null,
-                "true" => Word::True,
-                "false" => Word::False,
-                "await" => Await.into(),
-                "break" => Break.into(),
-                "case" => Case.into(),
-                "catch" => Catch.into(),
-                "continue" => Continue.into(),
-                "debugger" => Debugger.into(),
-                "default" => Default_.into(),
-                "do" => Do.into(),
-                "export" => Export.into(),
-                "else" => Else.into(),
-                "finally" => Finally.into(),
-                "for" => For.into(),
-                "function" => Function.into(),
-                "if" => If.into(),
-                "return" => Return.into(),
-                "switch" => Switch.into(),
-                "throw" => Throw.into(),
-                "try" => Try.into(),
-                "var" => Var.into(),
-                "let" => Let.into(),
-                "const" => Const.into(),
-                "while" => While.into(),
-                "with" => With.into(),
-                "new" => New.into(),
-                "this" => This.into(),
-                "super" => Super.into(),
-                "class" => Class.into(),
-                "extends" => Extends.into(),
-                "import" => Import.into(),
-                "yield" => Yield.into(),
-                "in" => In.into(),
-                "instanceof" => InstanceOf.into(),
-                "typeof" => TypeOf.into(),
-                "void" => Void.into(),
-                "delete" => Delete.into(),
-                _ => Word::Ident(IdentLike::from_str(atoms, s)),
-            }
-        }
+    impl Word {}
 
-        pub(crate) fn kind(&self) -> WordKind {
-            match self {
-                Word::Keyword(k) => WordKind::Keyword(*k),
-                Word::Null => WordKind::Null,
-                Word::True => WordKind::True,
-                Word::False => WordKind::False,
-                Word::Ident(IdentLike::Known(i)) => WordKind::Ident(IdentKind::Known(*i)),
-                Word::Ident(IdentLike::Other(..)) => WordKind::Ident(IdentKind::Other),
-            }
-        }
-    }
-
-    impl WordKind {
-        pub(crate) const fn before_expr(self) -> bool {
-            match self {
-                Self::Keyword(k) => k.before_expr(),
-                _ => false,
-            }
-        }
-
-        pub(crate) const fn starts_expr(self) -> bool {
-            match self {
-                Self::Keyword(k) => k.starts_expr(),
-                _ => true,
-            }
-        }
-    }
+    impl WordKind {}
 
     impl AsRef<str> for IdentLike {
         fn as_ref(&self) -> &str {
@@ -721,7 +546,7 @@ pub mod token {
         $name:ident => $value:tt,
     )*) => {
         impl Keyword {
-            pub fn into_atom(self) -> Atom {
+            pub(crate) fn into_atom(self) -> Atom {
                 match self {
                     $(Keyword::$name => atom!($value),)*
                 }
@@ -839,46 +664,7 @@ pub mod token {
         Delete,
     }
 
-    impl Keyword {
-        pub const fn before_expr(self) -> bool {
-            matches!(
-                self,
-                Self::Await
-                    | Self::Case
-                    | Self::Default_
-                    | Self::Do
-                    | Self::Else
-                    | Self::Return
-                    | Self::Throw
-                    | Self::New
-                    | Self::Extends
-                    | Self::Yield
-                    | Self::In
-                    | Self::InstanceOf
-                    | Self::TypeOf
-                    | Self::Void
-                    | Self::Delete
-            )
-        }
-
-        pub(crate) const fn starts_expr(self) -> bool {
-            matches!(
-                self,
-                Self::Await
-                    | Self::Function
-                    | Self::Throw
-                    | Self::New
-                    | Self::This
-                    | Self::Super
-                    | Self::Class
-                    | Self::Import
-                    | Self::Yield
-                    | Self::TypeOf
-                    | Self::Void
-                    | Self::Delete
-            )
-        }
-    }
+    impl Keyword {}
 
     impl Debug for Keyword {
         fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
@@ -919,35 +705,9 @@ pub mod token {
         }
     }
 
-    impl TokenKind {
-        /// Returns true if `self` can follow keyword let.
-        ///
-        /// e.g. `let a = xx;`, `let {a:{}} = 1`
-        pub fn follows_keyword_let(self, _strict: bool) -> bool {
-            matches!(
-                self,
-                Self::Word(WordKind::Keyword(Keyword::Let))
-                    | TokenKind::LBrace
-                    | TokenKind::LBracket
-                    | Self::Word(WordKind::Ident(..))
-                    | TokenKind::Word(WordKind::Keyword(Keyword::Yield))
-                    | TokenKind::Word(WordKind::Keyword(Keyword::Await))
-            )
-        }
-    }
+    impl TokenKind {}
 
-    impl Word {
-        pub fn cow(&self) -> Cow<'_, Atom> {
-            match self {
-                Word::Keyword(k) => Cow::Owned(k.into_atom()),
-                Word::Ident(IdentLike::Known(w)) => Cow::Owned((*w).into()),
-                Word::Ident(IdentLike::Other(w)) => Cow::Borrowed(w),
-                Word::False => Cow::Owned(atom!("false")),
-                Word::True => Cow::Owned(atom!("true")),
-                Word::Null => Cow::Owned(atom!("null")),
-            }
-        }
-    }
+    impl Word {}
 
     impl Debug for Token {
         /// This method is called only in the case of parsing failure.

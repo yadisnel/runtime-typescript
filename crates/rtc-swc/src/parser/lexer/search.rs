@@ -9,7 +9,7 @@ pub const SEARCH_BATCH_SIZE: usize = 32;
 pub struct SafeByteMatchTable([bool; 256]);
 
 impl SafeByteMatchTable {
-    pub const fn new(bytes: [bool; 256]) -> Self {
+    pub(crate) const fn new(bytes: [bool; 256]) -> Self {
         // Safety guarantee: either all leading bytes (0xC0..0xF7) match, or all
         // continuation bytes (0x80..0xBF) *do not* match. This ensures that if
         // we stop on a match the input cursor is on a UTF-8 char boundary.
@@ -35,10 +35,10 @@ impl SafeByteMatchTable {
     }
 
     #[inline]
-    pub const fn use_table(&self) {}
+    pub(crate) const fn use_table(&self) {}
 
     #[inline(always)]
-    pub fn matches(&self, b: u8) -> bool {
+    pub(crate) fn matches(&self, b: u8) -> bool {
         self.0[usize::from(b)]
     }
 }

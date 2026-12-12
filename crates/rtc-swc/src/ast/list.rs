@@ -185,7 +185,7 @@ bitflags! {
 }
 
 impl ListFormat {
-    pub fn opening_bracket(self) -> &'static str {
+    pub(crate) fn opening_bracket(self) -> &'static str {
         match self & ListFormat::BRACKETS_MASK {
             ListFormat::BRACES => "{",
             ListFormat::PARENTHESIS => "(",
@@ -195,7 +195,7 @@ impl ListFormat {
         }
     }
 
-    pub fn closing_bracket(self) -> &'static str {
+    pub(crate) fn closing_bracket(self) -> &'static str {
         match self & ListFormat::BRACKETS_MASK {
             ListFormat::BRACES => "}",
             ListFormat::PARENTHESIS => ")",
@@ -209,7 +209,7 @@ impl ListFormat {
     /// semicolon before it (to avoid ASI issues). This is true for `{`,
     /// `(`, and `[`, but not for `<`.
     #[inline]
-    pub fn opening_bracket_requires_semi_commit(self) -> bool {
+    pub(crate) fn opening_bracket_requires_semi_commit(self) -> bool {
         // `<` is the only opening bracket that doesn't require committing a
         // pending semicolon
         !matches!(self & ListFormat::BRACKETS_MASK, ListFormat::ANGLE_BRACKETS)

@@ -117,7 +117,7 @@ impl<I: Tokens> Parser<I> {
         }
     }
 
-    pub fn parse_expr(&mut self) -> PResult<Box<Expr>> {
+    pub(crate) fn parse_expr(&mut self) -> PResult<Box<Expr>> {
         trace_cur!(self, parse_expr);
         debug_tracing!(self, "parse_expr");
         let expr = self.parse_assignment_expr()?;

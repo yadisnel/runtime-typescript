@@ -1498,11 +1498,11 @@ fn in_ranges(ranges: &[(u32, u32)], c: char) -> bool {
 }
 
 /// Whether `c` has the `ID_Start` property.
-pub fn is_id_start(c: char) -> bool {
+pub(crate) fn is_id_start(c: char) -> bool {
     in_ranges(ID_START, c)
 }
 
 /// Whether `c` has the `ID_Continue` property.
-pub fn is_id_continue(c: char) -> bool {
+pub(crate) fn is_id_continue(c: char) -> bool {
     in_ranges(ID_CONTINUE, c)
 }

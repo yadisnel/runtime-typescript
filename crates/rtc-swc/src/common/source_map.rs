@@ -2,7 +2,6 @@
 //! their positions, and the text of a span. rt keeps its own source map for diagnostics (006 FR-004).
 
 use std::cell::RefCell;
-use std::fmt;
 
 use crate::common::sync::Lrc;
 use crate::common::{BytePos, Span};
@@ -49,12 +48,6 @@ impl SourceMap {
 /// A span that does not lie inside one file of the map.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpanSnippetError(pub Span);
-
-impl fmt::Display for SpanSnippetError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the span {:?} is not inside one source file", self.0)
-    }
-}
 
 /// What the code generator asks of a source map.
 pub trait SourceMapper {
