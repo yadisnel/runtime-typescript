@@ -194,3 +194,14 @@ fn an_enum_member_key_without_its_bracket_is_an_error_not_a_panic() {
         );
     }
 }
+
+#[test]
+fn an_enum_member_followed_by_a_last_token_is_an_error_not_a_panic() {
+    // Found by the `ts_parser` fuzz target: the recovery of a missing comma put a comma in place of the end of the file.
+    for src in ["enum E { A 1", "enum E { A = 1 x", "enum E { 'a' `"] {
+        assert!(
+            errors(src, Syntax::Typescript(TsSyntax::default())) > 0,
+            "{src}"
+        );
+    }
+}
