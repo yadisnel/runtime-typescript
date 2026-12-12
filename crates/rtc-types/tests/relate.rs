@@ -1,0 +1,221 @@
+//! Assignability (007 T008, FR-004), relation by relation, on types built directly: what the official compiler
+//! accepts where a value of one type meets another.
+
+use rtc_types::intern::{Access, Interner, Parameter, Property, Signature, Type, TypeId, well_known};
+use rtc_types::relate::Relations;
+
+fn fits(types: &mut Interner, source: TypeId, target: TypeId) -> bool {
+    Relations::default().assignable(types, source, target)
+}
+
+fn object(types: &mut Interner, properties: Vec<Property>) -> TypeId {
+    types.intern(Type::Object { properties, calls: Vec::new() })
+}
+
+fn function(types: &mut Interner, params: &[(TypeId, bool)], ret: TypeId) -> TypeId {
+    let params = params
+        .iter()
+        .enumerate()
+        .map(|(i, (ty, optional))| Parameter { name: format!("p{i}"), ty: *ty, optional: *optional, rest: false })
+        .collect();
+    types.intern(Type::Object {
+        properties: Vec::new(),
+        calls: vec![Signature { params, ret, type_params: Vec::new() }],
+    })
+}
+
+#[test]
+fn primitives_literals_and_the_special_types() {
+    let mut types = Interner::default();
+    let one = types.intern(Type::NumberLiteral(1.0_f64.to_bits()));
+    let text = types.intern(Type::StringLiteral("a".to_owned()));
+    assert!(fits(&mut types, one, well_known::NUMBER));
+    assert!(fits(&mut types, text, well_known::STRING));
+    assert!(fits(&mut types, well_known::TRUE, well_known::BOOLEAN));
+    assert!(fits(&mut types, well_known::UNDEFINED, well_known::VOID));
+    assert!(fits(&mut types, well_known::NEVER, well_known::STRING));
+    assert!(fits(&mut types, well_known::ERROR, well_known::STRING));
+    assert!(fits(&mut types, well_known::STRING, well_known::UNKNOWN));
+    assert!(fits(&mut types, well_known::STRING, well_known::ERROR));
+    assert!(!fits(&mut types, well_known::NUMBER, one));
+    assert!(!fits(&mut types, well_known::STRING, well_known::NUMBER));
+    assert!(!fits(&mut types, well_known::NULL, well_known::STRING));
+}
+
+#[test]
+fn unions_on_each_side() {
+    let mut types = Interner::default();
+    let either = types.union(&[well_known::STRING, well_known::NUMBER]);
+    assert!(fits(&mut types, well_known::STRING, either));
+    assert!(!fits(&mut types, either, well_known::STRING));
+    let wider = types.union(&[well_known::STRING, well_known::NUMBER, well_known::BOOLEAN]);
+    assert!(fits(&mut types, either, wider));
+}
+
+#[test]
+fn enum_members_fit_their_values_and_numeric_enums_take_numbers() {
+    let mut types = Interner::default();
+    let zero = types.intern(Type::NumberLiteral(0.0_f64.to_bits()));
+    let letter_r = types.intern(Type::StringLiteral("r".to_owned()));
+    let red = types.intern(Type::EnumMember { enum_id: 0, name: "Red".to_owned(), value: zero });
+    let mode = types.intern(Type::EnumMember { enum_id: 1, name: "Read".to_owned(), value: letter_r });
+    assert!(fits(&mut types, red, well_known::NUMBER));
+    assert!(fits(&mut types, mode, well_known::STRING));
+    assert!(fits(&mut types, well_known::NUMBER, red));
+    assert!(fits(&mut types, zero, red));
+    let other = types.intern(Type::NumberLiteral(7.0_f64.to_bits()));
+    assert!(!fits(&mut types, other, red));
+    assert!(!fits(&mut types, well_known::NUMBER, mode));
+    assert!(!fits(&mut types, letter_r, mode));
+}
+
+#[test]
+fn type_parameters_fit_through_their_constraint() {
+    let mut types = Interner::default();
+    let free = types.intern(Type::Param(0));
+    let bounded = types.intern(Type::Param(1));
+    types.set_constraint(1, well_known::STRING);
+    assert!(fits(&mut types, bounded, well_known::STRING));
+    assert!(fits(&mut types, free, well_known::UNKNOWN));
+    assert!(!fits(&mut types, free, well_known::STRING));
+    assert!(!fits(&mut types, well_known::STRING, bounded));
+    assert!(fits(&mut types, bounded, bounded));
+}
+
+#[test]
+fn primitives_arrays_and_tuples_fit_objects_through_their_apparent_members() {
+    let mut types = Interner::default();
+    let with_length = object(&mut types, vec![Property::new("length", well_known::NUMBER)]);
+    let text_length = object(&mut types, vec![Property::new("length", well_known::STRING)]);
+    let with_fixed = object(&mut types, vec![Property::new("toFixed", well_known::UNKNOWN)]);
+    let with_push = object(&mut types, vec![Property::new("push", well_known::UNKNOWN)]);
+    let with_missing = object(&mut types, vec![Property::new("missing", well_known::UNKNOWN)]);
+    let maybe_missing =
+        object(&mut types, vec![Property { optional: true, ..Property::new("missing", well_known::UNKNOWN) }]);
+    let list = types.intern(Type::Array { element: well_known::NUMBER, readonly: false });
+    let frozen = types.intern(Type::Array { element: well_known::NUMBER, readonly: true });
+    let pair = types.intern(Type::Tuple { elements: vec![well_known::NUMBER, well_known::STRING], readonly: false });
+    let one = types.intern(Type::NumberLiteral(1.0_f64.to_bits()));
+    assert!(fits(&mut types, well_known::STRING, with_length));
+    assert!(!fits(&mut types, well_known::STRING, text_length));
+    assert!(fits(&mut types, one, with_fixed));
+    assert!(!fits(&mut types, well_known::NUMBER, with_length));
+    assert!(fits(&mut types, list, with_push));
+    assert!(fits(&mut types, pair, with_length));
+    assert!(!fits(&mut types, frozen, with_push));
+    assert!(!fits(&mut types, well_known::STRING, with_missing));
+    assert!(fits(&mut types, well_known::STRING, maybe_missing));
+    let callable = function(&mut types, &[], well_known::VOID);
+    assert!(!fits(&mut types, well_known::STRING, callable));
+}
+
+#[test]
+fn objects_relate_by_properties_with_their_modifiers_and_access() {
+    let mut types = Interner::default();
+    let point =
+        object(&mut types, vec![Property::new("x", well_known::NUMBER), Property::new("y", well_known::NUMBER)]);
+    let x_only = object(&mut types, vec![Property::new("x", well_known::NUMBER)]);
+    let x_maybe = object(&mut types, vec![Property { optional: true, ..Property::new("x", well_known::NUMBER) }]);
+    let private_x =
+        object(&mut types, vec![Property { access: Access::Private(0), ..Property::new("x", well_known::NUMBER) }]);
+    let other_private =
+        object(&mut types, vec![Property { access: Access::Private(1), ..Property::new("x", well_known::NUMBER) }]);
+    let empty = object(&mut types, Vec::new());
+    assert!(fits(&mut types, point, x_only));
+    assert!(!fits(&mut types, x_only, point));
+    assert!(fits(&mut types, empty, x_maybe));
+    assert!(!fits(&mut types, x_maybe, x_only));
+    assert!(fits(&mut types, x_only, x_maybe));
+    assert!(!fits(&mut types, x_only, private_x));
+    assert!(!fits(&mut types, private_x, other_private));
+    assert!(fits(&mut types, private_x, private_x));
+}
+
+#[test]
+fn functions_relate_by_arity_parameters_and_result() {
+    let mut types = Interner::default();
+    let either = types.union(&[well_known::STRING, well_known::NUMBER]);
+    let takes_string = function(&mut types, &[(well_known::STRING, false)], well_known::NUMBER);
+    let takes_either = function(&mut types, &[(either, false)], well_known::NUMBER);
+    let takes_two =
+        function(&mut types, &[(well_known::STRING, false), (well_known::STRING, false)], well_known::NUMBER);
+    let takes_none = function(&mut types, &[], well_known::NUMBER);
+    let returns_void = function(&mut types, &[(well_known::STRING, false)], well_known::VOID);
+    let returns_string = function(&mut types, &[(well_known::STRING, false)], well_known::STRING);
+    assert!(fits(&mut types, takes_either, takes_string), "a wider parameter fits");
+    assert!(!fits(&mut types, takes_string, takes_either), "a narrower parameter does not");
+    assert!(fits(&mut types, takes_none, takes_string), "fewer parameters fit");
+    assert!(!fits(&mut types, takes_two, takes_string), "more required parameters do not");
+    assert!(fits(&mut types, returns_string, returns_void), "any result fits void");
+    assert!(!fits(&mut types, returns_string, takes_string));
+    let plain = object(&mut types, Vec::new());
+    assert!(!fits(&mut types, plain, takes_string));
+}
+
+#[test]
+fn arrays_and_tuples_with_their_readonly_marks() {
+    let mut types = Interner::default();
+    let list = types.intern(Type::Array { element: well_known::NUMBER, readonly: false });
+    let frozen = types.intern(Type::Array { element: well_known::NUMBER, readonly: true });
+    let texts = types.intern(Type::Array { element: well_known::STRING, readonly: false });
+    let pair = types.intern(Type::Tuple { elements: vec![well_known::NUMBER, well_known::NUMBER], readonly: false });
+    let frozen_pair =
+        types.intern(Type::Tuple { elements: vec![well_known::NUMBER, well_known::NUMBER], readonly: true });
+    let single = types.intern(Type::Tuple { elements: vec![well_known::NUMBER], readonly: false });
+    assert!(fits(&mut types, list, frozen));
+    assert!(!fits(&mut types, frozen, list));
+    assert!(!fits(&mut types, texts, list));
+    assert!(fits(&mut types, pair, list));
+    assert!(!fits(&mut types, frozen_pair, list));
+    assert!(fits(&mut types, pair, frozen_pair));
+    assert!(!fits(&mut types, frozen_pair, pair));
+    assert!(!fits(&mut types, single, pair));
+    assert!(!fits(&mut types, list, pair));
+}
+
+#[test]
+fn class_values_are_each_their_own() {
+    let mut types = Interner::default();
+    let first = types.intern(Type::Class(0));
+    let second = types.intern(Type::Class(1));
+    assert!(fits(&mut types, first, first));
+    assert!(!fits(&mut types, first, second));
+}
+
+#[test]
+fn instances_of_a_generic_relate_by_their_arguments_or_their_expansion() {
+    let mut types = Interner::default();
+    let param = types.intern(Type::Param(0));
+    let generic = types.new_generic("Box", vec![0]);
+    let body = object(&mut types, vec![Property::new("value", param)]);
+    types.set_generic_body(generic, body);
+    let box_one = types.intern(Type::NumberLiteral(1.0_f64.to_bits()));
+    let numbers = types.intern(Type::Instance { generic, args: vec![well_known::NUMBER] });
+    let ones = types.intern(Type::Instance { generic, args: vec![box_one] });
+    let texts = types.intern(Type::Instance { generic, args: vec![well_known::STRING] });
+    let plain = object(&mut types, vec![Property::new("value", well_known::NUMBER)]);
+    assert!(fits(&mut types, ones, numbers), "by the arguments");
+    assert!(!fits(&mut types, texts, numbers), "neither by the arguments nor by the expansion");
+    assert!(fits(&mut types, numbers, plain), "by the expansion of the source");
+    assert!(fits(&mut types, plain, numbers), "by the expansion of the target");
+    let invalid = types.new_generic("Loop", vec![]);
+    let looping = types.intern(Type::Instance { generic: invalid, args: Vec::new() });
+    types.set_generic_body(invalid, looping);
+    assert!(fits(&mut types, looping, well_known::STRING), "an alias of itself expands to the error type");
+}
+
+#[test]
+fn a_generic_nested_without_end_is_taken_as_related_past_its_depth() {
+    let mut types = Interner::default();
+    let param = types.intern(Type::Param(0));
+    let generic = types.new_generic("Deep", vec![0]);
+    let inner = types.intern(Type::Instance { generic, args: vec![param] });
+    let wrapped = types.intern(Type::Array { element: inner, readonly: false });
+    let next = types.intern(Type::Instance { generic, args: vec![wrapped] });
+    let body = object(&mut types, vec![Property::new("next", next)]);
+    types.set_generic_body(generic, body);
+    let numbers = types.intern(Type::Instance { generic, args: vec![well_known::NUMBER] });
+    let texts = types.intern(Type::Instance { generic, args: vec![well_known::STRING] });
+    let shape = object(&mut types, vec![Property::new("next", texts)]);
+    assert!(fits(&mut types, numbers, shape));
+}
