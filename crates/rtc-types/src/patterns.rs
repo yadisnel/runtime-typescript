@@ -57,7 +57,7 @@ impl Checker {
                     let symbol = &mut self.symbols[index];
                     symbol.ty = ty;
                     symbol.reached = true;
-                    symbol.assigned = true;
+                    self.mark_assigned(index);
                 }
             }
             Pat::Array(array) => self.bind_array(array, ty, declare, implicit),

@@ -15,6 +15,7 @@ pub mod codes;
 mod flow;
 mod infer;
 pub mod intern;
+pub mod ir;
 mod modules;
 mod objects;
 mod patterns;
@@ -45,10 +46,12 @@ pub struct Diagnostic {
 }
 
 /// What checking a program gives.
-#[derive(Clone, Debug, Default)]
+#[derive(Debug)]
 pub struct Checked {
     /// The type errors, in the order of the files and, in a file, of their starts.
     pub diagnostics: Vec<Diagnostic>,
+    /// The typed IR of the program (`contracts/typed-ir.md`).
+    pub program: ir::Program,
 }
 
 /// Checks the modules of a program. A file with a syntax error has no module to check; its syntax errors are
@@ -84,9 +87,48 @@ pub fn check(files: &[File<'_>]) -> Checked {
         }
         checker.leave_module();
     }
+    checker.report_deferred_reads();
+    let program = typed_ir(&mut checker, modules);
     let mut diagnostics = checker.diagnostics;
     diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
     // A part checked twice (the elaboration of `satisfies`) reports the same error once, as the official compiler does.
     diagnostics.dedup();
-    Checked { diagnostics }
+    Checked { diagnostics, program }
+}
+
+/// The typed IR of a checked program: the checker's symbols, types and tables, with the modules that parsed.
+fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Module>>) -> ir::Program {
+    let parsed: Vec<ir::ModuleIr> = modules
+        .into_iter()
+        .enumerate()
+        .filter_map(|(file, ast)| {
+            let info = &checker.modules[file];
+            ast.map(|ast| ir::ModuleIr { file, name: info.name.clone(), ast, imports: info.imports.clone() })
+        })
+        .collect();
+    let symbols = checker
+        .symbols
+        .iter()
+        .map(|symbol| {
+            let kind = match symbol.kind {
+                _ if symbol.alias.is_some() => ir::SymbolKind::Import,
+                binder::SymbolKind::Parameter => ir::SymbolKind::Parameter,
+                _ if symbol.depth == 1 => ir::SymbolKind::ModuleBinding,
+                _ => ir::SymbolKind::Local,
+            };
+            let ty = symbol.alias.map_or(symbol.ty, |target| checker.symbols[target].ty);
+            ir::SymbolInfo {
+                name: symbol.name.clone(),
+                kind,
+                file: symbol.file,
+                decl: symbol.decl,
+                ty,
+                declaring_type: None,
+                target: symbol.alias,
+            }
+        })
+        .collect();
+    let types = std::mem::take(&mut checker.types);
+    let tables = std::mem::take(&mut checker.ir);
+    ir::Program::new(parsed, symbols, types, Vec::new(), tables)
 }

@@ -1,0 +1,225 @@
+//! The typed IR handed to the analysis (007 T010, FR-007, `contracts/typed-ir.md`): the modules with their syntax
+//! trees, in initialization order, the entry points, the symbols, the types, and side tables that give each
+//! expression its type after narrowing, each name reference its symbol and each call its resolved callee. The nodes
+//! keep their spans, which key the tables.
+
+use std::collections::HashMap;
+use std::mem::Discriminant;
+
+use rtc_swc::ast::{CallExpr, Expr, Ident, Module};
+use rtc_swc::common::{Span, Spanned};
+
+use crate::intern::{Interner, TypeId};
+
+/// The index of a symbol in [`Program::symbols`].
+pub type SymbolId = usize;
+
+/// What a symbol is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SymbolKind {
+    /// A binding inside a function or a block.
+    Local,
+    /// A parameter.
+    Parameter,
+    /// A binding at the top level of a module.
+    ModuleBinding,
+    /// A name an import binds; its target is the exported symbol.
+    Import,
+    /// A member of a class, with its declaring type.
+    ClassMember,
+    /// A member of an enum, with its declaring type.
+    EnumMember,
+}
+
+/// A symbol of the program.
+#[derive(Clone, Debug)]
+pub struct SymbolInfo {
+    /// Its name.
+    pub name: String,
+    /// What it is.
+    pub kind: SymbolKind,
+    /// The index of its module's file.
+    pub file: usize,
+    /// The span of its name at the declaration.
+    pub decl: Span,
+    /// Its declared or inferred type.
+    pub ty: TypeId,
+    /// For a member, the type that declares it.
+    pub declaring_type: Option<TypeId>,
+    /// For an import, the symbol it binds to, when the module exports one.
+    pub target: Option<SymbolId>,
+}
+
+/// The function a call resolves to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Callee {
+    /// A declared function.
+    Function(SymbolId),
+    /// A method, with the type of its receiver.
+    Method {
+        /// The type of the object the method is read from.
+        receiver: TypeId,
+    },
+    /// Any other value with a call signature: an arrow, a function expression or a parameter.
+    Closure,
+    /// The overload, by its index among the callee's signatures, that the arguments fit.
+    Overload(usize),
+}
+
+/// One instantiation of a generic function or type reachable from the entry points.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Instantiation {
+    /// The generic symbol.
+    pub generic: SymbolId,
+    /// Its type arguments.
+    pub arguments: Vec<TypeId>,
+}
+
+/// One module of the program.
+#[derive(Debug)]
+pub struct ModuleIr {
+    /// The index of its file in the list given to [`crate::check`].
+    pub file: usize,
+    /// Its path, relative to the project's `src`.
+    pub name: String,
+    /// Its syntax tree.
+    pub ast: Module,
+    /// The files of the modules it imports or re-exports from.
+    pub imports: Vec<usize>,
+}
+
+/// The key of an expression node: its file, its span and its kind, since a node and its only child may share a span.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+struct NodeKey {
+    file: usize,
+    span: Span,
+    kind: Discriminant<Expr>,
+}
+
+/// What the checker records while it checks.
+#[derive(Debug, Default)]
+pub(crate) struct Tables {
+    expr_types: HashMap<NodeKey, TypeId>,
+    references: HashMap<(usize, Span), SymbolId>,
+    calls: HashMap<(usize, Span), Callee>,
+}
+
+impl Tables {
+    /// Records the type of `expr` in `file`; a node checked again keeps the type of its last check.
+    pub fn expression(&mut self, file: usize, expr: &Expr, ty: TypeId) {
+        let key = NodeKey { file, span: expr.span(), kind: std::mem::discriminant(expr) };
+        self.expr_types.insert(key, ty);
+    }
+
+    /// Records the symbol a name reference in `file` resolves to.
+    pub fn reference(&mut self, file: usize, ident: &Ident, symbol: SymbolId) {
+        self.references.insert((file, ident.span), symbol);
+    }
+
+    /// Records the callee of the call at `span` in `file`.
+    pub fn call(&mut self, file: usize, span: Span, callee: Callee) {
+        self.calls.insert((file, span), callee);
+    }
+
+    /// The type recorded for `expr` in `file`.
+    pub fn type_of(&self, file: usize, expr: &Expr) -> Option<TypeId> {
+        let key = NodeKey { file, span: expr.span(), kind: std::mem::discriminant(expr) };
+        self.expr_types.get(&key).copied()
+    }
+}
+
+/// A checked program.
+#[derive(Debug)]
+pub struct Program {
+    /// The modules that parsed, dependencies before the modules that import them.
+    pub modules: Vec<ModuleIr>,
+    /// The files of the entry points: the modules no other module imports, or the first one when every module is
+    /// in a cycle.
+    pub entries: Vec<usize>,
+    /// The symbols.
+    pub symbols: Vec<SymbolInfo>,
+    /// The types.
+    pub types: Interner,
+    /// The instantiations of generic code, each with its type arguments.
+    pub instantiations: Vec<Instantiation>,
+    tables: Tables,
+}
+
+impl Program {
+    pub(crate) fn new(
+        modules: Vec<ModuleIr>,
+        symbols: Vec<SymbolInfo>,
+        types: Interner,
+        instantiations: Vec<Instantiation>,
+        tables: Tables,
+    ) -> Self {
+        let imports: Vec<(usize, Vec<usize>)> = modules.iter().map(|m| (m.file, m.imports.clone())).collect();
+        let (order, entries) = initialization_order(&imports);
+        let mut modules = modules;
+        modules.sort_by_key(|m| order.iter().position(|f| *f == m.file));
+        Self { modules, entries, symbols, types, instantiations, tables }
+    }
+
+    /// The type of `expr`, an expression of the module of `file`, after narrowing at that use.
+    #[must_use]
+    pub fn type_of(&self, file: usize, expr: &Expr) -> Option<TypeId> {
+        self.tables.type_of(file, expr)
+    }
+
+    /// The symbol the name reference `ident` of the module of `file` resolves to.
+    #[must_use]
+    pub fn symbol_of(&self, file: usize, ident: &Ident) -> Option<SymbolId> {
+        self.tables.references.get(&(file, ident.span)).copied()
+    }
+
+    /// The callee `call`, a call of the module of `file`, resolves to.
+    #[must_use]
+    pub fn callee_of(&self, file: usize, call: &CallExpr) -> Option<Callee> {
+        self.tables.calls.get(&(file, call.span)).copied()
+    }
+
+    /// The module of `file`, if it parsed.
+    #[must_use]
+    pub fn module(&self, file: usize) -> Option<&ModuleIr> {
+        self.modules.iter().find(|m| m.file == file)
+    }
+}
+
+/// The initialization order of modules given as `(file, imported files)`: each module after the modules it imports,
+/// in the order of the files otherwise; and the entry points, the modules nothing imports (the first module when
+/// every module is imported).
+fn initialization_order(modules: &[(usize, Vec<usize>)]) -> (Vec<usize>, Vec<usize>) {
+    let known: Vec<usize> = modules.iter().map(|(file, _)| *file).collect();
+    let imports = |file: usize| modules.iter().find(|(f, _)| *f == file).map_or(&[][..], |(_, i)| i.as_slice());
+    let mut order = Vec::new();
+    let mut visiting = Vec::new();
+    for &file in &known {
+        visit(file, &imports, &known, &mut visiting, &mut order);
+    }
+    let imported: Vec<usize> = modules.iter().flat_map(|(_, i)| i.iter().copied()).collect();
+    let mut entries: Vec<usize> = known.iter().copied().filter(|f| !imported.contains(f)).collect();
+    if entries.is_empty() {
+        entries.extend(known.first());
+    }
+    (order, entries)
+}
+
+/// Adds `file` to `order` after the modules it imports; a module met again on the path being walked closes a cycle
+/// and is not walked twice.
+fn visit<'a>(
+    file: usize,
+    imports: &impl Fn(usize) -> &'a [usize],
+    known: &[usize],
+    visiting: &mut Vec<usize>,
+    order: &mut Vec<usize>,
+) {
+    if order.contains(&file) || visiting.contains(&file) || !known.contains(&file) {
+        return;
+    }
+    visiting.push(file);
+    for &next in imports(file) {
+        visit(next, imports, known, visiting, order);
+    }
+    visiting.pop();
+    order.push(file);
+}

@@ -50,7 +50,7 @@ impl Checker {
     /// The type of `expr as const`: literals keep their literal types, arrays become readonly tuples and objects get
     /// readonly properties, recursively.
     pub fn const_context(&mut self, expr: &Expr) -> TypeId {
-        match expr {
+        let ty = match expr {
             Expr::Paren(paren) => self.const_context(&paren.expr),
             Expr::Array(array) => {
                 let elements = array.elems.iter().flatten().map(|e| self.const_context(&e.expr)).collect();
@@ -58,23 +58,38 @@ impl Checker {
             }
             Expr::Object(object) => self.const_object(object),
             _ => self.check_expr(expr, None),
-        }
+        };
+        self.ir.expression(self.file, expr, ty);
+        ty
     }
 
+    /// An object literal in a const context: the literal's own type, with each property readonly and each value of
+    /// a `key: value` property in a const context too.
     fn const_object(&mut self, object: &ObjectLit) -> TypeId {
-        let mut properties: Vec<Property> = Vec::new();
+        let plain = self.object_literal(object);
+        let mut properties: Vec<Property> = match self.types.get(plain) {
+            Type::Object { properties, .. } => properties.clone(),
+            _ => Vec::new(),
+        };
         for prop in &object.props {
             let PropOrSpread::Prop(prop) = prop else { continue };
             if let Prop::KeyValue(kv) = prop.as_ref()
                 && let Some(name) = crate::check_expr::prop_name(&kv.key)
             {
                 let ty = self.const_context(&kv.value);
-                properties.retain(|p| p.name != name);
-                properties.push(Property { name, ty, optional: false, readonly: true });
+                if let Some(property) = properties.iter_mut().find(|p| p.name == name) {
+                    property.ty = ty;
+                }
             }
         }
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
-        self.types.intern(Type::Object { properties, calls: Vec::new() })
+        for property in &mut properties {
+            property.readonly = true;
+        }
+        let calls = match self.types.get(plain) {
+            Type::Object { calls, .. } => calls.clone(),
+            _ => Vec::new(),
+        };
+        self.types.intern(Type::Object { properties, calls })
     }
 
     /// `expr!`: the type without `null` and `undefined`.

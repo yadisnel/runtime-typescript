@@ -17,6 +17,13 @@ use crate::intern::{Property, Signature, Type, TypeId, well_known};
 impl Checker {
     /// The type of `expr`; `expected` is the type the context expects, which types arrows and literals.
     pub fn check_expr(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
+        let ty = self.expr_type(expr, expected);
+        self.ir.expression(self.file, expr, ty);
+        ty
+    }
+
+    /// The type of `expr`, checking it.
+    fn expr_type(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
         match expr {
             Expr::Lit(lit) => self.literal_type(lit),
             Expr::Ident(ident) => self.read_name(ident),
@@ -38,6 +45,11 @@ impl Checker {
             Expr::Unary(unary) => self.unary(unary),
             Expr::Update(update) => {
                 self.check_expr(&update.arg, None);
+                if let Expr::Ident(ident) = update.arg.as_ref()
+                    && let Some(index) = self.lookup(&ident.sym)
+                {
+                    self.ever_assigned.insert(index);
+                }
                 well_known::NUMBER
             }
             Expr::Assign(assign) => self.assign(assign),
@@ -85,6 +97,8 @@ impl Checker {
                 last
             }
             Expr::New(new) => {
+                // Constructors come with classes (T013); the callee is checked so its names resolve.
+                self.check_expr(&new.callee, None);
                 for arg in new.args.iter().flatten() {
                     self.check_expr(&arg.expr, None);
                 }
@@ -161,12 +175,20 @@ impl Checker {
             self.report(codes::UNKNOWN_NAME, ident.span, message);
             return well_known::ERROR;
         };
+        self.ir.reference(self.file, ident, index);
         if let Some(target) = self.symbols[index].alias {
             return self.symbols[target].ty;
         }
         let symbol = &self.symbols[index];
-        if !symbol.reached {
-            let message = format!("Block-scoped variable '{name}' used before its declaration.");
+        // A read inside a function of a name declared outside it happens when the function is called: neither the
+        // declaration's point nor the assignments before it apply, as in the official compiler.
+        let deferred = self.returns.last().is_some_and(|function| symbol.depth < function.scope);
+        if !symbol.reached && !deferred {
+            let message = if symbol.kind == SymbolKind::Class {
+                format!("Class '{name}' used before its declaration.")
+            } else {
+                format!("Block-scoped variable '{name}' used before its declaration.")
+            };
             self.report(codes::OTHER, ident.span, message);
             return well_known::ERROR;
         }
@@ -178,8 +200,12 @@ impl Checker {
             && ty != well_known::UNKNOWN
             && !self.types.members(ty).contains(&well_known::UNDEFINED)
         {
-            let message = format!("Variable '{name}' is used before being assigned.");
-            self.report(codes::UNASSIGNED, ident.span, message);
+            if deferred {
+                self.deferred_reads.push((index, self.file, ident.span));
+            } else {
+                let message = format!("Variable '{name}' is used before being assigned.");
+                self.report(codes::UNASSIGNED, ident.span, message);
+            }
         }
         self.narrowed(index).unwrap_or(ty)
     }
@@ -330,6 +356,8 @@ impl Checker {
             let calls = calls.clone();
             return self.overloaded_call(span, &calls, args);
         }
+        let resolved = self.resolved_callee(callee);
+        self.ir.call(self.file, span, resolved);
         if args.iter().any(|a| a.spread.is_some()) {
             return self.spread_call(&signature, args);
         }
@@ -342,6 +370,10 @@ impl Checker {
             let message = format!("Expected {expected} arguments, but got {}.", args.len());
             let at = if args.len() < min { span } else { args[max.unwrap_or(min)].expr.span() };
             self.report(codes::WRONG_ARITY, at, message);
+            // The arguments are still checked, as expressions, without a parameter to fit.
+            for arg in args {
+                self.check_expr(&arg.expr, None);
+            }
             return signature.ret;
         }
         for (i, arg) in args.iter().enumerate() {
@@ -356,11 +388,33 @@ impl Checker {
         signature.ret
     }
 
+    /// What a call of `callee`, with one signature, calls: a declared function, a method of its receiver, or a value.
+    fn resolved_callee(&self, callee: &Expr) -> crate::ir::Callee {
+        match callee {
+            Expr::Paren(paren) => self.resolved_callee(&paren.expr),
+            Expr::Ident(ident) => match self.lookup(&ident.sym) {
+                Some(index) => {
+                    let target = self.symbols[index].alias.unwrap_or(index);
+                    if self.symbols[target].kind == SymbolKind::Function {
+                        crate::ir::Callee::Function(target)
+                    } else {
+                        crate::ir::Callee::Closure
+                    }
+                }
+                None => crate::ir::Callee::Closure,
+            },
+            Expr::Member(member) => crate::ir::Callee::Method {
+                receiver: self.ir.type_of(self.file, &member.obj).unwrap_or(well_known::ERROR),
+            },
+            _ => crate::ir::Callee::Closure,
+        }
+    }
+
     /// A call of a function with overloads: the first signature whose arity and parameter types the arguments
     /// fit, or `type::no-overload` at the call (TS2769).
     fn overloaded_call(&mut self, span: Span, calls: &[Signature], args: &[rtc_swc::ast::ExprOrSpread]) -> TypeId {
         let arg_types: Vec<TypeId> = args.iter().map(|a| self.check_expr(&a.expr, None)).collect();
-        for signature in calls {
+        for (index, signature) in calls.iter().enumerate() {
             let arity = arg_types.len() >= signature.min_args()
                 && signature.max_args().is_none_or(|max| arg_types.len() <= max);
             let fits = arity
@@ -374,6 +428,7 @@ impl Checker {
                     self.assignable(*ty, target)
                 });
             if fits {
+                self.ir.call(self.file, span, crate::ir::Callee::Overload(index));
                 return signature.ret;
             }
         }
@@ -393,15 +448,21 @@ impl Checker {
     /// (TS2345 for an argument, TS2322 otherwise).
     pub fn check_against(&mut self, expr: &Expr, target: TypeId, at: Span, argument: bool) -> TypeId {
         match (expr, self.types.get(target).clone()) {
-            (Expr::Paren(paren), _) => return self.check_against(&paren.expr, target, at, argument),
+            (Expr::Paren(paren), _) => {
+                let ty = self.check_against(&paren.expr, target, at, argument);
+                self.ir.expression(self.file, expr, ty);
+                return ty;
+            }
             (Expr::Object(object), Type::Object { properties, calls }) if calls.is_empty() => {
                 self.elaborate_object(object, &properties, target, at);
+                self.ir.expression(self.file, expr, target);
                 return target;
             }
             (Expr::Array(array), Type::Array { element, .. }) => {
                 for item in array.elems.iter().flatten() {
                     self.check_against(&item.expr, element, item.expr.span(), false);
                 }
+                self.ir.expression(self.file, expr, target);
                 return target;
             }
             _ => {}
@@ -556,7 +617,7 @@ impl Checker {
         if let AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) = &assign.left
             && let Some(index) = self.lookup(&binding.id.sym)
         {
-            self.symbols[index].assigned = true;
+            self.mark_assigned(index);
             if assign.op == AssignOp::Assign {
                 self.narrow_assigned(index, value);
             }
@@ -583,6 +644,7 @@ impl Checker {
         let Some(index) = self.lookup(&ident.sym) else {
             return self.read_name(ident);
         };
+        self.ir.reference(self.file, ident, index);
         let symbol = &self.symbols[index];
         if symbol.kind == SymbolKind::Const {
             let message = format!("Cannot assign to '{}' because it is a constant.", ident.sym);

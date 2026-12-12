@@ -48,7 +48,7 @@ pub const CIRCULAR: &str = "type::circular";
 pub const TOO_COMPLEX: &str = "type::too-complex";
 /// `type::unknown-name`: Name not found.
 pub const UNKNOWN_NAME: &str = "type::unknown-name";
-/// `type::duplicate`: Duplicate identifier.
+/// `type::duplicate`: Duplicate identifier or default export.
 pub const DUPLICATE: &str = "type::duplicate";
 /// `type::comparison`: Comparison that is always false.
 pub const COMPARISON: &str = "type::comparison";
@@ -89,7 +89,11 @@ pub const CODES: &[Code] = &[
     Code { name: CIRCULAR, official: &[2456, 2502], meaning: "Circular type reference" },
     Code { name: TOO_COMPLEX, official: &[2590], meaning: "Union too large" },
     Code { name: UNKNOWN_NAME, official: &[2304, 2552], meaning: "Name not found" },
-    Code { name: DUPLICATE, official: &[2300, 2451], meaning: "Duplicate identifier" },
+    Code {
+        name: DUPLICATE,
+        official: &[2300, 2451, 2323, 2393, 2528],
+        meaning: "Duplicate identifier or default export",
+    },
     Code { name: COMPARISON, official: &[2367, 2678], meaning: "Comparison that is always false" },
     Code { name: FALLTHROUGH, official: &[7029], meaning: "A `case` clause falls through to the next" },
     Code { name: AWAIT_NON_PROMISE, official: &[1308, 2801], meaning: "`await` misuse" },
