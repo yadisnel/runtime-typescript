@@ -314,3 +314,23 @@ fn a_dot_missing_after_void_in_a_type_is_an_error_not_a_panic() {
         0
     );
 }
+
+#[test]
+fn a_jsx_terminal_after_a_conflict_marker_is_an_error_not_a_panic() {
+    // Found by the `module_resolution` fuzz target: after `=======` the next token's span starts at the marker, and
+    // the rescan of a JSX `>` from there met `=`, which a debug assertion of the copy refused.
+    let tsx = || {
+        Syntax::Typescript(TsSyntax {
+            tsx: true,
+            ..Default::default()
+        })
+    };
+    for src in [
+        "<\r=======\r>>",
+        "<a\n=======\n>=",
+        "<>\n=======\n>>",
+        "<a></a\n=======\n>>",
+    ] {
+        assert!(errors(src, tsx()) > 0, "{src}");
+    }
+}

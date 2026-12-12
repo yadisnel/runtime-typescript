@@ -311,12 +311,21 @@ impl crate::parser::input::Tokens for Lexer<'_> {
     }
 
     /// rt: only `rescan_jsx_open_el_terminal_token` comes here, back at the start of a token that begins with `>`
-    /// (`>=`, `>>` and the like), so the token is that `>`; the original also scanned `/` or any other token.
+    /// (`>=`, `>>` and the like), so the token is usually that `>`. After a merge conflict marker the token's span
+    /// starts at the marker, which the lexer skipped inside it; the rescan then reads the token there, as SWC does.
     fn scan_jsx_open_el_terminal_token(&mut self) -> TokenAndSpan {
         let start = self.input.cur_pos();
-        let at_gt = self.input.eat_byte(b'>');
-        debug_assert!(at_gt, "the rescan starts at `>`");
-        self.finish_next_token(self.span(start), Token::Gt)
+        if self.input.eat_byte(b'>') {
+            return self.finish_next_token(self.span(start), Token::Gt);
+        }
+        let token = match self.read_token() {
+            Ok(token) => token,
+            Err(error) => {
+                self.state.set_token_value(TokenValue::Error(error));
+                Token::Error
+            }
+        };
+        self.finish_next_token(self.span(start), token)
     }
 
     fn scan_jsx_identifier(&mut self, start: BytePos) -> TokenAndSpan {
