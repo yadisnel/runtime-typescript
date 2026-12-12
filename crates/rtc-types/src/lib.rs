@@ -25,6 +25,7 @@ pub mod intern;
 pub mod ir;
 mod jsx;
 mod lib_types;
+mod merging;
 mod modules;
 mod namespaces;
 mod objects;

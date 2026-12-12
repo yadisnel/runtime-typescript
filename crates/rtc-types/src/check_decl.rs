@@ -40,7 +40,10 @@ impl Checker {
     /// Declares what the declarations of a list bind before its statements run: first every type name, so a
     /// signature may name a type declared further down; then the types, in order; then the values.
     pub(crate) fn hoist_all(&mut self, items: &[Hoisted<'_>]) {
-        for item in items {
+        self.group_interfaces(items);
+        // A later declaration of an interface names the type and the generic its first one declares.
+        let firsts: Vec<&Hoisted<'_>> = items.iter().filter(|item| !self.is_later_hoisted(item)).collect();
+        for item in firsts {
             if let Some(name) = item.type_name() {
                 self.declare_type(name, well_known::ERROR);
                 if let Some((params, span)) = item.generic() {
@@ -122,10 +125,16 @@ impl Checker {
             Hoisted::Decl(Decl::TsTypeAlias(alias)) => {
                 (&alias.id.sym, self.with_type_params(alias.type_params.as_deref(), |c| c.resolve(&alias.type_ann)))
             }
+            // A later declaration of an interface adds to the type its first one builds.
+            Hoisted::Decl(Decl::TsInterface(interface)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(interface))
+                if self.is_later_interface(interface) =>
+            {
+                return None;
+            }
             Hoisted::Decl(Decl::TsInterface(interface)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(interface)) => {
                 (
                     &interface.id.sym,
-                    self.with_type_params(interface.type_params.as_deref(), |c| c.interface_type(interface)),
+                    self.with_type_params(interface.type_params.as_deref(), |c| c.declared_interface_type(interface)),
                 )
             }
             _ => return None,
@@ -206,14 +215,14 @@ impl Checker {
             ModuleItem::Stmt(stmt) => Some(stmt),
             ModuleItem::ModuleDecl(_) => None,
         });
-        self.auto_lets.assigned_names.push(assigned_names(statements));
+        self.declared.auto_lets.assigned_names.push(assigned_names(statements));
         for item in &module.body {
             match item {
                 ModuleItem::Stmt(stmt) => self.check_stmt(stmt),
                 ModuleItem::ModuleDecl(decl) => self.check_module_decl(decl),
             }
         }
-        self.auto_lets.assigned_names.pop();
+        self.declared.auto_lets.assigned_names.pop();
     }
 
     /// `export =` in a module with other exports (TS2309).
@@ -961,7 +970,10 @@ impl Checker {
                         self.building_types = building;
                     }
                 }
-                self.with_type_params(interface.type_params.as_deref(), |c| c.check_interface_heritage(interface));
+                self.with_type_params(interface.type_params.as_deref(), |c| {
+                    c.check_interface_heritage(interface);
+                    c.check_redeclared_properties(interface);
+                });
             }
             Decl::Class(class) => {
                 self.reach_declaration(&class.ident);
@@ -1075,11 +1087,12 @@ impl Checker {
                     && !declarator.definite
                 {
                     let assigned = self
+                        .declared
                         .auto_lets
                         .assigned_names
                         .last()
                         .is_some_and(|names| names.iter().any(|n| *n == *binding.id.sym));
-                    self.auto_lets.typed.insert(index, assigned);
+                    self.declared.auto_lets.typed.insert(index, assigned);
                 }
                 let symbol = &mut self.symbols[index];
                 symbol.ty = ty;
@@ -1233,9 +1246,9 @@ impl Checker {
         let mut expression_type = None;
         match body {
             Some(Body::Block(stmts)) => {
-                self.auto_lets.assigned_names.push(assigned_names(stmts.iter()));
+                self.declared.auto_lets.assigned_names.push(assigned_names(stmts.iter()));
                 self.check_block(stmts);
-                self.auto_lets.assigned_names.pop();
+                self.declared.auto_lets.assigned_names.pop();
             }
             Some(Body::Expr(expr)) => expression_type = Some(self.expression_body(expr, declared, contextual, kind)),
             None => {}

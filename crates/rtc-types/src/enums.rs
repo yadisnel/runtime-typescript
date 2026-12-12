@@ -28,21 +28,21 @@ impl Checker {
     /// Checks the initializers of an enum, each with the members before it in reach.
     pub(crate) fn check_enum_initializers(&mut self, decl: &TsEnumDecl) {
         let members: Vec<String> = decl.members.iter().map(|m| member_name(&m.id)).collect();
-        let outer = self.enum_init.take();
+        let outer = self.declared.enum_init.take();
         for (current, member) in decl.members.iter().enumerate() {
             if let Some(init) = member.init.as_deref() {
                 let name = decl.id.sym.to_string();
-                self.enum_init = Some(EnumInit { name, members: members.clone(), current });
+                self.declared.enum_init = Some(EnumInit { name, members: members.clone(), current });
                 self.check_expr(init, None);
             }
         }
-        self.enum_init = outer;
+        self.declared.enum_init = outer;
     }
 
     /// A bare name inside an enum's initializer that names one of its members: that member's type, and TS2565 when
     /// it has no value yet.
     pub(crate) fn enum_member_read(&mut self, ident: &Ident) -> Option<TypeId> {
-        let init = self.enum_init.as_ref()?;
+        let init = self.declared.enum_init.as_ref()?;
         let position = init.members.iter().position(|m| *m == *ident.sym)?;
         let (enum_name, current) = (init.name.clone(), init.current);
         self.report_early_member(&ident.sym, position, current, ident.span);
@@ -52,7 +52,7 @@ impl Checker {
 
     /// `E.B` or `E["B"]` inside the initializers of enum `E`, before `B` has a value: TS2565.
     pub(crate) fn check_enum_self_read(&mut self, member: &MemberExpr) {
-        let Some(init) = &self.enum_init else { return };
+        let Some(init) = &self.declared.enum_init else { return };
         let Expr::Ident(object) = &*member.obj else { return };
         if *object.sym != *init.name {
             return;

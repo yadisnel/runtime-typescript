@@ -34,6 +34,17 @@ pub(crate) enum SymbolKind {
     Enum,
 }
 
+/// What declarations being checked give the names they declare.
+#[derive(Debug, Default)]
+pub(crate) struct DeclaredState {
+    /// The `let`s without a type or a value, and what types them.
+    pub auto_lets: AutoLets,
+    /// The enum whose initializers are being checked: its name, its members and the one initialized.
+    pub enum_init: Option<crate::enums::EnumInit>,
+    /// The interfaces declared more than once in a list, whose declarations make one type.
+    pub interface_merges: crate::merging::InterfaceMerges,
+}
+
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
 /// assignments before a read left (TS7005 and TS7034 where that cannot be followed).
 #[derive(Debug, Default)]
@@ -137,10 +148,8 @@ pub(crate) struct Checker {
     /// The property reads a condition narrowed (`a.b.c`), by their root's symbol and the path after it: each is
     /// a symbol of its own, so its narrowing lives in the frames as a name's does.
     pub path_symbols: HashMap<(usize, String), usize>,
-    /// The `let`s without a type or a value, and what types them.
-    pub auto_lets: AutoLets,
-    /// The enum whose initializers are being checked: its name, its members and the one initialized.
-    pub enum_init: Option<crate::enums::EnumInit>,
+    /// What declarations being checked give the names they declare.
+    pub declared: DeclaredState,
     pub ever_assigned: std::collections::HashSet<usize>,
     /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
     /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
@@ -262,8 +271,7 @@ impl Checker {
             uninitialized_fields: Vec::new(),
             ever_assigned: std::collections::HashSet::new(),
             path_symbols: HashMap::new(),
-            auto_lets: AutoLets::default(),
-            enum_init: None,
+            declared: DeclaredState::default(),
             deferred_reads: Vec::new(),
         }
     }
@@ -724,6 +732,8 @@ impl Checker {
         }
         // The property signatures met so far, with the spans of their names, for duplicates.
         let mut signatures: Vec<(Property, Span)> = Vec::new();
+        // The methods met so far: a method declared again is an overload of it.
+        let mut methods: Vec<String> = Vec::new();
         let mut calls = Vec::new();
         for member in members {
             match member {
@@ -743,7 +753,7 @@ impl Checker {
                     }
                     let ty = self.method_signature_type(m);
                     if let Some(name) = key_name(&m.key) {
-                        properties.push(Property { optional: m.optional, ..Property::new(name, ty) });
+                        self.add_method(&mut properties, &mut methods, name, ty, m.optional);
                     }
                 }
                 TsTypeElement::TsCallSignatureDecl(c) => {
@@ -760,6 +770,29 @@ impl Checker {
         }
         properties.sort_by(|a: &Property, b: &Property| a.name.cmp(&b.name));
         (properties, calls)
+    }
+
+    /// A method signature: a new property, or one more overload of the method of that name met before.
+    fn add_method(
+        &mut self,
+        properties: &mut Vec<Property>,
+        methods: &mut Vec<String>,
+        name: String,
+        ty: TypeId,
+        optional: bool,
+    ) {
+        let earlier = methods.contains(&name).then(|| properties.iter().position(|p| p.name == name)).flatten();
+        let Some(at) = earlier else {
+            methods.push(name.clone());
+            properties.push(Property { optional, ..Property::new(name, ty) });
+            return;
+        };
+        if let (Type::Object { properties: own, calls: first }, Type::Object { calls: more, .. }) =
+            (self.types.get(properties[at].ty).clone(), self.types.get(ty).clone())
+        {
+            let calls = first.into_iter().chain(more).collect();
+            properties[at].ty = self.types.intern(Type::Object { properties: own, calls });
+        }
     }
 
     /// The name of a signature's key as messages write it, with where it starts: a name, a string, a number, or a
