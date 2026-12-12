@@ -527,13 +527,47 @@ impl Interner {
             }
             Type::Union(_) if self.names.contains_key(&id) => self.names[&id].clone(),
             Type::Union(members) => {
-                // The official compiler writes `null` and `undefined` last: `string | null | undefined`.
+                // The official compiler writes the members in the order of `display_key`, with `null` and
+                // `undefined` last: `string | number | boolean | null | undefined`.
                 let nullish = [well_known::NULL, well_known::UNDEFINED];
-                let first = members.iter().filter(|m| !nullish.contains(m));
+                let mut first: Vec<(DisplayKey, TypeId)> =
+                    members.iter().filter(|m| !nullish.contains(m)).map(|m| (self.display_key(*m), *m)).collect();
+                first.sort_by(|(a, _), (b, _)| a.cmp(b));
                 let last = nullish.iter().filter(|n| members.contains(n));
-                let inner: Vec<String> = first.chain(last).map(|m| self.display_at(*m, next)).collect();
+                let ordered = first.iter().map(|(_, m)| m).chain(last);
+                let inner: Vec<String> = ordered.map(|m| self.display_at(*m, next)).collect();
                 inner.join(" | ")
             }
+        }
+    }
+
+    /// Where a member goes when a union is written out, as the official compiler (7.0) orders it: by kind (`void`,
+    /// `string`, `number`, `bigint`, string literals, number literals, booleans, enum members, type parameters,
+    /// named object types, anonymous ones), then by value or by name, then in the order the types were made.
+    fn display_key(&self, id: TypeId) -> DisplayKey {
+        let named = |rank: u8, name: String| DisplayKey { rank, value: 0, name, id };
+        match self.get(id) {
+            Type::Error | Type::Unknown => named(0, String::new()),
+            Type::Void => named(1, String::new()),
+            Type::String => named(2, String::new()),
+            Type::Number => named(3, String::new()),
+            Type::BigInt => named(4, String::new()),
+            Type::StringLiteral(text) => named(5, text.clone()),
+            Type::NumberLiteral(bits) => DisplayKey { rank: 6, value: ordered_bits(*bits), name: String::new(), id },
+            Type::Boolean | Type::BooleanLiteral(false) => named(7, String::new()),
+            Type::BooleanLiteral(true) => DisplayKey { rank: 7, value: 1, name: String::new(), id },
+            Type::EnumMember { .. } => named(8, self.display_at(id, 1)),
+            Type::Never => named(9, String::new()),
+            Type::Param(_) => named(10, self.display_at(id, 1)),
+            Type::Array { readonly, .. } => named(11, if *readonly { "ReadonlyArray" } else { "Array" }.to_owned()),
+            Type::Instance { .. } | Type::Class(_) | Type::Object { .. } | Type::Tuple { .. } | Type::Union(_) => {
+                match self.names.get(&id) {
+                    Some(name) => named(11, name.trim_start_matches("typeof ").to_owned()),
+                    None if matches!(self.get(id), Type::Instance { .. }) => named(11, self.display_at(id, 1)),
+                    None => named(12, String::new()),
+                }
+            }
+            Type::Undefined | Type::Null => named(13, String::new()),
         }
     }
 
@@ -572,4 +606,18 @@ impl Interner {
             .collect();
         format!("({}){arrow}{}", params.join(", "), self.display_at(sig.ret, next))
     }
+}
+
+/// The order of a union's member when it is written out: see `Interner::display_key`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct DisplayKey {
+    rank: u8,
+    value: u64,
+    name: String,
+    id: TypeId,
+}
+
+/// The bits of a number, mapped so that their order as integers is the order of the numbers.
+fn ordered_bits(bits: u64) -> u64 {
+    if bits >> 63 == 1 { !bits } else { bits | (1 << 63) }
 }

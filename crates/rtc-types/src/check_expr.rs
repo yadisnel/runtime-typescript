@@ -12,7 +12,7 @@ use crate::binder::{Checker, SymbolKind, key_name, suggestion};
 use crate::builtins;
 use crate::check_decl::Body;
 use crate::codes;
-use crate::intern::{Property, Signature, Type, TypeId, well_known};
+use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
 
 impl Checker {
     /// The type of `expr`; `expected` is the type the context expects, which types arrows and literals.
@@ -570,15 +570,23 @@ impl Checker {
         }
         let ty = self.check_expr(expr, Some(target));
         if !self.assignable(ty, target) {
-            let (source, wanted) = (self.types.display(ty), self.types.display(target));
-            let message = if argument {
-                format!("Argument of type '{source}' is not assignable to parameter of type '{wanted}'.")
-            } else {
-                format!("Type '{source}' is not assignable to type '{wanted}'.")
-            };
+            let message = self.not_assignable(ty, target, argument);
             self.report(codes::NOT_ASSIGNABLE, at, message);
         }
         ty
+    }
+
+    /// The message of `type::not-assignable` for `source` where `target` is expected. As in the official compiler,
+    /// a literal source shows as its primitive when the target cannot hold a literal: `Type 'number' is not
+    /// assignable to type 'string'`, but `Type '3' is not assignable to type '1 | 2'`.
+    pub fn not_assignable(&mut self, source: TypeId, target: TypeId, argument: bool) -> String {
+        let shown_source = if holds_literals(&self.types, target) { source } else { self.types.widen(source) };
+        let (source, wanted) = (self.types.display(shown_source), self.types.display(target));
+        if argument {
+            format!("Argument of type '{source}' is not assignable to parameter of type '{wanted}'.")
+        } else {
+            format!("Type '{source}' is not assignable to type '{wanted}'.")
+        }
     }
 
     fn elaborate_object(&mut self, object: &ObjectLit, properties: &[Property], target: TypeId, at: Span) {
@@ -631,11 +639,7 @@ impl Checker {
         let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
         let ty = self.read_name(&ident);
         if !self.assignable(ty, wanted.ty) {
-            let message = format!(
-                "Type '{}' is not assignable to type '{}'.",
-                self.types.display(ty),
-                self.types.display(wanted.ty)
-            );
+            let message = self.not_assignable(ty, wanted.ty, false);
             self.report(codes::NOT_ASSIGNABLE, key_span, message);
         }
     }
@@ -830,3 +834,21 @@ fn entity_name(expr: &Expr) -> Option<String> {
 /// The globals of Node.js for which the official compiler suggests installing their types; the others are
 /// unknown names like any other.
 const NODE_GLOBALS: [&str; 4] = ["require", "process", "module", "Buffer"];
+
+/// Whether a value of `target` can be a single literal: a literal, an enum member, `null` or `undefined`, a union
+/// with one of them or with `boolean`, or a type parameter whose constraint can (the official compiler's
+/// `typeCouldHaveTopLevelSingletonTypes`).
+fn holds_literals(types: &Interner, target: TypeId) -> bool {
+    match types.get(target) {
+        // Inside a union `boolean` is `true | false`; on its own it is not a literal.
+        Type::Union(members) => members.iter().any(|m| *m == well_known::BOOLEAN || holds_literals(types, *m)),
+        Type::Param(param) => types.constraint(*param).is_some_and(|c| c != target && holds_literals(types, c)),
+        Type::StringLiteral(_)
+        | Type::NumberLiteral(_)
+        | Type::BooleanLiteral(_)
+        | Type::EnumMember { .. }
+        | Type::Undefined
+        | Type::Null => true,
+        _ => false,
+    }
+}

@@ -1,0 +1,65 @@
+//! The text of `type::not-assignable` (007 FR-005): a literal shows as its primitive when the target cannot hold a
+//! literal, as the official compiler writes it.
+
+fn messages(text: &str) -> Vec<String> {
+    rtc_types::check(&[rtc_types::File { name: "main.ts", text }]).diagnostics.into_iter().map(|d| d.message).collect()
+}
+
+#[test]
+fn a_literal_shows_as_its_primitive_unless_the_target_holds_literals() {
+    let cases = [
+        ("export const b: string = 1;\n", "Type 'number' is not assignable to type 'string'."),
+        ("export const t: \"a\" = \"b\";\n", "Type '\"b\"' is not assignable to type '\"a\"'."),
+        ("export const v: string | boolean = 1;\n", "Type '1' is not assignable to type 'string | boolean'."),
+        ("export const e: 1 | 2 = 3;\n", "Type '3' is not assignable to type '1 | 2'."),
+        ("export const x: boolean = 1;\n", "Type 'number' is not assignable to type 'boolean'."),
+        ("export const z: boolean | \"a\" = 2;\n", "Type '2' is not assignable to type '\"a\" | boolean'."),
+        ("export const n: string | undefined = 4;\n", "Type '4' is not assignable to type 'string | undefined'."),
+        (
+            "export function f(x: number): void {}\nf(\"z\");\n",
+            "Argument of type 'string' is not assignable to parameter of type 'number'.",
+        ),
+        ("export const w: { k: string } = { k: 1 };\n", "Type 'number' is not assignable to type 'string'."),
+        ("export const h = (c: string = 2): string => c;\n", "Type 'number' is not assignable to type 'string'."),
+        (
+            "export function p<T extends \"x\" | \"y\">(v: T): T {\n  const out: T = \"z\";\n  return out ?? v;\n}\n",
+            "Type '\"z\"' is not assignable to type 'T'.",
+        ),
+        (
+            "export function q<T extends string>(): T {\n  const out: T = 5;\n  return out;\n}\n",
+            "Type 'number' is not assignable to type 'T'.",
+        ),
+    ];
+    for (text, want) in cases {
+        assert_eq!(messages(text), vec![want.to_owned()], "{text}");
+    }
+}
+
+#[test]
+fn union_members_are_written_in_the_official_order() {
+    let cases = [
+        (
+            "export const y: number | boolean | string | undefined | null = {};\n",
+            "Type '{}' is not assignable to type 'string | number | boolean | null | undefined'.",
+        ),
+        (
+            "export const a: -1 | 0.5 | 1e3 | \"B\" | \"a\" | \"\" | void = {};\n",
+            "Type '{}' is not assignable to type 'void | \"\" | \"B\" | \"a\" | -1 | 0.5 | 1000'.",
+        ),
+        (
+            "enum Color {\n  Red = 2,\n  Blue = 1,\n}\nexport const c: Color.Red | false = {};\n",
+            "Type '{}' is not assignable to type 'false | Color.Red'.",
+        ),
+        (
+            "type O2 = { a: 1 };\ntype O1 = { z: 1 };\nexport const o: [1] | O2 | O1 | string[] = {};\n",
+            "Type '{}' is not assignable to type 'string[] | O1 | O2 | [1]'.",
+        ),
+        (
+            "export function f<U, T>(): void {\n  const y: U | T | number = {};\n}\n",
+            "Type '{}' is not assignable to type 'number | T | U'.",
+        ),
+    ];
+    for (text, want) in cases {
+        assert_eq!(messages(text), vec![want.to_owned()], "{text}");
+    }
+}

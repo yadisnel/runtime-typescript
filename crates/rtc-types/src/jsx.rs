@@ -104,12 +104,8 @@ impl Checker {
             let Some(props) = props else { continue };
             match wanted {
                 Some(wanted) if !self.assignable(value, wanted) => {
-                    let (shown, target) = (self.types.display(value), self.types.display(wanted));
-                    self.report(
-                        codes::NOT_ASSIGNABLE,
-                        name.span,
-                        format!("Type '{shown}' is not assignable to type '{target}'."),
-                    );
+                    let message = self.not_assignable(value, wanted, false);
+                    self.report(codes::NOT_ASSIGNABLE, name.span, message);
                 }
                 Some(_) => {}
                 None => {

@@ -67,6 +67,13 @@ fn enum_members_fit_their_values_and_numeric_enums_take_numbers() {
     assert!(!fits(&mut types, other, red));
     assert!(!fits(&mut types, well_known::NUMBER, mode));
     assert!(!fits(&mut types, letter_r, mode));
+    let write = types.intern(Type::StringLiteral("w".to_owned()));
+    let other_mode = types.intern(Type::EnumMember { enum_id: 1, name: "Write".to_owned(), value: write });
+    let modes = types.union(&[mode, other_mode]);
+    assert!(fits(&mut types, other_mode, modes), "a string member fits the union of its enum");
+    let either = types.union(&[well_known::NUMBER, well_known::BOOLEAN]);
+    assert!(!fits(&mut types, mode, either));
+    assert!(fits(&mut types, red, either), "or a union with a member that takes its value");
 }
 
 #[test]

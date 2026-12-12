@@ -8,7 +8,7 @@ use rtc_swc::ast::{Decl, Ident, ModuleDecl, ModuleItem, Stmt, TsModuleDecl, TsMo
 
 use crate::binder::Checker;
 use crate::codes;
-use crate::intern::{TypeId, well_known};
+use crate::intern::{Type, TypeId, well_known};
 
 impl Checker {
     /// The namespace a declaration opens: its block's types hoisted in a scope of their own, which the namespace
@@ -40,15 +40,21 @@ impl Checker {
         Some((name.sym.to_string(), index))
     }
 
-    /// The type `namespace.member` names: TS2503 for an unknown namespace, TS2694 for a member it does not have.
+    /// The type `namespace.member` names: a member of an enum, or a type a namespace exports; TS2503 for an unknown
+    /// namespace, TS2694 for a member it does not have.
     pub(crate) fn qualified_type(&mut self, namespace: &Ident, member: &str, at: rtc_swc::common::Span) -> TypeId {
-        let Some(index) = self.lookup_namespace(&namespace.sym) else {
-            let message = format!("Cannot find namespace '{}'.", namespace.sym);
-            self.report_official(2503, namespace.span, message);
-            return well_known::ERROR;
+        let found = if let Some(members) = self.enum_members(&namespace.sym) {
+            members.into_iter().find(|m| matches!(self.types.get(*m), Type::EnumMember { name, .. } if name == member))
+        } else {
+            let Some(index) = self.lookup_namespace(&namespace.sym) else {
+                let message = format!("Cannot find namespace '{}'.", namespace.sym);
+                self.report_official(2503, namespace.span, message);
+                return well_known::ERROR;
+            };
+            self.namespaces[index].get(member).copied()
         };
-        if let Some(ty) = self.namespaces[index].get(member) {
-            return *ty;
+        if let Some(ty) = found {
+            return ty;
         }
         let message = format!("Namespace '{}' has no exported member '{member}'.", namespace.sym);
         self.report(codes::OTHER, at, message);
@@ -56,6 +62,12 @@ impl Checker {
             last.official = 2694;
         }
         well_known::ERROR
+    }
+
+    /// The member types of the enum named `name`, when `name` is an enum.
+    fn enum_members(&self, name: &str) -> Option<Vec<TypeId>> {
+        let members = self.types.members(self.lookup_type_name(name)?);
+        members.iter().all(|m| matches!(self.types.get(*m), Type::EnumMember { .. })).then_some(members)
     }
 
     /// The namespaces a module declares at its top level, exported or not.
