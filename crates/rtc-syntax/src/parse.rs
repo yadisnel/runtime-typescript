@@ -20,8 +20,9 @@ pub const ES_VERSION: EsVersion = EsVersion::Es2024;
 pub const MAX_SOURCE: usize = (u32::MAX - FIRST - 1) as usize;
 /// The byte order mark, which offsets skip.
 const BOM: &[u8] = b"\xEF\xBB\xBF";
-/// The position SWC gives the first byte of a file; 0 is its dummy position.
-const FIRST: u32 = 1;
+/// The position SWC gives the first byte of a file, after its byte order mark; 0 is its dummy position. The
+/// byte offset of a position of the module is that position minus `FIRST`.
+pub const FIRST: u32 = 1;
 
 /// The kind of TypeScript file, from its extension.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
