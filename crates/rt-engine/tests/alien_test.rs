@@ -26,6 +26,9 @@ use rt_engine::engine::util::later::now;
 
 const ENGINE_READY: u64 = 24;
 const ALIEN_DONE: u64 = 42;
+/// Written once the engine has ended: a foreign thread still waiting for `ENGINE_READY` reads it
+/// and gives up instead of waiting for an engine that never started.
+const ENGINE_GONE: u64 = 1;
 
 unsafe extern "C" {
     fn eventfd(initval: u32, flags: i32) -> i32;
@@ -86,7 +89,7 @@ pub(crate) fn main() {
     let result = Rc::new(Cell::new(0u64));
     let args: Vec<String> = std::env::args().collect();
     let mut alien_done = Some(alien_done);
-    app.run(args, move || {
+    let code = app.run(args, move || {
         let result = result.clone();
         let result2 = result.clone();
         let alien_done = alien_done.take().expect("run once");
@@ -138,6 +141,9 @@ pub(crate) fn main() {
                 Reactor::exit(0);
             })
     });
+    // SAFETY: plain syscall; the foreign thread reads this only if the engine never said it was ready.
+    unsafe { eventfd_write(engine_ready_fd, ENGINE_GONE) };
+    assert_eq!(code, 0, "the engine did not start or did not end cleanly");
 
     let (everything, total) = match zim.join() {
         Ok(Ok(v)) => v,
