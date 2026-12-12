@@ -13,30 +13,33 @@ use crate::intern::{Property, Type, TypeId};
 impl Checker {
     /// The type of an interface: the members of the interfaces it extends, then its own, which replace theirs.
     pub(crate) fn interface_type(&mut self, interface: &TsInterfaceDecl) -> TypeId {
-        let own = self.object_type(&interface.body.body, true);
-        if interface.extends.is_empty() {
-            return own;
-        }
+        let (mine, my_calls) = self.object_members(&interface.body.body, true);
         let mut properties: Vec<Property> = Vec::new();
         let mut calls = Vec::new();
-        for parent in &interface.extends {
-            let Some(parent) = self.heritage_type(parent) else { continue };
-            if let Type::Object { properties: inherited, calls: inherited_calls } = self.types.get(parent).clone() {
-                for property in inherited {
-                    properties.retain(|p| p.name != property.name);
-                    properties.push(property);
+        for clause in &interface.extends {
+            let Some(parent) = self.heritage_type(clause) else { continue };
+            match self.types.get(parent).clone() {
+                Type::Object { properties: inherited, calls: inherited_calls } => {
+                    for property in inherited {
+                        properties.retain(|p| p.name != property.name);
+                        properties.push(property);
+                    }
+                    calls.extend(inherited_calls);
                 }
-                calls.extend(inherited_calls);
+                Type::Error => {}
+                // An interface extends object types only (TS2312).
+                _ => {
+                    let message = "An interface can only extend an object type or intersection of object types with statically known members.";
+                    self.report_official(2312, clause.expr.span(), message.to_owned());
+                }
             }
         }
-        if let Type::Object { properties: mine, calls: my_calls } = self.types.get(own).clone() {
-            for property in mine {
-                properties.retain(|p| p.name != property.name);
-                properties.push(property);
-            }
-            if !my_calls.is_empty() {
-                calls = my_calls;
-            }
+        for property in mine {
+            properties.retain(|p| p.name != property.name);
+            properties.push(property);
+        }
+        if !my_calls.is_empty() {
+            calls = my_calls;
         }
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         self.types.intern(Type::Object { properties, calls })

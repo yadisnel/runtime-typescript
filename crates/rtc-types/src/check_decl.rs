@@ -75,12 +75,21 @@ impl Checker {
                 Hoisted::Default(decl) => self.hoist_default(decl),
             }
         }
-        // A class whose base is a call (`extends mixin()`) learns it once the functions are declared.
-        for item in items {
-            if let Hoisted::Decl(Decl::Class(class)) = item
+    }
+
+    /// A class whose base is a call (`extends mixin()`) learns it once the values the call reads have their types:
+    /// the functions of its own module, and the modules checked before it.
+    fn rebuild_called_bases(&mut self, module: &Module) {
+        for item in &module.body {
+            let decl = match item {
+                ModuleItem::Stmt(Stmt::Decl(decl)) => decl,
+                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => &export.decl,
+                _ => continue,
+            };
+            if let Decl::Class(class) = decl
                 && matches!(class.class.super_class.as_deref(), Some(rtc_swc::ast::Expr::Call(_)))
             {
-                self.hoist_type(item);
+                self.hoist_type(&Hoisted::Decl(decl));
             }
         }
     }
@@ -172,10 +181,13 @@ impl Checker {
     pub fn check_module(&mut self, module: &Module) {
         self.check_export_assignment(module);
         for import in module.body.iter().filter_map(crate::modules::as_import) {
-            if !self.early_imports.contains(&(self.file, import.span)) {
+            if self.early_imports.contains(&(self.file, import.span)) {
+                self.refresh_namespace_import(import);
+            } else {
                 self.bind_import(import);
             }
         }
+        self.rebuild_called_bases(module);
         let functions: Vec<Option<&rtc_swc::ast::FnDecl>> = module
             .body
             .iter()
