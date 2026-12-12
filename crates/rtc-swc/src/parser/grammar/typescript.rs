@@ -803,7 +803,7 @@ impl<I: Tokens> Parser<I> {
         self.in_type(|p| {
             let start = p.input().cur_pos();
             let cur = p.input().cur();
-            if cur != Token::Lt && cur != Token::JSXTagStart {
+            if cur != Token::Lt {
                 unexpected!(p, "< (jsx tag start)")
             }
             p.bump();
@@ -3049,7 +3049,7 @@ impl<I: Tokens> Parser<I> {
         start: BytePos,
     ) -> PResult<Option<ArrowExpr>> {
         let cur = self.input().cur();
-        let res = if cur == Token::Lt || cur == Token::JSXTagStart {
+        let res = if cur == Token::Lt {
             self.try_parse_arrow(true, None, None, |p| {
                 let type_params = p.parse_ts_type_params(false, false)?;
 

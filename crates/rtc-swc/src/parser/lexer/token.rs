@@ -165,7 +165,6 @@ pub enum Token {
     DollarLBrace,
 
     // JSX-related tokens
-    JSXTagStart,
     JSXTagEnd,
 
     // Literals
@@ -603,7 +602,6 @@ impl Token {
                 | Self::Regex
                 | Self::Num
                 | Self::BigInt
-                | Self::JSXTagStart
                 | Self::Await
                 | Self::Function
                 | Self::Throw
@@ -717,7 +715,6 @@ impl Display for Token {
             Token::LogicalAnd => "&&",
             Token::NullishCoalescing => "??",
             Token::DollarLBrace => "${",
-            Token::JSXTagStart => "jsx tag start",
             Token::JSXTagEnd => "jsx tag end",
             Token::JSXText => "jsx text",
             Token::Str => "string literal",

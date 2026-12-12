@@ -176,15 +176,6 @@ impl<I: Tokens> Parser<I> {
     fn parse_assignment_expr_unguarded(&mut self) -> PResult<Box<Expr>> {
         trace_cur!(self, parse_assignment_expr);
 
-        if self.input().is(Token::JSXTagStart) && self.input().syntax().typescript() {
-            // Note: When the JSX plugin is on, type assertions (`<T> x`) aren't
-            // valid syntax.
-            let res = self.try_parse_ts(|p| p.parse_assignment_expr_base().map(Some));
-            if let Some(res) = res {
-                return Ok(res);
-            }
-        }
-
         self.parse_assignment_expr_base()
     }
 
@@ -198,7 +189,7 @@ impl<I: Tokens> Parser<I> {
         let syntax = self.input().syntax();
 
         if syntax.typescript()
-            && (cur == Token::Lt || cur == Token::JSXTagStart)
+            && cur == Token::Lt
             && (peek!(self).is_some_and(|peek| peek.is_word() || peek == Token::JSXName))
         {
             let start = self.input().cur_span();

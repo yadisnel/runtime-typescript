@@ -91,7 +91,7 @@ impl<I: Tokens> Parser<I> {
                 if matches!(
                     token,
                     Token::Eof | Token::Error | Token::Slash | Token::DivEq | Token::BackQuote
-                ) || (p.syntax().jsx() && matches!(token, Token::Lt | Token::JSXTagStart))
+                ) || (p.syntax().jsx() && token == Token::Lt)
                 {
                     for (open, pos, kind) in groups {
                         if open == Token::LParen {
