@@ -49,11 +49,6 @@ impl CodePoint {
     pub(crate) fn to_char(self) -> Option<char> {
         char::from_u32(self.value)
     }
-
-    /// Whether the code point is ASCII.
-    pub(crate) fn is_ascii(&self) -> bool {
-        self.value < 0x80
-    }
 }
 
 /// A growable WTF-8 string.

@@ -658,19 +658,19 @@ pub(crate) fn get_quoted_utf16(
                 // SAFETY: `escape_char` is a valid ASCII character.
                 buf.push(c.to_char().unwrap());
             }
-            c if c >= CTRL_START_1 && c <= CTRL_END_1 => {
+            c if (CTRL_START_1..=CTRL_END_1).contains(&c) => {
                 buf.push_str("\\x0");
                 write!(&mut buf, "{:x}", c.to_u32() as u8).unwrap();
             }
-            c if c >= CTRL_START_2 && c <= CTRL_END_2 => {
+            c if (CTRL_START_2..=CTRL_END_2).contains(&c) => {
                 buf.push_str("\\x");
                 write!(&mut buf, "{:x}", c.to_u32() as u8).unwrap();
             }
-            c if c >= PRINTABLE_START && c <= PRINTABLE_END => {
+            c if (PRINTABLE_START..=PRINTABLE_END).contains(&c) => {
                 // SAFETY: c is a valid ASCII character.
                 buf.push(c.to_char().unwrap())
             }
-            c if c >= DEL_START && c <= DEL_END => {
+            c if (DEL_START..=DEL_END).contains(&c) => {
                 if ascii_only || target <= EsVersion::Es5 {
                     buf.push_str("\\x");
                     write!(&mut buf, "{:x}", c.to_u32() as u8).unwrap();
@@ -682,11 +682,9 @@ pub(crate) fn get_quoted_utf16(
             LINE_SEPARATOR => buf.push_str("\\u2028"),
             PARAGRAPH_SEPARATOR => buf.push_str("\\u2029"),
             ZERO_WIDTH_NO_BREAK_SPACE => buf.push_str("\\uFEFF"),
+            // rt: the arms above take every ASCII character, so the original's check for one here never held.
             c => {
-                if c.is_ascii() {
-                    // SAFETY: c is a valid ASCII character.
-                    buf.push(c.to_char().unwrap());
-                } else if c > cp!('\u{FFFF}') {
+                if c > cp!('\u{FFFF}') {
                     if target <= EsVersion::Es5 {
                         let h = ((c.to_u32() - 0x10000) / 0x400) + 0xd800;
                         let l = (c.to_u32() - 0x10000) % 0x400 + 0xdc00;
