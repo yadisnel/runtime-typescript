@@ -773,7 +773,13 @@ impl<I: Tokens> Parser<I> {
         let tpl = Box::new(
             if self.input_mut().is(Token::NoSubstitutionTemplateLiteral) {
                 self.input_mut().rescan_template_token(true);
-                self.parse_no_substitution_template_literal(true)?
+                // rt: the rescan can turn the token into another one (after `<!--` and `${`, a template head), which
+                // the template parser reads; SWC read it as a template without substitutions.
+                if self.input_mut().is(Token::NoSubstitutionTemplateLiteral) {
+                    self.parse_no_substitution_template_literal(true)?
+                } else {
+                    self.parse_tpl(true)?
+                }
             } else {
                 self.parse_tpl(true)?
             },

@@ -143,3 +143,22 @@ fn a_template_read_twice_is_an_error_not_a_panic() {
         );
     }
 }
+
+#[test]
+fn a_tagged_template_rescanned_into_a_head_is_an_error_not_a_panic() {
+    // Found by the `ts_parser` fuzz target: after `<!--` and `${`, rescanning the tagged template's token turned it into
+    // another one, and the parser asserted that it was still a template without substitutions.
+    for syntax in [
+        Syntax::Typescript(TsSyntax::default()),
+        Syntax::Typescript(TsSyntax {
+            tsx: true,
+            ..Default::default()
+        }),
+        Syntax::Es(EsSyntax {
+            jsx: true,
+            ..Default::default()
+        }),
+    ] {
+        let _ = errors("_<!--${\n``", syntax);
+    }
+}
