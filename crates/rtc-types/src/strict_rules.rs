@@ -74,6 +74,9 @@ pub(crate) struct Rules<'a> {
     /// For each class or object literal around the walk, how many functions enclosed it: a function met at that
     /// depth is one of its methods, where `this` has a known type.
     class_members: Vec<usize>,
+    /// For each entry of `class_members`, whether it is an object literal: a function expression there takes the
+    /// literal as `this`, while one written as a class field's value has a `this` of its own.
+    object_members: Vec<bool>,
     /// For each function around the walk, whether it is a standard decorator.
     decorators: Vec<bool>,
     /// How many `satisfies` types enclose the walk: a type there checks a shape and gives no value a type.
@@ -95,6 +98,7 @@ impl<'a> Rules<'a> {
             functions: 0,
             function_names: Vec::new(),
             class_members: Vec::new(),
+            object_members: Vec::new(),
             unique_symbols: Vec::new(),
             satisfies: 0,
             decorators: Vec::new(),
@@ -511,7 +515,9 @@ impl<'a> Visit<'a> for Rules<'a> {
         // In the members of a class `this` is the instance: its methods are the functions met at this depth.
         self.this.push(ThisContext::Class);
         self.class_members.push(self.functions);
+        self.object_members.push(false);
         walk_class(self, class);
+        self.object_members.pop();
         self.class_members.pop();
         self.this.pop();
     }
@@ -546,7 +552,17 @@ impl<'a> Visit<'a> for Rules<'a> {
             }
             Expr::Object(_) => {
                 self.class_members.push(self.functions);
+                self.object_members.push(true);
                 walk_expr(self, expr);
+                self.object_members.pop();
+                self.class_members.pop();
+            }
+            // A function expression a class field holds is no method of the class.
+            Expr::Fn(_) if self.object_members.last() == Some(&false) => {
+                self.class_members.push(usize::MAX);
+                self.object_members.push(false);
+                walk_expr(self, expr);
+                self.object_members.pop();
                 self.class_members.pop();
             }
             Expr::TsSatisfies(satisfies) => {
