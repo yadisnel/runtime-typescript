@@ -119,15 +119,7 @@ impl Checker {
             }
             Expr::Fn(function) => {
                 let contextual = expected.and_then(|e| self.first_signature(e));
-                let body = function.function.body.as_ref().map(|b| b.stmts.as_slice());
-                let ret = function.function.return_type.as_deref();
-                let ty = self.with_type_params(function.function.type_params.as_deref(), |c| {
-                    c.function_kind = crate::lib_types::FunctionKind {
-                        is_async: function.function.is_async,
-                        is_generator: function.function.is_generator,
-                    };
-                    c.check_function(&function.function.params, body, ret, contextual.as_ref())
-                });
+                let ty = self.check_function_value(&function.function, contextual.as_ref());
                 let ids = self.type_param_list(function.function.type_params.as_deref());
                 self.generic_signature(ty, ids)
             }

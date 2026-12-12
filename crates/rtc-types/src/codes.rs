@@ -159,5 +159,5 @@ pub const STRICT: &[&str] = &[
 ];
 
 /// The strict-mode codes the official compiler reports as a type error of its own, with that error's number: a use
-/// of an `unknown` value is its TS18046.
-pub const STRICT_OFFICIAL: &[(&str, u32)] = &[("strict::unknown-use", 18046)];
+/// of an `unknown` value is its TS18046, and `this` in a plain function its TS2683.
+pub const STRICT_OFFICIAL: &[(&str, u32)] = &[("strict::unknown-use", 18046), ("strict::free-this", 2683)];

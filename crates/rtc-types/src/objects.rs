@@ -141,7 +141,7 @@ impl Checker {
     }
 
     pub(crate) fn check_methods(&mut self, object: &ObjectLit, this: TypeId) {
-        self.this_types.push(this);
+        self.this_types.push(crate::binder::ThisContext::Typed(this));
         for prop in &object.props {
             let PropOrSpread::Prop(prop) = prop else { continue };
             match prop.as_ref() {

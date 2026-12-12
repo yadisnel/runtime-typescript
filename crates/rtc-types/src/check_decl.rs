@@ -925,12 +925,7 @@ impl Checker {
             Decl::Var(var) => self.check_var(var),
             Decl::Fn(function) => {
                 let f = &function.function;
-                let ty = self.with_type_params(f.type_params.as_deref(), |c| {
-                    let body = f.body.as_ref().map(|b| b.stmts.as_slice());
-                    c.function_kind =
-                        crate::lib_types::FunctionKind { is_async: f.is_async, is_generator: f.is_generator };
-                    c.check_function(&f.params, body, f.return_type.as_deref(), None)
-                });
+                let ty = self.check_function_value(f, None);
                 let ids = self.type_param_list(f.type_params.as_deref());
                 let ty = self.generic_signature(ty, ids);
                 if let Some(index) = self.lookup(&function.ident.sym)
@@ -992,12 +987,7 @@ impl Checker {
             }
             DefaultDecl::Fn(function) => {
                 let f = &function.function;
-                let ty = self.with_type_params(f.type_params.as_deref(), |c| {
-                    let body = f.body.as_ref().map(|b| b.stmts.as_slice());
-                    c.function_kind =
-                        crate::lib_types::FunctionKind { is_async: f.is_async, is_generator: f.is_generator };
-                    c.check_function(&f.params, body, f.return_type.as_deref(), None)
-                });
+                let ty = self.check_function_value(f, None);
                 let named = function.ident.as_ref().and_then(|ident| self.lookup_local(&ident.sym));
                 let default = self.modules.get(self.file).and_then(|m| m.exports.get("default")).cloned();
                 let unnamed = match default {
@@ -1009,6 +999,28 @@ impl Checker {
                 }
             }
             DefaultDecl::TsInterfaceDecl(_) => {}
+        }
+    }
+
+    /// A `function` checked with what `this` is in it, its type parameters and its kind; its type, without the
+    /// type parameters (`generic_signature` adds them).
+    pub(crate) fn check_function_value(&mut self, f: &Function, contextual: Option<&Signature>) -> TypeId {
+        let this = self.function_this(f);
+        self.this_types.push(this);
+        let ty = self.with_type_params(f.type_params.as_deref(), |c| {
+            let body = f.body.as_ref().map(|b| b.stmts.as_slice());
+            c.function_kind = crate::lib_types::FunctionKind { is_async: f.is_async, is_generator: f.is_generator };
+            c.check_function(&f.params, body, f.return_type.as_deref(), contextual)
+        });
+        self.this_types.pop();
+        ty
+    }
+
+    /// What `this` is in a plain function: the type of its `this` parameter, or nothing (TS2683 when read).
+    pub(crate) fn function_this(&mut self, function: &Function) -> crate::binder::ThisContext {
+        match function.this_param.as_ref().and_then(|this| this.type_ann.as_ref()) {
+            Some(annotation) => crate::binder::ThisContext::Typed(self.resolve(&annotation.type_ann)),
+            None => crate::binder::ThisContext::Implicit,
         }
     }
 
