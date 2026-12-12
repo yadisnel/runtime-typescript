@@ -1,0 +1,137 @@
+//! The entry points of a project (006 FR-010, FR-011): `src/main.ts`, the files under `src/routes/`, the middleware,
+//! `src/config.ts`, the `*.server.ts` files of server functions (044) and the tests.
+
+use rtc_syntax::ext::{ModuleKind, classify as classify_file};
+use rtc_syntax::parse::FileKind;
+
+use crate::provider::SourceProvider;
+use crate::routes::{Route, folder_pattern, order, patterns};
+
+/// What an entry point is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum EntryKind {
+    /// `src/main.ts`.
+    Main,
+    /// A `.tsx` file under `src/routes/`.
+    Page,
+    /// A `.ts` file under `src/routes/`.
+    Endpoint,
+    /// `src/middleware.ts` or a `middleware.ts` under `src/routes/`.
+    Middleware,
+    /// `_layout.tsx` or `_error.tsx` under `src/routes/`.
+    Layout,
+    /// `src/config.ts`.
+    Config,
+    /// A file under `tests/`, or a `*.test.ts` or `*.test.tsx` under `src/`.
+    Test,
+    /// A `*.server.ts` file under `src/` (044).
+    ServerFunctions,
+}
+
+/// An entry point.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    /// Its path from the project's folder.
+    pub path: String,
+    /// What it is.
+    pub kind: EntryKind,
+    /// Its route patterns, or the pattern of the folder a middleware or layout covers.
+    pub patterns: Vec<String>,
+}
+
+/// A problem with the entry points.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Diagnostic {
+    /// Its code.
+    pub code: &'static str,
+    /// What is wrong.
+    pub message: String,
+    /// The file it points at, from the project's folder.
+    pub file: String,
+}
+
+/// The entry points of a project, its routes in order and the problems found.
+#[derive(Clone, Debug, Default)]
+pub struct Entries {
+    /// Every entry point.
+    pub entries: Vec<Entry>,
+    /// The routes, ordered as `contracts/routes.md` says.
+    pub routes: Vec<Route>,
+    /// Problems, such as `route::duplicate`.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+/// The entry points of the project in `project`.
+#[must_use]
+pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
+    let mut found = Entries::default();
+    for path in files(provider, project, "src") {
+        if let Some(entry) = classify(&path) {
+            if matches!(entry.kind, EntryKind::Page | EntryKind::Endpoint) {
+                for pattern in &entry.patterns {
+                    found.routes.push(Route { pattern: pattern.clone(), file: path.clone(), kind: entry.kind });
+                }
+            }
+            found.entries.push(entry);
+        }
+    }
+    for path in files(provider, project, "tests") {
+        if is_source(&path) {
+            found.entries.push(Entry { path, kind: EntryKind::Test, patterns: Vec::new() });
+        }
+    }
+    order(&mut found.routes, &mut found.diagnostics);
+    found
+}
+
+/// Whether a path is TypeScript source that can run, not a declaration file.
+fn is_source(path: &str) -> bool {
+    matches!(classify_file(path), ModuleKind::Source(FileKind::Ts | FileKind::Tsx))
+}
+
+/// The entry a file under `src/` is, if any.
+fn classify(path: &str) -> Option<Entry> {
+    if !is_source(path) {
+        return None;
+    }
+    let entry = |kind, patterns| Some(Entry { path: path.to_owned(), kind, patterns });
+    let name = path.rsplit('/').next().unwrap_or(path);
+    if name.ends_with(".test.ts") || name.ends_with(".test.tsx") {
+        return entry(EntryKind::Test, Vec::new());
+    }
+    if name.ends_with(".server.ts") {
+        return entry(EntryKind::ServerFunctions, Vec::new());
+    }
+    match path {
+        "src/main.ts" => return entry(EntryKind::Main, Vec::new()),
+        "src/config.ts" => return entry(EntryKind::Config, Vec::new()),
+        "src/middleware.ts" => return entry(EntryKind::Middleware, vec!["/".to_owned()]),
+        _ => {}
+    }
+    let under = path.strip_prefix("src/routes/")?;
+    let folder = under.rsplit_once('/').map_or("", |(folder, _)| folder);
+    match name {
+        "middleware.ts" => entry(EntryKind::Middleware, vec![folder_pattern(folder)]),
+        "_layout.tsx" | "_error.tsx" => entry(EntryKind::Layout, vec![folder_pattern(folder)]),
+        _ if classify_file(name) == ModuleKind::Source(FileKind::Tsx) => {
+            entry(EntryKind::Page, patterns(&under[..under.len() - 4]))
+        }
+        _ => entry(EntryKind::Endpoint, patterns(&under[..under.len() - 3])),
+    }
+}
+
+/// Every file under `project/<folder>`, as paths from the project's folder, in name order.
+fn files(provider: &dyn SourceProvider, project: &str, folder: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut pending = vec![folder.to_owned()];
+    while let Some(dir) = pending.pop() {
+        let mut list = provider.entries(&format!("{project}/{dir}")).unwrap_or_default();
+        list.sort_by(|a, b| b.name.cmp(&a.name));
+        for entry in list {
+            let path = format!("{dir}/{}", entry.name);
+            if entry.dir { pending.push(path) } else { out.push(path) }
+        }
+    }
+    out.sort();
+    out
+}

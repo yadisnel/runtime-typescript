@@ -1,0 +1,101 @@
+//! Route patterns of `contracts/routes.md` (006 FR-011): a file under `src/routes/` gives its pattern, routes are
+//! ordered static segment first, parameter next and catch-all last, and two files with one pattern are
+//! `route::duplicate`.
+
+use std::cmp::Ordering;
+
+use crate::entries::{Diagnostic, EntryKind};
+
+/// Two route files with the same pattern.
+pub const DUPLICATE: &str = "route::duplicate";
+
+/// A route: its pattern and the file that serves it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Route {
+    /// The pattern, such as `/perfil/:id`.
+    pub pattern: String,
+    /// The file, from the project's folder.
+    pub file: String,
+    /// `Page` or `Endpoint`.
+    pub kind: EntryKind,
+}
+
+/// The patterns of a route file from its path under `src/routes/` without extension: one, or two for an optional
+/// catch-all.
+#[must_use]
+pub fn patterns(stem: &str) -> Vec<String> {
+    let mut segments: Vec<String> = Vec::new();
+    let parts: Vec<&str> = stem.split('/').collect();
+    for (i, part) in parts.iter().enumerate() {
+        let last = i + 1 == parts.len();
+        if is_group(part) || (last && *part == "index") {
+            continue;
+        }
+        if let Some(name) = part.strip_prefix("[[...").and_then(|p| p.strip_suffix("]]")) {
+            let base = pattern(&segments);
+            segments.push(format!("*{name}"));
+            return vec![base, pattern(&segments)];
+        }
+        segments.push(segment(part));
+    }
+    vec![pattern(&segments)]
+}
+
+/// The pattern of a folder under `src/routes/`, for the scope of its middleware and layouts.
+#[must_use]
+pub fn folder_pattern(folder: &str) -> String {
+    let segments: Vec<String> = folder.split('/').filter(|p| !p.is_empty() && !is_group(p)).map(segment).collect();
+    pattern(&segments)
+}
+
+/// Whether a folder is a group, `(name)`, which the URL leaves out.
+fn is_group(part: &str) -> bool {
+    part.starts_with('(') && part.ends_with(')')
+}
+
+/// The pattern segment of a file or folder name.
+fn segment(part: &str) -> String {
+    if let Some(name) = part.strip_prefix("[...").and_then(|p| p.strip_suffix(']')) {
+        format!("*{name}")
+    } else if let Some(name) = part.strip_prefix('[').and_then(|p| p.strip_suffix(']')) {
+        format!(":{name}")
+    } else {
+        part.to_owned()
+    }
+}
+
+/// A pattern from its segments.
+fn pattern(segments: &[String]) -> String {
+    format!("/{}", segments.join("/"))
+}
+
+/// What decides the order of a pattern: per segment its rank (static, parameter, catch-all) and, for a static one,
+/// its text; parameter names do not count, so two patterns with the same key are the same route.
+fn key(pattern: &str) -> Vec<(u8, &str)> {
+    pattern
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .map(|s| match s.as_bytes().first() {
+            Some(b':') => (1, ""),
+            Some(b'*') => (2, ""),
+            _ => (0, s),
+        })
+        .collect()
+}
+
+/// Orders routes and reports every pattern that two files give.
+pub(crate) fn order(routes: &mut Vec<Route>, diagnostics: &mut Vec<Diagnostic>) {
+    routes.sort_by(|a, b| key(&a.pattern).cmp(&key(&b.pattern)).then_with(|| a.file.cmp(&b.file)));
+    let mut kept: Vec<Route> = Vec::with_capacity(routes.len());
+    for route in routes.drain(..) {
+        match kept.last() {
+            Some(previous) if key(&previous.pattern).cmp(&key(&route.pattern)) == Ordering::Equal => {
+                let message =
+                    format!("{} and {} both serve {}; rename one of them", previous.file, route.file, previous.pattern);
+                diagnostics.push(Diagnostic { code: DUPLICATE, message, file: route.file.clone() });
+            }
+            _ => kept.push(route),
+        }
+    }
+    *routes = kept;
+}

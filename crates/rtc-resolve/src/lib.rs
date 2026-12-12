@@ -5,7 +5,9 @@
 #![forbid(unsafe_code)]
 
 pub mod codes;
+pub mod entries;
 pub mod npm;
 pub mod provider;
+pub mod routes;
 pub mod rules;
 mod specifier;
