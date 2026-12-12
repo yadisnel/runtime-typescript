@@ -221,3 +221,24 @@ fn a_type_annotation_in_javascript_is_an_error_not_a_panic() {
         );
     }
 }
+
+#[test]
+fn import_type_options_without_a_brace_are_an_error_not_a_panic() {
+    // Found by the `ts_parser` fuzz target: after `with:`, the options of an import type were parsed as an object
+    // from any token.
+    for src in [
+        "type V = typeof import(\"vite\", { with: ~ });",
+        "type V = import(\"a\", { with: x });",
+    ] {
+        assert!(
+            errors(src, Syntax::Typescript(TsSyntax::default())) > 0,
+            "{src}"
+        );
+    }
+    let well_formed =
+        "type V = typeof import(\"vite\", { with: { \"resolution-mode\": \"import\" } });";
+    assert_eq!(
+        errors(well_formed, Syntax::Typescript(TsSyntax::default())),
+        0
+    );
+}
