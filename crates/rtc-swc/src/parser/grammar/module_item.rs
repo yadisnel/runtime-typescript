@@ -34,6 +34,9 @@ impl<I: Tokens> Parser<I> {
             _ => return Ok(None),
         }
         self.bump();
+        // rt: the attributes must open with `{`; SWC went on to parse an object from any token, so `with ~` tripped a
+        // debug assertion and release builds took the `~` for the brace.
+        self.expect_without_advance(Token::LBrace)?;
 
         match self.parse_object_expr()? {
             Expr::Object(v) => Ok(Some(Box::new(v))),
