@@ -167,8 +167,11 @@ impl Checker {
                     self.declare(&ident.sym, value, SymbolKind::Class, ident.span);
                 }
             }
+            // The overloads of a default function and its implementation declare one name.
             DefaultDecl::Fn(function) => {
-                if let Some(ident) = &function.ident {
+                if let Some(ident) = &function.ident
+                    && self.lookup_local(&ident.sym).is_none()
+                {
                     let ty = self.declared_signature(&function.function);
                     self.declare(&ident.sym, ty, SymbolKind::Function, ident.span);
                 }
@@ -181,9 +184,7 @@ impl Checker {
     pub fn check_module(&mut self, module: &Module) {
         self.check_export_assignment(module);
         for import in module.body.iter().filter_map(crate::modules::as_import) {
-            if self.early_imports.contains(&(self.file, import.span)) {
-                self.refresh_namespace_import(import);
-            } else {
+            if !self.early_imports.contains(&(self.file, import.span)) {
                 self.bind_import(import);
             }
         }
