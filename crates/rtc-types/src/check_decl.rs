@@ -335,7 +335,8 @@ impl Checker {
                     let mut names = Vec::new();
                     crate::patterns::pattern_names(&declarator.name, &mut names);
                     for (name, span) in names {
-                        self.declare(&name, well_known::ERROR, kind, span);
+                        let index = self.declare(&name, well_known::ERROR, kind, span);
+                        self.record_const_value(kind, declarator, index);
                     }
                 }
             }

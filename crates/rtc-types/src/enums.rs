@@ -4,7 +4,10 @@
 
 use rtc_swc::ast::{Expr, Ident, Lit, MemberExpr, MemberProp, TsEnumDecl, TsEnumMemberId, UnaryOp};
 
+use rtc_swc::common::Spanned;
+
 use crate::binder::Checker;
+use crate::enum_constants::Constant;
 use crate::intern::{Property, Type, TypeId, well_known};
 
 /// The enum whose initializers are being checked: a member is read by its bare name there, and one not yet
@@ -26,15 +29,34 @@ fn member_name(id: &TsEnumMemberId) -> String {
 
 impl Checker {
     /// Checks the initializers of an enum, each with the members before it in reach.
+    /// A member without one after a computed member is TS1061.
     pub(crate) fn check_enum_initializers(&mut self, decl: &TsEnumDecl) {
         let members: Vec<String> = decl.members.iter().map(|m| member_name(&m.id)).collect();
         let outer = self.declared.enum_init.take();
+        let mut earlier: Vec<(String, Option<Constant>)> = Vec::new();
+        let mut next = Some(0.0_f64);
         for (current, member) in decl.members.iter().enumerate() {
-            if let Some(init) = member.init.as_deref() {
+            let value = if let Some(init) = member.init.as_deref() {
                 let name = decl.id.sym.to_string();
                 self.declared.enum_init = Some(EnumInit { name, members: members.clone(), current });
-                self.check_expr(init, None);
-            }
+                let ty = self.check_expr(init, None);
+                let value = self.enum_constant(init, &earlier, 0);
+                if value.is_none() {
+                    self.check_computed_member(init, ty, decl.is_const);
+                }
+                value
+            } else {
+                if next.is_none() {
+                    let message = "Enum member must have initializer.".to_owned();
+                    self.report_official(1061, member.id.span(), message);
+                }
+                next.map(Constant::Number)
+            };
+            next = match &value {
+                Some(Constant::Number(n)) => Some(n + 1.0),
+                _ => None,
+            };
+            earlier.push((members[current].clone(), value));
         }
         self.declared.enum_init = outer;
     }

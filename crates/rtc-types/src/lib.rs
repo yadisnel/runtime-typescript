@@ -17,6 +17,7 @@ mod classes;
 pub mod codes;
 pub mod declarations;
 mod decorators;
+mod enum_constants;
 mod enums;
 mod flow;
 mod generics;
