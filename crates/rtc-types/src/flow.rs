@@ -181,3 +181,141 @@ fn typeof_tag(ty: &Type) -> &'static str {
         _ => "object",
     }
 }
+
+/// The names assigned in `stmt`, outside nested functions.
+pub(crate) fn assigned_in(stmt: &rtc_swc::ast::Stmt, out: &mut Vec<String>) {
+    use rtc_swc::ast::{Decl, Stmt};
+    match stmt {
+        Stmt::Expr(expr) => assigned_in_expr(&expr.expr, out),
+        Stmt::Block(block) => block.stmts.iter().for_each(|s| assigned_in(s, out)),
+        Stmt::If(branch) => {
+            assigned_in_expr(&branch.test, out);
+            assigned_in(&branch.cons, out);
+            if let Some(alt) = &branch.alt {
+                assigned_in(alt, out);
+            }
+        }
+        Stmt::While(_) | Stmt::DoWhile(_) | Stmt::For(_) | Stmt::ForOf(_) | Stmt::ForIn(_) => {
+            assigned_in_loop(stmt, out);
+        }
+        Stmt::Labeled(labeled) => assigned_in(&labeled.body, out),
+        Stmt::Switch(switch) => switch.cases.iter().flat_map(|c| &c.cons).for_each(|s| assigned_in(s, out)),
+        Stmt::Try(attempt) => {
+            attempt.block.stmts.iter().for_each(|s| assigned_in(s, out));
+            if let Some(handler) = &attempt.handler {
+                handler.body.stmts.iter().for_each(|s| assigned_in(s, out));
+            }
+            if let Some(finalizer) = &attempt.finalizer {
+                finalizer.stmts.iter().for_each(|s| assigned_in(s, out));
+            }
+        }
+        Stmt::Return(ret) => ret.arg.iter().for_each(|e| assigned_in_expr(e, out)),
+        Stmt::Throw(throw) => assigned_in_expr(&throw.arg, out),
+        Stmt::Decl(Decl::Var(var)) => {
+            var.decls.iter().filter_map(|d| d.init.as_deref()).for_each(|e| assigned_in_expr(e, out));
+        }
+        _ => {}
+    }
+}
+
+/// The names a loop statement assigns.
+fn assigned_in_loop(stmt: &rtc_swc::ast::Stmt, out: &mut Vec<String>) {
+    use rtc_swc::ast::{ForHead, Stmt, VarDeclOrExpr};
+    match stmt {
+        Stmt::While(looping) => {
+            assigned_in_expr(&looping.test, out);
+            assigned_in(&looping.body, out);
+        }
+        Stmt::DoWhile(looping) => {
+            assigned_in(&looping.body, out);
+            assigned_in_expr(&looping.test, out);
+        }
+        Stmt::For(looping) => {
+            if let Some(VarDeclOrExpr::Expr(init)) = &looping.init {
+                assigned_in_expr(init, out);
+            }
+            looping.test.iter().chain(&looping.update).for_each(|e| assigned_in_expr(e, out));
+            assigned_in(&looping.body, out);
+        }
+        Stmt::ForOf(looping) => {
+            if let ForHead::Pat(pat) = &looping.left {
+                let mut names = Vec::new();
+                crate::patterns::pattern_names(pat, &mut names);
+                out.extend(names.into_iter().map(|(name, _)| name));
+            }
+            assigned_in(&looping.body, out);
+        }
+        Stmt::ForIn(looping) => assigned_in(&looping.body, out),
+        _ => {}
+    }
+}
+
+fn assigned_in_expr(expr: &Expr, out: &mut Vec<String>) {
+    use rtc_swc::ast::{AssignTarget, MemberProp, PropOrSpread, SimpleAssignTarget};
+    match expr {
+        Expr::Assign(assign) => {
+            if let AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) = &assign.left {
+                out.push(binding.id.sym.to_string());
+            }
+            assigned_in_expr(&assign.right, out);
+        }
+        Expr::Update(update) => {
+            if let Expr::Ident(ident) = update.arg.as_ref() {
+                out.push(ident.sym.to_string());
+            }
+        }
+        Expr::Bin(binary) => {
+            assigned_in_expr(&binary.left, out);
+            assigned_in_expr(&binary.right, out);
+        }
+        Expr::Unary(unary) => assigned_in_expr(&unary.arg, out),
+        Expr::Paren(paren) => assigned_in_expr(&paren.expr, out),
+        Expr::Seq(seq) => seq.exprs.iter().for_each(|e| assigned_in_expr(e, out)),
+        Expr::Cond(cond) => [&cond.test, &cond.cons, &cond.alt].into_iter().for_each(|e| assigned_in_expr(e, out)),
+        Expr::Call(call) => {
+            if let rtc_swc::ast::Callee::Expr(callee) = &call.callee {
+                assigned_in_expr(callee, out);
+            }
+            call.args.iter().for_each(|a| assigned_in_expr(&a.expr, out));
+        }
+        Expr::Member(member) => {
+            assigned_in_expr(&member.obj, out);
+            if let MemberProp::Computed(computed) = &member.prop {
+                assigned_in_expr(&computed.expr, out);
+            }
+        }
+        Expr::Array(array) => array.elems.iter().flatten().for_each(|e| assigned_in_expr(&e.expr, out)),
+        Expr::Object(object) => {
+            for prop in &object.props {
+                if let PropOrSpread::Prop(prop) = prop
+                    && let rtc_swc::ast::Prop::KeyValue(kv) = prop.as_ref()
+                {
+                    assigned_in_expr(&kv.value, out);
+                }
+            }
+        }
+        Expr::Tpl(template) => template.exprs.iter().for_each(|e| assigned_in_expr(e, out)),
+        Expr::TsAs(e) => assigned_in_expr(&e.expr, out),
+        Expr::TsNonNull(e) => assigned_in_expr(&e.expr, out),
+        Expr::TsSatisfies(e) => assigned_in_expr(&e.expr, out),
+        _ => {}
+    }
+}
+
+impl Checker {
+    /// At the head of a loop, a name its body assigns may hold, on a later turn, any value of its declared type: its
+    /// narrowing from before the loop is dropped, until the block ends.
+    pub fn widen_loop_assignments(&mut self, body: &rtc_swc::ast::Stmt) {
+        let mut names = Vec::new();
+        assigned_in(body, &mut names);
+        let facts: Vec<Fact> = names
+            .iter()
+            .filter_map(|name| self.lookup(name))
+            .filter(|index| self.narrowed(*index).is_some())
+            .map(|index| (index, self.symbols[index].ty))
+            .collect();
+        if !facts.is_empty() {
+            self.push_facts(facts);
+        }
+    }
+}

@@ -41,4 +41,15 @@ function maybe(flag: boolean): number {
   }
   return v;
 }
-export { find, early, skip, maybe };
+function again(s: string | undefined): number {
+  let n = 0;
+  let t = s;
+  if (t !== undefined) {
+    while (n < 3) {
+      n += t.length;
+      t = undefined;
+    }
+  }
+  return n;
+}
+export { find, early, skip, maybe, again };
