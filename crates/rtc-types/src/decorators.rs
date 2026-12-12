@@ -48,7 +48,7 @@ impl Checker {
     }
 
     fn check_decorator(&mut self, decorator: &Decorator, decorated: TypeId, target: Target, field: Option<TypeId>) {
-        let ty = self.check_expr(&decorator.expr, None);
+        let ty = self.check_in_context(&decorator.expr);
         let Some(signature) = self.first_signature(ty) else { return };
         let given = if target == Target::Field { well_known::UNDEFINED } else { decorated };
         let first = signature.params.first().map_or(well_known::UNKNOWN, |p| p.ty);

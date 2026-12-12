@@ -231,7 +231,7 @@ impl Checker {
     }
 
     /// Infers the type parameters of `params` that `target` mentions from a value of type `source` given for it.
-    fn infer(&mut self, target: TypeId, source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+    pub(crate) fn infer(&mut self, target: TypeId, source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
         if source == well_known::ERROR {
             return;
         }
@@ -245,21 +245,15 @@ impl Checker {
                 }
                 _ => {}
             },
-            Type::Union(members) => {
-                // `T | undefined` from a value: what is not one of the other members.
-                let fixed: Vec<TypeId> =
-                    members.iter().copied().filter(|m| !matches!(self.types.get(*m), Type::Param(_))).collect();
-                let open: Vec<TypeId> =
-                    members.iter().copied().filter(|m| matches!(self.types.get(*m), Type::Param(_))).collect();
-                if let [only] = open.as_slice() {
-                    let rest: Vec<TypeId> =
-                        self.types.members(source).into_iter().filter(|m| !fixed.contains(m)).collect();
-                    let rest = self.types.union(&rest);
-                    if rest != well_known::NEVER {
-                        self.infer(*only, rest, params, map);
+            Type::Union(members) => self.infer_union(&members, source, params, map),
+            Type::Tuple { elements, .. } => {
+                if let Type::Tuple { elements: from, .. } = self.types.get(source).clone() {
+                    for (element, from) in elements.iter().zip(&from) {
+                        self.infer(*element, *from, params, map);
                     }
                 }
             }
+            Type::Instance { generic, args } => self.infer_instance(target, (generic, &args), source, params, map),
             Type::Object { properties, calls } => {
                 let Type::Object { properties: from, calls: from_calls } = self.types.get(source).clone() else {
                     return;
@@ -280,8 +274,47 @@ impl Checker {
         }
     }
 
+    /// Inference into a union target: `T | undefined` takes from a value what is not one of the other members.
+    fn infer_union(&mut self, members: &[TypeId], source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+        let fixed: Vec<TypeId> =
+            members.iter().copied().filter(|m| !matches!(self.types.get(*m), Type::Param(_))).collect();
+        let open: Vec<TypeId> =
+            members.iter().copied().filter(|m| matches!(self.types.get(*m), Type::Param(_))).collect();
+        if let [only] = open.as_slice() {
+            let rest: Vec<TypeId> = self.types.members(source).into_iter().filter(|m| !fixed.contains(m)).collect();
+            let rest = self.types.union(&rest);
+            if rest != well_known::NEVER {
+                self.infer(*only, rest, params, map);
+            }
+        }
+    }
+
+    /// Inference into a reference to a generic: from the arguments of a reference to the same generic, otherwise
+    /// from the expansion.
+    fn infer_instance(
+        &mut self,
+        target: TypeId,
+        (generic, args): (u32, &[TypeId]),
+        source: TypeId,
+        params: &[u32],
+        map: &mut Vec<(u32, TypeId)>,
+    ) {
+        if let Type::Instance { generic: from_generic, args: from } = self.types.get(source).clone()
+            && from_generic == generic
+        {
+            for (arg, from) in args.iter().zip(&from) {
+                self.infer(*arg, *from, params, map);
+            }
+            return;
+        }
+        let expanded = self.types.expand(target);
+        if expanded != target {
+            self.infer(expanded, source, params, map);
+        }
+    }
+
     /// A candidate for type parameter `param`: widened unless the parameter is `const` or its constraint keeps
-    /// literals; a later candidate that the first fits is wider and replaces it, one that fits neither way joins it.
+    /// literals; a later candidate that the first fits is wider and replaces it, one that fits neither way is left.
     fn add_candidate(&mut self, param: u32, source: TypeId, map: &mut Vec<(u32, TypeId)>) {
         let is_const = self.type_params[param as usize].is_const;
         let candidate = if is_const || self.types.constraint(param).is_some_and(|c| self.keeps_literals(c)) {
@@ -292,14 +325,31 @@ impl Checker {
         match map.iter().position(|(p, _)| *p == param) {
             None => map.push((param, candidate)),
             Some(i) => {
+                // The candidates are compared without `null` and `undefined`, which the result keeps from either.
                 // A later candidate that the first fits is the wider one, and replaces it. Without a common
                 // supertype the first stays, and the argument that gave the other one does not fit.
                 let first = map[i].1;
-                if !self.assignable(candidate, first) && self.assignable(first, candidate) {
-                    map[i].1 = candidate;
+                let nullish = [well_known::NULL, well_known::UNDEFINED];
+                let (first_core, candidate_core) = (self.without(first, &nullish), self.without(candidate, &nullish));
+                let chosen =
+                    if !self.assignable(candidate_core, first_core) && self.assignable(first_core, candidate_core) {
+                        candidate_core
+                    } else {
+                        first_core
+                    };
+                let mut members = vec![chosen];
+                for both in [first, candidate] {
+                    members.extend(self.types.members(both).into_iter().filter(|m| nullish.contains(m)));
                 }
+                map[i].1 = self.types.union(&members);
             }
         }
+    }
+
+    /// `ty` without the members `left_out`.
+    fn without(&mut self, ty: TypeId, left_out: &[TypeId]) -> TypeId {
+        let kept: Vec<TypeId> = self.types.members(ty).into_iter().filter(|m| !left_out.contains(m)).collect();
+        self.types.union(&kept)
     }
 
     /// Whether a constraint asks for literal types to be kept: a primitive or a union of them.

@@ -4,13 +4,14 @@
 
 use rtc_swc::ast::{
     ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, Expr, Ident, MemberExpr, MemberProp, ObjectLit, Pat,
-    Prop, PropName, PropOrSpread, SimpleAssignTarget, UnaryOp,
+    Prop, PropOrSpread, SimpleAssignTarget, UnaryOp,
 };
 use rtc_swc::common::{Span, Spanned, SyntaxContext};
 
 use crate::binder::{Checker, SymbolKind, key_name, suggestion};
 use crate::builtins;
 use crate::check_decl::Body;
+use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
 
@@ -49,7 +50,7 @@ impl Checker {
                 Callee::Super(_) => self.super_call(call),
                 Callee::Import(_) => {
                     for arg in &call.args {
-                        self.check_expr(&arg.expr, None);
+                        self.check_in_context(&arg.expr);
                     }
                     well_known::ERROR
                 }
@@ -280,7 +281,11 @@ impl Checker {
     fn member_of(&mut self, member: &MemberExpr, object: TypeId) -> TypeId {
         match &member.prop {
             MemberProp::Ident(name) => {
-                let found = self.property(object, &name.sym);
+                let found = if self.names_const_enum(&member.obj) {
+                    self.own_property(object, &name.sym)
+                } else {
+                    self.property(object, &name.sym)
+                };
                 if found.is_some() {
                     self.check_access(object, member);
                     self.check_field_order(member);
@@ -292,9 +297,33 @@ impl Checker {
             }
             MemberProp::Computed(computed) => {
                 let index = self.check_expr(&computed.expr, None);
+                // A numeric enum's object takes a member's name or a number (TS7015 for another string).
+                if self.numeric_enum_objects.contains(&object)
+                    && let Type::StringLiteral(key) = self.types.get(index)
+                    && self.own_property(object, &key.clone()).is_none()
+                {
+                    let message =
+                        "Element implicitly has an 'any' type because index expression is not of type 'number'.";
+                    self.report_numbered(codes::IMPLICIT_ANY, 7015, computed.expr.span(), message.to_owned());
+                    return well_known::ERROR;
+                }
                 self.indexed(object, index)
             }
             MemberProp::PrivateName(name) => self.private_member(object, &name.name, name.span),
+        }
+    }
+
+    /// Whether `expr` names a `const` enum.
+    fn names_const_enum(&self, expr: &Expr) -> bool {
+        let Expr::Ident(ident) = expr else { return false };
+        self.lookup(&ident.sym).is_some_and(|index| self.const_enum_names.contains(&self.symbols[index].decl))
+    }
+
+    /// The type of a property an object type declares itself, without the members every object has.
+    pub(crate) fn own_property(&self, object: TypeId, name: &str) -> Option<TypeId> {
+        match self.types.get(object) {
+            Type::Object { properties, .. } => properties.iter().find(|p| p.name == name).map(|p| p.ty),
+            _ => None,
         }
     }
 
@@ -396,6 +425,24 @@ impl Checker {
         };
         self.report(codes::POSSIBLY_UNDEFINED, expr.span(), message);
         self.types.without_undefined(ty)
+    }
+
+    /// An expression in a place the official compiler gives a contextual type rt does not describe, such as the
+    /// argument of `import()` or a decorator: a `yield` there has a type to take (no TS7057).
+    pub(crate) fn check_in_context(&mut self, expr: &Expr) -> TypeId {
+        match expr {
+            Expr::Paren(paren) => {
+                let ty = self.check_in_context(&paren.expr);
+                self.ir.expression(self.file, expr, ty);
+                ty
+            }
+            Expr::Yield(value) => {
+                let ty = self.yield_expr(value, true);
+                self.ir.expression(self.file, expr, ty);
+                ty
+            }
+            _ => self.check_expr(expr, None),
+        }
     }
 
     /// The arguments of a call that has no signature to fit them to, checked as expressions.
@@ -860,16 +907,6 @@ impl Checker {
             }
             MemberProp::PrivateName(name) => self.private_member(object, &name.name, name.span),
         }
-    }
-}
-
-/// The name of a property key.
-pub(crate) fn prop_name(key: &PropName) -> Option<String> {
-    match key {
-        PropName::Ident(name) => Some(name.sym.to_string()),
-        PropName::Str(s) => Some(s.value.to_string_lossy().into_owned()),
-        PropName::Num(n) => Some(n.value.to_string()),
-        _ => None,
     }
 }
 

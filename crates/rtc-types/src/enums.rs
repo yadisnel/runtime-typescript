@@ -35,13 +35,18 @@ impl Checker {
         }
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         let object = self.types.intern(Type::Object { properties, calls: Vec::new() });
-        let numeric = members
+        // An enum without members is not numeric: its object is `{}`, which other objects share.
+        let numeric = !members.is_empty()
+            && members
             .iter()
             .all(|m| matches!(self.types.get(*m), Type::EnumMember { value, .. } if !matches!(self.types.get(*value), Type::StringLiteral(_))));
         if numeric {
             self.numeric_enum_objects.insert(object);
         }
         self.enum_objects.insert(id, object);
+        if decl.is_const {
+            self.const_enum_names.insert(decl.id.span);
+        }
         let ty = self.types.union(&members);
         self.types.set_name(ty, &decl.id.sym);
         ty

@@ -6,9 +6,9 @@ use rtc_swc::common::Spanned;
 
 use crate::binder::Checker;
 use crate::check_decl::Body;
-use crate::check_expr::prop_name;
+use crate::classes::prop_name;
 use crate::codes;
-use crate::intern::{Property, Signature, Type, TypeId, well_known};
+use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
 
 impl Checker {
     /// An array literal: a tuple where the context expects one, otherwise an array of the widened element types;
@@ -156,10 +156,17 @@ impl Checker {
                     let body = getter.function.body.as_ref().map(|b| Body::Block(&b.stmts));
                     self.check_callable(&[], body, getter.function.return_type.as_deref(), None);
                 }
+                // A setter's parameter has the type of the property, which a getter of the same name gives.
                 Prop::Setter(setter) => {
                     let function = &setter.function;
                     let body = function.body.as_ref().map(|b| b.stmts.as_slice());
-                    self.check_function(&function.params, body, None, None);
+                    let property = prop_name(&setter.key).and_then(|name| self.own_property(this, &name));
+                    let contextual = property.map(|ty| Signature {
+                        params: vec![Parameter { name: "value".to_owned(), ty, optional: false, rest: false }],
+                        ret: well_known::VOID,
+                        type_params: Vec::new(),
+                    });
+                    self.check_function(&function.params, body, None, contextual.as_ref());
                 }
                 _ => {}
             }
