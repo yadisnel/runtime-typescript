@@ -278,10 +278,22 @@ impl Checker {
     }
 
     pub(crate) fn first_signature(&mut self, ty: TypeId) -> Option<Signature> {
-        let ty = self.types.expand(ty);
+        let ty = self.apparent_callee(ty);
         match self.types.get(ty) {
             Type::Object { calls, .. } => calls.first().cloned(),
             _ => None,
+        }
+    }
+
+    /// What a call reads the signatures of: the type expanded, and a type parameter's constraint.
+    fn apparent_callee(&mut self, ty: TypeId) -> TypeId {
+        let ty = self.types.expand(ty);
+        match self.types.get(ty) {
+            Type::Param(param) => match self.types.constraint(*param) {
+                Some(constraint) if constraint != ty => self.apparent_callee(constraint),
+                _ => ty,
+            },
+            _ => ty,
         }
     }
 
@@ -509,7 +521,8 @@ impl Checker {
             self.report(codes::NOT_CALLABLE, callee.span(), message);
             return well_known::ERROR;
         };
-        if let Type::Object { calls, .. } = self.types.get(callee_type)
+        let apparent = self.apparent_callee(callee_type);
+        if let Type::Object { calls, .. } = self.types.get(apparent)
             && calls.len() > 1
         {
             let calls = calls.clone();
@@ -537,13 +550,7 @@ impl Checker {
         }
         let (min, max) = (signature.min_args(), signature.max_args());
         if args.len() < min || max.is_some_and(|max| args.len() > max) {
-            let expected = match max {
-                Some(max) if max != min => format!("{min}-{max}"),
-                _ => min.to_string(),
-            };
-            let message = format!("Expected {expected} arguments, but got {}.", args.len());
-            let at = if args.len() < min { span } else { args[max.unwrap_or(min)].expr.span() };
-            self.report(codes::WRONG_ARITY, at, message);
+            self.report_arity(span, args, min, max);
             self.check_args_alone(args);
             return signature.ret;
         }
@@ -616,6 +623,25 @@ impl Checker {
                 return signature.ret;
             }
         }
+        // No overload takes that many arguments: an arity error over all of them. Only one does: its own errors.
+        let by_arity: Vec<&Signature> = calls
+            .iter()
+            .filter(|s| arg_types.len() >= s.min_args() && s.max_args().is_none_or(|max| arg_types.len() <= max))
+            .collect();
+        if by_arity.is_empty() {
+            let min = calls.iter().map(Signature::min_args).min().unwrap_or(0);
+            let max = calls.iter().map(Signature::max_args).try_fold(0, |most, max| max.map(|m| most.max(m)));
+            self.report_arity(span, args, min, max);
+            return well_known::ERROR;
+        }
+        if let [only] = by_arity.as_slice() {
+            let only = (*only).clone();
+            if let Some((i, ty, target)) = self.first_misfit(&only, &arg_types) {
+                let message = self.not_assignable(ty, target, true);
+                self.report(codes::NOT_ASSIGNABLE, args[i].expr.span(), message);
+            }
+            return only.ret;
+        }
         // The official compiler names the argument the last overload rejects, or the call when no arity fits.
         let last = calls.last().expect("two or more overloads");
         let at = arg_types
@@ -625,6 +651,29 @@ impl Checker {
             .map_or(span, |(i, _)| args[i].expr.span());
         self.report(codes::NO_OVERLOAD, at, "No overload matches this call.".to_owned());
         well_known::ERROR
+    }
+
+    /// The first argument that does not fit its parameter of `signature`, with its type and the parameter's.
+    fn first_misfit(&mut self, signature: &Signature, arg_types: &[TypeId]) -> Option<(usize, TypeId, TypeId)> {
+        arg_types.iter().enumerate().find_map(|(i, ty)| {
+            let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest))?;
+            let target = if param.rest { self.element_of(param.ty) } else { param.ty };
+            (!self.assignable(*ty, target)).then_some((i, *ty, target))
+        })
+    }
+
+    /// `type::wrong-arity`: TS2554 with the count or the range the call takes, TS2555 with the least when a rest
+    /// parameter takes any more; at the call for too few, at the first argument too many.
+    fn report_arity(&mut self, span: Span, args: &[rtc_swc::ast::ExprOrSpread], min: usize, max: Option<usize>) {
+        let got = args.len();
+        let (official, expected) = match max {
+            None => (2555, format!("at least {min}")),
+            Some(max) if max != min => (2554, format!("{min}-{max}")),
+            Some(_) => (2554, min.to_string()),
+        };
+        let message = format!("Expected {expected} arguments, but got {got}.");
+        let at = if got < min { span } else { args[max.unwrap_or(min)].expr.span() };
+        self.report_numbered(codes::WRONG_ARITY, official, at, message);
     }
 
     /// Checks that `expr` fits `target`. An object or array literal is checked part by part, so an error sits on the
@@ -676,7 +725,8 @@ impl Checker {
         ty
     }
 
-    /// `type::not-assignable` for `ty` where `target` is expected: TS4104 when only `readonly` keeps it out, TS2820
+    /// `type::not-assignable` for `ty` where `target` is expected: TS4104 for a readonly array where a mutable one is
+    /// expected, TS2820
     /// for a string literal close to one the target takes, TS2322 or TS2345 otherwise.
     fn report_not_fitting(&mut self, ty: TypeId, target: TypeId, at: Span, argument: bool) {
         if !argument && self.only_readonly_differs(ty, target) {
@@ -695,18 +745,14 @@ impl Checker {
         }
     }
 
-    /// Whether `source`, a readonly array or tuple, would fit the mutable array or tuple `target` if it were
-    /// mutable (TS4104).
-    fn only_readonly_differs(&mut self, source: TypeId, target: TypeId) -> bool {
-        let mutable = match self.types.get(source).clone() {
-            Type::Array { element, readonly: true } => Type::Array { element, readonly: false },
-            Type::Tuple { elements, readonly: true } => Type::Tuple { elements, readonly: false },
-            _ => return false,
-        };
-        let target_mutable =
-            matches!(self.types.get(target), Type::Array { readonly: false, .. } | Type::Tuple { readonly: false, .. });
-        let mutable = self.types.intern(mutable);
-        target_mutable && self.assignable(mutable, target)
+    /// Whether `source` is a readonly array or tuple and `target` a mutable one (TS4104): the official compiler
+    /// checks the `readonly` mark before the elements.
+    fn only_readonly_differs(&self, source: TypeId, target: TypeId) -> bool {
+        matches!(self.types.get(source), Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. })
+            && matches!(
+                self.types.get(target),
+                Type::Array { readonly: false, .. } | Type::Tuple { readonly: false, .. }
+            )
     }
 
     /// The string literal of `target` spelled closest to the string literal `source`, when one is close enough.
