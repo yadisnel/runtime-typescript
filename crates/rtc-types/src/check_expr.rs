@@ -27,7 +27,7 @@ impl Checker {
     fn expr_type(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
         match expr {
             Expr::Lit(lit) => self.literal_type(lit),
-            Expr::Ident(ident) => self.read_name(ident),
+            Expr::Ident(ident) => self.enum_member_read(ident).unwrap_or_else(|| self.read_name(ident)),
             Expr::Paren(paren) => self.check_expr(&paren.expr, expected),
             Expr::Array(array) => self.array_literal(array, expected),
             Expr::Object(object) => self.object_literal(object, expected),
@@ -337,6 +337,7 @@ impl Checker {
     /// The type of a property read, with `type::no-property` when the object's type has no such member (TS2339, or
     /// TS2551 with a suggestion) and `type::possibly-undefined` when the object may be `undefined`.
     fn member(&mut self, member: &MemberExpr) -> TypeId {
+        self.check_enum_self_read(member);
         let object = self.check_expr(&member.obj, None);
         let object = self.defined(&member.obj, object);
         let ty = self.member_of(member, object);

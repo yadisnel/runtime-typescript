@@ -2,12 +2,86 @@
 //! A member's type is nominal: it fits its value's primitive, and a numeric enum takes numbers, but a string literal
 //! does not fit a string enum. A numeric enum's object reads a member's name by its value.
 
-use rtc_swc::ast::{Expr, Lit, TsEnumDecl, TsEnumMemberId, UnaryOp};
+use rtc_swc::ast::{Expr, Ident, Lit, MemberExpr, MemberProp, TsEnumDecl, TsEnumMemberId, UnaryOp};
 
 use crate::binder::Checker;
 use crate::intern::{Property, Type, TypeId, well_known};
 
+/// The enum whose initializers are being checked: a member is read by its bare name there, and one not yet
+/// initialized (the member itself or a later one) is TS2565.
+#[derive(Clone, Debug)]
+pub(crate) struct EnumInit {
+    name: String,
+    members: Vec<String>,
+    current: usize,
+}
+
+/// A member's name as written.
+fn member_name(id: &TsEnumMemberId) -> String {
+    match id {
+        TsEnumMemberId::Ident(ident) => ident.sym.to_string(),
+        TsEnumMemberId::Str(s) => s.value.to_string_lossy().into_owned(),
+    }
+}
+
 impl Checker {
+    /// Checks the initializers of an enum, each with the members before it in reach.
+    pub(crate) fn check_enum_initializers(&mut self, decl: &TsEnumDecl) {
+        let members: Vec<String> = decl.members.iter().map(|m| member_name(&m.id)).collect();
+        let outer = self.enum_init.take();
+        for (current, member) in decl.members.iter().enumerate() {
+            if let Some(init) = member.init.as_deref() {
+                let name = decl.id.sym.to_string();
+                self.enum_init = Some(EnumInit { name, members: members.clone(), current });
+                self.check_expr(init, None);
+            }
+        }
+        self.enum_init = outer;
+    }
+
+    /// A bare name inside an enum's initializer that names one of its members: that member's type, and TS2565 when
+    /// it has no value yet.
+    pub(crate) fn enum_member_read(&mut self, ident: &Ident) -> Option<TypeId> {
+        let init = self.enum_init.as_ref()?;
+        let position = init.members.iter().position(|m| *m == *ident.sym)?;
+        let (enum_name, current) = (init.name.clone(), init.current);
+        self.report_early_member(&ident.sym, position, current, ident.span);
+        let object = self.lookup(&enum_name).map_or(well_known::ERROR, |index| self.symbols[index].ty);
+        Some(self.property(object, &ident.sym).unwrap_or(well_known::ERROR))
+    }
+
+    /// `E.B` or `E["B"]` inside the initializers of enum `E`, before `B` has a value: TS2565.
+    pub(crate) fn check_enum_self_read(&mut self, member: &MemberExpr) {
+        let Some(init) = &self.enum_init else { return };
+        let Expr::Ident(object) = &*member.obj else { return };
+        if *object.sym != *init.name {
+            return;
+        }
+        let name = match &member.prop {
+            MemberProp::Ident(name) => name.sym.to_string(),
+            MemberProp::Computed(computed) => match &*computed.expr {
+                Expr::Lit(Lit::Str(s)) => s.value.to_string_lossy().into_owned(),
+                _ => return,
+            },
+            MemberProp::PrivateName(_) => return,
+        };
+        let current = init.current;
+        if let Some(position) = init.members.iter().position(|m| *m == name) {
+            self.report_early_member(&name, position, current, member.span);
+        }
+    }
+
+    /// A read of member `name` at `position` from the initializer of the member at `current`: of itself, TS2565;
+    /// of a later member, TS2651.
+    fn report_early_member(&mut self, name: &str, position: usize, current: usize, span: rtc_swc::common::Span) {
+        if position == current {
+            self.report_official(2565, span, format!("Property '{name}' is used before being assigned."));
+        } else if position > current {
+            let message = "A member initializer in a enum declaration cannot reference members declared after it, including members defined in other enums.";
+            self.report_official(2651, span, message.to_owned());
+        }
+    }
+
     /// The type of an enum: the union of its members' types; its object is recorded for the value.
     pub(crate) fn enum_type(&mut self, decl: &TsEnumDecl) -> TypeId {
         let id = self.enum_id(decl);
@@ -15,10 +89,7 @@ impl Checker {
         let mut members = Vec::new();
         let mut properties = Vec::new();
         for member in &decl.members {
-            let name = match &member.id {
-                TsEnumMemberId::Ident(ident) => ident.sym.to_string(),
-                TsEnumMemberId::Str(s) => s.value.to_string_lossy().into_owned(),
-            };
+            let name = member_name(&member.id);
             let value = match member.init.as_deref() {
                 None => next.map(|n| self.types.intern(Type::NumberLiteral(n.to_bits()))),
                 Some(init) => self.constant_value(init),

@@ -247,15 +247,12 @@ impl Checker {
             ModuleDecl::ExportDecl(export) => self.check_decl(&export.decl),
             ModuleDecl::ExportDefaultExpr(export) => {
                 let ty = self.check_expr(&export.expr, None);
-                let ty = self.types.widen(ty);
-                let default = self.modules.get(self.file).and_then(|m| m.exports.get("default")).cloned();
-                if let Some(crate::modules::Export::Local { value: Some(symbol), .. }) = default {
-                    self.symbols[symbol].ty = ty;
-                }
+                self.set_default_type(ty);
             }
             ModuleDecl::ExportDefaultDecl(export) => self.check_default(&export.decl),
             ModuleDecl::TsExportAssignment(export) => {
-                self.check_expr(&export.expr, None);
+                let ty = self.check_expr(&export.expr, None);
+                self.set_default_type(ty);
             }
             ModuleDecl::ExportNamed(named) if named.src.is_none() && !named.type_only => {
                 for specifier in &named.specifiers {
@@ -286,13 +283,24 @@ impl Checker {
         }
     }
 
+    /// Types the value the module exports as its default (`export default` of an expression, or `export =`).
+    fn set_default_type(&mut self, ty: TypeId) {
+        let ty = self.types.widen(ty);
+        let default = self.modules.get(self.file).and_then(|m| m.exports.get("default")).cloned();
+        if let Some(crate::modules::Export::Local { value: Some(symbol), .. }) = default {
+            self.symbols[symbol].ty = ty;
+        }
+    }
+
     /// A name `export { name } from` re-exports from module `target`: TS2303 when its re-exports come back to it,
     /// TS2305 (or TS2614) when that module does not export it.
     fn check_reexported(&mut self, target: usize, src: &rtc_swc::ast::Str, name: &rtc_swc::ast::Ident) {
         if self.reexport_cycle(target, &name.sym) {
             let message = format!("Circular definition of import alias '{}'.", name.sym);
             self.report_official(2303, name.span, message);
-        } else if self.exported(target, &name.sym, 0).is_none() {
+        } else if self.exported(target, &name.sym, 0).is_none()
+            && !self.modules[target].namespaces.contains_key(&*name.sym)
+        {
             let module_name = src.value.to_string_lossy().into_owned();
             let has_default = &*name.sym != "default" && self.exported(target, "default", 0).is_some();
             let (official, message) = crate::modules::missing_export(&module_name, &name.sym, has_default);
@@ -937,9 +945,7 @@ impl Checker {
             // The enum's own initializers may read the members declared before them.
             Decl::TsEnum(decl) => {
                 self.reach_declaration(&decl.id);
-                for init in decl.members.iter().filter_map(|m| m.init.as_deref()) {
-                    self.check_expr(init, None);
-                }
+                self.check_enum_initializers(decl);
             }
             Decl::TsInterface(interface) => {
                 for member in &interface.body.body {
