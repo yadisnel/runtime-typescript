@@ -1068,10 +1068,6 @@ where
                 return true;
             }
 
-            Expr::SuperProp(m) if span_has_leading_comment(cmt, m.span) => {
-                return true;
-            }
-
             Expr::Bin(e) if self.has_leading_comment(&e.left) => {
                 return true;
             }
@@ -1088,6 +1084,7 @@ where
                 }
             }
 
+            // rt: the arm of a super property, which asked what the check above had asked about the same span, goes.
             Expr::Assign(e) => {
                 let lo = e.span.lo;
 
@@ -2876,3 +2873,6 @@ impl crate::codegen::Node for IdentName {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod leading_comment_test;
