@@ -69,9 +69,16 @@ class Child extends Base<string> {
     return "x";
   }
 }
+abstract class Abstract {
+  abstract shape: string;
+}
+class Concrete extends Abstract {
+  shape!: string;
+}
 type ValueOf<T> = T[keyof T];
 const valueOf: ValueOf<{ a: number; b: string }> = true;
 type Mapped<K extends string> = { [P in K]: number };
 const mapped: Mapped<"x" | "y"> = { x: 1 };
+export { Concrete };
 export { list, otherNumbers, exposed, secret, definitelyA, Square, Child, valueOf, mapped };
 export type { FromString, Callable };
