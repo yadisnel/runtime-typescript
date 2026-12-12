@@ -36,5 +36,5 @@
 ## Phase 5: closing
 
 - [ ] T018 benchmarks of parsing speed and of the `examples/modules-200` graph (SC-002, SC-003)
-- [ ] T019 coverage of `rtc-syntax` and `rtc-resolve` at 95 % (SC-001)
+- [x] T019 coverage of `rtc-syntax` and `rtc-resolve` at 95 % (SC-001)
 

@@ -8,13 +8,13 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 006 T001 to T016; 001 T027 |
-| Open in 006 | T017 (24 hours of fuzzing on both architectures, with the final code), T018 (the measurement on an idle Linux machine), T019 (coverage of `rtc-swc`) |
-| Tests | 17,166 texts of `rtc-swc` (parse, recovered errors, comments, and the printed code with four sets of options) equal to SWC's at `da79677` but for 190 listed divergences, with a test for each defect; 215 corpus files of `rtc-syntax` with its unit tests; 19 projects with 57 imports of `rtc-resolve` with the tests of each module; the official vectors of `rt-blake3`, and the tests `rt-json-core` and `rt-types` brought from TeselaDB |
+| Closed tasks | 006 T001 to T016 and T019; 001 T027 |
+| Open in 006 | T017 (24 hours of fuzzing on both architectures, with the final code), T018 (the measurement on an idle Linux machine) |
+| Tests | 20,002 texts of `rtc-swc` (parse, recovered errors, comments, and the printed code, source map entries and scopes with four sets of options, the code checked again without a source map) equal to SWC's at `da79677` but for 276 listed divergences, with a test for each defect; 215 corpus files of `rtc-syntax` with its unit tests; 19 projects with 57 imports of `rtc-resolve` with the tests of each module; the official vectors of `rt-blake3`, and the tests `rt-json-core` and `rt-types` brought from TeselaDB |
 | Fuzzing | `ts_parser` about 12 million inputs over several runs, `module_resolution` 300 seconds plus the 24-hour run in progress; every failure fixed and kept as a regression |
 | Benchmarks | on a loaded laptop, 89 MB/s of parsing per core against the 50 of SC-002, and 56 ms for the graph of `examples/modules-200` with 8 threads against the 150 of SC-003 |
 | Gates | `cargo xtask ci --quick` passes on macOS |
-| Coverage | `rtc-syntax` 99.3 % lines, 100 % functions, 98.4 % branches; `rtc-resolve` 99.8 %, 100 %, 97.9 %; `rt-blake3` 98.8 %, 96.2 %, 100 %; `rt-json-core` 100 %; `rt-types` 99.1 %, 99.2 %, 100 %; `rtc-swc` 92.3 %, 92.5 %, 87.5 % (below 95 %, in progress) |
+| Coverage | `rtc-syntax` 99.3 % lines, 100 % functions, 98.4 % branches; `rtc-resolve` 99.8 %, 100 %, 97.9 %; `rt-blake3` 98.8 %, 96.2 %, 100 %; `rt-json-core` 100 %; `rt-types` 99.1 %, 99.2 %, 100 %; `rtc-swc` 96.3 %, 97.0 %, 95.0 % |
 
 ### Defects found and fixed in the cycle
 
@@ -23,6 +23,14 @@ its fix. Sections are ordered from the newest cycle to the oldest.
   tagged template rescanned into another token tripped an assertion; a high surrogate before a braced escape was a bad
   escape; the repeated regular expression flag depended on a hash map's order; a comment read again by a speculation
   was listed again.
+- Also in SWC, found by fuzzing and by the coverage work: import attributes and import type options without a brace,
+  a computed enum member without its bracket, a missing comma before the end of an enum, a type annotation on a
+  JavaScript class field and `this` as a function or class name stopped the parser on a debug assertion and were
+  misread in release builds; a constructor with an empty type parameter list gave no error; the generator stopped
+  on `export v from "m"`, printed a negative literal of a built tree without the parentheses a unary minus takes, and
+  wrote an astral name below ES2015 as a quoted pair of escapes; the lexer took an escape that cannot start a name at
+  the start of one (`var \u0031`).
+- The copy carried thirteen lint allowances, one of them on dead code; they went with the causes they hid.
 - In rt's additions, errors past the nesting limit carried the span of a later place, which inverted a span after a
   speculation went back.
 - In `rt-json-core`, copied from TeselaDB, the text `-0` was read as the integer 0.
