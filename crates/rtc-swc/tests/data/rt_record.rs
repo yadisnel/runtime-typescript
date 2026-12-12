@@ -59,7 +59,9 @@ fn record(src: &str, path: &str, alt: bool) -> String {
     let (target, syntax) = (if alt { EsVersion::Es5 } else { EsVersion::latest() }, syntax_of(path, alt));
     let lexer = Lexer::new(syntax, target, StringInput::from(&*fm), Some(&comments));
     let mut parser = Parser::new_from(lexer);
-    let result = match (alt, matches!(syntax, Syntax::Typescript(_))) {
+    // The second configuration reads TypeScript and `.mjs` files as modules and other JavaScript as a script.
+    let module = matches!(syntax, Syntax::Typescript(_)) || path.ends_with(".mjs");
+    let result = match (alt, module) {
         (false, _) => parser.parse_program(),
         (true, true) => parser.parse_module().map(Program::Module),
         (true, false) => parser.parse_script().map(Program::Script),

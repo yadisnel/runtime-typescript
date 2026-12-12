@@ -1,0 +1,10 @@
+const f = async <T,>(x: T) => x;
+const g = async<T>(x);
+const h = async <T>(x: T): Promise<T> => x;
+a?.b<T>();
+a?.<T>(1);
+a?.b!<T>();
+eval = 1;
+arguments = 2;
+x = new A<T>();
+y = new (class {})();
