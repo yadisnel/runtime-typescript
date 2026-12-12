@@ -24,7 +24,8 @@ Each code maps to the official error numbers it corresponds to. The full table l
 | `type::too-complex` | 2590 | Union too large |
 | `type::unknown-name` | 2304, 2552 | Name not found |
 | `type::duplicate` | 2300, 2451 | Duplicate identifier |
-| `type::comparison` | 2367 | Comparison that is always false |
+| `type::comparison` | 2367, 2678 | Comparison that is always false |
+| `type::fallthrough` | 7029 | A `case` clause falls through to the next |
 | `type::await-non-promise` | 1308, 2801 | `await` misuse |
 | `type::jsx` | 2604, 2786, 2769 | Invalid JSX element or props |
 | `type::other` | any other | The official message, for rare errors |

@@ -52,6 +52,8 @@ pub const UNKNOWN_NAME: &str = "type::unknown-name";
 pub const DUPLICATE: &str = "type::duplicate";
 /// `type::comparison`: Comparison that is always false.
 pub const COMPARISON: &str = "type::comparison";
+/// `type::fallthrough`: A `case` clause falls through to the next.
+pub const FALLTHROUGH: &str = "type::fallthrough";
 /// `type::await-non-promise`: `await` misuse.
 pub const AWAIT_NON_PROMISE: &str = "type::await-non-promise";
 /// `type::jsx`: Invalid JSX element or props.
@@ -88,7 +90,8 @@ pub const CODES: &[Code] = &[
     Code { name: TOO_COMPLEX, official: &[2590], meaning: "Union too large" },
     Code { name: UNKNOWN_NAME, official: &[2304, 2552], meaning: "Name not found" },
     Code { name: DUPLICATE, official: &[2300, 2451], meaning: "Duplicate identifier" },
-    Code { name: COMPARISON, official: &[2367], meaning: "Comparison that is always false" },
+    Code { name: COMPARISON, official: &[2367, 2678], meaning: "Comparison that is always false" },
+    Code { name: FALLTHROUGH, official: &[7029], meaning: "A `case` clause falls through to the next" },
     Code { name: AWAIT_NON_PROMISE, official: &[1308, 2801], meaning: "`await` misuse" },
     Code { name: JSX, official: &[2604, 2786, 2769], meaning: "Invalid JSX element or props" },
     Code { name: OTHER, official: &[], meaning: "The official message, for rare errors" },

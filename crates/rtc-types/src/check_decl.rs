@@ -9,6 +9,7 @@ use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::{Checker, ReturnContext, SymbolKind};
 use crate::codes;
+use crate::flow::Fact;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
 
 /// The length of the `return` keyword, where the official compiler reports a returned value that does not fit.
@@ -240,8 +241,21 @@ impl Checker {
         for stmt in stmts {
             self.check_stmt(stmt);
         }
+        // What the block assigns keeps the type it was narrowed to after the block, unlike what its conditions tell.
+        let mut names = Vec::new();
+        for stmt in stmts {
+            crate::flow::assigned_in(stmt, &mut names);
+        }
+        let kept: Vec<(usize, TypeId)> = names
+            .iter()
+            .filter_map(|name| self.lookup(name))
+            .filter_map(|index| self.narrowed(index).map(|ty| (index, ty)))
+            .collect();
         self.pop_scope();
         self.narrowing.truncate(frames);
+        for (index, ty) in kept {
+            self.narrow_to(index, ty);
+        }
     }
 
     fn check_stmt(&mut self, stmt: &Stmt) {
@@ -293,39 +307,73 @@ impl Checker {
     fn check_if(&mut self, branch: &rtc_swc::ast::IfStmt) {
         self.check_expr(&branch.test, None);
         let (yes, no) = (self.facts(&branch.test, true), self.facts(&branch.test, false));
+        let tracked = self.if_tracked(branch, &yes, &no);
+        let frames = self.narrowing.len();
         let before = self.assigned_state();
-        self.push_facts(yes.clone());
+        self.push_facts(yes);
         self.check_stmt(&branch.cons);
-        self.pop_facts();
+        let then_types = self.types_of(&tracked);
+        self.narrowing.truncate(frames);
         let then = self.assigned_state();
         self.restore_assigned(&before);
-        self.push_facts(no.clone());
+        self.push_facts(no);
         if let Some(alt) = &branch.alt {
             self.check_stmt(alt);
         }
-        self.pop_facts();
+        let else_types = self.types_of(&tracked);
+        self.narrowing.truncate(frames);
         let otherwise = self.assigned_state();
-        // A branch that never reaches the code after the `if` does not take part in what is assigned there.
-        let merged: Vec<bool> = if ends_abruptly(&branch.cons) {
-            otherwise
-        } else if branch.alt.as_deref().is_some_and(ends_abruptly) {
-            then
-        } else {
-            then.iter().zip(&otherwise).map(|(a, b)| *a && *b).collect()
+        // A branch that never reaches the code after the `if` takes no part in what holds there.
+        let then_reaches = !ends_abruptly(&branch.cons);
+        let else_reaches = !branch.alt.as_deref().is_some_and(ends_abruptly);
+        let merged: Vec<bool> = match (then_reaches, else_reaches) {
+            (false, true) => otherwise,
+            (true, false) => then,
+            _ => then.iter().zip(&otherwise).map(|(a, b)| *a && *b).collect(),
         };
         self.restore_assigned(&merged);
-        let cons_leaves = always_leaves(&branch.cons);
-        let alt_leaves = branch.alt.as_deref().is_some_and(always_leaves);
-        if cons_leaves && !alt_leaves {
-            self.push_facts(no);
-        } else if alt_leaves && !cons_leaves {
-            self.push_facts(yes);
+        let mut joined = Vec::new();
+        for (k, &(symbol, assigned)) in tracked.iter().enumerate() {
+            let ty = match (then_reaches, else_reaches) {
+                (true, false) => then_types[k],
+                (false, true) => else_types[k],
+                (true, true) if assigned => self.types.union(&[then_types[k], else_types[k]]),
+                _ => continue,
+            };
+            joined.push((symbol, ty));
         }
+        if !joined.is_empty() {
+            self.push_facts(joined);
+        }
+    }
+
+    /// The names whose type after an `if` may differ from before it: those its test narrows, and those its branches
+    /// assign (marked `true`).
+    fn if_tracked(&self, branch: &rtc_swc::ast::IfStmt, yes: &[Fact], no: &[Fact]) -> Vec<(usize, bool)> {
+        let mut names = Vec::new();
+        crate::flow::assigned_in(&branch.cons, &mut names);
+        if let Some(alt) = &branch.alt {
+            crate::flow::assigned_in(alt, &mut names);
+        }
+        let mut tracked: Vec<(usize, bool)> = names.iter().filter_map(|n| self.lookup(n)).map(|s| (s, true)).collect();
+        for (symbol, _) in yes.iter().chain(no) {
+            if !tracked.iter().any(|(s, _)| s == symbol) {
+                tracked.push((*symbol, false));
+            }
+        }
+        tracked.sort_unstable();
+        tracked.dedup_by_key(|(s, _)| *s);
+        tracked
+    }
+
+    /// The type each tracked name has here: its narrowed type, or its declared one.
+    fn types_of(&self, tracked: &[(usize, bool)]) -> Vec<TypeId> {
+        tracked.iter().map(|&(symbol, _)| self.narrowed(symbol).unwrap_or(self.symbols[symbol].ty)).collect()
     }
 
     /// A `switch`: its clauses share one scope, as in the official compiler.
     fn check_switch(&mut self, switch: &rtc_swc::ast::SwitchStmt) {
-        self.check_expr(&switch.discriminant, None);
+        let discriminant = self.check_expr(&switch.discriminant, None);
         // A `break` in a switch leaves the switch, not a loop around it.
         self.breaks.push(Vec::new());
         let frames = self.narrowing.len();
@@ -335,17 +383,39 @@ impl Checker {
                 self.hoist(stmt);
             }
         }
-        for case in &switch.cases {
+        let before = self.assigned_state();
+        let mut falling: Option<Vec<bool>> = None;
+        let last = switch.cases.len().saturating_sub(1);
+        for (i, case) in switch.cases.iter().enumerate() {
+            // A clause starts from the switch's start, or also from the end of the clause that falls into it.
+            let start = falling.take().map_or_else(|| before.clone(), |end| both(&before, &end));
+            self.restore_assigned(&start);
             if let Some(test) = &case.test {
-                self.check_expr(test, None);
+                let value = self.check_expr(test, None);
+                self.check_case_value(discriminant, value, test.span());
             }
             for stmt in &case.cons {
                 self.check_stmt(stmt);
             }
+            if !case.cons.iter().any(ends_abruptly) {
+                if i < last && !case.cons.is_empty() {
+                    self.report(codes::FALLTHROUGH, case.span, "Fallthrough case in switch.".to_owned());
+                }
+                falling = Some(self.assigned_state());
+            }
         }
+        // After the switch: each `break`, the end of the last clause, and the start when no clause is `default`.
+        let mut exits = self.breaks.pop().unwrap_or_default();
+        exits.extend(falling);
+        if !switch.cases.iter().any(|case| case.test.is_none()) {
+            exits.push(before.clone());
+        }
+        let merged = exits
+            .iter()
+            .fold(None, |acc: Option<Vec<bool>>, exit| Some(acc.map_or_else(|| exit.clone(), |acc| both(&acc, exit))));
+        self.restore_assigned(&merged.unwrap_or(before));
         self.pop_scope();
         self.narrowing.truncate(frames);
-        self.breaks.pop();
     }
 
     /// A classic `for`: its declarations in their own scope, then the test, the update and the body, which may not
@@ -379,9 +449,29 @@ impl Checker {
     }
 
     /// `try`, `catch` with its binding typed `unknown` (`useUnknownInCatchVariables`), and `finally`.
+    /// A `case` value the `switch` value can never equal, without widening literals (TS2678).
+    fn check_case_value(&mut self, discriminant: TypeId, value: TypeId, span: Span) {
+        let nullish = |id: TypeId| id == well_known::NULL || id == well_known::UNDEFINED;
+        if nullish(discriminant) || nullish(value) {
+            return;
+        }
+        if self.relations.assignable(&self.types, discriminant, value)
+            || self.relations.assignable(&self.types, value, discriminant)
+        {
+            return;
+        }
+        let (a, b) = (self.types.display(value), self.types.display(discriminant));
+        self.report(codes::COMPARISON, span, format!("Type '{a}' is not comparable to type '{b}'."));
+    }
+
+    /// A `try`: the `catch` may start before anything the `try` assigns, so what is assigned after them is what both
+    /// assign, or what the one that reaches the end assigns; the `finally` adds what it assigns.
     fn check_try(&mut self, attempt: &rtc_swc::ast::TryStmt) {
+        let before = self.assigned_state();
         self.check_block(&attempt.block.stmts);
+        let after_try = self.assigned_state();
         if let Some(handler) = &attempt.handler {
+            self.restore_assigned(&before);
             self.push_scope();
             if let Some(Pat::Ident(binding)) = &handler.param {
                 let ty = binding.type_ann.as_ref().map_or(well_known::UNKNOWN, |t| self.resolve(&t.type_ann));
@@ -391,9 +481,23 @@ impl Checker {
             }
             self.check_block(&handler.body.stmts);
             self.pop_scope();
+            let after_catch = self.assigned_state();
+            let try_reaches = !attempt.block.stmts.iter().any(ends_abruptly);
+            let catch_reaches = !handler.body.stmts.iter().any(ends_abruptly);
+            let merged: Vec<bool> = match (try_reaches, catch_reaches) {
+                (true, false) => after_try,
+                (false, true) => after_catch,
+                _ => after_try.iter().zip(&after_catch).map(|(a, b)| *a && *b).collect(),
+            };
+            self.restore_assigned(&merged);
         }
         if let Some(finalizer) = &attempt.finalizer {
+            let merged = self.assigned_state();
+            self.restore_assigned(&before);
             self.check_block(&finalizer.stmts);
+            let after_finally = self.assigned_state();
+            let joined: Vec<bool> = merged.iter().zip(&after_finally).map(|(a, b)| *a || *b).collect();
+            self.restore_assigned(&joined);
         }
     }
 
@@ -741,4 +845,9 @@ fn ends_abruptly(stmt: &Stmt) -> bool {
         Stmt::Labeled(labeled) => ends_abruptly(&labeled.body),
         _ => false,
     }
+}
+
+/// What is assigned in both states.
+fn both(a: &[bool], b: &[bool]) -> Vec<bool> {
+    a.iter().zip(b).map(|(x, y)| *x && *y).collect()
 }
