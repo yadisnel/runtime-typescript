@@ -11,7 +11,7 @@ use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::codes;
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{Property, Type, TypeId, well_known};
 
 /// The module whose `JSX` namespace types the elements.
 const RUNTIME: &str = "rt:ui/jsx-runtime";
@@ -30,15 +30,18 @@ impl Checker {
     pub(crate) fn jsx_element(&mut self, element: &JSXElement) -> TypeId {
         let props = self.jsx_props(&element.opening.name);
         // Props that are not an object take no attributes one by one: the attributes together do not fit them.
-        let shaped = props.filter(|p| {
-            let p = self.types.expand(*p);
-            matches!(self.types.get(p), Type::Object { .. })
+        let shaped = props.and_then(|p| {
+            let p = self.types.expand(p);
+            match self.types.get(p) {
+                Type::Object { properties, .. } => Some((p, properties.clone())),
+                _ => None,
+            }
         });
-        let given = self.jsx_attributes(&element.opening.attrs, shaped);
-        if let (Some(props), None) = (props, shaped)
+        let given = self.jsx_attributes(&element.opening.attrs, shaped.as_ref().map(|(p, _)| *p));
+        if let (Some(props), None) = (props, &shaped)
             && props != well_known::ERROR
         {
-            let properties = given.iter().map(|(name, ty)| crate::intern::Property::new(name.clone(), *ty)).collect();
+            let properties = given.iter().map(|(name, ty)| Property::new(name.clone(), *ty)).collect();
             let attributes = self.types.intern(Type::Object { properties, calls: Vec::new() });
             let message = self.not_assignable(attributes, props, false);
             self.report(codes::NOT_ASSIGNABLE, element.opening.name.span(), message);
@@ -49,8 +52,8 @@ impl Checker {
             .iter()
             .any(|c| !matches!(c, JSXElementChild::JSXText(t) if t.value.to_string_lossy().trim().is_empty()));
         self.jsx_children(&element.children);
-        if let Some(props) = shaped {
-            self.jsx_missing(props, &given, has_children, element.opening.name.span());
+        if let Some((props, properties)) = shaped {
+            self.jsx_missing(props, &properties, &given, has_children, element.opening.name.span());
         }
         self.jsx_type("Element").unwrap_or(well_known::ERROR)
     }
@@ -173,9 +176,7 @@ impl Checker {
 
     /// TS2741 at the tag for the first required prop left out; `children` is given by the element's children, which
     /// the props must then take (TS2322).
-    fn jsx_missing(&mut self, props: TypeId, given: &[String], has_children: bool, at: Span) {
-        let props = self.types.expand(props);
-        let Type::Object { properties, .. } = self.types.get(props).clone() else { return };
+    fn jsx_missing(&mut self, props: TypeId, properties: &[Property], given: &[String], has_children: bool, at: Span) {
         if has_children && properties.iter().all(|p| p.name != "children") {
             let shown = self.types.display(props);
             let message = format!("Property 'children' does not exist on type '{shown}'.");

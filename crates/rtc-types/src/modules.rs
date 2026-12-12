@@ -381,21 +381,6 @@ impl Checker {
         }
     }
 
-    /// An `import * as ns` bound during hoisting, before the imported module's values had their types: its object
-    /// is made again from what that module, checked by now, exports.
-    pub(crate) fn refresh_namespace_import(&mut self, import: &ImportDecl) {
-        let names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
-        let specifier = import.src.value.to_string_lossy().into_owned();
-        let Some(target) = resolve_specifier(&names, &names[self.file], &specifier) else { return };
-        for specifier_node in &import.specifiers {
-            if let ImportSpecifier::Namespace(namespace) = specifier_node
-                && let Some(index) = self.lookup_local(&namespace.local.sym)
-            {
-                self.symbols[index].ty = self.namespace_type(target);
-            }
-        }
-    }
-
     /// `import * as ns`: `ns` is a value, the object of the module's exported values, and the module's exported
     /// types are read through it as through a namespace (`ns.Shape`).
     fn bind_namespace_import(&mut self, local: &rtc_swc::ast::Ident, target: Option<usize>, kind: SymbolKind) {

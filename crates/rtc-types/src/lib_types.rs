@@ -191,7 +191,16 @@ impl Checker {
                 let ty = self.check_expr(arg, None);
                 self.types.widen(ty)
             }
-            (None, _) => well_known::UNDEFINED,
+            // A bare `yield` yields `undefined`, which the generator's yield type must take.
+            (None, target) => {
+                if let Some(target) = target
+                    && !self.assignable(well_known::UNDEFINED, target)
+                {
+                    let message = self.not_assignable(well_known::UNDEFINED, target, false);
+                    self.report(crate::codes::NOT_ASSIGNABLE, value.span, message);
+                }
+                well_known::UNDEFINED
+            }
         };
         if let Some(context) = self.returns.last_mut() {
             context.yielded.push(ty);
