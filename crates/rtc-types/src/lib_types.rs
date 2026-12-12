@@ -135,6 +135,31 @@ impl Checker {
         declared
     }
 
+    /// A generator's return type: `void` is TS2505, and a type no generator fits, one that is not an iterator or a
+    /// generator of the library, TS2322.
+    pub(crate) fn check_generator_annotation(
+        &mut self,
+        kind: FunctionKind,
+        annotation: &rtc_swc::ast::TsTypeAnn,
+        declared: TypeId,
+    ) {
+        use rtc_swc::common::Spanned;
+        let at = annotation.type_ann.span();
+        if declared == well_known::VOID {
+            self.report_official(2505, at, "A generator cannot have a 'void' type annotation.".to_owned());
+            return;
+        }
+        if self.yield_target(kind, Some(declared)).is_some() || declared == well_known::ERROR {
+            return;
+        }
+        let name = if kind.is_async { "AsyncGenerator" } else { "Generator" };
+        let generator = self.library_instance(name, vec![well_known::NEVER, well_known::VOID, well_known::UNKNOWN]);
+        if !self.assignable(generator, declared) {
+            let message = self.not_assignable(generator, declared, false);
+            self.report(crate::codes::NOT_ASSIGNABLE, at, message);
+        }
+    }
+
     /// The type a `yield` of a generator declared to return `declared` must fit.
     pub(crate) fn yield_target(&self, kind: FunctionKind, declared: Option<TypeId>) -> Option<TypeId> {
         let names = if kind.is_async { ["AsyncGenerator", "AsyncIterator"] } else { ["Generator", "Iterator"] };

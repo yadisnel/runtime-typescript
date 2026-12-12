@@ -1428,6 +1428,9 @@ impl Checker {
         let signature_params = self.bind_params(params, contextual);
         let declared = return_type.map(|t| self.resolve(&t.type_ann)).or_else(|| self.declared.getter_return.take());
         let predicate = self.predicate(return_type, &signature_params);
+        if let (Some(annotation), Some(target), true) = (return_type, declared, kind.is_generator) {
+            self.check_generator_annotation(kind, annotation, target);
+        }
         let start = match body {
             Some(Body::Block(stmts)) => stmts.first().map_or(rtc_swc::common::BytePos(u32::MAX), |s| s.span().lo),
             Some(Body::Expr(expr)) => expr.span().lo,
