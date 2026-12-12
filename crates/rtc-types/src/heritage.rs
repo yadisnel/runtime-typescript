@@ -8,7 +8,7 @@ use rtc_swc::common::{Span, Spanned};
 use crate::binder::Checker;
 use crate::classes::prop_name;
 use crate::codes;
-use crate::intern::{Property, Type, TypeId};
+use crate::intern::{Access, Property, Type, TypeId};
 
 impl Checker {
     /// The type of an interface: the members of the interfaces it extends, then its own, which replace theirs.
@@ -229,5 +229,42 @@ impl Checker {
             }
         }
         found
+    }
+}
+
+impl Checker {
+    /// TS2415 at a derived class's name when one of its own members clashes with the base's by access: both declare
+    /// a private property of one name, or it narrows a public or protected property of the base. `#names` never
+    /// clash.
+    pub(crate) fn check_base_access(&mut self, id: u32, name_span: Span) {
+        let Some(base) = self.classes[id as usize].base else { return };
+        let (derived, base_info) = (self.classes[id as usize].clone(), self.classes[base as usize].clone());
+        let properties = |ty: TypeId| match self.types.get(ty) {
+            Type::Object { properties, .. } => properties.clone(),
+            _ => Vec::new(),
+        };
+        let (mine, theirs) = (properties(derived.instance), properties(base_info.instance));
+        let (class, parent) = (&derived.name, &base_info.name);
+        // A `#name` is the class's own: a derived class's `#name` is another one.
+        let conflict = theirs.iter().filter(|p| !p.name.starts_with('#')).find_map(|their| {
+            let my = mine.iter().find(|p| p.name == their.name && p.access != their.access)?;
+            let name = &their.name;
+            match (their.access, my.access) {
+                (Access::Private(_), _) => {
+                    Some(format!("Types have separate declarations of a private property '{name}'."))
+                }
+                (Access::Protected(_) | Access::Public, Access::Private(_)) => {
+                    Some(format!("Property '{name}' is private in type '{class}' but not in type '{parent}'."))
+                }
+                (Access::Public, Access::Protected(_)) => {
+                    Some(format!("Property '{name}' is protected in type '{class}' but public in type '{parent}'."))
+                }
+                _ => None,
+            }
+        });
+        if let Some(reason) = conflict {
+            let message = format!("Class '{class}' incorrectly extends base class '{parent}'.\n  {reason}");
+            self.report_official(2415, name_span, message);
+        }
     }
 }

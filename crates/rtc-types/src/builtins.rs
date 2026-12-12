@@ -181,7 +181,7 @@ pub fn array_member(types: &mut Interner, element: TypeId, readonly: bool, name:
 pub const GLOBALS: &[&str] = &["Infinity", "Math", "NaN", "Symbol", "console", "undefined"];
 
 /// The well-known symbols, members of `Symbol`.
-const WELL_KNOWN_SYMBOLS: [&str; 15] = [
+const WELL_KNOWN_SYMBOLS: [&str; 16] = [
     "asyncDispose",
     "asyncIterator",
     "dispose",
@@ -197,6 +197,7 @@ const WELL_KNOWN_SYMBOLS: [&str; 15] = [
     "split",
     "toPrimitive",
     "toStringTag",
+    "unscopables",
 ];
 
 /// A member of a `symbol`: `description`, and `toString` and `valueOf` as every value has them.
