@@ -220,6 +220,11 @@ impl Relations {
     /// each target parameter assignable to the source one (`strictFunctionTypes`), and the return assignable unless
     /// the target returns `void`.
     fn signature(&mut self, types: &mut Interner, source: &Signature, target: &Signature) -> bool {
+        // A generic source is first instantiated by what the target's parameters give its type parameters.
+        if !source.type_params.is_empty() && target.type_params.is_empty() {
+            let instantiated = instantiate_for(types, source, target);
+            return self.signature(types, &instantiated, target);
+        }
         if target.max_args().is_some_and(|max| source.min_args() > max) {
             return false;
         }
@@ -231,6 +236,46 @@ impl Relations {
             param_at(types, target, i).is_none_or(|t| self.assignable(types, t, s.ty))
         });
         params_fit && (target.ret == well_known::VOID || self.assignable(types, source.ret, target.ret))
+    }
+}
+
+/// A generic `source` instantiated for a call through `target`: each of its type parameters takes what the
+/// target's parameter at the same place gives it (`T` from `number`, `T[]` from `number[]`), `unknown` otherwise.
+fn instantiate_for(types: &mut Interner, source: &Signature, target: &Signature) -> Signature {
+    let mut map: Vec<(u32, TypeId)> = Vec::new();
+    for (i, param) in source.params.iter().enumerate() {
+        if let Some(given) = param_at(types, target, i) {
+            infer_from(types, param.ty, given, &source.type_params, &mut map);
+        }
+    }
+    for param in &source.type_params {
+        if map.iter().all(|(p, _)| p != param) {
+            map.push((*param, well_known::UNKNOWN));
+        }
+    }
+    let mut instantiated = types.substitute_signature(&Signature { type_params: Vec::new(), ..source.clone() }, &map);
+    instantiated.type_params = Vec::new();
+    instantiated
+}
+
+/// What `given` says of the type parameters of `params` that `written` names, by structure.
+fn infer_from(types: &Interner, written: TypeId, given: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+    match (types.get(written), types.get(given)) {
+        (Type::Param(param), _) if params.contains(param) => {
+            if map.iter().all(|(p, _)| p != param) {
+                map.push((*param, given));
+            }
+        }
+        (Type::Array { element: w, .. }, Type::Array { element: g, .. }) => infer_from(types, *w, *g, params, map),
+        (Type::Object { calls: wc, .. }, Type::Object { calls: gc, .. }) => {
+            if let (Some(w), Some(g)) = (wc.first(), gc.first()) {
+                for (wp, gp) in w.params.iter().zip(&g.params) {
+                    infer_from(types, wp.ty, gp.ty, params, map);
+                }
+                infer_from(types, w.ret, g.ret, params, map);
+            }
+        }
+        _ => {}
     }
 }
 

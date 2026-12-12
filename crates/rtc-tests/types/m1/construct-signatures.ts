@@ -23,3 +23,19 @@ const built = build<Box>(Box);
 const label: number = new Box("a").label;
 
 export { made, built, label };
+
+interface Plain {
+  make: (x: number) => number[];
+  build: new (x: number) => number[];
+}
+interface Generic extends Plain {
+  make: <T>(x: T) => T[];
+  build: new <T>(x: T) => T[];
+}
+class Needs {
+  constructor(readonly x: number) {}
+}
+const noArgs: { new (): Needs } = Needs;
+const anyShape: { new (): { label: string } } = class {};
+export type { Generic };
+export { noArgs, anyShape };
