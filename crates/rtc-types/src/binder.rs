@@ -479,6 +479,11 @@ impl Checker {
         self.scopes.iter().flat_map(|scope| scope.values.keys().cloned()).collect()
     }
 
+    /// The type names every scope declares.
+    pub fn type_names_in_scope(&self) -> Vec<String> {
+        self.scopes.iter().flat_map(|scope| scope.types.keys().cloned()).collect()
+    }
+
     /// Declares a type alias or an interface in the innermost scope.
     pub fn declare_type(&mut self, name: &str, ty: TypeId) {
         self.scopes.last_mut().expect("a scope").types.insert(name.to_owned(), ty);
