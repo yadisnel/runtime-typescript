@@ -1085,10 +1085,13 @@ impl Checker {
         let base = self.super_class().and_then(|id| self.classes[id as usize].base);
         let Some(base) = base else {
             let class = self.super_class();
+            let at = Span { lo: prop.span.lo, hi: prop.span.lo + rtc_swc::common::BytePos(5) };
             if class.is_some_and(|id| !self.classes[id as usize].derived) {
-                let at = Span { lo: prop.span.lo, hi: prop.span.lo + rtc_swc::common::BytePos(5) };
                 let message = "'super' can only be referenced in a derived class.".to_owned();
                 self.report_official(2335, at, message);
+            } else if class.is_some_and(|id| self.classes[id as usize].extends_null) {
+                // The base of `extends null` is `null`: reading a member of it is TS2531.
+                self.report_official(2531, at, "Object is possibly 'null'.".to_owned());
             }
             return well_known::ERROR;
         };
