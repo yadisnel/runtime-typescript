@@ -14,6 +14,7 @@ usage or environment error.
 | `cargo xtask strict-suite` | | Strict-mode programs and their diagnostics (FR-020) |
 | `cargo xtask differential` | | Differential tests (FR-020) |
 | `cargo xtask bench-reference` | | Reference benchmark scenario (FR-020) |
+| `cargo xtask tsc-agree` | `--select`, `--case <name>` | Agreement of rt's type checker with the pinned official compiler on the rt corpus and the selected conformance tests; `--select` rewrites the selection (007 FR-010, FR-011) |
 | `cargo xtask specs` | | Specification checks (FR-021) |
 | `cargo xtask origin` | `--write`, `--check`, `--tree-hash <folder>` | Generated tables of `docs/origin.md`; the SHA-256 of a folder row (FR-017) |
 | `cargo xtask check-workflows` | | `actionlint` and SHA pinning (FR-016) |
