@@ -14,6 +14,7 @@ mod check_expr;
 mod class_check;
 mod classes;
 pub mod codes;
+pub mod declarations;
 mod decorators;
 mod enums;
 mod flow;
@@ -78,20 +79,25 @@ pub struct Checked {
 /// reported by `rtc-syntax`.
 #[must_use]
 pub fn check(files: &[File<'_>]) -> Checked {
-    let modules: Vec<Option<rtc_swc::ast::Module>> = files
-        .iter()
-        .map(|file| {
-            let tsx = std::path::Path::new(file.name).extension().is_some_and(|e| e.eq_ignore_ascii_case("tsx"));
-            let kind = if file.name.ends_with(".d.ts") {
-                FileKind::Dts
-            } else if tsx {
-                FileKind::Tsx
-            } else {
-                FileKind::Ts
-            };
-            parse_file(file.text.as_bytes(), kind).program
-        })
-        .collect();
+    let modules: Vec<Option<rtc_swc::ast::Module>> = files.iter().map(parse).collect();
+    check_parsed(files, modules)
+}
+
+/// The module of a file: a declaration file for a name ending in `.d.ts`, TSX for `.tsx`; `None` with a syntax error.
+pub(crate) fn parse(file: &File<'_>) -> Option<rtc_swc::ast::Module> {
+    let tsx = std::path::Path::new(file.name).extension().is_some_and(|e| e.eq_ignore_ascii_case("tsx"));
+    let kind = if file.name.ends_with(".d.ts") {
+        FileKind::Dts
+    } else if tsx {
+        FileKind::Tsx
+    } else {
+        FileKind::Ts
+    };
+    parse_file(file.text.as_bytes(), kind).program
+}
+
+/// Checks the modules of a program already parsed, one per file.
+pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module>>) -> Checked {
     let mut checker = binder::Checker::new(0);
     checker.modules = files
         .iter()
