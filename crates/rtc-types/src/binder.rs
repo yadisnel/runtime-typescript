@@ -148,6 +148,8 @@ pub(crate) struct Checker {
     pub last_type_parameters: Vec<String>,
     /// The type arguments written at the call being checked.
     pub call_type_args: Vec<TypeId>,
+    /// Where the explicit type arguments of that call are written, from the first to the last.
+    pub call_type_args_span: Option<Span>,
     /// The type parameters of the program (`generics.rs`).
     pub type_params: Vec<crate::generics::TypeParamInfo>,
     /// The index of each type parameter by the span of its name.
@@ -192,6 +194,7 @@ impl Checker {
             type_params: Vec::new(),
             type_param_ids: HashMap::new(),
             call_type_args: Vec::new(),
+            call_type_args_span: None,
             last_type_arguments: Vec::new(),
             static_params: Vec::new(),
             deferred_depth: 0,
@@ -769,7 +772,8 @@ fn keyword_type(kind: TsKeywordTypeKind) -> TypeId {
 }
 
 /// The closest of `candidates` to `name`, as the official compiler suggests one ("Did you mean ...?"): within about
-/// 40 % of the name's length in edit distance, with a case change costing a tenth. Distances count in tenths.
+/// 40 % of the name's length in edit distance, where an insertion or a deletion costs one, a substitution two and a
+/// case change a tenth. Distances count in tenths.
 pub(crate) fn suggestion<'a>(name: &str, candidates: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
     let length = name.chars().count();
     let max_length_difference = (length * 34 / 100).max(2);
@@ -794,7 +798,8 @@ pub(crate) fn suggestion<'a>(name: &str, candidates: impl IntoIterator<Item = &'
 /// A unit of edit distance in [`suggestion`], counted in tenths so a case change costs one.
 const TENTHS: usize = 10;
 
-/// The edit distance of `a` and `b` in tenths, a case change costing one tenth, if it is at most `max`.
+/// The edit distance of `a` and `b` in tenths, if it is at most `max`: an insertion or a deletion costs ten, a
+/// substitution twenty and a case change one.
 fn distance_within(a: &str, b: &str, max: usize) -> Option<usize> {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     let mut previous: Vec<usize> = (0..=b.len()).map(|j| j * TENTHS).collect();
@@ -806,7 +811,8 @@ fn distance_within(a: &str, b: &str, max: usize) -> Option<usize> {
             } else if ca.to_lowercase().eq(cb.to_lowercase()) {
                 1
             } else {
-                TENTHS
+                // A substitution costs two edits, as an insertion and a deletion would.
+                2 * TENTHS
             };
             current[j + 1] = (previous[j] + substitution).min(previous[j + 1] + TENTHS).min(current[j] + TENTHS);
         }

@@ -1,0 +1,30 @@
+const word = "hello";
+const at: string = word.at(0);
+const joined: number = word.concat("a", "b");
+const starts: string = word.startsWith("h", 1);
+const parts: string = word.split(",", 2);
+const numbers = [3, 1, 2];
+numbers.forEach((n) => n + 1);
+const every: string = numbers.every((n) => n > 0);
+const kept: string[] = numbers.filter((n) => n > 1);
+const found: number = numbers.find((n) => n > 1);
+const last: number | undefined = numbers.findLast((n) => n > 1);
+const where: string = numbers.findIndex((n) => n > 1);
+const has: number = numbers.includes(2, 1);
+const index: string = numbers.indexOf(2);
+const longer: string[] = numbers.concat([4]);
+const sorted: number[] = numbers.sort((a, b) => a - b);
+const copied: string[] = numbers.toSorted();
+const removed: number[] = numbers.splice(0, 1, 9);
+const moved: number[] = numbers.copyWithin(0, 1, 2);
+const filled: number[] = numbers.fill(0, 1);
+const reversed: string[] = numbers.reverse();
+const sliced: number[] = numbers.slice(1);
+const flat: number = [[1], [2]].flat(1);
+function named(a: number, b: number): number {
+  return a + b;
+}
+const arity: string = named.length;
+const label: number = named.name;
+export { at, joined, starts, parts, every, kept, found, last, where, has, index, longer, sorted, copied, removed };
+export { moved, filled, reversed, sliced, flat, arity, label };

@@ -83,6 +83,20 @@ impl Checker {
         }
     }
 
+    /// Whether `given` explicit type arguments fit `params`: at least the ones without a default and at most all of
+    /// them; TS2558 at `at` otherwise.
+    pub(crate) fn type_argument_count_fits(&mut self, params: &[u32], given: usize, at: Span) -> bool {
+        let required = params.iter().take_while(|p| self.type_params[**p as usize].default.is_none()).count();
+        if given >= required && given <= params.len() {
+            return true;
+        }
+        let expected =
+            if required == params.len() { required.to_string() } else { format!("{required}-{}", params.len()) };
+        let message = format!("Expected {expected} type arguments, but got {given}.");
+        self.report_official(2558, at, message);
+        false
+    }
+
     /// A reference to the generic type `name` whose type parameters are `params`, with the type arguments `args`
     /// at `spans`: TS2314 when their number does not fit, TS2344 for one that breaks its constraint; the missing
     /// ones take their defaults.
@@ -278,12 +292,11 @@ impl Checker {
         match map.iter().position(|(p, _)| *p == param) {
             None => map.push((param, candidate)),
             Some(i) => {
-                // A later candidate that the first fits is the wider one, and replaces it.
+                // A later candidate that the first fits is the wider one, and replaces it. Without a common
+                // supertype the first stays, and the argument that gave the other one does not fit.
                 let first = map[i].1;
                 if !self.assignable(candidate, first) && self.assignable(first, candidate) {
                     map[i].1 = candidate;
-                } else if !self.assignable(candidate, first) {
-                    map[i].1 = self.types.union(&[first, candidate]);
                 }
             }
         }

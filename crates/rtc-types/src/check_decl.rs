@@ -114,21 +114,16 @@ impl Checker {
             _ => return None,
         };
         self.declare_type(name, ty);
-        let decl = match item {
-            Hoisted::Decl(Decl::TsTypeAlias(alias)) => alias.type_params.as_deref(),
-            Hoisted::Decl(Decl::TsInterface(i)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(i)) => {
-                i.type_params.as_deref()
-            }
-            _ => None,
-        };
-        let _ = decl;
         self.set_body(item, ty);
         if let Hoisted::Decl(Decl::TsTypeAlias(alias)) = item
             && crate::type_ops::uses_operators(&alias.type_ann)
         {
             self.declare_deferred(name, alias.type_params.as_deref().cloned(), (*alias.type_ann).clone());
         }
-        if ty != well_known::ERROR {
+        // The union a template literal type makes keeps no alias name: messages write its members.
+        let template = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
+            if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsLitType(l) if matches!(l.lit, rtc_swc::ast::TsLit::Tpl(_))));
+        if ty != well_known::ERROR && !template {
             self.types.set_name(ty, name);
         }
         Some(ty)
@@ -936,7 +931,7 @@ impl Checker {
                         self.check_against(init, target, declarator.name.span(), false);
                         target
                     }
-                    (Some(init), None) => self.check_expr(init, None),
+                    (Some(init), None) => self.destructured_init(&declarator.name, init),
                     (None, Some(target)) => target,
                     (None, None) => well_known::ERROR,
                 };
@@ -966,6 +961,30 @@ impl Checker {
                 }
             }
         }
+    }
+
+    /// The type of the value an unannotated pattern destructures. An array literal without holes or spreads under an
+    /// array pattern is a tuple of its widened elements, as in the official compiler: `let [a] = [1]` gives `a` the
+    /// type `number`, not `number | undefined`.
+    fn destructured_init(&mut self, pattern: &Pat, init: &rtc_swc::ast::Expr) -> TypeId {
+        let (Pat::Array(_), rtc_swc::ast::Expr::Array(array)) = (pattern, init) else {
+            return self.check_expr(init, None);
+        };
+        if !array.elems.iter().all(|e| e.as_ref().is_some_and(|e| e.spread.is_none())) {
+            return self.check_expr(init, None);
+        }
+        let elements: Vec<TypeId> = array
+            .elems
+            .iter()
+            .flatten()
+            .map(|e| {
+                let ty = self.check_expr(&e.expr, None);
+                self.types.widen(ty)
+            })
+            .collect();
+        let tuple = self.types.intern(Type::Tuple { elements, readonly: false });
+        self.ir.expression(self.file, init, tuple);
+        tuple
     }
 
     /// The body of an arrow that is an expression: against the declared return type, or the type it returns.

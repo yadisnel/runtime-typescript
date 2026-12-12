@@ -63,3 +63,28 @@ fn union_members_are_written_in_the_official_order() {
         assert_eq!(messages(text), vec![want.to_owned()], "{text}");
     }
 }
+
+#[test]
+fn suggestions_follow_the_official_spelling_distance() {
+    let cases = [
+        (
+            "type Flag = `${boolean}-${\"a\" | \"b\"}`;\nexport const flag: Flag = \"true-c\";\n",
+            "Type '\"true-c\"' is not assignable to type '\"false-a\" | \"false-b\" | \"true-a\" | \"true-b\"'. Did you mean '\"true-a\"'?",
+        ),
+        (
+            "export const m: \"left\" | \"right\" = \"lfet\";\n",
+            "Type '\"lfet\"' is not assignable to type '\"left\" | \"right\"'.",
+        ),
+        (
+            "export function f(x: \"left\" | \"right\"): void {}\nf(\"rigth\");\n",
+            "Argument of type '\"rigth\"' is not assignable to parameter of type '\"left\" | \"right\"'.",
+        ),
+        ("const count = 1;\nexport const a = cuont;\n", "Cannot find name 'cuont'. Did you mean 'count'?"),
+        ("const total = 2;\nexport const b = tatal;\n", "Cannot find name 'tatal'. Did you mean 'total'?"),
+        ("const total = 2;\nexport const c = Total;\n", "Cannot find name 'Total'. Did you mean 'total'?"),
+        ("const total = 2;\nexport const d = tetel;\n", "Cannot find name 'tetel'."),
+    ];
+    for (text, want) in cases {
+        assert_eq!(messages(text), vec![want.to_owned()], "{text}");
+    }
+}
