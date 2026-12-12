@@ -664,7 +664,7 @@ impl Checker {
             && let Some(name) = key_name(&p.key)
         {
             let message = format!("Member '{name}' implicitly has an 'any' type.");
-            self.report(codes::IMPLICIT_ANY, p.key.span(), message);
+            self.report_numbered(codes::IMPLICIT_ANY, 7008, p.key.span(), message);
         }
         let ty = p.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
         if let Some(name) = key_name(&p.key) {
@@ -708,12 +708,12 @@ impl Checker {
                 }
                 TsTypeElement::TsMethodSignature(m) => {
                     if m.type_ann.is_none()
-                        && let Some(name) = key_name(&m.key)
+                        && let Some((name, at)) = self.signature_name(&m.key, m.computed)
                     {
                         let message = format!(
                             "'{name}', which lacks return-type annotation, implicitly has an 'any' return type."
                         );
-                        self.report(codes::IMPLICIT_ANY, m.key.span(), message);
+                        self.report_numbered(codes::IMPLICIT_ANY, 7010, at, message);
                     }
                     let ty = self.method_signature_type(m);
                     if let Some(name) = key_name(&m.key) {
@@ -734,6 +734,24 @@ impl Checker {
         }
         properties.sort_by(|a: &Property, b: &Property| a.name.cmp(&b.name));
         (properties, calls)
+    }
+
+    /// The name of a signature's key as messages write it, with where it starts: a name, a string, a number, or a
+    /// computed key's source text between brackets (from its `[`, which the key's span leaves out).
+    fn signature_name(&self, key: &Expr, computed: bool) -> Option<(String, Span)> {
+        if !computed {
+            let name = match key {
+                Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+                other => key_name(other),
+            }?;
+            return Some((name, key.span()));
+        }
+        let span = key.span();
+        let (start, end) = (offset(span.lo) as usize, offset(span.hi) as usize);
+        let text = self.modules.get(self.file)?.text.as_str();
+        let bracket = text.get(..start)?.rfind('[')?;
+        let lo = BytePos(span.lo.0 - u32::try_from(start - bracket).ok()?);
+        Some((format!("[{}]", text.get(start..end)?), Span { lo, hi: span.hi }))
     }
 
     /// A computed key of a type literal or an interface that is not a name or a chain of reads must have a literal or
@@ -788,14 +806,14 @@ impl Checker {
                 TsFnParam::Rest(rest) if rest.type_ann.is_none() => {
                     if let Pat::Ident(binding) = rest.arg.as_ref() {
                         let message = format!("Rest parameter '{}' implicitly has an 'any[]' type.", binding.id.sym);
-                        self.report(codes::IMPLICIT_ANY, rest.span, message);
+                        self.report_numbered(codes::IMPLICIT_ANY, 7019, rest.span, message);
                     } else {
                         // A pattern without a type: each of its names is an untyped binding element (TS7031).
                         let mut names = Vec::new();
                         crate::patterns::pattern_names(&rest.arg, &mut names);
                         for (name, span) in names {
                             let message = format!("Binding element '{name}' implicitly has an 'any' type.");
-                            self.report(codes::IMPLICIT_ANY, span, message);
+                            self.report_numbered(codes::IMPLICIT_ANY, 7031, span, message);
                         }
                     }
                     Parameter { name: "args".to_owned(), ty: well_known::ERROR, optional: false, rest: true }

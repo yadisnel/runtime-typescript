@@ -369,7 +369,7 @@ impl Checker {
             if function.function.return_type.is_none() {
                 let message =
                     format!("'{name}', which lacks return-type annotation, implicitly has an 'any' return type.");
-                self.report(codes::IMPLICIT_ANY, function.ident.span, message);
+                self.report_numbered(codes::IMPLICIT_ANY, 7010, function.ident.span, message);
             }
             let implementation = decls[i + 1..]
                 .iter()
@@ -1225,7 +1225,7 @@ impl Checker {
                 Pat::Rest(rest) if rest.type_ann.is_none() && context.is_none() => {
                     if let Pat::Ident(binding) = rest.arg.as_ref() {
                         let message = format!("Rest parameter '{}' implicitly has an 'any[]' type.", binding.id.sym);
-                        self.report(codes::IMPLICIT_ANY, rest.span, message);
+                        self.report_numbered(codes::IMPLICIT_ANY, 7019, rest.span, message);
                     }
                 }
                 // A default value fits the annotation, or gives the parameter its widened type.
