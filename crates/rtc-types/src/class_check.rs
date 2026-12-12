@@ -107,7 +107,7 @@ impl Checker {
     fn check_class_method(&mut self, id: u32, method: &rtc_swc::ast::ClassMethod, body: &[ClassMember]) {
         let info = self.classes[id as usize].clone();
         if method.kind == MethodKind::Method || method.kind == MethodKind::Getter {
-            self.check_override(id, prop_name(&method.key), method.is_override, method.key.span());
+            self.check_override(id, &method.key, method.is_override);
         }
         let this = if method.is_static { info.value } else { info.instance };
         // A setter without an annotation takes the type of its getter.
@@ -451,7 +451,7 @@ impl Checker {
             let message = format!("Member '{name}' implicitly has an 'any' type.");
             self.report_numbered(codes::IMPLICIT_ANY, 7008, prop.key.span(), message);
         }
-        self.check_override(id, prop_name(&prop.key), prop.is_override, prop.key.span());
+        self.check_override(id, &prop.key, prop.is_override);
         self.check_field_overwrite(id, prop);
         let Some(value) = &prop.value else { return };
         self.uninitialized_fields = if prop.is_static {
@@ -646,8 +646,15 @@ impl Checker {
 
     /// `override` on a member the base has not (TS4113), or a member that overrides one without it (TS4114, as
     /// `noImplicitOverride` asks).
-    fn check_override(&mut self, id: u32, name: Option<String>, is_override: bool, at: Span) {
-        let Some(name) = name else { return };
+    fn check_override(&mut self, id: u32, key: &rtc_swc::ast::PropName, is_override: bool) {
+        let at = key.span();
+        let Some(name) = self.class_key_name(key) else {
+            if is_override && matches!(key, rtc_swc::ast::PropName::Computed(_)) {
+                let message = "This member cannot have an 'override' modifier because its name is dynamic.".to_owned();
+                self.report_official(4127, at, message);
+            }
+            return;
+        };
         let Some(base) = self.classes[id as usize].base else {
             if is_override {
                 let class = self.classes[id as usize].name.clone();
@@ -674,7 +681,7 @@ impl Checker {
                 "This member cannot have an 'override' modifier because it is not declared in the base class '{}'.",
                 base_info.name
             );
-            self.report(codes::OVERRIDE, at, message);
+            self.report_numbered(codes::OVERRIDE, 4113, at, message);
         }
     }
 

@@ -1,7 +1,7 @@
 //! The binder and the state of a check (007 T004): the types, the relation cache, the scopes and symbols of the binder, the
 //! diagnostics, and the resolution of type annotations.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rtc_swc::ast::{
     Expr, Lit, Pat, TsEntityName, TsFnOrConstructorType, TsFnParam, TsKeywordTypeKind, TsLit, TsType, TsTypeElement,
@@ -53,10 +53,15 @@ pub(crate) struct DeclaredState {
     pub alias_depth: usize,
     /// The `const`s whose value may be a constant enum expression, with that value.
     pub const_values: HashMap<usize, Expr>,
+    /// The `const`s that hold a `Symbol()` of their own, with no annotation: each is a `unique symbol` key.
+    pub unique_symbols: HashSet<usize>,
+    /// The key names the `const`s of the scope being hoisted give, before their symbols are declared: its classes
+    /// are built first.
+    pub pending_keys: HashMap<String, String>,
     /// The names the imports of the program bind.
     pub imported: Vec<crate::imports::ImportedName>,
     /// The `let`s, parameters and `catch` bindings their scope assigns again after their declaration.
-    pub reassigned: std::collections::HashSet<usize>,
+    pub reassigned: HashSet<usize>,
     /// The names destructured together from one value of a union type.
     pub groups: Vec<crate::aliases::DestructuredGroup>,
     /// The values `export * as name from "m"` exports, with the module `m` whose object each is.
@@ -70,11 +75,11 @@ pub(crate) struct DeclaredState {
     /// The classes of a base cycle already reported (TS2506), with the file where it was first met.
     pub cyclic_classes: HashMap<u32, usize>,
     /// The `let` and `const` names read before their declaration (TS2448).
-    pub early_reads: std::collections::HashSet<usize>,
+    pub early_reads: HashSet<usize>,
     /// The declarations a module exports where they are declared, by file and where their name starts.
-    pub exported_names: std::collections::HashSet<(usize, BytePos)>,
+    pub exported_names: HashSet<(usize, BytePos)>,
     /// The values exported with `export type * as name from`: types only to an importer.
-    pub type_only_exports: std::collections::HashSet<usize>,
+    pub type_only_exports: HashSet<usize>,
     /// Where each `let`, parameter and `catch` binding its scope assigns is assigned last.
     pub last_assigned: HashMap<usize, BytePos>,
     /// For each block being checked, innermost last, where each name it assigns is assigned last.
@@ -90,7 +95,7 @@ pub(crate) struct AutoLets {
     /// Each such `let`, with whether its body assigns it.
     pub typed: HashMap<usize, bool>,
     /// Those already reported at their declaration (TS7034).
-    pub reported: std::collections::HashSet<usize>,
+    pub reported: HashSet<usize>,
 }
 
 /// What `this` is where it is read: a method's, a class's or an annotated `this` parameter's type, or nothing a
@@ -184,7 +189,7 @@ pub(crate) struct Checker {
     /// What `this` is in the functions and methods being checked, innermost last.
     pub this_types: Vec<ThisContext>,
     /// The function symbols declared with overload signatures: their type is the overloads', not the body's.
-    pub overloaded: std::collections::HashSet<usize>,
+    pub overloaded: HashSet<usize>,
     /// The modules of the program (`modules.rs`).
     pub modules: Vec<crate::modules::ModuleInfo>,
     /// The symbols assigned somewhere in the program, a declaration's initializer included.
@@ -193,14 +198,14 @@ pub(crate) struct Checker {
     pub path_symbols: HashMap<(usize, String), usize>,
     /// What declarations being checked give the names they declare.
     pub declared: DeclaredState,
-    pub ever_assigned: std::collections::HashSet<usize>,
+    pub ever_assigned: HashSet<usize>,
     /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
     /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
     pub deferred_reads: Vec<(usize, usize, Span)>,
     /// What the typed IR records (`ir.rs`).
     pub ir: crate::ir::Tables,
     /// The imports bound before their module was hoisted, by file and span.
-    pub early_imports: std::collections::HashSet<(usize, Span)>,
+    pub early_imports: HashSet<(usize, Span)>,
     /// Whether the module being checked is a declaration file, where declarations need no body.
     pub ambient: bool,
     /// The namespaces of the program (`namespaces.rs`).
@@ -214,10 +219,10 @@ pub(crate) struct Checker {
     /// The object of each enum, its value.
     pub enum_objects: HashMap<u32, TypeId>,
     /// The objects of the numeric enums, which read a member's name by its value.
-    pub numeric_enum_objects: std::collections::HashSet<TypeId>,
+    pub numeric_enum_objects: HashSet<TypeId>,
     /// The names of the `const` enums, by the span of their declaration: their objects have no members of
     /// `Object.prototype`.
-    pub const_enum_names: std::collections::HashSet<(usize, Span)>,
+    pub const_enum_names: HashSet<(usize, Span)>,
     /// The interner's index of each generic type by the span of its name.
     pub generic_ids: HashMap<(usize, Span), u32>,
     /// Whether the types of a list of declarations are being built.
@@ -281,7 +286,7 @@ impl Checker {
             narrowing: vec![HashMap::new()],
             loop_entries: Vec::new(),
             this_types: Vec::new(),
-            overloaded: std::collections::HashSet::new(),
+            overloaded: HashSet::new(),
             modules: Vec::new(),
             breaks: Vec::new(),
             ir: crate::ir::Tables::default(),
@@ -299,12 +304,12 @@ impl Checker {
             enum_ids: HashMap::new(),
             library_generics: HashMap::new(),
             namespaces: Vec::new(),
-            early_imports: std::collections::HashSet::new(),
+            early_imports: HashSet::new(),
             ambient: false,
             function_kind: crate::lib_types::FunctionKind::default(),
             enum_objects: HashMap::new(),
-            numeric_enum_objects: std::collections::HashSet::new(),
-            const_enum_names: std::collections::HashSet::new(),
+            numeric_enum_objects: HashSet::new(),
+            const_enum_names: HashSet::new(),
             building_types: false,
             deferred_reads_done: HashMap::new(),
             last_type_parameters: Vec::new(),
@@ -315,7 +320,7 @@ impl Checker {
             super_pending: false,
             constructors: Vec::new(),
             uninitialized_fields: Vec::new(),
-            ever_assigned: std::collections::HashSet::new(),
+            ever_assigned: HashSet::new(),
             path_symbols: HashMap::new(),
             declared: DeclaredState::default(),
             deferred_reads: Vec::new(),

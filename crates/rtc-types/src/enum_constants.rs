@@ -150,8 +150,12 @@ impl Checker {
     /// Records the value of `const name = init` when it may be a constant expression an enum member reads, before
     /// the module that declares it is checked: an enum of another module may read it first.
     pub(crate) fn record_const_value(&mut self, kind: SymbolKind, declarator: &VarDeclarator, index: usize) {
-        let (Pat::Ident(_), Some(init)) = (&declarator.name, declarator.init.as_deref()) else { return };
+        let (Pat::Ident(binding), Some(init)) = (&declarator.name, declarator.init.as_deref()) else { return };
         let init = crate::flow::unparenthesized(init);
+        if kind == SymbolKind::Const && is_symbol_call(init) && binding.type_ann.as_deref().is_none_or(is_unique_symbol)
+        {
+            self.declared.unique_symbols.insert(index);
+        }
         let candidate = matches!(
             init,
             Expr::Lit(_) | Expr::Bin(_) | Expr::Unary(_) | Expr::Tpl(_) | Expr::Ident(_) | Expr::Member(_)
@@ -181,4 +185,34 @@ impl Checker {
             self.report_official(18033, init.span(), message);
         }
     }
+}
+
+/// Whether `expr` is a call of `Symbol`, which makes a new symbol.
+fn is_symbol_call(expr: &Expr) -> bool {
+    matches!(expr, Expr::Call(call) if matches!(&call.callee, rtc_swc::ast::Callee::Expr(callee) if matches!(callee.as_ref(), Expr::Ident(name) if &*name.sym == "Symbol")))
+}
+
+/// The name and the key name of `const name = value` when its value is a fixed key: a string or a number it is
+/// given with no annotation, or a `Symbol()` of its own (unannotated or `unique symbol`), named as its key is
+/// written (`[name]`).
+pub(crate) fn key_of_const(declarator: &VarDeclarator) -> Option<(String, String)> {
+    let (Pat::Ident(binding), Some(init)) = (&declarator.name, declarator.init.as_deref()) else { return None };
+    let name = binding.id.sym.to_string();
+    let init = crate::flow::unparenthesized(init);
+    if is_symbol_call(init) && binding.type_ann.as_deref().is_none_or(is_unique_symbol) {
+        return Some((name.clone(), format!("[{name}]")));
+    }
+    if binding.type_ann.is_some() {
+        return None;
+    }
+    match init {
+        Expr::Lit(Lit::Str(s)) => Some((name, s.value.to_string_lossy().into_owned())),
+        Expr::Lit(Lit::Num(n)) => Some((name, n.value.to_string())),
+        _ => None,
+    }
+}
+
+/// Whether an annotation is `unique symbol`.
+fn is_unique_symbol(annotation: &rtc_swc::ast::TsTypeAnn) -> bool {
+    matches!(annotation.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeOperator(operator) if operator.op == rtc_swc::ast::TsTypeOperatorOp::Unique)
 }
