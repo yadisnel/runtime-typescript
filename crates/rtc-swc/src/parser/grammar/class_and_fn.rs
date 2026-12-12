@@ -185,7 +185,7 @@ impl<I: Tokens> Parser<I> {
                 .map(Expr::from)
                 .map(Box::new)?;
 
-            self.parse_subscripts(Callee::Expr(expr), false, true)?
+            self.parse_subscripts_expr::<true>(expr, false)?
         };
 
         let expr = self.parse_maybe_decorator_args(expr)?;
