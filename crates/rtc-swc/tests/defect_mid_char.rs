@@ -334,3 +334,23 @@ fn a_jsx_terminal_after_a_conflict_marker_is_an_error_not_a_panic() {
         assert!(errors(src, tsx()) > 0, "{src}");
     }
 }
+
+#[test]
+fn a_for_head_ending_after_using_is_an_error_not_a_panic() {
+    // Found by the `ts_parser` fuzz target in its 24-hour run: after `for (using` at the end of the file the parser
+    // peeked past the last token, which a debug assertion refused.
+    for src in ["for (using ", "for (await using", "for (using\n"] {
+        assert!(
+            errors(src, Syntax::Typescript(TsSyntax::default())) > 0,
+            "{src}"
+        );
+        assert!(errors(src, Syntax::Es(EsSyntax::default())) > 0, "{src}");
+    }
+    assert_eq!(
+        errors(
+            "for (using x of []) {}",
+            Syntax::Typescript(TsSyntax::default())
+        ),
+        0
+    );
+}
