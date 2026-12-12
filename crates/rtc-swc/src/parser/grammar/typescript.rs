@@ -1025,7 +1025,8 @@ impl<I: Tokens> Parser<I> {
         } else if cur == Token::LBracket {
             self.assert_and_bump(Token::LBracket);
             let expr = self.parse_expr()?;
-            self.assert_and_bump(Token::RBracket);
+            // rt: the closing bracket is expected, not asserted; `enum E {[A }` tripped a debug assertion.
+            expect!(self, Token::RBracket);
             let bracket_span = self.span(start);
 
             match *expr {

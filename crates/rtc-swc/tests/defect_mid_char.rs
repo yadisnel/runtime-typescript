@@ -179,3 +179,18 @@ fn import_attributes_without_a_brace_are_an_error_not_a_panic() {
         }
     }
 }
+
+#[test]
+fn an_enum_member_key_without_its_bracket_is_an_error_not_a_panic() {
+    // Found by the `ts_parser` fuzz target: the closing bracket of a computed enum member name was asserted.
+    for src in [
+        "enum br\\u0065ak {[A }",
+        "enum E { [\"a\" = 1 }",
+        "enum E { [x",
+    ] {
+        assert!(
+            errors(src, Syntax::Typescript(TsSyntax::default())) > 0,
+            "{src}"
+        );
+    }
+}
