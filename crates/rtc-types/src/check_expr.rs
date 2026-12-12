@@ -74,12 +74,17 @@ impl Checker {
     }
 
     fn unary(&mut self, unary: &rtc_swc::ast::UnaryExpr) -> TypeId {
-        self.check_expr(&unary.arg, None);
+        let operand = self.check_expr(&unary.arg, None);
         match unary.op {
             UnaryOp::Bang | UnaryOp::Delete => well_known::BOOLEAN,
             UnaryOp::TypeOf => well_known::STRING,
             UnaryOp::Void => well_known::UNDEFINED,
-            UnaryOp::Minus | UnaryOp::Plus | UnaryOp::Tilde => well_known::NUMBER,
+            // Arithmetic reads its operand: it may not be null or undefined; `-` and `~` keep a bigint a bigint.
+            UnaryOp::Minus | UnaryOp::Plus | UnaryOp::Tilde => {
+                let operand = self.defined(&unary.arg, operand);
+                let bigint = operand == well_known::BIGINT && unary.op != UnaryOp::Plus;
+                if bigint { well_known::BIGINT } else { well_known::NUMBER }
+            }
         }
     }
 
@@ -666,17 +671,42 @@ impl Checker {
         }
         let ty = self.check_expr(expr, Some(target));
         if !self.assignable(ty, target) {
-            let message = self.not_assignable(ty, target, argument);
-            match self.literal_suggestion(ty, target).filter(|_| !argument) {
-                // A string literal close to one the target takes is TS2820, which names it.
-                Some(close) => {
-                    let message = format!("{message} Did you mean '\"{close}\"'?");
-                    self.report_numbered(codes::NOT_ASSIGNABLE, 2820, at, message);
-                }
-                None => self.report(codes::NOT_ASSIGNABLE, at, message),
-            }
+            self.report_not_fitting(ty, target, at, argument);
         }
         ty
+    }
+
+    /// `type::not-assignable` for `ty` where `target` is expected: TS4104 when only `readonly` keeps it out, TS2820
+    /// for a string literal close to one the target takes, TS2322 or TS2345 otherwise.
+    fn report_not_fitting(&mut self, ty: TypeId, target: TypeId, at: Span, argument: bool) {
+        if !argument && self.only_readonly_differs(ty, target) {
+            let (s, t) = (self.types.display(ty), self.types.display(target));
+            let message = format!("The type '{s}' is 'readonly' and cannot be assigned to the mutable type '{t}'.");
+            self.report_numbered(codes::NOT_ASSIGNABLE, 4104, at, message);
+            return;
+        }
+        let message = self.not_assignable(ty, target, argument);
+        match self.literal_suggestion(ty, target).filter(|_| !argument) {
+            Some(close) => {
+                let message = format!("{message} Did you mean '\"{close}\"'?");
+                self.report_numbered(codes::NOT_ASSIGNABLE, 2820, at, message);
+            }
+            None => self.report(codes::NOT_ASSIGNABLE, at, message),
+        }
+    }
+
+    /// Whether `source`, a readonly array or tuple, would fit the mutable array or tuple `target` if it were
+    /// mutable (TS4104).
+    fn only_readonly_differs(&mut self, source: TypeId, target: TypeId) -> bool {
+        let mutable = match self.types.get(source).clone() {
+            Type::Array { element, readonly: true } => Type::Array { element, readonly: false },
+            Type::Tuple { elements, readonly: true } => Type::Tuple { elements, readonly: false },
+            _ => return false,
+        };
+        let target_mutable =
+            matches!(self.types.get(target), Type::Array { readonly: false, .. } | Type::Tuple { readonly: false, .. });
+        let mutable = self.types.intern(mutable);
+        target_mutable && self.assignable(mutable, target)
     }
 
     /// The string literal of `target` spelled closest to the string literal `source`, when one is close enough.
