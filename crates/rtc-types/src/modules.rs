@@ -280,16 +280,23 @@ impl Checker {
         }
     }
 
-    /// Binds the names an import declaration brings into the module being checked: TS2307 for a module that is not
-    /// in the program, TS2305 for a name it does not export.
-    pub fn bind_import(&mut self, import: &ImportDecl) {
+    /// The module of the program a specifier written in the module being checked names; TS2307 when there is none.
+    pub(crate) fn resolve_source(&mut self, src: &rtc_swc::ast::Str) -> Option<usize> {
         let module_names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
-        let module_name = import.src.value.to_string_lossy().into_owned();
+        let module_name = src.value.to_string_lossy().into_owned();
         let target = resolve_specifier(&module_names, &module_names[self.file], &module_name);
         if target.is_none() {
             let message = format!("Cannot find module '{module_name}' or its corresponding type declarations.");
-            self.report_official(2307, import.src.span, message);
+            self.report_official(2307, src.span, message);
         }
+        target
+    }
+
+    /// Binds the names an import declaration brings into the module being checked: TS2307 for a module that is not
+    /// in the program, TS2305 for a name it does not export.
+    pub fn bind_import(&mut self, import: &ImportDecl) {
+        let module_name = import.src.value.to_string_lossy().into_owned();
+        let target = self.resolve_source(&import.src);
         if let Some(module) = target {
             let file = self.file;
             if !self.modules[file].imports.contains(&module) {

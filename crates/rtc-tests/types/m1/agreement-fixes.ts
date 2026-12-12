@@ -73,4 +73,20 @@ function wrap<Args extends unknown[]>(fn: (...args: Args) => void): void {
   return fn === undefined ? undefined : undefined;
 }
 wrap(({ cancelable } = {}) => {});
+class WithMethods {
+  field = 12;
+  method(): void {}
+  get reading(): number {
+    return 0;
+  }
+}
+class MoreMethods extends WithMethods {
+  extra(): void {}
+}
+const copied = { ...new MoreMethods() };
+const copiedField: number = copied.field;
+copied.method();
+const copiedReading: number = copied.reading;
+copied.extra();
+export { copiedField, copiedReading };
 export { box, fixedText, looseText, looseName, looseByName, joined, Holder, Derived, element, first };

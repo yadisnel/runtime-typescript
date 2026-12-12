@@ -78,12 +78,8 @@ impl Checker {
             self.report_official(2786, tag.span, message);
             return None;
         }
-        Some(
-            signature.params.first().map_or_else(
-                || self.types.intern(Type::Object { properties: Vec::new(), calls: Vec::new() }),
-                |p| p.ty,
-            ),
-        )
+        // A component without parameters takes whatever attributes it is given.
+        signature.params.first().map(|p| p.ty)
     }
 
     /// The attributes, each against its prop; the names given.
@@ -97,21 +93,25 @@ impl Checker {
                     continue;
                 }
             };
-            let JSXAttrName::Ident(name) = &attr.name else { continue };
-            given.push(name.sym.to_string());
-            let wanted = props.and_then(|p| self.property(p, &name.sym));
+            // A namespaced name (`data:role`) is one prop name, colon included.
+            let (name, span) = match &attr.name {
+                JSXAttrName::Ident(name) => (name.sym.to_string(), name.span),
+                JSXAttrName::JSXNamespacedName(name) => (format!("{}:{}", name.ns.sym, name.name.sym), name.span()),
+            };
+            given.push(name.clone());
+            let wanted = props.and_then(|p| self.property(p, &name));
             let value = self.jsx_value(attr.value.as_ref(), wanted);
             let Some(props) = props else { continue };
             match wanted {
                 Some(wanted) if !self.assignable(value, wanted) => {
                     let message = self.not_assignable(value, wanted, false);
-                    self.report(codes::NOT_ASSIGNABLE, name.span, message);
+                    self.report(codes::NOT_ASSIGNABLE, span, message);
                 }
                 Some(_) => {}
                 None => {
                     let shown = self.types.display(props);
-                    let message = format!("Property '{}' does not exist on type '{shown}'.", name.sym);
-                    self.report(codes::NOT_ASSIGNABLE, name.span, message);
+                    let message = format!("Property '{name}' does not exist on type '{shown}'.");
+                    self.report(codes::NOT_ASSIGNABLE, span, message);
                 }
             }
         }
@@ -157,10 +157,17 @@ impl Checker {
         }
     }
 
-    /// TS2741 at the tag for the first required prop left out; `children` is given by the element's children.
+    /// TS2741 at the tag for the first required prop left out; `children` is given by the element's children, which
+    /// the props must then take (TS2322).
     fn jsx_missing(&mut self, props: TypeId, given: &[String], has_children: bool, at: Span) {
         let props = self.types.expand(props);
         let Type::Object { properties, .. } = self.types.get(props).clone() else { return };
+        if has_children && properties.iter().all(|p| p.name != "children") {
+            let shown = self.types.display(props);
+            let message = format!("Property 'children' does not exist on type '{shown}'.");
+            self.report(codes::NOT_ASSIGNABLE, at, message);
+            return;
+        }
         let missing = properties
             .iter()
             .find(|p| !p.optional && !given.contains(&p.name) && (!has_children || p.name != "children"));

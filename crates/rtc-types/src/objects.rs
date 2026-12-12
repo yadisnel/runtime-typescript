@@ -57,9 +57,13 @@ impl Checker {
             match prop {
                 PropOrSpread::Spread(spread) => {
                     let ty = self.check_expr(&spread.expr, None);
+                    // A spread copies own properties: an instance's methods and accessors stay on its prototype.
+                    let prototype = self.classes.iter().find(|c| c.instance == ty).map(|c| c.prototype_members.clone());
                     if let Type::Object { properties: spread, .. } = self.types.get(ty).clone() {
                         for property in spread {
-                            put(&mut properties, property);
+                            if prototype.as_ref().is_none_or(|names| !names.contains(&property.name)) {
+                                put(&mut properties, property);
+                            }
                         }
                     }
                 }
