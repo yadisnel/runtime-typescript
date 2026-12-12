@@ -32,6 +32,24 @@ its fix. Sections are ordered from the newest cycle to the oldest.
   before the imports were bound; the hoisting passes reported each error once per pass; a call reported every
   argument that did not fit where the official compiler reports the first; a `type::other` error lost its official
   number in `tsc-agree`.
+- Found while writing programs for coverage (T024), each checked against the official compiler: a readonly array
+  fitted an object type with `push`; a `<T>expr` cast was not checked; object setters were never checked; the
+  default value of an annotated parameter was never checked; a destructured parameter lost its annotation; an enum
+  member was not a type (`Color.Red`); a member of a string enum did not fit a union of its enum's members; an
+  endless loop was not taken as leaving, so a function ending in one gave a false TS2366; `super` in a class without
+  a base, a computed field name that is not a literal and `override` in a class without a base were not reported
+  (TS2335, TS1166, TS4112); an object literal with an unknown property also reported the missing ones; a call with
+  the wrong number of type arguments was not reported (TS2558); `let [a] = [1]` gave `a` the type
+  `number | undefined`; a template literal type with literal holes was the error type; `infer` in a conditional type
+  was the error type.
+- Found by the agreement runs after these changes: TS2335 also fired where the base is not a class of the program
+  and inside computed names; objects had no members of `Object.prototype`; the spelling distance of suggestions
+  counted a substitution as one edit where the official compiler counts two; inference joined unrelated candidates
+  in a union; a `yield` inside a decorator or `import()` was TS7057; an empty enum counted as numeric, so every `{}`
+  read a number index as a string; a callback whose context ends in a rest parameter took the whole tuple for each
+  parameter, both when its parameters were typed and when its signature was related to the context's.
+- Messages now write a literal as its primitive where the target holds no literal, and union members in the official
+  compiler's order (`tests/messages.rs`).
 
 ## 12-12-2026: parser and module graph (006)
 

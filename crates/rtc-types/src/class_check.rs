@@ -29,13 +29,11 @@ impl Checker {
         self.check_decorators(id, class);
         self.class_stack.push(id);
         let computed_name_of = self.computed_name_of.take();
-        self.current_body.push(class.body.clone());
         self.check_duplicate_members(&class.body);
         for (i, member) in class.body.iter().enumerate() {
-            self.check_class_member(id, member);
+            self.check_class_member(id, member, &class.body);
             self.check_method_shape(member, &class.body[i + 1..], &class.body);
         }
-        self.current_body.pop();
         self.computed_name_of = computed_name_of;
         self.class_stack.pop();
         if !class.is_abstract {
@@ -51,7 +49,7 @@ impl Checker {
         self.check_initialized(class);
     }
 
-    fn check_class_member(&mut self, id: u32, member: &ClassMember) {
+    fn check_class_member(&mut self, id: u32, member: &ClassMember, body: &[ClassMember]) {
         // A computed name is an expression of its own.
         let key = match member {
             ClassMember::ClassProp(p) => Some(&p.key),
@@ -75,14 +73,14 @@ impl Checker {
             }
         }
         let statics = self.static_scope(id, member);
-        self.check_class_member_kind(id, member);
+        self.check_class_member_kind(id, member, body);
         self.static_params = statics;
     }
 
-    fn check_class_member_kind(&mut self, id: u32, member: &ClassMember) {
+    fn check_class_member_kind(&mut self, id: u32, member: &ClassMember, body: &[ClassMember]) {
         let info = self.classes[id as usize].clone();
         match member {
-            ClassMember::ClassProp(prop) => self.check_field(id, prop),
+            ClassMember::ClassProp(prop) => self.check_field(id, prop, body),
             ClassMember::PrivateProp(prop) => {
                 if prop.type_ann.is_none() && prop.value.is_none() {
                     let message = format!("Member '#{}' implicitly has an 'any' type.", prop.key.name);
@@ -100,7 +98,7 @@ impl Checker {
                 }
                 let this = if method.is_static { info.value } else { info.instance };
                 // A setter without an annotation takes the type of its getter.
-                let contextual = (method.kind == MethodKind::Setter && self.class_has_getter(method))
+                let contextual = (method.kind == MethodKind::Setter && has_getter(method, body))
                     .then(|| prop_name(&method.key))
                     .flatten()
                     .and_then(|name| self.property(this, &name))
@@ -141,19 +139,20 @@ impl Checker {
         let ClassMember::Method(method) = member else { return };
         let name = prop_name(&method.key);
         let same = |m: &ClassMember| matches!(m, ClassMember::Method(o) if prop_name(&o.key) == name && o.is_static == method.is_static);
-        if method.function.body.is_none() && !method.is_abstract && !self.ambient {
+        // An overload needs its implementation, or another overload, right after it.
+        if method.function.body.is_none() && !method.is_abstract && !self.ambient && method.kind == MethodKind::Method {
             let implemented =
                 later.iter().any(|m| same(m) && matches!(m, ClassMember::Method(o) if o.function.body.is_some()));
-            if !implemented && method.kind == MethodKind::Method {
-                let message = "Function implementation is missing or not immediately following the declaration.";
-                self.report_official(2391, method.key.span(), message.to_owned());
+            let adjacent = later.first().is_some_and(same);
+            if !implemented || !adjacent {
+                self.implementation_expected(method, later.first());
             }
         }
         if method.kind == MethodKind::Setter
             && let Some(rtc_swc::ast::Pat::Ident(param)) = method.function.params.first().map(|p| &p.pat)
             && param.type_ann.is_none()
-            && !has_getter(member, all)
-            && let Some(name) = &name
+            && !has_getter(method, all)
+            && let Some(name) = name.or_else(|| member_key_name(&method.key))
         {
             let message = format!(
                 "Property '{name}' implicitly has type 'any', because its set accessor lacks a parameter type annotation."
@@ -162,14 +161,38 @@ impl Checker {
         }
     }
 
-    /// Whether class `id` declares a getter of the setter's name.
-    fn class_has_getter(&self, setter: &rtc_swc::ast::ClassMethod) -> bool {
-        self.current_body.last().is_some_and(|body| has_getter(&ClassMember::Method(setter.clone()), body))
+    /// An overload whose implementation does not follow it, reported as the official compiler does by the member
+    /// that does follow: one of the same name but another `static` mark (TS2387, TS2388), an implementation of
+    /// another name (TS2389), or anything else (TS2391).
+    fn implementation_expected(&mut self, method: &rtc_swc::ast::ClassMethod, next: Option<&ClassMember>) {
+        let name = prop_name(&method.key);
+        if let Some(ClassMember::Method(next)) = next
+            && next.kind == MethodKind::Method
+        {
+            if name.is_some() && prop_name(&next.key) == name {
+                if method.is_static != next.is_static {
+                    let (official, message) = if method.is_static {
+                        (2387, "Function overload must be static.")
+                    } else {
+                        (2388, "Function overload must not be static.")
+                    };
+                    self.report_official(official, next.key.span(), message.to_owned());
+                }
+                return;
+            }
+            if next.function.body.is_some() {
+                let message = format!("Function implementation name must be '{}'.", name.unwrap_or_default());
+                self.report_official(2389, next.key.span(), message);
+                return;
+            }
+        }
+        let message = "Function implementation is missing or not immediately following the declaration.";
+        self.report_official(2391, method.key.span(), message.to_owned());
     }
 
     /// A public field: `override`, and its initializer against its type, with `this` its class's instance (or the
     /// class, for a static field).
-    fn check_field(&mut self, id: u32, prop: &rtc_swc::ast::ClassProp) {
+    fn check_field(&mut self, id: u32, prop: &rtc_swc::ast::ClassProp, body: &[ClassMember]) {
         let info = self.classes[id as usize].clone();
         if prop.type_ann.is_none()
             && prop.value.is_none()
@@ -181,7 +204,7 @@ impl Checker {
         self.check_override(id, prop_name(&prop.key), prop.is_override, prop.key.span());
         let Some(value) = &prop.value else { return };
         if !prop.is_static {
-            self.uninitialized_fields = self.fields_not_yet_initialized(prop);
+            self.uninitialized_fields = fields_not_yet_initialized(prop, body);
         }
         self.this_types.push(if prop.is_static { info.value } else { info.instance });
         match &prop.type_ann {
@@ -230,28 +253,6 @@ impl Checker {
                 seen.push((name, is_static, key.span()));
             }
         }
-    }
-
-    /// The fields of the class being checked that are not initialized when `field`'s initializer runs: those
-    /// declared from it on, and earlier ones with neither an initializer nor a definite assertion.
-    fn fields_not_yet_initialized(&self, field: &rtc_swc::ast::ClassProp) -> Vec<String> {
-        let Some(body) = self.current_body.last() else { return Vec::new() };
-        let mut reached = false;
-        let mut out = Vec::new();
-        for member in body {
-            let ClassMember::ClassProp(prop) = member else { continue };
-            if prop.is_static {
-                continue;
-            }
-            if prop.key.span() == field.key.span() {
-                reached = true;
-            }
-            let open = reached || (prop.value.is_none() && !prop.definite && !prop.is_optional && !prop.declare);
-            if let Some(name) = prop_name(&prop.key).filter(|_| open) {
-                out.push(name);
-            }
-        }
-        out
     }
 
     /// TS2729: `this.name` in a field initializer, for a field not initialized yet.
@@ -400,7 +401,7 @@ impl Checker {
                 ClassMember::Constructor(c) => c.body.as_ref(),
                 _ => None,
             })
-            .map(|body| body.stmts.iter().filter_map(this_assignment).collect())
+            .map(|body| body.stmts.iter().flat_map(this_assignments).collect())
             .unwrap_or_default();
         for member in &class.body {
             let ClassMember::ClassProp(prop) = member else { continue };
@@ -415,12 +416,8 @@ impl Checker {
             }
             let Some(annotation) = &prop.type_ann else { continue };
             // A computed name is written as its expression, between brackets.
-            let name = prop_name(&prop.key).unwrap_or_else(|| match &prop.key {
-                rtc_swc::ast::PropName::Computed(computed) => {
-                    computed_name(&computed.expr).unwrap_or_else(|| "[computed]".to_owned())
-                }
-                _ => String::new(),
-            });
+            let name =
+                prop_name(&prop.key).or_else(|| member_key_name(&prop.key)).unwrap_or_else(|| "[computed]".to_owned());
             if assigned.contains(&name) {
                 continue;
             }
@@ -600,6 +597,9 @@ impl Checker {
             Access::Protected(owner) => (owner, true),
         };
         if within(self, owner, protected) {
+            if protected {
+                self.check_protected_receiver(object, owner, &name.sym, name.span);
+            }
             return;
         }
         let class = self.classes[owner as usize].name.clone();
@@ -612,6 +612,35 @@ impl Checker {
             format!("Property '{}' is private and only accessible within class '{class}'.", name.sym)
         };
         self.report(codes::PRIVATE, name.span, message);
+    }
+
+    /// TS2446: a protected instance member read in a subclass of its owner through an instance that is not of that
+    /// subclass (or of one of its own subclasses).
+    fn check_protected_receiver(&mut self, object: TypeId, owner: u32, name: &str, at: Span) {
+        let derives = |checker: &Self, from: u32, ancestor: u32| {
+            let mut class = Some(from);
+            while let Some(c) = class {
+                if c == ancestor {
+                    return true;
+                }
+                class = checker.classes[c as usize].base;
+            }
+            false
+        };
+        let Some(enclosing) = self.class_stack.iter().rev().copied().find(|c| derives(self, *c, owner)) else { return };
+        let receiver = self
+            .classes
+            .iter()
+            .position(|c| c.instance == object && matches!(self.types.get(object), Type::Object { .. }));
+        let Some(receiver) = receiver.and_then(|r| u32::try_from(r).ok()) else { return };
+        if enclosing == owner || derives(self, receiver, enclosing) {
+            return;
+        }
+        let (wanted, found) = (&self.classes[enclosing as usize].name, &self.classes[receiver as usize].name);
+        let message = format!(
+            "Property '{name}' is protected and only accessible through an instance of class '{wanted}'. This is an instance of class '{found}'."
+        );
+        self.report_numbered(codes::PRIVATE, 2446, at, message);
     }
 
     /// The property `name` of an object type, with its access.
@@ -651,13 +680,23 @@ fn calls_super(stmt: &Stmt) -> bool {
     }
 }
 
-/// The field a statement `this.name = …` assigns.
-fn this_assignment(stmt: &Stmt) -> Option<String> {
-    let Stmt::Expr(expr) = stmt else { return None };
-    let Expr::Assign(assign) = expr.expr.as_ref() else { return None };
-    let rtc_swc::ast::AssignTarget::Simple(rtc_swc::ast::SimpleAssignTarget::Member(member)) = &assign.left else {
-        return None;
-    };
+/// The fields a statement `this.name = …` assigns, also inside a destructuring target (`[this.a] = …`).
+fn this_assignments(stmt: &Stmt) -> Vec<String> {
+    let Stmt::Expr(expr) = stmt else { return Vec::new() };
+    let Expr::Assign(assign) = expr.expr.as_ref() else { return Vec::new() };
+    let mut out = Vec::new();
+    match &assign.left {
+        rtc_swc::ast::AssignTarget::Simple(rtc_swc::ast::SimpleAssignTarget::Member(member)) => {
+            out.extend(this_member(member));
+        }
+        rtc_swc::ast::AssignTarget::Pat(pat) => this_members_in(&rtc_swc::ast::Pat::from(pat.clone()), &mut out),
+        rtc_swc::ast::AssignTarget::Simple(_) => {}
+    }
+    out
+}
+
+/// The field `this.name` (or `this[key]`) names.
+fn this_member(member: &MemberExpr) -> Option<String> {
     if !matches!(member.obj.as_ref(), Expr::This(_)) {
         return None;
     }
@@ -665,6 +704,39 @@ fn this_assignment(stmt: &Stmt) -> Option<String> {
         MemberProp::Ident(name) => Some(name.sym.to_string()),
         MemberProp::Computed(computed) => computed_name(&computed.expr),
         MemberProp::PrivateName(_) => None,
+    }
+}
+
+/// The fields of `this` a destructuring target writes.
+fn this_members_in(pat: &rtc_swc::ast::Pat, out: &mut Vec<String>) {
+    use rtc_swc::ast::{ObjectPatProp, Pat};
+    match pat {
+        Pat::Expr(expr) => {
+            if let Expr::Member(member) = expr.as_ref() {
+                out.extend(this_member(member));
+            }
+        }
+        Pat::Array(array) => array.elems.iter().flatten().for_each(|e| this_members_in(e, out)),
+        Pat::Object(object) => {
+            for prop in &object.props {
+                match prop {
+                    ObjectPatProp::KeyValue(kv) => this_members_in(&kv.value, out),
+                    ObjectPatProp::Rest(rest) => this_members_in(&rest.arg, out),
+                    ObjectPatProp::Assign(_) => {}
+                }
+            }
+        }
+        Pat::Assign(assign) => this_members_in(&assign.left, out),
+        Pat::Rest(rest) => this_members_in(&rest.arg, out),
+        Pat::Ident(_) | Pat::Invalid(_) => {}
+    }
+}
+
+/// The name of a member as messages write it: its key, or a computed key between brackets.
+fn member_key_name(key: &rtc_swc::ast::PropName) -> Option<String> {
+    match key {
+        rtc_swc::ast::PropName::Computed(computed) => computed_name(&computed.expr),
+        other => prop_name(other),
     }
 }
 
@@ -685,8 +757,7 @@ fn computed_name(expr: &Expr) -> Option<String> {
 }
 
 /// Whether the class has a getter of the setter's name.
-fn has_getter(setter: &ClassMember, members: &[ClassMember]) -> bool {
-    let ClassMember::Method(setter) = setter else { return false };
+fn has_getter(setter: &rtc_swc::ast::ClassMethod, members: &[ClassMember]) -> bool {
     let name = prop_name(&setter.key);
     members
         .iter()
@@ -714,4 +785,25 @@ pub(crate) fn returns_value(stmt: &Stmt) -> bool {
         Stmt::Labeled(l) => returns_value(&l.body),
         _ => false,
     }
+}
+
+/// The fields of a class body that are not initialized when `field`'s initializer runs: those
+/// declared from it on, and earlier ones with neither an initializer nor a definite assertion.
+fn fields_not_yet_initialized(field: &rtc_swc::ast::ClassProp, body: &[ClassMember]) -> Vec<String> {
+    let mut reached = false;
+    let mut out = Vec::new();
+    for member in body {
+        let ClassMember::ClassProp(prop) = member else { continue };
+        if prop.is_static {
+            continue;
+        }
+        if prop.key.span() == field.key.span() {
+            reached = true;
+        }
+        let open = reached || (prop.value.is_none() && !prop.definite && !prop.is_optional && !prop.declare);
+        if let Some(name) = prop_name(&prop.key).filter(|_| open) {
+            out.push(name);
+        }
+    }
+    out
 }

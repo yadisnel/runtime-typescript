@@ -172,8 +172,6 @@ pub(crate) struct Checker {
     /// In a field initializer, the fields of its class that are not initialized yet: reading one through `this`
     /// is TS2729.
     pub uninitialized_fields: Vec<String>,
-    /// The members of the class bodies being checked, innermost last.
-    pub current_body: Vec<Vec<rtc_swc::ast::ClassMember>>,
     /// For each loop, switch or labelled statement being checked, innermost last, its label (none for a loop or a
     /// switch) and the definite assignment at each `break` that leaves it.
     pub breaks: Vec<(Option<String>, Vec<Vec<bool>>)>,
@@ -223,7 +221,6 @@ impl Checker {
             computed_name_of: None,
             super_pending: false,
             constructors: Vec::new(),
-            current_body: Vec::new(),
             uninitialized_fields: Vec::new(),
             ever_assigned: std::collections::HashSet::new(),
             deferred_reads: Vec::new(),

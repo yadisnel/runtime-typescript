@@ -894,7 +894,11 @@ impl Checker {
             Decl::Class(class) => {
                 self.reach_class(&class.ident);
                 let id = self.class_id(class.ident.span, &class.ident.sym);
+                // A `declare class` is ambient: its members have no bodies to ask for.
+                let ambient = self.ambient;
+                self.ambient = ambient || class.declare;
                 self.check_class(id, &class.class, class.ident.span);
+                self.ambient = ambient;
             }
             _ => {}
         }

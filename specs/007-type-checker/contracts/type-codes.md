@@ -17,7 +17,7 @@ Each code maps to the official error numbers it corresponds to. The full table l
 | `type::unassigned` | 2454 | Used before being assigned |
 | `type::not-all-paths-return` | 7030, 2366, 2355 | A path does not return |
 | `type::readonly` | 2540, 2542 | Assignment to a readonly member |
-| `type::private` | 2341, 18013, 2445 | Access to a private or protected member |
+| `type::private` | 2341, 18013, 2445, 2446 | Access to a private or protected member |
 | `type::abstract` | 2511, 2515 | Abstract class or member misuse |
 | `type::uninitialized` | 2564 | A field with no initializer and no assignment in the constructor |
 | `type::override` | 4114, 4113, 4115, 4112 | `override` missing or wrong |
