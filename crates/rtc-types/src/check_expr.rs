@@ -378,6 +378,11 @@ impl Checker {
             }
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
             Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
+            // A type parameter is indexed as its constraint.
+            Type::Param(param) => match self.types.constraint(param) {
+                Some(constraint) if constraint != object => self.indexed(constraint, index),
+                _ => well_known::ERROR,
+            },
             _ => well_known::ERROR,
         }
     }
