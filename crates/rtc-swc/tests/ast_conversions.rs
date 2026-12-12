@@ -8,7 +8,7 @@ use rtc_swc::ast::{
     IdentName, Import, ImportPhase, Invalid, JSXAttrName, JSXAttrValue, JSXClosingElement,
     JSXClosingFragment, JSXElementName, JSXEmptyExpr, JSXExpr, JSXMemberExpr, JSXNamespacedName,
     JSXObject, JSXOpeningFragment, Key, Lit, MemberExpr, MemberProp, ModuleExportName, Null,
-    OptCall, OptChainBase, ParenExpr, Pat, PropName, SimpleAssignTarget, Stmt, Str, Super,
+    Number, OptCall, OptChainBase, ParenExpr, Pat, PropName, SimpleAssignTarget, Stmt, Str, Super,
     SuperProp, SuperPropExpr, VarDeclOrExpr,
 };
 use rtc_swc::atoms::Atom;
@@ -273,4 +273,38 @@ fn statement_and_module_conversions_give_their_variant() {
         ModuleExportName::from(string()),
         ModuleExportName::Str(_)
     ));
+}
+
+#[test]
+fn numbers_compare_by_span_value_and_text() {
+    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+    let number = |span: Span, value: f64| Number {
+        span,
+        value,
+        raw: None,
+    };
+    let hash = |n: &Number| BuildHasherDefault::<DefaultHasher>::default().hash_one(n);
+    // NaN equals NaN, whatever its payload, as the hash agrees.
+    let (nan, other_nan) = (
+        number(at(), f64::NAN),
+        number(at(), f64::from_bits(f64::NAN.to_bits() | 1)),
+    );
+    assert_eq!(nan, other_nan);
+    assert_eq!(hash(&nan), hash(&other_nan));
+    // The sign of zero is observable.
+    assert_ne!(number(at(), 0.0), number(at(), -0.0));
+    assert_ne!(number(at(), 1.0), number(DUMMY_SP, 1.0));
+    assert_ne!(
+        number(at(), 1.0),
+        Number {
+            raw: Some("1".into()),
+            ..number(at(), 1.0)
+        }
+    );
+}
+
+#[test]
+fn a_span_from_two_positions_puts_them_in_order() {
+    assert_eq!(Span::from((BytePos(7), BytePos(3))), at());
+    assert_eq!(Span::from((BytePos(3), BytePos(7))), at());
 }
