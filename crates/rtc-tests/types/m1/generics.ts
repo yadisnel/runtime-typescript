@@ -46,3 +46,11 @@ function keyOf<T>(value: T): string {
   return value.name;
 }
 export { n, s, wrongArg, f, box, bare, pair, l, bad, limited, stack, inferred, lengths, list, missing, keyOf };
+class Registry<T> {
+  static last: T;
+  static make(): T {
+    return null!;
+  }
+}
+const ok = identity<{ a: number }>({ a: 1 });
+export { Registry, ok };
