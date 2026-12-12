@@ -55,4 +55,22 @@ type ElementOf<T> = T extends Array<infer E> ? E : never;
 const element: ElementOf<string[]> = 1;
 type First<T> = T extends [infer F, ...unknown[]] ? F : never;
 const first: First<[boolean, number]> = "no";
+function run(fn: (...args: [number, string]) => void): void {
+  fn(1, "a");
+}
+run((count, name) => {
+  const wrongCount: string = count;
+  const wrongName: number = name;
+});
+function spread(fn: (first: boolean, ...rest: number[]) => void): void {
+  fn(true, 1);
+}
+spread((flag, value) => {
+  const wrongFlag: string = flag;
+  const wrongValue: string = value;
+});
+function wrap<Args extends unknown[]>(fn: (...args: Args) => void): void {
+  return fn === undefined ? undefined : undefined;
+}
+wrap(({ cancelable } = {}) => {});
 export { box, fixedText, looseText, looseName, looseByName, joined, Holder, Derived, element, first };

@@ -173,8 +173,29 @@ impl Relations {
         if target.max_args().is_some_and(|max| source.min_args() > max) {
             return false;
         }
-        let params_fit = source.params.iter().zip(&target.params).all(|(s, t)| self.assignable(types, t.ty, s.ty));
+        let params_fit = source.params.iter().enumerate().all(|(i, s)| {
+            // A rest parameter of the source takes the target's rest parameter at the same position, if any.
+            if s.rest {
+                return target.params.get(i).filter(|t| t.rest).is_none_or(|t| self.assignable(types, t.ty, s.ty));
+            }
+            param_at(types, target, i).is_none_or(|t| self.assignable(types, t, s.ty))
+        });
         params_fit && (target.ret == well_known::VOID || self.assignable(types, source.ret, target.ret))
+    }
+}
+
+/// The type a call passes at position `index` of `signature`: its parameter there, or an element of the rest
+/// parameter it falls on (the element at that place of a tuple); `None` past the last one.
+fn param_at(types: &mut Interner, signature: &Signature, index: usize) -> Option<TypeId> {
+    if let Some(param) = signature.params.get(index).filter(|p| !p.rest) {
+        return Some(param.ty);
+    }
+    let rest_index = signature.params.iter().position(|p| p.rest).filter(|r| *r <= index)?;
+    let rest = types.expand(signature.params[rest_index].ty);
+    match types.get(rest) {
+        Type::Tuple { elements, .. } => elements.get(index - rest_index).copied(),
+        Type::Array { element, .. } => Some(*element),
+        _ => Some(well_known::ERROR),
     }
 }
 
