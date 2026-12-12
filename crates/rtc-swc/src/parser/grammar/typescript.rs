@@ -2943,7 +2943,6 @@ impl<I: Tokens> Parser<I> {
     /// tsParseExpressionStatement.
     ///
     /// `tsParseDeclaration`
-    #[allow(clippy::collapsible_match)]
     fn parse_ts_decl(
         &mut self,
         start: BytePos,
@@ -3025,16 +3024,16 @@ impl<I: Tokens> Parser<I> {
                 }
             }
 
-            "type" => {
-                if next || (!self.input().had_line_break_before_cur() && self.is_ident_ref()) {
-                    if next {
-                        self.bump();
-                    }
-                    return self
-                        .parse_ts_type_alias_decl(start)
-                        .map(From::from)
-                        .map(Some);
+            "type"
+                if next || (!self.input().had_line_break_before_cur() && self.is_ident_ref()) =>
+            {
+                if next {
+                    self.bump();
                 }
+                return self
+                    .parse_ts_type_alias_decl(start)
+                    .map(From::from)
+                    .map(Some);
             }
 
             _ => {}

@@ -10,7 +10,6 @@ use crate::ast::{
 
 /// Used for `obj` property of `JSXMemberExpr`.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[allow(variant_size_differences)]
 pub enum JSXObject {
     JSXMemberExpr(Box<JSXMemberExpr>),
 
@@ -93,7 +92,6 @@ impl crate::common::Spanned for JSXExprContainer {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[allow(variant_size_differences)]
 pub enum JSXExpr {
     JSXEmptyExpr(JSXEmptyExpr),
 
@@ -192,7 +190,6 @@ impl crate::common::Spanned for JSXOpeningElement {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[allow(variant_size_differences)]
 pub enum JSXAttrOrSpread {
     JSXAttr(JSXAttr),
 

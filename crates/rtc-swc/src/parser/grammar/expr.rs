@@ -289,11 +289,6 @@ impl<I: Tokens> Parser<I> {
         self.finish_assignment_expr(start, cond)
     }
 
-    #[allow(dead_code)]
-    pub(crate) fn parse_member_expr(&mut self) -> PResult<Box<Expr>> {
-        self.parse_member_expr_or_new_expr(false)
-    }
-
     pub(super) fn parse_unary_expr(&mut self) -> PResult<Box<Expr>> {
         trace_cur!(self, parse_unary_expr);
 

@@ -626,7 +626,6 @@ impl Default for ForHead {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[allow(variant_size_differences)]
 pub enum VarDeclOrExpr {
     VarDecl(Box<VarDecl>),
 

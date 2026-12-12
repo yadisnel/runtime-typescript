@@ -134,7 +134,6 @@ impl crate::common::Spanned for TsQualifiedName {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[allow(variant_size_differences)]
 pub enum TsEntityName {
     TsQualifiedName(Box<TsQualifiedName>),
 
@@ -654,7 +653,6 @@ impl crate::common::Spanned for TsTypePredicate {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[allow(variant_size_differences)]
 pub enum TsThisTypeOrIdent {
     TsThisType(TsThisType),
 

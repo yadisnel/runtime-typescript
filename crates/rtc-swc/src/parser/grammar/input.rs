@@ -200,14 +200,6 @@ impl<I: Tokens> Buffer<I> {
         self.set_cur(t);
     }
 
-    #[allow(unused)]
-    fn scan_jsx_open_el_terminal_token(&mut self) {
-        let prev = self.cur;
-        let t = self.iter.scan_jsx_open_el_terminal_token();
-        self.prev_span = prev.span;
-        self.set_cur(t);
-    }
-
     pub(crate) fn rescan_jsx_open_el_terminal_token(&mut self) {
         if !self.cur().should_rescan_into_gt_in_jsx() {
             return;

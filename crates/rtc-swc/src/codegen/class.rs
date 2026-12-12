@@ -89,57 +89,6 @@ impl crate::codegen::Node for ClassExpr {
     }
 }
 
-impl crate::codegen::Node for Class {
-    fn emit_with<W, S>(
-        &self,
-        emitter: &mut crate::codegen::Emitter<'_, W, S>,
-    ) -> crate::codegen::Result
-    where
-        W: crate::codegen::text_writer::WriteJs,
-        S: crate::common::SourceMapper,
-    {
-        if let Some(super_class) = &self.super_class {
-            space!(emitter);
-            keyword!(emitter, "extends");
-
-            if emitter
-                .expr_starts_with_alpha_num_after_codegen(super_class, ExprPrecedence::POSTFIX)
-            {
-                space!(emitter);
-            } else {
-                formatting_space!(emitter)
-            }
-
-            emitter.emit_expr_with_precedence(super_class, ExprPrecedence::POSTFIX)?;
-            emit_node_inner!(emitter, true, self.super_type_params);
-        }
-
-        if !self.implements.is_empty() {
-            space!(emitter);
-            keyword!(emitter, "implements");
-
-            space!(emitter);
-
-            emitter.emit_list(
-                self.span,
-                &self.implements,
-                ListFormat::CLASS_HERITAGE_CLAUSES,
-            )?;
-        }
-
-        formatting_space!(emitter);
-
-        punct!(emitter, "{");
-
-        emitter.emit_list(self.span, &self.body, ListFormat::CLASS_MEMBERS)?;
-
-        srcmap!(emitter, self, false, true);
-        punct!(emitter, "}");
-
-        Ok(())
-    }
-}
-
 impl crate::codegen::Node for ClassMember {
     fn emit_with<W, S>(
         &self,

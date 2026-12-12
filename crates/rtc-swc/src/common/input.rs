@@ -218,7 +218,6 @@ pub trait Input<'a>: Clone {
     /// Check if the current byte equals the given byte.
     /// `c` should typically be an ASCII byte for performance.
     #[inline]
-    #[allow(clippy::wrong_self_convention)]
     fn is_byte(&self, c: u8) -> bool {
         self.cur() == Some(c)
     }
