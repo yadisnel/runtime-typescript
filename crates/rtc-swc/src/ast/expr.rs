@@ -1195,7 +1195,6 @@ impl From<Box<Expr>> for ExprOrSpread {
 bridge_from!(ExprOrSpread, Box<Expr>, Expr);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-#[allow(variant_size_differences)]
 pub enum ArrowFunctionBody {
     FunctionBody(FunctionBody),
 

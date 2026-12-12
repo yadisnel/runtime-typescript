@@ -4,7 +4,6 @@ use crate::macros::BitFlags;
 use super::*;
 use crate::parser::grammar::{Parser, pat::PatType};
 
-#[allow(clippy::enum_variant_names)]
 pub(super) enum TempForHead {
     For {
         init: Option<VarDeclOrExpr>,

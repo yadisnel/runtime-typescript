@@ -656,7 +656,6 @@ impl Lexer<'_> {
         }
     }
 
-    #[allow(clippy::while_let_loop)]
     fn scan_identifier_parts_into(&mut self, v: &mut String) -> bool {
         let start = self.cur_pos();
         while let Some(ch) = self.input().cur() {
@@ -664,10 +663,7 @@ impl Lexer<'_> {
             if ch <= 0x7f {
                 if ch.is_ident_part() {
                     let chunk_start = self.cur_pos();
-                    loop {
-                        let Some(chunk_ch) = self.input().cur() else {
-                            break;
-                        };
+                    while let Some(chunk_ch) = self.input().cur() {
                         if chunk_ch <= 0x7f && chunk_ch.is_ident_part() {
                             {
                                 // Safety: `chunk_ch` is current ASCII byte.
