@@ -21,4 +21,12 @@ class Counter {
   }
 }
 
-export { Counter };
+class Destructured {
+  readonly #key: string;
+  plain: number;
+  constructor(source: { key: string; plain: number }) {
+    ({ key: this.#key, plain: this.plain } = source);
+  }
+}
+
+export { Counter, Destructured };

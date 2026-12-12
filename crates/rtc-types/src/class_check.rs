@@ -870,7 +870,8 @@ fn calls_super(stmt: &Stmt) -> bool {
 /// The fields a statement `this.name = …` assigns, also inside a destructuring target (`[this.a] = …`).
 fn this_assignments(stmt: &Stmt) -> Vec<String> {
     let Stmt::Expr(expr) = stmt else { return Vec::new() };
-    let Expr::Assign(assign) = expr.expr.as_ref() else { return Vec::new() };
+    // A destructuring assignment is written between parentheses: `({ key: this.x } = value);`.
+    let Expr::Assign(assign) = crate::flow::unparenthesized(&expr.expr) else { return Vec::new() };
     let mut out = Vec::new();
     match &assign.left {
         rtc_swc::ast::AssignTarget::Simple(rtc_swc::ast::SimpleAssignTarget::Member(member)) => {
