@@ -1338,6 +1338,40 @@ impl Checker {
         out
     }
 
+    /// `(a satisfies T) = v`: the official compiler reads `a` there (TS2454 before it is assigned), then assigns it.
+    pub(crate) fn assign_satisfies(&mut self, satisfies: &rtc_swc::ast::TsSatisfiesExpr) -> TypeId {
+        let ty = self.satisfies(satisfies);
+        if let Expr::Ident(ident) = crate::flow::unparenthesized(&satisfies.expr)
+            && let Some(index) = self.lookup(&ident.sym)
+        {
+            self.mark_assigned(index);
+        }
+        ty
+    }
+
+    /// The type an assignment's target holds, with what writing it reports.
+    fn assign_target(&mut self, left: &AssignTarget) -> TypeId {
+        match left {
+            AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.assign_name(&binding.id),
+            AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.assign_member(member),
+            AssignTarget::Simple(SimpleAssignTarget::TsSatisfies(satisfies)) => self.assign_satisfies(satisfies),
+            AssignTarget::Simple(SimpleAssignTarget::Paren(paren)) => match crate::flow::unparenthesized(&paren.expr) {
+                Expr::TsSatisfies(satisfies) => self.assign_satisfies(satisfies),
+                Expr::Ident(ident) => self.assign_name(ident),
+                Expr::Member(member) => self.assign_member(member),
+                _ => well_known::ERROR,
+            },
+            // `f<T> = v` assigns to no variable or property (TS2364); `f` is read.
+            AssignTarget::Simple(SimpleAssignTarget::TsInstantiation(instantiation)) => {
+                self.check_expr(&instantiation.expr, None);
+                let message = "The left-hand side of an assignment expression must be a variable or a property access.";
+                self.report_official(2364, instantiation.span, message.to_owned());
+                well_known::ERROR
+            }
+            _ => well_known::ERROR,
+        }
+    }
+
     /// An assignment: to a constant (TS2588), to a readonly property (TS2540) or a readonly element (TS2542), and the
     /// value checked against the target's type.
     fn assign(&mut self, assign: &rtc_swc::ast::AssignExpr) -> TypeId {
@@ -1349,11 +1383,7 @@ impl Checker {
             return value;
         }
         self.declared.compound_target = assign.op != AssignOp::Assign;
-        let target = match &assign.left {
-            AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.assign_name(&binding.id),
-            AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.assign_member(member),
-            _ => well_known::ERROR,
-        };
+        let target = self.assign_target(&assign.left);
         let optional = self.writes_optional_property(&assign.left);
         let value = if assign.op == AssignOp::Assign && optional {
             self.assign_optional(&assign.right, target, assign.left.span())

@@ -1,6 +1,6 @@
 //! Destructuring (007 T005): the names a pattern binds and the type each takes from the value destructured.
 
-use rtc_swc::ast::{ObjectPatProp, Pat};
+use rtc_swc::ast::{Expr, ObjectPatProp, Pat};
 use rtc_swc::common::Span;
 
 use rtc_swc::common::Spanned;
@@ -75,7 +75,13 @@ impl Checker {
             }
             // The rest of an array pattern is a binding element like the others (TS7031 when untyped).
             Pat::Rest(rest) => self.bind_pattern_in(&rest.arg, ty, declare, implicit),
-            Pat::Invalid(_) | Pat::Expr(_) => {}
+            // `[(a satisfies T)] = v` reads and assigns `a`.
+            Pat::Expr(expr) => {
+                if let Expr::TsSatisfies(satisfies) = crate::flow::unparenthesized(expr) {
+                    self.assign_satisfies(satisfies);
+                }
+            }
+            Pat::Invalid(_) => {}
         }
     }
 
