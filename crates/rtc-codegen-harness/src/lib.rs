@@ -126,27 +126,44 @@ impl Program {
         usize::try_from(*address).expect("an address")
     }
 
-    /// Calls `name`, a function that takes nothing, throws nothing and gives a string, in an arena of its own, as a
-    /// request has.
+    /// The address of the function `name`, to call it inside [`Program::run`].
+    ///
+    /// # Panics
+    ///
+    /// When there is no such function.
+    #[must_use]
+    pub fn function(&self, name: &str) -> *const () {
+        std::ptr::with_exposed_provenance(self.address(name))
+    }
+
+    /// Runs `body`, which calls functions of the program, in an arena of its own, as a request has. The objects the
+    /// functions give stay where they are until `body` ends or calls another function that allocates.
+    pub fn run<R>(&self, body: impl FnOnce() -> R) -> R {
+        let _arena = Arena::enter();
+        let base = 0_u128;
+        // SAFETY: the frames of the program are below this one, which waits for them.
+        let before = unsafe { Heap::set_stack((&raw const base).wrapping_add(1).cast()) };
+        let result = body();
+        // SAFETY: the stack that was in use.
+        unsafe { Heap::set_stack(before) };
+        result
+    }
+
+    /// Calls `name`, a function that takes nothing, throws nothing and gives a string.
     ///
     /// # Panics
     ///
     /// When there is no such function or its result is not a string.
     #[must_use]
     pub fn call(&self, name: &str) -> String {
-        let function = std::ptr::with_exposed_provenance::<()>(self.address(name));
         // SAFETY: the caller names a function of this type.
-        let function = unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(function) };
-        let _arena = Arena::enter();
-        let base = 0_u128;
-        // SAFETY: the frames of the program are below this one, which waits for them.
-        let before = unsafe { Heap::set_stack((&raw const base).wrapping_add(1).cast()) };
-        let result = NonNull::new(function()).expect("a string");
-        // SAFETY: the string the function gave; nothing has collected since.
-        let text = String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text");
-        // SAFETY: the stack that was in use.
-        unsafe { Heap::set_stack(before) };
-        text
+        let function =
+            unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(self.function(name)) };
+        self.run(|| {
+            let result = NonNull::new(function()).expect("a string");
+            // SAFETY: the string the function gave; nothing has collected since.
+            String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
+        })
     }
 }
 
