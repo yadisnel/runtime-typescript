@@ -66,6 +66,12 @@ pub const CONSTRUCT_KEY: &str = "\u{1}new";
 /// constructed directly.
 pub const ABSTRACT_CONSTRUCT_KEY: &str = "\u{1}abstract new";
 
+/// Whether a property holds construct signatures.
+#[must_use]
+pub fn is_construct_key(name: &str) -> bool {
+    name == CONSTRUCT_KEY || name == ABSTRACT_CONSTRUCT_KEY
+}
+
 /// A call signature.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Signature {
@@ -529,8 +535,7 @@ impl Interner {
         self.constraints.insert(param, constraint);
     }
 
-    /// `id` with each type parameter of `map` replaced by its type, through objects, signatures, arrays, tuples and
-    /// unions; a named type keeps its name with the arguments. The results are cached.
+    /// `id` with each type parameter of `map` replaced by its type.
     pub fn substitute(&mut self, id: TypeId, map: &[(u32, TypeId)]) -> TypeId {
         if map.is_empty() {
             return id;
@@ -717,18 +722,19 @@ impl Interner {
         // A construct signature is written as the official compiler writes it: `new (s: string) => T`.
         let constructs: Vec<&Signature> = properties
             .iter()
-            .filter(|p| p.name == CONSTRUCT_KEY)
+            .filter(|p| is_construct_key(&p.name))
             .flat_map(|p| match self.get(p.ty) {
                 Type::Object { calls, .. } => calls.iter().collect(),
                 _ => Vec::new(),
             })
             .collect();
         if calls.is_empty() && properties.len() == 1 && constructs.len() == 1 {
-            return format!("new {}", self.display_signature(constructs[0], " => ", next));
+            let modifier = if properties[0].name == ABSTRACT_CONSTRUCT_KEY { "abstract " } else { "" };
+            return format!("{modifier}new {}", self.display_signature(constructs[0], " => ", next));
         }
         let mut parts: Vec<String> = calls.iter().map(|c| self.display_signature(c, ": ", next)).collect();
         parts.extend(constructs.iter().map(|c| format!("new {}", self.display_signature(c, ": ", next))));
-        for p in properties.iter().filter(|p| p.name != CONSTRUCT_KEY) {
+        for p in properties.iter().filter(|p| !crate::library::is_hidden(&p.name)) {
             let readonly = if p.readonly { "readonly " } else { "" };
             let optional = if p.optional { "?" } else { "" };
             parts.push(format!("{readonly}{}{optional}: {}", p.name, self.display_at(p.ty, next)));

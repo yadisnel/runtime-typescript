@@ -12,7 +12,7 @@ use rt_gc::{Heap, OutOfMemory};
 use crate::alloc::allocate;
 use crate::string::{
     FLAG_ASCII, FLAG_INDEX_BUILT, FLAG_LONE_SURROGATES, INDEX_STRIDE, IndexEntry, JsString, StringError, append,
-    build_index, check_byte_length, compare_bytes, hash_bytes, joins, locate_from, measure,
+    build_index, check_byte_length, compare_bytes, hash_bytes, joined_pair, joins, locate_from, measure,
 };
 
 /// The offset of the bytes in a string.
@@ -106,7 +106,7 @@ pub unsafe fn bytes<'a>(string: NonNull<u8>) -> &'a [u8] {
 }
 
 /// A new string of `length` bytes, which `fill` writes.
-fn make(
+pub(crate) fn make(
     length: u32,
     (utf16_length, flags): (u32, u32),
     region: Region,
@@ -146,7 +146,7 @@ impl From<OutOfMemory> for MakeError {
 }
 
 /// A string with the WTF-8 `text`.
-fn from_wtf8(text: &[u8], region: Region) -> Result<NonNull<u8>, MakeError> {
+pub(crate) fn from_wtf8(text: &[u8], region: Region) -> Result<NonNull<u8>, MakeError> {
     let length = check_byte_length(text.len() as u64)?;
     Ok(make(length, measure(text), region, |bytes| bytes.copy_from_slice(text))?)
 }
@@ -180,13 +180,58 @@ pub(crate) fn from_str(text: &str) -> Result<NonNull<u8>, OutOfMemory> {
     make(length, measure(text.as_bytes()), Region::Heap, |bytes| bytes.copy_from_slice(text.as_bytes()))
 }
 
+/// A string with the texts of `pieces` one after the other, in one allocation. Where one ends in a lone lead and the
+/// next one starts with a lone trail, the two are one code point.
+///
+/// # Errors
+///
+/// As for [`from_utf8`].
+pub(crate) fn from_pieces<'a>(
+    pieces: impl Iterator<Item = &'a [u8]> + Clone,
+    region: Region,
+) -> Result<NonNull<u8>, MakeError> {
+    let pieces = pieces.filter(|piece| !piece.is_empty());
+    let (mut length, mut units, mut flags, mut joined) = (0, 0, FLAG_ASCII, false);
+    let mut before: &[u8] = &[];
+    for piece in pieces.clone() {
+        let (more, found) = measure(piece);
+        let pair = joins(before, piece);
+        // Two sequences of 3 bytes become one of 4.
+        length = check_byte_length(u64::from(length) + piece.len() as u64 - if pair { 2 } else { 0 })?;
+        units += more;
+        flags = (flags & found & FLAG_ASCII) | ((flags | found) & FLAG_LONE_SURROGATES);
+        joined |= pair;
+        before = piece;
+    }
+    let string = make(length, (units, flags), region, |out| {
+        let mut at = 0;
+        let mut before: &[u8] = &[];
+        for piece in pieces {
+            let mut rest = piece;
+            if let Some(pair) = joined_pair(before, piece) {
+                out[at - 3..=at].copy_from_slice(&pair);
+                at += 1;
+                rest = &piece[3..];
+            }
+            out[at..at + rest.len()].copy_from_slice(rest);
+            at += rest.len();
+            before = piece;
+        }
+    })?;
+    if joined {
+        // SAFETY: a new string, which nothing else refers to. The pairs may have been its last lone surrogates.
+        unsafe { (*string.cast::<StringObject>().as_ptr()).flags = measure(bytes(string)).1 };
+    }
+    Ok(string)
+}
+
 /// Whether an operation that makes strings in `region` may give `string` itself: a string of an arena belongs to the
 /// current one or to one around it, so it is only missing in the heap.
 ///
 /// # Safety
 ///
 /// `string` is a live string.
-unsafe fn fits(string: NonNull<u8>, region: Region) -> bool {
+pub(crate) unsafe fn fits(string: NonNull<u8>, region: Region) -> bool {
     // SAFETY: the caller's contract.
     region == Region::Arena || unsafe { header(string) }.region() != Region::Arena
 }
@@ -256,13 +301,23 @@ pub unsafe fn byte_offset(string: NonNull<u8>, at: i64) -> Option<u32> {
     if flags & FLAG_ASCII != 0 {
         return Some(at);
     }
+    // SAFETY: the caller's contract, and a unit of the string.
+    Some(unsafe { locate(string, at) }.offset)
+}
+
+/// The code point that holds the UTF-16 unit at `at`, through the index when the string has one or can have it.
+///
+/// # Safety
+///
+/// `string` is a live string and `at` is under its length.
+pub(crate) unsafe fn locate(string: NonNull<u8>, at: u32) -> IndexEntry {
     // SAFETY: the caller's contract; an index has an entry for each multiple of the stride under the length.
     unsafe {
         let entry = match NonNull::new(index_of(string)) {
             Some(index) => index.byte_add(ENTRIES_OFFSET).cast::<IndexEntry>().add((at / INDEX_STRIDE) as usize).read(),
             None => IndexEntry::START,
         };
-        Some(locate_from(bytes(string), entry, at).offset)
+        locate_from(bytes(string), entry, at)
     }
 }
 

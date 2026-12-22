@@ -30,6 +30,12 @@ pub fn read(text: &str, file: usize) -> Result<Manifest, Vec<Diagnostic>> {
 }
 
 impl Manifest {
+    /// Every key, in the order of the file.
+    #[must_use]
+    pub const fn root(&self) -> &Table {
+        &self.root
+    }
+
     /// The value of a path of keys (`build.deny_warnings`).
     #[must_use]
     pub fn get(&self, path: &str) -> Option<&Value> {

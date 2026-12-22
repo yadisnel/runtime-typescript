@@ -215,16 +215,31 @@ impl Checker {
                 }
                 self.types.intern(Type::Tuple { elements, readonly })
             }
+            // An array literal inside the literal is a tuple under an array pattern too.
+            (Pat::Array(_), Expr::Array(array), Type::Array { .. })
+                if array.elems.iter().all(|e| e.as_ref().is_some_and(|e| e.spread.is_none())) =>
+            {
+                let tuple = self.written_tuple(array);
+                self.opened_by_pattern(pattern, init, tuple)
+            }
             (Pat::Assign(assign), ..) => self.opened_by_pattern(&assign.left, init, ty),
             _ => ty,
         }
     }
 
+    /// The tuple of the widened types of the elements an array literal writes, already checked.
+    fn written_tuple(&mut self, array: &rtc_swc::ast::ArrayLit) -> TypeId {
+        let mut elements = Vec::new();
+        for element in array.elems.iter().flatten() {
+            let ty = self.ir.type_of(self.file, &element.expr).unwrap_or(well_known::ERROR);
+            elements.push(self.types.widen(ty));
+        }
+        self.types.intern(Type::Tuple { elements, readonly: false })
+    }
+
     fn bind_array(&mut self, array: &rtc_swc::ast::ArrayPat, ty: TypeId, binding: Binding, origin: Origin) {
         if !self.iterable(ty) {
-            let shown = self.types.display(ty);
-            let message = format!("Type '{shown}' must have a '[Symbol.iterator]()' method that returns an iterator.");
-            self.report_official(2488, array.span, message);
+            self.report_not_iterable(ty, array.span);
         }
         for (i, element) in array.elems.iter().enumerate() {
             let Some(element) = element else { continue };
@@ -294,7 +309,7 @@ impl Checker {
         };
         let kept: Vec<Property> = properties
             .into_iter()
-            .filter(|p| !taken.contains(&p.name))
+            .filter(|p| p.name != crate::library::CLASS && !taken.contains(&p.name))
             .filter(|p| p.access == crate::intern::Access::Public)
             .filter(|p| !p.on_prototype)
             .collect();
@@ -372,14 +387,42 @@ impl Checker {
         well_known::ERROR
     }
 
-    /// Whether a value of type `ty` can be iterated: an array, a tuple or a string in every member.
-    pub fn iterable(&self, ty: TypeId) -> bool {
+    /// TS2488 for a value of type `ty` iterated at `at`.
+    pub(crate) fn report_not_iterable(&mut self, ty: TypeId, at: Span) {
+        let shown = self.types.display(ty);
+        let message = format!("Type '{shown}' must have a '[Symbol.iterator]()' method that returns an iterator.");
+        self.report_official(2488, at, message);
+    }
+
+    /// Reports a value of type `ty` that nothing iterates: TS2488, or TS2504 where an asynchronous iterator would do.
+    pub(crate) fn check_iterated(&mut self, ty: TypeId, at: Span, is_async: bool) {
+        if is_async && !self.iterable_async(ty) {
+            let shown = self.types.display(ty);
+            let message =
+                format!("Type '{shown}' must have a '[Symbol.asyncIterator]()' method that returns an async iterator.");
+            self.report_official(2504, at, message);
+        } else if !is_async && !self.iterable(ty) {
+            self.report_not_iterable(ty, at);
+        }
+    }
+
+    /// Whether a value of type `ty` can be iterated: an array, a tuple, a string or a value with a
+    /// `[Symbol.iterator]()` in every member.
+    pub fn iterable(&mut self, ty: TypeId) -> bool {
         self.types.members(ty).iter().all(|m| match self.types.get(*m) {
             Type::Error | Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_) => true,
             // A type parameter is iterable when its constraint is.
-            Type::Param(param) => self.types.constraint(*param).is_some_and(|c| c != *m && self.iterable(c)),
-            _ => self.iterated(*m).is_some(),
+            Type::Param(param) => match self.types.constraint(*param) {
+                Some(constraint) => constraint != *m && self.iterable(constraint),
+                None => false,
+            },
+            _ => !self.iterates_async_alone(*m) && (self.iterated(*m).is_some() || self.iterator_element(*m).is_some()),
         })
+    }
+
+    /// Whether `for await…of` and the `yield*` of an asynchronous generator iterate a value of type `ty`.
+    pub(crate) fn iterable_async(&mut self, ty: TypeId) -> bool {
+        self.types.members(ty).iter().all(|m| self.iterates_async_alone(*m) || self.iterable(*m))
     }
 
     /// The type of element `i` of an array or tuple destructured: a tuple's element, or an array's element that
@@ -389,6 +432,10 @@ impl Checker {
             Type::Tuple { elements, .. } => elements.get(i).copied().unwrap_or(well_known::UNDEFINED),
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
             Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
+            Type::Object { .. } | Type::Instance { .. } => match self.iterator_element(ty) {
+                Some(element) => self.types.union(&[element, well_known::UNDEFINED]),
+                None => well_known::ERROR,
+            },
             _ => well_known::ERROR,
         }
     }

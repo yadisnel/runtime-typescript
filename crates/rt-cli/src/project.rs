@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use rt_names::MANIFEST_FILE;
 use rt_toml::tree::Value;
 use rtc_diag::{Report, Source};
 use rtc_resolve::rules::{Context, Dependency};
@@ -10,9 +11,6 @@ use rtc_resolve::rules::{Context, Dependency};
 use crate::args::Invocation;
 use crate::disk;
 use crate::manifest::{self, Manifest};
-
-/// The name of the manifest.
-const MANIFEST: &str = "rt.toml";
 
 /// A project with a right manifest.
 #[derive(Clone, Debug)]
@@ -48,8 +46,9 @@ impl Project {
             |error: std::io::Error| ProjectError::Missing(format!("cannot read `{}`: {error}", path.display()));
         let path = path.canonicalize().map_err(cannot)?;
         let text = std::fs::read_to_string(&path).map_err(cannot)?;
-        let manifest = manifest::read(&text, 0)
-            .map_err(|found| ProjectError::Wrong(Report::new(found), vec![Source::project(MANIFEST, text.clone())]))?;
+        let manifest = manifest::read(&text, 0).map_err(|found| {
+            ProjectError::Wrong(Report::new(found), vec![Source::project(MANIFEST_FILE, text.clone())])
+        })?;
         let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
         Ok(Self { folder, manifest })
     }
@@ -69,7 +68,7 @@ impl Project {
         }
         Ok(Context {
             project: disk::text(&self.folder).unwrap_or_default(),
-            toolchain: toolchain(),
+            toolchain: disk::text(&toolchain()).unwrap_or_default(),
             rtx: self.manifest.on("features.rtx"),
             dependencies,
             crates: names("crates").collect(),
@@ -92,7 +91,7 @@ impl Project {
 
 /// A dependency in a folder, with the files its manifest exports.
 fn dependency(folder: &Path) -> Result<Dependency, ProjectError> {
-    let path = folder.join(MANIFEST);
+    let path = folder.join(MANIFEST_FILE);
     let shown = path.display().to_string();
     let text = std::fs::read_to_string(&path)
         .map_err(|error| ProjectError::Missing(format!("cannot read `{shown}`: {error}")))?;
@@ -114,13 +113,16 @@ fn nearest(start: &Path) -> Result<PathBuf, ProjectError> {
     let folder = start
         .canonicalize()
         .map_err(|error| ProjectError::Missing(format!("cannot open the folder `{}`: {error}", start.display())))?;
-    folder.ancestors().map(|folder| folder.join(MANIFEST)).find(|path| path.is_file()).ok_or_else(|| {
-        ProjectError::Missing(format!("there is no `{MANIFEST}` in `{}` or in the folders above it", folder.display()))
+    folder.ancestors().map(|folder| folder.join(MANIFEST_FILE)).find(|path| path.is_file()).ok_or_else(|| {
+        ProjectError::Missing(format!(
+            "there is no `{MANIFEST_FILE}` in `{}` or in the folders above it",
+            folder.display()
+        ))
     })
 }
 
 /// The folder of the toolchain, which holds `bin/rt` and `std/`.
-fn toolchain() -> String {
+pub(crate) fn toolchain() -> PathBuf {
     let program = std::env::current_exe().and_then(std::fs::canonicalize).unwrap_or_default();
-    program.ancestors().nth(2).and_then(disk::text).unwrap_or_default()
+    program.ancestors().nth(2).map(Path::to_path_buf).unwrap_or_default()
 }
