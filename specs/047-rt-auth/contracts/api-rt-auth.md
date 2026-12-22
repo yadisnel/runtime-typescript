@@ -245,7 +245,7 @@ function verify(ctx: Ctx, token: string): Promise<{ email: Email } | null>;
 ### `policy`
 
 ```ts
-function policy<U, R>(rules: { [action: string]: (user: U, resource: R) => boolean | Promise<boolean> }): Policy<U, R>;
+function policy<U, R, A extends string>(rules: Record<A, (user: U, resource: R) => boolean | Promise<boolean>>): Policy<U, R, A>;
 ```
 
 Typed rules; unknown actions are type errors.
@@ -253,7 +253,7 @@ Typed rules; unknown actions are type errors.
 ### `can`
 
 ```ts
-function can<U, R>(p: Policy<U, R>, user: U | null, action: string, resource: R): Promise<boolean>;
+function can<U, R, A extends string>(p: Policy<U, R, A>, user: U | null, action: A, resource: R): Promise<boolean>;
 ```
 
 
@@ -261,7 +261,7 @@ function can<U, R>(p: Policy<U, R>, user: U | null, action: string, resource: R)
 ### `authorize`
 
 ```ts
-function authorize<U, R>(p: Policy<U, R>, user: U | null, action: string, resource: R): Promise<void>;
+function authorize<U, R, A extends string>(p: Policy<U, R, A>, user: U | null, action: A, resource: R): Promise<void>;
 ```
 
 Throws `unauthorized()` without a user and `forbidden()` when the rule refuses.
