@@ -668,7 +668,8 @@ impl Checker {
                 // What its body was found to return, once checked.
                 None => c.declared.inferred_returns.get(&(c.file, function.span)).copied().unwrap_or(well_known::ERROR),
             };
-            let predicate = c.predicate(function.return_type.as_deref(), &params);
+            let inferred = c.declared.inferred_predicates.get(&(c.file, function.span)).copied();
+            let predicate = c.predicate(function.return_type.as_deref(), &params).or(inferred);
             let this = c.declared_this(function);
             Signature { type_params, predicate, this, ..Signature::new(params, ret) }
         })
@@ -700,7 +701,7 @@ impl Checker {
             Pat::Assign(assign) => Parameter { optional: true, ..self.parameter(&assign.left, contextual) },
             Pat::Rest(rest) => {
                 let ty = rest.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
-                Parameter { name: "args".to_owned(), ty, optional: false, rest: true }
+                Parameter { name: crate::patterns::written_name(&rest.arg), ty, optional: false, rest: true }
             }
             // A destructured parameter has the type of its annotation, or the contextual one. A context of
             // `unknown` comes from a type parameter being inferred, which the official compiler infers from this
@@ -711,7 +712,7 @@ impl Checker {
                     (None, Some(context)) if context.ty != well_known::UNKNOWN => context.ty,
                     (None, _) => well_known::ERROR,
                 };
-                Parameter { name: "__0".to_owned(), ty, optional: false, rest: false }
+                Parameter { name: crate::patterns::written_name(pat), ty, optional: false, rest: false }
             }
         }
     }
@@ -1630,6 +1631,7 @@ impl Checker {
             return target;
         }
         let ty = self.check_returning(|c| c.check_expr(expr, contextual.map(|c| c.ret)));
+        self.refine_parameter(expr, ty);
         let ty = if kind.is_async { self.awaited(ty) } else { ty };
         self.widen_value(expr, ty)
     }
@@ -1690,8 +1692,11 @@ impl Checker {
     }
 
     fn check_return(&mut self, span: Span, arg: Option<&rtc_swc::ast::Expr>) {
+        // Of two returned values neither tells what the function does.
+        let is_only = self.returns.last().is_some_and(|context| !context.has_return);
         if let Some(context) = self.returns.last_mut() {
             context.has_return = true;
+            context.refined = None;
         }
         let declared = self.returns.last().and_then(|r| r.declared);
         let kind = self.returns.last().map(|r| r.kind).unwrap_or_default();
@@ -1717,6 +1722,9 @@ impl Checker {
             target
         } else {
             let ty = self.check_returning(|c| c.check_expr(arg, None));
+            if is_only {
+                self.refine_parameter(arg, ty);
+            }
             let ty = if kind.is_async { self.awaited(ty) } else { ty };
             self.widen_value(arg, ty)
         };
@@ -1816,6 +1824,8 @@ impl Checker {
             returning: false,
             frames: self.narrowing.len(),
             instance: None,
+            parameters: params.iter().map(|pat| self.named_parameter(pat)).collect(),
+            refined: None,
         };
         let mut expression_type = None;
         let context = self.in_function(context, |c| match body {
@@ -1836,6 +1846,7 @@ impl Checker {
             (None, None) => self.block_return(body, &context),
         };
         let ret = if declared.is_none() { self.declared.recursive_returns.named_result(ret) } else { ret };
+        let predicate = predicate.or(context.refined.filter(|_| ret == well_known::BOOLEAN));
         self.callable(Signature { predicate, ..Signature::new(signature_params, ret) })
     }
 

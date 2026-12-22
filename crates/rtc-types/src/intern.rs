@@ -463,7 +463,8 @@ impl Interner {
             Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
             Type::Object { properties, calls } => {
                 pending.extend(properties.iter().map(|p| p.ty));
-                pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret])));
+                let told = |c: &Signature| c.predicate.as_ref().and_then(|p| p.ty);
+                pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret]).chain(told(c))));
             }
             Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
             _ => {}

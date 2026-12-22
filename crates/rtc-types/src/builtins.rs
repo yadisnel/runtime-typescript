@@ -25,19 +25,28 @@ fn array_of(types: &mut Interner, element: TypeId) -> TypeId {
     types.intern(Type::Array { element, readonly: false })
 }
 
-/// The names of the members of `string`, for spelling suggestions.
+/// The names of the members of `string`, those of Annex B included: its type declares them.
 pub const STRING_MEMBERS: &[&str] = &[
+    "anchor",
     "at",
+    "big",
+    "blink",
+    "bold",
     "charAt",
     "charCodeAt",
     "codePointAt",
     "concat",
     "endsWith",
+    "fixed",
+    "fontcolor",
+    "fontsize",
     "includes",
     "indexOf",
     "isWellFormed",
+    "italics",
     "lastIndexOf",
     "length",
+    "link",
     "localeCompare",
     "match",
     "matchAll",
@@ -49,10 +58,14 @@ pub const STRING_MEMBERS: &[&str] = &[
     "replaceAll",
     "search",
     "slice",
+    "small",
     "split",
     "startsWith",
+    "strike",
+    "sub",
     "substr",
     "substring",
+    "sup",
     "toLocaleLowerCase",
     "toLocaleUpperCase",
     "toLowerCase",
@@ -61,6 +74,8 @@ pub const STRING_MEMBERS: &[&str] = &[
     "toWellFormed",
     "trim",
     "trimEnd",
+    "trimLeft",
+    "trimRight",
     "trimStart",
     "valueOf",
 ];
