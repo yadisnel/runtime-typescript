@@ -244,6 +244,11 @@ of an optional field that no object of the program has was impossible code too, 
 `return` stopped when it closed it. The analysis read only the first of the names a computed key may be, and did not
 read the key of a call at all.
 
+009 T006, checked `as`. A cast that narrows looks at the member of the union the value has, then at the class or the
+shape of an object with the literals its properties ask for. When the value is none of them, the new entry point
+`rt_cast_fail` throws `ERR_BAD_CAST` with the name of the type (JD-031). `true` out of a `boolean` was left out of the
+question at first; `cast-kinds` found it.
+
 009 T006, accessors of object literals. A getter and a setter of a literal are two function fields of its shape; a read
 of the property calls the first, a write the second. `Object.keys` does not call the getter; `Object.values` and copies
 do. A read of a property that has only a setter, or a write of one with only a getter through another type, throws

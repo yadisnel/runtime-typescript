@@ -20,6 +20,7 @@ mod body;
 mod builtins_object;
 mod calls;
 mod captures;
+mod casts;
 mod chains;
 mod class_code;
 mod class_env;

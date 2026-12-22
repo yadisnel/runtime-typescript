@@ -1,0 +1,83 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { kind: str, size: f64 }
+runtime rt_cast_fail(str) -> void safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#radius(v0: ptr) -> f64 span(main.ts:4:1) {
+    local figure v0
+block0:
+    v1 = instance_of v0, struct<0> span(5:11)
+    branch v1, block5, block6
+block1(v2: i1):
+    branch v2, block11, block10
+block2:
+    v3 = iconst.i1 1
+    jump block1(v3)
+block3:
+    v4 = iconst.i1 0
+    jump block1(v4)
+block4(v5: i1):
+    branch v5, block2, block3
+block5:
+    v6 = strconst "circle"
+    v7 = cast.struct<0> v0
+    v8 = load_field v7, 0
+    v9 = streq v8, v6
+    branch v9, block8, block9
+block6:
+    v10 = iconst.i1 0
+    jump block4(v10)
+block7(v11: i1):
+    jump block4(v11)
+block8:
+    v12 = iconst.i1 1
+    jump block7(v12)
+block9:
+    v13 = iconst.i1 0
+    jump block7(v13)
+block10:
+    v14 = strconst "{ kind: \"circle\"; size: number; }"
+    call_runtime rt_cast_fail(v14)
+    unreachable
+block11:
+    v15 = cast.struct<0> v0 span(5:10)
+    v16 = load_field v15, 1
+    return v16 span(5:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:8:8) {
+block0:
+    v0 = alloc_stack struct<0> span(9:20)
+    v1 = strconst "circle" span(9:28)
+    store_field v0, 0, v1 span(9:20)
+    v2 = fconst.f64 1.0 span(9:44)
+    store_field v0, 1, v2 span(9:20)
+    v3 = cast.ptr v0
+    v4 = call @main.ts#radius(v3) span(9:13)
+    v5 = iconst.i32 10 span(9:10)
+    v6 = iconst.i8 1
+    v7 = call_runtime rt_number_to_string(v4, v5, v6)
+    v8 = strconst " "
+    v9 = iconst.i8 1
+    v10 = call_runtime rt_string_concat(v7, v8, v9)
+    v11 = alloc_stack struct<0> span(9:59)
+    v12 = strconst "square" span(9:67)
+    store_field v11, 0, v12 span(9:59)
+    v13 = fconst.f64 2.0 span(9:83)
+    store_field v11, 1, v13 span(9:59)
+    v14 = cast.ptr v11
+    v15 = call @main.ts#radius(v14) span(9:52)
+    v16 = iconst.i32 10 span(9:10)
+    v17 = iconst.i8 1
+    v18 = call_runtime rt_number_to_string(v15, v16, v17)
+    v19 = iconst.i8 1
+    v20 = call_runtime rt_string_concat(v10, v18, v19)
+    return v20 span(9:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}
