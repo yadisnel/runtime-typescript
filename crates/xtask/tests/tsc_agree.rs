@@ -213,3 +213,11 @@ fn the_expected_file_names_the_files_of_a_program_with_several() {
     assert_eq!(expected_text(&several, &found), "a.ts:1:1 TS2322\nb.ts:2:1 TS2304\n");
     assert_eq!(expected_text(&split_harness("one", "x;\n"), &found[1..]), "1:1 TS2322\n");
 }
+
+#[test]
+fn the_workers_are_those_of_the_limit_or_one_per_core() {
+    assert_eq!(xtask::tsc_agree::workers(Some("3"), 8), 3);
+    for no_limit in [None, Some("0"), Some("many")] {
+        assert_eq!(xtask::tsc_agree::workers(no_limit, 8), 8);
+    }
+}
