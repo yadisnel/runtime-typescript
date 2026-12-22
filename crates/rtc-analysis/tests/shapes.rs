@@ -1,6 +1,8 @@
 //! Shapes (008 T001, FR-001; 010 `contracts/layouts.md`): the order of the fields, inheritance, presence bits, the
 //! ids structurally identical types share, and how a member is reached through a type.
 
+use std::collections::BTreeSet;
+
 use rtc_analysis::layout::{Absence, FieldSpec, Layout};
 use rtc_analysis::model::Model;
 use rtc_analysis::repr::Repr;
@@ -247,6 +249,21 @@ fn objects_with_functions_of_different_types_have_different_shapes() {
     assert_ne!(ids[0], ids[2], "another parameter");
     assert_ne!(ids[3], ids[4], "another result");
     assert_eq!(fields(&shapes, ids[0]), fields(&shapes, ids[2]));
+}
+
+#[test]
+fn a_shared_shape_has_the_types_of_all_its_objects() {
+    let text = concat!(
+        "const end: { done: boolean; value: undefined } = { done: true, value: undefined };\n",
+        "const step: { done: boolean; value: number[] } = { done: false, value: [1] };\nexport { end, step };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, types, shapes) = shapes(&program);
+    let ids: BTreeSet<ShapeId> = shapes.literals.values().copied().collect();
+    assert_eq!(ids.len(), 1);
+    for name in ["end", "step"] {
+        assert_eq!(shapes.admitted(&types, &[type_of(&program, name)]).len(), 1, "{name}");
+    }
 }
 
 #[test]

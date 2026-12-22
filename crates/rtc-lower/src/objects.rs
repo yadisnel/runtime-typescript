@@ -186,8 +186,9 @@ impl FunctionCx<'_, '_> {
             absent
         };
         let Some((first, others)) = views.split_first() else {
-            // The program makes no object of these types.
-            return Ok(self.never(result.clone()));
+            // Either no object of these types has the field, or the program makes none of them.
+            let value = if absent { each(self, None)? } else { None };
+            return Ok(value.unwrap_or_else(|| self.never(result.clone())));
         };
         let first_type = self.type_of_field(first, name);
         if !absent && others.iter().all(|v| v.1 == first.1 && self.type_of_field(v, name) == first_type) {
