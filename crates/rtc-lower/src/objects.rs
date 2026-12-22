@@ -72,7 +72,7 @@ impl<'a> ModuleCx<'a> {
     }
 
     /// The IR type of `shape`, whose fields have the types that `properties` gives, or else its own.
-    fn shape_type(&mut self, shape: ShapeId, properties: &[Property], span: Span) -> Lower<Type> {
+    pub fn shape_type(&mut self, shape: ShapeId, properties: &[Property], span: Span) -> Lower<Type> {
         if let Some(key) = self.shared.instances.of_shape(shape) {
             return self.class_type(key, span);
         }

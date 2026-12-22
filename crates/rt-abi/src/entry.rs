@@ -327,6 +327,12 @@ unsafe extern "C" fn tdz_fail(name: *mut u8) -> *mut u8 {
     thrown(error(ErrorClass::Reference, "ERR_TDZ", &message))
 }
 
+unsafe extern "C" fn cast_fail(expected: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_cast_fail`.
+    let expected = String::from_utf8_lossy(unsafe { bytes(object(expected)) });
+    thrown(error(ErrorClass::Type, "ERR_BAD_CAST", &format!("The value is not of the type '{expected}'")))
+}
+
 unsafe extern "C" fn property_type_fail(name: *mut u8) -> *mut u8 {
     // SAFETY: the contract of `rt_property_type_fail`.
     let name = String::from_utf8_lossy(unsafe { bytes(object(name)) });
@@ -369,6 +375,10 @@ throwing! {
 throwing! {
     /// Throws the `ReferenceError` of a binding read before its initialization; `name` is a string.
     fn rt_tdz_fail(name: *mut u8) -> ! = tdz_fail;
+}
+throwing! {
+    /// Throws the `TypeError` of a cast to the type that `expected`, a string, writes.
+    fn rt_cast_fail(expected: *mut u8) -> ! = cast_fail;
 }
 throwing! {
     /// Throws the `TypeError` of a property whose value is not of its type, or of an object without a known one when
@@ -561,6 +571,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_index_gap_fail,
         rt_tdz_fail,
         rt_property_type_fail,
+        rt_cast_fail,
         rt_arena_violation
     ];
     own.into_iter()

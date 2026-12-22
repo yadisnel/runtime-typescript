@@ -23,6 +23,7 @@ fn message(thrown: &str) -> String {
         Some(("rt_property_type_fail", name)) => {
             format!("The property '{name}' holds a value that its type does not admit")
         }
+        Some(("rt_cast_fail", name)) => format!("The value is not of the type '{name}'"),
         _ => format!("Cannot access '{thrown}' before initialization"),
     }
 }
