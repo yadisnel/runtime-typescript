@@ -10,7 +10,7 @@ files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](track
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | None: 019 T022 lacks `Promise.any` |
+| Closed tasks | None, because 019 T022 also needs `Promise.any` |
 | Tests | `promise-members` prints what Node prints, with its microtasks in the same order; `promise-reasons` covers JD-004 |
 | Not checked | Linux, x86-64 and coverage |
 
