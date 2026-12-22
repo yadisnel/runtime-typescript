@@ -45,7 +45,7 @@ Independent test: upgrade, check `rt --version`, roll back.
 - **FR-005**: The release signing key lives in Vault and reaches `cargo xtask release` through a pipe; it is never written to disk or printed (common rules).
 - **FR-006**: Publishing a release is an action with effects: `cargo xtask release` asks for confirmation and runs only with the owner's yes for that release.
 - **FR-007**: `rt upgrade` verifies like `install.sh` and keeps the previous version for rollback.
-- **FR-008**: Release executables print the engine's license notices with `--rt-licenses` (D-015).
+- **FR-008**: Executables print the license notices of what they link with `--rt-licenses` (D-015).
 - **FR-009**: Each toolchain release publishes its own CycloneDX SBOM (every workspace crate with its origin row, LLVM with its pinned source) and an in-toto provenance statement of the CI build, signed with the release key.
 
 ### Success criteria

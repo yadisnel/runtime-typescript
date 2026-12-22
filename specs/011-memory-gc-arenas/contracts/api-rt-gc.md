@@ -150,6 +150,24 @@ pub fn register(type_id: u32, size: u32, pointer_offsets: &'static [u32]);
 Registers the pointer map of a type, emitted by the compiler as a static table and registered at startup. An offset with
 bit 0 set is a slot that may hold something other than a pointer (the payload of a general union).
 
+### `TypeInfo::register_table`
+
+```rust
+pub fn register_table(table: &'static [u32]);
+```
+
+Registers the types of `.rt_types` (012 `contracts/program-object.md`): the number of types and, for each one, its id, its
+size, the number of its pointers and their offsets.
+
+### `Roots::program`
+
+```rust
+pub unsafe fn program(&mut self, report: ProgramRoots);
+```
+
+Reports the module bindings of a compiled program with its `rt_program_roots` (012 `contracts/program-object.md`). A
+function registered with `Heap::add_root_source` calls it.
+
 ### `arena check in release`
 
 ```ts

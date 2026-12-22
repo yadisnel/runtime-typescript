@@ -4,6 +4,7 @@
 mod common;
 
 use std::cell::Cell;
+use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::time::Duration;
 
@@ -46,6 +47,29 @@ fn parked_stack(roots: &mut Roots<'_>) {
         // SAFETY: the four words of this thread.
         unsafe { roots.words(start.cast(), start.wrapping_add(1).cast()) };
     });
+}
+
+/// The function that a compiled program defines, with two bindings: a pointer, and the payload of a union.
+extern "C" fn program(visit: extern "C" fn(*mut c_void, *mut c_void, u8), context: *mut c_void) {
+    BINDING.with(|binding| visit(context, binding.as_ptr().cast(), 0));
+    PARKED.with(|words| visit(context, words.as_ptr().cast(), 1));
+}
+
+#[test]
+fn the_bindings_of_a_program_are_roots() {
+    let _core = Core::start(64 << 20, common::verified());
+    Heap::add_root_source(|roots| {
+        // SAFETY: `program` gives two places of this thread, the first one with null or a live object.
+        unsafe { roots.program(program) };
+    });
+    BINDING.set(node().as_ptr());
+    let ambiguous = node().addr().get();
+    PARKED.set([ambiguous, 0, 0, 0]);
+    assert_eq!(live(), 32);
+    PARKED.set([12, ambiguous, 0, 0]);
+    assert_eq!(live(), 16, "the payload is one word, and 12 is a number");
+    BINDING.set(std::ptr::null_mut());
+    assert_eq!(live(), 0);
 }
 
 #[test]
@@ -293,6 +317,20 @@ fn types_are_registered_once_with_a_pointer_map_that_fits() {
         assert!(result.is_err(), "{id} {size} {offsets:?}");
     }
     TypeInfo::register(340, 24, &[8, 17]);
+}
+
+#[test]
+fn the_table_of_a_program_registers_its_types() {
+    let _core = Core::start(64 << 20, common::verified());
+    TypeInfo::register_table(&[3, 350, 24, 2, 8, 17, 351, 16, 0, 352, 16, 1, 8]);
+    let entries = [(350, 24, &[8, 17][..]), (351, 16, &[]), (352, 16, &[8])];
+    for (id, size, pointer_offsets) in entries {
+        assert_eq!(TypeInfo::of(id), TypeInfo { size, pointer_offsets });
+    }
+    TypeInfo::register_table(&[0]);
+    for cut in [&[][..], &[1], &[1, 353, 16], &[1, 353, 16, 1], &[2, 353, 16, 0]] {
+        assert!(std::panic::catch_unwind(|| TypeInfo::register_table(cut)).is_err(), "{cut:?}");
+    }
 }
 
 #[test]

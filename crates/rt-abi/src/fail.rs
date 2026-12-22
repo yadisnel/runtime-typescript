@@ -5,11 +5,12 @@ use std::ptr::NonNull;
 use std::sync::OnceLock;
 
 use rt_gc::generations::ArenaStore;
-use rt_gc::{OutOfMemory, core_ctx};
+use rt_gc::{Heap, OutOfMemory, core_ctx};
 
 use crate::error::{ErrorClass, new_error, out_of_memory};
 use crate::string::{ERR_STRING_TOO_LONG, StringError};
 use crate::string_object::MakeError;
+use crate::trace;
 
 /// The exit code of a process whose core has no memory (011 FR-012): that of one the kernel kills for its memory.
 pub const EXIT_OUT_OF_MEMORY: i32 = 137;
@@ -40,9 +41,13 @@ pub(crate) fn end(message: &str, code: i32) -> ! {
     }
 }
 
-/// A new error of the runtime, or the one of a core without memory.
+/// A new error of the runtime with its trace, or the one of a core without memory.
 pub(crate) fn error(class: ErrorClass, code: &str, message: &str) -> NonNull<u8> {
-    new_error(class, code, message).unwrap_or_else(|_| out_of_memory())
+    let Ok(error) = new_error(class, code, message) else { return out_of_memory() };
+    let _handle = Heap::root(error);
+    // SAFETY: a new error of the heap, which the handle keeps.
+    unsafe { trace::record(error) };
+    error
 }
 
 /// The error of an allocation that failed. Outside a request nobody can go on without memory, and the process ends.

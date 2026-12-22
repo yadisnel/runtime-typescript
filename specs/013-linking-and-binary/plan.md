@@ -4,13 +4,13 @@
 
 ## Summary
 
-`rtc-link` builds the input list, writes the extra sections as objects (`object` crate), runs `rt-link` and writes the
+`rtc-link` builds the input list, writes the extra sections as an object (`rt-object`), runs `rt-link` and writes the
 `dist/` layout. The prebuilt libraries of both targets come from `cargo xtask toolchain` (058), which builds the runtime
 crates for `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` (and the glibc variants).
 
 ## Technical context
 
-- Language: Rust; `rt-link` (D-048); musl objects from the pinned Rust toolchain's self-contained directory.
+- Language: Rust; `rt-link` (D-048, D-065); musl objects from the pinned Rust toolchain's self-contained directory.
 - Testing: link tests per option, `FROM scratch` runs, reproducibility across two containers, size checks.
 
 ## Constitution check
@@ -31,8 +31,9 @@ crates for `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` (and the
 ## Structure
 
 ```text
-crates/rtc-link/src/{lib.rs, inputs.rs, sections.rs, link.rs, manifest.rs, dist.rs}
-crates/rt-runtime/src/start.rs      entry from _start
+crates/rtc-link/src/{lib.rs, inputs.rs, sections.rs, link.rs, manifest.rs, sbom.rs, licenses.rs, dist.rs}
+crates/rt-start/                     `main` that _start calls (D-066)
+crates/rt-runtime/src/start.rs      what an executable does before its cores start
 crates/rt-link/
 crates/rt-object/
 crates/rt-dwarf/

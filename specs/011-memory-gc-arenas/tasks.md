@@ -7,14 +7,14 @@
 - [x] T001 [US1] `crates/rt-gc/tests/arena.rs`: bump allocation, dedicated blocks, release on end, on cancellation, on exception; fail first (FR-008, FR-009)
 - [x] T002 [US1] `crates/rt-gc/src/arena.rs`: `Arena::enter`, `Arena::alloc`, `Arena::contains`, release with the task through `Arena::run` (FR-008, FR-009)
 - [x] T003 [US1] `crates/rt-gc/src/space.rs`, `run.rs`, `size_class.rs`, `large.rs` with `Heap::init_core`, `Heap::drop_core` and `Heap::alloc` from the engine allocator (FR-001, FR-002, FR-003)
-- [x] T004 [US1] `crates/rt-gc/src/type_info.rs`: `TypeInfo::register` from compiler tables (FR-004)
+- [x] T004 [US1] `crates/rt-gc/src/type_info.rs`: `TypeInfo::register` and `TypeInfo::register_table` from compiler tables (FR-004)
 - [x] T005 [US1] `crates/rt-gc/src/type_info.rs`: read-only data with immortal headers, never scanned (FR-010)
 - [ ] T006 [US1] `docs/tracking.md`: arena release benchmark (SC-004)
 
 ## Phase 2: M1, mark and sweep (story 2, P1)
 
 - [x] T007 [US2] `crates/rt-gc/tests/model.rs`: random sequences of allocations, stores, root changes and collections against a reference model; fail first (FR-004)
-- [x] T008 [US2] `roots.rs` and `conservative.rs`: task stacks, module bindings, queues, state structs, native roots through `Heap::root`, `Heap::set_stack` and `Heap::add_root_source` (FR-004)
+- [x] T008 [US2] `roots.rs` and `conservative.rs`: task stacks, module bindings, queues, state structs, native roots through `Heap::root`, `Heap::set_stack` and `Heap::add_root_source`, `Roots::program` (FR-004)
 - [x] T009 [US2] `mark.rs` (incremental) and the lazy sweep of `run.rs` and `space.rs` with `Heap::collect` and `Heap::idle_work` (FR-005)
 - [ ] T010 [US2] collection triggers and `use_collector` in `crates/rt-runtime/src/memory.rs`, which wires `on_core_start`, `on_task_end` and `on_idle` (FR-006)
 - [x] T011 [US2] `finalize.rs`: `Heap::register_finalizer`, `Heap::run_finalizers` and finalizers run on the core (FR-011)

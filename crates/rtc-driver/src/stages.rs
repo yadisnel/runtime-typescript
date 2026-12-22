@@ -1,0 +1,194 @@
+//! From a checked program to its objects (018 FR-001 to FR-003, FR-009).
+//!
+//! The analysis and the lowering run in every build: they need the whole program. The IR they give for a module already
+//! holds what the rest of the program decides about it, such as the calls that are inlined or resolved, so that IR and the
+//! options are the key of its object.
+
+use std::fmt;
+use std::io;
+use std::path::PathBuf;
+use std::time::Instant;
+
+use rt_abi::ABI_VERSION;
+use rtc_analysis::analyze;
+use rtc_analysis::parallel::in_parallel;
+use rtc_cache::{Found, Inputs, Key, Kind, Store};
+use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptions, ObjectFile};
+use rtc_ir::printer::print;
+use rtc_lower::{Unsupported, lower, preempt};
+use rtc_types::File;
+use rtc_types::ir::Program;
+
+use crate::timings::{ModuleTime, Stage, Timings};
+use crate::workers::Threads;
+
+/// How the programs of a command are compiled.
+#[derive(Clone, Copy)]
+pub struct Driver<'a> {
+    /// The code generator.
+    pub backend: &'a (dyn Backend + Sync),
+    /// The cache of the project; without one, every module is compiled.
+    pub store: Option<&'a Store>,
+    /// The options of the build.
+    pub options: &'a CodegenOptions,
+    /// The version of the toolchain.
+    pub toolchain: &'a str,
+}
+
+/// The objects of a program.
+#[derive(Debug)]
+pub struct Built {
+    /// One per module, in the order of the program, and the program object at the end.
+    pub objects: Vec<ObjectFile>,
+    /// How long it took.
+    pub timings: Timings,
+    /// The entries of the cache whose content was not the one written. They were made again; the command warns of them.
+    pub damaged: Vec<PathBuf>,
+    /// Why the cache could not keep an object, when it could not. The objects are right; the command warns of it.
+    pub unwritten: Option<io::Error>,
+}
+
+/// The IR of a program.
+#[derive(Clone, Debug)]
+pub struct Lowered {
+    /// The program, with its preemption points.
+    pub program: rtc_ir::Program,
+    /// How long it took.
+    pub timings: Timings,
+}
+
+/// Why a program has no objects.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BuildError {
+    /// It uses something that the compiler does not compile yet, each at its place.
+    Unsupported(Vec<Unsupported>),
+    /// The code generator refuses a module.
+    Codegen(CodegenError),
+}
+
+impl fmt::Display for BuildError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unsupported(all) => {
+                let what: Vec<&str> = all.iter().map(|one| &*one.what).collect();
+                write!(f, "not compiled yet: {}", what.join(", "))
+            }
+            Self::Codegen(error) => error.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for BuildError {}
+
+/// An object and where it came from.
+struct Made {
+    object: ObjectFile,
+    time: ModuleTime,
+    damaged: Option<PathBuf>,
+    unwritten: Option<io::Error>,
+}
+
+impl Driver<'_> {
+    /// Lowers `program`, the checked program of `files`, which has no errors. `handlers` are the exports that the server
+    /// calls.
+    ///
+    /// # Errors
+    ///
+    /// Something in the program that is not compiled.
+    pub fn lower(
+        &self,
+        program: &Program,
+        files: &[File<'_>],
+        handlers: Vec<(usize, String)>,
+    ) -> Result<Lowered, BuildError> {
+        let workers = Threads(self.options.workers);
+        let mut timings = Timings::default();
+        let options = rtc_analysis::Options { handlers, ..Default::default() };
+        let analysis = timings.stage(Stage::Analysis, || analyze(program, &options, &workers));
+        let release = self.options.mode == BuildMode::Release;
+        let mut lowered = timings.stage(Stage::Lowering, || lower(analysis, files, rtc_lower::Options { release }));
+        if !lowered.unsupported.is_empty() {
+            return Err(BuildError::Unsupported(lowered.unsupported));
+        }
+        preempt::add(&mut lowered.program);
+        Ok(Lowered { program: lowered.program, timings })
+    }
+
+    /// Compiles a program, or takes its objects from the cache.
+    ///
+    /// # Errors
+    ///
+    /// What the code generator refuses.
+    pub fn compile(&self, lowered: Lowered) -> Result<Built, BuildError> {
+        let Lowered { program, mut timings } = lowered;
+        let made = timings.stage(Stage::Code, || self.objects(&program));
+        let mut built = Built { objects: Vec::new(), timings, damaged: Vec::new(), unwritten: None };
+        for made in made.map_err(BuildError::Codegen)? {
+            built.objects.push(made.object);
+            built.timings.modules.push(made.time);
+            built.damaged.extend(made.damaged);
+            built.unwritten = built.unwritten.or(made.unwritten);
+        }
+        Ok(built)
+    }
+
+    /// The object of each module and the program object.
+    fn objects(&self, program: &rtc_ir::Program) -> Result<Vec<Made>, CodegenError> {
+        let modules = &program.modules;
+        let made = in_parallel(&Threads(self.options.workers), modules.len(), |index| {
+            let module = &modules[index];
+            let compile = || self.backend.compile_module(module, self.options);
+            self.object(&module.name, self.key("module", print(module).as_bytes()), compile)
+        });
+        let mut made = made.into_iter().collect::<Result<Vec<_>, _>>()?;
+        let types: Vec<_> = made.iter().map(|made| &made.object.types).collect();
+        let parts = types.iter().map(|types| types.encode()).chain([program.initializers.join("\n").into_bytes()]);
+        let compile = || self.backend.compile_program_object(&types, &program.initializers, self.options);
+        let last = self.object("@program", self.key("program", &joined(parts)), compile)?;
+        made.push(last);
+        Ok(made)
+    }
+
+    fn key(&self, stage: &str, module: &[u8]) -> Key {
+        let CodegenOptions { target, cpu, mode, workers: _ } = self.options;
+        let options =
+            [("backend", self.backend.name()), ("target", target.name()), ("cpu", cpu), ("mode", mode.name())];
+        Inputs { toolchain: self.toolchain, abi: ABI_VERSION, module, options: &options, ..Inputs::default() }
+            .key(stage)
+    }
+
+    /// An object from the cache, or what `compile` gives, which the cache keeps.
+    fn object(
+        &self,
+        name: &str,
+        key: Key,
+        compile: impl FnOnce() -> Result<ObjectFile, CodegenError>,
+    ) -> Result<Made, CodegenError> {
+        let start = Instant::now();
+        let kind = Kind::Object { backend: self.backend.name(), target: self.options.target.name() };
+        let time = |cached| ModuleTime { name: name.to_owned(), cached, time: start.elapsed() };
+        let found = self.store.map_or(Found::Missing, |store| store.get(kind, &key));
+        let damaged = match found {
+            Found::Entry(bytes) => {
+                if let Some(object) = ObjectFile::decode(&bytes) {
+                    return Ok(Made { object, time: time(true), damaged: None, unwritten: None });
+                }
+                self.store.map(|store| store.path(kind, &key))
+            }
+            Found::Damaged(path) => Some(path),
+            Found::Missing => None,
+        };
+        let object = compile()?;
+        let unwritten = self.store.and_then(|store| store.put(kind, &key, &object.encode()).err());
+        Ok(Made { object, time: time(false), damaged, unwritten })
+    }
+}
+
+/// The parts one after another, each with its length before it.
+fn joined(parts: impl Iterator<Item = Vec<u8>>) -> Vec<u8> {
+    parts.fold(Vec::new(), |mut all, part| {
+        all.extend_from_slice(&(part.len() as u64).to_le_bytes());
+        all.extend_from_slice(&part);
+        all
+    })
+}

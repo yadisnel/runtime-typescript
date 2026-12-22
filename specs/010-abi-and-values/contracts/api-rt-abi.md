@@ -356,6 +356,30 @@ extern "C" fn rt_string_to_number(s: *mut u8) -> f64;
 
 ECMAScript number parsing.
 
+### `rt_number_remainder`
+
+```rust
+extern "C" fn rt_number_remainder(a: f64, b: f64) -> f64;
+```
+
+`a % b`, with the sign of `a`.
+
+### `rt_number_power`
+
+```rust
+extern "C" fn rt_number_power(a: f64, b: f64) -> f64;
+```
+
+`a ** b`. A base of 1 or −1 with an exponent that is an infinity, and any base with a NaN, give `NaN`.
+
+### `rt_number_to_int32`
+
+```rust
+extern "C" fn rt_number_to_int32(value: f64) -> i32;
+```
+
+`value | 0`. Compiled code converts by itself the values an `i64` holds and calls this function for the rest.
+
 ### `rt_bigint_binary`
 
 ```rust
@@ -424,7 +448,32 @@ for a `catch` or 0 for a `finally` in the second.
 extern "C" fn rt_error_capture(error: *mut u8);
 ```
 
-Records the return addresses of the calls under way in a new error, up to 32, by walking the frame pointers (005 FR-007).
+Records the return addresses of the calls of compiled code under way in a new error, up to `rt_error_stack_limit`, by
+walking the frame pointers (005 FR-007). The errors the runtime makes have theirs already.
+
+### `rt_error_stack`
+
+```rust
+extern "C-unwind" fn rt_error_stack(error: *mut u8) -> *mut u8;
+```
+
+`error.stack`: the string of 005 `contracts/stack-format.md`. The error keeps it from the first call on (005 FR-008).
+
+### `rt_error_stack_limit`
+
+```rust
+extern "C" fn rt_error_stack_limit() -> i32;
+```
+
+`Error.stackTraceLimit` of the core, 32 until something sets it.
+
+### `rt_error_set_stack_limit`
+
+```rust
+extern "C" fn rt_error_set_stack_limit(limit: i32);
+```
+
+Sets `Error.stackTraceLimit` for the errors made from then on in the core. A negative limit is 0.
 
 ### `rt_need_preempt`
 
@@ -509,6 +558,14 @@ extern "C-unwind" fn rt_overflow_fail() -> !;
 ```
 
 Throws `RangeError` `ERR_INT_OVERFLOW`.
+
+### `rt_div_zero_fail`
+
+```rust
+extern "C-unwind" fn rt_div_zero_fail() -> !;
+```
+
+Throws `RangeError` `ERR_DIV_ZERO`, for an integer division or remainder by zero.
 
 ### `rt_index_gap_fail`
 

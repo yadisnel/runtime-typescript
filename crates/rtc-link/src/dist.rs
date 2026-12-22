@@ -6,8 +6,46 @@ use std::io;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Component, Path, PathBuf};
 
+use rt_link::Debug;
+
+use crate::link::Linked;
+
 /// The mode of the executable: anyone runs it, its owner changes it.
 const EXECUTABLE_MODE: u32 = 0o755;
+
+/// What a build does with the symbols and the debugging information (FR-008). The tables of `.rt_lines` always stay.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DebugInfo {
+    /// They stay in the executable.
+    #[default]
+    Keep,
+    /// `--strip`: they are left out.
+    Strip,
+    /// `--split-debuginfo`: they go to `dist/<name>.debug`, also with `--strip`.
+    Split,
+}
+
+impl DebugInfo {
+    /// The choice of the two options.
+    #[must_use]
+    pub const fn of(strip: bool, split: bool) -> Self {
+        match (strip, split) {
+            (_, true) => Self::Split,
+            (true, false) => Self::Strip,
+            (false, false) => Self::Keep,
+        }
+    }
+
+    /// What the linker does, with the name of [`Dist::debug_name`].
+    #[must_use]
+    pub const fn option(self, name: &str) -> Debug<'_> {
+        match self {
+            Self::Keep => Debug::Keep,
+            Self::Strip => Debug::Strip,
+            Self::Split => Debug::Split(name),
+        }
+    }
+}
 
 /// The files of one application in a folder.
 #[derive(Clone, Debug)]
@@ -55,6 +93,23 @@ impl Dist {
     #[must_use]
     pub fn manifest(&self) -> PathBuf {
         self.folder.join("build.json")
+    }
+
+    /// The name of [`Dist::debug`], which the executable says to the debuggers.
+    #[must_use]
+    pub fn debug_name(&self) -> String {
+        format!("{}.debug", self.name)
+    }
+
+    /// Writes what a link gave, with its bill of materials.
+    ///
+    /// # Errors
+    ///
+    /// The error of the file system, with the path.
+    pub fn write(&self, linked: &Linked, sbom: &str) -> io::Result<()> {
+        self.write_debug(linked.debug.as_deref())?;
+        self.write_executable(&linked.executable)?;
+        self.write_descriptions(&linked.manifest, sbom)
     }
 
     /// Writes the executable. A program that runs from the old file goes on with it.

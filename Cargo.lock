@@ -27,9 +27,18 @@ dependencies = [
  "rt-abi",
  "rt-json-core",
  "rt-names",
+ "rt-object",
  "rt-runtime",
  "rt-toml",
+ "rtc-analysis",
+ "rtc-cache",
+ "rtc-codegen-common",
+ "rtc-codegen-cranelift",
  "rtc-diag",
+ "rtc-driver",
+ "rtc-hints",
+ "rtc-ir",
+ "rtc-link",
  "rtc-resolve",
  "rtc-syntax",
  "rtc-types",
@@ -62,11 +71,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-link"
+version = "0.1.0"
+dependencies = [
+ "rt-dwarf",
+ "rt-object",
+]
+
+[[package]]
 name = "rt-names"
 version = "0.1.0"
 
 [[package]]
 name = "rt-object"
+version = "0.1.0"
+
+[[package]]
+name = "rt-regex"
 version = "0.1.0"
 
 [[package]]
@@ -77,6 +98,14 @@ dependencies = [
  "rt-engine",
  "rt-gc",
  "rt-names",
+]
+
+[[package]]
+name = "rt-start"
+version = "0.1.0"
+dependencies = [
+ "rt-gc",
+ "rt-runtime",
 ]
 
 [[package]]
@@ -101,6 +130,53 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-cache"
+version = "0.1.0"
+dependencies = [
+ "rt-blake3",
+]
+
+[[package]]
+name = "rtc-codegen-common"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-dwarf",
+ "rt-object",
+ "rtc-analysis",
+ "rtc-ir",
+]
+
+[[package]]
+name = "rtc-codegen-cranelift"
+version = "0.1.0"
+dependencies = [
+ "rtc-analysis",
+ "rtc-codegen-common",
+ "rtc-codegen-harness",
+ "rtc-cranelift",
+ "rtc-ir",
+ "rtc-lower",
+ "rtc-types",
+]
+
+[[package]]
+name = "rtc-codegen-harness"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-gc",
+ "rt-link",
+ "rt-object",
+ "rtc-analysis",
+ "rtc-codegen-common",
+ "rtc-codegen-cranelift",
+ "rtc-ir",
+ "rtc-lower",
+ "rtc-types",
+]
+
+[[package]]
 name = "rtc-cranelift"
 version = "0.1.0"
 dependencies = [
@@ -121,6 +197,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-driver"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rtc-analysis",
+ "rtc-cache",
+ "rtc-codegen-common",
+ "rtc-codegen-cranelift",
+ "rtc-ir",
+ "rtc-lower",
+ "rtc-types",
+]
+
+[[package]]
+name = "rtc-hints"
+version = "0.1.0"
+dependencies = [
+ "rtc-diag",
+ "rtc-swc",
+ "rtc-syntax",
+]
+
+[[package]]
 name = "rtc-ir"
 version = "0.1.0"
 dependencies = [
@@ -133,7 +232,9 @@ version = "0.1.0"
 dependencies = [
  "rt-blake3",
  "rt-json-core",
+ "rt-link",
  "rt-names",
+ "rt-object",
  "rtc-diag",
 ]
 
@@ -179,6 +280,7 @@ name = "rtc-tests"
 version = "0.1.0"
 dependencies = [
  "rtc-diag",
+ "rtc-hints",
  "rtc-resolve",
  "rtc-syntax",
  "rtc-types",

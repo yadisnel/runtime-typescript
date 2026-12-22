@@ -143,7 +143,7 @@ amendment, as the governance section at the end describes.
 ## Technical constraints
 
 - Rust 1.98.0 pinned in `rust-toolchain.toml`, edition 2024. Crates carry `#![forbid(unsafe_code)]` except
-  `rt-engine`, `rt-gc`, `rt-abi` and the modules a decision allows; in every crate each `unsafe` block carries its
+  `rt-engine`, `rt-gc`, `rt-abi` and the crates and modules a decision allows; in every crate each `unsafe` block carries its
   `// SAFETY:` comment and Miri runs over its modules without FFI.
 - The standard library is written in rt's strict TypeScript under `std/` and in Rust in the `rt-std-*` crates.
 - Code, comments, error messages, compiler diagnostics, scripts, names, specifications, plans, tasks, the

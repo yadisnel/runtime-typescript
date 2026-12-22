@@ -1,5 +1,6 @@
 //! The files of a project on disk, as the module graph reads them (006 `SourceProvider`).
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -36,5 +37,23 @@ impl SourceProvider for Disk {
 
     fn real_path(&self, path: &str) -> Option<String> {
         text(&fs::canonicalize(path).ok()?)
+    }
+}
+
+/// The file system with some files changed in memory, each by its path after links.
+#[derive(Clone, Debug, Default)]
+pub struct Changed(pub BTreeMap<String, Vec<u8>>);
+
+impl SourceProvider for Changed {
+    fn read(&self, path: &str) -> Option<Vec<u8>> {
+        self.0.get(path).cloned().or_else(|| Disk.read(path))
+    }
+
+    fn entries(&self, dir: &str) -> Option<Vec<Entry>> {
+        Disk.entries(dir)
+    }
+
+    fn real_path(&self, path: &str) -> Option<String> {
+        Disk.real_path(path)
     }
 }

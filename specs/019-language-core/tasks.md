@@ -6,7 +6,7 @@ Each implementation task makes the selected test262 tests of its members pass; t
 
 ## Phase 1: copied and imported code (D-046)
 
-- [ ] T001 `crates/rt-regex`: import `regress`, its tests first, with the step counter that 056 limits added as a recorded fix in `docs/origin.md` (FR-011)
+- [x] T001 `crates/rt-regex`: import `regress`, its tests first, with the step counter that 056 limits added as a recorded fix in `docs/origin.md` (FR-011)
 - [ ] T002 `crates/rt-collation` copied from `teseladb-collation`; `crates/rt-cldrgen` and `crates/rt-cldr` generating the UCD and CLDR data pinned by SHA-256 (FR-014)
 
 ## Phase 2: conformance first

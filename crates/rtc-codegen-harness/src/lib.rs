@@ -1,0 +1,170 @@
+//! Runs the objects of a back end in the process of a test (D-064): it copies their sections to executable memory,
+//! applies their relocations, tells the unwinder about their frames and gives them the runtime functions of `rt-abi`.
+//!
+//! A process runs one program, because the types of the collector are of the whole process.
+
+pub mod elf;
+mod image;
+mod relocate;
+
+use std::cell::Cell;
+use std::ptr::NonNull;
+
+use rt_abi::{start_core, string_object, symbolize};
+use rt_gc::roots::{ProgramRoots, Roots};
+use rt_gc::type_info::TypeInfo;
+use rt_gc::{Arena, GcParams, Heap};
+
+use crate::image::Image;
+
+/// The memory of the heap of a program.
+const HEAP: usize = 256 << 20;
+/// How much the heap grows before a collection: little, so that every test collects.
+const THRESHOLD: usize = 64 << 10;
+
+unsafe extern "C" {
+    fn __register_frame(frame: *const u8);
+}
+
+thread_local! {
+    /// `rt_program_roots` of the program of this thread.
+    static ROOTS: Cell<Option<ProgramRoots>> = const { Cell::new(None) };
+}
+
+/// A loaded program, on a core with a heap that checks itself at every collection.
+#[derive(Debug)]
+pub struct Program {
+    image: Image,
+}
+
+extern "C" fn need_preempt() -> bool {
+    true
+}
+
+/// The symbols the program gets from outside: those of `rt-abi` and those the engine defines.
+fn external(name: &str) -> Option<u64> {
+    let engine = [("rt_need_preempt", need_preempt as *const ()), ("__tls_get_addr", need_preempt as *const ())];
+    let mut all = rt_abi::entry::entry_points().into_iter().chain(engine);
+    all.find(|(known, _)| *known == name).map(|(_, function)| function.expose_provenance() as u64)
+}
+
+fn program_roots(roots: &mut Roots<'_>) {
+    if let Some(program) = ROOTS.get() {
+        // SAFETY: the function of the loaded program, whose bindings are of this thread.
+        unsafe { roots.program(program) };
+    }
+}
+
+/// Tells the unwinder about the functions of a section. The unwinder of a Mac and the one of musl take one function at
+/// a time, and the one of GCC the whole section.
+fn register(start: u64, size: usize) {
+    let section = std::ptr::with_exposed_provenance::<u8>(usize::try_from(start).expect("an address"));
+    // SAFETY: the image has the section, with the zero that ends it, and keeps it for the rest of the process.
+    unsafe {
+        if cfg!(all(target_os = "linux", target_env = "gnu")) {
+            return __register_frame(section);
+        }
+        let mut at = 0;
+        while at + 4 < size {
+            let entry = section.add(at);
+            let [length, common] = entry.cast::<[[u8; 4]; 2]>().read().map(u32::from_le_bytes);
+            let length = length as usize;
+            if length == 0 {
+                break;
+            }
+            if common != 0 {
+                __register_frame(entry);
+            }
+            at += length + 4;
+        }
+    }
+}
+
+impl Program {
+    /// Loads the objects of a program in this process, whose thread becomes its core.
+    ///
+    /// # Panics
+    ///
+    /// When the objects do not make a program for this machine, or the process has one.
+    #[must_use]
+    pub fn load(objects: &[&[u8]]) -> Self {
+        let image = Image::load(objects, &external);
+        for (start, size) in &image.frames {
+            register(*start, *size);
+        }
+        let program = Self { image };
+        Heap::init_core_with(0, HEAP, GcParams { verify: true, min_threshold: THRESHOLD, ..GcParams::default() });
+        start_core();
+        let types = std::ptr::with_exposed_provenance::<u32>(program.address("rt_program_types"));
+        // SAFETY: the table of the program object, which says how many words it has, and which stays.
+        TypeInfo::register_table(unsafe { std::slice::from_raw_parts(types, table_words(types)) });
+        // SAFETY: the table of the object `@lines`, which stays.
+        unsafe { symbolize::set_table(std::ptr::with_exposed_provenance(program.address("rt_program_lines"))) };
+        let roots = std::ptr::with_exposed_provenance::<()>(program.address("rt_program_roots"));
+        // SAFETY: the function of the program object, with the signature of its contract.
+        ROOTS.set(Some(unsafe { std::mem::transmute::<*const (), ProgramRoots>(roots) }));
+        Heap::add_root_source(program_roots);
+        program
+    }
+
+    fn address(&self, name: &str) -> usize {
+        let address = self.image.symbols.get(name).unwrap_or_else(|| panic!("the program has no {name}"));
+        usize::try_from(*address).expect("an address")
+    }
+
+    /// The address of the function `name`, to call it inside [`Program::run`].
+    ///
+    /// # Panics
+    ///
+    /// When there is no such function.
+    #[must_use]
+    pub fn function(&self, name: &str) -> *const () {
+        std::ptr::with_exposed_provenance(self.address(name))
+    }
+
+    /// Runs `body`, which calls functions of the program, in an arena of its own, as a request has. The objects the
+    /// functions give stay where they are until `body` ends or calls another function that allocates.
+    pub fn run<R>(&self, body: impl FnOnce() -> R) -> R {
+        let _arena = Arena::enter();
+        let base = 0_u128;
+        // SAFETY: the frames of the program are below this one, which waits for them.
+        let before = unsafe { Heap::set_stack((&raw const base).wrapping_add(1).cast()) };
+        let result = body();
+        // SAFETY: the stack that was in use.
+        unsafe { Heap::set_stack(before) };
+        result
+    }
+
+    /// Calls `name`, a function that takes nothing, throws nothing and gives a string.
+    ///
+    /// # Panics
+    ///
+    /// When there is no such function or its result is not a string.
+    #[must_use]
+    pub fn call(&self, name: &str) -> String {
+        // SAFETY: the caller names a function of this type.
+        let function =
+            unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(self.function(name)) };
+        self.run(|| {
+            let result = NonNull::new(function()).expect("a string");
+            // SAFETY: the string the function gave; nothing has collected since.
+            String::from_utf8(unsafe { string_object::bytes(result) }.to_vec()).expect("a text")
+        })
+    }
+}
+
+/// The words of a table of types.
+///
+/// # Safety
+///
+/// `table` is a whole table.
+unsafe fn table_words(table: *const u32) -> usize {
+    let mut words = 1;
+    // SAFETY: the caller's contract; each type says how many offsets follow it.
+    unsafe {
+        for _ in 0..*table {
+            words += 3 + *table.add(words + 2) as usize;
+        }
+    }
+    words
+}

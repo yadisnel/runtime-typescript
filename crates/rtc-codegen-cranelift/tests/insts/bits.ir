@@ -1,0 +1,384 @@
+; @band32(12, 10) = 8
+; @bor32(12, 10) = 14
+; @bxor32(12, -1) = -13
+; @ishl32(1, 33) = 2
+; @sshr32(-8, 1) = -4
+; @ushr32(-8, 1) = 2147483644
+; @ushr32(-8, 32) = -8
+; @ishl64(1, 40) = 1099511627776
+; @sshr64(-1, 63) = -1
+; @ushr64(-1, 63) = 1
+; @ishl8(1, 9) = 2
+; @sshr8(-128, 7) = -1
+; @ushr8(-128, 7) = 1
+; @ushr16(-1, 12) = 15
+; @not32(5) = -6
+; @not8(0) = -1
+; @not1(1) = 0
+; @not1(0) = 1
+; @and1(1, 1) = 1
+; @and1(1, 0) = 0
+; @eq32(3, 3) = 1
+; @ne32(3, 3) = 0
+; @slt32(-1, 1) = 1
+; @ult32(-1, 1) = 0
+; @sle32(1, 1) = 1
+; @ule32(1, -1) = 1
+; @sgt32(-1, 1) = 0
+; @ugt32(-1, 1) = 1
+; @sge32(-1, 1) = 0
+; @uge32(-1, 1) = 1
+; @slt8(-1, 1) = 1
+; @ult8(-1, 1) = 0
+; @slt64(-9223372036854775808, 0) = 1
+; @ult64(-9223372036854775808, 0) = 0
+module "bits.ts"
+file "bits.ts"
+
+fn @band8(v0: i8, v1: i8) -> i8 span(bits.ts:1:1) {
+block0:
+    v2 = band v0, v1
+    return v2
+}
+
+fn @band16(v0: i16, v1: i16) -> i16 span(bits.ts:1:1) {
+block0:
+    v2 = band v0, v1
+    return v2
+}
+
+fn @band32(v0: i32, v1: i32) -> i32 span(bits.ts:1:1) {
+block0:
+    v2 = band v0, v1
+    return v2
+}
+
+fn @band64(v0: i64, v1: i64) -> i64 span(bits.ts:1:1) {
+block0:
+    v2 = band v0, v1
+    return v2
+}
+
+fn @bor8(v0: i8, v1: i8) -> i8 span(bits.ts:1:1) {
+block0:
+    v2 = bor v0, v1
+    return v2
+}
+
+fn @bor16(v0: i16, v1: i16) -> i16 span(bits.ts:1:1) {
+block0:
+    v2 = bor v0, v1
+    return v2
+}
+
+fn @bor32(v0: i32, v1: i32) -> i32 span(bits.ts:1:1) {
+block0:
+    v2 = bor v0, v1
+    return v2
+}
+
+fn @bor64(v0: i64, v1: i64) -> i64 span(bits.ts:1:1) {
+block0:
+    v2 = bor v0, v1
+    return v2
+}
+
+fn @bxor8(v0: i8, v1: i8) -> i8 span(bits.ts:1:1) {
+block0:
+    v2 = bxor v0, v1
+    return v2
+}
+
+fn @bxor16(v0: i16, v1: i16) -> i16 span(bits.ts:1:1) {
+block0:
+    v2 = bxor v0, v1
+    return v2
+}
+
+fn @bxor32(v0: i32, v1: i32) -> i32 span(bits.ts:1:1) {
+block0:
+    v2 = bxor v0, v1
+    return v2
+}
+
+fn @bxor64(v0: i64, v1: i64) -> i64 span(bits.ts:1:1) {
+block0:
+    v2 = bxor v0, v1
+    return v2
+}
+
+fn @ishl8(v0: i8, v1: i8) -> i8 span(bits.ts:1:1) {
+block0:
+    v2 = ishl v0, v1
+    return v2
+}
+
+fn @ishl16(v0: i16, v1: i16) -> i16 span(bits.ts:1:1) {
+block0:
+    v2 = ishl v0, v1
+    return v2
+}
+
+fn @ishl32(v0: i32, v1: i32) -> i32 span(bits.ts:1:1) {
+block0:
+    v2 = ishl v0, v1
+    return v2
+}
+
+fn @ishl64(v0: i64, v1: i64) -> i64 span(bits.ts:1:1) {
+block0:
+    v2 = ishl v0, v1
+    return v2
+}
+
+fn @sshr8(v0: i8, v1: i8) -> i8 span(bits.ts:1:1) {
+block0:
+    v2 = sshr v0, v1
+    return v2
+}
+
+fn @sshr16(v0: i16, v1: i16) -> i16 span(bits.ts:1:1) {
+block0:
+    v2 = sshr v0, v1
+    return v2
+}
+
+fn @sshr32(v0: i32, v1: i32) -> i32 span(bits.ts:1:1) {
+block0:
+    v2 = sshr v0, v1
+    return v2
+}
+
+fn @sshr64(v0: i64, v1: i64) -> i64 span(bits.ts:1:1) {
+block0:
+    v2 = sshr v0, v1
+    return v2
+}
+
+fn @ushr8(v0: i8, v1: i8) -> i8 span(bits.ts:1:1) {
+block0:
+    v2 = ushr v0, v1
+    return v2
+}
+
+fn @ushr16(v0: i16, v1: i16) -> i16 span(bits.ts:1:1) {
+block0:
+    v2 = ushr v0, v1
+    return v2
+}
+
+fn @ushr32(v0: i32, v1: i32) -> i32 span(bits.ts:1:1) {
+block0:
+    v2 = ushr v0, v1
+    return v2
+}
+
+fn @ushr64(v0: i64, v1: i64) -> i64 span(bits.ts:1:1) {
+block0:
+    v2 = ushr v0, v1
+    return v2
+}
+
+fn @eq8(v0: i8, v1: i8) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.eq v0, v1
+    return v2
+}
+
+fn @eq32(v0: i32, v1: i32) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.eq v0, v1
+    return v2
+}
+
+fn @eq64(v0: i64, v1: i64) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.eq v0, v1
+    return v2
+}
+
+fn @ne8(v0: i8, v1: i8) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.ne v0, v1
+    return v2
+}
+
+fn @ne32(v0: i32, v1: i32) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.ne v0, v1
+    return v2
+}
+
+fn @ne64(v0: i64, v1: i64) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.ne v0, v1
+    return v2
+}
+
+fn @slt8(v0: i8, v1: i8) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.slt v0, v1
+    return v2
+}
+
+fn @slt32(v0: i32, v1: i32) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.slt v0, v1
+    return v2
+}
+
+fn @slt64(v0: i64, v1: i64) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.slt v0, v1
+    return v2
+}
+
+fn @sle8(v0: i8, v1: i8) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.sle v0, v1
+    return v2
+}
+
+fn @sle32(v0: i32, v1: i32) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.sle v0, v1
+    return v2
+}
+
+fn @sle64(v0: i64, v1: i64) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.sle v0, v1
+    return v2
+}
+
+fn @sgt8(v0: i8, v1: i8) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.sgt v0, v1
+    return v2
+}
+
+fn @sgt32(v0: i32, v1: i32) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.sgt v0, v1
+    return v2
+}
+
+fn @sgt64(v0: i64, v1: i64) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.sgt v0, v1
+    return v2
+}
+
+fn @sge8(v0: i8, v1: i8) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.sge v0, v1
+    return v2
+}
+
+fn @sge32(v0: i32, v1: i32) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.sge v0, v1
+    return v2
+}
+
+fn @sge64(v0: i64, v1: i64) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.sge v0, v1
+    return v2
+}
+
+fn @ult8(v0: i8, v1: i8) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.ult v0, v1
+    return v2
+}
+
+fn @ult32(v0: i32, v1: i32) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.ult v0, v1
+    return v2
+}
+
+fn @ult64(v0: i64, v1: i64) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.ult v0, v1
+    return v2
+}
+
+fn @ule8(v0: i8, v1: i8) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.ule v0, v1
+    return v2
+}
+
+fn @ule32(v0: i32, v1: i32) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.ule v0, v1
+    return v2
+}
+
+fn @ule64(v0: i64, v1: i64) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.ule v0, v1
+    return v2
+}
+
+fn @ugt8(v0: i8, v1: i8) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.ugt v0, v1
+    return v2
+}
+
+fn @ugt32(v0: i32, v1: i32) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.ugt v0, v1
+    return v2
+}
+
+fn @ugt64(v0: i64, v1: i64) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.ugt v0, v1
+    return v2
+}
+
+fn @uge8(v0: i8, v1: i8) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.uge v0, v1
+    return v2
+}
+
+fn @uge32(v0: i32, v1: i32) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.uge v0, v1
+    return v2
+}
+
+fn @uge64(v0: i64, v1: i64) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = icmp.uge v0, v1
+    return v2
+}
+
+fn @not1(v0: i1) -> i1 span(bits.ts:1:1) {
+block0:
+    v1 = bnot v0
+    return v1
+}
+
+fn @not8(v0: i8) -> i8 span(bits.ts:1:1) {
+block0:
+    v1 = bnot v0
+    return v1
+}
+
+fn @not32(v0: i32) -> i32 span(bits.ts:1:1) {
+block0:
+    v1 = bnot v0
+    return v1
+}
+
+fn @and1(v0: i1, v1: i1) -> i1 span(bits.ts:1:1) {
+block0:
+    v2 = band v0, v1
+    return v2
+}

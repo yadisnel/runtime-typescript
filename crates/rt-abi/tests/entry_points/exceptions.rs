@@ -6,8 +6,8 @@ use std::ptr::NonNull;
 use crate::common::Core;
 use crate::frames::{caught, finally};
 use rt_abi::entry::{
-    rt_checked_cast_fail, rt_error_capture, rt_index_gap_fail, rt_null_assertion_fail, rt_overflow_fail, rt_tdz_fail,
-    rt_throw,
+    rt_checked_cast_fail, rt_div_zero_fail, rt_error_capture, rt_index_gap_fail, rt_null_assertion_fail,
+    rt_overflow_fail, rt_tdz_fail, rt_throw,
 };
 use rt_abi::error::{ErrorClass, ErrorObject, new_error, out_of_memory};
 use rt_abi::layouts::{Nullable, nullable_pointer};
@@ -121,6 +121,8 @@ fn each_failure_throws_its_error() {
     unsafe {
         let cast = caught(|| rt_checked_cast_fail(300, 301));
         expect(cast, ErrorClass::Type, "ERR_BAD_CAST", "The value has the type 301, not 300");
+        let zero = caught(|| rt_div_zero_fail());
+        expect(zero, ErrorClass::Range, "ERR_DIV_ZERO", "Division by zero");
         let gap = caught(|| rt_index_gap_fail(7, 3));
         expect(gap, ErrorClass::Range, "ERR_INDEX_GAP", "The index 7 is past the end of an array of length 3");
         let tdz = caught(|| rt_tdz_fail(NAME.object()));
@@ -185,7 +187,8 @@ fn an_error_keeps_the_return_addresses_of_its_calls() {
     unsafe { Heap::set_stack(std::ptr::null()) };
     assert_eq!((longer.len(), full.len()), (short.len() + 2, DEFAULT_LIMIT));
     assert_eq!(short[short.len() - 2], longer[longer.len() - 2], "the outermost call of the recursion");
-    assert!(full[4..].windows(2).all(|w| w[0] == w[1]), "the same call of the recursion");
+    // The first ones are the calls of the runtime to the capture.
+    assert!(full[8..].windows(2).all(|w| w[0] == w[1]), "the same call of the recursion");
     Heap::collect(CollectKind::Major);
     assert_eq!(trace_of(error.object()), full, "the error keeps its trace");
 }

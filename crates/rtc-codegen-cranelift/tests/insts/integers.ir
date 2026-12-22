@@ -1,0 +1,188 @@
+; @add(2, 3) = 5
+; @add(2147483647, 1) throws ERR_INT_OVERFLOW
+; @add_wrap(2147483647, 1) = -2147483648
+; @add_unsigned(-1, 1) throws ERR_INT_OVERFLOW
+; @add64(9223372036854775807, 1) throws ERR_INT_OVERFLOW
+; @add64(-5, 3) = -2
+; @sub(-2147483648, 1) throws ERR_INT_OVERFLOW
+; @sub(3, 5) = -2
+; @sub_unsigned(3, 5) throws ERR_INT_OVERFLOW
+; @mul(65536, 32768) throws ERR_INT_OVERFLOW
+; @mul(-7, 6) = -42
+; @mul64(4294967296, 4294967296) throws ERR_INT_OVERFLOW
+; @mul64(-4294967296, 3) = -12884901888
+; @mul64_unsigned(4294967296, 4294967296) throws ERR_INT_OVERFLOW
+; @div(-7, 2) = -3
+; @div(7, 0) throws ERR_DIV_ZERO
+; @div(-2147483648, -1) throws ERR_INT_OVERFLOW
+; @div_wrap(-2147483648, -1) = -2147483648
+; @div_wrap(7, -1) = -7
+; @div64_wrap(-9223372036854775808, -1) = -9223372036854775808
+; @div_unsigned(-1, 2) = 2147483647
+; @rem(-7, 2) = -1
+; @rem(7, 0) throws ERR_DIV_ZERO
+; @rem(-2147483648, -1) = 0
+; @rem_unsigned(-1, 10) = 5
+; @div_unsigned_wrap(-1, 2) = 2147483647
+; @div_unsigned_wrap(1, 0) throws ERR_DIV_ZERO
+; @rem_unsigned_wrap(-1, 10) = 5
+; @add8(127, 1) throws ERR_INT_OVERFLOW
+; @add8(-100, 50) = -50
+; @add8_unsigned(-1, 1) throws ERR_INT_OVERFLOW
+; @add8_unsigned(-56, 50) = -6
+; @mul16_wrap(300, 300) = 24464
+; @div8(-128, -1) throws ERR_INT_OVERFLOW
+; @div8_wrap(-128, -1) = -128
+; @rem16(-7, 0) throws ERR_DIV_ZERO
+; @caught(2147483647) = -1
+; @caught(4) = 5
+module "integers.ts"
+file "integers.ts"
+
+fn @add(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = iadd.checked v0, v1
+    return v2
+}
+
+fn @add_wrap(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = iadd.wrapping v0, v1
+    return v2
+}
+
+fn @add_unsigned(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = iadd.checked.unsigned v0, v1
+    return v2
+}
+
+fn @add64(v0: i64, v1: i64) -> i64 span(integers.ts:1:1) {
+block0:
+    v2 = iadd.checked v0, v1
+    return v2
+}
+
+fn @sub(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = isub.checked v0, v1
+    return v2
+}
+
+fn @sub_unsigned(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = isub.checked.unsigned v0, v1
+    return v2
+}
+
+fn @mul(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = imul.checked v0, v1
+    return v2
+}
+
+fn @mul64(v0: i64, v1: i64) -> i64 span(integers.ts:1:1) {
+block0:
+    v2 = imul.checked v0, v1
+    return v2
+}
+
+fn @mul64_unsigned(v0: i64, v1: i64) -> i64 span(integers.ts:1:1) {
+block0:
+    v2 = imul.checked.unsigned v0, v1
+    return v2
+}
+
+fn @div(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = idiv.checked v0, v1
+    return v2
+}
+
+fn @div_wrap(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = idiv.wrapping v0, v1
+    return v2
+}
+
+fn @div64_wrap(v0: i64, v1: i64) -> i64 span(integers.ts:1:1) {
+block0:
+    v2 = idiv.wrapping v0, v1
+    return v2
+}
+
+fn @div_unsigned(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = idiv.checked.unsigned v0, v1
+    return v2
+}
+
+fn @rem(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = irem.checked v0, v1
+    return v2
+}
+
+fn @rem_unsigned(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = irem.checked.unsigned v0, v1
+    return v2
+}
+
+fn @add8(v0: i8, v1: i8) -> i8 span(integers.ts:1:1) {
+block0:
+    v2 = iadd.checked v0, v1
+    return v2
+}
+
+fn @add8_unsigned(v0: i8, v1: i8) -> i8 span(integers.ts:1:1) {
+block0:
+    v2 = iadd.checked.unsigned v0, v1
+    return v2
+}
+
+fn @mul16_wrap(v0: i16, v1: i16) -> i16 span(integers.ts:1:1) {
+block0:
+    v2 = imul.wrapping v0, v1
+    return v2
+}
+
+fn @div8(v0: i8, v1: i8) -> i8 span(integers.ts:1:1) {
+block0:
+    v2 = idiv.checked v0, v1
+    return v2
+}
+
+fn @div8_wrap(v0: i8, v1: i8) -> i8 span(integers.ts:1:1) {
+block0:
+    v2 = idiv.wrapping v0, v1
+    return v2
+}
+
+fn @rem16(v0: i16, v1: i16) -> i16 span(integers.ts:1:1) {
+block0:
+    v2 = irem.wrapping v0, v1
+    return v2
+}
+
+fn @caught(v0: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v1 = iconst.i32 1
+    v2 = iconst.i32 -1
+    v3 = iadd.checked v0, v1 unwind block1(v2)
+    return v3
+block1(v4: ptr, v5: i32):
+    return v5
+}
+
+fn @div_unsigned_wrap(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = idiv.wrapping.unsigned v0, v1
+    return v2
+}
+
+fn @rem_unsigned_wrap(v0: i32, v1: i32) -> i32 span(integers.ts:1:1) {
+block0:
+    v2 = irem.wrapping.unsigned v0, v1
+    return v2
+}

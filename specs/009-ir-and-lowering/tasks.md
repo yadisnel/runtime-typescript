@@ -39,3 +39,4 @@
 
 - [ ] T022 `crates/rtc-tests/lower/js/`: programs with `i32`, `i64` within and beyond ±2^53 and `u64`, with their expected JavaScript lowering; then `crates/rtc-lower/src/js_lowering.rs` (FR-017)
 - [ ] T023 coverage of `rtc-ir` and `rtc-lower` at 95 % (SC-001)
+- [ ] T024 [US1] `crates/rtc-lower/src/inline.rs`: the calls that 008 marks inlined where they are, with the spans of their file, and the `number` variables that 008 holds as `i64`; the programs of the corpus give the same output with and without them (FR-010, SC-001)
