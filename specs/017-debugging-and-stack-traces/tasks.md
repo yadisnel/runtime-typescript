@@ -9,8 +9,6 @@
 - [x] T003 [US1] `crates/rtc-codegen-common/src/names.rs` and `dwarf.rs`: symbol naming of functions and closures; the resume functions take the name of their function when 009 makes them (FR-003)
 - [ ] T004 [US1] `toolchain/debug/rt_gdb.py`, `rt_lldb.py` and the `.debug_gdb_scripts` section (FR-002)
 - [ ] T005 [US1] `rt debug` command (FR-008)
-- [ ] T012 [US1] `crates/rtc-lower/src/locals.rs`: the variables of the source in the IR, with those a closure captures (FR-002)
-- [ ] T013 [US1] `crates/rtc-codegen-common/src/dwarf.rs`: the inlined calls, once 009 T024 inlines them in the IR (FR-001)
 
 ## Phase 2: line table and dumps
 
@@ -23,3 +21,8 @@
 - [ ] T009 [US2] `e2e/tests/frame_pointers.rs`: frame pointer check in both back ends (FR-006)
 - [ ] T010 [US2] `perf` attribution measurement on `examples/rest-api` (SC-002)
 - [ ] T011 `.rt_lines` size on `examples/fullstack`; coverage of the touched modules at 95 % (SC-003)
+
+## Phase 4: variables and inlined calls (story 1)
+
+- [ ] T012 [US1] the `.ir` files of `crates/rtc-tests/lower`, then `crates/rtc-lower/src/locals.rs`: the variables of the source in the IR, with those a closure captures (FR-002)
+- [ ] T013 [US1] `crates/rtc-codegen-common/src/dwarf.rs`: the inlined calls, once 009 T024 inlines them in the IR (FR-001)
