@@ -264,7 +264,7 @@ fn props(project: &Checked, unit: &Unit<'_>, tag: &JSXOpeningElement) -> Option<
 
 /// What fits in the place of the name that an edit writes; none when the program does not have it.
 fn found(asked: Asked<'_>, edit: &Edit) -> Option<Vec<Item>> {
-    let with = asked.project.with(std::slice::from_ref(edit))?;
+    let with = asked.project.alone(edit)?;
     let source = with.source(&asked.project.paths[asked.source])?;
     let units = Units::of(with.analysis.as_ref()?);
     let unit = units.0.get(&source)?;

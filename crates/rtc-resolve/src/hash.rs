@@ -56,8 +56,9 @@ pub fn module_hashes(graph: &Graph, options: &[u8]) -> Vec<[u8; 32]> {
         .collect()
 }
 
-/// The module reduced to its interface.
-fn interface(program: &Module) -> Module {
+/// The module reduced to its interface: what an importer needs to be checked. What stays keeps its place in the file.
+#[must_use]
+pub fn interface(program: &Module) -> Module {
     let mut module = program.clone();
     module.body.retain(|item| !matches!(item, ModuleItem::Stmt(stmt) if !matches!(stmt, Stmt::Decl(_))));
     for item in &mut module.body {
