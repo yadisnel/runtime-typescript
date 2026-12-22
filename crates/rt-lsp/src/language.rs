@@ -269,6 +269,13 @@ fn formatted(params: &Value, documents: &Overlay) -> Result<Value, Refusal> {
     }
 }
 
+/// The answer to `textDocument/completion` in a manifest, which is no module of its project; none for another document.
+fn completed(params: &Value, documents: &Overlay) -> Option<Result<Value, Refusal>> {
+    let path = document(params)?;
+    let is_manifest = Path::new(&path).file_name().is_some_and(|name| name == MANIFEST_FILE);
+    is_manifest.then(|| documents.get(&path).map_or(Ok(Value::Null), |d| handlers::manifest::answer(&d.text, params)))
+}
+
 /// The path of the document of some parameters, as the editor gives it.
 fn document(params: &Value) -> Option<String> {
     uri::path(params.get("textDocument")?.get("uri")?.as_str()?)
@@ -342,6 +349,11 @@ impl Language for Projects {
     }
 
     fn answer(&mut self, method: &str, params: &Value, documents: &Overlay) -> Option<Result<Value, Refusal>> {
+        if method == "textDocument/completion"
+            && let Some(answer) = completed(params, documents)
+        {
+            return Some(answer);
+        }
         let handler: handlers::Handler = match method {
             "textDocument/formatting" => return Some(formatted(params, documents)),
             "textDocument/codeAction" => handlers::actions::answer,

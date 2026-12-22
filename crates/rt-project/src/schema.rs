@@ -167,6 +167,33 @@ pub const DEFAULTS: &[(&str, &str)] = &[
     ("content.allow_html", "false"),
 ];
 
+/// Whether a path of the schema, whose parts may be `*`, starts with `path`; gives what follows.
+#[must_use]
+pub fn after<'s>(rule: &'s str, path: &[&str]) -> Option<&'s str> {
+    let mut rest = rule;
+    for part in path {
+        let (first, next) = rest.split_once('.').unwrap_or((rest, ""));
+        if first != "*" && first != *part {
+            return None;
+        }
+        rest = next;
+    }
+    Some(rest)
+}
+
+/// The rules of the schema for the key at `path`: what follows it in each one, and what the whole rule takes. A rule
+/// that names the key leaves out those that take any name, so `dependencies.policy` is not a dependency.
+#[must_use]
+pub fn rules_of(path: &[&str]) -> Vec<(&'static str, Kind)> {
+    let Some(depth) = path.len().checked_sub(1) else { return Vec::new() };
+    let taken: Vec<(bool, &'static str, Kind)> = SCHEMA
+        .iter()
+        .filter_map(|(rule, kind)| Some((rule.split('.').nth(depth) == Some(path[depth]), after(rule, path)?, *kind)))
+        .collect();
+    let named = taken.iter().any(|(named, ..)| *named);
+    taken.into_iter().filter(|(by_name, ..)| *by_name == named).map(|(_, rest, kind)| (rest, kind)).collect()
+}
+
 /// Whether the value of a key may hold a password or a key, which `rt` does not print.
 #[must_use]
 pub fn is_secret(path: &str) -> bool {
