@@ -371,7 +371,7 @@ impl Checker {
                 self.bind_import(import);
                 self.early_imports.insert((self.file, import.span));
             }
-            // Its name is declared now, so `export { ns }` exports it; its type comes when it is bound.
+            // Its name is declared now, so `export { ns }` exports it; its value's type comes when it is bound.
             for specifier in &import.specifiers {
                 if let ImportSpecifier::Namespace(namespace) = specifier {
                     let kind = if import.type_only { SymbolKind::TypeImport } else { SymbolKind::Const };
@@ -380,6 +380,13 @@ impl Checker {
                         Some(Resolved { value: None, ty: None, type_only_value: false }),
                         kind,
                     );
+                    // The types it exports are known once it is hoisted: a signature may name them.
+                    if let Some(module) = target.filter(|t| hoisted[*t]) {
+                        let types = self.exported_types(module);
+                        let index = self.namespaces.len();
+                        self.namespaces.push(types);
+                        self.declare_namespace(&namespace.local.sym, index);
+                    }
                 }
             }
         }
@@ -525,6 +532,7 @@ impl Checker {
                     optional: false,
                     readonly: true,
                     access: crate::intern::Access::Public,
+                    on_prototype: false,
                 })
             })
             .collect();

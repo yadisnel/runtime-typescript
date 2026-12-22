@@ -281,6 +281,11 @@ impl Checker {
         if source == well_known::ERROR {
             return;
         }
+        // A class value given for an object type infers from its static side.
+        let source = match (self.types.get(source), self.types.get(target)) {
+            (Type::Class(class), Type::Object { .. }) => self.types.class_shape(*class).unwrap_or(source),
+            _ => source,
+        };
         match self.types.get(target).clone() {
             Type::Param(param) if params.contains(&param) => self.add_candidate(param, source, map),
             Type::Array { element, .. } => match self.types.get(source).clone() {
@@ -438,7 +443,7 @@ impl Checker {
 }
 
 /// Whether a parameter has no type of its own.
-fn untyped(pat: &rtc_swc::ast::Pat) -> bool {
+pub(crate) fn untyped(pat: &rtc_swc::ast::Pat) -> bool {
     match pat {
         rtc_swc::ast::Pat::Ident(binding) => binding.type_ann.is_none(),
         rtc_swc::ast::Pat::Assign(assign) => untyped(&assign.left),

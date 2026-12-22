@@ -47,7 +47,7 @@ impl Checker {
                     well_known::ERROR
                 }
             },
-            Expr::Bin(binary) => self.binary(binary),
+            Expr::Bin(binary) => self.binary(binary, expected),
             Expr::Unary(unary) => self.unary(unary),
             Expr::Update(update) => {
                 self.check_expr(&update.arg, None);
@@ -77,11 +77,25 @@ impl Checker {
             UnaryOp::Void => well_known::UNDEFINED,
             // Arithmetic reads its operand: it may not be null or undefined; `-` and `~` keep a bigint a bigint.
             UnaryOp::Minus | UnaryOp::Plus | UnaryOp::Tilde => {
+                if let Some(literal) = self.signed_literal(unary) {
+                    return literal;
+                }
                 let operand = self.defined(&unary.arg, operand);
                 let bigint = operand == well_known::BIGINT && unary.op != UnaryOp::Plus;
                 if bigint { well_known::BIGINT } else { well_known::NUMBER }
             }
         }
+    }
+
+    /// `-1` and `+1` have the literal type of the number they write.
+    fn signed_literal(&mut self, unary: &rtc_swc::ast::UnaryExpr) -> Option<TypeId> {
+        let Expr::Lit(rtc_swc::ast::Lit::Num(n)) = unary.arg.as_ref() else { return None };
+        let value = match unary.op {
+            UnaryOp::Minus => -n.value,
+            UnaryOp::Plus => n.value,
+            _ => return None,
+        };
+        Some(self.types.intern(Type::NumberLiteral(value.to_bits())))
     }
 
     /// Assertions, function expressions, `this`, optional chains, sequences and `new`.
@@ -90,7 +104,7 @@ impl Checker {
             Expr::Tpl(template) => self.template(template),
             Expr::TaggedTpl(tagged) => self.tagged_template(tagged),
             Expr::Await(wait) => {
-                let ty = self.check_expr(&wait.arg, None);
+                let ty = self.check_expr(&wait.arg, expected);
                 self.awaited(ty)
             }
             // A target of the error type (an auto-typed `let`) types nothing.
@@ -110,7 +124,8 @@ impl Checker {
                 self.non_null(ty)
             }
             Expr::Fn(function) => {
-                let contextual = expected.and_then(|e| self.first_signature(e));
+                let required = required_parameters(function.function.params.iter().map(|p| &p.pat));
+                let contextual = expected.and_then(|e| self.contextual_signature(e, required));
                 let ty = self.check_function_value(&function.function, contextual.as_ref(), true);
                 let ids = self.type_param_list(function.function.type_params.as_deref());
                 self.generic_signature(ty, ids)
@@ -119,13 +134,7 @@ impl Checker {
             Expr::SuperProp(prop) => self.super_member(prop),
             Expr::Class(class) => self.class_expr(class),
             Expr::OptChain(chain) => self.optional_chain(chain),
-            Expr::Seq(seq) => {
-                let mut last = well_known::UNDEFINED;
-                for part in &seq.exprs {
-                    last = self.check_expr(part, None);
-                }
-                last
-            }
+            Expr::Seq(seq) => self.sequence(seq, expected),
             Expr::New(new) => self.new_instance(new),
             _ => well_known::ERROR,
         }
@@ -161,7 +170,12 @@ impl Checker {
     /// when always falsy (`null`, `undefined`, `void`, the empty string), as the official compiler reads it; `0` and
     /// `1` stay allowed.
     pub(crate) fn check_condition(&mut self, expr: &Expr) -> TypeId {
-        let ty = self.check_expr(expr, None);
+        self.check_condition_in(expr, None)
+    }
+
+    /// [`Self::check_condition`] of an expression whose value the context types as `expected`.
+    fn check_condition_in(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
+        let ty = self.check_expr(expr, expected);
         let truth = match strip_parens(expr) {
             Expr::Object(_)
             | Expr::Array(_)
@@ -230,7 +244,8 @@ impl Checker {
 
     /// An arrow, its parameters typed by the signature `expected` has, if any.
     fn arrow(&mut self, arrow: &rtc_swc::ast::ArrowExpr, expected: Option<TypeId>) -> TypeId {
-        let contextual = expected.and_then(|e| self.first_signature(e));
+        let required = required_parameters(arrow.params.iter());
+        let contextual = expected.and_then(|e| self.contextual_signature(e, required));
         let params: Vec<&Pat> = arrow.params.iter().collect();
         let body = match arrow.body.as_ref() {
             ArrowFunctionBody::FunctionBody(body) => Body::Block(&body.stmts),
@@ -344,21 +359,52 @@ impl Checker {
             return self.auto_typed_read(index, ident, assigned, deferred);
         }
         let ty = symbol.ty;
-        // `any`, `unknown` and a type with `undefined` need no assignment before a read, as in the official compiler.
-        if symbol.kind == SymbolKind::Let
-            && !symbol.assigned
-            && ty != well_known::ERROR
-            && ty != well_known::UNKNOWN
-            && !self.types.members(ty).contains(&well_known::UNDEFINED)
+        if self.needs_assignment(index)
+            && let Some(here) = self.unassigned_read(index, ident, deferred)
         {
-            if deferred {
-                self.deferred_reads.push((index, self.file, ident.span));
-            } else {
-                let message = format!("Variable '{name}' is used before being assigned.");
-                self.report(codes::UNASSIGNED, ident.span, message);
-            }
+            return here;
         }
         self.narrowed_read(index, deferred, ty)
+    }
+
+    /// TS2454 at a read of a `let` not assigned on every path to it, unless a condition that leaves `undefined` out
+    /// tells that it was; the type a narrowed one has there. In a function that runs later, the error waits for an
+    /// assignment anywhere.
+    fn unassigned_read(&mut self, index: usize, ident: &Ident, deferred: bool) -> Option<TypeId> {
+        if deferred {
+            self.deferred_reads.push((index, self.file, ident.span));
+            return None;
+        }
+        let here = self.narrowed(index);
+        if here.is_some_and(|here| !self.types.members(here).contains(&well_known::UNDEFINED)) {
+            return here;
+        }
+        let message = format!("Variable '{}' is used before being assigned.", ident.sym);
+        self.report(codes::UNASSIGNED, ident.span, message);
+        here.map(|here| self.types.without_undefined(here))
+    }
+
+    /// Whether symbol `index` is a `let` not yet assigned here whose type leaves `undefined` out: reading it is TS2454.
+    pub(crate) fn needs_assignment(&self, index: usize) -> bool {
+        let symbol = &self.symbols[index];
+        // `any`, `unknown` and a type with `undefined` need no assignment before a read, as in the official compiler.
+        symbol.kind == SymbolKind::Let
+            && !symbol.assigned
+            && symbol.ty != well_known::ERROR
+            && symbol.ty != well_known::UNKNOWN
+            && !self.types.members(symbol.ty).contains(&well_known::UNDEFINED)
+            && !self.declared.auto_lets.typed.contains_key(&index)
+    }
+
+    /// The type symbol `index` holds here: narrowed, or declared, with `undefined` while it is not assigned.
+    pub(crate) fn type_here(&mut self, index: usize) -> TypeId {
+        let ty = self.narrowed(index);
+        let declared = self.symbols[index].ty;
+        match ty {
+            Some(ty) => ty,
+            None if self.needs_assignment(index) => self.types.union(&[declared, well_known::UNDEFINED]),
+            None => declared,
+        }
     }
 
     /// Whether a read of symbol `index` reads a name that is a type only: imported with `import type`, here or by
@@ -399,7 +445,7 @@ impl Checker {
     fn call_expr(&mut self, call: &rtc_swc::ast::CallExpr, callee: &Expr, expected: Option<TypeId>) -> TypeId {
         self.check_type_arguments(call.type_args.as_deref());
         let given: Vec<TypeId> = call.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
-        let callee_type = self.check_expr(callee, None);
+        let callee_type = self.callee_type(callee, &call.args);
         self.call_expected = expected;
         self.call_type_args = given;
         self.call_type_args_span = call.type_args.as_ref().and_then(|a| {
@@ -461,7 +507,7 @@ impl Checker {
         let rets: Vec<TypeId> = signatures.iter().map(|s| s.ret).collect();
         let ret = self.types.union(&rets);
         let predicate = union_predicate(&signatures, &mut self.types);
-        let calls = vec![Signature { params, ret, type_params: Vec::new(), predicate }];
+        let calls = vec![Signature { params, ret, type_params: Vec::new(), predicate, method: false }];
         Some(self.types.intern(Type::Object { properties: Vec::new(), calls }))
     }
 
@@ -601,9 +647,18 @@ impl Checker {
             }
             Type::String | Type::StringLiteral(_) => builtins::string_member(&mut self.types, name),
             Type::Number | Type::NumberLiteral(_) => builtins::number_member(&mut self.types, name),
+            Type::BigInt => builtins::bigint_member(&mut self.types, name),
+            Type::Boolean | Type::BooleanLiteral(_) => builtins::boolean_member(&mut self.types, name),
+            // A member of an enum has the members of its value.
+            Type::EnumMember { value, .. } => self.property(value, name),
             Type::Symbol => builtins::symbol_member(&mut self.types, name),
             Type::Array { element, readonly } => builtins::array_member(&mut self.types, element, readonly, name),
-            Type::Class(id) => self.static_member(id, name),
+            // A class value is a function: it has its statics, and the members of a function and of any object.
+            Type::Class(id) => self
+                .static_member(id, name)
+                .or_else(|| if name == "prototype" { Some(self.classes[id as usize].instance) } else { None })
+                .or_else(|| builtins::function_member(name))
+                .or_else(|| builtins::object_member(&mut self.types, name)),
             // A member of a type parameter is a member of its constraint.
             Type::Param(param) => {
                 let constraint = self.types.constraint(param)?;
@@ -810,7 +865,7 @@ impl Checker {
             if inferring.get(i).copied().unwrap_or(false) {
                 let ty = self.check_expr(&arg.expr, Some(target));
                 if !self.assignable(ty, target) {
-                    self.report_not_fitting(ty, target, arg.expr.span(), true);
+                    self.report_misfit(&arg.expr, ty, target, arg.expr.span(), true);
                 }
             } else {
                 self.check_against(&arg.expr, target, arg.expr.span(), true);
@@ -912,17 +967,15 @@ impl Checker {
                 if self.against_discriminated(expr, object, target, at, argument) {
                     return target;
                 }
-                // A union with one object type among primitives (`Props | number`): the literal is checked
-                // against that object type, its excess properties included.
-                let expanded: Vec<TypeId> = members.iter().map(|m| self.types.expand(*m)).collect();
-                let objects: Vec<TypeId> =
-                    expanded.into_iter().filter(|m| matches!(self.types.get(*m), Type::Object { .. })).collect();
-                if let [only] = objects.as_slice() {
-                    self.check_against(expr, *only, at, argument);
+                if let Some(only) = self.only_object(&members) {
+                    self.check_against(expr, only, at, argument);
                     return target;
                 }
             }
-            (Expr::Object(object), Type::Object { properties, calls }) if calls.is_empty() => {
+            // Any object fits `{}`, whatever its properties.
+            (Expr::Object(object), Type::Object { properties, calls })
+                if calls.is_empty() && !properties.is_empty() =>
+            {
                 self.elaborate_object(object, &properties, target, at);
                 self.check_methods(object, target);
                 self.ir.expression(self.file, expr, target);
@@ -949,9 +1002,29 @@ impl Checker {
         }
         let ty = self.check_expr(expr, Some(target));
         if !self.assignable(ty, target) {
-            self.report_not_fitting(ty, target, at, argument);
+            self.report_misfit(expr, ty, target, at, argument);
         }
         ty
+    }
+
+    /// The one object type of a union with primitives (`Props | number`): an object literal is checked against it, its
+    /// excess properties included.
+    fn only_object(&mut self, members: &[TypeId]) -> Option<TypeId> {
+        let expanded: Vec<TypeId> = members.iter().map(|m| self.types.expand(*m)).collect();
+        let mut objects = expanded.into_iter().filter(|m| matches!(self.types.get(*m), Type::Object { .. }));
+        let only = objects.next()?;
+        objects.next().is_none().then_some(only)
+    }
+
+    /// The error of a value that does not fit `target`: at each part that explains it, or at `at`.
+    fn report_misfit(&mut self, expr: &Expr, ty: TypeId, target: TypeId, at: Span, argument: bool) {
+        let parts = self.misfits(expr, ty, target);
+        if parts.is_empty() {
+            self.report_not_fitting(ty, target, at, argument);
+        }
+        for (source, wanted, place) in parts {
+            self.report_not_fitting(source, wanted, place, false);
+        }
     }
 
     /// `type::not-assignable` for `ty` where `target` is expected: TS4104 for a readonly array where a mutable one is
@@ -1122,11 +1195,12 @@ impl Checker {
 
     /// A binary operation: operands that may be `undefined` in arithmetic and relations (TS18048, TS2532), and
     /// equality between types with no overlap, `type::comparison` (TS2367).
-    fn binary(&mut self, binary: &rtc_swc::ast::BinExpr) -> TypeId {
-        let left = if matches!(binary.op, BinaryOp::LogicalAnd | BinaryOp::LogicalOr) {
-            self.check_condition(&binary.left)
-        } else {
-            self.check_expr(&binary.left, None)
+    fn binary(&mut self, binary: &rtc_swc::ast::BinExpr, expected: Option<TypeId>) -> TypeId {
+        let left = match binary.op {
+            BinaryOp::LogicalAnd => self.check_condition(&binary.left),
+            BinaryOp::LogicalOr => self.check_condition_in(&binary.left, expected),
+            BinaryOp::NullishCoalescing => self.check_expr(&binary.left, expected),
+            _ => self.check_expr(&binary.left, None),
         };
         // The right operand of `&&` runs where the left is truthy, of `||` where it is falsy.
         let guard = match binary.op {
@@ -1138,7 +1212,16 @@ impl Checker {
         if let Some(facts) = guard {
             self.push_facts(facts);
         }
-        let right = self.check_expr(&binary.right, None);
+        // The context types what a logical operator gives; without one, the left operand types the right one's
+        // functions and literals (`handler || (e => …)`).
+        let context = match binary.op {
+            BinaryOp::LogicalAnd => expected,
+            BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => {
+                expected.or_else(|| Some(self.non_null(left)).filter(|ty| *ty != well_known::NEVER))
+            }
+            _ => None,
+        };
+        let right = self.check_expr(&binary.right, context);
         if guarded {
             self.pop_facts();
         }
@@ -1173,6 +1256,7 @@ impl Checker {
             }
             BinaryOp::Add if self.is_string_like(left) || self.is_string_like(right) => well_known::STRING,
             _ if left == well_known::ERROR || right == well_known::ERROR => well_known::ERROR,
+            _ if left == well_known::BIGINT && right == well_known::BIGINT => well_known::BIGINT,
             _ => well_known::NUMBER,
         }
     }
@@ -1324,7 +1408,7 @@ impl Checker {
     }
 
     /// The members an operand of an equality is compared by: a type parameter's are its constraint's.
-    fn compared_members(&mut self, ty: TypeId) -> Vec<TypeId> {
+    pub(crate) fn compared_members(&mut self, ty: TypeId) -> Vec<TypeId> {
         let mut out = Vec::new();
         for member in self.types.members(ty) {
             match self.types.get(member) {
@@ -1377,9 +1461,9 @@ impl Checker {
     fn assign(&mut self, assign: &rtc_swc::ast::AssignExpr) -> TypeId {
         // `[a, b] = value` and `({ a } = value)` assign the names of the pattern from the value.
         if let AssignTarget::Pat(pattern) = &assign.left {
-            let value = self.check_expr(&assign.right, None);
             let pattern = Pat::from(pattern.clone());
-            self.bind_pattern(&pattern, value, None);
+            let value = self.destructured_init(&pattern, &assign.right);
+            self.bind_pattern(&pattern, value, crate::patterns::Binding::Assigned);
             return value;
         }
         self.declared.compound_target = assign.op != AssignOp::Assign;
@@ -1482,7 +1566,7 @@ impl Checker {
     }
 
     /// After `name = value`, `name` is narrowed to the members of its declared type the value fits.
-    fn narrow_assigned(&mut self, index: usize, value: TypeId) {
+    pub(crate) fn narrow_assigned(&mut self, index: usize, value: TypeId) {
         // A `let` without a type holds what was last assigned, widened.
         if self.declared.auto_lets.typed.contains_key(&index) {
             let widened = self.types.widen(value);
@@ -1510,7 +1594,7 @@ impl Checker {
         }
     }
 
-    fn assign_name(&mut self, ident: &Ident) -> TypeId {
+    pub(crate) fn assign_name(&mut self, ident: &Ident) -> TypeId {
         let Some(index) = self.lookup(&ident.sym) else {
             return self.read_name(ident);
         };
@@ -1586,7 +1670,7 @@ impl Checker {
         self.private_member(object, &name.name, name.span)
     }
 
-    fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
+    pub(crate) fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
         let object = self.check_expr(&member.obj, None);
         match &member.prop {
             MemberProp::Ident(name) => self.assign_property(object, member, name),
@@ -1656,6 +1740,17 @@ fn holds_literals(types: &Interner, target: TypeId) -> bool {
         | Type::Null => true,
         _ => false,
     }
+}
+
+/// How many arguments a function's parameters ask for: those before the first optional, defaulted or rest one.
+fn required_parameters<'a>(params: impl Iterator<Item = &'a Pat>) -> usize {
+    params
+        .take_while(|pat| match pat {
+            Pat::Ident(binding) => !binding.id.optional,
+            Pat::Array(_) | Pat::Object(_) => true,
+            _ => false,
+        })
+        .count()
 }
 
 /// `expr` without the parentheses around it.

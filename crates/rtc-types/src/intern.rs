@@ -20,13 +20,15 @@ pub struct Property {
     pub readonly: bool,
     /// Who may read it: anyone, or the members of the class that declares it (and of its subclasses, if protected).
     pub access: Access,
+    /// Whether it is a method or an accessor of a class: it lives on the prototype, so copies leave it out.
+    pub on_prototype: bool,
 }
 
 impl Property {
     /// A public property, neither optional nor readonly.
     #[must_use]
     pub fn new(name: impl Into<String>, ty: TypeId) -> Self {
-        Self { name: name.into(), ty, optional: false, readonly: false, access: Access::Public }
+        Self { name: name.into(), ty, optional: false, readonly: false, access: Access::Public, on_prototype: false }
     }
 }
 
@@ -60,6 +62,10 @@ pub struct Parameter {
 /// function with them: a key no program can write.
 pub const CONSTRUCT_KEY: &str = "\u{1}new";
 
+/// The member that holds the construct signatures of an abstract class or an `abstract new` type, which cannot be
+/// constructed directly.
+pub const ABSTRACT_CONSTRUCT_KEY: &str = "\u{1}abstract new";
+
 /// A call signature.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Signature {
@@ -71,6 +77,8 @@ pub struct Signature {
     pub type_params: Vec<u32>,
     /// What a call tells about one of its arguments or its receiver (`x is T`, `asserts x`), if anything.
     pub predicate: Option<Predicate>,
+    /// Whether it is declared as a method: its parameters then relate in either direction, unlike a function's.
+    pub method: bool,
 }
 
 /// What a type predicate is about: a parameter, by position, or the receiver of a method.
@@ -218,6 +226,8 @@ pub struct Interner {
     instances: HashMap<(TypeId, Vec<(u32, TypeId)>), TypeId>,
     /// The generic types, by index.
     generics: Vec<GenericDef>,
+    /// The static side of each class, by the class's index: an object with its statics and its construct signature.
+    class_shapes: HashMap<u32, TypeId>,
 }
 
 /// The ids of the types every program uses, interned first in this order.
@@ -261,6 +271,7 @@ impl Default for Interner {
             constraints: HashMap::new(),
             instances: HashMap::new(),
             generics: Vec::new(),
+            class_shapes: HashMap::new(),
         };
         for ty in [
             Type::Error,
@@ -479,6 +490,17 @@ impl Interner {
         well_known::ERROR
     }
 
+    /// Records the static side of class `class` as an object type, for relations.
+    pub fn set_class_shape(&mut self, class: u32, shape: TypeId) {
+        self.class_shapes.insert(class, shape);
+    }
+
+    /// The static side of class `class` as an object type, once the class is built.
+    #[must_use]
+    pub fn class_shape(&self, class: u32) -> Option<TypeId> {
+        self.class_shapes.get(&class).copied()
+    }
+
     /// The constraint of type parameter `param`, if it has one.
     #[must_use]
     pub fn constraint(&self, param: u32) -> Option<TypeId> {
@@ -551,7 +573,7 @@ impl Interner {
             signature.params.iter().map(|p| Parameter { ty: self.substitute(p.ty, &own), ..p.clone() }).collect();
         let ret = self.substitute(signature.ret, &own);
         let predicate = signature.predicate.map(|p| Predicate { ty: p.ty.map(|ty| self.substitute(ty, &own)), ..p });
-        Signature { params, ret, type_params: signature.type_params.clone(), predicate }
+        Signature { params, ret, type_params: signature.type_params.clone(), predicate, method: signature.method }
     }
 
     /// The name an interface or an alias gives the type, if one does.

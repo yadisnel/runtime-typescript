@@ -43,6 +43,8 @@ pub(crate) struct DeclaredState {
     pub auto_lets: AutoLets,
     /// The enum whose initializers are being checked: its name, its members and the one initialized.
     pub enum_init: Option<crate::enums::EnumInit>,
+    /// The enums declared more than once in a list, whose declarations make one enum.
+    pub enum_merges: crate::enum_merges::EnumMerges,
     /// The interfaces declared more than once in a list, whose declarations make one type.
     pub interface_merges: crate::merging::InterfaceMerges,
     /// For each entry of `this_types`, the symbol a condition narrows `this.a.b` through, once one needs it.
@@ -82,6 +84,12 @@ pub(crate) struct DeclaredState {
     pub exported_names: HashSet<(usize, BytePos)>,
     /// The values exported with `export type * as name from`: types only to an importer.
     pub type_only_exports: HashSet<usize>,
+    /// What each method without a return type was found to return, by its file and place.
+    pub inferred_returns: HashMap<(usize, Span), TypeId>,
+    /// The properties assigned to each function of a scope (`f.name = value`).
+    pub expandos: HashMap<usize, Vec<Property>>,
+    /// The whole of each parameter property of the constructors checked, by its file and where its name starts.
+    pub parameter_properties: HashMap<(usize, BytePos), Span>,
     /// Where each `let`, parameter and `catch` binding its scope assigns is assigned last.
     pub last_assigned: HashMap<usize, BytePos>,
     /// For each block being checked, innermost last, where each name it assigns is assigned last.
@@ -355,25 +363,7 @@ impl Checker {
 
     /// Whether `source` is assignable to `target`.
     pub fn assignable(&mut self, source: TypeId, target: TypeId) -> bool {
-        // A class value against a type of construct signatures is related by its constructor.
-        let source = self.class_as_constructs(source, target);
-        let target = self.class_as_constructs(target, source);
         self.relations.assignable(&mut self.types, source, target)
-    }
-
-    /// A class value related with a type of construct signatures stands for its constructor's signature.
-    fn class_as_constructs(&mut self, ty: TypeId, other: TypeId) -> TypeId {
-        let class = match self.types.get(ty) {
-            Type::Class(id) => Some(*id),
-            _ => None,
-        };
-        match class {
-            Some(id) if self.construct_signatures(other).is_some() => {
-                let construct = self.classes[id as usize].construct.clone();
-                self.construct_object(vec![construct])
-            }
-            _ => ty,
-        }
     }
 
     /// Opens a scope.
@@ -783,7 +773,7 @@ impl Checker {
             let params = c.fn_params(&m.params);
             let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
             let predicate = c.predicate(m.type_ann.as_deref(), &params);
-            let calls = vec![Signature { params, ret, type_params, predicate }];
+            let calls = vec![Signature { params, ret, type_params, predicate, method: true }];
             c.types.intern(Type::Object { properties: Vec::new(), calls })
         })
     }
@@ -800,7 +790,7 @@ impl Checker {
             let params = checker.fn_params(params);
             let ret = annotation.map_or(well_known::ERROR, |t| checker.resolve(&t.type_ann));
             let predicate = checker.predicate(annotation, &params);
-            Signature { params, ret, type_params: ids, predicate }
+            Signature { params, ret, type_params: ids, predicate, method: false }
         })
     }
 
@@ -810,15 +800,16 @@ impl Checker {
         let signature = self.with_type_params(constructor.type_params.as_deref(), |c| {
             let params = c.fn_params(&constructor.params);
             let ret = c.resolve(&constructor.type_ann.type_ann);
-            Signature { params, ret, type_params, predicate: None }
+            Signature { params, ret, type_params, predicate: None, method: false }
         });
-        self.construct_object(vec![signature])
+        self.construct_object(vec![signature], constructor.is_abstract)
     }
 
-    /// An object type whose construct signatures are `signatures`.
-    pub(crate) fn construct_object(&mut self, signatures: Vec<Signature>) -> TypeId {
+    /// An object type whose construct signatures are `signatures`, of an `abstract new` type when `is_abstract`.
+    pub(crate) fn construct_object(&mut self, signatures: Vec<Signature>, is_abstract: bool) -> TypeId {
         let function = self.types.intern(Type::Object { properties: Vec::new(), calls: signatures });
-        let property = Property { readonly: true, ..Property::new(crate::intern::CONSTRUCT_KEY.to_owned(), function) };
+        let key = if is_abstract { crate::intern::ABSTRACT_CONSTRUCT_KEY } else { crate::intern::CONSTRUCT_KEY };
+        let property = Property { readonly: true, ..Property::new(key, function) };
         self.types.intern(Type::Object { properties: vec![property], calls: Vec::new() })
     }
 
@@ -831,7 +822,7 @@ impl Checker {
             let predicate = c.predicate(Some(&function.type_ann), &params);
             c.types.intern(Type::Object {
                 properties: Vec::new(),
-                calls: vec![Signature { params, ret, type_params, predicate }],
+                calls: vec![Signature { params, ret, type_params, predicate, method: false }],
             })
         })
     }
@@ -1027,7 +1018,8 @@ impl Checker {
                 TsFnParam::Rest(rest) if rest.type_ann.is_none() => {
                     if let Pat::Ident(binding) = rest.arg.as_ref() {
                         let message = format!("Rest parameter '{}' implicitly has an 'any[]' type.", binding.id.sym);
-                        self.report_numbered(codes::IMPLICIT_ANY, 7019, rest.span, message);
+                        let at = Span { lo: rest.dot3_token.lo, hi: rest.span.hi };
+                        self.report_numbered(codes::IMPLICIT_ANY, 7019, at, message);
                     } else {
                         // A pattern without a type: each of its names is an untyped binding element (TS7031).
                         let mut names = Vec::new();
