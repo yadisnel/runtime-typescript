@@ -343,6 +343,10 @@ fn validate(ctx: &Ctx<'_>, path: &[&Certificate], nesting: usize) -> Result<(), 
             constraints.add(c);
             check_purpose(c, opts.purpose)?;
         }
+        // What a CA asks of the certificates it signs (RFC 7633, 4.2.2).
+        if !issuer.tls_features.iter().all(|f| c.tls_features.contains(f)) {
+            return Err(Error::TlsFeature);
+        }
         issuer = c;
     }
     policy::process(&certs, &opts.policy)?;

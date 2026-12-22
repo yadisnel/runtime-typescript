@@ -45,7 +45,7 @@ fn pki(seed: u8) -> Pki {
 fn issue(pki: &Pki, key: PrivateKey, p: CertificateParams) -> CertifiedKey {
     let p = CertificateParams { alt_names: vec![GeneralName::Dns(HOST.into())], ..p };
     let cert = generate::issue(&p, &key.public_key(), &pki.ca, &pki.key).expect("a certificate");
-    CertifiedKey { chain: vec![cert], key }
+    CertifiedKey::new(vec![cert], key)
 }
 
 fn server(pki: &Pki) -> ServerConfig {
