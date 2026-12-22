@@ -18,7 +18,7 @@ fn names(value: &Value, list: &str, name: &str) -> Vec<String> {
 fn every_tool_says_what_it_takes_what_it_gives_and_whether_it_changes_files() {
     let project = Project::new(&[]);
     let answer = ask(&project.server(), "tools/list", "{}");
-    let known = ["rt_check", "rt_fix", "rt_explain", "rt_docs", "rt_type_at", "rt_routes", "rt_build"];
+    let known = ["rt_check", "rt_fix", "rt_explain", "rt_docs", "rt_equivalent", "rt_type_at", "rt_routes", "rt_build"];
     assert_eq!(names(&answer, "result/tools", "name"), known);
     for tool in at(&answer, "result/tools").as_array().expect("tools") {
         let name = text(tool, "name");
@@ -41,6 +41,7 @@ fn what_a_tool_gives_has_the_form_it_says() {
         ("rt_check", "{}"),
         ("rt_explain", r#"{"code":"strict::any"}"#),
         ("rt_docs", r#"{"query":"total"}"#),
+        ("rt_equivalent", r#"{"from":"useState"}"#),
         ("rt_type_at", r#"{"file":"src/main.ts","line":1,"column":5}"#),
         ("rt_routes", "{}"),
         ("rt_build", "{}"),
@@ -142,6 +143,20 @@ fn an_explanation_has_its_page_and_its_examples() {
     assert!(text(&page, "wrong").contains("var "), "{page:?}");
     assert!(text(&page, "right").contains("let ") && !text(&page, "right").contains("var "), "{page:?}");
     assert!(project.call("rt_explain", r#"{"code":"none"}"#).expect_err("no code").starts_with("there is no code"));
+}
+
+#[test]
+fn an_api_of_another_framework_has_its_equivalent() {
+    let project = Project::new(&[]);
+    let found = project.call("rt_equivalent", r#"{"from":"prisma.user.findMany"}"#).expect("a row");
+    assert_eq!(names(&found, "equivalents", "framework"), ["Prisma"]);
+    let row = at(&found, "equivalents/0");
+    assert_eq!(text(row, "from/0"), "prisma.*.findMany");
+    assert!(["rt", "example", "notes"].iter().all(|name| !text(row, name).is_empty()), "{row:?}");
+    let found = project.call("rt_equivalent", r#"{"from":"findMany"}"#).expect("two rows");
+    assert_eq!(names(&found, "equivalents", "framework"), ["Prisma", "Drizzle"]);
+    let why = project.call("rt_equivalent", r#"{"from":"useStat"}"#).expect_err("no row");
+    assert!(why.starts_with("there is no equivalence for `useStat`; the nearest: `useState`"), "{why}");
 }
 
 #[test]

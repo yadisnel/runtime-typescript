@@ -21,7 +21,7 @@ export function page(ctx: Ctx): string {
 // src/server/policy.ts
 import { authorize, policy } from "rt:auth";
 import type { Ctx } from "rt:http";
-export const notes = policy<{ id: string }, string, "remove">({ remove: (user, owner) => user.id === owner });
+export const notes = policy({ remove: (user: { id: string }, owner: string) => user.id === owner });
 export const remover = async (ctx: Ctx, id: string): Promise<string> => {
   await authorize(notes, ctx.state.user, "remove", id);
   return id;
