@@ -157,7 +157,7 @@ impl Frame<'_, '_> {
             Op::Iconst { value, .. } => Data::Int(*value),
             Op::Fconst { bits, .. } => Data::Float(f64::from_bits(*bits)),
             Op::Strconst(text) => Data::Text(String::from_utf8(text.as_bytes().to_vec()).expect("a text")),
-            Op::Null | Op::Undefined | Op::Breakpoint => Data::Unit,
+            Op::Null | Op::Undefined | Op::Breakpoint | Op::PreemptCheck => Data::Unit,
             Op::Binary { op, args } => self.binary(*op, *args),
             Op::Unary { op, arg } => self.unary(*op, *arg),
             Op::Convert { op, arg, .. } => match op {

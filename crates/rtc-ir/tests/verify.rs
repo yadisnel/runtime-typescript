@@ -3,10 +3,10 @@
 
 use std::path::{Path, PathBuf};
 
-use rtc_ir::Type;
 use rtc_ir::parser::parse;
-use rtc_ir::printer::print;
-use rtc_ir::verify::verify;
+use rtc_ir::printer::{print, print_inst};
+use rtc_ir::verify::{VerifyError, verify, verify_scheduled};
+use rtc_ir::{Inst, Module, Op, Span, Type};
 
 /// The `.ir` files of a folder of the corpus, in name order.
 fn files(folder: &str) -> Vec<PathBuf> {
@@ -18,13 +18,17 @@ fn files(folder: &str) -> Vec<PathBuf> {
     out
 }
 
-/// The errors of a file, one per line.
-fn errors(path: &Path) -> String {
+/// The errors `verify` finds in a file, one per line.
+fn errors_of(path: &Path, verify: fn(&Module) -> Result<(), Vec<VerifyError>>) -> String {
     let text = std::fs::read_to_string(path).expect("a file of the corpus");
     let module = parse(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     assert_eq!(parse(&print(&module)).as_ref(), Ok(&module), "{}", path.display());
     let errors = verify(&module).err().unwrap_or_default();
     errors.iter().flat_map(|e| [e.to_string(), "\n".to_owned()]).collect()
+}
+
+fn errors(path: &Path) -> String {
+    errors_of(path, verify)
 }
 
 #[test]
@@ -64,4 +68,43 @@ fn a_module_without_functions_is_checked() {
     assert_eq!(verify(&module), Ok(()));
     module.globals[0].ty = Type::array(Type::Struct(0));
     assert_eq!(verify(&module).expect_err("an error").len(), 1);
+}
+
+/// Before the preemption pass a loop needs no poll; after it, every way around each loop has one (T020).
+#[test]
+fn every_loop_polls_after_the_preemption_pass() {
+    for path in files("unscheduled") {
+        let expected = std::fs::read_to_string(path.with_extension("expected")).expect("an .expected file");
+        assert_eq!(errors(&path), "", "{}", path.display());
+        assert_eq!(errors_of(&path, verify_scheduled), expected, "{}", path.display());
+    }
+    // The first stage's errors come alone.
+    let path = &files("rejected")[0];
+    assert_eq!(errors_of(path, verify_scheduled), errors(path));
+}
+
+/// Where the collector may run (FR-013).
+#[test]
+fn safepoints_are_the_calls_the_allocations_and_the_polls() {
+    let text = std::fs::read_to_string(&files("accepted")[0]).expect("a file of the corpus");
+    let module = parse(&text).expect("a module");
+    let insts = module.functions.iter().flat_map(|f| &f.blocks).flat_map(|b| &b.insts);
+    let mut found: Vec<String> =
+        insts.filter(|i| module.is_safepoint(i)).map(|i| print_inst(&Inst { result: None, ..i.clone() })).collect();
+    found.retain(|text| !text.starts_with("call"));
+    let expected = [
+        "alloc_heap struct<0>",
+        "alloc_arena array<str>, v2",
+        "array_push v7, v0",
+        "alloc_arena struct<1>",
+        "preempt_check",
+        "safepoint",
+        "alloc_heap struct<3>",
+    ];
+    assert_eq!(found, expected);
+    let call = |name: &str| {
+        let op = Op::CallRuntime { function: name.to_owned(), args: Vec::new() };
+        module.is_safepoint(&Inst { result: None, op, unwind: None, js: None, span: Span::default() })
+    };
+    assert_eq!([call("rt_string_concat"), call("rt_now"), call("unknown")], [true, false, true]);
 }

@@ -21,6 +21,7 @@ mod functions;
 mod modules;
 mod operators;
 mod places;
+pub mod preempt;
 mod runtime;
 mod ssa;
 mod stmts;

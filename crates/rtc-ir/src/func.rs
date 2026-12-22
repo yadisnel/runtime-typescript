@@ -1,6 +1,6 @@
 //! The modules and the functions of the IR (009 FR-001, `contracts/ir-types.md`).
 
-use crate::inst::{BlockId, Inst, Value};
+use crate::inst::{BlockId, Inst, Op, Region, Value};
 use crate::types::{Signature, Type};
 
 /// A place of the source: a file of [`Module::files`], a line and a column, both from 1.
@@ -195,11 +195,30 @@ impl Module {
         }
     }
 
+    /// Whether the collector may run at `inst` (FR-013): a preemption point, an allocation, or a call that can reach
+    /// one.
+    #[must_use]
+    pub fn is_safepoint(&self, inst: &Inst) -> bool {
+        match &inst.op {
+            Op::CallRuntime { function, .. } => self.runtime_function(function).is_none_or(|r| r.safepoint),
+            Op::Alloc { region, .. } => *region != Region::Stack,
+            Op::PreemptCheck
+            | Op::Safepoint
+            | Op::Call { .. }
+            | Op::CallIndirect { .. }
+            | Op::CallVirtual { .. }
+            | Op::ArrayPush { .. }
+            | Op::PromiseNew(_)
+            | Op::Suspend { .. } => true,
+            _ => false,
+        }
+    }
+
     /// Whether `inst` can throw, and so may carry an unwind edge.
     #[must_use]
     pub fn can_throw(&self, inst: &Inst) -> bool {
         match &inst.op {
-            crate::Op::CallRuntime { function, .. } => !self.runtime_function(function).is_some_and(|r| r.nothrow),
+            Op::CallRuntime { function, .. } => !self.runtime_function(function).is_some_and(|r| r.nothrow),
             op => op.may_throw(),
         }
     }
