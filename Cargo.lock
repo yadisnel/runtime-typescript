@@ -197,6 +197,7 @@ dependencies = [
  "rt-lint",
  "rt-names",
  "rt-project",
+ "rt-toml",
  "rtc-analysis",
  "rtc-diag",
  "rtc-resolve",
