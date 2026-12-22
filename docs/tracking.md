@@ -22,6 +22,8 @@ declared in `crates/rtc-tests/std/`, which a test compares with 44 contracts.
   children (007).
 - `check-deps` took a member called `require` for the function of Node, so the declarations of `rt:config` and `rt:auth`
   failed the gate (001 FR-008).
+- `text as keyof T` was TS2352, `Array.isArray` gave a union with readonly arrays the members that are no arrays, and an
+  alias with a template literal type over its parameters was read once, as `string`, instead of at each use (007).
 
 ## 22-12-2026: revoked certificates and the TLS 1.2 key limit (032)
 
