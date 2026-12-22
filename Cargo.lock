@@ -158,6 +158,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-lsp"
+version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+ "rtc-diag",
+]
+
+[[package]]
 name = "rt-names"
 version = "0.1.0"
 
