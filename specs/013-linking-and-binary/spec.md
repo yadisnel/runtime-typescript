@@ -24,8 +24,8 @@ Independent test: build `examples/hello`, copy it into a `FROM scratch` image, r
 
 Acceptance scenarios:
 
-1. Given `rt build --release`, when it finishes, then `dist/hello` exists, `readelf -d` shows no dynamic section and the
-   file runs in an empty image.
+1. Given `rt build --release`, when it finishes, then `dist/hello` exists, `readelf` shows neither an interpreter nor a needed
+   library and the file runs in an empty image.
 2. Given `rt build --release --target linux-arm64` on an x86_64 host, when it finishes, then the executable is an
    AArch64 ELF and runs under `qemu-aarch64`.
 
@@ -41,7 +41,7 @@ Acceptance scenarios:
 
 ### Functional requirements
 
-- **FR-001**: The linker is `rt-link`, imported from `wild` (D-048), called in process by `rtc-link` with an explicit
+- **FR-001**: The linker is `rt-link`, with the relocations of `wild` (D-048, D-064), called in process by `rtc-link` with an explicit
   input list; no system linker or compiler driver is used for musl targets.
 - **FR-002**: Inputs are the application objects (012 or 052), the prebuilt static libraries of the target
   (`librt_runtime.a` with `rt-engine`, `rt-runtime`, `rt-gc`, `rt-abi`, and the `rt-std-*` crates the program uses),

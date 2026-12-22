@@ -4,11 +4,11 @@
 
 ## Phase 1: copied and imported code (D-046)
 
-- [ ] T001 `crates/rt-link`: import `wild` from a pinned commit, its tests first, reduced to static and PIE ELF for x86_64 and aarch64; the readers of `object` and `gimli` added to `crates/rt-object` and `crates/rt-dwarf`, which 012 T001 creates with the writers (D-063) (FR-001, SC-001)
+- [x] T001 `crates/rt-link`: import the relocations of `wild` from a pinned commit, their tests first, and write around them the link of static and dynamic PIE for x86_64 and aarch64 (D-064); the readers of `object` and `gimli` added to `crates/rt-object` and `crates/rt-dwarf`, which 012 T001 creates with the writers (D-063) (FR-001, SC-001)
 
 ## Phase 2: story 1, static executables (P1)
 
-- [ ] T002 [US1] `e2e/tests/static_binary.rs`: build `examples/hello` for both targets, check no dynamic section, run in `FROM scratch`; fail first (FR-003, FR-006, SC-001)
+- [ ] T002 [US1] `e2e/tests/static_binary.rs`: build `examples/hello` for both targets, check that there is no interpreter and no needed library, run in `FROM scratch`; fail first (FR-003, FR-006, SC-001)
 - [x] T003 [US1] `crates/rtc-link/src/inputs.rs`: input list of FR-002 (FR-002)
 - [ ] T004 [US1] `crates/rtc-link/src/link.rs`: the in-process call of `rt-link` with the options of `contracts/link-command.md` (FR-001, FR-003)
 - [ ] T005 [US1] `crates/rtc-link/src/sections.rs` and `manifest.rs`: the seven extra sections and the manifest (FR-004)

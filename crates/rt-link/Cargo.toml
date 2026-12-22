@@ -1,0 +1,37 @@
+[package]
+name = "rt-link"
+description = "The linker of rt, from `wild` 0.11.0 (e856d81f): position-independent ELF executables for x86-64 and AArch64 (013, D-048, D-064)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT OR Apache-2.0"
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+# The import keeps the lint configuration of its source, the part of the table of its Cargo.toml that this code needs
+# (D-056, D-064).
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+unused_qualifications = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+too_many_arguments = "allow"
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_sign_loss = "allow"
+doc_markdown = "allow"
+match_same_arms = "allow"
+missing_errors_doc = "allow"
+similar_names = "allow"
+struct_excessive_bools = "allow"
+too_many_lines = "allow"
+unreadable_literal = "allow"
+
+[dependencies]
+rt-dwarf = { path = "../rt-dwarf" }
+rt-object = { path = "../rt-object" }

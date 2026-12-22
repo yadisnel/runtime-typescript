@@ -12,6 +12,10 @@ rt-link -pie --dynamic-linker <loader> -z relro -z now -z noexecstack --gc-secti
   --build-id=0x<build id> -o dist/<name> <inputs>
 ```
 
+The command line is what `rt build --verbose` prints: the linker is a library that `rtc-link` calls, and these options are
+the ones it always applies. A shared library is recorded as needed only when the program uses one of its symbols, and a
+symbol that an archive and a shared library have comes from the first of the two inputs.
+
 `--eh-frame-hdr` writes the table with which `libunwind` finds the unwind information of a static executable.
 
 The build id is the first 20 bytes of a BLAKE3 hash of the options, of the bytes of each input in order and of the
@@ -38,6 +42,15 @@ librt_runtime.a libgcc_s.so.1 libm.so.6 libc.so.6 libc_nonshared.a <loader> crtn
 
 The files of glibc come from the system: `usr/lib/<architecture>-linux-gnu`, `usr/lib64` or `usr/lib`, the first that has
 `Scrt1.o`. The shared libraries are named directly, without the linker script `libc.so`.
+
+## What the linker refuses
+
+Each error names the file and, for a relocation, the section, the place and the symbol. All the symbols without
+definition are reported together. The linker refuses an indirect function (`STT_GNU_IFUNC`) defined in the program, code
+that is not position-independent, compressed debugging information, relocations without addends, `.ctors` and `.dtors`,
+thin archives and archives without a table of symbols (D-064).
+
+## Identical code
 
 Identical code folding is not used: `wild` does not list it among its features, and the merging of identical
 instantiations of 008 FR-007 removes the duplicates that generic code produces.

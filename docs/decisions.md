@@ -460,6 +460,7 @@ decision is replaced by a later one that names it; it is never deleted.
   incremental relinking. The C runtime objects, `libc.a` and `libunwind.a` of musl come from the self-contained
   directory of the pinned Rust toolchain's musl targets, so no C library is copied.
 - Replaces: the linker part of D-009
+- Partly replaced by: D-064 for what is imported and for incremental linking
 - Affects: 005, 013, 058
 
 ## D-049. TLS, cryptography and certificates from TeselaDB
@@ -653,3 +654,22 @@ decision is replaced by a later one that names it; it is never deleted.
   few `unsafe` blocks of the originals are written in safe Rust, so the four crates forbid `unsafe`. Each crate keeps
   the lint configuration of its source (D-056).
 - Affects: 012, 013, 017, 052
+
+## D-064. What `rt-link` takes from `wild`
+
+- Date and author: 22-12-2026, session, on 013 T001
+- Context: D-048 says that `rt-link` is `wild` reduced, with incremental relinking. The library of `wild` 0.11.0
+  (`e856d81f`) is about 30 000 lines that write a memory-mapped output from many threads: it depends on `rayon`,
+  `crossbeam`, `bumpalo-herd`, `zerocopy`, `memmap2` and `winnow`, and takes mutable views of the output as structures.
+  The crates of rt forbid third-party code (D-046) and `rt-link` forbids `unsafe`. `wild` does not link incrementally.
+- Decision: `rt-link` imports what `wild` knows about the two machines, with its tests: the relocations, how each value
+  is written and in which range, the relaxations and the entries of the PLT. The phases around it are written in safe
+  Rust in the order `wild` has them (resolve the symbols, collect the used sections, scan the relocations, lay out,
+  write), over the readers of `rt-object` and `rt-dwarf`, in one thread and without input or output. It writes only
+  position-independent executables with the options of `link-command.md`. There is no incremental link: 013 FR-009 skips
+  the link when nothing changed.
+  The linker refuses with an error what the compilers of rt do not write: indirect functions defined in
+  the program, compressed debugging information, relocations without addends, `.ctors` and `.dtors`, thin archives, the
+  relocations of the large code model and of APX. On AArch64 it writes no range extension, so the code of an executable
+  has a limit of 128 MiB.
+- Affects: 013, 052, 058

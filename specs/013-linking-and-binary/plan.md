@@ -10,7 +10,7 @@ crates for `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` (and the
 
 ## Technical context
 
-- Language: Rust; `rt-link` (D-048); musl objects from the pinned Rust toolchain's self-contained directory.
+- Language: Rust; `rt-link` (D-048, D-064); musl objects from the pinned Rust toolchain's self-contained directory.
 - Testing: link tests per option, `FROM scratch` runs, reproducibility across two containers, size checks.
 
 ## Constitution check
