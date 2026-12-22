@@ -243,3 +243,25 @@ fn a_crate_with_an_unsafe_file_holds_it_only_there() {
     fixture.write("crates/rt-random/src/sys_other.rs", "#![allow(unsafe_code)]\n");
     assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["unsafe-not-forbidden"]);
 }
+
+#[test]
+fn a_member_called_require_is_no_npm_reference() {
+    let fixture = Fixture::new();
+    let members = [
+        "interface Env { require(name: string): string; }",
+        "interface Guard<C, U> { require(ctx?: C): U; require(): U; }",
+        "const port = env.require(\"PORT\");",
+        "const own = env?.require(name);",
+        "mustrequire(\"PORT\");",
+    ];
+    fixture.write("std/config/mod.ts", &members.join("\n"));
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), Vec::<&str>::new());
+    for (index, call) in
+        ["require(name)", "f(require(\"y\"))", "module.require(\"y\")", "...require('y')", "a ? require(b) : c"]
+            .iter()
+            .enumerate()
+    {
+        fixture.write(&format!("std/bad/{index}.js"), call);
+    }
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["npm-reference"; 5]);
+}
