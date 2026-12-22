@@ -180,6 +180,11 @@ impl Wtf8Atom {
         }
     }
 
+    /// The code points of the text, lone surrogates included.
+    pub fn code_points(&self) -> impl Iterator<Item = u32> + '_ {
+        wtf8::code_points(self.as_bytes()).map(|c| c.to_u32())
+    }
+
     /// The text with U+FFFD in place of each lone surrogate.
     pub fn to_string_lossy(&self) -> Cow<'_, str> {
         wtf8::to_string_lossy(self.as_bytes())

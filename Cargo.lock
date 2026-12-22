@@ -63,6 +63,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-lower"
+version = "0.1.0"
+dependencies = [
+ "rtc-ir",
+ "rtc-swc",
+ "rtc-syntax",
+ "rtc-types",
+]
+
+[[package]]
 name = "rtc-resolve"
 version = "0.1.0"
 dependencies = [
