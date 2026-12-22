@@ -1220,6 +1220,9 @@ impl Checker {
         let target = self.types.expand(target);
         let target = self.put_together(target);
         let context = if matches!(self.types.get(target), Type::Union(_)) { target } else { named };
+        if let Expr::Object(object) = expr {
+            self.ir.context(self.file, object.span, context);
+        }
         match (expr, self.types.get(target).clone()) {
             (Expr::Paren(paren), _) => {
                 let ty = self.check_against(&paren.expr, target, at, argument);

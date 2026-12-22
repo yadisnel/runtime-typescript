@@ -13,6 +13,7 @@ pub mod fmt;
 pub mod help;
 pub mod info;
 pub mod lint;
+pub mod lsp;
 pub mod new;
 pub mod rtx;
 pub mod version;
