@@ -190,14 +190,14 @@ pub fn function(name: &str) -> Native {
 }
 
 /// It puts its second argument, or what that one holds, in the first.
-const FLAT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
+const PUT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
 
 /// The function `name` of a `native.ts` of `std/`.
 fn core_function(name: &str) -> Native {
-    if name == "flatInto" {
-        return FLAT_INTO;
+    if matches!(name, "flatInto" | "putAt") {
+        return PUT_INTO;
     }
-    if name == "setFrozen" {
+    if matches!(name, "setFrozen" | "firstPlaces") {
         return native(Arguments::Receiver, Returned::Scalar);
     }
     if name == "mathRandom" {
@@ -211,7 +211,7 @@ fn core_function(name: &str) -> Native {
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
-        "integer" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
+        "integer" | "lengthOf" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
         | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
         | "stringLength" | "stringStartsWith" => Returned::Scalar,
         "stringCharAt"
@@ -231,7 +231,7 @@ fn core_function(name: &str) -> Native {
         | "stringTrim"
         | "stringUriDecode"
         | "stringUriEncode" => Returned::String,
-        "stringSplit" | "keysOf" => Returned::Fresh,
+        "stringSplit" | "keysOf" | "listWith" => Returned::Fresh,
         "elementAt" => Returned::ArgumentElement,
         "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,

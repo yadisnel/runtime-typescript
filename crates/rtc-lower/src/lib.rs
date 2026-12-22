@@ -43,6 +43,7 @@ mod integers;
 mod iter;
 mod iterators;
 mod keys;
+mod lists;
 mod locals;
 mod math;
 mod modules;

@@ -1,0 +1,23 @@
+6/8: a b x c d e
+a undefined undefined e
+y a d
+3/8: e b c
+3/8: c b e true 1 -1
+5/10: c b e m n
+5/5: c b e m n
+1/5: c
+0/5:  undefined
+ERR_INDEX_RANGE The index 0 is out of range for a length of 0
+true 3
+5/12: 1 2 NaN 3 1
+3/4: 1 2 1
+3/3: 1@0 2@1 1@2
+1/4: 1
+4 1-2-1 2/2: 2 1 2/2: 1 2
+0/0: 
+3/4: undefined 1 undefined 0 undefined 2
+ERR_INDEX_RANGE The index 3 is out of range for a length of 3
+ERR_INDEX_RANGE The index 4 is out of range for a length of 4
+ERR_INDEX_RANGE The index -1 is out of range for a length of 3
+ERR_INDEX_RANGE The number -1 is less than 0
+ERR_INDEX_RANGE The number -1 is less than 0
