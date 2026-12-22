@@ -3,6 +3,12 @@
 
 #![forbid(unsafe_code)]
 
+pub mod args;
+pub mod cmd;
+pub mod commands;
+pub mod manifest;
+pub mod schema;
+
 /// The templates of `rt new`, by the path they take in the new project.
 pub mod templates {
     /// `tsconfig.json` (003 `contracts/project-config.md`).
