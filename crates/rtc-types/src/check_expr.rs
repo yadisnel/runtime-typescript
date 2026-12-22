@@ -1905,11 +1905,7 @@ impl Checker {
         if assign.op == AssignOp::Assign || is_logical || declared == well_known::ERROR {
             return declared;
         }
-        let symbol = match &assign.left {
-            AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.lookup(&binding.id.sym),
-            AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.narrowed_path(member),
-            _ => None,
-        };
+        let symbol = self.target_symbol(&assign.left);
         let Some((symbol, narrowed)) = symbol.and_then(|s| self.narrowed(s).map(|ty| (s, ty))) else {
             return self.types.widen(declared);
         };
@@ -1939,7 +1935,18 @@ impl Checker {
         // Its value may not be null or undefined either, unless `+=` joins strings.
         let joins = assign.op == AssignOp::AddAssign && (self.is_string_like(read) || self.is_string_like(value));
         let value = if arithmetic && !joins { self.defined(&assign.right, value) } else { value };
-        Ok(self.compound(assign, read, value))
+        // A logical one reads what the target holds there and takes all its type does.
+        let held = if arithmetic { None } else { self.target_symbol(&assign.left).and_then(|s| self.narrowed(s)) };
+        Ok(self.compound(assign, (held.unwrap_or(read), read), value))
+    }
+
+    /// What narrows the target of an assignment: its variable, or the path of a property.
+    fn target_symbol(&mut self, target: &AssignTarget) -> Option<usize> {
+        match target {
+            AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.lookup(&binding.id.sym),
+            AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.narrowed_path(member),
+            _ => None,
+        }
     }
 
     /// Whether an assignment's target is an optional property (`a.name` with `name?:`).
@@ -2018,16 +2025,12 @@ impl Checker {
             return;
         }
         let declared = self.symbols[index].ty;
-        let fitting: Vec<TypeId> = self
-            .types
-            .members(declared)
-            .into_iter()
-            .filter(|m| self.relations.assignable(&mut self.types, value, *m))
-            .collect();
-        if !fitting.is_empty() {
-            let narrowed = self.types.union(&fitting);
-            self.narrow_to(index, narrowed);
-        }
+        let values = self.types.members(value);
+        let mut fitting = self.types.members(declared);
+        fitting.retain(|m| values.iter().any(|value| self.relations.assignable(&mut self.types, *value, *m)));
+        // What fits no member alone leaves the variable with its declared type, not with what it held before.
+        let narrowed = if fitting.is_empty() { declared } else { self.types.union(&fitting) };
+        self.narrow_to(index, narrowed);
     }
 
     pub(crate) fn assign_name(&mut self, ident: &Ident) -> TypeId {

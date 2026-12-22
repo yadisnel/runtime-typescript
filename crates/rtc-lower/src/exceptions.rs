@@ -93,28 +93,38 @@ impl FunctionCx<'_, '_> {
             return Ok(());
         };
         let ended = self.body.block();
-        let (failed, error) = self.join(Type::Ptr);
-        self.cleanups.push(Cleanup { depth: self.targets.len(), exits: Vec::new(), result: None });
-        let outer = self.body.handler.replace(failed);
-        self.attempt(stmt, ended)?;
-        self.body.handler = outer;
-        let cleanup = self.cleanups.pop();
-
+        self.with_cleanup(|f| f.attempt(stmt, ended), |f, _| f.block(&finalizer.stmts))?;
         self.body.go_to(ended);
         self.block(&finalizer.stmts)?;
         self.body.jump(next);
+        self.body.go_to(next);
+        Ok(())
+    }
+
+    /// Lowers `run`, which ends in blocks of its own, and `finish` once for each other way out of it: an error, which it
+    /// gets, a `return` and each jump.
+    pub fn with_cleanup(
+        &mut self,
+        run: impl FnOnce(&mut Self) -> Lower<()>,
+        finish: impl Fn(&mut Self, Option<Value>) -> Lower<()>,
+    ) -> Lower<()> {
+        let (failed, error) = self.join(Type::Ptr);
+        self.cleanups.push(Cleanup { depth: self.targets.len(), exits: Vec::new(), result: None });
+        let outer = self.body.handler.replace(failed);
+        run(self)?;
+        self.body.handler = outer;
+        let cleanup = self.cleanups.pop();
         self.body.go_to(failed);
-        self.block(&finalizer.stmts)?;
+        finish(self, Some(error))?;
         self.body.end(Op::Throw(error));
         if let Some(Cleanup { exits, result, .. }) = cleanup {
             for (exit, block) in exits {
                 self.body.go_to(block);
-                self.block(&finalizer.stmts)?;
+                finish(self, None)?;
                 let value = result.filter(|_| exit == Exit::Return).map(|result| self.body.get(result));
                 self.leave_by(exit, value);
             }
         }
-        self.body.go_to(next);
         Ok(())
     }
 

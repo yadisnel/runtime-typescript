@@ -107,7 +107,7 @@ const OBJECT: Kinds = 1 << 7;
 /// How deep the results of functions and the elements of arrays are compared.
 const DEPTH: usize = 3;
 
-/// Whether a value may be of both the types of `has` and `wanted`.
+/// Whether a value of the type of `has` may be one of the type of `wanted`.
 fn may_fit(types: &Interner, has: &Property, wanted: &Property) -> bool {
     (has.optional && wanted.optional) || overlap(types, has.ty, wanted.ty, DEPTH)
 }
@@ -126,11 +126,24 @@ fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), depth: usize)
         (Type::Array { element: a, .. }, Type::Array { element: b, .. }) => overlap(types, *a, *b, depth - 1),
         (Type::Object { calls: a, .. }, Type::Object { calls: b, .. }) if !a.is_empty() && !b.is_empty() => {
             // A function whose result nobody reads may give anything.
-            let is_unread = |call: &Signature| matches!(types.get(call.ret), Type::Void);
-            a.iter().any(|a| b.iter().any(|b| is_unread(a) || is_unread(b) || overlap(types, a.ret, b.ret, depth - 1)))
+            a.iter().any(|a| b.iter().any(|b| calls_overlap(types, (a, b), depth - 1)))
         }
         _ => true,
     }
+}
+
+/// Whether a function with the signature `has` may be used as one with `wanted`: it asks for no more arguments, and
+/// each parameter of one takes some value of the other's.
+fn calls_overlap(types: &Interner, (has, wanted): (&Signature, &Signature), depth: usize) -> bool {
+    let asked = has.params.iter().filter(|p| !p.optional && !p.rest).count();
+    if asked > wanted.params.len() && !wanted.params.iter().any(|p| p.rest) {
+        return false;
+    }
+    // A function whose result nobody reads may give anything.
+    let is_unread = |call: &Signature| matches!(types.get(call.ret), Type::Void);
+    let mut params = has.params.iter().zip(&wanted.params).take_while(|(a, b)| !a.rest && !b.rest);
+    params.all(|(a, b)| (a.optional && b.optional) || overlap(types, b.ty, a.ty, depth))
+        && (is_unread(has) || is_unread(wanted) || overlap(types, has.ret, wanted.ret, depth))
 }
 
 fn kind(types: &Interner, part: TypeId) -> Kinds {

@@ -395,16 +395,16 @@ fn @main.ts#nested(v0: f64) -> str span(main.ts:63:1) {
     local out v1
     local out v4
     local out v8
-    local out v19
-    local out v25
-    local out v60
-    local out v40
-    local out v44
     local out v30
     local out v36
+    local out v60
+    local out v44
+    local out v40
+    local out v19
+    local out v25
     local out v99
-    local out v79
     local out v83
+    local out v79
     local out v16
     local out v127
     local out v9
@@ -434,7 +434,7 @@ block2(v10: ptr, v11: str):
 block3:
     v14 = strconst "f" span(81:12)
     v15 = iconst.i8 1 span(81:5)
-    v16 = call_runtime rt_string_concat(v40, v14, v15) unwind block2(v40)
+    v16 = call_runtime rt_string_concat(v79, v14, v15) unwind block2(v79)
     jump block1(v16) span(65:3)
 block4:
     v17 = strconst "c" span(71:14)
@@ -442,24 +442,24 @@ block4:
     v19 = call_runtime rt_string_concat(v8, v17, v18) unwind block2(v8)
     v20 = fconst.f64 1.0 span(73:23)
     v21 = fsub v0, v20 span(73:15)
-    v22 = call @main.ts#risky(v21) unwind block9 span(73:9)
+    v22 = call @main.ts#risky(v21) unwind block25 span(73:9)
     v23 = strconst "d" span(74:16)
     v24 = iconst.i8 1 span(74:9)
-    v25 = call_runtime rt_string_concat(v19, v23, v24) unwind block9
-    jump block7(v25) span(72:7)
+    v25 = call_runtime rt_string_concat(v19, v23, v24) unwind block25
+    jump block23(v25) span(72:7)
 block5(v26: ptr, v27: str):
     v28 = strconst "c" span(71:14)
     v29 = iconst.i8 1 span(71:7)
     v30 = call_runtime rt_string_concat(v27, v28, v29) unwind block2(v27)
     v31 = fconst.f64 1.0 span(73:23)
     v32 = fsub v0, v31 span(73:15)
-    v33 = call @main.ts#risky(v32) unwind block25 span(73:9)
+    v33 = call @main.ts#risky(v32) unwind block9 span(73:9)
     v34 = strconst "d" span(74:16)
     v35 = iconst.i8 1 span(74:9)
-    v36 = call_runtime rt_string_concat(v30, v34, v35) unwind block25
-    jump block23(v36) span(72:7)
+    v36 = call_runtime rt_string_concat(v30, v34, v35) unwind block9
+    jump block7(v36) span(72:7)
 block6:
-    jump block3 span(66:5)
+    throw v26 unwind block2(v40) span(66:5)
 block7(v37: str):
     v38 = strconst "e" span(78:16)
     v39 = iconst.i8 1 span(78:9)
@@ -468,7 +468,7 @@ block7(v37: str):
 block8(v41: ptr):
     v42 = strconst "e" span(78:16)
     v43 = iconst.i8 1 span(78:9)
-    v44 = call_runtime rt_string_concat(v19, v42, v43) unwind block2(v19)
+    v44 = call_runtime rt_string_concat(v30, v42, v43) unwind block2(v30)
     throw v41 unwind block2(v44) span(72:7)
 block9(v45: ptr):
     v46 = make_union 2, 4, v45 span(75:16)
@@ -490,7 +490,7 @@ block11:
     jump block12(v57) span(76:16)
 block12(v58: str):
     v59 = iconst.i8 1 span(76:9)
-    v60 = call_runtime rt_string_concat(v19, v58, v59) unwind block8
+    v60 = call_runtime rt_string_concat(v30, v58, v59) unwind block8
     jump block7(v60) span(72:7)
 block13:
     v61 = union_payload v46, 0 span(76:16)
@@ -525,7 +525,7 @@ block20:
 block21(v75: i1):
     branch v75, block10, block11
 block22:
-    throw v26 unwind block2(v79) span(66:5)
+    jump block3 span(66:5)
 block23(v76: str):
     v77 = strconst "e" span(78:16)
     v78 = iconst.i8 1 span(78:9)
@@ -534,7 +534,7 @@ block23(v76: str):
 block24(v80: ptr):
     v81 = strconst "e" span(78:16)
     v82 = iconst.i8 1 span(78:9)
-    v83 = call_runtime rt_string_concat(v30, v81, v82) unwind block2(v30)
+    v83 = call_runtime rt_string_concat(v19, v81, v82) unwind block2(v19)
     throw v80 unwind block2(v83) span(72:7)
 block25(v84: ptr):
     v85 = make_union 2, 4, v84 span(75:16)
@@ -556,7 +556,7 @@ block27:
     jump block28(v96) span(76:16)
 block28(v97: str):
     v98 = iconst.i8 1 span(76:9)
-    v99 = call_runtime rt_string_concat(v30, v97, v98) unwind block24
+    v99 = call_runtime rt_string_concat(v19, v97, v98) unwind block24
     jump block23(v99) span(72:7)
 block29:
     v100 = union_payload v85, 0 span(76:16)
@@ -645,16 +645,16 @@ block49(v142: i1):
 fn @main.ts#jumps() -> str span(main.ts:88:1) {
     local out v0
     local out v65
-    local out v36
     local out v40
     local out v47
     local out v52
     local out v68
-    local out v28
+    local out v36
     local out v33
     local out v71
     local out v74
     local out v77
+    local out v28
     local out v2
     local out v12
     local out v15
@@ -804,9 +804,9 @@ fn @main.ts#labelled(v0: f64) -> str span(main.ts:115:1) {
     local value v0
     local out v1
     local out v14
-    local out v7
     local out v11
     local out v17
+    local out v7
     local out v4
 block0:
     v1 = strconst "" span(116:13)
@@ -1002,7 +1002,7 @@ block1(v7: ptr):
     v10 = make_closure @main.ts#captured.@arrow, v9
     jump block2 span(162:5)
 block2:
-    v11 = make_closure @main.ts#captured.@arrow@4 span(164:18)
+    v11 = make_closure @main.ts#captured.@arrow@3 span(164:18)
     v12 = load_global 0 span(165:5)
     v13 = call_indirect v11() span(165:10)
     call_indirect v12(v13) span(165:5)

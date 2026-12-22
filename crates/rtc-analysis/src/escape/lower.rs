@@ -516,8 +516,9 @@ impl<'p> Lower<'_, 'p> {
             Expr::Array(array) => {
                 let made = self.array_site(expr);
                 for element in array.elems.iter().flatten() {
+                    let ty = self.type_of(&element.expr);
                     let value = self.expr(&element.expr);
-                    let value = value.map(|v| if element.spread.is_some() { self.load(v) } else { v });
+                    let value = value.map(|v| if element.spread.is_some() { self.iterated(v, ty) } else { v });
                     self.push_store(value, made);
                 }
                 Some(made)

@@ -269,6 +269,45 @@ fn check_lines(global: &str, cases: &[(&str, Vec<&str>)]) {
 }
 
 #[test]
+fn an_iterator_runs_the_code_of_its_object() {
+    let global = "let g: unknown; const list: unknown[] = []; list.push(g); type Step = { done: boolean; value: number[] }; \
+                  class Kept { [Symbol.iterator](): Kept { g = this; return this; } next(): Step { throw new Error(); } } \
+                  class Closed { [Symbol.iterator](): Closed { return this; } next(): Step { throw new Error(); } return(): Step { g = this; throw new Error(); } } \
+                  class Free { [Symbol.iterator](): Free { return this; } next(): Step { throw new Error(); } } \
+                  function count(...xs: number[][]) { return xs.length; }";
+    check_lines(
+        global,
+        &[
+            ("for (const x of new Kept()) x.pop(); return 0;", vec!["2 instance heap"]),
+            ("const [x] = new Kept(); return x?.length;", vec!["2 instance heap"]),
+            ("const xs = [...new Kept()]; return xs.length;", vec!["2 instance heap", "2 array arena"]),
+            ("return count(...new Kept());", vec!["2 instance heap", "2 array arena", "2 array arena"]),
+            ("let x: number[] | undefined; [x] = new Kept(); return x?.length;", vec!["2 instance heap"]),
+            ("const [x] = new Closed(); return x?.length;", vec!["2 instance heap"]),
+            ("const [x] = new Free(); return x?.length;", vec!["2 instance stack"]),
+            ("const f = ([x]: Kept) => x?.length; return f(new Kept());", vec!["2 instance heap"]),
+        ],
+    );
+}
+
+#[test]
+fn what_one_caller_keeps_decides_for_the_arguments_of_all() {
+    let global = "let g: unknown; const list: unknown[] = []; list.push(g); type Box = { x: number[] }; \
+                  function box(x: number[]): Box { return { x }; } function deep(x: number[]): Box { return box(x); } \
+                  function same(x: number[]): number[] { return x; } function put(b: Box, x: number[]): void { b.x = x; }";
+    check_lines(
+        global,
+        &[
+            ("g = box([1]); return box([2]).x.length;", vec!["2 array heap"; 2]),
+            ("g = deep([1]); const b = box([2]); b.x = [3]; return b.x.length;", vec!["2 array heap"; 3]),
+            ("const b = box([2]); b.x = [3]; return b.x.length;", vec!["2 array arena"; 2]),
+            ("g = same([1]); return same([2]).length;", vec!["2 array heap", "2 array arena"]),
+            ("const b = box([1]); put(b, [2]); g = box([3]); return b.x.length;", vec!["2 array heap"; 3]),
+        ],
+    );
+}
+
+#[test]
 fn a_large_program_is_analysed_in_any_number_of_threads_alike() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/modules-200/src");
     let mut files = Vec::new();

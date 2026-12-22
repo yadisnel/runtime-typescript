@@ -26,10 +26,7 @@ impl<'p> Lower<'_, 'p> {
         match pat {
             Pat::Ident(binding) => self.give(&binding.id, value),
             Pat::Array(array) => {
-                let held = value.map(|v| self.load(v));
-                for element in array.elems.iter().flatten() {
-                    self.element_pattern(element, held, AllocationKind::Array);
-                }
+                self.array_pattern(array, value);
             }
             Pat::Object(object) => self.object_pattern(object, value),
             Pat::Assign(assign) => {
@@ -42,6 +39,14 @@ impl<'p> Lower<'_, 'p> {
             Pat::Rest(rest) => self.pattern(&rest.arg, value),
             Pat::Expr(expr) => self.assign_expr(expr, value),
             Pat::Invalid(_) => {}
+        }
+    }
+
+    fn array_pattern(&mut self, array: &'p rtc_swc::ast::ArrayPat, value: Option<Var>) {
+        let ty = self.model.program.array_pattern_at(self.file, array.span);
+        let held = value.map(|v| self.iterated(v, ty));
+        for element in array.elems.iter().flatten() {
+            self.element_pattern(element, held, AllocationKind::Array);
         }
     }
 
@@ -107,10 +112,7 @@ impl<'p> Lower<'_, 'p> {
             AssignTarget::Simple(SimpleAssignTarget::TsNonNull(e)) => self.assign_expr(&e.expr, value),
             AssignTarget::Simple(SimpleAssignTarget::TsSatisfies(e)) => self.assign_expr(&e.expr, value),
             AssignTarget::Pat(AssignTargetPat::Array(array)) => {
-                let held = value.map(|v| self.load(v));
-                for element in array.elems.iter().flatten() {
-                    self.element_pattern(element, held, AllocationKind::Array);
-                }
+                self.array_pattern(array, value);
             }
             AssignTarget::Pat(AssignTargetPat::Object(object)) => self.object_pattern(object, value),
             _ => {}

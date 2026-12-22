@@ -238,6 +238,7 @@ impl Checker {
     }
 
     fn bind_array(&mut self, array: &rtc_swc::ast::ArrayPat, ty: TypeId, binding: Binding, origin: Origin) {
+        self.ir.array_pattern(self.file, array.span, ty);
         if !self.iterable(ty) {
             self.report_not_iterable(ty, array.span);
         }
@@ -445,11 +446,14 @@ impl Checker {
             }
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
             Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
-            Type::Object { .. } | Type::Instance { .. } => match self.iterated(ty) {
-                Some(element) => self.types.union(&[element, well_known::UNDEFINED]),
-                None => well_known::ERROR,
+            Type::Union(members) => {
+                let pieces: Vec<TypeId> = members.iter().map(|member| self.element_at(*member, i)).collect();
+                self.types.union(&pieces)
+            }
+            _ => match self.element_of(ty) {
+                well_known::ERROR => well_known::ERROR,
+                element => self.types.union(&[element, well_known::UNDEFINED]),
             },
-            _ => well_known::ERROR,
         }
     }
 
@@ -457,8 +461,14 @@ impl Checker {
     fn rest_of(&mut self, ty: TypeId, i: usize) -> TypeId {
         match self.types.get(ty).clone() {
             Type::Tuple { elements, shape, .. } => self.types.tuple_from(&elements, shape, i),
-            Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: false }),
-            _ => well_known::ERROR,
+            Type::Union(members) if members.iter().any(|m| matches!(self.types.get(*m), Type::Tuple { .. })) => {
+                let pieces: Vec<TypeId> = members.iter().map(|member| self.rest_of(*member, i)).collect();
+                self.types.union(&pieces)
+            }
+            _ => match self.element_of(ty) {
+                well_known::ERROR => well_known::ERROR,
+                element => self.types.intern(Type::Array { element, readonly: false }),
+            },
         }
     }
 }
