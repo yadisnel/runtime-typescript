@@ -24,7 +24,7 @@ pub const ALLOWED_LICENSES: &[&str] = &[
 pub const IO_PATHS: &[&str] = &["std::fs", "std::net", "std::process", "std::thread", "std::time::SystemTime"];
 
 /// Crates allowed to use `unsafe` (constitution, Engineering standards); every other crate forbids it at its root.
-pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rtc-codegen-harness"];
+pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rt-start", "rtc-codegen-harness"];
 
 /// Directories that hold the product, where npm must not appear.
 pub const PRODUCT_DIRS: &[&str] = &["crates", "std", "registry", "examples", "editors", "e2e"];
