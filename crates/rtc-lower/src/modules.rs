@@ -56,7 +56,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         let mut cx = ModuleCx {
             shared: &shared,
             file: module.file,
-            index: LineIndex::new(files[module.file].text),
+            index: LineIndex::new(files.get(module.file).map_or(rtc_types::ERRORS, |file| file.text)),
             captures: Captures::new(model, module.file, &module.ast, symbols),
             out: rtc_ir::Module {
                 name: module.name.clone(),
