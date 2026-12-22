@@ -1,0 +1,199 @@
+//! Operators on values (009 FR-010): arithmetic, bitwise operators, comparisons and `typeof`.
+
+use rtc_ir::inst::{BinaryOp as Bin, ConvertOp, FloatCond, IntCond, UnaryOp as Un};
+use rtc_ir::{Op, Type, Value};
+use rtc_swc::ast::{BinExpr, BinaryOp, Expr, Lit, UnaryExpr, UnaryOp};
+use rtc_swc::common::Span;
+
+use crate::context::{FunctionCx, Lower};
+use crate::exprs::bare;
+use crate::types::is_unit;
+
+/// What `typeof` gives for a value of type `ty`.
+fn type_name(ty: &Type) -> &'static str {
+    match ty {
+        Type::I1 => "boolean",
+        Type::F64 => "number",
+        Type::Str => "string",
+        Type::BigInt => "bigint",
+        Type::Undefined => "undefined",
+        Type::Closure(_) => "function",
+        _ => "object",
+    }
+}
+
+impl FunctionCx<'_, '_> {
+    pub fn unary(&mut self, unary: &UnaryExpr) -> Lower<Value> {
+        let value = self.expr(&unary.arg)?;
+        match unary.op {
+            UnaryOp::Bang => {
+                let truth = self.truthy(value, unary.span)?;
+                Ok(self.not(truth))
+            }
+            UnaryOp::TypeOf => match self.ty(value) {
+                Type::Union(_) => {
+                    self.per_member(value, &Type::Str, |f, _, member| Ok(Some(f.string(type_name(member)))))
+                }
+                ty => Ok(self.string(type_name(&ty))),
+            },
+            UnaryOp::Plus => self.number_of(value, unary.span),
+            UnaryOp::Minus if self.ty(value) == Type::F64 => {
+                Ok(self.body.emit(Op::Unary { op: Un::Fneg, arg: value }, Type::F64))
+            }
+            UnaryOp::Tilde if self.ty(value) == Type::F64 => {
+                let int = self.int32_of(value);
+                let not = self.body.emit(Op::Unary { op: Un::Bnot, arg: int }, Type::I32);
+                Ok(self.body.emit(Op::Convert { op: ConvertOp::Sitof, ty: Type::F64, arg: not }, Type::F64))
+            }
+            _ => self.fail(unary.span, format!("`{}` on this value", unary.op.as_str())),
+        }
+    }
+
+    /// The `ToNumber` of ECMAScript.
+    fn number_of(&mut self, value: Value, span: Span) -> Lower<Value> {
+        match self.ty(value) {
+            Type::F64 => Ok(value),
+            Type::Str => Ok(self.call_runtime("rt_string_to_number", vec![value])),
+            Type::I1 => {
+                let int = self.body.emit(Op::Convert { op: ConvertOp::Uext, ty: Type::I32, arg: value }, Type::I32);
+                Ok(self.body.emit(Op::Convert { op: ConvertOp::Sitof, ty: Type::F64, arg: int }, Type::F64))
+            }
+            Type::Null => Ok(self.number(0.0)),
+            Type::Undefined => Ok(self.number(f64::NAN)),
+            Type::Union(_) => self.per_member(value, &Type::F64, |f, inner, _| f.number_of(inner, span).map(Some)),
+            ty => self.fail(span, format!("the number of a value of type {ty}")),
+        }
+    }
+
+    fn int32_of(&mut self, value: Value) -> Value {
+        self.body.emit(Op::Convert { op: ConvertOp::ToInt, ty: Type::I32, arg: value }, Type::I32)
+    }
+
+    /// The result of a binary operator that evaluates both sides.
+    pub fn operator(&mut self, op: BinaryOp, left: Value, right: Value, span: Span) -> Lower<Value> {
+        match op {
+            BinaryOp::EqEqEq => return self.strict_equal(left, right, span),
+            BinaryOp::NotEqEq => {
+                let equal = self.strict_equal(left, right, span)?;
+                return Ok(self.not(equal));
+            }
+            BinaryOp::EqEq => return self.loose_equal(left, right, span),
+            BinaryOp::NotEq => {
+                let equal = self.loose_equal(left, right, span)?;
+                return Ok(self.not(equal));
+            }
+            _ => {}
+        }
+        match (self.ty(left), self.ty(right)) {
+            (Type::F64, Type::F64) => self.numeric(op, left, right, span),
+            (Type::Str, _) | (_, Type::Str) if op == BinaryOp::Add => self.concat(left, right, span),
+            (Type::Str, Type::Str) => {
+                let Some((_, cond)) = order(op) else { return self.no_operator(op, span) };
+                let sign = self.binary(Bin::Strcmp, left, right, Type::I32);
+                let zero = self.int(Type::I32, 0);
+                Ok(self.body.emit(Op::Icmp { cond, args: [sign, zero] }, Type::I1))
+            }
+            _ => self.no_operator(op, span),
+        }
+    }
+
+    fn no_operator<T>(&self, op: BinaryOp, span: Span) -> Lower<T> {
+        self.fail(span, format!("`{}` on these values", op.as_str()))
+    }
+
+    fn numeric(&mut self, op: BinaryOp, left: Value, right: Value, span: Span) -> Lower<Value> {
+        if let Some((cond, _)) = order(op) {
+            return Ok(self.float(cond, left, right));
+        }
+        let float = match op {
+            BinaryOp::Add => Bin::Fadd,
+            BinaryOp::Sub => Bin::Fsub,
+            BinaryOp::Mul => Bin::Fmul,
+            BinaryOp::Div => Bin::Fdiv,
+            BinaryOp::Mod => Bin::Frem,
+            BinaryOp::Exp => Bin::Fpow,
+            op => return self.bitwise(op, left, right, span),
+        };
+        Ok(self.binary(float, left, right, Type::F64))
+    }
+
+    /// A bitwise operator on two numbers: on their `ToInt32`, with a signed result except for `>>>`.
+    fn bitwise(&mut self, op: BinaryOp, left: Value, right: Value, span: Span) -> Lower<Value> {
+        let int = match op {
+            BinaryOp::BitAnd => Bin::Band,
+            BinaryOp::BitOr => Bin::Bor,
+            BinaryOp::BitXor => Bin::Bxor,
+            BinaryOp::LShift => Bin::Ishl,
+            BinaryOp::RShift => Bin::Sshr,
+            BinaryOp::ZeroFillRShift => Bin::Ushr,
+            op => return self.no_operator(op, span),
+        };
+        let (left, right) = (self.int32_of(left), self.int32_of(right));
+        let out = self.binary(int, left, right, Type::I32);
+        let back = if op == BinaryOp::ZeroFillRShift { ConvertOp::Uitof } else { ConvertOp::Sitof };
+        Ok(self.body.emit(Op::Convert { op: back, ty: Type::F64, arg: out }, Type::F64))
+    }
+
+    /// `left === right`.
+    pub fn strict_equal(&mut self, left: Value, right: Value, span: Span) -> Lower<Value> {
+        let (left_type, right_type) = (self.ty(left), self.ty(right));
+        match (&left_type, &right_type) {
+            (Type::Union(_), other) if is_unit(other) => Ok(self.holds(left, |m| m == other)),
+            (other, Type::Union(_)) if is_unit(other) => Ok(self.holds(right, |m| m == other)),
+            (Type::Union(_), _) => {
+                self.per_member(left, &Type::I1, |f, inner, _| f.strict_equal(inner, right, span).map(Some))
+            }
+            (_, Type::Union(_)) => {
+                self.per_member(right, &Type::I1, |f, inner, _| f.strict_equal(left, inner, span).map(Some))
+            }
+            (a, b) if a != b => Ok(self.boolean(false)),
+            (Type::F64, _) => Ok(self.float(FloatCond::Eq, left, right)),
+            (Type::I1, _) => Ok(self.body.emit(Op::Icmp { cond: IntCond::Eq, args: [left, right] }, Type::I1)),
+            (Type::Str, _) => Ok(self.binary(Bin::Streq, left, right, Type::I1)),
+            (Type::Null | Type::Undefined, _) => Ok(self.boolean(true)),
+            (ty, _) => self.fail(span, format!("the equality of values of type {ty}")),
+        }
+    }
+
+    /// `left == right`, where one side is `null` or `undefined` (003).
+    fn loose_equal(&mut self, left: Value, right: Value, span: Span) -> Lower<Value> {
+        if is_unit(self.body.type_of(right)) {
+            return Ok(self.holds(left, is_unit));
+        }
+        if is_unit(self.body.type_of(left)) {
+            return Ok(self.holds(right, is_unit));
+        }
+        self.fail(span, "`==` between values that are not `null` or `undefined`")
+    }
+
+    /// `typeof x === "name"` or `!==`, in either order: a test of the member the value holds.
+    pub fn typeof_test(&mut self, bin: &BinExpr) -> Lower<Option<Value>> {
+        let negated = match bin.op {
+            BinaryOp::EqEqEq => false,
+            BinaryOp::NotEqEq => true,
+            _ => return Ok(None),
+        };
+        let (operand, name) = match (bare(&bin.left), bare(&bin.right)) {
+            (Expr::Unary(unary), Expr::Lit(Lit::Str(name))) | (Expr::Lit(Lit::Str(name)), Expr::Unary(unary))
+                if unary.op == UnaryOp::TypeOf =>
+            {
+                (&unary.arg, name)
+            }
+            _ => return Ok(None),
+        };
+        let value = self.expr(operand)?;
+        let held = self.holds(value, |member| name.value.as_str() == Some(type_name(member)));
+        Ok(Some(if negated { self.not(held) } else { held }))
+    }
+}
+
+/// The conditions of an order operator, on floats and on the sign of a comparison.
+fn order(op: BinaryOp) -> Option<(FloatCond, IntCond)> {
+    match op {
+        BinaryOp::Lt => Some((FloatCond::Lt, IntCond::Slt)),
+        BinaryOp::LtEq => Some((FloatCond::Le, IntCond::Sle)),
+        BinaryOp::Gt => Some((FloatCond::Gt, IntCond::Sgt)),
+        BinaryOp::GtEq => Some((FloatCond::Ge, IntCond::Sge)),
+        _ => None,
+    }
+}

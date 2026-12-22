@@ -1,0 +1,11 @@
+@plain block0: it is only for `async` functions in `suspend v0, block1`
+@state block0: it is only for `async` functions in `resume_point 1`
+@no_value block0: block1 has no parameter for the i32 it receives in `suspend v0, block1`
+@other_value block0: the first parameter of block1 is str, expected i32 in `suspend v0, block1`
+@void_value block0: the edge to block1: 0 arguments, expected 1 in `suspend v0, block1`
+@not_a_promise block0: v0 is i32, not a promise in `suspend v0, block1`
+@resolve_nothing block0: the value is void, expected i32 in `promise_resolve v0`
+@resolve_other block0: the value is i32, expected void in `promise_resolve v0, v1`
+@resolve_text block0: v0 is str, not a promise in `promise_resolve v0`
+@reject_text block0: the error is str, not an object in `promise_reject v0, v1`
+@reject_nothing block0: v0 is ptr, not a promise in `promise_reject v0, v0`

@@ -812,8 +812,13 @@ impl Checker {
                 continue;
             }
             let before = self.diagnostics.len();
-            if inferring.get(i).copied().unwrap_or(false) {
+            // An optional parameter takes `undefined` too, which no literal of these kinds can be.
+            let literal = matches!(arg.expr.as_ref(), Expr::Object(_) | Expr::Array(_) | Expr::Arrow(_) | Expr::Fn(_));
+            let optional = param.is_some_and(|p| p.optional && !p.rest) && !literal;
+            if optional || inferring.get(i).copied().unwrap_or(false) {
                 let ty = self.check_expr(&arg.expr, Some(target));
+                let undefined = optional && self.types.members(ty).contains(&well_known::UNDEFINED);
+                let target = if undefined { self.types.union(&[target, well_known::UNDEFINED]) } else { target };
                 if !self.assignable(ty, target) {
                     self.report_not_fitting(ty, target, arg.expr.span(), true);
                 }
@@ -1184,9 +1189,13 @@ impl Checker {
         }
     }
 
-    /// An arithmetic or relational operator: its operands may not be `null` or `undefined`, `+` with a string
-    /// makes a string, and a relational one compares numbers or overlapping types.
+    /// An arithmetic or relational operator: its operands may not be `null` or `undefined` unless `+` joins strings,
+    /// and a relational one compares numbers or overlapping types.
     fn arithmetic(&mut self, binary: &rtc_swc::ast::BinExpr, left: TypeId, right: TypeId) -> TypeId {
+        // `+` with a string turns the other side into text, `null` and `undefined` included.
+        if binary.op == BinaryOp::Add && (self.is_string_like(left) || self.is_string_like(right)) {
+            return well_known::STRING;
+        }
         let left = self.defined(&binary.left, left);
         let right = self.defined(&binary.right, right);
         match binary.op {
@@ -1194,7 +1203,6 @@ impl Checker {
                 self.check_relational(binary, left, right);
                 well_known::BOOLEAN
             }
-            BinaryOp::Add if self.is_string_like(left) || self.is_string_like(right) => well_known::STRING,
             _ if left == well_known::ERROR || right == well_known::ERROR => well_known::ERROR,
             _ => well_known::NUMBER,
         }
@@ -1447,7 +1455,9 @@ impl Checker {
         {
             self.forget_paths(index);
             self.mark_assigned(index);
-            if assign.op == AssignOp::Assign {
+            // `x ??= y` and the other logical assignments leave the variable with what they give.
+            let logical = matches!(assign.op, AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign);
+            if assign.op == AssignOp::Assign || logical {
                 self.narrow_assigned(index, value);
             }
         }

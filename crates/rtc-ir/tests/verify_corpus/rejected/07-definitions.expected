@@ -1,0 +1,10 @@
+@undefined block0: v7 is not defined in `return v7`
+@later block0: v2 is used before its definition in `v1 = bnot v2`
+@other_branch block3: v1 is used before its definition in `return v1`
+@itself block0: v1 is used before its definition in `v1 = bnot v1`
+@twice block0: v0 is defined twice
+@twice block1: v0 is defined twice
+@thrown block0: v1 is used before its definition in `v1 = call @f() unwind block1(v1)`
+@after_the_throw block1: v2 is used before its definition in `v4 = bnot v2`
+@after_the_throw block1: v1 is used before its definition in `v5 = bnot v1`
+@loop block3: v1 is used before its definition in `v2 = bnot v1`

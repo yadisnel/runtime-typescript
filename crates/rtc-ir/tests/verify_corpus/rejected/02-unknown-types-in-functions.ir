@@ -1,0 +1,23 @@
+module m
+file m.ts
+shape 0 A { }
+
+fn @signature(v0: struct<1>) -> void span(m.ts:1:1) {
+block0:
+    return
+}
+
+fn @params(v0: i1) -> void span(m.ts:1:1) {
+block0:
+    jump block1(v0)
+block1(v1: union<0>):
+    return
+}
+
+fn @instructions(v0: struct<0>) -> void span(m.ts:1:1) {
+block0:
+    v1 = alloc_heap struct<2>
+    v2 = cast.struct<3> v0
+    v3 = promise_new union<1>
+    return
+}
