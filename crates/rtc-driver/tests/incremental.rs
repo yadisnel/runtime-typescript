@@ -55,7 +55,7 @@ impl Project {
         assert!(checked.diagnostics.is_empty(), "{:?}", checked.diagnostics);
         let main = files.iter().position(|file| file.name == "main.ts").expect("a main.ts");
         let driver = Driver { backend: &Cranelift, store, options: &self.options, toolchain: self.toolchain };
-        driver.build(&checked.program, &files, vec![(main, "run".to_owned())])
+        driver.compile(driver.lower(&checked.program, &files, vec![(main, "run".to_owned())])?)
     }
 
     fn store(&self) -> Store {

@@ -12,12 +12,12 @@ fn machine(name: &str, ask: fn(&str, &[&str]) -> Option<String>) -> Machine {
     let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("doctor-{name}"));
     // What a run that failed left.
     let _ = fs::remove_dir_all(&root);
-    for folder in ["rt/std", "rt/sysroot/musl-linux-x64", "rt/sysroot/musl-linux-arm64"] {
+    for folder in ["rt/std", "rt/sysroot/musl-linux-x64/lib", "rt/sysroot/musl-linux-arm64/lib"] {
         fs::create_dir_all(root.join(folder)).expect("a folder");
     }
     let files = [
-        "rt/lib/rt/linux-x64/librt_runtime.a",
-        "rt/lib/rt/linux-arm64/librt_runtime.a",
+        "rt/lib/rt/linux-x64-musl/librt_runtime.a",
+        "rt/lib/rt/linux-arm64-musl/librt_runtime.a",
         "usr/lib/aarch64-linux-gnu/crt1.o",
         "usr/lib/aarch64-linux-gnu/libc.so",
     ];
@@ -78,13 +78,13 @@ fn what_the_toolchain_lacks_is_an_error() {
     let machine = machine("toolchain", NOTHING);
     let at = |path: &str| machine.toolchain.join(path);
     fs::remove_dir(at("std")).expect("removed");
-    fs::remove_file(at("lib/rt/linux-x64/librt_runtime.a")).expect("removed");
-    fs::remove_dir(at("sysroot/musl-linux-arm64")).expect("removed");
+    fs::remove_file(at("lib/rt/linux-x64-musl/librt_runtime.a")).expect("removed");
+    fs::remove_dir(at("sysroot/musl-linux-arm64/lib")).expect("removed");
     let fix = "install rt again with `rt upgrade`";
     let shown = |path: &Path| path.display().to_string();
     let library = format!("the toolchain has no standard library in `{}`", shown(&at("std")));
-    let x64 = shown(&at("lib/rt/linux-x64/librt_runtime.a"));
-    let arm64 = shown(&at("sysroot/musl-linux-arm64"));
+    let x64 = shown(&at("lib/rt/linux-x64-musl/librt_runtime.a"));
+    let arm64 = shown(&at("sysroot/musl-linux-arm64/lib"));
     let expected = [
         lack(State::Bad, &library, fix),
         lack(State::Bad, &format!("rt cannot build for linux-x64: there is no `{x64}`"), fix),
