@@ -4,14 +4,9 @@
 
 use std::collections::HashSet;
 
-use rtc_swc::ast::{
-    BinaryOp, Callee, Expr, Function, MemberExpr, MemberProp, OptChainBase, Stmt, VarDeclKind, VarDeclarator,
-};
-
-use crate::binder::{Checker, ThisContext};
+use crate::binder::Checker;
 use crate::generics::TypeParamInfo;
 use crate::intern::{Type, TypeId, well_known};
-use crate::walk::{Visit, walk_stmt};
 
 /// A class or an interface whose members name its `this` type.
 #[derive(Clone, Copy, Debug)]
@@ -43,6 +38,17 @@ impl Checker {
     pub(crate) fn this_type(&mut self, generic: u32) -> TypeId {
         let param = self.this_param(generic);
         self.types.intern(Type::Param(param))
+    }
+
+    /// `ty` with every `this` type it names replaced by the class or the interface it is the `this` of, as the typed IR
+    /// gives it: the object a value of type `this` holds is one of that class.
+    pub(crate) fn without_this(&mut self, ty: TypeId) -> TypeId {
+        let mut params = Vec::new();
+        self.add_params(ty, &mut params, &mut HashSet::new());
+        let this: HashSet<u32> = self.declared.this_params.values().copied().collect();
+        let of = |param: u32| self.types.constraint(param).filter(|_| this.contains(&param)).map(|ty| (param, ty));
+        let map: Vec<(u32, TypeId)> = params.into_iter().filter_map(of).collect();
+        self.types.substitute(ty, &map)
     }
 
     /// Runs `f` in a declaration whose `this` type is `this`; none where there is no such type.
@@ -131,109 +137,14 @@ impl Checker {
             Type::Tuple { elements, .. } | Type::Union(elements) => elements.clone(),
             Type::Instance { args, .. } | Type::Utility { args, .. } => args.clone(),
             Type::Object { properties, calls } => {
-                let given = calls.iter().flat_map(|call| call.params.iter().map(|p| p.ty).chain([call.ret]));
+                let given =
+                    calls.iter().flat_map(|call| call.params.iter().map(|p| p.ty).chain(call.this).chain([call.ret]));
                 properties.iter().map(|p| p.ty).chain(given).collect()
             }
             _ => return,
         };
         for part in parts {
             self.add_params(part, params, seen);
-        }
-    }
-
-    /// Whether `expected`, or a member of it, is the `this` type here and `expr` gives the object the code runs on.
-    pub(crate) fn fits_this(&self, expr: &Expr, expected: TypeId) -> bool {
-        let Some(this) = self.declared.this_type else { return false };
-        self.types.members(expected).contains(&this) && self.gives_this(expr)
-    }
-
-    /// The same for a value an `async` function returns, which may be a promise of the object.
-    pub(crate) fn promises_this(&self, expr: &Expr, expected: TypeId) -> bool {
-        self.fits_this(expr, expected)
-            || (self.declared.this_type.is_some_and(|this| self.types.members(expected).contains(&this))
-                && self.gives_promise(expr))
-    }
-
-    /// Whether `expr` calls a method of the object the code runs on that returns a promise of `this`.
-    fn gives_promise(&self, expr: &Expr) -> bool {
-        let Some(this) = self.declared.this_type else { return false };
-        let promised = self.library_generics.get("Promise").copied();
-        match expr {
-            Expr::Paren(paren) => self.gives_promise(&paren.expr),
-            Expr::Call(call) => match &call.callee {
-                Callee::Expr(callee) => self.method_of_this(callee).is_some_and(|ret| match self.types.get(ret) {
-                    Type::Instance { generic, args } => Some(*generic) == promised && args.as_slice() == [this],
-                    _ => false,
-                }),
-                _ => false,
-            },
-            _ => false,
-        }
-    }
-
-    /// Whether `expr` gives the object the code runs on: `this`, a constant that holds it, or the call of one of its
-    /// methods that returns `this`.
-    fn gives_this(&self, expr: &Expr) -> bool {
-        match expr {
-            Expr::This(_) => matches!(self.this_types.last(), Some(ThisContext::Typed(_))),
-            Expr::Paren(paren) => self.gives_this(&paren.expr),
-            Expr::TsNonNull(asserted) => self.gives_this(&asserted.expr),
-            Expr::TsSatisfies(checked) => self.gives_this(&checked.expr),
-            Expr::Cond(cond) => self.gives_this(&cond.cons) && self.gives_this(&cond.alt),
-            Expr::Bin(bin) if matches!(bin.op, BinaryOp::NullishCoalescing | BinaryOp::LogicalOr) => {
-                self.gives_this(&bin.left) && self.gives_this(&bin.right)
-            }
-            Expr::Await(awaited) => self.gives_this(&awaited.arg) || self.gives_promise(&awaited.arg),
-            Expr::Ident(ident) => self.lookup(&ident.sym).is_some_and(|s| self.declared.this_constants.contains(&s)),
-            Expr::Call(call) => match &call.callee {
-                Callee::Expr(callee) => {
-                    self.method_of_this(callee).is_some_and(|ret| self.declared.this_type == Some(ret))
-                }
-                _ => false,
-            },
-            _ => false,
-        }
-    }
-
-    /// What the method `callee` of the object the code runs on returns, with `this` in place.
-    fn method_of_this(&self, callee: &Expr) -> Option<TypeId> {
-        let name = match callee {
-            Expr::Paren(paren) => return self.method_of_this(&paren.expr),
-            Expr::OptChain(chain) => match chain.base.as_ref() {
-                OptChainBase::Member(member) => self.member_of_this(member),
-                OptChainBase::Call(_) => None,
-            },
-            Expr::Member(member) => self.member_of_this(member),
-            Expr::SuperProp(prop) => match &prop.prop {
-                rtc_swc::ast::SuperProp::Ident(name) => Some(name.sym.to_string()),
-                rtc_swc::ast::SuperProp::Computed(_) => None,
-            },
-            _ => None,
-        };
-        let name = name?;
-        let instance = self.classes[*self.class_stack.last()? as usize].instance;
-        let OpenType { open, .. } = self.declared.open_types.get(&instance)?;
-        let Type::Object { properties, .. } = self.types.get(*open) else { return None };
-        let found = properties.iter().find(|p| p.name == name)?;
-        match self.types.get(found.ty) {
-            Type::Object { calls, .. } if calls.len() == 1 => Some(calls[0].ret),
-            _ => None,
-        }
-    }
-
-    fn member_of_this(&self, member: &MemberExpr) -> Option<String> {
-        match &member.prop {
-            _ if !self.gives_this(&member.obj) => None,
-            MemberProp::Ident(name) => Some(name.sym.to_string()),
-            MemberProp::PrivateName(name) => Some(format!("#{}", name.name)),
-            MemberProp::Computed(_) => None,
-        }
-    }
-
-    /// Records the constant `symbol` when what declares it gives it `this`.
-    pub(crate) fn record_this_constant(&mut self, kind: VarDeclKind, declarator: &VarDeclarator, symbol: usize) {
-        if kind == VarDeclKind::Const && declarator.init.as_deref().is_some_and(|init| self.gives_this(init)) {
-            self.declared.this_constants.insert(symbol);
         }
     }
 
@@ -249,22 +160,24 @@ impl Checker {
         map.into_iter().map(|(_, ty)| ty).collect()
     }
 
-    /// What a method that returns `ret`, inferred from its body, returns for the class: `this` for the type of its own
-    /// object, `instance`, when only `this` gives it.
-    pub(crate) fn returned_this(&mut self, function: &Function, ret: TypeId, instance: TypeId) -> TypeId {
-        let Some(this) = self.declared.this_type.filter(|_| self.types.members(ret).contains(&instance)) else {
-            return ret;
-        };
-        let mut returned = Returned { values: Vec::new() };
-        function.body.iter().flat_map(|body| &body.stmts).for_each(|stmt| returned.stmt(stmt));
-        let own = |value: &&&Expr| {
-            self.ir.type_of(self.file, value).is_some_and(|ty| self.types.members(ty).contains(&instance))
-        };
-        let is_this = returned.values.iter().filter(own).all(|value| self.gives_this(value));
-        let itself = if is_this { Some(this) } else { self.itself_of(this) };
-        let members = self.types.members(ret).into_iter().map(|m| if m == instance { itself.unwrap_or(m) } else { m });
+    /// What a method that returns `ret`, inferred from its body, returns for the class: a reference to it for the type
+    /// of its own objects, `instance`.
+    pub(crate) fn returned_instance(&mut self, ret: TypeId, instance: TypeId) -> TypeId {
+        let itself = self.declared.this_type.and_then(|this| self.itself_of(this)).unwrap_or(instance);
+        let members = self.types.members(ret).into_iter().map(|m| if m == instance { itself } else { m });
         let members: Vec<TypeId> = members.collect();
         self.types.union(&members)
+    }
+
+    /// The type whose members a value of type `ty` has: the class itself for its `this` type.
+    pub(crate) fn receiver(&mut self, ty: TypeId) -> TypeId {
+        let ty = self.types.expand(ty);
+        let Type::Param(param) = *self.types.get(ty) else { return ty };
+        let is_this = self.declared.this_params.values().any(|this| *this == param);
+        match self.types.constraint(param).filter(|_| is_this) {
+            Some(itself) => self.opened(itself),
+            None => ty,
+        }
     }
 
     /// The class or the interface whose `this` type is `this`.
@@ -272,22 +185,4 @@ impl Checker {
         let Type::Param(param) = self.types.get(this) else { return None };
         self.types.constraint(*param)
     }
-}
-
-/// The values a body returns, without those of the functions inside it.
-struct Returned<'a> {
-    values: Vec<&'a Expr>,
-}
-
-impl<'a> Visit<'a> for Returned<'a> {
-    fn stmt(&mut self, stmt: &'a Stmt) {
-        if let Stmt::Return(ret) = stmt {
-            self.values.extend(ret.arg.as_deref());
-        }
-        walk_stmt(self, stmt);
-    }
-
-    fn expr(&mut self, _: &'a Expr) {}
-
-    fn decl(&mut self, _: &'a rtc_swc::ast::Decl) {}
 }

@@ -26,7 +26,7 @@ const RUST_VERSION: &str = "1.98.0";
 const MUSL_VERSION: &str = "1.2.5";
 
 /// The crate every program links.
-const RUNTIME_ROOT: &str = "rt-runtime";
+const RUNTIME_ROOT: &str = "rt-start";
 
 /// An rt package of the lock file (059).
 #[derive(Clone, Debug)]

@@ -200,6 +200,9 @@ impl Checker {
         return_context: Option<TypeId>,
     ) -> Vec<(u32, TypeId)> {
         let mut map: Vec<(u32, TypeId)> = Vec::new();
+        if let (Some(wanted), Some(receiver)) = (signature.this, self.declared.call_receiver) {
+            self.infer(wanted, receiver, &signature.type_params, &mut map);
+        }
         for (i, arg) in args.iter().enumerate() {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
             let Some(param) = param else { continue };
@@ -253,6 +256,7 @@ impl Checker {
             param.ty = self.settle(param.ty);
         }
         instantiated.ret = self.settle(instantiated.ret);
+        instantiated.this = instantiated.this.map(|ty| self.settle(ty));
         if let Some(predicate) = &mut instantiated.predicate {
             predicate.ty = predicate.ty.map(|ty| self.settle(ty));
         }
@@ -285,6 +289,7 @@ impl Checker {
         // the official compiler checks it.
         let is_function = crate::overloads::needs_context;
         let return_context = self.call_expected.take();
+        let receiver = self.declared.call_receiver.take();
         let mut types: Vec<TypeId> = Vec::new();
         for (i, arg) in args.iter().enumerate() {
             if is_function(&arg.expr) {
@@ -307,6 +312,7 @@ impl Checker {
             let ty = self.check_expr(&arg.expr, context);
             types.push(if arg.spread.is_some() { self.element_of(ty) } else { ty });
         }
+        self.declared.call_receiver = receiver;
         if !given.is_empty() || !args.iter().any(|a| is_function(&a.expr)) {
             return self.instantiate_call(signature, given, &types, return_context);
         }
@@ -321,6 +327,7 @@ impl Checker {
                 }
             }
         }
+        self.declared.call_receiver = receiver;
         self.instantiate_call(signature, given, &types, return_context)
     }
 

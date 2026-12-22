@@ -1,0 +1,9 @@
+error[type::not-all-paths-return]: Function lacks ending return statement and return type does not include 'undefined'.
+ --> src/main.ts:1:27
+  |
+1 | function sign(n: number): string {
+  |                           ^^^^^^
+  |
+  = help: Return a value at the end, or throw.
+
+1 error

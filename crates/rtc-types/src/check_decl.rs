@@ -268,7 +268,10 @@ impl Checker {
         // The union a template literal type makes keeps no alias name: messages write its members.
         let template = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
             if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsLitType(l) if matches!(l.lit, rtc_swc::ast::TsLit::Tpl(_))));
-        if ty != well_known::ERROR && !template {
+        // Another name for a type that has one, `type B = A`, changes no message either.
+        let renamed = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
+            if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeRef(_)) && self.types.name(ty).is_some());
+        if !template && !renamed && self.types.takes_name(ty) {
             self.types.set_name(ty, name);
         }
         Some(ty)
@@ -641,7 +644,7 @@ impl Checker {
                 None => c.declared.inferred_returns.get(&(c.file, function.span)).copied().unwrap_or(well_known::ERROR),
             };
             let predicate = c.predicate(function.return_type.as_deref(), &params);
-            let this = c.this_parameter(function);
+            let this = c.declared_this(function);
             Signature { type_params, predicate, this, ..Signature::new(params, ret) }
         })
     }
@@ -710,9 +713,9 @@ impl Checker {
         // What the block assigns keeps the type it was narrowed to after the block, unlike what its conditions tell.
         self.declared.auto_lets.assigned_names.pop();
         self.declared.block_assignments.pop();
-        let kept: Vec<(usize, TypeId)> = names
-            .iter()
-            .filter_map(|name| self.lookup(name))
+        let kept: Vec<(usize, TypeId)> = self
+            .assigned_symbols(&names)
+            .into_iter()
             .filter_map(|index| self.narrowed(index).map(|ty| (index, ty)))
             .collect();
         self.pop_scope();
@@ -835,7 +838,7 @@ impl Checker {
         if let Some(alt) = &branch.alt {
             crate::flow::assigned_in(alt, &mut names);
         }
-        let mut tracked: Vec<(usize, bool)> = names.iter().filter_map(|n| self.lookup(n)).map(|s| (s, true)).collect();
+        let mut tracked: Vec<(usize, bool)> = self.assigned_symbols(&names).into_iter().map(|s| (s, true)).collect();
         for (symbol, _) in yes.iter().chain(no) {
             if !tracked.iter().any(|(s, _)| s == symbol) {
                 tracked.push((*symbol, false));
@@ -1382,17 +1385,17 @@ impl Checker {
     }
 
     fn function_value_type(&mut self, f: &Function, contextual: Option<&Signature>, is_expression: bool) -> TypeId {
-        let this = self.function_this(f);
-        self.push_this(this);
-        let ty = self.with_type_params(f.type_params.as_deref(), |c| {
+        self.with_type_params(f.type_params.as_deref(), |c| {
+            let this = c.declared_this(f);
+            let context = this.map_or(crate::binder::ThisContext::Implicit, crate::binder::ThisContext::Typed);
+            c.push_this(context);
             let body = f.body.as_ref().map(|b| b.stmts.as_slice());
             c.function_kind =
                 crate::lib_types::FunctionKind { is_async: f.is_async, is_generator: f.is_generator, is_expression };
             let ty = c.check_function(&f.params, body, f.return_type.as_deref(), contextual);
-            c.with_receiver(ty, f)
-        });
-        self.pop_this();
-        ty
+            c.pop_this();
+            c.with_receiver(ty, this)
+        })
     }
 
     /// A declarator that destructures: its value fits its annotation, or gives the names their types.
@@ -1450,14 +1453,6 @@ impl Checker {
         self.declared.auto_lets.assigned_names.pop();
     }
 
-    /// What `this` is in a plain function: the type of its `this` parameter, or nothing (TS2683 when read).
-    pub(crate) fn function_this(&mut self, function: &Function) -> crate::binder::ThisContext {
-        match function.this_param.as_ref().and_then(|this| this.type_ann.as_ref()) {
-            Some(annotation) => crate::binder::ThisContext::Typed(self.resolve(&annotation.type_ann)),
-            None => crate::binder::ThisContext::Implicit,
-        }
-    }
-
     /// The point of a class or enum declaration: from here on its name may be read.
     pub fn reach_declaration(&mut self, name: &rtc_swc::ast::Ident) {
         if let Some(index) = self.lookup_local(&name.sym) {
@@ -1502,7 +1497,6 @@ impl Checker {
                 }
                 self.record_reassigned(var.kind, &binding.id.sym, index);
                 self.record_alias(var.kind, declarator, index);
-                self.record_this_constant(var.kind, declarator, index);
                 let ty = if declared.is_none() { self.with_expandos(index, ty) } else { ty };
                 let symbol = &mut self.symbols[index];
                 symbol.ty = ty;
@@ -1627,10 +1621,9 @@ impl Checker {
         if literal || !kind.is_async {
             return self.check_against(arg, target, at, false);
         }
-        let fits_this = self.promises_this(arg, target);
         let ty = self.check_expr(arg, Some(target));
         let awaited = self.awaited(ty);
-        if !fits_this && !self.assignable(awaited, target) {
+        if !self.assignable(awaited, target) {
             let message = self.not_assignable(awaited, target, false);
             self.report(codes::NOT_ASSIGNABLE, at, message);
         }
@@ -1745,6 +1738,21 @@ impl Checker {
         }
     }
 
+    /// Checks the body of a function, whose narrowings end with it; gives back `context` with what it returns.
+    pub(crate) fn in_function(&mut self, context: ReturnContext, check: impl FnOnce(&mut Self)) -> ReturnContext {
+        self.returns.push(context);
+        let frames = self.narrowing.len();
+        self.push_facts(Vec::new());
+        check(self);
+        self.narrowing.truncate(frames);
+        self.returns.pop().expect("the function's return context")
+    }
+
+    /// The function type of `signature`.
+    fn callable(&mut self, signature: Signature) -> TypeId {
+        self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] })
+    }
+
     fn check_callable_body(
         &mut self,
         params: &[&Pat],
@@ -1762,7 +1770,7 @@ impl Checker {
         if let (Some(annotation), Some(target)) = (return_type, declared) {
             self.check_result_annotation(kind, annotation, target, body.is_some());
         }
-        self.returns.push(ReturnContext {
+        let context = ReturnContext {
             declared,
             returned: Vec::new(),
             scope: self.scopes.len(),
@@ -1774,14 +1782,13 @@ impl Checker {
             returning: false,
             frames: self.narrowing.len(),
             instance: None,
-        });
+        };
         let mut expression_type = None;
-        match body {
-            Some(Body::Block(stmts)) => self.check_body(stmts),
-            Some(Body::Expr(expr)) => expression_type = Some(self.expression_body(expr, declared, contextual, kind)),
+        let context = self.in_function(context, |c| match body {
+            Some(Body::Block(stmts)) => c.check_body(stmts),
+            Some(Body::Expr(expr)) => expression_type = Some(c.expression_body(expr, declared, contextual, kind)),
             None => {}
-        }
-        let context = self.returns.pop().expect("the function's return context");
+        });
         self.pop_scope();
         if let (Some(Body::Block(stmts)), Some(annotation), Some(target)) = (body, return_type, declared) {
             let target = self.return_target(kind, target);
@@ -1794,10 +1801,7 @@ impl Checker {
             (None, Some(ty)) => self.inferred_return(kind, ty, well_known::NEVER),
             (None, None) => self.block_return(body, &context),
         };
-        self.types.intern(Type::Object {
-            properties: Vec::new(),
-            calls: vec![Signature { predicate, ..Signature::new(signature_params, ret) }],
-        })
+        self.callable(Signature { predicate, ..Signature::new(signature_params, ret) })
     }
 
     /// The return type a block body without an annotation gives its function: the union of what it returns, `void`

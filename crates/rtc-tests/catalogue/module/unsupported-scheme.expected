@@ -1,0 +1,9 @@
+error[module::unsupported-scheme]: `node:fs` uses a scheme rt does not resolve: import `rt:*` modules or packages of rt.toml
+ --> src/main.ts:1:26
+  |
+1 | import { readFile } from "node:fs";
+  |                          ^^^^^^^^^
+  |
+  = help: Use a module of `rt:`, or a package of the registry.
+
+1 error

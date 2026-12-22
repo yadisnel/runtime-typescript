@@ -1,0 +1,9 @@
+error[type::wrong-arity]: Expected 2 arguments, but got 1.
+ --> src/main.ts:4:22
+  |
+4 | export const total = add(1);
+  |                      ^^^^^^
+  |
+  = help: Pass the arguments the function declares.
+
+1 error

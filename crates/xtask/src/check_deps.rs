@@ -24,7 +24,10 @@ pub const ALLOWED_LICENSES: &[&str] = &[
 pub const IO_PATHS: &[&str] = &["std::fs", "std::net", "std::process", "std::thread", "std::time::SystemTime"];
 
 /// Crates allowed to use `unsafe` (constitution, Engineering standards); every other crate forbids it at its root.
-pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rtc-codegen-harness"];
+pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rt-start", "rtc-codegen-harness"];
+
+/// Crates that may use `unsafe` in one folder of their sources only (D-067), with that folder.
+pub const UNSAFE_MODULES: &[(&str, &str)] = &[("rt-crypto", "src/arch"), ("rt-hash", "src/arch")];
 
 /// Directories that hold the product, where npm must not appear.
 pub const PRODUCT_DIRS: &[&str] = &["crates", "std", "registry", "examples", "editors", "e2e"];
@@ -53,7 +56,8 @@ pub enum Finding {
     IoInPureCrate(String, &'static str),
     /// A product path refers to npm.
     NpmReference(String),
-    /// A crate outside [`UNSAFE_ALLOWED`] does not forbid `unsafe` at its root.
+    /// A crate outside [`UNSAFE_ALLOWED`] does not forbid `unsafe` at its root, or one of [`UNSAFE_MODULES`] lifts the
+    /// lint outside its folder.
     UnsafeNotForbidden(String),
 }
 
@@ -90,7 +94,9 @@ impl fmt::Display for Finding {
             Self::MissingNotice(krate) => write!(f, "crates/{krate}: Apache-2.0 import without its NOTICE"),
             Self::IoInPureCrate(path, module) => write!(f, "{path}: uses `{module}` in a crate declared `io = false`"),
             Self::NpmReference(path) => write!(f, "{path}: refers to npm on a product path"),
-            Self::UnsafeNotForbidden(path) => write!(f, "{path}: the crate root lacks #![forbid(unsafe_code)]"),
+            Self::UnsafeNotForbidden(path) => {
+                write!(f, "{path}: lacks #![forbid(unsafe_code)] or lifts it where no decision allows `unsafe`")
+            }
         }
     }
 }
@@ -113,7 +119,9 @@ pub fn check(root: &Path) -> std::io::Result<Vec<Finding>> {
             findings.extend(inventory(root, &dir, &origin)?);
             findings.extend(license(&name, &dir, &toml, imported));
         }
-        if !UNSAFE_ALLOWED.contains(&name.as_str()) {
+        if let Some((_, module)) = UNSAFE_MODULES.iter().find(|(allowed, _)| *allowed == name) {
+            findings.extend(unsafe_outside(root, &dir, module)?);
+        } else if !UNSAFE_ALLOWED.contains(&name.as_str()) {
             findings.extend(unsafe_roots(root, &dir));
         }
         if manifest::get(&toml, "package.metadata.rt", "io") == Some("false") {
@@ -212,6 +220,25 @@ fn unsafe_roots(root: &Path, dir: &Path) -> Vec<Finding> {
         .filter(|file| !std::fs::read_to_string(file).unwrap_or_default().contains("#![forbid(unsafe_code)]"))
         .map(|file| Finding::UnsafeNotForbidden(relative(root, &file)))
         .collect()
+}
+
+/// The root of a crate of [`UNSAFE_MODULES`] when it does not deny `unsafe`, and its files outside `module` that lift
+/// that lint.
+fn unsafe_outside(root: &Path, dir: &Path, module: &str) -> std::io::Result<Vec<Finding>> {
+    let lib = dir.join("src/lib.rs");
+    let mut findings = Vec::new();
+    for file in files(&dir.join("src"))? {
+        if file.starts_with(dir.join(module)) || file.extension().is_none_or(|ext| ext != "rs") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&file)?;
+        let lifted = text.contains("allow(unsafe_code") || text.contains("expect(unsafe_code");
+        let denied = text.contains("#![deny(unsafe_code)]") || text.contains("#![forbid(unsafe_code)]");
+        if lifted || (file == lib && !denied) {
+            findings.push(Finding::UnsafeNotForbidden(relative(root, &file)));
+        }
+    }
+    Ok(findings)
 }
 
 fn pure_io(root: &Path, dir: &Path) -> std::io::Result<Vec<Finding>> {

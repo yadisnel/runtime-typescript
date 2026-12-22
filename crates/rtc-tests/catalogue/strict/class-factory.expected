@@ -1,0 +1,9 @@
+error[strict::class-factory]: a function that returns a class makes a type at run time
+ --> src/main.ts:2:3
+  |
+2 |   return class {
+  |   ^^^^^^^^^^^^ class returned by 'makeCounter'
+  |
+  = help: Declare the class, and use composition or type parameters for what varies.
+
+1 error

@@ -102,8 +102,8 @@ pub struct Signature {
     pub predicate: Option<Predicate>,
     /// Whether it is declared as a method: its parameters then relate in either direction, unlike a function's.
     pub method: bool,
-    /// What a call needs before the dot, when a `this` parameter says so.
-    pub this: Option<Receiver>,
+    /// The type its `this` parameter declares, which its receiver must have at each call. It is no argument.
+    pub this: Option<TypeId>,
 }
 
 impl Signature {
@@ -112,15 +112,6 @@ impl Signature {
     pub fn new(params: Vec<Parameter>, ret: TypeId) -> Self {
         Self { params, ret, type_params: Vec::new(), predicate: None, method: false, this: None }
     }
-}
-
-/// The type of a `this` parameter.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Receiver {
-    /// `this: this`: the very type the method is read from.
-    Own,
-    /// `this: T`.
-    Type(TypeId),
 }
 
 /// What a type predicate is about: a parameter, by position, or the receiver of a method.
@@ -777,10 +768,7 @@ impl Interner {
             signature.params.iter().map(|p| Parameter { ty: self.substitute(p.ty, &own), ..p.clone() }).collect();
         let ret = self.substitute(signature.ret, &own);
         let predicate = signature.predicate.map(|p| Predicate { ty: p.ty.map(|ty| self.substitute(ty, &own)), ..p });
-        let this = signature.this.map(|this| match this {
-            Receiver::Own => Receiver::Own,
-            Receiver::Type(ty) => Receiver::Type(self.substitute(ty, &own)),
-        });
+        let this = signature.this.map(|ty| self.substitute(ty, &own));
         Signature { params, ret, type_params, predicate, method: signature.method, this }
     }
 
@@ -788,6 +776,15 @@ impl Interner {
     #[must_use]
     pub fn name(&self, id: TypeId) -> Option<&str> {
         self.names.get(&id).map(String::as_str)
+    }
+
+    /// Whether messages write a type by the name a declaration gives it: `number`, a literal and the member of an enum
+    /// are written as they are.
+    #[must_use]
+    pub fn takes_name(&self, id: TypeId) -> bool {
+        let ty = self.get(id);
+        let literal = matches!(ty, Type::BooleanLiteral(_) | Type::NumberLiteral(_) | Type::StringLiteral(_));
+        !literal && !matches!(ty, Type::EnumMember { .. }) && keyword_name(ty).is_none()
     }
 
     /// Records the name an interface or an alias gives a type; a later name replaces an earlier one.
@@ -937,14 +934,14 @@ impl Interner {
 
     fn display_signature(&self, sig: &Signature, arrow: &str, depth: usize) -> String {
         let next = depth;
-        let params: Vec<String> = sig
-            .params
-            .iter()
-            .map(|p| {
+        let this = sig.this.map(|ty| format!("this: {}", self.display_at(ty, next)));
+        let params: Vec<String> = this
+            .into_iter()
+            .chain(sig.params.iter().map(|p| {
                 let rest = if p.rest { "..." } else { "" };
                 let optional = if p.optional { "?" } else { "" };
                 format!("{rest}{}{optional}: {}", p.name, self.display_at(p.ty, next))
-            })
+            }))
             .collect();
         let ret = match &sig.predicate {
             Some(predicate) => self.display_predicate(sig, predicate, next),

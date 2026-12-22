@@ -1,0 +1,11 @@
+error[syntax::unterminated-template]: Unterminated template
+ --> src/main.ts:1:14
+  |
+1 |   const name = `ada;
+  |                ^^^^^
+2 | | export { name };
+  | |________________^
+  |
+  = help: Add the backtick where the text ends.
+
+1 error

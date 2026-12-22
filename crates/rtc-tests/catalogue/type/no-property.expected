@@ -1,0 +1,9 @@
+error[type::no-property]: Property 'nmae' does not exist on type '{ name: string; }'.
+ --> src/main.ts:2:26
+  |
+2 | export const size = user.nmae;
+  |                          ^^^^
+  |
+  = help: Check the spelling, or declare the property in the type.
+
+1 error

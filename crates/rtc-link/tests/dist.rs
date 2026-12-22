@@ -1,6 +1,8 @@
 //! The files of `dist/` (FR-007).
 
 mod common;
+#[path = "common/image.rs"]
+mod image;
 #[path = "common/program.rs"]
 mod program;
 
@@ -102,7 +104,7 @@ fn the_debugging_information_stays_goes_out_or_goes_apart() {
     assert_eq!(DebugInfo::Split.option("a.debug"), Debug::Split("a.debug"));
 
     let folder = Folder::new("dist-debug");
-    let manifest = program::manifest(LINUX_X64, Libc::Musl);
+    let manifest = image::manifest(LINUX_X64, Libc::Musl);
     let inputs = program::inputs(&folder, LINUX_X64);
     let link = Link::read(inputs, &manifest, Sections::default()).expect("files");
     let dist = Dist::new(folder.path().join("dist"), "hello");
@@ -110,13 +112,13 @@ fn the_debugging_information_stays_goes_out_or_goes_apart() {
         let linked = link.run(choice.option(&dist.debug_name())).expect("a program");
         dist.write(&linked, "{}").expect("written");
         let read = std::fs::read(dist.executable()).expect("the executable");
-        assert_eq!(program::section(&read, ".rt_lines").as_deref(), Some(&b".rt_lines"[..]), "{choice:?}");
-        let has = |name: &str| program::section(&read, name).is_some();
+        assert_eq!(image::section(&read, ".rt_lines").as_deref(), Some(&b".rt_lines"[..]), "{choice:?}");
+        let has = |name: &str| image::section(&read, name).is_some();
         ([".debug_info", ".symtab", ".gnu_debuglink"].map(has), dist.debug().is_file())
     };
     assert_eq!(build(DebugInfo::Keep), ([true, true, false], false));
     assert_eq!(build(DebugInfo::Split), ([false, false, true], true));
     let apart = std::fs::read(dist.debug()).expect("the file of the debugging information");
-    assert_eq!(program::section(&apart, ".debug_info").as_deref(), Some(&b".debug_info"[..]));
+    assert_eq!(image::section(&apart, ".debug_info").as_deref(), Some(&b".debug_info"[..]));
     assert_eq!(build(DebugInfo::Strip), ([false, false, false], false));
 }

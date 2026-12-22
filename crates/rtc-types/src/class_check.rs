@@ -162,7 +162,10 @@ impl Checker {
         let ty = if method.kind == MethodKind::Getter {
             self.first_signature(ty).map_or(well_known::ERROR, |s| s.ret)
         } else {
-            let ty = self.with_type_params(function.type_params.as_deref(), |c| c.with_receiver(ty, function));
+            let ty = self.with_type_params(function.type_params.as_deref(), |c| {
+                let this = c.declared_this(function);
+                c.with_receiver(ty, this)
+            });
             let ids = self.type_param_list(function.type_params.as_deref());
             self.generic_signature(ty, ids)
         };
@@ -752,7 +755,7 @@ impl Checker {
         let Some(ret) = calls.first().map(|call| call.ret).filter(|ret| *ret != well_known::ERROR) else { return };
         let ret = match self.this_types.last().copied() {
             Some(ThisContext::Typed(this)) if matches!(self.types.get(this), Type::Object { .. }) => {
-                self.returned_this(function, ret, this)
+                self.returned_instance(ret, this)
             }
             _ => ret,
         };
@@ -851,7 +854,7 @@ impl Checker {
         self.check_parameter_overrides(id, constructor);
         self.constructors.push(id);
         if let Some(body) = &constructor.body {
-            self.returns.push(crate::binder::ReturnContext {
+            let context = crate::binder::ReturnContext {
                 immediate: false,
                 declared: None,
                 returned: Vec::new(),
@@ -863,9 +866,8 @@ impl Checker {
                 returning: false,
                 frames: self.narrowing.len(),
                 instance: Some(info.instance),
-            });
-            self.check_body(&body.stmts);
-            self.returns.pop();
+            };
+            self.in_function(context, |c| c.check_body(&body.stmts));
             if derived && !body.stmts.iter().any(calls_super) {
                 let message = "Constructors for derived classes must contain a 'super' call.".to_owned();
                 self.report_official(2377, constructor.span, message);
@@ -1250,9 +1252,15 @@ impl Checker {
         }
         // `this` in a plain function is `strict::free-this`, the official TS2683, reported by the strict rules.
         match self.this_types.last() {
-            Some(ThisContext::Typed(ty)) => *ty,
+            Some(ThisContext::Typed(ty)) => self.own_this(*ty),
             Some(ThisContext::Implicit) | None => well_known::ERROR,
         }
+    }
+
+    /// The `this` type when `ty` is the type of the objects of the class being checked; otherwise `ty`.
+    pub(crate) fn own_this(&self, ty: TypeId) -> TypeId {
+        let own = self.class_stack.last().is_some_and(|id| self.classes[*id as usize].instance == ty);
+        self.declared.this_type.filter(|_| own).unwrap_or(ty)
     }
 
     /// `super.name`: a member of the base class's instance.
@@ -1319,7 +1327,12 @@ impl Checker {
             );
             self.report_official(2855, name.span, message);
         }
-        let found = self.property(base_type, &name.sym);
+        // What the base's members say of `this` is said of the object of the class being checked.
+        let seen = match self.declared.this_type.filter(|_| !is_static) {
+            Some(this) => self.seen_from(base_type, this),
+            None => base_type,
+        };
+        let found = self.property(seen, &name.sym);
         if found.is_none() {
             self.missing_property(base_type, &name.sym, name.span);
         }
@@ -1329,6 +1342,8 @@ impl Checker {
     /// `object.#name`: the private member, readable only in its class's body (TS18013 elsewhere).
     pub(crate) fn private_member(&mut self, object: TypeId, name: &str, span: Span) -> TypeId {
         let key = format!("#{name}");
+        let itself = object;
+        let object = self.receiver(object);
         let Some(property) = self.property_info(object, &key) else {
             // An object or a class without it: a copy of an instance, or the instance read for a static (TS2339).
             if matches!(self.types.get(object), Type::Object { .. } | Type::Class(_)) {
@@ -1357,7 +1372,7 @@ impl Checker {
             );
             self.report(codes::PRIVATE, span, message);
         }
-        property.ty
+        if itself == object { property.ty } else { self.property(itself, &key).unwrap_or(property.ty) }
     }
 
     /// Whether class `id` declares the private member `key` itself, on its instances or its statics.
@@ -1377,6 +1392,7 @@ impl Checker {
     /// TS2341 for a private member read outside its class, TS2445 for a protected one outside its class and its
     /// subclasses.
     pub(crate) fn check_access(&mut self, object: TypeId, name: &rtc_swc::ast::IdentName) {
+        let object = self.receiver(object);
         let object = self.opened(object);
         let Some(property) = self.property_info(object, &name.sym) else { return };
         let within = |checker: &Self, owner: u32, protected: bool| {
