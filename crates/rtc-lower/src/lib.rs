@@ -35,6 +35,7 @@ mod enums;
 mod exceptions;
 mod exprs;
 mod functions;
+mod generic_closures;
 mod instances;
 mod iter;
 mod iterators;

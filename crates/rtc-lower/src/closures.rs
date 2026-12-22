@@ -55,7 +55,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The struct with the captured variables and `this`, and where the closure finds each one.
-    fn environment(
+    pub fn environment(
         &mut self,
         name: &str,
         captured: &[SymbolId],

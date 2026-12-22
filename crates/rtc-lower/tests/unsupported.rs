@@ -25,7 +25,9 @@ fn reasons(params: &str, body: &str) -> Vec<String> {
 fn a_construct_without_a_rule_is_named() {
     let cases = [
         ("a: number[]", "a.toLocaleString();", "the method `toLocaleString` of an array"),
-        ("a: [number]", "const [x, ...y] = a;", "an array pattern on this value"),
+        ("p: [number, number]", "const a: number[] = p;", "a tuple as an array"),
+        ("u: number[] | string[]", "const [x] = u;", "an array pattern on this value"),
+        ("p: [number, number], c: boolean", "const a: number[] = c ? p : [];", "a tuple as an array"),
         ("a: number[]", "const b: (number | string)[] = a;", "a conversion from array<f64> to array<union<0>>"),
         (
             "a: { n: number }",
@@ -51,6 +53,7 @@ fn a_construct_without_a_rule_is_named() {
         ("a: bigint", "a < a;", "`<` on these values"),
         ("a: string", "a & a;", "`&` on these values"),
         ("g: <T>(t: T) => T", "g;", "a generic function as a value"),
+        ("", "const o = { m<T>(t: T): T { return t; } }; o.m(1);", "a generic function as a value"),
         ("", "async function g() {}", "an `async` function or a generator"),
         ("", "(async () => 1);", "an `async` function or a generator"),
     ];

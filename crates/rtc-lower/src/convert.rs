@@ -21,8 +21,13 @@ impl FunctionCx<'_, '_> {
             return Ok(self.never(target.clone()));
         }
         if let Type::Union(_) = source {
-            let shared = self.cx.members(&source).into_iter().filter(|m| self.cx.fits(m, target));
-            let shared: Vec<Type> = shared.collect();
+            let (shared, others): (Vec<Type>, Vec<Type>) =
+                self.cx.members(&source).into_iter().partition(|m| self.cx.fits(m, target));
+            // TypeScript takes a tuple for an array, and here they are two kinds of object.
+            let takes_array = self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_)));
+            if takes_array && others.iter().any(|m| self.cx.is_tuple(m)) {
+                return self.fail(span, "a tuple as an array");
+            }
             return match shared.as_slice() {
                 [] => self.fail(span, format!("a conversion from {source} to {target}")),
                 [only] => {
@@ -52,6 +57,9 @@ impl FunctionCx<'_, '_> {
         }
         if let Some(value) = self.through_holder(value, target, span)? {
             return Ok(value);
+        }
+        if self.cx.is_tuple(&source) && self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_))) {
+            return self.fail(span, "a tuple as an array");
         }
         self.fail(span, format!("a conversion from {source} to {target}"))
     }

@@ -575,6 +575,15 @@ impl Interner {
     /// Whether a type holds a utility type waiting for its arguments, not looking inside generic instances.
     #[must_use]
     pub fn mentions_utility(&self, id: TypeId) -> bool {
+        self.reaches_utility(id, false)
+    }
+
+    /// The same, looking into the type arguments of the generic types too.
+    pub(crate) fn names_utility(&self, id: TypeId) -> bool {
+        self.reaches_utility(id, true)
+    }
+
+    fn reaches_utility(&self, id: TypeId, in_arguments: bool) -> bool {
         let mut seen = std::collections::HashSet::new();
         let mut pending = vec![id];
         while let Some(current) = pending.pop() {
@@ -583,6 +592,7 @@ impl Interner {
             }
             match self.get(current) {
                 Type::Utility { .. } => return true,
+                Type::Instance { args, .. } if in_arguments => pending.extend(args),
                 Type::Array { element, .. } => pending.push(*element),
                 Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
                     pending.extend(elements);
