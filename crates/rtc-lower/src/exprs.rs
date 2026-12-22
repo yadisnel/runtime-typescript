@@ -22,7 +22,15 @@ pub(crate) fn bare(expr: &Expr) -> &Expr {
 impl FunctionCx<'_, '_> {
     /// The value of `expr`.
     pub fn expr(&mut self, expr: &Expr) -> Lower<Value> {
-        self.at(expr.span(), |f| f.expr_here(expr))
+        self.at(expr.span(), |f| {
+            let value = f.expr_here(expr);
+            // Nothing reaches what uses a value there is none of, whatever it is.
+            if f.body.is_dead() {
+                let ty = f.type_at(expr)?;
+                return Ok(f.never(ty));
+            }
+            value
+        })
     }
 
     /// The value of `expr` as a `ty`.
@@ -121,6 +129,13 @@ impl FunctionCx<'_, '_> {
     pub fn narrowed(&mut self, expr: &Expr, value: Value) -> Lower<Value> {
         // The checker gives no type to a read it met before the declaration; nothing narrows it there.
         if self.cx.program().type_of(self.cx.file, expr).is_none_or(|ty| ty == well_known::ERROR) {
+            return Ok(value);
+        }
+        // The type arguments in force leave no value a condition lets through: `T & string` where `T` is `number`.
+        if self.checked(expr)? == well_known::NEVER {
+            let ty = self.ty(value);
+            let value = self.never(ty);
+            self.body.kill();
             return Ok(value);
         }
         let ty = self.type_at(expr)?;

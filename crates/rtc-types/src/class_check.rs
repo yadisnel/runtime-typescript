@@ -1464,6 +1464,7 @@ impl Checker {
         match self.types.get(object) {
             Type::Object { properties, .. } => properties.iter().find(|p| p.name == name).cloned(),
             Type::Class(id) => self.classes[*id as usize].statics.iter().find(|p| p.name == name).cloned(),
+            Type::Intersection(members) => members.iter().find_map(|m| self.property_info(*m, name)),
             _ => None,
         }
     }

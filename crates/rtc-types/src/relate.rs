@@ -42,14 +42,19 @@ impl Relations {
 
     fn decide(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
         let (from, to) = (types.get(source).clone(), types.get(target).clone());
+        if self.part_fits(types, &from, (&to, target)) {
+            return true;
+        }
         if let Some(related) = self.instances(types, (&from, source), (&to, target)) {
             return related;
         }
-        if fits_by_kind(&from, &to) {
+        if fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to, target) {
             return true;
         }
         match (&from, &to) {
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
+            (_, Type::Intersection(members)) => members.iter().all(|m| self.assignable(types, source, *m)),
+            (Type::Intersection(members), _) => self.conjunction(types, source, members, (&to, target)),
             // An enum member fits where its value fits; a numeric enum takes `number` and the literals of its values.
             // A member fits a union that has it, or one of whose members takes its value.
             (Type::EnumMember { .. }, Type::Union(members)) => {
@@ -94,6 +99,59 @@ impl Relations {
             }
             _ => false,
         }
+    }
+
+    /// Whether a member of the intersection `from` fits `target` alone.
+    fn part_fits(&mut self, types: &mut Interner, from: &Type, (to, target): (&Type, TypeId)) -> bool {
+        let (Type::Intersection(members), false) = (from, matches!(to, Type::Intersection(_))) else { return false };
+        members.iter().any(|member| self.assignable(types, *member, target))
+    }
+
+    /// A type parameter, or an intersection with one, where a union is expected: each member of what is known of it may
+    /// fit a different member of the union, as a `T extends 1 | 2` does in `(1 & T) | (2 & T)`.
+    fn fits_by_constraint(&mut self, types: &mut Interner, source: TypeId, to: &Type, target: TypeId) -> bool {
+        let parts = types.conjuncts(source);
+        let is_open = parts.iter().any(|part| matches!(types.get(*part), Type::Param(_)));
+        let marks = matches!(to, Type::Union(members) if members.iter().any(|m| matches!(types.get(*m), Type::Intersection(_))));
+        if !is_open || !marks {
+            return false;
+        }
+        let known = types.constrained(&parts);
+        types.members(known).into_iter().all(|member| {
+            let one = types.intersect(&[source, member]);
+            one != source && self.assignable(types, one, target)
+        })
+    }
+
+    /// An intersection none of whose members fits `target` alone: a member of a target union may take it whole, the
+    /// members together may fit it, and an object type takes each of its properties from any of them.
+    fn conjunction(
+        &mut self,
+        types: &mut Interner,
+        source: TypeId,
+        members: &[TypeId],
+        (to, target): (&Type, TypeId),
+    ) -> bool {
+        if let Type::Union(choices) = to
+            && choices.iter().any(|choice| self.assignable(types, source, *choice))
+        {
+            return true;
+        }
+        let known = types.constrained(members);
+        if known != source && known != well_known::UNKNOWN && self.assignable(types, known, target) {
+            return true;
+        }
+        let Type::Object { properties, calls } = to else { return false };
+        let split = properties.len() + calls.len() > 1;
+        split
+            && properties.iter().all(|property| {
+                let one = types.intern(Type::Object { properties: vec![property.clone()], calls: Vec::new() });
+                self.assignable(types, source, one)
+            })
+            && calls.iter().all(|call| {
+                let one = types.intern(Type::Object { properties: Vec::new(), calls: vec![call.clone()] });
+                self.assignable(types, source, one)
+            })
     }
 
     /// An array or a tuple where another is expected: a mutable one takes no `readonly` one, and the elements must fit.

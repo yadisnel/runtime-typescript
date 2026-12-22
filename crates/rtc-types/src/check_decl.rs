@@ -1194,6 +1194,10 @@ impl Checker {
                 let elements: Vec<TypeId> = members.iter().map(|m| self.element_of(*m)).collect();
                 self.types.union(&elements)
             }
+            Type::Intersection(members) => match self.types.constrained(&members) {
+                known if known != iterated => self.element_of(known),
+                _ => well_known::ERROR,
+            },
             // A type parameter iterates as its constraint does.
             Type::Param(param) => match self.types.constraint(param) {
                 Some(constraint) if constraint != iterated => self.element_of(constraint),

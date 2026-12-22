@@ -50,6 +50,7 @@ mod imports;
 mod infer;
 mod inferred_members;
 pub mod intern;
+mod intersections;
 pub mod ir;
 mod jsx;
 mod keys;

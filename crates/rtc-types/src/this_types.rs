@@ -116,7 +116,7 @@ impl Checker {
         let generic = self.types.new_generic(&shown.join(" & "), params);
         let this = self.this_type(generic);
         let parts: Vec<TypeId> = members.iter().map(|m| self.seen_from(*m, this)).collect();
-        let open = self.joined(&parts);
+        let open = self.types.intersect(&parts);
         let closed = self.close_this(generic, open);
         self.types.set_generic_body(generic, closed);
         self.declared.open_intersections.insert(members.to_vec(), closed);
@@ -134,7 +134,7 @@ impl Checker {
                 return;
             }
             Type::Array { element, .. } => vec![*element],
-            Type::Tuple { elements, .. } | Type::Union(elements) => elements.clone(),
+            Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => elements.clone(),
             Type::Instance { args, .. } | Type::Utility { args, .. } => args.clone(),
             Type::Object { properties, calls } => {
                 let given =
@@ -178,6 +178,12 @@ impl Checker {
             Some(itself) => self.opened(itself),
             None => ty,
         }
+    }
+
+    /// The class or the interface whose `this` type is `ty`; `None` for any other type.
+    pub(crate) fn itself_of_this(&self, ty: TypeId) -> Option<TypeId> {
+        let Type::Param(param) = self.types.get(ty) else { return None };
+        self.itself_of(ty).filter(|_| self.declared.this_params.values().any(|this| this == param))
     }
 
     /// The class or the interface whose `this` type is `this`.
