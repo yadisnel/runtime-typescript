@@ -16,6 +16,7 @@ pub mod num_format;
 pub mod num_parse;
 pub mod preempt;
 pub mod promise;
+pub mod rejection;
 #[cfg(not(miri))]
 pub mod stack;
 pub mod string;
@@ -34,7 +35,7 @@ pub use rt_gc::{core_ctx, header, object};
 pub const ABI_VERSION: u32 = 1;
 
 /// Prepares the current core, whose heap is made, to run compiled code: the types of the errors, the queue of
-/// microtasks, and the roots both hold.
+/// microtasks, the unhandled rejections, and the roots they hold.
 ///
 /// # Panics
 ///
@@ -42,10 +43,12 @@ pub const ABI_VERSION: u32 = 1;
 pub fn start_core() {
     error::register_types();
     microtasks::start();
+    rt_gc::Heap::add_root_source(rejection::roots);
     unwind::start();
 }
 
 /// Undoes [`start_core`], before the heap of the core ends.
 pub fn stop_core() {
     microtasks::stop();
+    rejection::stop();
 }

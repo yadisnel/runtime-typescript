@@ -6,8 +6,10 @@ version = 4
 name = "rt-abi"
 version = "0.1.0"
 dependencies = [
+ "rt-engine",
  "rt-gc",
  "rt-jsnum",
+ "rt-runtime",
  "xtask",
 ]
 
