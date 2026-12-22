@@ -185,6 +185,7 @@ impl<'a> ModuleCx<'a> {
         let mut construct = self.program().classes[*class].construct.clone();
         construct.type_params.clear();
         construct.params.iter_mut().for_each(|p| p.ty = self.concrete_in(p.ty, env));
+        construct.params = self.taken(&construct.params);
         construct.ret = rtc_types::intern::well_known::VOID;
         let mut signature = self.signature(&construct, span)?;
         if self.is_local_class(*class) {

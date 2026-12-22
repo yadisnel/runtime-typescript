@@ -59,6 +59,20 @@ async function nested(depth: number): Promise<string> {
   return name + inside + name;
 }
 
+async function named(name: string): Promise<Point & { name: string }> {
+  await null;
+  return { x: name.length, name };
+}
+
+// The list, the tuple and the object are made before the waits that give what they hold.
+async function gathered(): Promise<string> {
+  const list = [await named("a"), await named("bc")];
+  const pair: [string, { name: string }] = [(await named("d")).name, await named("e")];
+  const held = { first: await named("f"), second: `${(await named("ghi")).x}` };
+  list[0] = await named("jkl");
+  return `${list.map((point) => point.name).join()} ${pair[0]}${pair[1].name} ${held.first.name}${held.second}`;
+}
+
 export async function run(): Promise<string> {
   const counter = await Counter.make(3);
   const out: string[] = [];
@@ -69,5 +83,6 @@ export async function run(): Promise<string> {
   out.push(await nested(2));
   const kept = (await maybe(5)) * 100 + (await maybe(maybe(6)));
   out.push(`${kept}`);
+  out.push(await gathered());
   return out.join(" | ");
 }

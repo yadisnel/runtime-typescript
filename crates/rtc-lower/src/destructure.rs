@@ -142,6 +142,10 @@ impl FunctionCx<'_, '_> {
     fn array_pattern(&mut self, pat: &ArrayPat, value: Value, types: &[TypeId], mode: Mode) -> Lower<()> {
         let ty = self.ty(value);
         let size = self.cx.tuple_size(&ty);
+        if matches!(ty, Type::Union(_)) {
+            let values = self.any_iterable(value, types, pat.span)?;
+            return self.iterated_pattern(pat, values, types, mode);
+        }
         if ty == Type::Str {
             // A string goes over its code points.
             let none = self.int(Type::I64, 0);
@@ -177,10 +181,28 @@ impl FunctionCx<'_, '_> {
                     let element = f.load_field(value, index(position), ty);
                     Ok((element, f.cx.element_types(types, position)))
                 })?,
+                (_, Some(_)) if matches!(item, Pat::Rest(_)) => {
+                    let (rest, types) = self.tuple_rest(value, types, position, item.span())?;
+                    self.bind(item, rest, &types, mode)?;
+                }
                 _ => return self.fail(item.span(), "an array pattern on this value"),
             }
         }
         Ok(())
+    }
+
+    /// The tuple of the elements of `tuple` from the position `from` on.
+    fn tuple_rest(&mut self, tuple: Value, types: &[TypeId], from: usize, span: Span) -> Lower<Part> {
+        let left = self.positions(tuple, span)?.split_off(from);
+        let elements: Vec<Type> = left.iter().map(|value| self.ty(*value)).collect();
+        let region = self.cx.region_of(AllocationKind::Array, span)?;
+        let ty = self.cx.tuple_of(elements);
+        let rest = self.alloc(ty, region);
+        for (position, value) in left.into_iter().enumerate() {
+            self.store_field(rest, index(position), value);
+        }
+        let types = types.iter().flat_map(|ty| self.cx.type_members(*ty)).collect::<Vec<_>>();
+        Ok((rest, types.into_iter().map(|ty| self.cx.tuple_from(ty, from)).collect()))
     }
 
     /// An array pattern on an object with an iterator, which gives a value for each place.

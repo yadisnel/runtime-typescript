@@ -33,6 +33,13 @@ A value of type `unknown` is a union with a member for each way to hold a value:
 | i1 | ptr | str | null | undefined`. Every object is its `ptr` and every function its closure, whose signature no function
 of the source has: `typeof` tells it, and nothing calls it.
 
+A type whose only property is a required `[Symbol.iterator]` is a `struct<N>` whose shape is named `@iterable.` and the
+type of its values. A value of the type is an object of that shape or any other object with an iterator, and
+`instance_of` tells which. An object of the shape stands for an array, a tuple or a string, and its fields are the value
+of the program, the list, and two functions that give the length of the list and the element at an index. The lowering
+makes one where a list becomes an `Iterable`, and gives the value of the program back where the type becomes `unknown` or
+another object type. In a union, an object of no other member belongs to the `Iterable`.
+
 ## Declarations of a module
 
 | Declaration | Contents |

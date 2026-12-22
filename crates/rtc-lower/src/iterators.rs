@@ -3,14 +3,15 @@
 
 use rtc_ir::{BlockId, Op, Type, Value};
 use rtc_swc::common::Span;
-use rtc_types::intern::{TypeId, well_known};
+use rtc_types::intern::TypeId;
 
 use crate::body::Var;
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
+use crate::iterable_views::{Walk, Yields};
 
 /// The method that gives the iterator of an object.
-const ITERATOR: &str = "[Symbol.iterator]";
+pub(crate) const ITERATOR: &str = "[Symbol.iterator]";
 
 /// An iterator in use.
 #[derive(Clone, Debug)]
@@ -23,6 +24,8 @@ pub(crate) struct Iterator {
     /// The checker's types of the objects with a value that its `next` gives.
     yielded: Vec<TypeId>,
     results: Vec<TypeId>,
+    /// The list it goes over instead, when the source was an `Iterable` that has one.
+    walk: Option<Walk>,
     span: Span,
 }
 
@@ -41,21 +44,58 @@ impl Iterator {
 impl FunctionCx<'_, '_> {
     /// The iterator of `source`, an object of one of the types `types`.
     pub fn iterator(&mut self, source: Value, types: &[TypeId], span: Span) -> Lower<Iterator> {
-        let Some((object, types)) = self.call_plain(source, types, ITERATOR, span)? else {
-            return self.fail(span, "a value that is not iterable");
+        let whole = source;
+        let start = |f: &mut Self, source: Value| match f.call_plain(source, types, ITERATOR, span)? {
+            Some((object, _)) => Ok(object),
+            // Every object among the values of the source is a list.
+            None if f.cx.is_view(f.body.type_of(whole)) => Ok(f.never(Type::Ptr)),
+            None => f.fail(span, "a value that is not iterable"),
         };
-        let results = self.results_of(&types, "next");
-        let members: Vec<TypeId> = results.iter().flat_map(|ty| self.cx.type_members(*ty)).collect();
-        // The object of the last step has `done: true`, and its value is not one of the values of the iterator.
-        let ends = |ty: &TypeId| self.cx.properties(&[*ty], "done").iter().any(|p| p.ty == well_known::TRUE);
-        let yielded: Vec<TypeId> = members.iter().copied().filter(|ty| !ends(ty)).collect();
-        let of: Vec<TypeId> = self.cx.properties(&yielded, "value").into_iter().map(|p| p.ty).collect();
-        let ty = self.property_type(&yielded, "value", span)?.unwrap_or(Type::Undefined);
-        Ok(Iterator { object, types, value: (ty, of), yielded, results, span })
+        let (object, walk) = if self.cx.is_view(self.body.type_of(source)) {
+            let (object, walk) = self.walk(source, start)?;
+            (object, Some(walk))
+        } else {
+            (start(self, source)?, None)
+        };
+        let (of, types) = (types, self.cx.results_of(types, ITERATOR));
+        let Yields { yielded, results, mut values } = self.cx.yields(&types);
+        let ty = if walk.is_some() {
+            values.extend(self.cx.listed(of));
+            let view = self.ty(source);
+            self.cx.viewed(&view)
+        } else {
+            self.property_type(&yielded, "value", span)?.unwrap_or(Type::Undefined)
+        };
+        Ok(Iterator { object, types, value: (ty, values), yielded, results, walk, span })
+    }
+
+    /// The next value of `iterator`; goes to `ended` when it has no more.
+    fn next_value(&mut self, iterator: &Iterator, ended: BlockId) -> Lower<Value> {
+        let Some(walk) = iterator.walk else {
+            let result = self.step(iterator, ended)?;
+            return self.stepped(iterator, result);
+        };
+        if iterator.types.is_empty() {
+            // Nothing but lists gets here.
+            return Ok(self.next_element(iterator.object, walk, &iterator.value.0, ended));
+        }
+        let (join, out) = self.join(iterator.value.0.clone());
+        let (list, other) = (self.body.block(), self.body.block());
+        self.body.branch(walk.is_list, list, other);
+        self.body.go_to(list);
+        let value = self.next_element(iterator.object, walk, &iterator.value.0, ended);
+        self.body.jump_with(join, value);
+        self.body.go_to(other);
+        let result = self.step(iterator, ended)?;
+        let value = self.stepped(iterator, result)?;
+        let value = self.convert(value, &iterator.value.0, iterator.span)?;
+        self.body.jump_with(join, value);
+        self.body.go_to(join);
+        Ok(out)
     }
 
     /// One step of `iterator`: goes to `ended` when it has no more values, and else gives the object with the value.
-    pub fn step(&mut self, iterator: &Iterator, ended: BlockId) -> Lower<Value> {
+    fn step(&mut self, iterator: &Iterator, ended: BlockId) -> Lower<Value> {
         let Iterator { object, types, results, span, .. } = iterator;
         let Some((result, _)) = self.call_plain(*object, types, "next", *span)? else {
             return self.fail(*span, "an iterator without `next`");
@@ -72,8 +112,8 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The value in `result`, which [`Self::step`] gave.
-    pub fn stepped(&mut self, iterator: &Iterator, result: Value) -> Lower<Value> {
-        if iterator.value.1.is_empty() {
+    fn stepped(&mut self, iterator: &Iterator, result: Value) -> Lower<Value> {
+        if self.cx.properties(&iterator.yielded, "value").is_empty() {
             return Ok(self.undefined());
         }
         self.read_property(result, &iterator.yielded, "value", iterator.span)
@@ -89,8 +129,7 @@ impl FunctionCx<'_, '_> {
         let (head, exit) = (self.body.block(), self.body.block());
         self.body.jump(head);
         self.body.go_to(head);
-        let result = self.step(iterator, exit)?;
-        let value = self.stepped(iterator, result)?;
+        let value = self.next_value(iterator, exit)?;
         if self.is_closed(iterator) {
             let stopped = self.body.block();
             self.with_cleanup(
@@ -120,8 +159,7 @@ impl FunctionCx<'_, '_> {
         let has_ended = self.body.get(ended);
         self.body.branch(has_ended, none, more);
         self.body.go_to(more);
-        let result = self.step_once(iterator, ended, over)?;
-        let value = self.stepped(iterator, result)?;
+        let value = self.next_once(iterator, ended, over)?;
         self.set_flag(ended, false);
         let value = self.convert(value, &ty, iterator.span)?;
         self.body.jump_with(join, value);
@@ -135,22 +173,19 @@ impl FunctionCx<'_, '_> {
         Ok(out)
     }
 
-    /// A step that leaves `ended` set: an iterator that throws is not closed.
-    fn step_once(&mut self, iterator: &Iterator, ended: Var, over: BlockId) -> Lower<Value> {
+    /// The next value, with `ended` left set: an iterator that throws is not closed.
+    fn next_once(&mut self, iterator: &Iterator, ended: Var, over: BlockId) -> Lower<Value> {
         self.set_flag(ended, true);
-        self.step(iterator, over)
+        self.next_value(iterator, over)
     }
 
     /// Appends the values left in `iterator` to `target`, the array of the rest of a pattern.
     pub fn take_rest(&mut self, iterator: &Iterator, ended: Var, target: Value) -> Lower<()> {
-        let (head, more, over) = (self.body.block(), self.body.block(), self.body.block());
+        let (head, over) = (self.body.block(), self.body.block());
         let has_ended = self.body.get(ended);
         self.body.branch(has_ended, over, head);
         self.body.go_to(head);
-        let result = self.step_once(iterator, ended, over)?;
-        self.body.jump(more);
-        self.body.go_to(more);
-        let value = self.stepped(iterator, result)?;
+        let value = self.next_once(iterator, ended, over)?;
         self.append_value(target, value, iterator.span)?;
         self.body.jump(head);
         self.body.go_to(over);
@@ -200,12 +235,23 @@ impl FunctionCx<'_, '_> {
 
     /// Whether `iterator` may have a `return`.
     fn is_closed(&self, iterator: &Iterator) -> bool {
-        !self.results_of(&iterator.types, "return").is_empty()
+        !self.cx.results_of(&iterator.types, "return").is_empty()
             || !self.holders(iterator.object, &iterator.types, Member::method("return")).classes.is_empty()
     }
 
     /// Calls the `return` of `iterator`, if it has one.
     fn close(&mut self, iterator: &Iterator) -> Lower<()> {
+        let Some(walk) = iterator.walk else { return self.call_return(iterator) };
+        let (object, next) = (self.body.block(), self.body.block());
+        self.body.branch(walk.is_list, next, object);
+        self.body.go_to(object);
+        self.call_return(iterator)?;
+        self.body.jump(next);
+        self.body.go_to(next);
+        Ok(())
+    }
+
+    fn call_return(&mut self, iterator: &Iterator) -> Lower<()> {
         self.call_plain(iterator.object, &iterator.types, "return", iterator.span).map(drop)
     }
 
@@ -224,12 +270,6 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    /// The checker's types of what the method `name` of an object of the types `types` returns.
-    fn results_of(&self, types: &[TypeId], name: &str) -> Vec<TypeId> {
-        let methods = self.cx.properties(types, name).into_iter().filter_map(|p| self.cx.callable(p.ty));
-        methods.filter_map(|ty| self.cx.result_of(ty)).collect()
-    }
-
     /// Calls the method `name` of `object`, of one of the types `types`, without arguments; gives its result, an object,
     /// and the checker's types of it. None when the types have no such method.
     fn call_plain(
@@ -241,7 +281,7 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<Option<(Value, Vec<TypeId>)>> {
         let member = Member::method(name);
         let holders = self.holders(object, types, member);
-        let results = self.results_of(types, name);
+        let results = self.cx.results_of(types, name);
         if results.is_empty() && holders.classes.is_empty() {
             return Ok(None);
         }

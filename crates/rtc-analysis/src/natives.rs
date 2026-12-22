@@ -194,17 +194,21 @@ const FLAT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
 
 /// The function `name` of `std/lang/native.ts`.
 fn core_function(name: &str) -> Native {
-    if name == "flatInto" {
+    if matches!(name, "flatInto" | "fulfilPromise") {
         return FLAT_INTO;
+    }
+    // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the core.
+    if matches!(name, "rejectPromise" | "detached") {
+        return Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) };
+    }
+    if matches!(name, "listOf" | "valuesOf") {
+        return native(Arguments::ResultHolds, Returned::Fresh);
     }
     if name == "setFrozen" {
         return native(Arguments::Receiver, Returned::Scalar);
     }
     if name == "mathRandom" {
         return REPORTS;
-    }
-    if name == "valuesOf" {
-        return native(Arguments::ResultHolds, Returned::Fresh);
     }
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
@@ -215,9 +219,9 @@ fn core_function(name: &str) -> Native {
         "bytesToBase64" | "bytesToHex" => Returned::String,
         // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
         _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
-        "integer" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
-        | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
-        | "stringLength" | "stringStartsWith" => Returned::Scalar,
+        "hashOf" | "integer" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber"
+        | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed"
+        | "stringLastIndexOf" | "stringLength" | "stringStartsWith" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"
@@ -235,9 +239,9 @@ fn core_function(name: &str) -> Native {
         | "stringTrim"
         | "stringUriDecode"
         | "stringUriEncode" => Returned::String,
-        "stringSplit" | "keysOf" => Returned::Fresh,
+        "stringSplit" | "keysOf" | "pendingPromise" => Returned::Fresh,
         "elementAt" => Returned::ArgumentElement,
-        "localeChecked" | "retyped" => Returned::Argument,
+        "keyOf" | "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,
     };
     native(Arguments::Read, result)

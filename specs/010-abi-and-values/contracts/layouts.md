@@ -9,7 +9,7 @@
 | 16-bit integer of the IR | native | 2, 2 |
 | Pointer types (objects, strings, arrays, closures' environment) | address; 0 `null`, 8 `undefined` | 8, 8 |
 | `T \| null \| undefined` of a type that is not a pointer type | tag u8 (0 value, 1 null, 2 undefined), then the value at the alignment of T | size of T + alignment of T, align of T |
-| Union of pointer types, with or without `null` and `undefined` | address, as a pointer type; the header of the object tells the member | 8, 8 |
+| Union of pointer types, with or without `null` and `undefined` | address, as a pointer type; the header of the object tells the member, and an object of no other member is of the `ptr` or the `Iterable` | 8, 8 |
 | General union | tag u8 (see below), payload at byte 8 as large as the largest member; a member over 16 bytes is a pointer to a box; a `decimal` payload is only 8-aligned | 16 or 24, 8 |
 | Object and class | header (8), vtable pointer if needed (8), then for each class of the chain, superclass first: the presence bits of its fields and the fields | a multiple of its alignment, 8 (16 with a `decimal` field) |
 | Array | header (8), length i64, capacity i64, pointer to the first element (null while the capacity is 0) | 32, 8 |

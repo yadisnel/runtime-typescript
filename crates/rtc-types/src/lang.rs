@@ -6,15 +6,16 @@ use std::collections::HashMap;
 
 use rtc_swc::ast::{
     BinaryOp, CallExpr, Callee, Decl, Expr, ExprOrSpread, Function, Ident, Lit, MemberExpr, MemberProp, Module,
-    ModuleDecl, ModuleItem, Number, OptChainBase, OptChainExpr, Pat, Prop, PropOrSpread, ReturnStmt, Stmt, TaggedTpl,
-    Tpl, TplElement, TsEntityName, TsType, UnaryOp,
+    ModuleDecl, ModuleItem, NewExpr, Number, OptChainBase, OptChainExpr, Pat, Prop, PropOrSpread, ReturnStmt, Stmt,
+    TaggedTpl, Tpl, TplElement, TsEntityName, TsType, UnaryOp,
 };
-use rtc_swc::common::Span;
+use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::walk_mut::change_expressions;
 
 use crate::File;
 use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 use crate::ir::{Program, SymbolId};
+use crate::lang_classes::Classes;
 
 /// The folder of the modules, which no file of a project can be in.
 const FOLDER: &str = "rt:lang/";
@@ -23,7 +24,7 @@ const FOLDER: &str = "rt:lang/";
 const GLOBAL: &str = "globalThis";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 9] = [
+const MODULES: [(&str, &str, Option<&str>); 12] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
@@ -31,6 +32,9 @@ const MODULES: [(&str, &str, Option<&str>); 9] = [
     ("rt:lang/bigint.ts", include_str!("../../../std/lang/bigint.ts"), Some("BigInt")),
     ("rt:lang/boolean.ts", include_str!("../../../std/lang/boolean.ts"), Some("Boolean")),
     ("rt:lang/object.ts", include_str!("../../../std/lang/object.ts"), Some("Object")),
+    ("rt:lang/promise.ts", include_str!("../../../std/lang/promise.ts"), Some("Promise")),
+    ("rt:lang/iterator.ts", include_str!("../../../std/lang/iterator.ts"), None),
+    ("rt:lang/collections.ts", include_str!("../../../std/lang/collections.ts"), None),
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
 ];
@@ -39,11 +43,21 @@ const MODULES: [(&str, &str, Option<&str>); 9] = [
 const MADE: &str = "Made";
 
 /// The one that takes the second type of the pairs a call gives a list of, or the type of its elements when they are no
-/// pairs.
+/// pairs. For a promise of a list, it is the type of the elements of the list.
 const HELD: &str = "Held";
 
 /// The one that takes the type of the argument written with it, whatever the declaration of the member infers.
 const GIVEN: &str = "Self";
+
+/// The one that takes what the promises of the list given as the first argument are fulfilled with, or its elements that
+/// are no promises.
+const SETTLED: &str = "Settled";
+
+/// The one that takes what the function given as the last argument returns, whatever the declaration of the member says.
+const RETURNED: &str = "Returned";
+
+/// The name of the member that `new` calls.
+const NEW: &str = "new";
 
 /// The parameter of a function of `std/lang/` that takes the receiver of its member.
 const RECEIVER: &str = "self";
@@ -73,10 +87,14 @@ fn member_names() -> &'static [String] {
         let modules = MODULES.iter().filter(|(.., global)| global.is_some());
         let mut names: Vec<String> = modules
             .flat_map(|(_, text, global)| {
-                // A program writes the names of the global scope alone.
-                let prefix = if *global == Some(GLOBAL) { "" } else { "." };
-                exported_names(text).map(move |name| format!("{prefix}{name}"))
+                exported_names(text).map(move |name| match *global {
+                    // A program writes the names of the global scope alone.
+                    Some(GLOBAL) => name.to_owned(),
+                    Some(global) if name == NEW => format!("new {global}"),
+                    _ => format!(".{name}"),
+                })
             })
+            .chain(crate::lang_classes::names().map(str::to_owned))
             .collect();
         names.sort_unstable();
         names.dedup();
@@ -86,7 +104,12 @@ fn member_names() -> &'static [String] {
 
 fn exported_names(text: &'static str) -> impl Iterator<Item = &'static str> {
     let written = text.lines().filter_map(|line| line.strip_prefix("export "));
-    let written = written.filter_map(|line| line.strip_prefix("function ").or_else(|| line.strip_prefix("const ")));
+    let written = written.filter_map(|line| {
+        let line = line.strip_prefix("async ").unwrap_or(line);
+        // A name that no function can have is given in the export: `export { made as new };`.
+        let renamed = line.strip_prefix("{ ").and_then(|names| names.split_once(" as ")).map(|(_, name)| name);
+        line.strip_prefix("function ").or_else(|| line.strip_prefix("const ")).or(renamed)
+    });
     written.filter_map(|line| line.split(['<', '(', '$', ' ']).next())
 }
 
@@ -135,8 +158,9 @@ pub(crate) fn link(program: &mut Program) {
     let mut modules = program.take_modules();
     crate::enum_objects::change(program, &mut modules);
     let members = Members::of(program, &modules);
+    let classes = Classes::of(program, &modules);
     for module in &mut modules {
-        let mut calls = Calls { program, members: &members, file: module.file, used: Vec::new() };
+        let mut calls = Calls { program, members: &members, classes: &classes, file: module.file, used: Vec::new() };
         change_expressions(&mut module.ast, &mut |expr| calls.change(expr));
         // What is still a member of a global is a value, not what a call calls.
         change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
@@ -267,6 +291,7 @@ fn as_written(tagged: &TaggedTpl) -> Tpl {
 struct Calls<'p> {
     program: &'p mut Program,
     members: &'p Members,
+    classes: &'p Classes,
     file: usize,
     /// The files of the functions called.
     used: Vec<usize>,
@@ -283,8 +308,28 @@ impl Calls<'_> {
                 self.program.set_type(self.file, &template, well_known::STRING);
                 *expr = template;
             }
+            Expr::New(new) => {
+                if let Some(call) = self.construction(new, given) {
+                    *expr = Expr::Call(call);
+                    if let Some(given) = given {
+                        self.program.set_type(self.file, expr, given);
+                    }
+                }
+            }
             _ => {}
         }
+    }
+
+    /// `new Promise(f)` as a call of the function that makes one; none for a class that `std/lang/` does not make.
+    fn construction(&mut self, new: &NewExpr, given: Option<TypeId>) -> Option<CallExpr> {
+        let global = self.global(&new.callee).and_then(known_global)?;
+        let args = new.args.clone().unwrap_or_default();
+        let members = self.members;
+        let found = find(&members.of_global, global, NEW, &args, false)?;
+        let name = Ident::from((NEW.into(), new.callee.span()));
+        let name = self.name_of(found, name, (&args, Vec::new()), (new.span, given));
+        let callee = Callee::Expr(Box::new(Expr::Ident(name)));
+        Some(CallExpr { span: new.span, ctxt: new.ctxt, callee, args, type_args: None })
     }
 
     /// Whether `tag` is the function `raw` of the global `String`.
@@ -334,7 +379,9 @@ impl Calls<'_> {
         if let Some(found) = found.filter(|found| found.parameters.is_empty()) {
             self.program.set_reference(self.file, name, (found.symbol, found.ty));
             self.used.push(found.file);
+            return;
         }
+        self.used.extend(self.classes.read(self.program, self.file, name));
     }
 
     fn call(&mut self, call: &mut CallExpr, given: Option<TypeId>) {
@@ -506,16 +553,46 @@ impl Calls<'_> {
         if param.name == GIVEN {
             return self.type_of_arguments(args, param);
         }
+        if param.name == RETURNED {
+            let function = self.program.type_of(self.file, &args.last()?.expr)?;
+            return self.signature(function).map(|signature| signature.ret);
+        }
+        if param.name == SETTLED {
+            let list = self.program.type_of(self.file, &args.first()?.expr)?;
+            return self.elements(list).map(|element| self.settled(element));
+        }
         if param.name != MADE && param.name != HELD {
             return None;
         }
-        let (_, elements) = receiver(&mut self.program.types, result?)?;
+        let (global, elements) = receiver(&mut self.program.types, result?)?;
         let element = *elements.first()?;
+        if param.name == HELD && global == "Promise" {
+            return self.elements(element);
+        }
         let element_type = self.program.types.expand(element);
         match self.program.types.get(element_type) {
             Type::Tuple { elements, .. } if param.name == HELD => elements.get(1).copied(),
             _ => Some(element),
         }
+    }
+
+    /// The type of the elements of the array or the tuple `list`.
+    fn elements(&mut self, list: TypeId) -> Option<TypeId> {
+        let types = &mut self.program.types;
+        let list = types.expand(list);
+        match types.get(list).clone() {
+            Type::Array { element, .. } => Some(element),
+            Type::Tuple { elements, .. } => Some(types.union(&elements)),
+            _ => None,
+        }
+    }
+
+    /// What awaiting a value of type `ty` gives.
+    fn settled(&mut self, ty: TypeId) -> TypeId {
+        let types = &mut self.program.types;
+        let of: Vec<TypeId> =
+            types.members(ty).into_iter().map(|member| types.promised(member).unwrap_or(member)).collect();
+        types.union(&of)
     }
 
     /// What the arguments that have the type parameter `param` as their type make it.
@@ -556,6 +633,9 @@ fn find<'m>(
 
 /// The global whose members a value of type `ty` has, with the type arguments of that value.
 fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str, Vec<TypeId>)> {
+    if let Some(value) = types.promised(ty) {
+        return Some(("Promise", vec![value]));
+    }
     let ty = types.expand(ty);
     match types.get(ty).clone() {
         Type::Array { element, .. } => Some(("Array", vec![element])),

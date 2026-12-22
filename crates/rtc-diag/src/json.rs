@@ -9,6 +9,12 @@ use crate::source_map::LineIndex;
 /// The report, a JSON object per line.
 #[must_use]
 pub fn render(report: &Report, sources: &[Source]) -> String {
+    objects(report, sources).iter().map(line).collect()
+}
+
+/// The objects of the report: one per diagnostic, and one per file that has more than are shown.
+#[must_use]
+pub fn objects(report: &Report, sources: &[Source]) -> Vec<Value> {
     let indexes: Vec<LineIndex<'_>> = sources.iter().map(|s| LineIndex::new(&s.text)).collect();
     let shown = report.diagnostics.iter().map(|d| diagnostic(d, sources, &indexes));
     let hidden = report.hidden.iter().map(|(file, count)| {
@@ -19,7 +25,7 @@ pub fn render(report: &Report, sources: &[Source]) -> String {
             ("hidden", number(*count)),
         ])
     });
-    shown.chain(hidden).map(|object| line(&object.into())).collect()
+    shown.chain(hidden).map(Value::from).collect()
 }
 
 /// A value as a line. The values built here are finite numbers and strings, which always write.

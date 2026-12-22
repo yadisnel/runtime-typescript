@@ -55,22 +55,23 @@ impl<'p> Lower<'_, 'p> {
                 arguments.extend(self.argument(expr, false));
             }
         }
-        let mut text_given = None;
-        if let (Some(Named::Native(name)), [text]) = (self.model.named(self.file, callee), arguments.as_slice())
-            && name == "textOf"
-        {
-            let (value, ty) = (text.value, text.ty);
-            text_given = Some(self.convert(value, ty));
-        }
+        let text = self.text_given(callee, &arguments);
         let rest = self.rest(&callees, self.type_of(callee));
         let arguments = self.packed(arguments, rest, node);
         let result = self.result(&callees, node);
-        if let Some(text) = text_given {
+        if let Some(text) = text {
             self.push(Op::Flow(text, result));
         }
         let thrown = self.thrown;
         self.push(Op::Call(CallOp { callees, this, arguments, rest, result, thrown, join }));
         Some(result)
+    }
+
+    /// The text that a call of `textOf` with `arguments` gives; none for a call of anything else.
+    fn text_given(&mut self, callee: &'p Expr, arguments: &[Argument]) -> Option<Var> {
+        let [text] = arguments else { return None };
+        let is_text = matches!(self.model.named(self.file, callee), Some(Named::Native(name)) if name == "textOf");
+        is_text.then(|| self.convert(text.value, text.ty))
     }
 
     /// The position of the rest parameter of what a call calls, whose type is `ty`: the caller goes by the type, which

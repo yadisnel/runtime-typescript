@@ -15,6 +15,7 @@ use links::Links;
 pub use rtc_syntax::walk;
 use tagged::TEMPLATE_TEXTS;
 
+mod accessibility;
 mod accessor_signatures;
 mod alias_cycles;
 mod aliases;
@@ -30,6 +31,7 @@ mod circular;
 mod class_check;
 mod classes;
 pub mod codes;
+mod comparable;
 mod constraint_cycles;
 mod contexts;
 mod control_flow;
@@ -59,12 +61,16 @@ mod imports;
 mod indexed_types;
 mod infer;
 mod inferred_members;
+mod instantiated_queries;
 pub mod intern;
 mod intersections;
 pub mod ir;
+mod joined_literals;
 mod jsx;
 mod keys;
+mod known_utilities;
 mod lang;
+mod lang_classes;
 mod late;
 mod late_returns;
 mod lib_types;
@@ -74,6 +80,8 @@ mod literal_accessors;
 mod literal_freshness;
 mod literal_keys;
 mod mapped_inference;
+mod mapped_templates;
+mod mapped_types;
 mod merging;
 mod missing_names;
 mod module_aliases;
@@ -107,6 +115,7 @@ pub mod tuples;
 mod type_env;
 mod type_names;
 mod type_ops;
+mod union_calls;
 mod unions;
 mod unknown_use;
 mod using;
@@ -357,6 +366,11 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);
     program.template_texts = template_texts;
     program.enums = checker.enums();
+    let generics = lang_classes::interfaces().filter_map(|name| {
+        let (_, generic) = checker.library_scope_of(name)?.generic_of(name)?;
+        Some((name.to_owned(), generic))
+    });
+    program.library_generics = generics.collect();
     program
 }
 

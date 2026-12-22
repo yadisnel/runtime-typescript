@@ -116,6 +116,72 @@ impl Checker {
         self.narrowing.push(facts);
     }
 
+    /// What tells the paths of a logical operator apart: what holds where its right operand runs, and where it does not.
+    /// None for an operator whose operands always run.
+    pub(crate) fn operand_paths(&mut self, binary: &rtc_swc::ast::BinExpr) -> Option<(Vec<Fact>, Vec<Fact>)> {
+        use rtc_swc::ast::BinaryOp;
+        match binary.op {
+            BinaryOp::LogicalAnd => Some((self.facts(&binary.left, true), self.facts(&binary.left, false))),
+            BinaryOp::LogicalOr => Some((self.facts(&binary.left, false), self.facts(&binary.left, true))),
+            BinaryOp::NullishCoalescing => {
+                let read = self.reference(&binary.left);
+                let present = read.map(|(symbol, ty)| (symbol, self.non_null(ty)));
+                Some((Vec::new(), present.into_iter().collect()))
+            }
+            _ => None,
+        }
+    }
+
+    /// Checks an operand that runs where `runs` holds and not where `skips` does; what it assigns joins what the
+    /// variable holds when it does not run.
+    pub(crate) fn checked_on_path<T>(
+        &mut self,
+        (runs, skips): (Vec<Fact>, Vec<Fact>),
+        check: impl FnOnce(&mut Self) -> T,
+    ) -> T {
+        self.push_facts(runs.clone());
+        let given = check(self);
+        let ran = self.narrowing.pop().unwrap_or_default();
+        let skipped = skips.iter().copied().collect();
+        self.join_assigned(&[(runs.as_slice(), ran), (skips.as_slice(), skipped)]);
+        given
+    }
+
+    /// Checks two operands of which one runs, the first where the first facts hold and the second where the others do.
+    pub(crate) fn checked_on_both<T>(
+        &mut self,
+        (first, second): (Vec<Fact>, Vec<Fact>),
+        mut check: impl FnMut(&mut Self, bool) -> T,
+    ) -> (T, T) {
+        self.push_facts(first.clone());
+        let a = check(self, true);
+        let after_first = self.narrowing.pop().unwrap_or_default();
+        self.push_facts(second.clone());
+        let b = check(self, false);
+        let after_second = self.narrowing.pop().unwrap_or_default();
+        self.join_assigned(&[(first.as_slice(), after_first), (second.as_slice(), after_second)]);
+        (a, b)
+    }
+
+    /// The variables that two paths, each given with the facts it began with and what it left, assign have after them
+    /// the types of both.
+    fn join_assigned(&mut self, paths: &[(&[Fact], HashMap<usize, TypeId>); 2]) {
+        let mut assigned: Vec<usize> = Vec::new();
+        for (facts, left) in paths {
+            let began: HashMap<usize, TypeId> = facts.iter().copied().collect();
+            assigned
+                .extend(left.iter().filter(|(symbol, ty)| began.get(*symbol) != Some(*ty)).map(|(symbol, _)| *symbol));
+        }
+        assigned.sort_unstable();
+        assigned.dedup();
+        for symbol in assigned {
+            let here = self.type_here(symbol);
+            let held: Vec<TypeId> = paths.iter().map(|(_, left)| left.get(&symbol).copied().unwrap_or(here)).collect();
+            let ty = self.joined(symbol, &held);
+            self.narrow_to(symbol, ty);
+        }
+    }
+
     /// [`Self::meet`] at the end of the statement that began with `frames` frames open.
     fn leave(&mut self, frames: usize, states: &[FlowState]) {
         self.meet(frames, states);
@@ -399,15 +465,38 @@ impl Checker {
         self.exits.dead |= is_true(test);
     }
 
+    /// Drops from the diagnostics of the test of a loop, `in_test`, that a `let` without a type may be `undefined`, when a
+    /// turn leaves in it a value of an unknown type, made from that `undefined`: the body has the error (`x = x + 1`).
+    fn forget_unknown_reads(&mut self, in_test: std::ops::Range<usize>, turns: &[FlowState]) {
+        if in_test.is_empty() {
+            return;
+        }
+        let is_unknown = |(symbol, ty): (&usize, &TypeId)| {
+            *ty == well_known::ERROR && self.declared.auto_lets.typed.contains_key(symbol)
+        };
+        let unknown = turns.iter().flat_map(|turn| turn.types.iter().filter(|fact| is_unknown(*fact)));
+        let messages: Vec<String> =
+            unknown.map(|(symbol, _)| format!("'{}' is possibly 'undefined'.", self.symbols[*symbol].name)).collect();
+        let has_error = self.diagnostics[in_test.end..].iter().any(|d| d.code == codes::POSSIBLY_UNDEFINED);
+        let mut at = 0..;
+        self.diagnostics.retain(|d| {
+            let is_in_test = at.next().is_some_and(|at| in_test.contains(&at));
+            !(is_in_test && has_error && messages.contains(&d.message))
+        });
+    }
+
     /// A `while`: its test, then its body where the test is true, and again.
     pub(crate) fn check_while(&mut self, test: &Expr, body: &Stmt) {
         let frames = self.open_frame();
         let entry = self.state_since(frames);
         self.widen_loop_assignments(body);
+        let before = self.diagnostics.len();
         self.check_condition(test);
+        let in_test = before..self.diagnostics.len();
         let tested = self.state_since(frames);
         let facts = self.facts(test, true);
         let (mut head, mut ends) = self.loop_body(frames, facts, body);
+        self.forget_unknown_reads(in_test, &head);
         head.push(entry);
         ends.push(self.test_failed(frames, &head, test, &tested));
         self.leave(frames, &ends);
@@ -425,6 +514,20 @@ impl Checker {
         self.leave(frames, &ends);
     }
 
+    /// Where the loop assigns last each variable its head declares.
+    fn record_head_assignments(&mut self, looping: &ForStmt) {
+        let Some(rtc_swc::ast::VarDeclOrExpr::VarDecl(var)) = &looping.init else { return };
+        let last = crate::flow::last_assignments_of_loop(looping);
+        for declarator in &var.decls {
+            if let Pat::Ident(name) = &declarator.name
+                && let Some(index) = self.lookup_local(&name.id.sym)
+                && let Some(at) = last.get(&*name.id.sym)
+            {
+                self.declared.last_assigned.insert(index, *at);
+            }
+        }
+    }
+
     /// A classic `for`: its declarations in their own scope, then the test, the body, which may not run, and the
     /// update.
     pub(crate) fn check_for(&mut self, looping: &ForStmt) {
@@ -439,14 +542,17 @@ impl Checker {
             }
             None => {}
         }
+        self.record_head_assignments(looping);
         let frames = self.open_frame();
         let entry = self.state_since(frames);
         self.widen_loop_assignments(&looping.body);
         let mut facts = Vec::new();
+        let before = self.diagnostics.len();
         if let Some(test) = &looping.test {
             self.check_condition(test);
             facts = self.facts(test, true);
         }
+        let in_test = before..self.diagnostics.len();
         let tested = self.state_since(frames);
         let (turns, mut ends) = self.loop_body(frames, facts, &looping.body);
         self.meet(frames, &turns);
@@ -454,6 +560,7 @@ impl Checker {
             self.check_expr(update, None);
         }
         let head = [entry, self.state_since(frames)];
+        self.forget_unknown_reads(in_test, &head[1..]);
         if let Some(test) = &looping.test {
             ends.push(self.test_failed(frames, &head, test, &tested));
         }

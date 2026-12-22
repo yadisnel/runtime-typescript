@@ -156,9 +156,10 @@ impl FunctionCx<'_, '_> {
         keys: &[ClassKey],
         span: Span,
     ) -> Lower<Value> {
-        if *ty != Type::Ptr {
+        if *ty != Type::Ptr && !self.cx.is_view(ty) {
             return Ok(self.boolean(false));
         }
+        let value = self.whole_object(value);
         if let ([only], None) = (keys, of.environment)
             && let Type::Struct(shape) = self.cx.class_type(*only, span)?
         {

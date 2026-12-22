@@ -61,14 +61,15 @@ impl Checker {
         Some(self.types.union(&found))
     }
 
-    /// What a write through a key of a union of literals must fit: every property it may name.
+    /// What a write through a key of literals must fit: every property it may name, by its setter if it has one.
     pub(crate) fn written_by_keys(&mut self, object: TypeId, key: TypeId) -> Option<TypeId> {
         let names = self.literal_keys(key);
-        if names.len() < 2 {
-            return None;
+        let mut found: Vec<TypeId> = Vec::new();
+        for name in &names {
+            let taken = self.written_type(object, name);
+            found.push(taken.or_else(|| self.property(object, name))?);
         }
-        let found: Vec<TypeId> = names.iter().filter_map(|name| self.property(object, name)).collect();
-        (found.len() == names.len()).then(|| self.taken_by_all(&found))
+        (!found.is_empty()).then(|| self.taken_by_all(&found))
     }
 
     /// The values that fit every type of `types`: `never` when no value does.

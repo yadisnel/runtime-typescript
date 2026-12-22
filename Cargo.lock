@@ -54,6 +54,7 @@ dependencies = [
  "rt-json-core",
  "rt-lint",
  "rt-lsp",
+ "rt-mcp",
  "rt-names",
  "rt-object",
  "rt-project",
@@ -205,6 +206,23 @@ dependencies = [
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
+]
+
+[[package]]
+name = "rt-mcp"
+version = "0.1.0"
+dependencies = [
+ "rt-encoding-core",
+ "rt-http-proto",
+ "rt-json-core",
+ "rt-lint",
+ "rt-lsp",
+ "rt-names",
+ "rt-project",
+ "rtc-diag",
+ "rtc-resolve",
+ "rtc-swc",
+ "rtc-syntax",
 ]
 
 [[package]]

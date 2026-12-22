@@ -168,14 +168,13 @@ impl FunctionCx<'_, '_> {
         written: &Constructor,
         (values, types): (&[Value], &[TypeId]),
     ) -> Lower<()> {
-        for ((param, value), ty) in written.params.iter().map(constructor_param).zip(values).zip(types) {
-            let pat = match param {
-                Param::Pattern(pat) => pat.clone(),
-                Param::Field(binding) => Pat::Ident(binding.clone()),
-                Param::FieldDefault(assign) => Pat::Assign(assign.clone()),
-            };
-            self.parameter(&pat, *value, *ty)?;
-        }
+        let pats = written.params.iter().map(constructor_param).map(|param| match param {
+            Param::Pattern(pat) => pat.clone(),
+            Param::Field(binding) => Pat::Ident(binding.clone()),
+            Param::FieldDefault(assign) => Pat::Assign(assign.clone()),
+        });
+        let pats: Vec<Pat> = pats.collect();
+        self.parameters(&pats.iter().collect::<Vec<_>>(), values, types)?;
         if self.cx.instance(key).base.is_none() {
             self.initialize(key)?;
         }

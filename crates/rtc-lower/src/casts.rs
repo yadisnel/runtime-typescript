@@ -4,7 +4,7 @@
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Property, Type as Checked, TypeId};
+use rtc_types::intern::{Property, Type as Checked, TypeId, well_known};
 use rtc_types::relate::Relations;
 
 use crate::context::{FunctionCx, Lower, ModuleCx};
@@ -48,14 +48,44 @@ impl FunctionCx<'_, '_> {
             let (wrong, next) = (self.body.block(), self.body.block());
             self.body.branch(is_one, next, wrong);
             self.body.go_to(wrong);
-            let shown = self.cx.shared.types.borrow().display(to);
-            let shown = self.string(&shown);
-            self.call_runtime("rt_cast_fail", vec![shown]);
-            self.body.end(Op::Unreachable);
+            self.cast_fails(to);
             self.body.go_to(next);
         }
         let target = self.type_at(expr)?;
         self.convert(value, &target, expr.span())
+    }
+
+    /// Throws that a value is no `ty`.
+    fn cast_fails(&mut self, ty: TypeId) {
+        let shown = self.cx.shared.types.borrow().display(ty);
+        let shown = self.string(&shown);
+        self.call_runtime("rt_cast_fail", vec![shown]);
+        self.body.end(Op::Unreachable);
+    }
+
+    /// `value` to be written in the property `name` of a value of one of the types `receivers`. An optional property
+    /// does not take `undefined` unless its type says so, but TypeScript lets a `T[K]` bring one: that throws.
+    pub fn accepted(&mut self, value: Value, receivers: &[TypeId], name: &str, span: Span) -> Lower<Value> {
+        let ty = self.ty(value);
+        let mut members = self.cx.members(&ty);
+        let properties = self.cx.properties(receivers, name);
+        let takes = |p: &Property| !p.optional || self.cx.type_members(p.ty).contains(&well_known::UNDEFINED);
+        let Some(property) = properties.first().filter(|_| !properties.iter().any(takes)) else { return Ok(value) };
+        if !members.contains(&Type::Undefined) {
+            return Ok(value);
+        }
+        let (wrong, next) = (self.body.block(), self.body.block());
+        let is_missing = self.holds(value, |member| *member == Type::Undefined);
+        self.body.branch(is_missing, wrong, next);
+        self.body.go_to(wrong);
+        self.cast_fails(property.ty);
+        self.body.go_to(next);
+        members.retain(|member| *member != Type::Undefined);
+        if members.is_empty() {
+            return Ok(value);
+        }
+        let ty = self.cx.union(&members);
+        self.convert(value, &ty, span)
     }
 
     /// Whether `value` is of one of the types `parts`.
@@ -75,7 +105,8 @@ impl FunctionCx<'_, '_> {
         let kind = self.ty(value);
         let (join, out) = self.join(Type::I1);
         for (part, ty) in wanted {
-            if !self.cx.members(ty).contains(&kind) {
+            let is_view = self.cx.is_view(&kind) || self.cx.members(ty).iter().any(|member| self.cx.is_view(member));
+            if !(self.cx.members(ty).contains(&kind) || is_view && self.cx.fits(&kind, ty)) {
                 continue;
             }
             let (yes, next) = (self.body.block(), self.body.block());
@@ -97,9 +128,11 @@ impl FunctionCx<'_, '_> {
         if let Some(literal) = self.literal_value(ty) {
             return self.strict_equal(value, literal, span);
         }
-        if self.ty(value) != Type::Ptr {
+        let kind = self.ty(value);
+        if kind != Type::Ptr && !(self.cx.is_view(&kind) && self.cx.value_type(ty, span)? == Type::Ptr) {
             return Ok(self.boolean(true));
         }
+        let value = self.whole_object(value);
         if let Some(class) = self.cx.class_named(ty) {
             let Type::Struct(shape) = self.cx.class_type(class, span)? else { return Ok(self.boolean(false)) };
             return Ok(self.body.emit(Op::InstanceOf { value, shape }, Type::I1));
