@@ -31,6 +31,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-dwarf"
+version = "0.1.0"
+
+[[package]]
 name = "rt-engine"
 version = "0.1.0"
 
@@ -54,6 +58,10 @@ dependencies = [
 
 [[package]]
 name = "rt-names"
+version = "0.1.0"
+
+[[package]]
+name = "rt-object"
 version = "0.1.0"
 
 [[package]]

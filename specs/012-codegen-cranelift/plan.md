@@ -10,7 +10,8 @@ data objects for read-only values and tables, and writes objects with `cranelift
 
 ## Technical context
 
-- Language: Rust; Cranelift imported as `rtc-cranelift` with `regalloc2` and `target-lexicon` (D-051).
+- Language: Rust; Cranelift imported as `rtc-cranelift` with `regalloc2` and `target-lexicon`, its code generators as
+  `rtc-cranelift-gen`, and the writers of `object` and `gimli` as `rt-object` and `rt-dwarf` (D-051, D-063).
 - Testing: one IR test per instruction executed through a small harness that links with `rt-abi`, plus the suites.
 
 ## Constitution check
@@ -34,7 +35,9 @@ data objects for read-only values and tables, and writes objects with `cranelift
 crates/rtc-codegen-common/src/{lsda.rs, rt_lines.rs, type_tables.rs, data.rs}
 crates/rtc-codegen-cranelift/src/{lib.rs, func.rs, insts.rs, calls.rs, exceptions.rs, data.rs, object.rs}
 crates/rtc-codegen-cranelift/tests/insts/
-crates/rtc-cranelift/
+crates/rtc-cranelift/          (the compiler library)
+crates/rtc-cranelift-gen/      (its code generators, a build dependency)
+crates/rt-object/, crates/rt-dwarf/
 ```
 
 ## Performance budget
