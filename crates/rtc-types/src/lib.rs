@@ -90,6 +90,7 @@ pub mod numeric;
 mod objects;
 mod optional_chains;
 mod order;
+mod overload_fit;
 mod overloads;
 mod patterns;
 mod predicates;

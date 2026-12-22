@@ -573,7 +573,9 @@ impl Checker {
         if let ForHead::UsingDecl(using) = &looping.left {
             self.check_using_in_for_in(using);
         }
+        self.check_for_in_head(&looping.left);
         let object = self.check_loop_source(&looping.left, &looping.right);
+        self.check_for_in_object(object, looping.right.span());
         // The names of a type parameter's properties are its keys that are strings.
         let name = if matches!(self.types.get(object), Type::Param(_) | Type::Utility { .. }) {
             let keys = self.keyof(object);
@@ -588,6 +590,30 @@ impl Checker {
             head @ ForHead::Pat(_) => c.assign_loop_head(head, name),
             ForHead::UsingDecl(_) => {}
         });
+    }
+
+    /// TS2491 for a head that takes a name apart: a `for…in` gives it a string.
+    fn check_for_in_head(&mut self, head: &ForHead) {
+        let pattern = match head {
+            ForHead::VarDecl(var) => var.decls.first().map(|declarator| &declarator.name),
+            ForHead::Pat(pattern) => Some(pattern.as_ref()),
+            ForHead::UsingDecl(_) => None,
+        };
+        if let Some(pattern @ (Pat::Array(_) | Pat::Object(_))) = pattern {
+            let message = "The left-hand side of a 'for...in' statement cannot be a destructuring pattern.";
+            self.report_official(2491, pattern.span(), message.to_owned());
+        }
+    }
+
+    /// TS2407 for a `for…in` over what has no properties to name.
+    fn check_for_in_object(&mut self, object: TypeId, at: Span) {
+        if object == well_known::NEVER || self.is_primitive(object) {
+            let shown = self.types.display(object);
+            let message = format!(
+                "The right-hand side of a 'for...in' statement must be of type 'any', an object type or a type parameter, but here has type '{shown}'."
+            );
+            self.report_official(2407, at, message);
+        }
     }
 
     /// A `for…of`: its variable takes the element type of what it iterates, and TS2488 when that is not iterable.

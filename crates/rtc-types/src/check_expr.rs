@@ -382,6 +382,21 @@ impl Checker {
         well_known::ERROR
     }
 
+    /// Whether a read of `name` here runs before its declaration.
+    pub(crate) fn is_early_read(&self, name: &str) -> bool {
+        self.lookup(name).is_some_and(|index| !self.symbols[index].reached && !self.runs_later(index))
+    }
+
+    /// Whether the code being checked runs after the scope of the symbol `index` is whole: in a function called later,
+    /// or in the value of an instance field.
+    fn runs_later(&self, index: usize) -> bool {
+        let symbol = &self.symbols[index];
+        let out_of_turn = self.declared.late_marks.is_some() && symbol.depth <= self.declared.late_depth;
+        out_of_turn
+            || self.declared.field_scopes.iter().any(|scope| symbol.depth < *scope)
+            || self.returns.iter().any(|function| symbol.depth < function.scope && function.runs != BodyRuns::Here)
+    }
+
     /// A read of a class, an enum, a `let` or a `const` that runs before its declaration.
     fn report_early_read(&mut self, ident: &Ident, index: usize) {
         let name: &str = &ident.sym;
@@ -435,8 +450,7 @@ impl Checker {
         // While types are built (an interface's computed key), the program's order does not apply.
         let in_types = self.building_types && symbol.kind == SymbolKind::Enum;
         // The body of a function called where it is written runs there.
-        let runs_later = late
-            || self.returns.iter().any(|function| symbol.depth < function.scope && function.runs != BodyRuns::Here);
+        let runs_later = self.runs_later(index);
         if !symbol.reached && !runs_later && !in_types {
             self.report_early_read(ident, index);
             let symbol = &self.symbols[index];
@@ -666,7 +680,7 @@ impl Checker {
                     return well_known::ERROR;
                 }
                 self.check_tuple_indexes(object, index, computed.expr.span());
-                if matches!(crate::flow::unparenthesized(&member.obj), Expr::Object(_))
+                if matches!(crate::flow::unparenthesized(&member.obj), Expr::Object(literal) if self.has_known_keys(literal))
                     && let Some(ty) = self.literal_element(object, index, member.span)
                 {
                     return ty;
@@ -1637,6 +1651,7 @@ impl Checker {
             }
             BinaryOp::InstanceOf => {
                 self.check_instanceof_operand(left, binary.left.span());
+                self.check_instanceof_class(right, binary.right.span());
                 well_known::BOOLEAN
             }
             BinaryOp::In => {
@@ -1789,6 +1804,14 @@ impl Checker {
         }
     }
 
+    /// TS2359 for a right operand of `instanceof` that is a primitive, which has no instances.
+    fn check_instanceof_class(&mut self, right: TypeId, at: Span) {
+        if self.is_primitive(right) {
+            let message = "The right-hand side of an 'instanceof' expression must be either of type 'any', a class, function, or other type assignable to the 'Function' interface type, or an object type with a 'Symbol.hasInstance' method.";
+            self.report_official(2359, at, message.to_owned());
+        }
+    }
+
     /// An equality: a fresh object or array never equals another value (TS2839), and operands that cannot
     /// overlap are `type::comparison` (TS2367).
     fn equality_type(&mut self, binary: &rtc_swc::ast::BinExpr, left: TypeId, right: TypeId) -> TypeId {
@@ -1867,7 +1890,9 @@ impl Checker {
         for member in self.types.members(ty) {
             match self.types.get(member) {
                 Type::Param(param) => match self.types.constraint(*param) {
-                    Some(constraint) if constraint != member => out.extend(self.compared_members(constraint)),
+                    Some(constraint) if constraint != member && constraint != well_known::UNKNOWN => {
+                        out.extend(self.compared_members(constraint));
+                    }
                     _ => out.push(member),
                 },
                 Type::Intersection(members) => {
@@ -2268,6 +2293,11 @@ impl Checker {
             Type::Class(id) => self.classes[*id as usize].statics.iter().any(|p| p.name == key && p.readonly),
             _ => false,
         };
+        if self.is_private_method(expanded, &key) {
+            let message = format!("Cannot assign to private method '{key}'. Private methods are not writable.");
+            self.report_official(2803, name.span, message);
+            return well_known::ERROR;
+        }
         // An accessor lives on the prototype: a constructor does not initialize it.
         let accessor = self.classes.iter().any(|c| c.instance == expanded && c.prototype_members.contains(&key));
         if readonly && (accessor || !self.initializing(member)) {
@@ -2277,6 +2307,13 @@ impl Checker {
         }
         let read = self.private_member(object, &name.name, name.span);
         self.written_type(object, &key).unwrap_or(read)
+    }
+
+    /// Whether `key` is a private method of `object`, and not an accessor.
+    fn is_private_method(&self, object: TypeId, key: &str) -> bool {
+        let Some(ty) = self.own_property(object, key) else { return false };
+        let is_callable = matches!(self.types.get(ty), Type::Object { calls, .. } if calls.iter().any(|c| c.method));
+        is_callable && self.classes.iter().any(|c| c.instance == object && c.prototype_members.iter().any(|m| m == key))
     }
 
     /// A write at an index of a readonly array or tuple.

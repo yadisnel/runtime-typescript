@@ -44,6 +44,8 @@ pub(crate) struct ClassInfo {
     /// The names of the instance methods and accessors it declares or inherits: they live on the prototype, so a
     /// spread of an instance does not copy them.
     pub prototype_members: Vec<String>,
+    /// The names of the fields it declares itself, in its body or in the parameters of its constructor.
+    pub own_fields: Vec<String>,
     /// The index of its module's file.
     pub file: usize,
     /// The span of its name at the declaration, or of the class when it has none.
@@ -104,6 +106,7 @@ impl Checker {
             write_only: Vec::new(),
             constructor_access: None,
             prototype_members: Vec::new(),
+            own_fields: Vec::new(),
             file: self.file,
             decl: span,
         });
@@ -140,6 +143,13 @@ impl Checker {
             map.push((*param, ty.unwrap_or(well_known::ERROR)));
         }
         map
+    }
+
+    /// Whether the `extends` clause of `class` gives as many type arguments as its base takes.
+    fn fits_base(&self, class: &Class, base: u32) -> bool {
+        let given = class.super_type_params.as_ref().map_or(0, |given| given.params.len());
+        let params = &self.classes[base as usize].construct.type_params;
+        given <= params.len() && params[given..].iter().all(|param| self.type_param(*param).default.is_some())
     }
 
     /// Builds the entry of class `id` from its declaration and gives its instance type.
@@ -202,9 +212,13 @@ impl Checker {
         info.base = base;
         info.base_arguments = base_arguments;
         record_heritage(info, class);
+        if base.is_some_and(|base| !self.fits_base(class, base)) {
+            self.declared.unfit_bases.insert(id);
+        }
         let mut prototype = self.prototype_members(class, base);
         prototype.extend(self.class_interface_methods(id));
         self.classes[id as usize].prototype_members = prototype;
+        self.classes[id as usize].own_fields = class.body.iter().flat_map(|member| self.fields_of(member)).collect();
         self.record_class_shape(id);
         instance_type
     }
@@ -294,6 +308,18 @@ impl Checker {
         });
         let inherited = base.map(|b| self.classes[b as usize].prototype_members.clone()).unwrap_or_default();
         own.chain(inherited).collect()
+    }
+
+    /// The names of the instance fields a member of a class declares.
+    fn fields_of(&self, member: &ClassMember) -> Vec<String> {
+        match member {
+            ClassMember::ClassProp(prop) if !prop.is_static => self.class_key_name(&prop.key).into_iter().collect(),
+            ClassMember::PrivateProp(prop) if !prop.is_static => vec![format!("#{}", prop.key.name)],
+            ClassMember::Constructor(constructor) => {
+                constructor.params.iter().filter_map(parameter_property).map(|name| name.sym.to_string()).collect()
+            }
+            _ => Vec::new(),
+        }
     }
 
     /// The class a `extends` clause names.
@@ -711,4 +737,17 @@ fn record_heritage(info: &mut ClassInfo, class: &Class) {
         ClassMember::Constructor(c) if c.body.is_some() => c.accessibility,
         _ => None,
     });
+}
+
+/// The name of the property a parameter of a constructor declares.
+pub(crate) fn parameter_property(param: &ParamOrTsParamProp) -> Option<&rtc_swc::ast::Ident> {
+    use rtc_swc::ast::TsParamPropParam;
+    let ParamOrTsParamProp::TsParamProp(prop) = param else { return None };
+    match &prop.param {
+        TsParamPropParam::Ident(binding) => Some(&binding.id),
+        TsParamPropParam::Assign(assign) => match assign.left.as_ref() {
+            Pat::Ident(binding) => Some(&binding.id),
+            _ => None,
+        },
+    }
 }

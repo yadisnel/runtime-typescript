@@ -110,7 +110,12 @@ impl Checker {
                 }
             }
             Pat::Array(array) => self.bind_array(array, ty, binding, origin),
-            Pat::Object(object) => self.bind_object(object, ty, binding, origin),
+            Pat::Object(object) => {
+                if object.props.is_empty() {
+                    self.check_empty_pattern(ty, object.span);
+                }
+                self.bind_object(object, ty, binding, origin);
+            }
             Pat::Assign(assign) => {
                 let piece = self.with_default(ty, &assign.left, &assign.right, origin);
                 self.bind_pattern_in(&assign.left, piece, binding, origin.with_default());
@@ -120,6 +125,19 @@ impl Checker {
             Pat::Expr(expr) => self.assign_piece(expr, ty),
             Pat::Invalid(_) => {}
         }
+    }
+
+    /// `{}` reads no property, but its value may be neither `null` nor `undefined` (TS2531, TS2532, TS2533).
+    fn check_empty_pattern(&mut self, ty: TypeId, at: Span) {
+        let members = self.types.members(ty);
+        let (null, undefined) = (members.contains(&well_known::NULL), members.contains(&well_known::UNDEFINED));
+        let (code, number, what) = match (null, undefined) {
+            (true, false) => (codes::POSSIBLY_NULL, 2531, "'null'"),
+            (false, true) => (codes::POSSIBLY_UNDEFINED, 2532, "'undefined'"),
+            (true, true) => (codes::POSSIBLY_UNDEFINED, 2533, "'null' or 'undefined'"),
+            (false, false) => return,
+        };
+        self.report_numbered(code, number, at, format!("Object is possibly {what}."));
     }
 
     /// TS7022 for `{ a = 0, b = a } = {}`: the pattern gives its default `{}` a type, which needs the type of `b`'s

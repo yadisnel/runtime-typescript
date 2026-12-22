@@ -230,6 +230,11 @@ impl Checker {
         let mine = self.seen_from(info.instance, this);
         for implemented in &class.implements {
             let Some(interface) = self.heritage_type(implemented) else { continue };
+            if matches!(self.types.get(interface), Type::Param(_)) || self.is_primitive(interface) {
+                let message = "A class can only implement an object type or intersection of object types with statically known members.";
+                self.report_official(2422, implemented.span, message.to_owned());
+                continue;
+            }
             let fits = self.relations.assignable(&mut self.types, mine, interface);
             let shown = self.types.display(interface);
             if fits {

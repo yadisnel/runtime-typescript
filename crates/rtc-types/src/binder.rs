@@ -139,6 +139,8 @@ pub(crate) struct DeclaredState {
     pub type_only_exports: HashSet<usize>,
     /// The object types mapped types gave.
     pub mapped_objects: HashSet<TypeId>,
+    /// The classes whose `extends` clause gives their base other type arguments than it takes.
+    pub unfit_bases: HashSet<u32>,
     /// How many templates of mapped types are being read for their errors.
     pub open_templates: usize,
     /// The pairs of target and source inference has read in the call being resolved.
@@ -1346,11 +1348,7 @@ impl Checker {
         if self.building_types {
             self.diagnostics.drain(reported..);
         }
-        let fits = matches!(
-            self.types.get(ty),
-            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::EnumMember { .. } | Type::Error
-        );
-        if fits {
+        if ty == well_known::ERROR || crate::literal_keys::is_literal_expr(key) {
             return;
         }
         let (official, place) = if interface { (1169, "an interface") } else { (1170, "a type literal") };
