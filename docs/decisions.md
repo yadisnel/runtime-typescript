@@ -744,3 +744,17 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   stops with an error when a stream passes it. The names of the C code stay, with their lints off in the `Cargo.toml`
   of the crate (D-056).
 - Affects: 021, 033, 045
+
+## D-071. Each type of array and of promise has its own type id
+
+- Date and author: 22-12-2026, session, on a defect of 012
+- Context: every array had the type id 3 and the id of a promise depended only on how its value is held. The header is
+  what tells the members of a union of pointer types, so in `number[] | string[]` and in
+  `Promise<string> | Promise<Point>` the program always took the same member and read strings as numbers.
+- Decision: the table of the program has an entry for each type of array and of promise, whose key is the text of the
+  type, the same one in every module. The arrays of strings keep the id 3, because `rt_string_split` makes them.
+  `rt_alloc_array` takes the id, which changes the ABI to its version 2. An entry does not say that its type is an
+  array. Nothing at run time asks for it: the collector follows the offsets of the entry and DWARF has the static type.
+  The program does not look at the type of the elements in the buffer because an empty array has no buffer, and the
+  buffers of `Point[]` and of `string[]` have the same type of element.
+- Affects: 010, 011, 012

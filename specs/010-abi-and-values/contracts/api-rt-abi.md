@@ -33,10 +33,11 @@ Allocates in the current request arena, or in the heap when no arena is active.
 ### `rt_alloc_array`
 
 ```rust
-extern "C-unwind" fn rt_alloc_array(elem_type: u32, elem_size: u32, capacity: i64, region: u8) -> *mut u8;
+extern "C-unwind" fn rt_alloc_array(type_id: u32, elem_type: u32, elem_size: u32, capacity: i64, region: u8) -> *mut u8;
 ```
 
-Allocates an empty array with room for `capacity` elements. `elem_type` is the type id whose pointer map describes one
+Allocates an empty array of the type `type_id` with room for `capacity` elements: 3 for the arrays of strings, and the id
+of the program for the others (012 `contracts/program-object.md`). `elem_type` is the type id whose pointer map describes one
 element (`contracts/layouts.md`). With a capacity of 0 there is no buffer.
 
 ### `rt_array_grow`
