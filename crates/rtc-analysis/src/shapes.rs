@@ -169,6 +169,17 @@ impl Shapes {
         }
     }
 
+    /// Gives a place to `name`, assigned in a value of type `receiver`, when the type has it as optional.
+    pub fn add_written(&mut self, types: &mut Interner, receiver: TypeId, name: &str) {
+        for member in types.members(receiver) {
+            let object = types.expand(member);
+            let written = types.declared_properties(object).into_iter().find(|p| p.name == name && p.optional);
+            if let Some(property) = written {
+                self.add_optional(types, object, name, property.ty);
+            }
+        }
+    }
+
     /// How `name` is reached in a value of type `receiver`.
     #[must_use]
     pub fn access(&self, types: &Interner, receiver: TypeId, name: &str) -> FieldAccess {

@@ -1,10 +1,10 @@
 7 array heap
 8 object heap
-10 object stack
-10 object stack
+10 object arena
+10 object arena
 10 object stack
 11 object stack
-12 object stack
+12 object arena
 12 object stack
 13 object stack
 14 array arena

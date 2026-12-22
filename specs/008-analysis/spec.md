@@ -63,10 +63,10 @@ Acceptance scenarios:
   superclass fields), each with an offset and alignment per 010, a presence bitmap for optional fields, and a shape id
   shared by structurally identical object types.
 - **FR-002**: Integer inference implements FR-008 of 004: a `number` variable becomes `i64` only with a proof of integer
-  values within ±2^53 and no operation that produces `-0`, `NaN` or a fraction; the proof uses induction variables,
-  `length` bounds, integer-typed sources and range propagation.
-- **FR-003**: Escape analysis classifies every allocation site as `stack` (does not outlive its function and has a
-  fixed size), `arena` (does not outlive the request or task of its core) or `heap`, interprocedurally on the whole
+  values within ±(2^53 − 1) and never `-0`, `NaN` or a fraction; the proof uses induction variables, `length` bounds,
+  integer-typed sources and range propagation.
+- **FR-003**: Escape analysis classifies every allocation site as `stack` (does not outlive its function, has a
+  fixed size and is held only by variables and arguments), `arena` (does not outlive the request or task of its core) or `heap`, interprocedurally on the whole
   program, with function summaries for recursion and for calls through closures and vtables.
 - **FR-004**: A value escapes to the heap when it is stored into a module-level binding, into a heap object, into a
   value of `rt:core` local storage, into a cache, a timer callback, a server `task`, a stream or a promise that outlives
@@ -95,7 +95,7 @@ Acceptance scenarios:
 - **FR-013**: The analysis is deterministic: the same program and options produce the same annotations and the same
   executable byte for byte.
 - **FR-014**: `rt build --explain <file>:<line>` prints, for the allocations and calls on that line, the decision taken
-  (arena, heap, stack; direct, virtual; inlined or not) and the reason.
+  (arena, heap, stack; direct, virtual; inlined or not) and the reason; the option is wired in 040.
 
 ### Success criteria
 

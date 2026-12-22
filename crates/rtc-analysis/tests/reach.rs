@@ -175,3 +175,17 @@ fn components_and_patterns_use_their_names() {
     let program = program(&[("main.ts", text)]);
     assert_eq!(reached(&program, Receivers::Types), set(&["module main.ts", "new Point", "y"]));
 }
+
+#[test]
+fn the_members_the_language_and_the_streams_call_are_reached() {
+    let text = concat!(
+        "class Steps { next(): { done: boolean; value: number } { return { done: true, value: 1 }; } idle(): void {} }\n",
+        "class Over { [Symbol.iterator](): Steps { return new Steps(); } }\n",
+        "class Source { pull(): void {} other(): void {} }\n",
+        "for (const n of new Over()) { console.log(n); }\nconsole.log(new ReadableStream(new Source()));\n",
+    );
+    let found = reached(&program(&[("main.ts", text)]), Receivers::Types);
+    for (name, is_reached) in [("next", true), ("pull", true), ("idle", false), ("other", false)] {
+        assert_eq!(found.contains(name), is_reached, "{name}");
+    }
+}

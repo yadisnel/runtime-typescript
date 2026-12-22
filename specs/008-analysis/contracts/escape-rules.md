@@ -13,9 +13,11 @@
 | Passed to a native function without the `nocapture` annotation | heap |
 | Thrown | the classification of the catch site's use |
 
-A value in the frame of its function (`stack`) has a fixed size (an object, a closure, a cell of a captured variable, a
-tuple), is not made by a loop, and is not in an `async` function or a generator, whose values live in its
-state. The rest of the values that do not outlive the request are in the arena.
+A value in the frame of its function (`stack`) has a fixed size (an object, a closure, a cell of a captured variable),
+is made once, and only variables and arguments hold it: a value that an object, an array, a closure or a cell holds, or
+that is thrown, is in the arena, because the IR has no store of a pointer to a frame (009). An `async` function and a
+generator keep no value in the frame, since theirs live in their state. The rest of the values that do not outlive the
+request are in the arena.
 
 A request starts at the `fetch` of the default export of an entry module and at the exports the router names (040).
 The values its caller sees (what it returns or throws, what its parameters hold) live at least as long as the request.

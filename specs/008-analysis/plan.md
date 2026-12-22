@@ -32,9 +32,9 @@ arena-store check of FR-006 is a lowering of 009 enabled by the build mode.
 ## Structure
 
 ```text
-crates/rtc-analysis/src/{model.rs, collect.rs, uses.rs, reach.rs, mono.rs, inspect.rs, shapes.rs, layout.rs, repr.rs,
-                         natives.rs, devirt.rs, inline.rs, int_infer.rs, purity.rs, concat.rs, dce.rs, explain.rs,
-                         lib.rs}
+crates/rtc-analysis/src/{model.rs, collect.rs, uses.rs, reach.rs, compat.rs, subst.rs, mono.rs, inspect.rs, shapes.rs,
+                         layout.rs, repr.rs, natives.rs, devirt.rs, inline.rs, int_infer.rs, purity.rs, concat.rs,
+                         dce.rs, explain.rs, parallel.rs, lib.rs}
 crates/rtc-analysis/src/escape/{lower.rs, lower_calls.rs, patterns.rs, ops.rs, build.rs, graph.rs, summary.rs,
                                 facts.rs, mod.rs}
 crates/rtc-tests/analysis/escape-soundness/
