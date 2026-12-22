@@ -21,6 +21,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-brotli"
+version = "0.1.0"
+
+[[package]]
 name = "rt-cli"
 version = "0.1.0"
 dependencies = [
