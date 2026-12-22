@@ -325,20 +325,6 @@ impl Checker {
         }
     }
 
-    /// Whether following the re-exports of `name` from `module` comes back to where it started (TS2303).
-    pub(crate) fn reexport_cycle(&self, module: usize, name: &str) -> bool {
-        let mut seen: Vec<(usize, String)> = Vec::new();
-        let (mut module, mut name) = (module, name.to_owned());
-        while let Some(Export::From { module: next, name: next_name, .. }) = self.modules[module].exports.get(&name) {
-            if seen.contains(&(module, name.clone())) {
-                return true;
-            }
-            seen.push((module, name));
-            (module, name) = (*next, next_name.clone());
-        }
-        false
-    }
-
     /// The names module `module` exports, sorted, those of the modules it re-exports with `export *` included.
     fn exported_names(&self, module: usize) -> Vec<String> {
         let mut names: Vec<String> = Vec::new();
