@@ -12,9 +12,14 @@ use crate::commands::{Output, exit};
 use crate::pool::{Threads, deep};
 use crate::project::{Project, ProjectError};
 use crate::templates::{RT_ENV, RT_ENV_FILE};
+use crate::watch;
 
-/// Checks the project and prints what it finds.
+/// Checks the project and prints what it finds, once or after each change.
 pub fn run(invocation: &Invocation) -> Output {
+    if invocation.has("--watch") { watch::repeat(invocation, || once(invocation)) } else { once(invocation) }
+}
+
+fn once(invocation: &Invocation) -> Output {
     let found = Project::find(invocation).and_then(|project| {
         let threads = Threads::of(invocation.value("--jobs"));
         // A path is written from the folder the command runs in.
@@ -49,7 +54,7 @@ fn declarations(folder: &Path) -> io::Result<()> {
 }
 
 /// What a project that cannot be read prints: its configuration is wrong.
-pub(super) fn without_project(invocation: &Invocation, error: ProjectError) -> Output {
+pub fn without_project(invocation: &Invocation, error: ProjectError) -> Output {
     match error {
         ProjectError::Missing(message) => {
             Output { err: format!("error: {message}\n"), code: exit::CONFIGURATION, ..Output::default() }

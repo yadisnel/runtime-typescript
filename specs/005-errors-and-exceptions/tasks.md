@@ -18,7 +18,7 @@
 ## Phase 3: story 3, uncaught errors (P1)
 
 - [ ] T008 [US3] `crates/rt-abi/tests/uncaught.rs`: handler, middleware, loader, task, stream, module init, `main`, unhandled rejection; fail first (FR-012, FR-013, FR-014, FR-015)
-- [ ] T009 [US3] `crates/rt-abi/src/rejection.rs`: per-core tracking at the microtask checkpoint (FR-015)
+- [x] T009 [US3] `crates/rt-abi/src/rejection.rs`: per-core tracking at the microtask checkpoint (FR-015)
 - [ ] T010 [US3] exit sequence for module init and `main` failures in `crates/rt-runtime/src/app.rs` (FR-014)
 - [ ] T011 [US3] M2, once 033 exists: development and release 500 bodies, served by 033's error hook, with tests by `Accept` (FR-016, FR-012)
 - [ ] T012 [US3] load test with 10 % throwing requests in `e2e/tests/errors_under_load.rs` (SC-004)
@@ -32,5 +32,5 @@
 
 ## Phase 5: codes and closing
 
-- [ ] T017 `crates/rtc-tests/error_codes.rs`: every thrown code is in the registry, none repeated (FR-011)
+- [x] T017 `crates/rtc-tests/tests/error_codes.rs`: every thrown code is in the registry, none repeated (FR-011)
 - [ ] T018 corpus on both targets and builds; coverage of `unwind.rs`, `error.rs`, `rejection.rs` at 95 % (SC-001)

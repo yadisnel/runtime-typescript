@@ -1,0 +1,84 @@
+//! Rejected promises that nothing handles (005 FR-015). A promise may get its handler after it is rejected, in the same
+//! task or in a microtask, so the core keeps those without one and looks at them when its microtasks are done.
+
+use std::cell::RefCell;
+use std::ptr::NonNull;
+use std::sync::OnceLock;
+
+use rt_gc::{Heap, RootHandle, Roots};
+
+use crate::promise::{FLAG_HANDLED, Promise};
+
+/// A rejection that nothing handles, whose error is alive while this is.
+#[derive(Debug)]
+pub struct Rejection(RootHandle);
+
+impl Rejection {
+    /// Its error, as `toString` writes it.
+    #[must_use]
+    pub fn text(&self) -> String {
+        // SAFETY: the handle keeps the error alive.
+        unsafe { crate::error::text(self.0.object()) }
+    }
+}
+
+/// Takes a rejection that nothing handles.
+type Report = fn(&Rejection);
+
+static REPORT: OnceLock<Report> = OnceLock::new();
+
+thread_local! {
+    /// The promises of this core rejected without a handler since the last check, in the order of their rejections.
+    static REJECTED: RefCell<Vec<NonNull<u8>>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Sets what is done with each unhandled rejection, before the cores start: the runtime logs it and ends the request it
+/// belongs to.
+///
+/// # Panics
+///
+/// When it is set already.
+pub fn set_report(report: Report) {
+    assert!(REPORT.set(report).is_ok(), "the report of rejections is set twice");
+}
+
+/// Keeps a promise that has just been rejected without a handler.
+pub(crate) fn add(promise: NonNull<u8>) {
+    REJECTED.with_borrow_mut(|rejected| rejected.push(promise));
+}
+
+pub(crate) fn roots(roots: &mut Roots<'_>) {
+    REJECTED.with_borrow(|rejected| {
+        for promise in rejected {
+            // SAFETY: a live promise when it was added, and kept alive since then.
+            unsafe { roots.value(promise.as_ptr()) };
+        }
+    });
+}
+
+pub(crate) fn stop() {
+    REJECTED.with_borrow_mut(Vec::clear);
+}
+
+/// Reports the promises rejected since the last check that still have no handler, once each, and gives how many there
+/// were. [`microtasks::run`](crate::microtasks::run) calls it at its end; the end of an arena must come after it, since
+/// a promise may be there.
+pub fn check() -> usize {
+    let rejected = REJECTED.with_borrow_mut(std::mem::take);
+    let reasons: Vec<NonNull<u8>> = rejected
+        .into_iter()
+        .filter_map(|promise| {
+            // SAFETY: the list has kept the promise alive, and nothing has allocated since it was emptied.
+            let promise = unsafe { promise.cast::<Promise>().as_ref() };
+            if promise.flags & FLAG_HANDLED == 0 { NonNull::new(promise.reason) } else { None }
+        })
+        .collect();
+    // A report may allocate, and so collect: the errors stay alive until every one is reported.
+    let kept: Vec<Rejection> = reasons.into_iter().map(|reason| Rejection(Heap::root(reason))).collect();
+    if let Some(report) = REPORT.get() {
+        for rejection in &kept {
+            report(rejection);
+        }
+    }
+    kept.len()
+}

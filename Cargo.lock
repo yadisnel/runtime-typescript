@@ -6,8 +6,10 @@ version = 4
 name = "rt-abi"
 version = "0.1.0"
 dependencies = [
+ "rt-engine",
  "rt-gc",
  "rt-jsnum",
+ "rt-runtime",
  "xtask",
 ]
 
@@ -99,6 +101,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-cranelift"
+version = "0.1.0"
+dependencies = [
+ "rt-dwarf",
+ "rt-object",
+ "rtc-cranelift-gen",
+]
+
+[[package]]
+name = "rtc-cranelift-gen"
+version = "0.1.0"
+
+[[package]]
 name = "rtc-diag"
 version = "0.1.0"
 dependencies = [
@@ -110,6 +125,16 @@ name = "rtc-ir"
 version = "0.1.0"
 dependencies = [
  "rt-types",
+]
+
+[[package]]
+name = "rtc-link"
+version = "0.1.0"
+dependencies = [
+ "rt-blake3",
+ "rt-json-core",
+ "rt-names",
+ "rtc-diag",
 ]
 
 [[package]]

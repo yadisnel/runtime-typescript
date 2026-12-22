@@ -487,6 +487,71 @@ fn a_rejected_promise_keeps_its_error() {
     }
 }
 
+thread_local! {
+    static UNHANDLED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+fn report(rejection: &rt_abi::rejection::Rejection) {
+    // A report that allocates may move the collector forward: the errors still to report stay.
+    Heap::collect(CollectKind::Major);
+    UNHANDLED.with_borrow_mut(|all| all.push(rejection.text()));
+}
+
+/// A promise rejected with an error of this message.
+fn rejected(message: &str, to: u8) -> *mut u8 {
+    // SAFETY: a new promise without value and a new error; the promise is a root while the error is made.
+    unsafe {
+        let object = rt_promise_new(PROMISE_VOID, to);
+        let _kept = Heap::root(live(object));
+        let error = rt_abi::error::new_error(rt_abi::error::ErrorClass::Type, "ERR_TEST", message).expect("memory");
+        rt_promise_reject(object, error.as_ptr());
+        object
+    }
+}
+
+/// Awaits the promise that is the state.
+extern "C-unwind" fn handle(object: *mut u8) {
+    // SAFETY: the state is a live promise.
+    unsafe { rt_await(std::ptr::null_mut(), object, ignore) };
+}
+
+extern "C-unwind" fn ignore(_: *mut u8) {}
+
+#[test]
+fn a_rejection_that_nothing_handles_is_reported_once() {
+    static REPORT: std::sync::Once = std::sync::Once::new();
+    REPORT.call_once(|| rt_abi::rejection::set_report(report));
+    let _core = start();
+    let unhandled = || UNHANDLED.with_borrow_mut(std::mem::take);
+    rejected("first", HEAP);
+    rejected("", HEAP);
+    let late = rejected("handled in a microtask", HEAP);
+    // SAFETY: the state is the promise, which `handle` awaits.
+    unsafe { rt_microtask_enqueue(handle, late) };
+    // SAFETY: a live promise.
+    unsafe { rt_await(std::ptr::null_mut(), rejected("handled at once", HEAP), ignore) };
+    Heap::collect(CollectKind::Major);
+    assert_eq!(unhandled(), Vec::<String>::new(), "a handler may still come");
+    microtasks::run();
+    assert_eq!(unhandled(), ["TypeError: first", "TypeError"]);
+    microtasks::run();
+    assert_eq!((rt_abi::rejection::check(), unhandled()), (0, Vec::new()));
+    let arena = Arena::enter();
+    rejected("of a request", ARENA);
+    assert_eq!((rt_abi::rejection::check(), unhandled()), (1, vec!["TypeError: of a request".to_owned()]));
+    drop(arena);
+    Heap::collect(CollectKind::Major);
+}
+
+#[test]
+fn a_core_that_stops_forgets_its_rejections() {
+    let core = start();
+    rejected("late", HEAP);
+    drop(core);
+    let _core = start();
+    assert_eq!(rt_abi::rejection::check(), 0);
+}
+
 #[test]
 fn a_promise_keeps_its_value_alive() {
     let _core = start();

@@ -280,6 +280,11 @@ impl<E: Endian, T> U16<E, T> {
     pub(crate) fn as_bytes(&self) -> &[u8; 2] {
         &self.0
     }
+
+    /// The value with these bytes, in the order they have in the file.
+    pub(crate) fn from_raw(bytes: [u8; 2]) -> Self {
+        Self(bytes, PhantomData)
+    }
 }
 
 impl<E: Endian> U16<E> {
@@ -315,6 +320,11 @@ impl<E: Endian, T> U32<E, T> {
     /// The bytes, in the order they have in the file.
     pub(crate) fn as_bytes(&self) -> &[u8; 4] {
         &self.0
+    }
+
+    /// The value with these bytes, in the order they have in the file.
+    pub(crate) fn from_raw(bytes: [u8; 4]) -> Self {
+        Self(bytes, PhantomData)
     }
 }
 
@@ -380,6 +390,11 @@ impl<E: Endian, T> U64<E, T> {
     pub(crate) fn as_bytes(&self) -> &[u8; 8] {
         &self.0
     }
+
+    /// The value with these bytes, in the order they have in the file.
+    pub(crate) fn from_raw(bytes: [u8; 8]) -> Self {
+        Self(bytes, PhantomData)
+    }
 }
 
 impl<E: Endian> U64<E> {
@@ -416,6 +431,11 @@ impl<E: Endian, T> I16<E, T> {
     pub(crate) fn as_bytes(&self) -> &[u8; 2] {
         &self.0
     }
+
+    /// The value with these bytes, in the order they have in the file.
+    pub(crate) fn from_raw(bytes: [u8; 2]) -> Self {
+        Self(bytes, PhantomData)
+    }
 }
 
 impl<E: Endian> I16<E> {
@@ -451,6 +471,11 @@ impl<E: Endian, T> I32<E, T> {
     /// The bytes, in the order they have in the file.
     pub(crate) fn as_bytes(&self) -> &[u8; 4] {
         &self.0
+    }
+
+    /// The value with these bytes, in the order they have in the file.
+    pub(crate) fn from_raw(bytes: [u8; 4]) -> Self {
+        Self(bytes, PhantomData)
     }
 }
 
@@ -515,6 +540,11 @@ impl<E: Endian, T> I64<E, T> {
     /// The bytes, in the order they have in the file.
     pub(crate) fn as_bytes(&self) -> &[u8; 8] {
         &self.0
+    }
+
+    /// The value with these bytes, in the order they have in the file.
+    pub(crate) fn from_raw(bytes: [u8; 8]) -> Self {
+        Self(bytes, PhantomData)
     }
 }
 
