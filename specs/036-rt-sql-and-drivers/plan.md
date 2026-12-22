@@ -30,7 +30,7 @@ TypeScript API and generated decoders over protocol state machines in Rust drive
 
 ```text
 std/sql/  std/postgres/  std/mysql/  std/sqlite/
-crates/rt-std-sql/src/{pool.rs, postgres/, mysql/, sqlite.rs}
+crates/rt-std-sql/src/{value.rs, row.rs, decode.rs, pool.rs, postgres/, mysql/, sqlite.rs}
 crates/rtc-types/src/sql_check.rs
 crates/rtc-sql/src/{records.rs, check.rs, infer.rs}
 crates/rt-cli/src/cmd/sql.rs

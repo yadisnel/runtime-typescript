@@ -17,3 +17,8 @@
 | `JsonValue` and object types marked `json` | `jsonb` | `json` | `text` |
 | `T[]` | arrays | JSON | JSON text |
 | `null` and `undefined` | `NULL` | `NULL` | `NULL` |
+
+A number goes into a field of another type only when it is the same number: an integer of the database into `i32` when it
+fits, into `f64` up to 2^53, and into `decimal` and `bigint`. The largest values of `bigint unsigned` of MySQL are
+`decimal` or `bigint`. A result with two columns of the name of a field is `ERR_SQL_DECODE`, because nothing says which one
+is right.

@@ -13,6 +13,7 @@ use crate::builtins;
 use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
+use crate::function_members::is_fixed_in_functions;
 use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
 use crate::thenables::Awaiting;
 use crate::truthiness::Guarded;
@@ -1065,7 +1066,11 @@ impl Checker {
             && calls.len() > 1
         {
             let calls = calls.clone();
-            return self.overloaded_call((span, called_at(callee, span)), &calls, args);
+            let given = self.overloaded_call((span, called_at(callee, span)), &calls, args);
+            if let Some(chosen) = self.ir.overload_at(self.file, span).and_then(|index| calls.get(index)) {
+                self.check_receiver(chosen, callee, span);
+            }
+            return given;
         }
         let resolved = self.resolved_callee(callee);
         self.ir.call(self.file, span, resolved);
@@ -2127,7 +2132,14 @@ impl Checker {
         // A property is readonly in a union when it is readonly in any member, as the official compiler reads it.
         let parts: Vec<TypeId> = self.types.members(object).iter().flat_map(|m| self.types.conjuncts(*m)).collect();
         let readonly = parts.iter().any(|member| match self.types.get(*member) {
-            Type::Object { properties, .. } => properties.iter().any(|p| p.name == *name.sym && p.readonly),
+            Type::Object { properties, calls } => match properties.iter().find(|p| p.name == *name.sym) {
+                Some(property) => property.readonly,
+                None => !calls.is_empty() && is_fixed_in_functions(&name.sym),
+            },
+            Type::Class(id) => {
+                is_fixed_in_functions(&name.sym)
+                    && self.classes[*id as usize].statics.iter().all(|p| p.name != *name.sym)
+            }
             _ => false,
         });
         self.check_access(object, name);

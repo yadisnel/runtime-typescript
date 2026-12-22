@@ -1,0 +1,16 @@
+[package]
+name = "rt-sqlite"
+description = "SQLite, built from its amalgamation, and a safe connection to it (036)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT AND LicenseRef-public-domain"
+repository.workspace = true
+publish.workspace = true
+links = "rt_sqlite3"
+
+[package.metadata.rt]
+io = true
+
+[lints]
+workspace = true
