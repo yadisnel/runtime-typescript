@@ -42,7 +42,7 @@ pub(crate) fn configs() -> (Arc<ClientConfig>, Arc<ServerConfig>) {
     );
     lp.alt_names = vec![GeneralName::Dns(HOST.into())];
     let leaf = generate::issue(&lp, &key.public_key(), &ca, &ca_key).expect("issue succeeds");
-    let mut sc = ServerConfig::new(CertifiedKey { chain: vec![leaf], key });
+    let mut sc = ServerConfig::new(CertifiedKey::new(vec![leaf], key));
     sc.ticket_key = Some(Secret(vec![3; 32]));
     let mut cc = ClientConfig::new(Trust::anchors(vec![ca]));
     cc.alpn = vec![b"a".to_vec()];

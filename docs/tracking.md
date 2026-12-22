@@ -4,6 +4,22 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: revoked certificates and the TLS 1.2 key limit (032)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 032 T020 |
+| Tests | `rt-tls` and `rt-x509`, green on macOS |
+| Not checked | Coverage, Miri and Linux |
+
+Eleven protections of the change were removed one at a time. A test failed for each one; the time of the response in
+the ticket of a resumed session had no test at first and has one now.
+
+### Defects found and fixed in the cycle
+
+- The fix log of `docs/origin.md` has the defects of `rt-tls` and `rt-x509`.
+- The specification did not say what a client does with a certificate whose revocation nobody checked (D-071).
+
 ## 22-12-2026: time zones and cron schedules (028, 044)
 
 | Item | Result |
