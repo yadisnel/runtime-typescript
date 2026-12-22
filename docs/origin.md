@@ -8542,3 +8542,4 @@ made to a copied file.
 | `crates/rt-x509/src/ocsp.rs` | `e4728e48` | An OCSP response without `nextUpdate` was valid for ever. It is current for ten days. | yes |
 | `crates/rt-x509/src/chain.rs` | `e4728e48` | The TLS features that a CA asks of the certificates it signs (RFC 7633, section 4.2.2) were ignored. | yes |
 | `crates/rt-x509/src/pem.rs` | `c7ecdbe1` | Writing a PEM block left copies of the base64 of a private key in freed memory. The base64 is overwritten. The text has its whole length from the start. | yes |
+| `crates/rt-regex/src/parse.rs` | `808c059d` | With the flag `v`, `[^<>]` was refused, because two different reserved characters side by side were taken for a reserved pair. A pair is one character twice. The parser also accepted `[a&&&b]`, which the grammar forbids. | yes |
