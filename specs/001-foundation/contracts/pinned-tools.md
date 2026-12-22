@@ -51,7 +51,7 @@ a SHA-256 for both architectures; `toolchain:<name>` a `rustup toolchain install
 | msgpack test suite, conformance tests of Protocol Buffers v37.1 (`conformance/` of its sources) | 027 | git commits, SHA-256 | `fetch:msgpack-test-suite`, `fetch:protobuf-conformance` |
 | Unicode conformance files and UCD, CLDR | 019, 025 | release archives, SHA-256 (`rt-cldrgen`) | `fetch:ucd`, `fetch:cldr`, `fetch:cldr-common`, `fetch:icu-collationtest` |
 | IANA tzdata | 028 | release archive, SHA-256 (`rt-tzgen`) | `fetch:tzdata` |
-| CCADB root list | 032 | CSV, SHA-256 (`cargo xtask roots`) | `fetch:ccadb` |
+| CCADB root list | 032 | CSV, SHA-256 (`cargo xtask roots`); the address serves the latest report, so the pinned one is kept in `crates/rt-roots/data/` (D-069) | `fetch:ccadb` |
 | CommonMark spec tests | 069 | release, SHA-256 | `fetch:commonmark-spec` |
 | html5lib serializer tests | 042 | git commit, SHA-256 | `fetch:html5lib-tests` |
 | Autobahn test suite | 035 | image digest | `image:crossbario/autobahn-testsuite` |

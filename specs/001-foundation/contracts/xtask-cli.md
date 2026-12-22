@@ -17,6 +17,7 @@ usage or environment error.
 | `cargo xtask tsc-agree` | `--select`, `--case <name>` | Agreement of rt's type checker with the pinned official compiler on the rt corpus and the selected conformance tests; `--select` rewrites the selection (007 FR-010, FR-011) |
 | `cargo xtask specs` | | Specification checks (FR-021) |
 | `cargo xtask origin` | `--write`, `--check`, `--tree-hash <folder>` | Generated tables of `docs/origin.md`; the SHA-256 of a folder row (FR-017) |
+| `cargo xtask roots` | `--check`, `<csv>` | Writes the table of `rt-roots` from the stored CCADB report, or from a new one whose SHA-256 is pinned; `--check` compares (032 FR-004, D-069) |
 | `cargo xtask check-workflows` | | `actionlint` and SHA pinning (FR-016) |
 | `cargo xtask check-rtx` | | Pages, stabilizations and announced removals of the experimental modules (040 FR-013 to FR-015) |
 | `cargo xtask api-diff` | `[<tag>]` | The exports of `rt:*` against the last release, and the version they ask for (040 FR-016) |

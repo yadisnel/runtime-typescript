@@ -744,3 +744,17 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   stops with an error when a stream passes it. The names of the C code stay, with their lints off in the `Cargo.toml`
   of the crate (D-056).
 - Affects: 021, 033, 045
+
+## D-069. The roots of `rt-roots` and their limits
+
+- Date and author: 22-12-2026, session, on 032 T001
+- Context: the CCADB publishes the report of D-049 at one address and replaces it when Mozilla changes its store, so a
+  SHA-256 pins the content of one day and the download fails after the next change. The report also says things that the
+  certificates do not: some CAs are not trusted for certificates issued after a date, and one only for the names of its
+  country.
+- Decision: the repository keeps the pinned report in `crates/rt-roots/data/ccadb.csv`. `cargo xtask roots <file>` takes a new
+  one when its SHA-256 is that of `scripts/fetch-pinned.sh`, and writes the table with the certificates trusted for
+  websites. It stops at any value it does not know. `rt_roots::limits` gives the dates and names, and `rt-x509` applies
+  them when a path ends at that anchor. The data has the license CDLA-Permissive-2.0, which D-008 admitted for
+  `webpki-roots`.
+- Affects: 001, 032, 034

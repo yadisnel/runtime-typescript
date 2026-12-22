@@ -4,6 +4,23 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: TLS, certificates and roots (032)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 032 T001 |
+| Tests | `rt-crypto`, `rt-x509`, `rt-tls`, `rt-roots` and `cargo xtask roots`, green on macOS |
+| Not checked | Coverage, Miri and Linux |
+
+Besides the official vectors, `rt-x509` was compared with `openssl verify` on 10,445 random chains, and `rt-tls` with
+OpenSSL 3.6.3 in 92 handshakes, as client and as server. The 112 roots are those of the file that curl publishes, which
+has one more, trusted only for email. With them `rt-tls` read the answers of nine public servers and refused the expired,
+self-signed and misnamed certificates of badssl.com.
+
+### Defects found and fixed in the cycle
+
+- The fix log of `docs/origin.md` has the defects of the three copied crates; all of them exist in TeselaDB.
+
 ## 22-12-2026: copied and imported libraries (021, 027, 033)
 
 | Item | Result |
