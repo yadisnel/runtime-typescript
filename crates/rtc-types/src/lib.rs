@@ -15,6 +15,7 @@ use links::Links;
 pub use rtc_syntax::walk;
 use tagged::TEMPLATE_TEXTS;
 
+mod abstract_reads;
 mod accessibility;
 mod accessor_signatures;
 mod alias_cycles;
@@ -73,8 +74,10 @@ mod lang;
 mod lang_classes;
 mod late;
 mod late_returns;
+mod later_parameters;
 mod lib_types;
 mod library;
+mod library_classes;
 mod links;
 mod literal_accessors;
 mod literal_freshness;
@@ -93,6 +96,7 @@ pub mod numeric;
 mod objects;
 mod optional_chains;
 mod order;
+mod overload_fit;
 mod overloads;
 mod patterns;
 mod predicates;
@@ -358,6 +362,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
             statics: c.statics.clone(),
             file: c.file,
             decl: c.decl,
+            library: c.library.clone(),
         })
         .collect();
     let types = std::mem::take(&mut checker.types);

@@ -100,7 +100,7 @@ pub(crate) struct DeclaredState {
     /// The values `export * as name from "m"` exports, with the module `m` whose object each is.
     pub namespace_exports: HashMap<usize, usize>,
     /// The type a getter without an annotation is checked to return: its setter's annotated parameter type.
-    pub getter_return: Option<TypeId>,
+    pub getter_return: Option<(TypeId, Span)>,
     /// Whether the next function checked is called where it is written.
     pub immediate: bool,
     /// The type of the receiver of the generic call being checked, when its function declares one.
@@ -139,6 +139,12 @@ pub(crate) struct DeclaredState {
     pub type_only_exports: HashSet<usize>,
     /// The object types mapped types gave.
     pub mapped_objects: HashSet<TypeId>,
+    /// The classes with a member whose computed name is not one known name: what its instances have is not all known.
+    pub open_classes: HashSet<u32>,
+    /// The classes the globals of the library make as bases, by name.
+    pub library_bases: HashMap<String, u32>,
+    /// The classes whose `extends` clause gives their base other type arguments than it takes.
+    pub unfit_bases: HashSet<u32>,
     /// How many templates of mapped types are being read for their errors.
     pub open_templates: usize,
     /// The pairs of target and source inference has read in the call being resolved.
@@ -196,6 +202,10 @@ pub(crate) struct DeclaredState {
     pub late_returns: crate::late_returns::LateReturns,
     /// For each instance field whose value is being checked, the scope its value would have as a function.
     pub field_scopes: Vec<usize>,
+    /// The functions whose parameters are being bound, innermost last.
+    pub later_parameters: Vec<crate::later_parameters::LaterParameters>,
+    /// The symbols of the parameters read before they are bound, by file and place.
+    pub reserved_parameters: HashMap<(usize, Span), usize>,
     /// The fields and the classes around what is being checked.
     pub members: MembersAround,
     /// How many times a type has read with `typeof` a name that was not declared yet.
@@ -343,6 +353,11 @@ pub(crate) struct MembersAround {
     /// The values of fields being checked, static ones too: the depth of the scopes around each, and how many frames of
     /// narrowed types were open there.
     pub field_frames: Vec<(usize, usize)>,
+    /// How many functions were open around the value of a field or the constructor's parameters being checked: what is
+    /// read there with no function in between is read while the object is built.
+    pub building: Option<usize>,
+    /// The abstract properties and accessors of each class; its abstract methods are not here.
+    pub abstract_properties: HashSet<(u32, String)>,
     /// Whether the class being checked is an expression.
     pub in_class_value: bool,
     /// Whether the next function checked is a method or an accessor of a literal or of a class expression.
@@ -651,6 +666,11 @@ impl Checker {
         let reached = matches!(kind, SymbolKind::Function | SymbolKind::Parameter);
         let assigned = reached;
         let (file, depth) = (self.file, self.scopes.len());
+        if let Some(reserved) = self.declared.reserved_parameters.remove(&(file, decl)) {
+            self.symbols[reserved].ty = ty;
+            self.scopes.last_mut().expect("a scope").values.insert(name.to_owned(), reserved);
+            return reserved;
+        }
         self.symbols.push(Symbol {
             ty,
             kind,
@@ -816,6 +836,19 @@ impl Checker {
     fn lookup_deferred(&self, name: &str) -> Option<DeferredAlias> {
         let scope = self.visible_scopes().find(|scope| scope.types.contains_key(name))?;
         scope.deferred.get(name).cloned()
+    }
+
+    /// Whether `ty` names an alias of a mapped type with arguments that wait for a type parameter: an object, whatever
+    /// its properties turn out to be.
+    pub(crate) fn is_waiting_mapped(&mut self, ty: &TsType) -> bool {
+        let TsType::TsTypeRef(reference) = ty else { return false };
+        let TsEntityName::Ident(name) = &reference.type_name else { return false };
+        if !self.lookup_deferred(&name.sym).is_some_and(|alias| matches!(alias.body, TsType::TsMappedType(_))) {
+            return false;
+        }
+        let arguments: Vec<TypeId> =
+            reference.type_params.iter().flat_map(|a| &a.params).map(|argument| self.resolve(argument)).collect();
+        arguments.iter().any(|argument| self.types.mentions_param(*argument))
     }
 
     /// How the type `name` takes type arguments, from the scope that declares it.
@@ -1346,11 +1379,7 @@ impl Checker {
         if self.building_types {
             self.diagnostics.drain(reported..);
         }
-        let fits = matches!(
-            self.types.get(ty),
-            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::EnumMember { .. } | Type::Error
-        );
-        if fits {
+        if ty == well_known::ERROR || crate::literal_keys::is_literal_expr(key) {
             return;
         }
         let (official, place) = if interface { (1169, "an interface") } else { (1170, "a type literal") };
