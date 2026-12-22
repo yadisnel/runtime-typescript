@@ -28,7 +28,7 @@ pub use crate::string_entry::{
 };
 use crate::string_object::{self, bytes};
 use crate::unwind::{self, throw, throwing};
-use crate::{backtrace, microtasks, num_format, num_parse, preempt, trace};
+use crate::{backtrace, microtasks, num_format, num_parse, preempt, stack, trace};
 
 /// What a function that cannot give an object returns when all went well: it only has to differ from 0.
 pub(crate) const DONE: usize = 1;
@@ -250,6 +250,14 @@ extern "C" fn overflow_fail() -> *mut u8 {
     thrown(error(ErrorClass::Range, "ERR_INT_OVERFLOW", "The result does not fit in its integer type"))
 }
 
+/// Something that is not null while the stack has room for another call.
+extern "C" fn stack_check() -> *mut u8 {
+    if stack::has_room() {
+        return NonNull::dangling().as_ptr();
+    }
+    thrown(error(ErrorClass::Range, "ERR_STACK_OVERFLOW", "Maximum call stack size exceeded"))
+}
+
 extern "C" fn div_zero_fail() -> *mut u8 {
     thrown(error(ErrorClass::Range, "ERR_DIV_ZERO", "Division by zero"))
 }
@@ -281,6 +289,10 @@ throwing! {
 throwing! {
     /// Throws the `RangeError` of an integer overflow.
     fn rt_overflow_fail() -> ! = overflow_fail;
+}
+throwing! {
+    /// Throws the `RangeError` of a recursion when the stack has no room for another call.
+    fn rt_stack_check() -> () = stack_check;
 }
 throwing! {
     /// Throws the `RangeError` of an integer division by zero.
@@ -471,6 +483,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_checked_cast_fail,
         rt_null_assertion_fail,
         rt_overflow_fail,
+        rt_stack_check,
         rt_div_zero_fail,
         rt_index_gap_fail,
         rt_tdz_fail,
