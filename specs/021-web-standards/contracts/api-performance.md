@@ -5,7 +5,7 @@ High-resolution time.
 ### `performance.now`
 
 ```ts
-now(): f64;
+now(): DOMHighResTimeStamp;
 ```
 
 Monotonic milliseconds with microsecond resolution since `performance.timeOrigin`.
@@ -13,7 +13,7 @@ Monotonic milliseconds with microsecond resolution since `performance.timeOrigin
 ### `performance.timeOrigin`
 
 ```ts
-readonly timeOrigin: f64;
+readonly timeOrigin: DOMHighResTimeStamp;
 ```
 
 Process start.
@@ -21,7 +21,7 @@ Process start.
 ### `performance.mark`
 
 ```ts
-mark(name: string): PerformanceMark;
+mark(markName: string, markOptions?: PerformanceMarkOptions): PerformanceMark;
 ```
 
 Per core.
@@ -29,7 +29,7 @@ Per core.
 ### `performance.measure`
 
 ```ts
-measure(name: string, start?: string, end?: string): PerformanceMeasure;
+measure(measureName: string, startOrMeasureOptions?: string | PerformanceMeasureOptions, endMark?: string): PerformanceMeasure;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -37,7 +37,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `performance.getEntriesByName`
 
 ```ts
-getEntriesByName(name: string): PerformanceEntry[];
+getEntriesByName(name: string, type?: string): PerformanceEntryList;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -45,7 +45,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `performance.clearMarks`
 
 ```ts
-clearMarks(name?: string): void;
+clearMarks(markName?: string): void;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -53,7 +53,63 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `performance.clearMeasures`
 
 ```ts
-clearMeasures(name?: string): void;
+clearMeasures(measureName?: string): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `PerformanceEntry.prototype.duration`
+
+```ts
+readonly duration: DOMHighResTimeStamp;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `PerformanceEntry.prototype.entryType`
+
+```ts
+readonly entryType: string;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `PerformanceEntry.prototype.name`
+
+```ts
+readonly name: string;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `PerformanceEntry.prototype.startTime`
+
+```ts
+readonly startTime: DOMHighResTimeStamp;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `PerformanceEntry.prototype.toJSON`
+
+```ts
+toJSON(): any;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `PerformanceMark.prototype.detail`
+
+```ts
+readonly detail: any;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `PerformanceMeasure.prototype.detail`
+
+```ts
+readonly detail: any;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.

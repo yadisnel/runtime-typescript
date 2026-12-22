@@ -69,6 +69,8 @@ pub enum Error {
     DuplicateExtension,
     /// The certificate policies of the path do not satisfy the explicit policy requirement.
     Policy,
+    /// A certificate without the TLS features that its CA asks of the certificates it signs (RFC 7633).
+    TlsFeature,
     /// The certificate is on a CRL of its issuer.
     Revoked,
     /// No valid CRL covers the certificate, so its status cannot be determined.
@@ -101,6 +103,7 @@ impl std::fmt::Display for Error {
             Error::UnknownCriticalExtension => "unhandled critical extension",
             Error::DuplicateExtension => "duplicate extension",
             Error::Policy => "no explicit policy",
+            Error::TlsFeature => "missing TLS feature of the issuer",
             Error::Revoked => "certificate revoked",
             Error::RevocationUnknown => "unable to get certificate CRL",
             Error::WeakDigest => "CA signature digest algorithm too weak",

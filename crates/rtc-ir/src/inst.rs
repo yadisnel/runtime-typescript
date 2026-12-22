@@ -79,6 +79,10 @@ named! {
         Frem = "frem",
         /// The `**` of ECMAScript.
         Fpow = "fpow",
+        /// The smaller of two floats: NaN if one is, and −0 below 0.
+        Fmin = "fmin",
+        /// The larger of two floats: NaN if one is, and 0 above −0.
+        Fmax = "fmax",
         /// Bitwise and.
         Band = "band",
         /// Bitwise or.
@@ -103,6 +107,16 @@ named! {
     UnaryOp {
         /// Float negation.
         Fneg = "fneg",
+        /// Float without its sign.
+        Fabs = "fabs",
+        /// Square root.
+        Fsqrt = "fsqrt",
+        /// The nearest whole float that is not above.
+        Ffloor = "ffloor",
+        /// The nearest whole float that is not below.
+        Fceil = "fceil",
+        /// Float without its fraction.
+        Fwhole = "fwhole",
         /// Bitwise not.
         Bnot = "bnot",
         /// The length of an array.

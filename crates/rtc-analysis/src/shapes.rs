@@ -210,6 +210,14 @@ impl Shapes {
         }
     }
 
+    /// The shapes that a value of one of the types `receivers` may have.
+    #[must_use]
+    pub fn admitted(&self, types: &Interner, receivers: &[TypeId]) -> Vec<ShapeId> {
+        let admitted: Vec<_> = receivers.iter().map(|receiver| admits(types, *receiver)).collect();
+        let shapes = self.shapes.iter().enumerate();
+        shapes.filter(|(_, s)| admitted.iter().any(|a| a.object(types, &s.properties))).map(|(id, _)| id).collect()
+    }
+
     /// How `name` is reached in a value of type `receiver`.
     #[must_use]
     pub fn access(&self, types: &Interner, receiver: TypeId, name: &str) -> FieldAccess {

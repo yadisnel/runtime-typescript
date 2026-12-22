@@ -1199,12 +1199,12 @@ impl Checker {
         self.class_stack.iter().rev().nth(skip).copied()
     }
 
-    /// `super(…)` in a derived constructor: its arguments against the base constructor's parameters.
     /// What the class whose `super` is read gives the type parameters of its base.
     fn base_arguments(&self) -> Vec<(u32, TypeId)> {
         self.super_class().map(|id| self.classes[id as usize].base_arguments.clone()).unwrap_or_default()
     }
 
+    /// `super(…)` in a derived constructor: its arguments against the base constructor's parameters.
     pub(crate) fn super_call(&mut self, call: &rtc_swc::ast::CallExpr) -> TypeId {
         // A constructor's `super()` cannot be in a computed member name, which runs outside it.
         if self.declared.in_computed_name {

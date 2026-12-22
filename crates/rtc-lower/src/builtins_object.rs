@@ -1,0 +1,220 @@
+//! `Object.keys` and `Object.values`: what the shapes of a program say of the properties of a value (019 FR-007).
+
+use rtc_analysis::escape::Region;
+use rtc_ir::inst::IntCond;
+use rtc_ir::{Op, Signature, Type, Value};
+use rtc_swc::ast::Expr;
+use rtc_swc::common::Span;
+use rtc_types::intern::TypeId;
+
+use crate::alloc::REGION_HEAP;
+use crate::context::{FunctionCx, Lower};
+use crate::functions::emit;
+use crate::ssa::index;
+use crate::text::TUPLE;
+
+/// What a list of the properties of an object has of each one.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Part {
+    /// Its name.
+    Key,
+    /// Its value.
+    Value,
+}
+
+/// Whether a value of type `ty` is an object with a header. A function has none, nor a property to write.
+fn is_object(ty: &Type) -> bool {
+    matches!(ty, Type::Array(_) | Type::Struct(_) | Type::Ptr)
+}
+
+impl FunctionCx<'_, '_> {
+    /// The call at `span` of `name`, a function of `std/lang/native.ts` about the properties of `value`.
+    pub fn about_properties(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
+        let types = self.cx.given(span);
+        let value = self.expr(value)?;
+        match (name, types.as_slice()) {
+            ("keysOf", [of, ..]) => self.properties_of(value, (Part::Key, &Type::Str), &[*of], span),
+            ("valuesOf", [of, held]) => {
+                let element = self.cx.value_type(*held, span)?;
+                self.properties_of(value, (Part::Value, &element), &[*of], span)
+            }
+            ("isList", _) => Ok(self.is_list(value, true)),
+            ("isArrayValue", _) => Ok(self.is_list(value, false)),
+            ("setFrozen", _) => {
+                self.set_frozen(value)?;
+                Ok(self.undefined())
+            }
+            ("isFrozenValue", _) => self.is_frozen(value),
+            _ => self.fail(span, "the properties of a value without a type"),
+        }
+    }
+
+    /// Marks `value` as frozen when it is an object.
+    fn set_frozen(&mut self, value: Value) -> Lower<()> {
+        let ty = self.ty(value);
+        if matches!(ty, Type::Union(_)) {
+            self.per_member(value, &Type::Undefined, |f, inner, _| {
+                f.set_frozen(inner)?;
+                Ok(Some(f.undefined()))
+            })?;
+        } else if is_object(&ty) {
+            let object = self.cast(value, &Type::Ptr);
+            self.call_runtime("rt_object_freeze", vec![object]);
+        }
+        Ok(())
+    }
+
+    /// Whether `value` is a frozen object, or no object with a header.
+    fn is_frozen(&mut self, value: Value) -> Lower<Value> {
+        let ty = self.ty(value);
+        if matches!(ty, Type::Union(_)) {
+            return self.per_member(value, &Type::I1, |f, inner, _| f.is_frozen(inner).map(Some));
+        }
+        if !is_object(&ty) {
+            return Ok(self.boolean(true));
+        }
+        let object = self.cast(value, &Type::Ptr);
+        let (frozen, zero) = (self.call_runtime("rt_object_is_frozen", vec![object]), self.int(Type::I8, 0));
+        Ok(self.compare(IntCond::Ne, frozen, zero))
+    }
+
+    /// The list, with elements of type `element`, of the `part` of each property of `value`, which is of one of the types
+    /// `types` when it is an object.
+    fn properties_of(
+        &mut self,
+        value: Value,
+        (part, element): (Part, &Type),
+        types: &[TypeId],
+        span: Span,
+    ) -> Lower<Value> {
+        let what = if part == Part::Key { "keys" } else { "values" };
+        let (from, to) = (self.ty(value), self.cx.identity(element));
+        let mut name = vec![format!("{}#@{what}.{}.{to}", self.cx.out.name, self.cx.identity(&from))];
+        if name[0].contains("ptr") {
+            // The objects of two interfaces have one type here.
+            name.extend(types.iter().map(|ty| format!("{ty:?}")));
+        }
+        let name = name.join(".");
+        let list = Type::array(element.clone());
+        if self.cx.made.insert(name.clone()) {
+            let signature = Signature { params: vec![from], ret: list.clone() };
+            emit(self.cx, name.clone(), span, &signature, None, |f, params| {
+                let none = f.int(Type::I64, 0);
+                let out = f.new_array(element, none, Region::Heap);
+                f.append_properties(out, params[0], part, (types, span))?;
+                f.body.end(Op::Return(Some(out)));
+                Ok(())
+            })?;
+        }
+        Ok(self.call_op(Op::Call { function: name, args: vec![value] }, list))
+    }
+
+    fn append_properties(&mut self, out: Value, value: Value, part: Part, of: (&[TypeId], Span)) -> Lower<()> {
+        let (types, span) = of;
+        match self.ty(value) {
+            Type::Union(_) => {
+                self.per_member(value, &Type::Undefined, |f, inner, _| {
+                    f.append_properties(out, inner, part, of)?;
+                    Ok(Some(f.undefined()))
+                })?;
+                Ok(())
+            }
+            Type::Array(element) => self.each_index(value, 0, |f, at, _, _| {
+                if part == Part::Value {
+                    let held = f.element(value, at, &element);
+                    return f.push_fitting(out, held, span);
+                }
+                let at = f.as_number(at);
+                let key = f.text_of(at, &[], REGION_HEAP, span)?;
+                f.push_fitting(out, key, span)
+            }),
+            // Its properties are its code units, one by one.
+            Type::Str => {
+                let (separator, all) = (self.string(""), self.int(Type::I64, -1));
+                let region = self.int(Type::I8, REGION_HEAP);
+                let units = self.call_runtime("rt_string_split", vec![value, separator, all, region]);
+                let units = self.cast(units, &Type::array(Type::Str));
+                self.append_properties(out, units, part, of)
+            }
+            Type::Struct(shape) if self.is_tuple(shape) => {
+                let fields = self.cx.out.shapes[shape as usize].fields.clone();
+                for (position, field) in fields.into_iter().enumerate() {
+                    let held = match part {
+                        Part::Key => self.string(&position.to_string()),
+                        Part::Value => self.load_field(value, index(position), field.ty),
+                    };
+                    self.push_fitting(out, held, span)?;
+                }
+                Ok(())
+            }
+            Type::Struct(_) | Type::Ptr => self.each_property(value, types, span, |f, name, held| {
+                if part == Part::Value {
+                    return f.push_held(out, (name, held), span);
+                }
+                let key = f.string(name);
+                f.push_fitting(out, key, span)
+            }),
+            // A function, a number and the rest have no enumerable property.
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether `value` is an array, a tuple or, when `with_text`, a string.
+    fn is_list(&mut self, value: Value, with_text: bool) -> Value {
+        let ty = self.ty(value);
+        if self.cx.is_unknown(&ty) {
+            return self.is_unknown_list(value, with_text);
+        }
+        let shapes = self.cx.out.shapes.iter().map(|shape| shape.name.starts_with(TUPLE)).collect::<Vec<_>>();
+        self.holds(value, |ty| match ty {
+            Type::Struct(shape) => shapes[*shape as usize],
+            Type::Str => with_text,
+            ty => matches!(ty, Type::Array(_)),
+        })
+    }
+
+    /// The same for an `unknown`, which holds every object as one of no known type: its header tells.
+    fn is_unknown_list(&mut self, value: Value, with_text: bool) -> Value {
+        let (inside, (join, out)) = (self.body.block(), self.join(Type::I1));
+        let other = self.body.block();
+        let is_object = self.holds(value, |ty| *ty == Type::Ptr);
+        self.body.branch(is_object, inside, other);
+        self.body.go_to(inside);
+        let object = self.payload(value, &Type::Ptr);
+        let (array, zero) = (self.call_runtime("rt_value_is_array", vec![object]), self.int(Type::I8, 0));
+        let found = self.compare(IntCond::Ne, array, zero);
+        self.body.jump_with(join, found);
+        self.body.go_to(other);
+        let is_text = self.holds(value, |ty| with_text && *ty == Type::Str);
+        self.body.jump_with(join, is_text);
+        self.body.go_to(join);
+        out
+    }
+
+    /// Appends to `out` the value `held` of the property `name`. The object may be of a type with more properties than
+    /// the one the program sees, and a value that no element can be is an error.
+    fn push_held(&mut self, out: Value, (name, held): (&str, Value), span: Span) -> Lower<()> {
+        let Type::Array(element) = self.ty(out) else { return self.fail(span, "a list that is not an array") };
+        let ty = self.ty(held);
+        if self.cx.members(&ty).iter().all(|member| self.cx.fits(member, &element)) {
+            return self.push_fitting(out, held, span);
+        }
+        if !matches!(ty, Type::Union(_)) {
+            self.wrong_property(name);
+            return Ok(());
+        }
+        self.per_member(held, &Type::Undefined, |f, inner, _| {
+            f.push_held(out, (name, inner), span)?;
+            Ok(Some(f.undefined()))
+        })?;
+        Ok(())
+    }
+
+    /// Throws the error of the property `name`, whose value its type does not admit, or of an object about which
+    /// nothing is known when it is empty.
+    pub fn wrong_property(&mut self, name: &str) {
+        let name = self.string(name);
+        self.call_runtime("rt_property_type_fail", vec![name]);
+        self.never(Type::Undefined);
+    }
+}

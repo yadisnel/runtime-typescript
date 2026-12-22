@@ -78,7 +78,7 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 | --- | --- |
 | Constants | `iconst`, `fconst`, `strconst`, `bigconst`, `null`, `undefined` |
 | Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are |
-| Float arithmetic | `fadd`, `fsub`, `fmul`, `fdiv`, `frem`, `fpow`, `fneg` |
+| Float arithmetic | `fadd`, `fsub`, `fmul`, `fdiv`, `frem`, `fpow`, `fmin`, `fmax`, `fneg`, `fabs`, `fsqrt`, `ffloor`, `fceil`, `fwhole` |
 | Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`; the count of a shift is taken modulo the width |
 | Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, or one closure type to another, unchecked) |
 | Comparison | `icmp`, `fcmp`, `strcmp`, `streq`; `icmp.eq` and `icmp.ne` also compare the identity of two objects |

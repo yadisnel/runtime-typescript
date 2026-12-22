@@ -473,6 +473,20 @@ pub fn parse_authority_key_id(v: &[u8]) -> Result<Option<Vec<u8>>, Error> {
     Ok(id)
 }
 
+/// Parses the TLS feature extension (RFC 7633): the TLS extensions that the server must honour.
+///
+/// # Errors
+///
+/// [`Error::Der`] when the input is not that DER structure.
+pub fn parse_tls_features(v: &[u8]) -> Result<Vec<u64>, Error> {
+    let mut r = der::Reader::new(der::read_single(v, tag::SEQUENCE)?.value);
+    let mut out = Vec::new();
+    while !r.is_empty() {
+        out.push(der::small_unsigned(r.read(tag::INTEGER)?)?);
+    }
+    Ok(out)
+}
+
 /// Parses `extKeyUsage` into its purpose OIDs.
 ///
 /// # Errors

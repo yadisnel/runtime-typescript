@@ -10,12 +10,13 @@ use std::ptr::NonNull;
 
 use rt_gc::arena::Arena;
 use rt_gc::generations::write_barrier;
-use rt_gc::header::Region;
+use rt_gc::header::{Flags, Region};
 
 use crate::alloc::{self, allocate, region};
 use crate::bigint::{self, BigIntError, BinaryOp, UnaryOp};
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
+use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
 use crate::promise::{self, PromiseError};
 use crate::string_entry::string_entry_points;
@@ -29,6 +30,7 @@ pub use crate::string_entry::{
 };
 use crate::string_object::{self, bytes};
 use crate::unwind::{self, throw, throwing};
+use crate::uri_entry::uri_entry_points;
 use crate::{backtrace, microtasks, num_format, num_parse, preempt, stack, trace};
 
 /// What a function that cannot give an object returns when all went well: it only has to differ from 0.
@@ -242,6 +244,47 @@ pub unsafe extern "C" fn rt_bigint_compare(a: u64, b: u64) -> i32 {
     unsafe { bigint::compare(a, b) as i32 }
 }
 
+/// Whether the object `value` is an array or a tuple.
+///
+/// # Safety
+///
+/// `value` is a live object.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_value_is_array(value: *mut u8) -> u8 {
+    // SAFETY: the contract of this function.
+    let id = unsafe { rt_gc::object::header(object(value)) }.type_id();
+    u8::from(id == rt_gc::object::kind::ARRAY || rt_gc::TypeInfo::is_tuple(id))
+}
+
+/// Marks the object `value` as frozen, for `Object.isFrozen`. One in read-only memory already is.
+///
+/// # Safety
+///
+/// `value` is a live object.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_object_freeze(value: *mut u8) {
+    let value = object(value);
+    // SAFETY: the contract of this function; the header of an object outside read-only memory can be written.
+    unsafe {
+        let header = rt_gc::object::header(value);
+        if header.region() != Region::ReadOnly {
+            rt_gc::object::set_header(value, header.with(Flags::FROZEN));
+        }
+    }
+}
+
+/// Whether the object `value` was given to `rt_object_freeze` or is in read-only memory.
+///
+/// # Safety
+///
+/// `value` is a live object.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_object_is_frozen(value: *mut u8) -> u8 {
+    // SAFETY: the contract of this function.
+    let header = unsafe { rt_gc::object::header(object(value)) };
+    u8::from(header.has(Flags::FROZEN) || header.region() == Region::ReadOnly)
+}
+
 extern "C" fn throw_error(error: *mut u8) -> *mut u8 {
     throw(error);
     std::ptr::null_mut()
@@ -284,6 +327,17 @@ unsafe extern "C" fn tdz_fail(name: *mut u8) -> *mut u8 {
     thrown(error(ErrorClass::Reference, "ERR_TDZ", &message))
 }
 
+unsafe extern "C" fn property_type_fail(name: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_property_type_fail`.
+    let name = String::from_utf8_lossy(unsafe { bytes(object(name)) });
+    let message = if name.is_empty() {
+        "The properties of this object are not known".to_owned()
+    } else {
+        format!("The property '{name}' holds a value that its type does not admit")
+    };
+    thrown(error(ErrorClass::Type, "ERR_BAD_CAST", &message))
+}
+
 throwing! {
     /// Throws an error.
     fn rt_throw(error: *mut u8) -> ! = throw_error;
@@ -315,6 +369,11 @@ throwing! {
 throwing! {
     /// Throws the `ReferenceError` of a binding read before its initialization; `name` is a string.
     fn rt_tdz_fail(name: *mut u8) -> ! = tdz_fail;
+}
+throwing! {
+    /// Throws the `TypeError` of a property whose value is not of its type, or of an object without a known one when
+    /// `name`, a string, is empty.
+    fn rt_property_type_fail(name: *mut u8) -> ! = property_type_fail;
 }
 
 /// The error of the exception a landing pad got.
@@ -477,6 +536,9 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_bigint_binary,
         rt_bigint_unary,
         rt_bigint_compare,
+        rt_value_is_array,
+        rt_object_freeze,
+        rt_object_is_frozen,
         rt_bigint_to_string,
         rt_throw,
         rt_catch,
@@ -498,7 +560,13 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_div_zero_fail,
         rt_index_gap_fail,
         rt_tdz_fail,
+        rt_property_type_fail,
         rt_arena_violation
     ];
-    own.into_iter().chain(string_entry_points()).chain(number_entry_points()).collect()
+    own.into_iter()
+        .chain(string_entry_points())
+        .chain(number_entry_points())
+        .chain(math_entry_points())
+        .chain(uri_entry_points())
+        .collect()
 }

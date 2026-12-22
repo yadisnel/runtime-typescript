@@ -115,6 +115,12 @@ impl<'a> Rules<'a> {
         self.emit(code, offset(span.lo), offset(span.hi), message, label);
     }
 
+    /// Whether a rule already reported a construct that holds `span`.
+    pub fn is_reported(&self, span: Span) -> bool {
+        let (start, end) = (offset(span.lo), offset(span.hi));
+        self.out.iter().any(|d| d.file == self.file && d.start <= start && end <= d.end)
+    }
+
     /// The source text of a span.
     pub fn source(&self, span: Span) -> &'a str {
         let (start, end) = (offset(span.lo) as usize, offset(span.hi) as usize);

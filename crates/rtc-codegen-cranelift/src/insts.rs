@@ -187,6 +187,8 @@ impl FunctionCx<'_, '_> {
             BinaryOp::Fdiv => self.b.ins().fdiv(a, b),
             BinaryOp::Frem => self.by_runtime(Runtime::NumberRemainder, a, b)?,
             BinaryOp::Fpow => self.by_runtime(Runtime::NumberPower, a, b)?,
+            BinaryOp::Fmin => self.b.ins().fmin(a, b),
+            BinaryOp::Fmax => self.b.ins().fmax(a, b),
             BinaryOp::Band => self.b.ins().band(a, b),
             BinaryOp::Bor => self.b.ins().bor(a, b),
             BinaryOp::Bxor => self.b.ins().bxor(a, b),
@@ -213,6 +215,11 @@ impl FunctionCx<'_, '_> {
         let value = self.one(arg);
         Ok(match op {
             UnaryOp::Fneg => self.b.ins().fneg(value),
+            UnaryOp::Fabs => self.b.ins().fabs(value),
+            UnaryOp::Fsqrt => self.b.ins().sqrt(value),
+            UnaryOp::Ffloor => self.b.ins().floor(value),
+            UnaryOp::Fceil => self.b.ins().ceil(value),
+            UnaryOp::Fwhole => self.b.ins().trunc(value),
             UnaryOp::Bnot if self.ty(arg)? == Type::I1 => self.b.ins().bxor_imm_u(value, 1),
             UnaryOp::Bnot => self.b.ins().bnot(value),
             _ => self.array_length(value),

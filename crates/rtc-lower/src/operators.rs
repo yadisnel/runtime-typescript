@@ -51,7 +51,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The `ToNumber` of ECMAScript.
-    fn number_of(&mut self, value: Value, span: Span) -> Lower<Value> {
+    pub fn number_of(&mut self, value: Value, span: Span) -> Lower<Value> {
         match self.ty(value) {
             Type::F64 => Ok(value),
             Type::Str => Ok(self.call_runtime("rt_string_to_number", vec![value])),
@@ -66,7 +66,7 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    fn int32_of(&mut self, value: Value) -> Value {
+    pub fn int32_of(&mut self, value: Value) -> Value {
         self.body.emit(Op::Convert { op: ConvertOp::ToInt, ty: Type::I32, arg: value }, Type::I32)
     }
 
