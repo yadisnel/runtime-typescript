@@ -9,6 +9,7 @@ use rtc_types::intern::TypeId;
 use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
+use crate::integers::is_number;
 use crate::ssa::index;
 use crate::types::is_unit;
 
@@ -31,7 +32,7 @@ const BIGINT_OPERATORS: [BinaryOp; 11] = [
 fn type_name(ty: &Type) -> &'static str {
     match ty {
         Type::I1 => "boolean",
-        Type::F64 => "number",
+        Type::I8 | Type::I32 | Type::I64 | Type::F32 | Type::F64 => "number",
         Type::Str => "string",
         Type::BigInt => "bigint",
         Type::Undefined => "undefined",
@@ -43,6 +44,9 @@ fn type_name(ty: &Type) -> &'static str {
 impl FunctionCx<'_, '_> {
     pub fn unary(&mut self, unary: &UnaryExpr) -> Lower<Value> {
         let value = self.expr(&unary.arg)?;
+        if let Some(value) = self.native_unary(unary.op, value, unary.span)? {
+            return Ok(value);
+        }
         match unary.op {
             UnaryOp::Bang => {
                 let truth = self.truthy(value, unary.span)?;
@@ -63,7 +67,8 @@ impl FunctionCx<'_, '_> {
                 let (bits, region) = (self.int(Type::I64, 0), self.int(Type::I8, REGION_HEAP));
                 Ok(self.call_runtime("rt_bigint_unary", vec![op, bits, value, region]))
             }
-            UnaryOp::Tilde if self.ty(value) == Type::F64 => {
+            UnaryOp::Tilde if matches!(self.ty(value), Type::F32 | Type::F64) => {
+                let value = self.as_float(value);
                 let int = self.int32_of(value);
                 let not = self.body.emit(Op::Unary { op: Un::Bnot, arg: int }, Type::I32);
                 Ok(self.body.emit(Op::Convert { op: ConvertOp::Sitof, ty: Type::F64, arg: not }, Type::F64))
@@ -75,7 +80,7 @@ impl FunctionCx<'_, '_> {
     /// The `ToNumber` of ECMAScript.
     pub fn number_of(&mut self, value: Value, span: Span) -> Lower<Value> {
         match self.ty(value) {
-            Type::F64 => Ok(value),
+            ty if is_number(&ty) => Ok(self.as_float(value)),
             Type::Str => Ok(self.call_runtime("rt_string_to_number", vec![value])),
             Type::I1 => {
                 let int = self.body.emit(Op::Convert { op: ConvertOp::Uext, ty: Type::I32, arg: value }, Type::I32);
@@ -101,6 +106,10 @@ impl FunctionCx<'_, '_> {
         types: [TypeId; 2],
         span: Span,
     ) -> Lower<Value> {
+        if let Some(value) = self.native_operator(op, left, right, span)? {
+            return Ok(value);
+        }
+        let [left, right] = self.beside_bigint([left, right]);
         match op {
             BinaryOp::EqEqEq => return self.strict_equal(left, right, span),
             BinaryOp::NotEqEq => {
@@ -154,7 +163,8 @@ impl FunctionCx<'_, '_> {
         self.fail(span, format!("`{}` on these values", op.as_str()))
     }
 
-    fn numeric(&mut self, op: BinaryOp, left: Value, right: Value, span: Span) -> Lower<Value> {
+    /// An operator on two values of type `number`.
+    pub fn numeric(&mut self, op: BinaryOp, left: Value, right: Value, span: Span) -> Lower<Value> {
         if let Some((cond, _)) = order(op) {
             return Ok(self.float(cond, left, right));
         }
@@ -189,6 +199,9 @@ impl FunctionCx<'_, '_> {
 
     /// `left === right`.
     pub fn strict_equal(&mut self, left: Value, right: Value, span: Span) -> Lower<Value> {
+        if let Some(equal) = self.native_operator(BinaryOp::EqEqEq, left, right, span)? {
+            return Ok(equal);
+        }
         let (left_type, right_type) = (self.ty(left), self.ty(right));
         match (&left_type, &right_type) {
             (Type::Union(_), other) if is_unit(other) => Ok(self.holds(left, |m| m == other)),

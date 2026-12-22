@@ -29,13 +29,13 @@
 | --- | --- | --- | --- |
 | `+ - *` | That type, overflow per FR-006 | `f64` | `f64` |
 | `/` | `f64`; `f32` for two `f32` | `f64` | `f64` |
-| `%` | That type, sign of the dividend | `f64` | `f64` |
+| `%` | That type, sign of the dividend; `ERR_DIV_ZERO` when the divisor is 0 | `f64` | `f64` |
 | `**` | `f64` | `f64` | `f64` |
 | `& \| ^ << >> >>>` | That type, native width | `f64` holding the ECMAScript result (`ToInt32`, and `ToUint32` for `>>>`) | The same |
 | `< > <= >= === !==` | `boolean` | `boolean`, exact comparison | `boolean` |
 
 Between two different integer types the operator works on the smallest type both widen to, and a shift gives the type of
-the value it shifts. With an `i64` or a `u64`, which `f64` does not hold, an operand of type `number` is
+the value it shifts. The number of bits to shift by is taken modulo the width of that type: 8, 32 or 64. With an `i64` or a `u64`, which `f64` does not hold, an operand of type `number` is
 `num::mixed-operands`; comparisons take any two numeric types.
 
 A numeric literal beside an operand of a native type has that type when it is one of its values: `width + 1` is an `i32`

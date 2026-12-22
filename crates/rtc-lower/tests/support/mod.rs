@@ -5,7 +5,8 @@ use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
-use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, UnaryOp};
+use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
+use rtc_ir::typing::Typing;
 use rtc_ir::{Edge, Function, Initializers, Module, Op, Program, Shape, Type, Value};
 
 /// A value at run time.
@@ -135,7 +136,8 @@ impl<'p> Machine<'p> {
     fn call(&self, name: &str, args: Vec<Data>) -> Result<Data, Stop> {
         let (module, function) = self.functions[name];
         let types = shapes_of(&self.program.modules[module], function);
-        let mut frame = Frame { machine: self, module, values: HashMap::new(), types: &types };
+        let scalars = Typing::new(&self.program.modules[module], function);
+        let mut frame = Frame { machine: self, module, values: HashMap::new(), types: &types, scalars };
         frame.values.extend(function.params.iter().map(|p| p.value).zip(args));
         let mut block = 0;
         loop {
@@ -181,6 +183,38 @@ struct Frame<'m, 'p> {
     values: HashMap<Value, Data>,
     /// The types of the values that are objects with a shape.
     types: &'m HashMap<Value, Type>,
+    /// The types of the values the instructions run so far gave.
+    scalars: Typing<'m>,
+}
+
+/// The low `bits` of `value` as an integer without a sign.
+fn unsigned(value: i64, bits: u32) -> i128 {
+    i128::from(value) & ((1 << bits) - 1)
+}
+
+/// The integer of `bits` with a sign that has the low bits of `value`.
+fn wrapped(value: i128, bits: u32) -> i64 {
+    let low = value & ((1 << bits) - 1);
+    let value = if bits > 1 && low >> (bits - 1) == 1 { low - (1 << bits) } else { low };
+    i64::try_from(value).expect("at most 64 bits")
+}
+
+/// `value` as `ty` holds it: with 24 bits of precision in an `f32`.
+fn rounded(value: f64, ty: &Type) -> f64 {
+    if *ty == Type::F32 { f64::from(value.to_string().parse::<f32>().expect("a number")) } else { value }
+}
+
+/// What a binary operator gives for two floats.
+fn of_floats(op: BinaryOp, a: f64, b: f64) -> f64 {
+    match op {
+        BinaryOp::Fadd => a + b,
+        BinaryOp::Fsub => a - b,
+        BinaryOp::Fmul => a * b,
+        BinaryOp::Fdiv => a / b,
+        BinaryOp::Frem => a % b,
+        BinaryOp::Fpow => a.powf(b),
+        op => panic!("{op:?}"),
+    }
 }
 
 /// The `ToInt32` of ECMAScript.
@@ -272,6 +306,8 @@ impl Frame<'_, '_> {
                 (Err(stop), None) => return Err(stop),
             };
             if let Some(result) = inst.result {
+                let ty = self.scalars.check(inst).expect("an instruction with its types");
+                self.scalars.define(result, ty);
                 self.values.insert(result, value);
             }
         }
@@ -286,34 +322,14 @@ impl Frame<'_, '_> {
             // The programs of the tests use small ones.
             Op::Bigconst(digits) => Data::Int(digits.parse().expect("an integer")),
             Op::Null | Op::Undefined | Op::Breakpoint | Op::PreemptCheck => Data::Unit,
-            Op::Int { op: IntOp::Add, args, .. } => Data::Int(self.int(args[0]) + self.int(args[1])),
+            Op::Int { op, overflow, unsigned, args } => self.arithmetic(*op, *overflow, *unsigned, *args)?,
             Op::Binary { op, args } => self.binary(*op, *args),
             Op::Unary { op, arg } => self.unary(*op, *arg),
-            Op::Convert { op, arg, .. } => match op {
-                ConvertOp::ToInt => Data::Int(to_int32(self.float(*arg))),
-                ConvertOp::Uext => Data::Int(self.int(*arg)),
-                ConvertOp::Uitof => Data::Float(f64::from(u32_of(self.int(*arg)))),
-                ConvertOp::Sitof => Data::Float(float_of(self.int(*arg))),
-                ConvertOp::Ftosi => Data::Int(saturated(self.float(*arg))),
-                ConvertOp::Cast => self.get(*arg),
-                op => panic!("{op:?}"),
-            },
+            Op::Convert { op, ty, arg } => self.converted(*op, ty, *arg),
             Op::Icmp { cond: IntCond::Eq, args } if !matches!(self.get(args[0]), Data::Int(_)) => {
                 Data::Int(i64::from(self.address(args[0]) == self.address(args[1])))
             }
-            Op::Icmp { cond, args } => {
-                let (a, b) = (self.int(args[0]), self.int(args[1]));
-                Data::Int(i64::from(match cond {
-                    IntCond::Eq => a == b,
-                    IntCond::Slt => a < b,
-                    IntCond::Sle => a <= b,
-                    IntCond::Sgt => a > b,
-                    IntCond::Sge => a >= b,
-                    IntCond::Ult => a.cast_unsigned() < b.cast_unsigned(),
-                    IntCond::Ule => a.cast_unsigned() <= b.cast_unsigned(),
-                    cond => panic!("{cond:?}"),
-                }))
-            }
+            Op::Icmp { cond, args } => Data::Int(i64::from(self.ordered(*cond, *args))),
             Op::Fcmp { cond, args } => {
                 let (a, b) = (self.float(args[0]), self.float(args[1]));
                 Data::Int(i64::from(match cond {
@@ -337,8 +353,7 @@ impl Frame<'_, '_> {
             (UnaryOp::Ffloor, Data::Float(value)) => Data::Float(value.floor()),
             (UnaryOp::Fceil, Data::Float(value)) => Data::Float(value.ceil()),
             (UnaryOp::Fwhole, Data::Float(value)) => Data::Float(value.trunc()),
-            // A boolean is 0 or 1, and `~x` of a wider integer is the only other use.
-            (UnaryOp::Bnot, Data::Int(value @ (0 | 1))) if self.is_boolean(arg) => Data::Int(1 - value),
+            (UnaryOp::Bnot, Data::Int(value)) if *self.ty(arg) == Type::I1 => Data::Int(1 - value),
             (UnaryOp::Bnot, Data::Int(value)) => Data::Int(!value),
             (UnaryOp::ArrayLen, Data::Array(items)) => Data::Int(int_of(items.borrow().len())),
             (UnaryOp::UnionTag, Data::Union(tag, _)) => Data::Int(i64::from(tag)),
@@ -356,33 +371,91 @@ impl Frame<'_, '_> {
         }
     }
 
-    /// Whether the instruction that defines `value` gives an `i1`.
-    fn is_boolean(&self, value: Value) -> bool {
-        let functions = &self.machine.program.modules[self.module].functions;
-        let insts = functions.iter().flat_map(|f| &f.blocks).flat_map(|b| &b.insts);
-        !insts.filter(|i| i.result == Some(value)).any(|i| matches!(i.op, Op::Convert { op: ConvertOp::ToInt, .. }))
+    /// The type of `value`.
+    fn ty(&self, value: Value) -> &Type {
+        self.scalars.of(value).expect("a value with a type")
+    }
+
+    fn bits(&self, value: Value) -> u32 {
+        self.ty(value).int_bits().expect("an integer")
+    }
+
+    fn arithmetic(&self, op: IntOp, overflow: Overflow, is_unsigned: bool, args: [Value; 2]) -> Result<Data, Stop> {
+        let bits = self.bits(args[0]);
+        let read = |v: Value| if is_unsigned { unsigned(self.int(v), bits) } else { i128::from(self.int(v)) };
+        let (a, b) = (read(args[0]), read(args[1]));
+        if b == 0 && matches!(op, IntOp::Div | IntOp::Rem) {
+            return Err(failure("ERR_DIV_ZERO", String::new()));
+        }
+        let exact = match op {
+            IntOp::Add => a + b,
+            IntOp::Sub => a - b,
+            IntOp::Mul => a * b,
+            IntOp::Div => a / b,
+            IntOp::Rem => a % b,
+        };
+        let out = wrapped(exact, bits);
+        let kept = if is_unsigned { unsigned(out, bits) } else { i128::from(out) };
+        if kept != exact && overflow == Overflow::Checked {
+            return Err(failure("ERR_INT_OVERFLOW", String::new()));
+        }
+        Ok(Data::Int(out))
+    }
+
+    fn converted(&self, op: ConvertOp, ty: &Type, arg: Value) -> Data {
+        let bits = || ty.int_bits().expect("an integer type");
+        match op {
+            ConvertOp::ToInt => Data::Int(to_int32(self.float(arg))),
+            ConvertOp::Uext => Data::Int(wrapped(unsigned(self.int(arg), self.bits(arg)), bits())),
+            ConvertOp::Sext => Data::Int(self.int(arg)),
+            ConvertOp::Trunc => Data::Int(wrapped(i128::from(self.int(arg)), bits())),
+            ConvertOp::Uitof => Data::Float(rounded(float_of(unsigned(self.int(arg), self.bits(arg))), ty)),
+            ConvertOp::Sitof => Data::Float(rounded(float_of(i128::from(self.int(arg))), ty)),
+            ConvertOp::Ftosi => Data::Int(saturated(self.float(arg))),
+            ConvertOp::Ftoui => {
+                let digits = format!("{:.0}", self.float(arg).trunc());
+                Data::Int(digits.parse::<u64>().expect("a whole number in range").cast_signed())
+            }
+            ConvertOp::Fext => Data::Float(self.float(arg)),
+            ConvertOp::Ftrunc => Data::Float(rounded(self.float(arg), ty)),
+            ConvertOp::Cast => self.get(arg),
+        }
+    }
+
+    fn ordered(&self, cond: IntCond, args: [Value; 2]) -> bool {
+        let bits = self.bits(args[0]);
+        let (a, b) = (self.int(args[0]), self.int(args[1]));
+        let (c, d) = (unsigned(a, bits), unsigned(b, bits));
+        match cond {
+            IntCond::Eq => a == b,
+            IntCond::Ne => a != b,
+            IntCond::Slt => a < b,
+            IntCond::Sle => a <= b,
+            IntCond::Sgt => a > b,
+            IntCond::Sge => a >= b,
+            IntCond::Ult => c < d,
+            IntCond::Ule => c <= d,
+            IntCond::Ugt => c > d,
+            IntCond::Uge => c >= d,
+        }
     }
 
     fn binary(&self, op: BinaryOp, args: [Value; 2]) -> Data {
         match (self.get(args[0]), self.get(args[1])) {
-            (Data::Float(a), Data::Float(b)) => Data::Float(match op {
-                BinaryOp::Fadd => a + b,
-                BinaryOp::Fsub => a - b,
-                BinaryOp::Fmul => a * b,
-                BinaryOp::Fdiv => a / b,
-                BinaryOp::Frem => a % b,
-                BinaryOp::Fpow => a.powf(b),
-                op => panic!("{op:?}"),
-            }),
-            (Data::Int(a), Data::Int(b)) => Data::Int(match op {
-                BinaryOp::Band => a & b,
-                BinaryOp::Bor => a | b,
-                BinaryOp::Bxor => a ^ b,
-                BinaryOp::Ishl => i64::from(i32_of(a) << (b & 31)),
-                BinaryOp::Sshr => i64::from(i32_of(a) >> (b & 31)),
-                BinaryOp::Ushr => i64::from(u32_of(a) >> (b & 31)),
-                op => panic!("{op:?}"),
-            }),
+            (Data::Float(a), Data::Float(b)) => Data::Float(rounded(of_floats(op, a, b), self.ty(args[0]))),
+            (Data::Int(a), Data::Int(b)) => {
+                let bits = self.bits(args[0]);
+                let count = unsigned(b, bits) % i128::from(bits);
+                Data::Int(match op {
+                    BinaryOp::Band => a & b,
+                    BinaryOp::Bor => a | b,
+                    BinaryOp::Bxor => a ^ b,
+                    BinaryOp::Ishl => wrapped(i128::from(a) << count, bits),
+                    BinaryOp::Sshr => a >> count,
+                    BinaryOp::Ushr => wrapped(unsigned(a, bits) >> count, bits),
+                    op => panic!("{op:?}"),
+                })
+            }
             (Data::Text(a), Data::Text(b)) => Data::Int(match op {
                 BinaryOp::Streq => i64::from(a == b),
                 BinaryOp::Strcmp => a.encode_utf16().cmp(b.encode_utf16()) as i64,
@@ -599,6 +672,7 @@ impl Frame<'_, '_> {
                 Data::Text(parts.join(&self.text(args[1])))
             }
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
+            "rt_integer_to_string" => Data::Text(self.int(args[0]).to_string()),
             "rt_string_to_number" => Data::Float(self.text(args[0]).parse().unwrap_or(f64::NAN)),
             // The texts of these programs have one unit per code point.
             "rt_string_length" => Data::Int(int_of(self.text(args[0]).chars().count())),
@@ -612,6 +686,11 @@ impl Frame<'_, '_> {
             }
             "rt_string_symbol" => {
                 Data::Text(symbol_at(&self.text(args[0]), self.int(args[1])).expect("a code point").to_string())
+            }
+            "rt_bigint_from_string" => Data::Int(self.text(args[0]).parse().expect("an integer of 64 bits")),
+            "rt_bigint_compare_number" => {
+                let (a, b) = (float_of(i128::from(self.int(args[0]))), self.float(args[1]));
+                Data::Float(a.partial_cmp(&b).map_or(f64::NAN, |order| f64::from(order as i8)))
             }
             "rt_bigint_compare" => Data::Int(self.int(args[0]).cmp(&self.int(args[1])) as i64),
             "rt_tdz_fail" | "rt_property_type_fail" | "rt_cast_fail" => {
@@ -642,16 +721,8 @@ fn symbol_at(text: &str, offset: i64) -> Option<char> {
     text[usize::try_from(offset).expect("an offset")..].chars().next()
 }
 
-fn i32_of(value: i64) -> i32 {
-    i32::try_from(value).expect("a 32-bit integer")
-}
-
-fn u32_of(value: i64) -> u32 {
-    i32_of(value).cast_unsigned()
-}
-
 /// An integer of the tests as a float: a length, an index or a 32-bit value.
-fn float_of(value: i64) -> f64 {
+fn float_of(value: i128) -> f64 {
     value.to_string().parse().expect("a number")
 }
 

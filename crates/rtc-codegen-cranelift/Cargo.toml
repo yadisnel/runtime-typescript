@@ -23,6 +23,7 @@ rtc-ir = { path = "../rtc-ir" }
 [dev-dependencies]
 rtc-codegen-harness = { path = "../rtc-codegen-harness" }
 rtc-lower = { path = "../rtc-lower" }
+rtc-syntax = { path = "../rtc-syntax" }
 rtc-types = { path = "../rtc-types" }
 
 # A process runs one program, so the test runs itself once per file (`harness = false`).
