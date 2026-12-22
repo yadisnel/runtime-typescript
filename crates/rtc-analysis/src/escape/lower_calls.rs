@@ -4,7 +4,7 @@
 use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, SuperProp};
 use rtc_types::intern::{Type, TypeId};
 
-use crate::escape::facts::is_core_value;
+use crate::escape::facts::{is_core_value, may_be_text};
 use crate::escape::graph::{Label, Var};
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Op};
@@ -55,14 +55,19 @@ impl<'p> Lower<'_, 'p> {
                 arguments.extend(self.argument(expr, false));
             }
         }
+        let mut text_given = None;
         if let (Some(Named::Native(name)), [text]) = (self.model.named(self.file, callee), arguments.as_slice())
             && name == "textOf"
         {
-            self.convert(text.value, text.ty);
+            let (value, ty) = (text.value, text.ty);
+            text_given = Some(self.convert(value, ty));
         }
         let rest = self.rest(&callees, self.type_of(callee));
         let arguments = self.packed(arguments, rest, node);
         let result = self.result(&callees, node);
+        if let Some(text) = text_given {
+            self.push(Op::Flow(text, result));
+        }
         let thrown = self.thrown;
         self.push(Op::Call(CallOp { callees, this, arguments, rest, result, thrown, join }));
         Some(result)
@@ -407,13 +412,20 @@ impl<'p> Lower<'_, 'p> {
         Some(result)
     }
 
-    /// `value` turned into text.
-    pub fn convert(&mut self, value: Var, ty: Option<TypeId>) {
+    /// `value` turned into text: itself when it is a string, or what its method gives.
+    pub fn convert(&mut self, value: Var, ty: Option<TypeId>) -> Var {
+        let text = self.var();
+        if may_be_text(self.model, ty) {
+            self.push(Op::Flow(value, text));
+        }
         if !is_core_value(self.model, ty) {
             for name in ["toString", "valueOf"] {
-                self.implicit(value, ty, name);
+                if let Some(given) = self.implicit(value, ty, name) {
+                    self.push(Op::Flow(given, text));
+                }
             }
         }
+        text
     }
 
     /// An element of `source`, which a `for…of`, a spread, an array pattern or a `yield*` goes over.

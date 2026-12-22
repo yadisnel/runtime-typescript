@@ -65,6 +65,7 @@ pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
         ids: HashMap::new(),
         edges: Vec::new(),
         guessed: Vec::new(),
+        callers: Vec::new(),
         methods: Vec::new(),
         depths: HashMap::new(),
     };
@@ -136,6 +137,8 @@ struct Maker<'m, 'p> {
     guessed: Vec<(InstanceId, InstanceId)>,
     /// The type arguments given to generic methods, by the name called.
     methods: Vec<(String, Vec<TypeId>)>,
+    /// The instantiations that call each of `methods`, by its position there.
+    callers: Vec<(InstanceId, usize)>,
     depths: HashMap<TypeId, usize>,
 }
 
@@ -247,6 +250,9 @@ impl Maker<'_, '_> {
             let at = asked[*from].iter().position(|target| target == to);
             at.map(|at| asked[*from].swap_remove(at));
         }
+        for (from, method) in &self.callers {
+            asked[*from].extend(self.statics_called(&self.methods[*method]));
+        }
         while let Some(from) = pending.pop() {
             let mut needed = std::mem::take(&mut asked[from]);
             needed.extend(self.members_with(from));
@@ -256,6 +262,21 @@ impl Maker<'_, '_> {
                 }
             }
         }
+    }
+
+    /// The instantiations of the static methods of one name with the type arguments a call gives; those of an object
+    /// come with its constructor.
+    fn statics_called(&self, (name, arguments): &(String, Vec<TypeId>)) -> Vec<InstanceId> {
+        let is_called = |instance: &Instance| {
+            let of = &self.model.functions[instance.function];
+            let own = instance.env.iter().rev().zip(arguments.iter().rev());
+            of.is_static
+                && of.name == *name
+                && of.type_params.len() == arguments.len()
+                && own.into_iter().all(|((_, ty), given)| ty == given)
+        };
+        let instances = self.mono.instances.iter().enumerate();
+        instances.filter(|(_, instance)| is_called(instance)).map(|(id, _)| id).collect()
     }
 
     /// The instantiations an object needs when `constructor` is of one: the methods of its class with the same type
@@ -307,7 +328,9 @@ impl Maker<'_, '_> {
                 let names = if arguments.is_empty() { Vec::new() } else { self.called_members(file, callee) };
                 for name in names {
                     let method = (name, arguments.clone());
-                    if !self.methods.contains(&method) {
+                    let known = self.methods.iter().position(|m| *m == method);
+                    self.callers.push((from, known.unwrap_or(self.methods.len())));
+                    if known.is_none() {
                         self.methods.push(method);
                     }
                 }
