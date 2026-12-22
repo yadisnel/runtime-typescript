@@ -1,0 +1,49 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { kept: f64 }
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_property_type_fail(str) -> void safepoint
+
+fn @main.ts#run() -> str span(main.ts:9:8) {
+    local panel v1
+block0:
+    v0 = alloc_stack struct<0> span(10:17)
+    call @main.ts#Panel.@constructor(v0)
+    v1 = cast.ptr v0
+    v2 = fconst.f64 3.0 span(11:16)
+    v3 = cast.struct<0> v1 span(11:3)
+    call @main.ts#Panel.@set.mode(v3, v2)
+    v4 = cast.struct<0> v1 span(12:13)
+    v5 = load_field v4, 0
+    v6 = iconst.i32 10 span(12:10)
+    v7 = iconst.i8 1
+    v8 = call_runtime rt_number_to_string(v5, v6, v7)
+    v9 = strconst " "
+    v10 = iconst.i8 1
+    v11 = call_runtime rt_string_concat(v8, v9, v10)
+    v12 = strconst "mode" span(12:27)
+    call_runtime rt_property_type_fail(v12)
+    unreachable
+}
+
+fn @main.ts#Panel.@constructor(v0: struct<0>) -> void span(main.ts:2:1) {
+    local this v0
+block0:
+    v1 = fconst.f64 0.0 span(3:10)
+    store_field v0, 0, v1 span(2:1)
+    return
+}
+
+fn @main.ts#Panel.@set.mode(v0: struct<0>, v1: f64) -> void span(main.ts:4:3) {
+    local value v1
+    local this v0
+block0:
+    store_field v0, 0, v1 span(5:5)
+    return span(4:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

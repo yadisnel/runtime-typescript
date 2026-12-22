@@ -8,7 +8,9 @@ use crate::binder::Checker;
 use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
-use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
+use crate::intern::{Parameter, Place, Property, Signature, Type, TypeId, well_known};
+use crate::literal_accessors::{getter_annotation, is_getter_of};
+use crate::literal_keys::WrittenKeys;
 use crate::tuples::TupleShape;
 
 /// A method or a getter of an object literal without a return type, with what its body gives it.
@@ -76,12 +78,7 @@ impl Checker {
     /// getters, checked with `this` as the literal's type.
     pub fn object_literal(&mut self, object: &ObjectLit, expected: Option<TypeId>) -> TypeId {
         let mut properties: Vec<Property> = Vec::new();
-        let put = |properties: &mut Vec<Property>, property: Property| {
-            properties.retain(|p| p.name != property.name);
-            properties.push(property);
-        };
-        // The keys written so far: a second one of a name is TS1117.
-        let mut keys: Vec<String> = Vec::new();
+        let mut keys = WrittenKeys::default();
         for prop in &object.props {
             match prop {
                 PropOrSpread::Spread(spread) => {
@@ -102,16 +99,16 @@ impl Checker {
                         let whole = matches!(spread.expr.as_ref(), Expr::This(_));
                         for property in self.types.declared_properties(ty) {
                             let public = property.access == crate::intern::Access::Public;
-                            let copied = whole || (public && !property.on_prototype);
+                            let copied = whole || (public && property.place != Place::Prototype);
                             if copied && property.name != crate::inferred_members::CLASS {
-                                put(&mut properties, property);
+                                self.spread_property(&mut properties, property.copied());
                             }
                         }
                     }
                 }
                 PropOrSpread::Prop(prop) => {
                     // A computed key is read, with its value, before it is compared with the others.
-                    if let Some(property) = self.literal_property(prop, expected) {
+                    if let Some(property) = self.literal_property(object, prop, expected) {
                         put(&mut properties, property);
                     }
                     self.duplicate_key(prop, &mut keys);
@@ -122,6 +119,19 @@ impl Checker {
         let this = expected.map(|e| self.non_null(e)).filter(|e| self.is_object_context(*e)).unwrap_or(ty);
         let found = self.check_methods(object, this, expected);
         self.with_found_members(ty, &found)
+    }
+
+    /// Adds what a spread copies to the properties of a literal. An optional one may leave the value there was.
+    fn spread_property(&mut self, properties: &mut Vec<Property>, property: Property) {
+        let before = properties.iter().find(|p| property.optional && p.name == property.name);
+        let property = match before {
+            Some(before) => {
+                let ty = self.types.union(&[before.ty, property.ty]);
+                Property { ty, optional: before.optional, ..property }
+            }
+            None => property,
+        };
+        put(properties, property);
     }
 
     /// A property of an object literal; a method or getter takes its declared signature here and is checked once the
@@ -141,43 +151,6 @@ impl Checker {
     fn is_object_context(&mut self, context: TypeId) -> bool {
         let expanded = self.types.expand(context);
         matches!(self.types.get(expanded), Type::Object { .. })
-    }
-
-    /// TS1117 at a key that an earlier property of the literal has; a getter and a setter of one name are one
-    /// property.
-    fn duplicate_key(&mut self, prop: &Prop, keys: &mut Vec<String>) {
-        let (name, span) = match prop {
-            Prop::KeyValue(kv) => (self.written_key(&kv.key), kv.key.span()),
-            Prop::Shorthand(ident) => (Some(ident.sym.to_string()), ident.span),
-            Prop::Method(m) => (self.written_key(&m.key), m.key.span()),
-            Prop::Assign(_) | Prop::Getter(_) | Prop::Setter(_) => return,
-        };
-        let Some(name) = name else { return };
-        if keys.contains(&name) {
-            let message = "An object literal cannot have multiple properties with the same name.".to_owned();
-            self.report_numbered(codes::DUPLICATE, 1117, span, message);
-        } else {
-            keys.push(name);
-        }
-    }
-
-    /// The name a key gives its property, through the constant a computed one reads: a literal, a member of an enum or
-    /// a symbol of its own.
-    fn written_key(&self, key: &rtc_swc::ast::PropName) -> Option<String> {
-        let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
-        if let Some(name) = literal_key(key).or_else(|| self.symbol_key_name(&computed.expr)) {
-            return Some(name);
-        }
-        let ty = self.ir.type_of(self.file, &computed.expr)?;
-        let value = match self.types.get(ty) {
-            Type::EnumMember { value, .. } => *value,
-            _ => ty,
-        };
-        match self.types.get(value) {
-            Type::StringLiteral(text) => Some(text.clone()),
-            Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
-            _ => None,
-        }
     }
 
     /// The type the context gives property `name` of an object literal: the union of that property in the members
@@ -218,7 +191,7 @@ impl Checker {
         self.literal_name(ty).or_else(|| self.symbol_key_name(&computed.expr))
     }
 
-    fn literal_property(&mut self, prop: &Prop, expected: Option<TypeId>) -> Option<Property> {
+    fn literal_property(&mut self, object: &ObjectLit, prop: &Prop, expected: Option<TypeId>) -> Option<Property> {
         let (name, ty) = match prop {
             Prop::KeyValue(kv) => {
                 let Some(name) = self.literal_key_name(&kv.key, false) else {
@@ -241,20 +214,11 @@ impl Checker {
                 let name = self.literal_key_name(&method.key, !method.function.is_generator)?;
                 (name, self.method_type(&method.function))
             }
-            Prop::Getter(getter) => {
-                let ty = getter.function.return_type.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann));
-                (prop_name(&getter.key)?, ty)
-            }
-            _ => return None,
+            Prop::Getter(getter) => return self.getter_property(object, getter),
+            Prop::Setter(setter) => return self.setter_property(object, setter),
+            Prop::Assign(_) => return None,
         };
-        Some(Property {
-            name,
-            ty,
-            optional: false,
-            readonly: false,
-            access: crate::intern::Access::Public,
-            on_prototype: false,
-        })
+        Some(Property::new(name, ty))
     }
 
     /// The methods and accessors of an object literal, checked with `this` as its type; what `context` expects of each
@@ -311,8 +275,9 @@ impl Checker {
                 self.check_accessor_this(&getter.function);
                 let body = getter.function.body.as_ref().map(|b| Body::Block(&b.stmts));
                 self.declared.members.of_value = true;
-                let ty = self.check_callable(&[], body, getter.function.return_type.as_deref(), None);
-                let name = prop_name(&getter.key).filter(|_| getter.function.return_type.is_none())?;
+                let annotation = getter_annotation(object, getter);
+                let ty = self.check_callable(&[], body, annotation, None);
+                let name = prop_name(&getter.key).filter(|_| annotation.is_none())?;
                 let ty = self.first_signature(ty)?.ret;
                 Some(FoundMember { name, key: getter.key.span(), ty })
             }
@@ -396,24 +361,10 @@ impl Checker {
     }
 }
 
-/// The name a key gives its property, a computed key of a literal included: `[1]` and `[+1]` name `1`, `[-1]` names
-/// `-1`, `["a"]` names `a`, as the official compiler reads them for duplicates.
-fn literal_key(key: &rtc_swc::ast::PropName) -> Option<String> {
-    let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
-    match computed.expr.as_ref() {
-        Expr::Lit(rtc_swc::ast::Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
-        Expr::Lit(rtc_swc::ast::Lit::Num(n)) => Some(n.value.to_string()),
-        Expr::Unary(unary) => match (unary.op, unary.arg.as_ref()) {
-            (rtc_swc::ast::UnaryOp::Plus, Expr::Lit(rtc_swc::ast::Lit::Num(n))) => Some(n.value.to_string()),
-            (rtc_swc::ast::UnaryOp::Minus, Expr::Lit(rtc_swc::ast::Lit::Num(n))) => Some((-n.value).to_string()),
-            _ => None,
-        },
-        _ => prop_name(key),
+/// Adds a property to those of a literal. One of a name already there takes its place, as in the object.
+fn put(properties: &mut Vec<Property>, property: Property) {
+    match properties.iter_mut().find(|p| p.name == property.name) {
+        Some(before) => *before = property,
+        None => properties.push(property),
     }
-}
-
-/// Whether a member of an object literal is the getter of the property `key` names.
-fn is_getter_of(member: &PropOrSpread, key: &rtc_swc::ast::PropName) -> bool {
-    let PropOrSpread::Prop(member) = member else { return false };
-    matches!(member.as_ref(), Prop::Getter(getter) if prop_name(&getter.key).is_some_and(|name| prop_name(key) == Some(name)))
 }

@@ -78,7 +78,7 @@ impl<'p> Lower<'_, 'p> {
                     }
                 }
                 ObjectPatProp::Rest(rest) => {
-                    let held = value.map(|v| self.load(v));
+                    let held = value.map(|v| self.own_values(v));
                     let made = self.site(self.node(rest), AllocationKind::Object);
                     if let Some(value) = held {
                         self.push(Op::Store { value, object: made });

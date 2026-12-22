@@ -621,7 +621,7 @@ impl<'p> Lower<'_, 'p> {
             let value = match prop {
                 PropOrSpread::Spread(spread) => {
                     let value = self.expr(&spread.expr);
-                    value.map(|v| self.load(v))
+                    value.map(|v| self.own_values(v))
                 }
                 PropOrSpread::Prop(prop) => match prop.as_ref() {
                     Prop::Shorthand(name) => self.name(name),

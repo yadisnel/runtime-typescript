@@ -20,6 +20,9 @@ fn message(thrown: &str) -> String {
             format!("The index {index} is past the end of an array of length {length}")
         }
         Some(("rt_null_assertion_fail", _)) => "The value is null or undefined".to_owned(),
+        Some(("rt_property_type_fail", name)) => {
+            format!("The property '{name}' holds a value that its type does not admit")
+        }
         _ => format!("Cannot access '{thrown}' before initialization"),
     }
 }
