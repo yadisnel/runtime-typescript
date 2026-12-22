@@ -4,15 +4,18 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use rt_abi::TUPLE;
+use rt_abi::LIST;
 use rt_abi::error::ErrorClass;
 use rt_abi::object::kind::FIRST_PROGRAM;
 use rtc_ir::{Module, Op, Type};
 
 use crate::layout::{BuiltInLayout, ShapeLayout, ValueLayout};
 
-/// The start of the key of a tuple, so that the ids of the tuples follow one another.
-const TUPLE_KEY: &str = "@tuple.";
+/// Whether `key` is that of a tuple or of an array. The key of a class ends in its fields, also when the class is a
+/// generic one named `array`.
+fn is_list(key: &str) -> bool {
+    key.starts_with("@tuple.") || (key.starts_with("array<") && key.ends_with('>'))
+}
 
 /// The types and the module bindings of a module.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -135,7 +138,10 @@ impl TypeTable {
             children.entry(entry.extends.as_deref()).or_default().push(entry);
         }
         let mut table = Self::default();
-        for root in children.get(&None).into_iter().flatten() {
+        // The lists go last, so that their ids follow one another.
+        let roots = children.get(&None).into_iter().flatten();
+        let (lists, others): (Vec<&TypeEntry>, Vec<&TypeEntry>) = roots.partition(|root| is_list(&root.key));
+        for root in others.into_iter().chain(lists) {
             table.number(root, &children);
         }
         Ok(table)
@@ -168,8 +174,7 @@ impl TypeTable {
         types.sort_by_key(|ty| ty.id);
         let words = types.iter().flat_map(|ty| {
             let pointers = &ty.entry.pointers;
-            let is_tuple = ty.entry.key.starts_with(TUPLE_KEY);
-            [ty.id, ty.entry.size | if is_tuple { TUPLE } else { 0 }, count(pointers.len())]
+            [ty.id, ty.entry.size | if is_list(&ty.entry.key) { LIST } else { 0 }, count(pointers.len())]
                 .into_iter()
                 .chain(pointers.iter().copied())
         });
@@ -192,7 +197,7 @@ pub fn runtime_errors(key: &str) -> Option<Range<u32>> {
 mod tests {
     use rtc_ir::parser::parse;
 
-    use super::{TUPLE, TypeFragment, TypeTable, runtime_errors};
+    use super::{LIST, TypeFragment, TypeTable, runtime_errors};
 
     fn fragment(text: &str) -> TypeFragment {
         TypeFragment::of(&parse(&format!("module \"m.ts\"\nfile \"m.ts\"\n{text}")).expect("a module"))
@@ -242,12 +247,18 @@ mod tests {
     }
 
     #[test]
-    fn the_size_of_a_tuple_says_that_it_is_one() {
-        let table =
-            TypeTable::join([&fragment("shape 0 \"@tuple.f64\" { 0: f64 }\nshape 1 \"@object.1\" { n: f64 }\n")]);
-        let bytes = table.expect("a table").encode();
+    fn the_lists_go_last_and_their_size_says_what_they_are() {
+        let text = "shape 0 \"@tuple.f64\" { 0: f64 }\nshape 1 \"@object.1\" { n: f64 }\nshape 2 \"array<f64>\" { n: f64 }\n\
+                    union 0 = array<f64> | promise<f64>\n";
+        let table = TypeTable::join([&fragment(text)]).expect("a table");
+        let mut ids: Vec<(u32, &str)> = table.types().map(|t| (t.id, &*t.entry.key)).collect();
+        ids.sort_unstable();
+        let expected = ["@object.1{f64}", "array<f64>{f64}", "promise<f64>", "@tuple.f64{f64}", "array<f64>"];
+        assert_eq!(ids, (256..).zip(expected).collect::<Vec<_>>());
+        let bytes = table.encode();
         let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-        assert_eq!(words, [2, 256, 16, 0, 257, 16 | TUPLE, 0]);
+        assert_eq!(words[words.len() - 7..], [259, 16 | LIST, 0, 260, 32 | LIST, 1, 25]);
+        assert_eq!(words[..8], [5, 256, 16, 0, 257, 16, 0, 258]);
     }
 
     #[test]
