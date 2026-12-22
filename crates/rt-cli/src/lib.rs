@@ -12,6 +12,7 @@ pub mod lock;
 pub mod manifest;
 pub mod pool;
 pub mod project;
+pub mod rtx;
 pub mod schema;
 pub mod templates;
 pub mod toolchain;

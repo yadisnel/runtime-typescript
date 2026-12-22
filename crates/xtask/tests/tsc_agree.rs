@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use xtask::temp::TempDir;
 use xtask::tsc_agree::{
     Case, Comparison, Corpus, Finding, Outcome, compare, differences, evaluate, expected_text, parse_tsc_output,
     report_tsv, select, selection_tsv, split_harness,
@@ -112,7 +113,7 @@ fn the_rt_corpus_allows_no_difference_and_the_conformance_corpus_one_per_cent() 
 
 #[test]
 fn the_conformance_cases_are_the_typescript_files_under_the_two_folders() {
-    let root = std::env::temp_dir().join(format!("rt-conformance-{}", std::process::id()));
+    let root = TempDir::new("conformance").expect("a folder");
     let write = |path: &str, text: &str| {
         let file = root.join(path);
         std::fs::create_dir_all(file.parent().expect("a folder")).expect("folders");
@@ -148,7 +149,7 @@ fn a_file_named_from_the_root_is_named_as_the_official_compiler_names_it() {
 
 #[test]
 fn the_rt_corpus_is_every_program_under_its_folder() {
-    let root = std::env::temp_dir().join(format!("rt-types-corpus-{}", std::process::id()));
+    let root = TempDir::new("types-corpus").expect("a folder");
     let m0 = root.join("m0");
     std::fs::create_dir_all(&m0).expect("folders");
     std::fs::write(m0.join("a.ts"), "const n: number = 1;\n").expect("a program");
