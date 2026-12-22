@@ -302,12 +302,15 @@ impl Checker {
         let return_context = self.call_expected.take();
         let receiver = self.declared.call_receiver.take();
         let mut types: Vec<TypeId> = Vec::new();
-        for (i, arg) in args.iter().enumerate() {
+        // Where the type of each argument is: a spread tuple gives one for each of its elements.
+        let mut places = Vec::new();
+        for arg in args {
+            places.push(types.len());
             if is_function(&arg.expr) {
                 types.push(well_known::ERROR);
                 continue;
             }
-            let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
+            let param = signature.params.get(types.len()).or_else(|| signature.params.last().filter(|p| p.rest));
             // The call of a generic function takes from the context what the arguments before it told.
             let known =
                 if given.is_empty() && matches!(crate::flow::unparenthesized(&arg.expr), rtc_swc::ast::Expr::Call(_)) {
@@ -321,14 +324,18 @@ impl Checker {
                 self.open_context(ty, &signature.type_params)
             });
             let ty = self.check_expr(&arg.expr, context);
-            types.push(if arg.spread.is_some() { self.element_of(ty) } else { ty });
+            match arg.spread.map(|_| self.tuple_elements(ty)) {
+                None => types.push(ty),
+                Some(Some(elements)) => types.extend(elements),
+                Some(None) => types.push(self.element_of(ty)),
+            }
         }
         self.declared.call_receiver = receiver;
         if !given.is_empty() || !args.iter().any(|a| is_function(&a.expr)) {
             return self.instantiate_call(signature, given, &types, return_context);
         }
         let mut partial = self.instantiate_call(signature, given, &types, return_context);
-        for (i, arg) in args.iter().enumerate() {
+        for (arg, i) in args.iter().zip(places) {
             if is_function(&arg.expr) {
                 let expected = partial.params.get(i).map(|p| p.ty);
                 types[i] = self.check_expr(&arg.expr, expected);
