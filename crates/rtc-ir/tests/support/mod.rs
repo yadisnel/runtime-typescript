@@ -6,7 +6,7 @@ use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, JsNumber, Ove
 use rtc_ir::text::Wtf8;
 use rtc_ir::types::SIMPLE_TYPES;
 use rtc_ir::{
-    Block, BlockId, Declaration, Edge, Field, Function, Global, Inst, Module, Op, Param, RuntimeFunction, Shape,
+    Block, BlockId, Declaration, Edge, Field, Function, Global, Inst, Local, Module, Op, Param, RuntimeFunction, Shape,
     Signature, Slot, Span, Type, Value, Vtable,
 };
 
@@ -212,6 +212,7 @@ impl Gen {
             ret: self.ty(),
             is_async: self.flag(),
             span: self.span(),
+            locals: self.many(|g| Local { name: g.name(), value: g.value(), path: g.many(Self::small) }),
             blocks,
         }
     }
@@ -262,6 +263,7 @@ impl Gen {
                 ret: Type::Void,
                 is_async: false,
                 span,
+                locals: Vec::new(),
                 blocks: vec![Block { params: Vec::new(), insts: vec![inst] }],
             }],
             ..Module::default()

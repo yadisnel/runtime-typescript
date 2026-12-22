@@ -2,7 +2,7 @@
 
 use std::fmt::{Display, Write as _};
 
-use crate::func::{Function, Module, Param, Shape, Span, Vtable};
+use crate::func::{Function, Local, Module, Param, Shape, Span, Vtable};
 use crate::inst::{Edge, Inst, Op, Value};
 use crate::text::{name, quote};
 use crate::types::{SIMPLE_TYPES, Signature, Type};
@@ -144,6 +144,9 @@ pub fn print_function(module: &Module, function: &Function) -> String {
         function.ret,
         file(function.span)
     );
+    for local in &function.locals {
+        line(&mut out, format_args!("    local {} {}", name(&local.name), print_place(local)));
+    }
     let mut last = function.span;
     for (id, block) in function.numbered_blocks() {
         let params = if block.params.is_empty() { String::new() } else { format!("({})", params(&block.params)) };
@@ -160,6 +163,12 @@ pub fn print_function(module: &Module, function: &Function) -> String {
     }
     out.push_str("}\n");
     out
+}
+
+/// The value of a variable and the fields that lead to it.
+pub(crate) fn print_place(local: &Local) -> String {
+    let path = local.path.iter().map(ToString::to_string);
+    [local.value.to_string()].into_iter().chain(path).collect::<Vec<_>>().join(", ")
 }
 
 /// The text of `inst`, without its span.

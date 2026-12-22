@@ -165,6 +165,7 @@ name = "rtc-codegen-harness"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-dwarf",
  "rt-gc",
  "rt-link",
  "rt-object",

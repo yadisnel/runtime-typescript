@@ -85,6 +85,8 @@ pub struct Signature {
     pub predicate: Option<Predicate>,
     /// Whether it is declared as a method: its parameters then relate in either direction, unlike a function's.
     pub method: bool,
+    /// The type its `this` parameter declares, which its receiver must have at each call. It is no argument.
+    pub this: Option<TypeId>,
 }
 
 /// What a type predicate is about: a parameter, by position, or the receiver of a method.
@@ -603,7 +605,8 @@ impl Interner {
             signature.params.iter().map(|p| Parameter { ty: self.substitute(p.ty, &own), ..p.clone() }).collect();
         let ret = self.substitute(signature.ret, &own);
         let predicate = signature.predicate.map(|p| Predicate { ty: p.ty.map(|ty| self.substitute(ty, &own)), ..p });
-        Signature { params, ret, type_params: signature.type_params.clone(), predicate, method: signature.method }
+        let this = signature.this.map(|ty| self.substitute(ty, &own));
+        Signature { params, ret, type_params: signature.type_params.clone(), predicate, method: signature.method, this }
     }
 
     /// The name an interface or an alias gives the type, if one does.
@@ -754,14 +757,14 @@ impl Interner {
 
     fn display_signature(&self, sig: &Signature, arrow: &str, depth: usize) -> String {
         let next = depth;
-        let params: Vec<String> = sig
-            .params
-            .iter()
-            .map(|p| {
+        let this = sig.this.map(|ty| format!("this: {}", self.display_at(ty, next)));
+        let params: Vec<String> = this
+            .into_iter()
+            .chain(sig.params.iter().map(|p| {
                 let rest = if p.rest { "..." } else { "" };
                 let optional = if p.optional { "?" } else { "" };
                 format!("{rest}{}{optional}: {}", p.name, self.display_at(p.ty, next))
-            })
+            }))
             .collect();
         let ret = match &sig.predicate {
             Some(predicate) => self.display_predicate(sig, predicate, next),

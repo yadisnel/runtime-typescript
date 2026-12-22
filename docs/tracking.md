@@ -58,12 +58,13 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 009 T001 to T004, T008, T012 and T020 |
-| Open in 009 | T005, T006, T007 and T009 (in progress), T010, T011, T013 to T019, T021 to T023 |
-| Tests | 30 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
+| Closed tasks | 009 T001 to T004, T007, T008, T012 and T020 |
+| Open in 009 | T005, T006 and T009 (in progress), T010, T011, T013 to T019, T021 to T023 |
+| Tests | 32 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
 | Coverage | not measured |
 
-What still has no rule: a class that extends one of the library; a generic function used where a value goes; computed keys and accessors
+What still has no rule: `error.stack`, which has no function in the ABI of 010; `new AggregateError(errors)`, which
+iterates its argument; a generic function used where a value goes; computed keys and accessors
 of object literals; `for…of` over anything but an array; the methods of strings and of arrays other than `push`. The
 lowering names each one with its place. The function that holds it has no IR.
 
@@ -84,6 +85,15 @@ Defects of the checker (007) found by the lowering and fixed with a corpus case 
 - A returned conditional was reported as a whole and not at the branch that does not fit.
 - `T | { data: T }` gave `T` the whole of the union it was given, its member with `data` included.
 - A member an abstract generic superclass declares was compared without its type arguments (TS2416).
+
+- `extends Error` and `new Error` had the types of a built-in list that left out `code`, `stack` and
+  `Error.stackTraceLimit`. The nine classes are now written in a TypeScript module that is checked with the program.
+- `[...values]` was checked as an element and not as what it spreads.
+- `this` had the type of the class and not its `this` type, so a method that returns `this` accepted another object of
+  the class.
+- An assignment to a property of a union type did not narrow the reads after it.
+- The `this` parameter of a function type counted as an argument. The receiver of a call was not checked (TS2684).
+- A property read through `!` was not taken for the property a condition narrowed.
 
 Defect of the analysis (008) found and fixed: a static called through `this` was taken for one of the library, so the
 function it calls was removed.

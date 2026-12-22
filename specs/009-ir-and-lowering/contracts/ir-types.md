@@ -59,6 +59,12 @@ inherits it and is named to reach it, as `Class.@static.name.@of.Subclass`. A su
 superclass until the program writes it through the subclass: such a field has a place of its own in the subclass and a
 flag, `@static.name.@own`, that says whether it was written.
 
+The error classes of 005 are written in TypeScript, in the module `rt:errors.ts` that the checker adds to a program that
+uses one, and are lowered like the classes of the program. Their shapes are called `@error.Class` and have the fields of
+the error table of 010, with the trace in the hidden field `@trace`, which `rt_error_capture` fills.
+
+`this` as a type never reaches the IR: 007 puts the class in its place.
+
 A method read as a value is the closure `Class.method.@value`, which has no object: called, it throws `TypeError`
 `ERR_NULL_ASSERTION` when the method uses `this`. A class used as a value is the closure `Class.@new`.
 
