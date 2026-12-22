@@ -238,7 +238,7 @@ impl Checker {
             let readonly = modifier(modifiers.readonly, property.readonly);
             mapped.push(Property { optional, readonly, ..Property::new(property.name, ty) });
         }
-        let object = self.object_of(mapped);
+        let object = self.types.object(mapped, Vec::new());
         self.declared.mapped_objects.insert(object);
         object
     }

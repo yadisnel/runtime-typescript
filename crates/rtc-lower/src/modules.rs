@@ -54,6 +54,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         instances,
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
+        views: RefCell::default(),
     };
     let mut out = Lowered::default();
     let mut initializers = Vec::new();
@@ -64,6 +65,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         out.program.modules.push(cx.out);
         out.unsupported.extend(cx.unsupported);
     }
+    out.unsupported.extend(shared.views.take().unsupported());
     crate::alloc::settle(&mut out.program, &shared.held.borrow());
     out.program.initializers = if initializers.iter().any(|(_, waits)| *waits) {
         out.program.modules.push(start(&initializers));

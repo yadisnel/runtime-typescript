@@ -137,30 +137,16 @@ impl Checker {
             return pending;
         }
         let args: Vec<TypeId> = args.iter().map(|a| self.opened(*a)).collect();
+        if let Some(known) = self.types.known_utility(name, &args) {
+            return known;
+        }
         match (name, args.as_slice()) {
-            ("Partial" | "Required" | "Readonly", [object]) => self.modify(*object, name),
-            ("Pick" | "Omit", [object, keys]) => {
-                let keys = self.literal_keys(*keys);
-                let keep = name == "Pick";
-                self.select(*object, |p| keys.contains(&p.name) == keep)
-            }
-            ("Record", [keys, value]) => self.record(*keys, *value),
-            ("NonNullable", [ty]) => {
-                let kept: Vec<TypeId> = self
-                    .types
-                    .members(*ty)
-                    .into_iter()
-                    .filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED)
-                    .collect();
-                self.types.union(&kept)
-            }
             ("Exclude" | "Extract", [ty, other]) => {
                 let keep = name == "Extract";
                 let kept: Vec<TypeId> =
                     self.types.members(*ty).into_iter().filter(|m| self.assignable(*m, *other) == keep).collect();
                 self.types.union(&kept)
             }
-            ("ThisType", [_]) => self.object_of(Vec::new()),
             (_, [ty]) => self.distributed_utility(name, *ty),
             _ => well_known::ERROR,
         }
@@ -213,71 +199,14 @@ impl Checker {
         }
     }
 
-    /// `Partial`, `Required` or `Readonly` of an object type; a primitive stays as it is, as a mapped type over a
-    /// primitive gives the primitive.
-    fn modify(&mut self, object: TypeId, how: &str) -> TypeId {
-        let Type::Object { properties, calls } = self.types.get(object).clone() else {
-            return match self.types.get(object) {
-                Type::String
-                | Type::Number
-                | Type::Native(_)
-                | Type::Boolean
-                | Type::BigInt
-                | Type::Symbol
-                | Type::StringLiteral(_)
-                | Type::NumberLiteral(_)
-                | Type::BooleanLiteral(_)
-                | Type::Undefined
-                | Type::Null => object,
-                _ if how == "Readonly" => self.readonly_of(object),
-                _ => well_known::ERROR,
-            };
-        };
-        let properties = properties
-            .into_iter()
-            .map(|p| match how {
-                "Partial" => Property { optional: true, ..p },
-                "Required" => Property { optional: false, ..p },
-                _ => Property { readonly: true, ..p },
-            })
-            .collect();
-        self.types.object_like(object, Type::Object { properties, calls })
-    }
-
-    fn readonly_of(&mut self, ty: TypeId) -> TypeId {
-        match self.types.get(ty).clone() {
-            Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: true }),
-            Type::Tuple { elements, shape, .. } => self.types.intern(Type::Tuple { elements, readonly: true, shape }),
-            _ => well_known::ERROR,
-        }
-    }
-
-    /// The properties of an object type that `keep` keeps.
-    fn select(&mut self, object: TypeId, keep: impl Fn(&Property) -> bool) -> TypeId {
-        if !matches!(self.types.get(object), Type::Object { .. }) {
-            return well_known::ERROR;
-        }
-        let properties = self.types.declared_properties(object).into_iter().filter(|p| keep(p)).collect();
-        self.object_of(properties)
-    }
-
-    pub(crate) fn object_of(&mut self, properties: Vec<Property>) -> TypeId {
-        self.types.object(properties, Vec::new())
-    }
-
     /// The names a union of string or number literal types, or of members of an enum, holds.
     pub(crate) fn literal_keys(&self, keys: TypeId) -> Vec<String> {
-        self.types.members(keys).into_iter().filter_map(|m| self.literal_name(m)).collect()
+        self.types.literal_names(keys)
     }
 
     /// The property a literal type names; a member of an enum names what its value does.
     pub(crate) fn literal_name(&self, key: TypeId) -> Option<String> {
-        match self.types.get(key) {
-            Type::StringLiteral(s) => Some(s.clone()),
-            Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
-            Type::EnumMember { value, .. } => self.literal_name(*value),
-            _ => None,
-        }
+        self.types.literal_name(key)
     }
 
     /// `keyof T`: the union of the names of an object type's properties.
@@ -434,7 +363,7 @@ impl Checker {
             let readonly = modifier(mapped.readonly, original.as_ref().is_some_and(|p| p.readonly));
             properties.push(Property { optional, readonly, ..Property::new(name, ty) });
         }
-        let object = self.object_of(properties);
+        let object = self.types.object(properties, Vec::new());
         self.declared.mapped_objects.insert(object);
         object
     }

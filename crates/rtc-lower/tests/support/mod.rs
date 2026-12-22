@@ -699,6 +699,11 @@ impl Frame<'_, '_> {
             "rt_index_gap_fail" => {
                 return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));
             }
+            "rt_value_is_array" => Data::Int(i64::from(match self.get(args[0]) {
+                Data::Array(_) => true,
+                Data::Object(object) => object.shapes.iter().any(|shape| shape.starts_with("@tuple.")),
+                _ => false,
+            })),
             // Nothing of these programs writes into a frozen object.
             "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,
             "rt_null_assertion_fail" => return Err(failure(function, String::new())),
