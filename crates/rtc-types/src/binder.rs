@@ -47,6 +47,9 @@ pub(crate) struct DeclaredState {
     /// While the types of a list of declarations are built, the type arguments that do not fit a constraint yet, with
     /// it and the place: a type that names itself in its heritage has no members until it is built.
     pub unfit_arguments: Option<Vec<(TypeId, TypeId, Span)>>,
+    /// The type parameters of generic functions given to the call being read that the function it returns takes
+    /// (`generic_values.rs`).
+    pub composed: Vec<u32>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.

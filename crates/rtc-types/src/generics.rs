@@ -197,6 +197,8 @@ impl Checker {
         if let (Some(wanted), Some(receiver)) = (signature.this, self.declared.call_receiver) {
             self.infer(wanted, receiver, &signature.type_params, &mut map);
         }
+        self.declared.composed.clear();
+        let mut generic = Vec::new();
         for (i, arg) in args.iter().enumerate() {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
             let Some(param) = param else { continue };
@@ -207,7 +209,14 @@ impl Checker {
                 break;
             }
             let target = if param.rest { self.element_of(param.ty) } else { param.ty };
-            self.infer(target, *arg, &signature.type_params, &mut map);
+            if self.waits_for_context(*arg, target) {
+                generic.push((target, *arg));
+            } else {
+                self.infer(target, *arg, &signature.type_params, &mut map);
+            }
+        }
+        for given in generic {
+            self.infer_from_generic(signature, given, &mut map);
         }
         // What the context expects of the result infers the parameters the arguments leave open.
         for (param, ty) in self.told_by_return(signature, return_context) {
@@ -319,6 +328,7 @@ impl Checker {
         return_context: Option<TypeId>,
     ) -> Signature {
         let map = if given.is_empty() { self.inferred(signature, args, return_context) } else { Vec::new() };
+        let composed = std::mem::take(&mut self.declared.composed);
         let mut full = Vec::new();
         for (i, param) in signature.type_params.iter().enumerate() {
             if let Some(given) = given.get(i) {
@@ -354,6 +364,7 @@ impl Checker {
             param.ty = self.settle(param.ty);
         }
         instantiated.ret = self.settle(instantiated.ret);
+        instantiated.ret = self.composed_result(instantiated.ret, composed);
         instantiated.this = instantiated.this.map(|ty| self.settle(ty));
         if let Some(predicate) = &mut instantiated.predicate {
             predicate.ty = predicate.ty.map(|ty| self.settle(ty));
@@ -648,7 +659,13 @@ impl Checker {
 
     /// Inference into the parameters `wanted` from those of `from`: one by one, and into a rest parameter from all the
     /// ones left.
-    fn infer_params(&mut self, wanted: &[Parameter], from: &Signature, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+    pub(crate) fn infer_params(
+        &mut self,
+        wanted: &[Parameter],
+        from: &Signature,
+        params: &[u32],
+        map: &mut Vec<(u32, TypeId)>,
+    ) {
         let from = self.types.spread_params(from).params;
         for (i, param) in wanted.iter().enumerate() {
             let left = from.get(i..).unwrap_or_default();
