@@ -30,8 +30,8 @@ a SHA-256 for both architectures; `toolchain:<name>` a `rustup toolchain install
 | `h2spec` | 033 | release archive, SHA-256; it exists for x86_64 only, and `qemu-x86_64-static` runs it on arm64 | `fetch:h2spec` |
 | OpenSSL 3 command-line tool | 032, 046 | Debian package version | `apt:openssl` |
 | `redis-benchmark` | 037 | from the Redis image of the services | `image:redis` |
-| `zdump` | 028 | from the pinned tzdata release | `fetch:tzdata` |
-| Chromium and Firefox for tests | 043, 044, 047, 055, 065, 067, 068 | release archives, SHA-256 | `fetch:chromium`, `fetch:firefox` |
+| `zic` and `zdump` | 028 | source archive of the pinned tzdata release, SHA-256 | `fetch:tzcode` |
+| Chromium (Chrome for Testing) and Firefox for tests | 043, 044, 047, 055, 065, 067, 068 | release archives, SHA-256 | `fetch:chromium`, `fetch:firefox` |
 | Lighthouse and axe-core | 044, 045, 053, 055, 068 | package tarballs, SHA-256; run only by the test harness | `fetch:lighthouse`, `fetch:axe-core` |
 | Mozilla Observatory scanner | 056 | package tarball, SHA-256 | `fetch:observatory` |
 | VS Code for the extension test | 064 | release archive, SHA-256 | `fetch:vscode` |

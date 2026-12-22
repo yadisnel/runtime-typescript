@@ -4,6 +4,22 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: time zones and cron schedules (028, 044)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 028 T002, 044 T021 |
+| Tests | `rt-tz`, `rt-tzgen` and `rt-cron`, green on macOS |
+| Not checked | Coverage, Miri and Linux |
+
+`rt-tz` has the 598 names of the release 2026f of the IANA database. Outside the repository it was compared with the
+`zdump` of that release: 395,022 instants from 1800 to 2450 without a difference. The tests of `rt-cron` compare
+generated schedules with their definition, minute by minute, on seven nights when a clock changes.
+
+### Defects found and fixed in the cycle
+
+- The fix log of `docs/origin.md` has the defects of the three sources.
+
 ## 22-12-2026: BLAKE3, Argon2id and random bytes (046)
 
 | Item | Result |
