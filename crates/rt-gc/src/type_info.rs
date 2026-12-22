@@ -2,7 +2,7 @@
 //! static entry per type and the program registers them before the cores start; each heap reads its own copy.
 
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, PoisonError, RwLock};
 
 use crate::heap::with_cell;
 use crate::object::kind;
@@ -14,6 +14,17 @@ pub const AMBIGUOUS: u32 = 1;
 /// In the size of a type in the table of the compiler, whose objects take a multiple of 8 bytes: it is a list, an
 /// array or a tuple.
 pub const LIST: u32 = 1;
+/// In the size of a type of that table, with [`LIST`]: it is an array of values whose type is not known.
+pub const UNKNOWN_LIST: u32 = 2;
+/// How a place of a list holds its values: a bit for each way, in the order of the tags of a general union (010
+/// `contracts/layouts.md`), from `boolean` in bit 0 to the closures in bit 12, and the two below.
+pub const HELD_POINTER: u32 = 1 << 9;
+/// The value, `null` or `undefined`, behind a tag.
+pub const HELD_OPTIONAL: u32 = 1 << 16;
+/// A general union.
+pub const HELD_UNION: u32 = 1 << 17;
+/// The place of the elements of an array of strings.
+const STRING_PLACES: &[u32] = &[8, HELD_POINTER];
 /// The first id a program or `rt-abi` can register.
 const FIRST_FREE: u32 = kind::ERROR;
 /// More types than a program has; it bounds the table.
@@ -34,10 +45,14 @@ static REGISTERED: Mutex<Vec<Option<TypeInfo>>> = Mutex::new(Vec::new());
 static VERSION: AtomicU32 = AtomicU32::new(0);
 /// The ids of the lists of the program, which follow one another: the first one and the one after the last.
 static LISTS: [AtomicU32; 2] = [AtomicU32::new(u32::MAX), AtomicU32::new(0)];
+/// The id of the arrays of values whose type is not known; 0 in a program without them.
+static UNKNOWN_LISTS: AtomicU32 = AtomicU32::new(kind::FREE);
+/// The places of the lists of the program, by id.
+static PLACES: RwLock<Vec<(u32, &'static [u32])>> = RwLock::new(Vec::new());
 
 /// The built-in kinds, by id. Strings and arrays: the UTF-16 index and the elements. Continuations: the state struct
 /// and the previous one; the state in an arena, which is not the heap's, does not count.
-const BUILT_IN: [(u32, TypeInfo); 10] = [
+const BUILT_IN: [(u32, TypeInfo); 11] = [
     (kind::RAW, TypeInfo { size: 0, pointer_offsets: &[] }),
     (kind::STRING, TypeInfo { size: 32, pointer_offsets: &[24] }),
     (kind::ARRAY, TypeInfo { size: 32, pointer_offsets: &[0x18 | AMBIGUOUS] }),
@@ -48,6 +63,7 @@ const BUILT_IN: [(u32, TypeInfo); 10] = [
     (kind::CLOSURE, TypeInfo { size: 16, pointer_offsets: &[8] }),
     (kind::UNION_16, TypeInfo { size: 16, pointer_offsets: &[8 | AMBIGUOUS] }),
     (kind::UNION_24, TypeInfo { size: 24, pointer_offsets: &[8 | AMBIGUOUS, 16 | AMBIGUOUS] }),
+    (kind::DYNAMIC, TypeInfo { size: 32, pointer_offsets: &[8, 16, 24] }),
 ];
 
 impl TypeInfo {
@@ -74,8 +90,9 @@ impl TypeInfo {
     }
 
     /// Registers every type of a table of the compiler (the section `.rt_types`): the number of types and, for each one,
-    /// its id, its size with [`LIST`] added to that of a list, the number of its pointers and their offsets, all of
-    /// them 32-bit words. The ids of the lists follow one another.
+    /// its id, its size with [`LIST`] added to that of a list and [`UNKNOWN_LIST`] when it applies, the number of its
+    /// pointers and their offsets, all of them 32-bit words. A list has after them the number of words of its places and
+    /// those words, which [`TypeInfo::places`] gives. The ids of the lists follow one another.
     ///
     /// # Panics
     ///
@@ -84,11 +101,18 @@ impl TypeInfo {
         let (count, mut rest) = table.split_first().expect("a table of types starts with their number");
         for _ in 0..*count {
             let ([id, size, pointers], after) = rest.split_first_chunk().expect("the table of types is cut");
-            let (offsets, after) = after.split_at(*pointers as usize);
-            Self::register(*id, size & !LIST, offsets);
+            let (offsets, mut after) = after.split_at(*pointers as usize);
+            Self::register(*id, size & !(LIST | UNKNOWN_LIST), offsets);
             if size & LIST != 0 {
                 LISTS[0].fetch_min(*id, Ordering::Relaxed);
                 LISTS[1].fetch_max(id + 1, Ordering::Relaxed);
+                let (count, words) = after.split_first().expect("the table of types is cut");
+                let (places, others) = words.split_at(*count as usize);
+                PLACES.write().unwrap_or_else(PoisonError::into_inner).push((*id, places));
+                after = others;
+            }
+            if size & UNKNOWN_LIST != 0 {
+                UNKNOWN_LISTS.store(*id, Ordering::Relaxed);
             }
             rest = after;
         }
@@ -99,6 +123,29 @@ impl TypeInfo {
     pub fn is_list(type_id: u32) -> bool {
         let of_program = LISTS[0].load(Ordering::Relaxed)..LISTS[1].load(Ordering::Relaxed);
         type_id == kind::ARRAY || of_program.contains(&type_id)
+    }
+
+    /// Whether the objects of a type are arrays of values whose type is not known.
+    #[must_use]
+    pub fn is_unknown_list(type_id: u32) -> bool {
+        Self::unknown_list() == Some(type_id)
+    }
+
+    /// What a list has in each place. For an array, the bytes of an element and how it is held; for a tuple, a 0, and then
+    /// the offset of each element in the object and how it is held. Empty for the other types.
+    #[must_use]
+    pub fn places(type_id: u32) -> &'static [u32] {
+        if type_id == kind::ARRAY {
+            return STRING_PLACES;
+        }
+        let known = PLACES.read().unwrap_or_else(PoisonError::into_inner);
+        known.iter().find(|(id, _)| *id == type_id).map_or(&[], |(_, places)| *places)
+    }
+
+    /// The type of the arrays of values whose type is not known, when the program has it.
+    #[must_use]
+    pub fn unknown_list() -> Option<u32> {
+        Some(UNKNOWN_LISTS.load(Ordering::Relaxed)).filter(|id| *id != kind::FREE)
     }
 
     /// The entry of a type, from the copy of the current core.

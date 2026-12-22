@@ -1531,7 +1531,7 @@ impl Checker {
             }
             Supplied::Shorthand => {
                 let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
-                self.read_name(&ident)
+                self.check_expr(&Expr::Ident(ident), None)
             }
         };
         if !self.assignable(ty, wanted.ty) {

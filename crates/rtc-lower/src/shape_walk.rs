@@ -1,0 +1,178 @@
+//! What code does for each shape that an object may have, and for each property of a shape.
+
+use std::collections::BTreeSet;
+
+use rtc_analysis::layout::Field as Placed;
+use rtc_analysis::model::{ClassId, key_name};
+use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, TRACE_FIELD};
+use rtc_ir::inst::BinaryOp;
+use rtc_ir::{Op, Type, Value};
+use rtc_swc::ast::ClassMember;
+use rtc_swc::common::Span;
+use rtc_types::intern::TypeId;
+
+use crate::context::{FunctionCx, Lower, ModuleCx};
+use crate::instances::ClassKey;
+use crate::objects::Slot;
+
+/// The own properties among `fields`, which are in declaration order, in the order of ECMAScript: the indices of an array
+/// by number, then the rest. A private name is not a property, nor is what the compiler adds. The two functions of an
+/// accessor are one property, whose getter stands for it if there is one.
+fn own(fields: &[Placed]) -> Vec<&Placed> {
+    let is_added = |name: &str| name.starts_with(CLASS_FIELD) || name == TRACE_FIELD || name.starts_with('#');
+    let mut seen = BTreeSet::new();
+    let named = fields.iter().filter(|f| !is_added(&f.name) && seen.insert(property_name(&f.name)));
+    let getter =
+        |field: &Placed| fields.iter().find(|f| f.name.strip_prefix(GETTER) == Some(property_name(&field.name)));
+    let named = named.map(|field| getter(field).unwrap_or(field));
+    let (mut indices, others): (Vec<&Placed>, Vec<&Placed>) =
+        named.partition(|f| array_index(property_name(&f.name)).is_some());
+    indices.sort_by_key(|field| array_index(property_name(&field.name)));
+    indices.into_iter().chain(others).collect()
+}
+
+/// Whether the field `name` holds a function of an accessor.
+pub(crate) fn is_accessor(name: &str) -> bool {
+    name.starts_with(GETTER) || name.starts_with(SETTER)
+}
+
+/// The name of the property whose value, or one of whose accessors, the field `name` holds.
+fn property_name(name: &str) -> &str {
+    name.strip_prefix(GETTER).or_else(|| name.strip_prefix(SETTER)).unwrap_or(name)
+}
+
+/// The index of an array that `name` is.
+fn array_index(name: &str) -> Option<u32> {
+    name.parse::<u32>().ok().filter(|index| *index != u32::MAX && index.to_string() == name)
+}
+
+impl ModuleCx<'_> {
+    /// The fields of the shape `id` that hold the properties `Object.keys` gives, in its order.
+    fn enumerable(&self, id: ShapeId) -> Vec<&Placed> {
+        let mut fields = own(&self.shapes().shapes[id].layout.fields);
+        if let Some(key) = self.shared.instances.of_shape(id) {
+            fields.retain(|field| !self.is_hidden(key, property_name(&field.name)));
+        }
+        fields
+    }
+
+    /// Whether the property `name` of the objects of the class `key` is one that an error has from its own class, which
+    /// ECMAScript leaves out of the enumerable ones. `code` is of Node.js, where it is one of them.
+    fn is_hidden(&self, key: ClassKey, name: &str) -> bool {
+        let declares = |class: &ClassId| {
+            let members = self.class_ast(*class).into_iter().flat_map(|class| &class.body);
+            let mut keys = members.filter_map(|m| if let ClassMember::ClassProp(p) = m { Some(&p.key) } else { None });
+            let file = self.program().classes[*class].file;
+            keys.any(|key| key_name(self.shared.model, file, key).as_deref() == Some(name))
+        };
+        let classes = self.shared.instances.ancestry(key).into_iter().map(|key| self.instance(key).class);
+        let declaring = classes.into_iter().find(declares);
+        name != "code" && declaring.is_some_and(|c| self.program().declares_errors(self.program().classes[c].file))
+    }
+}
+
+impl FunctionCx<'_, '_> {
+    /// Lowers `then` for each enumerable property that `object`, of one of the types `receivers`, holds, with its name
+    /// and its place, in the order of ECMAScript.
+    pub fn each_property(
+        &mut self,
+        object: Value,
+        receivers: &[TypeId],
+        span: Span,
+        mut then: impl FnMut(&mut Self, &str, &Slot) -> Lower<()>,
+    ) -> Lower<()> {
+        let next = self.body.block();
+        self.per_shape(object, receivers, span, |f, ty, id| {
+            let fields: Vec<Placed> = f.cx.enumerable(id).into_iter().cloned().collect();
+            for placed in &fields {
+                let slot = f.slot(object, &(ty.clone(), placed.clone()));
+                f.when_there(&slot, |f| then(f, property_name(&placed.name), &slot))?;
+            }
+            f.body.jump(next);
+            Ok(())
+        })?;
+        // An `unknown` that `typeof` says is an object may be one of no shape: a list, a promise.
+        self.wrong_property("");
+        self.body.go_to(next);
+        Ok(())
+    }
+
+    /// The enumerable properties of `object`, which has the shape `id` of type `ty`, with their places.
+    pub fn enumerable_slots(&mut self, object: Value, ty: &Type, id: ShapeId) -> Vec<(String, Slot)> {
+        let fields: Vec<Placed> = self.cx.enumerable(id).into_iter().cloned().collect();
+        self.slots_of(object, ty, &fields)
+    }
+
+    /// The same with the own properties that are not enumerable.
+    pub fn own_slots(&mut self, object: Value, ty: &Type, id: ShapeId) -> Vec<(String, Slot)> {
+        let fields: Vec<Placed> = own(&self.cx.shapes().shapes[id].layout.fields).into_iter().cloned().collect();
+        self.slots_of(object, ty, &fields)
+    }
+
+    fn slots_of(&mut self, object: Value, ty: &Type, fields: &[Placed]) -> Vec<(String, Slot)> {
+        let slot = |placed: &Placed| {
+            (property_name(&placed.name).to_owned(), self.slot(object, &(ty.clone(), placed.clone())))
+        };
+        fields.iter().map(slot).collect()
+    }
+
+    /// The place of the field `name` of the same object.
+    pub fn slot_named(&mut self, object: Value, ty: &Type, id: ShapeId, name: &str) -> Option<Slot> {
+        let fields = &self.cx.shapes().shapes[id].layout.fields;
+        let placed = fields.iter().find(|field| property_name(&field.name) == name)?;
+        Some(self.slot(object, &(ty.clone(), placed.clone())))
+    }
+
+    /// Lowers `each` for each shape that `object`, of one of the types `receivers`, may have, where it has it, with the
+    /// type of the shape. The code goes on for an object of none of them, so `each` leaves its block.
+    pub fn per_shape(
+        &mut self,
+        object: Value,
+        receivers: &[TypeId],
+        span: Span,
+        mut each: impl FnMut(&mut Self, &Type, ShapeId) -> Lower<()>,
+    ) -> Lower<()> {
+        let shapes = self.cx.shapes().admitted(&self.cx.shared.types.borrow(), receivers);
+        let mut views = Vec::new();
+        for shape in shapes {
+            views.push((self.cx.shape_type(shape, &[], span)?, shape));
+        }
+        // An object of a class is one of its superclass too, so the class asks first.
+        views.sort_by_key(|(ty, _)| std::cmp::Reverse(self.cx.ancestors(ty)));
+        for (ty, id) in views {
+            let Type::Struct(shape) = ty else { continue };
+            let (yes, other) = (self.body.block(), self.body.block());
+            let held = self.body.emit(Op::InstanceOf { value: object, shape }, Type::I1);
+            self.body.branch(held, yes, other);
+            self.body.go_to(yes);
+            each(self, &ty, id)?;
+            self.body.go_to(other);
+        }
+        Ok(())
+    }
+
+    /// Whether `object`, of one of the types `receivers`, has a property that `is_named` accepts, its methods included,
+    /// in `join`; the code goes on for an object of no shape of the program.
+    pub fn property_in_shapes(
+        &mut self,
+        object: Value,
+        (receivers, span): (&[TypeId], Span),
+        join: rtc_ir::BlockId,
+        mut is_named: impl FnMut(&mut Self, &str) -> Option<Value>,
+    ) -> Lower<()> {
+        self.per_shape(object, receivers, span, |f, ty, id| {
+            let shape = &f.cx.shapes().shapes[id];
+            let mut found = f.boolean(false);
+            for property in shape.properties.iter().filter(|p| !p.name.starts_with('#')) {
+                let Some(named) = is_named(f, &property.name) else { continue };
+                let field = shape.layout.fields.iter().find(|field| property_name(&field.name) == property.name);
+                let slot = field.map(|field| f.slot(object, &(ty.clone(), field.clone())));
+                let there = slot.and_then(|slot| f.is_there(&slot));
+                let has = there.map_or(named, |there| f.binary(BinaryOp::Band, named, there, Type::I1));
+                found = f.binary(BinaryOp::Bor, found, has, Type::I1);
+            }
+            f.body.jump_with(join, found);
+            Ok(())
+        })
+    }
+}

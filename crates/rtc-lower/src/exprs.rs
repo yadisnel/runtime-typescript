@@ -254,6 +254,9 @@ impl FunctionCx<'_, '_> {
         if let Some(value) = self.typeof_test(bin)? {
             return Ok(value);
         }
+        if bin.op == BinaryOp::In {
+            return self.has_property(bin);
+        }
         let left = self.expr(&bin.left)?;
         if bin.op == BinaryOp::InstanceOf {
             return self.instance_of(left, &bin.right);

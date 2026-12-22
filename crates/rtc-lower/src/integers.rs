@@ -103,6 +103,15 @@ impl FunctionCx<'_, '_> {
         self.native_among(value, self.natives.get(&value).map_or(&[], Vec::as_slice))
     }
 
+    /// The same for a value that has one of the types `types`, which it remembers.
+    pub fn native_known(&mut self, value: Value, types: &[TypeId]) -> Option<Native> {
+        let natives: Vec<Native> = types.iter().flat_map(|ty| self.cx.natives_in(*ty)).collect();
+        if !natives.is_empty() {
+            self.natives.insert(value, natives);
+        }
+        self.native_of(value)
+    }
+
     fn native_among(&self, value: Value, known: &[Native]) -> Option<Native> {
         let ty = self.body.type_of(value);
         known.iter().copied().find(|native| ir_type(*native) == *ty).or_else(|| signed(ty))
@@ -145,7 +154,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// `value`, a number of a type that widens to `to`, as one.
-    fn widened(&mut self, value: Value, to: &Type) -> Value {
+    pub fn widened(&mut self, value: Value, to: &Type) -> Value {
         let from = self.native_of(value);
         match (self.ty(value), to) {
             (ty, to) if ty == *to => value,
@@ -175,7 +184,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The `ty` that `then` gives when `condition` holds, and the one of `otherwise` when it does not.
-    fn either(
+    pub fn either(
         &mut self,
         condition: Value,
         ty: &Type,

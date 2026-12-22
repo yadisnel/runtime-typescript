@@ -9,6 +9,7 @@ use crate::common::Core;
 use crate::frames::caught;
 use rt_abi::array::Array;
 use rt_abi::bigint::{as_inline, inline};
+use rt_abi::date_entry::{rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name, set_clock};
 use rt_abi::entry::{
     rt_alloc_arena, rt_alloc_array, rt_alloc_beside, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary,
     rt_bigint_compare, rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string, rt_bigint_to_number,
@@ -766,4 +767,22 @@ fn a_yield_goes_through_the_function_of_the_runtime() {
     rt_preempt_yield();
     assert_eq!(YIELDS.load(Ordering::Relaxed), 1);
     assert!(std::panic::catch_unwind(|| rt_abi::preempt::set_yield(count)).is_err());
+}
+
+#[test]
+fn a_date_has_the_clock_and_the_zone_of_the_process() {
+    let _core = start();
+    set_clock(|| 1_797_961_506_123);
+    assert_eq!(rt_date_now(), 1_797_961_506_123);
+    let zone = rt_std_lang::date::zone(std::env::var("TZ").ok().as_deref());
+    let summer = 1_784_111_415_250;
+    assert_eq!(rt_date_offset(summer, 0), rt_std_lang::date::offset(&zone, summer));
+    assert_eq!(rt_date_offset(summer, 1), rt_std_lang::date::offset_of_local(&zone, summer));
+    // SAFETY: a live string.
+    let name = unsafe { bytes(live(rt_date_zone_name(summer, HEAP))) };
+    assert_eq!(name, rt_std_lang::date::zone_name(&zone, summer).as_bytes());
+    // SAFETY: live strings.
+    let parse = |text: &[u8]| unsafe { rt_date_parse(rt_string_from_utf8(text.as_ptr(), text.len(), HEAP)) };
+    assert_eq!(parse(b"2026-07-15T10:30:15.250Z").to_bits(), 1_784_111_415_250.0_f64.to_bits());
+    assert!(parse(b"tomorrow").is_nan());
 }

@@ -51,6 +51,8 @@ pub(crate) struct Shared<'a> {
     pub late: HashSet<SymbolId>,
     /// The types that name themselves, by the number of their shape.
     pub recursive: RefCell<Vec<TypeId>>,
+    /// Whether the program has the module of `JSON`, whose `parse` makes objects of any keys.
+    pub parses: bool,
     /// What the objects the lowering adds hold.
     pub held: RefCell<Held>,
     /// The lists it sees as an `Iterable`.

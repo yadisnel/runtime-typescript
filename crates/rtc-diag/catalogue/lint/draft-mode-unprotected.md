@@ -19,7 +19,7 @@ export function GET(ctx: Ctx): string {
 import { authorize, policy } from "rt:auth";
 import { draftMode } from "rt:cache";
 import type { Ctx } from "rt:http";
-const site = policy<{ id: string }, string, "preview">({ preview: (user, editor) => user.id === editor });
+const site = policy({ preview: (user: { id: string }, editor: string) => user.id === editor });
 export async function GET(ctx: Ctx): Promise<string> {
   await authorize(site, ctx.state.user, "preview", "editor");
   draftMode(ctx).enable();

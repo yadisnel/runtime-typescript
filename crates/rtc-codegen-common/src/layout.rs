@@ -1,8 +1,8 @@
 //! How the values and the objects of the IR are held (010 `contracts/layouts.md`): the scalars of each value, which are
 //! also its registers, and the places of the fields of a shape.
 
-use rt_abi::AMBIGUOUS;
 use rt_abi::object::kind;
+use rt_abi::{AMBIGUOUS, HELD_OPTIONAL, HELD_UNION};
 use rtc_analysis::layout::{Absence, FieldSpec, Layout};
 use rtc_analysis::repr::Repr;
 use rtc_ir::{Module, Type};
@@ -149,7 +149,35 @@ pub fn holds_pointer(repr: &Repr, at: u32) -> bool {
     parts(repr).iter().any(|p| p.offset == at && p.pointer != Pointer::No)
 }
 
+/// How the runtime reads a value held as `repr` from a list: the words of `rt_gc::type_info`.
+fn held(repr: &Repr) -> u32 {
+    match repr {
+        Repr::Bool => 1,
+        Repr::U8 => 1 << 1,
+        Repr::I16 => 1 << 2,
+        Repr::I32 => 1 << 3,
+        Repr::U32 => 1 << 4,
+        Repr::F32 => 1 << 5,
+        Repr::I64 => 1 << 6,
+        Repr::U64 => 1 << 7,
+        Repr::F64 => 1 << 8,
+        Repr::Pointer => 1 << 9,
+        Repr::BigInt => 1 << 10,
+        Repr::Decimal => 1 << 11,
+        Repr::Closure => 1 << 12,
+        Repr::Optional(value) => HELD_OPTIONAL | held(value),
+        Repr::Union(members) => members.iter().fold(HELD_UNION, |all, member| all | held(member)),
+        Repr::Any => HELD_UNION,
+    }
+}
+
 impl ValueLayout {
+    /// How the runtime reads it from a list.
+    #[must_use]
+    pub fn held(&self) -> u32 {
+        self.repr.as_ref().map_or(0, held)
+    }
+
     /// How a value of type `ty` is held.
     #[must_use]
     pub fn of(module: &Module, ty: &Type) -> Self {
@@ -291,6 +319,8 @@ pub struct BuiltInLayout {
     pub size: u32,
     /// The offsets of its pointers.
     pub pointers: Vec<u32>,
+    /// For an array, the bytes of an element and how it is held.
+    pub places: Vec<u32>,
 }
 
 impl BuiltInLayout {
@@ -300,7 +330,9 @@ impl BuiltInLayout {
     pub fn array(module: &Module, element: &Type) -> Option<Self> {
         let key = format!("array<{}>", module.identity(element));
         let pointers = vec![ARRAY_ELEMENTS | AMBIGUOUS];
-        (*element != Type::Str).then_some(Self { key, size: ARRAY_SIZE, pointers })
+        let element_layout = ValueLayout::of(module, element);
+        let places = vec![element_layout.size, element_layout.held()];
+        (*element != Type::Str).then_some(Self { key, size: ARRAY_SIZE, pointers, places })
     }
 
     /// The layout of `promise<ty>`.
@@ -312,6 +344,7 @@ impl BuiltInLayout {
             key: format!("promise<{}>", module.identity(ty)),
             size: PROMISE_VALUE + value.size.next_multiple_of(WORD),
             pointers,
+            places: Vec::new(),
         }
     }
 }

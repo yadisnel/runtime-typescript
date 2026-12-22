@@ -121,6 +121,8 @@ impl ModuleCx<'_> {
             Checked::Object { properties, calls } if calls.is_empty() => {
                 // A type of construct signatures alone is the one of a function that makes an object.
                 match properties.as_slice() {
+                    // `{}` is what is left of an `unknown` that is not `null` nor `undefined`: a number is one too.
+                    [] => self.unknown(),
                     [only] if only.name == CONSTRUCT_KEY => self.value_type(only.ty, span)?,
                     _ => self
                         .naming_itself(id, span, |cx| Ok(cx.view_type(id, &properties, span)?.unwrap_or(Type::Ptr)))?,
@@ -264,6 +266,14 @@ impl ModuleCx<'_> {
             || self.fits_view(member, target)
             || self.members(target).iter().any(|to| may_widen(member, to))
             || (member.is_object() && self.is_unknown(target))
+            || (*member == Type::Ptr && self.takes_unknown_list(target))
+    }
+
+    /// Whether `target` takes an object of no known type only as an array of `unknown`, which the program narrowed it to.
+    pub fn takes_unknown_list(&self, target: &Type) -> bool {
+        let members = self.members(target);
+        let is_list = |ty: &Type| matches!(ty, Type::Array(element) if self.is_unknown(element));
+        !members.contains(&Type::Ptr) && members.iter().any(is_list)
     }
 
     /// The type of a value whose type is not known: a union with a member for each way to hold one. An object is a

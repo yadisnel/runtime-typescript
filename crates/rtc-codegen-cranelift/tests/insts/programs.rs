@@ -38,8 +38,20 @@ fn message(thrown: &str) -> String {
 fn files(text: &str) -> Vec<(String, String)> {
     let named = |part: &str| part.split_once('\n').map(|(name, text)| (name.trim().to_owned(), text.to_owned()));
     let files: Vec<(String, String)> = text.split("// @filename: ").skip(1).filter_map(named).collect();
-    if files.is_empty() { vec![("main.ts".to_owned(), text.to_owned())] } else { files }
+    let files = if files.is_empty() { vec![("main.ts".to_owned(), text.to_owned())] } else { files };
+    let is_imported = CORE.iter().any(|(name, _)| text.contains(name));
+    let core = CORE.iter().filter(|(name, _)| is_imported && (text.contains(name) || *name == NATIVE));
+    files.into_iter().chain(core.map(|(name, text)| ((*name).to_owned(), (*text).to_owned()))).collect()
 }
+
+/// What the modules of the core import.
+const NATIVE: &str = "rt:lang/native.ts";
+/// `Date` and `JSON`, for the programs that import them.
+const CORE: [(&str, &str); 3] = [
+    ("rt:lang/date.ts", include_str!("../../../../std/lang/date.ts")),
+    ("rt:lang/json.ts", include_str!("../../../../std/lang/json.ts")),
+    (NATIVE, include_str!("../../../../std/lang/native.ts")),
+];
 
 /// What a program that ends the process writes, from its first line. The test gives it a wrong annotation: every object
 /// literal goes to the arena.

@@ -109,6 +109,7 @@ const BUILD: &[OptionSpec] = &[
     OptionSpec { name: "--emit", value: Some("ir|clif"), help: "write that form of each module to `.rt`, and stop" },
     OptionSpec { name: "--explain", value: Some("file:line"), help: "print what the compiler decides there, and stop" },
     OptionSpec { name: "--timings", value: None, help: "print the time of each stage and of each module" },
+    OptionSpec { name: "--format", value: Some("text|json|sarif"), help: "how to print what is found" },
 ];
 
 /// Every command, in the order of the help.
@@ -200,6 +201,18 @@ pub const COMMANDS: &[CommandSpec] = &[
         options: &[OptionSpec { name: "--stdio", value: None, help: "the same, for the editors that ask for it" }],
         max_arguments: 0,
         run: cmd::lsp::run,
+    },
+    CommandSpec {
+        name: "mcp",
+        usage: "",
+        summary: "Serve a coding agent: check the project, explain errors, search the documentation.",
+        options: &[OptionSpec {
+            name: "--http",
+            value: Some("address"),
+            help: "serve over HTTP at that address of this machine, such as 127.0.0.1:7777",
+        }],
+        max_arguments: 0,
+        run: cmd::mcp::run,
     },
     CommandSpec {
         name: "explain",
