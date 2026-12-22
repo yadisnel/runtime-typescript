@@ -1,76 +1,20 @@
 //! `rt check` over projects on disk: what it finds, where it prints it and its exit code (040 FR-001 to FR-004,
 //! FR-006).
 
+mod support;
+
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::path::Path;
 
-const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
+use support::{MANIFEST, Project, Ran};
 
-/// A project in a folder of its own, removed at the end of the test.
-struct Project(PathBuf);
-
-impl Project {
-    fn new(files: &[(&str, &str)]) -> Self {
-        static NEXT: AtomicUsize = AtomicUsize::new(0);
-        let number = NEXT.fetch_add(1, Ordering::Relaxed);
-        let project = Self(std::env::temp_dir().join(format!("rt-check-{}-{number}", std::process::id())));
-        for (path, text) in files {
-            project.write(path, text.as_bytes());
-        }
-        project
-    }
-
-    /// A project with a manifest and these files.
-    fn app(files: &[(&str, &str)]) -> Self {
-        let project = Self::new(files);
-        project.write("rt.toml", MANIFEST.as_bytes());
-        project
-    }
-
-    fn write(&self, path: &str, bytes: &[u8]) {
-        let path = self.0.join(path);
-        fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
-        fs::write(path, bytes).expect("the file");
-    }
-
-    fn rt(&self, line: &str) -> Ran {
-        self.rt_in(".", line)
-    }
-
-    fn rt_in(&self, folder: &str, line: &str) -> Ran {
-        let folder = self.0.join(folder);
-        let mut command = Command::new(env!("CARGO_BIN_EXE_rt"));
-        let output = command.args(line.split_whitespace()).current_dir(folder).env_remove("NO_COLOR").output();
-        Ran::of(&output.expect("rt runs"))
-    }
-}
-
-impl Drop for Project {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
-
-#[derive(Debug, PartialEq, Eq)]
-struct Ran {
-    code: i32,
-    out: String,
-    err: String,
-}
-
-impl Ran {
-    fn of(output: &Output) -> Self {
-        let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).expect("UTF-8");
-        Self { code: output.status.code().expect("a code"), out: text(&output.stdout), err: text(&output.stderr) }
-    }
-
-    fn new(code: i32, out: &str, err: &str) -> Self {
-        Self { code, out: out.to_owned(), err: err.to_owned() }
-    }
-
+/// What `rt check` prints of each diagnostic.
+trait Found {
     /// The first line of each diagnostic and the line of its place.
+    fn found(&self) -> Vec<(&str, &str)>;
+}
+
+impl Found for Ran {
     fn found(&self) -> Vec<(&str, &str)> {
         let lines: Vec<&str> = self.err.lines().collect();
         let places = lines.windows(2).filter(|pair| pair[1].trim_start().starts_with("--> "));
@@ -165,6 +109,7 @@ fn the_paths_choose_what_is_checked() {
     assert_eq!(places("check"), ["src/main.ts:1:14"]);
     assert_eq!(places("check src/unused.ts"), ["src/unused.ts:2:14"], "what it imports is read and not reported");
     assert_eq!(places("check src/lib src/unused.ts src/lib/a.ts"), ["src/lib/a.ts:1:14", "src/unused.ts:2:14"]);
+    assert_eq!(places("-C src check unused.ts"), ["src/unused.ts:2:14"], "a path is relative to the folder of -C");
     let missing = |line: &str| {
         let ran = project.rt(line);
         assert_eq!((ran.code, ran.out.as_str()), (78, ""));
@@ -263,4 +208,68 @@ fn links_are_followed() {
     std::os::unix::fs::symlink(Path::new("../lib"), project.0.join("src/linked")).expect("a link");
     let ran = project.rt("check");
     assert_eq!(ran.found().iter().map(|(_, place)| *place).collect::<Vec<_>>(), ["lib/a.ts:1:14"], "{}", ran.err);
+}
+
+#[test]
+fn an_option_of_tsconfig_that_rt_needs_and_is_changed_is_a_warning() {
+    let right = rt_cli::templates::TSCONFIG;
+    let app = |config: &str| {
+        let project = Project::app(&[("src/main.ts", "export {};\n"), ("tsconfig.json", config)]);
+        project.rt("check")
+    };
+    assert_eq!(app(right), Ran::new(0, "", "checked 1 module: no errors\n"));
+    let more = right.replace("\"strict\": true,", "\"strict\": true, // checked\n    \"noUnusedLocals\": true,");
+    assert_eq!(app(&more).err, "checked 1 module: no errors\n", "comments and other options are fine");
+    let drift = |config: &str| {
+        let ran = app(config);
+        assert_eq!((ran.code, ran.out.as_str()), (0, ""), "{}", ran.err);
+        ran.found().iter().map(|(message, place)| format!("{message} {place}")).collect::<Vec<_>>()
+    };
+    let warning = "warning[project::tsconfig-drift]: ";
+    assert_eq!(
+        drift(&right.replace("\"strict\": true", "\"strict\": false")),
+        [format!("{warning}`compilerOptions.strict` is `false`, and rt compiles with `true` tsconfig.json:3:15")]
+    );
+    assert_eq!(
+        drift(&right.replace("    \"noImplicitOverride\": true,\n", "")),
+        [format!(
+            "{warning}`compilerOptions` has no `noImplicitOverride`, and rt compiles with `true` tsconfig.json:2:3"
+        )]
+    );
+    assert_eq!(
+        drift(&right.replace("\"types\"", "\"experimentalDecorators\": true,\n    \"types\"")),
+        [format!(
+            "{warning}`compilerOptions.experimentalDecorators` is `true`, and rt compiles with `false` tsconfig.json:21:31"
+        )]
+    );
+    assert_eq!(
+        drift("{ \"include\": ["),
+        [format!("{warning}`tsconfig.json` cannot be read as JSON tsconfig.json:1:1")]
+    );
+    assert_eq!(drift("[]").len(), 1);
+    assert_eq!(drift(&right.replace("\"ES2024\",\n", "\"es2024\",\n")), Vec::<String>::new(), "names in any case");
+}
+
+#[test]
+fn an_option_that_tsconfig_inherits_counts() {
+    let base = rt_cli::templates::TSCONFIG;
+    let own = "{ \"extends\": \"./base.json\", \"include\": [\"rt-env.d.ts\", \"src\", \"tests\"] }";
+    let project = Project::app(&[("src/main.ts", "export {};\n"), ("tsconfig.json", own), ("base.json", base)]);
+    assert_eq!(project.rt("check").err, "checked 1 module: no errors\n");
+    project.write("base.json", base.replace("\"strict\": true", "\"strict\": false").as_bytes());
+    let ran = project.rt("check");
+    assert_eq!(ran.found().iter().map(|(_, place)| *place).collect::<Vec<_>>(), ["tsconfig.json:1:14"], "{}", ran.err);
+    project.write("base.json", own.as_bytes());
+    assert_eq!(project.rt("check").code, 0, "a file that extends itself ends");
+}
+
+#[test]
+fn the_declarations_of_an_older_toolchain_are_written_again() {
+    let project = Project::app(&[("src/main.ts", "export {};\n"), ("rt-env.d.ts", "type i32 = number;\n")]);
+    let read = |project: &Project| fs::read_to_string(project.0.join("rt-env.d.ts"));
+    project.rt("check");
+    assert_eq!(read(&project).expect("the file"), rt_cli::templates::RT_ENV);
+    fs::remove_file(project.0.join("rt-env.d.ts")).expect("removed");
+    project.rt("check");
+    assert!(read(&project).is_err(), "a project without the file keeps being without it");
 }

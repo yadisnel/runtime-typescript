@@ -73,12 +73,35 @@ impl Checker {
         }
         let callee = self.apparent_callee(ty);
         let Type::Object { calls, .. } = self.types.get(callee) else { return None };
-        if let [only] = calls.as_slice() {
-            return Some(only.clone());
+        let wide: Vec<Signature> =
+            calls.iter().filter(|c| c.max_args().is_none_or(|max| max >= required)).cloned().collect();
+        let (first, others) = wide.split_first()?;
+        others.iter().try_fold(first.clone(), |all, other| self.either_signature(&all, other))
+    }
+
+    /// The context two overloads give a function: each parameter takes what either passes. Overloads with type
+    /// parameters or rest parameters give none.
+    fn either_signature(&mut self, one: &Signature, other: &Signature) -> Option<Signature> {
+        let generic = !one.type_params.is_empty() || !other.type_params.is_empty();
+        if generic || one.params.iter().chain(&other.params).any(|p| p.rest) {
+            return None;
         }
-        let mut wide = calls.iter().filter(|c| c.max_args().is_none_or(|max| max >= required));
-        let first = wide.next()?.clone();
-        wide.next().is_none().then_some(first)
+        let (long, short) = if one.params.len() < other.params.len() { (other, one) } else { (one, other) };
+        let params = long
+            .params
+            .iter()
+            .enumerate()
+            .map(|(i, param)| match short.params.get(i) {
+                Some(shared) => Parameter {
+                    ty: self.types.union(&[param.ty, shared.ty]),
+                    optional: param.optional || shared.optional,
+                    ..param.clone()
+                },
+                None => param.clone(),
+            })
+            .collect();
+        // What it must return is a value of both return types, which each overload checks.
+        Some(Signature { params, ret: well_known::ERROR, type_params: Vec::new(), predicate: None, method: false })
     }
 
     /// The signature the arguments of a function called where it is written give it (`(x => x)(1)`): each parameter

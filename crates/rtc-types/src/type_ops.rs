@@ -235,8 +235,13 @@ impl Checker {
         }
         let ty = self.types.expand(ty);
         let Type::Object { properties, .. } = self.types.get(ty).clone() else { return well_known::ERROR };
+        // An index signature, an array an interface extends or members left out give keys rt does not list.
+        let written = |p: &Property| !crate::library::is_hidden(&p.name);
+        if properties.iter().any(|p| !written(p) && p.name != crate::library::CLASS) {
+            return well_known::ERROR;
+        }
         let names: Vec<TypeId> =
-            properties.into_iter().map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();
+            properties.into_iter().filter(written).map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();
         self.types.union(&names)
     }
 

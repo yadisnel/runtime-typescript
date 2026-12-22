@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "rt": { "command": "rt", "args": ["mcp"] }
+  }
+}

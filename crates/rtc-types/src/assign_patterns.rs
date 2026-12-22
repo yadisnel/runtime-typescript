@@ -2,17 +2,23 @@
 //! `!`, the head of a `for…of`, and the operand of `++` and `--`.
 
 use rtc_swc::ast::{Expr, ForHead, Pat, UpdateExpr};
-use rtc_swc::common::{Span, Spanned};
+use rtc_swc::common::Spanned;
 
 use crate::binder::Checker;
 use crate::flow::unparenthesized;
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{TypeId, well_known};
 
 impl Checker {
     /// Assigns `value` to the variable or the property `target` names, as a pattern does: TS2322 at the target when it
     /// does not fit.
     pub(crate) fn assign_piece(&mut self, target: &Expr, value: TypeId) {
-        let Some(own) = self.assign_through(target) else { return };
+        let Some(own) = self.assign_through(target) else {
+            if !matches!(unparenthesized(target), Expr::Invalid(_) | Expr::SuperProp(_)) {
+                self.check_expr(target, None);
+                self.report_no_target(target.span());
+            }
+            return;
+        };
         // A `let` without an annotation takes the type of what it is assigned.
         let untyped = matches!(unparenthesized(target), Expr::Ident(ident)
             if self.lookup(&ident.sym).is_some_and(|index| self.declared.auto_lets.typed.contains_key(&index)));
@@ -70,25 +76,6 @@ impl Checker {
             _ => {}
         }
         let read = self.defined(&update.arg, read);
-        self.arithmetic_operand(read, update.arg.span())
-    }
-
-    /// The type an update of an operand of type `ty` gives.
-    fn arithmetic_operand(&mut self, ty: TypeId, at: Span) -> TypeId {
-        if ty == well_known::ERROR || self.assignable(ty, well_known::NUMBER) {
-            return well_known::NUMBER;
-        }
-        if self.assignable(ty, well_known::BIGINT) {
-            return well_known::BIGINT;
-        }
-        let members = self.types.members(ty);
-        let numeric = members.iter().all(|m| {
-            matches!(self.types.get(*m), Type::Number | Type::NumberLiteral(_) | Type::BigInt | Type::EnumMember { .. })
-        });
-        if !numeric {
-            let message = "An arithmetic operand must be of type 'any', 'number', 'bigint' or an enum type.";
-            self.report_official(2356, at, message.to_owned());
-        }
-        well_known::NUMBER
+        self.stepped(crate::arithmetic::Operand { ty: read, at: update.arg.span() })
     }
 }

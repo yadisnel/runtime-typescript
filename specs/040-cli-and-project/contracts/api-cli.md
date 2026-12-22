@@ -30,7 +30,7 @@ Commands owned by this specification and the project files. The other commands a
 rt new <name> [--template minimal|api|fullstack] [--no-git] [--registry <url>]
 ```
 
-Creates `<name>/` with the structure of section 6.2, `rt.toml`, `rt-env.d.ts`, `tsconfig.json` (003), `.gitignore`, a README, an example route and a test; runs `git init` unless `--no-git`. Refuses an existing non-empty folder (exit 2).
+Creates `<name>/` with the structure of section 6.2, `rt.toml`, `rt-env.d.ts`, `tsconfig.json` (003), `.gitignore`, a README, an example route and a test; runs `git init` unless `--no-git` or the folder is inside a git repository. Refuses an existing non-empty folder and a name that `[package] name` does not take (exit 2). `--registry` writes `[registries] default`. When `git` fails, the files stay and the exit code is 3.
 
 ### `rt init`
 
@@ -38,7 +38,7 @@ Creates `<name>/` with the structure of section 6.2, `rt.toml`, `rt-env.d.ts`, `
 rt init [--template minimal|api|fullstack]
 ```
 
-The same in the current folder, without overwriting files; lists what it adds.
+The same in the current folder, without overwriting files and without `git init`; lists what it adds. The name comes from that of the folder.
 
 ### `rt check`
 
@@ -80,7 +80,7 @@ rt clean [--global]
 rt doctor
 ```
 
-Checks the toolchain installation, the kernel version and io_uring availability, the glibc sysroot for `--libc gnu`, Docker and Rust when crates are used (060), and prints each result with a fix.
+Checks the toolchain installation, the kernel version and io_uring availability, the glibc sysroot for `--libc gnu`, Docker and Rust when crates are used (060), and prints each result with a fix. The exit code is 3 when something without which rt does not work is missing; what makes programs slower or leaves out one option is a warning.
 
 ### `rt info`
 
@@ -88,7 +88,7 @@ Checks the toolchain installation, the kernel version and io_uring availability,
 rt info [--json]
 ```
 
-Prints the toolchain version, ABI version, targets installed, cache sizes and the project's resolved configuration.
+Prints the toolchain version, ABI version, targets installed, cache sizes and the project's resolved configuration: each key of `rt.toml` with its value and each absent key whose default is in `contracts/manifest-schema.md`. The values of `database.*url`, `tls.storage_key` and `telemetry.*` print as `(hidden)`, because they may hold a password. Outside a project it prints the toolchain only.
 
 ### `rt completions`
 
@@ -142,7 +142,7 @@ version = 1
 [[crate]] name, version, checksum
 ```
 
-Written by the resolver (059); never edited by hand; `rt build --locked` fails when it would change.
+`version` is that of the format, and a file of a later format is refused. `source` is `registry+<address>`, `git+<address>#<commit>` or `path+<folder>`, `checksum` is `sha256:` with 64 digits, absent for a path, and `dependencies` has names. The packages, the crates and the dependencies are in order. A wrong file is `project::lock`. Written by the resolver (059); never edited by hand; `rt build --locked` fails when it would change.
 
 ### `rt-env.d.ts`
 
@@ -166,4 +166,4 @@ Agent instructions of the project; the marked block is owned by `rt` and refresh
 rt agents update
 ```
 
-Refreshes the marked blocks of `AGENTS.md` and `CLAUDE.md` and the `.mcp.json` entry.
+Refreshes the marked blocks of `AGENTS.md` and `CLAUDE.md` and the `.mcp.json` entry, and lists the files it changed. A file without the block gets it at the end, and one that does not exist is written. A start mark without its end, or a `.mcp.json` that is not an object, leaves that file as it is and ends with exit code 1.

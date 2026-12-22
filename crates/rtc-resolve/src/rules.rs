@@ -153,7 +153,9 @@ fn std_module(provider: &dyn SourceProvider, context: &Context, name: &str, rtx:
     let (module, sub) = name.split_once('/').map_or((name, None), |(m, s)| (m, Some(s)));
     let modules = list(provider, &base, |entry| entry.dir && (rtx || entry.name != "rtx"));
     if module.is_empty() || !modules.iter().any(|m| m == module) {
-        let message = format!("`{scheme}{name}` is not a module of the toolchain; there are {}", modules.join(", "));
+        let known =
+            if modules.is_empty() { "there are none".to_owned() } else { format!("there are {}", modules.join(", ")) };
+        let message = format!("`{scheme}{name}` is not a module of the toolchain; {known}");
         return Err(ResolveError::new(codes::UNKNOWN_STD, message));
     }
     let prefix = if rtx { "rtx/" } else { "" };

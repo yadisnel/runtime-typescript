@@ -1,0 +1,208 @@
+//! The operands of arithmetic (007 FR-001): each must be a number, a bigint or a member of a numeric enum (TS2362 on
+//! the left, TS2363 on the right, TS2356 for `++` and `--`), both of one kind, and `+` joins two of them or makes a
+//! string (TS2365). `&`, `|` and `^` between booleans are TS2447, at the operator.
+
+use rtc_swc::ast::{AssignOp, BinExpr, BinaryOp};
+use rtc_swc::common::{BytePos, Span, Spanned};
+
+use crate::binder::{Checker, offset};
+use crate::intern::{Type, TypeId, well_known};
+
+/// An operand: its type, without `null` and `undefined`, and where it is written.
+#[derive(Clone, Copy)]
+pub(crate) struct Operand {
+    /// Its type.
+    pub ty: TypeId,
+    /// Its place.
+    pub at: Span,
+}
+
+/// An arithmetic operation, of a binary expression or of a compound assignment.
+#[derive(Clone, Copy)]
+pub(crate) struct Operation {
+    /// The operator, without the `=` of an assignment.
+    pub op: BinaryOp,
+    /// Whether it assigns its result.
+    pub assigns: bool,
+    /// The whole expression.
+    pub at: Span,
+}
+
+/// The kinds of values arithmetic tells apart.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Number,
+    BigInt,
+    Text,
+    Boolean,
+}
+
+impl Checker {
+    /// The type of `left op right`; the error type when an operand does not fit, which is reported.
+    pub(crate) fn operate(&mut self, operation: Operation, left: Operand, right: Operand) -> TypeId {
+        let unchecked = |ty: TypeId| ty == well_known::ERROR || ty == well_known::UNKNOWN;
+        if operation.op == BinaryOp::Add {
+            return self.addition(operation, left, right);
+        }
+        if self.is_kind(left.ty, Kind::Boolean) && self.is_kind(right.ty, Kind::Boolean) {
+            let suggestion = match operation.op {
+                BinaryOp::BitOr => Some("||"),
+                BinaryOp::BitAnd => Some("&&"),
+                BinaryOp::BitXor => Some("!=="),
+                _ => None,
+            };
+            if let Some(suggestion) = suggestion {
+                let shown = written(operation);
+                let message = format!(
+                    "The '{shown}' operator is not allowed for boolean types. Consider using '{suggestion}' instead."
+                );
+                let at = self.operator_place(&shown, left.at, right.at);
+                self.report_official(2447, at, message);
+                return well_known::NUMBER;
+            }
+        }
+        let fits = [(left, 2362, "left"), (right, 2363, "right")].map(|(operand, official, side)| {
+            let fits = unchecked(operand.ty) || self.is_arithmetic(operand.ty);
+            if !fits {
+                let message = format!(
+                    "The {side}-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type."
+                );
+                self.report_official(official, operand.at, message);
+            }
+            fits
+        });
+        let bigint = [left.ty, right.ty].map(|ty| self.may_be_bigint(ty));
+        if unchecked(left.ty) && unchecked(right.ty) {
+            return well_known::ERROR;
+        }
+        if bigint == [false, false] {
+            return if fits == [true, true] { well_known::NUMBER } else { well_known::ERROR };
+        }
+        if unchecked(left.ty) || unchecked(right.ty) {
+            return well_known::ERROR;
+        }
+        if self.is_kind(left.ty, Kind::BigInt)
+            && self.is_kind(right.ty, Kind::BigInt)
+            && operation.op != BinaryOp::ZeroFillRShift
+        {
+            return well_known::BIGINT;
+        }
+        self.report_operands(operation, left.ty, right.ty);
+        well_known::ERROR
+    }
+
+    /// `left + right`: two numbers, two bigints, or a string with anything.
+    fn addition(&mut self, operation: Operation, left: Operand, right: Operand) -> TypeId {
+        for (kind, sum) in [(Kind::Number, well_known::NUMBER), (Kind::BigInt, well_known::BIGINT)] {
+            if self.is_kind(left.ty, kind) && self.is_kind(right.ty, kind) {
+                return sum;
+            }
+        }
+        if [left.ty, right.ty].iter().any(|ty| self.is_kind(*ty, Kind::Text)) {
+            return well_known::STRING;
+        }
+        if [left.ty, right.ty].iter().any(|ty| [well_known::ERROR, well_known::UNKNOWN].contains(ty)) {
+            return well_known::ERROR;
+        }
+        self.report_operands(operation, left.ty, right.ty);
+        well_known::ERROR
+    }
+
+    /// TS2365 for operands no form of the operator takes together.
+    fn report_operands(&mut self, operation: Operation, left: TypeId, right: TypeId) {
+        let (a, b) = (self.types.display(left), self.types.display(right));
+        let message = format!("Operator '{}' cannot be applied to types '{a}' and '{b}'.", written(operation));
+        self.report_official(2365, operation.at, message);
+    }
+
+    /// The operand of `++` or `--`, which gives a number or a bigint: TS2356 for any other.
+    pub(crate) fn stepped(&mut self, operand: Operand) -> TypeId {
+        let unchecked = [well_known::ERROR, well_known::UNKNOWN].contains(&operand.ty);
+        if !unchecked && !self.is_arithmetic(operand.ty) {
+            let message = "An arithmetic operand must be of type 'any', 'number', 'bigint' or an enum type.".to_owned();
+            self.report_official(2356, operand.at, message);
+        }
+        if !unchecked && self.is_kind(operand.ty, Kind::BigInt) { well_known::BIGINT } else { well_known::NUMBER }
+    }
+
+    /// Whether arithmetic takes a value of type `ty`.
+    fn is_arithmetic(&mut self, ty: TypeId) -> bool {
+        let numeric = self.types.union(&[well_known::NUMBER, well_known::BIGINT]);
+        self.assignable(ty, numeric)
+    }
+
+    /// Whether every value of type `ty` is known to be of one kind; a type parameter is what its constraint is.
+    fn is_kind(&self, ty: TypeId, kind: Kind) -> bool {
+        self.types.members(ty).into_iter().all(|member| match self.types.get(member) {
+            Type::Number | Type::NumberLiteral(_) => kind == Kind::Number,
+            Type::BigInt => kind == Kind::BigInt,
+            Type::String | Type::StringLiteral(_) => kind == Kind::Text,
+            Type::Boolean | Type::BooleanLiteral(_) => kind == Kind::Boolean,
+            Type::EnumMember { value, .. } => *value != member && self.is_kind(*value, kind),
+            Type::Param(param) => self.types.constraint(*param).is_some_and(|c| c != member && self.is_kind(c, kind)),
+            Type::Never => true,
+            _ => false,
+        })
+    }
+
+    /// Whether some value of type `ty` is a bigint.
+    fn may_be_bigint(&self, ty: TypeId) -> bool {
+        self.types.members(ty).into_iter().any(|m| m != well_known::NEVER && self.is_kind(m, Kind::BigInt))
+    }
+
+    /// Where `operator` is written between two operands.
+    fn operator_place(&self, operator: &str, left: Span, right: Span) -> Span {
+        let text = self.modules.get(self.file).map_or("", |module| module.text.as_str());
+        let between = text.get(offset(left.hi) as usize..offset(right.lo) as usize).unwrap_or_default();
+        let lo = left.hi + BytePos(u32::try_from(position(between, operator)).unwrap_or(0));
+        Span { lo, hi: lo + BytePos(u32::try_from(operator.len()).unwrap_or(0)) }
+    }
+}
+
+/// The position of `operator` in `text`, its comments left out.
+fn position(text: &str, operator: &str) -> usize {
+    let mut at = 0;
+    while let Some(rest) = text.get(at..).filter(|rest| !rest.is_empty()) {
+        let comment = [("/*", "*/"), ("//", "\n")].into_iter().find(|(open, _)| rest.starts_with(open));
+        if let Some((_, close)) = comment {
+            at += rest.find(close).map_or(rest.len(), |end| end + close.len());
+        } else if rest.starts_with(operator) {
+            return at;
+        } else {
+            at += rest.chars().next().map_or(1, char::len_utf8);
+        }
+    }
+    0
+}
+
+/// The operator as it is written.
+fn written(operation: Operation) -> String {
+    format!("{}{}", operation.op.as_str(), if operation.assigns { "=" } else { "" })
+}
+
+/// The binary operator a compound assignment applies; `None` for `=`.
+pub(crate) fn of_assignment(op: AssignOp) -> Option<BinaryOp> {
+    Some(match op {
+        AssignOp::Assign => return None,
+        AssignOp::AddAssign => BinaryOp::Add,
+        AssignOp::SubAssign => BinaryOp::Sub,
+        AssignOp::MulAssign => BinaryOp::Mul,
+        AssignOp::DivAssign => BinaryOp::Div,
+        AssignOp::ModAssign => BinaryOp::Mod,
+        AssignOp::LShiftAssign => BinaryOp::LShift,
+        AssignOp::RShiftAssign => BinaryOp::RShift,
+        AssignOp::ZeroFillRShiftAssign => BinaryOp::ZeroFillRShift,
+        AssignOp::BitOrAssign => BinaryOp::BitOr,
+        AssignOp::BitXorAssign => BinaryOp::BitXor,
+        AssignOp::BitAndAssign => BinaryOp::BitAnd,
+        AssignOp::ExpAssign => BinaryOp::Exp,
+        AssignOp::AndAssign => BinaryOp::LogicalAnd,
+        AssignOp::OrAssign => BinaryOp::LogicalOr,
+        AssignOp::NullishAssign => BinaryOp::NullishCoalescing,
+    })
+}
+
+/// The operation a binary expression makes.
+pub(crate) fn of_binary(binary: &BinExpr) -> Operation {
+    Operation { op: binary.op, assigns: false, at: binary.span() }
+}

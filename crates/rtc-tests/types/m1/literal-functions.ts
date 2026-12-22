@@ -1,0 +1,10 @@
+const a: { b: () => string } = { b: () => 1 };
+const b: { b: () => Promise<string> } = { b: () => "hello" };
+const c: { b: (x: number) => Promise<string> } = { b: (x) => "hello" };
+const d: { b: (x: number) => Promise<string> } = { b: (x: number) => "hello" };
+const e: () => Promise<string> = () => "hello";
+const f: { b: () => { p: number } } = { b: () => ({ p: "x" }) };
+const g: { b(): number[] } = { b() { return ["x"]; } };
+const h: { b(): number[] } = { b: function () { return ["x"]; } };
+const i: { b: () => string } = { b: () => { return 1; } };
+export {};

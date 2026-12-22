@@ -72,6 +72,16 @@ fn valued_field(member: &ClassMember) -> Option<ValuedField<'_>> {
     Some(ValuedField { key, value, readonly })
 }
 
+/// The members of a class with each `accessor` as the field it stands for.
+pub(crate) fn with_accessors_as_fields(body: &[ClassMember]) -> Vec<ClassMember> {
+    body.iter()
+        .map(|member| match member {
+            ClassMember::AutoAccessor(accessor) => accessor_field(accessor),
+            other => other.clone(),
+        })
+        .collect()
+}
+
 /// The statements of a constructor, or of a static block when `is_static`, that give the fields of a class their
 /// values.
 fn initializing_body(member: &ClassMember, is_static: bool) -> Option<&[Stmt]> {
@@ -148,7 +158,7 @@ impl Checker {
     }
 
     /// Whether some part of `ty` is not known.
-    fn has_error(&self, ty: TypeId) -> bool {
+    pub(crate) fn has_error(&self, ty: TypeId) -> bool {
         match self.types.get(ty) {
             Type::Error => true,
             Type::Array { element, .. } => self.has_error(*element),

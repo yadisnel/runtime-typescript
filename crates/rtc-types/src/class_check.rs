@@ -60,6 +60,8 @@ impl Checker {
         }
         self.computed_name_of = computed_name_of;
         self.class_stack.pop();
+        // Once more with what the bodies of the members without a return type give; an error found twice counts once.
+        self.check_class_heritage(id, class, name_span);
         if !class.is_abstract {
             let base_name = info.base.map(|b| self.classes[b as usize].name.clone()).unwrap_or_default();
             for missing in &info.abstract_members {
@@ -142,8 +144,40 @@ impl Checker {
             self.declared.getter_return = setter;
         }
         self.check_accessor_shape(method);
-        self.check_method_with(&method.function, this, contextual.as_ref());
+        let ty = self.check_method_with(&method.function, this, contextual.as_ref());
         self.declared.getter_return = None;
+        self.record_inferred_member(id, method, this, ty);
+    }
+
+    /// Keeps the type the body of a method or a getter without a return type gives it, for the reads after it.
+    fn record_inferred_member(&mut self, id: u32, method: &rtc_swc::ast::ClassMethod, this: TypeId, ty: TypeId) {
+        let function = &method.function;
+        if !infers_return(method) {
+            return;
+        }
+        let Some(name) = self.class_key_name(&method.key) else { return };
+        // The implementation of overloads says nothing of what a call returns.
+        if self.property(this, &name).and_then(|own| self.call_count(own)).is_some_and(|calls| calls > 1) {
+            return;
+        }
+        let ty = if method.kind == MethodKind::Getter {
+            self.first_signature(ty).map_or(well_known::ERROR, |s| s.ret)
+        } else {
+            let ids = self.type_param_list(function.type_params.as_deref());
+            self.generic_signature(ty, ids)
+        };
+        // One of a generic class names its type parameters, which each instance replaces: it is left as it was.
+        if self.classes[id as usize].construct.type_params.is_empty() {
+            self.declared.inferred_members.insert((id, method.is_static, name), ty);
+        }
+    }
+
+    /// How many call signatures a type has.
+    fn call_count(&self, ty: TypeId) -> Option<usize> {
+        match self.types.get(ty) {
+            Type::Object { calls, .. } => Some(calls.len()),
+            _ => None,
+        }
     }
 
     /// TS2675 for a class that extends one whose constructor is private.
@@ -319,7 +353,12 @@ impl Checker {
                         self.uninitialized_fields = fields_not_yet_initialized(prop.key.span, body);
                     }
                     self.push_this(ThisContext::Typed(this));
-                    self.check_field_value(value, prop.type_ann.as_deref(), prop.key.span, prop.is_static);
+                    self.in_field(prop.is_static, |c| match prop.type_ann.as_deref() {
+                        Some(annotation) => c.check_annotated_value(annotation, value, prop.key.span),
+                        None => {
+                            c.check_expr(value, None);
+                        }
+                    });
                     self.pop_this();
                     self.uninitialized_fields.clear();
                 }
@@ -487,35 +526,29 @@ impl Checker {
             fields_not_yet_initialized(prop.key.span(), body)
         };
         self.push_this(ThisContext::Typed(if prop.is_static { info.value } else { info.instance }));
-        self.check_field_value(value, prop.type_ann.as_deref(), prop.key.span(), prop.is_static);
+        self.in_field(prop.is_static, |c| match prop.type_ann.as_deref() {
+            Some(annotation) => c.check_annotated_value(annotation, value, prop.key.span()),
+            None => c.check_untyped_value(id, prop, value),
+        });
         self.pop_this();
         self.uninitialized_fields.clear();
     }
 
-    /// The value of a field against its type, if it has one. That of an instance field runs when the class is
-    /// instantiated.
-    fn check_field_value(
-        &mut self,
-        value: &Expr,
-        annotation: Option<&rtc_swc::ast::TsTypeAnn>,
-        name: Span,
-        is_static: bool,
-    ) {
+    /// Checks the value of a field with `check`: that of an instance field runs when the class is instantiated.
+    fn in_field(&mut self, is_static: bool, check: impl FnOnce(&mut Self)) {
         if !is_static {
             self.declared.field_scopes.push(self.scopes.len() + 1);
         }
-        match annotation {
-            Some(annotation) => {
-                let declared = self.resolve(&annotation.type_ann);
-                self.check_against(value, declared, name, false);
-            }
-            None => {
-                self.check_expr(value, None);
-            }
-        }
+        check(self);
         if !is_static {
             self.declared.field_scopes.pop();
         }
+    }
+
+    /// The value of a field against its annotation; the errors name the field at `name`.
+    fn check_annotated_value(&mut self, annotation: &rtc_swc::ast::TsTypeAnn, value: &Expr, name: Span) {
+        let declared = self.resolve(&annotation.type_ann);
+        self.check_against(value, declared, name, false);
     }
 
     /// Two fields of one name on one side of a class (TS2300 at each), and a getter that returns no value (TS2378).
@@ -643,7 +676,7 @@ impl Checker {
         }
     }
 
-    /// TS2729: `this.#name` in a field initializer, for a `#name` field not initialized yet.
+    /// TS2729: `this.#name` read or written in a field initializer, for a `#name` field not initialized yet.
     pub(crate) fn check_private_field_order(&mut self, member: &MemberExpr, name: &rtc_swc::ast::PrivateName) {
         let key = format!("#{}", name.name);
         if matches!(member.obj.as_ref(), Expr::This(_)) && self.uninitialized_fields.contains(&key) {
@@ -652,7 +685,7 @@ impl Checker {
         }
     }
 
-    /// TS2729: `this.name` in a field initializer, for a field not initialized yet.
+    /// TS2729: `this.name` read or written in a field initializer, for a field not initialized yet.
     pub(crate) fn check_field_order(&mut self, member: &MemberExpr, name: &rtc_swc::ast::IdentName) {
         // `this.x`, or `C.x` for a static of the class `C` being initialized.
         let class_name = self.class_stack.last().map(|id| self.classes[*id as usize].name.clone());
@@ -679,10 +712,10 @@ impl Checker {
         function: &rtc_swc::ast::Function,
         this: TypeId,
         contextual: Option<&crate::intern::Signature>,
-    ) {
+    ) -> TypeId {
         self.push_this(ThisContext::Typed(this));
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
-        self.with_type_params(function.type_params.as_deref(), |c| {
+        let ty = self.with_type_params(function.type_params.as_deref(), |c| {
             c.function_kind = crate::lib_types::FunctionKind {
                 is_async: function.is_async,
                 is_generator: function.is_generator,
@@ -692,8 +725,10 @@ impl Checker {
             if body.is_some() && function.return_type.is_none() {
                 c.record_inferred_return(function, ty);
             }
+            ty
         });
         self.pop_this();
+        ty
     }
 
     /// Keeps what a method without a return type returns, for the class's type once its body is checked.
@@ -810,6 +845,7 @@ impl Checker {
                 yielded: Vec::new(),
                 start: body.span.lo,
                 has_return: false,
+                returning: false,
                 frames: self.narrowing.len(),
                 instance: Some(info.instance),
             });
@@ -876,7 +912,7 @@ impl Checker {
             })
             .map(|body| body.stmts.iter().flat_map(this_assignments).collect())
             .unwrap_or_default();
-        for member in &class.body {
+        for member in &crate::field_types::with_accessors_as_fields(&class.body) {
             // A field that needs a value: neither given one, nor optional, static, abstract, declared or definite.
             let (name, annotation, at) = match member {
                 ClassMember::ClassProp(prop) => {
@@ -931,7 +967,14 @@ impl Checker {
     }
 
     /// A class expression: its body checked, its value the class.
-    pub(crate) fn class_expr(&mut self, class: &rtc_swc::ast::ClassExpr) -> TypeId {
+    pub(crate) fn class_expr(&mut self, class: &rtc_swc::ast::ClassExpr, expected: Option<TypeId>) -> TypeId {
+        let outer = std::mem::replace(&mut self.declared.class_context, expected);
+        let value = self.class_expr_in(class);
+        self.declared.class_context = outer;
+        value
+    }
+
+    fn class_expr_in(&mut self, class: &rtc_swc::ast::ClassExpr) -> TypeId {
         let Some(name) = &class.ident else {
             let id = self.class_expr_id(class);
             let value = self.classes[id as usize].value;
@@ -974,9 +1017,14 @@ impl Checker {
         let Type::Class(id) = *self.types.get(callee) else {
             // A value with construct signatures (`new (s: string) => T`) is called through them.
             if let Some(construct) = self.construct_signatures(callee) {
-                self.call_type_args = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+                if self.own_property(callee, crate::intern::ABSTRACT_CONSTRUCT_KEY).is_some() {
+                    let message = "Cannot create an instance of an abstract class.".to_owned();
+                    self.report(codes::ABSTRACT, new.span, message);
+                }
+                let given = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+                self.give_type_arguments(given, new.type_args.as_deref());
                 let ty = self.call_type(new.span, &new.callee, construct, args);
-                self.call_type_args.clear();
+                self.give_type_arguments(Vec::new(), None);
                 return ty;
             }
             let context = self.promise_executor(new);
@@ -1018,8 +1066,7 @@ impl Checker {
         let ty = self.types.expand(ty);
         match self.types.get(ty).clone() {
             Type::Object { properties, .. } => {
-                let keys = [crate::intern::CONSTRUCT_KEY, crate::intern::ABSTRACT_CONSTRUCT_KEY];
-                properties.iter().find(|p| keys.contains(&p.name.as_str())).map(|p| p.ty)
+                properties.iter().find(|p| crate::intern::is_construct_key(&p.name)).map(|p| p.ty)
             }
             Type::Param(param) => {
                 let constraint = self.types.constraint(param)?;
@@ -1088,6 +1135,11 @@ impl Checker {
     }
 
     /// `super(…)` in a derived constructor: its arguments against the base constructor's parameters.
+    /// What the class whose `super` is read gives the type parameters of its base.
+    fn base_arguments(&self) -> Vec<(u32, TypeId)> {
+        self.super_class().map(|id| self.classes[id as usize].base_arguments.clone()).unwrap_or_default()
+    }
+
     pub(crate) fn super_call(&mut self, call: &rtc_swc::ast::CallExpr) -> TypeId {
         // A constructor's `super()` cannot be in a computed member name, which runs outside it.
         if self.declared.in_computed_name {
@@ -1119,7 +1171,10 @@ impl Checker {
             self.report_super_call_without_base(call.span);
             return well_known::VOID;
         };
-        let construct = self.classes[base as usize].construct.clone();
+        let inherited =
+            crate::intern::Signature { type_params: Vec::new(), ..self.classes[base as usize].construct.clone() };
+        let arguments = self.base_arguments();
+        let construct = self.types.substitute_signature(&inherited, &arguments);
         let signature = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![construct] });
         let callee = Expr::Invalid(rtc_swc::ast::Invalid { span: call.span });
         self.call_type(call.span, &callee, signature, &call.args);
@@ -1230,7 +1285,8 @@ impl Checker {
 
     /// The type of `super.name` in a class that extends `base`.
     fn member_of_base(&mut self, base: u32, name: &rtc_swc::ast::IdentName) -> TypeId {
-        let instance = self.classes[base as usize].instance;
+        let arguments = self.base_arguments();
+        let instance = self.types.substitute(self.classes[base as usize].instance, &arguments);
         // In a static member `this` is the class, and `super` its superclass.
         let own = self.super_class().map(|id| self.classes[id as usize].value);
         let is_static = matches!(self.this_types.last(), Some(ThisContext::Typed(this)) if Some(*this) == own);
@@ -1522,6 +1578,24 @@ fn computed_name(expr: &Expr) -> Option<String> {
     text(expr).map(|text| format!("[{text}]"))
 }
 
+/// Whether the return type of a method or a getter comes from its body.
+fn infers_return(method: &rtc_swc::ast::ClassMethod) -> bool {
+    method.function.return_type.is_none() && method.function.body.is_some() && method.kind != MethodKind::Setter
+}
+
+/// Whether the type of an instance member comes from its body.
+pub(crate) fn infers_its_type(member: &ClassMember) -> bool {
+    match member {
+        ClassMember::Method(method) => !method.is_static && infers_return(method),
+        ClassMember::ClassProp(prop) => {
+            !prop.is_static
+                && prop.type_ann.is_none()
+                && prop.value.as_deref().is_some_and(|value| !matches!(value, Expr::Lit(_)))
+        }
+        _ => false,
+    }
+}
+
 /// Whether the class has a getter of the setter's name.
 fn has_getter(setter: &rtc_swc::ast::ClassMethod, members: &[ClassMember]) -> bool {
     let name = prop_name(&setter.key);
@@ -1593,7 +1667,7 @@ fn fields_not_yet_initialized(field: Span, body: &[ClassMember]) -> Vec<String> 
             ParamOrTsParamProp::Param(_) => None,
         })
         .collect();
-    for member in body {
+    for member in &crate::field_types::with_accessors_as_fields(body) {
         // A `#name` field is read as `this.#name`; one without an initializer holds `undefined` from the start.
         if let ClassMember::PrivateProp(prop) = member
             && !prop.is_static
@@ -1622,7 +1696,8 @@ fn fields_not_yet_initialized(field: Span, body: &[ClassMember]) -> Vec<String> 
 /// The static fields a static initializer or block at `at` reads before they are initialized: those declared at or
 /// after it.
 fn statics_not_yet_initialized(at: rtc_swc::common::BytePos, body: &[ClassMember]) -> Vec<String> {
-    body.iter()
+    crate::field_types::with_accessors_as_fields(body)
+        .iter()
         .filter_map(|member| match member {
             ClassMember::ClassProp(prop) if prop.is_static && prop.span.lo >= at => prop_name(&prop.key),
             ClassMember::PrivateProp(prop) if prop.is_static && prop.span.lo >= at => {

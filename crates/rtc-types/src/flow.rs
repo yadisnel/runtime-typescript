@@ -222,6 +222,17 @@ impl Checker {
     /// the error type; the members of a union that are objects otherwise.
     fn instance_test(&mut self, operand: &Expr, class: &Expr, truthy: bool) -> Option<Fact> {
         let (symbol, ty) = self.reference(operand)?;
+        if self.is_library_object(class) && ty != well_known::ERROR && ty != well_known::UNKNOWN {
+            // Every value that is no primitive is an instance of `Object`.
+            let kept: Vec<TypeId> =
+                self.types.members(ty).into_iter().filter(|m| self.is_primitive(*m) != truthy).collect();
+            // One without a known type is an object of some kind.
+            if truthy && kept.iter().any(|m| matches!(self.types.get(*m), Type::Param(_))) {
+                return Some((symbol, well_known::ERROR));
+            }
+            // A primitive alone keeps its type.
+            return (!kept.is_empty()).then(|| (symbol, self.types.union(&kept)));
+        }
         let class_instance = self.instance_of_class(class);
         if !truthy {
             // Where it does not hold, the members that are instances of the class are gone.
@@ -238,6 +249,11 @@ impl Checker {
         // `unknown` has no object members either: nothing is known on the true side.
         let kept = if objects == well_known::NEVER { well_known::ERROR } else { objects };
         Some((symbol, kept))
+    }
+
+    /// Whether `class` is `Object` of the library.
+    fn is_library_object(&self, class: &Expr) -> bool {
+        matches!(class, Expr::Ident(name) if &*name.sym == "Object") && self.lookup("Object").is_none()
     }
 
     /// `"key" in name`, as the official compiler narrows it: the members of a union that have the key (or that do
@@ -434,7 +450,8 @@ impl Checker {
             Lit::Bool(b) => self.types.intern(Type::BooleanLiteral(b.value)),
             Lit::Null(_) => well_known::NULL,
             Lit::BigInt(_) => well_known::BIGINT,
-            _ => well_known::ERROR,
+            Lit::Regex(_) => self.library_type("RegExp").map_or(well_known::ERROR, |(ty, _)| ty),
+            Lit::JSXText(_) => well_known::ERROR,
         }
     }
 }
@@ -629,12 +646,14 @@ impl Checker {
             self.push_facts(facts);
         }
         self.loop_entries.push(entries);
+        self.enter_growing_loop(body);
     }
 
     /// At the end of a loop's body: each name the body assigns holds, after the loop, what it held on entry or
     /// what the body left in it (as the official compiler joins the types of a loop's back edge).
     pub fn join_loop_assignments(&mut self) -> Vec<Fact> {
         let entries = self.loop_entries.pop().unwrap_or_default();
+        self.declared.growing_in_loops.pop();
         entries
             .into_iter()
             .map(|(index, entry)| {
