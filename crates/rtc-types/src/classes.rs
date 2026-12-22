@@ -195,6 +195,11 @@ impl Checker {
     fn prototype_members(&self, class: &Class, base: Option<u32>) -> Vec<String> {
         let own = class.body.iter().filter_map(|member| match member {
             ClassMember::Method(method) if !method.is_static => self.class_key_name(&method.key),
+            // An `accessor` is a getter and a setter of the prototype.
+            ClassMember::AutoAccessor(accessor) if !accessor.is_static => match &accessor.key {
+                Key::Public(key) => self.class_key_name(key),
+                Key::Private(_) => None,
+            },
             ClassMember::PrivateMethod(method) if !method.is_static => Some(format!("#{}", method.key.name)),
             _ => None,
         });

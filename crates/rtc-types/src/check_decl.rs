@@ -13,6 +13,9 @@ use crate::flow::Fact;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
 use crate::truthiness::Guarded;
 
+/// The name of a default export without one of its own.
+const DEFAULT_NAME: &str = "default";
+
 /// The length of the `return` keyword, where the official compiler reports a returned value that does not fit.
 const RETURN_KEYWORD: u32 = 6;
 
@@ -42,6 +45,7 @@ impl Checker {
                 self.declared.exported_names.insert((file, span.lo));
             }
         }
+        self.bind_early_aliases(module);
         self.hoist_all(&items);
         self.bind_import_aliases(module);
     }
@@ -131,14 +135,17 @@ impl Checker {
     /// Declares the type an alias or an interface names, and gives it.
     fn hoist_type(&mut self, item: &Hoisted<'_>) -> Option<TypeId> {
         let class = match item {
-            Hoisted::Decl(Decl::Class(c)) => Some((&c.ident, &c.class)),
-            Hoisted::Default(DefaultDecl::Class(c)) => c.ident.as_ref().map(|i| (i, &c.class)),
+            Hoisted::Decl(Decl::Class(c)) => Some((c.ident.span, &*c.ident.sym, &c.class)),
+            Hoisted::Default(DefaultDecl::Class(c)) => {
+                let (span, name) = default_class_name(c);
+                Some((span, name, &c.class))
+            }
             _ => None,
         };
-        if let Some((ident, class)) = class {
-            let id = self.class_id(ident.span, &ident.sym);
+        if let Some((span, name, class)) = class {
+            let id = self.class_id(span, name);
             let ty = self.with_type_params(class.type_params.as_deref(), |c| c.build_class(id, class));
-            self.declare_type(&ident.sym, ty);
+            self.declare_type(name, ty);
             self.set_body(item, ty);
             return Some(ty);
         }
@@ -1344,7 +1351,10 @@ impl Checker {
         at: Span,
         kind: crate::lib_types::FunctionKind,
     ) {
-        if !kind.is_async {
+        // A literal is no promise: what does not fit is reported inside it, as in any other function.
+        let literal =
+            matches!(crate::flow::unparenthesized(arg), rtc_swc::ast::Expr::Object(_) | rtc_swc::ast::Expr::Array(_));
+        if literal || !kind.is_async {
             self.check_against(arg, target, at, false);
             return;
         }
@@ -1452,6 +1462,9 @@ impl Checker {
         let predicate = self.predicate(return_type, &signature_params);
         if let (Some(annotation), Some(target), true) = (return_type, declared, kind.is_generator) {
             self.check_generator_annotation(kind, annotation, target);
+        }
+        if let (Some(annotation), Some(target), true) = (return_type, declared, kind.is_async && !kind.is_generator) {
+            self.check_async_annotation(annotation, target);
         }
         self.returns.push(ReturnContext {
             declared,
@@ -1725,7 +1738,7 @@ impl Hoisted<'_> {
             }
             Hoisted::Decl(Decl::TsTypeAlias(a)) => a.type_params.as_deref().map(|p| (p, a.id.span)),
             Hoisted::Default(DefaultDecl::Class(c)) => {
-                c.class.type_params.as_deref().zip(c.ident.as_ref().map(|i| i.span))
+                c.class.type_params.as_deref().map(|p| (p, default_class_name(c).0))
             }
             _ => None,
         }
@@ -1739,10 +1752,16 @@ impl Hoisted<'_> {
             }
             Hoisted::Decl(Decl::TsTypeAlias(alias)) => Some(&alias.id.sym),
             Hoisted::Decl(Decl::TsEnum(e)) => Some(&e.id.sym),
-            Hoisted::Default(DefaultDecl::Class(class)) => class.ident.as_ref().map(|i| &*i.sym),
+            Hoisted::Default(DefaultDecl::Class(class)) => Some(default_class_name(class).1),
             _ => None,
         }
     }
+}
+
+/// The name a class exported by default declares and its span: `default`, which no other declaration can take, when it
+/// has none.
+pub(crate) fn default_class_name(class: &rtc_swc::ast::ClassExpr) -> (Span, &str) {
+    class.ident.as_ref().map_or((class.class.span, DEFAULT_NAME), |ident| (ident.span, &*ident.sym))
 }
 
 /// The names the statements assign anywhere, as `assigned_in` reads them.

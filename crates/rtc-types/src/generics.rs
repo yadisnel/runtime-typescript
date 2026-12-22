@@ -145,6 +145,13 @@ impl Checker {
             map.push((*param, ty));
         }
         let instance = self.types.intern(Type::Instance { generic, args: map.into_iter().map(|(_, ty)| ty).collect() });
+        // An alias of a generic of the library is that generic, which stays an instance.
+        let aliased = self.types.aliased_instance(instance);
+        if let Type::Instance { generic, .. } = self.types.get(aliased)
+            && self.library_generics.values().any(|library| library == generic)
+        {
+            return aliased;
+        }
         if self.building_types { instance } else { self.types.expand(instance) }
     }
 

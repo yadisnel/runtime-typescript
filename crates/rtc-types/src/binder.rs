@@ -541,6 +541,11 @@ impl Checker {
         self.scopes.last_mut().expect("a scope").types.insert(name.to_owned(), ty);
     }
 
+    /// Forgets the type `name` of the innermost scope.
+    pub fn undeclare_type(&mut self, name: &str) {
+        self.scopes.last_mut().expect("a scope").types.remove(name);
+    }
+
     /// Runs `f` with the type parameters of `params` in scope.
     pub fn with_type_params<R>(
         &mut self,
@@ -662,7 +667,7 @@ impl Checker {
                 TsEntityName::Ident(name) => self.type_reference(name, reference),
                 TsEntityName::TsQualifiedName(qualified) => match &qualified.left {
                     TsEntityName::Ident(namespace) => self.qualified_reference(namespace, qualified, reference),
-                    TsEntityName::TsQualifiedName(_) => well_known::ERROR,
+                    TsEntityName::TsQualifiedName(_) => self.nested_reference(qualified, reference),
                 },
             },
             TsType::TsImportType(import) => self.import_type(import),

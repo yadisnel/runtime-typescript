@@ -1664,7 +1664,10 @@ impl Checker {
     fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
         let object = self.check_expr(&member.obj, None);
         match &member.prop {
-            MemberProp::Ident(name) => self.assign_property(object, member, name),
+            MemberProp::Ident(name) => {
+                self.check_field_order(member, name);
+                self.assign_property(object, member, name)
+            }
             MemberProp::Computed(computed) => {
                 let index = self.check_expr(&computed.expr, None);
                 if let Some(ty) = self.keyed(object, index, &computed.expr, member.span) {
@@ -1697,7 +1700,10 @@ impl Checker {
                     _ => well_known::ERROR,
                 }
             }
-            MemberProp::PrivateName(name) => self.assign_private(object, member, name),
+            MemberProp::PrivateName(name) => {
+                self.check_private_field_order(member, name);
+                self.assign_private(object, member, name)
+            }
         }
     }
 }

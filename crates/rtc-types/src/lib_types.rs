@@ -158,9 +158,8 @@ impl Checker {
         let Type::Object { properties, .. } = self.types.get(object) else { return None };
         let method = properties.iter().find(|p| ITERATION_METHODS.contains(&p.name.as_str()))?;
         let Type::Object { calls, .. } = self.types.get(method.ty) else { return Some(well_known::ERROR) };
-        let element =
-            |ret| self.library_argument(ret, ITERATED, 0).or_else(|| self.library_argument(ret, &["AsyncIterator"], 0));
-        let returned = calls.first().and_then(|call| element(call.ret));
+        let yielding: Vec<&str> = ITERATED.iter().copied().chain(["AsyncIterator"]).collect();
+        let returned = calls.first().map(|call| call.ret).and_then(|ret| self.library_argument(ret, &yielding, 0));
         // Inside a generic type the element may name its type parameters, which this instance replaces.
         Some(
             returned
@@ -209,11 +208,21 @@ impl Checker {
 
     /// The type a `yield` of a generator declared to return `declared` must fit.
     pub(crate) fn yield_target(&self, kind: FunctionKind, declared: Option<TypeId>) -> Option<TypeId> {
-        let names = if kind.is_async { ["AsyncGenerator", "AsyncIterator"] } else { ["Generator", "Iterator"] };
-        declared.and_then(|d| {
-            self.library_argument(d, &names, 0)
-                .or_else(|| self.library_argument(d, &["Iterable", "IterableIterator"], 0))
-        })
+        let own = if kind.is_async { ["AsyncGenerator", "AsyncIterator"] } else { ["Generator", "Iterator"] };
+        self.library_argument(declared?, &[own[0], own[1], "Iterable", "IterableIterator"], 0)
+    }
+
+    /// TS1064 for an `async` function whose return type is not the library's `Promise`.
+    pub(crate) fn check_async_annotation(&mut self, annotation: &rtc_swc::ast::TsTypeAnn, declared: TypeId) {
+        if declared == well_known::ERROR || self.library_argument(declared, &["Promise"], 0).is_some() {
+            return;
+        }
+        let awaited = self.awaited(declared);
+        let shown = self.types.display(awaited);
+        let message = format!(
+            "The return type of an async function or method must be the global Promise<T> type. Did you mean to write 'Promise<{shown}>'?"
+        );
+        self.report_official(1064, rtc_swc::common::Spanned::span(&annotation.type_ann), message);
     }
 
     /// The type a function of `kind` returns from what its body returns and yields, without an annotation.

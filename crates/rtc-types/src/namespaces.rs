@@ -46,6 +46,18 @@ impl Checker {
             members.into_iter().find(|m| matches!(self.types.get(*m), Type::EnumMember { name, .. } if name == member))
         } else {
             let Some(index) = self.lookup_namespace(&namespace.sym) else {
+                // The object of a module in a cycle with this one is bound once every module is hoisted.
+                let imported = |symbol: usize| self.is_imported_symbol(symbol) && self.symbols[symbol].alias.is_none();
+                let declared = self.lookup_type_name(&namespace.sym);
+                if declared == Some(well_known::ERROR) || self.lookup(&namespace.sym).is_some_and(imported) {
+                    return well_known::ERROR;
+                }
+                if declared.is_some() {
+                    let message =
+                        format!("'{}' only refers to a type, but is being used as a namespace here.", namespace.sym);
+                    self.report_official(2702, namespace.span, message);
+                    return well_known::ERROR;
+                }
                 let message = format!("Cannot find namespace '{}'.", namespace.sym);
                 self.report_official(2503, namespace.span, message);
                 return well_known::ERROR;
@@ -58,6 +70,14 @@ impl Checker {
         let message = format!("Namespace '{}' has no exported member '{member}'.", namespace.sym);
         self.report_official(2694, at, message);
         well_known::ERROR
+    }
+
+    /// Whether `namespace` is the object of a module that exports `member` as a value alone.
+    fn is_value_of_module(&self, namespace: &str, member: &str) -> bool {
+        let module = self.lookup_namespace(namespace).and_then(|index| self.declared.namespace_modules.get(&index));
+        module
+            .and_then(|module| self.exported(*module, member, 0))
+            .is_some_and(|found| found.value.is_some() && found.ty.is_none())
     }
 
     /// The name a member of an enum gives as a key (`[Size.Small]`): what its value spells. It is asked while types
@@ -83,17 +103,54 @@ impl Checker {
         name: &rtc_swc::ast::TsQualifiedName,
         reference: &rtc_swc::ast::TsTypeRef,
     ) -> TypeId {
+        if self.is_value_of_module(&namespace.sym, &name.right.sym) {
+            let written = format!("{}.{}", namespace.sym, name.right.sym);
+            let message = format!(
+                "'{written}' refers to a value, but is being used as a type here. Did you mean 'typeof {written}'?"
+            );
+            let whole = rtc_swc::common::Span { hi: name.right.span.hi, ..namespace.span };
+            self.report_official(2749, whole, message);
+            return well_known::ERROR;
+        }
         let ty = self.qualified_type(namespace, &name.right.sym, name.right.span);
         let module = self
             .lookup_namespace(&namespace.sym)
             .and_then(|index| self.declared.namespace_modules.get(&index))
             .copied();
-        let Some(generic) = module.and_then(|m| self.exported_generic(m, &name.right.sym)) else { return ty };
+        module.map_or(ty, |module| self.with_arguments(ty, module, &name.right, reference))
+    }
+
+    /// `ns.inner.Name<…>`: a type read through the objects of modules. A path through anything else is not modelled.
+    pub(crate) fn nested_reference(
+        &mut self,
+        name: &rtc_swc::ast::TsQualifiedName,
+        reference: &rtc_swc::ast::TsTypeRef,
+    ) -> TypeId {
+        let Some(module) = self.module_named(&name.left) else { return well_known::ERROR };
+        let Some(found) = self.exported(module, &name.right.sym, 0) else {
+            let message =
+                format!("Namespace '\"{}\"' has no exported member '{}'.", self.modules[module].name, name.right.sym);
+            self.report_official(2694, name.right.span, message);
+            return well_known::ERROR;
+        };
+        found.ty.map_or(well_known::ERROR, |ty| self.with_arguments(ty, module, &name.right, reference))
+    }
+
+    /// The type `ty` that `module` exports as `name`, instantiated by the type arguments of `reference` when it is
+    /// generic.
+    fn with_arguments(
+        &mut self,
+        ty: TypeId,
+        module: usize,
+        name: &rtc_swc::ast::IdentName,
+        reference: &rtc_swc::ast::TsTypeRef,
+    ) -> TypeId {
+        let Some(generic) = self.exported_generic(module, &name.sym) else { return ty };
         let written: Vec<&rtc_swc::ast::TsType> =
             reference.type_params.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
         let args: Vec<TypeId> = written.iter().map(|a| self.resolve(a)).collect();
         let spans: Vec<rtc_swc::common::Span> = written.iter().map(|a| rtc_swc::common::Spanned::span(*a)).collect();
-        self.instantiate_generic(&name.right.sym, &generic, &args, &spans, reference.span)
+        self.instantiate_generic(&name.sym, &generic, &args, &spans, reference.span)
     }
 
     /// The member types of the enum named `name`, when `name` is an enum.
