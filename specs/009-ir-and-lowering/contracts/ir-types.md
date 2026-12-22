@@ -34,7 +34,7 @@ place that shape gives it. When the shapes of a type disagree (`ByShape` in 008)
 | Declaration | Contents |
 | --- | --- |
 | `shape N name` | The fields in the order of 008, inherited fields first, each with its type; `?` marks a field with a presence bit. `extends` names the shape of the superclass and `vtable` the vtable of the class |
-| `union N` | The types of the members |
+| `union N` | The types of the members, in the order of their text with each shape by its name, `null` and `undefined` last: every module that has the union gives its members the same indices |
 | `vtable N` | The slots in declaration order, each with its signature and the function that fills it, or `abstract`. `extends` names the superclass's vtable, whose slots come first |
 | `global N` | A module binding and its type, one copy per core; `extern` when another module defines it |
 | `declare` | The signature of a function of another module |

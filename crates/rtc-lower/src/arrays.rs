@@ -14,7 +14,7 @@ impl ModuleCx<'_> {
     /// The type of a tuple with these elements: a shape whose fields are the positions.
     pub fn tuple(&mut self, elements: &[TypeId], span: Span) -> Lower<Type> {
         let types = elements.iter().map(|e| self.value_type(*e, span)).collect::<Lower<Vec<_>>>()?;
-        let texts: Vec<String> = types.iter().map(ToString::to_string).collect();
+        let texts: Vec<String> = types.iter().map(|ty| self.identity(ty)).collect();
         let fields = types.into_iter().enumerate().map(|(i, ty)| Field { name: i.to_string(), ty, optional: false });
         let fields = fields.collect();
         Ok(self.shape(&format!("@tuple.{}", texts.join(".")), fields))

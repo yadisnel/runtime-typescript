@@ -6,7 +6,7 @@ shape 2 "@object.0" { on?: i1, off?: i1 }
 shape 3 "@tuple.f64.str" { 0: f64, 1: str }
 shape 4 cell { value: f64 }
 shape 5 "@object.4" { limits: ptr, port?: f64, tags: array<str> }
-shape 6 "@tuple.union<1>.union<1>" { 0: union<1>, 1: union<1> }
+shape 6 "@tuple.(f64|undefined).(f64|undefined)" { 0: union<1>, 1: union<1> }
 shape 7 "@object.3" { x: f64, list: array<f64> }
 shape 8 "@object.2" { low: f64, high: union<1> }
 shape 9 main.ts#run.@arrow.@env { seen: struct<4>, deep: f64 }
