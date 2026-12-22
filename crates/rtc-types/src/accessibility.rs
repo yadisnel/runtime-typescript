@@ -84,7 +84,7 @@ impl Checker {
     }
 
     /// Whether class `from` is `ancestor` or extends it.
-    fn derives(&self, from: u32, ancestor: u32) -> bool {
+    pub(crate) fn derives(&self, from: u32, ancestor: u32) -> bool {
         let mut class = Some(from);
         while let Some(id) = class {
             if id == ancestor {

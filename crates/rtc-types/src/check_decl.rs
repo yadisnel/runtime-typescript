@@ -650,28 +650,10 @@ impl Checker {
                     format!("'{name}', which lacks return-type annotation, implicitly has an 'any' return type.");
                 self.report_numbered(codes::IMPLICIT_ANY, 7010, function.ident.span, message);
             }
-            let implementation = decls[i + 1..]
-                .iter()
-                .map_while(|d| d.filter(|next| *next.ident.sym == *name))
-                .find(|next| next.function.body.is_some());
-            if let Some(implementation) = implementation {
-                self.check_overload_fits(function, implementation);
-            }
         }
-    }
-
-    /// TS2394: an overload's parameters and return must each relate to the implementation's in one direction or the
-    /// other, a `void` return relating to any.
-    fn check_overload_fits(&mut self, overload: &rtc_swc::ast::FnDecl, implementation: &rtc_swc::ast::FnDecl) {
-        let (o, i) = (self.first_call(&overload.function), self.first_call(&implementation.function));
-        let related = |checker: &mut Self, a: TypeId, b: TypeId| checker.assignable(a, b) || checker.assignable(b, a);
-        let returns = o.ret == well_known::VOID || related(self, o.ret, i.ret);
-        // The implementation may ignore parameters the overload has, not ask for more than it passes.
-        let arity = i.min_args() <= o.params.len() || o.params.iter().any(|p| p.rest);
-        let params = arity && o.params.iter().zip(&i.params).all(|(a, b)| related(self, a.ty, b.ty));
-        if !returns || !params {
-            let message = "This overload signature is not compatible with its implementation signature.";
-            self.report_official(2394, overload.ident.span, message.to_owned());
+        for run in decls.chunk_by(|a, b| a.zip(*b).is_some_and(|(a, b)| a.ident.sym == b.ident.sym)) {
+            let declared: Vec<_> = run.iter().flatten().map(|f| (&*f.function, f.ident.span)).collect();
+            self.check_overloads_fit(&declared);
         }
     }
 
@@ -1595,6 +1577,14 @@ impl Checker {
         self.inferred_return(kind, returned, yielded)
     }
 
+    /// Checks the default of a parameter, which runs when the function is called, as its body does.
+    fn in_parameters<T>(&mut self, check: impl FnOnce(&mut Self) -> T) -> T {
+        self.declared.field_scopes.push(self.scopes.len());
+        let given = check(self);
+        self.declared.field_scopes.pop();
+        given
+    }
+
     /// Declares the parameters of a function in its scope and returns them for its signature.
     pub(crate) fn bind_params(&mut self, params: &[&Pat], contextual: Option<&Signature>) -> Vec<Parameter> {
         let mut signature_params = Vec::new();
@@ -1621,7 +1611,9 @@ impl Checker {
                         self.report_numbered(codes::IMPLICIT_ANY, 7019, at, message);
                     }
                 }
-                Pat::Assign(assign) => param.ty = self.parameter_default(assign, param.ty, context.is_some()),
+                Pat::Assign(assign) => {
+                    param.ty = self.in_parameters(|c| c.parameter_default(assign, param.ty, context.is_some()));
+                }
                 _ => {}
             }
             // An optional parameter (`b?`) may be absent: in the body it may be `undefined`.
@@ -1632,7 +1624,7 @@ impl Checker {
                 _ => param.ty,
             };
             self.check_pattern_cycle(pat);
-            self.bind_param(pat, bound, context.is_some());
+            self.in_parameters(|c| c.bind_param(pat, bound, context.is_some()));
             if let Pat::Object(pattern) = pat {
                 self.record_destructured_group(pattern, param.ty);
             }
@@ -1684,8 +1676,13 @@ impl Checker {
 
     /// TS2366: a function whose return type does not take `undefined` must not reach the end of its body.
     fn check_all_paths_return(&mut self, stmts: &[Stmt], annotation: &TsTypeAnn, target: TypeId, ends: bool) {
+        if ends && target == well_known::NEVER {
+            let message = "A function returning 'never' cannot have a reachable end point.";
+            self.report_official(2534, annotation.type_ann.span(), message.to_owned());
+            return;
+        }
         let takes_undefined =
-            matches!(self.types.get(target), Type::Void | Type::Undefined | Type::Unknown | Type::Error | Type::Never)
+            matches!(self.types.get(target), Type::Void | Type::Undefined | Type::Unknown | Type::Error)
                 || self.types.members(target).contains(&well_known::UNDEFINED);
         if takes_undefined || !ends {
             return;
