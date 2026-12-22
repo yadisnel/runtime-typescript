@@ -77,8 +77,10 @@ impl Checker {
         for name in LIBRARY {
             if let Some((_, generic)) = self.library_scope_of(name).and_then(|scope| scope.generic_of(name)) {
                 self.library_generics.insert(name.to_owned(), generic);
-                if name == "Iterable" {
-                    self.types.set_iterable(generic);
+                match name {
+                    "Iterable" => self.types.set_iterable(generic),
+                    "Promise" => self.types.set_promise(generic),
+                    _ => {}
                 }
             }
         }

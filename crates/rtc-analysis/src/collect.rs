@@ -85,6 +85,37 @@ pub(crate) fn collect(program: &Program) -> Model<'_> {
     collector.model
 }
 
+/// Whether the top level of a module waits: an `await`, a `for await` or an `await using` outside every function.
+fn waits(module: &rtc_swc::ast::Module) -> bool {
+    struct Waits(bool);
+    impl<'a> Visit<'a> for Waits {
+        fn function(&mut self, _: &'a Function) {}
+
+        fn constructor(&mut self, _: &'a rtc_swc::ast::Constructor) {}
+
+        fn expr(&mut self, expr: &'a Expr) {
+            match expr {
+                Expr::Arrow(_) => {}
+                Expr::Await(_) => self.0 = true,
+                _ => walk_expr(self, expr),
+            }
+        }
+
+        fn stmt(&mut self, stmt: &'a Stmt) {
+            self.0 |= matches!(stmt, Stmt::ForOf(each) if each.is_await);
+            walk_stmt(self, stmt);
+        }
+
+        fn decl(&mut self, decl: &'a Decl) {
+            self.0 |= matches!(decl, Decl::Using(using) if using.is_await);
+            walk_decl(self, decl);
+        }
+    }
+    let mut found = Waits(false);
+    rtc_types::walk::walk_module(&mut found, module);
+    found.0
+}
+
 impl<'p> Collector<'p> {
     fn module(&mut self, module: &'p rtc_types::ir::ModuleIr) {
         self.file = module.file;
@@ -95,7 +126,7 @@ impl<'p> Collector<'p> {
             parent: None,
             class: None,
             is_static: false,
-            is_async: false,
+            is_async: waits(&module.ast),
             is_generator: false,
             params: Vec::new(),
             body: Body::Module(&module.ast),

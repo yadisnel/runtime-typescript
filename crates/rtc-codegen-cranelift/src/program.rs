@@ -12,6 +12,7 @@ use rtc_cranelift::ir::{self, GlobalValueData, InstBuilder, Signature, UserFuncN
 use rtc_cranelift::isa::CallConv;
 use rtc_cranelift::module::{DataDescription, DataId, FuncId, Linkage, Module as _};
 use rtc_cranelift::object::ObjectModule;
+use rtc_ir::Initializers;
 
 use crate::object::{At as _, object_module, param, type_entry};
 
@@ -28,10 +29,10 @@ struct Program {
     object: ObjectModule,
 }
 
-/// The program object of the modules with these fragments, whose initializers run in this order.
+/// The program object of the modules with these fragments, which `initializers` initializes.
 pub(crate) fn compile(
     fragments: &[&TypeFragment],
-    initializers: &[String],
+    initializers: &Initializers,
     options: &CodegenOptions,
 ) -> Result<ObjectFile, CodegenError> {
     let table = TypeTable::join(fragments.iter().copied()).map_err(|message| CodegenError::new(NAME, message))?;
@@ -48,7 +49,7 @@ impl Program {
     fn define(
         &mut self,
         table: &TypeTable,
-        initializers: &[String],
+        initializers: &Initializers,
         globals: &[&GlobalEntry],
     ) -> Result<(), CodegenError> {
         for ty in table.types() {
@@ -97,12 +98,12 @@ impl Program {
         self.object.declare_function(&symbol(name), Linkage::Import, &Signature::new(CallConv::SystemV)).at(name)
     }
 
-    /// Defines the function `name` with the body that `build` gives.
+    /// Defines the function `name` with the body that `build` gives, which returns the values it gives.
     fn function(
         &mut self,
         name: &str,
         signature: Signature,
-        build: impl FnOnce(&mut ObjectModule, &mut FunctionBuilder<'_>) -> Result<(), CodegenError>,
+        build: impl FnOnce(&mut ObjectModule, &mut FunctionBuilder<'_>) -> Result<Vec<ir::Value>, CodegenError>,
     ) -> Result<(), CodegenError> {
         let id = self.object.declare_function(name, Linkage::Hidden, &signature).at(name)?;
         let function = ir::Function::with_name_signature(UserFuncName::user(0, id.as_u32()), signature);
@@ -112,22 +113,32 @@ impl Program {
         let entry = builder.create_block();
         builder.append_block_params_for_function_params(entry);
         builder.switch_to_block(entry);
-        build(&mut self.object, &mut builder)?;
-        builder.ins().return_(&[]);
+        let results = build(&mut self.object, &mut builder)?;
+        builder.ins().return_(&results);
         builder.seal_all_blocks();
         builder.finalize(self.object.target_config());
         self.object.define_function(id, &mut context).at(name)
     }
 
-    fn initializers(&mut self, initializers: &[String]) -> Result<(), CodegenError> {
-        let functions = initializers.iter().map(|name| self.import(name)).collect::<Result<Vec<_>, _>>()?;
-        self.function("rt_program_init", Signature::new(CallConv::SystemV), |object, b| {
+    /// `rt_program_init()`: runs the initializers and gives the promise of the one that waits, or null.
+    fn initializers(&mut self, initializers: &Initializers) -> Result<(), CodegenError> {
+        let mut signature = Signature::new(CallConv::SystemV);
+        signature.returns.push(param(types::I64));
+        let (functions, shape) = match initializers {
+            Initializers::Each(names) => (names.as_slice(), Signature::new(CallConv::SystemV)),
+            Initializers::Waiting(name) => (std::slice::from_ref(name), signature.clone()),
+        };
+        let import = |name: &String| self.object.declare_function(&symbol(name), Linkage::Import, &shape).at(name);
+        let functions = functions.iter().map(import).collect::<Result<Vec<_>, _>>()?;
+        self.function("rt_program_init", signature, |object, b| {
+            let mut promise = None;
             for function in functions {
                 let callee = object.declare_func_in_func(function, b.func);
                 b.func.dfg.ext_funcs[callee].colocated = true;
-                b.ins().call(callee, &[]);
+                let call = b.ins().call(callee, &[]);
+                promise = b.inst_results(call).first().copied();
             }
-            Ok(())
+            Ok(vec![promise.unwrap_or_else(|| b.ins().iconst(types::I64, 0))])
         })
     }
 
@@ -153,7 +164,7 @@ impl Program {
                     b.ins().call_indirect(visit, entry[0], &[entry[1], address, ambiguous]);
                 }
             }
-            Ok(())
+            Ok(Vec::new())
         })
     }
 }

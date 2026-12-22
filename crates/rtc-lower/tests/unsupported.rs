@@ -51,12 +51,11 @@ fn a_construct_without_a_rule_is_named() {
             "a class without this static method as its receiver",
         ),
         ("", "enum E { A }", "this kind of declaration"),
-        ("s: string", "s.normalize();", "this member of a string"),
+        ("s: string", "s.localeCompare(s);", "this member of a string"),
         ("", "/a/;", "this kind of literal"),
         ("a: string", "a & a;", "`&` on these values"),
         ("g: <T>(t: T) => T", "g;", "a generic function as a value"),
-        ("", "async function g() {}", "an `async` function or a generator"),
-        ("", "(async () => 1);", "an `async` function or a generator"),
+        ("", "function* g(): Generator<number> { yield 1; }", "a generator"),
     ];
     let wrong: Vec<_> = cases
         .into_iter()
@@ -69,7 +68,7 @@ fn a_construct_without_a_rule_is_named() {
 #[test]
 fn a_class_without_a_rule_is_named() {
     let cases = [
-        ("class A { async m(): Promise<void> {} }\nnew A().m();", "an `async` function or a generator"),
+        ("class A { *m(): Generator<number> { yield 1; } }\nnew A().m();", "a generator"),
         ("class A { n = 1; }\nconst a = [1] instanceof Array;", "an `instanceof` of this value"),
         ("new Date();", "the global `Date`"),
     ];

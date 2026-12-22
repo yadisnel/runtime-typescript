@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use rtc_ir::parser::parse;
-use rtc_ir::{Module, Program, Signature, Type};
+use rtc_ir::{Initializers, Module, Program, Signature, Type};
 
 use crate::Test;
 
@@ -25,7 +25,7 @@ pub fn read(text: &str) -> Test {
     let calls: Vec<Call<'_>> = asked.iter().filter(|line| line.starts_with('@')).map(|line| Call::read(line)).collect();
     let expected = calls.iter().map(|call| (call.text.to_owned(), call.expected.clone())).collect();
     let cases = module_of(&module, &calls);
-    Test { program: Program { modules: vec![module, cases], initializers: Vec::new() }, expected }
+    Test { program: Program { modules: vec![module, cases], initializers: Initializers::default() }, expected }
 }
 
 /// A call and the text it gives.
@@ -112,13 +112,28 @@ pub fn caught(block: u32, word: &str, field: u32) -> String {
     )
 }
 
-/// The module that runs a lowered program: its initializers and then `@main.ts#run`.
-pub fn runner() -> Module {
-    let text = format!(
-        "{HEAD}declare @main.ts#run() -> str\n{RUNTIME}runtime rt_program_init() -> void safepoint\n\n\
-         fn @case.0() -> str span(cases:1:1) {{\nblock0:\n    call_runtime rt_program_init() unwind block1\n    \
-         v0 = call @main.ts#run() unwind block1\n    return v0\n{}",
-        caught(1, "message", 2)
+/// The module that runs a lowered program: its initializers and then `@main.ts#run`, which gives a `ret`. When that is
+/// a promise, `@case.0` gives the promise and `@case.0.settled` the text of its value or of its error. The harness runs
+/// `initializers` that wait.
+pub fn runner(ret: &Type, initializers: &Initializers) -> Module {
+    let start = match initializers {
+        Initializers::Each(_) => "    v9 = call_runtime rt_program_init() unwind block1\n",
+        Initializers::Waiting(_) => "",
+    };
+    let head = format!(
+        "{HEAD}declare @main.ts#run() -> {ret}\n{RUNTIME}runtime rt_program_init() -> ptr safepoint\n\n\
+         fn @case.0() -> {ret} span(cases:1:1) {{\nblock0:\n{start}    \
+         v0 = call @main.ts#run() unwind block1\n    return v0\n"
     );
+    let text = match ret {
+        Type::Promise(value) => format!(
+            "{head}block1(v1: ptr):\n    v2 = promise_new.heap {value}\n    promise_reject v2, v1\n    return v2\n}}\n\n\
+             fn @case.0.settled(v0: {ret}) -> str span(cases:2:1) {{\nblock0:\n    v1 = promise_state v0\n    \
+             v2 = iconst.i32 1\n    v3 = icmp.eq v1, v2\n    branch v3, block1, block2\nblock1:\n    \
+             v4 = promise_value v0\n    return v4\nblock2:\n    v5 = promise_reason v0\n    jump block3(v5)\n{}",
+            caught(3, "message", 2)
+        ),
+        _ => format!("{head}{}", caught(1, "message", 2)),
+    };
     parse(&text).unwrap_or_else(|error| panic!("{error:?}\n{text}"))
 }

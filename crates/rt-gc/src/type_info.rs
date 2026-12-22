@@ -36,14 +36,14 @@ static VERSION: AtomicU32 = AtomicU32::new(0);
 static LISTS: [AtomicU32; 2] = [AtomicU32::new(u32::MAX), AtomicU32::new(0)];
 
 /// The built-in kinds, by id. Strings and arrays: the UTF-16 index and the elements. Continuations: the state struct
-/// and the previous one.
+/// and the previous one; the state in an arena, which is not the heap's, does not count.
 const BUILT_IN: [(u32, TypeInfo); 10] = [
     (kind::RAW, TypeInfo { size: 0, pointer_offsets: &[] }),
     (kind::STRING, TypeInfo { size: 32, pointer_offsets: &[24] }),
     (kind::ARRAY, TypeInfo { size: 32, pointer_offsets: &[0x18 | AMBIGUOUS] }),
     (kind::ELEMENTS, TypeInfo { size: 16, pointer_offsets: &[] }),
     (kind::BIGINT, TypeInfo { size: 16, pointer_offsets: &[] }),
-    (kind::CONTINUATION, TypeInfo { size: 32, pointer_offsets: &[16, 24] }),
+    (kind::CONTINUATION, TypeInfo { size: 48, pointer_offsets: &[16, 24] }),
     (kind::POINTER, TypeInfo { size: 8, pointer_offsets: &[0] }),
     (kind::CLOSURE, TypeInfo { size: 16, pointer_offsets: &[8] }),
     (kind::UNION_16, TypeInfo { size: 16, pointer_offsets: &[8 | AMBIGUOUS] }),

@@ -93,7 +93,7 @@ fn objects(module: &Module) -> Vec<Type> {
     let insts = module.functions.iter().flat_map(|f| &f.blocks).flat_map(|b| &b.insts);
     let made = insts.filter_map(|inst| match &inst.op {
         Op::Alloc { ty, .. } => Some(ty.clone()),
-        Op::PromiseNew(value) => Some(Type::Promise(Box::new(value.clone()))),
+        Op::PromiseNew { ty, .. } => Some(Type::promise(ty.clone())),
         _ => None,
     });
     made.chain(module.unions.iter().flatten().cloned()).collect()

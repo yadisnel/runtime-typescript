@@ -187,7 +187,7 @@ fn function(module: &Module, function: &Function) -> Vec<VerifyError> {
     let mut errors = Errors::at(format!("@{}", function.name));
     let signature = function.signature();
     parts(&signature).into_iter().flat_map(|ty| missing_types(module, ty)).for_each(|e| errors.add(e));
-    let async_ret = !function.is_async || matches!(function.ret, Type::Promise(_));
+    let async_ret = function.suspends.is_none() || matches!(function.ret, Type::Promise(_));
     errors.require(async_ret, || format!("an `async` function returns {}, not a promise", function.ret));
     errors.require(!function.blocks.is_empty(), || "it has no blocks".to_owned());
     for (id, block) in function.numbered_blocks() {
@@ -205,7 +205,7 @@ fn function(module: &Module, function: &Function) -> Vec<VerifyError> {
 /// The type an instruction writes in its text.
 fn named_type(op: &Op) -> Option<&Type> {
     match op {
-        Op::Convert { ty, .. } | Op::Alloc { ty, .. } | Op::PromiseNew(ty) => Some(ty),
+        Op::Convert { ty, .. } | Op::Alloc { ty, .. } | Op::PromiseNew { ty, .. } => Some(ty),
         _ => None,
     }
 }
@@ -222,8 +222,6 @@ fn structure(module: &Module, function: &Function, id: BlockId, errors: &mut Err
         let text = print_inst(inst);
         let middle = inst.op.is_terminator() && position + 1 < block.insts.len();
         errors.require(!middle, || format!("`{text}` is a terminator in the middle of the block"));
-        let late = matches!(inst.op, Op::ResumePoint(_)) && position > 0;
-        errors.require(!late, || format!("`{text}` is not the first instruction of the block"));
         errors
             .require((inst.span.file as usize) < module.files.len(), || format!("`{text}` has a span without a file"));
         for edge in inst.all_edges() {

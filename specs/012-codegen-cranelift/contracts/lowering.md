@@ -22,7 +22,9 @@
 | `throw` with unwind edge | `jump` to its block |
 | `call_virtual` | load vtable slot, `call_indirect` |
 | `preempt_check` | call of `rt_need_preempt`, `brif` to a cold block that calls `rt_preempt_yield` |
-| `suspend`, `resume_point` | none: the state machines of 009 FR-004 replace them before the back end |
+| `suspend` | none: the state machines of 009 FR-004 replace it before the back end |
+| `promise_wait` | a call of `rt_await` with the address of the function |
+| `promise_state`, `promise_value`, `promise_reason` | loads at the offsets of 010 |
 | `promise_new`, `promise_resolve`, `promise_reject` | calls of the functions of 010; the value goes by address |
 | `safepoint` | nothing: the collector runs only inside calls |
 | `span` | source location attached to the instruction |

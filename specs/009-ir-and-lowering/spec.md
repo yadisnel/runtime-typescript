@@ -65,10 +65,12 @@ Acceptance scenarios:
   used by every lowering test.
 - **FR-003**: The IR verifier checks dominance, types of operands, block parameter counts, terminators, unwind edges,
   safepoint placement and region annotations; every pass runs it in development builds of the compiler.
-- **FR-004**: Every `async` function lowers to a state struct and a `resume(state, input) -> Poll` function; the struct
-  holds only values live across suspension points; the first call allocates the struct in the region chosen by 008.
-- **FR-005**: Promise semantics follow ECMAScript: `await` always continues in a later microtask; microtasks of a core
-  run before the next reactor task; `Promise.prototype.then` callbacks run in registration order.
+- **FR-004**: Every `async` function that waits lowers to a state struct, a function that allocates it and returns the
+  promise, and a `resume(state)` function that runs up to the next wait and is called again by the promise it waits
+  for. The struct holds only values live across suspension points. The struct and the promise each go in the region
+  chosen by 008. An `async` function that never waits is one function without a state struct.
+- **FR-005**: Promise semantics follow ECMAScript: `await` always continues in a later microtask, in the arena of the
+  function that waits, and never when that arena has ended; microtasks of a core run before the next reactor task; `Promise.prototype.then` callbacks run in registration order.
 - **FR-006**: Generators and async generators lower to state machines with `next`, `return` and `throw` entry points
   following ECMAScript's generator semantics, including `finally` on early `return`.
 - **FR-007**: `for…of` over arrays, strings, `Map`, `Set` and `rt:collections` types lowers to index or cursor loops
@@ -93,7 +95,9 @@ Acceptance scenarios:
 - **FR-014**: Allocation sites lower to `alloc_stack`, `alloc_arena` or `alloc_heap` according to 008, with the arena check of 008 FR-006 on heap stores in every build.
 - **FR-015**: Module initialization lowers to one function per module run once per core in post-order. A binding has a
   temporal dead zone flag only when something may read it before its declaration runs: a function or another module reads
-  it, and the module is in an import cycle or runs a call before the end of the declaration.
+  it, and the module is in an import cycle, or runs a call or waits before the end of the declaration. The function of
+  a module whose top level waits gives a promise. When a module of the program waits, the function `rt:start#@init`
+  runs the modules one after another and waits for each, and the program starts when its promise is resolved.
 - **FR-016**: The IR keeps the source span of every instruction for `.rt_lines` and DWARF (017).
 - **FR-017**: The island JavaScript emitter (043) reads the same IR for client functions; operations with no JavaScript
   equivalent (native integers) carry their JavaScript lowering in the IR (`i64` as `number` within ±2^53 checked, or

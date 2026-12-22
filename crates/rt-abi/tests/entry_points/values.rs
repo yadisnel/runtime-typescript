@@ -606,6 +606,36 @@ fn a_promise_resumes_what_waits_in_order() {
     }
 }
 
+/// Logs, and says whether what it allocates goes to the arena of its state.
+extern "C-unwind" fn resume_beside(own: *mut u8) {
+    resume(own);
+    assert!(Arena::current_holds(own));
+}
+
+#[test]
+fn a_promise_of_the_heap_resumes_the_states_whose_arena_goes_on() {
+    let _core = start();
+    // SAFETY: a promise of `i64` and states, those of the arenas used only while these last.
+    unsafe {
+        let object = rt_promise_new(PROMISE_I64, HEAP);
+        let _kept = Heap::root(live(object));
+        let ended = Arena::enter();
+        rt_await(state(1, ARENA), object, resume);
+        rt_await(state(2, HEAP), object, resume);
+        drop(ended);
+        let request = Arena::enter();
+        rt_await(state(3, ARENA), object, resume_beside);
+        let message = Arena::enter();
+        Heap::collect(CollectKind::Major);
+        resolve(object, 42_i64);
+        assert_eq!((microtasks::run(), log()), (2, vec![2, 3]));
+        rt_microtask_enqueue(resume, state(4, ARENA));
+        drop(message);
+        assert_eq!((microtasks::run(), log()), (0, vec![]), "its arena ended before the microtask");
+        drop(request);
+    }
+}
+
 #[test]
 fn a_rejected_promise_keeps_its_error() {
     let _core = start();

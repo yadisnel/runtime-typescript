@@ -9,7 +9,7 @@ order of their initializers, and changes only when one of those does.
 | `rt.type.<key>` | Two u32 in read-only memory: the id of the type, and how many ids it and its subclasses take from that one on |
 | `rt.vtable.<key>` | The vtable of the class (010 `contracts/layouts.md`) |
 | `rt_program_types` | The table of `TypeInfo::register_table` (011), in the section `.rt_types` |
-| `rt_program_init` | `extern "C-unwind" fn()`: runs the initializers of the modules in order; the runtime calls it once per core |
+| `rt_program_init` | `extern "C-unwind" fn() -> *mut u8`: runs the initializers of the modules in order; the runtime calls it once per core. It gives null, or the promise of `rt:start#@init` when a module waits (009 FR-015) |
 | `rt_program_roots` | `extern "C" fn(visit: extern "C" fn(*mut u8, *mut u8, u8), context: *mut u8)`: calls `visit(context, address, ambiguous)` for each pointer among the module bindings of the core; `ambiguous` is 1 for the payload of a union |
 
 - The section `.debug_gdb_scripts` names the script `rt_gdb.py` (017 `contracts/dwarf.md`).

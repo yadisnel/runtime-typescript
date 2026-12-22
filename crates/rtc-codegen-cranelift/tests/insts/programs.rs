@@ -6,7 +6,7 @@ use rtc_analysis::analyze;
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::parallel::Here;
-use rtc_lower::{Options, lower, preempt, stack_check};
+use rtc_lower::{Options, async_sm, lower, preempt, stack_check};
 use rtc_types::{File, check};
 
 use crate::{Test, cases};
@@ -55,9 +55,11 @@ pub fn read(text: &str, out: &Path) -> Test {
     let lowered = lower(analysis, &inputs, Options::default());
     assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
     let mut program = lowered.program;
+    async_sm::split(&mut program);
     preempt::add(&mut program);
     stack_check::add(&mut program);
-    program.modules.push(cases::runner());
+    let main = program.modules.iter().find_map(|module| module.signature_of("main.ts#run")).expect("a `run`");
+    program.modules.push(cases::runner(&main.ret, &program.initializers));
     if abort(text).is_some() {
         return Test { program, expected: vec![("the program".to_owned(), "the end of the process".to_owned())] };
     }

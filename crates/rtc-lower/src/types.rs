@@ -91,6 +91,9 @@ impl ModuleCx<'_> {
     /// a place of type `never` holds no value at all.
     pub fn value_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
         let id = self.concrete(id);
+        if let Some(value) = self.promised(id) {
+            return self.naming_itself(id, span, |cx| Ok(Type::promise(cx.settled_type(value, span)?)));
+        }
         Ok(match self.structure(id) {
             Checked::Void | Checked::Undefined | Checked::Never => Type::Undefined,
             Checked::Null => Type::Null,

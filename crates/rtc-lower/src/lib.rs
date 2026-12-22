@@ -16,6 +16,8 @@ mod alloc;
 mod arena_check;
 mod arrays;
 mod assign;
+pub mod async_sm;
+mod awaits;
 mod body;
 mod builtins_object;
 mod calls;

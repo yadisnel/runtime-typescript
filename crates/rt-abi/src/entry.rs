@@ -22,7 +22,7 @@ use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
-use crate::promise::{self, PromiseError};
+use crate::promise;
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
     rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_char_at,
@@ -395,8 +395,7 @@ unsafe extern "C" fn await_promise(state: *mut u8, promise: *mut u8, resume: ext
     // SAFETY: the contract of `rt_await`.
     match unsafe { promise::wait(state, object(promise), resume) } {
         Ok(()) => DONE,
-        Err(PromiseError::Memory(failure)) => thrown(memory_error(failure)).addr(),
-        Err(PromiseError::Arena(store)) => arena_store(store),
+        Err(failure) => thrown(memory_error(failure)).addr(),
     }
 }
 

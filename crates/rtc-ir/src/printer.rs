@@ -2,10 +2,16 @@
 
 use std::fmt::{Display, Write as _};
 
-use crate::func::{Function, Local, Module, Param, Shape, Span, Vtable};
+use crate::func::{Function, Local, Module, Param, Shape, Span, Suspends, Vtable};
 use crate::inst::{Edge, Inst, Op, Value};
 use crate::text::{name, quote};
 use crate::types::{SIMPLE_TYPES, Signature, Type};
+
+impl Display for Suspends {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "async.{}.{}", self.promise.suffix(), self.state.suffix())
+    }
+}
 
 impl Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -136,9 +142,9 @@ pub fn print_function(module: &Module, function: &Function) -> String {
         let file = module.files.get(span.file as usize).map_or("", String::as_str);
         format!("{}:{}:{}", name(file), span.line, span.column)
     };
-    let is_async = if function.is_async { " async" } else { "" };
+    let suspends = function.suspends.map_or_else(String::new, |suspends| format!(" {suspends}"));
     let mut out = format!(
-        "fn @{}({}) -> {}{is_async} span({}) {{\n",
+        "fn @{}({}) -> {}{suspends} span({}) {{\n",
         name(&function.name),
         params(&function.params),
         function.ret,
@@ -208,8 +214,8 @@ fn print_op(op: &Op) -> String {
         Op::CallIndirect { closure, args } => format!("call_indirect {closure}({})", values(args)),
         Op::CallVirtual { object, slot, args } => format!("call_virtual {object}, {slot}({})", values(args)),
         Op::CallRuntime { function, args } => format!("call_runtime {}({})", name(function), values(args)),
-        Op::ResumePoint(state) => format!("resume_point {state}"),
-        Op::PromiseNew(ty) => format!("promise_new {ty}"),
+        Op::PromiseNew { region, ty } => format!("promise_new.{} {ty}", region.suffix()),
+        Op::PromiseWait { promise, state, resume } => format!("promise_wait {promise}, {state}, @{}", name(resume)),
         Op::PromiseResolve { promise, value } => format!("promise_resolve {promise}{}", tail(*value)),
         Op::PromiseReject { promise, error } => format!("promise_reject {promise}, {error}"),
         Op::PreemptCheck => "preempt_check".to_owned(),
