@@ -56,6 +56,13 @@ name = "rt-types"
 version = "0.1.0"
 
 [[package]]
+name = "rtc-ir"
+version = "0.1.0"
+dependencies = [
+ "rt-types",
+]
+
+[[package]]
 name = "rtc-resolve"
 version = "0.1.0"
 dependencies = [
