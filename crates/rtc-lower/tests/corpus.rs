@@ -11,7 +11,7 @@ use rtc_analysis::parallel::Here;
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
 use rtc_ir::verify::{verify, verify_scheduled};
-use rtc_lower::{Lowered, Options, lower, preempt, stack_check};
+use rtc_lower::{Lowered, Options, async_sm, lower, preempt, stack_check};
 use rtc_types::{File, check};
 use support::Machine;
 
@@ -68,8 +68,13 @@ fn programs_lower_to_their_ir_and_run() {
         if std::fs::read_to_string(&file).unwrap_or_default() != ir {
             wrong.push(format!("{name}: another IR\n{ir}"));
         }
-        let ran = Machine::new(&lowered.program).run("main.ts#run");
-        let mut scheduled = lowered.program.clone();
+        let mut split = lowered.program.clone();
+        async_sm::split(&mut split);
+        for module in &split.modules {
+            assert_eq!(verify(module), Ok(()), "{name}\n{}", print(module));
+        }
+        let ran = Machine::new(&split).run("main.ts#run");
+        let mut scheduled = split.clone();
         preempt::add(&mut scheduled);
         stack_check::add(&mut scheduled);
         assert!(scheduled.modules.iter().all(|m| verify_scheduled(m).is_ok()), "{name}");

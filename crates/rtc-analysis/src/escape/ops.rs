@@ -23,8 +23,10 @@ pub enum AllocationKind {
     Closure,
     /// The cell of a captured variable that is assigned.
     Cell,
-    /// The state of an `async` function or a generator, with its promise or its generator object.
+    /// The state of an `async` function, which lives as long as its task, or of a generator, with its generator object.
     State,
+    /// The promise of an `async` function, which lives as long as what holds the result of the call.
+    Promise,
     /// A string made by a concatenation, a template or a conversion.
     String,
     /// What a native function makes.

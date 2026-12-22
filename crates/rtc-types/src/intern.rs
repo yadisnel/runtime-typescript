@@ -290,6 +290,8 @@ pub struct Interner {
     generics: Vec<GenericDef>,
     /// The library's `Iterable`, once its declarations are read: an array, a tuple or a string is one.
     iterable: Option<u32>,
+    /// The library's `Promise`.
+    promise: Option<u32>,
     /// The static side of each class, by the class's index: an object with its statics and its construct signature.
     class_shapes: HashMap<u32, TypeId>,
     /// The order in which each object type first declared its properties (`order.rs`).
@@ -345,6 +347,7 @@ impl Default for Interner {
             opened: HashMap::new(),
             generics: Vec::new(),
             iterable: None,
+            promise: None,
             class_shapes: HashMap::new(),
             orders: HashMap::new(),
         };
@@ -737,6 +740,21 @@ impl Interner {
     #[must_use]
     pub fn is_iterable(&self, generic: u32) -> bool {
         self.iterable == Some(generic)
+    }
+
+    /// Records which generic is the library's `Promise`.
+    pub fn set_promise(&mut self, generic: u32) {
+        self.promise = Some(generic);
+    }
+
+    /// What a promise of the type `ty` is resolved with; none for a type that is no promise of the library.
+    #[must_use]
+    pub fn promised(&self, ty: TypeId) -> Option<TypeId> {
+        let (generic, args) = match self.get(ty) {
+            Type::Instance { generic, args } => (*generic, args.as_slice()),
+            _ => self.opened_from(ty)?,
+        };
+        args.first().copied().filter(|_| self.promise == Some(generic))
     }
 
     /// Records the static side of class `class` as an object type, for relations.

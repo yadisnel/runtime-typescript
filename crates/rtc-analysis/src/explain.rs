@@ -50,6 +50,7 @@ fn what(kind: AllocationKind) -> &'static str {
         AllocationKind::Closure => "closure",
         AllocationKind::Cell => "cell of a captured variable",
         AllocationKind::State => "state of a function that suspends",
+        AllocationKind::Promise => "promise of an `async` function",
         AllocationKind::String => "string",
         AllocationKind::Native => "library object",
         AllocationKind::Element => "element",

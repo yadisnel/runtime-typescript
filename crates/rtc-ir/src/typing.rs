@@ -132,7 +132,9 @@ impl<'a> Typing<'a> {
             ) => ty.clone(),
             (UnaryOp::Bnot, _) if ty.int_bits().is_some() => ty.clone(),
             (UnaryOp::ArrayLen, Type::Array(_)) => Type::I64,
-            (UnaryOp::UnionTag, Type::Union(_)) => Type::I32,
+            (UnaryOp::UnionTag, Type::Union(_)) | (UnaryOp::PromiseState, Type::Promise(_)) => Type::I32,
+            (UnaryOp::PromiseValue, Type::Promise(value)) if **value != Type::Void => (**value).clone(),
+            (UnaryOp::PromiseReason, Type::Promise(_)) => Type::Ptr,
             _ => return Err(format!("`{}` does not take {ty}", op.name())),
         };
         Ok(result)
@@ -328,7 +330,7 @@ impl<'a> Typing<'a> {
 
     fn promise(&self, op: &Op) -> Typed<Type> {
         match op {
-            Op::PromiseNew(ty) => return Ok(Type::promise(ty.clone())),
+            Op::PromiseNew { ty, .. } => return Ok(Type::promise(ty.clone())),
             Op::PromiseResolve { promise, value } => {
                 let expected = self.promised(*promise)?;
                 self.optional(*value, expected)?;
@@ -337,7 +339,12 @@ impl<'a> Typing<'a> {
                 self.promised(*promise)?;
                 self.error(*error)?;
             }
-            Op::ResumePoint(_) => self.in_async()?,
+            Op::PromiseWait { promise, state, resume } => {
+                self.promised(*promise)?;
+                let expected = Signature { params: vec![self.of(*state)?.clone()], ret: Type::Void };
+                let found = self.module.signature_of(resume).ok_or_else(|| format!("@{resume} does not exist"))?;
+                ensure(found == expected, || format!("@{resume} does not take the state alone"))?;
+            }
             op => self.terminator(op)?,
         }
         Ok(Type::Void)
@@ -363,7 +370,7 @@ impl<'a> Typing<'a> {
     }
 
     fn in_async(&self) -> Typed<()> {
-        ensure(self.function.is_async, || "it is only for `async` functions".to_owned())
+        ensure(self.function.suspends.is_some(), || "it is only for `async` functions".to_owned())
     }
 
     fn terminator(&self, op: &Op) -> Typed<()> {
@@ -381,7 +388,7 @@ impl<'a> Typing<'a> {
                 cases.iter().try_for_each(|(case, edge)| constant(ty, *case).and_then(|_| self.edge(edge, None)))
             }
             Op::Return(value) => match &self.function.ret {
-                Type::Promise(inner) if self.function.is_async => self.optional(*value, inner),
+                Type::Promise(inner) if self.function.suspends.is_some() => self.optional(*value, inner),
                 ret => self.optional(*value, ret),
             },
             Op::Throw(error) => self.error(*error),

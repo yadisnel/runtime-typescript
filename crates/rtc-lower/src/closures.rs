@@ -178,7 +178,7 @@ impl FunctionCx<'_, '_> {
             name: name.to_owned(),
             params,
             ret: signature.ret.clone(),
-            is_async: false,
+            suspends: None,
             span,
             locals: Vec::new(),
             blocks,
