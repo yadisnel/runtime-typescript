@@ -29,7 +29,7 @@ Per-core HDR-style buckets merged at export; default buckets for latencies from 
 ### `Counter.prototype.inc`
 
 ```ts
-inc(by?: i64, labels?: Record<string, string>): void;
+inc(by?: i64, labels?: HashMap<string, string>): void;
 ```
 
 A per-core add, no atomics.
@@ -37,7 +37,7 @@ A per-core add, no atomics.
 ### `Gauge.prototype.set`
 
 ```ts
-set(v: f64, labels?: Record<string, string>): void;
+set(v: f64, labels?: HashMap<string, string>): void;
 ```
 
 Behaviour as described; errors carry the stable codes of this specification.
@@ -45,7 +45,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 ### `Histogram.prototype.observe`
 
 ```ts
-observe(v: f64, labels?: Record<string, string>): void;
+observe(v: f64, labels?: HashMap<string, string>): void;
 ```
 
 Behaviour as described; errors carry the stable codes of this specification.
@@ -53,7 +53,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 ### `Histogram.prototype.time`
 
 ```ts
-time<T>(f: () => Promise<T>, labels?: Record<string, string>): Promise<T>;
+time<T>(f: () => Promise<T>, labels?: HashMap<string, string>): Promise<T>;
 ```
 
 Behaviour as described; errors carry the stable codes of this specification.
@@ -69,7 +69,7 @@ The Prometheus text exposition (version 0.0.4) gathered from every core with `ma
 ### `trace.span`
 
 ```ts
-function span<T>(name: string, f: (span: Span) => Promise<T>, options?: { kind?: "internal" | "server" | "client" | "producer" | "consumer"; attributes?: Record<string, string | i64 | f64 | boolean> }): Promise<T>;
+function span<T>(name: string, f: (span: Span) => Promise<T>, options?: { kind?: "internal" | "server" | "client" | "producer" | "consumer"; attributes?: HashMap<string, string | i64 | f64 | boolean> }): Promise<T>;
 ```
 
 OpenTelemetry span, child of the current span; propagated across `await` by the core's task context.
@@ -85,7 +85,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 ### `Span.prototype.addEvent`
 
 ```ts
-addEvent(name: string, attributes?: Record<string, string | i64 | f64 | boolean>): void;
+addEvent(name: string, attributes?: HashMap<string, string | i64 | f64 | boolean>): void;
 ```
 
 Behaviour as described; errors carry the stable codes of this specification.
@@ -125,7 +125,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 ### `configureTelemetry`
 
 ```ts
-function configureTelemetry(options: { serviceName?: string; otlpEndpoint?: string; protocol?: "http/protobuf" | "http/json"; sampler?: { ratio: f64 } | "always" | "never" | "parent"; resource?: Record<string, string>; exportInterval?: Duration }): void;
+function configureTelemetry(options: { serviceName?: string; otlpEndpoint?: string; protocol?: "http/protobuf" | "http/json"; sampler?: { ratio: f64 } | "always" | "never" | "parent"; resource?: HashMap<string, string>; exportInterval?: Duration }): void;
 ```
 
 Also from `[telemetry]` in `rt.toml` and the standard `OTEL_*` variables.

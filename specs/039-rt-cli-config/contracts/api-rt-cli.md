@@ -5,7 +5,7 @@ Exports of `rt:cli` as `cli`, `prompt`, `progress`, `style` and functions.
 ### `cli.command`
 
 ```ts
-function command<A extends ArgSpec, O extends OptionSpec>(def: { name: string; description: string; version?: string; args?: A; options?: O; subcommands?: Command[]; run?: (input: { args: Parsed<A>; options: Parsed<O> }) => void | Promise<void> }): Command;
+function command<A extends ArgSpec<A>, O extends OptionSpec<O>>(def: { name: string; description: string; version?: string; args?: A; options?: O; subcommands?: Command[]; run?: (input: { args: Parsed<A>; options: Parsed<O> }) => void | Promise<void> }): Command;
 ```
 
 Arguments and options are typed by their spec: `{ port: { type: "i32", default: 3000, env: "PORT", short: "p", description: "…" } }`; types `string`, `i32`, `i64`, `f64`, `boolean`, `string[]`, enums of literals and `Duration`.

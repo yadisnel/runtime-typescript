@@ -1,0 +1,9 @@
+error[habit::next-link]: `next/link` does not exist in rt; use `Link` of `rt:ui`
+ --> src/home.tsx:1:1
+  |
+1 | import Link from "next/link";
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Import `Link` from `rt:ui`: `import { Link } from "rt:ui"`.
+
+1 error

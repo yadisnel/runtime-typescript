@@ -101,7 +101,7 @@ An in-memory mailer for tests (055).
 ### `MailMessage`
 
 ```ts
-interface MailMessage { from: string; to: string | string[]; cc?: string | string[]; bcc?: string | string[]; replyTo?: string; subject: string; text?: string; html?: string; attachments?: { filename: string; content: Bytes; contentType?: string; cid?: string }[]; headers?: Record<string, string> }
+interface MailMessage { from: string; to: string | string[]; cc?: string | string[]; bcc?: string | string[]; replyTo?: string; subject: string; text?: string; html?: string; attachments?: { filename: string; content: Bytes; contentType?: string; cid?: string }[]; headers?: HashMap<string, string> }
 ```
 
 Addresses validated with the `Email` format of 048.

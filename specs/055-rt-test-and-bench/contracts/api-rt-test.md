@@ -101,7 +101,7 @@ Replaces the `clock` of 028 and the timers of 030 for the current test: `advance
 ### `mockFetch`
 
 ```ts
-function mockFetch(routes: Record<string, (req: Request) => Response | Promise<Response>>): MockFetch;
+function mockFetch(routes: HashMap<string, (req: Request) => Response | Promise<Response>>): MockFetch;
 ```
 
 Intercepts `fetch` and the HTTP client by URL pattern; unmatched requests fail the test.
@@ -117,7 +117,7 @@ Records calls; `calls`, `returns`, `mockImplementation`.
 ### `testServer`
 
 ```ts
-function testServer(options?: { routes?: string; env?: Record<string, string>; database?: "memory" | "docker" }): Promise<TestServer>;
+function testServer(options?: { routes?: string; env?: HashMap<string, string>; database?: "memory" | "docker" }): Promise<TestServer>;
 ```
 
 Starts the project's application in process without opening ports (section 13.2); `TestServer.fetch(path, init)` sends requests through the real router and middleware.

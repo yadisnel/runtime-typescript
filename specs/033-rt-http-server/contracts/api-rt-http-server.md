@@ -53,7 +53,7 @@ Compiled to a decision tree at build time when the routes are a literal array (n
 ### `middleware`
 
 ```ts
-function middleware<In extends object, Out extends object>(f: (ctx: Ctx<{}, In>, next: () => Promise<Response>) => Promise<Response>): Middleware<In, Out>;
+function middleware<In extends object, Out extends object>(f: (ctx: Ctx<object, In>, next: () => Promise<Response>) => Promise<Response>): Middleware<In, Out>;
 ```
 
 The form of section 6.5; what a middleware adds with `ctx.set` is typed in the handlers that run after it through `Out`.
