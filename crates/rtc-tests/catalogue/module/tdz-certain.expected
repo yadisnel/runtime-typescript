@@ -1,0 +1,9 @@
+error[module::tdz-certain]: `a` is read at the top level of src/b.ts before src/a.ts, which declares it, has run: their import cycle runs src/b.ts first
+ --> src/b.ts:2:18
+  |
+2 | export const b = a + 1;
+  |                  ^
+  |
+  = help: Break the cycle, or read the value inside a function.
+
+1 error

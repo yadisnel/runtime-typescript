@@ -1,0 +1,9 @@
+error[type::too-complex]: Expression produces a union type that is too complex to represent.
+ --> src/main.ts:2:13
+  |
+2 | type Code = `${D}${D}${D}${D}${D}${D}`;
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Use a wider type, such as `string`.
+
+1 error

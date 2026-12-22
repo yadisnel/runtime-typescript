@@ -1,0 +1,9 @@
+error[type::override]: This member must have an 'override' modifier because it overrides a member in the base class 'Base'.
+ --> src/main.ts:5:3
+  |
+5 |   run(): void {}
+  |   ^^^
+  |
+  = help: Add `override`, or remove it when the base has no such member.
+
+1 error

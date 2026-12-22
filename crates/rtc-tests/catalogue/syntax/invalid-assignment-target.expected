@@ -1,0 +1,9 @@
+error[syntax::invalid-assignment-target]: The left-hand side of an assignment expression must be a variable or a property access.
+ --> src/main.ts:2:1
+  |
+2 | 2 = total;
+  | ^
+  |
+  = help: Assign to a variable, a property or an element.
+
+1 error

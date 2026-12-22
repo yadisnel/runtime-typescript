@@ -1,0 +1,9 @@
+error[route::duplicate]: src/routes/about.ts and src/routes/about/index.ts both serve /about; rename one of them
+ --> src/routes/about/index.ts:1:1
+  |
+1 | export const page = 2;
+  | ^
+  |
+  = help: Remove one of the files or rename it.
+
+1 error

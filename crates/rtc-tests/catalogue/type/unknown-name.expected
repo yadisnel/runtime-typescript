@@ -1,0 +1,9 @@
+error[type::unknown-name]: Cannot find name 'totl'. Did you mean 'total'?
+ --> src/main.ts:2:22
+  |
+2 | export const twice = totl * 2;
+  |                      ^^^^
+  |
+  = help: Declare it, import it, or check the spelling.
+
+1 error

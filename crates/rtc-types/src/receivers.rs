@@ -32,8 +32,8 @@ impl Checker {
     }
 
     /// The type of the receiver a call of `callee` gives: `void` for a call of a plain name.
-    pub(crate) fn given_receiver(&self, callee: &Expr) -> TypeId {
-        let object = match crate::flow::referenced(callee) {
+    pub(crate) fn given_receiver(&mut self, callee: &Expr) -> TypeId {
+        let object = match crate::flow::without_assertions(callee) {
             Expr::Member(member) => &member.obj,
             Expr::OptChain(chain) => match chain.base.as_ref() {
                 rtc_swc::ast::OptChainBase::Member(member) => &member.obj,
@@ -41,13 +41,15 @@ impl Checker {
             },
             _ => return well_known::VOID,
         };
-        self.ir.type_of(self.file, object).unwrap_or(well_known::ERROR)
+        // A chain calls nothing when what is before the `?.` is `null` or `undefined`, which is an error elsewhere.
+        let given = self.ir.type_of(self.file, object).unwrap_or(well_known::ERROR);
+        self.non_null(given)
     }
 
     /// TS2684 for a call whose receiver does not have the type the function declares for `this`.
     pub(crate) fn check_receiver(&mut self, signature: &Signature, callee: &Expr, call: Span) {
         let Some(wanted) = signature.this.filter(|ty| *ty != well_known::VOID) else { return };
-        let callee = crate::flow::referenced(callee);
+        let callee = crate::flow::without_assertions(callee);
         if matches!(callee, Expr::SuperProp(_)) {
             return;
         }

@@ -1,0 +1,9 @@
+error[type::jsx]: JSX element type 'Title' does not have any construct or call signatures.
+ --> src/page.tsx:7:22
+  |
+7 | export const page = <Title />;
+  |                      ^^^^^
+  |
+  = help: Use a function that returns JSX, with the props it declares.
+
+1 error

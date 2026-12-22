@@ -1,0 +1,9 @@
+error[strict::symbol]: a symbol other than the well-known ones is a key that no shape declares
+ --> src/main.ts:1:16
+  |
+1 | const secret = Symbol("secret");
+  |                ^^^^^^^^^^^^^^^^ new symbol
+  |
+  = help: Use a string literal key, or a private field `#name`.
+
+1 error

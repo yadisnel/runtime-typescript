@@ -77,7 +77,7 @@ impl Checker {
     /// The type `name` of a namespace or an enum that `module` exports as `owner`.
     fn member_type(&self, module: usize, owner: &str, name: &str) -> Option<TypeId> {
         if let Some(index) = self.modules[module].namespaces.get(owner) {
-            return self.namespaces[*index].get(name).copied();
+            return self.namespaces[*index].get(name).and_then(|named| named.ty);
         }
         let members = self.types.members(self.exported(module, owner, 0)?.ty?);
         members.into_iter().find(|m| matches!(self.types.get(*m), Type::EnumMember { name: own, .. } if own == name))

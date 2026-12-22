@@ -61,6 +61,10 @@ pub trait Visit<'a> {
     fn type_element(&mut self, member: &'a TsTypeElement) {
         walk_type_element(self, member);
     }
+    /// A list of type parameters.
+    fn type_params(&mut self, params: &'a TsTypeParamDecl) {
+        walk_type_params(self, params);
+    }
 }
 
 /// Walks every item of a module.
@@ -576,8 +580,14 @@ fn walk_function_type<'a, V: Visit<'a> + ?Sized>(v: &mut V, f: &'a TsFnOrConstru
 
 /// The constraints and the defaults of a list of type parameters.
 pub fn type_params<'a, V: Visit<'a> + ?Sized>(v: &mut V, params: Option<&'a TsTypeParamDecl>) {
-    let params = params.into_iter().flat_map(|list| &list.params);
-    params.flat_map(|p| p.constraint.iter().chain(&p.default)).for_each(|t| v.ts_type(t));
+    if let Some(params) = params {
+        v.type_params(params);
+    }
+}
+
+/// The constraints and the defaults of a list of type parameters.
+pub fn walk_type_params<'a, V: Visit<'a> + ?Sized>(v: &mut V, params: &'a TsTypeParamDecl) {
+    params.params.iter().flat_map(|p| p.constraint.iter().chain(&p.default)).for_each(|t| v.ts_type(t));
 }
 
 /// A list of type arguments.

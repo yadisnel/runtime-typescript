@@ -13,7 +13,8 @@ use rtc_swc::ast::{
 };
 use rtc_swc::common::{Span, Spanned};
 
-use crate::binder::{Checker, offset};
+use crate::binder::{Checker, Scope, offset, suggestion};
+use crate::builtins::lib_types;
 use crate::codes;
 use crate::intern::{Type, TypeId, well_known};
 use crate::walk::{
@@ -36,8 +37,8 @@ const BOTH: Meaning = Meaning { value: true, ty: true, barred: false };
 
 /// What the walk finds.
 enum Found {
-    /// A type name nothing declares.
-    Type(Ident),
+    /// A type name nothing declares, with the closest one that something does.
+    Type(Ident, Option<String>),
     /// A name read as a value that nothing declares.
     Value(Ident),
     /// The key `[Symbol.name]` of a member of a type, with where its `[` is.
@@ -57,6 +58,9 @@ struct Names<'c> {
     found: Vec<Found>,
 }
 
+/// The primitive types that the official compiler may suggest.
+const PRIMITIVES: [&str; 6] = ["string", "number", "boolean", "object", "bigint", "symbol"];
+
 /// The names of the language's own types, which read as values are types all the same.
 const TYPE_KEYWORDS: [&str; 9] =
     ["any", "bigint", "boolean", "never", "number", "object", "string", "symbol", "unknown"];
@@ -68,7 +72,7 @@ impl Checker {
         walk_module(&mut names, module);
         for found in names.found {
             match found {
-                Found::Type(ident) => self.report_unknown_type(&ident),
+                Found::Type(ident, close) => self.report_unknown_type(&ident, close.as_deref()),
                 Found::Value(ident) => {
                     self.unbound_name(&ident);
                 }
@@ -88,8 +92,8 @@ impl Checker {
     }
 
     /// A type name neither the program nor the library declares: TS2709 for a namespace, TS2749 for a value, TS2304
-    /// otherwise.
-    fn report_unknown_type(&mut self, name: &Ident) {
+    /// otherwise, or TS2552 with the `close` name that may be meant.
+    fn report_unknown_type(&mut self, name: &Ident, close: Option<&str>) {
         let shown = &name.sym;
         if self.lookup_namespace(shown).is_some() {
             let message = format!("Cannot use namespace '{shown}' as a type.");
@@ -100,7 +104,8 @@ impl Checker {
             );
             self.report_numbered(codes::UNKNOWN_NAME, 2749, name.span, message);
         } else {
-            self.report(codes::UNKNOWN_NAME, name.span, format!("Cannot find name '{shown}'."));
+            let hint = close.map(|close| format!(" Did you mean '{close}'?")).unwrap_or_default();
+            self.report(codes::UNKNOWN_NAME, name.span, format!("Cannot find name '{shown}'.{hint}"));
         }
     }
 
@@ -424,8 +429,24 @@ impl Names<'_> {
         if local.is_some_and(|m| m.barred) {
             self.found.push(Found::Barred(name.clone()));
         } else if local.is_none() && self.checker.lookup_type_name(text).is_none() && !crate::builtins::lib_type(text) {
-            self.found.push(Found::Type(name.clone()));
+            self.found.push(Found::Type(name.clone(), self.closest_type(text)));
         }
+    }
+
+    /// The type name closest to `text`, from the nearest scope that has one close enough; the library comes last.
+    fn closest_type(&self, text: &str) -> Option<String> {
+        let local = self.scopes.iter().rev().map(|scope| {
+            let types = scope.iter().filter(|(_, meaning)| meaning.ty && !meaning.barred);
+            types.map(|(name, _)| name.as_str()).collect()
+        });
+        let declared = self.checker.visible_scopes().map(Scope::type_names);
+        let library = || PRIMITIVES.into_iter().chain(lib_types().iter().copied());
+        let in_scope = |mut names: Vec<&str>| {
+            // One order for the names of a scope, so that a tie has one answer.
+            names.sort_unstable();
+            suggestion(text, names).map(str::to_owned)
+        };
+        local.chain(declared).find_map(in_scope).or_else(|| suggestion(text, library()).map(str::to_owned))
     }
 
     /// A name read as a value; `mapped` where a union of keys means a mapped type.

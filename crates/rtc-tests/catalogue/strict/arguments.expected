@@ -1,0 +1,9 @@
+error[strict::arguments]: 'arguments' is an array-like object of the call
+ --> src/main.ts:2:10
+  |
+2 |   return arguments.length;
+  |          ^^^^^^^^^ 'arguments'
+  |
+  = help: Use a rest parameter: `...values: T[]`.
+
+1 error

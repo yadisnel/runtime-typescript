@@ -271,10 +271,16 @@ impl Checker {
             return;
         }
         let TsEntityName::TsQualifiedName(qualified) = target else { return };
-        if let Some(index) = self.namespace_named(&qualified.left) {
+        if self.module_named(&qualified.left).is_none()
+            && let Some(index) = self.namespace_named(&qualified.left)
+        {
             // The values of a declared namespace are not modelled: only its types are known.
-            if let Some(ty) = self.namespaces[index].get(&*qualified.right.sym).copied() {
+            let named = self.namespaces[index].get(&*qualified.right.sym).cloned().unwrap_or_default();
+            if let Some(ty) = named.ty {
                 self.declare_type(&alias.id.sym, ty);
+            }
+            if let Some(generic) = named.generic {
+                self.declare_imported_generic(&alias.id.sym, generic);
             }
             return;
         }

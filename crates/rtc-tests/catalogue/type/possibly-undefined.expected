@@ -1,0 +1,9 @@
+error[type::possibly-undefined]: 'name' is possibly 'undefined'.
+ --> src/main.ts:2:10
+  |
+2 |   return name.length;
+  |          ^^^^
+  |
+  = help: Check it with `if`, give a default with `??`, or read it with `?.`.
+
+1 error
