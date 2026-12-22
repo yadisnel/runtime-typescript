@@ -48,6 +48,16 @@ fn open_field(member: &ClassMember) -> Option<OpenField> {
     }
 }
 
+/// The members of a class with each `accessor` as the field it stands for.
+pub(crate) fn with_accessors_as_fields(body: &[ClassMember]) -> Vec<ClassMember> {
+    body.iter()
+        .map(|member| match member {
+            ClassMember::AutoAccessor(accessor) => accessor_field(accessor),
+            other => other.clone(),
+        })
+        .collect()
+}
+
 /// The statements of a constructor, or of a static block when `is_static`, that give the fields of a class their
 /// values.
 fn initializing_body(member: &ClassMember, is_static: bool) -> Option<&[Stmt]> {

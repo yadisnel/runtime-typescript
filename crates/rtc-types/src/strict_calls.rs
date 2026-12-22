@@ -340,7 +340,7 @@ fn cast_rule(rules: &mut Rules<'_>, cast: &Expr, inner: &Expr, span: Span) {
     rules.emit_at("strict::unchecked-cast", span, "a cast that rt cannot check at run time".to_owned(), label);
 }
 
-/// String conversions and arithmetic of objects (`strict::object-coercion`).
+/// String conversions of objects (`strict::object-coercion`); arithmetic on one is a type error.
 fn coercion_rules(rules: &mut Rules<'_>, expr: &Expr) {
     match expr {
         Expr::Tpl(template) => {
@@ -348,30 +348,19 @@ fn coercion_rules(rules: &mut Rules<'_>, expr: &Expr) {
                 coercion_rule(rules, part, true);
             }
         }
-        Expr::Bin(binary) if is_arithmetic(binary.op) => {
+        Expr::Bin(binary) if binary.op == rtc_swc::ast::BinaryOp::Add => {
             let strings = |e: &Expr| {
                 rules
                     .type_of(e)
                     .is_some_and(|t| matches!(rules.program.types.get(t), Type::String | Type::StringLiteral(_)))
             };
-            let concatenation =
-                binary.op == rtc_swc::ast::BinaryOp::Add && (strings(&binary.left) || strings(&binary.right));
-            for operand in [&binary.left, &binary.right] {
-                if concatenation {
-                    coercion_rule(rules, operand, false);
-                } else {
-                    arithmetic_rule(rules, operand);
-                }
+            if strings(&binary.left) || strings(&binary.right) {
+                coercion_rule(rules, &binary.left, false);
+                coercion_rule(rules, &binary.right, false);
             }
         }
         _ => {}
     }
-}
-
-/// Whether `op` converts its operands to numbers or concatenates them.
-fn is_arithmetic(op: rtc_swc::ast::BinaryOp) -> bool {
-    use rtc_swc::ast::BinaryOp::{Add, Div, Exp, Mod, Mul, Sub};
-    matches!(op, Add | Sub | Mul | Div | Mod | Exp)
 }
 
 /// The class of an instance that converts to `"[object Object]"`: one without a `toString` method.
@@ -403,17 +392,6 @@ fn coercion_rule(rules: &mut Rules<'_>, expr: &Expr, in_template: bool) {
     let message = format!("'{class}' has no 'toString' and is not a plain object");
     let label = format!("string conversion of '{}'", rules.source(expr.span()));
     rules.emit("strict::object-coercion", start, end, message, label);
-}
-
-/// Arithmetic on an object (`strict::object-coercion`).
-fn arithmetic_rule(rules: &mut Rules<'_>, expr: &Expr) {
-    let Some(ty) = rules.type_of(expr) else { return };
-    if !matches!(rules.program.types.get(ty), Type::Object { calls, .. } if calls.is_empty()) {
-        return;
-    }
-    let message = "arithmetic on an object converts it to a number".to_owned();
-    let label = format!("'{}' is an object", rules.source(expr.span()));
-    rules.emit_at("strict::object-coercion", expr.span(), message, label);
 }
 
 /// The rules over the instantiation a call or a `new` at `span` makes: `unknown` written as a type argument

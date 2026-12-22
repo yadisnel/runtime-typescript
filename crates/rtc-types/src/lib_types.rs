@@ -11,32 +11,28 @@ use crate::intern::{Property, Type, TypeId, well_known};
 const LIBRARY: &[(&str, &[&str], &[&str])] = &[
     ("Promise", &["T"], &["then", "catch", "finally"]),
     ("PromiseLike", &["T"], &["then"]),
-    ("Generator", &["T", "TReturn", "TNext"], &["next", "return", "throw"]),
-    ("AsyncGenerator", &["T", "TReturn", "TNext"], &["next", "return", "throw"]),
+    ("Generator", &["T", "TReturn", "TNext"], &["next", "return", "throw", "[Symbol.iterator]"]),
+    ("AsyncGenerator", &["T", "TReturn", "TNext"], &["next", "return", "throw", "[Symbol.asyncIterator]"]),
     ("Iterator", &["T", "TReturn", "TNext"], &["next"]),
     ("AsyncIterator", &["T", "TReturn", "TNext"], &["next"]),
-    ("Iterable", &["T"], &[]),
-    ("AsyncIterable", &["T"], &[]),
-    ("IterableIterator", &["T"], &["next"]),
-    ("AsyncIterableIterator", &["T"], &["next"]),
+    ("Iterable", &["T"], &["[Symbol.iterator]"]),
+    ("AsyncIterable", &["T"], &["[Symbol.asyncIterator]"]),
+    ("IterableIterator", &["T"], &["next", "[Symbol.iterator]"]),
+    ("AsyncIterableIterator", &["T"], &["next", "[Symbol.asyncIterator]"]),
 ];
 
 /// How many aliases of aliases [`Checker::unaliased`] opens.
 const MAX_ALIASES: usize = 8;
 
-/// The library types a `for…of` iterates or an iteration method returns, whose first type argument is the element.
-const ITERATED: &[&str] = &[
-    "Generator",
-    "Iterator",
-    "Iterable",
-    "IterableIterator",
-    "AsyncGenerator",
-    "AsyncIterable",
-    "AsyncIterableIterator",
-];
+/// The library types a `for…of` or a `for await…of` iterates, whose first type argument is the element.
+const ITERATED: &[&str] =
+    &["Generator", "Iterable", "IterableIterator", "AsyncGenerator", "AsyncIterable", "AsyncIterableIterator"];
 
-/// The methods that make an object iterable.
-const ITERATION_METHODS: [&str; 2] = ["[Symbol.iterator]", "[Symbol.asyncIterator]"];
+/// The library types that `for await…of` alone iterates.
+const ITERATED_ASYNC: &[&str] = &["AsyncGenerator", "AsyncIterable", "AsyncIterableIterator"];
+
+/// The library types an iteration method returns that are not iterable themselves.
+const ITERATORS: &[&str] = &["Iterator", "AsyncIterator"];
 
 /// What a function is, for its returns and its `yield`s.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -158,7 +154,19 @@ impl Checker {
 
     /// The element a generator, an iterator or an iterable yields, for `for…of`.
     pub(crate) fn iterated(&self, ty: TypeId) -> Option<TypeId> {
-        self.library_argument(ty, ITERATED, 0).or_else(|| self.iterated_by_method(ty))
+        self.library_argument(ty, ITERATED, 0)
+    }
+
+    /// The element an iterator of the library gives, iterable or not.
+    pub(crate) fn iterator_yields(&self, iterator: TypeId) -> Option<TypeId> {
+        self.iterated(iterator).or_else(|| self.library_argument(iterator, ITERATORS, 0))
+    }
+
+    /// Whether only `for await…of` iterates a value of type `ty`.
+    pub(crate) fn iterates_async_alone(&self, ty: TypeId) -> bool {
+        self.library_argument(ty, ITERATED_ASYNC, 0).is_some()
+            || (self.own_property(ty, "[Symbol.asyncIterator]").is_some()
+                && self.own_property(ty, "[Symbol.iterator]").is_none())
     }
 
     /// The type of the function `new Promise(…)` takes, which gives the parameters of an arrow their types: the
@@ -197,29 +205,8 @@ impl Checker {
             let iterator = self.library_instance("IterableIterator", vec![element]);
             return Some(crate::builtins::function(&mut self.types, &[], iterator));
         }
-        self.own_property(object, &format!("[Symbol.{}]", name.sym))
-    }
-
-    /// The element an object with a `[Symbol.iterator]` or `[Symbol.asyncIterator]` method yields: the type
-    /// argument of the library type the method returns; for an iterator of the program's own, the error type, as
-    /// the members of its results are not followed.
-    fn iterated_by_method(&self, ty: TypeId) -> Option<TypeId> {
-        let object = match self.types.get(ty) {
-            Type::Instance { generic, .. } => self.types.generic_body(*generic),
-            _ => ty,
-        };
-        let Type::Object { properties, .. } = self.types.get(object) else { return None };
-        let method = properties.iter().find(|p| ITERATION_METHODS.contains(&p.name.as_str()))?;
-        let Type::Object { calls, .. } = self.types.get(method.ty) else { return Some(well_known::ERROR) };
-        let element =
-            |ret| self.library_argument(ret, ITERATED, 0).or_else(|| self.library_argument(ret, &["AsyncIterator"], 0));
-        let returned = calls.first().and_then(|call| element(call.ret));
-        // Inside a generic type the element may name its type parameters, which this instance replaces.
-        Some(
-            returned
-                .filter(|element| object == ty || !self.types.mentions_param(*element))
-                .unwrap_or(well_known::ERROR),
-        )
+        let name = format!("[Symbol.{}]", name.sym);
+        self.own_property(object, &name).map(|own| self.inferred_member(object, &name).unwrap_or(own))
     }
 
     /// The type a `return` of a function of `kind` declared to return `declared` must fit: what the promise of an
@@ -254,7 +241,7 @@ impl Checker {
         }
         let name = if kind.is_async { "AsyncGenerator" } else { "Generator" };
         let generator = self.library_instance(name, vec![well_known::NEVER, well_known::VOID, well_known::UNKNOWN]);
-        if !self.assignable(generator, declared) {
+        if !self.assignable(generator, declared) || self.iterates_two_ways(declared) {
             let message = self.not_assignable(generator, declared, false);
             self.report(crate::codes::NOT_ASSIGNABLE, at, message);
         }
@@ -262,11 +249,8 @@ impl Checker {
 
     /// The type a `yield` of a generator declared to return `declared` must fit.
     pub(crate) fn yield_target(&self, kind: FunctionKind, declared: Option<TypeId>) -> Option<TypeId> {
-        let names = if kind.is_async { ["AsyncGenerator", "AsyncIterator"] } else { ["Generator", "Iterator"] };
-        declared.and_then(|d| {
-            self.library_argument(d, &names, 0)
-                .or_else(|| self.library_argument(d, &["Iterable", "IterableIterator"], 0))
-        })
+        let own = if kind.is_async { ["AsyncGenerator", "AsyncIterator"] } else { ["Generator", "Iterator"] };
+        self.library_argument(declared?, &[own[0], own[1], "Iterable", "IterableIterator"], 0)
     }
 
     /// The type a function of `kind` returns from what its body returns and yields, without an annotation.
@@ -308,6 +292,7 @@ impl Checker {
             (Some(arg), target) if value.delegate => {
                 use rtc_swc::common::Spanned;
                 let source = self.check_expr(arg, None);
+                self.check_iterated(source, arg.span(), kind.is_async);
                 let element = self.element_of(source);
                 if let Some(target) = target
                     && !self.assignable(element, target)

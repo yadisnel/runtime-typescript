@@ -38,6 +38,7 @@ pub const STRING_MEMBERS: &[&str] = &[
     "includes",
     "indexOf",
     "length",
+    "localeCompare",
     "padEnd",
     "padStart",
     "repeat",
@@ -46,10 +47,31 @@ pub const STRING_MEMBERS: &[&str] = &[
     "split",
     "startsWith",
     "substring",
+    "toLocaleLowerCase",
+    "toLocaleUpperCase",
     "toLowerCase",
     "toUpperCase",
     "trim",
 ];
+
+/// The members the library gives strings that rt does not declare.
+const UNDECLARED_STRING_MEMBERS: &[&str] = &[
+    "codePointAt",
+    "isWellFormed",
+    "match",
+    "matchAll",
+    "normalize",
+    "replaceAll",
+    "search",
+    "toWellFormed",
+    "trimEnd",
+    "trimStart",
+];
+
+/// Whether strings have a member `name` of which rt knows no type.
+pub fn is_undeclared_string_member(name: &str) -> bool {
+    UNDECLARED_STRING_MEMBERS.contains(&name)
+}
 
 /// The type of the member `name` of `string`.
 pub fn string_member(types: &mut Interner, name: &str) -> Option<TypeId> {
@@ -81,6 +103,12 @@ pub fn string_member(types: &mut Interner, name: &str) -> Option<TypeId> {
         }
         "substring" => function(types, &[("start", N, false, false), n_opt("end")], S),
         "toLowerCase" | "toUpperCase" | "trim" => function(types, &[], S),
+        "toLocaleLowerCase" | "toLocaleUpperCase" => function(types, &[("locales", well_known::ERROR, true, false)], S),
+        "localeCompare" => {
+            let (locales, options) =
+                (("locales", well_known::ERROR, true, false), ("options", well_known::ERROR, true, false));
+            function(types, &[("that", S, false, false), locales, options], N)
+        }
         _ => return None,
     };
     Some(ty)
