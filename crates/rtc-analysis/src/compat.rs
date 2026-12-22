@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use rtc_types::intern::{Access, Interner, Property, Signature, Type, TypeId};
+use rtc_types::intern::{Access, Interner, Parameter, Property, Signature, Type, TypeId};
 
 use crate::natives;
 
@@ -132,8 +132,15 @@ fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), depth: usize)
     }
 }
 
+/// Whether each kind of value that `given` has may be one of the type `taken`.
+fn takes(types: &Interner, given: TypeId, taken: TypeId, depth: usize) -> bool {
+    let (Some(given), Some(taken)) = (parts(types, given), parts(types, taken)) else { return true };
+    given.iter().all(|a| taken.iter().any(|b| parts_overlap(types, (*a, *b), depth)))
+}
+
 /// Whether a function with the signature `has` may be used as one with `wanted`: it asks for no more arguments, and
-/// each parameter of one takes some value of the other's.
+/// each of its parameters takes what a call gives. The parameters of a method relate in either direction, so one of
+/// them only has to take some of it.
 fn calls_overlap(types: &Interner, (has, wanted): (&Signature, &Signature), depth: usize) -> bool {
     let asked = has.params.iter().filter(|p| !p.optional && !p.rest).count();
     if asked > wanted.params.len() && !wanted.params.iter().any(|p| p.rest) {
@@ -142,7 +149,12 @@ fn calls_overlap(types: &Interner, (has, wanted): (&Signature, &Signature), dept
     // A function whose result nobody reads may give anything.
     let is_unread = |call: &Signature| matches!(types.get(call.ret), Type::Void);
     let mut params = has.params.iter().zip(&wanted.params).take_while(|(a, b)| !a.rest && !b.rest);
-    params.all(|(a, b)| (a.optional && b.optional) || overlap(types, b.ty, a.ty, depth))
+    // An optional parameter also takes `undefined`, which its type may not say.
+    let is_strict = !has.method && !wanted.method;
+    let fits = |a: &Parameter, b: &Parameter| {
+        if is_strict && !a.optional { takes(types, b.ty, a.ty, depth) } else { overlap(types, b.ty, a.ty, depth) }
+    };
+    params.all(|(a, b)| (a.optional && b.optional) || fits(a, b))
         && (is_unread(has) || is_unread(wanted) || overlap(types, has.ret, wanted.ret, depth))
 }
 
@@ -156,6 +168,8 @@ fn kind(types: &Interner, part: TypeId) -> Kinds {
         Type::Symbol => SYMBOL,
         Type::EnumMember { value, .. } => kind(types, *value),
         Type::Object { calls, .. } if !calls.is_empty() => FUNCTION,
+        // Of the values of the library, only a promise has this member.
+        Type::Object { properties, .. } if properties.iter().any(|p| p.name == "then" && !p.optional) => OBJECT,
         Type::Object { .. } if !may_be_library(types, part) => OBJECT,
         // An object type of members that a string or a function has takes them too.
         Type::Array { .. } | Type::Tuple { .. } => OBJECT,

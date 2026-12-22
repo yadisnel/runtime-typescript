@@ -3,7 +3,7 @@
 use rtc_analysis::subst::{Env, apply};
 use rtc_ir::Type;
 use rtc_swc::common::Span;
-use rtc_types::intern::{CONSTRUCT_KEY, Property, Signature, Type as Checked, TypeId};
+use rtc_types::intern::{CONSTRUCT_KEY, Parameter, Property, Signature, Type as Checked, TypeId};
 
 use crate::context::{Lower, ModuleCx};
 use crate::ssa::index;
@@ -156,10 +156,10 @@ impl ModuleCx<'_> {
             return self.fail(span, "a generic function as a value");
         }
         let mut params = Vec::new();
-        for param in &signature.params {
+        for param in &self.taken(&signature.params) {
             let ty = self.value_type(param.ty, span)?;
             if param.rest && !matches!(ty, Type::Array(_)) {
-                return self.fail(span, "a rest parameter whose type is a tuple");
+                return self.fail(span, "this type of a rest parameter");
             }
             params.push(if param.optional { self.union(&[ty, Type::Undefined]) } else { ty });
         }
@@ -179,11 +179,31 @@ impl ModuleCx<'_> {
         matches!(self.structure(self.concrete(id)), Checked::Object { calls, .. } if !calls.is_empty())
     }
 
+    /// The parameters `params` as a call passes them: a rest parameter whose type is a tuple is one for each element.
+    pub fn taken(&self, params: &[Parameter]) -> Vec<Parameter> {
+        let mut out = params.to_vec();
+        let Some(rest) = params.last().filter(|param| param.rest) else { return out };
+        let Checked::Tuple { elements, shape, .. } = self.structure(self.concrete(rest.ty)) else { return out };
+        out.pop();
+        let named = elements.len() - usize::from(shape.rest);
+        for (place, ty) in elements.into_iter().enumerate() {
+            let is_rest = place >= named;
+            let ty = if is_rest {
+                self.shared.types.borrow_mut().intern(Checked::Array { element: ty, readonly: false })
+            } else {
+                ty
+            };
+            let optional = !is_rest && place >= named - shape.optional;
+            out.push(Parameter { name: rest.name.clone(), ty, optional, rest: is_rest });
+        }
+        out
+    }
+
     /// The types of the parameters of a function whose checker's type is `id`.
     pub fn parameter_types(&self, id: TypeId) -> Vec<TypeId> {
         match self.structure(self.concrete(id)) {
             Checked::Object { calls, .. } => {
-                calls.iter().take(1).flat_map(|c| &c.params).map(|p| self.concrete(p.ty)).collect()
+                calls.iter().take(1).flat_map(|c| self.taken(&c.params)).map(|p| self.concrete(p.ty)).collect()
             }
             _ => Vec::new(),
         }
@@ -206,7 +226,9 @@ impl ModuleCx<'_> {
     /// Whether the function whose checker's type is `id` ends in a rest parameter.
     pub fn has_rest(&self, id: TypeId) -> bool {
         self.type_members(id).into_iter().any(|member| match self.structure(member) {
-            Checked::Object { calls, .. } => calls.iter().any(|c| c.params.last().is_some_and(|p| p.rest)),
+            Checked::Object { calls, .. } => {
+                calls.iter().any(|c| self.taken(&c.params).last().is_some_and(|param| param.rest))
+            }
             _ => false,
         })
     }

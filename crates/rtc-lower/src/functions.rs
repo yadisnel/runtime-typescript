@@ -1,11 +1,13 @@
 //! Functions: their parameters, with defaults, and their result.
 
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::mono::extended;
+use rtc_analysis::shapes::rest_type;
 use rtc_analysis::subst::Env;
 use rtc_ir::{Op, Signature, Type, Value};
-use rtc_swc::ast::{ArrowExpr, ArrowFunctionBody, Expr, Pat, Stmt};
+use rtc_swc::ast::{ArrowExpr, ArrowFunctionBody, Expr, Pat, RestPat, Stmt};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{Type as Checked, TypeId};
 use rtc_types::ir::SymbolId;
 
 use crate::captures::names;
@@ -13,6 +15,7 @@ use crate::context::{FunctionCx, Lower, ModuleCx, Receiver, Scope};
 use crate::destructure::Mode;
 use crate::exceptions::Exit;
 use crate::places::Place;
+use crate::ssa::index;
 
 /// The body of a function in the source.
 #[derive(Clone, Copy)]
@@ -116,14 +119,20 @@ pub(crate) fn emit(
     Ok(())
 }
 
+impl ModuleCx<'_> {
+    /// The tuple that the rest parameter `rest` is, which a call passes element by element; none for an array.
+    fn tuple_of_rest(&self, rest: &RestPat) -> Option<TypeId> {
+        let ty = self.concrete(rest_type(self.shared.model, self.file, rest)?);
+        matches!(self.structure(ty), Checked::Tuple { .. }).then_some(ty)
+    }
+}
+
 impl FunctionCx<'_, '_> {
     pub fn code(&mut self, source: &Source<'_>, params: &[Value], types: &[TypeId]) -> Lower<()> {
         if source.is_async {
             self.begin_async(source.span)?;
         }
-        for ((pat, value), ty) in source.params.iter().zip(params).zip(types) {
-            self.parameter(pat, *value, *ty)?;
-        }
+        self.parameters(&source.params, params, types)?;
         match source.code {
             Code::Statements(stmts) => {
                 self.block(stmts)?;
@@ -134,6 +143,27 @@ impl FunctionCx<'_, '_> {
                 self.return_value(value, expr.span())
             }
         }
+    }
+
+    /// Binds the parameters `pats` to the values a call gives, of the checker's types `types`.
+    pub fn parameters(&mut self, pats: &[&Pat], values: &[Value], types: &[TypeId]) -> Lower<()> {
+        for (place, pat) in pats.iter().enumerate() {
+            if let Pat::Rest(rest) = pat
+                && let Some(tuple) = self.cx.tuple_of_rest(rest)
+            {
+                let ty = self.cx.value_type(tuple, rest.span)?;
+                let region = self.cx.region_of(AllocationKind::Array, rest.span)?;
+                let object = self.alloc(ty, region);
+                for (field, value) in values[place..].iter().enumerate() {
+                    self.store_field(object, index(field), *value);
+                }
+                return self.parameter(pat, object, tuple);
+            }
+            if let (Some(value), Some(ty)) = (values.get(place), types.get(place)) {
+                self.parameter(pat, *value, *ty)?;
+            }
+        }
+        Ok(())
     }
 
     /// The end of the code of a function, which returns `undefined`.

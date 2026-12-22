@@ -194,8 +194,15 @@ const FLAT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
 
 /// The function `name` of `std/lang/native.ts`.
 fn core_function(name: &str) -> Native {
-    if name == "flatInto" {
+    if matches!(name, "flatInto" | "fulfilPromise") {
         return FLAT_INTO;
+    }
+    // Any task that waits for the promise may throw the error, and a task nobody waits for lives as long as the core.
+    if matches!(name, "rejectPromise" | "detached") {
+        return Native { pure: false, ..native(Arguments::Kept, Returned::Scalar) };
+    }
+    if name == "listOf" {
+        return native(Arguments::ResultHolds, Returned::Fresh);
     }
     if name == "setFrozen" {
         return native(Arguments::Receiver, Returned::Scalar);
@@ -211,7 +218,7 @@ fn core_function(name: &str) -> Native {
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
-        "integer" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
+        "integer" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
         | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
         | "stringLength" | "stringStartsWith" => Returned::Scalar,
         "stringCharAt"
@@ -231,7 +238,7 @@ fn core_function(name: &str) -> Native {
         | "stringTrim"
         | "stringUriDecode"
         | "stringUriEncode" => Returned::String,
-        "stringSplit" | "keysOf" => Returned::Fresh,
+        "stringSplit" | "keysOf" | "pendingPromise" => Returned::Fresh,
         "elementAt" => Returned::ArgumentElement,
         "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,

@@ -10,7 +10,7 @@ which checks rt's behaviour and documents the engine's.
 | JD-001 | `i64` and `u64` values beyond ±2^53 | Rounded to the nearest `number` | Exact | Native 64-bit integers | D-016 |
 | JD-002 | Integer overflow in `i32`, `i64`, `u8`, `u32`, `u64` | No overflow (`number` grows) | Error in development builds, modular arithmetic in release builds | Native integer arithmetic, as in Rust | D-016 |
 | JD-003 | Lone surrogate written to the network or disk | Written as is by APIs that accept it | Replaced by U+FFFD | Output is always valid UTF-8 | D-018 |
-| JD-004 | `throw` of a value that is not an `Error` | Allowed | Does not compile (`strict::throw-non-error`); one of type `unknown` throws a `TypeError` with the code `ERR_BAD_CAST` | Exceptions carry a stack trace and a type | 005 |
+| JD-004 | `throw` of a value that is not an `Error` | Allowed | Does not compile (`strict::throw-non-error`); one of type `unknown` throws a `TypeError` with the code `ERR_BAD_CAST`, and a promise rejected with one is rejected with that `TypeError` | Exceptions carry a stack trace and a type | 005 |
 | JD-005 | Uncaught exception in a request handler | Process-wide handler or crash | 500 response, log with the stack trace, the core goes on | One request never brings a core down | 005 |
 | JD-006 | Writing to an array index greater than its length | Creates holes | Throws `RangeError` with code `ERR_INDEX_GAP` | Arrays have no holes | 003 |
 | JD-007 | `new Array(n)` without elements | Array of `n` holes | Does not compile (`strict::array-holes`); `Array.from({ length: n }, f)` | Arrays have no holes | 003 |

@@ -12,6 +12,7 @@ use rtc_swc::ast::{
 use crate::binder::{Checker, Settling};
 use crate::indexed_types::INDEXED;
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
+use crate::mapped_types::MAPPED;
 
 /// The name a deferred `keyof T` is kept under, which no program can spell as a type name.
 pub(crate) const KEYOF: &str = "keyof";
@@ -67,6 +68,10 @@ impl Checker {
                 let members: Vec<TypeId> = members.into_iter().map(|m| self.settle_at(m, next)).collect();
                 self.types.intersect(&members)
             }
+            Type::Instance { generic, args } => {
+                let args = args.into_iter().map(|a| self.settle_at(a, next)).collect();
+                self.types.intern(Type::Instance { generic, args })
+            }
             Type::Array { element, readonly } => {
                 let element = self.settle_at(element, next);
                 self.types.intern(Type::Array { element, readonly })
@@ -93,6 +98,11 @@ impl Checker {
     /// A utility type over type parameters with each parameter replaced by its constraint (`unknown` without one),
     /// worked out; the utility itself when that still names type parameters.
     pub(crate) fn apparent_utility(&mut self, ty: TypeId) -> TypeId {
+        if let Type::Utility { name, args } = self.types.get(ty).clone()
+            && name.starts_with(MAPPED)
+        {
+            return self.apparent_mapped(&name, &args);
+        }
         let map: Vec<(u32, TypeId)> = self
             .types
             .params_in(ty)
@@ -110,6 +120,7 @@ impl Checker {
             (INDEXED, [object, index]) => return Some(self.indexed_type(*object, *index)),
             (KEYOF, [object]) => return Some(self.keyof(*object)),
             (FLAT_ARRAY, [array, depth]) => return Some(self.flat_array(*array, *depth)),
+            _ if name.starts_with(MAPPED) => return Some(self.mapped_type(name, args)),
             _ => {}
         }
         if args.contains(&well_known::ERROR) {
@@ -250,7 +261,7 @@ impl Checker {
         self.object_of(properties)
     }
 
-    fn object_of(&mut self, properties: Vec<Property>) -> TypeId {
+    pub(crate) fn object_of(&mut self, properties: Vec<Property>) -> TypeId {
         self.types.object(properties, Vec::new())
     }
 
@@ -398,6 +409,9 @@ impl Checker {
             }
             _ => None,
         };
+        if let Some(ty) = source.and_then(|source| self.mapped_over_keys(mapped, source)) {
+            return ty;
+        }
         let keys = self.resolve(constraint);
         if let Type::Param(_) = self.types.get(keys) {
             return self.mapped_over_parameter(mapped, keys);
@@ -604,7 +618,7 @@ impl Checker {
 const MAX_TEMPLATE_TEXTS: usize = 100_000;
 
 /// A modifier of a mapped type applied to what the property had: `?` and `+?` set it, `-?` clears it.
-fn modifier(modifier: Option<TruePlusMinus>, had: bool) -> bool {
+pub(crate) fn modifier(modifier: Option<TruePlusMinus>, had: bool) -> bool {
     match modifier {
         Some(TruePlusMinus::True | TruePlusMinus::Plus) => true,
         Some(TruePlusMinus::Minus) => false,

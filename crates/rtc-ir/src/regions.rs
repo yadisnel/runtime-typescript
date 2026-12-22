@@ -76,6 +76,13 @@ impl Regions {
         }
     }
 
+    /// Whether `target`, which something is stored into, may be in the heap: this function did not surely make it in its
+    /// frame or in the arena.
+    #[must_use]
+    pub fn may_be_in_heap(&self, target: Value) -> bool {
+        !self.local.contains(&target)
+    }
+
     /// Checks `inst`; `is_collected` tells whether a value holds pointers the collector follows.
     ///
     /// # Errors
@@ -97,7 +104,7 @@ impl Regions {
         if self.stack.contains(&value) {
             return Err(format!("{value} points to the frame of the function, and it leaves it"));
         }
-        let needs_barrier = target.is_some_and(|t| !self.local.contains(&t)) && is_collected(value);
+        let needs_barrier = target.is_some_and(|t| self.may_be_in_heap(t)) && is_collected(value);
         if needs_barrier && !barrier {
             return Err(format!("the store of {value} needs a barrier"));
         }

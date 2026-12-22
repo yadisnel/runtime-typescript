@@ -16,6 +16,7 @@ use crate::codes;
 use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
 use crate::thenables::Awaiting;
 use crate::truthiness::Guarded;
+use crate::tuples::TupleShape;
 
 impl Checker {
     /// The type of `expr`; `expected` is the type the context expects, which types arrows and literals.
@@ -743,25 +744,7 @@ impl Checker {
             return self.indexed_by_name(object, &name, at);
         }
         match self.types.get(object).clone() {
-            Type::Tuple { elements, shape, .. } => {
-                // One literal, or a union of them.
-                let mut read = Vec::new();
-                for member in self.types.members(index) {
-                    let Type::NumberLiteral(bits) = self.types.get(member) else { break };
-                    let bits = *bits;
-                    let position = |i: usize| u32::try_from(i).is_ok_and(|i| f64::from(i).to_bits() == bits);
-                    // A whole index past the elements the type names is one of its rest.
-                    let past = f64::from_bits(bits) >= 0.0 && f64::from_bits(bits).fract() == 0.0;
-                    let at = (0..elements.len()).find(|i| position(*i)).or_else(|| past.then_some(elements.len()));
-                    let element = at.and_then(|at| self.tuple_element(&elements, shape, at));
-                    read.push(element.unwrap_or(well_known::UNDEFINED));
-                }
-                if read.len() == self.types.members(index).len() {
-                    return self.types.union(&read);
-                }
-                let union = self.types.union(&elements);
-                self.types.union(&[union, well_known::UNDEFINED])
-            }
+            Type::Tuple { elements, shape, .. } => self.indexed_tuple(&elements, shape, index),
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
             Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
             // A type parameter is indexed as its constraint.
@@ -774,12 +757,40 @@ impl Checker {
                 self.known_indexed(object, index)
             }
             Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
+            Type::Utility { name, .. } if name.starts_with(crate::mapped_types::MAPPED) => {
+                match self.apparent_utility(object) {
+                    known if known != object => self.indexed(known, index, at),
+                    _ => well_known::ERROR,
+                }
+            }
             Type::Intersection(members) => match self.types.constrained(&members) {
                 known if known != object => self.indexed(known, index, at),
                 _ => well_known::ERROR,
             },
             _ => well_known::ERROR,
         }
+    }
+
+    /// `tuple[index]`: the element at a literal position, or at each one of a union of them; any element for another
+    /// index.
+    fn indexed_tuple(&mut self, elements: &[TypeId], shape: TupleShape, index: TypeId) -> TypeId {
+        // One literal, or a union of them.
+        let mut read = Vec::new();
+        for member in self.types.members(index) {
+            let Type::NumberLiteral(bits) = self.types.get(member) else { break };
+            let bits = *bits;
+            let position = |i: usize| u32::try_from(i).is_ok_and(|i| f64::from(i).to_bits() == bits);
+            // A whole index past the elements the type names is one of its rest.
+            let past = f64::from_bits(bits) >= 0.0 && f64::from_bits(bits).fract() == 0.0;
+            let at = (0..elements.len()).find(|i| position(*i)).or_else(|| past.then_some(elements.len()));
+            let element = at.and_then(|at| self.tuple_element(elements, shape, at));
+            read.push(element.unwrap_or(well_known::UNDEFINED));
+        }
+        if read.len() == self.types.members(index).len() {
+            return self.types.union(&read);
+        }
+        let union = self.types.union(elements);
+        self.types.union(&[union, well_known::UNDEFINED])
     }
 
     /// `text["length"]`: the member of that name, or the element when the name is a position (`pair["0"]`); TS7015 for
