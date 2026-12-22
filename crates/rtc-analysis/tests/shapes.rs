@@ -1,0 +1,297 @@
+//! Shapes (008 T001, FR-001; 010 `contracts/layouts.md`): the order of the fields, inheritance, presence bits, the
+//! ids structurally identical types share, and how a member is reached through a type.
+
+use rtc_analysis::layout::{Absence, FieldSpec, Layout};
+use rtc_analysis::model::Model;
+use rtc_analysis::repr::Repr;
+use rtc_analysis::shapes::{FieldAccess, ShapeId, Shapes};
+use rtc_types::intern::{Interner, Type, TypeId, well_known};
+use rtc_types::ir::Program;
+
+mod support;
+
+use support::program;
+
+/// The type of the binding `name`.
+fn type_of(program: &Program, name: &str) -> TypeId {
+    program.symbols.iter().find(|s| s.name == name).expect("the binding").ty
+}
+
+/// The fields of a shape: `name@offset`, with `?byte.bit` for a presence bit and `?` for one that is absent as
+/// `undefined`; then the size.
+fn fields(shapes: &Shapes, id: ShapeId) -> String {
+    let layout = &shapes.shapes[id].layout;
+    let mut out: Vec<String> = Vec::new();
+    for field in &layout.fields {
+        let presence = match (field.presence, field.absence) {
+            (Some(p), _) => format!("?{}.{}", p.offset, p.bit),
+            (None, Absence::Undefined) => "?".to_owned(),
+            (None, _) => String::new(),
+        };
+        out.push(format!("{}@{}{presence}", field.name, field.offset));
+    }
+    format!("{} size {}", out.join(" "), layout.size)
+}
+
+fn shape_of(text: &str, name: &str) -> String {
+    let program = program(&[("main.ts", text)]);
+    let mut types = program.types.clone();
+    let mut shapes = Shapes::default();
+    let id = shapes.of_type(&mut types, type_of(&program, name)).expect("a shape");
+    fields(&shapes, id)
+}
+
+/// The shapes of every literal and every class of a program without generics, and its types.
+fn shapes(program: &Program) -> (Model<'_>, Interner, Shapes) {
+    let model = Model::new(program);
+    let mut types = program.types.clone();
+    let mut shapes = Shapes::default();
+    // The initializer of an unused module binding is kept apart, so both lists are read.
+    for (literal, object) in model.uses.iter().chain(model.binding_uses.values()).flat_map(|u| &u.objects) {
+        shapes.of_literal(&model, &mut types, (0, literal, object), &Vec::new());
+    }
+    for class in 0..model.classes.len() {
+        shapes.of_class(&model, &mut types, class, &Vec::new());
+    }
+    (model, types, shapes)
+}
+
+fn class_fields(text: &str, name: &str) -> String {
+    let program = program(&[("main.ts", text)]);
+    let (_, _, shapes) = shapes(&program);
+    let class = program.classes.iter().position(|c| c.name == name).expect("the class");
+    let id = shapes.classes[&(class, Vec::new())];
+    let vtable = if shapes.shapes[id].layout.vtable { "vtable " } else { "" };
+    format!("{vtable}{}", fields(&shapes, id))
+}
+
+fn spec(name: &str, repr: Repr) -> FieldSpec {
+    FieldSpec { name: name.to_owned(), repr, absence: Absence::Never }
+}
+
+#[test]
+fn the_layout_of_the_first_scenario_of_010() {
+    let level = vec![spec("id", Repr::I64), spec("name", Repr::Pointer), spec("active", Repr::Bool)];
+    let layout = Layout::new(&[level], false);
+    let offsets: Vec<u32> = layout.fields.iter().map(|f| f.offset).collect();
+    assert_eq!((offsets, layout.size, layout.align), (vec![8, 16, 24], 32, 8));
+    assert_eq!(layout.field("active").map(|f| f.offset), Some(24));
+    assert_eq!(layout.field("other"), None);
+}
+
+#[test]
+fn every_representation_has_the_size_and_alignment_of_the_contract() {
+    let optional = |repr| Repr::Optional(Box::new(repr));
+    for (repr, expected) in [
+        (Repr::Bool, (1, 1)),
+        (Repr::U8, (1, 1)),
+        (Repr::I32, (4, 4)),
+        (Repr::U32, (4, 4)),
+        (Repr::F32, (4, 4)),
+        (Repr::I64, (8, 8)),
+        (Repr::U64, (8, 8)),
+        (Repr::F64, (8, 8)),
+        (Repr::Pointer, (8, 8)),
+        (Repr::BigInt, (8, 8)),
+        (Repr::Decimal, (16, 16)),
+        (Repr::Closure, (16, 8)),
+        (Repr::Any, (24, 8)),
+        (optional(Repr::Bool), (2, 1)),
+        (optional(Repr::I32), (8, 4)),
+        (optional(Repr::F64), (16, 8)),
+        (optional(Repr::Decimal), (32, 16)),
+        (Repr::Union(vec![Repr::Bool, Repr::I32]), (16, 8)),
+        (Repr::Union(vec![Repr::F64, Repr::Closure]), (24, 8)),
+        (Repr::Union(vec![Repr::Bool, optional(Repr::Decimal)]), (16, 8)),
+        (Repr::Union(Vec::new()), (8, 8)),
+    ] {
+        assert_eq!(repr.layout(), expected, "{repr:?}");
+    }
+    let decimal = Layout::new(&[vec![spec("a", Repr::Bool), spec("b", Repr::Decimal)]], false);
+    assert_eq!((decimal.fields[1].offset, decimal.size, decimal.align), (16, 32, 16));
+}
+
+#[test]
+fn the_representation_of_a_type_follows_its_members() {
+    let text = concat!(
+        "enum Level { Low = 1, High = 2 }\nenum Tag { A = \"a\", B = \"b\" }\n",
+        "declare const a: string | null | undefined;\ndeclare const b: number | undefined;\n",
+        "declare const c: string | number;\ndeclare const d: number | boolean | null;\n",
+        "declare const e: \"x\" | \"y\";\ndeclare const f: () => void;\ndeclare const g: (() => void) | null;\n",
+        "declare const h: unknown;\ndeclare const i: bigint;\ndeclare const j: Level;\ndeclare const k: Tag;\n",
+        "declare const l: null;\ndeclare const m: 1 | 2;\ndeclare const n: true;\ndeclare const o: number[];\n",
+        "export { a, b, c, d, e, f, g, h, i, j, k, l, m, n, o };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let optional = |repr| Repr::Optional(Box::new(repr));
+    for (name, expected) in [
+        ("a", Repr::Pointer),
+        ("b", optional(Repr::F64)),
+        ("c", Repr::Union(vec![Repr::F64, Repr::Pointer])),
+        ("d", Repr::Union(vec![Repr::Bool, Repr::F64, Repr::Pointer])),
+        ("e", Repr::Pointer),
+        ("f", Repr::Closure),
+        ("g", optional(Repr::Closure)),
+        ("h", Repr::Any),
+        ("i", Repr::BigInt),
+        ("j", Repr::F64),
+        ("k", Repr::Pointer),
+        ("l", Repr::Pointer),
+        ("m", Repr::F64),
+        ("n", Repr::Bool),
+        ("o", Repr::Pointer),
+    ] {
+        assert_eq!(Repr::of(&program.types, type_of(&program, name)), expected, "{name}");
+    }
+}
+
+#[test]
+fn fields_keep_their_declaration_order_with_natural_alignment() {
+    let text = "interface User { name: string; active: boolean; admin: boolean; age: number }\ndeclare const user: User;\nexport { user };\n";
+    assert_eq!(shape_of(text, "user"), "name@8 active@16 admin@17 age@24 size 32");
+    let tuple = "declare const pair: [boolean, string];\nexport { pair };\n";
+    assert_eq!(shape_of(tuple, "pair"), "0@8 1@16 size 24");
+    let generic = "interface Box<T> { full: boolean; value: T }\ndeclare const box: Box<string>;\nexport { box };\n";
+    assert_eq!(shape_of(generic, "box"), "full@8 value@16 size 24");
+}
+
+#[test]
+fn values_without_fields_have_no_shape() {
+    let mut types = Interner::default();
+    let mut shapes = Shapes::default();
+    let array = types.intern(Type::Array { element: well_known::NUMBER, readonly: false });
+    assert_eq!(shapes.of_type(&mut types, array), None);
+    assert_eq!(shapes.of_type(&mut types, well_known::STRING), None);
+}
+
+#[test]
+fn optional_fields_have_a_presence_bit_unless_undefined_says_it() {
+    let text = concat!(
+        "interface Item { a?: number; name?: string; b?: boolean; note?: string | undefined; id: number }\n",
+        "declare const item: Item;\nexport { item };\n",
+    );
+    assert_eq!(shape_of(text, "item"), "a@16?8.0 name@24? b@32?8.1 note@40?8.2 id@48 size 56");
+    let many = (0..9).map(|i| format!("f{i}?: boolean")).collect::<Vec<_>>().join("; ");
+    let text = format!("declare const many: {{ {many} }};\nexport {{ many }};\n");
+    let shape = shape_of(&text, "many");
+    assert!(shape.starts_with("f0@10?8.0 f1@11?8.1"), "{shape}");
+    assert!(shape.contains("f8@18?9.0"), "{shape}");
+}
+
+#[test]
+fn a_class_lays_its_fields_after_those_of_its_base() {
+    let text = concat!(
+        "class Base { flag = true; #secret = \"\"; static count = 0 }\n",
+        "class Middle extends Base { extra?: number; constructor(readonly tag: string, public size?: number, protected on = false) { super(); } }\n",
+        "class Leaf extends Middle { override flag = false; accessor level = 1; \"quoted\" = 2 }\nexport { Leaf };\n",
+    );
+    assert_eq!(class_fields(text, "Base"), "flag@8 #secret@16 size 24");
+    assert_eq!(class_fields(text, "Middle"), "flag@8 #secret@16 extra@32?24.0 tag@40 size@48?24.1 on@56 size 64");
+    assert_eq!(
+        class_fields(text, "Leaf"),
+        "flag@8 #secret@16 extra@32?24.0 tag@40 size@48?24.1 on@56 level@64 quoted@72 size 80"
+    );
+}
+
+#[test]
+fn a_tree_with_an_overridden_method_has_vtable_pointers_in_every_class() {
+    let text = concat!(
+        "class A { x = 1 }\nclass B extends A { m(): number { return 1; } }\n",
+        "class C extends B { override m(): number { return 2; } }\nclass Alone { y = 1; m(): number { return 3; } }\n",
+        "export { C, Alone };\n",
+    );
+    assert_eq!(class_fields(text, "A"), "vtable x@16 size 24");
+    assert_eq!(class_fields(text, "C"), "vtable x@16 size 24");
+    assert_eq!(class_fields(text, "Alone"), "y@8 size 16");
+}
+
+#[test]
+fn structurally_identical_types_share_a_shape() {
+    let text = concat!(
+        "interface A { x: number; s: string }\ninterface B { x: number; s: number[] }\ninterface C { s: string; x: number }\n",
+        "class K { x = 1; s = \"\" }\n",
+        "const a: A = { s: \"\", x: 1 };\nconst b: B = { x: 1, s: [] };\nconst c: { s: string; y: number } = { s: \"\", y: 1 };\n",
+        "export { a, b, c, K };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, _, shapes) = shapes(&program);
+    let ids: Vec<ShapeId> = shapes.literals.values().copied().collect();
+    assert_eq!(ids[0], ids[1], "pointers are held the same way");
+    assert_ne!(ids[0], ids[2]);
+    let class = *shapes.classes.values().next().expect("the class");
+    assert!(!ids.contains(&class), "a class has a shape of its own");
+    assert_eq!(fields(&shapes, ids[0]), "x@8 s@16 size 24");
+}
+
+#[test]
+fn a_literal_holds_its_accessors_as_functions() {
+    let text = concat!(
+        "function make(): { n: number } {\n  let kept = \"\";\n  const c: { n: number; label: string; twice: number } = {\n  n: 1,\n",
+        "  get label() { return kept; },\n  set label(v: string) { kept = v; },\n  get twice() { return 2; },\n};\n  return c;\n}\nexport { make };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, _, shapes) = shapes(&program);
+    let id = *shapes.literals.values().next().expect("the literal");
+    assert_eq!(fields(&shapes, id), "n@8 get label@16 set label@32 get twice@48 size 64");
+}
+
+#[test]
+fn a_literal_takes_the_member_of_a_union_it_makes() {
+    let text = concat!(
+        "type Shape = { kind: \"circle\"; radius: number } | { kind: \"box\"; wide: boolean; high: boolean };\n",
+        "const box: Shape = { kind: \"box\", wide: true, high: true };\nexport { box };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, _, shapes) = shapes(&program);
+    let id = *shapes.literals.values().next().expect("the literal");
+    assert_eq!(fields(&shapes, id), "kind@8 wide@16 high@17 size 24");
+}
+
+#[test]
+fn a_member_is_at_one_place_or_goes_by_the_shape_of_the_object() {
+    let text = concat!(
+        "interface Point { x: number; y: number }\ninterface Named { x: number; label: string; y: number }\n",
+        "const point: Point = { x: 1, y: 2 };\nconst named: Named = { x: 1, label: \"\", y: 2 };\n",
+        "const other: { z: number } = { z: 1 };\nexport { point, named, other };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, types, shapes) = shapes(&program);
+    let point = type_of(&program, "point");
+    let FieldAccess::Fixed(x) = shapes.access(&types, point, "x") else { panic!("x is at one place") };
+    assert_eq!(x.offset, 8);
+    let FieldAccess::ByShape(y) = shapes.access(&types, point, "y") else { panic!("y has two places") };
+    let offsets: Vec<u32> = y.iter().map(|(_, f)| f.offset).collect();
+    assert_eq!(offsets, [16, 24]);
+    assert_eq!(shapes.access(&types, type_of(&program, "named"), "y"), FieldAccess::Fixed(y[1].1.clone()));
+    assert_eq!(shapes.access(&types, point, "toString"), FieldAccess::None);
+}
+
+#[test]
+fn an_optional_field_written_through_a_wider_type_gets_a_place() {
+    let text = concat!(
+        "interface Item { id: number; weight?: number }\nconst small = { id: 1 };\nconst item: Item = small;\n",
+        "const apart = { name: \"\" };\nexport { item, apart };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, mut types, mut shapes) = shapes(&program);
+    let item = type_of(&program, "item");
+    assert_eq!(shapes.access(&types, item, "weight"), FieldAccess::None);
+    shapes.add_optional(&mut types, item, "weight", well_known::NUMBER);
+    let small = *shapes.literals.values().next().expect("the literal");
+    assert_eq!(fields(&shapes, small), "id@8 weight@24?16.0 size 32");
+    assert!(matches!(shapes.access(&types, item, "weight"), FieldAccess::Fixed(_)));
+    shapes.add_optional(&mut types, item, "weight", well_known::NUMBER);
+    assert_eq!(shapes.shapes[small].layout.fields.len(), 2);
+}
+
+#[test]
+fn a_private_field_is_of_its_class_only() {
+    let text = concat!(
+        "class A { private k = 1; v = 1 }\nclass B { private k = 1; w = 1; v = 1 }\n",
+        "const a = new A();\nconst anything: unknown = a;\nexport { a, anything, B };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, types, shapes) = shapes(&program);
+    assert!(matches!(shapes.access(&types, type_of(&program, "a"), "v"), FieldAccess::Fixed(_)));
+    assert!(matches!(shapes.access(&types, type_of(&program, "anything"), "v"), FieldAccess::ByShape(_)));
+}
