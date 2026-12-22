@@ -242,9 +242,12 @@ impl Checker {
         if !self.iterable(ty) {
             self.report_not_iterable(ty, array.span);
         }
+        let known = std::mem::take(&mut self.declared.narrowed_parts);
         for (i, element) in array.elems.iter().enumerate() {
             let Some(element) = element else { continue };
-            let piece = if let Pat::Rest(_) = element {
+            let piece = if let Some(ty) = known.get(&format!("[{i}]")).filter(|_| !matches!(element, Pat::Rest(_))) {
+                *ty
+            } else if let Pat::Rest(_) = element {
                 self.rest_of(ty, i)
             } else {
                 let position = u32::try_from(i).map_or(f64::INFINITY, f64::from);
@@ -257,16 +260,19 @@ impl Checker {
 
     fn bind_object(&mut self, object: &rtc_swc::ast::ObjectPat, ty: TypeId, binding: Binding, origin: Origin) {
         self.ir.context(self.file, object.span, ty);
+        let known = std::mem::take(&mut self.declared.narrowed_parts);
         let mut taken: Vec<String> = Vec::new();
         for prop in &object.props {
             match prop {
                 ObjectPatProp::KeyValue(kv) => {
                     let (piece, name) = self.destructured_key(ty, &kv.key);
+                    let piece = name.as_ref().and_then(|name| known.get(name)).copied().unwrap_or(piece);
                     self.bind_pattern_in(&kv.value, piece, binding, origin);
                     taken.extend(name);
                 }
                 ObjectPatProp::Assign(assign) => {
                     let piece = self.destructured(ty, &assign.key.id.sym, assign.key.id.span);
+                    let piece = known.get(&*assign.key.id.sym).copied().unwrap_or(piece);
                     let name = Pat::Ident(assign.key.clone());
                     match &assign.value {
                         Some(value) => {

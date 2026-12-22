@@ -203,6 +203,26 @@ impl FunctionCx<'_, '_> {
         Ok(out)
     }
 
+    /// `tuple[at]`: `undefined` when `at` is not the index of an element.
+    pub fn read_position(&mut self, tuple: Value, at: Value, span: Span) -> Lower<Value> {
+        let ty = self.ty(tuple);
+        let mut ways = Vec::new();
+        for position in 0..self.cx.tuple_size(&ty).unwrap_or_default() {
+            let (chosen, next) = (self.body.block(), self.body.block());
+            let wanted = self.number(f64::from(index(position)));
+            let is_here = self.float(FloatCond::Eq, at, wanted);
+            self.body.branch(is_here, chosen, next);
+            self.body.go_to(chosen);
+            ways.push((chosen, self.load_field(tuple, index(position), self.cx.field_of(&ty, position))));
+            self.body.go_to(next);
+        }
+        let missing = self.body.block();
+        self.body.jump(missing);
+        self.body.go_to(missing);
+        ways.push((missing, self.undefined()));
+        self.join_ways(ways, span)
+    }
+
     /// `array.length = value`: any value but a whole number up to the length throws `ERR_INDEX_GAP`.
     pub fn write_length(&mut self, array: Value, value: Value) {
         let (whole, kept, gap) = (self.body.block(), self.body.block(), self.body.block());

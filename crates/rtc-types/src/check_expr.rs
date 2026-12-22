@@ -727,7 +727,7 @@ impl Checker {
 
     /// The type of `object[index]`: an element of a tuple at a literal index, or an array or string element that
     /// may be `undefined` (`noUncheckedIndexedAccess`).
-    fn indexed(&mut self, object: TypeId, index: TypeId, at: Span) -> TypeId {
+    pub(crate) fn indexed(&mut self, object: TypeId, index: TypeId, at: Span) -> TypeId {
         // A numeric enum's object reads a member's name by its value.
         if self.numeric_enum_objects.contains(&object)
             && matches!(self.types.get(index), Type::Number | Type::NumberLiteral(_))
@@ -778,6 +778,7 @@ impl Checker {
                 known if known != object => self.indexed(known, index, at),
                 _ => well_known::ERROR,
             },
+            Type::Union(members) => self.indexed_union(&members, index, at),
             _ => well_known::ERROR,
         }
     }
@@ -1901,6 +1902,7 @@ impl Checker {
         if let AssignTarget::Pat(pattern) = &assign.left {
             let pattern = Pat::from(pattern.clone());
             let value = self.destructured_init(&pattern, &assign.right);
+            self.declared.narrowed_parts = self.narrowed_parts(&assign.right);
             self.assign_pattern(&pattern, value);
             return value;
         }
@@ -2233,6 +2235,13 @@ impl Checker {
                         self.written_position(object, &elements, index, computed.expr.span())
                     }
                     Type::Object { .. } => self.indexed_by_signature(expanded, index).unwrap_or(well_known::ERROR),
+                    Type::Union(members) => {
+                        let wanted = self.written_in_union(&members, index, computed.expr.span());
+                        wanted.unwrap_or_else(|| {
+                            self.report_readonly_element(object, computed, member.span);
+                            well_known::ERROR
+                        })
+                    }
                     _ => well_known::ERROR,
                 }
             }

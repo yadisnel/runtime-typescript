@@ -97,6 +97,10 @@ impl FunctionCx<'_, '_> {
         if takes_array && others.iter().any(|m| self.cx.is_tuple(m)) {
             return self.fail(span, "a tuple as an array");
         }
+        let is_empty_list = |m: &Type| *m == Type::array(Type::Undefined);
+        if takes_array && others.iter().any(is_empty_list) {
+            return self.fail(span, "an array of `undefined` as another array");
+        }
         if self.cx.is_unknown(&source) && !self.cx.is_unknown(target) {
             self.refuse_raw_list(value, target);
         }
