@@ -5,12 +5,13 @@
 //! constructor's parameters (TS2526).
 
 use rtc_swc::ast::{
-    CatchClause, Constructor, Decl, Function, Ident, ParamOrTsParamProp, Pat, Stmt, TsEnumDecl, TsInterfaceDecl,
+    CatchClause, Constructor, Decl, Expr, Function, Ident, ParamOrTsParamProp, Pat, Stmt, TsEnumDecl, TsInterfaceDecl,
     TsParamPropParam, TsType, TsTypeParamDecl, TsTypeParamInstantiation, VarDeclKind,
 };
 use rtc_swc::common::{BytePos, Span};
 
 use crate::binder::Checker;
+use crate::walk::{Visit, walk_stmt};
 
 /// The names an export list cannot take unless the module declares them: `undefined` and the primitive types.
 const NOT_EXPORTABLE: [&str; 11] =
@@ -88,7 +89,7 @@ impl Checker {
 impl Checker {
     /// TS1355: `as const` applies to a literal (a string, a number, a boolean, a template, an array or an object
     /// literal, a negative number) or a reference to an enum member.
-    pub(crate) fn check_const_assertion(&mut self, expr: &rtc_swc::ast::Expr, ty: crate::intern::TypeId) {
+    pub(crate) fn check_const_assertion(&mut self, expr: &Expr, ty: crate::intern::TypeId) {
         use rtc_swc::ast::{Expr, Lit, UnaryOp};
         let valid = match crate::flow::unparenthesized(expr) {
             Expr::Lit(Lit::Str(_) | Lit::Num(_) | Lit::Bool(_) | Lit::BigInt(_))
@@ -168,6 +169,15 @@ impl Checker {
         }
     }
 
+    /// TS2408 at each `return` of a setter that gives a value.
+    pub(crate) fn check_setter_returns(&mut self, function: &Function) {
+        let mut found = GivenValues(Vec::new());
+        function.body.iter().flat_map(|body| &body.stmts).for_each(|stmt| found.stmt(stmt));
+        for at in found.0 {
+            self.report_official(2408, at, "Setters cannot return a value.".to_owned());
+        }
+    }
+
     /// TS2526 at each `this` type in a constructor's parameters, where no instance exists yet.
     pub(crate) fn check_constructor_this_types(&mut self, constructor: &Constructor) {
         let mut finder = ThisTypes(Vec::new());
@@ -180,7 +190,7 @@ impl Checker {
                 },
             };
             if let Some(annotation) = annotation {
-                crate::walk::Visit::ts_type(&mut finder, &annotation.type_ann);
+                Visit::ts_type(&mut finder, &annotation.type_ann);
             }
         }
         for span in finder.0 {
@@ -204,11 +214,29 @@ fn pat_annotation(pat: &Pat) -> Option<&rtc_swc::ast::TsTypeAnn> {
 /// The places of the `this` types in a type.
 struct ThisTypes(Vec<Span>);
 
-impl<'a> crate::walk::Visit<'a> for ThisTypes {
+impl<'a> Visit<'a> for ThisTypes {
     fn ts_type(&mut self, ty: &'a TsType) {
         if let TsType::TsThisType(this) = ty {
             self.0.push(this.span);
         }
         crate::walk::walk_type(self, ty);
     }
+}
+
+/// The `return` statements of a body that give a value, outside the functions in it.
+struct GivenValues(Vec<Span>);
+
+impl<'a> Visit<'a> for GivenValues {
+    fn stmt(&mut self, stmt: &'a Stmt) {
+        if let Stmt::Return(returned) = stmt
+            && returned.arg.is_some()
+        {
+            self.0.push(returned.span);
+        }
+        walk_stmt(self, stmt);
+    }
+
+    fn expr(&mut self, _: &'a Expr) {}
+
+    fn function(&mut self, _: &'a Function) {}
 }

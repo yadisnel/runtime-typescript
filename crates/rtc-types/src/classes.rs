@@ -284,10 +284,6 @@ impl Checker {
         let own = class.body.iter().filter_map(|member| match member {
             ClassMember::Method(method) if !method.is_static => self.class_key_name(&method.key),
             // An `accessor` is a getter and a setter of the prototype.
-            ClassMember::AutoAccessor(accessor) if !accessor.is_static => match &accessor.key {
-                Key::Public(key) => self.class_key_name(key),
-                Key::Private(_) => None,
-            },
             ClassMember::PrivateMethod(method) if !method.is_static => Some(format!("#{}", method.key.name)),
             // An `accessor` field is a getter and a setter.
             ClassMember::AutoAccessor(accessor) if !accessor.is_static => match &accessor.key {
@@ -394,23 +390,32 @@ impl Checker {
         }
     }
 
+    /// The type of the field whose key is at `key`: its annotation, what the code of its class gives it, or its value's.
+    fn field_type(
+        &mut self,
+        (annotation, value): (Option<&rtc_swc::ast::TsTypeAnn>, Option<&Expr>),
+        key: Span,
+        readonly: bool,
+    ) -> TypeId {
+        if let Some(annotation) = annotation {
+            return self.resolve(&annotation.type_ann);
+        }
+        if let Some(inferred) = self.inferred_field(key) {
+            return inferred;
+        }
+        let Some(value) = value else { return well_known::ERROR };
+        // A readonly field keeps the literal it is given, as a `const` does.
+        let literal = if readonly { self.literal_initializer(value) } else { None };
+        literal.unwrap_or_else(|| self.initializer_type(value))
+    }
+
     /// A field, public or `#private`.
     fn field_member(&mut self, id: u32, member: &ClassMember, out: &mut Members) {
         match member {
             ClassMember::ClassProp(prop) => {
                 let Some(name) = self.class_key_name(&prop.key) else { return };
-                let ty = match (&prop.type_ann, &prop.value) {
-                    (Some(annotation), _) => self.resolve(&annotation.type_ann),
-                    (None, Some(_)) if self.inferred_field(prop.key.span()).is_some() => {
-                        self.inferred_field(prop.key.span()).unwrap_or(well_known::ERROR)
-                    }
-                    // A readonly field keeps the literal it is given, as a `const` does.
-                    (None, Some(value)) if prop.readonly => {
-                        self.literal_initializer(value).unwrap_or_else(|| self.initializer_type(value))
-                    }
-                    (None, Some(value)) => self.initializer_type(value),
-                    (None, None) => self.inferred_field(prop.key.span()).unwrap_or(well_known::ERROR),
-                };
+                let ty =
+                    self.field_type((prop.type_ann.as_deref(), prop.value.as_deref()), prop.key.span(), prop.readonly);
                 let access = access(prop.accessibility, id);
                 let property = Property {
                     name,
@@ -419,21 +424,13 @@ impl Checker {
                     readonly: prop.readonly,
                     access,
                     on_prototype: false,
+                    setter: None,
                 };
                 push_member(out, property, prop.is_static, prop.is_abstract);
             }
             ClassMember::PrivateProp(prop) => {
-                let ty = match (&prop.type_ann, &prop.value) {
-                    (Some(annotation), _) => self.resolve(&annotation.type_ann),
-                    (None, Some(_)) if self.inferred_field(prop.key.span).is_some() => {
-                        self.inferred_field(prop.key.span).unwrap_or(well_known::ERROR)
-                    }
-                    (None, Some(value)) if prop.readonly => {
-                        self.literal_initializer(value).unwrap_or_else(|| self.initializer_type(value))
-                    }
-                    (None, Some(value)) => self.initializer_type(value),
-                    (None, None) => self.inferred_field(prop.key.span).unwrap_or(well_known::ERROR),
-                };
+                let ty =
+                    self.field_type((prop.type_ann.as_deref(), prop.value.as_deref()), prop.key.span, prop.readonly);
                 let name = format!("#{}", prop.key.name);
                 let property = Property {
                     name,
@@ -442,6 +439,7 @@ impl Checker {
                     readonly: prop.readonly,
                     access: Access::Private(id),
                     on_prototype: false,
+                    setter: None,
                 };
                 push_member(out, property, prop.is_static, false);
             }
@@ -469,6 +467,7 @@ impl Checker {
                         readonly: prop.readonly,
                         access,
                         on_prototype: false,
+                        setter: None,
                     });
                     params.push(parameter);
                 }
@@ -497,11 +496,22 @@ impl Checker {
         };
         let side = if is_static { &mut out.statics } else { &mut out.instance };
         if let Some(existing) = side.iter_mut().find(|p| p.name == name) {
+            if kind == MethodKind::Method {
+                return;
+            }
             // A getter and a setter of one name make one property, writable.
-            existing.readonly = false;
+            let (read, written) = match kind {
+                MethodKind::Getter if function.return_type.is_some() => ((ty, access), (existing.ty, existing.access)),
+                MethodKind::Getter => ((existing.ty, access), (existing.ty, existing.access)),
+                _ => ((existing.ty, existing.access), (ty, access)),
+            };
+            // A setter without an annotation takes what its getter gives.
+            let written_ty = if written.0 == well_known::ERROR { read.0 } else { written.0 };
+            let pair = Property { ty: read.0, access: read.1, readonly: false, ..existing.clone() };
+            *existing = pair.with_setter(written_ty, written.1);
             return;
         }
-        let property = Property { name, ty, optional: false, readonly, access, on_prototype: !is_static };
+        let property = Property { name, ty, optional: false, readonly, access, on_prototype: !is_static, setter: None };
         push_member(out, property, is_static, is_abstract);
     }
 
@@ -585,8 +595,10 @@ fn push_member(out: &mut Members, property: Property, is_static: bool, is_abstra
         out.implemented.push(property.name.clone());
     }
     let side = if is_static { &mut out.statics } else { &mut out.instance };
-    side.retain(|p| p.name != property.name);
-    side.push(property);
+    // Of two members of one name, which TS2300 reports, the first gives the type.
+    if side.iter().all(|p| p.name != property.name) {
+        side.push(property);
+    }
 }
 
 /// The members a class inherits, then its own, which replace those of their names.

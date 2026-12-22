@@ -30,7 +30,11 @@ impl Checker {
             self.report_numbered(codes::IMPLICIT_ANY, 7033, at, message);
             well_known::ERROR
         };
-        Some(Property { readonly: setter.is_none(), ..Property::new(&name, ty) })
+        let property = Property { readonly: setter.is_none(), ..Property::new(&name, ty) };
+        let Some(setter) = setter.filter(|s| annotated(&s.param)) else { return Some(property) };
+        let written = self.signature_decl(std::slice::from_ref(&setter.param), None, None).params.first()?.ty;
+        let access = property.access;
+        Some(property.with_setter(written, access))
     }
 
     /// The property a setter without a getter declares; TS7032 for one whose parameter has no type.

@@ -91,15 +91,26 @@ impl Checker {
     /// Whether a value of the literal type `ty` keeps it where `context` is expected: the context has literals of that
     /// primitive, or it is a type parameter whose constraint is of primitives.
     pub(crate) fn context_keeps(&mut self, context: TypeId, ty: TypeId) -> bool {
-        let primitive = self.types.widen(ty);
-        if primitive == ty {
+        let literals: Vec<TypeId> = self.types.members(ty);
+        let kinds: Vec<TypeId> = literals
+            .into_iter()
+            .map(|m| (m, self.types.widen(m)))
+            .filter(|(m, kind)| m != kind)
+            .map(|(_, k)| k)
+            .collect();
+        if kinds.is_empty() {
             return false;
         }
         let context = self.types.expand(context);
         self.types.members(context).into_iter().any(|member| match self.types.get(member) {
             Type::Param(param) => self.types.constraint(*param).is_some_and(|c| self.keeps_literals(c)),
             Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) => {
-                self.types.widen(member) == primitive
+                kinds.contains(&self.types.widen(member))
+            }
+            // A member of an enum is a literal too, that of its value.
+            Type::EnumMember { value, .. } => {
+                let value = *value;
+                kinds.contains(&self.types.widen(value))
             }
             _ => false,
         })
@@ -216,12 +227,13 @@ impl Checker {
     }
 
     /// The type of the callee of a call: a function called where it is written takes its parameters' types from the
-    /// arguments, and may be called without those it does not annotate.
-    pub(crate) fn callee_type(&mut self, callee: &Expr, args: &[ExprOrSpread]) -> TypeId {
+    /// arguments, may be called without those it does not annotate, and returns what the call is `expected` to give.
+    pub(crate) fn callee_type(&mut self, callee: &Expr, args: &[ExprOrSpread], expected: Option<TypeId>) -> TypeId {
         let context = self.immediate_signature(callee, args);
         // Its body runs here, unlike that of a function called later.
         self.declared.immediate = function_patterns(callee).is_some();
-        let Some(context) = context else { return self.check_expr(callee, None) };
+        let Some(mut context) = context else { return self.check_expr(callee, None) };
+        context.ret = expected.unwrap_or(context.ret);
         let function = Type::Object { properties: Vec::new(), calls: vec![context] };
         let expected = self.types.intern(function);
         let ty = self.check_expr(callee, Some(expected));
