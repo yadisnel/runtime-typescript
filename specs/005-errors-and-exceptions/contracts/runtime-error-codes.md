@@ -21,6 +21,8 @@ that no code is listed twice.
 | `ERR_BIGINT_SYNTAX` | `SyntaxError` | 010 | `BigInt` of a text that is not an integer |
 | `ERR_NOT_INTEGER` | `RangeError` | 010 | `BigInt` of a number with decimals, a `NaN` or an infinity |
 | `ERR_CODE_POINT` | `RangeError` | 010 | `String.fromCodePoint` with a value that is no code point |
+| `ERR_NORMAL_FORM` | `RangeError` | 019 | `normalize` with a form that is not `NFC`, `NFD`, `NFKC` or `NFKD` |
+| `ERR_LOCALE` | `RangeError` | 019 | Tag of a locale that is not well formed |
 | `ERR_REPEAT_COUNT` | `RangeError` | 010 | `repeat` with a negative or infinite count |
 | `ERR_DIGITS` | `RangeError` | 010 | `toFixed` or `toExponential` with a count of digits outside 0 to 100, `toPrecision` with one outside 1 to 100 |
 | `ERR_RADIX` | `RangeError` | 010 | `toString` with a radix outside 2 to 36 |

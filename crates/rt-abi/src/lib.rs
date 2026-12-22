@@ -31,6 +31,7 @@ pub mod string_object;
 pub mod symbolize;
 mod text;
 pub mod trace;
+pub mod unicode_entry;
 mod unwind;
 pub mod uri_entry;
 

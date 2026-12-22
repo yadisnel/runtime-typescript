@@ -223,6 +223,8 @@ fn core_function(name: &str) -> Native {
         | "stringJoin"
         | "stringSubstring"
         | "textOf"
+        | "stringNormalize"
+        | "stringToLocaleCase"
         | "stringToLowerCase"
         | "stringToUpperCase"
         | "stringToWellFormed"
@@ -231,7 +233,7 @@ fn core_function(name: &str) -> Native {
         | "stringUriEncode" => Returned::String,
         "stringSplit" | "keysOf" => Returned::Fresh,
         "elementAt" => Returned::ArgumentElement,
-        "retyped" => Returned::Argument,
+        "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,
     };
     native(Arguments::Read, result)

@@ -325,6 +325,31 @@ extern "C-unwind" fn rt_string_to_well_formed(s: *mut u8, region: u8) -> *mut u8
 
 `s.toWellFormed()`.
 
+### `rt_string_normalize`
+
+```rust
+extern "C-unwind" fn rt_string_normalize(s: *mut u8, form: *mut u8, region: u8) -> *mut u8;
+```
+
+`s.normalize(form)`. A form that is not `NFC`, `NFD`, `NFKC` or `NFKD` throws `RangeError` `ERR_NORMAL_FORM`.
+
+### `rt_string_to_locale_case`
+
+```rust
+extern "C-unwind" fn rt_string_to_locale_case(s: *mut u8, tag: *mut u8, upper: u8, region: u8) -> *mut u8;
+```
+
+`s.toLocaleUpperCase(tag)`, or `s.toLocaleLowerCase(tag)` when `upper` is 0. `tag` passed `rt_locale_checked`, or is empty
+for the rules of no language.
+
+### `rt_locale_checked`
+
+```rust
+extern "C-unwind" fn rt_locale_checked(tag: *mut u8) -> *mut u8;
+```
+
+`tag` itself. One that the grammar of ECMA-402 does not have throws `RangeError` `ERR_LOCALE`.
+
 ### `rt_string_buffer_new`
 
 ```rust

@@ -37,7 +37,10 @@ export declare function stringIndexOf(text: string, search: string, from: number
 export declare function stringIsWellFormed(text: string): boolean;
 export declare function stringJoin(parts: readonly string[], separator: string): string;
 export declare function stringLastIndexOf(text: string, search: string, from: number): number;
+/** The same tag, when it is one of a locale. */
+export declare function localeChecked(tag: string): string;
 export declare function stringLength(text: string): number;
+export declare function stringNormalize(text: string, form: string): string;
 export declare function stringPad(
   text: string,
   length: number,
@@ -55,6 +58,7 @@ export declare function stringSlice(text: string, start: number, end: number): s
 export declare function stringSplit(text: string, separator: string, limit: number): string[];
 export declare function stringStartsWith(text: string, search: string, position: number): boolean;
 export declare function stringSubstring(text: string, start: number, end: number): string;
+export declare function stringToLocaleCase(text: string, locale: string, upper: boolean): string;
 export declare function stringToLowerCase(text: string): string;
 export declare function stringToUpperCase(text: string): string;
 export declare function stringToWellFormed(text: string): string;

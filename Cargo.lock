@@ -11,6 +11,7 @@ dependencies = [
  "rt-jsnum",
  "rt-libm",
  "rt-runtime",
+ "rt-std-lang",
  "xtask",
 ]
 
@@ -252,6 +253,9 @@ dependencies = [
 [[package]]
 name = "rt-std-lang"
 version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+]
 
 [[package]]
 name = "rt-std-net"
