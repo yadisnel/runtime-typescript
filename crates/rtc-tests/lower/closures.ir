@@ -20,6 +20,7 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#twice(v0: f64) -> f64 span(main.ts:1:1) {
+    local x v0
 block0:
     v1 = fconst.f64 2.0 span(2:14)
     v2 = fmul v0, v1 span(2:10)
@@ -27,12 +28,16 @@ block0:
 }
 
 fn @main.ts#apply(v0: closure<(f64) -> f64>, v1: f64) -> f64 span(main.ts:5:1) {
+    local f v0
+    local x v1
 block0:
     v2 = call_indirect v0(v1) span(6:10)
     return v2 span(6:3)
 }
 
 fn @main.ts#counter(v0: f64) -> closure<() -> f64> span(main.ts:9:1) {
+    local start v0
+    local current v1, 0
 block0:
     v1 = alloc_heap struct<0>
     store_field v1, 0, v0 span(10:3)
@@ -43,6 +48,7 @@ block0:
 }
 
 fn @main.ts#counter.@arrow(v0: struct<1>) -> f64 span(main.ts:11:10) {
+    local current v0, 0, 0
 block0:
     v1 = load_field v0, 0 span(11:16)
     v2 = load_field v1, 0
@@ -54,6 +60,19 @@ block0:
 }
 
 fn @main.ts#perIteration() -> str span(main.ts:14:1) {
+    local first v1
+    local first v26
+    local first v5
+    local first v28
+    local second v3
+    local second v27
+    local second v6
+    local second v29
+    local i v4
+    local i v22
+    local i v7
+    local own v10, 0
+    local read v14
 block0:
     v0 = null span(15:38)
     v1 = make_union 0, 1, v0 span(15:3)
@@ -136,6 +155,8 @@ block13(v48: f64):
 }
 
 fn @main.ts#perIteration.@arrow(v0: struct<2>) -> f64 span(main.ts:19:18) {
+    local i v0, 0
+    local own v0, 1, 0
 block0:
     v1 = load_field v0, 0 span(19:24)
     v2 = load_field v0, 1 span(19:28)
@@ -145,6 +166,13 @@ block0:
 }
 
 fn @main.ts#bumped() -> str span(main.ts:30:1) {
+    local calls v1
+    local calls v22
+    local calls v4
+    local calls v23
+    local i v2, 0
+    local i v13, 0
+    local i v5, 0
 block0:
     v0 = null span(31:38)
     v1 = make_union 0, 1, v0 span(31:3)
@@ -206,6 +234,7 @@ block10(v31: f64):
 }
 
 fn @main.ts#bumped.@arrow(v0: struct<3>) -> f64 span(main.ts:34:15) {
+    local i v0, 0, 0
 block0:
     v1 = load_field v0, 0 span(34:21)
     v2 = load_field v1, 0
@@ -213,6 +242,10 @@ block0:
 }
 
 fn @main.ts#hoisted(v0: f64) -> str span(main.ts:41:1) {
+    local n v0
+    local even v1, 0
+    local odd v2, 0
+    local label v8
 block0:
     v1 = alloc_heap struct<4>
     v2 = alloc_heap struct<4>
@@ -236,6 +269,8 @@ block0:
 }
 
 fn @main.ts#hoisted.even(v0: struct<5>, v1: f64) -> str span(main.ts:44:3) {
+    local odd v0, 0, 0
+    local k v1
 block0:
     v2 = fconst.f64 0.0 span(45:18)
     v3 = fcmp.eq v1, v2 span(45:12)
@@ -255,6 +290,8 @@ block3(v10: str):
 }
 
 fn @main.ts#hoisted.odd(v0: struct<6>, v1: f64) -> str span(main.ts:47:3) {
+    local even v0, 0, 0
+    local k v1
 block0:
     v2 = fconst.f64 0.0 span(48:18)
     v3 = fcmp.eq v1, v2 span(48:12)
@@ -274,6 +311,7 @@ block3(v10: str):
 }
 
 fn @main.ts#hoisted.label(v0: struct<7>) -> str span(main.ts:50:3) {
+    local n v0, 0
 block0:
     v1 = strconst "!" span(51:12)
     v2 = load_field v0, 0 span(51:18)
@@ -286,6 +324,11 @@ block0:
 }
 
 fn @main.ts#expressions(v0: f64) -> str span(main.ts:55:1) {
+    local n v0
+    local plain v2
+    local named v4
+    local outer v6
+    local down v4
 block0:
     v1 = alloc_heap struct<8> span(56:17)
     store_field v1, 0, v0
@@ -322,6 +365,8 @@ block0:
 }
 
 fn @main.ts#expressions.@function(v0: struct<8>, v1: f64) -> f64 span(main.ts:56:17) {
+    local n v0, 0
+    local x v1
 block0:
     v2 = load_field v0, 0 span(57:16)
     v3 = fadd v1, v2 span(57:12)
@@ -329,6 +374,8 @@ block0:
 }
 
 fn @main.ts#expressions.down(v0: struct<9>, v1: f64) -> str span(main.ts:59:17) {
+    local n v0, 0
+    local k v1
 block0:
     v2 = strconst "down" span(60:12)
     v3 = load_field v0, 0 span(60:25)
@@ -342,6 +389,7 @@ block0:
 }
 
 fn @main.ts#expressions.@arrow(v0: struct<10>) -> closure<() -> f64> span(main.ts:62:17) {
+    local n v0, 0
 block0:
     v1 = load_field v0, 0 span(62:23)
     v2 = alloc_heap struct<11>
@@ -351,12 +399,16 @@ block0:
 }
 
 fn @main.ts#expressions.@arrow.@arrow(v0: struct<11>) -> f64 span(main.ts:62:23) {
+    local n v0, 0
 block0:
     v1 = load_field v0, 0 span(62:29)
     return v1 span(62:23)
 }
 
 fn @main.ts#run() -> str span(main.ts:66:8) {
+    local add v0
+    local next v2
+    local nested v4
 block0:
     v0 = fconst.f64 5.0 span(67:15)
     v1 = fconst.f64 1.0 span(68:24)
@@ -440,6 +492,8 @@ block0:
 }
 
 fn @main.ts#run.@arrow(v0: struct<12>, v1: f64) -> closure<(f64) -> f64> span(main.ts:69:18) {
+    local add v0, 0
+    local a v1
 block0:
     v2 = load_field v0, 0 span(69:33)
     v3 = alloc_heap struct<13>
@@ -450,6 +504,9 @@ block0:
 }
 
 fn @main.ts#run.@arrow.@arrow(v0: struct<13>, v1: f64) -> f64 span(main.ts:69:33) {
+    local add v0, 1
+    local a v0, 0
+    local b v1
 block0:
     v2 = load_field v0, 0 span(69:48)
     v3 = fconst.f64 100.0 span(69:52)
@@ -469,6 +526,8 @@ block0:
 }
 
 fn @main.ts#run.@arrow@2(v0: struct<14>, v1: f64) -> f64 span(main.ts:71:33) {
+    local add v0, 0
+    local x v1
 block0:
     v2 = load_field v0, 0 span(71:44)
     v3 = fadd v1, v2 span(71:40)

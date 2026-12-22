@@ -1,0 +1,163 @@
+//! The algorithms of `rt-cldr` against the conformance files of the Unicode Character Database, whole.
+
+mod support;
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use rt_cldr::case::{self, Language};
+use rt_cldr::{Form, Granularity, breaks, is_normalized, normalize};
+use rt_cldrgen::pinned;
+use rt_cldrgen::source::{Archive, Source as _};
+use rt_cldrgen::ucd::tables;
+use support::repo;
+
+fn ucd() -> Archive {
+    pinned(&repo(), "ucd").unwrap()
+}
+
+fn cps(field: &str) -> Vec<u32> {
+    field.split_whitespace().map(|cp| u32::from_str_radix(cp, 16).unwrap()).collect()
+}
+
+/// The lines of a file without comments, split at `;`.
+fn lines(name: &str) -> Vec<Vec<String>> {
+    let text = ucd().read(name).unwrap();
+    let data = text.lines().map(|line| line.split('#').next().unwrap_or_default().trim());
+    data.filter(|line| !line.is_empty())
+        .map(|line| line.split(';').map(|field| field.trim().to_owned()).collect())
+        .collect()
+}
+
+fn form(form: Form, text: &[u32]) -> Vec<u32> {
+    normalize(form, text.iter().copied()).collect()
+}
+
+#[test]
+fn normalization_test() {
+    let (mut tested, mut part_one, mut single) = (0, false, BTreeSet::new());
+    for line in lines("NormalizationTest.txt") {
+        if line[0].starts_with('@') {
+            part_one = line[0] == "@Part1";
+            continue;
+        }
+        let c: Vec<Vec<u32>> = line[..5].iter().map(|field| cps(field)).collect();
+        if part_one {
+            single.insert(c[0][0]);
+        }
+        for (n, text) in c.iter().enumerate() {
+            let canonical = if n < 3 { (&c[1], &c[2]) } else { (&c[3], &c[4]) };
+            let expected = [
+                (Form::Nfc, canonical.0),
+                (Form::Nfd, canonical.1),
+                (Form::Nfkc, &c[3]),
+                (Form::Nfkd, &c[4]),
+            ];
+            for (to, expected) in expected {
+                assert_eq!(form(to, text), *expected, "{to:?} of {text:x?}");
+                let same = text == expected;
+                assert_eq!(is_normalized(to, text.iter().copied()), same, "{to:?} of {text:x?}");
+            }
+        }
+        tested += 1;
+    }
+    assert!(tested > 19_000, "{tested} lines");
+    for cp in (0..0x11_0000).filter(|cp| !single.contains(cp)) {
+        for to in [Form::Nfc, Form::Nfd, Form::Nfkc, Form::Nfkd] {
+            assert!(normalize(to, [cp].into_iter()).eq([cp]), "{to:?} of {cp:x}");
+        }
+    }
+}
+
+fn break_test(granularity: Granularity, name: &str, at_least: usize) {
+    let mut tested = 0;
+    for line in lines(name) {
+        let (mut text, mut expected) = (Vec::new(), Vec::new());
+        for part in line[0].split_whitespace().skip(1) {
+            match part {
+                "÷" => expected.push(text.len()),
+                "×" => {}
+                cp => text.extend(cps(cp)),
+            }
+        }
+        let places = text.iter().copied().enumerate();
+        let found: Vec<usize> = breaks(granularity, places, text.len()).collect();
+        assert_eq!(found, expected, "{text:x?}");
+        tested += 1;
+    }
+    assert!(tested >= at_least, "{name}: {tested} lines");
+}
+
+#[test]
+fn grapheme_break_test() {
+    break_test(Granularity::Grapheme, "auxiliary/GraphemeBreakTest.txt", 700);
+}
+
+#[test]
+fn word_break_test() {
+    break_test(Granularity::Word, "auxiliary/WordBreakTest.txt", 1_900);
+}
+
+#[test]
+fn sentence_break_test() {
+    break_test(Granularity::Sentence, "auxiliary/SentenceBreakTest.txt", 500);
+}
+
+/// Lower, title and upper case of every code point: `UnicodeData.txt`, and `SpecialCasing.txt` over it.
+#[test]
+fn case_of_every_code_point() {
+    let mut expected: BTreeMap<u32, [Vec<u32>; 3]> = BTreeMap::new();
+    for line in lines("UnicodeData.txt") {
+        let cp = cps(&line[0])[0];
+        let to = |field: &str| if field.is_empty() { vec![cp] } else { cps(field) };
+        expected.insert(cp, [to(&line[13]), to(&line[14]), to(&line[12])]);
+    }
+    for line in lines("SpecialCasing.txt").iter().filter(|line| line[4].is_empty()) {
+        expected.insert(cps(&line[0])[0], [cps(&line[1]), cps(&line[2]), cps(&line[3])]);
+    }
+    for (cp, [lower, title, upper]) in expected {
+        assert_eq!(case::lower(Language::Root, &[cp]), lower, "lower case of {cp:x}");
+        assert_eq!(case::title(Language::Root, &[cp]), title, "title case of {cp:x}");
+        assert_eq!(case::upper(Language::Root, &[cp]), upper, "upper case of {cp:x}");
+    }
+}
+
+#[test]
+fn case_folding() {
+    let mut expected: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
+    for line in lines("CaseFolding.txt").iter().filter(|line| matches!(&*line[1], "C" | "F")) {
+        expected.insert(cps(&line[0])[0], cps(&line[2]));
+    }
+    for cp in 0..0x11_0000 {
+        let folded: Vec<u32> = case::fold([cp].into_iter()).collect();
+        assert_eq!(folded, expected.remove(&cp).unwrap_or(vec![cp]), "folding of {cp:x}");
+    }
+}
+
+#[test]
+fn a_line_that_does_not_read_is_an_error() {
+    let all = ucd();
+    let names = [
+        "auxiliary/GraphemeBreakProperty.txt",
+        "auxiliary/WordBreakProperty.txt",
+        "auxiliary/SentenceBreakProperty.txt",
+        "emoji/emoji-data.txt",
+        "EastAsianWidth.txt",
+        "extracted/DerivedGeneralCategory.txt",
+        "DerivedCoreProperties.txt",
+        "PropList.txt",
+        "UnicodeData.txt",
+        "DerivedNormalizationProps.txt",
+        "SpecialCasing.txt",
+        "CaseFolding.txt",
+    ];
+    let good: BTreeMap<String, String> =
+        names.iter().map(|name| ((*name).to_owned(), all.read(name).unwrap())).collect();
+    assert!(tables(&good).is_ok());
+    for name in names {
+        let mut bad = good.clone();
+        bad.insert(name.to_owned(), "# nothing\n110000; ?\n".to_owned());
+        assert_eq!(tables(&bad).unwrap_err(), format!("{name}:2: the line does not read"));
+        bad.remove(name);
+        assert_eq!(tables(&bad).unwrap_err(), format!("no file {name}"));
+    }
+}

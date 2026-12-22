@@ -12,12 +12,17 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#make(v0: closure<(str) -> ptr>, v1: str) -> ptr span(main.ts:43:1) {
+    local kind v0
+    local name v1
 block0:
     v2 = call_indirect v0(v1) span(44:10)
     return v2 span(44:3)
 }
 
 fn @main.ts#local(v0: str) -> str span(main.ts:47:1) {
+    local suffix v0
+    local Tag v2
+    local make v3
 block0:
     v1 = alloc_heap struct<0> span(48:3)
     store_field.barrier v1, 0, v0
@@ -37,6 +42,7 @@ block0:
 }
 
 fn @main.ts#local.@arrow(v0: ptr, v1: closure<(str) -> ptr>) -> str span(main.ts:54:16) {
+    local kind v1
 block0:
     v2 = strconst "t" span(54:77)
     v3 = call_indirect v1(v2) span(54:68)
@@ -54,6 +60,13 @@ block0:
 }
 
 fn @main.ts#run() -> str span(main.ts:58:8) {
+    local root v2
+    local kinds v13
+    local out v48
+    local out v72
+    local out v50
+    local kind v54
+    local made v56
 block0:
     v0 = alloc_heap struct<2> span(59:16)
     v1 = strconst "root" span(59:25)
@@ -165,12 +178,15 @@ block0:
 }
 
 fn @main.ts#Animal.@constructor(v0: struct<3>, v1: str) -> void span(main.ts:30:1) {
+    local name v1
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     return
 }
 
 fn @main.ts#Animal.speak(v0: struct<3>) -> str span(main.ts:32:3) {
+    local this v0
 block0:
     v1 = load_field v0, 0 span(33:15)
     v2 = strconst " speaks" span(33:12)
@@ -180,6 +196,7 @@ block0:
 }
 
 fn @main.ts#Dog.@constructor(v0: struct<4>, v1: str) -> void span(main.ts:37:1) {
+    local this v0
 block0:
     v2 = cast.struct<3> v0
     call @main.ts#Animal.@constructor(v2, v1)
@@ -187,6 +204,7 @@ block0:
 }
 
 fn @main.ts#Dog.speak(v0: struct<4>) -> str span(main.ts:38:3) {
+    local this v0
 block0:
     v1 = cast.struct<3> v0 span(39:15)
     v2 = call @main.ts#Animal.speak(v1)
@@ -197,6 +215,9 @@ block0:
 }
 
 fn @main.ts#Point.@constructor(v0: struct<5>, v1: f64, v2: f64) -> void span(main.ts:3:15) {
+    local x v1
+    local y v2
+    local this v0
 block0:
     store_field v0, 0, v1
     store_field v0, 1, v2
@@ -204,6 +225,7 @@ block0:
 }
 
 fn @main.ts#Point.sum(v0: struct<5>) -> f64 span(main.ts:8:3) {
+    local this v0
 block0:
     v1 = load_field v0, 0 span(9:12)
     v2 = load_field v0, 1 span(9:21)
@@ -212,6 +234,8 @@ block0:
 }
 
 fn @main.ts#Node.@constructor(v0: struct<2>, v1: str) -> void span(main.ts:13:14) {
+    local name v1
+    local this v0
 block0:
     v2 = iconst.i64 0 span(14:31)
     v3 = alloc_heap array<ptr>, v2
@@ -221,6 +245,9 @@ block0:
 }
 
 fn @main.ts#Node.add(v0: struct<2>, v1: str) -> ptr span(main.ts:16:3) {
+    local name v1
+    local child v3
+    local this v0
 block0:
     v2 = alloc_heap struct<2> span(17:19)
     call @main.ts#Node.@constructor(v2, v1)
@@ -233,6 +260,11 @@ block0:
 }
 
 fn @main.ts#Node.text(v0: struct<2>) -> str span(main.ts:21:3) {
+    local out v1
+    local out v18
+    local out v4
+    local child v8
+    local this v0
 block0:
     v1 = load_field v0, 1 span(22:15)
     v2 = load_field v0, 0 span(23:25)
@@ -264,6 +296,9 @@ block4:
 }
 
 fn @main.ts#local.Tag.@constructor(v0: struct<1>, v1: ptr, v2: str) -> void span(main.ts:48:15) {
+    local suffix v3, 0
+    local text v2
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     v3 = cast.struct<0> v1
@@ -272,6 +307,8 @@ block0:
 }
 
 fn @main.ts#local.Tag.full(v0: struct<1>) -> str span(main.ts:50:5) {
+    local suffix v2, 0
+    local this v0
 block0:
     v1 = load_field v0, 0
     v2 = cast.struct<0> v1

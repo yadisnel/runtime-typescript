@@ -8,6 +8,11 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#growing() -> str span(main.ts:2:1) {
+    local items v1
+    local out v5
+    local out v27
+    local out v7
+    local item v11
 block0:
     v0 = iconst.i64 3 span(3:17)
     v1 = alloc_heap array<f64>, v0
@@ -57,6 +62,34 @@ block7:
 }
 
 fn @main.ts#run() -> str span(main.ts:14:8) {
+    local out v0
+    local out v30
+    local out v81
+    local out v95
+    local out v146
+    local out v167
+    local out v20
+    local out v48
+    local out v56
+    local out v63
+    local out v82
+    local out v108
+    local out v149
+    local readers v2
+    local last v57
+    local last v87
+    local last v83
+    local sizes v99
+    local entries v120
+    local n v12
+    local read v24
+    local row v52
+    local cell v67
+    local name v114
+    local size v136
+    local key v154
+    local value v155
+    local value v157
 block0:
     v0 = call @main.ts#growing() span(15:13)
     v1 = iconst.i64 0 span(16:37)
@@ -330,6 +363,7 @@ block40:
 }
 
 fn @main.ts#run.@arrow(v0: struct<1>) -> f64 span(main.ts:18:18) {
+    local n v0, 0
 block0:
     v1 = load_field v0, 0 span(18:24)
     return v1 span(18:18)

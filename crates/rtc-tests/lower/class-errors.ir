@@ -27,6 +27,10 @@ runtime rt_error_capture(ptr) -> void safepoint nothrow
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @"rt:errors.ts#Error.@constructor"(v0: struct<0>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":8:8) {
+    local message v1
+    local options v2
+    local cause v13
+    local this v0
 block0:
     v3 = strconst "Error" span(10:18)
     store_field.barrier v0, 0, v3 span(8:8)
@@ -96,6 +100,7 @@ block16:
 }
 
 fn @"rt:errors.ts#Error.toString"(v0: struct<0>) -> str span("rt:errors.ts":25:3) {
+    local this v0
 block0:
     v1 = load_field v0, 0 span(26:9)
     v2 = strconst "" span(26:23)
@@ -128,6 +133,7 @@ block6(v16: str):
 }
 
 fn @"rt:errors.ts#TypeError.@constructor"(v0: struct<1>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":32:8) {
+    local this v0
 block0:
     v3 = cast.struct<0> v0
     call @"rt:errors.ts#Error.@constructor"(v3, v1, v2)
@@ -137,6 +143,7 @@ block0:
 }
 
 fn @"rt:errors.ts#RangeError.@constructor"(v0: struct<2>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":35:8) {
+    local this v0
 block0:
     v3 = cast.struct<0> v0
     call @"rt:errors.ts#Error.@constructor"(v3, v1, v2)
@@ -146,6 +153,7 @@ block0:
 }
 
 fn @"rt:errors.ts#SyntaxError.@constructor"(v0: struct<3>, v1: union<0>, v2: union<1>) -> void span("rt:errors.ts":38:8) {
+    local this v0
 block0:
     v3 = cast.struct<0> v0
     call @"rt:errors.ts#Error.@constructor"(v3, v1, v2)
@@ -155,6 +163,10 @@ block0:
 }
 
 fn @"rt:errors.ts#SuppressedError.@constructor"(v0: struct<4>, v1: ptr, v2: ptr, v3: union<0>) -> void span("rt:errors.ts":58:8) {
+    local error v1
+    local suppressed v2
+    local message v3
+    local this v0
 block0:
     v4 = undefined span(63:5)
     v5 = make_union 1, 1, v4
@@ -206,6 +218,7 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#describe(v0: ptr) -> str span(main.ts:20:1) {
+    local e v0
 block0:
     v1 = instance_of v0, struct<0> span(21:13)
     branch v1, block2, block3
@@ -376,6 +389,17 @@ block43:
 }
 
 fn @main.ts#run() -> str span(main.ts:23:8) {
+    local inner v9
+    local http v17
+    local plain v27
+    local lost v38
+    local all v40
+    local out v83
+    local out v146
+    local out v170
+    local out v92
+    local same v113
+    local e v96
 block0:
     v0 = alloc_heap struct<2> span(24:17)
     v1 = undefined
@@ -751,6 +775,10 @@ block0:
 }
 
 fn @main.ts#HttpError.@constructor(v0: struct<5>, v1: f64, v2: str, v3: ptr) -> void span(main.ts:2:1) {
+    local status v1
+    local message v2
+    local cause v3
+    local this v0
 block0:
     v4 = alloc_heap struct<9> span(5:20)
     v5 = undefined
@@ -770,12 +798,15 @@ block0:
 }
 
 fn @main.ts#HttpError.self(v0: struct<5>) -> ptr span(main.ts:7:3) {
+    local this v0
 block0:
     v1 = cast.ptr v0 span(8:12)
     return v1 span(8:5)
 }
 
 fn @main.ts#NotFound.@constructor(v0: struct<6>, v1: str) -> void span(main.ts:11:1) {
+    local path v1
+    local this v0
 block0:
     v2 = fconst.f64 404.0 span(13:11)
     v3 = strconst "no " span(13:16)
@@ -800,6 +831,7 @@ block0:
 }
 
 fn @main.ts#NotFound.toString(v0: struct<6>) -> str span(main.ts:15:3) {
+    local this v0
 block0:
     v1 = strconst "<" span(16:12)
     v2 = cast.struct<0> v0 span(16:16)
@@ -813,6 +845,7 @@ block0:
 }
 
 fn @main.ts#Plain.@constructor(v0: struct<7>, v1: union<1>, v2: union<0>) -> void span(main.ts:19:1) {
+    local this v0
 block0:
     v3 = cast.struct<1> v0
     call @"rt:errors.ts#TypeError.@constructor"(v3, v1, v2)
