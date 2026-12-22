@@ -128,6 +128,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-link"
+version = "0.1.0"
+dependencies = [
+ "rt-blake3",
+ "rt-json-core",
+ "rt-names",
+ "rtc-diag",
+]
+
+[[package]]
 name = "rtc-lower"
 version = "0.1.0"
 dependencies = [
