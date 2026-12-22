@@ -11,7 +11,7 @@ use rtc_analysis::parallel::Here;
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
 use rtc_ir::verify::{verify, verify_scheduled};
-use rtc_lower::{Lowered, Options, async_sm, lower, preempt, stack_check};
+use rtc_lower::{Lowered, Options, async_sm, inline, lower, preempt, stack_check};
 use rtc_types::{File, check};
 use support::Machine;
 
@@ -45,6 +45,20 @@ fn lowered(text: &str, options: Options) -> Lowered {
     lower(analysis, &inputs, options)
 }
 
+/// Whether the program is right and gives `expected` with its calls inlined.
+fn inlined(lowered: &Lowered, expected: &Result<String, (String, String)>) -> Result<(), String> {
+    let mut program = lowered.program.clone();
+    let verified = |program: &rtc_ir::Program| {
+        program.modules.iter().try_for_each(|module| verify(module).map_err(|errors| format!("{errors:?}")))
+    };
+    inline::run(&mut program, &lowered.inlined);
+    verified(&program)?;
+    async_sm::split(&mut program);
+    verified(&program)?;
+    let ran = Machine::new(&program).run("main.ts#run");
+    if ran == *expected { Ok(()) } else { Err(format!("gives {ran:?}")) }
+}
+
 #[test]
 fn programs_lower_to_their_ir_and_run() {
     let bless = std::env::var_os("RT_LOWER_BLESS").is_some();
@@ -74,6 +88,7 @@ fn programs_lower_to_their_ir_and_run() {
             assert_eq!(verify(module), Ok(()), "{name}\n{}", print(module));
         }
         let ran = Machine::new(&split).run("main.ts#run");
+        wrong.extend(inlined(&lowered, &ran).err().map(|error| format!("{name}, with its calls inlined: {error}")));
         let mut scheduled = split.clone();
         preempt::add(&mut scheduled);
         stack_check::add(&mut scheduled);

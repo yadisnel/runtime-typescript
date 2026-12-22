@@ -39,6 +39,7 @@ mod exprs;
 mod function_members;
 mod functions;
 mod generic_closures;
+pub mod inline;
 mod instances;
 mod integers;
 mod iter;
@@ -100,6 +101,8 @@ pub struct Lowered {
     pub program: rtc_ir::Program,
     /// The constructs without a rule.
     pub unsupported: Vec<Unsupported>,
+    /// The calls that [`inline::run`] inlines.
+    pub inlined: inline::Marks,
 }
 
 /// Lowers the program that `analysis` is of, the checked program of `files`, which has no errors.
