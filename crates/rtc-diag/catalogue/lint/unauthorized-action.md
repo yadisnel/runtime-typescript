@@ -19,7 +19,7 @@ export const remove = action((ctx, id: string) => {
 ```ts right
 import { authorize, policy } from "rt:auth";
 import { action } from "rt:http";
-const notes = policy({ remove: (user: { id: string }, owner: string) => user.id === owner });
+const notes = policy<{ id: string }, string, "remove">({ remove: (user, owner) => user.id === owner });
 export const remove = action(async (ctx, id: string) => {
   await authorize(notes, ctx.state.user, "remove", id);
   return id;
