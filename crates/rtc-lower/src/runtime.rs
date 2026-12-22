@@ -352,7 +352,7 @@ mod tests {
             ["bigint", "string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
         };
         let functions: Vec<&str> = names.filter(is_runtime).collect();
-        assert_eq!(functions.len(), 58);
+        assert_eq!(functions.len(), 60);
         let unknown: Vec<&&str> = functions.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }
