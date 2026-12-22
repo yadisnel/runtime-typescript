@@ -10,6 +10,7 @@ publish.workspace = true
 
 [dependencies]
 rt-cli = { path = "../rt-cli" }
+rt-hash = { path = "../rt-hash" }
 rt-names = { path = "../rt-names" }
 rtc-syntax = { path = "../rtc-syntax" }
 rtc-types = { path = "../rtc-types" }

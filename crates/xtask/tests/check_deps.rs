@@ -162,6 +162,18 @@ fn only_the_require_of_commonjs_refers_to_npm() {
 }
 
 #[test]
+fn the_extension_of_vscode_loads_the_editor_and_node_only() {
+    let fixture = Fixture::new();
+    fixture.write("editors/vscode/package.json", "{\"name\": \"rt\"}\n");
+    let script = "require(\"vscode\"); require(\"node:path\"); require(\"./client.js\");\n";
+    fixture.write("editors/vscode/extension.js", script);
+    assert_eq!(kinds(&check(fixture.root()).expect("findings")), Vec::<&str>::new());
+    fixture.write("editors/vscode/package.json", "{\"dependencies\": {}}\n");
+    fixture.write("editors/vscode/extension.js", "require(\"vscode-languageclient\");\n");
+    assert_eq!(kinds(&check(fixture.root()).expect("findings")), ["npm-reference", "npm-reference"]);
+}
+
+#[test]
 fn npm_references_on_product_paths_fail() {
     let fixture = Fixture::new();
     fixture.write("examples/hello/package.json", "{}\n");
