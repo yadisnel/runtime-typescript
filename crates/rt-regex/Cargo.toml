@@ -1,0 +1,25 @@
+[package]
+name = "rt-regex"
+description = "The regular expressions of ECMAScript 2025 by backtracking, with a limit of steps: `regress`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+# The import keeps the lint configuration of its source, the attributes of its lib.rs (D-056, D-063).
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+collapsible_if = "allow"
+manual_range_contains = "allow"
+match_like_matches_macro = "allow"
+uninlined_format_args = "allow"
+single_range_in_vec_init = "allow"
+upper_case_acronyms = "allow"

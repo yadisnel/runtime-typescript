@@ -234,7 +234,8 @@ impl Runtime {
             return code;
         }
         let _ = CORE_CPUS.set(self.plan.cpus.clone());
-        let program = std::env::args().next().unwrap_or_else(|| rt_names::PRODUCT.to_owned());
+        let program = crate::start::arguments().first();
+        let program = program.map_or_else(|| rt_names::PRODUCT.to_owned(), |name| name.to_string_lossy().into_owned());
         let args = self.engine_args(&program);
         let pinned: Arc<Vec<bool>> = Arc::new((0..self.plan.cores).map(|core| self.plan.pinned(core)).collect());
         let main = Arc::new(main);

@@ -1,13 +1,16 @@
 //! The options of the link, the build id and the link itself (FR-001, FR-003, FR-010).
 
 mod common;
+#[path = "common/image.rs"]
+mod image;
 #[path = "common/program.rs"]
 mod program;
 
 use std::path::Path;
 
 use common::Folder;
-use program::{greeting, input, inputs, manifest, section};
+use image::{manifest, section};
+use program::{greeting, input, inputs};
 use rt_link::Debug;
 use rt_names::{LINUX_ARM64, LINUX_X64, Target};
 use rtc_diag::Code;
