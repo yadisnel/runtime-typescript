@@ -118,3 +118,15 @@ block0:
     call_virtual v0, 0()
     return
 }
+fn @f17(v0: str, v1: ptr) -> void span(m.ts:1:1) {
+block0:
+    v2 = bind_closure v0, v1
+    return
+}
+
+fn @f18(v0: closure<() -> i64>, v1: str) -> void span(m.ts:1:1) {
+block0:
+    v2 = bind_closure v0, v1
+    return
+}
+

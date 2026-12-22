@@ -1,0 +1,28 @@
+[package]
+name = "rt-std-fs"
+description = "The native part of rt:fs (031): the file operations of the blocking pool, atomic writes, temporary files and the watcher."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+[dependencies]
+rt-random = { path = "../rt-random" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rt-engine = { path = "../rt-engine" }
+rt-runtime = { path = "../rt-runtime" }
+
+[lints]
+workspace = true
+
+# Each case starts its own engine, one per process (`harness = false`).
+[[test]]
+name = "linux"
+path = "tests/entry/linux.rs"
+harness = false

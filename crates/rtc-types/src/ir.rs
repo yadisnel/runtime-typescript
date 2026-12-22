@@ -9,7 +9,7 @@ use std::mem::Discriminant;
 use rtc_swc::ast::{CallExpr, Expr, Ident, Module};
 use rtc_swc::common::{Span, Spanned};
 
-use crate::intern::{Interner, Property, Signature, TypeId};
+use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
 use crate::library::ERRORS_NAME;
 
 /// The index of a symbol in [`Program::symbols`].
@@ -141,8 +141,10 @@ pub(crate) struct Tables {
     expr_types: HashMap<NodeKey, TypeId>,
     references: HashMap<(usize, Span), SymbolId>,
     calls: HashMap<(usize, Span), Callee>,
+    array_patterns: HashMap<(usize, Span), TypeId>,
     instantiations: Vec<Instantiation>,
     type_arguments: HashMap<(usize, Span), TypeArguments>,
+    contexts: HashMap<(usize, Span), TypeId>,
     /// What the declarations being checked before their turn have replaced, oldest first.
     replaced: Vec<Replaced>,
     /// How many of those declarations are open.
@@ -155,7 +157,9 @@ enum Replaced {
     Expression(NodeKey, TypeId),
     Reference((usize, Span), SymbolId),
     Call((usize, Span), Callee),
+    ArrayPattern((usize, Span), TypeId),
     TypeArguments((usize, Span), TypeArguments),
+    Context((usize, Span), TypeId),
 }
 
 /// The type arguments of a call or a `new` of generic code, written or inferred.
@@ -188,6 +192,12 @@ impl Tables {
         self.keep(before.map(|callee| Replaced::Call((file, span), callee)));
     }
 
+    /// Records the type of what the array pattern at `span` in `file` takes apart.
+    pub fn array_pattern(&mut self, file: usize, span: Span, ty: TypeId) {
+        let before = self.array_patterns.insert((file, span), ty);
+        self.keep(before.map(|ty| Replaced::ArrayPattern((file, span), ty)));
+    }
+
     /// Records an instantiation.
     pub fn instantiation(&mut self, instantiation: Instantiation) {
         self.instantiations.push(instantiation);
@@ -197,6 +207,13 @@ impl Tables {
     pub fn type_arguments(&mut self, file: usize, span: Span, arguments: TypeArguments) {
         let before = self.type_arguments.insert((file, span), arguments);
         self.keep(before.map(|arguments| Replaced::TypeArguments((file, span), arguments)));
+    }
+
+    /// Records the type that the object literal at `span` in `file` is given to, or that the object pattern there
+    /// takes apart.
+    pub fn context(&mut self, file: usize, span: Span, ty: TypeId) {
+        let before = self.contexts.insert((file, span), ty);
+        self.keep(before.map(|ty| Replaced::Context((file, span), ty)));
     }
 
     fn keep(&mut self, replaced: Option<Replaced>) {
@@ -227,8 +244,14 @@ impl Tables {
                 Replaced::Call(key, callee) => {
                     self.calls.insert(key, callee);
                 }
+                Replaced::ArrayPattern(key, ty) => {
+                    self.array_patterns.insert(key, ty);
+                }
                 Replaced::TypeArguments(key, arguments) => {
                     self.type_arguments.insert(key, arguments);
+                }
+                Replaced::Context(key, ty) => {
+                    self.contexts.insert(key, ty);
                 }
             }
         }
@@ -236,7 +259,8 @@ impl Tables {
 
     /// Gives each type recorded what `f` makes of it.
     pub fn map_types(&mut self, f: &mut impl FnMut(TypeId) -> TypeId) {
-        self.expr_types.values_mut().for_each(|ty| *ty = f(*ty));
+        let of_expressions = self.expr_types.values_mut().chain(self.contexts.values_mut());
+        of_expressions.chain(self.array_patterns.values_mut()).for_each(|ty| *ty = f(*ty));
         let instantiated = self.instantiations.iter_mut().flat_map(|i| &mut i.arguments);
         let given = self.type_arguments.values_mut().flat_map(|given| &mut given.arguments);
         instantiated.chain(given).for_each(|ty| *ty = f(*ty));
@@ -259,6 +283,9 @@ impl Tables {
 pub struct Program {
     /// The modules that parsed, dependencies before the modules that import them.
     pub modules: Vec<ModuleIr>,
+    /// The modules of the toolchain that nothing leads to. [`Checked::link`](crate::Checked::link) uses those of the
+    /// members that the program calls.
+    unused: Vec<ModuleIr>,
     /// The files of the entry points: the modules no other module imports, or the first one when every module is
     /// in a cycle.
     pub entries: Vec<usize>,
@@ -270,6 +297,10 @@ pub struct Program {
     pub instantiations: Vec<Instantiation>,
     /// The classes.
     pub classes: Vec<ClassIr>,
+    /// The library's type of the texts of a tagged template, when the program names it or has one.
+    pub template_texts: Option<TypeId>,
+    /// The enums.
+    pub enums: Vec<crate::enum_objects::EnumIr>,
     tables: Tables,
 }
 
@@ -282,8 +313,18 @@ impl Program {
         classes: Vec<ClassIr>,
         tables: Tables,
     ) -> Self {
-        let mut out =
-            Self { modules: Vec::new(), entries: Vec::new(), symbols, types, instantiations, classes, tables };
+        let mut out = Self {
+            modules: Vec::new(),
+            unused: Vec::new(),
+            entries: Vec::new(),
+            symbols,
+            types,
+            instantiations,
+            classes,
+            template_texts: None,
+            enums: Vec::new(),
+            tables,
+        };
         out.put_in_order(modules);
         out
     }
@@ -311,7 +352,24 @@ impl Program {
                 next.extend(modules.iter().filter(|m| m.file == file).flat_map(|m| &m.imports));
             }
         }
-        self.put_in_order(modules.into_iter().filter(|m| reached.contains(&m.file)).collect());
+        let (used, unused) = modules.into_iter().partition(|m| reached.contains(&m.file));
+        self.unused = unused;
+        self.put_in_order(used);
+    }
+
+    /// Takes every module out, those that nothing leads to included.
+    pub(crate) fn take_modules(&mut self) -> Vec<ModuleIr> {
+        let mut modules = std::mem::take(&mut self.modules);
+        modules.append(&mut self.unused);
+        modules
+    }
+
+    /// `ty`, or the array of strings that the texts of a tagged template are.
+    pub fn stored_texts(&mut self, ty: TypeId) -> TypeId {
+        if self.template_texts != Some(ty) {
+            return ty;
+        }
+        self.types.intern(Type::Array { element: well_known::STRING, readonly: true })
     }
 
     /// The symbol `symbol` stands for, with its imports followed.
@@ -363,6 +421,12 @@ impl Program {
         self.tables.type_of(file, expr)
     }
 
+    /// The type of what the array pattern at `span` in the module of `file` takes apart.
+    #[must_use]
+    pub fn array_pattern_at(&self, file: usize, span: Span) -> Option<TypeId> {
+        self.tables.array_patterns.get(&(file, span)).copied()
+    }
+
     /// The symbol the name reference `ident` of the module of `file` resolves to.
     #[must_use]
     pub fn symbol_of(&self, file: usize, ident: &Ident) -> Option<SymbolId> {
@@ -379,6 +443,13 @@ impl Program {
     #[must_use]
     pub fn type_arguments_at(&self, file: usize, span: Span) -> Option<&TypeArguments> {
         self.tables.type_arguments.get(&(file, span))
+    }
+
+    /// The type that the object literal at `span` of the module of `file` is given to, or that the object pattern there
+    /// takes apart: the one that declares the properties their keys name. None for a literal that nothing expects.
+    #[must_use]
+    pub fn context_of(&self, file: usize, span: Span) -> Option<TypeId> {
+        self.tables.contexts.get(&(file, span)).copied()
     }
 
     /// The class whose instances have type `instance`.
@@ -469,4 +540,26 @@ fn visit<'a>(
     }
     visiting.pop();
     order.push(file);
+}
+
+#[cfg(test)]
+mod tests {
+    use rtc_swc::common::{BytePos, Span};
+
+    use super::Tables;
+    use crate::intern::well_known;
+
+    #[test]
+    fn a_context_keeps_the_last_type_and_gets_back_the_one_before_code_checked_out_of_its_turn() {
+        let span = Span { lo: BytePos(1), hi: BytePos(9) };
+        let mut tables = Tables::default();
+        tables.context(0, span, well_known::STRING);
+        tables.context(0, span, well_known::NUMBER);
+        assert_eq!(tables.contexts.get(&(0, span)), Some(&well_known::NUMBER));
+        let turn = tables.begin_out_of_turn();
+        tables.context(0, span, well_known::BOOLEAN);
+        assert_eq!(tables.contexts.get(&(0, span)), Some(&well_known::BOOLEAN));
+        tables.end_out_of_turn(turn);
+        assert_eq!(tables.contexts.get(&(0, span)), Some(&well_known::NUMBER));
+    }
 }

@@ -1,14 +1,15 @@
 //! `Object.keys` and `Object.values`: what the shapes of a program say of the properties of a value (019 FR-007).
 
+use rtc_analysis::escape::Region;
 use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::Expr;
 use rtc_swc::common::Span;
 use rtc_types::intern::TypeId;
 
+use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
-use crate::runtime::REGION_HEAP;
 use crate::ssa::index;
 use crate::text::TUPLE;
 
@@ -99,7 +100,7 @@ impl FunctionCx<'_, '_> {
             let signature = Signature { params: vec![from], ret: list.clone() };
             emit(self.cx, name.clone(), span, &signature, None, |f, params| {
                 let none = f.int(Type::I64, 0);
-                let out = f.new_array(element, none);
+                let out = f.new_array(element, none, Region::Heap);
                 f.append_properties(out, params[0], part, (types, span))?;
                 f.body.end(Op::Return(Some(out)));
                 Ok(())
@@ -124,7 +125,7 @@ impl FunctionCx<'_, '_> {
                     return f.push_fitting(out, held, span);
                 }
                 let at = f.as_number(at);
-                let key = f.text_of(at, &[], span)?;
+                let key = f.text_of(at, &[], REGION_HEAP, span)?;
                 f.push_fitting(out, key, span)
             }),
             // Its properties are its code units, one by one.
@@ -146,8 +147,9 @@ impl FunctionCx<'_, '_> {
                 }
                 Ok(())
             }
-            Type::Struct(_) | Type::Ptr => self.each_property(value, types, span, |f, name, held| {
+            Type::Struct(_) | Type::Ptr => self.each_property(value, types, span, |f, name, slot| {
                 if part == Part::Value {
+                    let held = f.present_in(slot, span)?;
                     return f.push_held(out, (name, held), span);
                 }
                 let key = f.string(name);

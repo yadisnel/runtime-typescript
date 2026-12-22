@@ -28,6 +28,7 @@ pub mod array_map;
 pub mod bitops;
 pub mod bitset_iter;
 pub mod byteorder;
+pub mod cached_file;
 pub mod cacheline;
 pub mod cgroup;
 pub mod checked_ptr;

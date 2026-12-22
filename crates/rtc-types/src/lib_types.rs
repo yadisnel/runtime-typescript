@@ -77,8 +77,10 @@ impl Checker {
         for name in LIBRARY {
             if let Some((_, generic)) = self.library_scope_of(name).and_then(|scope| scope.generic_of(name)) {
                 self.library_generics.insert(name.to_owned(), generic);
-                if name == "Iterable" {
-                    self.types.set_iterable(generic);
+                match name {
+                    "Iterable" => self.types.set_iterable(generic),
+                    "Promise" | "PromiseLike" => self.types.set_promise(generic),
+                    _ => {}
                 }
             }
         }
@@ -247,7 +249,12 @@ impl Checker {
         if let Some(element) = self.library_argument(result, &["IteratorResult"], 0) {
             return Some(element);
         }
-        Some(self.property(result, "value").unwrap_or(well_known::ERROR))
+        // The object of the last step, the one with `done: true`, has no element.
+        let results = self.types.members(result);
+        let yielded: Vec<TypeId> =
+            results.into_iter().filter(|m| self.property(*m, "done") != Some(well_known::TRUE)).collect();
+        let yielded = self.types.union(&yielded);
+        Some(self.property(yielded, "value").unwrap_or(well_known::ERROR))
     }
 
     /// Whether a generic of the interner is the library's `Iterable`.
@@ -307,6 +314,18 @@ impl Checker {
         })
     }
 
+    /// What a generator expression yields where its context expects it to return `expected`; nothing is known of a union
+    /// with a member no generator is.
+    pub(crate) fn expected_yield(&mut self, kind: FunctionKind, expected: TypeId) -> Option<TypeId> {
+        let members = self.types.members(expected);
+        if !kind.is_generator {
+            return None;
+        }
+        let found: Vec<TypeId> =
+            members.into_iter().map(|m| self.yield_target(kind, Some(m))).collect::<Option<Vec<TypeId>>>()?;
+        Some(self.types.union(&found))
+    }
+
     /// The type a function of `kind` returns from what its body returns and yields, without an annotation.
     pub(crate) fn inferred_return(&mut self, kind: FunctionKind, returned: TypeId, yielded: TypeId) -> TypeId {
         match (kind.is_async, kind.is_generator) {
@@ -333,6 +352,7 @@ impl Checker {
             self.report_numbered(crate::codes::IMPLICIT_ANY, 7057, value.span, message.to_owned());
         }
         let target = self.yield_target(kind, declared);
+        let expected = target.or_else(|| self.returns.last().and_then(|r| r.expected_yield));
         // The value of `yield` is what the caller sends back: the declared generator's third argument.
         let sent = declared.and_then(|d| self.library_argument(d, &["Generator", "AsyncGenerator"], 2));
         let mut result = sent.unwrap_or(well_known::ERROR);
@@ -345,7 +365,8 @@ impl Checker {
             // returns.
             (Some(arg), target) if value.delegate => {
                 use rtc_swc::common::Spanned;
-                let source = self.check_expr(arg, None);
+                let context = expected.map(|element| self.library_instance("Iterable", vec![element]));
+                let source = self.check_expr(arg, context);
                 self.check_iterated(source, arg.span(), kind.is_async);
                 let element = self.element_of(source);
                 if let Some(target) = target
@@ -359,8 +380,9 @@ impl Checker {
                 element
             }
             (Some(arg), _) => {
-                let ty = self.check_expr(arg, None);
-                self.types.widen(ty)
+                let ty = self.check_expr(arg, expected);
+                let kept = expected.is_some_and(|expected| self.context_keeps(expected, ty));
+                if kept { ty } else { self.types.widen(ty) }
             }
             // A bare `yield` yields `undefined`, which the generator's yield type must take.
             (None, target) => {

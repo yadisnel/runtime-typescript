@@ -370,7 +370,7 @@ impl<'a> Str<'a> {
             matches.starts.retain(|start| (1..self.units as usize).contains(start));
         }
         let count = if by_unit && self.units == 0 { 0 } else { limit.min(matches.starts.len() + 1) };
-        let list = Heap::root(new_array(POINTERS, i64::try_from(count).unwrap_or(i64::MAX), region)?);
+        let list = Heap::root(new_array(kind::ARRAY, POINTERS, i64::try_from(count).unwrap_or(i64::MAX), region)?);
         let mut done = 0;
         for start in matches.starts.iter().copied().chain([self.end(&matches)]).take(count) {
             let string = new_string(&self.between(&matches, done..start), region)?;
@@ -464,7 +464,7 @@ pub(crate) unsafe fn join(array: NonNull<u8>, separator: NonNull<u8>, region: Re
 
 /// An empty append buffer.
 pub(crate) fn new_buffer(region: Region) -> Result<NonNull<u8>, OutOfMemory> {
-    new_array(BYTES, 0, region)
+    new_array(kind::ARRAY, BYTES, 0, region)
 }
 
 /// The text of an append buffer.

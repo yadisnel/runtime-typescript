@@ -147,6 +147,12 @@ impl Facts {
         self.held_accessors.contains(name)
     }
 
+    /// Whether some object literal has an accessor.
+    #[must_use]
+    pub fn has_held_accessors(&self) -> bool {
+        !self.held_accessors.is_empty()
+    }
+
     /// The methods or accessors of kind `kind` that `name` is on a value of type `receiver`, any without a type.
     #[must_use]
     pub fn methods(
@@ -202,6 +208,7 @@ pub fn is_core_value(model: &Model<'_>, ty: Option<TypeId>) -> bool {
                     | Type::String
                     | Type::StringLiteral(_)
                     | Type::Number
+                    | Type::Native(_)
                     | Type::NumberLiteral(_)
                     | Type::Boolean
                     | Type::BooleanLiteral(_)

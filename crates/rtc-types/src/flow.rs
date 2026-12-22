@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use rtc_swc::ast::{BinaryOp, Expr, Lit, UnaryOp};
 
-use crate::binder::{Checker, SymbolKind};
+use crate::binder::{BodyRuns, Checker, ReturnContext, Symbol, SymbolKind};
 use crate::intern::{Type, TypeId, well_known};
 use crate::optional_chains::{is_chain, property_read};
 
@@ -36,8 +36,32 @@ impl Checker {
     pub fn narrowed(&self, symbol: usize) -> Option<TypeId> {
         // What a function reads through a property may have changed since the code around it told something of it.
         let is_path = self.symbols[symbol].name.contains('.');
-        let start = self.returns.last().filter(|_| is_path).map_or(0, |function| function.frames);
+        let start = if is_path {
+            self.returns.last().map_or(0, |function| function.frames)
+        } else {
+            self.frames_that_reach(symbol)
+        };
         self.narrowing.iter().skip(start).rev().find_map(|frame: &HashMap<usize, TypeId>| frame.get(&symbol).copied())
+    }
+
+    /// The first frame that tells something of `symbol` here. A function inside the one that declares it runs when it is
+    /// called: what the code around tells holds in it only when the function is a value, and the name is a constant or
+    /// nothing assigns it after the function is made. What is told around a field does not hold in its value.
+    fn frames_that_reach(&self, symbol: usize) -> usize {
+        let Symbol { kind, depth, decl, file, .. } = &self.symbols[symbol];
+        let is_exported = *kind == SymbolKind::Let && self.declared.exported_names.contains(&(*file, decl.lo));
+        let stops = |function: &&ReturnContext| {
+            let assigned = self.declared.last_assigned.get(&symbol).is_some_and(|last| *last > function.start);
+            let is_told = match function.runs {
+                BodyRuns::Here => true,
+                BodyRuns::AsValue => !is_exported && !assigned,
+                BodyRuns::Later => false,
+            };
+            function.scope > *depth && !is_told
+        };
+        let function = self.returns.iter().rev().find(stops).map_or(0, |function| function.frames);
+        let field = self.declared.members.field_frames.iter().rev().find(|(scope, _)| scope >= depth);
+        function.max(field.map_or(0, |(_, frames)| *frames))
     }
 
     /// What `test` tells when it is `truthy` (or falsy).
@@ -412,7 +436,7 @@ impl Checker {
             optional: false,
             readonly: false,
             access: crate::intern::Access::Public,
-            on_prototype: false,
+            place: crate::intern::Place::Own,
         });
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         Some((symbol, self.types.intern(Type::Object { properties, calls })))
@@ -604,7 +628,7 @@ impl Checker {
         }
         let ty = self.own_this(ty);
         let index = self.symbols.len();
-        self.symbols.push(crate::binder::Symbol {
+        self.symbols.push(Symbol {
             ty,
             kind: SymbolKind::Const,
             decl: rtc_swc::common::DUMMY_SP,
@@ -797,7 +821,7 @@ const ALL_TAGS: [&str; 8] = ["string", "number", "boolean", "bigint", "symbol", 
 fn typeof_tag(ty: &Type) -> &'static str {
     match ty {
         Type::String | Type::StringLiteral(_) => "string",
-        Type::Number | Type::NumberLiteral(_) => "number",
+        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => "number",
         Type::Boolean | Type::BooleanLiteral(_) => "boolean",
         Type::BigInt => "bigint",
         Type::Symbol => "symbol",
@@ -1012,6 +1036,13 @@ pub(crate) fn last_assignments(stmts: &[rtc_swc::ast::Stmt]) -> HashMap<String, 
     for stmt in stmts {
         crate::walk::Visit::stmt(&mut found, stmt);
     }
+    found.0
+}
+
+/// Where each name the module assigns is assigned last.
+pub(crate) fn last_assignments_of_module(module: &rtc_swc::ast::Module) -> HashMap<String, rtc_swc::common::BytePos> {
+    let mut found = LastAssignments(HashMap::new());
+    crate::walk::walk_module(&mut found, module);
     found.0
 }
 

@@ -14,7 +14,7 @@ runtime rt_tdz_fail(str) -> void safepoint
 
 fn @pending() -> i32 span(promises.ts:1:1) {
 block0:
-    v0 = promise_new f64
+    v0 = promise_new.heap f64
     v1 = cast.struct<1> v0
     v2 = load_field v1, 0
     return v2
@@ -22,7 +22,7 @@ block0:
 
 fn @resolved(v0: f64) -> f64 span(promises.ts:1:1) {
 block0:
-    v1 = promise_new f64
+    v1 = promise_new.heap f64
     promise_resolve v1, v0
     v2 = cast.struct<1> v1
     v3 = load_field v2, 4
@@ -31,7 +31,7 @@ block0:
 
 fn @resolved_state(v0: f64) -> i32 span(promises.ts:1:1) {
 block0:
-    v1 = promise_new f64
+    v1 = promise_new.heap f64
     promise_resolve v1, v0
     v2 = cast.struct<1> v1
     v3 = load_field v2, 0
@@ -40,7 +40,7 @@ block0:
 
 fn @resolved_wide(v0: str) -> str span(promises.ts:1:1) {
 block0:
-    v1 = promise_new union<0>
+    v1 = promise_new.heap union<0>
     v2 = make_union 0, 1, v0
     promise_resolve v1, v2
     v3 = cast.struct<2> v1
@@ -50,7 +50,7 @@ block0:
 
 fn @resolved_void() -> i32 span(promises.ts:1:1) {
 block0:
-    v0 = promise_new void
+    v0 = promise_new.heap void
     promise_resolve v0
     v1 = cast.struct<1> v0
     v2 = load_field v1, 0
@@ -59,7 +59,7 @@ block0:
 
 fn @rejected(v0: str) -> str span(promises.ts:1:1) {
 block0:
-    v1 = promise_new f64
+    v1 = promise_new.heap f64
     call_runtime rt_tdz_fail(v0) unwind block1
     unreachable
 block1(v2: ptr):

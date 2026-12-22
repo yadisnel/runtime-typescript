@@ -10,7 +10,8 @@ use crate::frames::caught;
 use rt_abi::array::Array;
 use rt_abi::bigint::{as_inline, inline};
 use rt_abi::entry::{
-    rt_alloc_arena, rt_alloc_array, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary, rt_bigint_compare,
+    rt_alloc_arena, rt_alloc_array, rt_alloc_beside, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary,
+    rt_bigint_compare, rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string, rt_bigint_to_number,
     rt_bigint_to_string, rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string, rt_object_freeze,
     rt_object_is_frozen, rt_preempt_yield, rt_promise_new, rt_promise_reject, rt_promise_resolve, rt_string_compare,
     rt_string_concat, rt_string_from_utf8, rt_string_to_number, rt_string_utf16_index, rt_value_is_array,
@@ -110,6 +111,9 @@ fn objects_go_where_they_are_asked_to() {
         assert_eq!(region(rt_alloc_arena(NODE, 16)), Region::Heap, "without an arena");
         let _arena = Arena::enter();
         assert_eq!(region(rt_alloc_arena(NODE, 16)), Region::Arena);
+        assert_eq!(region(rt_alloc_beside(NODE, 16, rt_alloc_arena(NODE, 16))), Region::Arena);
+        assert_eq!(region(rt_alloc_beside(NODE, 16, rt_alloc_heap(NODE, 16))), Region::Heap);
+        assert_eq!(region(rt_alloc_beside(NODE, 16, std::ptr::null_mut())), Region::Heap);
         assert_eq!(region(rt_alloc_heap(NODE, 16)), Region::Heap);
     }
 }
@@ -143,7 +147,7 @@ fn arrays_grow_and_keep_their_elements() {
         let _arena = Arena::enter();
         // SAFETY: an array of `i32`, read and written inside its capacity.
         unsafe {
-            let object = rt_alloc_array(kind::RAW, 4, 0, to);
+            let object = rt_alloc_array(kind::ARRAY, kind::RAW, 4, 0, to);
             let _kept = (to == HEAP).then(|| Heap::root(live(object)));
             assert!(array(object).elements.is_null() && array(object).buffer().is_none());
             assert_eq!((rt_value_is_array(object), rt_value_is_array(string("text", to))), (1, 0));
@@ -176,7 +180,7 @@ fn an_array_keeps_its_objects_alive_as_it_grows() {
     let _core = Core::with(64 << 20, GcParams { stress: true, ..GcParams::default() });
     // SAFETY: an array of strings, written inside its capacity with the barrier.
     unsafe {
-        let object = rt_alloc_array(kind::POINTER, 8, 1, HEAP);
+        let object = rt_alloc_array(kind::ARRAY, kind::POINTER, 8, 1, HEAP);
         let _kept = Heap::root(live(object));
         for i in 0..40 {
             let element = Heap::root(live(string(&format!("element {i}"), HEAP)));
@@ -202,7 +206,7 @@ fn an_array_of_an_outer_arena_does_not_grow_into_the_inner_one() {
     let _request = Arena::enter();
     // SAFETY: arrays of `i64`.
     unsafe {
-        let outer = rt_alloc_array(kind::RAW, 8, 1, ARENA);
+        let outer = rt_alloc_array(kind::ARRAY, kind::RAW, 8, 1, ARENA);
         let message = Arena::enter();
         rt_array_grow(outer, kind::RAW, 8, 2);
         let buffer = array(outer).buffer().expect("a buffer").cast::<u8>().as_ptr();
@@ -219,14 +223,14 @@ fn memory_that_runs_out_in_a_request_is_an_error() {
     let mut request = std::pin::pin!(Arena::run(TaskKind::Request, async {
         // SAFETY: each one throws inside a `catch`.
         unsafe {
-            let array = rt_alloc_array(kind::RAW, 8, 0, HEAP);
+            let array = rt_alloc_array(kind::ARRAY, kind::RAW, 8, 0, HEAP);
             let word = inline(1).expect("inline");
             let empty = string("", HEAP);
             for failure in [
                 code(|| rt_alloc_heap(kind::RAW, 4 << 20)),
                 code(|| rt_alloc_arena(kind::RAW, 4 << 20)),
-                code(|| rt_alloc_array(kind::RAW, 8, i64::MAX, HEAP)),
-                code(|| rt_alloc_array(kind::RAW, 8, -1, ARENA)),
+                code(|| rt_alloc_array(kind::ARRAY, kind::RAW, 8, i64::MAX, HEAP)),
+                code(|| rt_alloc_array(kind::ARRAY, kind::RAW, 8, -1, ARENA)),
                 code(|| rt_array_grow(array, kind::RAW, 8, 1 << 20)),
                 code(|| rt_string_concat(string(&"a".repeat(1 << 20), ARENA), empty, HEAP)),
             ] {
@@ -470,6 +474,37 @@ fn the_functions_of_math_that_are_not_of_libm() {
 }
 
 #[test]
+fn a_bigint_comes_from_a_number_or_a_text_and_gives_a_number() {
+    let _core = start();
+    // SAFETY: values and texts the runtime made.
+    unsafe {
+        assert_eq!(as_inline(rt_bigint_from_number(-0.0, HEAP)), Some(0));
+        assert_eq!(text(unsafe_digits(rt_bigint_from_number(2f64.powi(70), HEAP), 10)), b"1180591620717411303424");
+        for wrong in [1.5, f64::NAN, f64::NEG_INFINITY] {
+            assert_eq!(code(|| rt_bigint_from_number(wrong, HEAP)), "ERR_NOT_INTEGER");
+        }
+        let read = |text: &str| rt_bigint_from_string(string(text, HEAP), HEAP);
+        assert_eq!([" -12 ", "", "0xff", "+7"].map(|text| as_inline(read(text))), [-12, 0, 255, 7].map(Some));
+        for wrong in ["1.5", "1n", "-0x1", "1_0", "x"] {
+            assert_eq!(code(|| read(wrong)), "ERR_BIGINT_SYNTAX", "{wrong}");
+        }
+        assert_eq!(code(|| read(&"9".repeat(400_000))), "ERR_BIGINT_RANGE");
+        assert_eq!(code(|| read(&("9".repeat(400_000) + "x"))), "ERR_BIGINT_SYNTAX");
+        assert_eq!(as_inline(read(&("0".repeat(400_000) + "5"))), Some(5));
+        let large = read("9007199254740993");
+        assert_eq!(rt_bigint_to_number(large).to_bits(), 9_007_199_254_740_992f64.to_bits());
+        let order = |number| rt_bigint_compare_number(large, number);
+        let orders = [order(9_007_199_254_740_992.0), order(f64::INFINITY)];
+        assert_eq!(orders.map(f64::to_bits), [1f64, -1f64].map(f64::to_bits));
+        assert_eq!(rt_bigint_compare_number(read("3"), 3.0).to_bits(), 0f64.to_bits());
+        assert!(order(f64::NAN).is_nan());
+        for op in [2, 3] {
+            assert_eq!(code(|| rt_bigint_unary(op, 1 << 53, large, HEAP)), "ERR_BIGINT_RANGE");
+        }
+    }
+}
+
+#[test]
 fn bigint_operations_allocate_their_limbs() {
     let _core = start();
     let small = |v| inline(v).expect("inline");
@@ -568,6 +603,36 @@ fn a_promise_resumes_what_waits_in_order() {
         assert_eq!((microtasks::run(), log()), (3, vec![1, 2, 3]));
         rt_await(state(4, HEAP), object, resume);
         assert_eq!((microtasks::run(), log()), (1, vec![4]), "also when it was settled before");
+    }
+}
+
+/// Logs, and says whether what it allocates goes to the arena of its state.
+extern "C-unwind" fn resume_beside(own: *mut u8) {
+    resume(own);
+    assert!(Arena::current_holds(own));
+}
+
+#[test]
+fn a_promise_of_the_heap_resumes_the_states_whose_arena_goes_on() {
+    let _core = start();
+    // SAFETY: a promise of `i64` and states, those of the arenas used only while these last.
+    unsafe {
+        let object = rt_promise_new(PROMISE_I64, HEAP);
+        let _kept = Heap::root(live(object));
+        let ended = Arena::enter();
+        rt_await(state(1, ARENA), object, resume);
+        rt_await(state(2, HEAP), object, resume);
+        drop(ended);
+        let request = Arena::enter();
+        rt_await(state(3, ARENA), object, resume_beside);
+        let message = Arena::enter();
+        Heap::collect(CollectKind::Major);
+        resolve(object, 42_i64);
+        assert_eq!((microtasks::run(), log()), (2, vec![2, 3]));
+        rt_microtask_enqueue(resume, state(4, ARENA));
+        drop(message);
+        assert_eq!((microtasks::run(), log()), (0, vec![]), "its arena ended before the microtask");
+        drop(request);
     }
 }
 

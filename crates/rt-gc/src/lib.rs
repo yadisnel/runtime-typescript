@@ -32,7 +32,7 @@ pub mod stats;
 pub mod type_info;
 mod verify;
 
-pub use arena::{Arena, ArenaGuard, ArenaTask, TaskKind};
+pub use arena::{Arena, ArenaGuard, ArenaId, ArenaTask, TaskKind};
 pub use finalize::Finalizer;
 pub use heap::Heap;
 pub use oom::OutOfMemory;

@@ -8,6 +8,7 @@ mod drbg;
 mod ec;
 mod integrity;
 mod mac_kdf;
+mod primes;
 mod rsa;
 mod sha2;
 mod tdes;

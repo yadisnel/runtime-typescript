@@ -28,8 +28,9 @@ unsafe extern "C" {
     fn write(file: i32, bytes: *const u8, len: usize) -> isize;
 }
 #[unsafe(no_mangle)]
-pub extern "C-unwind" fn rt_program_init() {
+pub extern "C-unwind" fn rt_program_init() -> *mut u8 {
     unsafe { write(1, b"started\n".as_ptr(), 8) };
+    core::ptr::null_mut()
 }
 #[unsafe(no_mangle)]
 pub extern "C" fn rt_program_roots(_visit: usize, _context: usize) {}

@@ -83,7 +83,7 @@ impl FunctionCx<'_, '_> {
         }
         let Some((holder, held)) = self.cx.holder_in(&source, target) else { return Ok(None) };
         let inner = self.convert(value, &held, span)?;
-        let object = self.alloc(holder);
+        let object = self.alloc_beside(holder, inner);
         self.store_field(object, 0, inner);
         self.convert(object, target, span).map(Some)
     }

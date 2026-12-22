@@ -217,6 +217,30 @@ fn instances_of_a_generic_relate_by_their_arguments_or_their_expansion() {
 }
 
 #[test]
+fn an_expanded_generic_still_relates_by_its_arguments() {
+    let mut types = Interner::default();
+    let param = types.intern(Type::Param(0));
+    // `interface List<T> { add(item: T): void; first: T }`: the method takes its parameter either way.
+    let generic = types.new_generic("List", vec![0]);
+    let item = Parameter { name: "item".to_owned(), ty: param, optional: false, rest: false };
+    let add = types.intern(Type::Object {
+        properties: Vec::new(),
+        calls: vec![Signature { method: true, ..Signature::new(vec![item], well_known::VOID) }],
+    });
+    let body = object(&mut types, vec![Property::new("add", add), Property::new("first", param)]);
+    types.set_generic_body(generic, body);
+    let short = function(&mut types, &[], well_known::STRING);
+    let long = function(&mut types, &[(well_known::NUMBER, false)], well_known::STRING);
+    let [shorts, longs] = [short, long].map(|ty| {
+        let instance = types.intern(Type::Instance { generic, args: vec![ty] });
+        types.expand(instance)
+    });
+    assert!(matches!(types.get(shorts), Type::Object { .. }), "expanded");
+    assert!(fits(&mut types, shorts, longs), "a function of fewer parameters fits");
+    assert!(!fits(&mut types, longs, shorts), "the property holds what the argument says");
+}
+
+#[test]
 fn a_generic_nested_without_end_is_taken_as_related_past_its_depth() {
     let mut types = Interner::default();
     let param = types.intern(Type::Param(0));

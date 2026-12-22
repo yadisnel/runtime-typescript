@@ -1,7 +1,6 @@
 //! Where the bindings live: values of the function, cells shared with closures, the environment of a closure, and the
 //! globals of the modules.
 
-use rtc_ir::inst::Region;
 use rtc_ir::{Field, Op, Shape, Type, Value};
 use rtc_swc::ast::{Decl, Ident, Stmt};
 use rtc_swc::common::Span;
@@ -87,19 +86,9 @@ impl ModuleCx<'_> {
 }
 
 impl FunctionCx<'_, '_> {
-    /// A new object of `ty`, a shape. Its region is the heap until the analysis of 008 gives one (T011).
-    pub fn alloc(&mut self, ty: Type) -> Value {
-        self.body.emit(Op::Alloc { region: Region::Heap, ty: ty.clone(), capacity: None }, ty)
-    }
-
     /// The field `field`, of type `ty`, of an object.
     pub fn load_field(&mut self, object: Value, field: u32, ty: Type) -> Value {
         self.body.emit(Op::LoadField { object, field }, ty)
-    }
-
-    pub fn store_field(&mut self, object: Value, field: u32, value: Value) {
-        let barrier = self.cx.out.is_collected(self.body.type_of(value));
-        self.body.effect(Op::StoreField { object, field, value, barrier });
     }
 
     /// Prepares the names that `stmts`, the statements of a block, declare: the cells exist from its start, since a
@@ -129,7 +118,8 @@ impl FunctionCx<'_, '_> {
         let known = self.places.get(&symbol).copied();
         let place = if let Some(cell) = self.cx.captures.cells.get(&symbol).copied() {
             let shape = self.cx.cell_type(ty, cell.late);
-            let object = self.alloc(shape.clone());
+            let region = self.cx.region_of_cell(symbol, ident.span)?;
+            let object = self.alloc(shape.clone(), region);
             // The block can run again: its variables are the same, with a new cell.
             let var = if let Some(Place::Cell { cell, .. }) = known { cell } else { self.body.var(shape) };
             self.body.set(var, object);
@@ -261,7 +251,8 @@ impl FunctionCx<'_, '_> {
         let old = self.body.get(cell);
         let ty = self.cx.symbol_type(symbol, span)?;
         let value = self.load_field(old, CELL_VALUE, ty);
-        let new = self.alloc(self.ty(old));
+        let region = self.cx.region_of_cell(symbol, span)?;
+        let new = self.alloc(self.ty(old), region);
         self.store_field(new, CELL_VALUE, value);
         self.body.set(cell, new);
         Ok(())

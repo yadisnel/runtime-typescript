@@ -10,9 +10,9 @@ fn @main.ts#run() -> str span(main.ts:2:8) {
     local early v3
     local x v0, 0
 block0:
-    v0 = alloc_heap struct<0>
-    v1 = alloc_heap struct<1> span(3:16)
-    store_field.barrier v1, 0, v0
+    v0 = alloc_arena struct<0>
+    v1 = alloc_stack struct<1> span(3:16)
+    store_field v1, 0, v0
     v2 = make_closure @main.ts#run.@arrow, v1
     v3 = call_indirect v2() span(4:17)
     v4 = strconst "late" span(5:21)
@@ -20,7 +20,7 @@ block0:
     v5 = iconst.i1 1
     store_field v0, 1, v5
     v6 = load_field v0, 0 span(6:18)
-    v7 = iconst.i8 0 span(6:10)
+    v7 = iconst.i8 1 span(6:10)
     v8 = call_runtime rt_string_concat(v3, v6, v7)
     return v8 span(6:3)
 }

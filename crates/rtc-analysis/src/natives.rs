@@ -208,7 +208,9 @@ fn core_function(name: &str) -> Native {
     }
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
-        _ if name.starts_with("numberTo") => Returned::String,
+        _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
+        "bigintToNumber" => Returned::Scalar,
+        _ if name.starts_with("bigint") => Returned::Fresh,
         "integer" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
         | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
         | "stringLength" | "stringStartsWith" => Returned::Scalar,
@@ -221,6 +223,8 @@ fn core_function(name: &str) -> Native {
         | "stringJoin"
         | "stringSubstring"
         | "textOf"
+        | "stringNormalize"
+        | "stringToLocaleCase"
         | "stringToLowerCase"
         | "stringToUpperCase"
         | "stringToWellFormed"
@@ -229,7 +233,7 @@ fn core_function(name: &str) -> Native {
         | "stringUriEncode" => Returned::String,
         "stringSplit" | "keysOf" => Returned::Fresh,
         "elementAt" => Returned::ArgumentElement,
-        "retyped" => Returned::Argument,
+        "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,
     };
     native(Arguments::Read, result)

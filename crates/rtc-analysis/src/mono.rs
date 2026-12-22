@@ -184,7 +184,8 @@ impl Maker<'_, '_> {
             }
             for (symbol, how) in &uses.names {
                 if let Some(target) = model.function_of(*symbol)
-                    && (*how == NameUse::Value || (*how == NameUse::Called && !self.is_generic(target)))
+                    && (matches!(how, NameUse::Value | NameUse::Object)
+                        || (*how == NameUse::Called && !self.is_generic(target)))
                 {
                     self.value(id, target, &env);
                 }
@@ -303,8 +304,9 @@ impl Maker<'_, '_> {
             }
             Some(Named::Class(class)) => self.new_class(class, &arguments, env),
             _ => {
-                if let (Some(name), false) = (called_member(callee), arguments.is_empty()) {
-                    let method = (name, arguments);
+                let names = if arguments.is_empty() { Vec::new() } else { self.called_members(file, callee) };
+                for name in names {
+                    let method = (name, arguments.clone());
                     if !self.methods.contains(&method) {
                         self.methods.push(method);
                     }
@@ -402,13 +404,13 @@ impl Maker<'_, '_> {
             self.instance(function, env.iter().cloned().chain(own).collect());
         }
     }
-}
 
-/// The name of the member a call calls.
-fn called_member(callee: &rtc_swc::ast::Expr) -> Option<String> {
-    match peel(callee) {
-        rtc_swc::ast::Expr::SuperProp(property) => crate::model::super_name(&property.prop),
-        _ => callee_member(callee).and_then(|member| crate::model::member_name(&member.prop)),
+    /// The names of the member that a call in `file` may call.
+    fn called_members(&self, file: usize, callee: &rtc_swc::ast::Expr) -> Vec<String> {
+        match peel(callee) {
+            rtc_swc::ast::Expr::SuperProp(property) => crate::model::super_name(&property.prop).into_iter().collect(),
+            _ => callee_member(callee).map_or_else(Vec::new, |member| self.model.member_names(file, &member.prop)),
+        }
     }
 }
 

@@ -4,11 +4,12 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use rt_names::{LINUX_ARM64, LINUX_X64, TARGETS, Target};
+use rt_project::project::{ProjectError, toolchain};
 
 use crate::args::Invocation;
 use crate::cmd::check::without_project;
+use crate::cmd::project;
 use crate::commands::{Output, exit};
-use crate::project::{Project, ProjectError, toolchain};
 use crate::toolchain::missing;
 
 /// How a thing is.
@@ -104,7 +105,7 @@ fn ask(program: &str, arguments: &[&str]) -> Option<String> {
 
 /// Prints how each thing is.
 pub fn run(invocation: &Invocation) -> Output {
-    let crates = match Project::find(invocation) {
+    let crates = match project(invocation) {
         Ok(project) => !project.manifest.names("crates").is_empty(),
         Err(ProjectError::Missing(_)) if invocation.value("--manifest-path").is_none() => false,
         Err(error) => return without_project(invocation, error),

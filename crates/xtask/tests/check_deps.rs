@@ -152,6 +152,28 @@ fn a_path_that_only_contains_the_letters_of_std_fs_passes() {
 }
 
 #[test]
+fn only_the_require_of_commonjs_refers_to_npm() {
+    let fixture = Fixture::new();
+    fixture.write("std/a.ts", "interface Auth { require(): User }\nexport const id = ctx.auth.require().id;\n");
+    fixture.write("std/b.ts", "const fs = require(name);\n");
+    let findings = check(fixture.root()).expect("findings");
+    assert_eq!(kinds(&findings), ["npm-reference"]);
+    assert!(findings[0].to_string().starts_with("std/b.ts"), "{}", findings[0]);
+}
+
+#[test]
+fn the_extension_of_vscode_loads_the_editor_and_node_only() {
+    let fixture = Fixture::new();
+    fixture.write("editors/vscode/package.json", "{\"name\": \"rt\"}\n");
+    let script = "require(\"vscode\"); require(\"node:path\"); require(\"./client.js\");\n";
+    fixture.write("editors/vscode/extension.js", script);
+    assert_eq!(kinds(&check(fixture.root()).expect("findings")), Vec::<&str>::new());
+    fixture.write("editors/vscode/package.json", "{\"dependencies\": {}}\n");
+    fixture.write("editors/vscode/extension.js", "require(\"vscode-languageclient\");\n");
+    assert_eq!(kinds(&check(fixture.root()).expect("findings")), ["npm-reference", "npm-reference"]);
+}
+
+#[test]
 fn npm_references_on_product_paths_fail() {
     let fixture = Fixture::new();
     fixture.write("examples/hello/package.json", "{}\n");

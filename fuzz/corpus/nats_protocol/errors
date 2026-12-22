@@ -1,0 +1,5 @@
+	INFO {"max_payload":1048576,"nonce":"a","connect_urls":["a:1"]}
+PONG
+-ERR 'Invalid Subject'
+INFO {"ldm":true}
+-ERR 'Stale Connection'

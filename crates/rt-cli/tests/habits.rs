@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rt_cli::pool::deep;
+use rt_project::pool::deep;
 use rtc_diag::Code;
 
 #[path = "support/library.rs"]

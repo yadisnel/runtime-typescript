@@ -1,0 +1,18 @@
+[package]
+name = "rt-std-encoding"
+description = "The native part of rt:encoding (027): base64, base32 and hexadecimal with the vector instructions of the processor."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[dev-dependencies]
+rt-encoding-core = { path = "../rt-encoding-core" }
+
+[lints]
+workspace = true

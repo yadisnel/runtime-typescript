@@ -1,14 +1,17 @@
 //! The rules, one function each.
 
 mod a11y;
+pub mod access;
 mod catches;
 mod comments;
 mod console;
 pub mod exports;
 mod library;
+mod metadata;
 mod native;
 mod null;
 mod numbers;
+mod patterns;
 mod promises;
 mod prose;
 mod secrets;
@@ -26,7 +29,7 @@ use crate::module::Module;
 pub type Rule = fn(&Module<'_>, &mut Vec<Diagnostic>);
 
 /// The rules that look at a module by itself.
-pub const OF_A_MODULE: [Rule; 23] = [
+pub const OF_A_MODULE: [Rule; 26] = [
     a11y::check,
     unused::variables,
     unused::imports,
@@ -42,6 +45,7 @@ pub const OF_A_MODULE: [Rule; 23] = [
     native::check,
     secrets::check,
     sql::check,
+    sql::unchecked,
     null::check,
     numbers::positions,
     numbers::money,
@@ -50,4 +54,6 @@ pub const OF_A_MODULE: [Rule; 23] = [
     comments::silencers,
     tests::check,
     prose::check,
+    metadata::check,
+    patterns::check,
 ];

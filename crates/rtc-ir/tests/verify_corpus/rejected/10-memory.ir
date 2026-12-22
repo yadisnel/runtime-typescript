@@ -160,3 +160,15 @@ block0:
     array_truncate v0, v1
     return
 }
+
+fn @f24() -> void span(m.ts:1:1) {
+block0:
+    v0 = alloc_beside struct<0>
+    return
+}
+
+fn @f25(v0: i64) -> void span(m.ts:1:1) {
+block0:
+    v1 = alloc_beside array<i32>, v0
+    return
+}

@@ -7,15 +7,16 @@ use rtc_swc::atoms::Wtf8Atom;
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::TypeId;
 
+use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
-use crate::runtime::REGION_HEAP;
 
 impl FunctionCx<'_, '_> {
     /// `left + right`, where one of them is a string.
     pub fn concat(&mut self, [left, right]: [Value; 2], types: [TypeId; 2], span: Span) -> Lower<Value> {
-        let left = self.text_of(left, &types[..1], span)?;
-        let right = self.text_of(right, &types[1..], span)?;
-        Ok(self.join_text(left, right))
+        let region = self.string_region(span)?;
+        let left = self.text_of(left, &types[..1], region, span)?;
+        let right = self.text_of(right, &types[1..], region, span)?;
+        Ok(self.join_text(left, right, region))
     }
 
     /// The UTF-16 units of `text`, as an integer.
@@ -62,13 +63,14 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    fn join_text(&mut self, left: Value, right: Value) -> Value {
-        let region = self.int(Type::I8, REGION_HEAP);
+    pub fn join_text(&mut self, left: Value, right: Value, region: i64) -> Value {
+        let region = self.int(Type::I8, region);
         self.call_runtime("rt_string_concat", vec![left, right, region])
     }
 
     /// A template literal: its texts and the text of its values, in order.
     pub fn template(&mut self, template: &Tpl) -> Lower<Value> {
+        let region = if template.exprs.is_empty() { REGION_HEAP } else { self.string_region(template.span)? };
         let mut out = None;
         let mut exprs = template.exprs.iter();
         for quasi in &template.quasis {
@@ -76,19 +78,19 @@ impl FunctionCx<'_, '_> {
             let text = quasi.cooked.iter().flat_map(Wtf8Atom::code_points).collect::<Vec<_>>();
             if !text.is_empty() {
                 let text = self.body.emit(Op::Strconst(text.into_iter().collect()), Type::Str);
-                out = Some(self.after(out, text));
+                out = Some(self.after(out, text, region));
             }
             if let Some(expr) = exprs.next() {
                 let value = self.expr(expr)?;
                 let types = [self.checked(expr)?];
-                let text = self.text_of(value, &types, expr.span())?;
-                out = Some(self.after(out, text));
+                let text = self.text_of(value, &types, region, expr.span())?;
+                out = Some(self.after(out, text, region));
             }
         }
         Ok(out.unwrap_or_else(|| self.string("")))
     }
 
-    fn after(&mut self, before: Option<Value>, text: Value) -> Value {
-        before.map_or(text, |before| self.join_text(before, text))
+    fn after(&mut self, before: Option<Value>, text: Value, region: i64) -> Value {
+        before.map_or(text, |before| self.join_text(before, text, region))
     }
 }

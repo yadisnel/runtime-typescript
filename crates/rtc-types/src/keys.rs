@@ -37,7 +37,7 @@ impl Checker {
         }
         let names = self.literal_keys(key);
         if names.is_empty() {
-            let open = matches!(self.types.get(key), Type::String | Type::Number | Type::Symbol);
+            let open = matches!(self.types.get(key), Type::String | Type::Number | Type::Native(_) | Type::Symbol);
             if open {
                 self.report_dynamic_key(object, key, at);
             }
@@ -126,7 +126,7 @@ impl Checker {
         if self.literal_name(key).is_some_and(|name| self.own_property(object, &name).is_some()) {
             return None;
         }
-        let numeric = matches!(self.types.get(key), Type::Number | Type::NumberLiteral(_));
+        let numeric = matches!(self.types.get(key), Type::Number | Type::NumberLiteral(_) | Type::Native(_));
         let textual = matches!(self.types.get(key), Type::String | Type::StringLiteral(_));
         let own = |fits: bool, name: &str| if fits { self.own_property(object, name) } else { None };
         own(numeric, NUMBER_INDEX_KEY).or_else(|| own(numeric || textual, STRING_INDEX_KEY))

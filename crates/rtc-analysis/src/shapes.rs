@@ -3,10 +3,10 @@
 //! structural, so a value of a type may have a wider shape than the type's own: [`Shapes::access`] tells whether one
 //! offset serves every value a type admits or the read goes by the shape id of the object.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rtc_swc::ast::{ClassMember, Expr, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
-use rtc_types::intern::{Interner, Property, Type, TypeId, well_known};
+use rtc_types::intern::{Interner, Place, Property, Type, TypeId, well_known};
 
 use crate::collect::{constructor_param, field_name};
 use crate::compat::admits;
@@ -24,9 +24,9 @@ pub const CLASS_FIELD: &str = "@class.";
 /// The field of an error that holds its stack trace, or null: the runtime writes it (010 `contracts/layouts.md`).
 pub const TRACE_FIELD: &str = "@trace";
 /// The prefix of the field that holds the getter of an accessor of an object literal.
-const GETTER: &str = "get ";
+pub const GETTER: &str = "get ";
 /// The prefix of the field that holds its setter.
-const SETTER: &str = "set ";
+pub const SETTER: &str = "set ";
 
 /// The shape of an object.
 #[derive(Clone, Debug)]
@@ -37,7 +37,8 @@ pub struct Shape {
     pub args: Vec<TypeId>,
     /// Its layout.
     pub layout: Layout,
-    /// The properties its objects have, methods included.
+    /// The properties its objects have, methods included. The objects that share a shape may differ in the types of
+    /// their fields, and each property has here those of all of them.
     pub properties: Vec<Property>,
 }
 
@@ -45,8 +46,9 @@ pub struct Shape {
 type Owner = (ClassId, Vec<TypeId>);
 
 /// What two objects share when they have one shape: their class with its type arguments, since its methods may differ
-/// from one instantiation to another, whether they have a vtable pointer, and their fields level by level.
-type ShapeKey = (Option<Owner>, bool, Vec<Vec<FieldSpec>>);
+/// from one instantiation to another, whether they have a vtable pointer, their fields level by level, and the types of
+/// the fields with functions, since a function is called with the signature it was made with.
+type ShapeKey = (Option<Owner>, bool, Vec<Vec<FieldSpec>>, Vec<TypeId>);
 
 /// How a member of a value is reached.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -76,6 +78,7 @@ pub struct Shapes {
 impl Shapes {
     fn add(
         &mut self,
+        types: &mut Interner,
         owner: Option<Owner>,
         vtable: bool,
         levels: Vec<Vec<FieldSpec>>,
@@ -83,10 +86,19 @@ impl Shapes {
     ) -> ShapeId {
         let layout = Layout::new(&levels, vtable);
         let next = self.shapes.len();
-        let id = *self.by_fields.entry((owner.clone(), vtable, levels)).or_insert(next);
+        let holds_function = |p: &&Property| member(&layout, &p.name).any(|f| f.repr.has_closure());
+        let functions = properties.iter().filter(holds_function).map(|p| p.ty).collect();
+        let id = *self.by_fields.entry((owner.clone(), vtable, levels, functions)).or_insert(next);
         if id == next {
             let (class, args) = owner.map_or((None, Vec::new()), |(class, args)| (Some(class), args));
             self.shapes.push(Shape { class, args, layout, properties });
+            return id;
+        }
+        for property in properties {
+            let known = self.shapes[id].properties.iter_mut().find(|p| p.name == property.name);
+            if let Some(known) = known {
+                known.ty = types.union(&[known.ty, property.ty]);
+            }
         }
         id
     }
@@ -102,7 +114,7 @@ impl Shapes {
             _ => return None,
         };
         let level = properties.iter().map(|p| field(types, &p.name, p.ty, p.optional)).collect();
-        Some(self.add(None, false, vec![level], properties))
+        Some(self.add(types, None, false, vec![level], properties))
     }
 
     /// The shape of the object literal `object` of `file`, whose type is `ty`: the one of the object type it is
@@ -119,10 +131,13 @@ impl Shapes {
             return *id;
         }
         let written = literal_names(model, file, object);
+        let replaced = replaced_accessors(model, types, (file, object), env);
         let properties = literal_properties(model, types, (file, literal, object), env);
         let mut level = Vec::new();
         for property in &properties {
-            let accessors = written.iter().filter(|(n, k)| *n == property.name && *k != FunctionKind::Function);
+            let is_accessor = !replaced.contains(&property.name);
+            let accessors =
+                written.iter().filter(|(n, k)| is_accessor && *n == property.name && *k != FunctionKind::Function);
             let before = level.len();
             for (name, kind) in accessors {
                 let prefix = if *kind == FunctionKind::Getter { GETTER } else { SETTER };
@@ -132,7 +147,7 @@ impl Shapes {
                 level.push(field(types, &property.name, property.ty, property.optional));
             }
         }
-        let id = self.add(None, false, vec![level], properties);
+        let id = self.add(types, None, false, vec![level], properties);
         self.literals.insert(key, id);
         id
     }
@@ -177,7 +192,7 @@ impl Shapes {
             }
             levels.push(level);
         }
-        let id = self.add(Some(key.clone()), needs_vtable(model, class), levels, properties);
+        let id = self.add(types, Some(key.clone()), needs_vtable(model, class), levels, properties);
         self.classes.insert(key, id);
         id
     }
@@ -187,7 +202,7 @@ impl Shapes {
     pub fn add_optional(&mut self, types: &mut Interner, receiver: TypeId, name: &str, ty: TypeId) {
         let admitted = admits(types, receiver);
         for shape in &mut self.shapes {
-            if shape.layout.field(name).is_some() || !admitted.object(types, &shape.properties) {
+            if member(&shape.layout, name).next().is_some() || !admitted.object(types, &shape.properties) {
                 continue;
             }
             let spec = field(types, name, ty, true);
@@ -218,7 +233,7 @@ impl Shapes {
     /// How `name` is reached in a value of type `receiver`.
     #[must_use]
     pub fn access(&self, types: &Interner, receiver: TypeId, name: &str) -> FieldAccess {
-        let (mut places, absent) = self.places(types, &[receiver], name);
+        let (mut places, absent) = self.places(types, &[receiver], &[name]);
         match places.first() {
             None => FieldAccess::None,
             Some((_, first)) if !absent && places.iter().all(|(_, f)| f == first) => {
@@ -228,10 +243,10 @@ impl Shapes {
         }
     }
 
-    /// The shapes that a value of one of the types `receivers` may have and that hold `name`, each with its place, and
-    /// whether some other shape it may have does not hold it.
+    /// The shapes that a value of one of the types `receivers` may have and that hold one of the fields `names`, each with
+    /// its place, and whether some other shape it may have holds none.
     #[must_use]
-    pub fn places(&self, types: &Interner, receivers: &[TypeId], name: &str) -> (Vec<(ShapeId, Field)>, bool) {
+    pub fn places(&self, types: &Interner, receivers: &[TypeId], names: &[&str]) -> (Vec<(ShapeId, Field)>, bool) {
         let admitted: Vec<_> = receivers.iter().map(|receiver| admits(types, *receiver)).collect();
         let mut places = Vec::new();
         let mut absent = false;
@@ -239,13 +254,19 @@ impl Shapes {
             if !admitted.iter().any(|a| a.object(types, &shape.properties)) {
                 continue;
             }
-            match shape.layout.field(name) {
+            match names.iter().find_map(|name| shape.layout.field(name)) {
                 Some(field) => places.push((id, field.clone())),
                 None => absent = true,
             }
         }
         (places, absent)
     }
+}
+
+/// The fields of `layout` that hold the property `name`: its value, or the functions of an accessor.
+fn member<'l>(layout: &'l Layout, name: &str) -> impl Iterator<Item = &'l Field> {
+    let names = [name.to_owned(), format!("{GETTER}{name}"), format!("{SETTER}{name}")];
+    layout.fields.iter().filter(move |field| names.contains(&field.name))
 }
 
 /// A field of type `ty`; an optional one also holds `undefined` when its type says so.
@@ -281,6 +302,33 @@ fn literal_names(model: &Model<'_>, file: usize, object: &ObjectLit) -> Vec<(Str
         }),
     });
     written.collect()
+}
+
+/// The accessors of `object` that a spread after them replaces with a value.
+fn replaced_accessors(
+    model: &Model<'_>,
+    types: &mut Interner,
+    (file, object): (usize, &ObjectLit),
+    env: &Env,
+) -> BTreeSet<String> {
+    let mut accessors = BTreeSet::new();
+    let mut replaced = BTreeSet::new();
+    for prop in &object.props {
+        match prop {
+            PropOrSpread::Prop(prop) => accessors.extend(match prop.as_ref() {
+                Prop::Getter(getter) => key_name(model, file, &getter.key),
+                Prop::Setter(setter) => key_name(model, file, &setter.key),
+                _ => None,
+            }),
+            PropOrSpread::Spread(spread) => {
+                let ty = model.program.type_of(file, &spread.expr).unwrap_or(well_known::ERROR);
+                let ty = apply(types, ty, env);
+                let copied = types.declared_properties(ty).into_iter().filter(|p| p.place != Place::Prototype);
+                replaced.extend(copied.filter(|p| !p.optional && accessors.contains(&p.name)).map(|p| p.name));
+            }
+        }
+    }
+    replaced
 }
 
 /// The properties of the object type that the object literal `object` of `file` makes a value of.
