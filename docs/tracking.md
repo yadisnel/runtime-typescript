@@ -58,6 +58,7 @@ Defects of the checker (007) found by the lowering and fixed with a corpus case 
 - A compound assignment read the declared type of its target and not the narrowed one, and the initializer of a variable
   of a union type did not narrow it.
 - A returned conditional was reported as a whole and not at the branch that does not fit.
+- `T | { data: T }` gave `T` the whole of the union it was given, its member with `data` included.
 - A member an abstract generic superclass declares was compared without its type arguments (TS2416).
 
 Defect of the analysis (008) found and fixed: a static called through `this` was taken for one of the library, so the
@@ -65,6 +66,9 @@ function it calls was removed.
 
 Defect of the checker found and not fixed: a function or a method without a return type has the type `error` where it is
 called before the checker reaches its body, with no diagnostic.
+
+Another one that is not fixed: `"data" in value` is refused for a `value` of an unconstrained type parameter that
+`typeof value === "object"` narrowed, because the checker has no type for `T & object`.
 
 ## 13-12-2026: the type checker (007), agreement gate
 

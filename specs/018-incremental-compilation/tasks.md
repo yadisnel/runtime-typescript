@@ -4,10 +4,10 @@
 
 ## Phase 1: story 1, incremental rebuilds (P1)
 
-- [ ] T001 [US1] `crates/rtc-driver/tests/incremental.rs`: body change, signature change, option change, statistics of rebuilt modules; fail first (FR-001, FR-002, FR-003)
-- [ ] T002 [US1] `crates/rtc-cache/src/key.rs` and `store.rs`: keys, layout, checksums (FR-002, FR-004, FR-009)
+- [x] T001 [US1] `crates/rtc-driver/tests/incremental.rs`: body change, signature change, option change, statistics of rebuilt modules; fail first (FR-001, FR-002, FR-003)
+- [x] T002 [US1] `crates/rtc-cache/src/key.rs` and `store.rs`: keys, layout, checksums (FR-002, FR-004, FR-009)
 - [ ] T003 [US1] `crates/rtc-driver/src/stages.rs`: cache lookups per stage, whole-program facts in codegen keys (FR-001, FR-003)
-- [ ] T004 [US1] `crates/rtc-cache/tests/`: concurrent builds and corruption tests (FR-005, FR-009, SC-003)
+- [x] T004 [US1] `crates/rtc-cache/tests/`: concurrent builds and corruption tests (FR-005, FR-009, SC-003)
 - [ ] T005 [US1] `rt build --timings` (FR-008)
 
 ## Phase 2: story 2, shared artefacts (P2)

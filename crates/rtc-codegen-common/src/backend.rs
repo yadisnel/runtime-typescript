@@ -17,6 +17,17 @@ pub enum Target {
     Arm64,
 }
 
+impl Target {
+    /// The name that `--target` takes.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::X64 => "linux-x64",
+            Self::Arm64 => "linux-arm64",
+        }
+    }
+}
+
 /// What the build is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum BuildMode {
@@ -26,6 +37,18 @@ pub enum BuildMode {
     Release,
     /// `rt test`.
     Test,
+}
+
+impl BuildMode {
+    /// Its name in the keys of the cache.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Development => "development",
+            Self::Release => "release",
+            Self::Test => "test",
+        }
+    }
 }
 
 /// The options of the code generation.
@@ -95,7 +118,20 @@ pub trait Backend {
     /// When the module has something the back end cannot compile.
     fn compile_module(&self, module: &Module, options: &CodegenOptions) -> Result<ObjectFile, CodegenError>;
 
-    /// Compiles every module and the program object (`contracts/program-object.md`).
+    /// Compiles the program object (`contracts/program-object.md`) from the type fragments of the modules, whose
+    /// initializers run in the order of `initializers`.
+    ///
+    /// # Errors
+    ///
+    /// Two modules that disagree about a type.
+    fn compile_program_object(
+        &self,
+        types: &[&TypeFragment],
+        initializers: &[String],
+        options: &CodegenOptions,
+    ) -> Result<ObjectFile, CodegenError>;
+
+    /// Compiles every module and the program object.
     ///
     /// # Errors
     ///

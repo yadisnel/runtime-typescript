@@ -16,3 +16,9 @@
 - Reason: a message names types and variables that only the check knows, and most `type::` messages are those of the
   official compiler. A template in the catalogue would repeat them and could drift. The examples live in the page a
   developer reads, and a test compiles them.
+
+## R4. `rt fix` checks what it makes
+
+- Decision: the rewrites are made in memory, and one that gives a new error is left out by trying the halves of the set.
+- Reason: whether `unknown` can replace an `any` depends on every use of the value. Checking the result answers that
+  without a second set of rules, and the files on disk never hold a program worse than the one before.

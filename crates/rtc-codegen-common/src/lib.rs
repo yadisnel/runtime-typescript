@@ -4,6 +4,7 @@
 
 pub mod backend;
 pub mod data;
+pub mod encode;
 pub mod layout;
 pub mod lsda;
 pub mod rt_lines;

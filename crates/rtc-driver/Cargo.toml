@@ -1,0 +1,24 @@
+[package]
+name = "rtc-driver"
+description = "The stages of a build (018): from a checked program to its objects, asking the cache before compiling a module."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rt-abi = { path = "../rt-abi" }
+rtc-analysis = { path = "../rtc-analysis" }
+rtc-cache = { path = "../rtc-cache" }
+rtc-codegen-common = { path = "../rtc-codegen-common" }
+rtc-ir = { path = "../rtc-ir" }
+rtc-lower = { path = "../rtc-lower" }
+rtc-types = { path = "../rtc-types" }
+
+[dev-dependencies]
+rtc-codegen-cranelift = { path = "../rtc-codegen-cranelift" }
+
+[lints]
+workspace = true
