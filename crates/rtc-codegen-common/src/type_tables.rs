@@ -243,7 +243,7 @@ mod tests {
     fn each_type_of_array_and_of_promise_is_a_type_of_the_program() {
         let made = "shape 0 Point { x: f64 }\nunion 0 = array<f64> | array<struct<0>> | array<str> | promise<str>\n\
                     fn @f() -> void span(m.ts:1:1) {\nblock0:\n    v0 = iconst.i64 0\n    \
-                    v1 = alloc_heap array<array<str>>, v0\n    v2 = promise_new struct<0>\n    return\n}\n";
+                    v1 = alloc_heap array<array<str>>, v0\n    v2 = promise_new.heap struct<0>\n    return\n}\n";
         let table = TypeTable::join([&fragment(made)]).expect("a table");
         let types: Vec<(&str, u32, &[u32])> =
             table.types().map(|t| (&*t.entry.key, t.entry.size, &*t.entry.pointers)).collect();
