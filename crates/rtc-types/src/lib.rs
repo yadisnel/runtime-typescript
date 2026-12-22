@@ -36,6 +36,7 @@ mod merging;
 mod modules;
 mod namespaces;
 mod objects;
+mod order;
 mod patterns;
 mod predicates;
 pub mod relate;
@@ -160,14 +161,44 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
         .enumerate()
         .filter_map(|(file, ast)| {
             let exports = checker.export_types(file);
+            let export_symbols = checker.export_symbols(file);
             let info = &checker.modules[file];
-            ast.map(|ast| ir::ModuleIr { file, name: info.name.clone(), ast, imports: info.imports.clone(), exports })
+            ast.map(|ast| ir::ModuleIr {
+                file,
+                name: info.name.clone(),
+                ast,
+                imports: info.imports.clone(),
+                exports,
+                export_symbols,
+            })
         })
         .collect();
-    let symbols = checker
+    let symbols = symbol_table(checker);
+    let classes = checker
+        .classes
+        .iter()
+        .map(|c| ir::ClassIr {
+            name: c.name.clone(),
+            instance: c.instance,
+            value: c.value,
+            base: c.base.map(|b| b as usize),
+            file: c.file,
+            decl: c.decl,
+        })
+        .collect();
+    let types = std::mem::take(&mut checker.types);
+    let mut tables = std::mem::take(&mut checker.ir);
+    let instantiations = tables.take_instantiations();
+    ir::Program::new(parsed, symbols, types, instantiations, classes, tables)
+}
+
+/// The symbols of a checked program.
+fn symbol_table(checker: &binder::Checker) -> Vec<ir::SymbolInfo> {
+    checker
         .symbols
         .iter()
-        .map(|symbol| {
+        .enumerate()
+        .map(|(index, symbol)| {
             let kind = match symbol.kind {
                 _ if symbol.alias.is_some() => ir::SymbolKind::Import,
                 binder::SymbolKind::Parameter => ir::SymbolKind::Parameter,
@@ -183,21 +214,8 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
                 ty,
                 declaring_type: None,
                 target: symbol.alias,
+                namespace: checker.declared.namespace_exports.get(&symbol.alias.unwrap_or(index)).copied(),
             }
         })
-        .collect();
-    let classes = checker
-        .classes
-        .iter()
-        .map(|c| ir::ClassIr {
-            name: c.name.clone(),
-            instance: c.instance,
-            value: c.value,
-            base: c.base.map(|b| b as usize),
-        })
-        .collect();
-    let types = std::mem::take(&mut checker.types);
-    let mut tables = std::mem::take(&mut checker.ir);
-    let instantiations = tables.take_instantiations();
-    ir::Program::new(parsed, symbols, types, instantiations, classes, tables)
+        .collect()
 }

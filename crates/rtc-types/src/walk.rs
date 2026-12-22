@@ -3,10 +3,11 @@
 //! typed IR walk modules with it.
 
 use rtc_swc::ast::{
-    ArrowFunctionBody, Callee, Class, ClassMember, Decl, DefaultDecl, Expr, ForHead, Function, MemberProp, Module,
-    ModuleDecl, ModuleItem, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat, Prop, PropOrSpread, Stmt,
-    TsFnOrConstructorType, TsFnParam, TsNamespaceBody, TsParamPropParam, TsType, TsTypeElement,
-    TsUnionOrIntersectionType, VarDecl, VarDeclOrExpr,
+    ArrayPat, ArrowFunctionBody, AssignTarget, AssignTargetPat, Callee, Class, ClassMember, Decl, DefaultDecl, Expr,
+    ForHead, Function, JSXAttrOrSpread, JSXAttrValue, JSXElement, JSXElementChild, JSXExpr, MemberProp, Module,
+    ModuleDecl, ModuleItem, ObjectPat, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat, Prop, PropName,
+    PropOrSpread, SimpleAssignTarget, Stmt, TsFnOrConstructorType, TsFnParam, TsNamespaceBody, TsParamPropParam,
+    TsType, TsTypeElement, TsUnionOrIntersectionType, VarDecl, VarDeclOrExpr,
 };
 
 /// The hooks of a walk; each one's default goes on into the node's children.
@@ -38,6 +39,10 @@ pub trait Visit<'a> {
     /// A class, declared or as an expression.
     fn class(&mut self, class: &'a Class) {
         walk_class(self, class);
+    }
+    /// A JSX element.
+    fn jsx(&mut self, element: &'a JSXElement) {
+        walk_jsx(self, element);
     }
     /// A type.
     fn ts_type(&mut self, ty: &'a TsType) {
@@ -202,20 +207,8 @@ pub fn walk_pat<'a, V: Visit<'a> + ?Sized>(v: &mut V, pat: &'a Pat) {
             v.pat(&assign.left);
             v.expr(&assign.right);
         }
-        Pat::Array(array) => {
-            array.elems.iter().flatten().for_each(|p| v.pat(p));
-            array.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
-        }
-        Pat::Object(object) => {
-            for prop in &object.props {
-                match prop {
-                    ObjectPatProp::KeyValue(kv) => v.pat(&kv.value),
-                    ObjectPatProp::Assign(assign) => assign.value.iter().for_each(|e| v.expr(e)),
-                    ObjectPatProp::Rest(rest) => v.pat(&rest.arg),
-                }
-            }
-            object.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
-        }
+        Pat::Array(array) => array_pat(v, array),
+        Pat::Object(object) => object_pat(v, object),
         Pat::Rest(rest) => {
             v.pat(&rest.arg);
             rest.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
@@ -223,6 +216,27 @@ pub fn walk_pat<'a, V: Visit<'a> + ?Sized>(v: &mut V, pat: &'a Pat) {
         Pat::Expr(expr) => v.expr(expr),
         Pat::Invalid(_) => {}
     }
+}
+
+fn array_pat<'a, V: Visit<'a> + ?Sized>(v: &mut V, array: &'a ArrayPat) {
+    array.elems.iter().flatten().for_each(|p| v.pat(p));
+    array.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
+}
+
+fn object_pat<'a, V: Visit<'a> + ?Sized>(v: &mut V, object: &'a ObjectPat) {
+    for prop in &object.props {
+        match prop {
+            ObjectPatProp::KeyValue(kv) => {
+                if let PropName::Computed(computed) = &kv.key {
+                    v.expr(&computed.expr);
+                }
+                v.pat(&kv.value);
+            }
+            ObjectPatProp::Assign(assign) => assign.value.iter().for_each(|e| v.expr(e)),
+            ObjectPatProp::Rest(rest) => v.pat(&rest.arg),
+        }
+    }
+    object.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann));
 }
 
 /// The children of a function: its parameters, its return type and its body.
@@ -334,9 +348,7 @@ pub fn walk_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a Expr) {
         Expr::Await(a) => v.expr(&a.arg),
         Expr::Yield(y) => y.arg.iter().for_each(|e| v.expr(e)),
         Expr::Assign(a) => {
-            if let rtc_swc::ast::AssignTarget::Simple(rtc_swc::ast::SimpleAssignTarget::Member(m)) = &a.left {
-                member(v, &m.obj, &m.prop);
-            }
+            assign_target(v, &a.left);
             v.expr(&a.right);
         }
         Expr::Cond(c) => [&c.test, &c.cons, &c.alt].into_iter().for_each(|e| v.expr(e)),
@@ -371,6 +383,8 @@ fn walk_other_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a Expr) {
             v.ts_type(&e.type_ann);
         }
         Expr::TsNonNull(e) => v.expr(&e.expr),
+        Expr::JSXElement(element) => v.jsx(element),
+        Expr::JSXFragment(fragment) => jsx_children(v, &fragment.children),
         Expr::TsConstAssertion(e) => v.expr(&e.expr),
         Expr::TsInstantiation(e) => {
             v.expr(&e.expr);
@@ -387,6 +401,54 @@ fn walk_other_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a Expr) {
     }
 }
 
+/// The parts of the target of an assignment that are expressions.
+fn assign_target<'a, V: Visit<'a> + ?Sized>(v: &mut V, target: &'a AssignTarget) {
+    match target {
+        AssignTarget::Simple(SimpleAssignTarget::Member(m)) => member(v, &m.obj, &m.prop),
+        AssignTarget::Simple(SimpleAssignTarget::Paren(e)) => v.expr(&e.expr),
+        AssignTarget::Simple(SimpleAssignTarget::TsAs(e)) => v.expr(&e.expr),
+        AssignTarget::Simple(SimpleAssignTarget::TsNonNull(e)) => v.expr(&e.expr),
+        AssignTarget::Simple(SimpleAssignTarget::TsSatisfies(e)) => v.expr(&e.expr),
+        AssignTarget::Pat(AssignTargetPat::Array(array)) => array_pat(v, array),
+        AssignTarget::Pat(AssignTargetPat::Object(object)) => object_pat(v, object),
+        _ => {}
+    }
+}
+
+/// The expressions of a JSX element: its attributes and its children.
+pub fn walk_jsx<'a, V: Visit<'a> + ?Sized>(v: &mut V, element: &'a JSXElement) {
+    for attr in &element.opening.attrs {
+        match attr {
+            JSXAttrOrSpread::SpreadElement(spread) => v.expr(&spread.expr),
+            JSXAttrOrSpread::JSXAttr(attr) => match &attr.value {
+                Some(JSXAttrValue::JSXExprContainer(container)) => jsx_expr(v, &container.expr),
+                Some(JSXAttrValue::JSXElement(element)) => v.jsx(element),
+                Some(JSXAttrValue::JSXFragment(fragment)) => jsx_children(v, &fragment.children),
+                Some(JSXAttrValue::Str(_)) | None => {}
+            },
+        }
+    }
+    jsx_children(v, &element.children);
+}
+
+fn jsx_children<'a, V: Visit<'a> + ?Sized>(v: &mut V, children: &'a [JSXElementChild]) {
+    for child in children {
+        match child {
+            JSXElementChild::JSXText(_) => {}
+            JSXElementChild::JSXExprContainer(container) => jsx_expr(v, &container.expr),
+            JSXElementChild::JSXSpreadChild(spread) => v.expr(&spread.expr),
+            JSXElementChild::JSXElement(element) => v.jsx(element),
+            JSXElementChild::JSXFragment(fragment) => jsx_children(v, &fragment.children),
+        }
+    }
+}
+
+fn jsx_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a JSXExpr) {
+    if let JSXExpr::Expr(expr) = expr {
+        v.expr(expr);
+    }
+}
+
 fn member<'a, V: Visit<'a> + ?Sized>(v: &mut V, obj: &'a Expr, prop: &'a MemberProp) {
     v.expr(obj);
     if let MemberProp::Computed(computed) = prop {
@@ -398,7 +460,7 @@ fn object_prop<'a, V: Visit<'a> + ?Sized>(v: &mut V, prop: &'a PropOrSpread) {
     match prop {
         PropOrSpread::Spread(s) => v.expr(&s.expr),
         PropOrSpread::Prop(p) => {
-            if let Some(rtc_swc::ast::PropName::Computed(computed)) = prop_key(p) {
+            if let Some(PropName::Computed(computed)) = prop_key(p) {
                 v.expr(&computed.expr);
             }
             match p.as_ref() {
@@ -413,7 +475,7 @@ fn object_prop<'a, V: Visit<'a> + ?Sized>(v: &mut V, prop: &'a PropOrSpread) {
     }
 }
 
-fn prop_key(prop: &Prop) -> Option<&rtc_swc::ast::PropName> {
+fn prop_key(prop: &Prop) -> Option<&PropName> {
     match prop {
         Prop::KeyValue(kv) => Some(&kv.key),
         Prop::Method(m) => Some(&m.key),
