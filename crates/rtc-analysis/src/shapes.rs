@@ -37,7 +37,8 @@ pub struct Shape {
     pub args: Vec<TypeId>,
     /// Its layout.
     pub layout: Layout,
-    /// The properties its objects have, methods included.
+    /// The properties its objects have, methods included. The objects that share a shape may differ in the types of
+    /// their fields, and each property has here those of all of them.
     pub properties: Vec<Property>,
 }
 
@@ -77,6 +78,7 @@ pub struct Shapes {
 impl Shapes {
     fn add(
         &mut self,
+        types: &mut Interner,
         owner: Option<Owner>,
         vtable: bool,
         levels: Vec<Vec<FieldSpec>>,
@@ -90,6 +92,13 @@ impl Shapes {
         if id == next {
             let (class, args) = owner.map_or((None, Vec::new()), |(class, args)| (Some(class), args));
             self.shapes.push(Shape { class, args, layout, properties });
+            return id;
+        }
+        for property in properties {
+            let known = self.shapes[id].properties.iter_mut().find(|p| p.name == property.name);
+            if let Some(known) = known {
+                known.ty = types.union(&[known.ty, property.ty]);
+            }
         }
         id
     }
@@ -105,7 +114,7 @@ impl Shapes {
             _ => return None,
         };
         let level = properties.iter().map(|p| field(types, &p.name, p.ty, p.optional)).collect();
-        Some(self.add(None, false, vec![level], properties))
+        Some(self.add(types, None, false, vec![level], properties))
     }
 
     /// The shape of the object literal `object` of `file`, whose type is `ty`: the one of the object type it is
@@ -135,7 +144,7 @@ impl Shapes {
                 level.push(field(types, &property.name, property.ty, property.optional));
             }
         }
-        let id = self.add(None, false, vec![level], properties);
+        let id = self.add(types, None, false, vec![level], properties);
         self.literals.insert(key, id);
         id
     }
@@ -180,7 +189,7 @@ impl Shapes {
             }
             levels.push(level);
         }
-        let id = self.add(Some(key.clone()), needs_vtable(model, class), levels, properties);
+        let id = self.add(types, Some(key.clone()), needs_vtable(model, class), levels, properties);
         self.classes.insert(key, id);
         id
     }
