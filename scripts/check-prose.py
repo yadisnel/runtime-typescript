@@ -61,6 +61,9 @@ STRUCTURAL = {"ON1", "ON2", "ON5", "ON6", "ON12", "ON13", "WP3.5", "WP4.1", "WP4
 # HTML comments, such as the markers of generated sections, are not read by anyone as prose.
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 
+# The fields before a page of the diagnostics catalogue (016), which are data.
+FRONT_MATTER = re.compile(r"\A\+\+\+\n.*?^\+\+\+\n", re.S | re.M)
+
 
 def exempt(path: pathlib.Path, sign: str, excerpt: str) -> bool:
     if "specs" in path.parts and sign in STRUCTURAL:
@@ -73,7 +76,7 @@ def main() -> int:
     failing = 0
     files = documents(root, sys.argv[1:])
     for path in files:
-        hits = [h for h in analyse(QUOTATION.sub('"…"', HTML_COMMENT.sub("", COMMON_BLOCK.sub("", path.read_text(encoding="utf-8")))), "en", KIND_MARKDOWN) if not exempt(path, h.sign, h.excerpt)]
+        hits = [h for h in analyse(QUOTATION.sub('"…"', HTML_COMMENT.sub("", COMMON_BLOCK.sub("", FRONT_MATTER.sub("", path.read_text(encoding="utf-8"))))), "en", KIND_MARKDOWN) if not exempt(path, h.sign, h.excerpt)]
         if not hits:
             continue
         failing += 1

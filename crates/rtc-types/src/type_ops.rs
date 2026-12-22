@@ -211,7 +211,7 @@ impl Checker {
     }
 
     /// The names a union of string or number literal types holds.
-    fn literal_keys(&self, keys: TypeId) -> Vec<String> {
+    pub(crate) fn literal_keys(&self, keys: TypeId) -> Vec<String> {
         self.types
             .members(keys)
             .into_iter()

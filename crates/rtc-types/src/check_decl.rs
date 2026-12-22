@@ -11,6 +11,7 @@ use crate::binder::{Checker, ReturnContext, SymbolKind};
 use crate::codes;
 use crate::flow::Fact;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
+use crate::truthiness::Guarded;
 
 /// The length of the `return` keyword, where the official compiler reports a returned value that does not fit.
 const RETURN_KEYWORD: u32 = 6;
@@ -637,6 +638,7 @@ impl Checker {
     /// leaves, what the other branch's condition tells holds after the `if`, until the block ends.
     fn check_if(&mut self, branch: &rtc_swc::ast::IfStmt) {
         self.check_condition(&branch.test);
+        self.check_known_truthy(&branch.test, &[Guarded::Stmt(&branch.cons)]);
         if let Stmt::Empty(empty) = branch.cons.as_ref() {
             let message = "The body of an 'if' statement cannot be the empty statement.".to_owned();
             self.report_official(1313, empty.span, message);
