@@ -149,6 +149,8 @@ impl Checker {
         let named = self.unaliased(ty);
         match self.types.get(named) {
             Type::Instance { generic, .. } if self.library_generics.values().any(|g| g == generic) => named,
+            // What a body being checked gives is not known yet.
+            Type::Instance { generic, .. } if self.declared.recursive_returns.is_pending(*generic) => named,
             Type::Instance { generic, args } => {
                 let (generic, args) = (*generic, args.clone());
                 let opened = self.types.expand(ty);

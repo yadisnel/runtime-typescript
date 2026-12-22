@@ -72,6 +72,9 @@ pub fn is_construct_key(name: &str) -> bool {
     name == CONSTRUCT_KEY || name == ABSTRACT_CONSTRUCT_KEY
 }
 
+/// What messages write for the type of a function's result inside that type: the type itself has no name.
+pub const OWN_RESULT: &str = "...";
+
 /// The member that holds the type of an index signature by number (`[index: number]: T`).
 pub const NUMBER_INDEX_KEY: &str = "\u{1}[number]";
 
@@ -586,7 +589,7 @@ impl Interner {
             let def = self.generics[generic as usize].clone();
             let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args).collect();
             current = self.substitute(def.body, &map);
-            if map.is_empty() && self.names.contains_key(&current) {
+            if def.name == OWN_RESULT || (map.is_empty() && self.names.contains_key(&current)) {
                 continue;
             }
             if self.names.get(&current).is_none_or(|n| !n.contains('<')) && !matches!(self.get(current), Type::Param(_))

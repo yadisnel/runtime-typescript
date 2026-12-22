@@ -119,7 +119,7 @@ impl Checker {
         let parts: Vec<TypeId> = members.iter().map(|m| self.seen_from(*m, this)).collect();
         let open = self.joined(&parts);
         let closed = self.close_this(generic, open);
-        self.types.set_generic_body(generic, closed);
+        self.set_generic_body(generic, closed);
         self.declared.open_intersections.insert(members.to_vec(), closed);
         closed
     }

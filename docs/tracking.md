@@ -60,7 +60,7 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 | --- | --- |
 | Closed tasks | 009 T001 to T004, T007, T008, T012 and T020 |
 | Open in 009 | T005, T006 and T009 (in progress), T010, T011, T013 to T019, T021 to T023 |
-| Tests | 34 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
+| Tests | 36 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
 | Coverage | not measured |
 
 What still has no rule: `error.stack`, which has no function in the ABI of 010; `new AggregateError(errors)`, which
@@ -104,8 +104,18 @@ function it calls was removed.
 Defect of the checker found and not fixed here: `map`, `flatMap`, `reduce`, `reduceRight` and `flat` of an array return
 `error`. It goes with the array methods of T006.
 
-Another one that is not fixed: a function that returns a function that calls it, `function f() { return () => f(); }`,
-gets TS7023. tsc gives it a type that names itself (`compiler/returnInfiniteIntersection`).
+Types that name themselves, fixed with the merge of lane1. `function f() { return () => f(); }` got TS7023; what `f`
+returns now has a type that names itself, as in tsc; members of classes and of literals do too. A function inside
+the body that needs its own result gets TS7024, or TS7023 at the name of its variable or property
+(`compiler/returnInfiniteIntersection`). `type Nested = Nested[]` unrolled eight times and ended in the error type; an
+alias without type parameters that names itself is now a type of its own, as an interface is. The answers of the relation
+cache found with a provisional body of a generic type are forgotten when the body changes. An array literal next to a
+string in a union is reported whole, as tsc does.
+
+Two defects these programs showed in other crates. The compiler ran out of stack in the lowering of
+`interface Lazy { (): Lazy }`: a type inside itself is now held in an object (`crates/rtc-lower/src/recursive.rs`). The
+escape analysis did not end with a function that gets itself as an argument, `visit(visit, 0)`: a call inside an
+invocation of the same function now uses the nodes of that invocation.
 
 Another one that is not fixed: `"data" in value` is refused for a `value` of an unconstrained type parameter that
 `typeof value === "object"` narrowed, because the checker has no type for `T & object`.

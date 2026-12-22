@@ -714,6 +714,10 @@ impl Checker {
         }
         for name in circular {
             self.declare_type(name, well_known::ERROR);
+            // What was built before names an alias that names itself by its instance.
+            if let Some((_, generic)) = self.lookup_generic(name) {
+                self.set_generic_body(generic, well_known::ERROR);
+            }
         }
         for error in found {
             self.report_numbered(codes::for_official(error.official), error.official, error.at, error.message);

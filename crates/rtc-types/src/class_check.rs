@@ -183,6 +183,8 @@ impl Checker {
             let ids = self.type_param_list(function.type_params.as_deref());
             self.generic_signature(ty, ids)
         };
+        let what = crate::late_returns::Inferred::Member(id, is_static, name.clone());
+        let ty = self.settled(&what, ty, kind != MethodKind::Getter);
         self.declared.inferred_members.insert((id, is_static, name), ty);
     }
 
@@ -1031,7 +1033,7 @@ impl Checker {
         self.mark_assigned(symbol);
         // The members that name the class read it now that its name is bound.
         let instance = self.with_type_params(class.class.type_params.as_deref(), |c| c.build_class(id, &class.class));
-        self.types.set_generic_body(generic, instance);
+        self.set_generic_body(generic, instance);
         self.declare_type(&name.sym, instance);
         self.record_late_class(id, &class.class);
         self.check_class(id, &class.class, name.span);

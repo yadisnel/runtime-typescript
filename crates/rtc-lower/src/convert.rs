@@ -38,6 +38,9 @@ impl FunctionCx<'_, '_> {
             let adapted = self.adapted(value, from, &to, span)?;
             return self.convert(adapted, target, span);
         }
+        if let Some(value) = self.through_holder(value, target, span)? {
+            return Ok(value);
+        }
         self.fail(span, format!("a conversion from {source} to {target}"))
     }
 

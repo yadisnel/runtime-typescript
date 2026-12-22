@@ -28,9 +28,9 @@ impl Checker {
         // What the type arguments of the object give the type parameters of the class, and then of its base.
         let mut map = self.types.origin(object).map(<[_]>::to_vec).unwrap_or_default();
         for _ in 0..=self.classes.len() {
-            self.type_late_member(class, is_static, name);
-            if let Some(found) = self.declared.inferred_members.get(&(class, is_static, name.to_owned())) {
-                let found = *found;
+            let waiting = self.type_late_member(class, is_static, name);
+            let known = self.declared.inferred_members.get(&(class, is_static, name.to_owned())).copied();
+            if let Some(found) = waiting.or(known) {
                 let params = &self.classes[class as usize].construct.type_params;
                 let inside = self.is_inside(class) && !self.types.has_several_origins(object);
                 let own = is_static || inside || params.iter().all(|p| map.iter().any(|(q, _)| p == q));

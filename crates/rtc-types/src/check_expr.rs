@@ -125,7 +125,14 @@ impl Checker {
                 let ty = self.check_expr(&non_null.expr, expected);
                 self.non_null(ty)
             }
-            Expr::Fn(function) => self.function_expression(function, expected),
+            Expr::Fn(function) => {
+                let reported = self.diagnostics.len();
+                let ty = self.function_expression(function, expected);
+                if function.function.return_type.is_none() {
+                    self.check_own_result(expr.span(), ty, reported);
+                }
+                ty
+            }
             Expr::This(this) => self.this_value(this.span),
             Expr::SuperProp(prop) => self.super_member(prop),
             Expr::Class(class) => self.class_expr(class, expected),
@@ -270,6 +277,7 @@ impl Checker {
 
     /// An arrow, its parameters typed by the signature `expected` has, if any.
     fn arrow(&mut self, arrow: &rtc_swc::ast::ArrowExpr, expected: Option<TypeId>) -> TypeId {
+        let reported = self.diagnostics.len();
         let required = required_parameters(arrow.params.iter());
         let contextual = expected.and_then(|e| self.contextual_signature(e, required));
         let params: Vec<&Pat> = arrow.params.iter().collect();
@@ -282,6 +290,9 @@ impl Checker {
                 crate::lib_types::FunctionKind { is_async: arrow.is_async, is_generator: false, is_expression: true };
             c.check_callable(&params, Some(body), arrow.return_type.as_deref(), contextual.as_ref())
         });
+        if arrow.return_type.is_none() {
+            self.check_own_result(arrow.span, ty, reported);
+        }
         let ids = self.type_param_list(arrow.type_params.as_deref());
         self.generic_signature(ty, ids)
     }
@@ -955,7 +966,7 @@ impl Checker {
         args: &[rtc_swc::ast::ExprOrSpread],
     ) -> TypeId {
         let own = self.returns_itself(callee_type, span);
-        self.needs_callee(callee_type);
+        let callee_type = self.needs_callee(callee_type);
         let callee_type = self.known(callee, callee_type);
         if own || callee_type == well_known::ERROR {
             self.check_args_alone(args);

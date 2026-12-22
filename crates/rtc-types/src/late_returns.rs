@@ -76,6 +76,9 @@ struct Running {
     what: Inferred,
     /// The outermost body on the way that this one needs, by its place among those running.
     needs: Option<usize>,
+    /// How many functions are being checked around the body, and once it is checked itself.
+    around: usize,
+    inside: usize,
 }
 
 /// The bodies checked before their turn, and those that need themselves.
@@ -141,26 +144,26 @@ impl Checker {
             self.declared.late_returns.named = Some((what, ty));
             return;
         }
-        let depth = self.symbols[index].depth;
         let mut bare = BareCalls { name: self.symbols[index].name.clone(), at: Vec::new() };
         for stmt in late.written.body() {
             bare.stmt(stmt);
         }
         self.declared.late_returns.bare_calls.push(bare.at);
-        match &late.written {
-            Written::Declaration(function) => {
-                self.out_of_turn(late.module, depth, |c| c.check_function_declaration(function));
-            }
-            Written::Value(declaration) => {
-                // A read of the function inside its body gives what its parameters say.
-                if let Some(value) = function_value(&declaration.decls[0]) {
-                    self.out_of_turn(late.module, depth, |c| c.symbols[index].ty = c.initializer_type(value));
-                }
-                self.check_late(index, late.module, declaration);
-            }
-        }
+        let declared = self.symbols[index].ty;
+        let found = self.in_rounds(&what, true, |c| {
+            c.symbols[index].ty = declared;
+            c.declared.late_returns.functions.insert(index, late.clone());
+            c.check_written(index, &late);
+            Some(c.symbols[index].ty)
+        });
         self.declared.late_returns.bare_calls.pop();
-        let found = !self.has_error(self.symbols[index].ty);
+        if let Some(ty) = found {
+            self.symbols[index].ty = ty;
+        } else if self.declared.late_returns.running.last().is_some_and(|body| body.needs.is_some()) {
+            // What a body that needs itself gave names a type that does not exist.
+            self.symbols[index].ty = declared;
+        }
+        let found = found.is_some();
         if !found {
             self.declared.late_returns.functions.insert(index, late);
         }
@@ -170,35 +173,69 @@ impl Checker {
         }
     }
 
+    /// Checks the function `index` where it is written, away from the point being checked.
+    fn check_written(&mut self, index: usize, late: &LateFunction) {
+        let depth = self.symbols[index].depth;
+        match &late.written {
+            Written::Declaration(function) => {
+                self.out_of_turn(late.module, depth, |c| {
+                    c.enter_body(true);
+                    c.check_function_declaration(function);
+                });
+            }
+            Written::Value(declaration) => {
+                // A read of the function inside its body gives what its parameters say.
+                if let Some(value) = function_value(&declaration.decls[0]) {
+                    self.out_of_turn(late.module, depth, |c| {
+                        c.enter_body(true);
+                        c.symbols[index].ty = c.initializer_type(value);
+                    });
+                }
+                self.check_late(index, late.module, declaration);
+            }
+        }
+    }
+
     /// Finds the type the body of a member of class `id` gives it, if it has not been checked.
-    pub(crate) fn type_late_member(&mut self, id: u32, is_static: bool, name: &str) {
+    /// While it is being checked, the type that stands for it where the read waits.
+    pub(crate) fn type_late_member(&mut self, id: u32, is_static: bool, name: &str) -> Option<TypeId> {
         self.declared.late_returns.named = None;
         let what = Inferred::Member(id, is_static, name.to_owned());
         let key = (id, is_static, name.to_owned());
         if self.declared.inferred_members.contains_key(&key) {
-            return;
+            return None;
         }
-        let Some(late) = self.declared.late_returns.classes.get(&id).cloned() else { return };
+        let late = self.declared.late_returns.classes.get(&id).cloned()?;
         let own = |c: &Self, member: &ClassMember| {
             takes_its_type(member)
                 && c.member_place(member).is_some_and(|(own, own_static, _)| own == name && own_static == is_static)
         };
-        let Some(member) = late.class.body.iter().find(|member| own(self, member)) else { return };
+        let member = late.class.body.iter().find(|member| own(self, member))?;
         if !self.begin(&what) {
             // A method is needed once it is called; a getter or a field, once it is read.
             if is_called(member) {
                 self.declared.late_returns.named = Some((what, well_known::ERROR));
+            } else if self.waits_for(&what) {
+                return Some(self.waiting_value(&what));
             } else {
                 self.needs_running(&what);
             }
-            return;
+            return None;
         }
-        self.out_of_turn(late.module, late.depth, |c| c.check_member_alone(id, &late.class, member));
-        let found = self.declared.inferred_members.get(&key).is_some_and(|ty| !self.has_error(*ty));
-        if !found {
-            self.declared.inferred_members.remove(&key);
-        }
-        self.end(found);
+        let found = self.in_rounds(&what, is_called(member), |c| {
+            c.declared.inferred_members.remove(&key);
+            c.out_of_turn(late.module, late.depth, |c| {
+                c.enter_body(is_body(member));
+                c.check_member_alone(id, &late.class, member);
+            });
+            c.declared.inferred_members.get(&key).copied()
+        });
+        match found {
+            Some(ty) => self.declared.inferred_members.insert(key, ty),
+            None => self.declared.inferred_members.remove(&key),
+        };
+        self.end(found.is_some());
+        None
     }
 
     /// Finds the type the body of a method or a getter of the literal whose objects are `this` gives it.
@@ -213,21 +250,27 @@ impl Checker {
             PropOrSpread::Prop(prop) if literal_key(prop).is_some_and(|(own, _)| own == name) => Some(prop),
             _ => None,
         })?;
+        let called = matches!(prop.as_ref(), Prop::Method(_));
         if !self.begin(&what) {
-            if matches!(prop.as_ref(), Prop::Method(_)) {
+            if called {
                 self.declared.late_returns.named = Some((what, well_known::ERROR));
+            } else if self.waits_for(&what) {
+                return Some(self.waiting_value(&what));
             } else {
                 self.needs_running(&what);
             }
             return None;
         }
-        let mut found = None;
-        self.out_of_turn(late.module, late.depth, |c| {
-            c.push_this(crate::binder::ThisContext::Typed(this));
-            found = c.check_method_property(&late.object, prop, this, late.context);
-            c.pop_this();
+        let found = self.in_rounds(&what, called, |c| {
+            let mut found = None;
+            c.out_of_turn(late.module, late.depth, |c| {
+                c.enter_body(true);
+                c.push_this(crate::binder::ThisContext::Typed(this));
+                found = c.check_method_property(&late.object, prop, this, late.context);
+                c.pop_this();
+            });
+            found.map(|member| member.ty)
         });
-        let found = found.map(|member| member.ty).filter(|ty| !self.has_error(*ty));
         self.end(found.is_some());
         self.declared.late_returns.properties.extend(found.map(|ty| (what, ty)));
         found
@@ -267,27 +310,88 @@ impl Checker {
         bare
     }
 
-    /// The call of a value of type `callee`: when the last read named a body being checked, that body is needed.
-    pub(crate) fn needs_callee(&mut self, callee: TypeId) {
-        let Some((what, ty)) = self.declared.late_returns.named.take() else { return };
-        if ty == callee || !matches!(what, Inferred::Function(_)) {
-            self.needs_running(&what);
+    /// The call of a value of type `callee`: when the last read named a body being checked, that body is needed. Where
+    /// the call waits for a function that the body gives, the callee returns the type that stands for what it gives.
+    pub(crate) fn needs_callee(&mut self, callee: TypeId) -> TypeId {
+        let Some((what, ty)) = self.declared.late_returns.named.take() else { return callee };
+        if ty != callee && matches!(what, Inferred::Function(_)) {
+            return callee;
+        }
+        if self.waits_for(&what)
+            && let Some(waiting) = self.waiting_callee(&what, callee)
+        {
+            return waiting;
+        }
+        self.needs_running(&what);
+        callee
+    }
+
+    /// Notes that the innermost body begins: it is a function, or the value of a field.
+    fn enter_body(&mut self, is_function: bool) {
+        let inside = self.returns.len() + usize::from(is_function);
+        if let Some(running) = self.declared.late_returns.running.last_mut() {
+            running.inside = inside;
+        }
+    }
+
+    /// Whether the point being checked is inside a function that the body of `what`, which is being checked, makes: what
+    /// that function returns is not needed yet. The bodies on the way have no type of their own while this one has not.
+    fn waits_for(&mut self, what: &Inferred) -> bool {
+        let functions = self.returns.len();
+        let late = &mut self.declared.late_returns;
+        let Some(place) = late.running.iter().position(|r| r.what == *what) else { return false };
+        let reached = late.running.iter().skip(place + 1).map(|r| r.around).chain([functions]);
+        let waits = late.running[place..].iter().zip(reached).any(|(body, reached)| reached > body.inside);
+        if waits {
+            let on_the_way = late.running.iter_mut().skip(place + 1).map(|body| {
+                body.needs = Some(body.needs.map_or(place, |needs| needs.min(place)));
+                body.what.clone()
+            });
+            self.declared.recursive_returns.given.entry(what.clone()).or_default().extend(on_the_way);
+        }
+        waits
+    }
+
+    /// Marks bodies whose type needs one that is circular: they are too.
+    pub(crate) fn circular_through(&mut self, bodies: impl IntoIterator<Item = Inferred>) {
+        self.declared.late_returns.circular.extend(bodies);
+    }
+
+    /// What the body `what` was found to give, by the function or the member it belongs to.
+    pub(crate) fn given_by(&self, what: &Inferred) -> Option<TypeId> {
+        match what {
+            Inferred::Function(index) => Some(self.symbols[*index].ty),
+            Inferred::Member(id, is_static, name) => {
+                self.declared.inferred_members.get(&(*id, *is_static, name.clone())).copied()
+            }
+            Inferred::Property(..) => self.declared.late_returns.properties.get(what).copied(),
+        }
+    }
+
+    /// Lets the bodies that found no type inside the innermost one be checked again.
+    pub(crate) fn retry_inside(&mut self) {
+        let late = &mut self.declared.late_returns;
+        let place = late.running.len().saturating_sub(1);
+        late.suspects.retain(|(_, at)| *at < place);
+        if let Some(running) = late.running.last_mut() {
+            running.needs = running.needs.filter(|needs| *needs < place);
         }
     }
 
     /// Whether the body of `what` is to be checked now: not while it is, nor when it has no type to give.
     fn begin(&mut self, what: &Inferred) -> bool {
+        let around = self.returns.len();
         let late = &mut self.declared.late_returns;
         let known = late.circular.contains(what) || late.untyped.contains(what);
         let open = late.running.iter().any(|r| r.what == *what) || late.suspects.iter().any(|(s, _)| s == what);
         if !known && !open {
-            late.running.push(Running { what: what.clone(), needs: None });
+            late.running.push(Running { what: what.clone(), needs: None, around, inside: usize::MAX });
         }
         !known && !open
     }
 
     /// Marks the bodies between the innermost one and `what`: each needs what it gives.
-    fn needs_running(&mut self, what: &Inferred) {
+    pub(crate) fn needs_running(&mut self, what: &Inferred) {
         let late = &mut self.declared.late_returns;
         let running = late.running.iter().position(|r| r.what == *what);
         let suspect = || late.suspects.iter().find(|(s, _)| s == what).map(|(_, place)| *place);
@@ -396,7 +500,7 @@ impl Checker {
         }
     }
 
-    fn report_needs_itself(&mut self, name: &str, at: Span, returns: bool) {
+    pub(crate) fn report_needs_itself(&mut self, name: &str, at: Span, returns: bool) {
         let (official, message) = if returns {
             (
                 7023,
@@ -570,6 +674,11 @@ fn takes_its_type(member: &ClassMember) -> bool {
         _ => return false,
     };
     function.return_type.is_none() && function.body.is_some()
+}
+
+/// Whether what gives a member its type is a function, and not the value of a field.
+fn is_body(member: &ClassMember) -> bool {
+    matches!(member, ClassMember::Method(_) | ClassMember::PrivateMethod(_))
 }
 
 /// Whether a member gives its type when it is called, and not when it is read.
