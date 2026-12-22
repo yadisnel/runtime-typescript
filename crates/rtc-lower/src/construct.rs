@@ -34,11 +34,16 @@ impl FunctionCx<'_, '_> {
             let constructor = self.expr(&new.callee)?;
             return self.call_value(constructor, &new.callee, &arguments);
         };
-        let Some(key) = self.cx.key_at(of.class, new.span) else {
-            return self.fail(new.span, "a `new` of a class the analysis did not find");
+        self.object_of(of, &arguments)
+    }
+
+    /// An object of the class `of`, made with `arguments`.
+    pub fn object_of(&mut self, of: ClassRef, arguments: &Arguments<'_>) -> Lower<Value> {
+        let Some(key) = self.cx.key_at(of.class, arguments.span) else {
+            return self.fail(arguments.span, "a `new` of a class the analysis did not find");
         };
-        let (object, constructor) = self.empty_object(key, new.span)?;
-        let args = self.args(&arguments, constructor.rest, constructor.own_params())?;
+        let (object, constructor) = self.empty_object(key, arguments.span)?;
+        let args = self.args(arguments, constructor.rest, constructor.own_params())?;
         self.construct(object, constructor, of.environment, args);
         Ok(self.cast(object, &Type::Ptr))
     }

@@ -29,6 +29,7 @@ must_use_candidate = "allow"
 undocumented_unsafe_blocks = "deny"
 
 [dev-dependencies]
+rt-dwarf = { path = "../rt-dwarf" }
 rt-link = { path = "../rt-link" }
 rt-object = { path = "../rt-object" }
 rtc-analysis = { path = "../rtc-analysis" }

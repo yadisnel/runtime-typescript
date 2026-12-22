@@ -33,7 +33,10 @@ impl Checker {
 
     /// The type `symbol` is narrowed to at this point, innermost frame first.
     pub fn narrowed(&self, symbol: usize) -> Option<TypeId> {
-        self.narrowing.iter().rev().find_map(|frame: &HashMap<usize, TypeId>| frame.get(&symbol).copied())
+        // What a function reads through a property may have changed since the code around it told something of it.
+        let is_path = self.symbols[symbol].name.contains('.');
+        let start = self.returns.last().filter(|_| is_path).map_or(0, |function| function.frames);
+        self.narrowing.iter().skip(start).rev().find_map(|frame: &HashMap<usize, TypeId>| frame.get(&symbol).copied())
     }
 
     /// What `test` tells when it is `truthy` (or falsy).
@@ -354,6 +357,40 @@ impl Checker {
         self.path_symbols.get(&(root, path)).copied()
     }
 
+    /// The symbols of what `names`, given by [`assigned_in`], name here: names, with the properties read through them,
+    /// and properties.
+    pub(crate) fn assigned_symbols(&self, names: &[String]) -> Vec<usize> {
+        let mut out = Vec::new();
+        for name in names {
+            let Some((root, path)) = name.split_once(PATH) else {
+                let Some(symbol) = self.lookup(name) else { continue };
+                out.push(symbol);
+                out.extend(self.path_symbols.iter().filter(|((root, _), _)| *root == symbol).map(|(_, path)| *path));
+                continue;
+            };
+            let root =
+                if root == THIS { self.declared.this_symbols.last().copied().flatten() } else { self.lookup(root) };
+            out.extend(root.and_then(|root| self.path_symbols.get(&(root, path.to_owned()))));
+        }
+        out
+    }
+
+    /// The symbol of the property `member` once it is assigned: the one a condition gave it, or one of its own when
+    /// its type is a union, the only ones an assignment narrows.
+    pub(crate) fn assigned_path(&mut self, member: &rtc_swc::ast::MemberExpr) -> Option<usize> {
+        if let Some(symbol) = self.narrowed_path(member) {
+            return Some(symbol);
+        }
+        let (root, path) = member_path(member).filter(|_| self.keys_are_fixed(member))?;
+        let name = path.rsplit('.').next().filter(|name| !name.starts_with('['))?;
+        let object = self.ir.type_of(self.file, &member.obj)?;
+        let ty = self.property(object, name)?;
+        if !matches!(self.types.get(ty), Type::Union(_)) {
+            return None;
+        }
+        self.symbol_at(&root, path.clone(), ty)
+    }
+
     /// The symbol of a property read `root.a.b` whose root is a name: found, or made with the read's type as its
     /// declared type.
     fn path_symbol(&mut self, expr: &Expr) -> Option<usize> {
@@ -361,11 +398,16 @@ impl Checker {
         if !matches!(unparenthesized(expr), Expr::Member(member) if self.keys_are_fixed(member)) {
             return None;
         }
-        let root = if root == THIS { self.this_symbol()? } else { self.lookup(&root)? };
+        let ty = self.ir.type_of(self.file, expr);
+        self.symbol_at(&root, path, ty?)
+    }
+
+    /// The symbol of the property at `path` from the name `root`: the one it has, or a new one of type `ty`.
+    fn symbol_at(&mut self, root: &str, path: String, ty: TypeId) -> Option<usize> {
+        let root = if root == THIS { self.this_symbol()? } else { self.lookup(root)? };
         if let Some(symbol) = self.path_symbols.get(&(root, path.clone())) {
             return Some(*symbol);
         }
-        let ty = self.ir.type_of(self.file, expr)?;
         let index = self.symbols.len();
         let mut symbol = self.symbols[root].clone();
         symbol.ty = ty;
@@ -384,6 +426,7 @@ impl Checker {
         if let Some(Some(symbol)) = self.declared.this_symbols.last() {
             return Some(*symbol);
         }
+        let ty = self.own_this(ty);
         let index = self.symbols.len();
         self.symbols.push(crate::binder::Symbol {
             ty,
@@ -501,7 +544,10 @@ fn typeof_tag(ty: &Type) -> &'static str {
     }
 }
 
-/// The names assigned in `stmt`, outside nested functions.
+/// What separates the root of a property from its path among the names of [`assigned_in`].
+const PATH: char = '\0';
+
+/// The names assigned in `stmt`, outside nested functions, and the properties, as their root, [`PATH`] and their path.
 pub(crate) fn assigned_in(stmt: &rtc_swc::ast::Stmt, out: &mut Vec<String>) {
     use rtc_swc::ast::{Decl, Stmt};
     match stmt {
@@ -569,13 +615,23 @@ fn assigned_in_loop(stmt: &rtc_swc::ast::Stmt, out: &mut Vec<String>) {
     }
 }
 
+/// The name or the property an assignment gives a value.
+fn assigned_target(target: &rtc_swc::ast::AssignTarget) -> Option<String> {
+    use rtc_swc::ast::{AssignTarget, SimpleAssignTarget};
+    match target {
+        AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => Some(binding.id.sym.to_string()),
+        AssignTarget::Simple(SimpleAssignTarget::Member(member)) => {
+            member_path(member).map(|(root, path)| format!("{root}{PATH}{path}"))
+        }
+        _ => None,
+    }
+}
+
 fn assigned_in_expr(expr: &Expr, out: &mut Vec<String>) {
-    use rtc_swc::ast::{AssignTarget, MemberProp, PropOrSpread, SimpleAssignTarget};
+    use rtc_swc::ast::{MemberProp, PropOrSpread};
     match expr {
         Expr::Assign(assign) => {
-            if let AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) = &assign.left {
-                out.push(binding.id.sym.to_string());
-            }
+            out.extend(assigned_target(&assign.left));
             assigned_in_expr(&assign.right, out);
         }
         Expr::Update(update) => {
@@ -628,9 +684,9 @@ impl Checker {
     pub fn widen_loop_assignments(&mut self, body: &rtc_swc::ast::Stmt) {
         let mut names = Vec::new();
         assigned_in(body, &mut names);
-        let entries: Vec<Fact> = names
-            .iter()
-            .filter_map(|name| self.lookup(name))
+        let entries: Vec<Fact> = self
+            .assigned_symbols(&names)
+            .into_iter()
             .filter_map(|index| self.narrowed(index).map(|ty| (index, ty)))
             .collect();
         let facts: Vec<Fact> = entries
@@ -670,6 +726,15 @@ fn property_path(expr: &Expr) -> Option<(String, String)> {
     member_path(member)
 }
 
+/// The name or the property an expression reads, without the parentheses and the `!` around it.
+pub(crate) fn referenced(expr: &Expr) -> &Expr {
+    match expr {
+        Expr::Paren(paren) => referenced(&paren.expr),
+        Expr::TsNonNull(asserted) => referenced(&asserted.expr),
+        other => other,
+    }
+}
+
 /// The root of a property path that reads `this`, which no name can spell.
 const THIS: &str = "this";
 
@@ -693,9 +758,9 @@ pub(crate) fn member_path(member: &rtc_swc::ast::MemberExpr) -> Option<(String, 
             Expr::Ident(key) => format!("[{}]", key.sym),
             _ => return None,
         },
-        rtc_swc::ast::MemberProp::PrivateName(_) => return None,
+        rtc_swc::ast::MemberProp::PrivateName(name) => format!("#{}", name.name),
     };
-    match unparenthesized(member.obj.as_ref()) {
+    match referenced(member.obj.as_ref()) {
         Expr::Ident(root) => Some((root.sym.to_string(), name)),
         Expr::This(_) => Some((THIS.to_owned(), name)),
         inner => {

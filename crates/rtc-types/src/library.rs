@@ -5,13 +5,32 @@
 //! Members no program can name carry what an object type has no place for: the element an index signature gives, the
 //! array or the iterator an interface extends, and the mark of a type with more members than the declarations write.
 
-use rtc_swc::ast::{Expr, Module, TsIndexSignature};
+use rtc_swc::ast::{Expr, Ident, Module, TsIndexSignature};
 
 use crate::binder::{Checker, Generic};
 use crate::intern::{Property, Type, TypeId, well_known};
 
 /// The library's declarations.
 const PRELUDE: &str = include_str!("../data/prelude.d.ts");
+
+/// The error classes, a module of the programs that name one of them.
+pub const ERRORS: &str = include_str!("../data/errors.ts");
+
+/// The name of that module.
+pub(crate) const ERRORS_NAME: &str = "rt:errors.ts";
+
+/// The classes it declares.
+const ERROR_CLASSES: [&str; 9] = [
+    "Error",
+    "TypeError",
+    "RangeError",
+    "SyntaxError",
+    "ReferenceError",
+    "URIError",
+    "EvalError",
+    "AggregateError",
+    "SuppressedError",
+];
 
 /// The member that holds the type a number index gives.
 pub(crate) const NUMBER_INDEX: &str = "\u{1}number";
@@ -60,12 +79,25 @@ impl Checker {
         Some(self.symbols[symbol].ty)
     }
 
+    /// The class of the error module `ident` reads: the module that reads it imports that one.
+    pub(crate) fn error_class(&mut self, ident: &Ident) -> Option<TypeId> {
+        let module = self.declared.errors.filter(|_| ERROR_CLASSES.contains(&&*ident.sym))?;
+        let symbol = self.modules[module].scope.as_ref()?.value(&ident.sym)?;
+        self.ir.reference(self.file, ident, symbol);
+        let imports = &mut self.modules[self.file].imports;
+        if !imports.contains(&module) {
+            imports.push(module);
+        }
+        Some(self.symbols[symbol].ty)
+    }
+
     /// The library type `name` and how it takes type arguments, when the declarations model it.
     pub(crate) fn library_type(&mut self, name: &str) -> Option<(TypeId, Option<Generic>)> {
         if !crate::builtins::lib_type(name) {
             return None;
         }
-        let module = self.library_module()?;
+        let errors = self.declared.errors.filter(|_| ERROR_CLASSES.contains(&name));
+        let module = errors.or_else(|| self.library_module())?;
         let scope = self.modules[module].scope.as_ref()?;
         Some((scope.ty(name)?, scope.generic(name)))
     }
@@ -115,6 +147,18 @@ impl Checker {
                 self.mark_assigned(symbol);
             }
         }
+    }
+
+    /// Whether class `id` is one of the library.
+    pub(crate) fn is_library_class(&self, id: u32) -> bool {
+        self.declared.errors == Some(self.classes[id as usize].file)
+    }
+
+    /// The class `name` of the library.
+    pub(crate) fn library_class(&mut self, name: &str) -> Option<u32> {
+        let (instance, _) = self.library_type(name)?;
+        let ids = (0..self.classes.len()).filter_map(|id| u32::try_from(id).ok());
+        ids.filter(|id| self.is_library_class(*id)).find(|id| self.classes[*id as usize].instance == instance)
     }
 
     /// The member that names class `id` in its instance type.
