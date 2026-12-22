@@ -2,7 +2,7 @@
 //! declarations of the environment name as aliases of `number`; the literals each takes, the lossless widenings between
 //! them, and what an operator gives.
 
-use rtc_swc::ast::BinaryOp;
+use rtc_swc::ast::{BinaryOp, Expr, Lit, Number, UnaryExpr, UnaryOp};
 
 /// A native numeric type other than `f64`, which is `number`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -171,6 +171,31 @@ impl Literal {
             Self::Huge
         }
     }
+}
+
+/// The numeric literal `expr` is, and whether a minus is written before it.
+fn written(expr: &Expr) -> Option<(&Number, bool)> {
+    match crate::flow::unparenthesized(expr) {
+        Expr::Lit(Lit::Num(number)) => Some((number, false)),
+        Expr::Unary(UnaryExpr { op: op @ (UnaryOp::Minus | UnaryOp::Plus), arg, .. }) => match arg.as_ref() {
+            Expr::Lit(Lit::Num(number)) => Some((number, *op == UnaryOp::Minus)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The exact value of the numeric literal `expr` writes, with its sign.
+#[must_use]
+pub fn literal_of(expr: &Expr) -> Option<Literal> {
+    let (number, negative) = written(expr)?;
+    Some(Literal::read(number.raw.as_ref().map_or("", |raw| raw.as_ref()), number.value, negative))
+}
+
+/// The nearest `number` to the numeric literal `expr` writes.
+#[must_use]
+pub fn number_of(expr: &Expr) -> Option<f64> {
+    written(expr).map(|(number, negative)| if negative { -number.value } else { number.value })
 }
 
 /// What `left op right` gives, where `None` is a `number`.

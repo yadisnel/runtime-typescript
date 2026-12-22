@@ -23,6 +23,11 @@ impl FunctionCx<'_, '_> {
     pub fn text_of(&mut self, value: Value, types: &[TypeId], region: i64, span: Span) -> Lower<Value> {
         match self.ty(value) {
             Type::Str => Ok(value),
+            Type::I8 | Type::I32 | Type::I64 => Ok(self.text_of_native(value, types, region)),
+            Type::F32 => {
+                let number = self.as_float(value);
+                self.text_of(number, types, region, span)
+            }
             Type::F64 => {
                 let (radix, region) = (self.int(Type::I32, DECIMAL), self.int(Type::I8, region));
                 Ok(self.call_runtime("rt_number_to_string", vec![value, radix, region]))
@@ -84,8 +89,9 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<Value> {
         let types = self.cx.element_types(types, 0);
         let mut name = vec![format!("{}#@text.{region}.{}", self.cx.out.name, self.cx.identity(element))];
-        if name[0].contains("ptr") {
-            // The objects of two interfaces have one type here.
+        let native = types.iter().any(|ty| !self.cx.natives_in(*ty).is_empty());
+        if name[0].contains("ptr") || native {
+            // The objects of two interfaces have one type here, and so do the integers with a sign and without.
             name.extend(types.iter().map(|ty| format!("{ty:?}")));
         }
         let name = name.join(".");
