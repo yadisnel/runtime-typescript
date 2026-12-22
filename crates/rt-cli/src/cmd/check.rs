@@ -9,6 +9,7 @@ use rtc_diag::{Report, Severity, Source, json, sarif, terminal};
 use crate::analysis::{Analysis, analyse};
 use crate::args::{Color, Invocation};
 use crate::commands::{Output, exit};
+use crate::disk::Disk;
 use crate::pool::{Threads, deep};
 use crate::project::{Project, ProjectError};
 use crate::templates::{RT_ENV, RT_ENV_FILE};
@@ -18,8 +19,8 @@ pub fn run(invocation: &Invocation) -> Output {
     let found = Project::find(invocation).and_then(|project| {
         let threads = Threads::of(invocation.value("--jobs"));
         // A path is written from the folder the command runs in.
-        let paths: Vec<PathBuf> = invocation.arguments.iter().map(|path| in_folder(invocation, path)).collect();
-        let analysis = deep(|| analyse(&project, &paths, threads))?;
+        let paths = paths(invocation);
+        let analysis = deep(|| analyse(&project, &paths, threads, &Disk))?;
         let written = declarations(&project.folder);
         Ok((project.manifest.on("build.deny_warnings"), analysis, written))
     });
@@ -31,6 +32,11 @@ pub fn run(invocation: &Invocation) -> Output {
         }
         Err(error) => without_project(invocation, error),
     }
+}
+
+/// The paths of the command line.
+pub(super) fn paths(invocation: &Invocation) -> Vec<PathBuf> {
+    invocation.arguments.iter().map(|path| in_folder(invocation, path)).collect()
 }
 
 /// A path of the command line, with the shortest form when the command runs in the current folder.
@@ -80,7 +86,7 @@ fn checked(invocation: &Invocation, deny_warnings: bool, analysis: Analysis) -> 
 }
 
 /// The report in the format of `--format`: text to standard error, and the formats a program reads to standard output.
-fn printed(invocation: &Invocation, report: &Report, sources: &[Source]) -> Output {
+pub(super) fn printed(invocation: &Invocation, report: &Report, sources: &[Source]) -> Output {
     match invocation.value("--format") {
         Some("json") => Output::text(json::render(report, sources)),
         Some("sarif") => {
