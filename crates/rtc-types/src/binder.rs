@@ -121,6 +121,8 @@ pub(crate) struct DeclaredState {
     pub parse_errors: HashSet<(usize, u32, u32)>,
     /// The imports and listed exports that come back to themselves, by module and where they start.
     pub circular_aliases: HashSet<(usize, BytePos)>,
+    /// The constraints of type parameters that need their own parameter, which count as none.
+    pub circular_constraints: HashSet<(usize, BytePos)>,
     /// The types the bodies of a class's members without a return type give them, by the class, whether they
     /// are static, and the member's name.
     pub inferred_members: HashMap<(u32, bool, String), TypeId>,

@@ -106,7 +106,9 @@ impl Checker {
                 break;
             }
         }
+        let settled = first..self.diagnostics.len();
         self.building_types = building;
+        self.check_circular_aliases(items);
         for item in items {
             match item {
                 Hoisted::Decl(decl) => self.hoist_decl(decl),
@@ -114,13 +116,14 @@ impl Checker {
             }
         }
         if self.declared.early_queries != early_queries {
-            self.read_queries_again(items);
+            self.read_queries_again(items, settled);
         }
     }
 
     /// Builds again the types and the signatures of a list of declarations, whose `typeof`s read values declared
-    /// further down.
-    fn read_queries_again(&mut self, items: &[Hoisted<'_>]) {
+    /// further down. What building the types reported, at `reported`, is reported again.
+    fn read_queries_again(&mut self, items: &[Hoisted<'_>], reported: std::ops::Range<usize>) {
+        self.diagnostics.drain(reported);
         let file = self.file;
         self.deferred_reads_done.retain(|(module, ..), _| *module != file);
         for item in items {

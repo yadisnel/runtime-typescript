@@ -2,8 +2,8 @@
 //! aliases, interfaces and classes instantiated by their type arguments (TS2314, TS2315, TS2344); generic signatures
 //! whose type arguments are given or inferred from the arguments at each call.
 
-use rtc_swc::ast::{TsTypeParam, TsTypeParamDecl};
-use rtc_swc::common::Span;
+use rtc_swc::ast::{TsType, TsTypeParam, TsTypeParamDecl};
+use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::codes;
@@ -58,7 +58,8 @@ impl Checker {
             self.declare_type(&param.name.sym, ty);
         }
         for (param, id) in decl.params.iter().zip(&ids) {
-            if let Some(constraint) = &param.constraint {
+            let circular = |ty: &TsType| self.declared.circular_constraints.contains(&(self.file, ty.span().lo));
+            if let Some(constraint) = param.constraint.as_deref().filter(|ty| !circular(ty)) {
                 let constraint = self.resolve(constraint);
                 self.types.set_constraint(*id, constraint);
             }
@@ -336,7 +337,7 @@ impl Checker {
         let Some(base) = class.super_class.as_deref().filter(|_| !map.is_empty()) else { return };
         let parameters = map.iter().map(|(p, _)| self.type_params[*p as usize].name.clone()).collect();
         let arguments = map.iter().map(|(_, ty)| *ty).collect();
-        let span = rtc_swc::common::Spanned::span(base);
+        let span = base.span();
         self.ir.type_arguments(self.file, span, crate::ir::TypeArguments { parameters, arguments });
     }
 
