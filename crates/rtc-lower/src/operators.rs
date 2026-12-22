@@ -29,7 +29,7 @@ const BIGINT_OPERATORS: [BinaryOp; 11] = [
 ];
 
 /// What `typeof` gives for a value of type `ty`.
-fn type_name(ty: &Type) -> &'static str {
+pub(crate) fn type_name(ty: &Type) -> &'static str {
     match ty {
         Type::I1 => "boolean",
         Type::I8 | Type::I32 | Type::I64 | Type::F32 | Type::F64 => "number",

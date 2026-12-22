@@ -1101,7 +1101,11 @@ impl Checker {
                 self.check_against(init, target, declarator.name.span(), false);
                 target
             }
-            (Some(init), None) => self.destructured_init(&declarator.name, init),
+            (Some(init), None) => {
+                let ty = self.destructured_init(&declarator.name, init);
+                self.declared.narrowed_parts = self.narrowed_parts(init);
+                ty
+            }
             (None, Some(target)) => target,
             (None, None) => well_known::ERROR,
         };

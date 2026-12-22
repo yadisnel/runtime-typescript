@@ -64,6 +64,7 @@ mod strings;
 mod tagged;
 mod text;
 mod types;
+mod union_places;
 
 /// What the build asks of the lowering.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
