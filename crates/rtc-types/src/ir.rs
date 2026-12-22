@@ -283,6 +283,8 @@ pub struct Program {
     pub classes: Vec<ClassIr>,
     /// The library's type of the texts of a tagged template, when the program names it or has one.
     pub template_texts: Option<TypeId>,
+    /// The enums.
+    pub enums: Vec<crate::enum_objects::EnumIr>,
     tables: Tables,
 }
 
@@ -303,6 +305,7 @@ impl Program {
             instantiations,
             classes,
             template_texts: None,
+            enums: Vec::new(),
             tables,
         };
         out.put_in_order(modules);
