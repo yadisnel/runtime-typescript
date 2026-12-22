@@ -210,7 +210,17 @@ impl Function {
     }
 }
 
+/// The start of the name of the shape of an `Iterable`. A value of the type is an object of the shape, which stands for a
+/// list, or any other object that has an iterator.
+pub const ITERABLE: &str = "@iterable.";
+
 impl Module {
+    /// Whether `ty` is the type of an `Iterable`, whose shape does not tell what object a value is.
+    #[must_use]
+    pub fn is_iterable(&self, ty: &Type) -> bool {
+        matches!(ty, Type::Struct(shape) if self.shapes[*shape as usize].name.starts_with(ITERABLE))
+    }
+
     /// The type of what `path` leads to from an object of type `ty`; none when a step is not a field of a shape.
     #[must_use]
     pub fn type_at<'a>(&'a self, ty: &'a Type, path: &[u32]) -> Option<&'a Type> {

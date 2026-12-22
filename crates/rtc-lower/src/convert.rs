@@ -1,5 +1,6 @@
 //! Conversions of a value to another type: into a union, out of one after narrowing, to a boolean.
 
+use rtc_analysis::escape::Region;
 use rtc_ir::inst::{BinaryOp, FloatCond, IntCond, UnaryOp};
 use rtc_ir::{BlockId, Op, Type, Value};
 use rtc_swc::common::Span;
@@ -30,16 +31,19 @@ impl FunctionCx<'_, '_> {
             let shown = self.shown_promise(value, &promise, span)?;
             return self.convert(shown, target, span);
         }
+        if let Some(array) = self.fresh_as(value, target, span)? {
+            return self.convert(array, target, span);
+        }
         if let Some(value) = self.converted_number(value, target, span)? {
             return Ok(value);
         }
         if self.cx.is_unknown(target) && (source.is_object() || matches!(source, Type::Closure(_))) {
-            let held = if source.is_object() { Type::Ptr } else { any_closure() };
+            let held = any_closure();
             // Code that asks for a function may adapt it.
             if !source.is_object() {
                 self.cx.hold(&source);
             }
-            let value = self.cast(value, &held);
+            let value = if source.is_object() { self.whole_object(value) } else { self.cast(value, &held) };
             return self.convert(value, target, span);
         }
         if let (Type::Closure(from), Some(to)) = (&source, self.cx.closure_in(target)) {
@@ -49,13 +53,41 @@ impl FunctionCx<'_, '_> {
         if let Some(value) = self.through_holder(value, target, span)? {
             return Ok(value);
         }
+        if let Some(value) = self.as_view(value, target, span)? {
+            return Ok(value);
+        }
         if self.cx.is_tuple(&source) && self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_))) {
             return self.fail(span, "a tuple as an array");
         }
         self.fail(span, format!("a conversion from {source} to {target}"))
     }
 
-    /// The same for a value of a union type.
+    /// The value of a literal `[…]` as an array type of `target`, where the literal had no type but its own. Nothing
+    /// else has the literal yet, so a new array is the same one for the program.
+    fn fresh_as(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
+        let Some(region) = self.fresh.get(&value).copied() else { return Ok(None) };
+        // The frame takes tuples and no arrays.
+        let region = if region == Region::Stack { Region::Arena } else { region };
+        let ty = self.ty(value);
+        let size = self.cx.tuple_size(&ty).unwrap_or_default();
+        let fields: Vec<Type> = (0..size).map(|at| self.cx.field_of(&ty, at)).collect();
+        let takes = |element: &Type| fields.iter().all(|field| self.cx.fits(field, element));
+        let elements = self.cx.members(target).into_iter().filter_map(|ty| match ty {
+            Type::Array(element) => Some(*element),
+            _ => None,
+        });
+        let Some(element) = elements.into_iter().find(takes) else { return Ok(None) };
+        let capacity = self.int(Type::I64, i64::from(index(size)));
+        let array = self.new_array(&element, capacity, region);
+        if size > 0 {
+            for part in self.positions(value, span)? {
+                self.append_value(array, part, span)?;
+            }
+        }
+        Ok(Some(array))
+    }
+
+    /// `value`, of a union type, as a `target`.
     fn convert_member(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
         let source = self.ty(value);
         let (shared, others): (Vec<Type>, Vec<Type>) =
@@ -64,6 +96,9 @@ impl FunctionCx<'_, '_> {
         let takes_array = self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_)));
         if takes_array && others.iter().any(|m| self.cx.is_tuple(m)) {
             return self.fail(span, "a tuple as an array");
+        }
+        if self.cx.is_unknown(&source) && !self.cx.is_unknown(target) {
+            self.refuse_raw_list(value, target);
         }
         match shared.as_slice() {
             [] => self.fail(span, format!("a conversion from {source} to {target}")),

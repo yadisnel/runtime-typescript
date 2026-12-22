@@ -58,7 +58,7 @@ impl FunctionCx<'_, '_> {
                 Ok(Some(f.undefined()))
             })?;
         } else if is_object(&ty) {
-            let object = self.cast(value, &Type::Ptr);
+            let object = self.whole_object(value);
             self.call_runtime("rt_object_freeze", vec![object]);
         }
         Ok(())
@@ -73,7 +73,7 @@ impl FunctionCx<'_, '_> {
         if !is_object(&ty) {
             return Ok(self.boolean(true));
         }
-        let object = self.cast(value, &Type::Ptr);
+        let object = self.whole_object(value);
         let (frozen, zero) = (self.call_runtime("rt_object_is_frozen", vec![object]), self.int(Type::I8, 0));
         Ok(self.compare(IntCond::Ne, frozen, zero))
     }
@@ -147,14 +147,17 @@ impl FunctionCx<'_, '_> {
                 }
                 Ok(())
             }
-            Type::Struct(_) | Type::Ptr => self.each_property(value, types, span, |f, name, slot| {
-                if part == Part::Value {
-                    let held = f.present_in(slot, span)?;
-                    return f.push_held(out, (name, held), span);
-                }
-                let key = f.string(name);
-                f.push_fitting(out, key, span)
-            }),
+            Type::Struct(_) | Type::Ptr => {
+                let value = self.never_a_list(value, "the properties of an `Iterable` that may be a list", span);
+                self.each_property(value, types, span, |f, name, slot| {
+                    if part == Part::Value {
+                        let held = f.present_in(slot, span)?;
+                        return f.push_held(out, (name, held), span);
+                    }
+                    let key = f.string(name);
+                    f.push_fitting(out, key, span)
+                })
+            }
             // A function, a number and the rest have no enumerable property.
             _ => Ok(()),
         }

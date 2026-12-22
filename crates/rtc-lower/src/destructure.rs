@@ -142,6 +142,10 @@ impl FunctionCx<'_, '_> {
     fn array_pattern(&mut self, pat: &ArrayPat, value: Value, types: &[TypeId], mode: Mode) -> Lower<()> {
         let ty = self.ty(value);
         let size = self.cx.tuple_size(&ty);
+        if matches!(ty, Type::Union(_)) {
+            let values = self.any_iterable(value, types, pat.span)?;
+            return self.iterated_pattern(pat, values, types, mode);
+        }
         if ty == Type::Str {
             // A string goes over its code points.
             let none = self.int(Type::I64, 0);

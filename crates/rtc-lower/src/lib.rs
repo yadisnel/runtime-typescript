@@ -42,6 +42,7 @@ mod generic_closures;
 mod instances;
 mod integers;
 mod iter;
+mod iterable_views;
 mod iterators;
 mod keys;
 mod locals;

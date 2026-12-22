@@ -112,6 +112,7 @@ impl FunctionCx<'_, '_> {
     pub fn member_reference(&mut self, member: &MemberExpr, object: Value) -> Lower<Reference> {
         let span = member.span;
         let written = written_name(&member.prop);
+        let object = self.never_a_list(object, "a member of an `Iterable` that may be a list", span);
         let ty = self.ty(object);
         if let Some(class) = self.cx.class_of(&ty) {
             let receivers = vec![self.cx.instance_type(class)];
@@ -301,6 +302,7 @@ impl FunctionCx<'_, '_> {
             AssignOp::Assign => {
                 let value = self.expr(&assign.right)?;
                 self.store(&reference, value, span)?;
+                self.fresh.remove(&value);
                 return Ok(value);
             }
             AssignOp::AndAssign => return self.assign_if(expr, &reference, BinaryOp::LogicalAnd, assign),

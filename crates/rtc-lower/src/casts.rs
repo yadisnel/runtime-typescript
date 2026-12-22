@@ -105,7 +105,8 @@ impl FunctionCx<'_, '_> {
         let kind = self.ty(value);
         let (join, out) = self.join(Type::I1);
         for (part, ty) in wanted {
-            if !self.cx.members(ty).contains(&kind) {
+            let is_view = self.cx.is_view(&kind) || self.cx.members(ty).iter().any(|member| self.cx.is_view(member));
+            if !(self.cx.members(ty).contains(&kind) || is_view && self.cx.fits(&kind, ty)) {
                 continue;
             }
             let (yes, next) = (self.body.block(), self.body.block());
@@ -127,9 +128,11 @@ impl FunctionCx<'_, '_> {
         if let Some(literal) = self.literal_value(ty) {
             return self.strict_equal(value, literal, span);
         }
-        if self.ty(value) != Type::Ptr {
+        let kind = self.ty(value);
+        if kind != Type::Ptr && !(self.cx.is_view(&kind) && self.cx.value_type(ty, span)? == Type::Ptr) {
             return Ok(self.boolean(true));
         }
+        let value = self.whole_object(value);
         if let Some(class) = self.cx.class_named(ty) {
             let Type::Struct(shape) = self.cx.class_type(class, span)? else { return Ok(self.boolean(false)) };
             return Ok(self.body.emit(Op::InstanceOf { value, shape }, Type::I1));

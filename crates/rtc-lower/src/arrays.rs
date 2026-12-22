@@ -10,9 +10,7 @@ use rtc_types::intern::{Type as Checked, TypeId};
 
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::ssa::index;
-
-/// The start of the name of the shape of a tuple.
-const TUPLE: &str = "@tuple.";
+use crate::text::TUPLE;
 
 impl ModuleCx<'_> {
     /// The type of a tuple with these elements: a shape whose fields are the positions.
@@ -43,7 +41,7 @@ impl ModuleCx<'_> {
     /// How many elements a tuple has; none for any other type.
     pub fn tuple_size(&self, ty: &Type) -> Option<usize> {
         let Type::Struct(shape) = ty else { return None };
-        Some(self.out.shapes[*shape as usize].fields.len())
+        self.is_tuple(ty).then(|| self.out.shapes[*shape as usize].fields.len())
     }
 }
 
@@ -83,13 +81,19 @@ impl FunctionCx<'_, '_> {
         body(self, at, next, exit)?;
         self.body.jump(next);
         self.body.go_to(next);
-        let (at, one) = (self.body.get(position), self.int(Type::I64, 1));
-        let add = Op::Int { op: IntOp::Add, overflow: Overflow::Wrapping, unsigned: false, args: [at, one] };
-        let following = self.body.emit(add, Type::I64);
+        let at = self.body.get(position);
+        let following = self.following(at);
         self.body.set(position, following);
         self.body.jump(head);
         self.body.go_to(exit);
         Ok(())
+    }
+
+    /// The position after `at`.
+    pub fn following(&mut self, at: Value) -> Value {
+        let one = self.int(Type::I64, 1);
+        let add = Op::Int { op: IntOp::Add, overflow: Overflow::Wrapping, unsigned: false, args: [at, one] };
+        self.body.emit(add, Type::I64)
     }
 
     /// The element of `array` at an index below its length.
@@ -108,6 +112,9 @@ impl FunctionCx<'_, '_> {
         let capacity = self.int(Type::I64, i64::from(index(literal.elems.len())));
         let region = self.cx.region_of(AllocationKind::Array, literal.span)?;
         let array = self.new_array(&element, capacity, region);
+        if literal.elems.is_empty() && element == Type::Undefined {
+            self.fresh.insert(array, region);
+        }
         for item in literal.elems.iter().flatten() {
             let value = self.expr(&item.expr)?;
             if item.spread.is_some() {
@@ -134,6 +141,7 @@ impl FunctionCx<'_, '_> {
                 self.store_field(object, position, part);
             }
         }
+        self.fresh.insert(object, region);
         Ok(object)
     }
 

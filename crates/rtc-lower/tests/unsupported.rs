@@ -21,14 +21,17 @@ fn reasons(params: &str, body: &str) -> Vec<String> {
     lowered.unsupported.into_iter().map(|u| u.what).collect()
 }
 
+/// Checks what has no rule in functions, each with its parameters, its body and the only reason.
+fn assert_reasons(cases: &[(&str, &str, &str)]) {
+    let found = cases.iter().map(|(params, body, expected)| (params, body, expected, reasons(params, body)));
+    let wrong: Vec<_> = found.filter(|(.., expected, found)| found != &[**expected]).collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 #[test]
 fn a_construct_without_a_rule_is_named() {
     let cases = [
         ("a: number[]", "a.toLocaleString();", "the method `toLocaleString` of an array"),
-        ("p: [number, number]", "const a: number[] = p;", "a tuple as an array"),
-        ("u: number[] | string[]", "const [x] = u;", "an array pattern on this value"),
-        ("p: [number, number], c: boolean", "const a: number[] = c ? p : [];", "a tuple as an array"),
-        ("a: number[]", "const b: (number | string)[] = a;", "a conversion from array<f64> to array<union<0>>"),
         (
             "a: { n: number }",
             "const o = { n: 1 }; const b: { n: number | string } = o; b.n = \"x\";",
@@ -60,12 +63,33 @@ fn a_construct_without_a_rule_is_named() {
         ("", "const o = { m<T>(t: T): T { return t; } }; o.m(1);", "a generic function as a value"),
         ("", "function* g(): Generator<number> { yield 1; }", "a generator"),
     ];
-    let wrong: Vec<_> = cases
-        .into_iter()
-        .map(|(params, body, expected)| (params, body, expected, reasons(params, body)))
-        .filter(|(.., expected, found)| found != &[*expected])
-        .collect();
-    assert!(wrong.is_empty(), "{wrong:#?}");
+    assert_reasons(&cases);
+}
+
+#[test]
+fn a_list_without_a_rule_is_named() {
+    let cases = [
+        (
+            "a: number[]",
+            "const i: Iterable<number> = a; i[Symbol.iterator]();",
+            "a member of an `Iterable` that may be a list",
+        ),
+        ("a: number[]", "const i: Iterable<number> = a; `${i}`;", "the text of an `Iterable` that may be a list"),
+        (
+            "a: number[]",
+            "const i: Iterable<number> = a; Object.keys(i);",
+            "the properties of an `Iterable` that may be a list",
+        ),
+        ("p: [number, number]", "const a: number[] = p;", "a tuple as an array"),
+        (
+            "",
+            "let a: number[] | string[]; let b: number[] | string[]; a = b = [];",
+            "a conversion from array<undefined> to union<0>",
+        ),
+        ("p: [number, number], c: boolean", "const a: number[] = c ? p : [];", "a tuple as an array"),
+        ("a: number[]", "const b: (number | string)[] = a;", "a conversion from array<f64> to array<union<0>>"),
+    ];
+    assert_reasons(&cases);
 }
 
 #[test]
