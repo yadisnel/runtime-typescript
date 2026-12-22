@@ -9,6 +9,7 @@ use std::cell::Cell;
 use std::future::{Future, poll_fn};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::{Pin, pin};
+use std::ptr::NonNull;
 use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
@@ -17,7 +18,7 @@ use common::{Core, load, put};
 use rt_gc::header::Region;
 use rt_gc::object::{header, kind};
 use rt_gc::params::{ARENA_SHARED_MAX, CHUNK_SIZE};
-use rt_gc::{Arena, CollectKind, GcParams, Heap, TaskKind, TypeInfo, core_ctx};
+use rt_gc::{Arena, ArenaId, CollectKind, GcParams, Heap, TaskKind, TypeInfo, core_ctx};
 
 const LINK: u32 = 400;
 
@@ -29,6 +30,11 @@ fn poll<F: Future>(task: Pin<&mut F>) -> Poll<F::Output> {
 fn turn() -> impl Future<Output = ()> {
     let mut waited = false;
     poll_fn(move |_| if std::mem::replace(&mut waited, true) { Poll::Ready(()) } else { Poll::Pending })
+}
+
+fn header_region(object: *mut u8) -> Region {
+    // SAFETY: the callers pass an object they just made.
+    unsafe { header(NonNull::new(object).expect("an object")) }.region()
 }
 
 fn in_request() -> bool {
@@ -133,6 +139,50 @@ fn arenas_that_end_out_of_order_leave_the_others_whole() {
 }
 
 #[test]
+fn code_goes_on_in_the_arena_it_names() {
+    let _core = Core::start(64 << 20, common::verified());
+    let none = ArenaId::default();
+    assert_eq!(Arena::id_of(std::ptr::null()), none);
+    let in_heap = Heap::alloc(kind::RAW, 16);
+    let outer = Arena::enter();
+    let first = Arena::alloc(kind::RAW, 16);
+    let inner = Arena::enter();
+    let second = Arena::alloc(kind::RAW, 16);
+    let [of_first, of_second] = [first, second].map(|object| Arena::id_of(object.as_ptr()));
+    assert!(of_first != of_second && of_first != none && of_second != none);
+    assert_eq!(Arena::id_of(in_heap.as_ptr()), none);
+    let held =
+        Arena::resume(of_first, || Arena::current_holds(first.as_ptr()) && !Arena::current_holds(second.as_ptr()));
+    assert_eq!(held, Some(true));
+    assert!(Arena::current_holds(second.as_ptr()), "the current one is back");
+    drop(inner);
+    assert_eq!(Arena::resume(of_second, || ()), None, "it ended");
+    drop(outer);
+    let later = Arena::enter();
+    assert_eq!(Arena::resume(of_first, || ()), None);
+    assert_ne!(Arena::id_of(Arena::alloc(kind::RAW, 16).as_ptr()), of_first);
+    let without = Arena::resume(none, || header_region(Arena::alloc(kind::RAW, 16).as_ptr()));
+    assert_eq!(without, Some(Region::Heap));
+    drop(later);
+}
+
+#[test]
+fn code_that_goes_on_has_the_kind_of_its_arena() {
+    let _core = Core::start(64 << 20, common::verified());
+    let id = Cell::new(ArenaId::default());
+    let mut request = pin!(Arena::run(TaskKind::Request, async {
+        id.set(Arena::id_of(Arena::alloc(kind::RAW, 16).as_ptr()));
+        turn().await;
+    }));
+    assert_eq!(poll(request.as_mut()), Poll::Pending);
+    assert_eq!((in_request(), Arena::resume(id.get(), in_request)), (false, Some(true)));
+    let failed = catch_unwind(AssertUnwindSafe(|| Arena::resume(id.get(), || panic!("inside"))));
+    assert!(failed.is_err() && !in_request());
+    assert_eq!(poll(request), Poll::Ready(()));
+    assert_eq!(Arena::resume(id.get(), in_request), None);
+}
+
+#[test]
 fn tasks_that_run_by_turns_keep_their_own_arena() {
     let _core = Core::start(64 << 20, common::verified());
     let task = |tag: u64, kind_of: TaskKind| {
@@ -177,7 +227,7 @@ fn an_arena_started_inside_a_task_is_current_when_it_resumes() {
 }
 
 /// Says in which arena it was dropped.
-struct Resource(Rc<Cell<bool>>, std::ptr::NonNull<u8>);
+struct Resource(Rc<Cell<bool>>, NonNull<u8>);
 
 impl Drop for Resource {
     fn drop(&mut self) {

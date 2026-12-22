@@ -6,6 +6,8 @@ use std::ffi::OsString;
 use std::fmt;
 use std::sync::OnceLock;
 
+use rt_abi::settled::Settled;
+
 /// What the linker puts in every executable (`contracts/sections.md` of 013).
 #[derive(Clone, Copy, Debug)]
 pub struct Image {
@@ -18,8 +20,8 @@ pub struct Image {
 /// What the program object defines (`contracts/program-object.md` of 012).
 #[derive(Clone, Copy, Debug)]
 pub struct Program {
-    /// Runs the initializers of the modules, in order.
-    pub initialize: fn(),
+    /// Runs the initializers of the modules, in order, and gives what waits for those that wait, if any does.
+    pub initialize: fn() -> Option<Settled>,
     /// Reports the module bindings of the core to the collector.
     pub roots: rt_gc::roots::RootSource,
 }
@@ -133,7 +135,11 @@ pub fn run(image: Image, program: Program) -> i32 {
     });
     match crate::Runtime::builder().build() {
         Ok(runtime) => runtime.run(move |_| async move {
-            (program.initialize)();
+            if let Some(started) = (program.initialize)()
+                && let Err(rejection) = started.await
+            {
+                rt_abi::fail::end_uncaught(&rejection.text());
+            }
             0
         }),
         Err(error) => {

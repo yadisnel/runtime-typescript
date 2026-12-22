@@ -1,0 +1,9 @@
+error[num::mixed-operands]: no type holds the values of 'i64' and of 'u64'
+ --> src/main.ts:2:10
+  |
+2 |   return total + extra;
+  |          ^^^^^^^^^^^^^
+  |
+  = help: Convert one of them to the type of the other with its function of `rt:num`.
+
+1 error

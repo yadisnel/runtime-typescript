@@ -18,11 +18,11 @@ pub fn list() -> String {
 /// How many letters a name may differ in and still be suggested.
 const NEAR: usize = 2;
 
-/// The names nearest to `name`, for a code that does not exist: three at most, the nearest first.
+/// The names of a list nearest to one that is not in it: three at most, the nearest first.
 #[must_use]
-pub fn similar(name: &str) -> Vec<&'static str> {
-    let mut close: Vec<(usize, &'static str)> =
-        Code::all().map(|code| (distance(name, code.name()), code.name())).filter(|(d, _)| *d <= NEAR).collect();
+pub fn similar<'n>(name: &str, known: impl IntoIterator<Item = &'n str>) -> Vec<&'n str> {
+    let close = known.into_iter().map(|other| (distance(name, other), other));
+    let mut close: Vec<(usize, &str)> = close.filter(|(d, _)| *d <= NEAR).collect();
     close.sort_unstable();
     close.into_iter().take(3).map(|(_, name)| name).collect()
 }

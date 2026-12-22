@@ -23,7 +23,11 @@
 - [x] T011 [US2] `crates/rtc-codegen-cranelift/src/clif.rs`: `--emit clif` output, one file per module (FR-007)
 - [ ] T012 [US2] `docs/tracking.md`: compile-time benchmark on a 300-line route module (SC-002)
 
-## Phase 4: closing
+## Phase 4: unions of arrays (story 1)
 
-- [ ] T013 M1, once 020 exists: `docs/tracking.md`: strict suite and 020 corpora with Cranelift on both targets; coverage of the crate at 95 % (SC-001, SC-003)
+- [x] T013 [US1] `crates/rtc-codegen-cranelift/tests/insts/union_arrays.ir` first, then `crates/rtc-codegen-common/src/{layout.rs, type_tables.rs}`, `crates/rtc-codegen-cranelift/src/{memory.rs, unions.rs}` and `crates/rt-abi/src/alloc.rs`: a type id for each type of array and of promise (FR-001, FR-004)
+
+## Phase 5: closing
+
+- [ ] T014 M1, once 020 exists: `docs/tracking.md`: strict suite and 020 corpora with Cranelift on both targets; coverage of the crate at 95 % (SC-001, SC-003)
 

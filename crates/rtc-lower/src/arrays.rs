@@ -139,9 +139,11 @@ impl FunctionCx<'_, '_> {
 
     /// The elements of `tuple`, in order.
     pub fn positions(&mut self, tuple: Value, span: Span) -> Lower<Vec<Value>> {
-        let Type::Struct(shape) = self.ty(tuple) else { return self.fail(span, "a spread of this value in a tuple") };
-        let types: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
-        Ok(types.into_iter().enumerate().map(|(i, ty)| self.load_field(tuple, index(i), ty)).collect())
+        let ty = self.ty(tuple);
+        let Some(size) = self.cx.tuple_size(&ty) else {
+            return self.fail(span, "a spread of any length where each value has its place");
+        };
+        Ok((0..size).map(|at| self.load_field(tuple, index(at), self.cx.field_of(&ty, at))).collect())
     }
 
     /// The whole part of a `number`: 0 for a NaN, and the nearest `i64` for one out of its range.

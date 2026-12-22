@@ -26,8 +26,8 @@ pub(crate) struct Source<'s> {
     pub span: Span,
     pub params: Vec<&'s Pat>,
     pub code: Code<'s>,
-    /// Whether it is `async` or a generator, which phase 3 lowers.
-    pub suspends: bool,
+    pub is_async: bool,
+    pub is_generator: bool,
 }
 
 /// The environment of a closure: its type, and where each captured variable and `this` are in it.
@@ -46,7 +46,8 @@ impl<'s> Source<'s> {
             span: function.span,
             params: function.params.iter().map(|p| &p.pat).collect(),
             code: Code::Statements(&function.body.as_ref()?.stmts),
-            suspends: function.is_async || function.is_generator,
+            is_async: function.is_async,
+            is_generator: function.is_generator,
         })
     }
 
@@ -55,14 +56,15 @@ impl<'s> Source<'s> {
             ArrowFunctionBody::FunctionBody(body) => Code::Statements(&body.stmts),
             ArrowFunctionBody::Expr(expr) => Code::Expression(expr),
         };
-        Self { span: arrow.span, params: arrow.params.iter().collect(), code, suspends: arrow.is_async }
+        let params = arrow.params.iter().collect();
+        Self { span: arrow.span, params, code, is_async: arrow.is_async, is_generator: false }
     }
 }
 
 impl ModuleCx<'_> {
-    /// Refuses a function that suspends.
+    /// Refuses a generator.
     pub fn runs_through(&self, source: &Source<'_>) -> Lower<()> {
-        if source.suspends { self.fail(source.span, "an `async` function or a generator") } else { Ok(()) }
+        if source.is_generator { self.fail(source.span, "a generator") } else { Ok(()) }
     }
 }
 
@@ -116,6 +118,9 @@ pub(crate) fn emit(
 
 impl FunctionCx<'_, '_> {
     pub fn code(&mut self, source: &Source<'_>, params: &[Value], types: &[TypeId]) -> Lower<()> {
+        if source.is_async {
+            self.begin_async(source.span)?;
+        }
         for ((pat, value), ty) in source.params.iter().zip(params).zip(types) {
             self.parameter(pat, *value, *ty)?;
         }
@@ -145,10 +150,12 @@ impl FunctionCx<'_, '_> {
 
     /// Returns `value`.
     pub fn return_value(&mut self, value: Value, span: Span) -> Lower<()> {
+        if self.suspends.is_some() && self.has_promise(value) {
+            return self.return_promise(value, span);
+        }
         let ret = self.ret.clone();
         let value = if ret == Type::Void { None } else { Some(self.convert(value, &ret, span)?) };
-        self.leave_by(Exit::Return, value);
-        Ok(())
+        self.leave_by(Exit::Return, value)
     }
 
     /// Gives a parameter its argument.

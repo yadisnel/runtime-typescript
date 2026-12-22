@@ -152,6 +152,28 @@ fn a_path_that_only_contains_the_letters_of_std_fs_passes() {
 }
 
 #[test]
+fn only_the_require_of_commonjs_refers_to_npm() {
+    let fixture = Fixture::new();
+    fixture.write("std/a.ts", "interface Auth { require(): User }\nexport const id = ctx.auth.require().id;\n");
+    fixture.write("std/b.ts", "const fs = require(name);\n");
+    let findings = check(fixture.root()).expect("findings");
+    assert_eq!(kinds(&findings), ["npm-reference"]);
+    assert!(findings[0].to_string().starts_with("std/b.ts"), "{}", findings[0]);
+}
+
+#[test]
+fn the_extension_of_vscode_loads_the_editor_and_node_only() {
+    let fixture = Fixture::new();
+    fixture.write("editors/vscode/package.json", "{\"name\": \"rt\"}\n");
+    let script = "require(\"vscode\"); require(\"node:path\"); require(\"./client.js\");\n";
+    fixture.write("editors/vscode/extension.js", script);
+    assert_eq!(kinds(&check(fixture.root()).expect("findings")), Vec::<&str>::new());
+    fixture.write("editors/vscode/package.json", "{\"dependencies\": {}}\n");
+    fixture.write("editors/vscode/extension.js", "require(\"vscode-languageclient\");\n");
+    assert_eq!(kinds(&check(fixture.root()).expect("findings")), ["npm-reference", "npm-reference"]);
+}
+
+#[test]
 fn npm_references_on_product_paths_fail() {
     let fixture = Fixture::new();
     fixture.write("examples/hello/package.json", "{}\n");
@@ -242,4 +264,26 @@ fn a_crate_with_an_unsafe_file_holds_it_only_there() {
 
     fixture.write("crates/rt-random/src/sys_other.rs", "#![allow(unsafe_code)]\n");
     assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["unsafe-not-forbidden"]);
+}
+
+#[test]
+fn a_member_called_require_is_no_npm_reference() {
+    let fixture = Fixture::new();
+    let members = [
+        "interface Env { require(name: string): string; }",
+        "interface Guard<C, U> { require(ctx?: C): U; require(): U; }",
+        "const port = env.require(\"PORT\");",
+        "const own = env?.require(name);",
+        "mustrequire(\"PORT\");",
+    ];
+    fixture.write("std/config/mod.ts", &members.join("\n"));
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), Vec::<&str>::new());
+    for (index, call) in
+        ["require(name)", "f(require(\"y\"))", "module.require(\"y\")", "...require('y')", "a ? require(b) : c"]
+            .iter()
+            .enumerate()
+    {
+        fixture.write(&format!("std/bad/{index}.js"), call);
+    }
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["npm-reference"; 5]);
 }

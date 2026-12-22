@@ -86,9 +86,9 @@ impl Checker {
                 _ => Vec::new(),
             },
             Expr::Call(call) => {
-                let mut facts: Vec<Fact> = self.is_array_test(call, truthy).into_iter().collect();
-                facts.extend(self.predicate_facts(call, truthy));
-                facts
+                // What the predicate of `isArray` says of any value is less than what the arrays of a union say.
+                let array = if truthy { self.is_array_test(call) } else { None };
+                array.map_or_else(|| self.predicate_facts(call, truthy), |fact| vec![fact])
             }
             Expr::Ident(_) | Expr::Member(_) | Expr::OptChain(_) => {
                 // A `const` that holds a condition tells what the condition tells, and its own truthiness.
@@ -442,8 +442,9 @@ impl Checker {
         Some((symbol, self.types.intern(Type::Object { properties, calls })))
     }
 
-    /// `Array.isArray(name)`: an array of `unknown` for `unknown`, the array members of a union otherwise.
-    fn is_array_test(&mut self, call: &rtc_swc::ast::CallExpr, truthy: bool) -> Option<Fact> {
+    /// `Array.isArray(name)` when it is true: the array members of a union, the readonly ones included. `None` for a
+    /// type without them, which the predicate of the library tells.
+    fn is_array_test(&mut self, call: &rtc_swc::ast::CallExpr) -> Option<Fact> {
         let rtc_swc::ast::Callee::Expr(callee) = &call.callee else { return None };
         let Expr::Member(member) = callee.as_ref() else { return None };
         let is_array = matches!(member.obj.as_ref(), Expr::Ident(o) if &*o.sym == "Array" && self.lookup("Array").is_none())
@@ -456,13 +457,9 @@ impl Checker {
         let array = |types: &crate::intern::Interner, m: TypeId| {
             matches!(types.get(m), Type::Array { .. } | Type::Tuple { .. })
         };
-        if ty == well_known::UNKNOWN {
-            return truthy
-                .then(|| (symbol, self.types.intern(Type::Array { element: well_known::UNKNOWN, readonly: false })));
-        }
         let opened = self.opened_arrays(ty);
-        let kept = self.filter(opened, |types, member| array(types, member) == truthy);
-        Some((symbol, kept))
+        let kept = self.filter(opened, array);
+        (kept != well_known::NEVER).then_some((symbol, kept))
     }
 
     /// `ty` with the aliases among its members that name an array, a tuple or a union put in place: an alias that
@@ -824,7 +821,7 @@ const ALL_TAGS: [&str; 8] = ["string", "number", "boolean", "bigint", "symbol", 
 fn typeof_tag(ty: &Type) -> &'static str {
     match ty {
         Type::String | Type::StringLiteral(_) => "string",
-        Type::Number | Type::NumberLiteral(_) => "number",
+        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => "number",
         Type::Boolean | Type::BooleanLiteral(_) => "boolean",
         Type::BigInt => "bigint",
         Type::Symbol => "symbol",

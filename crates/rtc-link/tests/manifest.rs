@@ -190,7 +190,22 @@ fn the_schema_refuses_a_bill_with_something_wrong() {
 fn the_licenses_are_the_ones_of_what_the_program_links() {
     let all = licenses::text(&["rt-toml".to_owned()], Libc::Musl);
     let titles: Vec<&str> = all.split(&"-".repeat(80)).filter_map(|part| part.trim().lines().next()).collect();
-    assert_eq!(titles, ["rt", "rt-engine", "rt-engine", "rt-libm", "rt-toml", "rt-toml", "rust-std", "musl"]);
+    assert_eq!(
+        titles,
+        [
+            "rt",
+            "rt-cldr",
+            "rt-engine",
+            "rt-engine",
+            "rt-libm",
+            "rt-regex",
+            "rt-regex",
+            "rt-toml",
+            "rt-toml",
+            "rust-std",
+            "musl"
+        ]
+    );
     for text in ["Seastar Framework", "Yann Collet", "Rich Felker", "Alex Crichton"] {
         assert!(all.contains(text), "{text}");
     }

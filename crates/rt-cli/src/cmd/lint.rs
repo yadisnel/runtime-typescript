@@ -1,19 +1,19 @@
 //! `rt lint`: what the compiler finds and what the rules find (063 FR-003, FR-004).
 
+use rt_project::disk::Disk;
+use rt_project::linted::linted;
+use rt_project::pool::{Threads, deep};
 use rtc_diag::{Report, Severity};
 
 use crate::args::Invocation;
 use crate::cmd::check::{paths, printed, without_project};
 use crate::cmd::fix;
+use crate::cmd::project;
 use crate::commands::{Output, exit};
-use crate::disk::Disk;
-use crate::linted::linted;
-use crate::pool::{Threads, deep};
-use crate::project::Project;
 
 /// Looks for mistakes in the project; with `--fix`, makes first the rewrites they propose.
 pub fn run(invocation: &Invocation) -> Output {
-    let project = match Project::find(invocation) {
+    let project = match project(invocation) {
         Ok(project) => project,
         Err(error) => return without_project(invocation, error),
     };

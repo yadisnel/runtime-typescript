@@ -1,0 +1,9 @@
+error[habit::knex-query]: Knex does not exist in rt; use `sql`
+ --> src/habit.ts:3:12
+  |
+3 | const db = knex({ client: "pg", connection: "postgres://localhost/app" });
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Write the query with `sql` of `rt:sql` and give it the type of its rows.
+
+1 error

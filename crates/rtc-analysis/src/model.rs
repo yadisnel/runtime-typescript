@@ -199,6 +199,12 @@ impl<'p> Model<'p> {
         crate::collect::collect(program)
     }
 
+    /// Whether the top level of the module of `file` waits (009 FR-015).
+    #[must_use]
+    pub fn waits_at_top(&self, file: usize) -> bool {
+        self.modules.get(&file).is_some_and(|&id| self.functions[id].is_async)
+    }
+
     /// The function declared, or written as an expression, at `node`.
     #[must_use]
     pub fn function_at(&self, node: Node) -> Option<FunctionId> {

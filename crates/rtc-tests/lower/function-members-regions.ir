@@ -1,0 +1,194 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { n: f64 }
+shape 1 bound { 0: closure<(array<ptr>) -> void>, 1: array<ptr> }
+global 0 @main.ts#kept: array<ptr>
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+
+fn @main.ts#make() -> ptr span(main.ts:11:1) {
+block0:
+    v0 = alloc_heap struct<0> span(12:10)
+    v1 = fconst.f64 1.0 span(12:18)
+    call @main.ts#Box.@constructor(v0, v1) span(12:10)
+    v2 = cast.ptr v0
+    return v2 span(12:3)
+}
+
+fn @main.ts#store(v0: ptr) -> void span(main.ts:15:1) {
+    local box v0
+block0:
+    v1 = load_global 0 span(16:3)
+    array_push.barrier v1, v0
+    v2 = array_len v1
+    v3 = sitof.f64 v2
+    return span(15:1)
+}
+
+fn @main.ts#storeAll(v0: array<ptr>) -> void span(main.ts:19:1) {
+    local boxes v0
+    local box v5
+block0:
+    v1 = iconst.i64 0 span(20:3)
+    jump block1(v1)
+block1(v2: i64):
+    v3 = array_len v0
+    v4 = icmp.slt v2, v3
+    branch v4, block2, block4
+block2:
+    v5 = load_elem v0, v2
+    v6 = load_global 0 span(21:5)
+    array_push.barrier v6, v5
+    v7 = array_len v6
+    v8 = sitof.f64 v7
+    jump block3 span(20:3)
+block3:
+    v9 = iconst.i64 1
+    v10 = iadd.wrapping v2, v9
+    jump block1(v10)
+block4:
+    return span(19:1)
+}
+
+fn @main.ts#run() -> str span(main.ts:25:8) {
+    local first v20
+    local total v26
+    local total v36
+    local total v29
+    local box v33
+block0:
+    v0 = load_global 0 span(26:3)
+    v1 = make_closure @main.ts#make.@value span(26:13)
+    v2 = call_indirect v1()
+    array_push.barrier v0, v2 span(26:3)
+    v3 = array_len v0
+    v4 = sitof.f64 v3
+    v5 = make_closure @main.ts#store.@value span(27:3)
+    v6 = alloc_heap struct<0> span(27:20)
+    v7 = fconst.f64 2.0 span(27:28)
+    call @main.ts#Box.@constructor(v6, v7) span(27:20)
+    v8 = cast.ptr v6
+    call_indirect v5(v8) span(27:3)
+    v9 = make_closure @main.ts#store.@value span(28:3)
+    v10 = alloc_heap struct<0> span(28:22)
+    v11 = fconst.f64 4.0 span(28:30)
+    call @main.ts#Box.@constructor(v10, v11) span(28:22)
+    v12 = cast.ptr v10
+    call_indirect v9(v12) span(28:3)
+    v13 = make_closure @main.ts#storeAll.@value span(29:17)
+    v14 = iconst.i64 1
+    v15 = alloc_heap array<ptr>, v14
+    v16 = alloc_heap struct<0> span(29:37)
+    v17 = fconst.f64 8.0 span(29:45)
+    call @main.ts#Box.@constructor(v16, v17) span(29:37)
+    v18 = cast.ptr v16
+    array_push.barrier v15, v18 span(29:17)
+    v19 = alloc_heap struct<1>
+    store_field.barrier v19, 0, v13
+    store_field.barrier v19, 1, v15
+    v20 = make_closure @main.ts#@bound3, v19
+    v21 = iconst.i64 1 span(30:3)
+    v22 = alloc_heap array<ptr>, v21
+    v23 = alloc_heap struct<0> span(30:9)
+    v24 = fconst.f64 16.0 span(30:17)
+    call @main.ts#Box.@constructor(v23, v24) span(30:9)
+    v25 = cast.ptr v23
+    array_push.barrier v22, v25 span(30:3)
+    call_indirect v20(v22)
+    v26 = fconst.f64 0.0 span(31:15)
+    v27 = load_global 0 span(32:21)
+    v28 = iconst.i64 0 span(32:3)
+    jump block1(v26, v28)
+block1(v29: f64, v30: i64):
+    v31 = array_len v27
+    v32 = icmp.slt v30, v31
+    branch v32, block2, block4
+block2:
+    v33 = load_elem v27, v30
+    v34 = cast.struct<0> v33 span(33:14)
+    v35 = load_field v34, 0
+    v36 = fadd v29, v35 span(33:5)
+    jump block3 span(32:3)
+block3:
+    v37 = iconst.i64 1
+    v38 = iadd.wrapping v30, v37
+    jump block1(v36, v38)
+block4:
+    v39 = iconst.i32 10 span(35:10)
+    v40 = iconst.i8 1
+    v41 = call_runtime rt_number_to_string(v29, v39, v40)
+    return v41 span(35:3)
+}
+
+fn @main.ts#make.@value(v0: ptr) -> ptr span(main.ts:26:13) {
+block0:
+    v1 = call @main.ts#make()
+    return v1
+}
+
+fn @main.ts#store.@value(v0: ptr, v1: ptr) -> void span(main.ts:27:3) {
+block0:
+    call @main.ts#store(v1)
+    return
+}
+
+fn @main.ts#storeAll.@value(v0: ptr, v1: array<ptr>) -> void span(main.ts:29:17) {
+block0:
+    call @main.ts#storeAll(v1)
+    return
+}
+
+fn @main.ts#@bound3(v0: struct<1>, v1: array<ptr>) -> void span(main.ts:29:17) {
+block0:
+    v2 = load_field v0, 0
+    v3 = load_field v0, 1
+    v4 = array_len v3
+    v5 = alloc_heap array<ptr>, v4
+    v6 = iconst.i64 0
+    jump block1(v6)
+block1(v7: i64):
+    v8 = array_len v3
+    v9 = icmp.slt v7, v8
+    branch v9, block2, block4
+block2:
+    v10 = load_elem v3, v7
+    array_push.barrier v5, v10
+    jump block3
+block3:
+    v11 = iconst.i64 1
+    v12 = iadd.wrapping v7, v11
+    jump block1(v12)
+block4:
+    v13 = iconst.i64 0
+    jump block5(v13)
+block5(v14: i64):
+    v15 = array_len v1
+    v16 = icmp.slt v14, v15
+    branch v16, block6, block8
+block6:
+    v17 = load_elem v1, v14
+    array_push.barrier v5, v17
+    jump block7
+block7:
+    v18 = iconst.i64 1
+    v19 = iadd.wrapping v14, v18
+    jump block5(v19)
+block8:
+    call_indirect v2(v5)
+    return
+}
+
+fn @main.ts#Box.@constructor(v0: struct<0>, v1: f64) -> void span(main.ts:2:1) {
+    local n v1
+    local this v0
+block0:
+    store_field v0, 0, v1 span(5:5)
+    return span(2:1)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    v0 = iconst.i64 0 span(9:21)
+    v1 = alloc_heap array<ptr>, v0
+    store_global 0, v1 span(9:1)
+    return span(2:1)
+}

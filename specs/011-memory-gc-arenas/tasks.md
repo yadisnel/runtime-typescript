@@ -5,7 +5,7 @@
 ## Phase 1: M0, arenas and the heap (story 1, P1)
 
 - [x] T001 [US1] `crates/rt-gc/tests/arena.rs`: bump allocation, dedicated blocks, release on end, on cancellation, on exception; fail first (FR-008, FR-009)
-- [x] T002 [US1] `crates/rt-gc/src/arena.rs`: `Arena::enter`, `Arena::alloc`, `Arena::contains`, release with the task through `Arena::run` (FR-008, FR-009)
+- [x] T002 [US1] `crates/rt-gc/src/arena.rs`: `Arena::enter`, `Arena::alloc`, `Arena::contains`, `Arena::id_of`, `Arena::resume`, release with the task through `Arena::run` (FR-008, FR-009)
 - [x] T003 [US1] `crates/rt-gc/src/space.rs`, `run.rs`, `size_class.rs`, `large.rs` with `Heap::init_core`, `Heap::drop_core` and `Heap::alloc` from the engine allocator (FR-001, FR-002, FR-003)
 - [x] T004 [US1] `crates/rt-gc/src/type_info.rs`: `TypeInfo::register` and `TypeInfo::register_table` from compiler tables (FR-004)
 - [x] T005 [US1] `crates/rt-gc/src/type_info.rs`: read-only data with immortal headers, never scanned (FR-010)
@@ -28,7 +28,7 @@
 
 - [x] T017 [US3] `crates/rt-gc/tests/generations.rs`: minor collections keep old objects, card marking finds old-to-young pointers; fail first (FR-007)
 - [x] T018 [US3] `generations.rs` and `cards.rs`, barrier wired to `rt_write_barrier` (FR-007)
-- [ ] T019 [US3] pause benchmarks with 1 and 4 GiB of live cache, M1 and M4 compared, results in `docs/tracking.md` (SC-001)
+- [ ] T019 [US3] pause benchmarks with 1 and 4 GiB of live cache, M1 and M4 compared, and the marking of a heap of arrays before and after the type ids of D-072 (commit `2fba984a`), which has not been measured; results in `docs/tracking.md` (SC-001)
 
 ## Security review (D-054)
 

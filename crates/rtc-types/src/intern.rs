@@ -192,6 +192,8 @@ pub enum Type {
     Boolean,
     /// `number`.
     Number,
+    /// A native numeric type of rt: `i32`, `i64`, `u8`, `u32`, `u64` or `f32`.
+    Native(crate::numeric::Native),
     /// `string`.
     String,
     /// `bigint`.
@@ -302,10 +304,14 @@ pub struct Interner {
     instances: HashMap<(TypeId, Vec<(u32, TypeId)>), TypeId>,
     /// The type arguments that gave each expanded type; none when several lists gave the same one.
     origins: HashMap<TypeId, Option<Vec<(u32, TypeId)>>>,
+    /// The generic type and the type arguments an expanded object comes from; none when several give it.
+    opened: HashMap<TypeId, Option<(u32, Vec<TypeId>)>>,
     /// The generic types, by index.
     generics: Vec<GenericDef>,
     /// The library's `Iterable`, once its declarations are read: an array, a tuple or a string is one.
     iterable: Option<u32>,
+    /// The library's `Promise` and `PromiseLike`.
+    promises: Vec<u32>,
     /// The static side of each class, by the class's index: an object with its statics and its construct signature.
     class_shapes: HashMap<u32, TypeId>,
     /// The order in which each object type first declared its properties (`order.rs`).
@@ -358,8 +364,10 @@ impl Default for Interner {
             renamings: HashMap::new(),
             instances: HashMap::new(),
             origins: HashMap::new(),
+            opened: HashMap::new(),
             generics: Vec::new(),
             iterable: None,
+            promises: Vec::new(),
             class_shapes: HashMap::new(),
             orders: HashMap::new(),
         };
@@ -476,6 +484,12 @@ impl Interner {
             })
             .collect();
         self.union(&widened)
+    }
+
+    /// Whether the program has native numeric types: the environment declares them.
+    #[must_use]
+    pub(crate) fn has_native(&self) -> bool {
+        self.ids.contains_key(&Type::Native(crate::numeric::Native::I32))
     }
 
     /// `id` without `undefined`.
@@ -649,8 +663,9 @@ impl Interner {
         for _ in 0..64 {
             let Type::Instance { generic, args } = self.get(current).clone() else { return current };
             let def = self.generics[generic as usize].clone();
-            let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args).collect();
+            let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args.iter().copied()).collect();
             current = self.substitute(def.body, &map);
+            self.record_opened(current, generic, args);
             if def.name == OWN_RESULT || (map.is_empty() && self.names.contains_key(&current)) {
                 continue;
             }
@@ -661,6 +676,31 @@ impl Interner {
             }
         }
         well_known::ERROR
+    }
+
+    /// Keeps the instance the object `ty` comes from; two different ones leave it without any.
+    fn record_opened(&mut self, ty: TypeId, generic: u32, args: Vec<TypeId>) {
+        if args.is_empty() || !matches!(self.get(ty), Type::Object { .. }) {
+            return;
+        }
+        let instance = Some((generic, args));
+        self.opened
+            .entry(ty)
+            .and_modify(|known| *known = known.take().filter(|k| Some(k) == instance.as_ref()))
+            .or_insert(instance);
+    }
+
+    /// Forgets the instances the objects `types` come from.
+    pub(crate) fn forget_opened(&mut self, types: &[TypeId]) {
+        for ty in types {
+            self.opened.remove(ty);
+        }
+    }
+
+    /// The generic type an expanded object comes from, with its type arguments, when it is only one.
+    #[must_use]
+    pub(crate) fn opened_from(&self, ty: TypeId) -> Option<(u32, &[TypeId])> {
+        self.opened.get(&ty)?.as_ref().map(|(generic, args)| (*generic, args.as_slice()))
     }
 
     /// Keeps the type arguments that gave `ty`; two lists that give one type leave it without any.
@@ -730,6 +770,21 @@ impl Interner {
     #[must_use]
     pub fn is_iterable(&self, generic: u32) -> bool {
         self.iterable == Some(generic)
+    }
+
+    /// Records that a generic is the library's `Promise` or its `PromiseLike`.
+    pub fn set_promise(&mut self, generic: u32) {
+        self.promises.push(generic);
+    }
+
+    /// What a promise of the type `ty` is resolved with; none for a type that is no promise of the library.
+    #[must_use]
+    pub fn promised(&self, ty: TypeId) -> Option<TypeId> {
+        let (generic, args) = match self.get(ty) {
+            Type::Instance { generic, args } => (*generic, args.as_slice()),
+            _ => self.opened_from(ty)?,
+        };
+        args.first().copied().filter(|_| self.promises.contains(&generic))
     }
 
     /// Records the static side of class `class` as an object type, for relations.
@@ -1013,6 +1068,7 @@ impl Interner {
             Type::Void => named(1, String::new()),
             Type::String => named(2, String::new()),
             Type::Number => named(3, String::new()),
+            Type::Native(native) => named(3, native.name().to_owned()),
             Type::BigInt => named(4, String::new()),
             Type::Symbol => named(4, "symbol".to_owned()),
             Type::StringLiteral(text) => named(5, text.clone()),
@@ -1192,6 +1248,7 @@ fn keyword_name(ty: &Type) -> Option<&'static str> {
         Type::Null => "null",
         Type::Boolean => "boolean",
         Type::Number => "number",
+        Type::Native(native) => native.name(),
         Type::String => "string",
         Type::BigInt => "bigint",
         Type::Symbol => "symbol",

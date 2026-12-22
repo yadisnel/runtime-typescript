@@ -215,6 +215,7 @@ impl Interner {
             return match self.get(object) {
                 Type::String
                 | Type::Number
+                | Type::Native(_)
                 | Type::Boolean
                 | Type::BigInt
                 | Type::Symbol

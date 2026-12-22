@@ -23,11 +23,13 @@ const FOLDER: &str = "rt:lang/";
 const GLOBAL: &str = "globalThis";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 7] = [
+const MODULES: [(&str, &str, Option<&str>); 9] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
     ("rt:lang/number.ts", include_str!("../../../std/lang/number.ts"), Some("Number")),
+    ("rt:lang/bigint.ts", include_str!("../../../std/lang/bigint.ts"), Some("BigInt")),
+    ("rt:lang/boolean.ts", include_str!("../../../std/lang/boolean.ts"), Some("Boolean")),
     ("rt:lang/object.ts", include_str!("../../../std/lang/object.ts"), Some("Object")),
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
@@ -127,24 +129,22 @@ struct Members {
     constants: HashMap<(&'static str, String), f64>,
 }
 
-/// Makes each call of a member of the core a call of its function when `is_sound`, the program having no errors, and
-/// takes out the modules that nothing imports.
-pub(crate) fn link(program: &mut Program, is_sound: bool) {
-    let mut modules = std::mem::take(&mut program.modules);
-    if is_sound {
-        crate::enum_objects::change(program, &mut modules);
-        let members = Members::of(program, &modules);
-        for module in &mut modules {
-            let mut calls = Calls { program, members: &members, file: module.file, used: Vec::new() };
-            change_expressions(&mut module.ast, &mut |expr| calls.change(expr));
-            // What is still a member of a global is a value, not what a call calls.
-            change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
-            let used = calls.used.into_iter().filter(|file| *file != module.file);
-            let new: Vec<usize> = used.filter(|file| !module.imports.contains(file)).collect();
-            module.imports.extend(new);
-            module.imports.sort_unstable();
-            module.imports.dedup();
-        }
+/// Makes each call of a member of the core a call of its function, in a program without errors, and takes out the
+/// modules that nothing imports.
+pub(crate) fn link(program: &mut Program) {
+    let mut modules = program.take_modules();
+    crate::enum_objects::change(program, &mut modules);
+    let members = Members::of(program, &modules);
+    for module in &mut modules {
+        let mut calls = Calls { program, members: &members, file: module.file, used: Vec::new() };
+        change_expressions(&mut module.ast, &mut |expr| calls.change(expr));
+        // What is still a member of a global is a value, not what a call calls.
+        change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
+        let used = calls.used.into_iter().filter(|file| *file != module.file);
+        let new: Vec<usize> = used.filter(|file| !module.imports.contains(file)).collect();
+        module.imports.extend(new);
+        module.imports.sort_unstable();
+        module.imports.dedup();
     }
     program.set_modules(modules);
 }
@@ -560,7 +560,9 @@ fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str, Vec<TypeI
     match types.get(ty).clone() {
         Type::Array { element, .. } => Some(("Array", vec![element])),
         Type::String | Type::StringLiteral(_) => Some(("String", Vec::new())),
-        Type::Number | Type::NumberLiteral(_) => Some(("Number", Vec::new())),
+        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some(("Number", Vec::new())),
+        Type::Boolean | Type::BooleanLiteral(_) => Some(("Boolean", Vec::new())),
+        Type::BigInt => Some(("BigInt", Vec::new())),
         Type::EnumMember { value, .. } => receiver(types, value),
         Type::Param(param) => types.constraint(param).and_then(|constraint| receiver(types, constraint)),
         // The value before a `?.`.

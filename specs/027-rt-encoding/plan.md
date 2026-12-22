@@ -29,7 +29,7 @@ TypeScript modules over SIMD kernels in Rust; proto parsing in the compiler.
 
 ```text
 std/encoding/{mod.ts, base64.ts, base32.ts, hex.ts, url.ts, csv.ts, msgpack.ts, protobuf.ts, utf16.ts, tests/}
-crates/rt-std-encoding/src/simd.rs
+crates/rt-std-encoding/src/{base64.rs, base32.rs, hex.rs, groups.rs, error.rs, arch/}
 crates/rtc-comptime/src/proto.rs
 crates/rt-encoding-core/
 fuzz/targets/{base64.rs, base32.rs, hex.rs, csv.rs, msgpack.rs, protobuf.rs}

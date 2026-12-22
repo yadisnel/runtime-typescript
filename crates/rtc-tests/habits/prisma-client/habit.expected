@@ -1,0 +1,17 @@
+error[habit::prisma-client]: Prisma does not exist in rt; use `sql`
+ --> src/habit.ts:4:16
+  |
+4 | const prisma = new PrismaClient();
+  |                ^^^^^^^^^^^^^^^^^^
+  |
+  = help: Write the query with `sql` of `rt:sql` and give it the type of its rows.
+
+error[habit::prisma-client]: Prisma does not exist in rt; use `sql`
+ --> src/habit.ts:5:15
+  |
+5 | const older = new Older();
+  |               ^^^^^^^^^^^
+  |
+  = help: Write the query with `sql` of `rt:sql` and give it the type of its rows.
+
+2 errors

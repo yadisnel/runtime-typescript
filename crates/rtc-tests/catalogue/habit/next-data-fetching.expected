@@ -1,0 +1,9 @@
+error[habit::next-data-fetching]: rt does not call this function of Next.js; a page reads its data in `loader`
+ --> src/main.ts:1:23
+  |
+1 | export async function getServerSideProps(): Promise<{ props: { name: string } }> {
+  |                       ^^^^^^^^^^^^^^^^^^
+  |
+  = help: Export `loader`, which takes `ctx` and returns the data; for a static page, export `prerender` and `paths` too.
+
+1 error

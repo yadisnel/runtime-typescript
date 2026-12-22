@@ -16,7 +16,9 @@
 A value in the frame of its function (`stack`) has a fixed size (an object, a closure, a cell of a captured variable),
 is made once, and only variables and arguments hold it: a value that an object, an array, a closure or a cell holds, or
 that is thrown, is in the arena, because the IR has no store of a pointer to a frame (009). An `async` function and a
-generator keep no value in the frame, since theirs live in their state. The rest of the values that do not outlive the
+generator keep no value in the frame, since theirs live in their state. The state of an `async` function lives as long as
+its task and its promise as long as what holds the result of the call, so a promise that escapes does not take the state
+with it. The rest of the values that do not outlive the
 request are in the arena.
 
 A request starts at the `fetch` of the default export of an entry module and at the exports the router names (040).

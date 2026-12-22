@@ -2,7 +2,143 @@
 
 Each work cycle adds a section with its date. The section lists the tasks closed with their specification and task ids,
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
-its fix. Sections are ordered from the newest cycle to the oldest.
+its fix. Sections are ordered from the newest cycle to the oldest. The cycles of earlier days are in
+[docs/tracking/](tracking/), one file per day.
+
+## 22-12-2026: functions that wait (009)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 009 T014. T013 and T015 wait for the library of `Promise` (019 T022), whose `then` they order |
+| Tests | Four programs of the corpus and their output in Node, in the interpreter and as native code on arm64; the pass on IR written by hand; a promise awaited from Rust |
+| Not checked | The start of an executable whose entry module waits, which needs Linux; x86-64; coverage |
+
+### Defects found and fixed in the cycle
+
+- A promise was allocated beside the state of its function. A promise that outlived the task pointed into an arena that
+  had ended. The analysis of 008 decides each place now.
+- A microtask ran in whichever arena was current. It runs in that of its state, or not at all when it has ended.
+- `return p` inside a `try` took the error of `p` as caught.
+- The test of the layouts and that of the licenses expected what the program gave before the allocations followed the
+  analysis and before it linked `rt-cldr` and `rt-regex`.
+
+## 22-12-2026: messages, SMTP and S3 (050, 051)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 050 T003, 051 T005. The Rust part of 050 T002 and 051 T003 is done; the sockets, `std/mail/` and `std/storage/` are not |
+| Tests | `rt-std-mail`, 27, and `rt-std-storage`, 29, green on macOS |
+| Not checked | Coverage, Miri, Linux, Mailpit (050 T001) and MinIO (051 T001) |
+
+A signature of DKIM is byte by byte that of RFC 8463 with both keys, and those of S3 are the six examples of its
+reference, the form among them. The tests detect 61 changes made on purpose, 11 of them after a new case. The
+targets `smtp_replies` and `s3_answers` ran for 46 seconds each without a failure.
+
+The contract of `presignPut` had a `maxSize` that the signature of S3 cannot give. It is `size` now. The
+limit is in `presignPost`.
+
+## 22-12-2026: the protocol of NATS (037)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. The Rust part of T009 and T010 is done; the sockets and `std/nats/` are not |
+| Tests | `rt-std-nats`, 27, green on macOS |
+| Not checked | Coverage, Miri, Linux and any server of NATS |
+
+The messages and the pair of keys of the tests are those of the documentation of NATS. The subject of a new consumer with
+a filter and the error 10037 of a key without a value have no source in the tests, so a server has to confirm them. The
+tests detect 24 changes made on purpose, one of them after a new case. The new target `nats_protocol` ran for 46 seconds
+and 2,020,169 inputs without a failure.
+
+## 22-12-2026: the protocol of Redis (037)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. The Rust part of T011 and T012, and the RESP3 of T003 to T006, are done; the sockets and `std/redis/` are not |
+| Tests | `rt-std-redis`, 24, green on macOS |
+| Not checked | Coverage, Miri, Linux and any server of Redis or Valkey |
+
+The examples of the protocol are those of its specification, and the slots are those of the documentation of Redis and
+of the CRC of Python. The tests detect 23 of 25 changes made on purpose, two of them after a new test. Of the other two,
+one only makes a search slower and one leaves an empty range that no slot finds. The new target `resp3` ran for 46
+seconds and 903,805 inputs without a failure.
+
+## 22-12-2026: certificates with ACME and the OCSP staple (032)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 032 T014. The protocol of T013 and the stapler of T015 are done; their connection to the server is not |
+| Tests | `rt-std-net`, 38 new ones, green on macOS |
+| Not checked | Coverage, Miri, Linux, Pebble (T012) and any public authority |
+
+An authority of the tests checks the signature, the nonce, the URL and the account of each request, looks for the proof
+and signs the certificate. A test makes it answer in 18 other ways, most of them failures. The tests detect 28 changes made on purpose; the limit of a long
+wait had no test at first. The new target `acme_response` ran for 46 seconds and 20,628 inputs without a failure.
+
+The contract named `zerossl` without a way to give the account of a customer that it asks for: `tls.ca_account` and
+`tls.ca_account_key` are new.
+
+## 22-12-2026: the native part of `rt:crypto` (046)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. The Rust part of T004, T005 and T006 is done; the calls from `std/crypto/` are not |
+| Tests | `rt-std-crypto`, `rt-crypto` and `rt-x509`, green on macOS |
+| Not checked | Coverage, Miri, Linux, the throughput of SC-002 and the timing statistics of SC-003 on the server |
+
+The vectors are those of Wycheproof. The files for XChaCha20-Poly1305 and for primality are new, from the same commit.
+OpenSSL 4.1.0 accepts a new RSA key of each length (`openssl pkey -check`). Tests detect 19 of
+20 changes made on purpose, four of them since they showed that a test was missing. The other change showed a line that
+was not needed.
+
+## 22-12-2026: the DNS resolver (032)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. T010 is written and waits for its run on Linux; T011 waits for `tcp.connect` |
+| Tests | `rt-std-net`, green on macOS; its test program `linux` only passes Clippy for x86-64 and arm64 |
+| Not checked | Coverage, Miri and Linux |
+
+A DNS server of the tests answers by UDP and TCP, sends false responses first, stays silent or fails. Ten changes made on
+purpose to the resolver each fail a test, one of them by not ending; the limit of a name in a message had none at first. The attempts to connect are tested with a clock
+that the test moves.
+
+## 22-12-2026: the native part of `rt:fs` (031)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None: T007 and T008 are written and wait for their run on Linux |
+| Tests | `rt-std-fs`, green on macOS; its test program `linux` only passes Clippy for x86-64 and arm64 |
+| Not checked | Coverage, Miri and Linux, with `CachedFile` of the engine and the inotify of the machine |
+
+A model of a file system with late events compared the paths that the watcher tells with the tree, over 1,999 generated
+histories. It found three defects before the first commit. A folder renamed before its watch started was lost. A rename
+into a folder that had just been listed gave its path twice. A folder that moved lost its content when its watch started
+before the event of the move was read; the program now gets `overflow` in that case.
+
+## 22-12-2026: base64, base32 and hexadecimal (027)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 027 T005 |
+| Tests | `rt-std-encoding`, green on macOS, for arm64 and for x86-64 (SSE4.1 and AVX2, through Rosetta) |
+| Not checked | Coverage, Miri and Linux |
+
+Nine changes made on purpose to the vector and the portable code each failed a test. On the owner's Mac, with other work
+on it, NEON encoded base64 at 14 GB/s and decoded it at 8 GB/s. The measurement of SC-002 is that of T009, on x86-64.
+
+## 22-12-2026: the native part of `rt:json` (026)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 026 T005 |
+| Tests | `rt-std-json`, green on macOS, for arm64 and for x86-64 (SSE2 and AVX2, through Rosetta) |
+| Not checked | Coverage, Miri and Linux |
+
+The 340 files of JSONTestSuite are in the tests. The reader and the writer gave the same as `JSON.parse` and
+`JSON.stringify` of Node 24 on 60,000 generated texts, half of them damaged. On the owner's Mac, with other work on it,
+the index of `twitter.json` was built at 2 to 3.5 GB/s and the whole text checked at 0.9 to 1.3 GB/s. The measurement
+of SC-002 is that of T009, on x86-64.
 
 ## 22-12-2026: revoked certificates and the TLS 1.2 key limit (032)
 
@@ -19,6 +155,28 @@ the ticket of a resumed session had no test at first and has one now.
 
 - The fix log of `docs/origin.md` has the defects of `rt-tls` and `rt-x509`.
 - The specification did not say what a client does with a certificate whose revocation nobody checked (D-071).
+
+## 22-12-2026: habits and equivalents of other frameworks (016)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 016 T012, T013, T014 |
+| Tests | `habits`, `equivalents`, `catalogue` and `commands` of `rt-cli`, `equivalents` of `rtc-diag`, `intersections` of `rtc-types`, green on macOS |
+| Not checked | Coverage and Linux |
+
+`catalogue/equivalents.toml` has 342 rows and every example compiles. The modules of `rt:` that do not exist yet are
+declared in `crates/rtc-tests/std/`, which a test compares with 44 contracts.
+
+### Defects found and fixed in the cycle
+
+- The contracts of 16 specifications had types that 003 rejects (D-075).
+- An intersection with a reference to a union took the reference for an object, so `Form` of `rt:ui` rejected its own
+  children (007).
+- `check-deps` took a member called `require` for the function of Node, so the declarations of `rt:config` and `rt:auth`
+  failed the gate (001 FR-008).
+- `text as keyof T` was TS2352, `Array.isArray` gave a union with readonly arrays the members that are no arrays, and an
+  alias with a template literal type over its parameters was read once, as `string`, instead of at each use (007).
+
 
 ## 22-12-2026: time zones and cron schedules (028, 044)
 
@@ -287,351 +445,3 @@ invocation of the same function now uses the nodes of that invocation.
 
 Another one that is not fixed: `"data" in value` is refused for a `value` of an unconstrained type parameter that
 `typeof value === "object"` narrowed, because the checker has no type for `T & object`.
-
-## 13-12-2026: the type checker (007), agreement gate
-
-| Item | Result |
-| --- | --- |
-| Closed tasks | none; the cycle works on 007 T023 |
-| Open in 007 | T022 (the measurement on an idle Linux machine), T023 (the agreement gate) |
-| Tests | 130 programs of the rt corpus, each with the errors of the official compiler at their positions; the strict suite of 003 with the `typeof this` form |
-| Agreement | on the 2,993 selected conformance tests, programs rt accepts and the official compiler rejects went from 205 to 112, and programs with errors at other places from 637 to 592 (run 85); the rt corpus agrees on every program |
-| Gates | `cargo xtask ci --quick` and `scripts/check-prose.sh` pass on macOS at each commit |
-
-### Defects found and fixed in the cycle
-
-- `symbol` and the global `Symbol` read as the error type, which relates to everything; a
-  generic signature did not relate to a concrete one; a class value did not fit a type of construct signatures.
-- `using` and `await using` bound no name; a class member keyed by a
-  `const` holding a string, a number or a unique symbol had no name; a destructured `catch` binding bound nothing;
-  `typeof a` ignored the narrowing where it is written.
-- Errors the official compiler reports that rt did not know, now reported: TS1097, TS1098, TS1099, TS1051, TS1359,
-  TS2661 and TS7008 for numeric keys; TS2300 for member kinds that cannot share a name and for names exported twice;
-  TS2449 for a class read in its own computed names; TS2852, TS1547, TS1548, TS2741, TS2851, TS1493 and TS1494 for
-  `using`; TS4113, TS4114 and TS4127 on computed names; TS2505 and TS2322 on generator return types; TS2415 for
-  access clashes with a base class; TS2492, TS2700 and TS2488 in `catch`; TS2784 and TS2526 for `this` in accessors
-  and constructors; TS2531 for `super` in a class that extends `null`; TS2339 and TS18030 for `#names`; TS2729 and
-  TS7022 for field initializers; TS1355 for `as const`; TS7013, TS7020, TS2463 and TS2307 for `import()`; TS2304
-  and TS2552 in `export type` lists and for `typeof default`.
-- Errors rt reported where the official compiler does not: TS1166 for a field keyed by a name whose type is not a
-  literal (the official compiler only asks it of other expressions).
-
-## 12-12-2026: the type checker (007)
-
-| Item | Result |
-| --- | --- |
-| Closed tasks | 007 T001 to T021, T024 |
-| Open in 007 | T022 (the measurement on an idle Linux machine; the scenario and its example are in place), T023 (the agreement gate) |
-| Tests | 102 programs of the rt corpus (`m0`, `m1`, `m3`) with the errors of the official compiler 7.0.2, each at the position and with the number the official compiler gives; the strict suite of 003 (every rejected program with its exact diagnostic, every fixed and accepted program with none); the typed IR over the corpus (a type for every expression, none of the error type in accepted programs); summaries, cached declarations and `tsc-agree` with their own tests |
-| Agreement | on the 2,993 selected conformance tests, programs rt accepts and the official compiler rejects went from 962 to 205, and programs with errors at other places from 795 to 637 (run 63); the rt corpus agrees on every program; no conformance program takes more than five seconds |
-| Coverage | `rtc-types` at 97.2 % of lines (8,449 of 8,690), 97.5 % of functions (1,195 of 1,226) and 95.0 % of branches (2,016 of 2,122) when T024 closed, measured with `cargo xtask coverage --min 95 --unit rtc-types`; measured again before 007 closes |
-| Benchmarks | on a loaded laptop, a full check of `examples/modules-200` in about 40 ms against the 250 of SC-003 |
-| Gates | `cargo xtask ci --quick` passes on macOS |
-
-### Defects found and fixed in the cycle
-
-- Found by the agreement runs 49 to 63, each checked against the official compiler and carried by a corpus program:
-  interfaces declared twice did not merge, and method signatures repeated in one interface were not overloads; a
-  call of overloads did not infer a generic overload's type parameters; type predicates (`x is T`, `asserts x`,
-  `this is T`) were read as the error type; utility types and `keyof` over a type parameter were the error type, so
-  generic functions returning them accepted anything; conditions held in a `const` (aliased conditions), discriminants
-  of property paths and of `this`, `a || b` when true, and names destructured together did not narrow; narrowing
-  inside a closure held even when the name was assigned after it; a `let` without a type or a value was the error
-  type; enum members had no constant evaluation (TS18033, TS1061, TS2474); an import and a local declaration of one
-  name were a duplicate where the official compiler merges them or reports TS2440; `export type` and `export * as
-  ns` were not followed; comparisons widened literals before relating them; a function expression that never ends
-  returned `void`, and one that may end without a value did not return `undefined`; `for…of` heads that destructure
-  bound nothing; computed keys of object literals were not checked; object rest patterns had the error type.
-- Errors the official compiler reports that rt did not know, now reported: TS2310, TS2456 and TS2313 for circular
-  bases; TS2344 at calls; TS2493; TS2358; TS2365; TS2409; TS2465, TS2466 and TS2464 in computed member names;
-  TS2729 for parameter properties and statics; TS1345; TS1362; TS2709; TS7009, TS2351 and TS2349 for `new` and
-  tagged templates; TS2395 and TS2300 for duplicate declarations; TS2564 and TS2540 for private members.
-- In `rtc-swc` (fix log of `docs/origin.md`), found by the 24-hour fuzz runs: the error for `void` read as a type name
-  followed by space had an inverted span; `for (using` and `import defer` at the end of the file peeked past the last
-  token (fixed in `peek` for every caller); a JSX terminal rescanned after a conflict marker met a debug assertion
-  that an earlier refactor of this copy had introduced.
-- In `rtc-resolve`, `MemoryProvider` resolved a path in time cubic in its depth, so the `module_resolution` fuzz
-  target timed out; it is now a tree with a node per folder.
-- In `rtc-types`: a recursive generic type grew without end at each instantiation (six conformance programs never
-  finished), walking a recursive type for type parameters was exponential, and comparing two uses of one generic
-  type could recurse without bound. A use of a generic type is now a reference expanded where needed, a walk visits
-  each type once, and a comparison takes a generic met three times deep as related, as the official compiler
-  does.
-- Also in `rtc-types`: class names were not bound, so `new C()` was an unknown name; signatures named imported types
-  before the imports were bound; the hoisting passes reported each error once per pass; a call reported every
-  argument that did not fit where the official compiler reports the first; a `type::other` error lost its official
-  number in `tsc-agree`.
-- Found while writing programs for coverage (T024), each checked against the official compiler: a readonly array
-  fitted an object type with `push`; a `<T>expr` cast was not checked; object setters were never checked; the
-  default value of an annotated parameter was never checked; a destructured parameter lost its annotation; an enum
-  member was not a type (`Color.Red`); a member of a string enum did not fit a union of its enum's members; an
-  endless loop was not taken as leaving, so a function ending in one gave a false TS2366; `super` in a class without
-  a base, a computed field name that is not a literal and `override` in a class without a base were not reported
-  (TS2335, TS1166, TS4112); an object literal with an unknown property also reported the missing ones; a call with
-  the wrong number of type arguments was not reported (TS2558); `let [a] = [1]` gave `a` the type
-  `number | undefined`; a template literal type with literal holes was the error type; `infer` in a conditional type
-  was the error type.
-- Found by the agreement runs after these changes: TS2335 also fired where the base is not a class of the program
-  and inside computed names; objects had no members of `Object.prototype`; the spelling distance of suggestions
-  counted a substitution as one edit where the official compiler counts two; inference joined unrelated candidates
-  in a union; a `yield` inside a decorator or `import()` was TS7057; an empty enum counted as numeric, so every `{}`
-  read a number index as a string; a callback whose context ends in a rest parameter took the whole tuple for each
-  parameter, both when its parameters were typed and when its signature was related to the context's.
-- Messages now write a literal as its primitive where the target holds no literal, and union members in the official
-  compiler's order (`tests/messages.rs`).
-- In later rounds, property reads were never narrowed by a condition (`if (a.b) { a.b }`); a name
-  imported with `import type` could be read as a value; `export type` exported a value; re-export cycles, `yield*`,
-  calls through type parameters, overloads that fail by arity, `null` in arithmetic (TS18047 to TS18050),
-  `exactOptionalPropertyTypes` (TS2412), TS2612, TS4104, TS2707 and TS2555 were missing or wrong; a loop reset the
-  variables it assigns to their declared types; files named from the root (`/a.ts`) did not resolve; the spelling
-  distance of suggestions counted a substitution as one edit.
-- `alien_test` of the engine copy hung when the engine could not start, which held the T008 matrix for fourteen hours
-  (fix log of `docs/origin.md`).
-
-## 12-12-2026: parser and module graph (006)
-
-| Item | Result |
-| --- | --- |
-| Closed tasks | 006 T001 to T016 and T019; 001 T027 |
-| Open in 006 | T017 (24 hours of fuzzing on both architectures, with the final code), T018 (the measurement on an idle Linux machine) |
-| Tests | 20,002 texts of `rtc-swc` (parse, recovered errors, comments, and the printed code, source map entries and scopes with four sets of options, the code checked again without a source map) equal to SWC's at `da79677` but for 276 listed divergences, with a test for each defect; 215 corpus files of `rtc-syntax` with its unit tests; 19 projects with 57 imports of `rtc-resolve` with the tests of each module; the official vectors of `rt-blake3`, and the tests `rt-json-core` and `rt-types` brought from TeselaDB |
-| Fuzzing | `ts_parser` about 12 million inputs over several runs, `module_resolution` 300 seconds plus the 24-hour run in progress; every failure fixed and kept as a regression |
-| Benchmarks | on a loaded laptop, 89 MB/s of parsing per core against the 50 of SC-002, and 56 ms for the graph of `examples/modules-200` with 8 threads against the 150 of SC-003 |
-| Gates | `cargo xtask ci --quick` passes on macOS |
-| Coverage | `rtc-syntax` 99.3 % lines, 100 % functions, 98.4 % branches; `rtc-resolve` 99.8 %, 100 %, 97.9 %; `rt-blake3` 98.8 %, 96.2 %, 100 %; `rt-json-core` 100 %; `rt-types` 99.1 %, 99.2 %, 100 %; `rtc-swc` 96.3 %, 97.0 %, 95.0 % |
-
-### Defects found and fixed in the cycle
-
-- In SWC (fix log of `docs/origin.md`, all present in SWC), a bad escape ended its string; an unclosed JSX element was
-  reported at the end of the file; nested JSX type arguments doubled the parse time per level (94 s for 828 bytes); a
-  tagged template rescanned into another token tripped an assertion; a high surrogate before a braced escape was a bad
-  escape; the repeated regular expression flag depended on a hash map's order; a comment read again by a speculation
-  was listed again.
-- Also in SWC, found by fuzzing and by the coverage work: import attributes and import type options without a brace,
-  a computed enum member without its bracket, a missing comma before the end of an enum, a type annotation on a
-  JavaScript class field and `this` as a function or class name stopped the parser on a debug assertion and were
-  misread in release builds; a constructor with an empty type parameter list gave no error; the generator stopped
-  on `export v from "m"`, printed a negative literal of a built tree without the parentheses a unary minus takes, and
-  wrote an astral name below ES2015 as a quoted pair of escapes; the lexer took an escape that cannot start a name at
-  the start of one (`var \u0031`).
-- The copy carried thirteen lint allowances, one of them on dead code; they went with the causes they hid.
-- In rt's additions, errors past the nesting limit carried the span of a later place, which inverted a span after a
-  speculation went back.
-- In `rt-json-core`, copied from TeselaDB, the text `-0` was read as the integer 0.
-- In `MemoryProvider`, a path holding `./` made a folder named `.`, and the walk of the entry points never ended.
-- In `xtask`, libFuzzer reported a 216-second input as its slowest unit and passed; an input past 10 seconds now fails.
-  `check-deps` took only `tests/fixtures` as fixtures.
-- In the specifications, the resolution contract's asset rule overlapped the relative one; FR-007 left the npm note to
-  the top 500 packages only; the syntax codes had no place for a file too large or not JSON.
-
-## 11-12-2026: number formatting, parsing and strings (004)
-
-| Item | Result |
-| --- | --- |
-| Closed tasks | 004 T010 to T013, T015, T016, T019 |
-| Tests | `rt-abi`: 1,856 formatting and 750 parsing cases recorded with the pinned Node.js 24.24.0, 10^7 random doubles on Linux, 13 string cases and 20,000 random string pairs against a `Vec<u16>` model; `rt-jsnum`: 5,562 `BigInt` operations recorded with Node.js, the formatting and parsing tables, the tie defect; all green |
-| Fuzzing | `num_parse` 4.1 million inputs and `string` 1.96 million inputs, one minute each, no failure |
-| Gates | `cargo xtask ci --quick` passes on macOS |
-| Coverage | `rt-abi` 98.3 % lines, 97.9 % functions, 96.6 % branches; `rt-jsnum` 97.5 %, 97.3 %, 96.6 % |
-
-### Defects found and fixed in the cycle
-
-- `Number::toString` in the number code copied from teseladb-js took the upper of two shortest digit strings at the
-  same distance; ECMAScript takes the even one (`1394865425023536.25` printed `…536.3`, the reference engine writes
-  `…536.2`). TeselaDB has the same defect (fix log of `docs/origin.md`).
-- `toString(radix)` gave 51 results out of 1,856 that differ from V8's; it now follows V8's algorithm.
-- `parseInt` with a radix other than 10 and the powers of two is an approximation the standard leaves to each
-  engine. V8 folds 32-bit parts with one rounding on arm64 and two on x64; rt rounds once on both targets (JD-019).
-- The 004 string contract could not locate a unit through an index of byte offsets only when a surrogate pair is
-  split by the 64-unit mark; each entry now keeps the UTF-16 position too (FR-012, research R3).
-- Research R1 described an own implementation of Ryū. It now names what the code uses: the shortest digits of
-  `core::fmt` with the tie fixed.
-- With 004 started, `check-pinned` asked for test262, which was not pinned; it is pinned at `022c08cb`.
-
-## 11-12-2026: removal of the native stack and static musl (002)
-
-| Item | Result |
-| --- | --- |
-| Closed tasks | 001 T016 to T018; 002 T003, T005 to T007, T009 to T021 |
-| Tests | Linux arm64 workspace suite with io_uring: 1,377 passed, 0 failed after the fixes below; `static_musl` 4 of 4, `no_c_libraries` 3 of 3, `unwind_count_test` passed |
-| Gates | `cargo xtask ci --quick` passes on macOS |
-
-### Defect fixed: a disk write that never completed under epoll
-
-With the epoll backend, which does disk I/O with Linux AIO, `file_io_test`'s `test1` hung in some runs: one direct
-write accepted by `io_submit`, near 16 MB into the file, never completed, and the reactor polled at full CPU waiting for
-it. The table counts the runs that hung out of the runs made on arm64 in Docker Desktop (Linux 6.x, EEVDF scheduler):
-
-| Setting | Runs that hang |
-| --- | --- |
-| glibc, epoll, 2 GiB, files on overlayfs | 6 of 15 |
-| glibc, epoll, 2 GiB, the same at commit `104d168`, before this cycle's epoll changes | 3 of 15 |
-| musl, epoll, 2 GiB, overlayfs | 22 of 30 |
-| musl, epoll, 2 GiB, `io_getevents` forced to the system call | 4 of 25 |
-| glibc, epoll, reactors pinned (the default) | 8 of 40 |
-| glibc, epoll, `thread-affinity = false` | 0 of 40 |
-| glibc, epoll, `poll-aio = false` | 0 of 40 |
-| musl, io_uring, 2 GiB | 0 of 15 |
-| glibc, epoll, after the fix, defaults | 0 of 60 |
-
-A hung reactor spent its time in user space (1,087 ticks against 9 in the kernel), polling the AIO ring; stopping the
-process for half a second let the write complete in 3 of 4 hung runs. The pinned reactor never gave its CPU up while a
-disk request was in flight, while the kernel task that completes the direct write needed that same CPU to run. The engine copied
-Seastar's guard, which stops hot polling when `sched_wakeup_granularity_ns` is 15 ms or more, but that knob no longer
-exists on Linux 6.6 and later and the engine took its absence for 0. A kernel without the knob now stops the hot polling
-of disk I/O unless `--poll-aio=1` is given, and the reactor sleeps on the AIO eventfd; test
-`defect_aio_hot_polling_starves_dio`.
-
-### Test cases per engine program against TeselaDB (002 T004)
-
-Counted in the sources of TeselaDB `a89358192` and of `crates/rt-engine` at this cycle's end: one case per `#[test]`,
-`engine_test_case!` or `engine_thread_test_case!` in each program of `tests/`. Programs with their own `main`
-(`harness = false`) count their cases inside that `main` and are not in these numbers.
-
-| | Programs | Cases |
-| --- | --- | --- |
-| TeselaDB | 263 | 1,619 |
-| rt | 226 | 1,303 |
-| Same count in both | 217 | 1,179 |
-
-The 46 programs of TeselaDB that rt does not have test what FR-003 removes:
-
-| Removed with | Programs | Cases |
-| --- | --- | --- |
-| the RPC and LZ4 | 10 | 97 |
-| TLS | 7 | 63 |
-| DNS | 5 | 22 |
-| the native stack, DPDK and virtio | 17 | 125 |
-| scollectd | 2 | 11 |
-
-Five programs of both trees differ by the cases that test removed code, or code that never compiled:
-
-| Program | TeselaDB | rt | The missing cases test |
-| --- | --- | --- | --- |
-| `chunked_fifo_test` | 15 | 14 | a benchmark under `#[cfg(any())]`, never compiled in TeselaDB |
-| `cov_httpc_server_test` | 3 | 1 | the HTTP client over TLS |
-| `cov_net_types_test` | 27 | 22 | Ethernet addresses, the Internet checksum and the packet merger of the native stack |
-| `cov_resource_test` | 8 | 7 | memory placement through hwloc |
-| `httpd_test` | 69 | 68 | an HTTP connection over TLS with a broken wire |
-
-rt has four programs of its own with 12 cases: `defect_deleter_chain_recursion` (2), `no_c_libraries` (3),
-`static_musl` (4) and `websocket_accept_key_test` (3), plus `unwind_count_test`, which has its own `main`.
-
-### Open: three test programs that ended without output once
-
-Not explained. In the T008 matrix on arm64 with musl and linux-aio, `cov_posix_test`, `cov3_core_reactor_test` and
-`cov_sched_io_test` failed without printing a result line, while the strict suite ran in another container of the same
-machine; run again with the same libc and backend they passed 30 times in 30. `cargo xtask test` named the programs but
-not how they ended, so it now prints the exit status or the signal of every step that fails, and the next occurrence
-will say why.
-
-### Coverage of xtask (003 T021)
-
-`cargo xtask coverage --min 95 --unit xtask`: lines 98.28 %, functions 98.29 %, branches 97.33 %;
-`strict_suite.rs` 99.3 %, 98.4 % and 95.9 %, `engine_compare.rs` 100 % in the three. The tests of the external
-programs use scripts that behave as `rt`, `tsc`, `node`, `cargo`, `git` and `fetch-pinned.sh` do. They found two
-defects of `engine-compare`: with a commit that does not exist the engine counted as staged, because `tar` takes an
-empty input as an empty archive and the status of `git archive` was not read; and a benchmark that wrote no result
-read the result of the benchmark before it, since every run writes the same file. `--unit` measured the crates the
-unit calls as well, and failed for them; it now reports the unit alone.
-
-### 003: rows that wait for later specifications
-
-The strict suite has 45 accepted programs, 34 rejected codes with their diagnostics and rewrites, and every program
-passes the pinned TypeScript 7.0.2; the outputs were recorded with it and Node.js 24.24.0. Three rows wait for
-modules that later specifications build, so T008 and T011 stay open. The JSX row needs the types of `rt:ui` (042),
-the client `import()` row needs the islands of 043, and the rewrites of `strict::dynamic-key` and
-`strict::index-signature` use `HashMap` from `rt:collections`, whose types do not exist yet; a rewrite must compile
-(SC-003).
-
-### Defect fixed: a wakeup test that failed on a busy machine
-
-`smp_cross_wakeups_test` runs 20,000 rounds in which three cores that sleep between messages wake each other, and it
-failed in the T008 matrix (arm64, musl, io_uring) because the run took 40.3 s, over its 30 s bound. The rounds were not
-lost: on an idle machine the slowest round of 200 runs took 5 ms and no run took over 2.2 s, and with 12 other busy
-processes on the 12 CPUs of the Docker machine every backend took 26 to 52 s, its slowest round 102 ms. Other
-containers shared that machine when the matrix ran. The bound measured the load of the machine, so it now applies to
-each round, at 1 s, which a lost wakeup still exceeds; the idle and the loaded runs both pass.
-
-### Handover under load and `submit_to` (002 T024, T030)
-
-`handover_load` keeps 20 client threads at 1,000 requests per second in all while the old process hands its listeners
-to the new one: three runs gave 1,027, 1,031 and 1,030 answers from the old process and 1,078, 1,073 and 1,073 from
-the new one, 0 failed, at 1,009 requests per second (SC-004). `submit_to` ran on 12 cores, not 16: the Docker machine
-of this Mac has 12 CPUs, and the engine starts no more cores than CPUs; the test takes 16 where the machine has them.
-
-### Defects found and fixed in the cycle
-
-- The output stream of a `TcpStream` batched its flushes, so `write_all` returned before its bytes reached the socket and
-  the reactor sent them later from its flush poller; `sendfile` then ran with that send still pending, and the two
-  waits for a writable socket broke each other (`BrokenPromise` with epoll and linux-aio, after about 3 MB). Since this
-  change the stream of a `TcpStream` sends each flush at once, before `write_all` resolves.
-- The allocation counters of threads that are not shards sat in 256 buckets chosen with `pthread_self() % 256`. That
-  id is the address of the thread's descriptor, at the same offset in every thread's stack mapping, so every such
-  thread took the same bucket and counted the others' allocations: `alloc_test`'s
-  `test_foreign_function_use_glibc_malloc` failed on arm64 with musl and io_uring when another thread allocated between
-  its two readings. Each thread now takes the next bucket on its first count.
-- With two cores, a `/metrics` request served by a core where no metric had the queried label kept every series, so
-  `metrics_tester` failed in 6 of 8 runs; every parameter not starting with `__` now filters by label. Its Python
-  driver listened on a fixed port without waiting for the previous exporter, and skipped a case that needed an
-  external Prometheus, which is removed.
-- 002 FR-003 named globs that would have removed `net/packet.rs` and the IPv4 and IPv6 address types, which the POSIX
-  stack uses, and removing the feature `tls` would have removed the WebSocket server, whose handshake now computes
-  SHA-1 and base64 in Rust. FR-003 lists each removed file.
-- 002 T007 asked for the `object` crate, which D-046 forbids, and a `FROM scratch` image, which a test inside Docker
-  cannot start; the test reads the ELF headers itself.
-- 001 T017 asked for Node.js and the TypeScript compiler in the image, which FR-014 leaves to 003.
-- In the engine (fix log of `docs/origin.md`), a static musl build did not link, because three functions of the copy exist
-  only with glibc: the `_Unwind_RaiseException` and `dl_iterate_phdr` overrides, `backtrace(3)` and
-  `pthread_attr_setaffinity_np`.
-- Two engine tests still checked collectd after its removal.
-- `cargo xtask test` ran the Python drivers of Linux-only programs on macOS, where those programs are empty, and ran
-  none of the shell tests of `scripts/tests/`.
-- `scripts/test-linux.sh` gave every checkout the same build volume, so two worktrees shared one build directory.
-- The engine never set `SO_REUSEPORT` on a listening socket: TeselaDB keeps it off everywhere, and the code that
-  would use it had never run. It is now an option of each listener, which `rt-runtime` turns on.
-- A program that ran the engine without its allocator failed later with `free(): invalid pointer`, when memory of
-  one allocator reached the other; `Runtime::run` now refuses with code 70 and a message.
-- Stopping a listener after a handover shut the socket down, which the successor shares. The engine now stops a
-  listener of its own without touching the socket: it marks the receive side and wakes the pending wait in each
-  backend (`abort_reader`). The io_uring backend accepts with a poll and `accept4`, as the others do, because an
-  `IORING_OP_ACCEPT` left in the kernel would take a connection that nobody then serves.
-- In the handover, the shards other than the main one could not take an inherited socket, so the error closed it;
-  once the old process had ended, that was the socket's last reference, and the connections waiting in it were
-  reset (one connection in four switches). Measured after the fix: 0 failed connections in 45 switches, 15 with
-  each backend.
-- A comment of `chunked_fifo_test` pointed at a benchmark that the copy no longer has.
-- With musl the engine's exported `malloc` was also the `System` allocator that Rust's list of thread-local
-  destructors uses, so the first destructor registered on a core aborted the process; the C family is now exported
-  only with glibc, by `use_engine_allocator!`.
-- With the engine's epoll backend, a message for a busy core waited for the rest of the task quota. The timer thread did not poll
-  the eventfd of the other shards' requests, it blocked on the first quota tick before polling anything, and once it
-  polled it raised a request that the reactor had already taken back.
-- The engine's error of `io_setup` failing with `EAGAIN` compared the events asked for with the limit and left out the
-  events other processes hold, so it read "1024 exceeds 65536".
-- In `rt-runtime` the first step of `main` ran inside the engine's start, where the stall detector does not watch, so a
-  long first step went unreported.
-- `cargo xtask test` passed `--workspace` next to `-p`, so cargo built every crate; `test-linux.sh` computed the
-  image hash with `git`, which fails inside a worktree mounted in the container.
-
-## 11-12-2026: 001 foundation and the engine copy of 002
-
-| Item | Result |
-| --- | --- |
-| Closed tasks | 001 T001 to T007, T009 to T015, T020 to T023, T025 and T026; 002 T001 |
-| Tests | 72 of `xtask`, some of them running the real Clippy, rustfmt, shellcheck, Miri, libFuzzer, llvm-cov and specification scripts; 5 of `rt-names`; all green on macOS |
-| Gates | `cargo xtask ci --quick` passes |
-
-| Coverage | `xtask` 99.2 % lines, 100 % functions, 99.7 % branches; `rt-names` 100 % (`cargo xtask coverage --min 95`) |
-
-### Defects found and fixed in the cycle
-
-- 001 specification: Miri and branch coverage exist only on nightly (FR-010, FR-012); the suite gates could not pass
-  before their owners existed (FR-020); the image of FR-014 listed LLVM, which 052 builds; Debian trixie ships Python
-  3.13, not 3.12; `rustc` 1.98.0 reports LLVM 22.1.8 (D-052).
-- `cargo xtask import` renamed any `[package]` line starting with `name`, such as `namespace`.
-- `llvm-cov` counts each compiled copy of a function and a branch; coverage merges them by source position.
-- The engine copy did not compile on macOS where its crate documentation sat below a `cfg` (D-056).
-- In the engine (fix log of `docs/origin.md`), dropping a chain of deleters recursed once per link and, without
-  optimization, overflowed an engine thread stack with no guard page, corrupting the heap. TeselaDB has the same
-  defect, hidden by its `opt-level = 1`.

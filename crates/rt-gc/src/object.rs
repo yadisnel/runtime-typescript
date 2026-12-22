@@ -20,7 +20,8 @@ pub mod kind {
     pub const RAW: u32 = 1;
     /// A string (004).
     pub const STRING: u32 = 2;
-    /// An array (FR-005).
+    /// An array that the runtime makes (FR-005): one of strings, or an append buffer. Every other type of array has an id
+    /// of the program.
     pub const ARRAY: u32 = 3;
     /// The element buffer of an array.
     pub const ELEMENTS: u32 = 4;

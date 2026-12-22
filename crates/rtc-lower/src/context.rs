@@ -114,8 +114,12 @@ pub(crate) struct FunctionCx<'m, 'a> {
     pub name: String,
     /// Where each symbol of the function lives.
     pub places: HashMap<SymbolId, Place>,
-    /// The type of its result.
+    /// The type of its result; for an `async` function, that of the value of its promise.
     pub ret: Type,
+    /// For an `async` function, where its promise and its state go.
+    pub suspends: Option<rtc_ir::Suspends>,
+    /// The types of the promises it returns, for [`Exit::Follow`](crate::exceptions::Exit).
+    pub followed: Vec<Type>,
     pub targets: Vec<Target>,
     /// The `finally` blocks around the code being lowered, outermost first.
     pub cleanups: Vec<Cleanup>,
@@ -126,6 +130,8 @@ pub(crate) struct FunctionCx<'m, 'a> {
     /// The instance the function runs on.
     pub this: Option<Receiver>,
     pub scope: Option<Scope>,
+    /// The native numeric types a value can hold, for those whose expression has one.
+    pub natives: HashMap<Value, Vec<rtc_types::numeric::Native>>,
     /// The values that surely point to an object made here in the frame or in the arena.
     pub local: HashSet<Value>,
 }
@@ -253,6 +259,8 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             name,
             places: HashMap::new(),
             ret,
+            suspends: None,
+            followed: Vec::new(),
             targets: Vec::new(),
             cleanups: Vec::new(),
             local: HashSet::new(),
@@ -260,6 +268,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             env: None,
             this: None,
             scope: None,
+            natives: HashMap::new(),
         }
     }
 
@@ -331,12 +340,14 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     pub fn finish(self, span: Span) -> Lower<Function> {
         let at = self.cx.span(span);
         let named = self.named();
-        let (name, ret) = (self.name, self.ret);
+        let suspends = self.suspends;
+        let ret = if suspends.is_some() { Type::promise(self.ret) } else { self.ret };
+        let name = self.name;
         let (params, locals, blocks) = match self.body.finish(&named) {
             Ok(done) => done,
             Err(var) => return self.cx.fail(span, format!("variable {} read before it has a value", var.0)),
         };
-        Ok(Function { name, params, ret, is_async: false, span: at, locals, blocks })
+        Ok(Function { name, params, ret, suspends, span: at, locals, blocks })
     }
 
     /// Whether the symbol is a binding of a function, and not of a module.

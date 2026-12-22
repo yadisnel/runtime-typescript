@@ -26,7 +26,7 @@ fn text(path: &Path) -> String {
 
 /// The modules of `rt:` the programs import, which belong to other specifications.
 fn stubs() -> Files {
-    ["crypto", "http", "metrics", "sql", "test", "ui"]
+    ["auth", "cache", "crypto", "http", "metrics", "sql", "test", "text", "ui"]
         .into_iter()
         .map(|name| (format!("rt:{name}"), text(&folder("stubs").join(format!("{name}.ts")))))
         .collect()
@@ -250,5 +250,53 @@ fn the_examples_of_each_page_do_what_the_page_states() {
             }
         }
         failures
+    });
+}
+
+/// Each function of a chain calls twice the one before: the calls of the last one are 2^64, and the functions are 64.
+#[test]
+fn a_function_called_by_many_paths_is_followed_once() {
+    deep(|| {
+        let mut text = "import { draftMode } from \"rt:cache\";\nimport type { Ctx } from \"rt:http\";\ndeclare const ctx: Ctx;\nexport function step0(n: number): number {\n  draftMode(ctx).enable();\n  return n;\n}\n".to_owned();
+        let step = |at: usize| {
+            let before = at - 1;
+            format!(
+                "export function step{at}(n: number): number {{\n  return step{before}(n) + step{before}(n + 1);\n}}\n"
+            )
+        };
+        text += &(1..=64).map(step).collect::<String>();
+        text += "export function first(n: number): number {\n  return step64(n); // finds lint::draft-mode-unprotected\n}\n";
+        text += "export function second(n: number): number {\n  return step64(n); // finds lint::draft-mode-unprotected\n}\n";
+        let mut files = vec![("src/main.ts".to_owned(), text)];
+        files.extend(stubs());
+        let mut got = places(&files, &found(&files).expect("no type error"));
+        got.dedup();
+        assert_eq!(got, marks(&files));
+        Vec::new()
+    });
+}
+
+/// The patterns of the corpus of 056 (`rt-regex/tests/redos`), as literals of a module, one on each line.
+fn literals(corpus: &str) -> Files {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rt-regex/tests/redos").join(format!("{corpus}.txt"));
+    let corpus = text(&path);
+    let lines = corpus.lines().filter(|line| !line.starts_with('#')).zip(1..).map(|(line, number)| {
+        let mut fields = line.split('\t');
+        let (flags, pattern) = (fields.next().expect("the flags"), fields.next().expect("the pattern"));
+        format!("export const p{number} = /{pattern}/{};\n", flags.replace('-', ""))
+    });
+    vec![("src/main.ts".to_owned(), lines.collect())]
+}
+
+#[test]
+fn the_redos_corpus_is_found_whole() {
+    deep(|| {
+        let (exponential, safe) = (literals("exponential"), literals("safe"));
+        let lines = u32::try_from(exponential[0].1.lines().count()).expect("a few lines");
+        let place = |line| ("src/main.ts".to_owned(), line, "lint::regex-redos".to_owned());
+        let got = places(&exponential, &found(&exponential).expect("no type error"));
+        assert_eq!(got, (1..=lines).map(place).collect::<Vec<_>>());
+        assert_eq!(places(&safe, &found(&safe).expect("no type error")), Vec::new());
+        Vec::new()
     });
 }

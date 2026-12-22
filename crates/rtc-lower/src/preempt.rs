@@ -20,8 +20,6 @@ pub fn add(program: &mut Program) {
         // From the last one, so that each place is still where it was found.
         for (block, position) in places.into_iter().rev() {
             let insts = &mut function.blocks[block].insts;
-            let resumes = position == 0 && matches!(insts.first().map(|i| &i.op), Some(Op::ResumePoint(_)));
-            let position = position + usize::from(resumes);
             let span = insts.get(position).map_or(function.span, |i| i.span);
             insts.insert(position, Inst { result: None, op: Op::PreemptCheck, unwind: None, js: None, span });
         }

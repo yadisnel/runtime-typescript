@@ -2,6 +2,9 @@
 
 Exports of `rt:fs` and its `path` namespace.
 
+Every function that takes a path throws a `TypeError` with `ERR_INVALID_PATH` when it is empty or has a NUL byte. An
+operation gives `EAGAIN` when its core already has all the calls that it may have in the blocking pool (002 FR-017).
+
 ### `readFile`
 
 ```ts
@@ -96,7 +99,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 function remove(path: string | URL, options?: { recursive?: boolean; force?: boolean }): Promise<void>;
 ```
 
-Refuses `/` and the project root with `ERR_FS_UNSAFE_REMOVE`.
+Refuses `/`, the project root and the folders that contain it with `ERR_FS_UNSAFE_REMOVE`, with or without `recursive`. Of a
+symbolic link only the link is removed. `force` accepts a path that is not there.
 
 ### `rename`
 
@@ -184,7 +188,17 @@ Behaviour as described; errors carry the stable codes of this specification.
 function watch(path: string | URL, options?: { recursive?: boolean; signal?: AbortSignal }): AsyncIterable<WatchEvent>;
 ```
 
-inotify; events `create`, `modify`, `remove`, `rename` with paths.
+```ts
+type WatchEvent = { kind: "create" | "modify" | "remove" | "rename" | "overflow"; path: string; from?: string };
+```
+
+The events of inotify. `from` is the old path in a `rename`. A move into what is watched is a `create` and a move out of it
+is a `remove`. A file that another replaces with a rename, as an atomic write does, gives `modify`. A folder that appears
+in a recursive watch is watched, and what it already has gives one `create` for each path. Equal events in a row may come
+as one. The iteration ends after the `remove` of the watched folder.
+
+`overflow` has the watched path and means that the program has to read the folder again: changes came faster than they
+were read, and some were lost or have no certain order.
 
 ### `open`
 

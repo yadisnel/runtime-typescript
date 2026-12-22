@@ -75,6 +75,10 @@ fn random_texts_match_a_walk_of_the_text() {
         for (offset, _) in text.char_indices().chain([(text.len(), ' ')]) {
             let position = index.position(u32::try_from(offset).expect("small"));
             assert_eq!((position.line, position.column), walk(&text, offset), "{text:?} at {offset}");
+            // Between the CR and the LF of a CRLF the position is that of the CR.
+            let inside = text[..offset].ends_with('\r') && text[offset..].starts_with('\n');
+            let start = offset - usize::from(inside);
+            assert_eq!(index.offset(position) as usize, start, "{text:?} at {offset}");
         }
     }
 }

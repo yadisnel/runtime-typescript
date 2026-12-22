@@ -21,26 +21,17 @@ impl FunctionCx<'_, '_> {
             return Ok(self.never(target.clone()));
         }
         if let Type::Union(_) = source {
-            let (shared, others): (Vec<Type>, Vec<Type>) =
-                self.cx.members(&source).into_iter().partition(|m| self.cx.fits(m, target));
-            // TypeScript takes a tuple for an array, and here they are two kinds of object.
-            let takes_array = self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_)));
-            if takes_array && others.iter().any(|m| self.cx.is_tuple(m)) {
-                return self.fail(span, "a tuple as an array");
-            }
-            return match shared.as_slice() {
-                [] => self.fail(span, format!("a conversion from {source} to {target}")),
-                [only] => {
-                    let inner = self.payload(value, only);
-                    self.convert(inner, target, span)
-                }
-                _ => self.per_member(value, target, |f, inner, member| {
-                    if shared.contains(member) { f.convert(inner, target, span).map(Some) } else { Ok(None) }
-                }),
-            };
+            return self.convert_member(value, target, span);
         }
         if let (Type::Union(union), Some(member)) = (target, self.member_index(target, &source)) {
             return Ok(self.body.emit(Op::MakeUnion { union: *union, member, value }, target.clone()));
+        }
+        if let (Type::Promise(_), Some(promise)) = (&source, self.cx.promise_in(target)) {
+            let shown = self.shown_promise(value, &promise, span)?;
+            return self.convert(shown, target, span);
+        }
+        if let Some(value) = self.converted_number(value, target, span)? {
+            return Ok(value);
         }
         if self.cx.is_unknown(target) && (source.is_object() || matches!(source, Type::Closure(_))) {
             let held = if source.is_object() { Type::Ptr } else { any_closure() };
@@ -64,6 +55,28 @@ impl FunctionCx<'_, '_> {
         self.fail(span, format!("a conversion from {source} to {target}"))
     }
 
+    /// The same for a value of a union type.
+    fn convert_member(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
+        let source = self.ty(value);
+        let (shared, others): (Vec<Type>, Vec<Type>) =
+            self.cx.members(&source).into_iter().partition(|m| self.cx.fits(m, target));
+        // TypeScript takes a tuple for an array, and here they are two kinds of object.
+        let takes_array = self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_)));
+        if takes_array && others.iter().any(|m| self.cx.is_tuple(m)) {
+            return self.fail(span, "a tuple as an array");
+        }
+        match shared.as_slice() {
+            [] => self.fail(span, format!("a conversion from {source} to {target}")),
+            [only] => {
+                let inner = self.payload(value, only);
+                self.convert(inner, target, span)
+            }
+            _ => self.per_member(value, target, |f, inner, member| {
+                if shared.contains(member) { f.convert(inner, target, span).map(Some) } else { Ok(None) }
+            }),
+        }
+    }
+
     /// The index of `member` in the union `union`.
     pub fn member_index(&self, union: &Type, member: &Type) -> Option<u32> {
         self.cx.members(union).iter().position(|m| m == member).map(index)
@@ -77,7 +90,11 @@ impl FunctionCx<'_, '_> {
             member => {
                 let union = self.ty(value);
                 let index = self.member_index(&union, member).unwrap_or_default();
-                self.body.emit(Op::UnionPayload { value, member: index }, member.clone())
+                let held = self.body.emit(Op::UnionPayload { value, member: index }, member.clone());
+                if let Some(natives) = self.natives.get(&value).cloned() {
+                    self.natives.insert(held, natives);
+                }
+                held
             }
         }
     }
@@ -138,6 +155,7 @@ impl FunctionCx<'_, '_> {
         let ty = self.ty(value);
         match &ty {
             Type::I1 => Ok(value),
+            Type::I8 | Type::I32 | Type::I64 | Type::F32 => self.native_truth(value, span),
             Type::F64 => {
                 // Neither zero nor NaN: both comparisons are false with a NaN.
                 let zero = self.number(0.0);

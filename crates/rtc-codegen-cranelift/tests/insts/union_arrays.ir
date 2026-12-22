@@ -1,0 +1,426 @@
+; @held0_num() = 0
+; @held0_str() = 1
+; @held0_none() = 0
+; @held0_split() = 1
+; @held0_local() = 1
+; @held1_points() = 0
+; @held1_str() = 1
+; @held1_null() = 2
+; @held1_undefined() = 3
+; @held1_split() = 1
+; @held2_nested() = 0
+; @held2_num() = 1
+; @held2_none() = 1
+; @held3_one() = 0
+; @held3_num() = 1
+; @held3_str() = 2
+; @held3_points() = 3
+; @held3_split() = 2
+; @held3_none() = 1
+; @held4_texts() = 0
+; @held4_point() = 1
+; @number() = 1.5
+; @text() = x
+; @piece() = y
+module "union_arrays.ts"
+file "union_arrays.ts"
+shape 0 Point { x: f64 }
+shape 1 Holder { a: union<0>, b: union<1>, c: union<2>, d: union<3>, e: union<4> }
+union 0 = array<f64> | array<str>
+union 1 = array<struct<0>> | array<str> | null | undefined
+union 2 = array<array<f64>> | array<f64>
+union 3 = f64 | array<f64> | array<str> | array<struct<0>>
+union 4 = promise<str> | promise<struct<0>>
+runtime rt_integer_to_string(i64, i8) -> str safepoint
+runtime rt_string_split(str, str, i64, i8) -> array<str> safepoint
+
+fn @churn(v0: i64) -> i64 span(union_arrays.ts:1:1) {
+block0:
+    v1 = iconst.i64 0
+    jump block1(v1)
+block1(v2: i64):
+    preempt_check
+    v3 = icmp.slt v2, v0
+    branch v3, block2, block3
+block2:
+    v4 = iconst.i8 0
+    v5 = call_runtime rt_integer_to_string(v2, v4)
+    v6 = iconst.i64 1
+    v7 = iadd.checked v2, v6
+    jump block1(v7)
+block3:
+    return v2
+}
+
+fn @held0_num() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 1
+    v10 = alloc_heap array<f64>, v11
+    v12 = fconst.f64 1.5
+    array_push.barrier v10, v12
+    v20 = make_union 0, 0, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 0, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 0
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held0_str() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 1
+    v10 = alloc_heap array<str>, v11
+    v12 = strconst "x"
+    array_push.barrier v10, v12
+    v20 = make_union 0, 1, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 0, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 0
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held0_none() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 0
+    v10 = alloc_heap array<f64>, v11
+    v20 = make_union 0, 0, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 0, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 0
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held0_split() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = strconst "y,z"
+    v12 = strconst ","
+    v13 = iconst.i64 -1
+    v14 = iconst.i8 0
+    v10 = call_runtime rt_string_split(v11, v12, v13, v14)
+    v20 = make_union 0, 1, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 0, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 0
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held0_local() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 0
+    v10 = alloc_arena array<str>, v11
+    v20 = make_union 0, 1, v10
+    v25 = union_tag v20
+    return v25
+}
+
+fn @held1_points() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 1
+    v10 = alloc_heap array<struct<0>>, v11
+    v12 = alloc_heap struct<0>
+    array_push.barrier v10, v12
+    v20 = make_union 1, 0, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 1, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 1
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held1_str() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 1
+    v10 = alloc_heap array<str>, v11
+    v12 = strconst "x"
+    array_push.barrier v10, v12
+    v20 = make_union 1, 1, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 1, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 1
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held1_null() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v10 = null
+    v20 = make_union 1, 2, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 1, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 1
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held1_undefined() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v10 = undefined
+    v20 = make_union 1, 3, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 1, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 1
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held1_split() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = strconst "y,z"
+    v12 = strconst ","
+    v13 = iconst.i64 -1
+    v14 = iconst.i8 0
+    v10 = call_runtime rt_string_split(v11, v12, v13, v14)
+    v20 = make_union 1, 1, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 1, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 1
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held2_nested() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 1
+    v10 = alloc_heap array<array<f64>>, v11
+    v12 = alloc_heap array<f64>, v11
+    array_push.barrier v10, v12
+    v20 = make_union 2, 0, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 2, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 2
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held2_num() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 1
+    v10 = alloc_heap array<f64>, v11
+    v12 = fconst.f64 1.5
+    array_push.barrier v10, v12
+    v20 = make_union 2, 1, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 2, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 2
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held2_none() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 0
+    v10 = alloc_heap array<f64>, v11
+    v20 = make_union 2, 1, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 2, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 2
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held3_one() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v10 = fconst.f64 1.5
+    v20 = make_union 3, 0, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 3, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 3
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held3_num() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 1
+    v10 = alloc_heap array<f64>, v11
+    v12 = fconst.f64 1.5
+    array_push.barrier v10, v12
+    v20 = make_union 3, 1, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 3, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 3
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held3_str() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 1
+    v10 = alloc_heap array<str>, v11
+    v12 = strconst "x"
+    array_push.barrier v10, v12
+    v20 = make_union 3, 2, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 3, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 3
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held3_points() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 1
+    v10 = alloc_heap array<struct<0>>, v11
+    v12 = alloc_heap struct<0>
+    array_push.barrier v10, v12
+    v20 = make_union 3, 3, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 3, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 3
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held3_split() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = strconst "y,z"
+    v12 = strconst ","
+    v13 = iconst.i64 -1
+    v14 = iconst.i8 0
+    v10 = call_runtime rt_string_split(v11, v12, v13, v14)
+    v20 = make_union 3, 2, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 3, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 3
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held3_none() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 0
+    v10 = alloc_heap array<f64>, v11
+    v20 = make_union 3, 1, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 3, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 3
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held4_texts() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v10 = promise_new.heap str
+    v11 = strconst "x"
+    promise_resolve v10, v11
+    v20 = make_union 4, 0, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 4, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 4
+    v25 = union_tag v24
+    return v25
+}
+
+fn @held4_point() -> i32 span(union_arrays.ts:1:1) {
+block0:
+    v10 = promise_new.heap struct<0>
+    v11 = alloc_heap struct<0>
+    promise_resolve v10, v11
+    v20 = make_union 4, 1, v10
+    v21 = alloc_heap struct<1>
+    store_field.barrier v21, 4, v20
+    v22 = iconst.i64 5000
+    v23 = call @churn(v22)
+    v24 = load_field v21, 4
+    v25 = union_tag v24
+    return v25
+}
+
+fn @number() -> f64 span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 1
+    v10 = alloc_heap array<f64>, v11
+    v12 = fconst.f64 1.5
+    array_push.barrier v10, v12
+    v20 = make_union 0, 0, v10
+    v21 = iconst.i64 1
+    v22 = alloc_heap array<union<0>>, v21
+    array_push.barrier v22, v20
+    v23 = iconst.i64 5000
+    v24 = call @churn(v23)
+    v25 = iconst.i64 0
+    v26 = load_elem v22, v25
+    v27 = union_payload v26, 0
+    v28 = load_elem v27, v25
+    return v28
+}
+
+fn @text() -> str span(union_arrays.ts:1:1) {
+block0:
+    v11 = iconst.i64 1
+    v10 = alloc_heap array<str>, v11
+    v12 = strconst "x"
+    array_push.barrier v10, v12
+    v20 = make_union 0, 1, v10
+    v21 = iconst.i64 1
+    v22 = alloc_heap array<union<0>>, v21
+    array_push.barrier v22, v20
+    v23 = iconst.i64 5000
+    v24 = call @churn(v23)
+    v25 = iconst.i64 0
+    v26 = load_elem v22, v25
+    v27 = union_payload v26, 1
+    v28 = load_elem v27, v25
+    return v28
+}
+
+fn @piece() -> str span(union_arrays.ts:1:1) {
+block0:
+    v11 = strconst "y,z"
+    v12 = strconst ","
+    v13 = iconst.i64 -1
+    v14 = iconst.i8 0
+    v10 = call_runtime rt_string_split(v11, v12, v13, v14)
+    v20 = make_union 3, 2, v10
+    v21 = iconst.i64 1
+    v22 = alloc_heap array<union<3>>, v21
+    array_push.barrier v22, v20
+    v23 = iconst.i64 5000
+    v24 = call @churn(v23)
+    v25 = iconst.i64 0
+    v26 = load_elem v22, v25
+    v27 = union_payload v26, 2
+    v28 = load_elem v27, v25
+    return v28
+}

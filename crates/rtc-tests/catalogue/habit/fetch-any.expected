@@ -1,0 +1,9 @@
+error[habit::fetch-any]: the body of a response needs a type; use `validate`
+ --> src/main.ts:2:15
+  |
+2 |   const data: any = await response.json();
+  |               ^^^
+  |
+  = help: Check the body against its type: `validate<User>(await response.json())`, with `validate` of `rt:validate`.
+
+1 error

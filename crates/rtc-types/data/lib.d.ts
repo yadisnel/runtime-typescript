@@ -1208,14 +1208,32 @@ declare var Atomics: Atomics;
 interface TemplateStringsArray extends ReadonlyArray<string> {
   readonly raw: readonly string[];
 }
+interface ArrayLike<T> {
+  readonly length: number;
+  readonly [n: number]: T;
+}
 interface ArrayConstructor {
-  new (...items: any[]): any;
-  (...items: any[]): any;
+  new (arrayLength?: number): any[];
+  new <T>(arrayLength: number): T[];
+  new <T>(...items: T[]): T[];
+  (arrayLength?: number): any[];
+  <T>(arrayLength: number): T[];
+  <T>(...items: T[]): T[];
   isArray(arg: unknown): arg is unknown[];
-  readonly prototype: any;
-  from: any;
-  of: any;
-  fromAsync: any;
+  readonly prototype: any[];
+  from<T>(arrayLike: ArrayLike<T>): T[];
+  from<T, U>(arrayLike: ArrayLike<T>, mapfn: (v: T, k: number) => U, thisArg?: any): U[];
+  from<T>(iterable: Iterable<T> | ArrayLike<T>): T[];
+  from<T, U>(iterable: Iterable<T> | ArrayLike<T>, mapfn: (v: T, k: number) => U, thisArg?: any): U[];
+  of<T>(...items: T[]): T[];
+  fromAsync<T>(
+    iterableOrArrayLike: AsyncIterable<T> | Iterable<T | PromiseLike<T>> | ArrayLike<T | PromiseLike<T>>,
+  ): Promise<T[]>;
+  fromAsync<T, U>(
+    iterableOrArrayLike: AsyncIterable<T> | Iterable<T> | ArrayLike<T>,
+    mapFn: (value: Awaited<T>, index: number) => U,
+    thisArg?: any,
+  ): Promise<Awaited<U>[]>;
   readonly [Symbol.species]: any;
 }
 declare var Array: ArrayConstructor;

@@ -16,7 +16,7 @@ A Language Server Protocol 3.17 server over standard input and output, using the
 notification
 ```
 
-Diagnostics of 016 and lint findings of 063, on open, change (debounced 100 ms) and save.
+Diagnostics of 016 and lint findings of 063, on open, change (debounced 100 ms) and save. After a change, the server checks the document with what it imports, and 400 ms later the whole project.
 
 ### `textDocument/completion`
 
@@ -25,6 +25,8 @@ request
 ```
 
 Members, locals, imports (with auto-import of `rt:*` exports and project modules), JSX elements and props, route paths in `ctx.redirect`, i18n keys (049), `rt.toml` keys.
+
+In a tag, the names that fit are the components in scope and those an import brings. After the name of a component they are the props that the tag does not have yet, also while it has no `/>`. In `rt.toml` they are the keys that the table of the cursor lacks, each with what it takes and its default, the tables that the file lacks, and the values of a key that takes one of a few. The manifest does not have to parse.
 
 ### `textDocument/hover`
 
@@ -157,10 +159,14 @@ Run and debug lenses for tests and routes (`GET /api/users/:id`).
 ### `editors/vscode`
 
 ```ts
-editors/vscode/{package.json, extension.js, syntaxes/}
+editors/vscode/{package.json, extension.js, client.js, convert.js, syntaxes/sql.json}
 ```
 
-The VS Code extension of D-033: starts `rt lsp`, registers `.ts` and `.tsx` in rt projects (detected by `rt.toml`), adds commands to run `rt dev`, `rt test` and `rt build`, and a task provider.
+The VS Code extension of D-033: starts `rt lsp`, registers `.ts` and `.tsx` in rt projects (detected by `rt.toml`), adds commands to run `rt dev`, `rt test` and `rt build`, and a task provider. The command
+`rt.run` takes a command of rt and its arguments, and the lenses of the server name it. The grammar colours the SQL of the
+`sql` templates. The path of `rt` is a setting of the machine (`rt.path`), and the extension does not run in a folder the
+person does not trust. After the server ends by itself more than three times in three minutes, the extension says it and
+does not start it again.
 
 ### `editors/neovim`
 

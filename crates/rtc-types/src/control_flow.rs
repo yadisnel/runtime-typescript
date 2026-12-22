@@ -11,7 +11,7 @@ use rtc_swc::common::{Span, Spanned};
 use crate::binder::{Checker, SymbolKind};
 use crate::codes;
 use crate::flow::Fact;
-use crate::intern::{TypeId, well_known};
+use crate::intern::{Type, TypeId, well_known};
 use crate::patterns::Binding;
 use crate::truthiness::Guarded;
 
@@ -468,7 +468,7 @@ impl Checker {
         }
         let object = self.check_loop_source(&looping.left, &looping.right);
         // The names of a type parameter's properties are its keys that are strings.
-        let name = if matches!(self.types.get(object), crate::intern::Type::Param(_)) {
+        let name = if matches!(self.types.get(object), Type::Param(_) | Type::Utility { .. }) {
             let keys = self.keyof(object);
             self.types.intersect(&[keys, well_known::STRING])
         } else {

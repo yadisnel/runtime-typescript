@@ -142,7 +142,7 @@ fn every_way_of_looking_into_a_value_keeps_the_instantiations_apart() {
         "return new Set([a]).size + new Set<unknown>(a as unknown as unknown[]).size;",
     ] {
         let text = format!("function look<T>(a: T): number {{ {body} }}\nlook(\"a\");\nlook([1]);\nexport {{}};\n");
-        let checked = check(&[File { name: "main.ts", text: &text }]);
+        let checked = check(&[File { name: "main.ts", text: &text }]).link();
         let (model, mono) = mono(&checked.program);
         assert_eq!(of(&model, &mono, "look"), ["T=string =0", "T=number[] =1"], "{body}");
     }
@@ -164,7 +164,7 @@ fn moving_a_value_does_not_keep_the_instantiations_apart() {
 #[test]
 fn a_type_that_grows_at_each_call_stops_at_the_limit() {
     let text = "function grow<T>(value: T, n: number): number { return n > 0 ? grow([value], n - 1) : n; }\ngrow(1, 3);\nexport {};\n";
-    let checked = check(&[File { name: "main.ts", text }]);
+    let checked = check(&[File { name: "main.ts", text }]).link();
     let (model, mono) = mono(&checked.program);
     assert_eq!(of(&model, &mono, "grow").len(), 65);
     assert_eq!(mono.too_deep.len(), 1);

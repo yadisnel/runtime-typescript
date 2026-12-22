@@ -6,7 +6,7 @@
 | Run of pages | size class or large, cell size, free list, bump index, cells in use, sweep state, cards |
 | Cards | one byte per 512 bytes of each run, and the list of the dirty ones |
 | Arena | list of blocks with their bytes in use, bump pointer, end, the arena around it |
-| Type info | type id, size, pointer offsets; bit 0 of an offset says that the slot may hold something else, or a pointer into an object |
+| Type info | type id, size, pointer offsets; bit 0 of an offset says that the slot may hold something else, or a pointer into an object. Every type of array has one, with the same size and offsets |
 | Finalizer entry | object, finalizer function |
 
 The mark, the generation and the size class of an object are in its header (010 FR-001): flags `MARK` and `OLD`, and the

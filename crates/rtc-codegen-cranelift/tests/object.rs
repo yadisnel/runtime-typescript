@@ -9,7 +9,7 @@ use rtc_codegen_common::rt_lines::Row;
 use rtc_codegen_cranelift::{Cranelift, clif, write_clif};
 use rtc_codegen_harness::elf::Object;
 use rtc_ir::parser::parse;
-use rtc_ir::{Module, Program};
+use rtc_ir::{Initializers, Module, Program};
 
 const TARGETS: [Target; 2] = [Target::X64, Target::Arm64];
 /// `EM_X86_64` and `EM_AARCH64`.
@@ -150,7 +150,7 @@ fn the_lines_follow_the_code() {
 
 #[test]
 fn the_program_object_has_the_types() {
-    let program = Program { modules: vec![module(MODULE)], initializers: Vec::new() };
+    let program = Program { modules: vec![module(MODULE)], initializers: Initializers::default() };
     for target in TARGETS {
         let options = CodegenOptions::new(target, BuildMode::Development);
         let objects = Cranelift.compile_program(&program, &options).expect("the program compiles");
@@ -169,7 +169,7 @@ fn the_program_object_has_the_types() {
 
 #[test]
 fn the_table_of_lines_has_the_distance_to_each_function() {
-    let program = Program { modules: vec![module(MODULE)], initializers: Vec::new() };
+    let program = Program { modules: vec![module(MODULE)], initializers: Initializers::default() };
     for (target, relative) in TARGETS.into_iter().zip([2, 261]) {
         let options = CodegenOptions::new(target, BuildMode::Release);
         let objects = Cranelift.compile_program(&program, &options).expect("the program compiles");
@@ -190,7 +190,7 @@ fn the_table_of_lines_has_the_distance_to_each_function() {
 fn two_modules_that_disagree_about_a_class_are_an_error() {
     let other = "module \"n.ts\"\nfile \"n.ts\"\nshape 0 Animal { age: i32 }\n\n\
         fn @made() -> struct<0> span(n.ts:1:1) {\nblock0:\n    v0 = alloc_heap struct<0>\n    return v0\n}\n";
-    let program = Program { modules: vec![module(MODULE), module(other)], initializers: Vec::new() };
+    let program = Program { modules: vec![module(MODULE), module(other)], initializers: Initializers::default() };
     let options = CodegenOptions::new(Target::X64, BuildMode::Development);
     let error = Cranelift.compile_program(&program, &options).map(|objects| objects.len()).expect_err("one class");
     assert_eq!(error.place, "@program");
@@ -227,7 +227,8 @@ fn the_bytes_depend_only_on_the_program_and_the_options() {
             text.replace(&format!("module \"{name}\""), &format!("module \"{n}{name}\""))
         })
     };
-    let program = Program { modules: (0..MODULES).map(|n| module(&named(n))).collect(), initializers: Vec::new() };
+    let program =
+        Program { modules: (0..MODULES).map(|n| module(&named(n))).collect(), initializers: Initializers::default() };
     // Each copy of a method has its name, so the modules would disagree about the vtables.
     let program = Program {
         modules: program
@@ -274,7 +275,7 @@ fn a_function_of_ten_thousand_blocks_compiles() {
 #[test]
 fn an_async_function_needs_its_state_machine_first() {
     let text = "module \"a.ts\"\nfile \"a.ts\"\n\n\
-        fn @wait(v0: promise<i32>) -> promise<i32> async span(a.ts:1:1) {\nblock0:\n    suspend v0, block1\n\
+        fn @wait(v0: promise<i32>) -> promise<i32> async.heap.heap span(a.ts:1:1) {\nblock0:\n    suspend v0, block1\n\
         block1(v1: i32):\n    return v1\n}\n";
     let error = compile(text, &CodegenOptions::new(Target::X64, BuildMode::Development)).expect_err("a suspension");
     assert_eq!(error.place, "wait");

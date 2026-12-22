@@ -112,7 +112,8 @@ Acceptance scenarios:
   has its bytes as its interface.
 - **FR-015**: Parsing and resolution run in parallel on all host cores: the graph loads each frontier of new modules
   through a pool the driver gives, and is the same whatever the pool; the graph of a 200-module project builds in under
-  150 ms.
+  150 ms. A check lists each folder and follows each path once, whatever the imports that go through it, and the next
+  check reads them again.
 
 ### Success criteria
 

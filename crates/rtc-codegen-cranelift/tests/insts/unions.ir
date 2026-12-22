@@ -220,7 +220,7 @@ block0:
 
 fn @tag3_5() -> i32 span(unions.ts:1:1) {
 block0:
-    v80 = promise_new f64
+    v80 = promise_new.heap f64
     v90 = make_union 3, 5, v80
     v91 = union_tag v90
     return v91

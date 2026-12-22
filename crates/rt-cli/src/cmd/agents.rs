@@ -4,12 +4,13 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
+use rt_project::jsonc::{self, Node, Value};
+use rt_project::templates::{AGENTS, CLAUDE, SERVERS};
+
 use crate::args::{Invocation, UsageError};
 use crate::cmd::check::without_project;
+use crate::cmd::project;
 use crate::commands::{Output, exit};
-use crate::jsonc::{self, Node, Value};
-use crate::project::Project;
-use crate::templates::{AGENTS, CLAUDE, SERVERS};
 
 /// The marks around the text that rt owns.
 const START: &str = "<!-- rt:agents:start -->";
@@ -34,7 +35,7 @@ pub fn run(invocation: &Invocation) -> Output {
         let message = "`rt agents` does one thing: `rt agents update`".to_owned();
         return Output::usage(&UsageError { message, command: Some(invocation.command.name) });
     }
-    let folder = match Project::find(invocation) {
+    let folder = match project(invocation) {
         Ok(project) => project.folder,
         Err(error) => return without_project(invocation, error),
     };

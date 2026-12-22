@@ -642,7 +642,8 @@ pub trait ReactorBackend {
     /// `wait_and_process_events`).
     fn kernel_events_can_sleep(&self) -> bool;
 
-    /// Whether disk I/O must be done with blocking calls on the syscall thread.
+    /// Whether the backend does the I/O of descriptors that block, buffered files included, without stopping the
+    /// reactor.
     fn do_blocking_io(&self) -> bool {
         false
     }

@@ -21,6 +21,7 @@ impl Checker {
         self.modules.push(ModuleInfo { name: NAME.to_owned(), text: text.to_owned(), ..Default::default() });
         self.enter_module(index);
         self.hoist_module(&module);
+        self.declare_natives();
         self.check_module(&module);
         self.leave_module();
         self.declared.environment = Some(index);

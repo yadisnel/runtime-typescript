@@ -1,7 +1,9 @@
-//! `lint::sql-select-star`: `select *` in a query with the type of its row.
+//! `lint::sql-select-star`, `select *` in a query with the type of its row, and `lint::sql-unchecked`, a query whose text
+//! the module does not say.
 
 use rtc_diag::{Code, Diagnostic};
-use rtc_swc::ast::{Expr, TaggedTpl};
+use rtc_swc::ast::{Callee, Expr, TaggedTpl};
+use rtc_swc::common::Spanned;
 
 use crate::module::{Module, bare, offset};
 use crate::names::member_name;
@@ -25,9 +27,67 @@ pub fn check(module: &Module<'_>, out: &mut Vec<Diagnostic>) {
     }
 }
 
+/// The queries with a part that is known only while the program runs.
+pub fn unchecked(module: &Module<'_>, out: &mut Vec<Diagnostic>) {
+    for expr in &module.nodes.exprs {
+        if let Expr::TaggedTpl(query) = expr
+            && is_sql(module, query)
+            && let Some(part) = query.tpl.exprs.iter().find(|value| !is_static(module, value))
+        {
+            let message = "`rt sql prepare` cannot check this query";
+            let label = "this part of its text changes while the program runs";
+            out.push(module.finding(Code::LintSqlUnchecked, message, part.span(), label));
+        }
+    }
+}
+
+/// Whether a value of a query leaves its text the same: a parameter, or a fragment that the module writes whole.
+fn is_static(module: &Module<'_>, value: &Expr) -> bool {
+    match module.held(value) {
+        Expr::TaggedTpl(tagged) if function_of_sql(module, &tagged.tag) == Some("fragment") => {
+            tagged.tpl.exprs.iter().all(|value| is_static(module, value))
+        }
+        Expr::Call(call) => {
+            let Callee::Expr(callee) = &call.callee else { return !is_fragment(module, value) };
+            let arg = |at: usize| call.args.get(at).map(|arg| module.held(&arg.expr));
+            match function_of_sql(module, callee) {
+                Some("id") => arg(0).is_some_and(|name| module.is_constant(name)),
+                Some("join") => {
+                    let parts = arg(0).is_some_and(|parts| match parts {
+                        Expr::Array(parts) => {
+                            let mut parts = parts.elems.iter().flatten();
+                            parts.all(|part| part.spread.is_none() && is_static(module, &part.expr))
+                        }
+                        _ => false,
+                    });
+                    parts && arg(1).is_some_and(|separator| is_static(module, separator))
+                }
+                Some("values" | "in") => true,
+                _ => !is_fragment(module, value),
+            }
+        }
+        _ => !is_fragment(module, value),
+    }
+}
+
+/// Whether the type of a value has fragments in it.
+fn is_fragment(module: &Module<'_>, value: &Expr) -> bool {
+    module.type_name(value).split(|c: char| !is_word(c)).any(|name| name == "SqlFragment")
+}
+
+/// The name of a function of `sql`: `fragment` in `sql.fragment` and in `db.sql.fragment`.
+fn function_of_sql<'e>(module: &Module<'_>, function: &'e Expr) -> Option<&'e str> {
+    let Expr::Member(member) = bare(function) else { return None };
+    is_sql_name(module, &member.obj).then(|| member_name(&member.prop))?
+}
+
 fn is_sql(module: &Module<'_>, query: &TaggedTpl) -> bool {
-    module.is_from(&query.tag, "rt:sql", "sql")
-        || matches!(bare(&query.tag), Expr::Member(member) if member_name(&member.prop) == Some("sql"))
+    is_sql_name(module, &query.tag)
+}
+
+fn is_sql_name(module: &Module<'_>, tag: &Expr) -> bool {
+    module.is_from(tag, "rt:sql", "sql")
+        || matches!(bare(tag), Expr::Member(member) if member_name(&member.prop) == Some("sql"))
 }
 
 /// Whether a query selects `*` or `table.*`.
