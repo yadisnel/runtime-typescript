@@ -9,6 +9,7 @@ use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
+use crate::tuples::TupleShape;
 
 /// A method or a getter of an object literal without a return type, with what its body gives it.
 pub(crate) struct FoundMember {
@@ -30,17 +31,19 @@ impl Checker {
                 spread = true;
                 let iterated = self.check_expr(&element.expr, None);
                 self.check_iterated(iterated, element.expr.span(), false);
-                elements.push(self.element_of(iterated));
+                let element = self.element_of(iterated);
+                elements.push(self.types.widen(element));
                 continue;
             }
             let part = context.at(i);
-            elements.push(self.check_expr(&element.expr, part));
+            let ty = self.check_expr(&element.expr, part);
+            let kept = part.is_some_and(|part| self.context_keeps(part, ty));
+            elements.push(if kept { ty } else { self.types.widen(ty) });
         }
         if context.tuple.is_some() && !spread {
-            return self.types.intern(Type::Tuple { elements, readonly: false });
+            return self.types.tuple(elements, false, TupleShape::default());
         }
-        let widened: Vec<TypeId> = elements.iter().map(|e| self.types.widen(*e)).collect();
-        let element = if widened.is_empty() { well_known::NEVER } else { self.types.union(&widened) };
+        let element = if elements.is_empty() { well_known::NEVER } else { self.types.union(&elements) };
         self.types.intern(Type::Array { element, readonly: false })
     }
 
@@ -165,11 +168,14 @@ impl Checker {
     /// and `false` in another join in `boolean`.
     fn expects_literals(&mut self, expected: TypeId, name: &str) -> bool {
         let expected = self.types.expand(expected);
-        let is_literal =
-            |ty: &Type| matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_));
+        let is_literal = |c: &Self, ty: TypeId| match c.types.get(ty) {
+            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) => true,
+            Type::Param(param) => c.types.constraint(*param).is_some_and(|bound| c.keeps_literals(bound)),
+            _ => false,
+        };
         self.types.members(expected).into_iter().any(|member| {
             let found = self.property(member, name);
-            found.is_some_and(|ty| self.types.members(ty).iter().any(|m| is_literal(self.types.get(*m))))
+            found.is_some_and(|ty| self.types.members(ty).iter().any(|m| is_literal(self, *m)))
         })
     }
 

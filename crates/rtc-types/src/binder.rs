@@ -83,6 +83,8 @@ pub(crate) struct DeclaredState {
     pub immediate: bool,
     /// The type of the receiver of the generic call being checked, when its function declares one.
     pub call_receiver: Option<TypeId>,
+    /// What becomes of the literals the function about to be checked returns.
+    pub result_literals: ResultLiterals,
     /// Whether the target of the assignment being checked is also read (`x += 1`).
     pub compound_target: bool,
     /// Whether a computed name of a class member is being checked: `this` and `super` there are TS2465 and TS2466.
@@ -171,6 +173,8 @@ pub(crate) struct DeclaredState {
     /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
     /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
     pub deferred_reads: Vec<(usize, usize, Span)>,
+    /// The call statements that never return, by file and where they start (`exits.rs`).
+    pub never_calls: HashSet<(usize, BytePos)>,
     /// The symbols that a declaration checked before its turn assigns, while one is.
     pub late_marks: Option<Vec<usize>>,
     /// The symbols declared by checking a declaration before its turn, which declares them again.
@@ -293,11 +297,23 @@ impl Scope {
     }
 }
 
+/// What becomes of the literals a function without an annotation returns.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum ResultLiterals {
+    /// They stay where the context expects them.
+    #[default]
+    AsExpected,
+    /// They widen whatever the context expects.
+    Widened,
+}
+
 /// What the function being checked returns.
 #[derive(Debug)]
 pub(crate) struct ReturnContext {
     /// The annotation, if the function has one.
     pub declared: Option<TypeId>,
+    /// What the context expects each value it returns to be, without an annotation.
+    pub expected: Option<TypeId>,
     /// The types of its `return` expressions, for an inferred return type.
     pub returned: Vec<TypeId>,
     /// The depth of the function's own scope: a name declared at a lower depth is read later, when it is called.
@@ -308,6 +324,8 @@ pub(crate) struct ReturnContext {
     pub yielded: Vec<TypeId>,
     /// Whether the function is called where it is written, so its body runs there.
     pub immediate: bool,
+    /// What becomes of the literals it returns.
+    pub literals: ResultLiterals,
     /// Where its body starts: a name assigned after it holds no narrowing inside it.
     pub start: BytePos,
     /// Whether a `return` statement of its own was met: a function expression without one whose end is never
@@ -772,10 +790,7 @@ impl Checker {
                 let element = self.resolve(&array.elem_type);
                 self.types.intern(Type::Array { element, readonly: false })
             }
-            TsType::TsTupleType(tuple) => {
-                let elements = tuple.elem_types.iter().map(|e| self.resolve(&e.ty)).collect();
-                self.types.intern(Type::Tuple { elements, readonly: false })
-            }
+            TsType::TsTupleType(tuple) => self.tuple_type(tuple),
             TsType::TsTypeOperator(operator) if operator.op == TsTypeOperatorOp::ReadOnly => {
                 let inner = self.resolve(&operator.type_ann);
                 self.readonly(inner)
@@ -987,7 +1002,7 @@ impl Checker {
         let ty = self.opened(ty);
         match self.types.get(ty).clone() {
             Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: true }),
-            Type::Tuple { elements, .. } => self.types.intern(Type::Tuple { elements, readonly: true }),
+            Type::Tuple { elements, shape, .. } => self.types.intern(Type::Tuple { elements, readonly: true, shape }),
             _ => ty,
         }
     }

@@ -103,9 +103,8 @@ impl Checker {
                     | Type::Undefined
             )
         });
-        let last_leaves = switch.cases.last().is_some_and(|c| c.cons.iter().any(crate::check_decl::always_leaves));
-        let each_leaves =
-            switch.cases.iter().all(|c| c.cons.is_empty() || c.cons.iter().any(crate::check_decl::always_leaves));
+        let last_leaves = switch.cases.last().is_some_and(|c| self.exits().any_leaves(&c.cons));
+        let each_leaves = switch.cases.iter().all(|c| c.cons.is_empty() || self.exits().any_leaves(&c.cons));
         all_literal && members.iter().all(|m| covered.contains(m)) && last_leaves && each_leaves
     }
 
