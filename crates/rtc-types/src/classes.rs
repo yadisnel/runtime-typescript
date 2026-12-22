@@ -182,11 +182,9 @@ impl Checker {
                 instance.push(added);
             }
         }
-        // The classes of the library with the same members (`TypeError`, `RangeError`) keep their names apart.
-        if self.is_library_class(id) || class.body.iter().any(crate::class_check::infers_its_type) {
-            instance.retain(|p| !crate::intern::is_signature_key(&p.name));
-            instance.push(self.class_tag(id));
-        }
+        // Two classes with the same members (`TypeError`, `RangeError`) stay apart for `instanceof`.
+        instance.retain(|p| p.name != crate::inferred_members::CLASS);
+        instance.push(self.class_tag(id));
         statics.sort_by(|a, b| a.name.cmp(&b.name));
         let open = self.types.object(instance, Vec::new());
         let instance_type = self.close_this(generic, open);

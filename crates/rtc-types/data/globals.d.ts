@@ -223,9 +223,9 @@ interface ObjectConstructor {
   is(value1: any, value2: any): boolean;
   setPrototypeOf(o: any, proto: object | null): any;
   values<T>(o: { [s: string]: T; } | ArrayLike<T>): T[];
-  values(o: {}): any[];
+  values<T extends object>(o: T): T[keyof T][];
   entries<T>(o: { [s: string]: T; } | ArrayLike<T>): [string, T][];
-  entries(o: {}): [string, any][];
+  entries<T extends object>(o: T): [string, T[keyof T]][];
   getOwnPropertyDescriptors<T>(o: T): { [P in keyof T]: TypedPropertyDescriptor<T[P]>; } & { [x: string]: PropertyDescriptor; };
   fromEntries<T = any>(entries: Iterable<readonly [PropertyKey, T]>): { [k: string]: T; };
   fromEntries(entries: Iterable<readonly any[]>): any;

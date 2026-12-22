@@ -1,0 +1,66 @@
+// The functions of the global scope (019 `contracts/api-globals.md`). The rules for the names are those of `array.ts`.
+
+import {
+  numberParseFloat,
+  numberParseInt,
+  stringUriDecode,
+  stringUriEncode,
+  textOf,
+  toNumber,
+} from "./native.ts";
+
+export function Boolean$0(): boolean {
+  return false;
+}
+
+export function Boolean<T>(value: T): boolean {
+  return value ? true : false;
+}
+
+export function Number$0(): number {
+  return 0;
+}
+
+export function Number<T>(value: T): number {
+  return toNumber(value);
+}
+
+export function String$0(): string {
+  return "";
+}
+
+export function String<T>(value: T): string {
+  return textOf(value);
+}
+
+export function decodeURI(uri: string): string {
+  return stringUriDecode(uri, false);
+}
+
+export function decodeURIComponent(text: string): string {
+  return stringUriDecode(text, true);
+}
+
+export function encodeURI(uri: string): string {
+  return stringUriEncode(uri, false);
+}
+
+export function encodeURIComponent<T>(value: T): string {
+  return stringUriEncode(textOf(value), true);
+}
+
+export function isFinite(value: number): boolean {
+  return value - value === 0;
+}
+
+export function isNaN(value: number): boolean {
+  return value !== value;
+}
+
+export function parseFloat(text: string): number {
+  return numberParseFloat(text);
+}
+
+export function parseInt(text: string, radix?: number): number {
+  return numberParseInt(text, radix ?? 0);
+}

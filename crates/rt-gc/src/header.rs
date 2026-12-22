@@ -33,6 +33,8 @@ impl Flags {
     pub const PINNED: Self = Self(4);
     /// Never collected nor written.
     pub const IMMORTAL: Self = Self(8);
+    /// Given to `Object.freeze`. The collector keeps it.
+    pub const FROZEN: Self = Self(16);
 
     /// The flags as the byte of the header.
     #[must_use]

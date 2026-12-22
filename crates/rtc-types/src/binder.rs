@@ -52,6 +52,12 @@ pub(crate) enum Settling {
 pub(crate) struct DeclaredState {
     /// The scope of the declarations of each file of the library, once a program names one of them (`library.rs`).
     pub library: [Option<Scope>; crate::library::FILES],
+    /// While the types of a list of declarations are built, the type arguments that do not fit a constraint yet, with
+    /// it and the place: a type that names itself in its heritage has no members until it is built.
+    pub unfit_arguments: Option<Vec<(TypeId, TypeId, Span)>>,
+    /// The type parameters of generic functions given to the call being read that the function it returns takes
+    /// (`generic_values.rs`).
+    pub composed: Vec<u32>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.
@@ -183,8 +189,6 @@ pub(crate) struct DeclaredState {
     /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
     /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
     pub deferred_reads: Vec<(usize, usize, Span)>,
-    /// The call statements that never return, by file and where they start (`exits.rs`).
-    pub never_calls: HashSet<(usize, BytePos)>,
     /// The symbols that a declaration checked before its turn assigns, while one is.
     pub late_marks: Option<Vec<usize>>,
     /// The symbols declared by checking a declaration before its turn, which declares them again.
@@ -371,8 +375,6 @@ pub(crate) struct Checker {
     pub returns: Vec<ReturnContext>,
     /// The frames of narrowed types, innermost last (`flow.rs`).
     pub narrowing: Vec<HashMap<usize, TypeId>>,
-    /// For each loop being checked, innermost last, the names its body assigns with their types on entry.
-    pub loop_entries: Vec<Vec<(usize, TypeId)>>,
     /// What `this` is in the functions and methods being checked, innermost last.
     pub this_types: Vec<ThisContext>,
     /// The function symbols declared with overload signatures: their type is the overloads', not the body's.
@@ -454,7 +456,7 @@ pub(crate) struct Checker {
     pub uninitialized_fields: Vec<String>,
     /// For each loop, switch or labelled statement being checked, innermost last, its label (none for a loop or a
     /// switch) and the definite assignment at each `break` that leaves it.
-    pub breaks: Vec<(Option<String>, Vec<Vec<bool>>)>,
+    pub exits: crate::control_flow::Exits,
 }
 
 impl Checker {
@@ -469,12 +471,11 @@ impl Checker {
             symbols: Vec::new(),
             returns: Vec::new(),
             narrowing: vec![HashMap::new()],
-            loop_entries: Vec::new(),
             this_types: Vec::new(),
             overloaded: HashSet::new(),
             modules: Vec::new(),
             links: crate::links::Links::of_names(Vec::new()),
-            breaks: Vec::new(),
+            exits: crate::control_flow::Exits::default(),
             ir: crate::ir::Tables::default(),
             type_params: Vec::new(),
             type_param_ids: HashMap::new(),

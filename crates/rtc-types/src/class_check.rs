@@ -1510,7 +1510,10 @@ impl Checker {
         let Expr::Ident(ident) = expr else { return None };
         let ty = match self.lookup(&ident.sym) {
             Some(symbol) => self.symbols[symbol].ty,
-            None => self.library_value(&ident.sym)?,
+            None => match self.error_class(ident) {
+                Some(class) => class,
+                None => self.library_value(&ident.sym)?,
+            },
         };
         match self.types.get(ty) {
             Type::Class(id) => Some(self.classes[*id as usize].instance),
@@ -1668,21 +1671,6 @@ fn computed_name(expr: &Expr) -> Option<String> {
 /// Whether the return type of a method or a getter comes from its body.
 fn infers_return(function: &rtc_swc::ast::Function, kind: MethodKind) -> bool {
     function.return_type.is_none() && function.body.is_some() && kind != MethodKind::Setter
-}
-
-/// Whether the type of an instance member comes from its body.
-pub(crate) fn infers_its_type(member: &ClassMember) -> bool {
-    match member {
-        ClassMember::Method(method) => !method.is_static && infers_return(&method.function, method.kind),
-        ClassMember::PrivateMethod(method) => !method.is_static && infers_return(&method.function, method.kind),
-        ClassMember::PrivateProp(prop) => !prop.is_static && prop.type_ann.is_none() && prop.value.is_some(),
-        ClassMember::ClassProp(prop) => {
-            !prop.is_static
-                && prop.type_ann.is_none()
-                && prop.value.as_deref().is_some_and(|value| !matches!(value, Expr::Lit(_)))
-        }
-        _ => false,
-    }
 }
 
 /// Whether the class has a getter of the setter's name.

@@ -133,6 +133,8 @@ pub const POLICY_CONSTRAINTS: &[u8] = &[0x55, 0x1d, 0x24];
 pub const EXT_KEY_USAGE: &[u8] = &[0x55, 0x1d, 0x25];
 /// freshestCRL, 2.5.29.46.
 pub const FRESHEST_CRL: &[u8] = &[0x55, 0x1d, 0x2e];
+/// The TLS feature extension (RFC 7633), 1.3.6.1.5.5.7.1.24.
+pub const TLS_FEATURE: &[u8] = &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x01, 0x18];
 /// inhibitAnyPolicy, 2.5.29.54.
 pub const INHIBIT_ANY_POLICY: &[u8] = &[0x55, 0x1d, 0x36];
 /// anyExtendedKeyUsage, 2.5.29.37.0.

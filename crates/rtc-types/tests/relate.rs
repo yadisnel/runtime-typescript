@@ -112,7 +112,12 @@ fn primitives_arrays_and_tuples_fit_objects_through_their_apparent_members() {
     assert!(fits(&mut types, pair, with_length));
     assert!(!fits(&mut types, frozen, with_push));
     assert!(!fits(&mut types, well_known::STRING, with_missing));
-    assert!(fits(&mut types, well_known::STRING, maybe_missing));
+    // An object whose properties are all optional takes a value with one of them at least (TS2559).
+    let maybe_length =
+        object(&mut types, vec![Property { optional: true, ..Property::new("length", well_known::NUMBER) }]);
+    assert!(!fits(&mut types, well_known::STRING, maybe_missing));
+    assert!(fits(&mut types, well_known::STRING, maybe_length));
+    assert!(!fits(&mut types, one, maybe_length));
     let callable = function(&mut types, &[], well_known::VOID);
     assert!(!fits(&mut types, well_known::STRING, callable));
 }
