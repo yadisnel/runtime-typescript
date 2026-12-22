@@ -29,7 +29,7 @@ TypeScript API over the engine's POSIX stack, `rt-tls` and the own resolver.
 
 ```text
 std/net/{mod.ts, tcp.ts, udp.ts, tls.ts, dns.ts, unix.ts, ip.ts, tests/}
-crates/rt-std-net/src/{tls.rs, dns/, ip.rs}
+crates/rt-std-net/src/{tls.rs, connect.rs, dns/, ip.rs}
 crates/rt-std-net/src/acme/{client.rs, challenges.rs, renew.rs, store.rs}
 crates/rt-cli/src/cmd/tls.rs
 crates/rt-tls/

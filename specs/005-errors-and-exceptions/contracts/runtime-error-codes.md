@@ -31,7 +31,8 @@ that no code is listed twice.
 | `ERR_CRYPTO_KEY` | `CryptoError` | 046 | Invalid or unusable key |
 | `ERR_DECIMAL_RANGE` | `RangeError` | 022 | `decimal` value beyond 28 digits |
 | `ERR_DESTINATION_BLOCKED` | `TypeError` | 034 | Outbound request to a destination the policy refuses |
-| `ERR_DNS_NOTFOUND` | `NetError` | 032 | The name does not resolve |
+| `ERR_DNS_NOTFOUND` | `NetError` | 032 | The name is not in the DNS or has no records of the type |
+| `ERR_DNS_NO_SERVER` | `NetError` | 032 | Every DNS server failed or did not answer in time |
 | `ERR_EMPTY_REDUCE` | `TypeError` | 019 | `reduce` or `reduceRight` of an empty array without an initial value |
 | `ERR_ENCODING_INVALID_DATA` | `TypeError` | 021 | Invalid bytes for the encoding with `fatal: true` |
 | `ERR_ENV_MISSING` | `Error` | 039 | Required environment variable missing |

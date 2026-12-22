@@ -4,6 +4,18 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: the DNS resolver (032)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. T010 is written and waits for its run on Linux; T011 waits for `tcp.connect` |
+| Tests | `rt-std-net`, green on macOS; its test program `linux` only passes Clippy for x86-64 and arm64 |
+| Not checked | Coverage, Miri and Linux |
+
+A DNS server of the tests answers by UDP and TCP, sends false responses first, stays silent or fails. Ten changes made on
+purpose to the resolver each fail a test, one of them by not ending; the limit of a name in a message had none at first. The attempts to connect are tested with a clock
+that the test moves.
+
 ## 22-12-2026: the native part of `rt:fs` (031)
 
 | Item | Result |

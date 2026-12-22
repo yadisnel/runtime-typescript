@@ -19,8 +19,8 @@ Tests of each story come first and are seen to fail.
 - [ ] T007 [US1] `std/net/` and `crates/rt-std-net`: `UdpSocket.prototype.close`, `tls.connect`, `tls.upgrade`, `tls.serverConfig`, `TlsServerConfig.prototype.reload`, `TlsStream.prototype.alpnProtocol`, `TlsStream.prototype.peerCertificate`, `TlsStream.prototype.protocolVersion`, `dns.lookup`, `dns.resolve4`, `dns.resolve6`, `dns.resolveCname`, `dns.resolveMx`, `dns.resolveTxt` (FR-001, FR-004, FR-005)
 - [ ] T008 [US1] `std/net/` and `crates/rt-std-net`: `dns.resolveSrv`, `dns.reverse`, `unix.connect`, `unix.listen`, `ip.isIP`, `ip.parse`, `ip.inCidr`, `ip.isPrivate`, `SocketAddr`, `NetError` (FR-001, FR-002, FR-005, FR-006)
 - [ ] T009 `crates/rt-std-net/src/tls.rs`: `rt-tls` per core, reload, `rt-roots`, the options `ocsp`, `crl`, `clientCrl` and `ocspResponse`, `ERR_TLS_KEY_LIMIT` (FR-004, FR-013, FR-014)
-- [ ] T010 `crates/rt-std-net/src/dns/`: resolver, cache, `/etc/resolv.conf` and `/etc/hosts` (FR-005)
-- [ ] T011 Happy Eyeballs in `tcp.connect` (FR-005)
+- [ ] T010 `crates/rt-std-net/src/dns/`: resolver, cache, `/etc/resolv.conf` and `/etc/hosts` (FR-005). Written, and tested against a DNS server on the blocking sockets of the system; the test program `linux` of the crate, on the sockets of the engine, has yet to run on Linux
+- [ ] T011 `crates/rt-std-net/src/connect.rs`: Happy Eyeballs in `tcp.connect` (FR-005). The order and the times of the attempts are done and tested; `tcp.connect` of T005 has yet to call them
 
 ## Automatic HTTPS
 
