@@ -226,44 +226,72 @@ impl Checker {
         expected: Option<TypeId>,
         compared: bool,
     ) -> Vec<(String, TypeId)> {
-        let mut inferred = Vec::new();
-        self.push_this(crate::binder::ThisContext::Typed(this));
-        for prop in &object.props {
-            let PropOrSpread::Prop(prop) = prop else { continue };
-            let wanted = |checker: &mut Self, key: &rtc_swc::ast::PropName| {
-                let name = prop_name(key)?;
-                expected.and_then(|expected| checker.contextual_property(expected, &name))
-            };
-            match prop.as_ref() {
-                Prop::Method(method) => {
-                    let wanted = wanted(self, &method.key);
-                    let ty = self.check_method_body(&method.function, wanted);
-                    // What its declaration already says, a return type included, was compared with the key.
-                    if method.function.return_type.is_none() {
-                        let declared = self.declared_signature(&method.function);
-                        if let Some(wanted) = wanted.filter(|wanted| compared && self.assignable(declared, *wanted)) {
-                            self.check_given(ty, wanted, method.key.span());
-                        }
-                        let name = prop_name(&method.key).filter(|_| method.function.type_params.is_none());
-                        inferred.extend(name.map(|name| (name, ty)));
-                    }
-                }
-                Prop::Getter(getter) => {
-                    self.check_accessor_this(&getter.function);
-                    let body = getter.function.body.as_ref().map(|b| Body::Block(&b.stmts));
-                    let ty = self.check_callable(&[], body, getter.function.return_type.as_deref(), None);
-                    let wanted =
-                        wanted(self, &getter.key).filter(|_| compared && getter.function.return_type.is_none());
-                    if let (Some(wanted), Some(signature)) = (wanted, self.first_signature(ty)) {
-                        self.check_given(signature.ret, wanted, getter.key.span());
-                    }
-                }
-                Prop::Setter(setter) => self.check_setter_body(setter, this),
-                _ => {}
-            }
+        let methods = |prop: &PropOrSpread| matches!(prop, PropOrSpread::Prop(p) if matches!(p.as_ref(), Prop::Method(_) | Prop::Getter(_) | Prop::Setter(_)));
+        if !object.props.iter().any(methods) {
+            return Vec::new();
         }
-        self.pop_this();
-        inferred
+        let literal = crate::late_returns::LateLiteral {
+            this,
+            object: std::rc::Rc::new(object.clone()),
+            expected,
+            compared,
+            module: self.file,
+            depth: self.scopes.len(),
+        };
+        self.among_properties(literal, |c| {
+            c.push_this(crate::binder::ThisContext::Typed(this));
+            let props = object.props.iter().filter_map(|prop| match prop {
+                PropOrSpread::Prop(prop) => Some(prop),
+                PropOrSpread::Spread(_) => None,
+            });
+            let inferred = props.filter_map(|prop| c.check_method_property(prop, this, expected, compared)).collect();
+            c.pop_this();
+            inferred
+        })
+    }
+
+    /// Checks a method or an accessor of a literal, as [`Self::check_methods`] does, and gives the name and the type of
+    /// one without a return type.
+    pub(crate) fn check_method_property(
+        &mut self,
+        prop: &Prop,
+        this: TypeId,
+        expected: Option<TypeId>,
+        compared: bool,
+    ) -> Option<(String, TypeId)> {
+        let wanted = |checker: &mut Self, key: &rtc_swc::ast::PropName| {
+            let name = prop_name(key)?;
+            expected.and_then(|expected| checker.contextual_property(expected, &name))
+        };
+        match prop {
+            Prop::Method(method) => {
+                let wanted = wanted(self, &method.key);
+                let ty = self.check_method_body(&method.function, wanted);
+                // What its declaration already says, a return type included, was compared with the key.
+                if method.function.return_type.is_none() {
+                    let declared = self.declared_signature(&method.function);
+                    if let Some(wanted) = wanted.filter(|wanted| compared && self.assignable(declared, *wanted)) {
+                        self.check_given(ty, wanted, method.key.span());
+                    }
+                    let name = prop_name(&method.key).filter(|_| method.function.type_params.is_none());
+                    return name.map(|name| (name, ty));
+                }
+            }
+            Prop::Getter(getter) => {
+                self.check_accessor_this(&getter.function);
+                let body = getter.function.body.as_ref().map(|b| Body::Block(&b.stmts));
+                let ty = self.check_callable(&[], body, getter.function.return_type.as_deref(), None);
+                let wanted = wanted(self, &getter.key).filter(|_| compared && getter.function.return_type.is_none());
+                if let (Some(wanted), Some(signature)) = (wanted, self.first_signature(ty)) {
+                    self.check_given(signature.ret, wanted, getter.key.span());
+                }
+                let name = prop_name(&getter.key).filter(|_| getter.function.return_type.is_none())?;
+                return self.first_signature(ty).map(|signature| (name, signature.ret));
+            }
+            Prop::Setter(setter) => self.check_setter_body(setter, this),
+            _ => {}
+        }
+        None
     }
 
     /// Checks a method of an object literal where the context expects `wanted`, and returns its type.

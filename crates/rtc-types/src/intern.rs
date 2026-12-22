@@ -234,6 +234,8 @@ pub struct Interner {
     constraints: HashMap<u32, TypeId>,
     /// The instantiations made so far: a type and its substitution, and the result.
     instances: HashMap<(TypeId, Vec<(u32, TypeId)>), TypeId>,
+    /// The type arguments that gave each expanded type; none when several lists gave the same one.
+    origins: HashMap<TypeId, Option<Vec<(u32, TypeId)>>>,
     /// The generic types, by index.
     generics: Vec<GenericDef>,
     /// The static side of each class, by the class's index: an object with its statics and its construct signature.
@@ -284,6 +286,7 @@ impl Default for Interner {
             names: HashMap::new(),
             constraints: HashMap::new(),
             instances: HashMap::new(),
+            origins: HashMap::new(),
             generics: Vec::new(),
             class_shapes: HashMap::new(),
             orders: HashMap::new(),
@@ -515,6 +518,45 @@ impl Interner {
         well_known::ERROR
     }
 
+    /// Keeps the type arguments that gave `ty`; two lists that give one type leave it without any.
+    fn record_origin(&mut self, ty: TypeId, arguments: Option<Vec<(u32, TypeId)>>) {
+        self.origins
+            .entry(ty)
+            .and_modify(|known| *known = known.take().filter(|k| Some(k) == arguments.as_ref()))
+            .or_insert(arguments);
+    }
+
+    /// The type arguments that gave the expanded type `ty`, when it was made by one list of them alone.
+    #[must_use]
+    pub fn origin(&self, ty: TypeId) -> Option<&[(u32, TypeId)]> {
+        self.origins.get(&ty)?.as_deref()
+    }
+
+    /// Whether several lists of type arguments gave the expanded type `ty`.
+    #[must_use]
+    pub fn has_several_origins(&self, ty: TypeId) -> bool {
+        self.origins.get(&ty).is_some_and(Option::is_none)
+    }
+
+    /// Records `ty` as what the parameters of `generic` give when each stands for itself.
+    pub fn begin_origin(&mut self, generic: u32, ty: TypeId) {
+        let params = self.generics[generic as usize].params.clone();
+        if !params.is_empty() {
+            let itself = params.into_iter().map(|param| (param, self.intern(Type::Param(param)))).collect();
+            self.record_origin(ty, Some(itself));
+        }
+    }
+
+    /// Gives `to`, what `from` is with the types of `map`, its own type arguments.
+    fn carry_origin(&mut self, from: TypeId, to: TypeId, map: &[(u32, TypeId)]) {
+        if from == to {
+            return;
+        }
+        let Some(arguments) = self.origins.get(&from).cloned() else { return };
+        let given = arguments.map(|own| own.into_iter().map(|(p, ty)| (p, self.substitute(ty, map))).collect());
+        self.record_origin(to, given);
+    }
+
     /// What the alias or the generic type `id` instantiates stands for, one step down.
     pub fn expand_once(&mut self, id: TypeId) -> TypeId {
         let Type::Instance { generic, args } = self.get(id).clone() else { return id };
@@ -594,6 +636,7 @@ impl Interner {
             let arguments: Vec<String> = map.iter().map(|(_, ty)| self.display(*ty)).collect();
             self.names.insert(result, format!("{base}<{}>", arguments.join(", ")));
         }
+        self.carry_origin(id, result, map);
         self.instances.insert(key, result);
         result
     }

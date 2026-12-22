@@ -60,7 +60,7 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 | --- | --- |
 | Closed tasks | 009 T001 to T004, T007, T008, T012 and T020 |
 | Open in 009 | T005, T006 and T009 (in progress), T010, T011, T013 to T019, T021 to T023 |
-| Tests | 32 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
+| Tests | 34 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
 | Coverage | not measured |
 
 What still has no rule: `error.stack`, which has no function in the ABI of 010; `new AggregateError(errors)`, which
@@ -94,12 +94,18 @@ Defects of the checker (007) found by the lowering and fixed with a corpus case 
 - An assignment to a property of a union type did not narrow the reads after it.
 - The `this` parameter of a function type counted as an argument. The receiver of a call was not checked (TS2684).
 - A property read through `!` was not taken for the property a condition narrowed.
+- A function, a method, a getter or a field without a written type had the type `error` where it was read before its body
+  was checked, with no diagnostic. Its body is now checked when its type is needed, in generic classes, private members,
+  class expressions and object literals too. A body that needs its own type gives TS7023, or TS7022 at a variable.
 
 Defect of the analysis (008) found and fixed: a static called through `this` was taken for one of the library, so the
 function it calls was removed.
 
-Defect of the checker found and not fixed: a function or a method without a return type has the type `error` where it is
-called before the checker reaches its body, with no diagnostic.
+Defect of the checker found and not fixed here: `map`, `flatMap`, `reduce`, `reduceRight` and `flat` of an array return
+`error`. It goes with the array methods of T006.
+
+Another one that is not fixed: a function that returns a function that calls it, `function f() { return () => f(); }`,
+gets TS7023. tsc gives it a type that names itself (`compiler/returnInfiniteIntersection`).
 
 Another one that is not fixed: `"data" in value` is refused for a `value` of an unconstrained type parameter that
 `typeof value === "object"` narrowed, because the checker has no type for `T & object`.
