@@ -193,7 +193,11 @@ impl Checker {
         args: &[TypeId],
         return_context: Option<TypeId>,
     ) -> Vec<(u32, TypeId)> {
-        let mut map: Vec<(u32, TypeId)> = Vec::new();
+        // A type parameter that types a parameter of a function keeps what it was then.
+        let mut map = self.declared.fixed.clone();
+        let open: Vec<u32> =
+            signature.type_params.iter().copied().filter(|p| map.iter().all(|(fixed, _)| fixed != p)).collect();
+        let signature = &Signature { type_params: open, ..signature.clone() };
         if let (Some(wanted), Some(receiver)) = (signature.this, self.declared.call_receiver) {
             self.infer(wanted, receiver, &signature.type_params, &mut map);
         }
@@ -224,6 +228,7 @@ impl Checker {
                 map.push((param, ty));
             }
         }
+        self.declared.fixed.clear();
         map
     }
 
@@ -355,6 +360,7 @@ impl Checker {
                 },
             )
             .collect();
+        self.declared.last_inferred.clone_from(&full);
         self.last_type_parameters = full.iter().map(|(p, _)| self.type_param(*p).name.clone()).collect();
         let mut instantiated =
             self.types.substitute_signature(&Signature { type_params: Vec::new(), ..signature.clone() }, &full);
@@ -473,18 +479,41 @@ impl Checker {
         if !given.is_empty() || !args.iter().any(|a| is_function(&a.expr)) {
             return self.instantiate_call(signature, given, &types, return_context);
         }
+        self.check_functions_given(signature, given, args, (types, &places), return_context)
+    }
+
+    /// The signature a generic signature takes once the functions among `args` that need a context are checked with what
+    /// the other arguments, of types `types`, told; `places` is where the type of each argument is.
+    fn check_functions_given(
+        &mut self,
+        signature: &Signature,
+        given: &[TypeId],
+        args: &[rtc_swc::ast::ExprOrSpread],
+        (mut types, places): (Vec<TypeId>, &[usize]),
+        return_context: Option<TypeId>,
+    ) -> Signature {
+        let receiver = self.declared.call_receiver;
         let mut partial = self.instantiate_call(signature, given, &types, return_context);
-        for (arg, i) in args.iter().zip(places) {
-            if is_function(&arg.expr) {
-                let expected = partial.params.get(i).map(|p| p.ty);
-                types[i] = self.check_argument(signature, i, &arg.expr, expected);
-                // What one function returns tells the next ones what they take.
-                if given.is_empty() {
-                    partial = self.instantiate_call(signature, given, &types, return_context);
+        let mut fixed: Vec<(u32, TypeId)> = Vec::new();
+        for (arg, i) in args.iter().zip(places).filter(|(arg, _)| crate::overloads::needs_context(&arg.expr)) {
+            let expected = partial.params.get(*i).map(|p| p.ty);
+            let taken = self.taken_by_function(signature, *i, &arg.expr);
+            for (param, ty) in std::mem::take(&mut self.declared.last_inferred) {
+                if taken.contains(&param) && fixed.iter().all(|(known, _)| *known != param) {
+                    fixed.push((param, ty));
                 }
             }
+            types[*i] = self.check_argument(signature, *i, &arg.expr, expected);
+            self.declared.call_receiver = receiver;
+            // What one function returns tells the next ones what they take.
+            if given.is_empty() {
+                self.declared.fixed.clone_from(&fixed);
+                partial = self.instantiate_call(signature, given, &types, return_context);
+            }
         }
-        self.declared.call_receiver = receiver;
+        if given.is_empty() {
+            self.declared.fixed = fixed;
+        }
         self.instantiate_call(signature, given, &types, return_context)
     }
 
@@ -597,6 +626,7 @@ impl Checker {
                 _ => {}
             },
             Type::Union(members) => self.infer_union(&members, source, params, map),
+            Type::Utility { name, args } => self.infer_mapped((&name, &args), source, params, map),
             Type::Tuple { elements, .. } => self.infer_tuple(&elements, source, params, map),
             Type::Instance { generic, args } => self.infer_instance(target, (generic, &args), source, params, map),
             Type::Object { properties, calls } if self.opens(target, source, params) => {

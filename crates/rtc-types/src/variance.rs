@@ -98,9 +98,15 @@ impl Relations {
             types.instance_body(generic, &args)
         };
         let [wide, narrow, other] = [wide, narrow, other].map(&mut instance);
-        let covariant = self.assignable(types, narrow, wide);
-        let contravariant = self.assignable(types, wide, narrow);
-        let independent = covariant && contravariant && self.assignable(types, other, wide);
+        // The bodies are compared by their members, whatever was said of them as instances of the generic.
+        let mut fits = |from: TypeId, to: TypeId| {
+            types.forget_opened(&[from, to]);
+            self.cache.remove(&(from, to));
+            self.assignable(types, from, to)
+        };
+        let covariant = fits(narrow, wide);
+        let contravariant = fits(wide, narrow);
+        let independent = covariant && contravariant && fits(other, wide);
         Variance { covariant, contravariant, independent }
     }
 }
