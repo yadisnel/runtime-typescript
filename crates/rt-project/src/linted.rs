@@ -1,14 +1,15 @@
 //! A project checked whole, with what the rules of `rt lint` find in it (063 FR-003).
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use rt_lint::{SourceFile, lint};
+use rt_lint::{SourceFile, lint, lint_alone};
 use rtc_diag::Diagnostic;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::Root;
 
-use crate::analysis::{Analysis, built, chosen};
+use crate::analysis::{Analysis, Imported, built, chosen};
+use crate::disk::Once;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 
@@ -34,18 +35,47 @@ pub fn linted(
     files: &(dyn SourceProvider + Sync),
 ) -> Result<Linted, ProjectError> {
     let context = project.context()?;
+    let files = &Once::new(files);
     let mut roots = project.entries(files, &context);
     let read_outside: Vec<String> = roots.entries.iter().map(|entry| entry.path.clone()).collect();
     let named = if paths.is_empty() { Vec::new() } else { chosen(project, &roots, paths)? };
     let more = named.iter().filter(|entry| !read_outside.contains(&entry.path)).cloned();
     roots.entries.extend(more);
-    let mut analysis = built(project, &context, &roots, threads, files);
+    let mut analysis = built(project, &context, &roots, threads, files, Imported::Whole);
     let modules = &analysis.graph.modules;
     let is_named = |id: &usize| modules[*id].root == Root::Project && named.iter().any(|e| e.path == modules[*id].path);
     let chosen = (!paths.is_empty()).then(|| (0..modules.len()).filter(is_named).collect());
     let found = lint(&analysis.checked.program, &of_project(&analysis, &read_outside));
     analysis.found.extend(found);
     Ok(Linted { analysis, chosen })
+}
+
+/// Checks one file of the project, by its path on the disk, with the interfaces of the modules that it reaches, and
+/// runs on it the rules that look at a module by itself: those about who uses what it exports, or about what the
+/// functions it calls do, need the whole project.
+///
+/// # Errors
+///
+/// When the manifest of a dependency is wrong, or the file is not one of TypeScript in the project.
+pub fn alone(
+    project: &Project,
+    path: &Path,
+    threads: Threads,
+    files: &(dyn SourceProvider + Sync),
+) -> Result<Analysis, ProjectError> {
+    let context = project.context()?;
+    let files = &Once::new(files);
+    let mut roots = project.entries(files, &context);
+    roots.entries = chosen(project, &roots, &[path.to_owned()])?;
+    let read_outside: Vec<String> = roots.entries.iter().map(|entry| entry.path.clone()).collect();
+    let mut analysis = built(project, &context, &roots, threads, files, Imported::Interface);
+    let own = analysis.graph.entries.clone();
+    let files = of_project(&analysis, &read_outside);
+    let found = files.iter().filter(|file| own.contains(&file.source));
+    let found: Vec<Diagnostic> = found.flat_map(|file| lint_alone(&analysis.checked.program, &files, file)).collect();
+    analysis.found.extend(found);
+    analysis.found.retain(|d| d.primary.as_ref().is_some_and(|primary| own.contains(&primary.span.file)));
+    Ok(analysis)
 }
 
 /// The files of the project that have types.

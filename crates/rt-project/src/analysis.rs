@@ -9,10 +9,12 @@ use rtc_diag::{Code, Diagnostic, Origin, Source, Span};
 use rtc_hints::rewrites::complete;
 use rtc_resolve::entries::{Entries, Entry, EntryKind};
 use rtc_resolve::graph::{Graph, GraphModule, build_with};
+use rtc_resolve::hash::interface;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Root, TargetKind};
 use rtc_types::{Checked, File, Linked, check_linked};
 
+use crate::disk::Once;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::templates::RT_ENV;
@@ -46,16 +48,26 @@ pub fn analyse(
     files: &(dyn SourceProvider + Sync),
 ) -> Result<Analysis, ProjectError> {
     let context = project.context()?;
+    let files = &Once::new(files);
     let mut roots = project.entries(files, &context);
     if !paths.is_empty() {
         roots.entries = chosen(project, &roots, paths)?;
     }
-    let mut analysis = built(project, &context, &roots, threads, files);
+    let mut analysis = built(project, &context, &roots, threads, files, Imported::Whole);
     if !paths.is_empty() {
         let chosen = &analysis.graph.entries;
         analysis.found.retain(|d| d.primary.as_ref().is_none_or(|p| chosen.contains(&p.span.file)));
     }
     Ok(analysis)
+}
+
+/// How the modules that are not entry points are checked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Imported {
+    /// With their bodies.
+    Whole,
+    /// By their interface (006 FR-014), which is all that the entry points see of them (007 FR-009).
+    Interface,
 }
 
 /// Checks the modules that these entry points reach.
@@ -65,8 +77,15 @@ pub(crate) fn built(
     roots: &Entries,
     threads: Threads,
     files: &(dyn SourceProvider + Sync),
+    imported: Imported,
 ) -> Analysis {
     let mut graph = build_with(files, context, roots, &threads);
+    if imported == Imported::Interface {
+        let Graph { modules, entries, .. } = &mut graph;
+        for (_, module) in modules.iter_mut().enumerate().filter(|(id, _)| !entries.contains(id)) {
+            module.program = module.program.as_ref().map(interface);
+        }
+    }
     let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
     let mut found = of_entries(roots, &graph);
     found.extend(graph.diagnostics.iter().map(|d| place(d.code, &d.message, (d.index, d.start, d.end), "")));

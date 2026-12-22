@@ -33,7 +33,7 @@ Independent test: scripted sessions on `examples/fullstack`.
 ### Functional requirements
 
 - **FR-001**: Every entry of `contracts/api-lsp.md` exists with its behaviour.
-- **FR-002**: The server keeps an in-memory overlay of open documents and uses the incremental pipeline of 018; diagnostics publish within 150 ms of a change on `examples/modules-200`.
+- **FR-002**: The server keeps an in-memory overlay of open documents and uses the incremental pipeline of 018; diagnostics publish within 150 ms of a change on `examples/modules-200`. A document that changes is checked first with the interfaces of the modules it imports (006 FR-014), and the whole project when the editor rests: what depends on the rest of it, such as an export that nobody imports, waits for the second check. A request that only looks at a document and its imports does not wait for the project either.
 - **FR-003**: Completion, hover and navigation answer within 50 ms at p95 on `examples/modules-200`.
 - **FR-004**: Code actions expose every machine-applicable rewrite of 016 and fix of 063.
 - **FR-005**: The VS Code extension has no npm dependencies (D-033), is packed by `cargo xtask vsix`, and activates only in folders with `rt.toml`.
