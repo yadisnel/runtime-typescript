@@ -261,7 +261,7 @@ fn pure_io(root: &Path, dir: &Path) -> std::io::Result<Vec<Finding>> {
     Ok(findings)
 }
 
-/// Whether a script calls the `require` of CommonJS: a method with that name, as `ctx.auth.require()`, is another thing,
+/// Whether a script calls the `require` of `CommonJS`: a method with that name, as `ctx.auth.require()`, is another thing,
 /// and so is its declaration without parameters.
 fn calls_require(text: &str) -> bool {
     const CALL: &str = "require(";
