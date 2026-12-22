@@ -31,6 +31,13 @@ impl Checker {
             return well_known::ERROR;
         }
         let object = self.types.expand(object);
+        // Each key of `Record<K, V>` gives `V`, whatever `K` is.
+        if let Type::Utility { name, args } = self.types.get(object).clone()
+            && name == "Record"
+            && self.assignable(index, args[0])
+        {
+            return args[1];
+        }
         if !self.types.waits(object) && !self.types.waits(index) {
             let found = self.properties_at(object, index);
             return if found.is_empty() { well_known::ERROR } else { self.types.union(&found) };
@@ -61,7 +68,8 @@ impl Checker {
     /// `object[index]` of a value: the error type when nothing can be told of it yet.
     pub(crate) fn known_indexed(&mut self, object: TypeId, index: TypeId) -> TypeId {
         let ty = self.indexed_type(object, index);
-        if self.read_as(ty) == well_known::ERROR { well_known::ERROR } else { ty }
+        let waits = matches!(self.types.get(ty), Type::Utility { .. });
+        if waits && self.read_as(ty) == well_known::ERROR { well_known::ERROR } else { ty }
     }
 
     /// `keyof object` while `object` waits for a type parameter: some keys, and at least those of its constraint.
