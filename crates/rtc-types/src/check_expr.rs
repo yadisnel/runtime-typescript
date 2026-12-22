@@ -1553,7 +1553,7 @@ impl Checker {
 
     /// Whether every value of type `ty` is an object: an object type, an array, a tuple or a class, or a type
     /// parameter constrained to one.
-    fn is_object_like(&self, ty: TypeId) -> bool {
+    pub(crate) fn is_object_like(&self, ty: TypeId) -> bool {
         self.types.members(ty).iter().all(|m| match self.types.get(*m) {
             Type::Object { .. }
             | Type::Array { .. }
