@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use rt_json_core::Value;
 use rt_lsp::message::object;
 use rt_lsp::overlay::Overlay;
-use rt_lsp::server::{Found, Language, Refusal, serve};
+use rt_lsp::server::{Found, Language, Published, Refusal, serve};
 
 struct Failing;
 
@@ -17,6 +17,10 @@ impl Language for Failing {
     }
 
     fn open(&mut self, _: Vec<PathBuf>) {}
+
+    fn glance(&mut self, _: &str, _: &Overlay) -> Option<Published> {
+        None
+    }
 
     fn check(&mut self, _: &Overlay) -> Found {
         Found { files: Vec::new(), notes: Vec::new() }
