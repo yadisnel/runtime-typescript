@@ -458,5 +458,5 @@ and tuples (`crates/rtc-types/src/mapped_types.rs`). The lowering takes rest par
 
 Three defects found on the way and fixed. An object type matched the shape of another one whose function takes fewer types of
 arguments, as `Pair<string>` did for `Pair<number>`. A promise that is never fulfilled, returned by an `async` function,
-did not compile. An array, tuple or object literal with an `await` inside stored its values without the barrier of the
+did not compile. A literal of a list or an object with an `await` inside stored its values without the barrier of the
 collector once the function went on, and the verifier refused the program.
