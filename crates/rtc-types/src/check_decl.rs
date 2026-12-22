@@ -65,6 +65,7 @@ impl Checker {
 
     fn hoist_scope(&mut self, items: &[Hoisted<'_>]) {
         self.group_interfaces(items);
+        self.pair_class_interfaces(items);
         self.check_circular_bases(items);
         self.check_type_declarations(items);
         // A later declaration of an interface names the type and the generic its first one declares.
@@ -156,7 +157,7 @@ impl Checker {
             }
             // A later declaration of an interface adds to the type its first one builds.
             Hoisted::Decl(Decl::TsInterface(interface)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(interface))
-                if self.is_later_interface(interface) =>
+                if self.is_later_interface(interface) || self.joins_class(interface) =>
             {
                 return None;
             }
@@ -916,23 +917,13 @@ impl Checker {
         };
         let iterated = self.check_loop_source(&head, &looping.right);
         self.widen_loop_assignments(&looping.body);
-        if !self.iterable(iterated) {
-            let shown = self.types.display(iterated);
-            let message = format!("Type '{shown}' must have a '[Symbol.iterator]()' method that returns an iterator.");
-            self.report_official(2488, looping.right.span(), message);
-        }
+        self.check_iterated(iterated, looping.right.span(), looping.is_await);
         let element = self.element_of(iterated);
         self.push_scope();
         match &looping.left {
             ForHead::VarDecl(var) => self.bind_loop_variable(var, element),
             // An existing name or member the loop assigns.
-            ForHead::Pat(pat) => match pat.as_ref() {
-                Pat::Ident(binding) => self.assign_loop_target(&binding.id),
-                Pat::Expr(expr) => {
-                    self.check_expr(expr, None);
-                }
-                _ => {}
-            },
+            ForHead::Pat(pat) => self.assign_pattern(pat, element),
             ForHead::UsingDecl(using) => self.bind_loop_variable(&crate::using::as_const(using), element),
         }
         let joined = self.check_loop_body(&looping.body);
@@ -1006,7 +997,34 @@ impl Checker {
         }
         let ty = self.check_expr(source, None);
         self.pop_scope();
-        for (index, name, span) in declared {
+        self.report_own_reads(declared);
+        ty
+    }
+
+    /// The variables `pattern` declares without an annotation, none read yet: [`Self::report_own_reads`] takes them
+    /// once their initializer is checked. One the initializer asserts has the type of the assertion.
+    fn untyped_names(&mut self, pattern: &Pat, init: Option<&rtc_swc::ast::Expr>) -> Vec<(usize, String, Span)> {
+        use rtc_swc::ast::Expr;
+        let asserted = init
+            .is_none_or(|init| matches!(crate::flow::unparenthesized(init), Expr::TsAs(_) | Expr::TsTypeAssertion(_)));
+        if asserted || annotated(pattern) {
+            return Vec::new();
+        }
+        let mut names = Vec::new();
+        crate::patterns::pattern_names(pattern, &mut names);
+        let found: Vec<(usize, String, Span)> =
+            names.into_iter().filter_map(|(name, span)| self.lookup(&name).map(|index| (index, name, span))).collect();
+        for (index, ..) in &found {
+            self.declared.early_reads.remove(index);
+            self.declared.initializing.push(*index);
+        }
+        found
+    }
+
+    /// TS7022 at each of `names`, of no type of their own, that was read while its value was checked.
+    fn report_own_reads(&mut self, names: Vec<(usize, String, Span)>) {
+        self.declared.initializing.retain(|index| names.iter().all(|(own, ..)| own != index));
+        for (index, name, span) in names {
             if self.declared.early_reads.contains(&index) {
                 let message = format!(
                     "'{name}' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer."
@@ -1014,12 +1032,14 @@ impl Checker {
                 self.report_numbered(codes::IMPLICIT_ANY, 7022, span, message);
             }
         }
-        ty
     }
 
     /// The type of the elements a `for…of` loop over a value of type `iterated` reads.
     pub fn element_of(&mut self, iterated: TypeId) -> TypeId {
         if let Some(element) = self.iterated(iterated) {
+            return element;
+        }
+        if let Some(element) = self.iterator_element(iterated) {
             return element;
         }
         let iterated = self.types.expand(iterated);
@@ -1202,7 +1222,11 @@ impl Checker {
             (None, Some(target)) => target,
             (None, None) => well_known::ERROR,
         };
+        if declared.is_some() {
+            self.declared.pattern = crate::patterns::PatternUse::Annotated;
+        }
         self.bind_pattern(&declarator.name, ty, None);
+        self.declared.pattern = crate::patterns::PatternUse::Declares;
         self.record_destructured_aliases(kind, declarator);
         if let (VarDeclKind::Const, Pat::Object(pattern)) = (kind, &declarator.name) {
             self.record_destructured_group(pattern, ty);
@@ -1259,8 +1283,10 @@ impl Checker {
 
     pub(crate) fn check_var(&mut self, var: &VarDecl) {
         for declarator in &var.decls {
+            let names = self.untyped_names(&declarator.name, declarator.init.as_deref());
             let Pat::Ident(binding) = &declarator.name else {
                 self.check_var_pattern(var.kind, declarator);
+                self.report_own_reads(names);
                 continue;
             };
             let declared = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann));
@@ -1271,12 +1297,16 @@ impl Checker {
                 }
                 (Some(target), None) => target,
                 (None, Some(init)) => {
+                    self.name_class_value(&binding.id.sym, init);
                     let ty = self.check_expr(init, None);
-                    if var.kind == VarDeclKind::Const { ty } else { self.types.widen(ty) }
+                    if var.kind == VarDeclKind::Const { ty } else { self.widened_value(init, ty) }
                 }
                 (None, None) => well_known::ERROR,
             };
+            self.report_own_reads(names);
             if let Some(index) = self.lookup(&binding.id.sym) {
+                let empty = declared.is_none() && self.begins_empty(&binding.id, declarator.init.as_deref());
+                let ty = if empty { self.follow_elements(index) } else { ty };
                 if var.kind == VarDeclKind::Let && declared.is_none() {
                     self.record_auto_let(declarator, &binding.id.sym, index);
                 }
@@ -1302,28 +1332,17 @@ impl Checker {
         }
     }
 
-    /// The type of the value an unannotated pattern destructures. An array literal without holes or spreads under an
-    /// array pattern is a tuple of its widened elements, as in the official compiler: `let [a] = [1]` gives `a` the
-    /// type `number`, not `number | undefined`.
-    fn destructured_init(&mut self, pattern: &Pat, init: &rtc_swc::ast::Expr) -> TypeId {
-        let (Pat::Array(_), rtc_swc::ast::Expr::Array(array)) = (pattern, init) else {
-            return self.check_expr(init, None);
-        };
-        if !array.elems.iter().all(|e| e.as_ref().is_some_and(|e| e.spread.is_none())) {
-            return self.check_expr(init, None);
+    /// `const C = class { … }`: the methods of the class read `C` as the class it names.
+    fn name_class_value(&mut self, name: &str, init: &rtc_swc::ast::Expr) {
+        if let rtc_swc::ast::Expr::Class(class) = crate::flow::unparenthesized(init)
+            && let Some(symbol) = self.lookup(name)
+        {
+            let id = self.class_expr_id(class);
+            self.symbols[symbol].ty = self.classes[id as usize].value;
+            if class.ident.is_none() {
+                name.clone_into(&mut self.classes[id as usize].name);
+            }
         }
-        let elements: Vec<TypeId> = array
-            .elems
-            .iter()
-            .flatten()
-            .map(|e| {
-                let ty = self.check_expr(&e.expr, None);
-                self.types.widen(ty)
-            })
-            .collect();
-        let tuple = self.types.intern(Type::Tuple { elements, readonly: false });
-        self.ir.expression(self.file, init, tuple);
-        tuple
     }
 
     /// The body of an arrow that is an expression: against the declared return type, or the type it returns.
@@ -1339,8 +1358,9 @@ impl Checker {
             self.check_returned(expr, target, expr.span(), kind);
             return target;
         }
-        let ty = self.check_expr(expr, contextual.map(|c| c.ret));
-        if kind.is_async { self.awaited(ty) } else { ty }
+        let ty = self.check_returning(|c| c.check_expr(expr, contextual.map(|c| c.ret)));
+        let ty = if kind.is_async { self.awaited(ty) } else { ty };
+        self.widened_value(expr, ty)
     }
 
     /// A returned value against what the function must return: in an `async` function, a promise of it fits too.
@@ -1379,6 +1399,18 @@ impl Checker {
         self.report_official(2409, at, message.to_owned());
     }
 
+    /// Runs `check` over a value the innermost function returns.
+    fn check_returning(&mut self, check: impl FnOnce(&mut Self) -> TypeId) -> TypeId {
+        if let Some(function) = self.returns.last_mut() {
+            function.returning = true;
+        }
+        let ty = check(self);
+        if let Some(function) = self.returns.last_mut() {
+            function.returning = false;
+        }
+        ty
+    }
+
     fn check_return(&mut self, span: Span, arg: Option<&rtc_swc::ast::Expr>) {
         if let Some(context) = self.returns.last_mut() {
             context.has_return = true;
@@ -1406,9 +1438,9 @@ impl Checker {
             self.check_returned(arg, target, keyword, kind);
             target
         } else {
-            let ty = self.check_expr(arg, None);
+            let ty = self.check_returning(|c| c.check_expr(arg, None));
             let ty = if kind.is_async { self.awaited(ty) } else { ty };
-            self.types.widen(ty)
+            self.widened_value(arg, ty)
         };
         if let Some(context) = self.returns.last_mut() {
             context.returned.push(ty);
@@ -1475,6 +1507,7 @@ impl Checker {
             immediate,
             start: body_start(body),
             has_return: false,
+            returning: false,
             instance: None,
         });
         let mut expression_type = None;
@@ -1493,10 +1526,7 @@ impl Checker {
         }
         let ret = match (declared, expression_type) {
             (Some(target), _) => target,
-            (None, Some(ty)) => {
-                let ty = self.types.widen(ty);
-                self.inferred_return(kind, ty, well_known::NEVER)
-            }
+            (None, Some(ty)) => self.inferred_return(kind, ty, well_known::NEVER),
             (None, None) => self.block_return(body, &context),
         };
         self.types.intern(Type::Object {
@@ -1590,7 +1620,13 @@ impl Checker {
                 self.bind_pattern(pat, ty, Some(SymbolKind::Parameter));
             }
             _ if ty == well_known::ERROR && !has_context && !annotated(pat) => self.bind_untyped_pattern(pat),
-            _ => self.bind_pattern(pat, ty, Some(SymbolKind::Parameter)),
+            _ => {
+                if annotated(pat) {
+                    self.declared.pattern = crate::patterns::PatternUse::Annotated;
+                }
+                self.bind_pattern(pat, ty, Some(SymbolKind::Parameter));
+                self.declared.pattern = crate::patterns::PatternUse::Declares;
+            }
         }
     }
 

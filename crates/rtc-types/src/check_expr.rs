@@ -51,13 +51,14 @@ impl Checker {
             Expr::Bin(binary) => self.binary(binary),
             Expr::Unary(unary) => self.unary(unary),
             Expr::Update(update) => {
-                self.check_expr(&update.arg, None);
+                let operand = self.check_expr(&update.arg, None);
+                let operand = self.defined(&update.arg, operand);
                 if let Expr::Ident(ident) = update.arg.as_ref()
                     && let Some(index) = self.lookup(&ident.sym)
                 {
                     self.ever_assigned.insert(index);
                 }
-                well_known::NUMBER
+                self.stepped(crate::arithmetic::Operand { ty: operand, at: update.arg.span() })
             }
             Expr::Assign(assign) => self.assign(assign),
             Expr::Cond(cond) => self.conditional(cond, expected),
@@ -78,6 +79,9 @@ impl Checker {
             UnaryOp::Void => well_known::UNDEFINED,
             // Arithmetic reads its operand: it may not be null or undefined; `-` and `~` keep a bigint a bigint.
             UnaryOp::Minus | UnaryOp::Plus | UnaryOp::Tilde => {
+                if self.check_symbol_operand(unary.op.as_str(), &unary.arg, operand) {
+                    return well_known::NUMBER;
+                }
                 let operand = self.defined(&unary.arg, operand);
                 let bigint = operand == well_known::BIGINT && unary.op != UnaryOp::Plus;
                 if bigint { well_known::BIGINT } else { well_known::NUMBER }
@@ -113,7 +117,7 @@ impl Checker {
             Expr::Fn(function) => self.function_expression(function, expected),
             Expr::This(this) => self.this_value(this.span),
             Expr::SuperProp(prop) => self.super_member(prop),
-            Expr::Class(class) => self.class_expr(class),
+            Expr::Class(class) => self.class_expr(class, expected),
             Expr::OptChain(chain) => self.optional_chain(chain),
             Expr::Seq(seq) => {
                 let mut last = well_known::UNDEFINED;
@@ -150,6 +154,7 @@ impl Checker {
                     let message = "An optional chain cannot contain private identifiers.".to_owned();
                     self.report_official(18030, name.span, message);
                 }
+                self.mark_growing(member, false);
                 let object = self.check_expr(&member.obj, None);
                 let defined = self.non_null(object);
                 (object, self.member_of(member, defined))
@@ -157,7 +162,9 @@ impl Checker {
             OptChainBase::Call(call) => {
                 let callee = self.check_expr(&call.callee, None);
                 let defined = self.non_null(callee);
-                (callee, self.call_type(call.span, &call.callee, defined, &call.args))
+                let result = self.call_type(call.span, &call.callee, defined, &call.args);
+                self.grow_by_call(&call.args, &call.callee);
+                (callee, result)
             }
         };
         // Where the chain may stop, the result may be `undefined`; a link without `?.` reads an object that already
@@ -299,6 +306,9 @@ impl Checker {
         if name == "globalThis" || (name == "arguments" && !self.returns.is_empty()) {
             return well_known::ERROR;
         }
+        if let Some(ty) = self.library_value(name) {
+            return ty;
+        }
         // The other globals of the library are not modelled yet: they read as the error type, which relates to
         // everything.
         if builtins::lib_value(name) {
@@ -341,25 +351,16 @@ impl Checker {
         // The body of a function called where it is written runs there.
         let runs_later = self.returns.iter().any(|function| symbol.depth < function.scope && !function.immediate);
         if !symbol.reached && !runs_later && !in_types {
-            // A variable read before its declaration is also read before any assignment (TS2454).
-            if symbol.kind == SymbolKind::Class {
-                self.report_official(2449, ident.span, format!("Class '{name}' used before its declaration."));
-            } else if symbol.kind == SymbolKind::Enum {
-                self.report_official(2450, ident.span, format!("Enum '{name}' used before its declaration."));
-            } else {
-                let message = format!("Block-scoped variable '{name}' used before its declaration.");
-                self.report_official(2448, ident.span, message);
-                self.declared.early_reads.insert(index);
-                if !self.symbols[index].assigned {
-                    let message = format!("Variable '{name}' is used before being assigned.");
-                    self.report(codes::UNASSIGNED, ident.span, message);
-                }
-            }
+            self.report_early_read(index, ident);
             return well_known::ERROR;
         }
         if let Some(&assigned) = self.declared.auto_lets.typed.get(&index) {
             return self.auto_typed_read(index, ident, assigned, deferred);
         }
+        if let Some(ty) = self.evolving_read(index, ident, deferred) {
+            return ty;
+        }
+        let symbol = &self.symbols[index];
         let ty = symbol.ty;
         // `any`, `unknown` and a type with `undefined` need no assignment before a read, as in the official compiler.
         if symbol.kind == SymbolKind::Let
@@ -376,6 +377,36 @@ impl Checker {
             }
         }
         self.narrowed_read(index, deferred, ty)
+    }
+
+    /// A read of symbol `index` before its declaration: TS2449 for a class, TS2450 for an enum, TS2448 for a variable,
+    /// which is also read before any assignment (TS2454).
+    fn report_early_read(&mut self, index: usize, ident: &Ident) {
+        let name: &str = &ident.sym;
+        match self.symbols[index].kind {
+            SymbolKind::Class => {
+                self.report_official(2449, ident.span, format!("Class '{name}' used before its declaration."));
+            }
+            SymbolKind::Enum => {
+                self.report_official(2450, ident.span, format!("Enum '{name}' used before its declaration."));
+            }
+            _ => {
+                let message = format!("Block-scoped variable '{name}' used before its declaration.");
+                self.report_official(2448, ident.span, message);
+                // What a function called there does with it, other than returning it, says nothing of its type.
+                let depth = self.symbols[index].depth;
+                let own = self.returns.iter().filter(|function| depth < function.scope).all(|f| f.returning);
+                if own {
+                    self.declared.early_reads.insert(index);
+                }
+                // A variable read for its own type has none yet: it needs no assignment.
+                let untyped = own && self.declared.initializing.contains(&index);
+                if !self.symbols[index].assigned && !untyped {
+                    let message = format!("Variable '{name}' is used before being assigned.");
+                    self.report(codes::UNASSIGNED, ident.span, message);
+                }
+            }
+        }
     }
 
     /// Whether a read of symbol `index` reads a name that is a type only: imported with `import type`, here or by
@@ -415,25 +446,49 @@ impl Checker {
     /// A call of an expression, with the type arguments it writes and what its context expects of its result.
     fn call_expr(&mut self, call: &rtc_swc::ast::CallExpr, callee: &Expr, expected: Option<TypeId>) -> TypeId {
         self.check_type_arguments(call.type_args.as_deref());
+        if let [argument] = call.args.as_slice()
+            && argument.spread.is_none()
+            && self.is_object_freeze(callee)
+        {
+            self.check_expr(callee, None);
+            return self.frozen(&argument.expr, expected);
+        }
         let given: Vec<TypeId> = call.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
         self.declared.immediate = matches!(strip_parens(callee), Expr::Arrow(_) | Expr::Fn(_));
         let callee_type = self.check_expr(callee, None);
         self.call_expected = expected;
-        self.call_type_args = given;
-        self.call_type_args_span = call.type_args.as_ref().and_then(|a| {
-            let (first, last) = (a.params.first()?, a.params.last()?);
-            Some(Span { lo: first.span().lo, hi: last.span().hi })
-        });
-        self.call_type_arg_spans = call.type_args.iter().flat_map(|a| &a.params).map(Spanned::span).collect();
+        self.give_type_arguments(given, call.type_args.as_deref());
         let ty = self.call_type(call.span, callee, callee_type, &call.args);
+        self.grow_by_call(&call.args, callee);
         self.call_type_args.clear();
         self.call_type_args_span = None;
         self.call_type_arg_spans.clear();
         ty
     }
 
+    /// The type arguments the next call checked is written with, and where.
+    pub(crate) fn give_type_arguments(
+        &mut self,
+        given: Vec<TypeId>,
+        written: Option<&rtc_swc::ast::TsTypeParamInstantiation>,
+    ) {
+        self.call_type_args = given;
+        self.call_type_args_span = written.and_then(|a| {
+            let (first, last) = (a.params.first()?, a.params.last()?);
+            Some(Span { lo: first.span().lo, hi: last.span().hi })
+        });
+        self.call_type_arg_spans = written.iter().flat_map(|a| &a.params).map(Spanned::span).collect();
+    }
+
+    /// Whether `callee` is `Object.freeze` of the library.
+    fn is_object_freeze(&self, callee: &Expr) -> bool {
+        let Expr::Member(member) = callee else { return false };
+        let (Expr::Ident(object), MemberProp::Ident(name)) = (member.obj.as_ref(), &member.prop) else { return false };
+        &*object.sym == "Object" && &*name.sym == "freeze" && self.lookup("Object").is_none()
+    }
+
     /// The signature a context gives a function: an optional parameter's `undefined` takes no part in it.
-    fn contextual_signature(&mut self, expected: TypeId) -> Option<Signature> {
+    pub(crate) fn contextual_signature(&mut self, expected: TypeId) -> Option<Signature> {
         let defined = self.non_null(expected);
         self.first_signature(defined)
     }
@@ -493,6 +548,7 @@ impl Checker {
     /// TS2551 with a suggestion) and `type::possibly-undefined` when the object may be `undefined`.
     fn member(&mut self, member: &MemberExpr) -> TypeId {
         self.check_enum_self_read(member);
+        self.mark_growing(member, false);
         let object = self.check_expr(&member.obj, None);
         let object = self.defined(&member.obj, object);
         let ty = self.member_of(member, object);
@@ -611,6 +667,9 @@ impl Checker {
     /// The type of the property `name` of a value of type `object`, `None` when it has no such property.
     pub fn property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         let object = self.types.expand(object);
+        if let Some(inferred) = self.inferred_member(object, name) {
+            return Some(inferred);
+        }
         match self.types.get(object).clone() {
             // A member of `unknown` is `strict::unknown-use` (the official TS18046), reported by the strict rules.
             Type::Error | Type::Unknown => Some(well_known::ERROR),
@@ -628,6 +687,7 @@ impl Checker {
                     .map(|p| if p.optional { self.types.union(&[p.ty, well_known::UNDEFINED]) } else { p.ty });
                 own.or_else(|| if calls.is_empty() { None } else { builtins::function_member(name) })
                     .or_else(|| builtins::object_member(&mut self.types, name))
+                    .or_else(|| self.unwritten_member(&properties, name))
             }
             Type::String | Type::StringLiteral(_) => builtins::string_member(&mut self.types, name),
             Type::Number | Type::NumberLiteral(_) => builtins::number_member(&mut self.types, name),
@@ -637,7 +697,8 @@ impl Checker {
             // A member of a type parameter is a member of its constraint.
             Type::Param(param) => {
                 let constraint = self.types.constraint(param)?;
-                self.property(constraint, name)
+                let found = self.property(constraint, name)?;
+                Some(self.returning_receiver(found, constraint, object))
             }
             // A member of a utility over type parameters is a member of the utility over their constraints.
             Type::Utility { .. } => {
@@ -654,7 +715,9 @@ impl Checker {
 
     pub(crate) fn missing_property(&mut self, object: TypeId, name: &str, at: Span) {
         let names: Vec<String> = match self.types.get(object) {
-            Type::Object { properties, .. } => properties.iter().map(|p| p.name.clone()).collect(),
+            Type::Object { properties, .. } => {
+                properties.iter().filter(|p| !crate::library::is_hidden(&p.name)).map(|p| p.name.clone()).collect()
+            }
             Type::String | Type::StringLiteral(_) => builtins::STRING_MEMBERS.iter().map(|m| (*m).to_owned()).collect(),
             Type::Number | Type::NumberLiteral(_) => builtins::NUMBER_MEMBERS.iter().map(|m| (*m).to_owned()).collect(),
             Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. } => {
@@ -668,6 +731,13 @@ impl Checker {
             _ => Vec::new(),
         };
         let shown = self.types.display(object);
+        if let Some(version) = crate::library::added_later(&shown, name) {
+            let message = format!(
+                "Property '{name}' does not exist on type '{shown}'. Do you need to change your target library? Try changing the 'lib' compiler option to '{version}' or later."
+            );
+            self.report_numbered(codes::NO_PROPERTY, 2550, at, message);
+            return;
+        }
         let message = match suggestion(name, names.iter().map(String::as_str)) {
             Some(close) => format!("Property '{name}' does not exist on type '{shown}'. Did you mean '{close}'?"),
             None => format!("Property '{name}' does not exist on type '{shown}'."),
@@ -761,7 +831,7 @@ impl Checker {
             && calls.len() > 1
         {
             let calls = calls.clone();
-            return self.overloaded_call(span, &calls, args);
+            return self.call_overloads(span, callee, &calls, args);
         }
         let resolved = self.resolved_callee(callee);
         self.ir.call(self.file, span, resolved);
@@ -853,6 +923,39 @@ impl Checker {
             }
             failed = self.diagnostics[before..].iter().any(|d| d.code == codes::NOT_ASSIGNABLE);
         }
+    }
+
+    /// A call of a function with overloads, some of which its type arguments and the number of its arguments leave
+    /// out: when one is left, it is called as if it were alone.
+    fn call_overloads(
+        &mut self,
+        span: Span,
+        callee: &Expr,
+        calls: &[Signature],
+        args: &[rtc_swc::ast::ExprOrSpread],
+    ) -> TypeId {
+        let given = self.call_type_args.len();
+        let takes = |checker: &Self, params: &[u32]| checker.takes_type_arguments(params, given);
+        if let Some(at) = self.call_type_args_span
+            && !calls.iter().any(|c| takes(self, &c.type_params))
+        {
+            self.report_overload_type_arguments(calls, given, at);
+            self.call_type_args_span = None;
+            self.check_args_alone(args);
+            return well_known::ERROR;
+        }
+        let spreads = args.iter().any(|a| a.spread.is_some());
+        let fitting: Vec<usize> = (0..calls.len())
+            .filter(|i| given == 0 || takes(self, &calls[*i].type_params))
+            .filter(|i| {
+                spreads || (args.len() >= calls[*i].min_args() && calls[*i].max_args().is_none_or(|m| args.len() <= m))
+            })
+            .collect();
+        let [only] = fitting.as_slice() else { return self.overloaded_call(span, calls, args) };
+        let alone = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![calls[*only].clone()] });
+        let ty = self.call_type(span, callee, alone, args);
+        self.ir.call(self.file, span, crate::ir::Callee::Overload(*only));
+        ty
     }
 
     /// A call of a function with overloads: the first signature whose arity and parameter types the arguments
@@ -950,24 +1053,14 @@ impl Checker {
                 self.ir.expression(self.file, expr, ty);
                 return ty;
             }
-            // A discriminated union: the member the literal's discriminant selects.
-            (Expr::Object(object), Type::Union(members)) => {
-                if self.against_discriminated(expr, object, target, at, argument) {
-                    return target;
-                }
-                // A union with one object type among primitives (`Props | number`): the literal is checked
-                // against that object type, its excess properties included.
-                let expanded: Vec<TypeId> = members.iter().map(|m| self.types.expand(*m)).collect();
-                let objects: Vec<TypeId> =
-                    expanded.into_iter().filter(|m| matches!(self.types.get(*m), Type::Object { .. })).collect();
-                if let [only] = objects.as_slice() {
-                    self.check_against(expr, *only, at, argument);
-                    return target;
-                }
+            (Expr::Object(object), Type::Union(members))
+                if self.against_union(expr, object, (target, &members), at, argument) =>
+            {
+                return target;
             }
             (Expr::Object(object), Type::Object { properties, calls }) if calls.is_empty() => {
                 self.elaborate_object(object, &properties, target, at);
-                self.check_methods(object, target);
+                self.check_methods(object, target, Some(target), true);
                 self.ir.expression(self.file, expr, target);
                 return target;
             }
@@ -981,6 +1074,13 @@ impl Checker {
                 self.ir.expression(self.file, expr, target);
                 return target;
             }
+            // An array literal against an interface that extends an array, alone or as the only one of a union.
+            (Expr::Array(_), Type::Object { .. } | Type::Union(_)) if self.only_array_base(target).is_some() => {
+                let array = self.only_array_base(target).unwrap_or(target);
+                self.check_against(expr, array, at, argument);
+                self.ir.expression(self.file, expr, target);
+                return target;
+            }
             (Expr::Array(array), Type::Array { element, .. }) => {
                 for item in array.elems.iter().flatten() {
                     self.check_against(&item.expr, element, item.expr.span(), false);
@@ -990,11 +1090,52 @@ impl Checker {
             }
             _ => {}
         }
+        self.check_whole(expr, target, at, argument)
+    }
+
+    /// [`Self::check_against`] for an expression checked as a whole.
+    fn check_whole(&mut self, expr: &Expr, target: TypeId, at: Span, argument: bool) -> TypeId {
         let ty = self.check_expr(expr, Some(target));
+        if let Expr::Object(object) = expr
+            && self.excess_in_union(object, target)
+        {
+            return ty;
+        }
         if !self.assignable(ty, target) {
-            self.report_not_fitting(ty, target, at, argument);
+            let inside = match expr {
+                Expr::Object(object) => self.elaborate_in_union(object, ty, target),
+                Expr::Arrow(arrow) => self.elaborate_arrow(arrow, ty, target),
+                _ => false,
+            };
+            if !inside {
+                self.report_not_fitting(ty, target, at, argument);
+            }
         }
         ty
+    }
+
+    /// Checks an object literal against the one member of a union it can be: the one its discriminant selects, or the
+    /// only object type among primitives (`Props | number`), its excess properties included; whether there is one.
+    fn against_union(
+        &mut self,
+        expr: &Expr,
+        object: &ObjectLit,
+        (target, members): (TypeId, &[TypeId]),
+        at: Span,
+        argument: bool,
+    ) -> bool {
+        if self.against_discriminated(expr, object, target, at, argument) {
+            return true;
+        }
+        let expanded: Vec<TypeId> = members.iter().map(|m| self.types.expand(*m)).collect();
+        let objects: Vec<TypeId> = expanded
+            .into_iter()
+            .filter(|m| matches!(self.types.get(*m), Type::Object { .. }))
+            .filter(|m| self.own_property(*m, crate::library::ARRAY_BASE).is_none())
+            .collect();
+        let [only] = objects.as_slice() else { return false };
+        self.check_against(expr, *only, at, argument);
+        true
     }
 
     /// `type::not-assignable` for `ty` where `target` is expected: TS4104 for a readonly array where a mutable one is
@@ -1122,12 +1263,13 @@ impl Checker {
         }
         let missing: Vec<&Property> = properties
             .iter()
-            .filter(|p| !p.optional && !seen.contains(&p.name) && !spread_names.contains(&p.name))
+            .filter(|p| !p.optional || p.name == crate::library::ARRAY_BASE)
+            .filter(|p| !seen.contains(&p.name) && !spread_names.contains(&p.name))
             .collect();
         if let Some(first) = missing.first() {
             let shown = self.types.display(target);
             let message =
-                format!("Property '{}' is missing in type '{{}}' but required in type '{shown}'.", first.name);
+                format!("Property '{}' is missing in type '{{}}' but required in type '{shown}'.", missing_name(first));
             self.report(codes::NOT_ASSIGNABLE, at, message);
         }
     }
@@ -1225,6 +1367,9 @@ impl Checker {
     /// An arithmetic or relational operator: its operands may not be `null` or `undefined` unless `+` joins strings,
     /// and a relational one compares numbers or overlapping types.
     fn arithmetic(&mut self, binary: &rtc_swc::ast::BinExpr, left: TypeId, right: TypeId) -> TypeId {
+        if self.check_symbol_addition(binary, left, right) {
+            return well_known::ERROR;
+        }
         // `+` with a string turns the other side into text, `null` and `undefined` included.
         if binary.op == BinaryOp::Add && (self.is_string_like(left) || self.is_string_like(right)) {
             return well_known::STRING;
@@ -1236,8 +1381,11 @@ impl Checker {
                 self.check_relational(binary, left, right);
                 well_known::BOOLEAN
             }
-            _ if left == well_known::ERROR || right == well_known::ERROR => well_known::ERROR,
-            _ => well_known::NUMBER,
+            _ => {
+                let operands = [(left, &binary.left), (right, &binary.right)]
+                    .map(|(ty, written)| crate::arithmetic::Operand { ty, at: written.span() });
+                self.operate(crate::arithmetic::of_binary(binary), operands[0], operands[1])
+            }
         }
     }
 
@@ -1263,6 +1411,9 @@ impl Checker {
     /// the official compiler types it (`abc${0}` is `"abc0"`).
     fn template(&mut self, template: &rtc_swc::ast::Tpl) -> TypeId {
         let parts: Vec<TypeId> = template.exprs.iter().map(|part| self.check_expr(part, None)).collect();
+        for (part, ty) in template.exprs.iter().zip(&parts) {
+            self.check_template_part(part, *ty);
+        }
         let mut text = String::new();
         for (i, quasi) in template.quasis.iter().enumerate() {
             let Some(cooked) = &quasi.cooked else { return well_known::STRING };
@@ -1276,21 +1427,6 @@ impl Checker {
             }
         }
         self.types.intern(Type::StringLiteral(text))
-    }
-
-    /// A tagged template: its tag is called with the template's parts; a primitive tag is TS2349.
-    fn tagged_template(&mut self, tagged: &rtc_swc::ast::TaggedTpl) -> TypeId {
-        let tag = self.check_expr(&tagged.tag, None);
-        for part in &tagged.tpl.exprs {
-            self.check_expr(part, None);
-        }
-        if self.is_primitive(tag) {
-            let shown = self.types.display(tag);
-            let message = format!("This expression is not callable.\n  Type '{shown}' has no call signatures.");
-            self.report(codes::NOT_CALLABLE, tagged.tag.span(), message);
-            return well_known::ERROR;
-        }
-        self.first_signature(tag).map_or(well_known::ERROR, |signature| signature.ret)
     }
 
     /// Whether a value of type `ty` is a primitive in every member.
@@ -1413,46 +1549,14 @@ impl Checker {
         ty
     }
 
-    /// TS2364 at the left side of an assignment that is no variable or property.
-    fn report_no_target(&mut self, at: Span) -> TypeId {
-        let message = "The left-hand side of an assignment expression must be a variable or a property access.";
-        self.report_official(2364, at, message.to_owned());
-        well_known::ERROR
-    }
-
-    /// The type an assignment's target holds, with what writing it reports.
-    fn assign_target(&mut self, left: &AssignTarget) -> TypeId {
-        match left {
-            AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.assign_name(&binding.id),
-            AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.assign_member(member),
-            AssignTarget::Simple(SimpleAssignTarget::TsSatisfies(satisfies)) => self.assign_satisfies(satisfies),
-            AssignTarget::Simple(SimpleAssignTarget::Paren(paren)) => match crate::flow::unparenthesized(&paren.expr) {
-                Expr::TsSatisfies(satisfies) => self.assign_satisfies(satisfies),
-                Expr::Ident(ident) => self.assign_name(ident),
-                Expr::Member(member) => self.assign_member(member),
-                Expr::TsAs(_) | Expr::TsNonNull(_) | Expr::TsTypeAssertion(_) => well_known::ERROR,
-                value => {
-                    self.check_expr(value, None);
-                    self.report_no_target(paren.span)
-                }
-            },
-            // `f<T> = v` assigns to no variable or property (TS2364); `f` is read.
-            AssignTarget::Simple(SimpleAssignTarget::TsInstantiation(instantiation)) => {
-                self.check_expr(&instantiation.expr, None);
-                self.report_no_target(instantiation.span)
-            }
-            _ => well_known::ERROR,
-        }
-    }
-
     /// An assignment: to a constant (TS2588), to a readonly property (TS2540) or a readonly element (TS2542), and the
     /// value checked against the target's type.
     fn assign(&mut self, assign: &rtc_swc::ast::AssignExpr) -> TypeId {
         // `[a, b] = value` and `({ a } = value)` assign the names of the pattern from the value.
         if let AssignTarget::Pat(pattern) = &assign.left {
-            let value = self.check_expr(&assign.right, None);
             let pattern = Pat::from(pattern.clone());
-            self.bind_pattern(&pattern, value, None);
+            let value = self.destructured_init(&pattern, &assign.right);
+            self.assign_pattern(&pattern, value);
             return value;
         }
         self.declared.compound_target = assign.op != AssignOp::Assign;
@@ -1472,11 +1576,18 @@ impl Checker {
                 _ => target,
             };
             let value = self.check_expr(&assign.right, None);
+            if assign.op == AssignOp::AddAssign
+                && self.is_string_like(read)
+                && self.check_symbol_operand("+=", &assign.right, value)
+            {
+                return well_known::STRING;
+            }
             // Its value may not be null or undefined either, unless `+=` joins strings.
             let joins = assign.op == AssignOp::AddAssign && (self.is_string_like(read) || self.is_string_like(value));
             let value = if arithmetic && !joins { self.defined(&assign.right, value) } else { value };
-            self.compound(assign.op, read, value, assign.left.span())
+            self.compound(assign, read, value)
         };
+        self.grow_by_index(&assign.left, value);
         // An assignment to a property read a condition narrowed narrows it to what is assigned.
         if let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = &assign.left
             && let Some(symbol) = self.narrowed_path(member)
@@ -1557,11 +1668,14 @@ impl Checker {
     }
 
     /// After `name = value`, `name` is narrowed to the members of its declared type the value fits.
-    fn narrow_assigned(&mut self, index: usize, value: TypeId) {
+    pub(crate) fn narrow_assigned(&mut self, index: usize, value: TypeId) {
         // A `let` without a type holds what was last assigned, widened.
         if self.declared.auto_lets.typed.contains_key(&index) {
             let widened = self.types.widen(value);
             self.narrow_to(index, widened);
+            return;
+        }
+        if self.begin_again(index, value) {
             return;
         }
         let declared = self.symbols[index].ty;
@@ -1577,15 +1691,7 @@ impl Checker {
         }
     }
 
-    /// The name a `for…of` assigns: TS2304 when nothing binds it; assigned from here on.
-    pub(crate) fn assign_loop_target(&mut self, ident: &Ident) {
-        self.assign_name(ident);
-        if let Some(index) = self.lookup(&ident.sym) {
-            self.mark_assigned(index);
-        }
-    }
-
-    fn assign_name(&mut self, ident: &Ident) -> TypeId {
+    pub(crate) fn assign_name(&mut self, ident: &Ident) -> TypeId {
         let Some(index) = self.lookup(&ident.sym) else {
             return self.read_name(ident);
         };
@@ -1603,6 +1709,7 @@ impl Checker {
     /// The type `object.name = …` writes: TS2540 for a readonly property outside its constructor, the property's
     /// own type for an optional one, its type otherwise.
     fn assign_property(&mut self, object: TypeId, member: &MemberExpr, name: &rtc_swc::ast::IdentName) -> TypeId {
+        let object = self.types.expand(object);
         // A property is readonly in a union when it is readonly in any member, as the official compiler reads it.
         let readonly = self.types.members(object).iter().any(|member| match self.types.get(*member) {
             Type::Object { properties, .. } => properties.iter().any(|p| p.name == *name.sym && p.readonly),
@@ -1661,8 +1768,11 @@ impl Checker {
         self.private_member(object, &name.name, name.span)
     }
 
-    fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
+    pub(crate) fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
+        self.mark_growing(member, true);
         let object = self.check_expr(&member.obj, None);
+        // `match.groups["a"] = …` reads the optional object first.
+        let object = self.defined(&member.obj, object);
         match &member.prop {
             MemberProp::Ident(name) => {
                 self.check_field_order(member, name);
@@ -1670,6 +1780,9 @@ impl Checker {
             }
             MemberProp::Computed(computed) => {
                 let index = self.check_expr(&computed.expr, None);
+                if let Some(ty) = self.element_written(object, index) {
+                    return ty;
+                }
                 if let Some(ty) = self.keyed(object, index, &computed.expr, member.span) {
                     return ty;
                 }
@@ -1706,6 +1819,11 @@ impl Checker {
             }
         }
     }
+}
+
+/// The name a message gives a missing property: an array's first member for the array an interface extends.
+fn missing_name(property: &Property) -> &str {
+    if crate::library::is_hidden(&property.name) { "length" } else { &property.name }
 }
 
 /// The text of a name or of a chain of property reads, as messages quote it.

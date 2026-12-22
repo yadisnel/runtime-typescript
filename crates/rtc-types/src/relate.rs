@@ -3,7 +3,10 @@
 
 use std::collections::HashMap;
 
-use crate::intern::{Access, Interner, Property, Signature, Type, TypeId, well_known};
+use crate::intern::{
+    ABSTRACT_CONSTRUCT_KEY, Access, CONSTRUCT_KEY, Interner, Property, Signature, Type, TypeId, well_known,
+};
+use crate::library::ARRAY_BASE;
 
 /// Assignability with its cache.
 #[derive(Debug, Default)]
@@ -21,6 +24,11 @@ const NESTING: usize = 3;
 const MAX_EXPANSIONS: usize = 100;
 
 impl Relations {
+    /// Forgets what was decided, when the members of a type became known.
+    pub(crate) fn forget(&mut self) {
+        self.cache.clear();
+    }
+
     /// Whether a value of type `source` may be assigned where `target` is expected.
     pub fn assignable(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
         if source == target {
@@ -49,9 +57,6 @@ impl Relations {
             | (Type::NumberLiteral(_), Type::Number)
             | (Type::StringLiteral(_), Type::String) => true,
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
-            // A class value fits a type of construct signatures: its constructor is in the checker's table of
-            // classes, which relations do not see.
-            (Type::Class(_), _) if has_constructs(&to) => true,
             // An enum member fits where its value fits; a numeric enum takes `number` and the literals of its values.
             // A member fits a union that has it, or one of whose members takes its value.
             (Type::EnumMember { .. }, Type::Union(members)) => {
@@ -74,6 +79,11 @@ impl Relations {
             (Type::Object { properties: sp, calls: sc }, Type::Object { properties: tp, calls: tc }) => {
                 self.object_to_object(types, sp, sc, tp, tc)
             }
+            // An interface that extends an array type is one.
+            (Type::Object { properties, .. }, Type::Array { .. }) => {
+                let base = properties.iter().find(|p| p.name == ARRAY_BASE).map(|p| p.ty);
+                base.is_some_and(|array| self.assignable(types, array, target))
+            }
             (Type::Array { element: se, readonly: sr }, Type::Array { element: te, readonly: tr }) => {
                 (*tr || !*sr) && self.assignable(types, *se, *te)
             }
@@ -83,8 +93,13 @@ impl Relations {
             (Type::Tuple { elements: se, readonly: sr }, Type::Tuple { elements: te, readonly: tr }) => {
                 (*tr || !*sr) && se.len() == te.len() && se.iter().zip(te).all(|(a, b)| self.assignable(types, *a, *b))
             }
-            // A class value is the class itself (equal ids are handled above): another class is another value,
-            // whatever its statics.
+            // A class value is an object with its statics and its constructor.
+            (Type::Class(class), Type::Class(_) | Type::Object { .. }) => {
+                types.class_value(*class).is_none_or(|members| self.assignable(types, members, target))
+            }
+            (Type::Object { .. }, Type::Class(class)) => {
+                types.class_value(*class).is_none_or(|members| self.assignable(types, source, members))
+            }
             _ => false,
         }
     }
@@ -188,8 +203,11 @@ impl Relations {
         target: &[Property],
         target_calls: &[Signature],
     ) -> bool {
-        for wanted in target {
-            match source.iter().find(|p| p.name == wanted.name) {
+        // The member that names a class takes no part in the relation of its instances.
+        for wanted in target.iter().filter(|p| p.name != crate::library::CLASS) {
+            // What makes instances also fits where an abstract class is expected.
+            let concrete = |p: &&Property| wanted.name == ABSTRACT_CONSTRUCT_KEY && p.name == CONSTRUCT_KEY;
+            match source.iter().find(|p| p.name == wanted.name).or_else(|| source.iter().find(concrete)) {
                 Some(found) => {
                     // A private or protected member makes the type nominal: the source must have the same one.
                     let nominal = found.access != Access::Public || wanted.access != Access::Public;
@@ -200,11 +218,27 @@ impl Relations {
                         return false;
                     }
                 }
-                None if wanted.optional => {}
+                None if wanted.optional && wanted.name != ARRAY_BASE => {}
+                None if self.function_has(types, source, source_calls, wanted) => {}
                 None => return false,
             }
         }
         target_calls.iter().all(|t| source_calls.iter().any(|s| self.signature(types, s, t)))
+    }
+
+    /// Whether a function or a constructor has the member `wanted` every one has.
+    fn function_has(
+        &mut self,
+        types: &mut Interner,
+        source: &[Property],
+        source_calls: &[Signature],
+        wanted: &Property,
+    ) -> bool {
+        let constructs = source.iter().any(|p| crate::intern::is_construct_key(&p.name));
+        (constructs && wanted.name == "prototype")
+            || ((constructs || !source_calls.is_empty())
+                && crate::builtins::function_member(&wanted.name)
+                    .is_some_and(|found| self.assignable(types, found, wanted.ty)))
     }
 
     /// A function of `source` where one of `target` is expected: no more required parameters than the target passes,
@@ -297,6 +331,9 @@ fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<T
     if name == "length" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
         return Some(well_known::NUMBER);
     }
+    if name == "[Symbol.iterator]" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
+        return Some(well_known::ERROR);
+    }
     // A readonly array or tuple has none of the members that change it.
     let mutable =
         matches!(types.get(source), Type::Array { readonly: false, .. } | Type::Tuple { readonly: false, .. });
@@ -310,12 +347,6 @@ const DISCRIMINANT_LIMIT: usize = 25;
 /// Whether a type has one value: a literal or an enum member.
 fn is_unit(ty: &Type) -> bool {
     matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) | Type::EnumMember { .. })
-}
-
-/// Whether a type is one of construct signatures alone (`new (s: string) => T`).
-fn has_constructs(ty: &Type) -> bool {
-    matches!(ty, Type::Object { properties, calls } if calls.is_empty()
-        && properties.iter().any(|p| p.name == crate::intern::CONSTRUCT_KEY))
 }
 
 /// Whether a type fits an object type through the members its values have: a primitive, an array or a tuple.

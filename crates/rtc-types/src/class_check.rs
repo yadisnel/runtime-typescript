@@ -53,6 +53,8 @@ impl Checker {
         }
         self.computed_name_of = computed_name_of;
         self.class_stack.pop();
+        // Once more with what the bodies of the members without a return type give; an error found twice counts once.
+        self.check_class_heritage(id, class, name_span);
         if !class.is_abstract {
             let base_name = info.base.map(|b| self.classes[b as usize].name.clone()).unwrap_or_default();
             for missing in &info.abstract_members {
@@ -110,9 +112,7 @@ impl Checker {
     /// getter without one returns what its setter's annotation takes.
     fn check_class_method(&mut self, id: u32, method: &rtc_swc::ast::ClassMethod, body: &[ClassMember]) {
         let info = self.classes[id as usize].clone();
-        if method.kind == MethodKind::Method || method.kind == MethodKind::Getter {
-            self.check_override(id, &method.key, method.is_override);
-        }
+        self.check_override(id, &method.key, method.is_override);
         if method.kind != MethodKind::Method {
             self.check_accessor_this(&method.function);
         }
@@ -134,8 +134,40 @@ impl Checker {
             self.declared.getter_return = setter;
         }
         self.check_accessor_shape(method);
-        self.check_method_with(&method.function, this, contextual.as_ref());
+        let ty = self.check_method_with(&method.function, this, contextual.as_ref());
         self.declared.getter_return = None;
+        self.record_inferred_member(id, method, this, ty);
+    }
+
+    /// Keeps the type the body of a method or a getter without a return type gives it, for the reads after it.
+    fn record_inferred_member(&mut self, id: u32, method: &rtc_swc::ast::ClassMethod, this: TypeId, ty: TypeId) {
+        let function = &method.function;
+        if !infers_return(method) {
+            return;
+        }
+        let Some(name) = self.class_key_name(&method.key) else { return };
+        // The implementation of overloads says nothing of what a call returns.
+        if self.property(this, &name).and_then(|own| self.call_count(own)).is_some_and(|calls| calls > 1) {
+            return;
+        }
+        let ty = if method.kind == MethodKind::Getter {
+            self.first_signature(ty).map_or(well_known::ERROR, |s| s.ret)
+        } else {
+            let ids = self.type_param_list(function.type_params.as_deref());
+            self.generic_signature(ty, ids)
+        };
+        // One of a generic class names its type parameters, which each instance replaces: it is left as it was.
+        if self.classes[id as usize].construct.type_params.is_empty() {
+            self.declared.inferred_members.insert((id, method.is_static, name), ty);
+        }
+    }
+
+    /// How many call signatures a type has.
+    fn call_count(&self, ty: TypeId) -> Option<usize> {
+        match self.types.get(ty) {
+            Type::Object { calls, .. } => Some(calls.len()),
+            _ => None,
+        }
     }
 
     /// TS2675 for a class that extends one whose constructor is private.
@@ -479,7 +511,7 @@ impl Checker {
                 self.check_against(value, declared, prop.key.span(), false);
             }
             None => {
-                self.check_expr(value, None);
+                self.infer_field(id, prop, value);
             }
         }
         self.pop_this();
@@ -652,10 +684,10 @@ impl Checker {
         function: &rtc_swc::ast::Function,
         this: TypeId,
         contextual: Option<&crate::intern::Signature>,
-    ) {
+    ) -> TypeId {
         self.push_this(ThisContext::Typed(this));
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
-        self.with_type_params(function.type_params.as_deref(), |c| {
+        let ty = self.with_type_params(function.type_params.as_deref(), |c| {
             c.function_kind = crate::lib_types::FunctionKind {
                 is_async: function.is_async,
                 is_generator: function.is_generator,
@@ -664,6 +696,7 @@ impl Checker {
             c.check_function(&function.params, body, function.return_type.as_deref(), contextual)
         });
         self.pop_this();
+        ty
     }
 
     /// `override` on a member the base has not (TS4113), or a member that overrides one without it (TS4114, as
@@ -742,6 +775,7 @@ impl Checker {
                 yielded: Vec::new(),
                 start: body.span.lo,
                 has_return: false,
+                returning: false,
                 instance: Some(info.instance),
             });
             self.check_body(&body.stmts);
@@ -857,10 +891,12 @@ impl Checker {
     }
 
     /// A class expression: its body checked, its value the class.
-    pub(crate) fn class_expr(&mut self, class: &rtc_swc::ast::ClassExpr) -> TypeId {
+    pub(crate) fn class_expr(&mut self, class: &rtc_swc::ast::ClassExpr, expected: Option<TypeId>) -> TypeId {
         let id = self.class_expr_id(class);
         let at = class.ident.as_ref().map_or(class.class.span, |i| i.span);
+        let outer = std::mem::replace(&mut self.declared.class_context, expected);
         self.check_class(id, &class.class, at);
+        self.declared.class_context = outer;
         self.classes[id as usize].value
     }
 
@@ -873,9 +909,14 @@ impl Checker {
         let Type::Class(id) = *self.types.get(callee) else {
             // A value with construct signatures (`new (s: string) => T`) is called through them.
             if let Some(construct) = self.construct_signatures(callee) {
-                self.call_type_args = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+                if self.own_property(callee, crate::intern::ABSTRACT_CONSTRUCT_KEY).is_some() {
+                    let message = "Cannot create an instance of an abstract class.".to_owned();
+                    self.report(codes::ABSTRACT, new.span, message);
+                }
+                let given = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+                self.give_type_arguments(given, new.type_args.as_deref());
                 let ty = self.call_type(new.span, &new.callee, construct, args);
-                self.call_type_args.clear();
+                self.give_type_arguments(Vec::new(), None);
                 return ty;
             }
             for arg in args {
@@ -916,7 +957,7 @@ impl Checker {
         let ty = self.types.expand(ty);
         match self.types.get(ty).clone() {
             Type::Object { properties, .. } => {
-                properties.iter().find(|p| p.name == crate::intern::CONSTRUCT_KEY).map(|p| p.ty)
+                properties.iter().find(|p| crate::intern::is_construct_key(&p.name)).map(|p| p.ty)
             }
             Type::Param(param) => {
                 let constraint = self.types.constraint(param)?;
@@ -985,6 +1026,11 @@ impl Checker {
     }
 
     /// `super(…)` in a derived constructor: its arguments against the base constructor's parameters.
+    /// What the class whose `super` is read gives the type parameters of its base.
+    fn base_arguments(&self) -> Vec<(u32, TypeId)> {
+        self.super_class().map(|id| self.classes[id as usize].base_arguments.clone()).unwrap_or_default()
+    }
+
     pub(crate) fn super_call(&mut self, call: &rtc_swc::ast::CallExpr) -> TypeId {
         // A constructor's `super()` cannot be in a computed member name, which runs outside it.
         if self.declared.in_computed_name {
@@ -1016,7 +1062,10 @@ impl Checker {
             self.report_super_call_without_base(call.span);
             return well_known::VOID;
         };
-        let construct = self.classes[base as usize].construct.clone();
+        let inherited =
+            crate::intern::Signature { type_params: Vec::new(), ..self.classes[base as usize].construct.clone() };
+        let arguments = self.base_arguments();
+        let construct = self.types.substitute_signature(&inherited, &arguments);
         let signature = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![construct] });
         let callee = Expr::Invalid(rtc_swc::ast::Invalid { span: call.span });
         self.call_type(call.span, &callee, signature, &call.args);
@@ -1040,7 +1089,7 @@ impl Checker {
 
     /// `this`: TS17009 before `super()` in a derived constructor.
     /// TS2464 for a computed member name whose type is not a string, a number or a symbol.
-    fn check_computed_name_type(&mut self, ty: TypeId, at: Span) {
+    pub(crate) fn check_computed_name_type(&mut self, ty: TypeId, at: Span) {
         let fits = self.types.members(ty).iter().all(|m| {
             matches!(
                 self.types.get(*m),
@@ -1113,7 +1162,8 @@ impl Checker {
             }
             return well_known::ERROR;
         };
-        let instance = self.classes[base as usize].instance;
+        let arguments = self.base_arguments();
+        let instance = self.types.substitute(self.classes[base as usize].instance, &arguments);
         match &prop.prop {
             rtc_swc::ast::SuperProp::Ident(name) => {
                 // `super` reads the base's prototype: a field the base defines on its instances is not there.
@@ -1355,6 +1405,24 @@ fn computed_name(expr: &Expr) -> Option<String> {
         }
     }
     text(expr).map(|text| format!("[{text}]"))
+}
+
+/// Whether the return type of a method or a getter comes from its body.
+fn infers_return(method: &rtc_swc::ast::ClassMethod) -> bool {
+    method.function.return_type.is_none() && method.function.body.is_some() && method.kind != MethodKind::Setter
+}
+
+/// Whether the type of an instance member comes from its body.
+pub(crate) fn infers_its_type(member: &ClassMember) -> bool {
+    match member {
+        ClassMember::Method(method) => !method.is_static && infers_return(method),
+        ClassMember::ClassProp(prop) => {
+            !prop.is_static
+                && prop.type_ann.is_none()
+                && prop.value.as_deref().is_some_and(|value| !matches!(value, Expr::Lit(_)))
+        }
+        _ => false,
+    }
 }
 
 /// Whether the class has a getter of the setter's name.

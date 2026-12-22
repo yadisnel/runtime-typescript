@@ -38,6 +38,7 @@ pub const STRING_MEMBERS: &[&str] = &[
     "includes",
     "indexOf",
     "length",
+    "localeCompare",
     "padEnd",
     "padStart",
     "repeat",
@@ -46,6 +47,8 @@ pub const STRING_MEMBERS: &[&str] = &[
     "split",
     "startsWith",
     "substring",
+    "toLocaleLowerCase",
+    "toLocaleUpperCase",
     "toLowerCase",
     "toUpperCase",
     "trim",
@@ -81,18 +84,32 @@ pub fn string_member(types: &mut Interner, name: &str) -> Option<TypeId> {
         }
         "substring" => function(types, &[("start", N, false, false), n_opt("end")], S),
         "toLowerCase" | "toUpperCase" | "trim" => function(types, &[], S),
+        "toLocaleLowerCase" | "toLocaleUpperCase" => function(types, &[("locales", well_known::ERROR, true, false)], S),
+        "localeCompare" => {
+            let (locales, options) =
+                (("locales", well_known::ERROR, true, false), ("options", well_known::ERROR, true, false));
+            function(types, &[("that", S, false, false), locales, options], N)
+        }
         _ => return None,
     };
     Some(ty)
 }
 
 /// The names of the members of `number`.
-pub const NUMBER_MEMBERS: &[&str] = &["toFixed", "toString"];
+pub const NUMBER_MEMBERS: &[&str] = &["toExponential", "toFixed", "toLocaleString", "toPrecision", "toString"];
 
 /// The type of the member `name` of `number`.
 pub fn number_member(types: &mut Interner, name: &str) -> Option<TypeId> {
     match name {
-        "toFixed" => Some(function(types, &[("fractionDigits", well_known::NUMBER, true, false)], well_known::STRING)),
+        "toFixed" | "toExponential" => {
+            Some(function(types, &[("fractionDigits", well_known::NUMBER, true, false)], well_known::STRING))
+        }
+        "toPrecision" => Some(function(types, &[("precision", well_known::NUMBER, true, false)], well_known::STRING)),
+        "toLocaleString" => Some(function(
+            types,
+            &[("locales", well_known::ERROR, true, false), ("options", well_known::ERROR, true, false)],
+            well_known::STRING,
+        )),
         "toString" => Some(function(types, &[("radix", well_known::NUMBER, true, false)], well_known::STRING)),
         _ => None,
     }

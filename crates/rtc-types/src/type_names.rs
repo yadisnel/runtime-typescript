@@ -40,6 +40,8 @@ enum Found {
     Type(Ident),
     /// A name read as a value that nothing declares.
     Value(Ident),
+    /// The key `[Symbol.name]` of a member of a type, with where its `[` is.
+    SymbolKey(Box<Expr>, Span),
     /// A name read as a value that is only a type; whether a mapped type was meant.
     TypeAsValue(Ident, bool),
     /// A type parameter of a class or an interface read in the computed key of one of its members.
@@ -70,6 +72,7 @@ impl Checker {
                 Found::Value(ident) => {
                     self.unbound_name(&ident);
                 }
+                Found::SymbolKey(key, at) => self.check_symbol_key(&key, at),
                 Found::TypeAsValue(ident, mapped) => self.report_type_as_value(&ident, mapped),
                 Found::Barred(ident) => {
                     let message =
@@ -408,6 +411,13 @@ impl Names<'_> {
             _ => (None, false),
         };
         if let Some(root) = key.and_then(|key| key_root(key)) {
+            if &*root.sym == "Symbol"
+                && !self.scopes.iter().any(|scope| scope.get("Symbol").is_some_and(|m| m.value))
+                && let Some(key) = key
+            {
+                let at = self.checker.signature_name(key, true).map_or(key.span(), |(_, at)| at);
+                self.found.push(Found::SymbolKey(key.clone(), at));
+            }
             let is_name = key.is_some_and(|k| matches!(k.as_ref(), Expr::Ident(_)));
             self.value_name(root, mapped && is_name);
         }

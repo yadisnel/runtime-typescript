@@ -60,6 +60,15 @@ pub struct Parameter {
 /// function with them: a key no program can write.
 pub const CONSTRUCT_KEY: &str = "\u{1}new";
 
+/// The name of the property that holds the construct signatures of an abstract class or type (`abstract new () => T`).
+pub const ABSTRACT_CONSTRUCT_KEY: &str = "\u{1}abstract new";
+
+/// Whether a property holds construct signatures.
+#[must_use]
+pub fn is_construct_key(name: &str) -> bool {
+    name == CONSTRUCT_KEY || name == ABSTRACT_CONSTRUCT_KEY
+}
+
 /// A call signature.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Signature {
@@ -220,6 +229,8 @@ pub struct Interner {
     generics: Vec<GenericDef>,
     /// The order in which each object type first declared its properties (`order.rs`).
     pub(crate) orders: HashMap<TypeId, Vec<String>>,
+    /// The members of each class value, as an object type.
+    class_values: HashMap<u32, TypeId>,
 }
 
 /// The ids of the types every program uses, interned first in this order.
@@ -264,6 +275,7 @@ impl Default for Interner {
             instances: HashMap::new(),
             generics: Vec::new(),
             orders: HashMap::new(),
+            class_values: HashMap::new(),
         };
         for ty in [
             Type::Error,
@@ -517,6 +529,17 @@ impl Interner {
 
     /// `id` with each type parameter of `map` replaced by its type, through objects, signatures, arrays, tuples and
     /// unions; a named type keeps its name with the arguments. The results are cached.
+    /// Keeps the members of the value of `class`; whether they changed from others.
+    pub(crate) fn set_class_value(&mut self, class: u32, members: TypeId) -> bool {
+        self.class_values.insert(class, members).is_some_and(|before| before != members)
+    }
+
+    /// The members of the value of `class`, as an object type.
+    pub(crate) fn class_value(&self, class: u32) -> Option<TypeId> {
+        self.class_values.get(&class).copied()
+    }
+
+    /// `id` with each type parameter of `map` replaced by its type.
     pub fn substitute(&mut self, id: TypeId, map: &[(u32, TypeId)]) -> TypeId {
         if map.is_empty() {
             return id;
@@ -703,18 +726,19 @@ impl Interner {
         // A construct signature is written as the official compiler writes it: `new (s: string) => T`.
         let constructs: Vec<&Signature> = properties
             .iter()
-            .filter(|p| p.name == CONSTRUCT_KEY)
+            .filter(|p| is_construct_key(&p.name))
             .flat_map(|p| match self.get(p.ty) {
                 Type::Object { calls, .. } => calls.iter().collect(),
                 _ => Vec::new(),
             })
             .collect();
         if calls.is_empty() && properties.len() == 1 && constructs.len() == 1 {
-            return format!("new {}", self.display_signature(constructs[0], " => ", next));
+            let modifier = if properties[0].name == ABSTRACT_CONSTRUCT_KEY { "abstract " } else { "" };
+            return format!("{modifier}new {}", self.display_signature(constructs[0], " => ", next));
         }
         let mut parts: Vec<String> = calls.iter().map(|c| self.display_signature(c, ": ", next)).collect();
         parts.extend(constructs.iter().map(|c| format!("new {}", self.display_signature(c, ": ", next))));
-        for p in properties.iter().filter(|p| p.name != CONSTRUCT_KEY) {
+        for p in properties.iter().filter(|p| !crate::library::is_hidden(&p.name)) {
             let readonly = if p.readonly { "readonly " } else { "" };
             let optional = if p.optional { "?" } else { "" };
             parts.push(format!("{readonly}{}{optional}: {}", p.name, self.display_at(p.ty, next)));
