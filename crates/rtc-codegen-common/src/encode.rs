@@ -91,6 +91,7 @@ impl Writer {
             out.optional(ty.extends.as_ref(), |out, parent| out.text(parent));
             out.number(ty.size);
             out.list(&ty.pointers, |out, at| out.number(*at));
+            out.list(&ty.places, |out, word| out.number(*word));
             out.optional(ty.vtable.as_ref(), |out, slots| {
                 out.list(slots, |out, slot| out.optional(slot.as_ref(), |out, function| out.text(function)));
             });
@@ -150,6 +151,7 @@ impl<'a> Reader<'a> {
                 extends: from.optional(Self::text)?.pop(),
                 size: from.number()?,
                 pointers: from.list(Self::number)?,
+                places: from.list(Self::number)?,
                 vtable: from.optional(|from| from.list(|from| Some(from.optional(Self::text)?.pop())))?.pop(),
             })
         })?;
@@ -168,6 +170,7 @@ mod tests {
             extends: extends.map(str::to_owned),
             size: 24,
             pointers: vec![8, 17],
+            places: vec![8, 256],
             vtable,
         };
         let row = Row { offset: 1, file: 0, line: 2, column: 3 };

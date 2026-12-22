@@ -9,10 +9,12 @@ pub mod bigint;
 pub mod bigint_entry;
 pub mod date_entry;
 pub mod decimal;
+pub mod dynamic;
 pub mod entry;
 pub mod error;
 pub mod fail;
 pub mod image;
+pub mod json_entry;
 pub mod layouts;
 mod lsda;
 pub mod math_entry;
@@ -37,7 +39,7 @@ pub mod unicode_entry;
 mod unwind;
 pub mod uri_entry;
 
-pub use rt_gc::type_info::{AMBIGUOUS, LIST};
+pub use rt_gc::type_info::{AMBIGUOUS, HELD_OPTIONAL, HELD_UNION, LIST, UNKNOWN_LIST};
 pub use rt_gc::{core_ctx, header, object};
 
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their

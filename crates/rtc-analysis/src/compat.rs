@@ -5,7 +5,7 @@
 
 use std::collections::BTreeSet;
 
-use rtc_types::intern::{Access, Interner, Property, Signature, Type, TypeId};
+use rtc_types::intern::{Access, Interner, Property, Signature, Type, TypeId, well_known};
 
 use crate::natives;
 
@@ -72,6 +72,17 @@ fn parts(types: &Interner, ty: TypeId) -> Option<Vec<TypeId>> {
 }
 
 impl Admits {
+    /// Whether an object whose properties only the running program knows may be of the type: it gets there from an
+    /// `unknown` that the program narrowed, so that every property the type asks for is `unknown`.
+    #[must_use]
+    pub fn dynamic(&self) -> bool {
+        let is_known = |p: &Property| !p.optional && (p.ty != well_known::UNKNOWN || p.access != Access::Public);
+        match self {
+            Admits::Anything => true,
+            Admits::Objects(objects) => objects.iter().any(|wanted| !wanted.iter().any(is_known)),
+        }
+    }
+
     /// Whether an object with `properties` may be of the type.
     #[must_use]
     pub fn object(&self, types: &Interner, properties: &[Property]) -> bool {

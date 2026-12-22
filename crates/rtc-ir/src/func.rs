@@ -210,6 +210,9 @@ impl Function {
     }
 }
 
+/// The [`Module::identity`] of an array of values whose type is not known.
+pub const UNKNOWN_ARRAY: &str = "array<(bigint|closure<(rawptr)->void>|f64|i1|ptr|str|null|undefined)>";
+
 impl Module {
     /// The type of what `path` leads to from an object of type `ty`; none when a step is not a field of a shape.
     #[must_use]

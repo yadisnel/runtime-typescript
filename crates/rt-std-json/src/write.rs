@@ -7,7 +7,7 @@ pub fn write_f64(out: &mut Vec<u8>, x: f64) {
     if let Some(integer) = small_integer(x) {
         write_integer(out, x < 0.0, integer);
     } else if x.is_finite() {
-        out.extend_from_slice(rt_abi::num_format::to_string(x).as_bytes());
+        out.extend_from_slice(rt_jsnum::number::to_string(x).as_bytes());
     } else {
         out.extend_from_slice(b"null");
     }
@@ -222,7 +222,7 @@ mod tests {
         for x in all.iter().flat_map(|&x| [x, -x]) {
             let mut out = Vec::new();
             write_f64(&mut out, x);
-            assert_eq!(String::from_utf8(out).expect("ASCII"), rt_abi::num_format::to_string(x));
+            assert_eq!(String::from_utf8(out).expect("ASCII"), rt_jsnum::number::to_string(x));
         }
     }
 

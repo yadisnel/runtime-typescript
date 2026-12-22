@@ -165,6 +165,10 @@ fn linked_dates() -> [EntryPoint; 4] {
     linked!(rt_date_now, rt_date_offset, rt_date_parse, rt_date_zone_name)
 }
 
+fn linked_json() -> [EntryPoint; 6] {
+    linked!(rt_dynamic_find, rt_dynamic_keys, rt_dynamic_values, rt_json_object, rt_json_parse, rt_unknown_list)
+}
+
 fn linked_math() -> [(&'static str, *const ()); 29] {
     linked!(
         rt_math_acos,
@@ -201,7 +205,7 @@ fn linked_math() -> [(&'static str, *const ()); 29] {
 
 #[test]
 fn compiled_code_links_with_each_name() {
-    let values = [&linked_string_methods()[..], &linked_dates(), &linked_math()].concat();
+    let values = [&linked_string_methods()[..], &linked_dates(), &linked_json(), &linked_math()].concat();
     let mut linked = [&linked_functions()[..], &linked_failures(), &values].concat();
     let mut defined = entry_points();
     linked.sort_unstable();

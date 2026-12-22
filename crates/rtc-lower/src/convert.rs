@@ -20,6 +20,10 @@ impl FunctionCx<'_, '_> {
         if self.body.is_dead() {
             return Ok(self.never(target.clone()));
         }
+        if source == Type::Ptr && self.cx.takes_unknown_list(target) {
+            let list = self.unknown_list(value);
+            return self.convert(list, target, span);
+        }
         if let Type::Union(_) = source {
             let shared = self.cx.members(&source).into_iter().filter(|m| self.cx.fits(m, target));
             let shared: Vec<Type> = shared.collect();
@@ -57,10 +61,8 @@ impl FunctionCx<'_, '_> {
             let adapted = self.adapted(value, from, &to, span)?;
             return self.convert(adapted, target, span);
         }
-        if let Some(value) = self.through_holder(value, target, span)? {
-            return Ok(value);
-        }
-        self.fail(span, format!("a conversion from {source} to {target}"))
+        let held = self.through_holder(value, target, span)?;
+        held.map_or_else(|| self.fail(span, format!("a conversion from {source} to {target}")), Ok)
     }
 
     /// The index of `member` in the union `union`.

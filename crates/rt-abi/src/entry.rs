@@ -21,6 +21,7 @@ pub use crate::bigint_entry::{
 use crate::date_entry::date_entry_points;
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
+use crate::json_entry::json_entry_points;
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
 use crate::promise;
@@ -514,6 +515,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(number_entry_points())
         .chain(math_entry_points())
         .chain(date_entry_points())
+        .chain(json_entry_points())
         .chain(unicode_entry_points())
         .chain(uri_entry_points())
         .collect()

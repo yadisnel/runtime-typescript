@@ -299,6 +299,18 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry { name: "rt_dynamic_find", params: &[Type::Ptr, Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
+    Entry { name: "rt_dynamic_keys", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
+    Entry { name: "rt_dynamic_values", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
+    Entry {
+        name: "rt_json_object",
+        params: &[Type::Ptr, Type::Ptr, Type::Ptr],
+        ret: Type::Void,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_json_parse", params: &[Type::Str, Type::Ptr], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry { name: "rt_unknown_list", params: &[Type::Ptr], ret: Type::Ptr, safepoint: true, nothrow: false },
     Entry { name: "rt_value_is_array", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
     Entry { name: "rt_object_freeze", params: &[Type::Ptr], ret: Type::Void, safepoint: false, nothrow: true },
     Entry { name: "rt_object_is_frozen", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
@@ -367,10 +379,10 @@ mod tests {
             declared.lines().filter_map(|line| line.strip_prefix("export declare function ")?.split('(').next());
         let is_runtime = |name: &&str| {
             let of_ir = crate::math::OPERATIONS.contains(name);
-            ["bigint", "date", "string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
+            ["bigint", "date", "json", "string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
         };
         let functions: Vec<&str> = names.filter(is_runtime).collect();
-        assert_eq!(functions.len(), 64);
+        assert_eq!(functions.len(), 66);
         let unknown: Vec<&&str> = functions.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }

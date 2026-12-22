@@ -11,6 +11,7 @@ use rtc_analysis::layout::{Absence, Field as Placed};
 use rtc_analysis::model::Node;
 use rtc_analysis::repr::Repr;
 use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, Shapes, TRACE_FIELD, literal_properties, rest_type};
+use rtc_ir::inst::BinaryOp;
 use rtc_ir::{Field, Op, Type, Value};
 use rtc_swc::ast::{Expr, Function, ObjectLit, Prop, PropName, PropOrSpread, RestPat};
 use rtc_swc::common::{Span, Spanned};
@@ -36,6 +37,8 @@ pub(crate) struct Slot {
     pub absence: Absence,
     /// Whether it holds a function of an accessor in place of the value.
     pub is_accessor: bool,
+    /// For an object that `JSON.parse` made, the place of the value in `object`, the array of its values.
+    pub at: Option<Value>,
 }
 
 /// An object under construction, with the names and the types of its fields.
@@ -236,6 +239,22 @@ impl FunctionCx<'_, '_> {
         (accessor, result): (&str, &Type),
         mut each: impl FnMut(&mut Self, Option<&Slot>) -> Lower<Option<Value>>,
     ) -> Lower<Value> {
+        if self.may_be_dynamic(object, receivers) {
+            return self.per_kind_of_object(object, (receivers, name, span), result, &mut each, |f, each| {
+                f.per_static_slot(object, (receivers, name, span), (accessor, result), each)
+            });
+        }
+        self.per_static_slot(object, (receivers, name, span), (accessor, result), each)
+    }
+
+    /// The same for an object of one of the shapes of the program.
+    fn per_static_slot(
+        &mut self,
+        object: Value,
+        (receivers, name, span): (&[TypeId], &str, Span),
+        (accessor, result): (&str, &Type),
+        mut each: impl FnMut(&mut Self, Option<&Slot>) -> Lower<Option<Value>>,
+    ) -> Lower<Value> {
         let (views, absent) = self.places_of(object, (receivers, name, span), accessor)?;
         let Some((first, others)) = views.split_first() else {
             // Either no object of these types has the field, or the program makes none of them.
@@ -295,7 +314,7 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    fn finish_path(&mut self, join: rtc_ir::BlockId, value: Option<Value>) {
+    pub fn finish_path(&mut self, join: rtc_ir::BlockId, value: Option<Value>) {
         match value {
             Some(value) => self.body.jump_with(join, value),
             None => self.body.end(Op::Unreachable),
@@ -321,6 +340,7 @@ impl FunctionCx<'_, '_> {
             ty: self.type_of_field(view),
             absence: view.1.absence,
             is_accessor: is_accessor(&view.1.name),
+            at: None,
         }
     }
 
@@ -398,6 +418,9 @@ impl FunctionCx<'_, '_> {
     /// The value of the property in `slot`, which its getter gives when it has one, and is `undefined` when it has only a
     /// setter.
     fn held_in(&mut self, slot: &Slot) -> Value {
+        if let Some(at) = slot.at {
+            return self.dynamic_value(slot, at);
+        }
         let held = self.load_field(slot.object, slot.field, slot.ty.clone());
         match &slot.ty {
             Type::Closure(setter) if slot.is_accessor && !setter.params.is_empty() => self.undefined(),
@@ -409,6 +432,12 @@ impl FunctionCx<'_, '_> {
     }
 
     fn write_slot(&mut self, slot: &Slot, value: Value, span: Span) -> Lower<()> {
+        if let Some(at) = slot.at {
+            let unknown = self.cx.unknown();
+            let value = self.convert(value, &unknown, span)?;
+            self.store_element(slot.object, at, value);
+            return Ok(());
+        }
         match &slot.ty {
             Type::Closure(setter) if slot.is_accessor => {
                 let args = self.passed(&[value], &setter.params, span)?;
@@ -522,14 +551,7 @@ impl FunctionCx<'_, '_> {
 
     /// What `then` does when the object holds the field of `slot`.
     fn when_there(&mut self, slot: &Slot, then: impl FnOnce(&mut Self) -> Lower<()>) -> Lower<()> {
-        let has = match slot.absence {
-            Absence::Never => return then(self),
-            Absence::Bit => self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1),
-            Absence::Undefined => {
-                let value = self.load_field(slot.object, slot.field, slot.ty.clone());
-                self.holds(value, |member| *member != Type::Undefined)
-            }
-        };
+        let Some(has) = self.is_there(slot) else { return then(self) };
         let (held, next) = (self.body.block(), self.body.block());
         self.body.branch(has, held, next);
         self.body.go_to(held);
@@ -537,6 +559,18 @@ impl FunctionCx<'_, '_> {
         self.body.jump(next);
         self.body.go_to(next);
         Ok(())
+    }
+
+    /// Whether the object holds the field of `slot`; none when every one does.
+    fn is_there(&mut self, slot: &Slot) -> Option<Value> {
+        match slot.absence {
+            Absence::Never => None,
+            Absence::Bit => Some(self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1)),
+            Absence::Undefined => {
+                let value = self.load_field(slot.object, slot.field, slot.ty.clone());
+                Some(self.holds(value, |member| *member != Type::Undefined))
+            }
+        }
     }
 
     /// Lowers `then` for each enumerable property that `object`, of one of the types `receivers`, holds, with its name
@@ -549,6 +583,30 @@ impl FunctionCx<'_, '_> {
         mut then: impl FnMut(&mut Self, &str, &Slot) -> Lower<()>,
     ) -> Lower<()> {
         let next = self.body.block();
+        self.per_shape(object, receivers, span, |f, ty, id| {
+            let layout = &f.cx.shapes().shapes[id].layout;
+            for placed in enumerable(&layout.fields) {
+                let slot = f.slot(object, &(ty.clone(), placed.clone()));
+                f.when_there(&slot, |f| then(f, property_name(&placed.name), &slot))?;
+            }
+            f.body.jump(next);
+            Ok(())
+        })?;
+        // An `unknown` that `typeof` says is an object may be one of no shape: a list, a promise.
+        self.wrong_property("");
+        self.body.go_to(next);
+        Ok(())
+    }
+
+    /// Lowers `each` for each shape that `object`, of one of the types `receivers`, may have, where it has it, with the
+    /// type of the shape. The code goes on for an object of none of them, so `each` leaves its block.
+    fn per_shape(
+        &mut self,
+        object: Value,
+        receivers: &[TypeId],
+        span: Span,
+        mut each: impl FnMut(&mut Self, &Type, ShapeId) -> Lower<()>,
+    ) -> Lower<()> {
         let shapes = self.cx.shapes().admitted(&self.cx.shared.types.borrow(), receivers);
         let mut views = Vec::new();
         for shape in shapes {
@@ -562,18 +620,35 @@ impl FunctionCx<'_, '_> {
             let held = self.body.emit(Op::InstanceOf { value: object, shape }, Type::I1);
             self.body.branch(held, yes, other);
             self.body.go_to(yes);
-            let layout = &self.cx.shapes().shapes[id].layout;
-            for placed in enumerable(&layout.fields) {
-                let slot = self.slot(object, &(ty.clone(), placed.clone()));
-                self.when_there(&slot, |f| then(f, property_name(&placed.name), &slot))?;
-            }
-            self.body.jump(next);
+            each(self, &ty, id)?;
             self.body.go_to(other);
         }
-        // An `unknown` that `typeof` says is an object may be one of no shape: a list, a promise.
-        self.wrong_property("");
-        self.body.go_to(next);
         Ok(())
+    }
+
+    /// Whether `object`, of one of the types `receivers`, has a property that `is_named` accepts, its methods included,
+    /// in `join`; the code goes on for an object of no shape of the program.
+    pub fn property_in_shapes(
+        &mut self,
+        object: Value,
+        (receivers, span): (&[TypeId], Span),
+        join: rtc_ir::BlockId,
+        mut is_named: impl FnMut(&mut Self, &str) -> Option<Value>,
+    ) -> Lower<()> {
+        self.per_shape(object, receivers, span, |f, ty, id| {
+            let shape = &f.cx.shapes().shapes[id];
+            let mut found = f.boolean(false);
+            for property in shape.properties.iter().filter(|p| !p.name.starts_with('#')) {
+                let Some(named) = is_named(f, &property.name) else { continue };
+                let field = shape.layout.fields.iter().find(|field| property_name(&field.name) == property.name);
+                let slot = field.map(|field| f.slot(object, &(ty.clone(), field.clone())));
+                let there = slot.and_then(|slot| f.is_there(&slot));
+                let has = there.map_or(named, |there| f.binary(BinaryOp::Band, named, there, Type::I1));
+                found = f.binary(BinaryOp::Bor, found, has, Type::I1);
+            }
+            f.body.jump_with(join, found);
+            Ok(())
+        })
     }
 
     /// What the literal `expr` makes.

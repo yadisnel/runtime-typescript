@@ -508,6 +508,58 @@ extern "C-unwind" fn rt_date_zone_name(time: i64, region: u8) -> *mut u8;
 The English name of the time that the zone of the process has at `time`, `Central European Standard Time`, or `GMT+03:00`
 for a zone without a name in CLDR.
 
+### `rt_json_parse`
+
+```rust
+extern "C-unwind" fn rt_json_parse(text: *mut u8, made: *mut u8);
+```
+
+`JSON.parse(text)`: adds the value to `made`, an empty array of `unknown` in the heap. Its objects are dynamic objects
+(`contracts/layouts.md`) and its arrays, arrays of `unknown`. A text that is not JSON throws `SyntaxError` with the line
+and the column in its message, and the codes of 026: `ERR_JSON_SYNTAX`, `ERR_JSON_DEPTH`.
+
+### `rt_json_object`
+
+```rust
+extern "C-unwind" fn rt_json_object(keys: *mut u8, values: *mut u8, made: *mut u8);
+```
+
+Adds to `made`, an array of `unknown` in the heap, a dynamic object with the strings of the array `keys` as its keys and
+the elements of `values`, an array of `unknown`, as their values. The keys that are array indices go first, by number.
+
+### `rt_dynamic_keys`
+
+```rust
+extern "C" fn rt_dynamic_keys(value: *mut u8) -> *mut u8;
+```
+
+The array of the keys of a dynamic object, or null for any other object. Only the runtime writes to it.
+
+### `rt_dynamic_values`
+
+```rust
+extern "C" fn rt_dynamic_values(value: *mut u8) -> *mut u8;
+```
+
+The array of its values, in the order of the keys, or null for any other object.
+
+### `rt_dynamic_find`
+
+```rust
+extern "C" fn rt_dynamic_find(value: *mut u8, key: *mut u8) -> i64;
+```
+
+The place of `key` among the keys of a dynamic object: −1 when it does not have it, and −2 for any other object.
+
+### `rt_unknown_list`
+
+```rust
+extern "C-unwind" fn rt_unknown_list(value: *mut u8) -> *mut u8;
+```
+
+The elements of an array or a tuple as an array of `unknown`: `value` itself when it is one, and else a new one. Any other
+object throws `TypeError` `ERR_BAD_CAST`.
+
 ### `rt_math_acos`
 
 ```rust

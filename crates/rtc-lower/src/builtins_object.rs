@@ -128,12 +128,8 @@ impl FunctionCx<'_, '_> {
                 let key = f.text_of(at, &[], REGION_HEAP, span)?;
                 f.push_fitting(out, key, span)
             }),
-            // Its properties are its code units, one by one.
             Type::Str => {
-                let (separator, all) = (self.string(""), self.int(Type::I64, -1));
-                let region = self.int(Type::I8, REGION_HEAP);
-                let units = self.call_runtime("rt_string_split", vec![value, separator, all, region]);
-                let units = self.cast(units, &Type::array(Type::Str));
+                let units = self.code_units(value);
                 self.append_properties(out, units, part, of)
             }
             Type::Struct(shape) if self.is_tuple(shape) => {
@@ -147,17 +143,42 @@ impl FunctionCx<'_, '_> {
                 }
                 Ok(())
             }
-            Type::Struct(_) | Type::Ptr => self.each_property(value, types, span, |f, name, slot| {
-                if part == Part::Value {
-                    let held = f.present_in(slot, span)?;
-                    return f.push_held(out, (name, held), span);
-                }
-                let key = f.string(name);
-                f.push_fitting(out, key, span)
-            }),
+            Type::Struct(_) | Type::Ptr if self.may_be_dynamic(value, types) => self.with_dynamic(
+                value,
+                |f, keys, values| {
+                    let from = if part == Part::Key { keys } else { values };
+                    let Type::Array(element) = f.ty(from) else { return Ok(()) };
+                    f.each_index(from, 0, |f, at, _, _| {
+                        let held = f.element(from, at, &element);
+                        f.push_held(out, ("", held), span)
+                    })
+                },
+                |f| f.append_known(out, value, part, of),
+            ),
+            Type::Struct(_) | Type::Ptr => self.append_known(out, value, part, of),
             // A function, a number and the rest have no enumerable property.
             _ => Ok(()),
         }
+    }
+
+    /// The code units of a string, which are its properties, one by one.
+    fn code_units(&mut self, text: Value) -> Value {
+        let (separator, all) = (self.string(""), self.int(Type::I64, -1));
+        let region = self.int(Type::I8, REGION_HEAP);
+        let units = self.call_runtime("rt_string_split", vec![text, separator, all, region]);
+        self.cast(units, &Type::array(Type::Str))
+    }
+
+    /// The same for the object `value` of a shape of the program.
+    fn append_known(&mut self, out: Value, value: Value, part: Part, (types, span): (&[TypeId], Span)) -> Lower<()> {
+        self.each_property(value, types, span, |f, name, slot| {
+            if part == Part::Value {
+                let held = f.present_in(slot, span)?;
+                return f.push_held(out, (name, held), span);
+            }
+            let key = f.string(name);
+            f.push_fitting(out, key, span)
+        })
     }
 
     /// Whether `value` is an array, a tuple or, when `with_text`, a string.

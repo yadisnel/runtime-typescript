@@ -126,6 +126,17 @@ export declare function dateParse(text: string): number;
 /** `Central European Standard Time`. */
 export declare function dateZoneName(time: number): string;
 
+// The functions of the runtime over JSON: `jsonParse` is `rt_json_parse`. They add what they make to `made`.
+
+/** An object with these keys and their values. */
+export declare function jsonObject(
+  names: readonly string[],
+  values: readonly unknown[],
+  made: unknown[],
+): void;
+/** The value of a text. */
+export declare function jsonParse(text: string, made: unknown[]): void;
+
 // The functions of the runtime over a `bigint`.
 
 export declare function bigintFromNumber(value: number): bigint;
