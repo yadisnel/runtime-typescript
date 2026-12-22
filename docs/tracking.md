@@ -33,9 +33,9 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 009 T001 to T004 and T020 |
-| Open in 009 | T005 to T009 and T012 (in progress), T010, T011, T013 to T019, T021 to T023 |
-| Tests | 24 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
+| Closed tasks | 009 T001 to T004, T008, T012 and T020 |
+| Open in 009 | T005, T006, T007 and T009 (in progress), T010, T011, T013 to T019, T021 to T023 |
+| Tests | 25 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
 | Coverage | not measured |
 
 What still has no rule: a class declared in a function or as an expression, a generic class, and one that extends a class
@@ -52,9 +52,8 @@ Defects of the checker (007) found by the lowering and fixed with a corpus case 
 - A call of a member with too few arguments was reported at the start of the call, not at the member.
 - The read of a static through an object of the class lacked its own code, TS2576.
 
-Defects of the checker found and not fixed: the return type `this`, a class field that takes its type from a call or a
-name, and the name of a function expression inside its own code have the type `error` with no diagnostic; a compound
-assignment reads the declared type of its target and not the narrowed one.
+Defects of the checker found and not fixed: the return type `this` and a class field that takes its type from a call or a
+name have the type `error` with no diagnostic; a compound assignment reads the declared type of its target and not the narrowed one.
 
 ## 13-12-2026: the type checker (007), agreement gate
 
