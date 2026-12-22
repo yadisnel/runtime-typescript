@@ -134,6 +134,7 @@ struct Members {
 pub(crate) fn link(program: &mut Program, is_sound: bool) {
     let mut modules = std::mem::take(&mut program.modules);
     if is_sound {
+        crate::enum_objects::change(program, &mut modules);
         let members = Members::of(program, &modules);
         for module in &mut modules {
             let mut calls = Calls { program, members: &members, file: module.file, used: Vec::new() };

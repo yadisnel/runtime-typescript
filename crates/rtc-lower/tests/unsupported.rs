@@ -50,7 +50,7 @@ fn a_construct_without_a_rule_is_named() {
             "class A { static n = 1; static m(): number { return this.n; } } class B {} A.m.call(B);",
             "a class without this static method as its receiver",
         ),
-        ("", "enum E { A }", "this kind of declaration"),
+        ("n: number", "enum E { A = 0 / 0 } E[n];", "the names of an enum with a `NaN`"),
         ("s: string", "s.localeCompare(s);", "this member of a string"),
         ("", "/a/;", "this kind of literal"),
         ("a: string", "a & a;", "`&` on these values"),
