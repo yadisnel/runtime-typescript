@@ -1,6 +1,11 @@
 //! The DWARF 5 of a module for `gdb`, `lldb` and `perf` (017 FR-001 to FR-003, `contracts/dwarf.md`): the lines of its
 //! code, its functions with their variables, its bindings and its types.
 
+/// The section that says to `gdb` which script prints the values.
+const SCRIPTS_SECTION: &[u8] = b".debug_gdb_scripts";
+/// An entry of that section: a Python file, which `gdb` looks for in its source path.
+const PYTHON_SCRIPT: &[u8] = b"\x01rt_gdb.py\0";
+
 mod places;
 mod types;
 
@@ -86,6 +91,12 @@ struct Unit<'a> {
     files: Vec<FileId>,
     types: Types<'a>,
     symbols: Vec<SymbolId>,
+}
+
+/// Names the script of `gdb` in the program object, once in each executable.
+pub fn add_scripts(object: &mut Object<'_>) {
+    let section = object.add_section(Vec::new(), SCRIPTS_SECTION.to_vec(), SectionKind::Debug);
+    object.append_section_data(section, PYTHON_SCRIPT, 1);
 }
 
 /// Adds to `object`, the object of `module`, the sections that describe `functions` and `globals`, the bindings of the
