@@ -83,6 +83,36 @@ impl Checker {
         }
     }
 
+    /// Whether `params` take `given` type arguments: at least the ones without a default and at most all of them.
+    pub(crate) fn takes_type_arguments(&self, params: &[u32], given: usize) -> bool {
+        given >= self.required_type_arguments(params) && given <= params.len()
+    }
+
+    fn required_type_arguments(&self, params: &[u32]) -> usize {
+        params.iter().take_while(|p| self.type_params[**p as usize].default.is_none()).count()
+    }
+
+    /// Type arguments no overload takes: TS2743 when some take fewer and others more, TS2558 with the closest count
+    /// otherwise.
+    pub(crate) fn report_overload_type_arguments(&mut self, calls: &[Signature], given: usize, at: Span) {
+        let fewer = calls.iter().map(|c| c.type_params.len()).filter(|most| *most < given).max();
+        let more =
+            calls.iter().map(|c| self.required_type_arguments(&c.type_params)).filter(|least| *least > given).min();
+        let (official, message) = match (fewer, more) {
+            (Some(below), Some(above)) => (
+                2743,
+                format!(
+                    "No overload expects {given} type arguments, but overloads do exist that expect either {below} or {above} type arguments."
+                ),
+            ),
+            (below, above) => {
+                let expected = below.or(above).unwrap_or(0);
+                (2558, format!("Expected {expected} type arguments, but got {given}."))
+            }
+        };
+        self.report_official(official, at, message);
+    }
+
     /// Whether `given` explicit type arguments fit `params`: at least the ones without a default and at most all of
     /// them; TS2558 at `at` otherwise.
     pub(crate) fn type_argument_count_fits(&mut self, params: &[u32], given: usize, at: Span) -> bool {
@@ -238,7 +268,7 @@ impl Checker {
     ) -> Signature {
         // A function with a parameter of no type needs the context; one without such parameters is checked first, as
         // the official compiler checks it.
-        let is_function = |e: &rtc_swc::ast::Expr| match e {
+        let is_function = |e: &rtc_swc::ast::Expr| match crate::flow::unparenthesized(e) {
             rtc_swc::ast::Expr::Arrow(arrow) => arrow.params.iter().any(untyped),
             rtc_swc::ast::Expr::Fn(function) => function.function.params.iter().any(|p| untyped(&p.pat)),
             _ => false,
@@ -246,7 +276,15 @@ impl Checker {
         let return_context = self.call_expected.take();
         let mut types: Vec<TypeId> = args
             .iter()
-            .map(|a| if is_function(&a.expr) { well_known::ERROR } else { self.check_expr(&a.expr, None) })
+            .enumerate()
+            .map(|(i, a)| {
+                if is_function(&a.expr) {
+                    return well_known::ERROR;
+                }
+                let context = self.pairs_context(signature, i, &a.expr);
+                let ty = self.check_expr(&a.expr, context);
+                if a.spread.is_some() { self.element_of(ty) } else { ty }
+            })
             .collect();
         if !given.is_empty() || !args.iter().any(|a| is_function(&a.expr)) {
             return self.instantiate_call(signature, given, &types, return_context);
@@ -259,6 +297,18 @@ impl Checker {
             }
         }
         self.instantiate_call(signature, given, &types, return_context)
+    }
+
+    /// The context of an array literal given for an iterable of tuples (`new Map([["a", 1]])`): its elements are read
+    /// as those tuples.
+    fn pairs_context(&mut self, signature: &Signature, at: usize, arg: &rtc_swc::ast::Expr) -> Option<TypeId> {
+        if !matches!(arg, rtc_swc::ast::Expr::Array(_)) {
+            return None;
+        }
+        let expected = self.non_null(signature.params.get(at)?.ty);
+        let element = self.iterated(expected)?;
+        matches!(self.types.get(element), Type::Tuple { .. })
+            .then(|| self.types.intern(Type::Array { element, readonly: false }))
     }
 
     /// Records the instantiation a call of `callee` at `span` made, with its type arguments.
@@ -304,7 +354,17 @@ impl Checker {
         if source == well_known::ERROR {
             return;
         }
-        match self.types.get(target).clone() {
+        let target_type = self.types.get(target).clone();
+        // The structure of a target is met by each member of a union.
+        if let Type::Union(members) = self.types.get(source).clone()
+            && !matches!(target_type, Type::Param(_) | Type::Union(_))
+        {
+            for member in members {
+                self.infer(target, member, params, map);
+            }
+            return;
+        }
+        match target_type {
             Type::Param(param) if params.contains(&param) => self.add_candidate(param, source, map),
             Type::Array { element, .. } => match self.types.get(source).clone() {
                 Type::Array { element: from, .. } => self.infer(element, from, params, map),
@@ -330,23 +390,31 @@ impl Checker {
                 _ => {}
             },
             Type::Instance { generic, args } => self.infer_instance(target, (generic, &args), source, params, map),
-            Type::Object { properties, calls } => {
-                let Type::Object { properties: from, calls: from_calls } = self.types.get(source).clone() else {
-                    return;
-                };
-                for property in properties {
-                    if let Some(found) = from.iter().find(|p| p.name == property.name) {
-                        self.infer(property.ty, found.ty, params, map);
-                    }
-                }
-                if let (Some(call), Some(from_call)) = (calls.first(), from_calls.first()) {
-                    for (param, from_param) in call.params.iter().zip(&from_call.params) {
-                        self.infer(param.ty, from_param.ty, params, map);
-                    }
-                    self.infer(call.ret, from_call.ret, params, map);
-                }
-            }
+            Type::Object { properties, calls } => self.infer_object(properties, &calls, source, params, map),
             _ => {}
+        }
+    }
+
+    /// Inference into an object type: its properties and its call signature.
+    fn infer_object(
+        &mut self,
+        properties: Vec<crate::intern::Property>,
+        calls: &[Signature],
+        source: TypeId,
+        params: &[u32],
+        map: &mut Vec<(u32, TypeId)>,
+    ) {
+        let Type::Object { properties: from, calls: from_calls } = self.types.get(source).clone() else { return };
+        for property in properties {
+            if let Some(found) = from.iter().find(|p| p.name == property.name) {
+                self.infer(property.ty, found.ty, params, map);
+            }
+        }
+        if let (Some(call), Some(from_call)) = (calls.first(), from_calls.first()) {
+            for (param, from_param) in call.params.iter().zip(&from_call.params) {
+                self.infer(param.ty, from_param.ty, params, map);
+            }
+            self.infer(call.ret, from_call.ret, params, map);
         }
     }
 
@@ -363,6 +431,12 @@ impl Checker {
         let given = if rest == well_known::NEVER { source } else { rest };
         for open in open {
             self.infer(open, given, params, map);
+        }
+        // A generic member (`Iterable<T> | null`) infers from what its structure finds in the value.
+        for member in fixed {
+            if matches!(self.types.get(member), Type::Instance { .. }) && self.types.mentions_param(member) {
+                self.infer(member, given, params, map);
+            }
         }
     }
 
@@ -381,6 +455,16 @@ impl Checker {
         {
             for (arg, from) in args.iter().zip(&from) {
                 self.infer(*arg, *from, params, map);
+            }
+            return;
+        }
+        // An iterable takes what any other iterable gives.
+        if let Some(element) = self.iterated(target)
+            && matches!(args, [only, ..] if *only == element)
+        {
+            if self.iterable(source) {
+                let from = self.element_of(source);
+                self.infer(element, from, params, map);
             }
             return;
         }
@@ -425,8 +509,12 @@ impl Checker {
         }
     }
 
-    /// Whether every member of `types` is a literal and all are literals of one primitive.
+    /// Whether every member of `types` is a literal and all are literals of one primitive or members of one enum.
     fn literals_of_one_primitive(&self, types: &[TypeId]) -> bool {
+        let enum_of = |ty: &TypeId| match self.types.get(*ty) {
+            Type::EnumMember { enum_id, .. } => Some(*enum_id),
+            _ => None,
+        };
         let base = |m: TypeId| match self.types.get(m) {
             Type::StringLiteral(_) => Some(well_known::STRING),
             Type::NumberLiteral(_) => Some(well_known::NUMBER),
@@ -434,6 +522,9 @@ impl Checker {
             _ => None,
         };
         let members: Vec<TypeId> = types.iter().flat_map(|t| self.types.members(*t)).collect();
+        if let Some(first) = members.first().and_then(enum_of) {
+            return members.iter().all(|m| enum_of(m) == Some(first));
+        }
         let bases: Vec<Option<TypeId>> = members.into_iter().map(base).collect();
         bases.first().copied().flatten().is_some_and(|first| bases.iter().all(|b| *b == Some(first)))
     }

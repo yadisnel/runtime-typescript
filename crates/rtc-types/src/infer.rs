@@ -1,7 +1,7 @@
 //! Inference of expression types beyond the plain rules (007 T006, FR-002): `const` contexts, type assertions,
 //! `satisfies`, non-null assertions, the types of `&&`, `||` and `??`, and the result of compound assignments.
 
-use rtc_swc::ast::{AssignOp, BinaryOp, Expr, ObjectLit, Prop, PropOrSpread, TsAsExpr, TsSatisfiesExpr};
+use rtc_swc::ast::{BinaryOp, Expr, ObjectLit, Prop, PropOrSpread, TsAsExpr, TsSatisfiesExpr};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
@@ -158,18 +158,16 @@ impl Checker {
     }
 
     /// `target op= value`: the result's type, and TS2322 at the target when it does not fit the target's type.
-    pub fn compound(&mut self, op: AssignOp, target: TypeId, value: TypeId, at: Span) -> TypeId {
-        let string_like =
-            |types: &crate::intern::Interner, t: TypeId| matches!(types.get(t), Type::String | Type::StringLiteral(_));
+    pub fn compound(&mut self, assign: &rtc_swc::ast::AssignExpr, target: TypeId, value: TypeId) -> TypeId {
+        use crate::arithmetic::{Operand, Operation};
+        let at = assign.left.span();
+        let Some(op) = crate::arithmetic::of_assignment(assign.op) else { return value };
         let result = match op {
-            AssignOp::AddAssign if string_like(&self.types, target) || string_like(&self.types, value) => {
-                well_known::STRING
+            BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => self.logical(op, target, value),
+            _ => {
+                let operation = Operation { op, assigns: true, at: assign.span };
+                self.operate(operation, Operand { ty: target, at }, Operand { ty: value, at: assign.right.span() })
             }
-            AssignOp::AndAssign => self.logical(BinaryOp::LogicalAnd, target, value),
-            AssignOp::OrAssign => self.logical(BinaryOp::LogicalOr, target, value),
-            AssignOp::NullishAssign => self.logical(BinaryOp::NullishCoalescing, target, value),
-            _ if target == well_known::ERROR || value == well_known::ERROR => well_known::ERROR,
-            _ => well_known::NUMBER,
         };
         if !self.assignable(result, target) {
             let (s, t) = (self.types.display(result), self.types.display(target));

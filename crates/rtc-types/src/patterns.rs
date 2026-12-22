@@ -29,6 +29,18 @@ pub(crate) fn pattern_names(pat: &Pat, out: &mut Vec<(String, Span)>) {
     }
 }
 
+/// What a pattern does with the pieces it takes from a value.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum PatternUse {
+    /// Declares names, each with the type of its piece.
+    #[default]
+    Declares,
+    /// Declares names of the types its annotation says, which each default must fit.
+    Annotated,
+    /// Assigns names and members that exist.
+    Assigns,
+}
+
 impl Checker {
     /// Gives each name of `pat` the part of `ty` it destructures. With `declare`, the names are declared in the
     /// innermost scope; otherwise they were hoisted and are now reached and assigned.
@@ -44,6 +56,9 @@ impl Checker {
 
     fn bind_pattern_in(&mut self, pat: &Pat, ty: TypeId, declare: Option<SymbolKind>, implicit: bool) {
         match pat {
+            Pat::Ident(binding) if self.declared.pattern == PatternUse::Assigns => {
+                self.assign_piece_to_name(&binding.id, ty)
+            }
             Pat::Ident(binding) => {
                 if implicit && ty == well_known::ERROR {
                     let message = format!("Binding element '{}' implicitly has an 'any' type.", binding.id.sym);
@@ -67,29 +82,42 @@ impl Checker {
             Pat::Array(array) => self.bind_array(array, ty, declare, implicit),
             Pat::Object(object) => self.bind_object(object, ty, declare, implicit),
             Pat::Assign(assign) => {
-                let default = self.check_expr(&assign.right, None);
-                let defined = self.types.without_undefined(ty);
-                let default = self.types.widen(default);
-                let piece = self.types.union(&[defined, default]);
+                let piece = self.with_default(ty, &assign.right, pattern_start(&assign.left));
                 self.bind_pattern_in(&assign.left, piece, declare, implicit);
             }
             // The rest of an array pattern is a binding element like the others (TS7031 when untyped).
             Pat::Rest(rest) => self.bind_pattern_in(&rest.arg, ty, declare, implicit),
-            // `[(a satisfies T)] = v` reads and assigns `a`.
             Pat::Expr(expr) => {
-                if let Expr::TsSatisfies(satisfies) = crate::flow::unparenthesized(expr) {
-                    self.assign_satisfies(satisfies);
-                }
+                let outer = std::mem::take(&mut self.declared.pattern);
+                self.assign_piece(expr, ty);
+                self.declared.pattern = outer;
             }
             Pat::Invalid(_) => {}
         }
     }
 
+    /// What a piece of type `ty` with a default holds: the default where the piece is `undefined`.
+    /// Where the pattern has an annotation the default must fit it (TS2322 at the piece, which starts at `at`).
+    fn with_default(&mut self, ty: TypeId, default: &Expr, at: Span) -> TypeId {
+        let outer = std::mem::take(&mut self.declared.pattern);
+        let defined = self.types.without_undefined(ty);
+        let annotated = outer == PatternUse::Annotated && defined != well_known::ERROR;
+        let default = if annotated {
+            self.check_against(default, defined, at, false)
+        } else {
+            self.check_expr(default, Some(defined).filter(|ty| *ty != well_known::NEVER))
+        };
+        self.declared.pattern = outer;
+        if annotated {
+            return defined;
+        }
+        let default = self.types.widen(default);
+        self.types.union(&[defined, default])
+    }
+
     fn bind_array(&mut self, array: &rtc_swc::ast::ArrayPat, ty: TypeId, declare: Option<SymbolKind>, implicit: bool) {
         if !self.iterable(ty) {
-            let shown = self.types.display(ty);
-            let message = format!("Type '{shown}' must have a '[Symbol.iterator]()' method that returns an iterator.");
-            self.report_official(2488, array.span, message);
+            self.report_not_iterable(ty, array.span);
         }
         for (i, element) in array.elems.iter().enumerate() {
             let Some(element) = element else { continue };
@@ -122,7 +150,10 @@ impl Checker {
                 }
                 ObjectPatProp::Assign(assign) => {
                     let piece = self.destructured(ty, &assign.key.id.sym, assign.key.id.span);
-                    let piece = if assign.value.is_some() { self.types.without_undefined(piece) } else { piece };
+                    let piece = match &assign.value {
+                        Some(default) => self.with_default(piece, default, assign.key.id.span),
+                        None => piece,
+                    };
                     self.bind_pattern_in(&Pat::Ident(assign.key.clone()), piece, declare, implicit);
                     taken.push(assign.key.id.sym.to_string());
                 }
@@ -161,7 +192,7 @@ impl Checker {
         let prototype = self.classes.iter().find(|c| c.instance == expanded).map(|c| c.prototype_members.clone());
         let kept: Vec<Property> = properties
             .into_iter()
-            .filter(|p| !taken.contains(&p.name))
+            .filter(|p| p.name != crate::library::CLASS && !taken.contains(&p.name))
             .filter(|p| p.access == crate::intern::Access::Public)
             .filter(|p| prototype.as_ref().is_none_or(|names| !names.contains(&p.name)))
             .collect();
@@ -178,14 +209,42 @@ impl Checker {
         well_known::ERROR
     }
 
-    /// Whether a value of type `ty` can be iterated: an array, a tuple or a string in every member.
-    pub fn iterable(&self, ty: TypeId) -> bool {
+    /// TS2488 for a value of type `ty` iterated at `at`.
+    pub(crate) fn report_not_iterable(&mut self, ty: TypeId, at: Span) {
+        let shown = self.types.display(ty);
+        let message = format!("Type '{shown}' must have a '[Symbol.iterator]()' method that returns an iterator.");
+        self.report_official(2488, at, message);
+    }
+
+    /// Reports a value of type `ty` that nothing iterates: TS2488, or TS2504 where an asynchronous iterator would do.
+    pub(crate) fn check_iterated(&mut self, ty: TypeId, at: Span, is_async: bool) {
+        if is_async && !self.iterable_async(ty) {
+            let shown = self.types.display(ty);
+            let message =
+                format!("Type '{shown}' must have a '[Symbol.asyncIterator]()' method that returns an async iterator.");
+            self.report_official(2504, at, message);
+        } else if !is_async && !self.iterable(ty) {
+            self.report_not_iterable(ty, at);
+        }
+    }
+
+    /// Whether a value of type `ty` can be iterated: an array, a tuple, a string or a value with a
+    /// `[Symbol.iterator]()` in every member.
+    pub fn iterable(&mut self, ty: TypeId) -> bool {
         self.types.members(ty).iter().all(|m| match self.types.get(*m) {
             Type::Error | Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_) => true,
             // A type parameter is iterable when its constraint is.
-            Type::Param(param) => self.types.constraint(*param).is_some_and(|c| c != *m && self.iterable(c)),
-            _ => self.iterated(*m).is_some(),
+            Type::Param(param) => match self.types.constraint(*param) {
+                Some(constraint) => constraint != *m && self.iterable(constraint),
+                None => false,
+            },
+            _ => !self.iterates_async_alone(*m) && (self.iterated(*m).is_some() || self.iterator_element(*m).is_some()),
         })
+    }
+
+    /// Whether `for await…of` and the `yield*` of an asynchronous generator iterate a value of type `ty`.
+    pub(crate) fn iterable_async(&mut self, ty: TypeId) -> bool {
+        self.types.members(ty).iter().all(|m| self.iterates_async_alone(*m) || self.iterable(*m))
     }
 
     /// The type of element `i` of an array or tuple destructured: a tuple's element, or an array's element that
@@ -195,6 +254,10 @@ impl Checker {
             Type::Tuple { elements, .. } => elements.get(i).copied().unwrap_or(well_known::UNDEFINED),
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
             Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
+            Type::Object { .. } | Type::Instance { .. } => match self.iterator_element(ty) {
+                Some(element) => self.types.union(&[element, well_known::UNDEFINED]),
+                None => well_known::ERROR,
+            },
             _ => well_known::ERROR,
         }
     }
@@ -209,5 +272,13 @@ impl Checker {
             Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: false }),
             _ => well_known::ERROR,
         }
+    }
+}
+
+/// Where a piece of a pattern starts being written: a name, without its annotation.
+fn pattern_start(pattern: &Pat) -> Span {
+    match pattern {
+        Pat::Ident(binding) => binding.id.span,
+        other => other.span(),
     }
 }

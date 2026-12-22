@@ -46,6 +46,10 @@ impl Checker {
             members.into_iter().find(|m| matches!(self.types.get(*m), Type::EnumMember { name, .. } if name == member))
         } else {
             let Some(index) = self.lookup_namespace(&namespace.sym) else {
+                // The types of the library's own namespaces (`Intl.NumberFormat`) are not modelled.
+                if crate::builtins::lib_value(&namespace.sym) && self.lookup(&namespace.sym).is_none() {
+                    return well_known::ERROR;
+                }
                 // The object of a module in a cycle with this one is bound once every module is hoisted.
                 let imported = |symbol: usize| self.is_imported_symbol(symbol) && self.symbols[symbol].alias.is_none();
                 let declared = self.lookup_type_name(&namespace.sym);

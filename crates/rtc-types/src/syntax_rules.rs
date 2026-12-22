@@ -4,7 +4,7 @@
 //! declaration file (TS1035), a property read of `f<T>` (TS1477) and `import type defer * as ns` (TS1005 and TS1434).
 
 use rtc_swc::ast::{
-    Class, ClassMember, Decl, Expr, ImportDecl, ImportPhase, ImportSpecifier, Module, Stmt, TsModuleName, TsType,
+    Class, ClassMember, Decl, Expr, ImportDecl, ImportPhase, ImportSpecifier, Lit, Module, Stmt, TsModuleName, TsType,
 };
 use rtc_swc::common::{BytePos, Span, Spanned};
 
@@ -13,7 +13,7 @@ use crate::codes;
 use crate::walk::{Visit, walk_class, walk_decl, walk_expr, walk_module, walk_stmt, walk_type};
 
 /// The errors the official compiler gives while it reads the text: with one of them it gives no others.
-pub(crate) const PARSE_ERRORS: [u32; 3] = [1005, 1434, 1477];
+const PARSE_ERRORS: [u32; 3] = [1005, 1434, 1477];
 
 /// An error of the walk: its official number, its place and its message.
 type Found = (u32, Span, String);
@@ -23,16 +23,24 @@ struct Rules<'t> {
     text: &'t str,
     ambient: bool,
     found: Vec<Found>,
+    /// The errors of the regular expressions, which hide no other.
+    expressions: Vec<Found>,
 }
 
 impl Checker {
     /// Reports the errors of the module's shape.
     pub(crate) fn check_syntax_rules(&mut self, module: &Module) {
         let text = self.modules.get(self.file).map(|m| m.text.clone()).unwrap_or_default();
-        let mut rules = Rules { text: &text, ambient: self.ambient, found: Vec::new() };
+        let mut rules = Rules { text: &text, ambient: self.ambient, found: Vec::new(), expressions: Vec::new() };
         module.body.iter().filter_map(crate::modules::as_import).for_each(|import| rules.deferred_type_import(import));
         walk_module(&mut rules, module);
+        for (official, span, message) in rules.expressions {
+            self.report_official(official, span, message);
+        }
         for (official, span, message) in rules.found {
+            if PARSE_ERRORS.contains(&official) {
+                self.declared.parse_errors.insert((self.file, offset(span.lo), official));
+            }
             let code = if official == 7039 { codes::IMPLICIT_ANY } else { codes::OTHER };
             self.report_numbered(code, official, span, message);
         }
@@ -73,6 +81,11 @@ impl<'a> Visit<'a> for Rules<'_> {
         {
             let message = "An instantiation expression cannot be followed by a property access.";
             self.report(1477, instantiation.type_args.span, message);
+        }
+        if let Expr::Lit(Lit::Regex(literal)) = expr
+            && let Some(text) = self.text.get(offset(literal.span.lo) as usize..offset(literal.span.hi) as usize)
+        {
+            self.expressions.extend(crate::regex_grammar::errors(text, literal.span.lo));
         }
         walk_expr(self, expr);
     }

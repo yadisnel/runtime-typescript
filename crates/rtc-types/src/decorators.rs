@@ -29,7 +29,7 @@ impl Checker {
             let (decorators, name, is_static, target) = match member {
                 ClassMember::Method(m) => (&m.function.decorators, prop_name(&m.key), m.is_static, Target::Method),
                 ClassMember::ClassProp(p) => (&p.decorators, prop_name(&p.key), p.is_static, Target::Field),
-                ClassMember::AutoAccessor(a) => (&a.decorators, None, a.is_static, Target::Method),
+                ClassMember::AutoAccessor(a) => (&a.decorators, None, a.is_static, Target::Field),
                 _ => continue,
             };
             if decorators.is_empty() {
@@ -49,20 +49,33 @@ impl Checker {
 
     fn check_decorator(&mut self, decorator: &Decorator, decorated: TypeId, target: Target, field: Option<TypeId>) {
         let ty = self.check_in_context(&decorator.expr);
-        let Some(signature) = self.first_signature(ty) else { return };
+        let (official, what) = match target {
+            Target::Class => (1238, "class"),
+            Target::Method => (1241, "method"),
+            Target::Field => (1240, "property"),
+        };
+        let unresolved = format!("Unable to resolve signature of {what} decorator when called as an expression.");
+        let Some(signature) = self.first_signature(ty) else {
+            if ty != well_known::ERROR && ty != well_known::UNKNOWN {
+                self.report_official(official, decorator.expr.span(), unresolved);
+            }
+            return;
+        };
+        if signature.params.is_empty() {
+            let name = crate::check_expr::entity_name(&decorator.expr).unwrap_or_default();
+            let message = format!(
+                "'{name}' accepts too few arguments to be used as a decorator here. Did you mean to call it first and write '@{name}()'?"
+            );
+            self.report_official(1329, decorator.span, message);
+            return;
+        }
         let given = if target == Target::Field { well_known::UNDEFINED } else { decorated };
         let first = signature.params.first().map_or(well_known::UNKNOWN, |p| p.ty);
         if !signature.type_params.is_empty() || first == well_known::ERROR {
             return;
         }
         if !self.assignable(given, first) {
-            let (official, what) = match target {
-                Target::Class => (1238, "class"),
-                Target::Method => (1241, "method"),
-                Target::Field => (1240, "property"),
-            };
-            let message = format!("Unable to resolve signature of {what} decorator when called as an expression.");
-            self.report_official(official, decorator.expr.span(), message);
+            self.report_official(official, decorator.expr.span(), unresolved);
             return;
         }
         // A field decorator returns nothing or an initializer, which must produce a value of the field's type.

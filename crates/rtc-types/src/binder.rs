@@ -83,14 +83,35 @@ pub(crate) struct DeclaredState {
     pub cyclic_classes: HashMap<u32, usize>,
     /// The `let` and `const` names read before their declaration (TS2448).
     pub early_reads: HashSet<usize>,
+    /// What the pattern being bound does with its pieces.
+    pub pattern: crate::patterns::PatternUse,
+    /// The variables without an annotation whose initializer is being checked.
+    pub initializing: Vec<usize>,
+    /// What the context expects of the class expression being checked.
+    pub class_context: Option<TypeId>,
+    /// The elements put so far in each array that began empty and without a type.
+    pub evolving: HashMap<usize, Vec<TypeId>>,
+    /// The arrays the body of each loop being checked adds elements to, innermost last.
+    pub growing_in_loops: Vec<Vec<usize>>,
+    /// Where the read of an array that the expression around it only grows or measures starts.
+    pub growing_read: Option<BytePos>,
     /// The declarations a module exports where they are declared, by file and where their name starts.
     pub exported_names: HashSet<(usize, BytePos)>,
     /// The values exported with `export type * as name from`: types only to an importer.
     pub type_only_exports: HashSet<usize>,
     /// The values a module's own `export type { name }` lists, by module and exported name.
     pub type_only_names: HashSet<(usize, String)>,
+    /// The interfaces that share their name, and so their instances, with a class.
+    pub class_interfaces: HashMap<u32, Vec<rtc_swc::ast::TsInterfaceDecl>>,
+    /// The errors of the text of the modules: by module, start and official number.
+    pub parse_errors: HashSet<(usize, u32, u32)>,
     /// The imports and listed exports that come back to themselves, by module and where they start.
     pub circular_aliases: HashSet<(usize, BytePos)>,
+    /// The types the bodies of a class's members without a return type give them, by the class, whether they
+    /// are static, and the member's name.
+    pub inferred_members: HashMap<(u32, bool, String), TypeId>,
+    /// The `const`s without an annotation, whose literal widens where another name takes it.
+    pub widening_consts: HashSet<usize>,
     /// The module each namespace of `import * as` holds the types of.
     pub namespace_modules: HashMap<usize, usize>,
     /// Where each `let`, parameter and `catch` binding its scope assigns is assigned last.
@@ -158,6 +179,16 @@ pub(crate) struct Scope {
 }
 
 impl Scope {
+    /// The value `name` the scope declares.
+    pub fn value(&self, name: &str) -> Option<usize> {
+        self.values.get(name).copied()
+    }
+
+    /// The type `name` the scope declares.
+    pub fn ty(&self, name: &str) -> Option<TypeId> {
+        self.types.get(name).copied()
+    }
+
     /// The type parameters of the type `name` the scope declares, when it has them or is read again at each use.
     pub fn generic(&self, name: &str) -> Option<Generic> {
         let deferred = self.deferred.get(name).cloned().map(Generic::Deferred);
@@ -202,6 +233,8 @@ pub(crate) struct ReturnContext {
     /// Whether a `return` statement of its own was met: a function expression without one whose end is never
     /// reached returns `never`.
     pub has_return: bool,
+    /// Whether what is being checked is a value the function returns, which its type depends on.
+    pub returning: bool,
     /// For a constructor, the instance type a value it returns must fit (TS2409).
     pub instance: Option<TypeId>,
 }
@@ -250,6 +283,8 @@ pub(crate) struct Checker {
     pub ambient: bool,
     /// The namespaces of the program (`namespaces.rs`).
     pub namespaces: crate::namespaces::Namespaces,
+    /// The module of the library's declarations, once a program names one (`library.rs`).
+    pub library: Option<usize>,
     /// The modelled generics of the library, by name (`lib_types.rs`).
     pub library_generics: HashMap<String, u32>,
     /// The kind of the next function to check, set by the caller that knows its declaration.
@@ -342,6 +377,7 @@ impl Checker {
             deferred_params: Vec::new(),
             generic_ids: HashMap::new(),
             enum_ids: HashMap::new(),
+            library: None,
             library_generics: HashMap::new(),
             namespaces: Vec::new(),
             early_imports: HashSet::new(),
@@ -393,25 +429,7 @@ impl Checker {
 
     /// Whether `source` is assignable to `target`.
     pub fn assignable(&mut self, source: TypeId, target: TypeId) -> bool {
-        // A class value against a type of construct signatures is related by its constructor.
-        let source = self.class_as_constructs(source, target);
-        let target = self.class_as_constructs(target, source);
         self.relations.assignable(&mut self.types, source, target)
-    }
-
-    /// A class value related with a type of construct signatures stands for its constructor's signature.
-    fn class_as_constructs(&mut self, ty: TypeId, other: TypeId) -> TypeId {
-        let class = match self.types.get(ty) {
-            Type::Class(id) => Some(*id),
-            _ => None,
-        };
-        match class {
-            Some(id) if self.construct_signatures(other).is_some() => {
-                let construct = self.classes[id as usize].construct.clone();
-                self.construct_object(vec![construct])
-            }
-            _ => ty,
-        }
     }
 
     /// Opens a scope.
@@ -737,6 +755,11 @@ impl Checker {
         if let Some(alias) = self.lookup_deferred(&name.sym) {
             return self.read_alias(&alias, &args, reference.span);
         }
+        if self.lookup_type(&name.sym).is_none()
+            && let Some((ty, generic)) = self.library_type(&name.sym)
+        {
+            return self.library_reference((name, ty, generic), &args, &spans, reference.span);
+        }
         let body = self.named_type(name);
         if let Type::Param(param) = *self.types.get(body)
             && self.static_params.contains(&param)
@@ -756,6 +779,26 @@ impl Checker {
                 body
             }
         }
+    }
+
+    /// A type of the library's declarations with its type arguments, kept as an instance when it is generic.
+    fn library_reference(
+        &mut self,
+        (name, ty, generic): (&rtc_swc::ast::Ident, TypeId, Option<Generic>),
+        args: &[TypeId],
+        spans: &[Span],
+        at: Span,
+    ) -> TypeId {
+        let Some(generic) = generic else {
+            if !args.is_empty() {
+                self.report_official(2315, at, format!("Type '{}' is not generic.", name.sym));
+            }
+            return ty;
+        };
+        let building = std::mem::replace(&mut self.building_types, true);
+        let instance = self.instantiate_generic(&name.sym, &generic, args, spans, at);
+        self.building_types = building;
+        instance
     }
 
     /// A generic type of another module with its type arguments.
@@ -915,13 +958,15 @@ impl Checker {
             let ret = c.resolve(&constructor.type_ann.type_ann);
             Signature { params, ret, type_params, predicate: None }
         });
-        self.construct_object(vec![signature])
+        let key =
+            if constructor.is_abstract { crate::intern::ABSTRACT_CONSTRUCT_KEY } else { crate::intern::CONSTRUCT_KEY };
+        self.construct_object(vec![signature], key)
     }
 
-    /// An object type whose construct signatures are `signatures`.
-    pub(crate) fn construct_object(&mut self, signatures: Vec<Signature>) -> TypeId {
+    /// An object type whose construct signatures are `signatures`, under the member `key`.
+    pub(crate) fn construct_object(&mut self, signatures: Vec<Signature>, key: &str) -> TypeId {
         let function = self.types.intern(Type::Object { properties: Vec::new(), calls: signatures });
-        let property = Property { readonly: true, ..Property::new(crate::intern::CONSTRUCT_KEY.to_owned(), function) };
+        let property = Property { readonly: true, ..Property::new(key, function) };
         self.types.intern(Type::Object { properties: vec![property], calls: Vec::new() })
     }
 
@@ -1020,6 +1065,7 @@ impl Checker {
                     let ty = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] });
                     self.add_method(&mut properties, &mut methods, crate::intern::CONSTRUCT_KEY.to_owned(), ty, false);
                 }
+                TsTypeElement::TsIndexSignature(signature) => properties.extend(self.index_member(signature)),
                 _ => {}
             }
         }
@@ -1061,7 +1107,7 @@ impl Checker {
 
     /// The name of a signature's key as messages write it, with where it starts: a name, a string, a number, or a
     /// computed key's source text between brackets (from its `[`, which the key's span leaves out).
-    fn signature_name(&self, key: &Expr, computed: bool) -> Option<(String, Span)> {
+    pub(crate) fn signature_name(&self, key: &Expr, computed: bool) -> Option<(String, Span)> {
         if !computed {
             let name = match key {
                 Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
@@ -1177,7 +1223,10 @@ impl Checker {
     /// well-known symbol (`[Symbol.iterator]`) or the literal its type is (`[k]` with `const k = "a"`).
     fn member_key_name(&self, key: &Expr, computed: bool) -> Option<String> {
         if !computed {
-            return key_name(key);
+            return match key {
+                Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+                _ => key_name(key),
+            };
         }
         if let Expr::Member(member) = key
             && let (Expr::Ident(symbol), rtc_swc::ast::MemberProp::Ident(name)) = (member.obj.as_ref(), &member.prop)
