@@ -88,3 +88,21 @@ fn suggestions_follow_the_official_spelling_distance() {
         assert_eq!(messages(text), vec![want.to_owned()], "{text}");
     }
 }
+
+#[test]
+fn a_star_export_of_an_export_assignment_is_reported_at_the_module() {
+    let files = [
+        rtc_types::File { name: "assigned.ts", text: "export = {};\n" },
+        rtc_types::File {
+            name: "main.ts",
+            text: "export * as named from \"./assigned\";\nexport * from \"./assigned\";\n",
+        },
+    ];
+    let found: Vec<(u32, u32)> = rtc_types::check(&files)
+        .diagnostics
+        .into_iter()
+        .filter(|d| d.official == 2498)
+        .map(|d| (d.start, d.end))
+        .collect();
+    assert_eq!(found, vec![(23, 35), (51, 63)]);
+}

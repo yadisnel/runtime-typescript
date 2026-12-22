@@ -47,8 +47,11 @@ impl Checker {
         self.class_stack.push(id);
         let computed_name_of = self.computed_name_of.take();
         self.check_duplicate_members(&class.body);
+        let checked = self.check_initializers_first(id, class);
         for (i, member) in class.body.iter().enumerate() {
-            self.check_class_member(id, member, &class.body);
+            if !checked.contains(&i) {
+                self.check_class_member(id, member, &class.body);
+            }
             self.check_method_shape(member, &class.body[i + 1..], &class.body);
         }
         self.computed_name_of = computed_name_of;
@@ -66,7 +69,7 @@ impl Checker {
         self.check_initialized(class);
     }
 
-    fn check_class_member(&mut self, id: u32, member: &ClassMember, body: &[ClassMember]) {
+    pub(crate) fn check_class_member(&mut self, id: u32, member: &ClassMember, body: &[ClassMember]) {
         // A computed name is an expression of its own.
         let key = match member {
             ClassMember::ClassProp(p) => Some(&p.key),
@@ -301,7 +304,8 @@ impl Checker {
         match member {
             ClassMember::ClassProp(prop) => self.check_field(id, prop, body),
             ClassMember::PrivateProp(prop) => {
-                if prop.type_ann.is_none() && prop.value.is_none() {
+                let untyped = prop.type_ann.is_none() && prop.value.is_none();
+                if untyped && self.inferred_field(prop.key.span).is_none() {
                     let message = format!("Member '#{}' implicitly has an 'any' type.", prop.key.name);
                     self.report_numbered(codes::IMPLICIT_ANY, 7008, prop.key.span, message);
                 }
@@ -315,6 +319,9 @@ impl Checker {
                     self.pop_this();
                     self.uninitialized_fields.clear();
                 }
+            }
+            ClassMember::AutoAccessor(accessor) => {
+                self.check_class_member_kind(id, &crate::classes::accessor_field(accessor), body);
             }
             ClassMember::Method(method) => self.check_class_method(id, method, body),
             ClassMember::PrivateMethod(method) => {
@@ -460,6 +467,7 @@ impl Checker {
         let info = self.classes[id as usize].clone();
         if prop.type_ann.is_none()
             && prop.value.is_none()
+            && self.inferred_field(prop.key.span()).is_none()
             && let Some(name) = self.key_text(&prop.key)
         {
             let message = format!("Member '{name}' implicitly has an 'any' type.");
@@ -680,16 +688,18 @@ impl Checker {
         }
     }
 
-    /// Whether a member of `class` was found to return something its declaration does not say.
-    pub(crate) fn has_inferred_returns(&self, class: &Class) -> bool {
-        class.body.iter().any(|member| {
-            let function = match member {
-                ClassMember::Method(method) => &method.function,
-                ClassMember::PrivateMethod(method) => &method.function,
-                _ => return false,
-            };
-            self.declared.inferred_returns.contains_key(&(self.file, function.span))
-        })
+    /// Whether a member of `class` was found to have a type its declaration does not say: a field's, or what a method
+    /// returns.
+    pub(crate) fn has_inferred_members(&self, class: &Class) -> bool {
+        self.has_inferred_fields(class)
+            || class.body.iter().any(|member| {
+                let function = match member {
+                    ClassMember::Method(method) => &method.function,
+                    ClassMember::PrivateMethod(method) => &method.function,
+                    _ => return false,
+                };
+                self.declared.inferred_returns.contains_key(&(self.file, function.span))
+            })
     }
 
     /// `override` on a member the base has not on the same side (TS4113), or a member that overrides one without it
@@ -771,6 +781,7 @@ impl Checker {
         self.constructors.push(id);
         if let Some(body) = &constructor.body {
             self.returns.push(crate::binder::ReturnContext {
+                immediate: false,
                 declared: None,
                 returned: Vec::new(),
                 scope: self.scopes.len(),
@@ -903,7 +914,7 @@ impl Checker {
             let id = self.class_expr_id(class);
             let value = self.classes[id as usize].value;
             self.check_class(id, &class.class, class.class.span);
-            if self.has_inferred_returns(&class.class) {
+            if self.has_inferred_members(&class.class) {
                 self.with_type_params(class.class.type_params.as_deref(), |c| c.build_class(id, &class.class));
             }
             return value;
@@ -927,7 +938,7 @@ impl Checker {
         self.types.set_generic_body(generic, instance);
         self.declare_type(&name.sym, instance);
         self.check_class(id, &class.class, name.span);
-        if self.has_inferred_returns(&class.class) {
+        if self.has_inferred_members(&class.class) {
             self.with_type_params(class.class.type_params.as_deref(), |c| c.build_class(id, &class.class));
         }
         self.pop_scope();
@@ -968,6 +979,7 @@ impl Checker {
         }
         // A generic class: its type arguments, given or inferred, make the instance.
         let construct = self.instantiate_at_call(&info.construct, &given, args);
+        self.record_type_arguments(new.span);
         let arguments = std::mem::take(&mut self.last_type_arguments);
         // The span runs from the class's name to the end of its type arguments, where the rules point.
         let end = new.type_args.as_ref().map_or(new.callee.span().hi, |a| a.span.hi);
@@ -1385,9 +1397,21 @@ fn calls_super(stmt: &Stmt) -> bool {
     finder.0
 }
 
-/// The fields a statement `this.name = …` assigns, also inside a destructuring target (`[this.a] = …`).
-fn this_assignments(stmt: &Stmt) -> Vec<String> {
-    let Stmt::Expr(expr) = stmt else { return Vec::new() };
+/// The fields a statement assigns whenever it runs to its end: `this.name = …`, also inside a destructuring target
+/// (`[this.a] = …`), in a block, or in both branches of an `if`, where one that throws leaves the other's.
+pub(crate) fn this_assignments(stmt: &Stmt) -> Vec<String> {
+    let expr = match stmt {
+        Stmt::Expr(expr) => expr,
+        Stmt::Block(block) => return block.stmts.iter().flat_map(this_assignments).collect(),
+        Stmt::If(test) => {
+            let Some(alt) = &test.alt else { return Vec::new() };
+            return match (branch_assignments(&test.cons), branch_assignments(alt)) {
+                (Some(cons), Some(alt)) => cons.into_iter().filter(|name| alt.contains(name)).collect(),
+                (cons, alt) => cons.or(alt).unwrap_or_default(),
+            };
+        }
+        _ => return Vec::new(),
+    };
     // A destructuring assignment is written between parentheses: `({ key: this.x } = value);`.
     let Expr::Assign(assign) = crate::flow::unparenthesized(&expr.expr) else { return Vec::new() };
     let mut out = Vec::new();
@@ -1401,14 +1425,24 @@ fn this_assignments(stmt: &Stmt) -> Vec<String> {
     out
 }
 
+/// The fields a branch assigns, or none when it ends in a `throw`.
+fn branch_assignments(branch: &Stmt) -> Option<Vec<String>> {
+    let last = if let Stmt::Block(block) = branch { block.stmts.last() } else { Some(branch) };
+    (!matches!(last, Some(Stmt::Throw(_)))).then(|| this_assignments(branch))
+}
+
 /// The field `this.name` (or `this[key]`) names.
-fn this_member(member: &MemberExpr) -> Option<String> {
+pub(crate) fn this_member(member: &MemberExpr) -> Option<String> {
     if !matches!(member.obj.as_ref(), Expr::This(_)) {
         return None;
     }
     match &member.prop {
         MemberProp::Ident(name) => Some(name.sym.to_string()),
-        MemberProp::Computed(computed) => computed_name(&computed.expr),
+        MemberProp::Computed(computed) => match computed.expr.as_ref() {
+            Expr::Lit(rtc_swc::ast::Lit::Str(text)) => Some(text.value.to_string_lossy().into_owned()),
+            Expr::Lit(rtc_swc::ast::Lit::Num(number)) => prop_name(&rtc_swc::ast::PropName::Num(number.clone())),
+            key => computed_name(key),
+        },
         MemberProp::PrivateName(name) => Some(format!("#{}", name.name)),
     }
 }
@@ -1557,6 +1591,15 @@ fn statics_not_yet_initialized(at: rtc_swc::common::BytePos, body: &[ClassMember
     body.iter()
         .filter_map(|member| match member {
             ClassMember::ClassProp(prop) if prop.is_static && prop.span.lo >= at => prop_name(&prop.key),
+            ClassMember::PrivateProp(prop) if prop.is_static && prop.span.lo >= at => {
+                Some(format!("#{}", prop.key.name))
+            }
+            ClassMember::AutoAccessor(accessor) if accessor.is_static && accessor.span.lo >= at => {
+                match &accessor.key {
+                    rtc_swc::ast::Key::Public(key) => prop_name(key),
+                    rtc_swc::ast::Key::Private(key) => Some(format!("#{}", key.name)),
+                }
+            }
             _ => None,
         })
         .collect()

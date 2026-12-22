@@ -66,11 +66,11 @@ impl Checker {
                         self.report_official(2698, at, message);
                     }
                     // A spread copies own properties: an instance's methods and accessors stay on its prototype.
-                    if let Type::Object { properties: spread_props, .. } = self.types.get(ty).clone() {
+                    if matches!(self.types.get(ty), Type::Object { .. }) {
                         // Private and protected members are not copied either; `this`, whose type is the class's
                         // own polymorphic one, keeps them all.
                         let whole = matches!(spread.expr.as_ref(), Expr::This(_));
-                        for property in spread_props {
+                        for property in self.types.declared_properties(ty) {
                             let public = property.access == crate::intern::Access::Public;
                             if whole || (public && !property.on_prototype) {
                                 put(&mut properties, property);
@@ -86,8 +86,7 @@ impl Checker {
                 }
             }
         }
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
-        let ty = self.types.intern(Type::Object { properties, calls: Vec::new() });
+        let ty = self.types.object(properties, Vec::new());
         self.check_methods(object, ty);
         ty
     }

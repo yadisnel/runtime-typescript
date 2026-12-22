@@ -1,21 +1,92 @@
 # Contract: IR types and instructions
 
+The IR lives in `crates/rtc-ir`. A module holds the shapes, the unions, the vtables and the module bindings its
+functions name, the signatures of the functions of other modules and of the runtime functions it calls, and its own
+functions. A back end needs nothing else to compile it (012 FR-005).
+
 ## Types
 
-`i1`, `i8`, `i16`, `i32`, `i64`, `f32`, `f64`, `ptr` (collected pointer), `rawptr` (not collected), `str`, `struct
-<shape id>`, `union <id>` (tag and payload), `array <elem>`, `closure <signature>`, `promise <T>`, `void`.
+| Type | Text | Meaning |
+| --- | --- | --- |
+| Integers | `i1`, `i8`, `i16`, `i32`, `i64` | Machine integers; an instruction says whether it reads them as signed or unsigned |
+| Floats | `f32`, `f64` | IEEE 754 |
+| Collected pointer | `ptr` | Any object of the collected heap: a caught error, the environment of a closure that captures nothing |
+| Raw pointer | `rawptr` | An address the collector does not own |
+| String | `str` | A string of 004 |
+| Big integer | `bigint` | A `bigint` of 010 |
+| Unit values | `null`, `undefined` | The type of one value each; members of unions |
+| Object | `struct<N>` | An object of shape `N` of the module |
+| Union | `union<N>` | A value of one member of union `N` of the module |
+| Array | `array<T>` | An array of `T` |
+| Closure | `closure<(T, …) -> T>` | A code pointer and an environment |
+| Promise | `promise<T>` | A promise of a `T` |
+| No value | `void` | The result of a function that returns nothing |
+
+The IR says what a union holds and 010 says how it is laid out: `union 0 = struct<3> | null` is one pointer, and
+`union 1 = str | f64` is a tag with a payload.
+
+## Declarations of a module
+
+| Declaration | Contents |
+| --- | --- |
+| `shape N name` | The fields in the order of 008, inherited fields first, each with its type; `?` marks a field with a presence bit. `extends` names the shape of the superclass and `vtable` the vtable of the class |
+| `union N` | The types of the members |
+| `vtable N` | The slots in declaration order, each with its signature and the function that fills it, or `abstract`. `extends` names the superclass's vtable, whose slots come first |
+| `global N` | A module binding and its type, one copy per core; `extern` when another module defines it |
+| `declare` | The signature of a function of another module |
+| `runtime` | The signature of a runtime function (010); `safepoint` when it may allocate and `nothrow` when it never throws |
 
 ## Instruction families
 
 | Family | Instructions |
 | --- | --- |
-| Constants | `iconst`, `fconst`, `strconst`, `null`, `undefined` |
-| Arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem` with `checked` or `wrapping`; `fadd`, `fsub`, `fmul`, `fdiv`, `frem`; bitwise; conversions |
-| Comparison | `icmp`, `fcmp`, `strcmp`, `streq` |
-| Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `load_field`, `store_field`, `load_elem`, `store_elem`, `array_len` |
-| Unions | `make_union`, `union_tag`, `union_payload` |
+| Constants | `iconst`, `fconst`, `strconst`, `bigconst`, `null`, `undefined` |
+| Integer arithmetic | `iadd`, `isub`, `imul`, `idiv`, `irem`, each `checked` or `wrapping`, and `unsigned` when the operands are |
+| Float arithmetic | `fadd`, `fsub`, `fmul`, `fdiv`, `frem`, `fpow`, `fneg` |
+| Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`; the count of a shift is taken modulo the width |
+| Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, unchecked) |
+| Comparison | `icmp`, `fcmp`, `strcmp`, `streq`; `icmp.eq` and `icmp.ne` also compare the identity of two objects |
+| Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `load_field`, `store_field`, `has_field`, `load_elem`, `store_elem`, `array_len`, `array_push`, `load_global`, `store_global` |
+| Unions and classes | `make_union`, `union_tag`, `union_payload`, `instance_of` |
+| Closures | `make_closure` |
 | Calls | `call`, `call_indirect`, `call_virtual`, `call_runtime`, each with an optional unwind edge |
 | Control | `jump`, `branch`, `switch`, `return`, `throw`, `unreachable` |
 | Async | `suspend`, `resume_point`, `promise_new`, `promise_resolve`, `promise_reject` |
 | Scheduling | `preempt_check`, `safepoint` |
-| Debug | `span` (attached to every instruction) |
+| Debug | `breakpoint`; the `span` attached to every instruction |
+
+- `idiv` and `irem` throw `ERR_DIV_ZERO` in both modes; the other integer operations throw only when `checked`.
+- `load_elem` and `store_elem` do not check the index: the lowering emits the check, so a pass can remove it.
+- `array_push` appends one element and grows the buffer when it is full.
+- `alloc_stack`, `alloc_arena` and `alloc_heap` give an object with every field zeroed, so the collector can run before
+  its fields are stored. `alloc_stack` takes only shapes, whose size is fixed.
+- `store_field.barrier`, `store_elem.barrier` and `array_push.barrier` run the write barrier with the arena check of 008
+  FR-006. A store of a collected value without `barrier` is legal only into an object the same function allocated with
+  `alloc_stack` or `alloc_arena`.
+- The function of `make_closure` takes its environment as its first parameter: the shape of the captures, or `ptr`
+  when it captures nothing. `call_indirect` passes the environment itself.
+- `suspend p, blockN` ends a block of an `async` function. The function continues at `blockN`, whose first parameter is
+  the value of the promise, or at its unwind edge with the reason of the rejection.
+- `js(number)` or `js(bigint)` on an instruction with 64-bit integers says how the island emitter computes it (FR-017).
+
+## Unwind edges
+
+An instruction that can throw may carry `unwind blockN(…)`: the block that receives the error. The first parameter of
+that block is the error, of type `ptr`, and the arguments of the edge fill the rest. Without an edge the error leaves
+the function. The instructions that can throw are the calls, except `call_runtime` of a `nothrow` function, the
+`checked` arithmetic, `idiv`, `irem`, `throw` and `suspend`. The value of the instruction does not exist in the unwind
+block.
+
+## What the verifier checks
+
+- Every shape, union, vtable, global and function named exists, and the vtable of a subclass starts with the slots of
+  its superclass.
+- Every block is reachable, ends in its only terminator, and no edge goes to the entry block.
+- Every value is defined once, and its definition dominates its uses.
+- Every operand has the type its instruction takes, and every edge passes as many arguments as its block has parameters,
+  with their types.
+- Unwind edges are only on instructions that can throw.
+- `suspend` and `resume_point` are only in `async` functions; `resume_point` is the first instruction of its block.
+- An object of `alloc_stack` is not returned, thrown, or stored anywhere, and stores of collected values carry
+  `barrier` where the rule above asks for it.
+- After the preemption pass, every cycle of blocks holds a `preempt_check` (FR-012, FR-013).

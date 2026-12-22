@@ -145,7 +145,12 @@ impl Checker {
             map.push((*param, ty));
         }
         let instance = self.types.intern(Type::Instance { generic, args: map.into_iter().map(|(_, ty)| ty).collect() });
-        if self.building_types { instance } else { self.types.expand(instance) }
+        if self.building_types {
+            return instance;
+        }
+        // An alias of a library generic is that generic: `await`, generators and `for…of` read its arguments.
+        let opened = self.unaliased(instance);
+        if opened == instance { self.types.expand(instance) } else { opened }
     }
 
     /// The signature a generic signature takes at a call: its type parameters replaced by the type arguments given,
@@ -274,6 +279,22 @@ impl Checker {
             explicit,
             parameters,
         });
+    }
+
+    /// Records the type arguments the `extends` clause of `class` gives its base, at the span of the base.
+    pub(crate) fn record_heritage_arguments(&mut self, class: &rtc_swc::ast::Class, map: &[(u32, TypeId)]) {
+        let Some(base) = class.super_class.as_deref().filter(|_| !map.is_empty()) else { return };
+        let parameters = map.iter().map(|(p, _)| self.type_params[*p as usize].name.clone()).collect();
+        let arguments = map.iter().map(|(_, ty)| *ty).collect();
+        let span = rtc_swc::common::Spanned::span(base);
+        self.ir.type_arguments(self.file, span, crate::ir::TypeArguments { parameters, arguments });
+    }
+
+    /// Records the type arguments the last generic signature took as those of the call or the `new` at `span`.
+    pub(crate) fn record_type_arguments(&mut self, span: Span) {
+        let parameters = self.last_type_parameters.clone();
+        let arguments = self.last_type_arguments.clone();
+        self.ir.type_arguments(self.file, span, crate::ir::TypeArguments { parameters, arguments });
     }
 
     /// Infers the type parameters of `params` that `target` mentions from a value of type `source` given for it.

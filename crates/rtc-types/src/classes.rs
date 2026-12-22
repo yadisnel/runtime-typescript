@@ -4,9 +4,10 @@
 //! `class_check.rs` checks the body and the uses.
 
 use rtc_swc::ast::{
-    Accessibility, Class, ClassMember, Expr, Lit, MethodKind, ParamOrTsParamProp, Pat, PropName, TsParamPropParam,
+    Accessibility, AutoAccessor, Class, ClassMember, ClassProp, Expr, Key, Lit, MethodKind, ParamOrTsParamProp, Pat,
+    PrivateProp, PropName, TsParamPropParam,
 };
-use rtc_swc::common::Span;
+use rtc_swc::common::{Span, Spanned, SyntaxContext};
 
 use crate::binder::Checker;
 use crate::intern::{Access, Parameter, Property, Signature, Type, TypeId, well_known};
@@ -41,6 +42,10 @@ pub(crate) struct ClassInfo {
     /// The names of the instance methods and accessors it declares or inherits: they live on the prototype, so a
     /// spread of an instance does not copy them.
     pub prototype_members: Vec<String>,
+    /// The index of its module's file.
+    pub file: usize,
+    /// The span of its name at the declaration, or of the class when it has none.
+    pub decl: Span,
 }
 
 /// The modifiers of a method, a getter or a setter.
@@ -92,6 +97,8 @@ impl Checker {
             write_only: Vec::new(),
             constructor_access: None,
             prototype_members: Vec::new(),
+            file: self.file,
+            decl: span,
         });
         self.class_ids.insert((self.file, span), id);
         id
@@ -112,20 +119,22 @@ impl Checker {
             let args: Vec<TypeId> =
                 class.super_type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
             let map: Vec<(u32, TypeId)> = info.construct.type_params.iter().copied().zip(args).collect();
+            self.record_heritage_arguments(class, &map);
             let base_instance = self.types.substitute(info.instance, &map);
-            if let Type::Object { properties, .. } = self.types.get(base_instance).clone() {
-                instance = properties;
-            }
+            instance = self.types.declared_properties(base_instance);
             statics = info.statics;
             abstracts = info.abstract_members;
-            let base_construct = self.types.substitute_signature(&info.construct, &map);
+            // The clause gives the class's parameters their types, so none is the signature's own any more.
+            let inherited = Signature { type_params: Vec::new(), ..info.construct };
+            let base_construct = self.types.substitute_signature(&inherited, &map);
             construct = construct.or(Some(base_construct.params));
         }
         abstracts.retain(|name| !members.implemented.contains(name));
         abstracts.extend(members.abstracts);
         let instance = with_own(instance, members.instance);
-        let statics = with_own(statics, members.statics);
-        let instance_type = self.types.intern(Type::Object { properties: instance, calls: Vec::new() });
+        let mut statics = with_own(statics, members.statics);
+        statics.sort_by(|a, b| a.name.cmp(&b.name));
+        let instance_type = self.types.object(instance, Vec::new());
         let name = self.classes[id as usize].name.clone();
         self.types.set_name(instance_type, &name);
         let type_params = self.type_param_list(class.type_params.as_deref());
@@ -209,6 +218,11 @@ impl Checker {
         let own = class.body.iter().filter_map(|member| match member {
             ClassMember::Method(method) if !method.is_static => self.class_key_name(&method.key),
             ClassMember::PrivateMethod(method) if !method.is_static => Some(format!("#{}", method.key.name)),
+            // An `accessor` field is a getter and a setter.
+            ClassMember::AutoAccessor(accessor) if !accessor.is_static => match &accessor.key {
+                Key::Public(key) => self.class_key_name(key),
+                Key::Private(key) => Some(format!("#{}", key.name)),
+            },
             _ => None,
         });
         let inherited = base.map(|b| self.classes[b as usize].prototype_members.clone()).unwrap_or_default();
@@ -271,6 +285,7 @@ impl Checker {
         let is_static = match member {
             ClassMember::ClassProp(p) => p.is_static,
             ClassMember::PrivateProp(p) => p.is_static,
+            ClassMember::AutoAccessor(a) => a.is_static,
             ClassMember::Method(m) => m.is_static,
             ClassMember::PrivateMethod(m) => m.is_static,
             _ => false,
@@ -282,6 +297,7 @@ impl Checker {
     fn class_member_kind(&mut self, id: u32, member: &ClassMember, out: &mut Members) {
         match member {
             ClassMember::ClassProp(_) | ClassMember::PrivateProp(_) => self.field_member(id, member, out),
+            ClassMember::AutoAccessor(accessor) => self.field_member(id, &accessor_field(accessor), out),
             ClassMember::Method(method) => {
                 let Some(name) = self.class_key_name(&method.key) else { return };
                 let shape = MethodShape {
@@ -319,7 +335,7 @@ impl Checker {
                         self.literal_initializer(value).unwrap_or_else(|| self.initializer_type(value))
                     }
                     (None, Some(value)) => self.initializer_type(value),
-                    (None, None) => well_known::ERROR,
+                    (None, None) => self.inferred_field(prop.key.span()).unwrap_or(well_known::ERROR),
                 };
                 let access = access(prop.accessibility, id);
                 let property = Property {
@@ -339,7 +355,7 @@ impl Checker {
                         self.literal_initializer(value).unwrap_or_else(|| self.initializer_type(value))
                     }
                     (None, Some(value)) => self.initializer_type(value),
-                    (None, None) => well_known::ERROR,
+                    (None, None) => self.inferred_field(prop.key.span).unwrap_or(well_known::ERROR),
                 };
                 let name = format!("#{}", prop.key.name);
                 let property = Property {
@@ -495,12 +511,11 @@ fn push_member(out: &mut Members, property: Property, is_static: bool, is_abstra
     side.push(property);
 }
 
-/// The members a class inherits with its own, which replace those of their names, sorted by name.
+/// The members a class inherits, then its own, which replace those of their names.
 fn with_own(inherited: Vec<Property>, own: Vec<Property>) -> Vec<Property> {
     let mut members: Vec<Property> =
         inherited.into_iter().filter(|p| own.iter().all(|mine| mine.name != p.name)).collect();
     members.extend(own);
-    members.sort_by(|a, b| a.name.cmp(&b.name));
     members
 }
 
@@ -538,6 +553,44 @@ fn well_known_key(key: &Expr) -> Option<String> {
             Some(format!("[Symbol.{}]", name.sym))
         }
         _ => None,
+    }
+}
+
+/// The field an `accessor` member declares: its getter and its setter read and write it, so its type and its value are
+/// checked as a field's.
+pub(crate) fn accessor_field(accessor: &AutoAccessor) -> ClassMember {
+    let (value, type_ann) = (accessor.value.clone(), accessor.type_ann.clone());
+    let AutoAccessor { span, is_static, accessibility, is_abstract, is_override, definite, .. } = *accessor;
+    match &accessor.key {
+        Key::Public(key) => ClassMember::ClassProp(ClassProp {
+            span,
+            key: key.clone(),
+            value,
+            type_ann,
+            is_static,
+            decorators: Vec::new(),
+            accessibility,
+            is_abstract,
+            is_optional: false,
+            is_override,
+            readonly: false,
+            declare: false,
+            definite,
+        }),
+        Key::Private(key) => ClassMember::PrivateProp(PrivateProp {
+            span,
+            ctxt: SyntaxContext::default(),
+            key: key.clone(),
+            value,
+            type_ann,
+            is_static,
+            decorators: Vec::new(),
+            accessibility,
+            is_optional: false,
+            is_override,
+            readonly: false,
+            definite,
+        }),
     }
 }
 

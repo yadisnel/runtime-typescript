@@ -52,14 +52,46 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-toml"
+version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+]
+
+[[package]]
 name = "rt-types"
 version = "0.1.0"
+
+[[package]]
+name = "rtc-analysis"
+version = "0.1.0"
+dependencies = [
+ "rtc-swc",
+ "rtc-types",
+]
 
 [[package]]
 name = "rtc-diag"
 version = "0.1.0"
 dependencies = [
  "rt-json-core",
+]
+
+[[package]]
+name = "rtc-ir"
+version = "0.1.0"
+dependencies = [
+ "rt-types",
+]
+
+[[package]]
+name = "rtc-lower"
+version = "0.1.0"
+dependencies = [
+ "rtc-ir",
+ "rtc-swc",
+ "rtc-syntax",
+ "rtc-types",
 ]
 
 [[package]]

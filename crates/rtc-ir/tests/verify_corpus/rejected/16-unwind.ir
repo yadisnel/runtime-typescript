@@ -1,0 +1,66 @@
+module m
+file m.ts
+shape 0 Point { x: f64, name: str, note?: str }
+shape 1 Point3 extends 0 { x: f64, name: str, note?: str, z: f64 }
+shape 2 Animal vtable 0 { age: i32 }
+shape 3 Env { count: i64 }
+union 0 = str | f64 | undefined
+vtable 0 { speak(struct<2>, i32) -> str = @speak, move(struct<2>) -> void = abstract }
+global 0 @total: f64
+global 1 extern @other.name: str
+declare @scale(f64) -> f64
+declare @log(str) -> void
+declare @lambda(ptr, i32) -> f64
+declare @counter(struct<3>) -> i64
+declare @none() -> void
+declare @speak(struct<2>, i32) -> str
+runtime rt_now() -> f64 nothrow
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @never(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    v1 = bnot v0 unwind block1
+    return
+block1(v2: ptr):
+    return
+}
+
+fn @wrapping(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    v1 = iadd.wrapping v0, v0 unwind block1
+    return
+block1(v2: ptr):
+    return
+}
+
+fn @nothrow() -> void span(m.ts:1:1) {
+block0:
+    v1 = call_runtime rt_now() unwind block1
+    return
+block1(v2: ptr):
+    return
+}
+
+fn @no_parameter() -> void span(m.ts:1:1) {
+block0:
+    call @none() unwind block1
+    return
+block1:
+    return
+}
+
+fn @other_parameter() -> void span(m.ts:1:1) {
+block0:
+    call @none() unwind block1
+    return
+block1(v2: str):
+    return
+}
+
+fn @arguments(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    call @none() unwind block1(v0)
+    return
+block1(v2: ptr):
+    return
+}

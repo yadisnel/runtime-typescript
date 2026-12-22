@@ -1,0 +1,893 @@
+//! Builds the [`Model`]: one walk over each module gives its functions, its classes and what each function uses. The
+//! other passes read these lists and walk again only the bodies they need in order.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use rtc_swc::ast::{
+    ArrowExpr, ArrowFunctionBody, AssignPat, AssignTarget, AssignTargetPat, BinaryOp, BindingIdent, CallExpr, Callee,
+    Class, ClassMember, Decl, DefaultDecl, Expr, ExprOrSpread, Function, Ident, JSXElement, JSXElementName, JSXObject,
+    MemberExpr, MethodKind, ModuleDecl, ModuleItem, NewExpr, ObjectLit, ObjectPat, ObjectPatProp, OptCall,
+    OptChainBase, ParamOrTsParamProp, Pat, Prop, PropName, PropOrSpread, SimpleAssignTarget, Stmt, TaggedTpl,
+    TsParamPropParam, TsType, VarDecl, VarDeclarator,
+};
+use rtc_swc::common::{Span, Spanned};
+use rtc_types::intern::TypeId;
+use rtc_types::ir::{Program, SymbolId};
+use rtc_types::walk::{Visit, walk_decl, walk_expr, walk_item, walk_jsx, walk_pat, walk_stmt};
+
+use crate::model::{
+    Body, ClassId, ClassInfo, FunctionId, FunctionInfo, FunctionKind, MethodInfo, Model, Named, Node, Param, key_name,
+    peel, super_name,
+};
+
+/// A call, in any of its forms.
+#[derive(Clone, Copy, Debug)]
+pub enum CallForm<'p> {
+    /// `f(…)`.
+    Call(&'p CallExpr),
+    /// `f?.(…)` or `o?.m(…)`.
+    Optional(&'p OptCall),
+    /// `new C(…)`.
+    New(&'p NewExpr),
+    /// ``tag`…` ``.
+    Tagged(&'p TaggedTpl),
+}
+
+/// A call of a function.
+#[derive(Clone, Copy, Debug)]
+pub struct CallSite<'p> {
+    /// The call's node.
+    pub node: Node,
+    /// The call.
+    pub form: CallForm<'p>,
+    /// How many loops of its function are around it.
+    pub loops: u32,
+}
+
+impl<'p> CallSite<'p> {
+    /// What it calls; none for `super(…)` and `import(…)`.
+    #[must_use]
+    pub fn callee(&self) -> Option<&'p Expr> {
+        match self.form {
+            CallForm::Call(call) => match &call.callee {
+                Callee::Expr(callee) => Some(callee),
+                Callee::Super(_) | Callee::Import(_) => None,
+            },
+            CallForm::Optional(call) => Some(&call.callee),
+            CallForm::New(new) => Some(&new.callee),
+            CallForm::Tagged(tagged) => Some(&tagged.tag),
+        }
+    }
+
+    /// Whether it is `super(…)`.
+    #[must_use]
+    pub fn is_super(&self) -> bool {
+        matches!(self.form, CallForm::Call(call) if matches!(call.callee, Callee::Super(_)))
+    }
+
+    /// Whether it is a `new`.
+    #[must_use]
+    pub fn is_new(&self) -> bool {
+        matches!(self.form, CallForm::New(_))
+    }
+
+    /// Its arguments; those of a tagged template are its expressions.
+    #[must_use]
+    pub fn arguments(&self) -> Vec<&'p Expr> {
+        let plain = |args: &'p [ExprOrSpread]| args.iter().map(|a| a.expr.as_ref()).collect();
+        match self.form {
+            CallForm::Call(call) => plain(&call.args),
+            CallForm::Optional(call) => plain(&call.args),
+            CallForm::New(new) => plain(new.args.as_deref().unwrap_or_default()),
+            CallForm::Tagged(tagged) => tagged.tpl.exprs.iter().map(Box::as_ref).collect(),
+        }
+    }
+}
+
+/// How a name is used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NameUse {
+    /// As a value: read, passed, stored.
+    Value,
+    /// Called, or made an instance of with `new`.
+    Called,
+    /// As the object of a member access.
+    Object,
+    /// As the right side of `instanceof`, or the base of a class.
+    Class,
+    /// Assigned to.
+    Written,
+}
+
+/// How a member is used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MemberUseKind {
+    /// Read.
+    Read,
+    /// Called.
+    Called,
+    /// Assigned to.
+    Written,
+}
+
+/// A use of a member of an object.
+#[derive(Clone, Debug)]
+pub struct MemberUse {
+    /// The access's node.
+    pub node: Node,
+    /// The member's name.
+    pub name: String,
+    /// The type of the object, if the checker gave it one.
+    pub receiver: Option<TypeId>,
+    /// How it is used.
+    pub kind: MemberUseKind,
+    /// Whether it is read from `super`.
+    pub on_super: bool,
+    /// The export it is, when the object is a module's (`import * as ns`).
+    pub export: Option<SymbolId>,
+}
+
+/// A loop of a function.
+#[derive(Clone, Copy, Debug)]
+pub struct LoopSite<'p> {
+    /// The loop's node.
+    pub node: Node,
+    /// The loop.
+    pub stmt: &'p Stmt,
+}
+
+/// What a function uses, nested functions apart.
+#[derive(Clone, Debug, Default)]
+pub struct Uses<'p> {
+    /// The bindings it names; the names of the standard library are left out.
+    pub names: Vec<(SymbolId, NameUse)>,
+    /// The members it uses.
+    pub members: Vec<MemberUse>,
+    /// Its calls.
+    pub calls: Vec<CallSite<'p>>,
+    /// The functions written in it as values: arrows, function expressions, members of object literals.
+    pub functions: Vec<FunctionId>,
+    /// The classes declared in it.
+    pub classes: Vec<ClassId>,
+    /// Its object literals.
+    pub objects: Vec<(&'p Expr, &'p ObjectLit)>,
+    /// Its string literals.
+    pub strings: Vec<(Node, String)>,
+    /// Its loops, outer ones first.
+    pub loops: Vec<LoopSite<'p>>,
+}
+
+/// Where what the walk meets is recorded.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Unit {
+    Function(FunctionId),
+    Binding(SymbolId),
+}
+
+struct Collector<'p> {
+    model: Model<'p>,
+    file: usize,
+    function: FunctionId,
+    unit: Unit,
+    loops: u32,
+    class_ids: HashMap<Node, ClassId>,
+    /// The functions declared without a body so far, by the function they are in and their name: overloads.
+    overloads: HashMap<(FunctionId, String), SymbolId>,
+    /// The functions and classes a binding is declared with.
+    literals: Vec<(SymbolId, Literal)>,
+}
+
+enum Literal {
+    Function(FunctionId),
+    Class(ClassId),
+}
+
+/// The model of `program`.
+pub(crate) fn collect(program: &Program) -> Model<'_> {
+    let by_decl = program.symbols.iter().enumerate().map(|(id, s)| (Node::new(s.file, s.decl), id)).collect();
+    let class_ids = program.classes.iter().enumerate().map(|(id, c)| (Node::new(c.file, c.decl), id)).collect();
+    let model = Model {
+        program,
+        functions: Vec::new(),
+        uses: Vec::new(),
+        binding_uses: BTreeMap::new(),
+        classes: program.classes.iter().map(|_| None).collect(),
+        modules: HashMap::new(),
+        by_node: HashMap::new(),
+        by_symbol: HashMap::new(),
+        class_symbols: HashMap::new(),
+        by_decl,
+        owners: HashMap::new(),
+        assigned: HashSet::new(),
+    };
+    let mut collector = Collector {
+        model,
+        file: 0,
+        function: 0,
+        unit: Unit::Function(0),
+        loops: 0,
+        class_ids,
+        overloads: HashMap::new(),
+        literals: Vec::new(),
+    };
+    for module in &program.modules {
+        collector.module(module);
+    }
+    collector.bind_literals();
+    collector.model
+}
+
+impl<'p> Collector<'p> {
+    fn module(&mut self, module: &'p rtc_types::ir::ModuleIr) {
+        self.file = module.file;
+        let info = FunctionInfo {
+            node: Node::new(module.file, module.ast.span),
+            name: module.name.clone(),
+            kind: FunctionKind::Module,
+            parent: None,
+            class: None,
+            is_static: false,
+            is_async: false,
+            is_generator: false,
+            params: Vec::new(),
+            body: Body::Module(&module.ast),
+            type_params: Vec::new(),
+            size: 0,
+        };
+        let id = self.add(info);
+        self.model.modules.insert(module.file, id);
+        self.function = id;
+        self.unit = Unit::Function(id);
+        for item in &module.ast.body {
+            self.item(item);
+        }
+    }
+
+    fn add(&mut self, info: FunctionInfo<'p>) -> FunctionId {
+        let id = self.model.functions.len();
+        self.model.by_node.insert(info.node, id);
+        self.model.functions.push(info);
+        self.model.uses.push(Uses::default());
+        id
+    }
+
+    /// Adds a function written in the current one and walks its inside with `walk`.
+    fn nested(&mut self, info: FunctionInfo<'p>, walk: impl FnOnce(&mut Self)) -> FunctionId {
+        let id = self.add(info);
+        let outer = (self.function, self.unit, self.loops);
+        (self.function, self.unit, self.loops) = (id, Unit::Function(id), 0);
+        walk(self);
+        (self.function, self.unit, self.loops) = outer;
+        id
+    }
+
+    fn uses(&mut self) -> &mut Uses<'p> {
+        match self.unit {
+            Unit::Function(id) => &mut self.model.uses[id],
+            Unit::Binding(symbol) => self.model.binding_uses.entry(symbol).or_default(),
+        }
+    }
+
+    /// The bindings that hold one function or one class for ever stand for it.
+    fn bind_literals(&mut self) {
+        for (symbol, literal) in std::mem::take(&mut self.literals) {
+            if self.model.assigned.contains(&symbol) {
+                continue;
+            }
+            match literal {
+                Literal::Function(id) => drop(self.model.by_symbol.insert(symbol, id)),
+                Literal::Class(id) => drop(self.model.class_symbols.insert(symbol, id)),
+            }
+        }
+    }
+
+    fn describe(&self, span: Span, name: String, kind: FunctionKind) -> FunctionInfo<'p> {
+        FunctionInfo {
+            node: Node::new(self.file, span),
+            name,
+            kind,
+            parent: Some(self.function),
+            class: None,
+            is_static: false,
+            is_async: false,
+            is_generator: false,
+            params: Vec::new(),
+            body: Body::Block(&[]),
+            type_params: Vec::new(),
+            size: 0,
+        }
+    }
+
+    /// Adds `f` and walks it; none when it has no body.
+    fn function_node(
+        &mut self,
+        f: &'p Function,
+        name: String,
+        kind: FunctionKind,
+        class: Option<(ClassId, bool)>,
+    ) -> Option<FunctionId> {
+        f.decorators.iter().for_each(|d| self.expr(&d.expr));
+        let body = f.body.as_ref()?;
+        let info = FunctionInfo {
+            class: class.map(|(id, _)| id),
+            is_static: class.is_some_and(|(_, is_static)| is_static),
+            is_async: f.is_async,
+            is_generator: f.is_generator,
+            params: f.params.iter().map(|p| Param::Pattern(&p.pat)).collect(),
+            body: Body::Block(&body.stmts),
+            type_params: type_param_names(f.type_params.as_deref()),
+            ..self.describe(f.span, name, kind)
+        };
+        Some(self.nested(info, |c| {
+            f.params.iter().for_each(|p| c.pat(&p.pat));
+            body.stmts.iter().for_each(|s| c.stmt(s));
+        }))
+    }
+
+    fn arrow(&mut self, arrow: &'p ArrowExpr, name: String) -> FunctionId {
+        let body = match arrow.body.as_ref() {
+            ArrowFunctionBody::FunctionBody(block) => Body::Block(&block.stmts),
+            ArrowFunctionBody::Expr(expr) => Body::Expr(expr),
+        };
+        let info = FunctionInfo {
+            is_async: arrow.is_async,
+            params: arrow.params.iter().map(Param::Pattern).collect(),
+            body,
+            type_params: type_param_names(arrow.type_params.as_deref()),
+            ..self.describe(arrow.span, name, FunctionKind::Arrow)
+        };
+        self.nested(info, |c| {
+            arrow.params.iter().for_each(|p| c.pat(p));
+            match body {
+                Body::Expr(expr) => c.expr(expr),
+                Body::Block(stmts) => stmts.iter().for_each(|s| c.stmt(s)),
+                Body::Module(_) | Body::Class(_) => {}
+            }
+        })
+    }
+
+    /// A function or a class written as a value, called `name` by what holds it; whether `expr` is one.
+    fn literal(&mut self, expr: &'p Expr, name: &str) -> Option<Literal> {
+        match peel(expr) {
+            Expr::Arrow(arrow) => {
+                let id = self.arrow(arrow, name.to_owned());
+                self.uses().functions.push(id);
+                Some(Literal::Function(id))
+            }
+            Expr::Fn(f) => {
+                let own = f.ident.as_ref();
+                let id = self.function_node(
+                    &f.function,
+                    own.map_or(name.to_owned(), |i| i.sym.to_string()),
+                    FunctionKind::Function,
+                    None,
+                )?;
+                if let Some(symbol) = own.and_then(|i| self.model.declared(self.file, i)) {
+                    self.model.by_symbol.insert(symbol, id);
+                    self.model.owners.insert(symbol, id);
+                }
+                self.uses().functions.push(id);
+                Some(Literal::Function(id))
+            }
+            Expr::Class(c) => {
+                let id = self.class_node(&c.class, c.ident.as_ref())?;
+                Some(Literal::Class(id))
+            }
+            _ => None,
+        }
+    }
+
+    fn name(&mut self, ident: &'p Ident, how: NameUse) {
+        let Some(symbol) = self.model.symbol(self.file, ident) else { return };
+        if how == NameUse::Written {
+            self.model.assigned.insert(symbol);
+        }
+        self.uses().names.push((symbol, how));
+    }
+
+    /// Records that `ident` declares a binding here, or that a pattern assigns to it.
+    fn binding(&mut self, ident: &'p Ident) {
+        match self.model.declared(self.file, ident) {
+            Some(symbol) => drop(self.model.owners.insert(symbol, self.function)),
+            None => self.name(ident, NameUse::Written),
+        }
+    }
+
+    fn pattern_names(&mut self, pattern: &'p ObjectPat, node: Node) {
+        for prop in &pattern.props {
+            let name = match prop {
+                ObjectPatProp::Assign(assign) => {
+                    self.binding(&assign.key.id);
+                    Some(assign.key.id.sym.to_string())
+                }
+                ObjectPatProp::KeyValue(kv) => key_name(&self.model, self.file, &kv.key),
+                ObjectPatProp::Rest(_) => None,
+            };
+            if let Some(name) = name {
+                let read =
+                    MemberUse { node, name, receiver: None, kind: MemberUseKind::Read, on_super: false, export: None };
+                self.uses().members.push(read);
+            }
+        }
+    }
+
+    fn member(&mut self, member: &'p MemberExpr, kind: MemberUseKind) {
+        let node = Node::new(self.file, member.span);
+        let receiver = self.model.program.type_of(self.file, &member.obj);
+        let namespace = match self.model.named(self.file, &member.obj) {
+            Some(Named::Namespace(module)) => Some(module),
+            _ => None,
+        };
+        for name in self.model.member_names(self.file, &member.prop) {
+            let export = namespace.and_then(|module| self.model.export(module, &name));
+            self.uses().members.push(MemberUse { node, name, receiver, kind, on_super: false, export });
+        }
+        match peel(&member.obj) {
+            Expr::Ident(ident) => self.name(ident, NameUse::Object),
+            _ => self.expr(&member.obj),
+        }
+        if let rtc_swc::ast::MemberProp::Computed(computed) = &member.prop {
+            self.expr(&computed.expr);
+        }
+    }
+
+    fn callee(&mut self, callee: &'p Expr) {
+        match peel(callee) {
+            Expr::Ident(ident) => self.name(ident, NameUse::Called),
+            Expr::Member(member) => {
+                self.size(1);
+                self.member(member, MemberUseKind::Called);
+            }
+            Expr::OptChain(chain) => match chain.base.as_ref() {
+                OptChainBase::Member(member) => self.member(member, MemberUseKind::Called),
+                OptChainBase::Call(_) => self.expr(callee),
+            },
+            Expr::SuperProp(property) => self.super_member(property, MemberUseKind::Called),
+            _ => self.expr(callee),
+        }
+    }
+
+    fn super_member(&mut self, property: &'p rtc_swc::ast::SuperPropExpr, kind: MemberUseKind) {
+        let node = Node::new(self.file, property.span);
+        // `super` is the instance of the class the function is a member of, itself or through the arrows around it.
+        let functions = &self.model.functions;
+        let around = std::iter::successors(Some(self.function), |f| functions[*f].parent);
+        let class = around.into_iter().find_map(|f| functions[f].class);
+        let receiver = class.map(|c| self.model.program.classes[c].instance);
+        if let Some(name) = super_name(&property.prop) {
+            self.uses().members.push(MemberUse { node, name, receiver, kind, on_super: true, export: None });
+        }
+    }
+
+    fn call(&mut self, span: Span, form: CallForm<'p>) {
+        let site = CallSite { node: Node::new(self.file, span), form, loops: self.loops };
+        self.uses().calls.push(site);
+        if let Some(callee) = site.callee() {
+            self.callee(callee);
+        }
+        site.arguments().into_iter().for_each(|a| self.expr(a));
+    }
+
+    fn size(&mut self, instructions: u32) {
+        self.model.functions[self.function].size += instructions;
+    }
+
+    fn object(&mut self, expr: &'p Expr, object: &'p ObjectLit) {
+        self.uses().objects.push((expr, object));
+        for prop in &object.props {
+            match prop {
+                PropOrSpread::Spread(spread) => self.expr(&spread.expr),
+                PropOrSpread::Prop(prop) => self.object_member(prop),
+            }
+        }
+    }
+
+    fn object_member(&mut self, prop: &'p Prop) {
+        let (key, function, kind) = match prop {
+            Prop::Shorthand(ident) => return self.name(ident, NameUse::Value),
+            Prop::Assign(assign) => return self.expr(&assign.value),
+            Prop::KeyValue(kv) => {
+                self.computed_key(&kv.key);
+                let name = key_name(&self.model, self.file, &kv.key).unwrap_or_default();
+                self.value(&kv.value, &name);
+                return;
+            }
+            Prop::Method(m) => (&m.key, &m.function, FunctionKind::Method),
+            Prop::Getter(g) => (&g.key, &g.function, FunctionKind::Getter),
+            Prop::Setter(s) => (&s.key, &s.function, FunctionKind::Setter),
+        };
+        self.computed_key(key);
+        let name = key_name(&self.model, self.file, key).unwrap_or_default();
+        if let Some(id) = self.function_node(function, name, kind, None) {
+            self.uses().functions.push(id);
+        }
+    }
+
+    fn computed_key(&mut self, key: &'p PropName) {
+        if let PropName::Computed(computed) = key {
+            self.expr(&computed.expr);
+        }
+    }
+
+    /// `expr`, a value held under `name`.
+    fn value(&mut self, expr: &'p Expr, name: &str) -> Option<Literal> {
+        if matches!(peel(expr), Expr::Arrow(_) | Expr::Fn(_) | Expr::Class(_)) {
+            self.size(1);
+            return self.literal(expr, name);
+        }
+        self.expr(expr);
+        None
+    }
+
+    fn declarator(&mut self, declarator: &'p VarDeclarator, at_top: bool) {
+        self.pat(&declarator.name);
+        let Some(init) = declarator.init.as_deref() else { return };
+        let Pat::Ident(name) = &declarator.name else { return self.expr(init) };
+        let Some(symbol) = self.model.declared(self.file, &name.id) else { return self.expr(init) };
+        let outer = self.unit;
+        if at_top && outer == Unit::Function(self.model.modules[&self.file]) && is_inert(init) {
+            self.model.binding_uses.entry(symbol).or_default();
+            self.unit = Unit::Binding(symbol);
+        }
+        let literal = self.value(init, &name.id.sym);
+        self.unit = outer;
+        self.literals.extend(literal.map(|l| (symbol, l)));
+    }
+
+    fn function_declaration(&mut self, ident: &'p Ident, f: &'p Function) {
+        let name = ident.sym.to_string();
+        let own = self.model.declared(self.file, ident);
+        let key = (self.function, name.clone());
+        if f.body.is_none() {
+            if let Some(symbol) = own {
+                self.overloads.insert(key, symbol);
+            }
+            return;
+        }
+        let symbols: Vec<SymbolId> = own.into_iter().chain(self.overloads.remove(&key)).collect();
+        for symbol in &symbols {
+            self.model.owners.insert(*symbol, self.function);
+        }
+        if let Some(id) = self.function_node(f, name, FunctionKind::Function, None) {
+            for symbol in symbols {
+                self.model.by_symbol.insert(symbol, id);
+            }
+        }
+    }
+
+    /// The class `class`: its constructor, methods and accessors as functions, its statics in the current one.
+    fn class_node(&mut self, class: &'p Class, ident: Option<&'p Ident>) -> Option<ClassId> {
+        let decl = Node::new(self.file, ident.map_or(class.span, |i| i.span));
+        let id = self.class_ids.get(&decl).copied()?;
+        let name = ident.map_or_else(String::new, |i| i.sym.to_string());
+        if let Some(symbol) = ident.and_then(|i| self.model.declared(self.file, i)) {
+            self.model.class_symbols.insert(symbol, id);
+            self.model.owners.insert(symbol, self.function);
+        }
+        self.uses().classes.push(id);
+        class.decorators.iter().for_each(|d| self.expr(&d.expr));
+        match class.super_class.as_deref().map(peel) {
+            Some(Expr::Ident(base)) => self.name(base, NameUse::Class),
+            Some(base) => self.expr(base),
+            None => {}
+        }
+        let constructor = self.constructor(class, id, &name);
+        let methods = class.body.iter().filter_map(|m| self.class_member(m, id)).collect();
+        self.model.classes[id] = Some(ClassInfo {
+            ast: class,
+            name,
+            file: self.file,
+            parent: self.function,
+            base: self.model.program.classes[id].base,
+            constructor,
+            methods,
+            type_params: type_param_names(class.type_params.as_deref()),
+        });
+        Some(id)
+    }
+
+    fn constructor(&mut self, class: &'p Class, id: ClassId, name: &str) -> FunctionId {
+        let written = class.body.iter().find_map(|m| match m {
+            ClassMember::Constructor(c) if c.body.is_some() => Some(c),
+            _ => None,
+        });
+        let info = FunctionInfo {
+            class: Some(id),
+            params: written.iter().flat_map(|c| &c.params).map(constructor_param).collect(),
+            body: Body::Class(class),
+            ..self.describe(class.span, name.to_owned(), FunctionKind::Constructor)
+        };
+        self.nested(info, |c| {
+            for value in class.body.iter().filter_map(instance_initializer) {
+                c.size(1);
+                c.value(value, "");
+            }
+            let Some(written) = written else { return };
+            for param in &written.params {
+                match constructor_param(param) {
+                    Param::Pattern(pat) => c.pat(pat),
+                    Param::Field(binding) => c.binding(&binding.id),
+                    Param::FieldDefault(assign) => {
+                        c.pat(&assign.left);
+                        c.expr(&assign.right);
+                    }
+                }
+            }
+            written.body.iter().flat_map(|b| &b.stmts).for_each(|s| c.stmt(s));
+        })
+    }
+
+    fn class_member(&mut self, member: &'p ClassMember, class: ClassId) -> Option<MethodInfo> {
+        let (name, function, kind, is_static) = match member {
+            ClassMember::Method(m) => {
+                self.computed_key(&m.key);
+                (key_name(&self.model, self.file, &m.key)?, &m.function, m.kind, m.is_static)
+            }
+            ClassMember::PrivateMethod(m) => (format!("#{}", m.key.name), &m.function, m.kind, m.is_static),
+            other => {
+                self.static_part(other);
+                return None;
+            }
+        };
+        let kind = match kind {
+            MethodKind::Method => FunctionKind::Method,
+            MethodKind::Getter => FunctionKind::Getter,
+            MethodKind::Setter => FunctionKind::Setter,
+        };
+        let function = self.function_node(function, name.clone(), kind, Some((class, is_static)));
+        Some(MethodInfo { name, function, kind, is_static })
+    }
+
+    /// The parts of a member that run when the class is defined.
+    fn static_part(&mut self, member: &'p ClassMember) {
+        let (decorators, value) = match member {
+            ClassMember::ClassProp(p) => {
+                self.computed_key(&p.key);
+                (&p.decorators, p.value.as_deref().filter(|_| p.is_static))
+            }
+            ClassMember::PrivateProp(p) => (&p.decorators, p.value.as_deref().filter(|_| p.is_static)),
+            ClassMember::AutoAccessor(a) => (&a.decorators, a.value.as_deref().filter(|_| a.is_static)),
+            ClassMember::StaticBlock(block) => return block.body.stmts.iter().for_each(|s| self.stmt(s)),
+            _ => return,
+        };
+        for decorator in decorators {
+            self.expr(&decorator.expr);
+        }
+        if let Some(value) = value {
+            self.value(value, "");
+        }
+    }
+
+    fn assignment(&mut self, target: &'p AssignTarget) {
+        match target {
+            AssignTarget::Simple(SimpleAssignTarget::Ident(name)) => self.name(&name.id, NameUse::Written),
+            AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.member(member, MemberUseKind::Written),
+            AssignTarget::Simple(SimpleAssignTarget::SuperProp(p)) => self.super_member(p, MemberUseKind::Written),
+            AssignTarget::Simple(SimpleAssignTarget::Paren(e)) => self.written(&e.expr),
+            AssignTarget::Simple(SimpleAssignTarget::TsAs(e)) => self.written(&e.expr),
+            AssignTarget::Simple(SimpleAssignTarget::TsNonNull(e)) => self.written(&e.expr),
+            AssignTarget::Simple(SimpleAssignTarget::TsSatisfies(e)) => self.written(&e.expr),
+            AssignTarget::Pat(AssignTargetPat::Array(array)) => {
+                array.elems.iter().flatten().for_each(|p| self.pat(p));
+            }
+            AssignTarget::Pat(AssignTargetPat::Object(object)) => self.object_pattern(object),
+            _ => {}
+        }
+    }
+
+    fn object_pattern(&mut self, object: &'p ObjectPat) {
+        self.pattern_names(object, Node::new(self.file, object.span));
+        for prop in &object.props {
+            match prop {
+                ObjectPatProp::KeyValue(kv) => {
+                    self.computed_key(&kv.key);
+                    self.pat(&kv.value);
+                }
+                ObjectPatProp::Assign(assign) => assign.value.iter().for_each(|e| self.expr(e)),
+                ObjectPatProp::Rest(rest) => self.pat(&rest.arg),
+            }
+        }
+    }
+
+    /// An expression written to: a name or a member.
+    fn written(&mut self, expr: &'p Expr) {
+        match peel(expr) {
+            Expr::Ident(ident) => self.name(ident, NameUse::Written),
+            Expr::Member(member) => self.member(member, MemberUseKind::Written),
+            other => self.expr(other),
+        }
+    }
+}
+
+impl<'p> Visit<'p> for Collector<'p> {
+    fn item(&mut self, item: &'p ModuleItem) {
+        match item {
+            ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => self.top_decl(&export.decl),
+            ModuleItem::Stmt(Stmt::Decl(decl)) => self.top_decl(decl),
+            ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultExpr(export)) => {
+                self.value(&export.expr, "default");
+            }
+            ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => match &export.decl {
+                DefaultDecl::Class(class) => drop(self.class_node(&class.class, class.ident.as_ref())),
+                DefaultDecl::Fn(f) => {
+                    if let Some(ident) = &f.ident {
+                        self.function_declaration(ident, &f.function);
+                    } else {
+                        let id = self.function_node(&f.function, "default".to_owned(), FunctionKind::Function, None);
+                        self.uses().functions.extend(id);
+                    }
+                }
+                DefaultDecl::TsInterfaceDecl(_) => {}
+            },
+            _ => walk_item(self, item),
+        }
+    }
+
+    fn stmt(&mut self, stmt: &'p Stmt) {
+        let is_loop =
+            matches!(stmt, Stmt::While(_) | Stmt::DoWhile(_) | Stmt::For(_) | Stmt::ForOf(_) | Stmt::ForIn(_));
+        if !matches!(stmt, Stmt::Block(_) | Stmt::Expr(_) | Stmt::Decl(_) | Stmt::Empty(_)) {
+            self.size(1);
+        }
+        if is_loop {
+            let node = Node::new(self.file, stmt.span());
+            self.uses().loops.push(LoopSite { node, stmt });
+            self.loops += 1;
+        }
+        walk_stmt(self, stmt);
+        self.loops -= u32::from(is_loop);
+    }
+
+    fn decl(&mut self, decl: &'p Decl) {
+        match decl {
+            Decl::Var(var) => self.variables(var, false),
+            Decl::Using(using) => using.decls.iter().for_each(|d| self.declarator(d, false)),
+            Decl::Fn(f) => self.function_declaration(&f.ident, &f.function),
+            Decl::Class(c) => drop(self.class_node(&c.class, Some(&c.ident))),
+            Decl::TsEnum(e) => {
+                self.binding(&e.id);
+                walk_decl(self, decl);
+            }
+            _ => {}
+        }
+    }
+
+    fn pat(&mut self, pat: &'p Pat) {
+        match pat {
+            Pat::Ident(name) => self.binding(&name.id),
+            Pat::Object(object) => self.object_pattern(object),
+            Pat::Expr(expr) => self.written(expr),
+            _ => walk_pat(self, pat),
+        }
+    }
+
+    fn jsx(&mut self, element: &'p JSXElement) {
+        self.size(1);
+        match &element.opening.name {
+            JSXElementName::Ident(name) => self.name(name, NameUse::Called),
+            JSXElementName::JSXMemberExpr(member) => {
+                let mut object = &member.obj;
+                while let JSXObject::JSXMemberExpr(inner) = object {
+                    object = &inner.obj;
+                }
+                if let JSXObject::Ident(name) = object {
+                    self.name(name, NameUse::Value);
+                }
+            }
+            JSXElementName::JSXNamespacedName(_) => {}
+        }
+        walk_jsx(self, element);
+    }
+
+    fn ts_type(&mut self, _: &'p TsType) {}
+
+    fn expr(&mut self, expr: &'p Expr) {
+        if !matches!(expr, Expr::Ident(_) | Expr::This(_) | Expr::JSXElement(_)) && std::ptr::eq(peel(expr), expr) {
+            self.size(1);
+        }
+        match expr {
+            Expr::Ident(ident) => self.name(ident, NameUse::Value),
+            Expr::Lit(rtc_swc::ast::Lit::Str(text)) => {
+                let node = Node::new(self.file, text.span);
+                self.uses().strings.push((node, text.value.to_string_lossy().into_owned()));
+            }
+            Expr::Arrow(_) | Expr::Fn(_) | Expr::Class(_) => drop(self.literal(expr, "")),
+            Expr::Object(object) => self.object(expr, object),
+            Expr::Member(member) => self.member(member, MemberUseKind::Read),
+            Expr::SuperProp(property) => self.super_member(property, MemberUseKind::Read),
+            Expr::Call(call) => self.call(call.span, CallForm::Call(call)),
+            Expr::New(new) => self.call(new.span, CallForm::New(new)),
+            Expr::TaggedTpl(tagged) => self.call(tagged.span, CallForm::Tagged(tagged)),
+            Expr::OptChain(chain) => match chain.base.as_ref() {
+                OptChainBase::Member(member) => self.member(member, MemberUseKind::Read),
+                OptChainBase::Call(call) => self.call(chain.span, CallForm::Optional(call)),
+            },
+            Expr::Assign(assign) => {
+                self.assignment(&assign.left);
+                self.expr(&assign.right);
+            }
+            Expr::Update(update) => self.written(&update.arg),
+            Expr::Bin(binary) if binary.op == BinaryOp::InstanceOf => {
+                self.expr(&binary.left);
+                match peel(&binary.right) {
+                    Expr::Ident(class) => self.name(class, NameUse::Class),
+                    other => self.expr(other),
+                }
+            }
+            _ => walk_expr(self, expr),
+        }
+    }
+}
+
+impl<'p> Collector<'p> {
+    fn top_decl(&mut self, decl: &'p Decl) {
+        match decl {
+            Decl::Var(var) => self.variables(var, true),
+            _ => self.decl(decl),
+        }
+    }
+
+    fn variables(&mut self, var: &'p VarDecl, at_top: bool) {
+        var.decls.iter().for_each(|d| self.declarator(d, at_top));
+    }
+}
+
+/// The parameter of a constructor `param` is.
+pub(crate) fn constructor_param(param: &ParamOrTsParamProp) -> Param<'_> {
+    match param {
+        ParamOrTsParamProp::Param(param) => Param::Pattern(&param.pat),
+        ParamOrTsParamProp::TsParamProp(prop) => match &prop.param {
+            TsParamPropParam::Ident(binding) => Param::Field(binding),
+            TsParamPropParam::Assign(assign) => Param::FieldDefault(assign),
+        },
+    }
+}
+
+/// The initializer of an instance field.
+pub(crate) fn instance_initializer(member: &ClassMember) -> Option<&Expr> {
+    match member {
+        ClassMember::ClassProp(p) if !p.is_static => p.value.as_deref(),
+        ClassMember::PrivateProp(p) if !p.is_static => p.value.as_deref(),
+        ClassMember::AutoAccessor(a) if !a.is_static => a.value.as_deref(),
+        _ => None,
+    }
+}
+
+/// The name of a parameter that declares a field.
+pub(crate) fn field_name<'p>(param: &Param<'p>) -> Option<&'p BindingIdent> {
+    match param {
+        Param::Field(binding) => Some(binding),
+        Param::FieldDefault(AssignPat { left, .. }) => match left.as_ref() {
+            Pat::Ident(binding) => Some(binding),
+            _ => None,
+        },
+        Param::Pattern(_) => None,
+    }
+}
+
+fn type_param_names(decl: Option<&rtc_swc::ast::TsTypeParamDecl>) -> Vec<String> {
+    decl.iter().flat_map(|d| &d.params).map(|p| p.name.sym.to_string()).collect()
+}
+
+/// Whether evaluating `expr` only makes a value: it runs no code of the program and cannot throw.
+fn is_inert(expr: &Expr) -> bool {
+    match expr {
+        Expr::Lit(_) | Expr::Arrow(_) | Expr::Fn(_) | Expr::Ident(_) => true,
+        Expr::Paren(e) => is_inert(&e.expr),
+        Expr::TsConstAssertion(e) => is_inert(&e.expr),
+        Expr::TsSatisfies(e) => is_inert(&e.expr),
+        Expr::Tpl(template) => template.exprs.is_empty(),
+        Expr::Unary(unary) => matches!(unary.arg.as_ref(), Expr::Lit(_)),
+        Expr::Array(array) => array.elems.iter().flatten().all(|e| e.spread.is_none() && is_inert(&e.expr)),
+        Expr::Object(object) => object.props.iter().all(|prop| match prop {
+            PropOrSpread::Spread(_) => false,
+            PropOrSpread::Prop(prop) => match prop.as_ref() {
+                Prop::KeyValue(kv) => !matches!(kv.key, PropName::Computed(_)) && is_inert(&kv.value),
+                Prop::Shorthand(_) => true,
+                Prop::Method(m) => !matches!(m.key, PropName::Computed(_)),
+                Prop::Assign(_) | Prop::Getter(_) | Prop::Setter(_) => false,
+            },
+        }),
+        _ => false,
+    }
+}
