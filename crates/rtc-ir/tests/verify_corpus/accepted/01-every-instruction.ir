@@ -1,0 +1,117 @@
+module m
+file m.ts
+shape 0 Point { x: f64, name: str, note?: str }
+shape 1 Point3 extends 0 { x: f64, name: str, note?: str, z: f64 }
+shape 2 Animal vtable 0 { age: i32 }
+shape 3 Env { count: i64 }
+union 0 = str | f64 | undefined
+vtable 0 { speak(struct<2>, i32) -> str = @speak, move(struct<2>) -> void = abstract }
+global 0 @total: f64
+global 1 extern @other.name: str
+declare @scale(f64) -> f64
+declare @log(str) -> void
+declare @lambda(ptr, i32) -> f64
+declare @counter(struct<3>) -> i64
+declare @none() -> void
+declare @speak(struct<2>, i32) -> str
+runtime rt_now() -> f64 nothrow
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @constants() -> void span(m.ts:1:1) {
+block0:
+    v1 = iconst.i8 -128
+    v2 = iconst.i1 1
+    v3 = iconst.i64 -9223372036854775808
+    v4 = fconst.f32 1.5
+    v5 = strconst "a"
+    v6 = bigconst -12
+    v7 = null
+    v8 = undefined
+    return
+}
+
+fn @numbers(v0: i32, v1: f64, v2: f32, v3: i1, v4: str) -> void span(m.ts:1:1) {
+block0:
+    v5 = iadd.wrapping v0, v0
+    v6 = band v3, v3
+    v7 = ushr v0, v0
+    v8 = fpow v1, v1
+    v9 = strcmp v4, v4
+    v10 = streq v4, v4
+    v11 = fneg v1
+    v12 = bnot v3
+    v13 = sext.i64 v0
+    v14 = uext.i32 v3
+    v15 = trunc.i8 v0
+    v16 = sitof.f64 v0
+    v17 = uitof.f32 v0
+    v18 = ftosi.i64 v1
+    v19 = ftoui.i8 v2
+    v20 = fext.f64 v2
+    v21 = ftrunc.f32 v1
+    v22 = toint.i32 v1
+    v23 = icmp.ule v0, v0
+    v24 = fcmp.ne v1, v1
+    v25 = idiv.wrapping.unsigned v0, v0
+    return
+}
+
+fn @objects(v0: str, v1: f64, v2: i64) -> void span(m.ts:1:1) {
+block0:
+    v3 = alloc_heap struct<0>
+    store_field v3, 0, v1
+    store_field.barrier v3, 1, v0
+    v4 = has_field v3, 2
+    v5 = load_field v3, 0
+    v6 = alloc_stack struct<0>
+    store_field v6, 1, v0
+    v7 = alloc_arena array<str>, v2
+    store_elem v7, v2, v0
+    array_push v7, v0
+    v8 = load_elem v7, v2
+    v9 = array_len v7
+    v10 = cast.ptr v3
+    v11 = icmp.ne v10, v10
+    v12 = instance_of v10, struct<1>
+    v13 = alloc_arena struct<1>
+    v14 = cast.struct<0> v13
+    store_field v14, 1, v0
+    v15 = load_global 1
+    store_global 0, v1
+    v16 = make_union 0, 0, v0
+    v17 = union_tag v16
+    v18 = union_payload v16, 1
+    preempt_check
+    safepoint
+    breakpoint
+    return
+}
+
+fn @calls(v0: f64, v1: str, v2: struct<2>, v3: i32) -> f64 span(m.ts:1:1) {
+block0:
+    v4 = call @scale(v0) unwind block1(v1)
+    call @log(v1)
+    v5 = alloc_heap struct<3>
+    v6 = make_closure @counter, v5
+    v7 = call_indirect v6() unwind block1(v1)
+    v8 = make_closure @lambda
+    v9 = call_indirect v8(v3)
+    v10 = call_virtual v2, 0(v3)
+    v11 = iconst.i8 0
+    v12 = call_runtime rt_string_concat(v10, v1, v11)
+    v13 = idiv.wrapping v3, v3 unwind block1(v12)
+    return v4
+block1(v14: ptr, v15: str):
+    throw v14
+}
+
+fn @control(v0: i32, v1: i1) -> void span(m.ts:1:1) {
+block0:
+    switch v0, block1 [0: block2, 1: block3(v0)]
+block1:
+    branch v1, block2, block3(v0)
+block2:
+    return
+block3(v2: i32):
+    unreachable
+}

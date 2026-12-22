@@ -4,14 +4,18 @@
 
 #![forbid(unsafe_code)]
 
+mod cfg;
 pub mod func;
 pub mod inst;
 mod lexer;
 mod op_parser;
 pub mod parser;
 pub mod printer;
+mod regions;
 pub mod text;
 pub mod types;
+mod typing;
+pub mod verify;
 
 pub use func::{
     Block, Declaration, Field, Function, Global, Module, Param, RuntimeFunction, Shape, Slot, Span, Vtable,

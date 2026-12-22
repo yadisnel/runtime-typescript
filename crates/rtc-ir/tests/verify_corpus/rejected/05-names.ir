@@ -1,0 +1,10 @@
+module m
+file m.ts
+declare @f() -> void
+declare @g() -> void
+declare @g() -> void
+
+fn @f() -> void span(m.ts:1:1) {
+block0:
+    return
+}

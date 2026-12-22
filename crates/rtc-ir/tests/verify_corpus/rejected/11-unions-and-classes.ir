@@ -1,0 +1,60 @@
+module m
+file m.ts
+shape 0 Point { x: f64, name: str, note?: str }
+shape 1 Point3 extends 0 { x: f64, name: str, note?: str, z: f64 }
+shape 2 Animal vtable 0 { age: i32 }
+shape 3 Env { count: i64 }
+union 0 = str | f64 | undefined
+vtable 0 { speak(struct<2>, i32) -> str = @speak, move(struct<2>) -> void = abstract }
+global 0 @total: f64
+global 1 extern @other.name: str
+declare @scale(f64) -> f64
+declare @log(str) -> void
+declare @lambda(ptr, i32) -> f64
+declare @counter(struct<3>) -> i64
+declare @none() -> void
+declare @speak(struct<2>, i32) -> str
+runtime rt_now() -> f64 nothrow
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @f00(v0: str) -> void span(m.ts:1:1) {
+block0:
+    v1 = make_union 9, 0, v0
+    return
+}
+
+fn @f01(v0: str) -> void span(m.ts:1:1) {
+block0:
+    v1 = make_union 0, 9, v0
+    return
+}
+
+fn @f02(v0: str) -> void span(m.ts:1:1) {
+block0:
+    v1 = make_union 0, 1, v0
+    return
+}
+
+fn @f03(v0: str) -> void span(m.ts:1:1) {
+block0:
+    v1 = union_payload v0, 0
+    return
+}
+
+fn @f04(v0: union<0>) -> void span(m.ts:1:1) {
+block0:
+    v1 = union_payload v0, 9
+    return
+}
+
+fn @f05(v0: str) -> void span(m.ts:1:1) {
+block0:
+    v1 = instance_of v0, struct<0>
+    return
+}
+
+fn @f06(v0: ptr) -> void span(m.ts:1:1) {
+block0:
+    v1 = instance_of v0, struct<9>
+    return
+}

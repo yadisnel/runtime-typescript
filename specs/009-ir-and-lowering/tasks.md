@@ -7,7 +7,7 @@
 - [x] T001 [US1] `crates/rtc-ir/tests/roundtrip.rs`: property tests of print and parse; fail first (FR-002)
 - [x] T002 [US1] `crates/rtc-ir/src/types.rs`, `inst.rs`, `func.rs`: types and instruction families of `contracts/ir-types.md` (FR-001, FR-016)
 - [x] T003 [US1] `printer.rs` and `parser.rs` (FR-002)
-- [ ] T004 [US1] `crates/rtc-ir/tests/verify_corpus/`: malformed IR with expected messages; then `verify.rs` (FR-003, SC-004)
+- [x] T004 [US1] `crates/rtc-ir/tests/verify_corpus/`: malformed IR with expected messages; then `verify.rs` (FR-003, SC-004)
 
 ## Phase 2: plain lowering (P1)
 

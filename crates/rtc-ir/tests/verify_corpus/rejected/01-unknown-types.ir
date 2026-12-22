@@ -1,0 +1,8 @@
+module m
+file m.ts
+shape 0 A { x: struct<9>, y: array<union<3>> }
+union 0 = str | promise<struct<8>>
+vtable 0 { m(struct<7>) -> closure<(struct<6>) -> union<5>> = abstract }
+global 0 @g: struct<4>
+declare @d(struct<3>) -> void
+runtime r() -> struct<2>

@@ -1,0 +1,92 @@
+module m
+file m.ts
+shape 0 A { }
+fn @f00(v0: i64) -> void span(m.ts:1:1) {
+block0:
+    v1 = sext.i32 v0
+    return
+}
+
+fn @f01(v0: i1) -> void span(m.ts:1:1) {
+block0:
+    v1 = sext.i32 v0
+    return
+}
+
+fn @f02(v0: f64) -> void span(m.ts:1:1) {
+block0:
+    v1 = uext.i32 v0
+    return
+}
+
+fn @f03(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    v1 = uext.i32 v0
+    return
+}
+
+fn @f04(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    v1 = trunc.i64 v0
+    return
+}
+
+fn @f05(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    v1 = trunc.i1 v0
+    return
+}
+
+fn @f06(v0: i1) -> void span(m.ts:1:1) {
+block0:
+    v1 = sitof.f64 v0
+    return
+}
+
+fn @f07(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    v1 = uitof.i64 v0
+    return
+}
+
+fn @f08(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    v1 = ftosi.i32 v0
+    return
+}
+
+fn @f09(v0: f64) -> void span(m.ts:1:1) {
+block0:
+    v1 = ftoui.i1 v0
+    return
+}
+
+fn @f10(v0: f64) -> void span(m.ts:1:1) {
+block0:
+    v1 = fext.f32 v0
+    return
+}
+
+fn @f11(v0: f32) -> void span(m.ts:1:1) {
+block0:
+    v1 = ftrunc.f64 v0
+    return
+}
+
+fn @f12(v0: f64) -> void span(m.ts:1:1) {
+block0:
+    v1 = toint.i64 v0
+    return
+}
+
+fn @f13(v0: struct<0>) -> void span(m.ts:1:1) {
+block0:
+    v1 = cast.str v0
+    return
+}
+
+fn @f14(v0: i64) -> void span(m.ts:1:1) {
+block0:
+    v1 = cast.struct<0> v0
+    return
+}
