@@ -1,0 +1,132 @@
+module "main.ts"
+file "main.ts"
+shape 0 cell { value: f64 }
+shape 1 cell { value: closure<(f64) -> f64> }
+shape 2 main.ts#run.self.@env { self: struct<1> }
+shape 3 cell { value: closure<(f64) -> str> }
+shape 4 main.ts#run.down.@env { count: struct<0>, down: struct<3> }
+shape 5 main.ts#run.down.@arrow.@env { n: f64, down: struct<3> }
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#run() -> str span(main.ts:2:8) {
+block0:
+    v0 = alloc_heap struct<0>
+    v1 = alloc_heap struct<1> span(3:16)
+    v2 = alloc_heap struct<2>
+    store_field.barrier v2, 0, v1
+    v3 = make_closure @main.ts#run.self, v2
+    store_field.barrier v1, 0, v3
+    v4 = fconst.f64 0.0 span(7:15)
+    store_field v0, 0, v4 span(7:3)
+    v5 = alloc_heap struct<3> span(8:16)
+    v6 = alloc_heap struct<4>
+    store_field.barrier v6, 0, v0
+    store_field.barrier v6, 1, v5
+    v7 = make_closure @main.ts#run.down, v6
+    store_field.barrier v5, 0, v7
+    v8 = fconst.f64 5.0 span(13:18)
+    v9 = call_indirect v3(v8) span(13:13)
+    v10 = iconst.i32 10 span(13:10)
+    v11 = iconst.i8 0
+    v12 = call_runtime rt_number_to_string(v9, v10, v11)
+    v13 = strconst " "
+    v14 = iconst.i8 0
+    v15 = call_runtime rt_string_concat(v12, v13, v14)
+    v16 = fconst.f64 3.0 span(13:30)
+    v17 = call_indirect v3(v16) span(13:24)
+    v18 = iconst.i32 10 span(13:10)
+    v19 = iconst.i8 0
+    v20 = call_runtime rt_number_to_string(v17, v18, v19)
+    v21 = iconst.i8 0
+    v22 = call_runtime rt_string_concat(v15, v20, v21)
+    v23 = strconst " "
+    v24 = iconst.i8 0
+    v25 = call_runtime rt_string_concat(v22, v23, v24)
+    v26 = fconst.f64 3.0 span(13:41)
+    v27 = call_indirect v7(v26) span(13:36)
+    v28 = iconst.i8 0 span(13:10)
+    v29 = call_runtime rt_string_concat(v25, v27, v28)
+    v30 = strconst " "
+    v31 = iconst.i8 0
+    v32 = call_runtime rt_string_concat(v29, v30, v31)
+    v33 = load_field v0, 0 span(13:47)
+    v34 = iconst.i32 10 span(13:10)
+    v35 = iconst.i8 0
+    v36 = call_runtime rt_number_to_string(v33, v34, v35)
+    v37 = iconst.i8 0
+    v38 = call_runtime rt_string_concat(v32, v36, v37)
+    return v38 span(13:3)
+}
+
+fn @main.ts#run.self(v0: struct<2>, v1: f64) -> f64 span(main.ts:3:16) {
+block0:
+    v2 = fconst.f64 1.0 span(4:17)
+    v3 = fcmp.le v1, v2 span(4:12)
+    branch v3, block1, block2
+block1:
+    v4 = fconst.f64 1.0 span(4:21)
+    jump block3(v4) span(4:12)
+block2:
+    v5 = load_field v0, 0 span(4:29)
+    v6 = load_field v5, 0
+    v7 = fconst.f64 1.0 span(4:38)
+    v8 = fsub v1, v7 span(4:34)
+    v9 = call_indirect v6(v8) span(4:29)
+    v10 = fmul v1, v9 span(4:25)
+    jump block3(v10) span(4:12)
+block3(v11: f64):
+    return v11 span(4:5)
+}
+
+fn @main.ts#run.down(v0: struct<4>, v1: f64) -> str span(main.ts:8:16) {
+block0:
+    v2 = load_field v0, 0 span(9:5)
+    v3 = load_field v2, 0
+    v4 = fconst.f64 1.0 span(9:14)
+    v5 = fadd v3, v4 span(9:5)
+    v6 = load_field v0, 0
+    store_field v6, 0, v5
+    v7 = load_field v0, 1 span(10:19)
+    v8 = alloc_heap struct<5>
+    store_field v8, 0, v1
+    store_field.barrier v8, 1, v7
+    v9 = make_closure @main.ts#run.down.@arrow, v8
+    v10 = call_indirect v9() span(11:12)
+    return v10 span(11:5)
+}
+
+fn @main.ts#run.down.@arrow(v0: struct<5>) -> str span(main.ts:10:19) {
+block0:
+    v1 = load_field v0, 0 span(10:34)
+    v2 = fconst.f64 0.0 span(10:40)
+    v3 = fcmp.eq v1, v2 span(10:34)
+    branch v3, block1, block2
+block1:
+    v4 = strconst "end" span(10:44)
+    jump block3(v4) span(10:34)
+block2:
+    v5 = load_field v0, 0 span(10:55)
+    v6 = iconst.i32 10 span(10:52)
+    v7 = iconst.i8 0
+    v8 = call_runtime rt_number_to_string(v5, v6, v7)
+    v9 = strconst ","
+    v10 = iconst.i8 0
+    v11 = call_runtime rt_string_concat(v8, v9, v10)
+    v12 = load_field v0, 1 span(10:60)
+    v13 = load_field v12, 0
+    v14 = load_field v0, 0 span(10:65)
+    v15 = fconst.f64 1.0 span(10:69)
+    v16 = fsub v14, v15 span(10:65)
+    v17 = call_indirect v13(v16) span(10:60)
+    v18 = iconst.i8 0 span(10:52)
+    v19 = call_runtime rt_string_concat(v11, v17, v18)
+    jump block3(v19) span(10:34)
+block3(v20: str):
+    return v20 span(10:19)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}
