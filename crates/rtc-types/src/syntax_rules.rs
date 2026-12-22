@@ -7,14 +7,16 @@
 
 use rtc_swc::ast::{
     ArrowFunctionBody, Class, ClassMember, Decl, Expr, Function, ImportDecl, ImportPhase, ImportSpecifier, Lit, Module,
-    Stmt, TsEntityName, TsModuleName, TsType, TsTypeParamDecl,
+    ObjectPatProp, Pat, Stmt, TsEntityName, TsFnOrConstructorType, TsFnParam, TsModuleName, TsType, TsTypeElement,
+    TsTypeParamDecl, TsTypeQueryExpr,
 };
 use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::binder::{Checker, offset};
 use crate::merging::ENUM_CLASH;
 use crate::walk::{
-    Visit, walk_class, walk_decl, walk_expr, walk_function, walk_module, walk_stmt, walk_type, walk_type_params,
+    Visit, walk_class, walk_decl, walk_expr, walk_function, walk_module, walk_stmt, walk_type, walk_type_element,
+    walk_type_params,
 };
 
 /// The errors the official compiler gives while it reads the text: with one of them it gives no others.
@@ -39,6 +41,52 @@ impl<'a> Visit<'a> for ParameterUses<'a> {
             self.found.push(name.span);
         }
         walk_type(self, ty);
+    }
+}
+
+/// The names that `typeof` reads.
+#[derive(Default)]
+struct ValuesRead(Vec<String>);
+
+impl<'a> Visit<'a> for ValuesRead {
+    fn ts_type(&mut self, ty: &'a TsType) {
+        if let TsType::TsTypeQuery(query) = ty
+            && let TsTypeQueryExpr::TsEntityName(name) = &query.expr_name
+        {
+            self.0.push(crate::type_names::leftmost(name).sym.to_string());
+        }
+        walk_type(self, ty);
+    }
+}
+
+/// The patterns among the parameters of a signature.
+fn signature_patterns(params: &[TsFnParam]) -> Vec<Pat> {
+    let pattern = |param: &TsFnParam| match param {
+        TsFnParam::Array(array) => Some(Pat::Array(array.clone())),
+        TsFnParam::Object(object) => Some(Pat::Object(object.clone())),
+        TsFnParam::Ident(_) | TsFnParam::Rest(_) => None,
+    };
+    params.iter().filter_map(pattern).collect()
+}
+
+/// The names `pat` gives to properties, each with that of its property and its place.
+fn renamings(pat: &Pat, out: &mut Vec<(String, String, Span)>) {
+    match pat {
+        Pat::Array(array) => array.elems.iter().flatten().for_each(|element| renamings(element, out)),
+        Pat::Assign(assign) => renamings(&assign.left, out),
+        Pat::Rest(rest) => renamings(&rest.arg, out),
+        Pat::Object(object) => {
+            for prop in &object.props {
+                let ObjectPatProp::KeyValue(pair) = prop else { continue };
+                let value = if let Pat::Assign(assign) = pair.value.as_ref() { &assign.left } else { &pair.value };
+                match (value.as_ref(), crate::classes::prop_name(&pair.key)) {
+                    (Pat::Ident(name), Some(key)) => out.push((key, name.id.sym.to_string(), name.id.span)),
+                    (Pat::Ident(_), None) => {}
+                    (inner, _) => renamings(inner, out),
+                }
+            }
+        }
+        _ => {}
     }
 }
 
@@ -111,6 +159,9 @@ impl<'a> Visit<'a> for Rules<'_> {
             let message = "An instantiation expression cannot be followed by a property access.";
             self.report(1477, instantiation.type_args.span, message);
         }
+        if let Expr::Arrow(arrow) = expr {
+            arrow.params.iter().for_each(|param| self.optional_default(param));
+        }
         if let Expr::Arrow(arrow) = expr
             && let ArrowFunctionBody::FunctionBody(body) = arrow.body.as_ref()
         {
@@ -127,6 +178,10 @@ impl<'a> Visit<'a> for Rules<'_> {
     fn function(&mut self, function: &'a Function) {
         if let Some(body) = &function.body {
             self.hidden_parameters(function.type_params.as_deref(), &body.stmts);
+        } else if !self.ambient {
+            let mut read = ValuesRead::default();
+            walk_function(&mut read, function);
+            self.unused_renamings(function.params.iter().map(|p| &p.pat), &read.0);
         }
         walk_function(self, function);
     }
@@ -134,7 +189,22 @@ impl<'a> Visit<'a> for Rules<'_> {
     fn class(&mut self, class: &'a Class) {
         self.class_members(class);
         self.base_parameters(class);
+        self.heritage_lists(class);
         walk_class(self, class);
+    }
+
+    fn type_element(&mut self, member: &'a TsTypeElement) {
+        let params = match member {
+            TsTypeElement::TsMethodSignature(m) => m.params.as_slice(),
+            TsTypeElement::TsCallSignatureDecl(c) => c.params.as_slice(),
+            TsTypeElement::TsConstructSignatureDecl(c) => c.params.as_slice(),
+            TsTypeElement::TsSetterSignature(s) => std::slice::from_ref(&s.param),
+            _ => &[],
+        };
+        let mut read = ValuesRead::default();
+        walk_type_element(&mut read, member);
+        self.unused_renamings(signature_patterns(params).iter(), &read.0);
+        walk_type_element(self, member);
     }
 
     fn type_params(&mut self, params: &'a TsTypeParamDecl) {
@@ -154,6 +224,15 @@ impl<'a> Visit<'a> for Rules<'_> {
             && mapped.type_ann.is_none()
         {
             self.report(7039, mapped.span, "Mapped object type implicitly has an 'any' template type.");
+        }
+        if let TsType::TsFnOrConstructorType(function) = ty {
+            let params = match function {
+                TsFnOrConstructorType::TsFnType(f) => &f.params,
+                TsFnOrConstructorType::TsConstructorType(c) => &c.params,
+            };
+            let mut read = ValuesRead::default();
+            walk_type(&mut read, ty);
+            self.unused_renamings(signature_patterns(params).iter(), &read.0);
         }
         walk_type(self, ty);
     }
@@ -215,6 +294,51 @@ impl<'t> Rules<'t> {
                 self.repeated_static(end.max(span.lo), key.lo);
             }
             end = span.hi;
+        }
+    }
+
+    /// TS1009 for a comma after the last type of `extends` or `implements`, and TS1097 for an `implements` without one.
+    fn heritage_lists(&mut self, class: &Class) {
+        let base = class.super_type_params.as_ref().map(|p| p.span).or(class.super_class.as_ref().map(Spanned::span));
+        let from = base.map_or(class.span.lo, |base| base.hi);
+        let body_start = class.body.first().map_or(class.span.hi, |member| member.span().lo);
+        let first = class.implements.first().map_or(body_start, |i| i.span.lo);
+        let header = self.words(from, first);
+        if let (Some(_), Some((",", at))) = (base, header.first()) {
+            self.report(1009, *at, "Trailing comma not allowed.");
+        }
+        let Some(last) = class.implements.last() else {
+            if let Some((_, at)) = header.iter().find(|(word, _)| *word == "implements").filter(|_| base.is_some()) {
+                self.report(1097, Span { lo: at.hi, hi: at.hi }, "'implements' list cannot be empty.");
+            }
+            return;
+        };
+        if let Some((",", at)) = self.words(last.span.hi, body_start).first() {
+            self.report(1009, *at, "Trailing comma not allowed.");
+        }
+    }
+
+    /// TS1015 for a parameter of an arrow with both a question mark and a default.
+    fn optional_default(&mut self, param: &Pat) {
+        if let Pat::Assign(assign) = param
+            && let Pat::Ident(name) = assign.left.as_ref()
+            && name.id.optional
+        {
+            self.report(1015, name.id.span, "Parameter cannot have question mark and initializer.");
+        }
+    }
+
+    /// TS2842 for the names that a signature without a body gives the properties it takes apart and does not read.
+    fn unused_renamings<'p>(&mut self, params: impl Iterator<Item = &'p Pat>, read: &[String]) {
+        for param in params {
+            let mut renamed = Vec::new();
+            renamings(param, &mut renamed);
+            for (key, name, at) in renamed.into_iter().filter(|(_, name, _)| !read.contains(name)) {
+                let message = format!(
+                    "'{name}' is an unused renaming of '{key}'. Did you intend to use it as a type annotation?"
+                );
+                self.report(2842, at, &message);
+            }
         }
     }
 

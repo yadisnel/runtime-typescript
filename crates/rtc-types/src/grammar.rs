@@ -5,12 +5,14 @@
 //! constructor's parameters (TS2526).
 
 use rtc_swc::ast::{
-    CatchClause, Constructor, Decl, Expr, Function, Ident, ParamOrTsParamProp, Pat, Stmt, TsEnumDecl, TsInterfaceDecl,
-    TsParamPropParam, TsType, TsTypeParamDecl, TsTypeParamInstantiation, VarDeclKind,
+    CatchClause, Constructor, Decl, Expr, Function, Ident, Lit, ObjectLit, ParamOrTsParamProp, Pat, Prop, PropOrSpread,
+    Stmt, TsEnumDecl, TsInterfaceDecl, TsParamPropParam, TsType, TsTypeParamDecl, TsTypeParamInstantiation,
+    VarDeclKind,
 };
-use rtc_swc::common::{BytePos, Span};
+use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::binder::Checker;
+use crate::intern::well_known;
 use crate::walk::{Visit, walk_stmt};
 
 /// The names an export list cannot take unless the module declares them: `undefined` and the primitive types.
@@ -104,7 +106,7 @@ impl Checker {
         };
         if !valid {
             let message = "A 'const' assertion can only be applied to references to enum members, or string, number, boolean, array, or object literals.";
-            self.report_official(1355, rtc_swc::common::Spanned::span(expr), message.to_owned());
+            self.report_official(1355, expr.span(), message.to_owned());
         }
     }
 
@@ -118,27 +120,41 @@ impl Checker {
             };
             if optional {
                 let message = "A binding pattern parameter cannot be optional in an implementation signature.";
-                self.report_official(2463, rtc_swc::common::Spanned::span(*pat), message.to_owned());
+                self.report_official(2463, pat.span(), message.to_owned());
             }
         }
     }
 
-    /// TS2857 at the `with` of import attributes on a type-only import or export, which loads nothing.
-    pub(crate) fn check_type_only_attributes(
-        &mut self,
-        type_only: bool,
-        with: Option<&rtc_swc::ast::ObjectLit>,
-        source: Span,
-    ) {
-        let Some(attributes) = with.filter(|_| type_only) else { return };
+    /// The errors of the import attributes `with` of a module's name at `source`: TS2857 at the `with` of a type-only
+    /// import or export, which loads nothing, TS2322 there when a value is no string, and TS2858 at each value that is
+    /// not written as one.
+    pub(crate) fn check_import_attributes(&mut self, type_only: bool, with: Option<&ObjectLit>, source: Span) {
+        let Some(attributes) = with else { return };
         let text = self.modules.get(self.file).map(|m| m.text.clone()).unwrap_or_default();
         let (from, to) =
             (crate::binder::offset(source.hi) as usize, crate::binder::offset(attributes.span.lo) as usize);
         let Some(found) = text.get(from..to).and_then(|between| between.find("with")) else { return };
         let lo = source.hi.0 + u32::try_from(found).unwrap_or(0);
         let at = Span { lo: BytePos(lo), hi: BytePos(lo + 4) };
-        let message = "Import attributes cannot be used with type-only imports or exports.".to_owned();
-        self.report_official(2857, at, message);
+        let mut fits = true;
+        for value in attributes.props.iter().filter_map(attribute_value) {
+            let ty = self.check_expr(value, None);
+            fits &= self.assignable(ty, well_known::STRING);
+            if !matches!(value, Expr::Lit(Lit::Str(_))) {
+                let message = "Import attribute values must be string literal expressions.".to_owned();
+                self.report_official(2858, value.span(), message);
+            }
+        }
+        if !fits {
+            let given = self.check_expr(&Expr::Object(attributes.clone()), None);
+            let shown = self.types.display(given);
+            let message = format!("Type '{shown}' is not assignable to type 'ImportAttributes'.");
+            self.report_official(2322, at, message);
+        }
+        if type_only {
+            let message = "Import attributes cannot be used with type-only imports or exports.".to_owned();
+            self.report_official(2857, at, message);
+        }
     }
 
     /// TS2492 at each name a `let` or `const` of a `catch` block declares again from its binding.
@@ -239,4 +255,13 @@ impl<'a> Visit<'a> for GivenValues {
     fn expr(&mut self, _: &'a Expr) {}
 
     fn function(&mut self, _: &'a Function) {}
+}
+
+/// The value of an import attribute.
+fn attribute_value(prop: &PropOrSpread) -> Option<&Expr> {
+    let PropOrSpread::Prop(prop) = prop else { return None };
+    match prop.as_ref() {
+        Prop::KeyValue(pair) => Some(&pair.value),
+        _ => None,
+    }
 }

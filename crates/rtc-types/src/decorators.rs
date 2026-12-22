@@ -188,6 +188,14 @@ impl Checker {
             self.report_official(official, decorator.expr.span(), unresolved);
             return;
         }
+        if let Some(second) = signature.params.get(1).map(|param| param.ty) {
+            let expected = self.expected_decorator(decorated);
+            let context = self.first_signature(expected).and_then(|s| s.params.get(1).map(|param| param.ty));
+            if context.is_some_and(|context| !self.assignable(context, second)) {
+                self.report_official(official, decorator.expr.span(), unresolved);
+                return;
+            }
+        }
         if target == Target::Field {
             self.check_initializer(decorator, decorated.ty, signature.ret);
         }

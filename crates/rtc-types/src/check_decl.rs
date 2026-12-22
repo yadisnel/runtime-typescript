@@ -455,7 +455,7 @@ impl Checker {
             ModuleDecl::ExportNamed(rtc_swc::ast::NamedExport {
                 src: Some(src), specifiers, type_only, with, ..
             }) => {
-                self.check_type_only_attributes(*type_only, with.as_deref(), src.span);
+                self.check_import_attributes(*type_only, with.as_deref(), src.span);
                 let Some(target) = self.resolve_source(src) else { return };
                 for specifier in specifiers {
                     match specifier {
@@ -470,7 +470,7 @@ impl Checker {
                 }
             }
             ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, type_only, with, span }) => {
-                self.check_type_only_attributes(*type_only, with.as_deref(), src.span);
+                self.check_import_attributes(*type_only, with.as_deref(), src.span);
                 if let Some(target) = self.resolve_source(src) {
                     self.check_star_source(target, src);
                     self.check_star_conflicts(earlier, target, *span);

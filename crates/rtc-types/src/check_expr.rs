@@ -2339,7 +2339,7 @@ impl Checker {
         if self.is_private_method(expanded, &key) {
             let message = format!("Cannot assign to private method '{key}'. Private methods are not writable.");
             self.report_official(2803, name.span, message);
-            return well_known::ERROR;
+            return self.private_member(object, &name.name, name.span);
         }
         // An accessor lives on the prototype: a constructor does not initialize it.
         let accessor = self.classes.iter().any(|c| c.instance == expanded && c.prototype_members.contains(&key));
