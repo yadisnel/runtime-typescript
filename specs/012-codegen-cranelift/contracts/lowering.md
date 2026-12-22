@@ -5,11 +5,31 @@
 | `iadd.checked` and friends | `sadd_overflow` / `uadd_overflow` then `brif` to the failure block |
 | `iadd.wrapping` | `iadd` |
 | `fadd`, `fsub`, `fmul`, `fdiv` | the same |
-| `frem` | call to `fmod` of the runtime (ECMAScript remainder) |
+| `frem`, `fpow` | call of `rt_number_remainder`, `rt_number_power`; an `f32` goes through `f64` |
+| `idiv`, `irem` | a test of the divisor with a branch to `rt_div_zero_fail`, then `sdiv` or `udiv`; the quotient of the least integer by −1 overflows |
+| `toint` | `fcvt_to_sint_sat` to 64 bits; a value outside that range calls `rt_number_to_int32` |
+| `ftosi`, `ftoui` | `fcvt_to_sint_sat`, `fcvt_to_uint_sat`, and a clamp for 8 and 16 bits |
+| `strconst`, `bigconst` | the address of an immortal object in read-only memory; a `bigint` of 62 bits is an immediate |
+| `alloc_heap`, `alloc_arena` | call of `rt_alloc_heap`, `rt_alloc_arena` or `rt_alloc_array`, then the store of the vtable pointer |
+| `alloc_stack` | a stack slot, zeroed, with an immortal header |
 | `load_field`, `store_field` | `load`, `store` with the offset of 010 |
-| `store_field` of a pointer in a heap object | store then `call rt_write_barrier` when generations are on |
-| `call` with unwind edge | `try_call` with the landing pad block |
+| `store_field.barrier`, `store_elem.barrier`, `array_push.barrier` | `call rt_write_barrier`, then the store; the payload of a union goes to the barrier only when its tag says it is a pointer |
+| `make_union`, `union_tag`, `union_payload` | the representation of 010; `union_tag` reads the header of the object when two members are pointers |
+| `instance_of` | the id in the header, compared with the range of `rt.type.<key>` |
+| `load_global`, `store_global` | `tls_value` of the binding, then `load` or `store` |
+| `call` with unwind edge | `try_call` with a landing pad that calls `rt_catch` and jumps to the block of the edge |
+| `throw` with unwind edge | `jump` to its block |
 | `call_virtual` | load vtable slot, `call_indirect` |
-| `preempt_check` | load the flag from `RT_CORE`, `brif` to a block that calls `rt_preempt_yield` |
-| `suspend` | return `Poll::Pending` from the resume function after saving the state |
+| `preempt_check` | call of `rt_need_preempt`, `brif` to a cold block that calls `rt_preempt_yield` |
+| `suspend`, `resume_point` | none: the state machines of 009 FR-004 replace them before the back end |
+| `promise_new`, `promise_resolve`, `promise_reject` | calls of the functions of 010; the value goes by address |
+| `safepoint` | nothing: the collector runs only inside calls |
 | `span` | source location attached to the instruction |
+
+## Values
+
+- A value of the IR is one Cranelift value per scalar of its layout (010): one for a number or a pointer, two for a closure,
+  a tag and the words of the payload for a union. `null` is 0 and `undefined` is 8 where they are a value of their own.
+- A parameter takes one argument per scalar, with the C calling convention. A result of more than two scalars goes through
+  the address of a buffer of the caller, passed before the other arguments; the scalars are at their offsets in the layout.
+- Integers of less than 32 bits are zero-extended by the caller.

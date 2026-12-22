@@ -296,6 +296,20 @@ fn types_are_registered_once_with_a_pointer_map_that_fits() {
 }
 
 #[test]
+fn the_table_of_a_program_registers_its_types() {
+    let _core = Core::start(64 << 20, common::verified());
+    TypeInfo::register_table(&[3, 350, 24, 2, 8, 17, 351, 16, 0, 352, 16, 1, 8]);
+    let entries = [(350, 24, &[8, 17][..]), (351, 16, &[]), (352, 16, &[8])];
+    for (id, size, pointer_offsets) in entries {
+        assert_eq!(TypeInfo::of(id), TypeInfo { size, pointer_offsets });
+    }
+    TypeInfo::register_table(&[0]);
+    for cut in [&[][..], &[1], &[1, 353, 16], &[1, 353, 16, 1], &[2, 353, 16, 0]] {
+        assert!(std::panic::catch_unwind(|| TypeInfo::register_table(cut)).is_err(), "{cut:?}");
+    }
+}
+
+#[test]
 fn histograms_count_by_powers_of_two() {
     let mut histogram = Histogram::default();
     for value in [0, 1, 2, 3, 4, 1 << 38, u64::MAX] {

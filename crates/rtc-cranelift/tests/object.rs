@@ -539,6 +539,60 @@ mod eh_frame {
         assert_eq!(cies, 1);
         assert_eq!(fdes, 2);
     }
+
+    #[test]
+    fn functions_with_an_lsda_name_the_personality_and_every_address_is_relative() {
+        for (triple, relative) in [
+            ("x86_64-unknown-linux-gnu", rt_object::elf::R_X86_64_PC32.0),
+            (
+                "aarch64-unknown-linux-gnu",
+                rt_object::elf::R_AARCH64_PREL32.0,
+            ),
+        ] {
+            let mut flag_builder = settings::builder();
+            flag_builder.set("preserve_frame_pointers", "true").unwrap();
+            let isa = rtc_cranelift::isa::lookup_by_name(triple)
+                .unwrap()
+                .finish(settings::Flags::new(flag_builder))
+                .unwrap();
+            let mut builder = ObjectBuilder::new(isa, "test", default_libcall_names()).unwrap();
+            builder.unwind_info(true).personality("the_personality");
+            let mut module = ObjectModule::new(builder);
+            define_leaf(&mut module, "plain");
+            for name in ["catches_a", "catches_b"] {
+                let function = define_leaf(&mut module, name);
+                let lsda = module
+                    .declare_data(&format!("{name}.lsda"), Linkage::Local, false, false)
+                    .unwrap();
+                let mut description = DataDescription::new();
+                description.define(Box::new([0xFF]));
+                module.define_data(lsda, &description).unwrap();
+                module.set_function_lsda(function, lsda);
+            }
+
+            let file = File(module.finish().emit().expect("emit object file"));
+            let data = file
+                .data(".eh_frame")
+                .expect(".eh_frame section is present");
+            assert_eq!(count_entries(data), (2, 3), "one CIE for each kind");
+            let relocations = file.relocations(".eh_frame");
+            assert!(
+                relocations.iter().all(|r| r.kind == relative),
+                "{relocations:?}"
+            );
+            let mut symbols: Vec<&str> = relocations.iter().map(|r| &*r.symbol).collect();
+            symbols.sort_unstable();
+            let expected = [
+                "catches_a",
+                "catches_a.lsda",
+                "catches_b",
+                "catches_b.lsda",
+                "plain",
+                "the_personality",
+            ];
+            assert_eq!(symbols, expected);
+        }
+    }
 }
 
 #[test]

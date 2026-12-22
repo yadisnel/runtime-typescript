@@ -6,7 +6,10 @@
 fn compile_module(&self, module: &IrModule, options: &CodegenOptions) -> Result<ObjectFile, CodegenError>;
 ```
 
-Compiles one module to an ELF relocatable object.
+Compiles one module to an ELF relocatable object. The result depends only on the module and the options. `ObjectFile` has
+the name of the module, the bytes of the object, the fragment of `.rt_lines` and the fragment of the type table. An `async`
+function that still has its `suspend` points is a `CodegenError`: the state machines of 009 FR-004 replace them before the
+back end.
 
 ### `Backend::compile_program`
 
@@ -14,7 +17,8 @@ Compiles one module to an ELF relocatable object.
 fn compile_program(&self, program: &IrProgram, options: &CodegenOptions) -> Result<Vec<ObjectFile>, CodegenError>;
 ```
 
-Compiles every module; LLVM may return one object for the whole program (LTO).
+Compiles every module in parallel, on `options.workers` threads, and adds the program object of
+`contracts/program-object.md` at the end. LLVM may return one object for the whole program (LTO).
 
 ### `Backend::name`
 

@@ -60,8 +60,8 @@ Independent test: the list of `contracts/api-rt-abi.md` equals the exported symb
   overridden method; otherwise none. The rule covers the whole tree so that a field keeps its offset in the subclasses.
 - **FR-009**: Promises are objects with state, value or reason, and a list of continuations; `promise <T>` stores `T`
   unboxed.
-- **FR-010**: Generated functions use the platform C calling convention; parameters of struct types over 16 bytes pass
-  by pointer; the current core context is an initial-exec thread-local `RT_CORE` holding the heap, the current arena, the
+- **FR-010**: Generated functions use the platform C calling convention; each scalar of a parameter is an argument, and a
+  result of more than two scalars goes through a buffer of the caller (012 `contracts/lowering.md`); the current core context is an initial-exec thread-local `RT_CORE` holding the heap, the current arena, the
   microtask queue and the preemption flag.
 - **FR-011**: The functions of `contracts/api-rt-abi.md` are the only entry points generated code uses; each is
   a C function, documented, and has a test. The ones that throw are written without a Rust frame, because a Rust frame

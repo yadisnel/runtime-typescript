@@ -1,0 +1,72 @@
+; @pending() = 0
+; @resolved(2.5) = 2.5
+; @resolved_state(2.5) = 1
+; @resolved_wide("kept") = kept
+; @resolved_void() = 1
+; @rejected("x") = ERR_TDZ
+module "promises.ts"
+file "promises.ts"
+shape 0 Thrown { vtable: i64, name: str, message: str, cause: ptr, code: str }
+shape 1 State { state: i32, flags: i32, last: ptr, reason: ptr, value: f64 }
+shape 2 WideState { state: i32, flags: i32, last: ptr, reason: ptr, tag: i8, value: str }
+union 0 = f64 | str
+runtime rt_tdz_fail(str) -> void safepoint
+
+fn @pending() -> i32 span(promises.ts:1:1) {
+block0:
+    v0 = promise_new f64
+    v1 = cast.struct<1> v0
+    v2 = load_field v1, 0
+    return v2
+}
+
+fn @resolved(v0: f64) -> f64 span(promises.ts:1:1) {
+block0:
+    v1 = promise_new f64
+    promise_resolve v1, v0
+    v2 = cast.struct<1> v1
+    v3 = load_field v2, 4
+    return v3
+}
+
+fn @resolved_state(v0: f64) -> i32 span(promises.ts:1:1) {
+block0:
+    v1 = promise_new f64
+    promise_resolve v1, v0
+    v2 = cast.struct<1> v1
+    v3 = load_field v2, 0
+    return v3
+}
+
+fn @resolved_wide(v0: str) -> str span(promises.ts:1:1) {
+block0:
+    v1 = promise_new union<0>
+    v2 = make_union 0, 1, v0
+    promise_resolve v1, v2
+    v3 = cast.struct<2> v1
+    v4 = load_field v3, 5
+    return v4
+}
+
+fn @resolved_void() -> i32 span(promises.ts:1:1) {
+block0:
+    v0 = promise_new void
+    promise_resolve v0
+    v1 = cast.struct<1> v0
+    v2 = load_field v1, 0
+    return v2
+}
+
+fn @rejected(v0: str) -> str span(promises.ts:1:1) {
+block0:
+    v1 = promise_new f64
+    call_runtime rt_tdz_fail(v0) unwind block1
+    unreachable
+block1(v2: ptr):
+    promise_reject v1, v2
+    v3 = cast.struct<1> v1
+    v4 = load_field v3, 3
+    v5 = cast.struct<0> v4
+    v6 = load_field v5, 4
+    return v6
+}
