@@ -14,7 +14,7 @@
 - [x] T005 [US1] `exceptions.rs` and `crates/rtc-codegen-common/src/lsda.rs`: `try_call`, landing pads, LSDA (FR-002)
 - [x] T006 [US1] frame pointers and `debugger` traps (FR-003)
 - [x] T007 [US1] `object.rs`, `program.rs` and `crates/rtc-codegen-common/src/{rt_lines.rs, type_tables.rs, data.rs}`: read-only data, `.eh_frame`, `.rt_lines`, type tables in ELF objects (FR-004)
-- [x] T008 [US1] `Backend::compile_module`, `Backend::compile_program`, `Backend::name` for Cranelift (FR-008)
+- [x] T008 [US1] `Backend::compile_module`, `Backend::compile_program`, `Backend::compile_program_object`, `Backend::name` for Cranelift (FR-008)
 - [x] T009 [US1] ISA flags per target and `build.cpu` (FR-006)
 
 ## Phase 3: story 2, speed (P1)

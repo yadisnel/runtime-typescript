@@ -20,6 +20,15 @@ fn compile_program(&self, program: &IrProgram, options: &CodegenOptions) -> Resu
 Compiles every module in parallel, on `options.workers` threads, and adds the program object of
 `contracts/program-object.md` at the end. LLVM may return one object for the whole program (LTO).
 
+### `Backend::compile_program_object`
+
+```rust
+fn compile_program_object(&self, types: &[&TypeFragment], initializers: &[String], options: &CodegenOptions) -> Result<ObjectFile, CodegenError>;
+```
+
+Compiles the program object alone. The driver of 018 calls it with the fragments of objects that come from the cache, so
+that only the modules that changed are compiled.
+
 ### `Backend::name`
 
 ```rust

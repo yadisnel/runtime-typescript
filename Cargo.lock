@@ -167,6 +167,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-driver"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rtc-analysis",
+ "rtc-cache",
+ "rtc-codegen-common",
+ "rtc-codegen-cranelift",
+ "rtc-ir",
+ "rtc-lower",
+ "rtc-types",
+]
+
+[[package]]
 name = "rtc-hints"
 version = "0.1.0"
 dependencies = [
