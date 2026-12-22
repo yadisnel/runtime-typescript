@@ -309,7 +309,13 @@ Behaviour as described; errors carry the stable codes of this specification.
 function lookup(host: string, options?: { family?: 4 | 6 | 0; all?: boolean }): Promise<string[]>;
 ```
 
-`/etc/hosts`, then the resolver; per-core cache with TTL.
+The addresses of `host`, IPv4 first. An address gives itself. `localhost` and the names under it are of the machine and
+reach no server. The others are looked for in `/etc/hosts` and then in the DNS, where a short name is tried with the
+`search` list of `/etc/resolv.conf`, whose changes count within five seconds. Each core keeps the answers for their TTL,
+one day at most, and the absence of a name for the time that its zone says, one hour at most.
+
+A name outside ASCII is given in its `xn--` form. A name that is not there gives `ERR_DNS_NOTFOUND`. When every server
+fails or does not answer in time the error is `ERR_DNS_NO_SERVER`, also for the functions below.
 
 ### `dns.resolve4`
 
@@ -317,7 +323,8 @@ function lookup(host: string, options?: { family?: 4 | 6 | 0; all?: boolean }): 
 function resolve4(host: string): Promise<{ address: string; ttl: i32 }[]>;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+The `A` records in the DNS. `host` is a complete name: neither `/etc/hosts` nor the `search` list counts, here and in the
+other functions that ask for one type. `ttl` is the time that is left.
 
 ### `dns.resolve6`
 

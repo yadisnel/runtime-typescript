@@ -226,8 +226,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-encoding"
+version = "0.1.0"
+dependencies = [
+ "rt-encoding-core",
+]
+
+[[package]]
+name = "rt-std-fs"
+version = "0.1.0"
+dependencies = [
+ "rt-engine",
+ "rt-random",
+ "rt-runtime",
+]
+
+[[package]]
+name = "rt-std-json"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-json-core",
+]
+
+[[package]]
 name = "rt-std-lang"
 version = "0.1.0"
+
+[[package]]
+name = "rt-std-net"
+version = "0.1.0"
+dependencies = [
+ "rt-engine",
+ "rt-random",
+ "rt-runtime",
+]
 
 [[package]]
 name = "rt-tls"

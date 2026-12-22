@@ -4,6 +4,55 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: the DNS resolver (032)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. T010 is written and waits for its run on Linux; T011 waits for `tcp.connect` |
+| Tests | `rt-std-net`, green on macOS; its test program `linux` only passes Clippy for x86-64 and arm64 |
+| Not checked | Coverage, Miri and Linux |
+
+A DNS server of the tests answers by UDP and TCP, sends false responses first, stays silent or fails. Ten changes made on
+purpose to the resolver each fail a test, one of them by not ending; the limit of a name in a message had none at first. The attempts to connect are tested with a clock
+that the test moves.
+
+## 22-12-2026: the native part of `rt:fs` (031)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None: T007 and T008 are written and wait for their run on Linux |
+| Tests | `rt-std-fs`, green on macOS; its test program `linux` only passes Clippy for x86-64 and arm64 |
+| Not checked | Coverage, Miri and Linux, with `CachedFile` of the engine and the inotify of the machine |
+
+A model of a file system with late events compared the paths that the watcher tells with the tree, over 1,999 generated
+histories. It found three defects before the first commit. A folder renamed before its watch started was lost. A rename
+into a folder that had just been listed gave its path twice. A folder that moved lost its content when its watch started
+before the event of the move was read; the program now gets `overflow` in that case.
+
+## 22-12-2026: base64, base32 and hexadecimal (027)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 027 T005 |
+| Tests | `rt-std-encoding`, green on macOS, for arm64 and for x86-64 (SSE4.1 and AVX2, through Rosetta) |
+| Not checked | Coverage, Miri and Linux |
+
+Nine changes made on purpose to the vector and the portable code each failed a test. On the owner's Mac, with other work
+on it, NEON encoded base64 at 14 GB/s and decoded it at 8 GB/s. The measurement of SC-002 is that of T009, on x86-64.
+
+## 22-12-2026: the native part of `rt:json` (026)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 026 T005 |
+| Tests | `rt-std-json`, green on macOS, for arm64 and for x86-64 (SSE2 and AVX2, through Rosetta) |
+| Not checked | Coverage, Miri and Linux |
+
+The 340 files of JSONTestSuite are in the tests. The reader and the writer gave the same as `JSON.parse` and
+`JSON.stringify` of Node 24 on 60,000 generated texts, half of them damaged. On the owner's Mac, with other work on it,
+the index of `twitter.json` was built at 2 to 3.5 GB/s and the whole text checked at 0.9 to 1.3 GB/s. The measurement
+of SC-002 is that of T009, on x86-64.
+
 ## 22-12-2026: revoked certificates and the TLS 1.2 key limit (032)
 
 | Item | Result |
