@@ -309,7 +309,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             Ok(done) => done,
             Err(var) => return self.cx.fail(span, format!("variable {} read before it has a value", var.0)),
         };
-        Ok(Function { name, params, ret, is_async: false, span: at, blocks })
+        Ok(Function { name, params, ret, is_async: false, span: at, locals: Vec::new(), blocks })
     }
 
     /// Whether the symbol is a binding of a function, and not of a module.

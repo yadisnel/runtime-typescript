@@ -1,7 +1,7 @@
 rt-dwarf
 
 This crate holds the writer and the readers of the call frame information, the
-byte writers and the DWARF constants of gimli 0.34.0 (https://github.com/gimli-rs/gimli at commit
+writer of the debugging information, the byte writers and the DWARF constants of gimli 0.34.0 (https://github.com/gimli-rs/gimli at commit
 86df12a630d43bc97b37eea4d2c7b218fa3ea2e3), Copyright (c) 2015 The Rust Project
 Developers, licensed under the MIT license or the Apache License, Version 2.0
 (see LICENSE-MIT and LICENSE-APACHE).
