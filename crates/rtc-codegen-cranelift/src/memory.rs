@@ -1,0 +1,262 @@
+//! The instructions on objects, arrays and module bindings (012 FR-001), with the layouts of 010.
+
+use rtc_analysis::repr::Repr;
+use rtc_codegen_common::data::immortal_header;
+use rtc_codegen_common::layout::{Pointer, ValueLayout, WORD, holds_pointer};
+use rtc_cranelift::ir::condcodes::IntCC;
+use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
+use rtc_ir::inst::Region;
+use rtc_ir::{Op, Type, Value};
+
+use crate::calls::Runtime;
+use crate::func::{Codegen, FunctionCx, Parts, WORD_PART};
+
+/// The region arguments of the runtime.
+pub(crate) const HEAP: i64 = 0;
+const ARENA: i64 = 1;
+
+/// The offset of the vtable pointer in an object.
+const VTABLE: u32 = 8;
+/// The offsets of the fields of an array.
+const LENGTH: u32 = 8;
+const CAPACITY: u32 = 16;
+const ELEMENTS: u32 = 24;
+
+/// A place in an object: the object and the address the value goes to.
+#[derive(Clone, Copy)]
+struct Place {
+    object: ir::Value,
+    address: ir::Value,
+    offset: u32,
+}
+
+impl FunctionCx<'_, '_> {
+    /// The instructions on memory, and those on unions and calls after them.
+    pub fn memory(&mut self, op: &Op, ty: &Type) -> Codegen<Parts> {
+        match op {
+            Op::Alloc { region, ty, capacity } => self.alloc(*region, ty, *capacity).map(|object| vec![object]),
+            Op::LoadField { object, field } => {
+                let (object, field) = (self.one(*object), self.field(*object, *field)?);
+                Ok(self.load_value(&field.value, object, field.offset))
+            }
+            Op::HasField { object, field } => Ok(vec![self.has_field(*object, *field)?]),
+            Op::StoreField { object, field, value, barrier } => {
+                self.store_field(*object, *field, *value, *barrier)?;
+                Ok(Vec::new())
+            }
+            Op::LoadElem { array, index } => {
+                let layout = self.layout(ty);
+                let address = self.element(*array, *index, layout.size);
+                Ok(self.load_value(&layout, address, 0))
+            }
+            Op::StoreElem { array, index, value, barrier } => {
+                let layout = self.layout(&self.ty(*value)?);
+                let address = self.element(*array, *index, layout.size);
+                let place = Place { object: self.one(*array), address, offset: 0 };
+                self.store(place, &layout, *value, *barrier)?;
+                Ok(Vec::new())
+            }
+            Op::ArrayPush { array, value, barrier } => {
+                self.push(*array, *value, *barrier)?;
+                Ok(Vec::new())
+            }
+            Op::LoadGlobal(global) => {
+                let (address, layout) = self.binding(*global)?;
+                Ok(self.load_value(&layout, address, 0))
+            }
+            Op::StoreGlobal { global, value } => {
+                let (address, layout) = self.binding(*global)?;
+                let parts = self.parts(*value);
+                self.store_value(&layout, &parts, address, 0);
+                Ok(Vec::new())
+            }
+            Op::MakeUnion { union, member, value } => self.make_union(*union, *member, *value),
+            Op::UnionPayload { value, member } => self.union_payload(*value, *member),
+            Op::InstanceOf { value, shape } => {
+                let id = self.header_type(*value);
+                let key = self.cx.shapes[*shape as usize].key.clone();
+                Ok(vec![self.is_instance(id, &key)?])
+            }
+            op => self.calls(op, ty),
+        }
+    }
+
+    /// The layout of the field `field` of the object `object`.
+    fn field(&self, object: Value, field: u32) -> Codegen<rtc_codegen_common::layout::FieldLayout> {
+        let Type::Struct(shape) = self.ty(object)? else { return Err(self.error("a field of what is not an object")) };
+        Ok(self.cx.shapes[shape as usize].fields[field as usize].clone())
+    }
+
+    fn has_field(&mut self, object: Value, field: u32) -> Codegen<ir::Value> {
+        let field = self.field(object, field)?;
+        let object = self.one(object);
+        let (byte, mask) = field.presence.ok_or_else(|| self.error("the field is always present"))?;
+        let bits = self.b.ins().uload8(types::I32, MemFlagsData::trusted(), object, offset(byte));
+        let bit = self.b.ins().band_imm_u(bits, i64::from(mask));
+        Ok(self.b.ins().icmp_imm_u(IntCC::NotEqual, bit, 0))
+    }
+
+    fn store_field(&mut self, target: Value, field: u32, value: Value, barrier: bool) -> Codegen<()> {
+        let field = self.field(target, field)?;
+        let object = self.one(target);
+        self.store(Place { object, address: object, offset: field.offset }, &field.value, value, barrier)?;
+        if let Some((byte, mask)) = field.presence {
+            let bits = self.b.ins().load(types::I8, MemFlagsData::trusted(), object, offset(byte));
+            let bits = self.b.ins().bor_imm_u(bits, i64::from(mask));
+            self.b.ins().store(MemFlagsData::trusted(), bits, object, offset(byte));
+        }
+        Ok(())
+    }
+
+    /// Stores `value` in an object, after telling the collector about the pointers in it.
+    fn store(&mut self, place: Place, layout: &ValueLayout, value: Value, barrier: bool) -> Codegen<()> {
+        let parts = self.parts(value);
+        if barrier {
+            for (part, word) in layout.parts.iter().zip(&parts) {
+                let pointer = match (part.pointer, &layout.repr) {
+                    (Pointer::No, _) => continue,
+                    (Pointer::Ambiguous, Some(Repr::Union(members))) => {
+                        self.pointer_or_null(members, parts[0], part.offset - WORD, *word)
+                    }
+                    _ => *word,
+                };
+                let field = self.b.ins().iadd_imm_s(place.address, i64::from(place.offset + part.offset));
+                self.runtime(Runtime::WriteBarrier, &[place.object, field, pointer])?;
+            }
+        }
+        self.store_value(layout, &parts, place.address, place.offset);
+        Ok(())
+    }
+
+    /// The word at `at` of the payload of a union when its tag says it is a pointer, and else `null`.
+    fn pointer_or_null(&mut self, members: &[Repr], tag: ir::Value, at: u32, word: ir::Value) -> ir::Value {
+        let null = self.int(types::I64, 0);
+        let mut pointer = null;
+        for (index, _) in (0_i64..).zip(members).filter(|(_, member)| holds_pointer(member, at)) {
+            let holds = self.b.ins().icmp_imm_u(IntCC::Equal, tag, index);
+            pointer = self.b.ins().select(holds, word, pointer);
+        }
+        pointer
+    }
+
+    fn alloc(&mut self, region: Region, ty: &Type, capacity: Option<Value>) -> Codegen<ir::Value> {
+        let shape = match (ty, capacity) {
+            (Type::Struct(shape), _) => *shape as usize,
+            (Type::Array(element), Some(capacity)) => {
+                let (kind, size) = self.element_type(element);
+                let region = self.int(types::I8, if region == Region::Arena { ARENA } else { HEAP });
+                let capacity = self.one(capacity);
+                return self.runtime_value(Runtime::AllocArray, &[kind, size, capacity, region]);
+            }
+            _ => return Err(self.error(format!("there are no objects of type {ty}"))),
+        };
+        let (key, size) = (self.cx.shapes[shape].key.clone(), self.cx.shapes[shape].size);
+        let id = self.type_id(&key)?;
+        let object = match region {
+            Region::Stack => self.stack_object(id, size),
+            Region::Arena | Region::Heap => {
+                let size = self.int(types::I32, i64::from(size));
+                let function = if region == Region::Arena { Runtime::AllocArena } else { Runtime::AllocHeap };
+                self.runtime_value(function, &[id, size])?
+            }
+        };
+        if self.cx.ir.shapes[shape].vtable.is_some() {
+            let vtable = self.cx.import(&format!("rt.vtable.{key}"))?;
+            let vtable = self.address(vtable);
+            self.b.ins().store(MemFlagsData::trusted(), vtable, object, offset(VTABLE));
+        }
+        Ok(object)
+    }
+
+    /// An object in the frame: its header says that no collector manages it, and its fields are zero.
+    fn stack_object(&mut self, id: ir::Value, size: u32) -> ir::Value {
+        let object = self.slot(size);
+        let id = self.b.ins().uextend(types::I64, id);
+        let header = self.b.ins().bor_imm_s(id, immortal_header().cast_signed());
+        self.b.ins().store(MemFlagsData::trusted(), header, object, 0);
+        let zero = self.int(types::I64, 0);
+        for at in (WORD..size).step_by(WORD as usize) {
+            self.b.ins().store(MemFlagsData::trusted(), zero, object, offset(at));
+        }
+        object
+    }
+
+    /// The type id of the elements of an array and their size, as the runtime takes them.
+    fn element_type(&mut self, element: &Type) -> (ir::Value, ir::Value) {
+        let layout = self.layout(element);
+        let kind = self.int(types::I32, i64::from(layout.element_kind()));
+        (kind, self.int(types::I32, i64::from(layout.size)))
+    }
+
+    pub fn array_length(&mut self, array: ir::Value) -> ir::Value {
+        self.load(WORD_PART, array, LENGTH)
+    }
+
+    /// The address of an element.
+    fn element(&mut self, array: Value, index: Value, size: u32) -> ir::Value {
+        let (array, index) = (self.one(array), self.one(index));
+        self.element_address(array, index, size)
+    }
+
+    fn element_address(&mut self, array: ir::Value, index: ir::Value, size: u32) -> ir::Value {
+        let elements = self.load(WORD_PART, array, ELEMENTS);
+        let start = self.b.ins().imul_imm_s(index, i64::from(size));
+        self.b.ins().iadd(elements, start)
+    }
+
+    fn push(&mut self, array: Value, value: Value, barrier: bool) -> Codegen<()> {
+        let ty = self.ty(value)?;
+        let layout = self.layout(&ty);
+        let array = self.one(array);
+        let length = self.array_length(array);
+        let capacity = self.load(WORD_PART, array, CAPACITY);
+        let longer = self.b.ins().iadd_imm_s(length, 1);
+        let full = self.b.ins().icmp(IntCC::SignedGreaterThanOrEqual, length, capacity);
+        self.when(full, |f| {
+            let (kind, size) = f.element_type(&ty);
+            f.runtime(Runtime::ArrayGrow, &[array, kind, size, longer]).map(drop)
+        })?;
+        let address = self.element_address(array, length, layout.size);
+        self.store(Place { object: array, address, offset: 0 }, &layout, value, barrier)?;
+        self.b.ins().store(MemFlagsData::trusted(), longer, array, offset(LENGTH));
+        Ok(())
+    }
+
+    /// The address of a module binding of this core.
+    fn binding(&mut self, global: u32) -> Codegen<(ir::Value, ValueLayout)> {
+        let id = self.cx.global(global)?;
+        let symbol = self.data(id);
+        let address = self.b.ins().tls_value(types::I64, symbol);
+        Ok((address, self.layout(&self.cx.ir.globals[global as usize].ty)))
+    }
+
+    /// The id of the type `key`, which the program object has.
+    pub fn type_id(&mut self, key: &str) -> Codegen<ir::Value> {
+        self.type_entry(key, 0)
+    }
+
+    fn type_entry(&mut self, key: &str, at: i32) -> Codegen<ir::Value> {
+        let entry = self.cx.import(&format!("rt.type.{key}"))?;
+        let entry = self.address(entry);
+        let constant = MemFlagsData::trusted().with_readonly(true).with_can_move(true);
+        Ok(self.b.ins().load(types::I32, constant, entry, at))
+    }
+
+    /// The type id in the header of an object.
+    pub fn header_type(&mut self, object: Value) -> ir::Value {
+        let object = self.one(object);
+        self.b.ins().load(types::I32, MemFlagsData::trusted(), object, 0)
+    }
+
+    /// Whether `id` is the type `key` or a subclass of it.
+    pub fn is_instance(&mut self, id: ir::Value, key: &str) -> Codegen<ir::Value> {
+        let (first, span) = (self.type_entry(key, 0)?, self.type_entry(key, 4)?);
+        let distance = self.b.ins().isub(id, first);
+        Ok(self.b.ins().icmp(IntCC::UnsignedLessThan, distance, span))
+    }
+}
+
+/// An offset as the instructions take it.
+fn offset(at: u32) -> i32 {
+    i32::try_from(at).unwrap_or(i32::MAX)
+}

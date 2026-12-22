@@ -1,0 +1,205 @@
+//! The types of a program (012 FR-004, `contracts/program-object.md`): each module gives a fragment, and joining the
+//! fragments numbers the types.
+
+use std::collections::BTreeMap;
+
+use rt_abi::object::kind::FIRST_PROGRAM;
+use rtc_ir::{Module, Op, Type};
+
+use crate::layout::{PromiseLayout, ShapeLayout, ValueLayout};
+
+/// The types and the module bindings of a module.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TypeFragment {
+    /// The types it names.
+    pub types: Vec<TypeEntry>,
+    /// The module bindings it declares.
+    pub globals: Vec<GlobalEntry>,
+}
+
+/// A type.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TypeEntry {
+    /// Its name in the whole program.
+    pub key: String,
+    /// The key of the superclass.
+    pub extends: Option<String>,
+    /// The bytes of an object.
+    pub size: u32,
+    /// The offsets of its pointers, as the collector takes them.
+    pub pointers: Vec<u32>,
+    /// The functions of its vtable, when it has one; none for an abstract method.
+    pub vtable: Option<Vec<Option<String>>>,
+}
+
+/// A module binding.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GlobalEntry {
+    /// Its symbol.
+    pub name: String,
+    /// The offsets of its pointers, as the collector takes them.
+    pub pointers: Vec<u32>,
+}
+
+impl TypeFragment {
+    /// The fragment of `module`.
+    #[must_use]
+    pub fn of(module: &Module) -> Self {
+        let shapes = (0..).zip(&module.shapes).map(|(id, shape)| {
+            let layout = ShapeLayout::of(module, id);
+            let slots = shape.vtable.map(|v| &module.vtables[v as usize].slots);
+            TypeEntry {
+                extends: shape.extends.map(|parent| ShapeLayout::of(module, parent).key),
+                size: layout.size,
+                pointers: layout.pointers(),
+                vtable: slots.map(|slots| slots.iter().map(|slot| slot.function.clone()).collect()),
+                key: layout.key,
+            }
+        });
+        let promises = promises(module).into_iter().map(|ty| {
+            let PromiseLayout { key, size, pointers } = PromiseLayout::of(module, ty);
+            TypeEntry { key, extends: None, size, pointers, vtable: None }
+        });
+        let mut types: Vec<TypeEntry> = shapes.chain(promises).collect();
+        types.sort_by(|a, b| a.key.cmp(&b.key));
+        types.dedup();
+        let own = module.globals.iter().filter(|g| !g.external).map(|g| GlobalEntry {
+            name: g.name.clone(),
+            pointers: ValueLayout::of(module, &g.ty).pointers(0).collect(),
+        });
+        Self { types, globals: own.collect() }
+    }
+}
+
+/// The types of the values of the promises a module makes or tells apart in a union.
+fn promises(module: &Module) -> Vec<&Type> {
+    let insts = module.functions.iter().flat_map(|f| &f.blocks).flat_map(|b| &b.insts);
+    let made = insts.filter_map(|inst| if let Op::PromiseNew(ty) = &inst.op { Some(ty) } else { None });
+    let members = module.unions.iter().flatten();
+    let members = members.filter_map(|m| if let Type::Promise(ty) = m { Some(&**ty) } else { None });
+    made.chain(members).collect()
+}
+
+/// A type with its ids.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NumberedType {
+    /// Its id; those of its subclasses come right after it.
+    pub id: u32,
+    /// How many ids it and its subclasses take.
+    pub span: u32,
+    /// The type.
+    pub entry: TypeEntry,
+}
+
+/// The types of a program, by key.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TypeTable {
+    types: BTreeMap<String, NumberedType>,
+}
+
+impl TypeTable {
+    /// Joins the fragments of the modules.
+    ///
+    /// # Errors
+    ///
+    /// The key of a type two modules describe in different ways, or whose superclass no module describes.
+    pub fn join<'a>(fragments: impl IntoIterator<Item = &'a TypeFragment>) -> Result<Self, String> {
+        let mut entries: BTreeMap<&str, &TypeEntry> = BTreeMap::new();
+        for entry in fragments.into_iter().flat_map(|fragment| &fragment.types) {
+            let known = entries.entry(&entry.key).or_insert(entry);
+            if *known != entry {
+                return Err(format!("the modules disagree about the type {}", entry.key));
+            }
+        }
+        let mut children: BTreeMap<Option<&str>, Vec<&TypeEntry>> = BTreeMap::new();
+        for entry in entries.values() {
+            if entry.extends.as_deref().is_some_and(|parent| !entries.contains_key(parent)) {
+                return Err(format!("no module has the superclass of {}", entry.key));
+            }
+            children.entry(entry.extends.as_deref()).or_default().push(entry);
+        }
+        let mut table = Self::default();
+        for root in children.get(&None).into_iter().flatten() {
+            table.number(root, &children);
+        }
+        Ok(table)
+    }
+
+    /// Gives `entry` the next id and its subclasses those after it.
+    fn number(&mut self, entry: &TypeEntry, children: &BTreeMap<Option<&str>, Vec<&TypeEntry>>) {
+        let next = |table: &Self| FIRST_PROGRAM + u32::try_from(table.types.len()).unwrap_or(u32::MAX);
+        let id = next(self);
+        self.types.insert(entry.key.clone(), NumberedType { id, span: 1, entry: entry.clone() });
+        for child in children.get(&Some(&*entry.key)).into_iter().flatten() {
+            self.number(child, children);
+        }
+        let span = next(self) - id;
+        if let Some(own) = self.types.get_mut(&entry.key) {
+            own.span = span;
+        }
+    }
+
+    /// The types, in the order of their keys.
+    pub fn types(&self) -> impl Iterator<Item = &NumberedType> {
+        self.types.values()
+    }
+
+    /// The section `.rt_types`: 32-bit words, as `TypeInfo::register_table` of `rt-gc` reads them.
+    #[must_use]
+    pub fn encode(&self) -> Vec<u8> {
+        let count = |length: usize| u32::try_from(length).unwrap_or(u32::MAX);
+        let mut types: Vec<&NumberedType> = self.types.values().collect();
+        types.sort_by_key(|ty| ty.id);
+        let words = types.iter().flat_map(|ty| {
+            let pointers = &ty.entry.pointers;
+            [ty.id, ty.entry.size, count(pointers.len())].into_iter().chain(pointers.iter().copied())
+        });
+        [count(types.len())].into_iter().chain(words).flat_map(u32::to_le_bytes).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use rtc_ir::parser::parse;
+
+    use super::{TypeFragment, TypeTable};
+
+    fn fragment(text: &str) -> TypeFragment {
+        TypeFragment::of(&parse(&format!("module \"m.ts\"\nfile \"m.ts\"\n{text}")).expect("a module"))
+    }
+
+    const TREE: &str = "shape 0 A { x: f64 }\nshape 1 C extends 0 { x: f64 }\nshape 2 B extends 0 { x: f64, y: str }\n\
+                        shape 3 D extends 1 { x: f64 }\nglobal 0 @m.ts#a: str\nglobal 1 extern @n.ts#b: str\n";
+
+    #[test]
+    fn a_class_comes_before_its_subclasses() {
+        let own = fragment(TREE);
+        assert_eq!(own.globals.iter().map(|g| (&*g.name, &*g.pointers)).collect::<Vec<_>>(), [("m.ts#a", &[0][..])]);
+        let other = fragment("shape 0 A { x: f64 }\nshape 1 cell { value: str }\n");
+        let table = TypeTable::join([&other, &own]).expect("a table");
+        let ids: Vec<(&str, u32, u32)> = table.types().map(|t| (&*t.entry.key, t.id, t.span)).collect();
+        let expected =
+            [("A{f64}", 256, 4), ("B{f64,ptr}", 257, 1), ("C{f64}", 258, 2), ("D{f64}", 259, 1), ("cell{ptr}", 260, 1)];
+        assert_eq!(ids, expected);
+        assert_eq!(TypeTable::join([&own, &other]), Ok(table), "the order of the modules changes nothing");
+    }
+
+    #[test]
+    fn the_table_is_the_one_the_collector_registers() {
+        let table = TypeTable::join([&fragment("shape 0 cell { value: str }\nshape 1 box { n: f64 }\n")]);
+        let bytes = table.expect("a table").encode();
+        let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
+        assert_eq!(words, [2, 256, 16, 0, 257, 16, 1, 8]);
+    }
+
+    #[test]
+    fn modules_that_disagree_are_an_error() {
+        let vtable = |f: &str| {
+            fragment(&format!(
+                "shape 0 A vtable 0 {{ }}\nvtable 0 {{ m(struct<0>) -> void = @{f} }}\ndeclare @{f}(struct<0>) -> void\n"
+            ))
+        };
+        let joined = TypeTable::join([&vtable("f"), &vtable("g")]);
+        assert_eq!(joined, Err("the modules disagree about the type A{}".to_owned()));
+    }
+}

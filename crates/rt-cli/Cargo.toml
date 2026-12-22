@@ -24,6 +24,7 @@ rt-json-core = { path = "../rt-json-core" }
 rt-names = { path = "../rt-names" }
 rt-toml = { path = "../rt-toml" }
 rtc-diag = { path = "../rtc-diag" }
+rtc-hints = { path = "../rtc-hints" }
 rtc-resolve = { path = "../rtc-resolve" }
 rtc-syntax = { path = "../rtc-syntax" }
 rtc-types = { path = "../rtc-types" }

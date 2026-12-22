@@ -1,0 +1,236 @@
+; @sext_i8_i64(-1) = -1
+; @sext_i16_i32(-300) = -300
+; @sext_i32_i64(-2147483648) = -2147483648
+; @uext_i8_i64(-1) = 255
+; @uext_i32_i64(-1) = 4294967295
+; @uext_i1_i32(1) = 1
+; @uext_i8_i16(-1) = 255
+; @trunc_i64_i32(4294967297) = 1
+; @trunc_i32_i8(384) = -128
+; @trunc_i64_i16(65535) = -1
+; @sitof_i32_f64(-7) = -7
+; @sitof_i8_f64(-128) = -128
+; @sitof_i64_f64(9007199254740993) = 9007199254740992
+; @sitof_i16_f32(-5) = -5
+; @uitof_i32_f64(-1) = 4294967295
+; @uitof_i8_f64(-1) = 255
+; @uitof_i64_f64(-1) = 18446744073709552000
+; @uitof_i32_f32(-2147483648) = 2147483648
+; @uitof_i64_f32(-1) = 18446744073709552000
+; @ftosi_f64_i32(-3.9) = -3
+; @ftosi_f64_i32(1e20) = 2147483647
+; @ftosi_f64_i32(nan) = 0
+; @ftosi_f64_i64(-1e30) = -9223372036854775808
+; @ftosi_f64_i64(1e15) = 1000000000000000
+; @ftosi_f64_i8(200.5) = 127
+; @ftosi_f64_i8(-200.5) = -128
+; @ftosi_f64_i8(-1.5) = -1
+; @ftosi_f64_i16(-40000.0) = -32768
+; @ftosi_f32_i32(2.5) = 2
+; @ftoui_f64_i32(4294967295.0) = -1
+; @ftoui_f64_i32(-5.0) = 0
+; @ftoui_f64_i64(1.8446744073709552e19) = -1
+; @ftoui_f64_i8(255.9) = -1
+; @ftoui_f64_i8(300.0) = -1
+; @ftoui_f64_i8(-3.0) = 0
+; @ftoui_f64_i8(nan) = 0
+; @ftoui_f64_i16(65535.0) = -1
+; @fext_f32_f64(0.1) = 0.10000000149011612
+; @ftrunc_f64_f32(0.1) = 0.10000000149011612
+; @toint_f64_i32(-1.9) = -1
+; @toint_f64_i32(4294967297.0) = 1
+; @toint_f64_i32(-2147483649.0) = 2147483647
+; @toint_f64_i32(1e20) = 1661992960
+; @toint_f64_i32(-9223372036854775808.0) = 0
+; @toint_f64_i32(9223372036854775808.0) = 0
+; @toint_f64_i32(1.844674407370956e19) = 8192
+; @toint_f64_i32(nan) = 0
+; @toint_f64_i32(inf) = 0
+module "conversions.ts"
+file "conversions.ts"
+
+fn @sext_i8_i64(v0: i8) -> i64 span(conversions.ts:1:1) {
+block0:
+    v1 = sext.i64 v0
+    return v1
+}
+
+fn @sext_i16_i32(v0: i16) -> i32 span(conversions.ts:1:1) {
+block0:
+    v1 = sext.i32 v0
+    return v1
+}
+
+fn @sext_i32_i64(v0: i32) -> i64 span(conversions.ts:1:1) {
+block0:
+    v1 = sext.i64 v0
+    return v1
+}
+
+fn @uext_i8_i64(v0: i8) -> i64 span(conversions.ts:1:1) {
+block0:
+    v1 = uext.i64 v0
+    return v1
+}
+
+fn @uext_i32_i64(v0: i32) -> i64 span(conversions.ts:1:1) {
+block0:
+    v1 = uext.i64 v0
+    return v1
+}
+
+fn @uext_i1_i32(v0: i1) -> i32 span(conversions.ts:1:1) {
+block0:
+    v1 = uext.i32 v0
+    return v1
+}
+
+fn @uext_i8_i16(v0: i8) -> i16 span(conversions.ts:1:1) {
+block0:
+    v1 = uext.i16 v0
+    return v1
+}
+
+fn @trunc_i64_i32(v0: i64) -> i32 span(conversions.ts:1:1) {
+block0:
+    v1 = trunc.i32 v0
+    return v1
+}
+
+fn @trunc_i32_i8(v0: i32) -> i8 span(conversions.ts:1:1) {
+block0:
+    v1 = trunc.i8 v0
+    return v1
+}
+
+fn @trunc_i64_i16(v0: i64) -> i16 span(conversions.ts:1:1) {
+block0:
+    v1 = trunc.i16 v0
+    return v1
+}
+
+fn @sitof_i32_f64(v0: i32) -> f64 span(conversions.ts:1:1) {
+block0:
+    v1 = sitof.f64 v0
+    return v1
+}
+
+fn @sitof_i8_f64(v0: i8) -> f64 span(conversions.ts:1:1) {
+block0:
+    v1 = sitof.f64 v0
+    return v1
+}
+
+fn @sitof_i64_f64(v0: i64) -> f64 span(conversions.ts:1:1) {
+block0:
+    v1 = sitof.f64 v0
+    return v1
+}
+
+fn @sitof_i16_f32(v0: i16) -> f32 span(conversions.ts:1:1) {
+block0:
+    v1 = sitof.f32 v0
+    return v1
+}
+
+fn @uitof_i32_f64(v0: i32) -> f64 span(conversions.ts:1:1) {
+block0:
+    v1 = uitof.f64 v0
+    return v1
+}
+
+fn @uitof_i8_f64(v0: i8) -> f64 span(conversions.ts:1:1) {
+block0:
+    v1 = uitof.f64 v0
+    return v1
+}
+
+fn @uitof_i64_f64(v0: i64) -> f64 span(conversions.ts:1:1) {
+block0:
+    v1 = uitof.f64 v0
+    return v1
+}
+
+fn @uitof_i32_f32(v0: i32) -> f32 span(conversions.ts:1:1) {
+block0:
+    v1 = uitof.f32 v0
+    return v1
+}
+
+fn @uitof_i64_f32(v0: i64) -> f32 span(conversions.ts:1:1) {
+block0:
+    v1 = uitof.f32 v0
+    return v1
+}
+
+fn @ftosi_f64_i32(v0: f64) -> i32 span(conversions.ts:1:1) {
+block0:
+    v1 = ftosi.i32 v0
+    return v1
+}
+
+fn @ftosi_f64_i64(v0: f64) -> i64 span(conversions.ts:1:1) {
+block0:
+    v1 = ftosi.i64 v0
+    return v1
+}
+
+fn @ftosi_f64_i8(v0: f64) -> i8 span(conversions.ts:1:1) {
+block0:
+    v1 = ftosi.i8 v0
+    return v1
+}
+
+fn @ftosi_f64_i16(v0: f64) -> i16 span(conversions.ts:1:1) {
+block0:
+    v1 = ftosi.i16 v0
+    return v1
+}
+
+fn @ftosi_f32_i32(v0: f32) -> i32 span(conversions.ts:1:1) {
+block0:
+    v1 = ftosi.i32 v0
+    return v1
+}
+
+fn @ftoui_f64_i32(v0: f64) -> i32 span(conversions.ts:1:1) {
+block0:
+    v1 = ftoui.i32 v0
+    return v1
+}
+
+fn @ftoui_f64_i64(v0: f64) -> i64 span(conversions.ts:1:1) {
+block0:
+    v1 = ftoui.i64 v0
+    return v1
+}
+
+fn @ftoui_f64_i8(v0: f64) -> i8 span(conversions.ts:1:1) {
+block0:
+    v1 = ftoui.i8 v0
+    return v1
+}
+
+fn @ftoui_f64_i16(v0: f64) -> i16 span(conversions.ts:1:1) {
+block0:
+    v1 = ftoui.i16 v0
+    return v1
+}
+
+fn @fext_f32_f64(v0: f32) -> f64 span(conversions.ts:1:1) {
+block0:
+    v1 = fext.f64 v0
+    return v1
+}
+
+fn @ftrunc_f64_f32(v0: f64) -> f32 span(conversions.ts:1:1) {
+block0:
+    v1 = ftrunc.f32 v0
+    return v1
+}
+
+fn @toint_f64_i32(v0: f64) -> i32 span(conversions.ts:1:1) {
+block0:
+    v1 = toint.i32 v0
+    return v1
+}
