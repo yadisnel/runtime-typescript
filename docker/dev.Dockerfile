@@ -16,7 +16,7 @@ RUN printf 'deb [check-valid-until=no] http://snapshot.debian.org/archive/debian
       build-essential cmake pkg-config \
       gcc-x86-64-linux-gnu gcc-aarch64-linux-gnu \
       shellcheck qemu-user-static python3 python3-yaml wrk nghttp2-client \
-      gdb lldb linux-perf \
+      gdb lldb linux-perf openssl \
  && apt-get clean
 
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:/usr/local/bin:$PATH

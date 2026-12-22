@@ -9,6 +9,7 @@ pub mod cmd;
 pub mod commands;
 pub mod disk;
 pub mod jsonc;
+pub mod linted;
 pub mod lock;
 pub mod manifest;
 pub mod pool;

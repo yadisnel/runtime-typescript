@@ -1,0 +1,11 @@
+error[lint::unreachable]: this code never runs
+ --> src/main.ts:3:3
+  |
+2 |   return n * 2;
+  |   ------------- the program leaves here
+3 |   n += 1;
+  |   ^^^^^^^ never reached
+  |
+  = help: Remove it, or move it before the statement that leaves.
+
+1 error

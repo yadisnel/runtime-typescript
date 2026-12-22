@@ -234,7 +234,8 @@ impl FunctionCx<'_, '_> {
             return self.instance_of(left, &bin.right);
         }
         let right = self.expr(&bin.right)?;
-        self.operator(bin.op, left, right, bin.span)
+        let types = [self.checked(&bin.left)?, self.checked(&bin.right)?];
+        self.operator(bin.op, [left, right], types, bin.span)
     }
 
     /// `left && right`, `left || right` or `left ?? right`, as a `ty`.

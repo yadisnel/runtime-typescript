@@ -33,23 +33,39 @@ impl Checker {
         }
     }
 
-    /// The elements of an array literal that do not fit those of `target`, an array or a tuple.
+    /// The elements of an array literal that do not fit those of `target`.
     fn element_misfits(&mut self, array: &ArrayLit, target: TypeId) -> Vec<Misfit> {
         let target = self.non_null(target);
-        let target = self.types.expand(target);
-        let wanted = |i: usize, ty: &Type| match ty {
-            Type::Array { element, .. } => Some(*element),
-            Type::Tuple { elements, .. } => elements.get(i).copied(),
-            _ => None,
-        };
+        let members: Vec<TypeId> = self.types.members(target).into_iter().map(|m| self.types.expand(m)).collect();
         let mut found = Vec::new();
+        if members.iter().all(|m| self.is_primitive(*m)) {
+            return found;
+        }
         for (i, item) in array.elems.iter().enumerate() {
             let Some(item) = item.as_ref().filter(|item| item.spread.is_none()) else { return found };
-            let Some(wanted) = wanted(i, self.types.get(target)) else { return found };
+            let wanted: Vec<TypeId> = members.iter().filter_map(|m| self.expected_element(*m, i)).collect();
+            // Where some members of the union have no elements, the literal is compared with the one that has.
+            if wanted.len() != members.len() && wanted.len() != 1 {
+                return found;
+            }
+            let wanted = self.types.union(&wanted);
             let Some(own) = self.ir.type_of(self.file, &item.expr) else { continue };
             found.extend(self.part_misfits(&item.expr, own, wanted, item.expr.span()));
         }
         found
+    }
+
+    /// What an array, a tuple, a string or an object with an index signature of numbers has at `index`.
+    fn expected_element(&self, ty: TypeId, index: usize) -> Option<TypeId> {
+        match self.types.get(ty) {
+            Type::Array { element, .. } => Some(*element),
+            // One of the rest is no error of its own, but of the whole literal.
+            Type::Tuple { elements, shape, .. } => {
+                elements[..elements.len() - usize::from(shape.rest)].get(index).copied()
+            }
+            Type::String | Type::StringLiteral(_) => Some(well_known::STRING),
+            _ => self.own_property(ty, NUMBER_INDEX_KEY),
+        }
     }
 
     /// The properties of an object literal that do not fit those of `target`.
@@ -155,13 +171,29 @@ impl Checker {
     ) -> Option<TypeId> {
         let plain = array.elems.iter().flatten().all(|e| e.spread.is_none());
         match self.types.get(target).clone() {
-            Type::Tuple { elements, .. }
-                if plain && array.elems.len() == elements.len() && array.elems.iter().all(Option::is_some) =>
-            {
-                for (item, element) in array.elems.iter().flatten().zip(&elements) {
-                    self.check_against(&item.expr, *element, item.expr.span(), false);
+            Type::Tuple { elements, shape, .. } if plain && array.elems.iter().all(Option::is_some) => {
+                let (least, most) = shape.lengths(elements.len());
+                let given = array.elems.len();
+                if given < least || most.is_some_and(|most| given > most) {
+                    return None;
+                }
+                let named = elements.len() - usize::from(shape.rest);
+                let reported = self.diagnostics.len();
+                let mut misfit = false;
+                for (i, item) in array.elems.iter().flatten().enumerate() {
+                    if let Some(element) = elements[..named].get(i) {
+                        self.check_against(&item.expr, *element, item.expr.span(), false);
+                    } else {
+                        // One of the rest that does not fit is an error of the whole literal.
+                        let ty = self.check_expr(&item.expr, Some(elements[named]));
+                        misfit |= !self.assignable(ty, elements[named]);
+                    }
+                }
+                if misfit && self.diagnostics.len() == reported {
+                    return None;
                 }
             }
+            Type::Tuple { elements, .. } if !plain => return self.spread_against_tuple(expr, array, target, &elements),
             Type::Array { element, .. } if plain || array.elems.len() > 1 => {
                 let items: Vec<&ExprOrSpread> = array.elems.iter().flatten().collect();
                 let first_spread = items.iter().position(|item| item.spread.is_some()).unwrap_or(items.len());
@@ -190,6 +222,30 @@ impl Checker {
         Some(target)
     }
 
+    /// An array literal that spreads tuples, against the tuple `target`: TS2322 at each item written where an element does
+    /// not fit. None leaves the literal to be checked whole.
+    fn spread_against_tuple(
+        &mut self,
+        expr: &Expr,
+        array: &ArrayLit,
+        target: TypeId,
+        wanted: &[TypeId],
+    ) -> Option<TypeId> {
+        let ty = self.check_expr(expr, Some(target));
+        let given = self.tuple_elements(ty).filter(|given| given.len() == wanted.len())?;
+        let reported = self.diagnostics.len();
+        for ((item, given), wanted) in array.elems.iter().flatten().zip(given).zip(wanted) {
+            if self.assignable(given, *wanted) {
+                continue;
+            }
+            let own = self.ir.type_of(self.file, &item.expr).unwrap_or(given);
+            let own = if item.spread.is_some() { self.element_of(own) } else { own };
+            let message = self.not_assignable(own, *wanted, false);
+            self.report(codes::NOT_ASSIGNABLE, item.spread.unwrap_or_else(|| item.expr.span()), message);
+        }
+        (self.diagnostics.len() > reported || self.assignable(ty, target)).then_some(target)
+    }
+
     /// An array literal against the union of `array` and a string, which has elements too: one that would fit a string is
     /// no error of its own, and with no other the literal is left to be checked whole.
     fn array_beside_string(&mut self, expr: &Expr, array: TypeId, at: Span, argument: bool) -> Option<TypeId> {
@@ -202,8 +258,8 @@ impl Checker {
         let or_string = |c: &mut Self, ty: TypeId| c.types.union(&[ty, well_known::STRING]);
         let looser = match self.types.get(array).clone() {
             Type::Array { element, readonly } => Type::Array { element: or_string(self, element), readonly },
-            Type::Tuple { elements, readonly } => {
-                Type::Tuple { elements: elements.into_iter().map(|e| or_string(self, e)).collect(), readonly }
+            Type::Tuple { elements, readonly, shape } => {
+                Type::Tuple { elements: elements.into_iter().map(|e| or_string(self, e)).collect(), readonly, shape }
             }
             other => other,
         };
@@ -286,9 +342,9 @@ impl Checker {
         self.part_misfits(body, own.ret, wanted.ret, body.span())
     }
 
-    /// The one call signature of a function type.
+    /// The one call signature of a function type; none for a union, not even with `undefined`, whose misfit the official
+    /// compiler reports whole.
     fn only_signature(&mut self, ty: TypeId) -> Option<Signature> {
-        let ty = self.non_null(ty);
         let ty = self.types.expand(ty);
         match self.types.get(ty) {
             Type::Object { calls, .. } if calls.len() == 1 => calls.first().cloned(),

@@ -3,6 +3,7 @@
 
 use rtc_types::intern::{Access, Interner, Parameter, Property, Signature, Type, TypeId, well_known};
 use rtc_types::relate::Relations;
+use rtc_types::tuples::TupleShape;
 
 fn fits(types: &mut Interner, source: TypeId, target: TypeId) -> bool {
     Relations::default().assignable(types, source, target)
@@ -101,7 +102,7 @@ fn primitives_arrays_and_tuples_fit_objects_through_their_apparent_members() {
         object(&mut types, vec![Property { optional: true, ..Property::new("missing", well_known::UNKNOWN) }]);
     let list = types.intern(Type::Array { element: well_known::NUMBER, readonly: false });
     let frozen = types.intern(Type::Array { element: well_known::NUMBER, readonly: true });
-    let pair = types.intern(Type::Tuple { elements: vec![well_known::NUMBER, well_known::STRING], readonly: false });
+    let pair = types.tuple(vec![well_known::NUMBER, well_known::STRING], false, TupleShape::default());
     let one = types.intern(Type::NumberLiteral(1.0_f64.to_bits()));
     assert!(fits(&mut types, well_known::STRING, with_length));
     assert!(!fits(&mut types, well_known::STRING, text_length));
@@ -170,10 +171,9 @@ fn arrays_and_tuples_with_their_readonly_marks() {
     let list = types.intern(Type::Array { element: well_known::NUMBER, readonly: false });
     let frozen = types.intern(Type::Array { element: well_known::NUMBER, readonly: true });
     let texts = types.intern(Type::Array { element: well_known::STRING, readonly: false });
-    let pair = types.intern(Type::Tuple { elements: vec![well_known::NUMBER, well_known::NUMBER], readonly: false });
-    let frozen_pair =
-        types.intern(Type::Tuple { elements: vec![well_known::NUMBER, well_known::NUMBER], readonly: true });
-    let single = types.intern(Type::Tuple { elements: vec![well_known::NUMBER], readonly: false });
+    let pair = types.tuple(vec![well_known::NUMBER, well_known::NUMBER], false, TupleShape::default());
+    let frozen_pair = types.tuple(vec![well_known::NUMBER, well_known::NUMBER], true, TupleShape::default());
+    let single = types.tuple(vec![well_known::NUMBER], false, TupleShape::default());
     assert!(fits(&mut types, list, frozen));
     assert!(!fits(&mut types, frozen, list));
     assert!(!fits(&mut types, texts, list));
@@ -235,7 +235,7 @@ fn a_generic_nested_without_end_is_taken_as_related_past_its_depth() {
 #[test]
 fn a_rest_parameter_of_the_target_passes_its_elements() {
     let mut types = Interner::default();
-    let pair = types.intern(Type::Tuple { elements: vec![well_known::NUMBER, well_known::STRING], readonly: false });
+    let pair = types.tuple(vec![well_known::NUMBER, well_known::STRING], false, TupleShape::default());
     let numbers = types.intern(Type::Array { element: well_known::NUMBER, readonly: false });
     let rest_of = |types: &mut Interner, rest: TypeId| {
         let params = vec![Parameter { name: "args".to_owned(), ty: rest, optional: false, rest: true }];
@@ -270,7 +270,7 @@ fn a_rest_parameter_of_the_target_passes_its_elements() {
 #[test]
 fn edge_relations_of_tuples_instances_and_members() {
     let mut types = Interner::default();
-    let frozen_pair = types.intern(Type::Tuple { elements: vec![well_known::NUMBER], readonly: true });
+    let frozen_pair = types.tuple(vec![well_known::NUMBER], true, TupleShape::default());
     let list = types.intern(Type::Array { element: well_known::NUMBER, readonly: false });
     let frozen_list = types.intern(Type::Array { element: well_known::NUMBER, readonly: true });
     assert!(!fits(&mut types, frozen_pair, list), "a readonly tuple is not a mutable array");

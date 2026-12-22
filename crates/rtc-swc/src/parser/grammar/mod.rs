@@ -567,6 +567,17 @@ impl<I: Tokens> Parser<I> {
             )
     }
 
+    /// rt: `parse_module` that publishes the comments when the whole file is read, as `parse_program` does. An attempt
+    /// that reads to the end of the file and is given up leaves the comments it saw in `parse_module`, and the text of
+    /// `<A>// b</A>` is then a comment too.
+    pub fn parse_module_then_comments(&mut self) -> PResult<Module> {
+        self.input_mut().iter_mut().set_defer_comments(true);
+        let result = self.parse_module();
+        self.input_mut().iter_mut().finalize_comments();
+
+        result
+    }
+
     pub fn parse_module(&mut self) -> PResult<Module> {
         self.enter_program_syntax_context();
 

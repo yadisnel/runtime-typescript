@@ -3,8 +3,8 @@
 //! puts an error on the part that does not fit, as the official compiler does.
 
 use rtc_swc::ast::{
-    ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, Expr, Ident, MemberExpr, MemberProp, ObjectLit, Pat,
-    Prop, PropOrSpread, SimpleAssignTarget, UnaryOp,
+    ArrowFunctionBody, AssignOp, AssignTarget, BinaryOp, Callee, ComputedPropName, Expr, Ident, MemberExpr, MemberProp,
+    ObjectLit, Pat, Prop, PropOrSpread, SimpleAssignTarget, UnaryOp,
 };
 use rtc_swc::common::{Span, Spanned, SyntaxContext};
 
@@ -665,10 +665,7 @@ impl Checker {
                     self.report_numbered(codes::IMPLICIT_ANY, 7015, computed.expr.span(), message.to_owned());
                     return well_known::ERROR;
                 }
-                if let Type::NumberLiteral(bits) = self.types.get(index) {
-                    let position = f64::from_bits(*bits);
-                    self.check_tuple_index(object, position, computed.expr.span());
-                }
+                self.check_tuple_indexes(object, index, computed.expr.span());
                 match self.keyed(object, index, &computed.expr, member.span) {
                     Some(ty) => ty,
                     None => self.indexed(object, index, computed.expr.span()),
@@ -685,8 +682,11 @@ impl Checker {
     /// TS2493 for an element read past the end of a tuple, at a whole index.
     pub(crate) fn check_tuple_index(&mut self, object: TypeId, position: f64, at: Span) {
         let expanded = self.types.expand(object);
-        let Type::Tuple { elements, .. } = self.types.get(expanded).clone() else { return };
+        let Type::Tuple { elements, shape, .. } = self.types.get(expanded).clone() else { return };
         let length = elements.len();
+        if shape.rest {
+            return;
+        }
         let past_end = u32::try_from(length).is_ok_and(|n| position >= f64::from(n)) && position.fract() == 0.0;
         if past_end {
             let shown = self.types.display(object);
@@ -728,11 +728,21 @@ impl Checker {
             return self.indexed_by_name(object, &name, at);
         }
         match self.types.get(object).clone() {
-            Type::Tuple { elements, .. } => {
-                if let Type::NumberLiteral(bits) = self.types.get(index) {
+            Type::Tuple { elements, shape, .. } => {
+                // One literal, or a union of them.
+                let mut read = Vec::new();
+                for member in self.types.members(index) {
+                    let Type::NumberLiteral(bits) = self.types.get(member) else { break };
                     let bits = *bits;
                     let position = |i: usize| u32::try_from(i).is_ok_and(|i| f64::from(i).to_bits() == bits);
-                    return (0..elements.len()).find(|i| position(*i)).map_or(well_known::UNDEFINED, |i| elements[i]);
+                    // A whole index past the elements the type names is one of its rest.
+                    let past = f64::from_bits(bits) >= 0.0 && f64::from_bits(bits).fract() == 0.0;
+                    let at = (0..elements.len()).find(|i| position(*i)).or_else(|| past.then_some(elements.len()));
+                    let element = at.and_then(|at| self.tuple_element(&elements, shape, at));
+                    read.push(element.unwrap_or(well_known::UNDEFINED));
+                }
+                if read.len() == self.types.members(index).len() {
+                    return self.types.union(&read);
                 }
                 let union = self.types.union(&elements);
                 self.types.union(&[union, well_known::UNDEFINED])
@@ -836,10 +846,10 @@ impl Checker {
             Type::Param(param) => self.constraint_member(param, object, name),
             // A member of a utility over type parameters is a member of the utility over their constraints.
             Type::Utility { .. } => self.waiting_member(object, name),
-            Type::Tuple { elements, .. } if name == "length" => u32::try_from(elements.len())
-                .ok()
-                .map(|length| self.types.intern(Type::NumberLiteral(f64::from(length).to_bits()))),
-            Type::Tuple { elements, readonly } => {
+            Type::Tuple { elements, shape, .. } if name == "length" => {
+                Some(self.types.tuple_length(elements.len(), shape))
+            }
+            Type::Tuple { elements, readonly, .. } => {
                 let element = self.types.union(&elements);
                 self.array_member(element, readonly, name)
             }
@@ -1013,6 +1023,7 @@ impl Checker {
             self.check_args_alone(args);
             return if own { well_known::NEVER } else { well_known::ERROR };
         }
+        let callee_type = self.member_of_arrays(callee, callee_type);
         let Some(signature) = self.first_signature(callee_type) else {
             let shown = self.types.display(callee_type);
             let message = format!("This expression is not callable.\n  Type '{shown}' has no call signatures.");
@@ -1055,8 +1066,9 @@ impl Checker {
         args: &[rtc_swc::ast::ExprOrSpread],
         inferring: &[bool],
     ) -> TypeId {
+        let signature = &self.types.spread_params(signature);
         if args.iter().any(|a| a.spread.is_some()) {
-            return self.spread_call(signature, args);
+            return self.spread_call(called_at(callee, span), signature, args);
         }
         let (min, max) = (self.least_arguments(signature), signature.max_args());
         if args.len() < min || max.is_some_and(|max| args.len() > max) {
@@ -1147,6 +1159,7 @@ impl Checker {
         signature: &Signature,
         arg_types: &[TypeId],
     ) -> Option<(usize, TypeId, TypeId)> {
+        let signature = self.types.spread_params(signature);
         arg_types.iter().enumerate().find_map(|(i, ty)| {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest))?;
             let target = if param.rest { self.element_of(param.ty) } else { self.argument_type(param) };
@@ -1164,13 +1177,18 @@ impl Checker {
         max: Option<usize>,
     ) {
         let got = args.len();
+        let at = if got < min { span } else { args[max.unwrap_or(min)].expr.span() };
+        self.report_count(at, got, min, max);
+    }
+
+    /// TS2554, or TS2555 for a function without a most, at a call with `got` arguments.
+    pub(crate) fn report_count(&mut self, at: Span, got: usize, min: usize, max: Option<usize>) {
         let (official, expected) = match max {
             None => (2555, format!("at least {min}")),
             Some(max) if max != min => (2554, format!("{min}-{max}")),
             Some(_) => (2554, min.to_string()),
         };
         let message = format!("Expected {expected} arguments, but got {got}.");
-        let at = if got < min { span } else { args[max.unwrap_or(min)].expr.span() };
         self.report_numbered(codes::WRONG_ARITY, official, at, message);
     }
 
@@ -1257,7 +1275,7 @@ impl Checker {
     }
 
     /// The error of a value that does not fit `target`: at each part that explains it, or at `at`.
-    fn report_misfit(&mut self, expr: &Expr, ty: TypeId, target: TypeId, at: Span, argument: bool) {
+    pub(crate) fn report_misfit(&mut self, expr: &Expr, ty: TypeId, target: TypeId, at: Span, argument: bool) {
         let parts = self.misfits(expr, ty, target);
         if parts.is_empty() {
             self.report_not_fitting(ty, target, at, argument);
@@ -1460,6 +1478,10 @@ impl Checker {
             return;
         };
         let ty = match value {
+            // The type of an optional property is a union with `undefined`, whose misfit is the whole function.
+            Supplied::Value(value) if wanted.optional && matches!(value, Expr::Arrow(_)) => {
+                self.check_expr(value, Some(wanted.ty))
+            }
             Supplied::Value(value) => {
                 self.check_against(value, wanted.ty, key_span, false);
                 return;
@@ -1844,6 +1866,7 @@ impl Checker {
         self.declared.compound_target = assign.op != AssignOp::Assign;
         let target = self.assign_target(&assign.left);
         let target = self.compound_target(assign, target);
+        self.record_target(assign, target);
         let optional = self.writes_optional_property(&assign.left);
         let value = if assign.op == AssignOp::Assign && optional {
             self.assign_optional(&assign.right, target, assign.left.span())
@@ -1878,6 +1901,20 @@ impl Checker {
             }
         }
         value
+    }
+
+    /// Records the type of what `target op= value` reads, which the conversion of an object to text depends on.
+    fn record_target(&mut self, assign: &rtc_swc::ast::AssignExpr, ty: TypeId) {
+        let (true, AssignTarget::Simple(target)) = (assign.op != AssignOp::Assign, &assign.left) else { return };
+        match target {
+            SimpleAssignTarget::Ident(binding) => {
+                self.ir.expression(self.file, &Expr::Ident(binding.id.clone()), ty);
+            }
+            SimpleAssignTarget::Member(member) => self.ir.expression(self.file, &Expr::Member(member.clone()), ty),
+            SimpleAssignTarget::Paren(paren) => self.ir.expression(self.file, &paren.expr, ty),
+            SimpleAssignTarget::TsNonNull(inner) => self.ir.expression(self.file, &inner.expr, ty),
+            _ => {}
+        }
     }
 
     /// What `target op= value` reads and what its result must fit: for an arithmetic operator, the type the target is
@@ -2094,6 +2131,26 @@ impl Checker {
         self.private_member(object, &name.name, name.span)
     }
 
+    /// A write at an index of a readonly array or tuple.
+    fn report_readonly_element(&mut self, object: TypeId, computed: &ComputedPropName, at: Span) {
+        // A literal index of a readonly tuple names one of its elements (TS2540, at the index); any
+        // other index goes through the index signature (TS2542, at the access).
+        let element = match (self.types.get(object), computed.expr.as_ref()) {
+            (Type::Tuple { elements, .. }, Expr::Lit(rtc_swc::ast::Lit::Num(n))) => (0..elements.len())
+                .filter_map(|i| u32::try_from(i).ok())
+                .find(|i| f64::from(*i).total_cmp(&n.value).is_eq()),
+            _ => None,
+        };
+        if let Some(index) = element {
+            let message = format!("Cannot assign to '{index}' because it is a read-only property.");
+            self.report_numbered(codes::READONLY, 2540, computed.expr.span(), message);
+        } else {
+            let shown = self.types.display(object);
+            let message = format!("Index signature in type '{shown}' only permits reading.");
+            self.report_numbered(codes::READONLY, 2542, at, message);
+        }
+    }
+
     pub(crate) fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
         self.mark_growing(member, true);
         let object = self.check_expr(&member.obj, None);
@@ -2107,7 +2164,11 @@ impl Checker {
             MemberProp::Computed(computed) => {
                 let index = self.check_expr(&computed.expr, None);
                 if let Some(ty) = self.keyed(object, index, &computed.expr, member.span) {
-                    return ty;
+                    // A constructor may write the readonly fields of its object.
+                    if !matches!(member.obj.as_ref(), Expr::This(_)) {
+                        self.check_written_keys(object, index, computed.expr.span());
+                    }
+                    return self.written_by_keys(object, index).unwrap_or(ty);
                 }
                 // Which property is written waits for the type parameter: the value must fit any.
                 if self.types.mentions_param(index) {
@@ -2117,27 +2178,15 @@ impl Checker {
                     self.types.get(object),
                     Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. }
                 ) {
-                    // A literal index of a readonly tuple names one of its elements (TS2540, at the index); any
-                    // other index goes through the index signature (TS2542, at the access).
-                    let element = match (self.types.get(object), computed.expr.as_ref()) {
-                        (Type::Tuple { elements, .. }, Expr::Lit(rtc_swc::ast::Lit::Num(n))) => (0..elements.len())
-                            .filter_map(|i| u32::try_from(i).ok())
-                            .find(|i| f64::from(*i).total_cmp(&n.value).is_eq()),
-                        _ => None,
-                    };
-                    if let Some(index) = element {
-                        let message = format!("Cannot assign to '{index}' because it is a read-only property.");
-                        self.report_numbered(codes::READONLY, 2540, computed.expr.span(), message);
-                    } else {
-                        let shown = self.types.display(object);
-                        let message = format!("Index signature in type '{shown}' only permits reading.");
-                        self.report_numbered(codes::READONLY, 2542, member.span, message);
-                    }
+                    self.report_readonly_element(object, computed, member.span);
                     return well_known::ERROR;
                 }
                 let expanded = self.types.expand(object);
                 match self.types.get(expanded).clone() {
                     Type::Array { element, .. } => element,
+                    Type::Tuple { elements, .. } => {
+                        self.written_position(object, &elements, index, computed.expr.span())
+                    }
                     Type::Object { .. } => self.indexed_by_signature(expanded, index).unwrap_or(well_known::ERROR),
                     _ => well_known::ERROR,
                 }

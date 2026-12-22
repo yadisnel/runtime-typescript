@@ -1,5 +1,5 @@
 //! The examples of a page (016 FR-004): the fenced blocks marked `wrong` and `right`, each a small project. A line
-//! `// src/a.ts` starts a file; an example without one is `src/main.ts`.
+//! `// src/a.ts` starts a file, as `// native/a.d.ts` does; an example without one is `src/main.ts`.
 
 /// An example.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,10 +23,15 @@ pub fn examples(text: &str) -> Vec<Example> {
     out
 }
 
-fn files(code: &[&str]) -> Vec<(String, String)> {
+/// The folders of a project that have source files.
+const FOLDERS: [&str; 4] = ["src/", "native/", "scripts/", "tests/"];
+
+/// The files of an example.
+#[must_use]
+pub fn files(code: &[&str]) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     for line in code {
-        if let Some(path) = line.strip_prefix("// ").filter(|path| path.starts_with("src/")) {
+        if let Some(path) = line.strip_prefix("// ").filter(|path| is_path(path)) {
             out.push((path.to_owned(), String::new()));
             continue;
         }
@@ -39,4 +44,8 @@ fn files(code: &[&str]) -> Vec<(String, String)> {
         }
     }
     out
+}
+
+fn is_path(text: &str) -> bool {
+    FOLDERS.iter().any(|folder| text.starts_with(folder)) && !text.contains(' ')
 }

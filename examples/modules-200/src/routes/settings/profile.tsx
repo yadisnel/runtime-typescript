@@ -14,9 +14,9 @@ export default function Page() {
     <main>
       <h1>settings/profile</h1>
       <ul>
-      <li>{store019.describe(19)}</li>
-      <li>{store045.describe(45)}</li>
-      <li>{store166.describe(166)}</li>
+        <li>{store019.describe(19)}</li>
+        <li>{store045.describe(45)}</li>
+        <li>{store166.describe(166)}</li>
       </ul>
     </main>
   );

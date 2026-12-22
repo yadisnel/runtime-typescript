@@ -82,7 +82,9 @@ fn problem(code: Code, bless: bool) -> Option<String> {
 fn every_code_has_a_program_with_its_output() {
     let elsewhere: Vec<Code> = ELSEWHERE.iter().map(|(code, ..)| *code).collect();
     let bless = std::env::var_os("RT_CATALOGUE_BLESS").is_some();
-    let of_pages = Code::all().filter(|code| !elsewhere.contains(code));
+    // `crates/rt-lint/tests/corpus.rs` runs the lint rules over the examples of their pages.
+    let is_rule = |code: Code| code.name().starts_with("lint::");
+    let of_pages = Code::all().filter(|code| !elsewhere.contains(code) && !is_rule(*code));
     let problems: Vec<String> = deep(|| of_pages.filter_map(|code| problem(code, bless)).collect());
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }

@@ -1,6 +1,7 @@
 //! Interned types (007 T004): each distinct type is stored once and named by a [`TypeId`], so equal types compare by
 //! their ids and the relation cache can key on them.
 
+use crate::tuples::TupleShape;
 use std::collections::HashMap;
 
 /// An interned type.
@@ -205,6 +206,8 @@ pub enum Type {
         elements: Vec<TypeId>,
         /// Whether it is readonly.
         readonly: bool,
+        /// Which elements a value may leave out.
+        shape: TupleShape,
     },
     /// A union of two or more members, sorted by id, none of them a union.
     Union(Vec<TypeId>),
@@ -476,7 +479,8 @@ impl Interner {
             }
             Type::Object { properties, calls } => {
                 pending.extend(properties.iter().map(|p| p.ty));
-                pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret])));
+                let told = |c: &Signature| c.predicate.as_ref().and_then(|p| p.ty);
+                pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret]).chain(told(c))));
             }
             Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
             _ => {}
@@ -563,7 +567,10 @@ impl Interner {
                 Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
                     pending.extend(elements);
                 }
-                Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
+                Type::Object { properties, calls } => {
+                    pending.extend(properties.iter().map(|p| p.ty));
+                    pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret])));
+                }
                 _ => {}
             }
         }
@@ -590,6 +597,12 @@ impl Interner {
     #[must_use]
     pub fn generic_params(&self, generic: u32) -> Vec<u32> {
         self.generics[generic as usize].params.clone()
+    }
+
+    /// The name of a generic type.
+    #[must_use]
+    pub fn generic_name(&self, generic: u32) -> &str {
+        &self.generics[generic as usize].name
     }
 
     /// The body of a generic type, its type parameters in place.
@@ -736,9 +749,9 @@ impl Interner {
                 let element = self.substitute(element, map);
                 self.intern(Type::Array { element, readonly })
             }
-            Type::Tuple { elements, readonly } => {
+            Type::Tuple { elements, readonly, shape } => {
                 let elements = elements.into_iter().map(|e| self.substitute(e, map)).collect();
-                self.intern(Type::Tuple { elements, readonly })
+                self.intern(Type::Tuple { elements, readonly, shape })
             }
             Type::Union(members) => {
                 let members: Vec<TypeId> = members.into_iter().map(|m| self.substitute(m, map)).collect();
@@ -846,27 +859,12 @@ impl Interner {
             })
             .collect();
         own.extend(renamings);
-        let params = signature.params.iter().flat_map(|p| self.substitute_parameter(p, &own)).collect();
+        let params =
+            signature.params.iter().map(|p| Parameter { ty: self.substitute(p.ty, &own), ..p.clone() }).collect();
         let ret = self.substitute(signature.ret, &own);
         let predicate = signature.predicate.map(|p| Predicate { ty: p.ty.map(|ty| self.substitute(ty, &own)), ..p });
         let this = signature.this.map(|ty| self.substitute(ty, &own));
         Signature { params, ret, type_params, predicate, method: signature.method, this }
-    }
-
-    /// A parameter with its type parameters replaced: `...args: U` is a parameter for each element once `U` is a tuple.
-    fn substitute_parameter(&mut self, param: &Parameter, map: &[(u32, TypeId)]) -> Vec<Parameter> {
-        let ty = self.substitute(param.ty, map);
-        if !param.rest || !matches!(self.get(param.ty), Type::Param(_)) {
-            return vec![Parameter { ty, ..param.clone() }];
-        }
-        let Type::Tuple { elements, .. } = self.get(ty) else { return vec![Parameter { ty, ..param.clone() }] };
-        let element = |(i, ty): (usize, &TypeId)| Parameter {
-            name: format!("{}_{i}", param.name),
-            ty: *ty,
-            rest: false,
-            ..param.clone()
-        };
-        elements.iter().enumerate().map(element).collect()
     }
 
     /// The name an interface or an alias gives the type, if one does.
@@ -936,9 +934,10 @@ impl Interner {
                 let prefix = if *readonly { "readonly " } else { "" };
                 format!("{prefix}{}[]", self.display_operand(*element, next))
             }
-            Type::Tuple { elements, readonly } => {
+            Type::Tuple { elements, readonly, shape } => {
                 let prefix = if *readonly { "readonly " } else { "" };
-                let inner: Vec<String> = elements.iter().map(|e| self.display_at(*e, next)).collect();
+                let inner: Vec<String> =
+                    (0..elements.len()).map(|i| self.display_element(elements, *shape, i, next)).collect();
                 format!("{prefix}[{}]", inner.join(", "))
             }
             Type::Union(_) | Type::Intersection(_) if self.names.contains_key(&id) => self.names[&id].clone(),
@@ -951,7 +950,7 @@ impl Interner {
                 first.sort_by(|(a, _), (b, _)| a.cmp(b));
                 let last = nullish.iter().filter(|n| members.contains(n));
                 let ordered = first.iter().map(|(_, m)| m).chain(last);
-                let inner: Vec<String> = ordered.map(|m| self.display_at(*m, next)).collect();
+                let inner: Vec<String> = ordered.map(|m| self.display_member(*m, next)).collect();
                 inner.join(" | ")
             }
             Type::Intersection(members) => {
@@ -995,14 +994,24 @@ impl Interner {
         }
     }
 
+    /// The element of an array, in parentheses when `[]` would read only its end.
     fn display_operand(&self, id: TypeId, depth: usize) -> String {
-        let next = depth;
-        match self.get(id) {
-            Type::Union(_) | Type::Intersection(_) if !self.names.contains_key(&id) => {
-                format!("({})", self.display_at(id, next))
-            }
-            _ => self.display_at(id, next),
-        }
+        let shown = self.display_member(id, depth);
+        let open = match self.get(id) {
+            Type::Union(_) | Type::Intersection(_) => !self.names.contains_key(&id),
+            Type::Class(_) => true,
+            _ => false,
+        };
+        if open { format!("({shown})") } else { shown }
+    }
+
+    /// A member of a union: a function type is written in parentheses.
+    fn display_member(&self, id: TypeId, depth: usize) -> String {
+        let shown = self.display_at(id, depth);
+        let is_function = matches!(self.get(id), Type::Object { properties, calls }
+            if !self.names.contains_key(&id) && properties.len() + calls.len() == 1
+                && properties.iter().all(|p| is_construct_key(&p.name)));
+        if is_function { format!("({shown})") } else { shown }
     }
 
     fn display_object(&self, properties: &[Property], calls: &[Signature], depth: usize) -> String {
@@ -1036,6 +1045,31 @@ impl Interner {
             parts.push(format!("{readonly}{}{optional}: {}", p.name, self.display_at(p.ty, next)));
         }
         if parts.is_empty() { "{}".to_owned() } else { format!("{{ {}; }}", parts.join("; ")) }
+    }
+
+    /// An element of a tuple: `T`, `T?` without the `undefined` that says that it may be left out, or `...T[]`.
+    fn display_element(&self, elements: &[TypeId], shape: TupleShape, index: usize, depth: usize) -> String {
+        let (least, most) = shape.lengths(elements.len());
+        let ty = elements[index];
+        if most.is_none() && index + 1 == elements.len() {
+            return format!("...{}[]", self.display_operand(ty, depth));
+        }
+        if index < least {
+            return self.display_at(ty, depth);
+        }
+        let members: Vec<TypeId> = self.members(ty).into_iter().filter(|m| *m != well_known::UNDEFINED).collect();
+        match members.as_slice() {
+            [] => format!("{}?", self.display_at(ty, depth)),
+            [only] => format!("{}?", self.display_operand(*only, depth)),
+            [well_known::FALSE, well_known::TRUE] | [well_known::TRUE, well_known::FALSE] => "boolean?".to_owned(),
+            _ => {
+                let mut shown: Vec<(DisplayKey, String)> =
+                    members.iter().map(|m| (self.display_key(*m), self.display_at(*m, depth))).collect();
+                shown.sort_by(|(a, _), (b, _)| a.cmp(b));
+                let shown: Vec<String> = shown.into_iter().map(|(_, text)| text).collect();
+                format!("({})?", shown.join(" | "))
+            }
+        }
     }
 
     fn display_signature(&self, sig: &Signature, arrow: &str, depth: usize) -> String {
@@ -1106,10 +1140,10 @@ fn ordered_bits(bits: u64) -> u64 {
     if bits >> 63 == 1 { !bits } else { bits | (1 << 63) }
 }
 
-/// How a type named by a keyword is written: `string`, `void`, the error type as `error`.
+/// How a type named by a keyword is written: `string`, `void`; the error type as `any`, as the official compiler does.
 fn keyword_name(ty: &Type) -> Option<&'static str> {
     Some(match ty {
-        Type::Error => "error",
+        Type::Error => "any",
         Type::Unknown => "unknown",
         Type::Never => "never",
         Type::Void => "void",

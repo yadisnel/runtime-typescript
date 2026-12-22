@@ -4,11 +4,11 @@
 
 use std::rc::Rc;
 
-use rtc_swc::ast::{Decl, Expr, Ident, Module, ModuleItem, Pat, Stmt};
+use rtc_swc::ast::{Decl, Expr, Ident, MemberProp, Module, ModuleItem, Pat, Stmt};
 use rtc_syntax::parse::{FileKind, parse_file};
 
 use crate::binder::{Checker, Scope};
-use crate::intern::{Property, Signature, Type, TypeId, well_known};
+use crate::intern::{Property, Type, TypeId};
 
 /// The declarations the checker reads.
 const TEXT: &str = include_str!("../data/lib.d.ts");
@@ -33,7 +33,7 @@ const ERROR_CLASSES: [&str; 9] = [
 ];
 
 /// The index the library's file has in the tables keyed by file, which no file of a program has.
-const LIBRARY_FILE: usize = usize::MAX;
+pub(crate) const LIBRARY_FILE: usize = usize::MAX;
 
 /// The members of the library's objects that a later version of the language adds, with that version (TS2550).
 const LATER: &[(&str, &str, &str)] = &[("MapConstructor", "getOrInsert", "esnext")];
@@ -140,21 +140,6 @@ impl Checker {
         self.open_library(name).then(|| self.declared.library.as_ref().and_then(|scope| scope.type_of(name))).flatten()
     }
 
-    /// Member `name` of an array of `element`; the ones that walk it give the library's iterator.
-    pub(crate) fn array_member(&mut self, element: TypeId, readonly: bool, name: &str) -> Option<TypeId> {
-        let step = match name {
-            "keys" => well_known::NUMBER,
-            "values" => element,
-            "entries" => {
-                self.types.intern(Type::Tuple { elements: vec![well_known::NUMBER, element], readonly: false })
-            }
-            _ => return crate::builtins::array_member(&mut self.types, element, readonly, name),
-        };
-        let (_, generic) = self.library_generic_type("ArrayIterator")?;
-        let ret = self.types.intern(Type::Instance { generic, args: vec![step] });
-        Some(self.types.object(Vec::new(), vec![Signature::new(Vec::new(), ret)]))
-    }
-
     /// Whether class `id` is one of the library.
     pub(crate) fn is_library_class(&self, id: u32) -> bool {
         self.declared.errors == Some(self.classes[id as usize].file)
@@ -182,6 +167,46 @@ impl Checker {
         }
         let symbol = self.declared.library.as_ref().and_then(|scope| scope.value_of(name))?;
         Some(self.symbols[symbol].ty)
+    }
+
+    /// The type of the member `name` of an array of `element`, as the library declares it.
+    pub(crate) fn array_member(&mut self, element: TypeId, readonly: bool, name: &str) -> Option<TypeId> {
+        if name == "length" {
+            return Some(crate::intern::well_known::NUMBER);
+        }
+        let (_, generic) = self.library_generic_type(if readonly { "ReadonlyArray" } else { "Array" })?;
+        let instance = self.types.intern(Type::Instance { generic, args: vec![element] });
+        let object = self.types.expand_once(instance);
+        self.own_property(object, name).or_else(|| crate::builtins::object_member(&mut self.types, name))
+    }
+
+    /// The type of `callee`, a member of a union of arrays, of type `ty`: where the members of the union have no signature
+    /// in common, what an array of any of their elements has, `(A | B)[]` for `A[] | B[]`.
+    pub(crate) fn member_of_arrays(&mut self, callee: &Expr, ty: TypeId) -> TypeId {
+        let Expr::Member(member) = crate::flow::unparenthesized(callee) else { return ty };
+        let MemberProp::Ident(name) = &member.prop else { return ty };
+        let apparent = self.apparent_callee(ty);
+        if !matches!(self.types.get(apparent), Type::Union(_)) {
+            return ty;
+        }
+        let object = self.ir.type_of(self.file, &member.obj).unwrap_or(ty);
+        let object = self.non_null(object);
+        let members: Vec<TypeId> = self.types.members(object).into_iter().map(|m| self.types.expand(m)).collect();
+        if members.is_empty() || !members.iter().all(|m| self.is_array_like(*m)) {
+            return ty;
+        }
+        let elements: Vec<TypeId> = members.iter().map(|m| self.array_element(*m)).collect();
+        let is_readonly = |m: &TypeId| {
+            matches!(self.types.get(*m), Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. })
+        };
+        let readonly = members.iter().any(is_readonly);
+        let element = self.types.union(&elements);
+        self.array_member(element, readonly, &name.sym).unwrap_or(ty)
+    }
+
+    /// The element of an array, a tuple or an interface that extends an array.
+    fn array_element(&mut self, array: TypeId) -> TypeId {
+        self.own_property(array, crate::intern::NUMBER_INDEX_KEY).unwrap_or_else(|| self.element_of(array))
     }
 
     /// An array type as the object of its members, for an interface that extends `Array<T>`.

@@ -1,0 +1,9 @@
+warning[lint::a11y-autofocus]: `<input>` takes the focus without being asked
+ --> src/main.tsx:1:50
+  |
+1 | export const search = <input aria-label="Search" autoFocus />;
+  |                                                  ^^^^^^^^^ the person loses their place
+  |
+  = help: Remove `autoFocus`, or open the control in a `<dialog>`.
+
+1 warning

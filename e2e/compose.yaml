@@ -1,0 +1,23 @@
+# The services of the system tests, each pinned by digest (`specs/001-foundation/contracts/pinned-tools.md`).
+services:
+  # ACME test server: its directory is https://localhost:14000/dir (032).
+  pebble:
+    image: ghcr.io/letsencrypt/pebble:2.10.3@sha256:0c81f05db371f436c97fb894bd6d2ab8fc9c8e2ce40f8bef8a8e15941bcd75ef
+    ports:
+      - "127.0.0.1:14000:14000"
+      - "127.0.0.1:15000:15000"
+  # The three stores of leases and queues (030, 037, 044, 066).
+  redis:
+    image: redis:7.4.12@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
+    ports:
+      - "127.0.0.1:6379:6379"
+  valkey:
+    image: valkey/valkey:8.1.13@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
+    ports:
+      - "127.0.0.1:6380:6379"
+  nats:
+    image: nats:2.10.29-alpine@sha256:b83efabe3e7def1e0a4a31ec6e078999bb17c80363f881df35edc70fcb6bb927
+    # JetStream keeps the messages.
+    command: ["--jetstream"]
+    ports:
+      - "127.0.0.1:4222:4222"

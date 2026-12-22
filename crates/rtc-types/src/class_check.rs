@@ -778,13 +778,17 @@ impl Checker {
     fn record_inferred_return(&mut self, function: &rtc_swc::ast::Function, ty: TypeId) {
         let Type::Object { calls, .. } = self.types.get(ty) else { return };
         let Some(ret) = calls.first().map(|call| call.ret).filter(|ret| *ret != well_known::ERROR) else { return };
+        let place = (self.file, function.span);
+        self.declared
+            .inferred_predicates
+            .extend(calls.first().and_then(|call| call.predicate).map(|told| (place, told)));
         let ret = match self.this_types.last().copied() {
             Some(ThisContext::Typed(this)) if matches!(self.types.get(this), Type::Object { .. }) => {
                 self.returned_instance(ret, this)
             }
             _ => ret,
         };
-        self.declared.inferred_returns.insert((self.file, function.span), ret);
+        self.declared.inferred_returns.insert(place, ret);
     }
 
     /// Whether a member of `class` was found to have a type its declaration does not say: a field's, or what a method
@@ -882,17 +886,11 @@ impl Checker {
         self.constructors.push(id);
         if let Some(body) = &constructor.body {
             let context = crate::binder::ReturnContext {
-                immediate: false,
-                declared: None,
-                returned: Vec::new(),
                 scope: self.scopes.len(),
-                kind: crate::lib_types::FunctionKind::default(),
-                yielded: Vec::new(),
                 start: body.span.lo,
-                has_return: false,
-                returning: false,
                 frames: self.narrowing.len(),
                 instance: Some(info.instance),
+                ..crate::binder::ReturnContext::default()
             };
             self.in_function(context, |c| c.check_body(&body.stmts));
             if derived && !body.stmts.iter().any(calls_super) {

@@ -48,10 +48,13 @@ fn the_examples_of_a_page_are_its_marked_blocks_with_their_files() {
     use rtc_diag::examples::{Example, examples};
     let file = |path: &str, text: &str| (path.to_owned(), text.to_owned());
     let text = "Text.\n\n```ts wrong\na;\n// src/b.ts\nb;\n```\n\n```text\nno example\n```\n\n```tsx right\n// src/c.tsx\n\
-                c;\n// a comment\n```\n";
+                c;\n// a comment\n// src/ has it\n// native/d.d.ts\nd;\n```\n";
     let expected = [
         Example { wrong: true, files: vec![file("src/main.ts", "a;\n"), file("src/b.ts", "b;\n")] },
-        Example { wrong: false, files: vec![file("src/c.tsx", "c;\n// a comment\n")] },
+        Example {
+            wrong: false,
+            files: vec![file("src/c.tsx", "c;\n// a comment\n// src/ has it\n"), file("native/d.d.ts", "d;\n")],
+        },
     ];
     assert_eq!(examples(text), expected);
 }

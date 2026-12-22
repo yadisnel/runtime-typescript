@@ -106,7 +106,15 @@ impl Checker {
         if [left.ty, right.ty].contains(&well_known::ERROR) {
             return well_known::ERROR;
         }
-        self.report_operands(operation, left.ty, right.ty);
+        // A literal is shown as such only beside another operand that `+` could take.
+        let taken =
+            |ty: TypeId| [Kind::Number, Kind::BigInt, Kind::Text].into_iter().any(|kind| self.is_kind(ty, kind));
+        let (left, right) = if taken(left.ty) && taken(right.ty) {
+            (left.ty, right.ty)
+        } else {
+            (self.types.widen(left.ty), self.types.widen(right.ty))
+        };
+        self.report_operands(operation, left, right);
         well_known::ERROR
     }
 

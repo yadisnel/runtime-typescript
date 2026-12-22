@@ -1,5 +1,5 @@
 import { score100, type Item100 } from "./m100";
-import { score131, type Item131 } from "./m131";
+import { score131, type Item131, Store131, defaults131 } from "./m131";
 
 /** The records of module 132. */
 export interface Item132 {
@@ -9,9 +9,13 @@ export interface Item132 {
   weight?: number;
 }
 
-export type Kind132 = "small" | "medium" | "large";
+type Kind132 = "small" | "medium" | "large";
 
-export enum Level132 { Low = 1, Mid = 2, High = 3 }
+enum Level132 {
+  Low = 1,
+  Mid = 2,
+  High = 3,
+}
 
 export function score132(item: Item132): number {
   let total = item.id * 31 + item.name.length;
@@ -23,7 +27,7 @@ export function score132(item: Item132): number {
   return item.weight === undefined ? total : total * item.weight;
 }
 
-export function kindOf132(value: number): Kind132 {
+function kindOf132(value: number): Kind132 {
   if (value < 10) return "small";
   return value < 100 ? "medium" : "large";
 }
@@ -48,11 +52,10 @@ export class Store132<T extends Item132 = Item132> {
   describe(id: number): string {
     const item = this.find(id);
     if (!item) {
-      return `module 132: no item ${id}`;
+      return `module 132: no item ${id}; ${new Store131().describe(defaults131.id)}`;
     }
     return `${item.name} (${kindOf132(score132(item))}) [${item.tags.join(", ")}]`;
   }
 }
 
 export const defaults132: Readonly<Item132> = { id: 132, name: "m132", tags: ["a", "b"] };
-

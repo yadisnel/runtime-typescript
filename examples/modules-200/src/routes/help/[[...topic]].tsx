@@ -14,9 +14,9 @@ export default function Page() {
     <main>
       <h1>help/[[...topic]]</h1>
       <ul>
-      <li>{store029.describe(29)}</li>
-      <li>{store109.describe(109)}</li>
-      <li>{store153.describe(153)}</li>
+        <li>{store029.describe(29)}</li>
+        <li>{store109.describe(109)}</li>
+        <li>{store153.describe(153)}</li>
       </ul>
     </main>
   );
