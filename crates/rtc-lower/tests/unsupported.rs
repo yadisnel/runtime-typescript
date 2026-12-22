@@ -36,8 +36,7 @@ fn a_construct_without_a_rule_is_named() {
         ("a: { b?: number }", "({ get b() { return 1; }, ...a });", "a spread that may replace an accessor"),
         ("a: symbol", "a;", "a value of type `symbol`"),
         ("a: [number, string?]", "a;", "a tuple with optional or rest elements"),
-        ("g: (...a: [number, string]) => void", "g(1, \"a\");", "a rest parameter whose type is a tuple"),
-        ("", "const g = (...a: [number, string]) => a; g(1, \"a\");", "a rest parameter whose type is a tuple"),
+        ("g: (...a: [number] | [string, string]) => void", "g(1);", "this type of a rest parameter"),
         (
             "a: number[]",
             "const g = (x: number) => x; g(...a);",

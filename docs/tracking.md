@@ -439,3 +439,18 @@ invocation of the same function now uses the nodes of that invocation.
 
 Another one that is not fixed: `"data" in value` is refused for a `value` of an unconstrained type parameter that
 `typeof value === "object"` narrowed, because the checker has no type for `T & object`.
+
+### 019 T022, promises, without `Promise.any`
+
+`std/lang/promise.ts` has the members of `Promise` and its constructor. Two programs of `crates/rtc-tests/std` run them:
+`promise-members` prints what Node prints, the order of its microtasks included, and `promise-reasons` covers JD-004.
+T022 is open because `Promise.any` makes an `AggregateError`, whose constructor takes an array as an `Iterable`, and the
+lowering has no such conversion yet.
+
+The checker has the official signatures of `Promise.all` and `Promise.allSettled`, so it now has mapped types over arrays
+and tuples (`crates/rtc-types/src/mapped_types.rs`). The lowering takes rest parameters whose type is a tuple.
+
+Three defects found on the way and fixed. An object type matched the shape of another one whose function takes fewer types of
+arguments, as `Pair<string>` did for `Pair<number>`. A promise that is never fulfilled, returned by an `async` function,
+did not compile. An array, tuple or object literal with an `await` inside stored its values without the barrier of the
+collector once the function went on, and the verifier refused the program.

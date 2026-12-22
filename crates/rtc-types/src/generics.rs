@@ -255,6 +255,11 @@ impl Checker {
         if let Some(expected) = return_context {
             self.infer(signature.ret, expected, &signature.type_params, &mut told);
         }
+        // What breaks the constraint of a parameter is a result that no call gives.
+        told.retain(|(param, ty)| {
+            let constraint = self.types.constraint(*param).filter(|c| !self.types.mentions_param(*c));
+            constraint.is_none_or(|constraint| self.assignable(*ty, constraint))
+        });
         told
     }
 

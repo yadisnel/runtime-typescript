@@ -73,6 +73,7 @@ mod literal_accessors;
 mod literal_freshness;
 mod literal_keys;
 mod mapped_inference;
+mod mapped_types;
 mod merging;
 mod missing_names;
 mod module_aliases;

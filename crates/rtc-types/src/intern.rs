@@ -586,7 +586,7 @@ impl Interner {
         params
     }
 
-    /// Whether a type holds a utility type waiting for its arguments, not looking inside generic instances.
+    /// Whether a type holds a utility type waiting for its arguments, those of a generic type included.
     #[must_use]
     pub fn mentions_utility(&self, id: TypeId) -> bool {
         let mut seen = std::collections::HashSet::new();
@@ -605,6 +605,7 @@ impl Interner {
                     pending.extend(properties.iter().map(|p| p.ty));
                     pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret])));
                 }
+                Type::Instance { args, .. } => pending.extend(args),
                 _ => {}
             }
         }
@@ -991,6 +992,9 @@ impl Interner {
             return format!("keyof {}", shown.join(", "));
         }
         let shown: Vec<String> = args.iter().map(|a| self.display_at(*a, depth)).collect();
+        if name.starts_with(crate::mapped_types::MAPPED) {
+            return crate::mapped_types::display(name, &shown);
+        }
         format!("{name}<{}>", shown.join(", "))
     }
 

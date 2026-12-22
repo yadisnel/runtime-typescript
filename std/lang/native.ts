@@ -124,3 +124,18 @@ export declare function bigintToNumber(value: bigint): number;
 export declare function bigintToString(value: bigint, radix: number): string;
 /** `operator` is 2 for `asIntN` and 3 for `asUintN`. */
 export declare function bigintUnary(operator: number, bits: number, value: bigint): bigint;
+
+// The promises, which the compiler makes and settles as it does those of an `async` function.
+
+/** A promise that nothing has settled. */
+export declare function pendingPromise<T>(): Promise<T>;
+/** Fulfils a pending promise with a value that is no promise. */
+export declare function fulfilPromise<T>(made: Promise<T>, value: T): void;
+/** Rejects a pending promise with an `Error`, which the caller has proved it is. */
+export declare function rejectPromise<T>(made: Promise<T>, error: unknown): void;
+/** Whether a value is a promise. */
+export declare function isPromise<T>(value: T): boolean;
+/** Lets `task` run without anyone waiting for it: it settles another promise with its errors and never rejects. */
+export declare function detached(task: Promise<void>): void;
+/** The array or the tuple `Made` with these values, which the caller has proved that they fit. */
+export declare function listOf<T, Made>(values: readonly T[]): Made;

@@ -110,12 +110,7 @@ impl FunctionCx<'_, '_> {
                 let at = self.whole(at);
                 self.element(array, at, &element)
             }
-            ("retyped", [value]) => {
-                let value = self.expr(value)?;
-                let target = self.cx.given(arguments.span).get(1).copied();
-                let target = target.map(|ty| self.cx.value_type(ty, arguments.span)).transpose()?;
-                self.convert(value, &target.unwrap_or_else(|| self.ty(value)), arguments.span)?
-            }
+            ("retyped", [value]) => self.retyped(value, arguments.span)?,
             ("textOf", [value]) => {
                 let types = self.cx.given(arguments.span);
                 let value = self.expr(value)?;
@@ -137,10 +132,27 @@ impl FunctionCx<'_, '_> {
                 self.flat_into(target, value, depth, arguments.span)?;
                 self.undefined()
             }
+            ("pendingPromise" | "fulfilPromise" | "rejectPromise" | "isPromise" | "detached" | "listOf", args) => {
+                self.of_promises(name, args, arguments.span)?
+            }
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ => return self.native_function(name, &args, arguments.span),
         };
         Ok(Some(value))
+    }
+
+    /// The call `retyped(value)` at `span`: the value as the type the call gives.
+    fn retyped(&mut self, value: &Expr, span: Span) -> Lower<Value> {
+        let value = self.expr(value)?;
+        let target = self.cx.given(span).get(1).copied();
+        let target = target.map(|ty| self.cx.value_type(ty, span)).transpose()?;
+        let target = target.unwrap_or_else(|| self.ty(value));
+        // A value of no type that the target takes is on a path that nothing takes.
+        let source = self.cx.members(&self.ty(value));
+        if !source.iter().any(|member| self.cx.fits(member, &target)) {
+            return Ok(self.never(target));
+        }
+        self.convert(value, &target, span)
     }
 
     /// The call of a runtime function: its numbers are the whole part of what it is given, and its last argument is

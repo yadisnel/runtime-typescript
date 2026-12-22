@@ -252,7 +252,8 @@ fn the_caller_makes_the_array_of_a_rest_parameter() {
                 "const f: (...xs: number[][]) => void = (a, b) => { g = b; }; f([1], [2]); return 0;",
                 vec!["2 array heap", "2 array heap", "2 array arena"],
             ),
-            ("const f: (a: number[]) => void = (...xs) => { g = xs; }; f([1]); return 0;", vec!["2 array heap"]),
+            // The type of `xs` is a tuple, which the function makes.
+            ("const f: (a: number[]) => void = (...xs) => { g = xs; }; f([1]); return 0;", vec!["2 array heap"; 2]),
         ],
     );
 }
