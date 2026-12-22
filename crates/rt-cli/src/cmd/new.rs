@@ -5,6 +5,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use rt_names::MANIFEST_FILE;
+
 use crate::args::{Invocation, UsageError};
 use crate::commands::{Output, exit};
 use crate::schema::{NAME_RULE, is_name};
@@ -96,7 +98,7 @@ fn template(invocation: &Invocation) -> Result<Template, String> {
 impl New<'_> {
     fn create(&self, invocation: &Invocation) -> Output {
         let mut files = self.template.files(&self.name, |_| false);
-        for (_, text) in files.iter_mut().filter(|(path, _)| *path == "rt.toml") {
+        for (_, text) in files.iter_mut().filter(|(path, _)| *path == MANIFEST_FILE) {
             text.extend(self.registry.map(|address| format!("\n[registries]\ndefault = \"{address}\"\n")));
         }
         if let Err((path, error)) = write(&self.folder, &files) {
