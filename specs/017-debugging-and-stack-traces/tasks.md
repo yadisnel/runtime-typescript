@@ -5,10 +5,12 @@
 ## Phase 1: story 1, debuggers (P1)
 
 - [ ] T001 [US1] `e2e/tests/debugger.rs`: scripted `gdb` and `lldb` sessions; fail first (FR-001, FR-002, SC-001)
-- [ ] T002 [US1] `crates/rtc-codegen-common/src/dwarf.rs`: line tables, inlined calls, type descriptions (FR-001, FR-002)
-- [ ] T003 [US1] `crates/rtc-codegen-common/src/dwarf.rs`: symbol naming of functions, closures and resume functions (FR-003)
+- [x] T002 [US1] `crates/rtc-codegen-harness/tests/dwarf.rs` first, then `crates/rtc-codegen-common/src/dwarf.rs`: line tables, type descriptions and the places of the variables that the IR names (FR-001, FR-002)
+- [x] T003 [US1] `crates/rtc-codegen-common/src/names.rs` and `dwarf.rs`: symbol naming of functions and closures; the resume functions take the name of their function when 009 makes them (FR-003)
 - [ ] T004 [US1] `toolchain/debug/rt_gdb.py`, `rt_lldb.py` and the `.debug_gdb_scripts` section (FR-002)
 - [ ] T005 [US1] `rt debug` command (FR-008)
+- [ ] T012 [US1] `crates/rtc-lower/src/locals.rs`: the variables of the source in the IR, with those a closure captures (FR-002)
+- [ ] T013 [US1] `crates/rtc-codegen-common/src/dwarf.rs`: the inlined calls, once 009 T024 inlines them in the IR (FR-001)
 
 ## Phase 2: line table and dumps
 

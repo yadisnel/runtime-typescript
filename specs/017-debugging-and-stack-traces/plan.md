@@ -4,8 +4,9 @@
 
 ## Summary
 
-DWARF is written by Cranelift's and LLVM's debug info support from the IR spans and the type table, with `gimli` for the
-parts rt writes itself (type descriptions in Cranelift builds). `.rt_lines` is produced by `rtc-codegen-common` (012)
+The DWARF of a module goes in its object: in Cranelift builds `rtc_codegen_common::dwarf` writes it with the writer of
+`gimli` (`rt-dwarf`), from the spans, the types and the variables of the IR and the places that Cranelift gives to the
+values; in LLVM builds the debug info support of LLVM writes it from the same data. `.rt_lines` is produced by `rtc-codegen-common` (012)
 and read by `rt-abi/src/symbolize.rs`.
 
 ## Technical context
@@ -31,7 +32,7 @@ and read by `rt-abi/src/symbolize.rs`.
 ## Structure
 
 ```text
-crates/rtc-codegen-common/src/{dwarf.rs, rt_lines.rs}
+crates/rtc-codegen-common/src/{dwarf.rs, dwarf/, rt_lines.rs}
 crates/rt-abi/src/symbolize.rs
 crates/rt-runtime/src/sigquit.rs
 toolchain/debug/{rt_gdb.py, rt_lldb.py}

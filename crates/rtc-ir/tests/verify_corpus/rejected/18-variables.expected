@@ -1,0 +1,3 @@
+@f: the variable `x` is not at v7
+@f: the variable `y` is not at v1, 0
+@f: the variable `z` is not at v0, 1

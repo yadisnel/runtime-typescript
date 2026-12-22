@@ -41,6 +41,9 @@ block4(v12: ptr):
 - The parameters of the function are the values of its entry block, `block0`, which has no parameters of its own.
   Blocks are numbered in the order they are written.
 - The attribute `async` of a function goes before its span.
+- `local name v3` between the line of the function and `block0` says that the value holds the variable `name` of the
+  source, for the debugger (017 FR-002). `local name v3, 0, 1` says that the variable is in the field 1 of the object
+  that the field 0 of the value holds. A variable that takes several values has a line for each one.
 - An instruction is written `[value =] name operands [unwind block] [js(number)] [span(line:column)]`. Its span is
   written when it differs from the one of the instruction before it, starting from the span of the function. It names
   the file, `span(src/other.ts:4:9)`, when the file is not the one of the function.
