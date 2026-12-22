@@ -17,3 +17,4 @@ pub mod schema;
 pub mod templates;
 pub mod toolchain;
 pub mod tsconfig;
+pub mod watch;
