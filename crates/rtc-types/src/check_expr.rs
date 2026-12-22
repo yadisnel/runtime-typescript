@@ -428,6 +428,9 @@ impl Checker {
     /// suggestion), and `type::unassigned` when a `let` is read before every path assigns it (TS2454).
     pub fn read_name(&mut self, ident: &Ident) -> TypeId {
         let name: &str = &ident.sym;
+        if let Some(ty) = self.later_parameter(ident) {
+            return ty;
+        }
         let Some(index) = self.lookup(name) else {
             return self.unbound_name(ident);
         };
@@ -655,6 +658,7 @@ impl Checker {
                 };
                 if found.is_some() {
                     self.check_access(object, name);
+                    self.check_abstract_read(&member.obj, &name.sym, name.span);
                     self.check_field_order(member, name);
                     self.record_method_receiver(member, object, &name.sym);
                 }
@@ -2286,6 +2290,7 @@ impl Checker {
             _ => false,
         });
         self.check_write_access(object, name);
+        self.check_abstract_read(&member.obj, &name.sym, name.span);
         self.check_field_order(member, name);
         if readonly && !self.initializing(member) {
             let message = format!("Cannot assign to '{}' because it is a read-only property.", name.sym);

@@ -365,12 +365,12 @@ impl Checker {
         let index = self.check_expr(&computed.expr, None);
         let failed = index == well_known::ERROR && self.diagnostics.len() > before;
         if let Some(name) = crate::classes::prop_name(key) {
-            return (self.destructured(ty, &name, computed.expr.span()), Some(name));
+            return (self.destructured_at(ty, &name, computed.expr.span(), computed.span), Some(name));
         }
         let at = computed.expr.span();
         self.check_index_name(index, computed.span);
         if let Some(name) = self.literal_name(index).or_else(|| self.symbol_key_name(&computed.expr)) {
-            let piece = if ty == well_known::ERROR { ty } else { self.destructured(ty, &name, at) };
+            let piece = if ty == well_known::ERROR { ty } else { self.destructured_at(ty, &name, at, computed.span) };
             return (piece, Some(name));
         }
         // A key of a union of literals reads any of their properties.
@@ -420,9 +420,14 @@ impl Checker {
 
     /// The property `name` of a value of type `ty` an object pattern reads: TS2339 when it has none.
     fn destructured(&mut self, ty: TypeId, name: &str, at: Span) -> TypeId {
+        self.destructured_at(ty, name, at, at)
+    }
+
+    /// [`Self::destructured`] for a key at `key`, brackets included, where a member that is not accessible is reported.
+    fn destructured_at(&mut self, ty: TypeId, name: &str, at: Span, key: Span) -> TypeId {
         // `unknown` has no properties to destructure.
         if let Some(piece) = self.property(ty, name).filter(|_| ty != well_known::UNKNOWN) {
-            self.check_access(ty, &rtc_swc::ast::IdentName { span: at, sym: name.into() });
+            self.check_access(ty, &rtc_swc::ast::IdentName { span: key, sym: name.into() });
             return piece;
         }
         // An array or a tuple is read by position too: `{ 0: first } = list`.

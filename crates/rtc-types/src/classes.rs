@@ -488,6 +488,9 @@ impl Checker {
                     is_static: method.is_static,
                     is_abstract: method.is_abstract,
                 };
+                if method.is_abstract && method.kind != MethodKind::Method {
+                    self.declared.members.abstract_properties.insert((id, name.clone()));
+                }
                 self.method_member(name, &method.function, shape, out);
             }
             ClassMember::PrivateMethod(method) => {
@@ -541,6 +544,9 @@ impl Checker {
                     place: Place::Own,
                     setter: None,
                 };
+                if prop.is_abstract {
+                    self.declared.members.abstract_properties.insert((id, property.name.clone()));
+                }
                 push_member(out, property, prop.is_static, prop.is_abstract);
             }
             ClassMember::PrivateProp(prop) => {

@@ -15,6 +15,7 @@ use links::Links;
 pub use rtc_syntax::walk;
 use tagged::TEMPLATE_TEXTS;
 
+mod abstract_reads;
 mod accessibility;
 mod accessor_signatures;
 mod alias_cycles;
@@ -71,6 +72,7 @@ mod keys;
 mod lang;
 mod late;
 mod late_returns;
+mod later_parameters;
 mod lib_types;
 mod library;
 mod library_classes;

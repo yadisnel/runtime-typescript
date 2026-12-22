@@ -155,7 +155,7 @@ impl Checker {
         // A getter without an annotation returns what its setter's annotation takes.
         if method.kind == MethodKind::Getter && method.function.return_type.is_none() {
             let setter = setter_annotation(method, body).map(|annotation| self.resolve(&annotation.type_ann));
-            self.declared.getter_return = setter;
+            self.declared.getter_return = setter.map(|ty| (ty, method.key.span()));
         }
         self.check_accessor_shape(method);
         let ty = self.check_method(&method.function, this, contextual.as_ref());
@@ -433,7 +433,8 @@ impl Checker {
         let contextual = is_paired.then(|| self.property(this, &name)).flatten().map(setter_context);
         if method.kind == MethodKind::Getter && method.function.return_type.is_none() {
             let annotation = other(MethodKind::Setter).and_then(|setter| taken_annotation(&setter.function));
-            self.declared.getter_return = annotation.map(|annotation| self.resolve(&annotation.type_ann));
+            self.declared.getter_return =
+                annotation.map(|annotation| (self.resolve(&annotation.type_ann), method.key.span));
         }
         let ty = self.check_method(&method.function, this, contextual.as_ref());
         self.declared.getter_return = None;
@@ -629,7 +630,11 @@ impl Checker {
             self.declared.field_scopes.push(self.scopes.len() + 1);
         }
         self.declared.members.field_frames.push((self.scopes.len(), self.narrowing.len()));
-        check(self);
+        if is_static {
+            check(self);
+        } else {
+            self.while_building(check);
+        }
         self.declared.members.field_frames.pop();
         if !is_static {
             self.declared.field_scopes.pop();
@@ -971,7 +976,7 @@ impl Checker {
         let saved = std::mem::replace(&mut self.super_pending, derived);
         self.push_this(ThisContext::Typed(info.instance));
         self.record_parameter_properties(constructor);
-        self.bind_params(&refs, None);
+        self.while_building(|c| c.bind_params(&refs, None));
         self.check_parameter_overrides(id, constructor);
         self.constructors.push(id);
         if let Some(body) = &constructor.body {
@@ -1084,7 +1089,7 @@ impl Checker {
             let parameter = matches!(annotation.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeRef(r)
                 if matches!(&r.type_name, rtc_swc::ast::TsEntityName::Ident(n)
                     if class.type_params.as_ref().is_some_and(|p| p.params.iter().any(|tp| tp.name.sym == n.sym))));
-            let open = !parameter && ty == well_known::ERROR
+            let open = !parameter && ty == well_known::ERROR && !self.is_waiting_mapped(&annotation.type_ann)
                 || ty == well_known::UNKNOWN
                 || self.types.members(ty).contains(&well_known::UNDEFINED);
             if !open {

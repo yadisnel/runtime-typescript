@@ -1067,7 +1067,8 @@ impl Checker {
     fn function_value_type(&mut self, f: &Function, contextual: Option<&Signature>, is_expression: bool) -> TypeId {
         self.with_type_params(f.type_params.as_deref(), |c| {
             let this = c.declared_this(f);
-            let context = this.map_or(crate::binder::ThisContext::Implicit, crate::binder::ThisContext::Typed);
+            let given = this.or_else(|| c.contextual_this(f, contextual));
+            let context = given.map_or(crate::binder::ThisContext::Implicit, crate::binder::ThisContext::Typed);
             c.push_this(context);
             let body = f.body.as_ref().map(|b| b.stmts.as_slice());
             c.function_kind =
@@ -1081,6 +1082,9 @@ impl Checker {
     /// A declarator that destructures: its value fits its annotation, or gives the names their types.
     fn check_var_pattern(&mut self, kind: VarDeclKind, declarator: &rtc_swc::ast::VarDeclarator) {
         let declared = pattern_annotation(&declarator.name).map(|t| self.resolve(&t.type_ann));
+        if let Some(init) = &declarator.init {
+            self.check_abstract_parts(&declarator.name, init);
+        }
         let ty = match (&declarator.init, declared) {
             (Some(init), Some(target)) => {
                 self.check_against(init, target, declarator.name.span(), false);
@@ -1520,7 +1524,10 @@ impl Checker {
         self.check_optional_patterns(params, body.is_some());
         self.push_scope();
         let signature_params = self.bind_params(params, contextual);
-        let declared = return_type.map(|t| self.resolve(&t.type_ann)).or_else(|| self.declared.getter_return.take());
+        // The end of a getter that its setter gives a type is reported at its name.
+        let paired = self.declared.getter_return.take();
+        let declared = return_type.map(|t| self.resolve(&t.type_ann)).or(paired.map(|(ty, _)| ty));
+        let declared_at = return_type.map(|t| t.type_ann.span()).or(paired.map(|(_, at)| at));
         let predicate = self.predicate(return_type, &signature_params);
         if let (Some(annotation), Some(target)) = (return_type, declared) {
             self.check_result_annotation(kind, annotation, target, body.is_some());
@@ -1547,10 +1554,10 @@ impl Checker {
             None => {}
         });
         self.pop_scope();
-        if let (Some(Body::Block(stmts)), Some(annotation), Some(target)) = (body, return_type, declared) {
+        if let (Some(Body::Block(stmts)), Some(at), Some(target)) = (body, declared_at, declared) {
             let target = self.return_target(kind, target);
             if !kind.is_generator {
-                self.check_all_paths_return(stmts, annotation, target, ends);
+                self.check_all_paths_return(stmts, at, target, ends);
             }
         }
         let ret = match (declared, expression_type) {
@@ -1591,6 +1598,7 @@ impl Checker {
     /// Declares the parameters of a function in its scope and returns them for its signature.
     pub(crate) fn bind_params(&mut self, params: &[&Pat], contextual: Option<&Signature>) -> Vec<Parameter> {
         let mut signature_params = Vec::new();
+        self.open_parameters(params);
         for (i, pat) in params.iter().enumerate() {
             let context = contextual.and_then(|c| self.context_param(c, i));
             let context = context.as_ref();
@@ -1632,8 +1640,19 @@ impl Checker {
                 self.record_destructured_group(pattern, param.ty);
             }
             signature_params.push(param);
+            self.next_parameter();
         }
+        self.close_parameters();
         crate::patterns::settle_defaults(&mut self.types, signature_params)
+    }
+
+    /// Declares the names of the parameter `pat` alone, without a type from the context.
+    pub(crate) fn bind_alone(&mut self, pat: &Pat) {
+        let mut ty = self.parameter(pat, None).ty;
+        if let Pat::Assign(assign) = pat {
+            ty = self.in_parameters(|c| c.parameter_default(assign, ty, false));
+        }
+        self.in_parameters(|c| c.bind_param(pat, ty, false));
     }
 
     /// The type of a parameter with a default: the default fits the annotation or the type the context gives, or gives
@@ -1678,10 +1697,10 @@ impl Checker {
     }
 
     /// TS2366: a function whose return type does not take `undefined` must not reach the end of its body.
-    fn check_all_paths_return(&mut self, stmts: &[Stmt], annotation: &TsTypeAnn, target: TypeId, ends: bool) {
+    fn check_all_paths_return(&mut self, stmts: &[Stmt], at: Span, target: TypeId, ends: bool) {
         if ends && target == well_known::NEVER {
             let message = "A function returning 'never' cannot have a reachable end point.";
-            self.report_official(2534, annotation.type_ann.span(), message.to_owned());
+            self.report_official(2534, at, message.to_owned());
             return;
         }
         let takes_undefined =
@@ -1693,11 +1712,11 @@ impl Checker {
         // With no `return` of a value at all, the official compiler says so (TS2355); otherwise a path misses it.
         if stmts.iter().any(crate::class_check::returns_value) {
             let message = "Function lacks ending return statement and return type does not include 'undefined'.";
-            self.report_numbered(codes::NOT_ALL_PATHS_RETURN, 2366, annotation.type_ann.span(), message.to_owned());
+            self.report_numbered(codes::NOT_ALL_PATHS_RETURN, 2366, at, message.to_owned());
         } else {
             let message =
                 "A function whose declared type is neither 'undefined', 'void', nor 'any' must return a value.";
-            self.report_numbered(codes::NOT_ALL_PATHS_RETURN, 2355, annotation.type_ann.span(), message.to_owned());
+            self.report_numbered(codes::NOT_ALL_PATHS_RETURN, 2355, at, message.to_owned());
         }
     }
 }
