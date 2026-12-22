@@ -128,8 +128,9 @@ pub fn run_all(shell: &mut dyn Shell, steps: &[Step]) -> Result<(), String> {
 /// The folders with programs of the repository (001 FR-006, FR-007).
 const PROGRAMS: [&str; 3] = ["std", "registry", "examples"];
 
-/// A step that runs `rt`, built from this tree, on programs of `root`. Cargo looks for its configuration from the
-/// working folder and not from the manifest, so the step names that of this tree.
+/// A step that runs `rt`, built from this tree, on programs of `root`. Cargo looks for its configuration from the folder
+/// it runs in, so a `root` outside this tree needs the path of ours: without it the build is incremental and has no
+/// `sccache`.
 fn rt(root: &Path, args: &[&str]) -> Step {
     let manifest = concat!(env!("CARGO_MANIFEST_DIR"), "/../rt-cli/Cargo.toml");
     let config = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.cargo/config.toml");
@@ -258,6 +259,14 @@ mod tests {
         let killed = std::process::Command::new("sh").args(["-c", "kill -9 $$"]).status().expect("sh runs");
         let note = super::failure_note("sh", killed);
         assert!(note.contains("signal: 9"), "{note}");
+    }
+
+    #[test]
+    fn rt_is_built_with_the_configuration_of_this_tree() {
+        let step = super::rt(Path::new("/elsewhere"), &["fmt"]);
+        let config = step.args.iter().skip_while(|arg| *arg != "--config").nth(1).expect("a configuration");
+        let text = std::fs::read_to_string(config).expect("the configuration");
+        assert!(text.contains("incremental = false") && text.contains("sccache"), "{text}");
     }
 
     #[test]
