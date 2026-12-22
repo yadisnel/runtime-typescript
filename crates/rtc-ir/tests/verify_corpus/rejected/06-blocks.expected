@@ -1,0 +1,11 @@
+@empty: it has no blocks
+@no_instructions block0: it does not end in a terminator
+@entry block0: the entry block has parameters
+@open block0: it does not end in a terminator
+@middle block0: `return` is a terminator in the middle of the block
+@missing block0: `jump block4` goes to block4, which does not exist
+@to_entry block0: `jump block0` goes to the entry block
+@unreachable block1: no path reaches it
+@unreachable block2: no path reaches it
+@resume block0: `resume_point 1` is not the first instruction of the block
+@not_a_promise: an `async` function returns i32, not a promise

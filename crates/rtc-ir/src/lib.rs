@@ -1,0 +1,24 @@
+//! rt's typed intermediate representation (009, `contracts/ir-types.md`): the point where the server and the client
+//! meet. The lowering produces it, and Cranelift, LLVM and the island emitter read it. The crate has the types and the
+//! instructions, the text format with its printer and its parser, and the verifier every pass runs.
+
+#![forbid(unsafe_code)]
+
+mod cfg;
+pub mod func;
+pub mod inst;
+mod lexer;
+mod op_parser;
+pub mod parser;
+pub mod printer;
+mod regions;
+pub mod text;
+pub mod types;
+mod typing;
+pub mod verify;
+
+pub use func::{
+    Block, Declaration, Field, Function, Global, Module, Param, Program, RuntimeFunction, Shape, Slot, Span, Vtable,
+};
+pub use inst::{BlockId, Edge, Inst, Op, Value};
+pub use types::{Signature, Type};

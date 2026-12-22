@@ -1,0 +1,18 @@
+[package]
+name = "rtc-ir"
+description = "rt's typed intermediate representation (009): types, instructions, text format and verifier."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+rt-types = { path = "../rt-types" }

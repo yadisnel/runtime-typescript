@@ -1,0 +1,42 @@
+module "main.ts"
+file "main.ts"
+shape 0 cell { value: str, ready: i1 }
+shape 1 main.ts#run.@arrow.@env { x: struct<0> }
+runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#run() -> str span(main.ts:2:8) {
+block0:
+    v0 = alloc_heap struct<0>
+    v1 = alloc_heap struct<1> span(3:16)
+    store_field.barrier v1, 0, v0
+    v2 = make_closure @main.ts#run.@arrow, v1
+    v3 = call_indirect v2() span(4:17)
+    v4 = strconst "late" span(5:21)
+    store_field.barrier v0, 0, v4 span(5:3)
+    v5 = iconst.i1 1
+    store_field v0, 1, v5
+    v6 = load_field v0, 0 span(6:18)
+    v7 = iconst.i8 0 span(6:10)
+    v8 = call_runtime rt_string_concat(v3, v6, v7)
+    return v8 span(6:3)
+}
+
+fn @main.ts#run.@arrow(v0: struct<1>) -> str span(main.ts:3:16) {
+block0:
+    v1 = load_field v0, 0 span(3:30)
+    v2 = load_field v1, 1
+    branch v2, block2, block1
+block1:
+    v3 = strconst "x"
+    call_runtime rt_tdz_fail(v3)
+    unreachable
+block2:
+    v4 = load_field v1, 0
+    return v4 span(3:16)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

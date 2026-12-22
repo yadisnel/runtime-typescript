@@ -1,0 +1,10 @@
+module m
+file m.ts
+shape 0 Later extends 1 { }
+shape 1 Base { a: i32 }
+shape 2 Reordered extends 1 { b: i32, a: i32 }
+shape 3 Table vtable 4 { }
+shape 4 Self extends 4 { }
+union 0 = str | f64
+union 1 = union<0> | null
+union 2 = void

@@ -1,0 +1,73 @@
+module m
+file m.ts
+declare @f() -> i32
+
+fn @undefined() -> i32 span(m.ts:1:1) {
+block0:
+    return v7
+}
+
+fn @later() -> void span(m.ts:1:1) {
+block0:
+    v1 = bnot v2
+    v2 = iconst.i32 1
+    return
+}
+
+fn @other_branch(v0: i1) -> i32 span(m.ts:1:1) {
+block0:
+    branch v0, block1, block2
+block1:
+    v1 = iconst.i32 1
+    jump block3
+block2:
+    jump block3
+block3:
+    return v1
+}
+
+fn @itself() -> void span(m.ts:1:1) {
+block0:
+    v1 = bnot v1
+    return
+}
+
+fn @twice(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    v0 = iconst.i32 1
+    jump block1(v0)
+block1(v0: i32):
+    return
+}
+
+fn @thrown() -> void span(m.ts:1:1) {
+block0:
+    v1 = call @f() unwind block1(v1)
+    return
+block1(v2: ptr, v3: i32):
+    return
+}
+
+fn @after_the_throw() -> void span(m.ts:1:1) {
+block0:
+    v1 = call @f() unwind block1
+    v2 = iconst.i32 2
+    return
+block1(v3: ptr):
+    v4 = bnot v2
+    v5 = bnot v1
+    return
+}
+
+fn @loop(v0: i1) -> void span(m.ts:1:1) {
+block0:
+    jump block1
+block1:
+    branch v0, block2, block3
+block2:
+    v1 = iconst.i32 1
+    jump block1
+block3:
+    v2 = bnot v1
+    return
+}

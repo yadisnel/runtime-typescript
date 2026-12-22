@@ -1,0 +1,208 @@
+//! The part of the parser that reads instructions (009 FR-002).
+
+use crate::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Op, Overflow, Region, UnaryOp, Value};
+use crate::parser::{Parsed, Parser};
+use crate::types::Type;
+
+impl Parser {
+    /// An instruction, from its name to its operands.
+    pub(crate) fn op(&mut self) -> Parsed<Op> {
+        let word = self.word()?;
+        let (head, suffix) = word.split_once('.').unwrap_or((&word, ""));
+        if let Some(op) = self.typed(head, suffix)? {
+            return Ok(op);
+        }
+        if let Some(op) = self.compared(head, suffix)? {
+            return Ok(op);
+        }
+        if let Some(op) = self.stored(head, suffix)? {
+            return Ok(op);
+        }
+        let op = if suffix.is_empty() { self.plain(head)? } else { None };
+        op.map_or_else(|| self.error(format!("`{word}` is not an instruction")), Ok)
+    }
+
+    fn comma(&mut self) -> Parsed<()> {
+        self.punct(',')
+    }
+
+    /// `, number`.
+    fn tail_index(&mut self) -> Parsed<u32> {
+        self.comma()?;
+        self.number()
+    }
+
+    /// `, value`.
+    fn next_value(&mut self) -> Parsed<Value> {
+        self.comma()?;
+        self.value()
+    }
+
+    fn pair(&mut self) -> Parsed<[Value; 2]> {
+        Ok([self.value()?, self.next_value()?])
+    }
+
+    /// The instructions whose suffix is a type.
+    fn typed(&mut self, head: &str, suffix: &str) -> Parsed<Option<Op>> {
+        let convert = ConvertOp::from_name(head);
+        if convert.is_none() && head != "iconst" && head != "fconst" {
+            return Ok(None);
+        }
+        let ty = self.ty_named(suffix)?;
+        Ok(Some(match convert {
+            Some(op) => Op::Convert { op, ty, arg: self.value()? },
+            None if head == "iconst" => Op::Iconst { ty, value: self.number()? },
+            None => Op::Fconst { bits: self.float(&ty)?, ty },
+        }))
+    }
+
+    /// The bits of a float constant.
+    fn float(&mut self, ty: &Type) -> Parsed<u64> {
+        let word = self.word()?;
+        let bits = if let Some(hex) = word.strip_prefix("nan_") {
+            u64::from_str_radix(hex, 16).ok()
+        } else if *ty == Type::F32 {
+            if word == "nan" { Some(f32::NAN) } else { word.parse().ok() }.map(|v| u64::from(v.to_bits()))
+        } else {
+            if word == "nan" { Some(f64::NAN) } else { word.parse().ok() }.map(f64::to_bits)
+        };
+        bits.map_or_else(|| self.error(format!("`{word}` is not a float")), Ok)
+    }
+
+    /// The arithmetic with its mode and the comparisons with their condition.
+    fn compared(&mut self, head: &str, suffix: &str) -> Parsed<Option<Op>> {
+        if let Some(op) = IntOp::from_name(head) {
+            let (mode, unsigned) = suffix.strip_suffix(".unsigned").map_or((suffix, false), |mode| (mode, true));
+            let Some(overflow) = Overflow::from_name(mode) else { return Ok(None) };
+            return Ok(Some(Op::Int { op, overflow, unsigned, args: self.pair()? }));
+        }
+        Ok(match (head, IntCond::from_name(suffix), FloatCond::from_name(suffix)) {
+            ("icmp", Some(cond), _) => Some(Op::Icmp { cond, args: self.pair()? }),
+            ("fcmp", _, Some(cond)) => Some(Op::Fcmp { cond, args: self.pair()? }),
+            _ => None,
+        })
+    }
+
+    /// The stores, with or without a barrier.
+    fn stored(&mut self, head: &str, suffix: &str) -> Parsed<Option<Op>> {
+        let barrier = suffix == "barrier";
+        if !barrier && !suffix.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(match head {
+            "store_field" => {
+                Op::StoreField { object: self.value()?, field: self.tail_index()?, value: self.next_value()?, barrier }
+            }
+            "store_elem" => {
+                Op::StoreElem { array: self.value()?, index: self.next_value()?, value: self.next_value()?, barrier }
+            }
+            "array_push" => Op::ArrayPush { array: self.value()?, value: self.next_value()?, barrier },
+            _ => return Ok(None),
+        }))
+    }
+
+    /// The instructions without a suffix.
+    fn plain(&mut self, head: &str) -> Parsed<Option<Op>> {
+        if let Some(op) = BinaryOp::from_name(head) {
+            return Ok(Some(Op::Binary { op, args: self.pair()? }));
+        }
+        if let Some(op) = UnaryOp::from_name(head) {
+            return Ok(Some(Op::Unary { op, arg: self.value()? }));
+        }
+        if let Some(region) = Region::from_name(head) {
+            return Ok(Some(Op::Alloc { region, ty: self.ty()?, capacity: self.tail_value()? }));
+        }
+        if let Some(op) = self.object(head)? {
+            return Ok(Some(op));
+        }
+        if let Some(op) = self.call(head)? {
+            return Ok(Some(op));
+        }
+        self.control(head)
+    }
+
+    fn object(&mut self, head: &str) -> Parsed<Option<Op>> {
+        Ok(Some(match head {
+            "strconst" => Op::Strconst(self.string()?),
+            "bigconst" => Op::Bigconst(self.digits()?),
+            "null" => Op::Null,
+            "undefined" => Op::Undefined,
+            "load_field" => Op::LoadField { object: self.value()?, field: self.tail_index()? },
+            "has_field" => Op::HasField { object: self.value()?, field: self.tail_index()? },
+            "load_elem" => Op::LoadElem { array: self.value()?, index: self.next_value()? },
+            "load_global" => Op::LoadGlobal(self.number()?),
+            "store_global" => Op::StoreGlobal { global: self.number()?, value: self.next_value()? },
+            "make_union" => {
+                Op::MakeUnion { union: self.number()?, member: self.tail_index()?, value: self.next_value()? }
+            }
+            "union_payload" => Op::UnionPayload { value: self.value()?, member: self.tail_index()? },
+            "instance_of" => {
+                let value = self.value()?;
+                self.comma()?;
+                let Type::Struct(shape) = self.ty()? else { return self.error("`instance_of` takes a `struct` type") };
+                Op::InstanceOf { value, shape }
+            }
+            _ => return Ok(None),
+        }))
+    }
+
+    /// The decimal digits of a `bigint`.
+    fn digits(&mut self) -> Parsed<String> {
+        let word = self.word()?;
+        let digits = word.strip_prefix('-').unwrap_or(&word);
+        let valid = !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit());
+        if valid { Ok(word) } else { self.error(format!("`{word}` is not an integer")) }
+    }
+
+    fn call(&mut self, head: &str) -> Parsed<Option<Op>> {
+        Ok(Some(match head {
+            "make_closure" => Op::MakeClosure { function: self.symbol()?, env: self.tail_value()? },
+            "call" => Op::Call { function: self.symbol()?, args: self.args()? },
+            "call_indirect" => Op::CallIndirect { closure: self.value()?, args: self.args()? },
+            "call_virtual" => Op::CallVirtual { object: self.value()?, slot: self.tail_index()?, args: self.args()? },
+            "call_runtime" => Op::CallRuntime { function: self.name()?, args: self.args()? },
+            "promise_new" => Op::PromiseNew(self.ty()?),
+            "promise_resolve" => Op::PromiseResolve { promise: self.value()?, value: self.tail_value()? },
+            "promise_reject" => Op::PromiseReject { promise: self.value()?, error: self.next_value()? },
+            _ => return Ok(None),
+        }))
+    }
+
+    fn control(&mut self, head: &str) -> Parsed<Option<Op>> {
+        Ok(Some(match head {
+            "jump" => Op::Jump(self.edge()?),
+            "branch" => {
+                let cond = self.value()?;
+                self.comma()?;
+                let then = self.edge()?;
+                self.comma()?;
+                Op::Branch { cond, then, otherwise: self.edge()? }
+            }
+            "switch" => {
+                let value = self.value()?;
+                self.comma()?;
+                let default = self.edge()?;
+                self.punct('[')?;
+                let cases = self.list(']', |p| {
+                    let case = p.number()?;
+                    p.punct(':')?;
+                    Ok((case, p.edge()?))
+                })?;
+                Op::Switch { value, default, cases }
+            }
+            "return" => Op::Return(self.returned_value()),
+            "throw" => Op::Throw(self.value()?),
+            "suspend" => {
+                let promise = self.value()?;
+                self.comma()?;
+                Op::Suspend { promise, then: self.edge()? }
+            }
+            "resume_point" => Op::ResumePoint(self.number()?),
+            "unreachable" => Op::Unreachable,
+            "preempt_check" => Op::PreemptCheck,
+            "safepoint" => Op::Safepoint,
+            "breakpoint" => Op::Breakpoint,
+            _ => return Ok(None),
+        }))
+    }
+}

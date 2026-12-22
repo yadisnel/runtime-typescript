@@ -1,0 +1,206 @@
+//! The modules and the functions of the IR (009 FR-001, `contracts/ir-types.md`).
+
+use crate::inst::{BlockId, Inst, Value};
+use crate::types::{Signature, Type};
+
+/// A place of the source: a file of [`Module::files`], a line and a column, both from 1.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Span {
+    /// The index of the file in [`Module::files`].
+    pub file: u32,
+    /// The line, from 1.
+    pub line: u32,
+    /// The column, from 1.
+    pub column: u32,
+}
+
+/// The modules of a program.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Program {
+    /// Its modules.
+    pub modules: Vec<Module>,
+    /// The functions that initialize the modules, in the order each core runs them once (FR-015).
+    pub initializers: Vec<String>,
+}
+
+/// One module of the program, with everything a back end needs to compile it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Module {
+    /// Its name: the path of its file.
+    pub name: String,
+    /// The files its spans name; code inlined from another module brings its file.
+    pub files: Vec<String>,
+    /// The shapes, by the index `struct<N>` names.
+    pub shapes: Vec<Shape>,
+    /// The types of the members of each union, by the index `union<N>` names.
+    pub unions: Vec<Vec<Type>>,
+    /// The vtables.
+    pub vtables: Vec<Vtable>,
+    /// The module bindings it reads or writes.
+    pub globals: Vec<Global>,
+    /// The functions of other modules it names.
+    pub declarations: Vec<Declaration>,
+    /// The runtime functions it calls.
+    pub runtime: Vec<RuntimeFunction>,
+    /// Its functions.
+    pub functions: Vec<Function>,
+}
+
+/// The shape of an object: its fields in layout order, those of the superclass first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Shape {
+    /// The name of the type, for messages.
+    pub name: String,
+    /// The shape of the superclass.
+    pub extends: Option<u32>,
+    /// The vtable of the class, when it has overridden methods.
+    pub vtable: Option<u32>,
+    /// The fields.
+    pub fields: Vec<Field>,
+}
+
+/// A field of a shape.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Field {
+    /// Its name.
+    pub name: String,
+    /// Its type.
+    pub ty: Type,
+    /// Whether it has a presence bit (`x?: T`).
+    pub optional: bool,
+}
+
+/// The vtable of a class: its slots in declaration order, those of the superclass first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Vtable {
+    /// The vtable of the superclass.
+    pub extends: Option<u32>,
+    /// The slots.
+    pub slots: Vec<Slot>,
+}
+
+/// A slot of a vtable.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Slot {
+    /// The name of the method.
+    pub name: String,
+    /// The signature of its function, the receiver first.
+    pub signature: Signature,
+    /// The function, absent for an abstract method.
+    pub function: Option<String>,
+}
+
+/// A module binding.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Global {
+    /// Its name, unique in the program.
+    pub name: String,
+    /// Its type.
+    pub ty: Type,
+    /// Whether another module defines it.
+    pub external: bool,
+}
+
+/// The signature of a function of another module.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Declaration {
+    /// Its name, unique in the program.
+    pub name: String,
+    /// Its signature.
+    pub signature: Signature,
+}
+
+/// The signature of a runtime function (010).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RuntimeFunction {
+    /// Its symbol.
+    pub name: String,
+    /// Its signature.
+    pub signature: Signature,
+    /// Whether it may allocate, which makes a call to it a safepoint (FR-013).
+    pub safepoint: bool,
+    /// Whether it never throws.
+    pub nothrow: bool,
+}
+
+/// A value with its type: a parameter of a function or of a block.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Param {
+    /// The value.
+    pub value: Value,
+    /// Its type.
+    pub ty: Type,
+}
+
+/// A basic block.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Block {
+    /// Its parameters.
+    pub params: Vec<Param>,
+    /// Its instructions, the terminator last.
+    pub insts: Vec<Inst>,
+}
+
+/// A function.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Function {
+    /// Its name, unique in the program.
+    pub name: String,
+    /// Its parameters, which are the values of its entry block.
+    pub params: Vec<Param>,
+    /// The type of its result; for an `async` function, the promise it returns.
+    pub ret: Type,
+    /// Whether it is an `async` function that still has its `suspend` points (FR-004).
+    pub is_async: bool,
+    /// Where it is declared.
+    pub span: Span,
+    /// Its blocks; the first one is the entry.
+    pub blocks: Vec<Block>,
+}
+
+impl Function {
+    /// Its signature.
+    #[must_use]
+    pub fn signature(&self) -> Signature {
+        Signature { params: self.params.iter().map(|p| p.ty.clone()).collect(), ret: self.ret.clone() }
+    }
+
+    /// Its blocks with their numbers.
+    pub fn numbered_blocks(&self) -> impl Iterator<Item = (BlockId, &Block)> {
+        (0..).map(BlockId).zip(&self.blocks)
+    }
+}
+
+impl Module {
+    /// The signature of the function `name`, of this module or declared in it.
+    #[must_use]
+    pub fn signature_of(&self, name: &str) -> Option<Signature> {
+        let own = self.functions.iter().find(|f| f.name == name).map(Function::signature);
+        own.or_else(|| self.declarations.iter().find(|d| d.name == name).map(|d| d.signature.clone()))
+    }
+
+    /// The runtime function `name`.
+    #[must_use]
+    pub fn runtime_function(&self, name: &str) -> Option<&RuntimeFunction> {
+        self.runtime.iter().find(|r| r.name == name)
+    }
+
+    /// Whether a value of type `ty` holds pointers the collector follows.
+    #[must_use]
+    pub fn is_collected(&self, ty: &Type) -> bool {
+        match ty {
+            Type::Str | Type::BigInt | Type::Closure(_) => true,
+            Type::Union(id) => self.unions.get(*id as usize).is_some_and(|m| m.iter().any(|t| self.is_collected(t))),
+            _ => ty.is_object(),
+        }
+    }
+
+    /// Whether `inst` can throw, and so may carry an unwind edge.
+    #[must_use]
+    pub fn can_throw(&self, inst: &Inst) -> bool {
+        match &inst.op {
+            crate::Op::CallRuntime { function, .. } => !self.runtime_function(function).is_some_and(|r| r.nothrow),
+            op => op.may_throw(),
+        }
+    }
+}

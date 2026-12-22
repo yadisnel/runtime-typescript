@@ -1,0 +1,11 @@
+module m
+file m.ts
+shape 0 A { }
+shape 1 B extends 0 { }
+vtable 0 extends 1 { }
+vtable 1 { m(struct<0>, i32) -> str = @m, n(struct<0>) -> void = abstract }
+vtable 2 extends 1 { m(struct<1>, i32) -> str = @missing, n(struct<1>) -> void = abstract }
+vtable 3 extends 1 { m(struct<1>, i32) -> str = abstract }
+vtable 4 extends 1 { m(struct<1>, f64) -> str = abstract, n(struct<1>) -> void = abstract }
+vtable 5 { bare() -> void = abstract }
+declare @m(struct<0>) -> str
