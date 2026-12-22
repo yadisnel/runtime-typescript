@@ -846,12 +846,27 @@ impl Interner {
             })
             .collect();
         own.extend(renamings);
-        let params =
-            signature.params.iter().map(|p| Parameter { ty: self.substitute(p.ty, &own), ..p.clone() }).collect();
+        let params = signature.params.iter().flat_map(|p| self.substitute_parameter(p, &own)).collect();
         let ret = self.substitute(signature.ret, &own);
         let predicate = signature.predicate.map(|p| Predicate { ty: p.ty.map(|ty| self.substitute(ty, &own)), ..p });
         let this = signature.this.map(|ty| self.substitute(ty, &own));
         Signature { params, ret, type_params, predicate, method: signature.method, this }
+    }
+
+    /// A parameter with its type parameters replaced: `...args: U` is a parameter for each element once `U` is a tuple.
+    fn substitute_parameter(&mut self, param: &Parameter, map: &[(u32, TypeId)]) -> Vec<Parameter> {
+        let ty = self.substitute(param.ty, map);
+        if !param.rest || !matches!(self.get(param.ty), Type::Param(_)) {
+            return vec![Parameter { ty, ..param.clone() }];
+        }
+        let Type::Tuple { elements, .. } = self.get(ty) else { return vec![Parameter { ty, ..param.clone() }] };
+        let element = |(i, ty): (usize, &TypeId)| Parameter {
+            name: format!("{}_{i}", param.name),
+            ty: *ty,
+            rest: false,
+            ..param.clone()
+        };
+        elements.iter().enumerate().map(element).collect()
     }
 
     /// The name an interface or an alias gives the type, if one does.

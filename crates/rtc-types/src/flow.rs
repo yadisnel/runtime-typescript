@@ -124,7 +124,7 @@ impl Checker {
     }
 
     /// What a comparison tells of the values compared, once its chains did not stop.
-    fn compared(&mut self, left: &Expr, right: &Expr, equal: bool, loose: bool) -> Vec<Fact> {
+    pub(crate) fn compared(&mut self, left: &Expr, right: &Expr, equal: bool, loose: bool) -> Vec<Fact> {
         if let Some(fact) = self.typeof_test(left, right, equal).or_else(|| self.typeof_test(right, left, equal)) {
             let mut facts = self.typed_chains(left, right, equal);
             facts.push(fact);
@@ -139,7 +139,9 @@ impl Checker {
             if property_read(read).is_some()
                 && let Some(value) = self.unit_value(other)
             {
-                facts.extend(self.discriminant_fact(read, value, equal));
+                let nullish = [well_known::NULL, well_known::UNDEFINED];
+                let values = if loose && nullish.contains(&value) { &nullish[..] } else { &[value][..] };
+                facts.extend(self.discriminant_fact(read, values, equal));
             }
         }
         facts.extend(self.value_equality(left, right, equal, loose));
@@ -233,10 +235,15 @@ impl Checker {
     }
 
     /// Whether a type has one value: a literal or a member of an enum.
-    fn is_unit(&self, ty: TypeId) -> bool {
+    pub(crate) fn is_unit(&self, ty: TypeId) -> bool {
         matches!(
             self.types.get(ty),
-            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) | Type::EnumMember { .. }
+            Type::StringLiteral(_)
+                | Type::NumberLiteral(_)
+                | Type::BooleanLiteral(_)
+                | Type::EnumMember { .. }
+                | Type::Null
+                | Type::Undefined
         )
     }
 
@@ -324,7 +331,7 @@ impl Checker {
     fn instance_test(&mut self, operand: &Expr, class: &Expr, truthy: bool) -> Option<Fact> {
         let (symbol, ty) = self.reference(operand)?;
         if ty == well_known::ERROR {
-            return truthy.then(|| (symbol, self.instance_of_class(class).unwrap_or(ty)));
+            return truthy.then(|| (symbol, self.tested_instance(class).unwrap_or(ty)));
         }
         if let Some(kind) = self.library_kind(class) {
             let kept = self.filter(ty, |types, member| kind.holds(types.get(member)) == truthy);
@@ -342,25 +349,11 @@ impl Checker {
             let kept = if truthy && kept == well_known::NEVER { well_known::ERROR } else { kept };
             return Some((symbol, kept));
         }
-        let Some(instance) = self.instance_of_class(class) else {
+        let Some(instance) = self.tested_instance(class) else {
             return truthy.then_some((symbol, well_known::ERROR));
         };
-        let members = self.types.members(ty);
-        if !truthy {
-            // Where it does not hold, the members that are instances of the class are gone.
-            let kept: Vec<TypeId> = members.into_iter().filter(|m| !self.assignable(*m, instance)).collect();
-            return Some((symbol, self.types.union(&kept)));
-        }
-        let mut kept = Vec::new();
-        for member in members {
-            if self.assignable(member, instance) {
-                kept.push(member);
-            } else if self.assignable(instance, member) {
-                kept.push(instance);
-            }
-        }
-        let kept = self.types.union(&kept);
-        Some((symbol, if kept == well_known::NEVER { instance } else { kept }))
+        let kept = if truthy { self.narrowed_to(ty, instance, true) } else { self.narrowed_from(ty, instance, true) };
+        Some((symbol, kept))
     }
 
     /// The kind of value one of the library's constructors `Object`, `Function` and `Array` makes, when `class` names
@@ -449,7 +442,10 @@ impl Checker {
             Expr::This(_) => self.this_symbol()?,
             _ => return None,
         };
-        Some((symbol, self.type_here(symbol)))
+        // An alias that names itself stands for what it is, and so do the members that are one.
+        let ty = self.type_here(symbol);
+        let ty = self.opened(ty);
+        Some((symbol, self.opened(ty)))
     }
 
     /// The root name and the path of a chain of property reads, `a.b.c` as `("a", "b.c")`.
@@ -477,9 +473,12 @@ impl Checker {
 
     /// A computed key that names the same property at each read: a literal (`a["x"]` reads what `a.x` reads, `a[0]` an
     /// element, written `[0]`), a `const` that holds one, or a name that is never assigned again.
-    fn steady_key(&self, key: &Expr) -> Option<String> {
+    pub(crate) fn steady_key(&self, key: &Expr) -> Option<String> {
         match key {
             Expr::Lit(Lit::Str(key)) => Some(key.value.to_string_lossy().into_owned()),
+            Expr::Tpl(text) if text.exprs.is_empty() => {
+                text.quasis.first()?.cooked.as_ref().map(|text| text.to_string_lossy().into_owned())
+            }
             Expr::Lit(Lit::Num(index)) => Some(format!("[{}]", index.value)),
             Expr::Ident(name) => self.steady_name(&name.sym),
             _ => None,
@@ -752,6 +751,26 @@ fn possible_tags(types: &crate::intern::Interner, id: TypeId) -> Vec<&'static st
     }
 }
 
+/// Whether a value of type `ty` always has one of the tags `tests` are, the values a `switch` on `typeof` compares.
+pub(crate) fn tags_covered<'a>(
+    types: &crate::intern::Interner,
+    ty: TypeId,
+    tests: impl Iterator<Item = &'a Expr>,
+) -> bool {
+    let covered: Vec<String> = tests
+        .filter_map(|test| match test {
+            Expr::Lit(Lit::Str(tag)) => Some(tag.value.to_string_lossy().into_owned()),
+            _ => None,
+        })
+        .collect();
+    let tags: Vec<&str> = if matches!(types.get(ty), Type::Unknown | Type::Error) {
+        ALL_TAGS.to_vec()
+    } else {
+        types.members(ty).into_iter().flat_map(|member| possible_tags(types, member)).collect()
+    };
+    tags.iter().all(|tag| covered.iter().any(|name| name == tag))
+}
+
 /// What `typeof` gives for a value of some type.
 const ALL_TAGS: [&str; 8] = ["string", "number", "boolean", "bigint", "symbol", "undefined", "object", "function"];
 
@@ -851,7 +870,7 @@ fn assigned_target(target: &rtc_swc::ast::AssignTarget) -> Option<String> {
     }
 }
 
-fn assigned_in_expr(expr: &Expr, out: &mut Vec<String>) {
+pub(crate) fn assigned_in_expr(expr: &Expr, out: &mut Vec<String>) {
     use rtc_swc::ast::{MemberProp, PropOrSpread};
     match expr {
         Expr::Assign(assign) => {
@@ -903,44 +922,24 @@ fn assigned_in_expr(expr: &Expr, out: &mut Vec<String>) {
 
 impl Checker {
     /// At the head of a loop, a name its body assigns may hold, on a later turn, any value of its declared type: its
-    /// narrowing from before the loop is dropped, until the block ends. Its type on entry is kept for
-    /// [`Self::join_loop_assignments`].
-    pub fn widen_loop_assignments(&mut self, body: &rtc_swc::ast::Stmt) {
+    /// narrowing from before the loop is dropped inside it.
+    pub(crate) fn widen_loop_assignments(&mut self, body: &rtc_swc::ast::Stmt) {
         let mut names = Vec::new();
         assigned_in(body, &mut names);
-        let entries: Vec<Fact> = self
-            .assigned_symbols(&names)
-            .into_iter()
-            .filter_map(|index| self.narrowed(index).map(|ty| (index, ty)))
-            .collect();
-        let facts: Vec<Fact> = entries
-            .iter()
-            .map(|(index, _)| {
-                let declared = self.symbols[*index].ty;
-                let open = self.needs_assignment(*index);
-                let ty = if open { self.types.union(&[declared, well_known::UNDEFINED]) } else { declared };
-                (*index, ty)
-            })
-            .collect();
+        let mut facts: Vec<Fact> = Vec::new();
+        for index in self.assigned_symbols(&names) {
+            if self.narrowed(index).is_none() {
+                continue;
+            }
+            let declared = self.symbols[index].ty;
+            let open = self.needs_assignment(index);
+            let ty = if open { self.types.union(&[declared, well_known::UNDEFINED]) } else { declared };
+            facts.push((index, ty));
+        }
         if !facts.is_empty() {
             self.push_facts(facts);
         }
-        self.loop_entries.push(entries);
         self.enter_growing_loop(body);
-    }
-
-    /// At the end of a loop's body: each name the body assigns holds, after the loop, what it held on entry or
-    /// what the body left in it (as the official compiler joins the types of a loop's back edge).
-    pub fn join_loop_assignments(&mut self) -> Vec<Fact> {
-        let entries = self.loop_entries.pop().unwrap_or_default();
-        self.declared.growing_in_loops.pop();
-        entries
-            .into_iter()
-            .map(|(index, entry)| {
-                let end = self.type_here(index);
-                (index, self.types.union(&[entry, end]))
-            })
-            .collect()
     }
 }
 

@@ -69,6 +69,11 @@ fn find(table: &[(&str, &'static str)], name: &str) -> Option<&'static str> {
     table.iter().find(|(member, _)| *member == name).map(|(_, instead)| *instead)
 }
 
+/// Whether Annex B adds the member `name` to strings.
+pub(crate) fn is_of_string(name: &str) -> bool {
+    find(&STRING, name).is_some()
+}
+
 fn message(name: &str) -> String {
     format!("'{name}' is for old web pages, and rt does not have it")
 }

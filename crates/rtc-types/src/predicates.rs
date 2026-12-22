@@ -47,17 +47,7 @@ impl Checker {
         }
         let Some((symbol, ty)) = self.reference(subject) else { return Vec::new() };
         let Some(asked) = predicate.ty else { return Vec::new() };
-        let kept = if truthy {
-            self.narrowed_to(ty, asked)
-        } else {
-            let rest: Vec<TypeId> = self
-                .types
-                .members(ty)
-                .into_iter()
-                .filter(|m| !self.relations.assignable(&mut self.types, *m, asked))
-                .collect();
-            self.types.union(&rest)
-        };
+        let kept = if truthy { self.narrowed_to(ty, asked, false) } else { self.narrowed_from(ty, asked, false) };
         vec![(symbol, kept)]
     }
 
@@ -72,7 +62,7 @@ impl Checker {
             return self.facts(&subject, true);
         };
         let Some((symbol, ty)) = self.reference(subject) else { return Vec::new() };
-        let narrowed = self.narrowed_to(ty, asked);
+        let narrowed = self.narrowed_to(ty, asked, false);
         vec![(symbol, narrowed)]
     }
 
@@ -83,17 +73,6 @@ impl Checker {
                 self.narrow_to(symbol, ty);
             }
         }
-    }
-
-    /// `ty` where it is an `asked`: the members of it that are, or `asked` itself when none is.
-    fn narrowed_to(&mut self, ty: TypeId, asked: TypeId) -> TypeId {
-        let kept: Vec<TypeId> = self
-            .types
-            .members(ty)
-            .into_iter()
-            .filter(|m| self.relations.assignable(&mut self.types, *m, asked))
-            .collect();
-        if kept.is_empty() { asked } else { self.types.union(&kept) }
     }
 
     /// The predicate of the signature a call uses, instantiated for its arguments, with the expression it is about.

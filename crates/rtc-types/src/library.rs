@@ -8,7 +8,7 @@ use rtc_swc::ast::{Decl, Expr, Ident, Module, ModuleItem, Pat, Stmt};
 use rtc_syntax::parse::{FileKind, parse_file};
 
 use crate::binder::{Checker, Scope};
-use crate::intern::{Property, Type, TypeId};
+use crate::intern::{Property, Signature, Type, TypeId, well_known};
 
 /// The declarations the checker reads.
 const TEXT: &str = include_str!("../data/lib.d.ts");
@@ -140,6 +140,21 @@ impl Checker {
         self.open_library(name).then(|| self.declared.library.as_ref().and_then(|scope| scope.type_of(name))).flatten()
     }
 
+    /// Member `name` of an array of `element`; the ones that walk it give the library's iterator.
+    pub(crate) fn array_member(&mut self, element: TypeId, readonly: bool, name: &str) -> Option<TypeId> {
+        let step = match name {
+            "keys" => well_known::NUMBER,
+            "values" => element,
+            "entries" => {
+                self.types.intern(Type::Tuple { elements: vec![well_known::NUMBER, element], readonly: false })
+            }
+            _ => return crate::builtins::array_member(&mut self.types, element, readonly, name),
+        };
+        let (_, generic) = self.library_generic_type("ArrayIterator")?;
+        let ret = self.types.intern(Type::Instance { generic, args: vec![step] });
+        Some(self.types.object(Vec::new(), vec![Signature::new(Vec::new(), ret)]))
+    }
+
     /// Whether class `id` is one of the library.
     pub(crate) fn is_library_class(&self, id: u32) -> bool {
         self.declared.errors == Some(self.classes[id as usize].file)
@@ -177,7 +192,7 @@ impl Checker {
         let mut properties: Vec<Property> = names
             .into_iter()
             .filter_map(|name| {
-                let ty = crate::builtins::array_member(&mut self.types, element, readonly, name)?;
+                let ty = self.array_member(element, readonly, name)?;
                 Some(Property::new(name, ty))
             })
             .collect();
