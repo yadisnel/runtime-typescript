@@ -448,7 +448,32 @@ for a `catch` or 0 for a `finally` in the second.
 extern "C" fn rt_error_capture(error: *mut u8);
 ```
 
-Records the return addresses of the calls under way in a new error, up to 32, by walking the frame pointers (005 FR-007).
+Records the return addresses of the calls of compiled code under way in a new error, up to `rt_error_stack_limit`, by
+walking the frame pointers (005 FR-007). The errors the runtime makes have theirs already.
+
+### `rt_error_stack`
+
+```rust
+extern "C-unwind" fn rt_error_stack(error: *mut u8) -> *mut u8;
+```
+
+`error.stack`: the string of 005 `contracts/stack-format.md`. The error keeps it from the first call on (005 FR-008).
+
+### `rt_error_stack_limit`
+
+```rust
+extern "C" fn rt_error_stack_limit() -> i32;
+```
+
+`Error.stackTraceLimit` of the core, 32 until something sets it.
+
+### `rt_error_set_stack_limit`
+
+```rust
+extern "C" fn rt_error_set_stack_limit(limit: i32);
+```
+
+Sets `Error.stackTraceLimit` for the errors made from then on in the core. A negative limit is 0.
 
 ### `rt_need_preempt`
 

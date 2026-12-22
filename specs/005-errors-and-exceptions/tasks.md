@@ -25,12 +25,14 @@
 
 ## Phase 4: story 4, stack traces (P2)
 
-- [ ] T013 [US4] stack capture by frame pointers and `stackTraceLimit` with tests (FR-007)
-- [ ] T014 [US4] lazy symbolization through `.rt_lines`, format of `contracts/stack-format.md`, `Caused by:` chains, async frames, `RT_BACKTRACE=full` (FR-008, FR-009)
-- [ ] T015 [US4] `crates/rt-abi/tests/`: stripped release build test of story 4 (FR-008)
+- [x] T013 [US4] `crates/rt-abi/src/trace.rs`: stack capture by frame pointers and `stackTraceLimit` with tests (FR-007)
+- [x] T014 [US4] `crates/rtc-codegen-harness/tests/stacks.rs` first, then `crates/rt-abi/src/backtrace.rs`: lazy symbolization through `.rt_lines`, format of `contracts/stack-format.md`, `Caused by:` chains, `RT_BACKTRACE=full` (FR-008, FR-009)
+- [x] T015 [US4] `crates/rtc-codegen-harness/tests/stripped.rs`: `.rt_lines` of a stripped release executable, linked for both targets, has every function and line (story 4, FR-008)
 - [ ] T016 [US4] deep recursion test then the prologue stack check of recursive functions in `crates/rtc-lower/src/stack_check.rs` throwing `ERR_STACK_OVERFLOW`, and the guard-page abort message for native overflows (FR-018)
 
 ## Phase 5: codes and closing
 
 - [x] T017 `crates/rtc-tests/tests/error_codes.rs`: every thrown code is in the registry, none repeated (FR-011)
 - [ ] T018 corpus on both targets and builds; coverage of `unwind.rs`, `error.rs`, `rejection.rs` at 95 % (SC-001)
+- [ ] T019 [US4] once 009 makes the state machines: the awaiting functions in the stack, marked `async`, in `crates/rt-abi/src/backtrace.rs` (FR-009)
+- [ ] T020 [US4] `e2e/tests/stacks.rs`: the independent test of story 4 with the executables of `rt build`, in development, release and `--strip` (FR-008, FR-009)
