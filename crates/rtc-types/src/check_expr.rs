@@ -786,7 +786,7 @@ impl Checker {
             // A member of an enum has the members of its value.
             Type::EnumMember { value, .. } => self.property(value, name),
             Type::Symbol => builtins::symbol_member(&mut self.types, name),
-            Type::Array { element, readonly } => builtins::array_member(&mut self.types, element, readonly, name),
+            Type::Array { element, readonly } => self.array_member(element, readonly, name),
             Type::NonPrimitive => builtins::object_member(&mut self.types, name),
             // A class value is a function: it has its statics, and the members of a function and of any object.
             Type::Class(id) => self
@@ -803,7 +803,7 @@ impl Checker {
             }
             Type::Tuple { elements, readonly } => {
                 let element = self.types.union(&elements);
-                builtins::array_member(&mut self.types, element, readonly, name)
+                self.array_member(element, readonly, name)
             }
             _ => None,
         }
@@ -972,6 +972,7 @@ impl Checker {
             self.check_args_alone(args);
             return if own { well_known::NEVER } else { well_known::ERROR };
         }
+        let callee_type = self.member_of_arrays(callee, callee_type);
         let Some(signature) = self.first_signature(callee_type) else {
             let shown = self.types.display(callee_type);
             let message = format!("This expression is not callable.\n  Type '{shown}' has no call signatures.");
@@ -1414,6 +1415,10 @@ impl Checker {
             return;
         };
         let ty = match value {
+            // The type of an optional property is a union with `undefined`, whose misfit is the whole function.
+            Supplied::Value(value) if wanted.optional && matches!(value, Expr::Arrow(_)) => {
+                self.check_expr(value, Some(wanted.ty))
+            }
             Supplied::Value(value) => {
                 self.check_against(value, wanted.ty, key_span, false);
                 return;

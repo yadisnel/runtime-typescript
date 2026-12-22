@@ -821,7 +821,9 @@ impl Checker {
     /// `Array<T>` and `ReadonlyArray<T>` of the library, when the program does not declare those names: TS2314
     /// without their one type argument.
     fn library_array(&mut self, name: &rtc_swc::ast::Ident, args: &[TypeId], at: Span) -> Option<TypeId> {
-        if !(&*name.sym == "Array" || &*name.sym == "ReadonlyArray") || self.lookup_type(&name.sym).is_some() {
+        // The library declares the members of both; a reference to one is the array in its declarations too.
+        let declared = self.file != crate::library::LIBRARY_FILE && self.lookup_type(&name.sym).is_some();
+        if !(&*name.sym == "Array" || &*name.sym == "ReadonlyArray") || declared {
             return None;
         }
         let readonly = &*name.sym == "ReadonlyArray";
