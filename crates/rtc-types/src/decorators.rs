@@ -1,58 +1,168 @@
 //! Standard decorators (007 T019, FR-001, FR-012): a decorator is called with what it decorates and a context, whose
 //! types come with the library's declarations. The checker holds what it decorates against the decorator's first
-//! parameter (TS1238 for a class, TS1241 for a method or an accessor, TS1240 for a field) and, for a field, what the
-//! initializer it returns produces against the field's type (TS1270).
+//! parameter (TS1238 for a class, TS1241 for a method, a getter or a setter, TS1240 for a field or an accessor) and,
+//! for a field, what the initializer it returns produces against the field's type (TS1270).
 
-use rtc_swc::ast::{Class, ClassMember, Decorator, MethodKind};
+use rtc_swc::ast::{Class, ClassMember, Decorator, Expr, Key, MethodKind, PrivateName};
 use rtc_swc::common::Spanned;
 
 use crate::binder::Checker;
 use crate::classes::prop_name;
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
 
-/// What a decorator decorates.
+/// The kind of what a decorator decorates.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Target {
     Class,
     Method,
+    Getter,
+    Setter,
+    Accessor,
     Field,
+}
+
+impl Target {
+    fn of_method(kind: MethodKind) -> Self {
+        match kind {
+            MethodKind::Method => Self::Method,
+            MethodKind::Getter => Self::Getter,
+            MethodKind::Setter => Self::Setter,
+        }
+    }
+
+    /// The type of the library that describes it to the decorator.
+    fn context(self) -> &'static str {
+        match self {
+            Self::Class => "ClassDecoratorContext",
+            Self::Method => "ClassMethodDecoratorContext",
+            Self::Getter => "ClassGetterDecoratorContext",
+            Self::Setter => "ClassSetterDecoratorContext",
+            Self::Accessor => "ClassAccessorDecoratorContext",
+            Self::Field => "ClassFieldDecoratorContext",
+        }
+    }
+}
+
+/// What a decorator decorates.
+struct Decorated {
+    target: Target,
+    /// The class, or its instance, that has the member; the class itself for one of a class.
+    owner: TypeId,
+    /// The type of the member as a property, `None` when it is not known.
+    ty: Option<TypeId>,
+    /// The name, whether it is private and whether it is static, for a member.
+    member: Option<(String, bool, bool)>,
+}
+
+/// The decorators of a member, its name, whether it is static and its kind.
+fn decorated_member(member: &ClassMember) -> Option<(&[Decorator], Option<String>, bool, Target)> {
+    let private = |key: &PrivateName| Some(format!("#{}", key.name));
+    Some(match member {
+        ClassMember::Method(m) => (&m.function.decorators, prop_name(&m.key), m.is_static, Target::of_method(m.kind)),
+        ClassMember::PrivateMethod(m) => {
+            (&m.function.decorators, private(&m.key), m.is_static, Target::of_method(m.kind))
+        }
+        ClassMember::ClassProp(p) => (&p.decorators, prop_name(&p.key), p.is_static, Target::Field),
+        ClassMember::PrivateProp(p) => (&p.decorators, private(&p.key), p.is_static, Target::Field),
+        ClassMember::AutoAccessor(a) => {
+            let name = match &a.key {
+                Key::Public(key) => prop_name(key),
+                Key::Private(key) => private(key),
+            };
+            (&a.decorators, name, a.is_static, Target::Accessor)
+        }
+        _ => return None,
+    })
 }
 
 impl Checker {
     /// The decorators of a class and of its members.
     pub(crate) fn check_decorators(&mut self, id: u32, class: &Class) {
         let info = self.classes[id as usize].clone();
+        let whole = Decorated { target: Target::Class, owner: info.value, ty: Some(info.value), member: None };
         for decorator in &class.decorators {
-            self.check_decorator(decorator, info.value, Target::Class, None);
+            self.check_decorator(decorator, &whole);
         }
         for member in &class.body {
-            let (decorators, name, is_static, target) = match member {
-                ClassMember::Method(m) => (&m.function.decorators, prop_name(&m.key), m.is_static, Target::Method),
-                ClassMember::ClassProp(p) => (&p.decorators, prop_name(&p.key), p.is_static, Target::Field),
-                ClassMember::AutoAccessor(a) => (&a.decorators, None, a.is_static, Target::Field),
-                _ => continue,
-            };
+            let Some((decorators, name, is_static, target)) = decorated_member(member) else { continue };
             if decorators.is_empty() {
                 continue;
             }
             let owner = if is_static { info.value } else { info.instance };
-            let decorated = name.and_then(|n| self.property(owner, &n));
-            let kind = match member {
-                ClassMember::Method(m) if m.kind != MethodKind::Method => Target::Method,
-                _ => target,
-            };
+            let ty = name.as_ref().and_then(|name| self.property(owner, name));
+            let member = name.map(|name| (name.clone(), name.starts_with('#'), is_static));
+            let decorated = Decorated { target, owner, ty, member };
             for decorator in decorators {
-                self.check_decorator(decorator, decorated.unwrap_or(well_known::ERROR), kind, decorated);
+                self.check_decorator(decorator, &decorated);
             }
         }
     }
 
-    fn check_decorator(&mut self, decorator: &Decorator, decorated: TypeId, target: Target, field: Option<TypeId>) {
-        let ty = self.check_in_context(&decorator.expr);
+    /// The function type with the parameters `params` that returns `ret`.
+    fn plain_function(&mut self, params: &[(&str, TypeId)], ret: TypeId) -> TypeId {
+        let params = params
+            .iter()
+            .map(|(name, ty)| Parameter { name: (*name).to_owned(), ty: *ty, optional: false, rest: false })
+            .collect();
+        self.types.intern(Type::Object { properties: Vec::new(), calls: vec![Signature::new(params, ret)] })
+    }
+
+    /// An instance of the generic `name` of the library's declarations.
+    fn library_applied(&mut self, name: &str, args: Vec<TypeId>) -> TypeId {
+        match self.library_generic_type(name) {
+            Some((_, generic)) => self.types.intern(Type::Instance { generic, args }),
+            None => well_known::ERROR,
+        }
+    }
+
+    /// What a decorator of `decorated` is given first.
+    fn decorated_value(&mut self, decorated: &Decorated) -> TypeId {
+        let ty = decorated.ty.unwrap_or(well_known::ERROR);
+        match decorated.target {
+            Target::Class | Target::Method => ty,
+            Target::Getter => self.plain_function(&[], ty),
+            Target::Setter => self.plain_function(&[("value", ty)], well_known::VOID),
+            Target::Accessor => self.library_applied("ClassAccessorDecoratorTarget", vec![decorated.owner, ty]),
+            Target::Field => well_known::UNDEFINED,
+        }
+    }
+
+    /// The type of a decorator written where it is used: its context types the parameters of a function.
+    fn expected_decorator(&mut self, decorated: &Decorated) -> TypeId {
+        let ty = decorated.ty.unwrap_or(well_known::ERROR);
+        let value = self.decorated_value(decorated);
+        let args = if decorated.target == Target::Class { vec![decorated.owner] } else { vec![decorated.owner, ty] };
+        let mut context = self.library_applied(decorated.target.context(), args);
+        if let Some((name, is_private, is_static)) = &decorated.member {
+            let name = self.types.intern(Type::StringLiteral(name.clone()));
+            let [private, fixed] = [*is_private, *is_static].map(|is| self.types.intern(Type::BooleanLiteral(is)));
+            let parts = [("name", name), ("private", private), ("static", fixed)];
+            let properties = parts.map(|(name, ty)| Property::new(name, ty)).to_vec();
+            let told = self.types.intern(Type::Object { properties, calls: Vec::new() });
+            context = self.intersection(&[context, told]);
+        }
+        let replacement = match decorated.target {
+            Target::Accessor => self.library_applied("ClassAccessorDecoratorResult", vec![decorated.owner, ty]),
+            Target::Field => self.plain_function(&[("value", ty)], ty),
+            _ => value,
+        };
+        let ret = self.types.union(&[well_known::VOID, replacement]);
+        self.plain_function(&[("target", value), ("context", context)], ret)
+    }
+
+    fn check_decorator(&mut self, decorator: &Decorator, decorated: &Decorated) {
+        let target = decorated.target;
+        let is_function = matches!(crate::flow::unparenthesized(&decorator.expr), Expr::Arrow(_) | Expr::Fn(_));
+        let ty = if is_function {
+            let expected = self.expected_decorator(decorated);
+            self.check_expr(&decorator.expr, Some(expected))
+        } else {
+            self.check_in_context(&decorator.expr)
+        };
         let (official, what) = match target {
             Target::Class => (1238, "class"),
-            Target::Method => (1241, "method"),
-            Target::Field => (1240, "property"),
+            Target::Method | Target::Getter | Target::Setter => (1241, "method"),
+            Target::Accessor | Target::Field => (1240, "property"),
         };
         let unresolved = format!("Unable to resolve signature of {what} decorator when called as an expression.");
         let Some(signature) = self.first_signature(ty) else {
@@ -69,7 +179,7 @@ impl Checker {
             self.report_official(1329, decorator.span, message);
             return;
         }
-        let given = if target == Target::Field { well_known::UNDEFINED } else { decorated };
+        let given = self.decorated_value(decorated);
         let first = signature.params.first().map_or(well_known::UNKNOWN, |p| p.ty);
         if !signature.type_params.is_empty() || first == well_known::ERROR {
             return;
@@ -78,21 +188,26 @@ impl Checker {
             self.report_official(official, decorator.expr.span(), unresolved);
             return;
         }
-        // A field decorator returns nothing or an initializer, which must produce a value of the field's type.
-        if target == Target::Field
-            && let Some(field) = field
-            && !matches!(self.types.get(signature.ret), Type::Void | Type::Undefined | Type::Error)
-        {
-            let fits = self.first_signature(signature.ret).is_some_and(|initializer| {
-                initializer.ret == well_known::ERROR || self.assignable(initializer.ret, field)
-            });
-            if !fits {
-                let (shown, wanted) = (self.types.display(signature.ret), self.types.display(field));
-                let message = format!(
-                    "Decorator function return type '{shown}' is not assignable to type 'void | ((value: {wanted}) => {wanted})'."
-                );
-                self.report_official(1270, decorator.expr.span(), message);
-            }
+        if target == Target::Field {
+            self.check_initializer(decorator, decorated.ty, signature.ret);
+        }
+    }
+
+    /// A field decorator returns nothing or an initializer, which must produce a value of the field's type.
+    fn check_initializer(&mut self, decorator: &Decorator, field: Option<TypeId>, returned: TypeId) {
+        let Some(field) = field else { return };
+        if matches!(self.types.get(returned), Type::Void | Type::Undefined | Type::Error) {
+            return;
+        }
+        let fits = self
+            .first_signature(returned)
+            .is_some_and(|initializer| initializer.ret == well_known::ERROR || self.assignable(initializer.ret, field));
+        if !fits {
+            let (shown, wanted) = (self.types.display(returned), self.types.display(field));
+            let message = format!(
+                "Decorator function return type '{shown}' is not assignable to type 'void | ((value: {wanted}) => {wanted})'."
+            );
+            self.report_official(1270, decorator.expr.span(), message);
         }
     }
 }

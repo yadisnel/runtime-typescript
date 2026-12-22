@@ -77,7 +77,7 @@ pub const CODES: &[Code] = &[
         meaning: "The value may be `undefined`, or `null` and `undefined`",
     },
     Code { name: POSSIBLY_NULL, official: &[2531, 18047, 18050], meaning: "The value may be `null`" },
-    Code { name: NOT_CALLABLE, official: &[2349], meaning: "The value is not a function" },
+    Code { name: NOT_CALLABLE, official: &[2349, 6234], meaning: "The value is not a function" },
     Code { name: WRONG_ARITY, official: &[2554, 2555], meaning: "Wrong number of arguments" },
     Code { name: NO_OVERLOAD, official: &[2769], meaning: "No overload matches" },
     Code { name: EXCESS_PROPERTY, official: &[2353], meaning: "Object literal has an unknown property" },

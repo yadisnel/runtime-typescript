@@ -18,6 +18,43 @@ impl Checker {
         if equal { self.clause_fact(member, values, None) } else { self.clause_fact(member, &[], Some(values)) }
     }
 
+    /// `name.key` as a condition: the members of the name's union whose property `key` may be truthy (or falsy), when the
+    /// property is a literal, `undefined` or `null` in one of them.
+    pub(crate) fn truth_of_property(&mut self, read: &Expr, truthy: bool) -> Option<Fact> {
+        let member = property_read(read)?;
+        let key = match &member.prop {
+            MemberProp::Ident(key) => key.sym.to_string(),
+            MemberProp::Computed(key) => self.steady_key(&key.expr)?,
+            MemberProp::PrivateName(_) => return None,
+        };
+        let (symbol, ty) = self.reference(&member.obj)?;
+        let ty = self.opened(ty);
+        let Type::Union(members) = self.types.get(ty).clone() else { return None };
+        let mut held = Vec::new();
+        for candidate in members.iter().filter(|m| **m != well_known::NULL && **m != well_known::UNDEFINED) {
+            held.push((*candidate, self.property(*candidate, &key)?));
+        }
+        let (_, first) = *held.first()?;
+        let parts: Vec<TypeId> = held.iter().flat_map(|(_, ty)| self.types.members(*ty)).collect();
+        if held.iter().all(|(_, ty)| *ty == first)
+            || !parts.iter().any(|part| *part == well_known::BOOLEAN || self.is_unit(*part))
+        {
+            return None;
+        }
+        let mut kept: Vec<TypeId> = Vec::new();
+        for (candidate, ty) in held {
+            let may = |part: &TypeId| crate::flow::truthiness(&self.types, *part) != Some(!truthy);
+            if self.types.members(ty).iter().any(may) {
+                kept.push(candidate);
+            }
+        }
+        // An object that is not there gives nothing, which is falsy.
+        if !truthy && is_chain(read) {
+            kept.extend(members.into_iter().filter(|m| *m == well_known::NULL || *m == well_known::UNDEFINED));
+        }
+        Some((symbol, self.types.union(&kept)))
+    }
+
     /// What a `switch` clause tells: about its discriminant, and about the object whose property a `const`
     /// discriminant stands for (`const { kind } = obj; switch (kind)`).
     pub(crate) fn switch_facts(&mut self, discriminant: &Expr, own: &[TypeId], all: Option<&[TypeId]>) -> Vec<Fact> {
@@ -236,9 +273,60 @@ impl Checker {
         if member == well_known::ERROR {
             self.check_expr(expr, Some(target));
         } else {
+            let reported = self.diagnostics.len();
             self.check_against(expr, member, at, argument);
+            if self.diagnostics.len() > reported {
+                self.report_apart((expr, object), (member, target), (at, argument), reported);
+            }
         }
         self.ir.expression(self.file, expr, target);
         true
+    }
+
+    /// The errors from `reported` on of an object literal against the `member` of a union its discriminant selects: one
+    /// at the whole literal when each property fits the union's property and only together they do not.
+    fn report_apart(
+        &mut self,
+        (expr, object): (&Expr, &ObjectLit),
+        (member, target): (TypeId, TypeId),
+        (at, argument): (rtc_swc::common::Span, bool),
+        reported: usize,
+    ) {
+        let found = self.diagnostics.split_off(reported);
+        let ty = self.check_expr(expr, Some(member));
+        // The second check only gives the type of the literal.
+        drop(self.diagnostics.split_off(reported));
+        if !self.fits_apart(object, ty, member, target) {
+            self.diagnostics.extend(found);
+            return;
+        }
+        let is_misfit = |code: &str| [codes::NOT_ASSIGNABLE, codes::EXCESS_PROPERTY].contains(&code);
+        self.diagnostics.extend(found.into_iter().filter(|error| !is_misfit(error.code)));
+        self.report_not_fitting(ty, target, at, argument);
+    }
+
+    /// Whether some property of `object`, of type `ty`, does not fit `member` and every one fits what the members of
+    /// union `target` give it.
+    fn fits_apart(&mut self, object: &ObjectLit, ty: TypeId, member: TypeId, target: TypeId) -> bool {
+        let members = self.types.members(target);
+        let mut is_misfit = false;
+        for prop in &object.props {
+            let PropOrSpread::Prop(prop) = prop else { continue };
+            let Some((name, _)) = crate::elaborate::named_key(prop) else { continue };
+            let (Some(own), Some(wanted)) = (self.own_property(ty, &name), self.own_property(member, &name)) else {
+                continue;
+            };
+            if self.assignable(own, wanted) {
+                continue;
+            }
+            let everywhere: Option<Vec<TypeId>> = members.iter().map(|m| self.own_property(*m, &name)).collect();
+            let Some(everywhere) = everywhere else { return false };
+            let any = self.types.union(&everywhere);
+            if !self.assignable(own, any) {
+                return false;
+            }
+            is_misfit = true;
+        }
+        is_misfit
     }
 }

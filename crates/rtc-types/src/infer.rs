@@ -21,13 +21,8 @@ impl Checker {
         let target = self.resolve(type_ann);
         let source = self.check_expr(expr, Some(target));
         let (wide_source, wide_target) = (self.types.widen(source), self.types.widen(target));
-        // A type parameter may be any member of its constraint: one that converts is enough.
-        let members: Vec<TypeId> = self.compared_members(target).into_iter().filter(|m| *m != target).collect();
-        let converts = self.assignable(source, wide_target)
-            || self.assignable(target, wide_source)
-            || members
-                .into_iter()
-                .any(|m| !matches!(self.types.get(m), Type::Param(_)) && self.assignable(m, wide_source));
+        let converts =
+            self.assignable(source, wide_target) || self.overlaps(target, wide_source) || self.overlaps(source, target);
         if !converts {
             let (s, t) = (self.types.display(wide_source), self.types.display(target));
             let message = format!(
