@@ -561,9 +561,10 @@ impl Frame<'_, '_> {
                 let data = object(*value).fields.borrow().get(&name(*value, *field)).cloned();
                 // A flag starts as false and the state of a state machine as 0: the allocation gives zeroed memory.
                 let flag = matches!(self.shape(*value).fields[*field as usize].ty, Type::I1 | Type::I32);
-                data.unwrap_or_else(|| {
+                let data = data.unwrap_or_else(|| {
                     if flag { Data::Int(0) } else { panic!("{} was never stored", name(*value, *field)) }
-                })
+                });
+                read_as(module, &self.shape(*value).fields[*field as usize].ty, data)
             }
             Op::StoreField { object: target, field, value, .. } => {
                 object(*target).fields.borrow_mut().insert(name(*target, *field), self.get(*value));
@@ -710,6 +711,13 @@ impl Frame<'_, '_> {
             other => panic!("{other}"),
         })
     }
+}
+
+/// `data`, a text that a shape keeps as a `str`, read with a shape of the same layout that has a union there.
+fn read_as(module: &Module, ty: &Type, data: Data) -> Data {
+    let (Type::Union(union), Data::Text(_)) = (ty, &data) else { return data };
+    let member = module.unions[*union as usize].iter().position(|member| *member == Type::Str).expect("a `str`");
+    Data::Union(u32::try_from(member).expect("a member"), Box::new(data))
 }
 
 fn text_in(data: &Data) -> String {
