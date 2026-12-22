@@ -5,7 +5,7 @@
 Tests of each story come first and are seen to fail.
 
 ## Phase 1: tests first
-- [ ] T001 [US1] `crates/rt-fmt/tests/`: idempotence and AST-preservation tests over the corpus; fail first (FR-002, SC-001)
+- [x] T001 [US1] `crates/rt-fmt/tests/`: idempotence and AST-preservation tests over the corpus; fail first (FR-002, SC-001)
 - [ ] T002 [US2] `crates/rt-lint/tests/`: lint corpus with a failing and a passing program per rule; fail first (FR-003, SC-002)
 
 ## Phase 2: the tools

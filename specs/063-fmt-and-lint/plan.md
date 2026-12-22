@@ -28,7 +28,7 @@ A pretty printer over SWC's AST and lint passes over the typed IR.
 ## Structure
 
 ```text
-crates/rt-fmt/src/{lib.rs, doc.rs, print.rs, comments.rs}
+crates/rt-fmt/src/{lib.rs, doc.rs, render.rs, comments.rs, source.rs, same.rs, print/}
 crates/rt-lint/src/{lib.rs, rules/}
 ```
 

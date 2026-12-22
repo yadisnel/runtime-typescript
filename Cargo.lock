@@ -82,6 +82,14 @@ name = "rt-engine"
 version = "0.1.0"
 
 [[package]]
+name = "rt-fmt"
+version = "0.1.0"
+dependencies = [
+ "rtc-swc",
+ "rtc-syntax",
+]
+
+[[package]]
 name = "rt-gc"
 version = "0.1.0"
 

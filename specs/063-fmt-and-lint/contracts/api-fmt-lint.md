@@ -9,6 +9,29 @@ rt fmt [paths…] [--check] [--stdin]
 ```
 
 Formats `.ts` and `.tsx` files with the single style of D-032; `--check` lists unformatted files and exits 1; idempotent.
+A path is a file or a folder; without one, the command formats the project. Files whose name starts with a dot, `target`,
+`node_modules` and `.d.ts` files inside a folder are left out. `--stdin` reads one file from the standard input and writes
+it to the standard output; the one path it admits gives the name, whose extension says whether the file has JSX. A file
+with a syntax error stays as it is, its errors are printed, and the command exits 1 after it formats the others.
+
+The style has these rules:
+
+- The layout depends on the program, on its comments and on its blank lines. A line break of the source changes nothing,
+  except after a decorator, where the next line stays the next line.
+- Two spaces of indentation, double quotes, a semicolon at the end of each statement, 100 columns, and a trailing comma in
+  a list that takes several lines.
+- A list goes on one line when it fits and one item per line otherwise. A list of numbers fills its lines. The last
+  argument of a call opens on the line of the call when it is a function, an object or an array.
+- An operator stays at the end of the line it breaks. A chain of two calls or more breaks before its dots.
+- Imports at the top of a file go in four groups with a blank line between them: `rt:*`, `crate:*`, packages and relative
+  paths, each sorted by its path. The names of an import keep their order. An import without names and a comment with blank
+  lines around it stay in their place, and the imports on each side are sorted apart.
+- One blank line at most, and none at the start or the end of a block.
+- Parentheses are kept as they are written, none added and none removed. Empty statements and empty members are removed.
+- The text of strings, templates and comments never changes, so a long one passes the 100 columns.
+- Lines end in a line feed, and the file ends in one. A byte order mark is kept.
+
+The command parses its own output and writes it only when the program and the comments are the same as in the source.
 
 ### `rt lint`
 
