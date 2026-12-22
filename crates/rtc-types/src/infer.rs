@@ -67,7 +67,7 @@ impl Checker {
             Expr::Paren(paren) => self.const_context(&paren.expr),
             Expr::Array(array) => {
                 let elements = array.elems.iter().flatten().map(|e| self.const_context(&e.expr)).collect();
-                self.types.intern(Type::Tuple { elements, readonly: true })
+                self.types.tuple(elements, true, crate::tuples::TupleShape::default())
             }
             Expr::Object(object) => self.const_object(object),
             _ => self.check_expr(expr, None),

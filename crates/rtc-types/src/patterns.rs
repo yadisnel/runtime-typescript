@@ -201,7 +201,7 @@ impl Checker {
                 properties.sort_by(|a, b| a.name.cmp(&b.name));
                 self.types.intern(Type::Object { properties, calls })
             }
-            (Pat::Array(pattern), Expr::Array(array), Type::Tuple { mut elements, readonly }) => {
+            (Pat::Array(pattern), Expr::Array(array), Type::Tuple { mut elements, readonly, shape }) => {
                 for (i, wanted) in pattern.elems.iter().enumerate() {
                     match (wanted, elements.get(i).copied()) {
                         (Some(wanted), Some(element)) => {
@@ -213,7 +213,7 @@ impl Checker {
                         _ => break,
                     }
                 }
-                self.types.intern(Type::Tuple { elements, readonly })
+                self.types.intern(Type::Tuple { elements, readonly, shape })
             }
             // An array literal inside the literal is a tuple under an array pattern too.
             (Pat::Array(_), Expr::Array(array), Type::Array { .. })
@@ -234,7 +234,7 @@ impl Checker {
             let ty = self.ir.type_of(self.file, &element.expr).unwrap_or(well_known::ERROR);
             elements.push(self.types.widen(ty));
         }
-        self.types.intern(Type::Tuple { elements, readonly: false })
+        self.types.tuple(elements, false, crate::tuples::TupleShape::default())
     }
 
     fn bind_array(&mut self, array: &rtc_swc::ast::ArrayPat, ty: TypeId, binding: Binding, origin: Origin) {
@@ -429,7 +429,9 @@ impl Checker {
     /// may be `undefined` (`noUncheckedIndexedAccess`).
     fn element_at(&mut self, ty: TypeId, i: usize) -> TypeId {
         match self.types.get(ty).clone() {
-            Type::Tuple { elements, .. } => elements.get(i).copied().unwrap_or(well_known::UNDEFINED),
+            Type::Tuple { elements, shape, .. } => {
+                self.tuple_element(&elements, shape, i).unwrap_or(well_known::UNDEFINED)
+            }
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
             Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
             Type::Object { .. } | Type::Instance { .. } => match self.iterated(ty) {
@@ -443,10 +445,7 @@ impl Checker {
     /// The type of a rest element from position `i`: an array of the elements left.
     fn rest_of(&mut self, ty: TypeId, i: usize) -> TypeId {
         match self.types.get(ty).clone() {
-            Type::Tuple { elements, .. } => {
-                let left = elements.get(i..).map(<[TypeId]>::to_vec).unwrap_or_default();
-                self.types.intern(Type::Tuple { elements: left, readonly: false })
-            }
+            Type::Tuple { elements, shape, .. } => self.types.tuple_from(&elements, shape, i),
             Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: false }),
             _ => well_known::ERROR,
         }

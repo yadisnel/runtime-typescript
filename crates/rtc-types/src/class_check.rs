@@ -884,11 +884,13 @@ impl Checker {
             let context = crate::binder::ReturnContext {
                 immediate: false,
                 declared: None,
+                expected: None,
                 returned: Vec::new(),
                 scope: self.scopes.len(),
                 kind: crate::lib_types::FunctionKind::default(),
                 yielded: Vec::new(),
                 start: body.span.lo,
+                literals: crate::binder::ResultLiterals::default(),
                 has_return: false,
                 returning: false,
                 frames: self.narrowing.len(),
