@@ -103,6 +103,9 @@ pinned commit, its license files kept in the crate, its tests brought first, and
 | The license of musl 1.2.5 (`COPYRIGHT` of the tag `v1.2.5` of `git.musl-libc.org`) | `crates/rtc-link/licenses/musl.txt` (text that `<app> --rt-licenses` prints) | MIT | 013 |
 | Docker's default seccomp profile (`moby/profiles` commit `9ee3204f`, `seccomp/default.json`) | `docker/seccomp-io-uring.json` (data, with the io_uring rule added) | Apache-2.0 | 001 |
 
+The tests of `rt-std-json` have the 340 files of `nst/JSONTestSuite` at `1ef36fa0` (MIT) in one text file,
+`crates/rt-std-json/tests/data/jsontestsuite.tsv`, with its license beside it.
+
 ## External component
 
 LLVM is the one component that is not workspace code (D-052). This table records its version, how its sources are pinned

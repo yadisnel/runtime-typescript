@@ -220,6 +220,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-json"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-json-core",
+]
+
+[[package]]
 name = "rt-std-lang"
 version = "0.1.0"
 
