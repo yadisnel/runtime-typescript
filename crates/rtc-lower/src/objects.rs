@@ -123,9 +123,13 @@ impl ModuleCx<'_> {
 impl FunctionCx<'_, '_> {
     /// A value of type `ty` in code no value reaches.
     pub fn never(&mut self, ty: Type) -> Value {
+        let is_dead = self.body.is_dead();
         self.body.end(Op::Unreachable);
         let (block, value) = self.join(ty);
         self.body.go_to(block);
+        if is_dead {
+            self.body.kill();
+        }
         value
     }
 

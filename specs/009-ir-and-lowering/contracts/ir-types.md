@@ -78,7 +78,7 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 | Bitwise | `band`, `bor`, `bxor`, `bnot`, `ishl`, `sshr`, `ushr`; the count of a shift is taken modulo the width |
 | Conversions | `sext`, `uext`, `trunc`, `sitof`, `uitof`, `ftosi`, `ftoui`, `fext`, `ftrunc`, `toint` (ECMAScript `ToInt32`), `cast` (one pointer type to another, unchecked) |
 | Comparison | `icmp`, `fcmp`, `strcmp`, `streq`; `icmp.eq` and `icmp.ne` also compare the identity of two objects |
-| Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `load_field`, `store_field`, `has_field`, `load_elem`, `store_elem`, `array_len`, `array_push`, `load_global`, `store_global` |
+| Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `load_field`, `store_field`, `has_field`, `load_elem`, `store_elem`, `array_len`, `array_push`, `array_truncate`, `load_global`, `store_global` |
 | Unions and classes | `make_union`, `union_tag`, `union_payload`, `instance_of` |
 | Closures | `make_closure` |
 | Calls | `call`, `call_indirect`, `call_virtual`, `call_runtime`, each with an optional unwind edge |
@@ -89,7 +89,8 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 
 - `idiv` and `irem` throw `ERR_DIV_ZERO` in both modes; the other integer operations throw only when `checked`.
 - `load_elem` and `store_elem` do not check the index: the lowering emits the check, so a pass can remove it.
-- `array_push` appends one element and grows the buffer when it is full.
+- `array_push` appends one element and grows the buffer when it is full. `array_truncate` lowers the length and keeps the
+  buffer; the lowering checks that the new length is not above the one the array has.
 - `alloc_stack`, `alloc_arena` and `alloc_heap` give an object with every field zeroed, so the collector can run before
   its fields are stored. `alloc_stack` takes only shapes, whose size is fixed.
 - `store_field.barrier`, `store_elem.barrier` and `array_push.barrier` run the write barrier with the arena check of 008

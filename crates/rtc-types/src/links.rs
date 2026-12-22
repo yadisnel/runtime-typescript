@@ -25,6 +25,17 @@ impl Links {
         Self::Names(names, index)
     }
 
+    /// Adds a module named `name`, whose specifiers lead where `imports` says.
+    pub fn push(&mut self, name: &str, imports: HashMap<String, usize>) {
+        match self {
+            Self::Names(names, index) => {
+                index.entry(name.to_owned()).or_insert(names.len());
+                names.push(name.to_owned());
+            }
+            Self::Resolved(of_file) => of_file.push(imports),
+        }
+    }
+
     /// Whether an import that leads nowhere is still to be reported.
     pub const fn reports_missing(&self) -> bool {
         matches!(self, Self::Names(..))

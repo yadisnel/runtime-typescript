@@ -71,7 +71,7 @@ fn parts(types: &Interner, id: TypeId) -> Vec<TypeId> {
             properties.iter().map(|p| p.ty).chain(of_calls).collect()
         }
         Type::Array { element, .. } => vec![*element],
-        Type::Tuple { elements, .. } | Type::Union(elements) => elements.clone(),
+        Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => elements.clone(),
         Type::EnumMember { value, .. } => vec![*value],
         Type::Param(param) => types.constraint(*param).into_iter().collect(),
         Type::Instance { generic, args } => args.iter().copied().chain([types.generic_body(*generic)]).collect(),

@@ -1,0 +1,127 @@
+//! The modules of `std/lang/` (019 FR-017): they have no errors, join the programs that use a member of theirs, and take
+//! the place of each call of it.
+
+use rtc_swc::ast::{CallExpr, Callee, Expr, OptChainBase};
+use rtc_types::intern::well_known;
+use rtc_types::ir::Program;
+use rtc_types::walk::{Visit, walk_expr, walk_module};
+use rtc_types::{File, check, text_of};
+
+const ARRAY: &str = "rt:lang/array.ts";
+
+fn checked(text: &str) -> Program {
+    let checked = check(&[File { name: "main.ts", text }]);
+    assert_eq!(checked.diagnostics, [], "{text}");
+    checked.program
+}
+
+fn names(program: &Program) -> Vec<&str> {
+    program.modules.iter().map(|module| module.name.as_str()).collect()
+}
+
+/// The names of the functions that the calls of `main.ts` name, each with its number of arguments and of type
+/// arguments; `.` for a member.
+fn calls(program: &Program) -> Vec<(String, usize, usize)> {
+    struct Calls<'p>(&'p Program, Vec<(String, usize, usize)>);
+    impl Calls<'_> {
+        fn add(&mut self, callee: &Expr, args: usize, span: rtc_swc::common::Span) {
+            let name = match callee {
+                Expr::Ident(name) => name.sym.to_string(),
+                _ => ".".to_owned(),
+            };
+            let given = self.0.type_arguments_at(0, span).map_or(0, |given| given.arguments.len());
+            self.1.push((name, args, given));
+        }
+    }
+    impl<'a> Visit<'a> for Calls<'_> {
+        fn expr(&mut self, expr: &'a Expr) {
+            match expr {
+                Expr::Call(CallExpr { callee: Callee::Expr(callee), args, span, .. }) => {
+                    self.add(callee, args.len(), *span);
+                }
+                Expr::OptChain(chain) => {
+                    if let OptChainBase::Call(call) = &*chain.base {
+                        self.add(&call.callee, call.args.len(), call.span);
+                    }
+                }
+                _ => {}
+            }
+            walk_expr(self, expr);
+        }
+    }
+    let mut found = Calls(program, Vec::new());
+    walk_module(&mut found, &program.module(0).expect("main.ts").ast);
+    found.1
+}
+
+fn call(name: &str, args: usize, given: usize) -> (String, usize, usize) {
+    (name.to_owned(), args, given)
+}
+
+#[test]
+fn the_modules_have_no_errors() {
+    let files = [ARRAY, "rt:lang/string.ts", "rt:lang/native.ts"].map(|name| File { name, text: text_of(name) });
+    assert_eq!(check(&files).diagnostics, []);
+}
+
+#[test]
+fn a_program_has_the_modules_of_the_members_it_calls() {
+    let program = checked("export const last = [1, 2].at(-1);\n");
+    assert_eq!(names(&program), ["rt:lang/native.ts", "rt:errors.ts", ARRAY, "main.ts"]);
+    assert_eq!(program.entries, [0]);
+    assert_eq!(names(&checked("export const n = [1, 2].length;\n")), ["main.ts"]);
+    // It writes the name of a member, of an object of its own.
+    let own = "class Own {\n  at(n: number): number {\n    return n;\n  }\n}\nexport const n = new Own().at(1);\n";
+    let program = checked(own);
+    assert_eq!((names(&program), calls(&program)), (vec!["main.ts"], vec![call(".", 1, 0)]));
+}
+
+#[test]
+fn a_call_of_a_member_is_a_call_of_its_function_with_the_receiver_first() {
+    let text = "export function f(xs: readonly number[], ys?: string[]): void {\n  xs.at(0);\n  (xs.filter)((x) => x > 1);\n  \
+                ys?.at(1);\n  ys?.filter((y) => y !== \"\").find((y) => y === \"a\");\n  xs.filter((x) => x === 1).at(0);\n}\n";
+    let program = checked(text);
+    let expected = [
+        call("at", 2, 1),
+        call("filter", 2, 2),
+        call("at", 2, 1),
+        call("find", 2, 2),
+        call("filter", 2, 2),
+        call("at", 2, 1),
+        call("filter", 2, 2),
+    ];
+    assert_eq!(calls(&program), expected);
+}
+
+#[test]
+fn a_member_of_a_string_is_found_through_literals_enums_unions_and_constraints() {
+    let text = "enum E {\n  A = \"a\",\n}\nexport function f<T extends string>(t: T, e: E, u: \"x\" | \"y\", s: string | null): void {\n  \
+                t.trim();\n  e.trim();\n  u.trim();\n  s?.trim();\n  \"z\".trim();\n  String.fromCharCode(1);\n}\n";
+    let mut expected = vec![call("trim", 1, 0); 5];
+    expected.push(call("fromCharCode", 1, 0));
+    assert_eq!(calls(&checked(text)), expected);
+}
+
+#[test]
+fn a_member_has_a_function_for_the_calls_with_a_function() {
+    let text = "export const a = \"a\".replace(\"a\", \"b\");\nexport const b = \"a\".replace(\"a\", () => \"b\");\n";
+    let program = checked(text);
+    let made = program.instantiations.iter().filter(|made| made.file == 0);
+    let called: Vec<&str> = made.map(|made| program.symbols[made.generic].name.as_str()).collect();
+    assert_eq!(called, ["replace", "replace$f"]);
+}
+
+#[test]
+fn a_type_parameter_that_the_call_leaves_out_takes_its_default() {
+    let program = checked("export const xs = [\"a\"].filter((x) => x !== \"\");\n");
+    let made: Vec<_> = program.instantiations.iter().filter(|made| made.file == 0).collect();
+    let [made] = made.as_slice() else { panic!("{made:?}") };
+    assert_eq!((made.parameters.join(" "), &*made.arguments), ("T S".to_owned(), &[well_known::STRING; 2][..]));
+}
+
+#[test]
+fn a_program_with_errors_keeps_its_calls() {
+    let checked = check(&[File { name: "main.ts", text: "export const n: string = [1].at(0);\n" }]);
+    assert_eq!(checked.diagnostics.len(), 1);
+    assert_eq!((names(&checked.program), calls(&checked.program)), (vec!["main.ts"], vec![call(".", 1, 0)]));
+}

@@ -23,8 +23,13 @@ impl FunctionCx<'_, '_> {
     /// The value of `expr`.
     pub fn expr(&mut self, expr: &Expr) -> Lower<Value> {
         self.at(expr.span(), |f| {
-            let value = f.expr_here(expr)?;
-            f.out_of_holder(value, expr)
+            let value = f.expr_here(expr);
+            // Nothing reaches what uses a value there is none of, whatever it is.
+            if f.body.is_dead() {
+                let ty = f.type_at(expr)?;
+                return Ok(f.never(ty));
+            }
+            f.out_of_holder(value?, expr)
         })
     }
 
@@ -126,6 +131,13 @@ impl FunctionCx<'_, '_> {
         if self.cx.program().type_of(self.cx.file, expr).is_none_or(|ty| ty == well_known::ERROR) {
             return Ok(value);
         }
+        // The type arguments in force leave no value a condition lets through: `T & string` where `T` is `number`.
+        if self.checked(expr)? == well_known::NEVER {
+            let ty = self.ty(value);
+            let value = self.never(ty);
+            self.body.kill();
+            return Ok(value);
+        }
         let ty = self.type_at(expr)?;
         self.convert(value, &ty, expr.span())
     }
@@ -222,7 +234,8 @@ impl FunctionCx<'_, '_> {
             return self.instance_of(left, &bin.right);
         }
         let right = self.expr(&bin.right)?;
-        self.operator(bin.op, left, right, bin.span)
+        let types = [self.checked(&bin.left)?, self.checked(&bin.right)?];
+        self.operator(bin.op, [left, right], types, bin.span)
     }
 
     /// `left && right`, `left || right` or `left ?? right`, as a `ty`.

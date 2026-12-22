@@ -17,20 +17,28 @@ impl Checker {
         let mut properties: Vec<Property> = Vec::new();
         let mut calls = Vec::new();
         for clause in &interface.extends {
+            // The members of a type of the library that `lib.d.ts` does not declare are not known, so neither are those
+            // of the interface that takes them.
+            if self.is_undeclared_library_type(&clause.expr) {
+                return crate::intern::well_known::ERROR;
+            }
             let Some(parent) = self.heritage_type(clause) else { continue };
-            match self.types.get(parent).clone() {
-                Type::Object { calls: inherited_calls, .. } => {
-                    for property in self.types.declared_properties(parent) {
-                        properties.retain(|p| p.name != property.name);
-                        properties.push(property);
+            for part in self.types.conjuncts(parent) {
+                let part = self.array_as_object(part);
+                match self.types.get(part).clone() {
+                    Type::Object { calls: inherited_calls, .. } => {
+                        for property in self.types.declared_properties(part) {
+                            properties.retain(|p| p.name != property.name);
+                            properties.push(property);
+                        }
+                        calls.extend(inherited_calls);
                     }
-                    calls.extend(inherited_calls);
-                }
-                Type::Error => {}
-                // An interface extends object types only (TS2312).
-                _ => {
-                    let message = "An interface can only extend an object type or intersection of object types with statically known members.";
-                    self.report_official(2312, clause.expr.span(), message.to_owned());
+                    Type::Error => {}
+                    // An interface extends object types only (TS2312).
+                    _ => {
+                        let message = "An interface can only extend an object type or intersection of object types with statically known members.";
+                        self.report_official(2312, clause.expr.span(), message.to_owned());
+                    }
                 }
             }
         }
@@ -42,6 +50,16 @@ impl Checker {
             calls = my_calls;
         }
         self.types.object(properties, calls)
+    }
+
+    /// Whether an expression names a type that the library has and `lib.d.ts` does not declare.
+    fn is_undeclared_library_type(&mut self, expr: &Expr) -> bool {
+        let Expr::Ident(name) = expr else { return false };
+        crate::builtins::lib_type(&name.sym)
+            && self.lookup_type_name(&name.sym).is_none()
+            && self.named_type(name) == crate::intern::well_known::ERROR
+            && self.undeclared_generic(&name.sym).is_none()
+            && !matches!(&*name.sym, "Array" | "ReadonlyArray" | "Function")
     }
 
     /// The type a heritage clause names, instantiated by its type arguments; an unknown name is reported where the

@@ -104,7 +104,7 @@ Acceptance scenarios:
 - **FR-016**: `Field` renders an accessible label, error list and attributes (`aria-invalid`, `aria-describedby`, `required`).
 - **FR-017**: The CSRF protection of FR-006 applies to every `formAction`.
 - **FR-018**: Every entry of `contracts/api-jobs.md` exists with its behaviour.
-- **FR-019**: Cron parsing follows the five-field syntax with ranges, steps, lists and names, evaluated in the job's time zone with the daylight saving rules of 028; a literal is checked at compile time.
+- **FR-019**: Cron parsing follows the five-field syntax with ranges, steps, lists and names, evaluated on the local clock of the job's time zone (028); a literal is checked at compile time. When the clock changes, a schedule that names its hours runs once for each time, and one for every hour follows the elapsed time.
 - **FR-020**: Each run executes on a single core of a single process as elected by the configured backend; a runner that dies loses its lease after the heartbeat timeout and the run is retried by another process.
 - **FR-021**: Overlap, timeouts, retries and missed-run policies follow the contract.
 - **FR-022**: Runs are recorded (backend or local file) with scheduled time, start, end, result and attempt, shown by `rt jobs` and `/_rt/jobs`.
@@ -128,5 +128,6 @@ Acceptance scenarios:
 - An action returning a non-serializable value: `fn::not-serializable` at compile time.
 - A flash cookie that fails to decrypt: ignored, the form renders empty.
 - Double submission: the second submit while pending is ignored by `Form`.
-- A cron time that does not exist on a day (02:30 on spring-forward day in Madrid): the run happens at the next valid instant.
+- A cron time that does not exist on a day (02:30 on spring-forward day in Madrid): the run happens at the next valid instant, when the clock jumps.
+- A cron time that happens twice on a day (02:30 on fall-back day in Madrid): the run happens the first time. `* * * * *` runs every minute of both hours.
 - Clock skew between replicas under 1 s: leases still give one runner.

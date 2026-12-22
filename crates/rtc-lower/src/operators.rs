@@ -4,6 +4,7 @@ use rtc_ir::inst::{BinaryOp as Bin, ConvertOp, FloatCond, IntCond, UnaryOp as Un
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{BinExpr, BinaryOp, Expr, Lit, UnaryExpr, UnaryOp};
 use rtc_swc::common::Span;
+use rtc_types::intern::TypeId;
 
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
@@ -69,8 +70,14 @@ impl FunctionCx<'_, '_> {
         self.body.emit(Op::Convert { op: ConvertOp::ToInt, ty: Type::I32, arg: value }, Type::I32)
     }
 
-    /// The result of a binary operator that evaluates both sides.
-    pub fn operator(&mut self, op: BinaryOp, left: Value, right: Value, span: Span) -> Lower<Value> {
+    /// The result of a binary operator that evaluates both sides, whose values have the types `types`.
+    pub fn operator(
+        &mut self,
+        op: BinaryOp,
+        [left, right]: [Value; 2],
+        types: [TypeId; 2],
+        span: Span,
+    ) -> Lower<Value> {
         match op {
             BinaryOp::EqEqEq => return self.strict_equal(left, right, span),
             BinaryOp::NotEqEq => {
@@ -86,7 +93,7 @@ impl FunctionCx<'_, '_> {
         }
         match (self.ty(left), self.ty(right)) {
             (Type::F64, Type::F64) => self.numeric(op, left, right, span),
-            (Type::Str, _) | (_, Type::Str) if op == BinaryOp::Add => self.concat(left, right, span),
+            (Type::Str, _) | (_, Type::Str) if op == BinaryOp::Add => self.concat([left, right], types, span),
             (Type::Str, Type::Str) => {
                 let Some((_, cond)) = order(op) else { return self.no_operator(op, span) };
                 let sign = self.binary(Bin::Strcmp, left, right, Type::I32);

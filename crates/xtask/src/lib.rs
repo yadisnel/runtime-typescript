@@ -17,6 +17,7 @@ pub mod libfuzzer;
 pub mod manifest;
 pub mod origin;
 pub mod origin_doc;
+pub mod roots;
 pub mod sha256;
 pub mod strict_suite;
 pub mod suites;
@@ -34,7 +35,7 @@ use gates::{Shell, System};
 /// Help text printed on a usage error.
 pub const USAGE: &str = "usage: cargo xtask <command>\n\ncommands: ci, fmt, lint, check-deps, test, coverage, miri, \
 fuzz, origin, import, specs, strict-suite, differential, bench-reference, tsc-agree, test262, check-workflows, check-pinned, check-rtx,
-api-diff [<tag>], vsix";
+api-diff [<tag>], roots [--check | <csv>], vsix";
 
 /// Commands of the contract `xtask-cli.md` of 001, in the order of `USAGE`.
 pub const COMMANDS: &[&str] = &[
@@ -59,6 +60,7 @@ pub const COMMANDS: &[&str] = &[
     "check-pinned",
     "check-rtx",
     "api-diff",
+    "roots",
     "vsix",
 ];
 
@@ -125,6 +127,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
             steps(workflows::steps(root).map_err(Error::Failed)?, shell)
         }
         "origin" => run_origin(root, rest),
+        "roots" => run_roots(root, rest),
         "import" => run_import(root, rest),
         "ci" => run_ci(root, shell, rest),
         "coverage" => run_coverage(root, rest),
@@ -481,6 +484,19 @@ pub fn run_origin(root: &Path, args: &[String]) -> Result<(), Error> {
         }
         _ => Err(Error::Usage("origin takes --write, --check or --tree-hash <folder>".to_owned())),
     }
+}
+
+/// `cargo xtask roots [--check | <csv>]`: the table of `rt-roots` from the stored CCADB report or from a new one.
+fn run_roots(root: &Path, args: &[String]) -> Result<(), Error> {
+    let new = match args {
+        [flag] if flag == "--check" => return report("roots", roots::check(root)),
+        [] => None,
+        [file] if !file.starts_with('-') => Some(Path::new(file)),
+        _ => return Err(Error::Usage("roots takes --check or the CSV file of a new report".to_owned())),
+    };
+    let count = roots::write(root, new).map_err(Error::Failed)?;
+    println!("roots: {count} roots in crates/rt-roots");
+    Ok(())
 }
 
 /// `cargo xtask import <source> --commit <sha> --into <crate>`.

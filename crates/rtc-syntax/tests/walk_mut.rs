@@ -1,0 +1,97 @@
+//! The walk that changes expressions meets every one, wherever it is.
+
+use rtc_swc::ast::{Expr, Lit, Number};
+use rtc_syntax::parse::{FileKind, parse_file};
+use rtc_syntax::walk::{Visit, walk_expr, walk_module};
+use rtc_syntax::walk_mut::change_expressions;
+
+/// Every place an expression can be in, each with a number.
+const EVERYWHERE: &str = r"
+@d(1) class A extends (2, B) {
+  [3] = 4; #p = 5; static { 6; } accessor q = 7;
+  constructor(a = 8, private b = 9) { super(10); }
+  [11](@d(12) c = 13) { return 14; }
+  #m() { 15; }
+  get g() { return 16; } set g(v) { 17; }
+}
+export default function (a = 18) { throw 19; }
+export const { [20]: x = 21, y = 22, ...z } = 23, [w = 24, ...v] = 25;
+if (26) 27; else 28;
+label: while (29) { 30; }
+do 31; while (32);
+for (let i = 33; 34; 35) 36;
+for (36; ; ) break;
+for (const o of 37) 38;
+for ([a[39]] of 40) 41;
+for (const k in 42) 43;
+switch (44) { case 45: 46; default: 47; }
+try { 48; } catch ({ e = 49 }) { 50; } finally { 51; }
+`${52}`; tag`${53}`; [54, , ...55]; ({ [56]: 57, ...58, [59]() { 60; }, get [61]() { return 62; }, set [63](v) { 64; } });
+a[65]; f(66, ...67); new C(68); 69 + 70; -71; a[72]++;
+a[73] = 74; (a[75] as any) = 76; a[77]! = 78; (a[79]) = 80; [a[81]] = 82; ({ p: a[83], q = 84 } = 85);
+86 ? 87 : 88; 89, 90;
+(p = 91) => 92; () => { 93; }; (function (r = 94) { 95; }); (class { s = 96; });
+97 as number; 98 satisfies number; <number>99; 100!; 101 as const; f<string>;
+a?.[102]; a?.b(103); (a?.b)(104);
+async function* h() { await 105; yield 106; for await (const j of 107) 108; }
+enum E { F = 109 }
+namespace N.M { 110; }
+using u = 111;
+export default 112;
+";
+
+#[derive(Default)]
+struct Numbers(Vec<f64>);
+
+impl<'a> Visit<'a> for Numbers {
+    fn expr(&mut self, expr: &'a Expr) {
+        if let Expr::Lit(Lit::Num(number)) = expr {
+            self.0.push(number.value);
+        }
+        walk_expr(self, expr);
+    }
+}
+
+fn change(text: &str, kind: FileKind) -> (Vec<f64>, Vec<f64>) {
+    let mut module = parse_file(text.as_bytes(), kind).program.expect("the text parses");
+    let mut met = Vec::new();
+    change_expressions(&mut module, &mut |expr| {
+        if let Expr::Lit(Lit::Num(Number { value, .. })) = expr {
+            met.push(*value);
+            *value += 1000.0;
+        }
+    });
+    let mut after = Numbers::default();
+    walk_module(&mut after, &module);
+    (met, after.0)
+}
+
+#[test]
+fn every_expression_is_met_once_and_changed_in_place() {
+    let (mut met, after) = change(EVERYWHERE, FileKind::Ts);
+    met.sort_by(f64::total_cmp);
+    let numbers = EVERYWHERE.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse::<f64>().ok());
+    let mut expected: Vec<f64> = numbers.collect();
+    expected.sort_by(f64::total_cmp);
+    assert_eq!(met, expected);
+    assert!(after.iter().all(|value| *value > 1000.0), "{after:?}");
+}
+
+#[test]
+fn the_expressions_of_jsx_are_met() {
+    let text =
+        "<a {...1} b={2} c=<i>{3}</i> d=<>{4}</> e='x'>text{5}{...6}<b>{7}</b><>{8}{/* none */}</></a>; <>{9}</>;";
+    let (met, after) = change(text, FileKind::Tsx);
+    assert_eq!(met, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0]);
+    assert_eq!(after.len(), met.len());
+}
+
+#[test]
+fn the_parts_of_an_expression_come_before_it() {
+    let mut module = parse_file(b"a.b(c).d(e);", FileKind::Ts).program.expect("the text parses");
+    let mut order = Vec::new();
+    change_expressions(&mut module, &mut |expr| order.push(std::mem::discriminant(expr)));
+    let calls: Vec<usize> =
+        order.iter().enumerate().filter(|(_, kind)| Some(**kind) == order.last().copied()).map(|(at, _)| at).collect();
+    assert_eq!((calls.len(), calls.last().copied()), (2, Some(order.len() - 1)));
+}

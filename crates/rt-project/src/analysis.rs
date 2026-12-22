@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use rtc_diag::{Code, Diagnostic, Origin, Source, Span};
 use rtc_hints::rewrites::complete;
-use rtc_resolve::entries::{Entries, Entry, EntryKind, entries};
+use rtc_resolve::entries::{Entries, Entry, EntryKind};
 use rtc_resolve::graph::{Graph, GraphModule, build_with};
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Root, TargetKind};
@@ -46,7 +46,7 @@ pub fn analyse(
     files: &(dyn SourceProvider + Sync),
 ) -> Result<Analysis, ProjectError> {
     let context = project.context()?;
-    let mut roots = entries(files, &context.project);
+    let mut roots = project.entries(files, &context);
     if !paths.is_empty() {
         roots.entries = chosen(project, &roots, paths)?;
     }

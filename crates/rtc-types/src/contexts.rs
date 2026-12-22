@@ -6,6 +6,7 @@ use rtc_swc::common::Spanned;
 
 use crate::binder::Checker;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
+use crate::tuples::TupleShape;
 
 /// Whether evaluating an expression does nothing but give its value, as the official compiler judges it for the
 /// comma operator: literals, names, functions and classes, and operators over them that assign nothing.
@@ -35,7 +36,7 @@ fn is_free_of_effects(expr: &Expr) -> bool {
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ArrayContext {
     /// The elements of a tuple, when it expects one.
-    pub tuple: Option<Vec<TypeId>>,
+    pub tuple: Option<(Vec<TypeId>, TupleShape)>,
     /// The type of any element, when it expects an array or an iterable.
     element: Option<TypeId>,
 }
@@ -43,21 +44,26 @@ pub(crate) struct ArrayContext {
 impl ArrayContext {
     /// What it expects of the element at `index`.
     pub fn at(&self, index: usize) -> Option<TypeId> {
-        self.tuple.as_ref().and_then(|elements| elements.get(index).copied()).or(self.element)
+        let of_tuple =
+            self.tuple.as_ref().and_then(|(elements, shape)| Some(elements[shape.position(elements.len(), index)?]));
+        of_tuple.or(self.element)
     }
 }
 
 impl Checker {
     /// What a context of type `expected` expects of an array literal: the first tuple among its members, or else the
-    /// element of the first array or iterable.
+    /// element of the first array, iterable or type with an index signature of numbers.
     pub(crate) fn array_context(&mut self, expected: TypeId) -> ArrayContext {
         let mut context = ArrayContext::default();
         for member in self.context_members(expected) {
             match self.types.get(member).clone() {
-                Type::Tuple { elements, .. } if context.tuple.is_none() => context.tuple = Some(elements),
+                Type::Tuple { elements, shape, .. } if context.tuple.is_none() => {
+                    context.tuple = Some((elements, shape));
+                }
                 Type::Array { element, .. } => context.element = context.element.or(Some(element)),
                 _ if context.element.is_none() && member != well_known::ERROR => {
-                    context.element = self.iterated(member);
+                    let indexed = self.own_property(member, crate::intern::NUMBER_INDEX_KEY);
+                    context.element = self.iterated(member).or(indexed);
                 }
                 _ => {}
             }
@@ -82,14 +88,33 @@ impl Checker {
         members
     }
 
+    /// Whether a value of the literal type `ty` keeps it where `context` is expected: the context has literals of that
+    /// primitive, or it is a type parameter whose constraint is of primitives.
+    pub(crate) fn context_keeps(&mut self, context: TypeId, ty: TypeId) -> bool {
+        let primitive = self.types.widen(ty);
+        if primitive == ty {
+            return false;
+        }
+        let context = self.types.expand(context);
+        self.types.members(context).into_iter().any(|member| match self.types.get(member) {
+            Type::Param(param) => self.types.constraint(*param).is_some_and(|c| self.keeps_literals(c)),
+            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) => {
+                self.types.widen(member) == primitive
+            }
+            _ => false,
+        })
+    }
+
     /// The type a parameter of a generic signature gives its argument as a context before anything is inferred: a type
-    /// parameter stands for its constraint, or for nothing. None when nothing of it is known.
+    /// parameter stands for its constraint, or for nothing, except one that keeps the literals given for it, which
+    /// stands for itself. None when nothing of it is known.
     pub(crate) fn open_context(&mut self, param: TypeId, type_params: &[u32]) -> Option<TypeId> {
         let map: Vec<(u32, TypeId)> = type_params
             .iter()
-            .map(|p| {
+            .filter_map(|p| {
                 let known = self.types.constraint(*p).filter(|c| !self.types.mentions_param(*c));
-                (*p, known.unwrap_or(well_known::ERROR))
+                let itself = known.is_some_and(|c| self.keeps_literals(c));
+                (!itself).then_some((*p, known.unwrap_or(well_known::ERROR)))
             })
             .collect();
         let context = self.types.substitute(param, &map);

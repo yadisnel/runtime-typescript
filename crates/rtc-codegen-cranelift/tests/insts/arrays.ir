@@ -12,6 +12,7 @@
 ; @arena(3.5) = 3.5
 ; @in_arena(3.5) = 3.5
 ; @replaced(3.5) = 3.5
+; @truncated(9) = 12
 module "arrays.ts"
 file "arrays.ts"
 shape 0 Point { x: f64 }
@@ -392,4 +393,22 @@ block0:
     store_elem v2, v4, v0
     v5 = load_elem v2, v4
     return v5
+}
+
+fn @truncated(v0: i64) -> i64 span(arrays.ts:1:1) {
+block0:
+    v1 = iconst.i64 1
+    v2 = alloc_heap array<i64>, v1
+    array_push v2, v0
+    array_push v2, v0
+    array_push v2, v0
+    array_truncate v2, v1
+    v3 = iconst.i64 2
+    array_push v2, v3
+    v4 = array_len v2
+    v5 = load_elem v2, v1
+    v6 = iadd.checked v4, v5
+    v7 = iconst.i64 8
+    v8 = iadd.checked v6, v7
+    return v8
 }

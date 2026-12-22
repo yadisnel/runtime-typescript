@@ -26,6 +26,8 @@ pub enum Arguments {
     Result,
     /// What they hold goes in what it returns.
     ResultHolds,
+    /// The others, and what they hold, in the first.
+    FirstHolds,
     /// Anywhere.
     Kept,
 }
@@ -45,6 +47,8 @@ pub enum Returned {
     Element,
     /// The receiver.
     Receiver,
+    /// Something the first argument holds.
+    ArgumentElement,
     /// The first argument.
     Argument,
     /// What its callback returned last, or its second argument.
@@ -175,8 +179,40 @@ pub fn function(name: &str) -> Native {
         | "stackOf" => native(Read, Returned::String),
         "structuredClone" => native(Read, Returned::Fresh),
         "clearTimeout" | "clearInterval" => REPORTS,
-        _ => OPAQUE,
+        _ => core_function(name),
     }
+}
+
+/// It puts its second argument, or what that one holds, in the first.
+const FLAT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
+
+/// The function `name` of `std/lang/native.ts`.
+fn core_function(name: &str) -> Native {
+    if name == "flatInto" {
+        return FLAT_INTO;
+    }
+    let result = match name {
+        "integer" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf"
+        | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith" => Returned::Scalar,
+        "stringCharAt"
+        | "stringFromCodePoint"
+        | "stringPad"
+        | "stringRepeat"
+        | "stringReplace"
+        | "stringSlice"
+        | "stringJoin"
+        | "stringSubstring"
+        | "textOf"
+        | "stringToLowerCase"
+        | "stringToUpperCase"
+        | "stringToWellFormed"
+        | "stringTrim" => Returned::String,
+        "stringSplit" => Returned::Fresh,
+        "elementAt" => Returned::ArgumentElement,
+        "retyped" => Returned::Argument,
+        _ => return OPAQUE,
+    };
+    native(Arguments::Read, result)
 }
 
 /// The member `name` of the global object `object`: `Math.max`, `Object.keys`.
@@ -217,5 +253,20 @@ pub fn constructor(name: &str) -> Native {
             native(Read, Returned::Fresh)
         }
         _ => OPAQUE,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{OPAQUE, function};
+
+    #[test]
+    fn every_function_of_the_core_has_a_rule() {
+        let declared = include_str!("../../../std/lang/native.ts");
+        let names = declared.lines().filter_map(|line| line.strip_prefix("export declare function "));
+        let names: Vec<&str> = names.filter_map(|line| line.split(['<', '(']).next()).collect();
+        assert!(names.contains(&"elementAt"), "{names:?}");
+        let opaque: Vec<&&str> = names.iter().filter(|name| function(name) == OPAQUE).collect();
+        assert!(opaque.is_empty(), "{opaque:?}");
     }
 }

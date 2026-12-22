@@ -14,6 +14,7 @@
 | `alloc_stack` | a stack slot, zeroed, with an immortal header |
 | `load_field`, `store_field` | `load`, `store` with the offset of 010 |
 | `store_field.barrier`, `store_elem.barrier`, `array_push.barrier` | `call rt_write_barrier`, then the store; the payload of a union goes to the barrier only when its tag says it is a pointer |
+| `array_truncate` | the store of the length |
 | `make_union`, `union_tag`, `union_payload` | the representation of 010; `union_tag` reads the header of the object when two members are pointers |
 | `instance_of` | the id in the header, compared with the range of `rt.type.<key>` |
 | `load_global`, `store_global` | `tls_value` of the binding, then `load` or `store` |

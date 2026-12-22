@@ -12,14 +12,14 @@ use crate::intern::{Signature, TypeId, well_known};
 type Misfit = (usize, TypeId, TypeId);
 
 /// What the call being resolved gives every signature tried.
-struct Given<'a> {
-    args: &'a [ExprOrSpread],
+pub(crate) struct Given<'a> {
+    pub args: &'a [ExprOrSpread],
     /// The type arguments written at the call.
-    type_args: Vec<TypeId>,
+    pub type_args: Vec<TypeId>,
     /// The type of each argument that needs no context; the error type for the others, functions and array literals.
-    types: Vec<TypeId>,
+    pub types: Vec<TypeId>,
     /// What the context expects of the result.
-    expected: Option<TypeId>,
+    pub expected: Option<TypeId>,
 }
 
 /// Whether an argument is an array literal, whose elements each signature may read as a tuple.
@@ -45,6 +45,8 @@ impl Checker {
         calls: &[Signature],
         args: &[ExprOrSpread],
     ) -> TypeId {
+        let calls: Vec<Signature> = calls.iter().map(|call| self.types.spread_params(call)).collect();
+        let calls = calls.as_slice();
         let type_args = std::mem::take(&mut self.call_type_args);
         let takes = |checker: &Self, s: &Signature| checker.takes_type_arguments(&s.type_params, type_args.len());
         if let Some(at) = self.call_type_args_span.take()
@@ -69,9 +71,23 @@ impl Checker {
         }
         let types = args.iter().map(|a| self.type_alone(&a.expr)).collect();
         let given = Given { args, type_args, types, expected };
+        if candidates.is_empty() {
+            self.report_overload_arity(called, calls, args);
+            return well_known::ERROR;
+        }
+        self.choose_overload(span, (calls, &candidates), &given)
+    }
+
+    /// The result of the call through the first of `candidates` the arguments fit, or TS2769.
+    pub(crate) fn choose_overload(
+        &mut self,
+        span: Span,
+        (calls, candidates): (&[Signature], &[(usize, &Signature)]),
+        given: &Given<'_>,
+    ) -> TypeId {
         let mut misfits = Vec::new();
-        for (index, signature) in &candidates {
-            match self.try_overload(signature, &given) {
+        for (index, signature) in candidates {
+            match self.try_overload(signature, given) {
                 Ok(ret) => {
                     if !signature.type_params.is_empty() {
                         self.record_type_arguments(span);
@@ -82,18 +98,29 @@ impl Checker {
                 Err(misfit) => misfits.push(misfit),
             }
         }
-        if candidates.is_empty() {
-            let min = calls.iter().map(Signature::min_args).min().unwrap_or(0);
-            let max = calls.iter().map(Signature::max_args).try_fold(0, |most, max| max.map(|m| most.max(m)));
-            self.report_arity(called, args, min, max);
-            return well_known::ERROR;
+        self.report_no_overload(span, calls, given, &misfits);
+        self.failed_result(candidates, given)
+    }
+
+    /// A number of arguments no overload takes: TS2575 when some take fewer and others more, and TS2554 or TS2555 with
+    /// the range of them all otherwise.
+    pub(crate) fn report_overload_arity(&mut self, called: Span, calls: &[Signature], args: &[ExprOrSpread]) {
+        let given = args.len();
+        let min = calls.iter().map(Signature::min_args).min().unwrap_or(0);
+        let max = calls.iter().map(Signature::max_args).try_fold(0, |most, max| max.map(|m| most.max(m)));
+        let counts = || calls.iter().map(|call| call.params.len());
+        let (below, above) = (counts().filter(|n| *n < given).max(), counts().filter(|n| *n > given).min());
+        if let (Some(below), Some(above), true) = (below, above, min < given && max.is_some_and(|max| given < max)) {
+            let message = format!(
+                "No overload expects {given} arguments, but overloads do exist that expect either {below} or {above} arguments."
+            );
+            return self.report_numbered(codes::WRONG_ARITY, 2575, called, message);
         }
-        self.report_no_overload(span, calls, &given, &misfits);
-        self.failed_result(&candidates, &given)
+        self.report_arity(called, args, min, max);
     }
 
     /// The type of an argument that needs no context, the error type of any other.
-    fn type_alone(&mut self, argument: &Expr) -> TypeId {
+    pub(crate) fn type_alone(&mut self, argument: &Expr) -> TypeId {
         if needs_context(argument) || is_array_literal(argument) {
             well_known::ERROR
         } else {
@@ -113,7 +140,7 @@ impl Checker {
             for (ty, arg) in types.iter_mut().zip(given.args).filter(|(_, arg)| is_array_literal(&arg.expr)) {
                 *ty = self.ir.type_of(self.file, &arg.expr).unwrap_or(well_known::ERROR);
             }
-            let types = &types;
+            let types = &self.inferred_arguments(signature, (given.args, &types), given.expected);
             results.push(self.instantiate_call(signature, &given.type_args, types, given.expected).ret);
         }
         match results.split_first() {
@@ -142,7 +169,8 @@ impl Checker {
             if signature.type_params.is_empty() {
                 signature.clone()
             } else {
-                checker.instantiate_call(signature, &given.type_args, types, given.expected)
+                let types = checker.inferred_arguments(signature, (given.args, types), given.expected);
+                checker.instantiate_call(signature, &given.type_args, &types, given.expected)
             }
         };
         let reported = self.diagnostics.len();

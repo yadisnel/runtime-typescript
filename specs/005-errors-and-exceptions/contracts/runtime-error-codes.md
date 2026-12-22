@@ -29,11 +29,12 @@ that no code is listed twice.
 | `ERR_DECIMAL_RANGE` | `RangeError` | 022 | `decimal` value beyond 28 digits |
 | `ERR_DESTINATION_BLOCKED` | `TypeError` | 034 | Outbound request to a destination the policy refuses |
 | `ERR_DNS_NOTFOUND` | `NetError` | 032 | The name does not resolve |
+| `ERR_EMPTY_REDUCE` | `TypeError` | 019 | `reduce` or `reduceRight` of an empty array without an initial value |
 | `ERR_ENCODING_INVALID_DATA` | `TypeError` | 021 | Invalid bytes for the encoding with `fatal: true` |
 | `ERR_ENV_MISSING` | `Error` | 039 | Required environment variable missing |
 | `ERR_FS_UNSAFE_REMOVE` | `FsError` | 031 | Recursive removal of `/` or the project root |
 | `ERR_HEX` | `SyntaxError` | 027 | Malformed hexadecimal input |
-| `ERR_INDEX_RANGE` | `RangeError` | 023, 024 | Index outside a collection or buffer |
+| `ERR_INDEX_RANGE` | `RangeError` | 019, 023, 024 | Index outside an array, a collection or a buffer |
 | `ERR_INT_RANGE` | `RangeError` | 022 | Value outside the range of an integer type |
 | `ERR_INVALID_PATH` | `TypeError` | 031 | Path with a NUL byte |
 | `ERR_JSON_DEPTH` | `SyntaxError` | 026 | JSON nested deeper than 512 levels |

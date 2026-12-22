@@ -68,7 +68,9 @@ fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> M
     ModuleCx {
         shared,
         file: module.file,
-        index: LineIndex::new(files.get(module.file).map_or(rtc_types::ERRORS, |file| file.text)),
+        index: LineIndex::new(
+            files.get(module.file).map_or_else(|| rtc_types::text_of(&module.name), |file| file.text),
+        ),
         captures: Captures::new(shared.model, module.file, &module.ast, shared.symbols),
         out: rtc_ir::Module {
             name: module.name.clone(),

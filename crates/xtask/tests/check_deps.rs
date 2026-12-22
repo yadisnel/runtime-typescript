@@ -251,3 +251,17 @@ fn a_crate_with_an_unsafe_module_holds_it_only_there() {
     fixture.write("crates/rt-hash/src/lib.rs", "//! hash\nmod arch;\n");
     assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["unsafe-not-forbidden"]);
 }
+
+#[test]
+fn a_crate_with_an_unsafe_file_holds_it_only_there() {
+    let fixture = Fixture::new();
+    let origin = format!("{ORIGIN}| — | `crates/rt-random/` | — | new | |\n");
+    fixture.write("docs/origin.md", &origin);
+    fixture.write("crates/rt-random/Cargo.toml", "[package]\nname = \"rt-random\"\nlicense = \"MIT\"\n");
+    fixture.write("crates/rt-random/src/lib.rs", "//! random\n#![deny(unsafe_code)]\nmod sys;\n");
+    fixture.write("crates/rt-random/src/sys.rs", "#![expect(unsafe_code, reason = \"getrandom\")]\n");
+    assert_eq!(check(fixture.root()).expect("check runs"), []);
+
+    fixture.write("crates/rt-random/src/sys_other.rs", "#![allow(unsafe_code)]\n");
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), ["unsafe-not-forbidden"]);
+}
