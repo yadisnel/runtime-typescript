@@ -29,3 +29,7 @@ debug = "line-tables-only"
 
 [profile.test]
 debug = "line-tables-only"
+
+# The tests of the copied parser hash gigabytes of text with the SHA-256 of xtask.
+[profile.dev.package.xtask]
+opt-level = 3
