@@ -120,7 +120,8 @@ impl Checker {
             let Type::Object { properties: theirs, .. } = self.types.get(parent_type).clone() else { continue };
             // Construct signatures are not compared as members: a derived interface adds overloads.
             let clash = mine.iter().filter(|p| !crate::intern::is_signature_key(&p.name)).any(|p| {
-                theirs.iter().any(|q| q.name == p.name && !self.relations.assignable(&mut self.types, p.ty, q.ty))
+                let same = theirs.iter().find(|q| q.name == p.name);
+                same.is_some_and(|q| p.access != q.access || !self.relations.assignable(&mut self.types, p.ty, q.ty))
             });
             if clash {
                 let parent_name = self.types.display(parent_type);
@@ -166,7 +167,8 @@ impl Checker {
 
     /// Whether two inherited members are the same: one type each way, and the same optionality and readonliness.
     fn identical_property(&mut self, a: &Property, b: &Property) -> bool {
-        a.optional == b.optional
+        a.access == b.access
+            && a.optional == b.optional
             && a.readonly == b.readonly
             && self.relations.assignable(&mut self.types, a.ty, b.ty)
             && self.relations.assignable(&mut self.types, b.ty, a.ty)
@@ -228,10 +230,10 @@ impl Checker {
             let fits = self.relations.assignable(&mut self.types, mine, interface);
             let shown = self.types.display(interface);
             if fits {
-                self.mismatched_members(class, mine, interface, (&info.name, &shown));
+                self.mismatched_members(class, mine, interface, (id, &shown));
                 continue;
             }
-            if !self.mismatched_members(class, mine, interface, (&info.name, &shown)) {
+            if !self.mismatched_members(class, mine, interface, (id, &shown)) {
                 let message = format!("Class '{}' incorrectly implements interface '{shown}'.", info.name);
                 self.report_numbered(codes::NOT_ASSIGNABLE, 2420, name_span, message);
             }
@@ -245,12 +247,87 @@ impl Checker {
         let theirs = self.inherit_this(base_info.instance, &map);
         let shown: Vec<String> = args.iter().map(|a| self.types.display(*a)).collect();
         let shown = if shown.is_empty() { base_info.name } else { format!("{}<{}>", base_info.name, shown.join(", ")) };
-        self.mismatched_members(class, mine, theirs, (&info.name, &shown));
+        if !self.mismatched_members(class, mine, theirs, (id, &shown)) {
+            self.check_whole_base((id, base), (mine, theirs), name_span);
+        }
+    }
+
+    /// The parts of class `id` its members do not show one by one: TS2415 when its instance does not fit the
+    /// base's (a parameter property of another type), and TS2417 when its statics do not fit the base's.
+    fn check_whole_base(&mut self, (id, base): (u32, u32), (mine, theirs): (TypeId, TypeId), name_span: Span) {
+        let (class, parent) = (self.classes[id as usize].name.clone(), self.classes[base as usize].name.clone());
+        let (own, inherited) = (self.members_of(mine), self.members_of(theirs));
+        if access_conflict((&own, &class), (&inherited, &parent)).is_some() {
+            return;
+        }
+        if let Some(name) = self.unfit_member(&own, &inherited) {
+            let message = format!(
+                "Class '{class}' incorrectly extends base class '{parent}'.\n  Types of property '{name}' are incompatible."
+            );
+            self.report_official(2415, name_span, message);
+            return;
+        }
+        let (class, parent) = (format!("typeof {class}"), format!("typeof {parent}"));
+        let (own, inherited) = (self.static_members(id), self.static_members(base));
+        let reason = access_conflict((&own, &class), (&inherited, &parent)).or_else(|| {
+            let name = self.unfit_member(&own, &inherited)?;
+            Some(format!("Types of property '{name}' are incompatible."))
+        });
+        if let Some(reason) = reason {
+            let message = format!(
+                "Class static side '{class}' incorrectly extends base class static side '{parent}'.\n  {reason}"
+            );
+            self.report_official(2417, name_span, message);
+        }
+    }
+
+    /// The properties of an object type.
+    fn members_of(&self, ty: TypeId) -> Vec<Property> {
+        match self.types.get(ty) {
+            Type::Object { properties, .. } => properties.clone(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// The statics of class `id`, with the types their initializers and bodies gave.
+    fn static_members(&self, id: u32) -> Vec<Property> {
+        let mut statics = self.classes[id as usize].statics.clone();
+        for own in &mut statics {
+            let inferred = self.declared.inferred_members.get(&(id, true, own.name.clone())).copied();
+            own.ty = inferred.unwrap_or(own.ty);
+        }
+        statics
+    }
+
+    /// The first member of `theirs` whose member of the same name in `mine` has a type that does not fit it.
+    fn unfit_member(&mut self, mine: &[Property], theirs: &[Property]) -> Option<String> {
+        let compared = |p: &&Property| {
+            let made_up = crate::intern::is_signature_key(&p.name) || p.name == crate::inferred_members::CLASS;
+            !made_up && !p.name.starts_with('#')
+        };
+        for their in theirs.iter().filter(compared) {
+            let Some(my) = mine.iter().find(|p| p.name == their.name) else { continue };
+            let (source, target) = (self.held_type(my), self.held_type(their));
+            if !self.relations.assignable(&mut self.types, source, target) {
+                return Some(their.name.clone());
+            }
+        }
+        None
+    }
+
+    /// What reading a property gives: an optional one may be `undefined`.
+    fn held_type(&mut self, property: &Property) -> TypeId {
+        if property.optional {
+            self.types.union(&[property.ty, crate::intern::well_known::UNDEFINED])
+        } else {
+            property.ty
+        }
     }
 
     /// TS2416 at each instance member of `class` that `theirs` has with a type the member does not fit; whether
     /// there was one.
-    fn mismatched_members(&mut self, class: &Class, mine: TypeId, theirs: TypeId, (name, base): (&str, &str)) -> bool {
+    fn mismatched_members(&mut self, class: &Class, mine: TypeId, theirs: TypeId, (id, base): (u32, &str)) -> bool {
+        let name = self.classes[id as usize].name.clone();
         let Type::Object { properties: theirs, .. } = self.types.get(theirs).clone() else { return false };
         let instance = mine;
         let Type::Object { properties: mine, .. } = self.types.get(mine).clone() else { return false };
@@ -267,8 +344,11 @@ impl Checker {
             else {
                 continue;
             };
-            let inferred = self.inferred_member(instance, &member_name);
-            if !self.relations.assignable(&mut self.types, inferred.unwrap_or(own.ty), other.ty) {
+            // Before its body is checked, what is known of the member is what is written, not what the base inferred.
+            let known = self.declared.inferred_members.contains_key(&(id, false, member_name.clone()));
+            let inferred = if known { self.inferred_member(instance, &member_name) } else { None };
+            let (source, target) = (inferred.unwrap_or_else(|| self.held_type(own)), self.held_type(other));
+            if !self.relations.assignable(&mut self.types, source, target) {
                 let message = format!(
                     "Property '{member_name}' in type '{name}' is not assignable to the same property in base type '{base}'."
                 );
@@ -287,32 +367,32 @@ impl Checker {
     pub(crate) fn check_base_access(&mut self, id: u32, name_span: Span) {
         let Some(base) = self.classes[id as usize].base else { return };
         let (derived, base_info) = (self.classes[id as usize].clone(), self.classes[base as usize].clone());
-        let properties = |ty: TypeId| match self.types.get(ty) {
-            Type::Object { properties, .. } => properties.clone(),
-            _ => Vec::new(),
-        };
-        let (mine, theirs) = (properties(derived.instance), properties(base_info.instance));
+        let (mine, theirs) = (self.members_of(derived.instance), self.members_of(base_info.instance));
         let (class, parent) = (&derived.name, &base_info.name);
-        // A `#name` is the class's own: a derived class's `#name` is another one.
-        let conflict = theirs.iter().filter(|p| !p.name.starts_with('#')).find_map(|their| {
-            let my = mine.iter().find(|p| p.name == their.name && p.access != their.access)?;
-            let name = &their.name;
-            match (their.access, my.access) {
-                (Access::Private(_), _) => {
-                    Some(format!("Types have separate declarations of a private property '{name}'."))
-                }
-                (Access::Protected(_) | Access::Public, Access::Private(_)) => {
-                    Some(format!("Property '{name}' is private in type '{class}' but not in type '{parent}'."))
-                }
-                (Access::Public, Access::Protected(_)) => {
-                    Some(format!("Property '{name}' is protected in type '{class}' but public in type '{parent}'."))
-                }
-                _ => None,
-            }
-        });
-        if let Some(reason) = conflict {
+        if let Some(reason) = access_conflict((&mine, class), (&theirs, parent)) {
             let message = format!("Class '{class}' incorrectly extends base class '{parent}'.\n  {reason}");
             self.report_official(2415, name_span, message);
         }
     }
+}
+
+/// Why the members of `class` clash with those of `parent` by access, if they do.
+fn access_conflict((mine, class): (&[Property], &str), (theirs, parent): (&[Property], &str)) -> Option<String> {
+    // A `#name` is the class's own: a derived class's `#name` is another one.
+    theirs.iter().filter(|p| !p.name.starts_with('#')).find_map(|their| {
+        let my = mine.iter().find(|p| p.name == their.name && p.access != their.access)?;
+        let name = &their.name;
+        match (their.access, my.access) {
+            (Access::Private(_), _) => {
+                Some(format!("Types have separate declarations of a private property '{name}'."))
+            }
+            (Access::Protected(_) | Access::Public, Access::Private(_)) => {
+                Some(format!("Property '{name}' is private in type '{class}' but not in type '{parent}'."))
+            }
+            (Access::Public, Access::Protected(_)) => {
+                Some(format!("Property '{name}' is protected in type '{class}' but public in type '{parent}'."))
+            }
+            _ => None,
+        }
+    })
 }

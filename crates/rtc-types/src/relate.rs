@@ -473,6 +473,7 @@ fn infer_from(types: &mut Interner, written: TypeId, given: TypeId, params: &[u3
                 }
             }
             if let (Some(w), Some(g)) = (wc.first(), gc.first()) {
+                let params = &params.iter().copied().filter(|p| !w.type_params.contains(p)).collect::<Vec<_>>();
                 for (wp, gp) in w.params.iter().zip(&g.params) {
                     infer_from(types, wp.ty, gp.ty, params, map);
                 }

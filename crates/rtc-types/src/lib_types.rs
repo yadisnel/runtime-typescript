@@ -89,7 +89,7 @@ impl Checker {
                 let params = self.types.generic_params(generic);
                 let missing = params.iter().skip(args.len());
                 let defaults: Vec<TypeId> =
-                    missing.map(|p| self.type_params[*p as usize].default.unwrap_or(well_known::UNKNOWN)).collect();
+                    missing.map(|p| self.type_param(*p).default.unwrap_or(well_known::UNKNOWN)).collect();
                 let args = args.into_iter().chain(defaults).collect();
                 self.types.intern(Type::Instance { generic, args })
             }

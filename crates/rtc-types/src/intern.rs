@@ -258,6 +258,12 @@ struct GenericDef {
     body: TypeId,
 }
 
+/// A type for each of some type parameters.
+type Substitution = Vec<(u32, TypeId)>;
+
+/// The number of the first type parameter a substitution renamed; those the program declares count up from zero.
+const FIRST_RENAMED: u32 = 1 << 31;
+
 /// The table of interned types.
 #[derive(Clone, Debug)]
 pub struct Interner {
@@ -266,6 +272,10 @@ pub struct Interner {
     names: HashMap<TypeId, String>,
     /// The constraint of each type parameter that has one.
     constraints: HashMap<u32, TypeId>,
+    /// The type parameters renamed so that a substitution does not capture them: what each was declared as.
+    renamed: Vec<u32>,
+    /// The new name of each type parameter in the substitution that would have captured it.
+    renamings: HashMap<(u32, Substitution), u32>,
     /// The instantiations made so far: a type and its substitution, and the result.
     instances: HashMap<(TypeId, Vec<(u32, TypeId)>), TypeId>,
     /// The generic types, by index.
@@ -319,6 +329,8 @@ impl Default for Interner {
             ids: HashMap::new(),
             names: HashMap::new(),
             constraints: HashMap::new(),
+            renamed: Vec::new(),
+            renamings: HashMap::new(),
             instances: HashMap::new(),
             generics: Vec::new(),
             iterable: None,
@@ -646,6 +658,8 @@ impl Interner {
         self.instances.insert(key.clone(), id);
         let result = match self.get(id).clone() {
             Type::Param(param) => map.iter().find(|(p, _)| *p == param).map_or(id, |(_, ty)| *ty),
+            // A class made inside a generic function has members of the types the call gives.
+            Type::Class(class) => self.substituted_class(id, class, map),
             Type::Object { properties, calls } => {
                 let properties =
                     properties.into_iter().map(|p| Property { ty: self.substitute(p.ty, map), ..p }).collect();
@@ -674,21 +688,91 @@ impl Interner {
             }
             _ => id,
         };
-        if result != id
-            && let Some(name) = self.names.get(&id).cloned()
-            && !matches!(self.get(id), Type::Param(_))
-        {
-            let base = name.split('<').next().unwrap_or(&name).to_owned();
-            let arguments: Vec<String> = map.iter().map(|(_, ty)| self.display(*ty)).collect();
-            self.names.insert(result, format!("{base}<{}>", arguments.join(", ")));
-        }
+        self.name_instance(id, result, map);
         self.instances.insert(key, result);
         result
     }
 
-    /// A signature with the type parameters of `map` replaced; its own type parameters stay.
+    /// Names `result`, what the substitution of `map` made of `id`, after it: `Box<number>`.
+    fn name_instance(&mut self, id: TypeId, result: TypeId, map: &[(u32, TypeId)]) {
+        if result == id || matches!(self.get(id), Type::Param(_)) {
+            return;
+        }
+        let Some(name) = self.names.get(&id).cloned() else { return };
+        let base = name.split('<').next().unwrap_or(&name).to_owned();
+        let named = map.iter().filter(|(param, _)| self.mentions_any(id, &[*param]));
+        let arguments: Vec<String> = named.map(|(_, ty)| self.display(*ty)).collect();
+        self.names.insert(result, format!("{base}<{}>", arguments.join(", ")));
+    }
+
+    /// The static side of the class `id` when its members name a parameter of `map`; the class itself otherwise.
+    fn substituted_class(&mut self, id: TypeId, class: u32, map: &[(u32, TypeId)]) -> TypeId {
+        let params: Vec<u32> = map.iter().map(|(param, _)| *param).collect();
+        match self.class_shape(class).filter(|shape| self.mentions_any(*shape, &params)) {
+            Some(shape) => self.substitute(shape, map),
+            None => id,
+        }
+    }
+
+    /// The type parameter the program declares that `param` is, or is another name of.
+    #[must_use]
+    pub fn declared_param(&self, param: u32) -> u32 {
+        param.checked_sub(FIRST_RENAMED).map_or(param, |renamed| self.renamed[renamed as usize])
+    }
+
+    /// The new names of the type parameters of `signature` that a type of `map` names: under its own name such a type
+    /// would be read as the signature's parameter.
+    fn renamings(&mut self, signature: &Signature, map: &[(u32, TypeId)]) -> Substitution {
+        let captured: Vec<u32> = signature
+            .type_params
+            .iter()
+            .copied()
+            .filter(|p| map.iter().any(|(_, ty)| self.mentions_any(*ty, &[*p])))
+            .collect();
+        let mut renamings = Vec::new();
+        for param in captured {
+            let key = (param, map.to_vec());
+            let known = self.renamings.get(&key).copied();
+            let fresh = known.unwrap_or_else(|| self.renamed_param(param));
+            self.renamings.insert(key, fresh);
+            let ty = self.intern(Type::Param(fresh));
+            renamings.push((param, ty));
+            if known.is_none()
+                && let Some(constraint) = self.constraint(param)
+            {
+                let whole: Substitution = map.iter().chain(&renamings).copied().collect();
+                let constraint = self.substitute(constraint, &whole);
+                self.set_constraint(fresh, constraint);
+            }
+        }
+        renamings
+    }
+
+    /// Another type parameter with the declaration of `param`.
+    fn renamed_param(&mut self, param: u32) -> u32 {
+        let fresh = FIRST_RENAMED + u32::try_from(self.renamed.len()).expect("fewer type parameters than u32::MAX");
+        self.renamed.push(self.declared_param(param));
+        let (named, ty) = (self.intern(Type::Param(param)), self.intern(Type::Param(fresh)));
+        if let Some(name) = self.names.get(&named).cloned() {
+            self.names.insert(ty, name);
+        }
+        fresh
+    }
+
+    /// A signature with the type parameters of `map` replaced; its own type parameters stay, under another name when a
+    /// type of `map` has the one of theirs.
     pub fn substitute_signature(&mut self, signature: &Signature, map: &[(u32, TypeId)]) -> Signature {
-        let own: Vec<(u32, TypeId)> = map.iter().copied().filter(|(p, _)| !signature.type_params.contains(p)).collect();
+        let mut own: Substitution = map.iter().copied().filter(|(p, _)| !signature.type_params.contains(p)).collect();
+        let renamings = if signature.type_params.is_empty() { Vec::new() } else { self.renamings(signature, &own) };
+        let type_params = signature
+            .type_params
+            .iter()
+            .map(|p| match renamings.iter().find(|(from, _)| from == p).map(|(_, ty)| self.get(*ty)) {
+                Some(Type::Param(fresh)) => *fresh,
+                _ => *p,
+            })
+            .collect();
+        own.extend(renamings);
         let params =
             signature.params.iter().map(|p| Parameter { ty: self.substitute(p.ty, &own), ..p.clone() }).collect();
         let ret = self.substitute(signature.ret, &own);
@@ -697,7 +781,7 @@ impl Interner {
             Receiver::Own => Receiver::Own,
             Receiver::Type(ty) => Receiver::Type(self.substitute(ty, &own)),
         });
-        Signature { params, ret, type_params: signature.type_params.clone(), predicate, method: signature.method, this }
+        Signature { params, ret, type_params, predicate, method: signature.method, this }
     }
 
     /// The name an interface or an alias gives the type, if one does.

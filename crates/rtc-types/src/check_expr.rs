@@ -744,7 +744,7 @@ impl Checker {
     /// The same as the type of `object` says it.
     fn declared_property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         match self.types.get(object).clone() {
-            // A member of `unknown` is `strict::unknown-use` (the official TS18046), reported by the strict rules.
+            // A member of `unknown` is `strict::unknown-use` (the official TS18046), reported at the value.
             Type::Error | Type::Unknown => Some(well_known::ERROR),
             Type::Union(members) => {
                 let mut found = Vec::new();
@@ -866,7 +866,7 @@ impl Checker {
         let members = self.types.members(ty);
         let (null, undefined) = (members.contains(&well_known::NULL), members.contains(&well_known::UNDEFINED));
         if !null && !undefined {
-            return ty;
+            return self.known(expr, ty);
         }
         let rest: Vec<TypeId> =
             members.into_iter().filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED).collect();
@@ -931,6 +931,7 @@ impl Checker {
         callee_type: TypeId,
         args: &[rtc_swc::ast::ExprOrSpread],
     ) -> TypeId {
+        let callee_type = self.known(callee, callee_type);
         if callee_type == well_known::ERROR {
             self.check_args_alone(args);
             return well_known::ERROR;
@@ -1460,6 +1461,8 @@ impl Checker {
                 well_known::BOOLEAN
             }
             BinaryOp::In => {
+                self.known(&binary.left, left);
+                let right = self.known(&binary.right, right);
                 self.check_in_operand(right, &binary.right);
                 well_known::BOOLEAN
             }
@@ -1496,8 +1499,7 @@ impl Checker {
     /// overlap.
     fn check_relational(&mut self, binary: &rtc_swc::ast::BinExpr, left: TypeId, right: TypeId) {
         let (wide_left, wide_right) = (self.types.widen(left), self.types.widen(right));
-        let unchecked = [well_known::ERROR, well_known::UNKNOWN];
-        if unchecked.contains(&wide_left) || unchecked.contains(&wide_right) {
+        if [wide_left, wide_right].contains(&well_known::ERROR) {
             return;
         }
         let numeric = self.types.union(&[well_known::NUMBER, well_known::BIGINT]);
@@ -1555,7 +1557,18 @@ impl Checker {
 
     /// TS2322 for a right operand of `in` that may be a primitive: it must be an object.
     fn check_in_operand(&mut self, right: TypeId, operand: &Expr) {
-        if right == well_known::ERROR || right == well_known::UNKNOWN || self.is_object_like(right) {
+        if right == well_known::ERROR {
+            return;
+        }
+        if self.may_be_primitive(right, operand) {
+            let shown = self.types.display(right);
+            let message = format!(
+                "Type '{shown}' may represent a primitive value, which is not permitted as the right operand of the 'in' operator."
+            );
+            self.report_official(2638, operand.span(), message);
+            return;
+        }
+        if self.is_object_like(right) {
             return;
         }
         // A condition that keeps a type parameter keeps the objects it may be.
@@ -1566,6 +1579,13 @@ impl Checker {
         let at = operand.span();
         let shown = self.types.display(right);
         self.report(codes::NOT_ASSIGNABLE, at, format!("Type '{shown}' is not assignable to type 'object'."));
+    }
+
+    /// Whether a condition took no more than `null` and `undefined` from an `unknown` operand, which leaves `{}`: a
+    /// primitive has that type too.
+    fn may_be_primitive(&mut self, ty: TypeId, operand: &Expr) -> bool {
+        let empty = self.empty_object();
+        ty == empty && self.reference(operand).is_some_and(|(symbol, _)| self.symbols[symbol].ty == well_known::UNKNOWN)
     }
 
     /// Whether `ty` is an object type, or a type parameter whose constraint has one.

@@ -255,7 +255,10 @@ impl Checker {
                         found.push(FoundMember { name, key: getter.key.span(), ty });
                     }
                 }
-                Prop::Setter(setter) => self.check_literal_setter(setter, this),
+                Prop::Setter(setter) => {
+                    let has_getter = object.props.iter().any(|p| is_getter_of(p, &setter.key));
+                    self.check_literal_setter(setter, has_getter.then_some(this));
+                }
                 _ => {}
             }
         }
@@ -283,13 +286,13 @@ impl Checker {
         self.generic_signature(ty, ids)
     }
 
-    /// A setter of an object literal: its parameter has the type of the property, which a getter of the same name
-    /// gives.
-    fn check_literal_setter(&mut self, setter: &rtc_swc::ast::SetterProp, this: TypeId) {
+    /// A setter of an object literal: its parameter has the type of the property of `this`, which a getter of the same
+    /// name gives; without one it needs a type of its own (TS7032).
+    fn check_literal_setter(&mut self, setter: &rtc_swc::ast::SetterProp, this: Option<TypeId>) {
         let function = &setter.function;
         self.check_accessor_this(function);
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
-        let property = prop_name(&setter.key).and_then(|name| self.own_property(this, &name));
+        let property = this.zip(prop_name(&setter.key)).and_then(|(this, name)| self.own_property(this, &name));
         let contextual = property.map(|ty| {
             Signature::new(
                 vec![Parameter { name: "value".to_owned(), ty, optional: false, rest: false }],
@@ -297,6 +300,11 @@ impl Checker {
             )
         });
         self.check_function(&function.params, body, None, contextual.as_ref());
+        if this.is_none()
+            && let Some(name) = self.key_text(&setter.key)
+        {
+            self.check_setter_type(function.params.first().map(|p| &p.pat), &name, setter.key.span());
+        }
     }
 
     /// The members of an object literal whose bodies return what the target does not take, at their names.
@@ -393,4 +401,10 @@ fn literal_key(key: &rtc_swc::ast::PropName) -> Option<String> {
         },
         _ => prop_name(key),
     }
+}
+
+/// Whether a member of an object literal is the getter of the property `key` names.
+fn is_getter_of(member: &PropOrSpread, key: &rtc_swc::ast::PropName) -> bool {
+    let PropOrSpread::Prop(member) = member else { return false };
+    matches!(member.as_ref(), Prop::Getter(getter) if prop_name(&getter.key).is_some_and(|name| prop_name(key) == Some(name)))
 }

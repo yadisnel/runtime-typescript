@@ -1056,6 +1056,7 @@ impl Checker {
             other => other.clone(),
         };
         let iterated = self.check_loop_source(&head, &looping.right);
+        let iterated = self.known(&looping.right, iterated);
         self.widen_loop_assignments(&looping.body);
         self.check_iterated(iterated, looping.right.span(), looping.is_await);
         let element = self.element_of(iterated);

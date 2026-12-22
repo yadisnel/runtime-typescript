@@ -974,7 +974,7 @@ impl Checker {
     }
 
     /// A call or construct signature of a type literal or an interface.
-    fn signature_decl(
+    pub(crate) fn signature_decl(
         &mut self,
         params: &[TsFnParam],
         annotation: Option<&rtc_swc::ast::TsTypeAnn>,
@@ -1053,13 +1053,8 @@ impl Checker {
         self.types.object(properties, calls)
     }
 
-    /// The properties, in declaration order, and the call signatures of the members of a type literal or an interface.
-    pub(crate) fn object_members(
-        &mut self,
-        members: &[TsTypeElement],
-        interface: bool,
-    ) -> (Vec<Property>, Vec<Signature>) {
-        let mut properties = Vec::new();
+    /// Checks the computed keys of the members of a type literal or an interface.
+    fn computed_member_keys(&mut self, members: &[TsTypeElement], interface: bool) {
         for member in members {
             let key = match member {
                 TsTypeElement::TsPropertySignature(p) if p.computed => &p.key,
@@ -1068,6 +1063,16 @@ impl Checker {
             };
             self.computed_member_key(key, interface);
         }
+    }
+
+    /// The properties, in declaration order, and the call signatures of the members of a type literal or an interface.
+    pub(crate) fn object_members(
+        &mut self,
+        members: &[TsTypeElement],
+        interface: bool,
+    ) -> (Vec<Property>, Vec<Signature>) {
+        self.computed_member_keys(members, interface);
+        let mut properties = Vec::new();
         // The property signatures met so far, with the spans of their names, for duplicates.
         let mut signatures: Vec<(Property, Span)> = Vec::new();
         // The methods met so far: a method declared again is an overload of it.
@@ -1105,8 +1110,13 @@ impl Checker {
                     let ty = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] });
                     self.add_method(&mut properties, &mut methods, crate::intern::CONSTRUCT_KEY.to_owned(), ty, false);
                 }
+                TsTypeElement::TsGetterSignature(getter) => {
+                    properties.extend(self.getter_signature(getter, members));
+                }
+                TsTypeElement::TsSetterSignature(setter) => {
+                    properties.extend(self.setter_signature(setter, members));
+                }
                 TsTypeElement::TsIndexSignature(index) => properties.extend(self.index_signature(index)),
-                _ => {}
             }
         }
         (properties, calls)
@@ -1278,7 +1288,7 @@ pub(crate) fn offset(pos: BytePos) -> u32 {
 impl Checker {
     /// The name of a member of a type literal or an interface: its written name, or for a computed key the
     /// well-known symbol (`[Symbol.iterator]`) or the literal its type is (`[k]` with `const k = "a"`).
-    fn member_key_name(&self, key: &Expr, computed: bool) -> Option<String> {
+    pub(crate) fn member_key_name(&self, key: &Expr, computed: bool) -> Option<String> {
         if !computed {
             return match key {
                 Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),

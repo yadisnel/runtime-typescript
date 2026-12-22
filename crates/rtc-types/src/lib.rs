@@ -12,6 +12,7 @@ use rtc_syntax::parse::{FileKind, parse_file};
 use links::Links;
 pub use rtc_syntax::walk;
 
+mod accessor_signatures;
 mod alias_cycles;
 mod aliases;
 mod arithmetic;
@@ -81,6 +82,7 @@ mod type_env;
 mod type_names;
 mod type_ops;
 mod unions;
+mod unknown_use;
 mod using;
 mod variance;
 
