@@ -38,8 +38,16 @@ fn message(thrown: &str) -> String {
 fn files(text: &str) -> Vec<(String, String)> {
     let named = |part: &str| part.split_once('\n').map(|(name, text)| (name.trim().to_owned(), text.to_owned()));
     let files: Vec<(String, String)> = text.split("// @filename: ").skip(1).filter_map(named).collect();
-    if files.is_empty() { vec![("main.ts".to_owned(), text.to_owned())] } else { files }
+    let files = if files.is_empty() { vec![("main.ts".to_owned(), text.to_owned())] } else { files };
+    let core = CORE.iter().filter(|_| text.contains(CORE[0].0)).map(|(name, text)| (*name, *text));
+    files.into_iter().chain(core.map(|(name, text)| (name.to_owned(), text.to_owned()))).collect()
 }
+
+/// The class `Date` and what it imports, for the programs that import it.
+const CORE: [(&str, &str); 2] = [
+    ("rt:lang/date.ts", include_str!("../../../../std/lang/date.ts")),
+    ("rt:lang/native.ts", include_str!("../../../../std/lang/native.ts")),
+];
 
 /// What a program that ends the process writes, from its first line. The test gives it a wrong annotation: every object
 /// literal goes to the arena.

@@ -200,7 +200,7 @@ fn core_function(name: &str) -> Native {
     if name == "setFrozen" {
         return native(Arguments::Receiver, Returned::Scalar);
     }
-    if name == "mathRandom" {
+    if matches!(name, "mathRandom" | "dateNow") {
         return REPORTS;
     }
     if name == "valuesOf" {
@@ -208,6 +208,8 @@ fn core_function(name: &str) -> Native {
     }
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
+        "dateOffset" | "dateParse" => Returned::Scalar,
+        "dateZoneName" => Returned::String,
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,

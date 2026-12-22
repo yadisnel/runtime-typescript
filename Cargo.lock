@@ -12,6 +12,7 @@ dependencies = [
  "rt-libm",
  "rt-runtime",
  "rt-std-lang",
+ "rt-tz",
  "xtask",
 ]
 
@@ -324,6 +325,7 @@ version = "0.1.0"
 dependencies = [
  "rt-cldr",
  "rt-regex",
+ "rt-tz",
 ]
 
 [[package]]
@@ -441,6 +443,7 @@ dependencies = [
 name = "rtc-codegen-cranelift"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rtc-analysis",
  "rtc-codegen-common",
  "rtc-codegen-harness",

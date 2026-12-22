@@ -473,6 +473,41 @@ extern "C-unwind" fn rt_number_to_precision(value: f64, precision: i32, region: 
 
 `value.toPrecision(precision)`. A precision outside 1 to 100 throws `RangeError` `ERR_DIGITS`.
 
+### `rt_date_now`
+
+```rust
+extern "C" fn rt_date_now() -> i64;
+```
+
+`Date.now()`: the milliseconds since the epoch that the clock of the core had in this turn of the reactor.
+
+### `rt_date_offset`
+
+```rust
+extern "C" fn rt_date_offset(time: i64, local: u8) -> i64;
+```
+
+The milliseconds that the clocks of the zone of the process add to UTC at `time`. With `local`, `time` is what the clocks
+show: for a time that they jump over it is the offset before the change, and for one that they show twice that of the first.
+The zone is the one that `TZ` names, read once: UTC without it and for a name that the IANA database does not have.
+
+### `rt_date_parse`
+
+```rust
+extern "C" fn rt_date_parse(s: *mut u8) -> f64;
+```
+
+`Date.parse(s)`, with NaN for a text in another format.
+
+### `rt_date_zone_name`
+
+```rust
+extern "C-unwind" fn rt_date_zone_name(time: i64, region: u8) -> *mut u8;
+```
+
+The English name of the time that the zone of the process has at `time`, `Central European Standard Time`, or `GMT+03:00`
+for a zone without a name in CLDR.
+
 ### `rt_math_acos`
 
 ```rust

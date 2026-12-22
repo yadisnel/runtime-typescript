@@ -116,6 +116,16 @@ export declare function numberToFixed(value: number, digits: number): string;
 export declare function numberToPrecision(value: number, precision: number): string;
 export declare function numberToString(value: number, radix: number): string;
 
+// The functions of the runtime over instants, in whole milliseconds: `dateNow` is `rt_date_now`.
+
+/** The time that the clock of the core had in this turn of its reactor. */
+export declare function dateNow(): number;
+/** What the zone of the program adds to UTC at `time`, or when its clocks show `time` with `isLocal`. */
+export declare function dateOffset(time: number, isLocal: boolean): number;
+export declare function dateParse(text: string): number;
+/** `Central European Standard Time`. */
+export declare function dateZoneName(time: number): string;
+
 // The functions of the runtime over a `bigint`.
 
 export declare function bigintFromNumber(value: number): bigint;

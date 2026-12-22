@@ -21,6 +21,7 @@ rtc-cranelift = { path = "../rtc-cranelift" }
 rtc-ir = { path = "../rtc-ir" }
 
 [dev-dependencies]
+rt-abi = { path = "../rt-abi" }
 rtc-codegen-harness = { path = "../rtc-codegen-harness" }
 rtc-lower = { path = "../rtc-lower" }
 rtc-syntax = { path = "../rtc-syntax" }
