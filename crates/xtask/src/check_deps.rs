@@ -241,12 +241,19 @@ fn unsafe_outside(root: &Path, dir: &Path, module: &str) -> std::io::Result<Vec<
     Ok(findings)
 }
 
+/// Whether `text` has `path` as a path of its own, and not as part of a longer name (`zstd::fse`).
+fn names_path(text: &str, path: &str) -> bool {
+    let in_name = |c: char| c.is_alphanumeric() || c == '_';
+    text.match_indices(path)
+        .any(|(at, _)| !text[..at].ends_with(in_name) && !text[at + path.len()..].starts_with(in_name))
+}
+
 fn pure_io(root: &Path, dir: &Path) -> std::io::Result<Vec<Finding>> {
     let mut findings = Vec::new();
     for file in files(&dir.join("src"))? {
         if file.extension().is_some_and(|ext| ext == "rs") {
             let text = std::fs::read_to_string(&file)?;
-            if let Some(module) = IO_PATHS.iter().find(|module| text.contains(*module)) {
+            if let Some(module) = IO_PATHS.iter().find(|module| names_path(&text, module)) {
                 findings.push(Finding::IoInPureCrate(relative(root, &file), module));
             }
         }

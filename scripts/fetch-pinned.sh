@@ -56,6 +56,10 @@ PINNED=(
   "msgpack-test-suite|e04f6edeaae589c768d6b70fcce80aa786b7800e|aarch64|88d0c5f7bde72802239970540ec4a528a2de48e48f1d26338e792d8fe77f8679|https://codeload.github.com/kawanet/msgpack-test-suite/tar.gz/e04f6edeaae589c768d6b70fcce80aa786b7800e"
   "protobuf-conformance|cd9ea386b0feb3983d4e9ea59bd5c07bd36f8183|x86_64|9c1e23ecba0762c0226a44896d4ea30ceb65c38863d62a475e91c90afc9f6733|https://codeload.github.com/protocolbuffers/protobuf/tar.gz/cd9ea386b0feb3983d4e9ea59bd5c07bd36f8183"
   "protobuf-conformance|cd9ea386b0feb3983d4e9ea59bd5c07bd36f8183|aarch64|9c1e23ecba0762c0226a44896d4ea30ceb65c38863d62a475e91c90afc9f6733|https://codeload.github.com/protocolbuffers/protobuf/tar.gz/cd9ea386b0feb3983d4e9ea59bd5c07bd36f8183"
+  "wpt|cd9b3c1510654277cd27fa5ed8ee9637ee0f61a2|x86_64|3eb789169d4b05241cce784a3fc417a832b83e4d869c58c4dab39ba909a35e32|https://codeload.github.com/web-platform-tests/wpt/tar.gz/cd9b3c1510654277cd27fa5ed8ee9637ee0f61a2"
+  "wpt|cd9b3c1510654277cd27fa5ed8ee9637ee0f61a2|aarch64|3eb789169d4b05241cce784a3fc417a832b83e4d869c58c4dab39ba909a35e32|https://codeload.github.com/web-platform-tests/wpt/tar.gz/cd9b3c1510654277cd27fa5ed8ee9637ee0f61a2"
+  "h2spec|2.6.0|x86_64|157ee0de702e01ad40e752dbf074b366027e550c8e7504f9450da2809e279318|https://github.com/summerwind/h2spec/releases/download/v2.6.0/h2spec_linux_amd64.tar.gz"
+  "h2spec|2.6.0|aarch64|157ee0de702e01ad40e752dbf074b366027e550c8e7504f9450da2809e279318|https://github.com/summerwind/h2spec/releases/download/v2.6.0/h2spec_linux_amd64.tar.gz"
 )
 
 usage() {
