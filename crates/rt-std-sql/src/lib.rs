@@ -6,4 +6,5 @@ pub mod mysql;
 pub mod pool;
 pub mod postgres;
 pub mod row;
+pub mod sqlite;
 pub mod value;
