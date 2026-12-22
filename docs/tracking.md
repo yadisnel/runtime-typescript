@@ -4,6 +4,19 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: the protocol of Redis (037)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. The Rust part of T011 and T012, and the RESP3 of T003 to T006, are done; the sockets and `std/redis/` are not |
+| Tests | `rt-std-redis`, 24, green on macOS |
+| Not checked | Coverage, Miri, Linux and any server of Redis or Valkey |
+
+The examples of the protocol are those of its specification, and the slots are those of the documentation of Redis and
+of the CRC of Python. The tests detect 23 of 25 changes made on purpose, two of them after a new test. Of the other two,
+one only makes a search slower and one leaves an empty range that no slot finds. The new target `resp3` ran for 46
+seconds and 903,805 inputs without a failure.
+
 ## 22-12-2026: certificates with ACME and the OCSP staple (032)
 
 | Item | Result |

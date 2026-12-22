@@ -17,8 +17,8 @@ Tests of each story come first and are seen to fail.
 - [ ] T008 [US1] `std/cache/`: `RemoteCache.prototype.set`, `RemoteCache.prototype.delete`, `RemoteCache.prototype.getOrLoad` (FR-001, FR-003, FR-004)
 - [ ] T009 [US2] `std/nats/` and `crates/rt-std-nats`: `nats.connect`, `NatsClient.prototype.publish`, `NatsClient.prototype.subscribe`, `NatsClient.prototype.request`, `NatsClient.prototype.flush`, `NatsClient.prototype.drain`, `NatsClient.prototype.close`, `NatsClient.prototype.jetstream`, `NatsMessage.prototype.respond`, `NatsMessage.prototype.json`, `JetStream.prototype.publish`, `JetStream.prototype.addStream`, `JetStream.prototype.consumer`, `Consumer.prototype.fetch` (FR-001, FR-005)
 - [ ] T010 [US2] `std/nats/` and `crates/rt-std-nats`: `Consumer.prototype.consume`, `JsMessage.prototype.ack`, `JsMessage.prototype.nak`, `JsMessage.prototype.term`, `JetStream.prototype.kv`, `KvBucket.prototype.get`, `KvBucket.prototype.put`, `KvBucket.prototype.delete`, `KvBucket.prototype.watch` (FR-001, FR-005)
-- [ ] T011 automatic pipelining per tick in `crates/rt-std-redis/src/pipeline.rs` (FR-002)
-- [ ] T012 `crates/rt-std-redis/src/cluster.rs`: Cluster slot routing and Sentinel discovery (FR-002)
+- [ ] T011 automatic pipelining per tick in `crates/rt-std-redis/src/pipeline.rs` (FR-002). The pipeline is written and tested without a server; the core that writes it at the end of each tick is missing
+- [ ] T012 `crates/rt-std-redis/src/cluster.rs` and `sentinel.rs`: Cluster slot routing and Sentinel discovery (FR-002). The slots, the redirections and the search of a master are written and tested without a server; the connections to the nodes are missing
 - [ ] T013 `std/redis/`: metrics and spans of the clients (FR-006)
 
 ## Fuzzing (D-054)

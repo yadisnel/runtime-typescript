@@ -282,6 +282,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-redis"
+version = "0.1.0"
+
+[[package]]
 name = "rt-tls"
 version = "0.1.0"
 dependencies = [
