@@ -1081,7 +1081,10 @@ impl Checker {
         match key {
             Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
             Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
-            _ => self.literal_name(self.ir.type_of(self.file, key)?),
+            _ => self
+                .constant_key_name(key)
+                .or_else(|| self.enum_key_name(key))
+                .or_else(|| self.literal_name(self.ir.type_of(self.file, key)?)),
         }
     }
 }

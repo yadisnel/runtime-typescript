@@ -31,3 +31,13 @@ function only(tagged: Tagged): number {
   return tagged.op === Place.First ? tagged.only : 0;
 }
 export { record, only };
+
+const FIRST = "first";
+type Step = { kind: "first"; at: number } | { kind: "last"; end: string };
+function step(value: Step): number | string {
+  if (value.kind === FIRST) {
+    return value.at;
+  }
+  return value.kind !== FIRST ? value.end : value.at;
+}
+export { step };
