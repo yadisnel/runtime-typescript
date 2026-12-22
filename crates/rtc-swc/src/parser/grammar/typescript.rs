@@ -199,16 +199,13 @@ impl<I: Tokens> Parser<I> {
 
         trace_cur!(self, try_parse_ts);
 
-        let prev_ignore_error = self.input().get_ctx().contains(Context::IGNORE_ERROR);
+        // rt: the errors of an attempt that succeeds are kept, and those of one that fails go with its checkpoint. The
+        // original ignored both, and took the body of `<T,>(a: T) => { … }` as right whatever errors it had.
         let checkpoint = self.checkpoint_save();
-        self.set_ctx(self.ctx() | Context::IGNORE_ERROR);
         let res = op(self);
         match res {
             Ok(Some(res)) => {
                 trace_cur!(self, try_parse_ts__success_value);
-                let mut ctx = self.ctx();
-                ctx.set(Context::IGNORE_ERROR, prev_ignore_error);
-                self.set_ctx(ctx);
                 Some(res)
             }
             Ok(None) => {
