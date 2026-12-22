@@ -10,7 +10,7 @@ use rt_gc::type_info::AMBIGUOUS;
 use rt_gc::{Heap, OutOfMemory, TypeInfo};
 
 use crate::alloc::{allocate, region_beside};
-use crate::microtasks;
+use crate::{microtasks, rejection};
 
 /// The offset of the value in a promise.
 pub const VALUE_OFFSET: usize = size_of::<Promise>();
@@ -161,6 +161,9 @@ pub unsafe fn reject(promise: NonNull<u8>, reason: *mut u8) -> Result<(), ArenaS
         write_barrier(promise, (&raw const (*object).reason).cast(), reason)?;
         (*object).reason = reason;
         settle(object, PromiseState::Rejected);
+        if (*object).flags & FLAG_HANDLED == 0 {
+            rejection::add(promise);
+        }
     }
     Ok(())
 }

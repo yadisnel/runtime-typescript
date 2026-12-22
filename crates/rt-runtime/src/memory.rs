@@ -3,6 +3,7 @@
 
 use std::sync::OnceLock;
 
+use rt_abi::rejection::Rejection;
 use rt_engine::engine::core::posix::exit_immediately;
 use rt_gc::{GcParams, Heap};
 
@@ -22,7 +23,9 @@ fn start(core: CoreId) {
     rt_abi::stack::use_thread_stack();
 }
 
+/// What follows each task: the microtasks it queued and those they queue, before any other task runs.
 fn task_ended() {
+    rt_abi::microtasks::run();
     Heap::run_finalizers();
 }
 
@@ -36,8 +39,16 @@ fn end(message: &str, code: i32) -> ! {
     exit_immediately(code)
 }
 
+/// Logs a rejection that nothing handled (005 FR-015). The core goes on.
+fn unhandled(rejection: &Rejection) {
+    let text = rejection.text();
+    let core = rt_gc::core_ctx::with(rt_gc::core_ctx::CoreContext::core_id);
+    eprintln!("error: core {core}: a promise was rejected and nothing handles it: {text}");
+}
+
 /// Gives every core what compiled code needs, from its start on: the heap and the arenas within the memory per core,
-/// the state of `rt-abi`, collection work while the core is idle and finalizers at the end of each task. Called once,
+/// the state of `rt-abi`, the microtasks and the finalizers at the end of each task, and collection work
+/// while the core is idle. Called once,
 /// before [`Runtime::run`](crate::Runtime::run).
 ///
 /// # Panics
@@ -45,6 +56,7 @@ fn end(message: &str, code: i32) -> ! {
 /// When the runtime already runs, or the second time.
 pub fn use_collector() {
     rt_abi::fail::set_end(end);
+    rt_abi::rejection::set_report(unhandled);
     on_core_start(start);
     on_task_end(task_ended);
     on_idle(idle);

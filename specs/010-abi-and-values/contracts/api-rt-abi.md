@@ -466,7 +466,8 @@ registered. A promise that is settled stays as it is.
 extern "C" fn rt_promise_reject(promise: *mut u8, error: *mut u8);
 ```
 
-Rejects the promise and queues its continuations in the same way.
+Rejects the promise and queues its continuations in the same way. When the microtasks of the core are done, a rejection
+without a handler goes once to the function that the runtime gives to `rejection::set_report` (005 FR-015).
 
 ### `rt_await`
 
