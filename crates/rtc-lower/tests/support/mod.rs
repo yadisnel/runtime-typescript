@@ -5,21 +5,28 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, UnaryOp};
-use rtc_ir::{Edge, Function, Op, Program, Type, Value};
+use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, UnaryOp};
+use rtc_ir::{Edge, Function, Op, Program, Shape, Type, Value};
 
 /// A value at run time.
 #[derive(Clone, Debug)]
 pub enum Data {
-    /// A field nothing has stored yet: the interpreter stops when something reads it.
-    Zero,
     Unit,
     Int(i64),
     Float(f64),
     Text(String),
     Union(u32, Box<Data>),
-    Object(Rc<RefCell<Vec<Data>>>),
+    Object(Rc<Object>),
+    Array(Rc<RefCell<Vec<Data>>>),
     Closure(String, Option<Box<Data>>),
+}
+
+/// An object: the names of its shape and of the shapes it extends, and its fields by name, since a cast shows it through
+/// another shape that has a field at the same place.
+#[derive(Debug)]
+pub struct Object {
+    shapes: Vec<String>,
+    fields: RefCell<HashMap<String, Data>>,
 }
 
 /// Why a program stopped: the name of the runtime function that threw, and its text.
@@ -52,7 +59,8 @@ impl<'p> Machine<'p> {
 
     fn call(&self, name: &str, args: Vec<Data>) -> Result<Data, Thrown> {
         let (module, function) = self.functions[name];
-        let mut frame = Frame { machine: self, module, values: HashMap::new() };
+        let types = shapes_of(function);
+        let mut frame = Frame { machine: self, module, values: HashMap::new(), types: &types };
         frame.values.extend(function.params.iter().map(|p| p.value).zip(args));
         let mut block = 0;
         loop {
@@ -64,6 +72,17 @@ impl<'p> Machine<'p> {
     }
 }
 
+/// The type of each value of `function` that is an object with a shape.
+fn shapes_of(function: &Function) -> HashMap<Value, Type> {
+    let of_blocks = function.blocks.iter().flat_map(|b| &b.params);
+    let params = function.params.iter().chain(of_blocks).map(|p| (p.value, p.ty.clone()));
+    let insts = function.blocks.iter().flat_map(|b| &b.insts).filter_map(|inst| match &inst.op {
+        Op::Alloc { ty, .. } | Op::Convert { ty, .. } => inst.result.map(|value| (value, ty.clone())),
+        _ => None,
+    });
+    params.chain(insts).filter(|(_, ty)| matches!(ty, Type::Struct(_))).collect()
+}
+
 enum Step {
     To(usize),
     Return(Data),
@@ -73,6 +92,8 @@ struct Frame<'m, 'p> {
     machine: &'m Machine<'p>,
     module: usize,
     values: HashMap<Value, Data>,
+    /// The types of the values that are objects with a shape.
+    types: &'m HashMap<Value, Type>,
 }
 
 /// The `ToInt32` of ECMAScript.
@@ -94,9 +115,7 @@ fn number_text(value: f64) -> String {
 
 impl Frame<'_, '_> {
     fn get(&self, value: Value) -> Data {
-        let data = self.values[&value].clone();
-        assert!(!matches!(data, Data::Zero), "{value} was never stored");
-        data
+        self.values[&value].clone()
     }
 
     fn int(&self, value: Value) -> i64 {
@@ -158,15 +177,21 @@ impl Frame<'_, '_> {
             Op::Fconst { bits, .. } => Data::Float(f64::from_bits(*bits)),
             Op::Strconst(text) => Data::Text(String::from_utf8(text.as_bytes().to_vec()).expect("a text")),
             Op::Null | Op::Undefined | Op::Breakpoint | Op::PreemptCheck => Data::Unit,
+            Op::Int { op: IntOp::Add, args, .. } => Data::Int(self.int(args[0]) + self.int(args[1])),
             Op::Binary { op, args } => self.binary(*op, *args),
             Op::Unary { op, arg } => self.unary(*op, *arg),
             Op::Convert { op, arg, .. } => match op {
                 ConvertOp::ToInt => Data::Int(to_int32(self.float(*arg))),
                 ConvertOp::Uext => Data::Int(self.int(*arg)),
                 ConvertOp::Uitof => Data::Float(f64::from(u32_of(self.int(*arg)))),
-                ConvertOp::Sitof => Data::Float(f64::from(i32_of(self.int(*arg)))),
+                ConvertOp::Sitof => Data::Float(float_of(self.int(*arg))),
+                ConvertOp::Ftosi => Data::Int(saturated(self.float(*arg))),
+                ConvertOp::Cast => self.get(*arg),
                 op => panic!("{op:?}"),
             },
+            Op::Icmp { cond: IntCond::Eq, args } if !matches!(self.get(args[0]), Data::Int(_)) => {
+                Data::Int(i64::from(self.address(args[0]) == self.address(args[1])))
+            }
             Op::Icmp { cond, args } => {
                 let (a, b) = (self.int(args[0]), self.int(args[1]));
                 Data::Int(i64::from(match cond {
@@ -175,6 +200,7 @@ impl Frame<'_, '_> {
                     IntCond::Sle => a <= b,
                     IntCond::Sgt => a > b,
                     IntCond::Sge => a >= b,
+                    IntCond::Ult => a.cast_unsigned() < b.cast_unsigned(),
                     cond => panic!("{cond:?}"),
                 }))
             }
@@ -199,6 +225,7 @@ impl Frame<'_, '_> {
             // A boolean is 0 or 1, and `~x` of a wider integer is the only other use.
             (UnaryOp::Bnot, Data::Int(value @ (0 | 1))) if self.is_boolean(arg) => Data::Int(1 - value),
             (UnaryOp::Bnot, Data::Int(value)) => Data::Int(!value),
+            (UnaryOp::ArrayLen, Data::Array(items)) => Data::Int(int_of(items.borrow().len())),
             (UnaryOp::UnionTag, Data::Union(tag, _)) => Data::Int(i64::from(tag)),
             other => panic!("{other:?}"),
         }
@@ -240,27 +267,40 @@ impl Frame<'_, '_> {
         }
     }
 
-    fn memory(&mut self, op: &Op) -> Result<Data, Thrown> {
+    /// The identity of an object or an array.
+    fn address(&self, value: Value) -> usize {
+        match self.get(value) {
+            Data::Object(object) => Rc::as_ptr(&object).addr(),
+            Data::Array(items) => Rc::as_ptr(&items).addr(),
+            other => panic!("{other:?} has no identity"),
+        }
+    }
+
+    /// The shape `value` is seen with: the one of the allocation or the cast that gives it, or else its own.
+    fn shape(&self, value: Value) -> &Shape {
+        let shapes = &self.machine.program.modules[self.module].shapes;
+        if let Some(Type::Struct(shape)) = self.types.get(&value) {
+            return &shapes[*shape as usize];
+        }
+        let Data::Object(object) = self.get(value) else { panic!("{value} is not an object") };
+        shapes.iter().find(|s| s.name == object.shapes[0]).expect("the shape of the object")
+    }
+
+    /// An object of the shape `shape`, without its fields.
+    fn object(&self, shape: u32) -> Data {
         let module = &self.machine.program.modules[self.module];
-        let object = |value: Value| {
-            let Data::Object(fields) = self.get(value) else { panic!("{value} is not an object") };
-            fields
-        };
-        Ok(match op {
-            Op::Alloc { ty: Type::Struct(shape), .. } => {
-                let fields = vec![Data::Zero; module.shapes[*shape as usize].fields.len()];
-                Data::Object(Rc::new(RefCell::new(fields)))
-            }
-            Op::LoadField { object: value, field } => {
-                let field = *field as usize;
-                let data = object(*value).borrow()[field].clone();
-                // A flag starts as false, as the allocation gives zeroed memory.
-                if matches!(data, Data::Zero) { Data::Int(0) } else { data }
-            }
-            Op::StoreField { object: target, field, value, .. } => {
-                object(*target).borrow_mut()[*field as usize] = self.get(*value);
-                Data::Unit
-            }
+        let mut shapes = Vec::new();
+        let mut current = Some(shape);
+        while let Some(shape) = current {
+            shapes.push(module.shapes[shape as usize].name.clone());
+            current = module.shapes[shape as usize].extends;
+        }
+        Data::Object(Rc::new(Object { shapes, fields: RefCell::default() }))
+    }
+
+    fn global(&mut self, op: &Op) -> Data {
+        let module = &self.machine.program.modules[self.module];
+        match op {
             Op::LoadGlobal(global) => {
                 let globals = self.machine.globals.borrow();
                 globals.get(&module.globals[*global as usize].name).cloned().unwrap_or(Data::Int(0))
@@ -269,6 +309,58 @@ impl Frame<'_, '_> {
                 let name = module.globals[*global as usize].name.clone();
                 self.machine.globals.borrow_mut().insert(name, self.get(*value));
                 Data::Unit
+            }
+            op => self.array(op),
+        }
+    }
+
+    fn array(&mut self, op: &Op) -> Data {
+        let items = |value: Value| {
+            let Data::Array(items) = self.get(value) else { panic!("{value} is not an array") };
+            items
+        };
+        let at = |index: Value| usize::try_from(self.int(index)).expect("an index");
+        match op {
+            Op::Alloc { capacity: Some(_), .. } => Data::Array(Rc::default()),
+            Op::LoadElem { array, index } => items(*array).borrow()[at(*index)].clone(),
+            Op::StoreElem { array, index, value, .. } => {
+                items(*array).borrow_mut()[at(*index)] = self.get(*value);
+                Data::Unit
+            }
+            Op::ArrayPush { array, value, .. } => {
+                items(*array).borrow_mut().push(self.get(*value));
+                Data::Unit
+            }
+            op => panic!("{op:?}"),
+        }
+    }
+
+    fn memory(&mut self, op: &Op) -> Result<Data, Thrown> {
+        let module = &self.machine.program.modules[self.module];
+        let object = |value: Value| {
+            let Data::Object(object) = self.get(value) else { panic!("{value} is not an object") };
+            object
+        };
+        let name = |value: Value, field: u32| self.shape(value).fields[field as usize].name.clone();
+        Ok(match op {
+            Op::Alloc { ty: Type::Struct(shape), .. } => self.object(*shape),
+            Op::LoadField { object: value, field } => {
+                let data = object(*value).fields.borrow().get(&name(*value, *field)).cloned();
+                // A flag starts as false, as the allocation gives zeroed memory.
+                let flag = self.shape(*value).fields[*field as usize].ty == Type::I1;
+                data.unwrap_or_else(|| {
+                    if flag { Data::Int(0) } else { panic!("{} was never stored", name(*value, *field)) }
+                })
+            }
+            Op::StoreField { object: target, field, value, .. } => {
+                object(*target).fields.borrow_mut().insert(name(*target, *field), self.get(*value));
+                Data::Unit
+            }
+            Op::HasField { object: value, field } => {
+                Data::Int(i64::from(object(*value).fields.borrow().contains_key(&name(*value, *field))))
+            }
+            Op::InstanceOf { value, shape } => {
+                Data::Int(i64::from(object(*value).shapes.contains(&module.shapes[*shape as usize].name)))
             }
             Op::MakeUnion { member, value, .. } => Data::Union(*member, Box::new(self.get(*value))),
             Op::UnionPayload { value, member } => match self.get(*value) {
@@ -286,7 +378,7 @@ impl Frame<'_, '_> {
                 self.machine.call(&function, args)?
             }
             Op::CallRuntime { function, args } => return self.runtime(function, args),
-            op => panic!("{op:?}"),
+            op => self.global(op),
         })
     }
 
@@ -296,6 +388,9 @@ impl Frame<'_, '_> {
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
             "rt_string_to_number" => Data::Float(self.text(args[0]).parse().unwrap_or(f64::NAN)),
             "rt_tdz_fail" => return Err((function.to_owned(), self.text(args[0]))),
+            "rt_index_gap_fail" => {
+                return Err((function.to_owned(), format!("{} {}", self.int(args[0]), self.int(args[1]))));
+            }
             "rt_null_assertion_fail" => return Err((function.to_owned(), String::new())),
             other => panic!("{other}"),
         })
@@ -308,4 +403,22 @@ fn i32_of(value: i64) -> i32 {
 
 fn u32_of(value: i64) -> u32 {
     i32_of(value).cast_unsigned()
+}
+
+/// An integer of the tests as a float: a length, an index or a 32-bit value.
+fn float_of(value: i64) -> f64 {
+    value.to_string().parse().expect("a number")
+}
+
+fn int_of(value: usize) -> i64 {
+    i64::try_from(value).expect("a length")
+}
+
+/// The integer below `value`, 0 for a NaN, within the 64-bit range.
+fn saturated(value: f64) -> i64 {
+    if value.is_nan() {
+        return 0;
+    }
+    let digits = format!("{:.0}", value.trunc());
+    digits.parse().unwrap_or(if value < 0.0 { i64::MIN } else { i64::MAX })
 }

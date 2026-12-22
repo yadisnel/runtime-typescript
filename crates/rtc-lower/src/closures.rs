@@ -24,7 +24,7 @@ impl FunctionCx<'_, '_> {
         let name = self.cx.unique_name(name.to_owned());
         let (env, places) = self.environment(&name, &captured, source.span)?;
         let environment = Environment { ty: env.map_or(Type::Ptr, |env| self.ty(env)), places };
-        crate::functions::lower(self.cx, name.clone(), source, &signature, Some(environment))?;
+        crate::functions::lower(self.cx, name.clone(), source, ty, Some(environment))?;
         let ty = Type::Closure(Box::new(signature));
         Ok(self.body.emit(Op::MakeClosure { function: name, env }, ty))
     }

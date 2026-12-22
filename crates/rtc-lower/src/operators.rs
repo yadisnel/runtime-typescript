@@ -146,6 +146,10 @@ impl FunctionCx<'_, '_> {
             (_, Type::Union(_)) => {
                 self.per_member(right, &Type::I1, |f, inner, _| f.strict_equal(left, inner, span).map(Some))
             }
+            (a, b) if a.is_object() && b.is_object() => {
+                let (left, right) = (self.cast(left, &Type::Ptr), self.cast(right, &Type::Ptr));
+                Ok(self.compare(IntCond::Eq, left, right))
+            }
             (a, b) if a != b => Ok(self.boolean(false)),
             (Type::F64, _) => Ok(self.float(FloatCond::Eq, left, right)),
             (Type::I1, _) => Ok(self.body.emit(Op::Icmp { cond: IntCond::Eq, args: [left, right] }, Type::I1)),

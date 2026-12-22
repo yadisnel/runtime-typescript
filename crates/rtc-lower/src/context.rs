@@ -9,8 +9,10 @@ use rtc_syntax::source_map::LineIndex;
 use rtc_types::intern::TypeId;
 use rtc_types::ir::{Program, SymbolId, SymbolKind};
 
+use crate::assign::written_name;
 use crate::body::Body;
 use crate::captures::Captures;
+use crate::objects::Objects;
 use crate::places::Place;
 use crate::{Options, Unsupported, runtime};
 
@@ -21,6 +23,8 @@ pub(crate) type Lower<T> = Result<T, Unsupported>;
 pub(crate) struct Shared<'a> {
     pub program: &'a Program,
     pub options: Options,
+    /// The shapes of the objects.
+    pub objects: Objects,
     /// The symbol declared by the name at each span.
     pub symbols: &'a HashMap<(usize, Span), SymbolId>,
     /// The functions declared at the top level of a module.
@@ -91,11 +95,35 @@ impl<'a> ModuleCx<'a> {
 
     /// The symbol a name refers to, the exported one for an import.
     pub fn referred(&self, ident: &Ident) -> Option<SymbolId> {
-        let mut symbol = self.program().symbol_of(self.file, ident)?;
+        self.program().symbol_of(self.file, ident).map(|symbol| self.resolved(symbol))
+    }
+
+    /// The symbol that `symbol` stands for, with its imports followed.
+    fn resolved(&self, mut symbol: SymbolId) -> SymbolId {
         while let Some(target) = self.program().symbols[symbol].target {
             symbol = target;
         }
-        Some(symbol)
+        symbol
+    }
+
+    /// The symbol `expr` names: a name, or a member of a module imported with `import * as`.
+    pub fn named(&self, expr: &Expr) -> Option<SymbolId> {
+        match expr {
+            Expr::Ident(ident) => self.referred(ident),
+            Expr::Member(member) => {
+                let Expr::Ident(module) = &*member.obj else { return None };
+                let file = self.program().symbols[self.referred(module)?].namespace?;
+                let name = written_name(&member.prop)?;
+                let exports = &self.program().module(file)?.export_symbols;
+                exports.iter().find(|(n, _)| *n == name).map(|(_, symbol)| self.resolved(*symbol))
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether the property `name` of a value of one of `receivers` is a method of a class.
+    pub fn is_method(&self, receivers: &[TypeId], name: &str) -> bool {
+        self.shared.objects.is_method(receivers, name)
     }
 
     /// Whether the symbol is a function declared at the top level of a module.

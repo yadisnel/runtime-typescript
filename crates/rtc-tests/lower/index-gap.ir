@@ -1,0 +1,41 @@
+module "main.ts"
+file "main.ts"
+runtime rt_index_gap_fail(i64, i64) -> void safepoint
+
+fn @main.ts#run() -> str span(main.ts:3:8) {
+block0:
+    v0 = iconst.i64 1 span(4:17)
+    v1 = alloc_heap array<f64>, v0
+    v2 = fconst.f64 1.0 span(4:18)
+    array_push v1, v2 span(4:17)
+    v3 = fconst.f64 5.0 span(5:9)
+    v4 = fconst.f64 2.0 span(5:14)
+    v5 = ftosi.i64 v3 span(5:3)
+    v6 = sitof.f64 v5
+    v7 = fcmp.eq v6, v3
+    v8 = array_len v1
+    branch v7, block1, block5
+block1:
+    v9 = icmp.ult v5, v8
+    branch v9, block2, block3
+block2:
+    store_elem v1, v5, v4
+    jump block6
+block3:
+    v10 = icmp.eq v5, v8
+    branch v10, block4, block5
+block4:
+    array_push v1, v4
+    jump block6
+block5:
+    call_runtime rt_index_gap_fail(v5, v8)
+    unreachable
+block6:
+    v11 = strconst "unreachable" span(6:10)
+    return v11 span(6:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:3:1) {
+block0:
+    return
+}
