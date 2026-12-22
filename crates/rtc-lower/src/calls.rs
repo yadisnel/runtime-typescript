@@ -107,6 +107,10 @@ impl FunctionCx<'_, '_> {
                 let value = self.expr(value)?;
                 self.text_of(value, &types, arguments.span)?
             }
+            ("toNumber", [value]) => {
+                let value = self.expr(value)?;
+                self.number_of(value, arguments.span)?
+            }
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
                 let value = self.expr(value)?;

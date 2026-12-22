@@ -26,6 +26,7 @@ use rt_abi::object::{header, kind};
 use rt_abi::promise::{FLAG_HANDLED, Promise, PromiseState, VALUE_OFFSET};
 use rt_abi::string::{FLAG_ASCII, FLAG_INDEX_BUILT, FLAG_LONE_SURROGATES, JsString};
 use rt_abi::string_object::{Literal, StringObject, bytes};
+use rt_abi::uri_entry::{rt_string_uri_decode, rt_string_uri_encode};
 use rt_gc::{Arena, CollectKind, GcParams, Heap, TaskKind, TypeInfo};
 
 const HEAP: u8 = 0;
@@ -395,6 +396,27 @@ fn numbers_have_their_formats_and_are_read_from_a_text() {
         let lone = object_of(&JsString::from_utf16(&[0x31, 0xD800, 0x32]).expect("a string"), HEAP);
         assert_eq!(rt_number_parse_float(lone).to_bits(), f64::to_bits(1.0));
     }
+}
+
+#[test]
+fn uris_have_the_escapes_of_their_bytes() {
+    let _core = start();
+    // SAFETY: live strings; a failure throws inside a `catch`.
+    let encode = |s: *mut u8, component| unsafe { rt_string_uri_encode(s, component, HEAP) };
+    // SAFETY: as above.
+    let decode = |s: *mut u8, component| unsafe { rt_string_uri_decode(s, component, HEAP) };
+    let new = |s: &str| string(s, HEAP);
+    assert_eq!(text(encode(new("a/ñ 😀~"), 1)), b"a%2F%C3%B1%20%F0%9F%98%80~");
+    assert_eq!(text(encode(new("a/ñ#"), 0)), b"a/%C3%B1#");
+    assert_eq!(text(decode(new("a%2f%C3%B1%20%f0%9F%98%80"), 1)), "a/ñ 😀".as_bytes());
+    assert_eq!(text(decode(new("%2f%23%41"), 0)), b"%2f%23A");
+    // Without its digits, with a byte that starts nothing, cut short, too long, a surrogate and past the last character.
+    for malformed in ["%", "%4", "%zz", "%80", "%C3", "%C3x", "%C3%41", "%C0%80", "%ED%A0%80", "%F4%90%80%80", "%FF"] {
+        assert_eq!(code(|| decode(new(malformed), 1)), "ERR_URI", "{malformed}");
+    }
+    let lone = object_of(&JsString::from_utf16(&[0x61, 0xD800]).expect("a string"), HEAP);
+    assert_eq!(code(|| encode(lone, 1)), "ERR_URI");
+    assert_eq!(text(decode(lone, 1)), text(lone));
 }
 
 #[test]

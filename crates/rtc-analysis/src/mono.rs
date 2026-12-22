@@ -182,6 +182,18 @@ impl Maker<'_, '_> {
                     self.value(id, target, &env);
                 }
             }
+            for (symbol, span) in &uses.values {
+                let Some(target) = model.function_of(*symbol).filter(|target| self.is_generic(*target)) else {
+                    continue;
+                };
+                let arguments = given(model, &mut self.mono.types, (file, *span), &env);
+                if !arguments.is_empty() {
+                    let info = &model.functions[target];
+                    let to = extended(outer(model, info.parent, &env), &info.type_params, &arguments);
+                    let made = self.instance(target, to);
+                    self.edges[id].push(made);
+                }
+            }
             for literal in &uses.functions {
                 let named = model.by_symbol.values().any(|f| f == literal);
                 if !named || !self.is_generic(*literal) {

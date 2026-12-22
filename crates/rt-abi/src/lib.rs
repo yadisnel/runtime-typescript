@@ -31,6 +31,7 @@ pub mod symbolize;
 mod text;
 pub mod trace;
 mod unwind;
+pub mod uri_entry;
 
 pub use rt_gc::type_info::AMBIGUOUS;
 pub use rt_gc::{core_ctx, header, object};

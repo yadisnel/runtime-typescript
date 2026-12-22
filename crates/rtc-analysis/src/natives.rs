@@ -197,7 +197,7 @@ fn core_function(name: &str) -> Native {
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
         _ if name.starts_with("numberTo") => Returned::String,
-        "integer" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf"
+        "integer" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf"
         | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
@@ -211,7 +211,9 @@ fn core_function(name: &str) -> Native {
         | "stringToLowerCase"
         | "stringToUpperCase"
         | "stringToWellFormed"
-        | "stringTrim" => Returned::String,
+        | "stringTrim"
+        | "stringUriDecode"
+        | "stringUriEncode" => Returned::String,
         "stringSplit" => Returned::Fresh,
         "elementAt" => Returned::ArgumentElement,
         "retyped" => Returned::Argument,

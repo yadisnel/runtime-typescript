@@ -29,6 +29,7 @@ pub use crate::string_entry::{
 };
 use crate::string_object::{self, bytes};
 use crate::unwind::{self, throw, throwing};
+use crate::uri_entry::uri_entry_points;
 use crate::{backtrace, microtasks, num_format, num_parse, preempt, stack, trace};
 
 /// What a function that cannot give an object returns when all went well: it only has to differ from 0.
@@ -490,5 +491,10 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_tdz_fail,
         rt_arena_violation
     ];
-    own.into_iter().chain(string_entry_points()).chain(number_entry_points()).chain(math_entry_points()).collect()
+    own.into_iter()
+        .chain(string_entry_points())
+        .chain(number_entry_points())
+        .chain(math_entry_points())
+        .chain(uri_entry_points())
+        .collect()
 }
