@@ -1,0 +1,9 @@
+error[type::comparison]: This comparison appears to be unintentional because the types '"closed" | "open"' and '"opened"' have no overlap.
+ --> src/main.ts:2:10
+  |
+2 |   return state === "opened";
+  |          ^^^^^^^^^^^^^^^^^^
+  |
+  = help: Check which value you meant to compare.
+
+1 error

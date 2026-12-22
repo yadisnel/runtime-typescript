@@ -1,0 +1,9 @@
+error[strict::label]: 'continue' names a label that is not on a loop
+ --> src/main.ts:4:7
+  |
+4 |       continue check;
+  |       ^^^^^^^^^^^^^^^ 'check' labels a block
+  |
+  = help: Put the label on the loop, or write the condition with `if`.
+
+1 error

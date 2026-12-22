@@ -1,0 +1,9 @@
+error[module::unsupported-extension]: `src/helper.js` is JavaScript: rt imports TypeScript
+ --> src/main.ts:1:24
+  |
+1 | import { helper } from "./helper.js";
+  |                        ^^^^^^^^^^^^^
+  |
+  = help: Convert JavaScript files to TypeScript, and import JSON with `with { type: "json" }`.
+
+1 error

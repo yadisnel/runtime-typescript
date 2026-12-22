@@ -159,8 +159,13 @@ fn of_types(graph: &mut Graph, sources: &[Source]) -> Vec<Diagnostic> {
     checked
         .diagnostics
         .iter()
-        .map(|d| diagnostic(d.code, &d.message, (ids[d.file], d.start, d.end), &d.label))
+        .map(|d| diagnostic(d.code, &message(d), (ids[d.file], d.start, d.end), &d.label))
         .collect()
+}
+
+/// The message of a type error, with the number of the official compiler when no code of rt stands for it.
+fn message(d: &rtc_types::Diagnostic) -> String {
+    if d.code == Code::TypeOther.name() { format!("{} (TS{})", d.message, d.official) } else { d.message.clone() }
 }
 
 /// The name of a module for the type checker: that of a module of the project is its path from `src`, by which the

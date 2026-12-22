@@ -1,0 +1,9 @@
+error[type::no-overload]: No overload matches this call.
+ --> src/main.ts:6:25
+  |
+6 | export const text = pad(true, 3);
+  |                         ^^^^
+  |
+  = help: Compare the arguments with each form the function declares.
+
+1 error

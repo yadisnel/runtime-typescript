@@ -1,0 +1,9 @@
+error[module::rtx-disabled]: `rtx:thing` is experimental: set `[features] rtx = true` in rt.toml to use it
+ --> src/main.ts:1:23
+  |
+1 | import { thing } from "rtx:thing";
+  |                       ^^^^^^^^^^^
+  |
+  = help: Add `rtx = true` under `[features]` in `rt.toml`.
+
+1 error

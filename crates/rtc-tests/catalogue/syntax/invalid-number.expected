@@ -1,0 +1,9 @@
+error[syntax::invalid-number]: Expected a hexadecimal digit
+ --> src/main.ts:1:16
+  |
+1 | const mask = 0x;
+  |                ^
+  |
+  = help: Remove the leading zero, or write octal numbers with `0o`.
+
+1 error
