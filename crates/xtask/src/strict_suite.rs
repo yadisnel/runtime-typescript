@@ -10,6 +10,8 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::temp::TempDir;
+
 /// The prefix of the strict codes, left out of the file names of the rejected programs.
 pub const CODE_PREFIX: &str = "strict::";
 /// The file, in the suite folder, that names the milestone the compiler has reached.
@@ -364,26 +366,17 @@ fn programs(folder: &Path) -> Vec<String> {
     out
 }
 
-/// Counts the work folders of this process, so that two runs at once never share one.
-static WORK_DIRS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
 /// A folder of its own for the build of `name`.
-fn work_dir(name: &str) -> Result<PathBuf, String> {
-    let n = WORK_DIRS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir()
-        .join(format!("rt-strict-suite-work-{}", std::process::id()))
-        .join(format!("{n}-{}", name.replace("::", "-")));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).map_err(at(&dir))?;
-    Ok(dir)
+fn work_dir(name: &str) -> Result<TempDir, String> {
+    TempDir::new(&format!("strict-suite-work-{}", name.replace("::", "-").replace('/', "-")))
 }
 
 /// Checks an accepted program; `Err` is the reason it failed.
 fn check_accepted(folder: &Path, row: &str, compiler: &dyn Compiler, release: bool) -> Result<(), String> {
     let expected = std::fs::read_to_string(folder.join(format!("{row}.out"))).map_err(|_| format!("no {row}.out"))?;
-    let exe = compiler
-        .build(&source_of(folder, row), &work_dir(row)?, release)
-        .map_err(|d| format!("does not compile:\n{d}"))?;
+    // The executable is in the work folder, which lasts until the end.
+    let work = work_dir(row)?;
+    let exe = compiler.build(&source_of(folder, row), &work, release).map_err(|d| format!("does not compile:\n{d}"))?;
     let output = Command::new(&exe).output().map_err(at(&exe))?;
     if !output.status.success() {
         return Err(format!("{} (stderr {:?})", output.status, String::from_utf8_lossy(&output.stderr)));

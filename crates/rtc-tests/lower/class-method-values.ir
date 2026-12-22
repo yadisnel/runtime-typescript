@@ -1,0 +1,225 @@
+module "main.ts"
+file "main.ts"
+shape 0 main.ts#local.Prefixed.@class { prefix: str }
+shape 1 "@object.2" { "@class.2": ptr }
+shape 2 "@object.0" vtable 0 { name: str }
+shape 3 "@object.1" extends 2 vtable 1 { name: str }
+vtable 0 { hello(struct<2>, str) -> str = @main.ts#Greeter.hello }
+vtable 1 extends 0 { hello(struct<3>, str) -> str = @main.ts#Loud.hello, usual(struct<3>) -> str = @main.ts#Loud.usual }
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+
+fn @main.ts#apply(v0: closure<(str) -> str>, v1: str) -> str span(main.ts:23:1) {
+block0:
+    v2 = call_indirect v0(v1) span(24:10)
+    return v2 span(24:3)
+}
+
+fn @main.ts#local(v0: str) -> str span(main.ts:27:1) {
+block0:
+    v1 = alloc_heap struct<0> span(28:3)
+    store_field.barrier v1, 0, v0
+    v2 = cast.ptr v1
+    v3 = alloc_heap struct<1> span(36:19)
+    call @main.ts#local.Prefixed.@constructor(v3, v2)
+    v4 = cast.ptr v3
+    v5 = cast.struct<1> v4 span(36:3)
+    v6 = load_field v5, 0
+    v7 = make_closure @main.ts#local.Prefixed.say.@value, v6
+    v8 = make_closure @main.ts#local.Prefixed.@static.also.@value, v2 span(37:16)
+    v9 = strconst "x" span(38:14)
+    v10 = call_indirect v7(v9) span(38:10)
+    v11 = strconst "y" span(38:26)
+    v12 = call_indirect v8(v11) span(38:21)
+    v13 = iconst.i8 0 span(38:10)
+    v14 = call_runtime rt_string_concat(v10, v12, v13)
+    return v14 span(38:3)
+}
+
+fn @main.ts#local.Prefixed.say.@value(v0: ptr, v1: str) -> str span(main.ts:36:11) {
+block0:
+    v2 = alloc_heap struct<1>
+    store_field.barrier v2, 0, v0
+    v3 = call @main.ts#local.Prefixed.say(v2, v1)
+    return v3
+}
+
+fn @main.ts#local.Prefixed.@static.also.@value(v0: ptr, v1: str) -> str span(main.ts:37:16) {
+block0:
+    v2 = call @main.ts#local.Prefixed.@static.also(v0, v1)
+    return v2
+}
+
+fn @main.ts#run() -> str span(main.ts:41:8) {
+block0:
+    v0 = iconst.i64 2 span(42:31)
+    v1 = alloc_heap array<ptr>, v0
+    v2 = alloc_heap struct<2> span(42:32)
+    v3 = strconst "a" span(42:44)
+    call @main.ts#Greeter.@constructor(v2, v3) span(42:32)
+    v4 = cast.ptr v2
+    array_push.barrier v1, v4 span(42:31)
+    v5 = alloc_heap struct<3> span(42:50)
+    v6 = strconst "b" span(42:59)
+    call @main.ts#Loud.@constructor(v5, v6) span(42:50)
+    v7 = cast.ptr v5
+    array_push.barrier v1, v7 span(42:31)
+    v8 = strconst "" span(43:13)
+    v9 = iconst.i64 0 span(44:3)
+    jump block1(v8, v9)
+block1(v10: str, v11: i64):
+    v12 = array_len v1
+    v13 = icmp.slt v11, v12
+    branch v13, block2, block4
+block2:
+    v14 = load_elem v1, v11
+    v15 = instance_of v14, struct<3> span(45:21)
+    branch v15, block6, block7
+block3:
+    v16 = iconst.i64 1 span(44:3)
+    v17 = iadd.wrapping v11, v16
+    jump block1(v55, v17)
+block4:
+    v18 = make_closure @main.ts#Greeter.@static.twice.@value span(47:17)
+    v19 = fconst.f64 4.0 span(48:25)
+    v20 = call_indirect v18(v19) span(48:19)
+    v21 = iconst.i32 10 span(48:10)
+    v22 = iconst.i8 0
+    v23 = call_runtime rt_number_to_string(v20, v21, v22)
+    v24 = iconst.i8 0
+    v25 = call_runtime rt_string_concat(v10, v23, v24)
+    v26 = strconst " "
+    v27 = iconst.i8 0
+    v28 = call_runtime rt_string_concat(v25, v26, v27)
+    v29 = alloc_heap struct<3> span(48:31)
+    v30 = strconst "c" span(48:40)
+    call @main.ts#Loud.@constructor(v29, v30) span(48:31)
+    v31 = cast.ptr v29
+    v32 = cast.struct<3> v31
+    v33 = call @main.ts#Loud.usual(v32)
+    v34 = iconst.i8 0 span(48:10)
+    v35 = call_runtime rt_string_concat(v28, v33, v34)
+    v36 = strconst " "
+    v37 = iconst.i8 0
+    v38 = call_runtime rt_string_concat(v35, v36, v37)
+    v39 = strconst "<" span(48:62)
+    v40 = call @main.ts#local(v39) span(48:56)
+    v41 = iconst.i8 0 span(48:10)
+    v42 = call_runtime rt_string_concat(v38, v40, v41)
+    v43 = strconst ">" span(48:75)
+    v44 = call @main.ts#local(v43) span(48:69)
+    v45 = iconst.i8 0 span(48:10)
+    v46 = call_runtime rt_string_concat(v42, v44, v45)
+    return v46 span(48:3)
+block5(v47: closure<(str) -> str>):
+    v48 = cast.struct<2> v14 span(45:36)
+    v49 = load_field v48, 0
+    v50 = call @main.ts#apply(v47, v49) span(45:15)
+    v51 = strconst "\n" span(45:12)
+    v52 = iconst.i8 0
+    v53 = call_runtime rt_string_concat(v50, v51, v52)
+    v54 = iconst.i8 0 span(45:5)
+    v55 = call_runtime rt_string_concat(v10, v53, v54)
+    jump block3 span(44:3)
+block6:
+    v56 = make_closure @main.ts#Loud.hello.@value span(45:21)
+    jump block5(v56)
+block7:
+    v57 = make_closure @main.ts#Greeter.hello.@value
+    jump block5(v57)
+}
+
+fn @main.ts#Loud.hello.@value(v0: ptr, v1: str) -> str span(main.ts:45:21) {
+block0:
+    v2 = alloc_heap struct<3>
+    v3 = call @main.ts#Loud.hello(v2, v1)
+    return v3
+}
+
+fn @main.ts#Greeter.hello.@value(v0: ptr, v1: str) -> str span(main.ts:45:21) {
+block0:
+    v2 = alloc_heap struct<2>
+    v3 = call @main.ts#Greeter.hello(v2, v1)
+    return v3
+}
+
+fn @main.ts#Greeter.@static.twice.@value(v0: ptr, v1: f64) -> f64 span(main.ts:47:17) {
+block0:
+    v2 = call @main.ts#Greeter.@static.twice(v1)
+    return v2
+}
+
+fn @main.ts#Greeter.@static.twice(v0: f64) -> f64 span(main.ts:8:3) {
+block0:
+    v1 = fconst.f64 2.0 span(9:16)
+    v2 = fmul v0, v1 span(9:12)
+    return v2 span(9:5)
+}
+
+fn @main.ts#Greeter.@constructor(v0: struct<2>, v1: str) -> void span(main.ts:3:1) {
+block0:
+    store_field.barrier v0, 0, v1
+    return
+}
+
+fn @main.ts#Greeter.hello(v0: struct<2>, v1: str) -> str span(main.ts:5:3) {
+block0:
+    v2 = strconst "hello " span(6:12)
+    v3 = iconst.i8 0
+    v4 = call_runtime rt_string_concat(v2, v1, v3)
+    return v4 span(6:5)
+}
+
+fn @main.ts#Loud.@constructor(v0: struct<3>, v1: str) -> void span(main.ts:13:1) {
+block0:
+    v2 = cast.struct<2> v0
+    call @main.ts#Greeter.@constructor(v2, v1)
+    return
+}
+
+fn @main.ts#Loud.hello(v0: struct<3>, v1: str) -> str span(main.ts:14:3) {
+block0:
+    v2 = strconst "HELLO " span(15:12)
+    v3 = iconst.i8 0
+    v4 = call_runtime rt_string_concat(v2, v1, v3)
+    return v4 span(15:5)
+}
+
+fn @main.ts#Loud.usual(v0: struct<3>) -> str span(main.ts:17:3) {
+block0:
+    v1 = make_closure @main.ts#Greeter.hello.@value span(18:19)
+    v2 = strconst "usual" span(19:18)
+    v3 = call_indirect v1(v2) span(19:12)
+    return v3 span(19:5)
+}
+
+fn @main.ts#local.Prefixed.@static.also(v0: ptr, v1: str) -> str span(main.ts:32:5) {
+block0:
+    v2 = cast.struct<0> v0
+    v3 = load_field v2, 0 span(33:21)
+    v4 = iconst.i8 0 span(33:14)
+    v5 = call_runtime rt_string_concat(v1, v3, v4)
+    return v5 span(33:7)
+}
+
+fn @main.ts#local.Prefixed.@constructor(v0: struct<1>, v1: ptr) -> void span(main.ts:28:3) {
+block0:
+    store_field.barrier v0, 0, v1
+    v2 = cast.struct<0> v1
+    return
+}
+
+fn @main.ts#local.Prefixed.say(v0: struct<1>, v1: str) -> str span(main.ts:29:5) {
+block0:
+    v2 = load_field v0, 0
+    v3 = cast.struct<0> v2
+    v4 = load_field v3, 0 span(30:14)
+    v5 = iconst.i8 0
+    v6 = call_runtime rt_string_concat(v4, v1, v5)
+    return v6 span(30:7)
+}
+
+fn @main.ts#@init() -> void span(main.ts:3:1) {
+block0:
+    return
+}

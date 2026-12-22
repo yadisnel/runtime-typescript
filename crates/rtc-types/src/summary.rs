@@ -1,8 +1,11 @@
 //! Module summaries (007 T020, FR-009): what a module shows the modules that import it, its exported names with
-//! their types as the official compiler writes them, and a hash of that. A change that keeps a module's summary,
+//! their types as the official compiler writes them, the members of the named types among them, and a hash of that. A change that keeps a module's summary,
 //! inside a function body for one, leaves its importers as they were checked; a change of the summary sends them to
 //! be checked again, and theirs on in turn.
 
+use std::fmt::Write as _;
+
+use crate::describe::{Shape, shapes};
 use crate::ir::Program;
 
 /// The interface a module exports.
@@ -12,9 +15,11 @@ pub struct Summary {
     pub file: usize,
     /// Its exported names, sorted, each with its type.
     pub exports: Vec<(String, String)>,
+    /// The named types its exports lead to, with their members.
+    pub shapes: Vec<Shape>,
     /// The files of the modules it imports or re-exports from.
     pub imports: Vec<usize>,
-    /// The BLAKE3 hash of the exports.
+    /// The BLAKE3 hash of the exports and the shapes.
     pub hash: [u8; 32],
 }
 
@@ -25,9 +30,12 @@ pub fn summaries(program: &Program) -> Vec<Summary> {
         .modules
         .iter()
         .map(|module| {
+            let shown = module.exports.iter().chain(&module.exported_types);
             let mut exports: Vec<(String, String)> =
-                module.exports.iter().map(|(name, ty)| (name.clone(), program.types.display(*ty))).collect();
+                shown.clone().map(|(name, ty)| (name.clone(), program.types.display(*ty))).collect();
             exports.sort();
+            exports.dedup();
+            let shapes = shapes(program, shown.map(|(_, ty)| *ty));
             let mut text = String::new();
             for (name, ty) in &exports {
                 text.push_str(name);
@@ -35,9 +43,13 @@ pub fn summaries(program: &Program) -> Vec<Summary> {
                 text.push_str(ty);
                 text.push('\n');
             }
+            for shape in &shapes {
+                let _ = writeln!(text, "{shape:?}");
+            }
             Summary {
                 file: module.file,
                 exports,
+                shapes,
                 imports: module.imports.clone(),
                 hash: rt_blake3::hash(text.as_bytes()),
             }

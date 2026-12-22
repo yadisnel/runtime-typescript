@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use rtc_analysis::analyze;
+use rtc_analysis::parallel::Here;
 use rtc_lower::{Options, lower, preempt};
 use rtc_types::{File, check};
 
@@ -30,7 +32,11 @@ fn files(text: &str) -> Vec<(String, String)> {
 pub fn read(text: &str, out: &Path) -> Test {
     let parts = files(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
-    let mut program = lower(&check(&inputs).program, &inputs, Options::default()).program;
+    let checked = check(&inputs);
+    let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
+    let handlers = vec![(main, "run".to_owned())];
+    let analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
+    let mut program = lower(analysis, &inputs, Options::default()).program;
     preempt::add(&mut program);
     program.modules.push(cases::runner());
     let expected = match text.lines().next().and_then(|line| line.strip_prefix("// @throws: ")) {

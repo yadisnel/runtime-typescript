@@ -127,6 +127,7 @@ pub fn is_mutable(types: &Interner, ty: TypeId) -> bool {
         Type::Object { properties, calls } => calls.is_empty() || !properties.is_empty(),
         Type::Error
         | Type::Unknown
+        | Type::NonPrimitive
         | Type::Param(_)
         | Type::Utility { .. }
         | Type::Array { .. }
@@ -153,7 +154,12 @@ pub fn holds_mutable(types: &Interner, ty: TypeId) -> bool {
 pub fn may_be_called(types: &Interner, ty: TypeId) -> bool {
     types.members(ty).iter().any(|m| match types.get(*m) {
         Type::Object { calls, .. } => !calls.is_empty(),
-        Type::Error | Type::Unknown | Type::Param(_) | Type::Utility { .. } | Type::Instance { .. } => true,
+        Type::Error
+        | Type::Unknown
+        | Type::NonPrimitive
+        | Type::Param(_)
+        | Type::Utility { .. }
+        | Type::Instance { .. } => true,
         _ => false,
     })
 }

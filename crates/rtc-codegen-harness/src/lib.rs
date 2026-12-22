@@ -14,7 +14,7 @@ use std::ptr::NonNull;
 use rt_abi::{start_core, string_object};
 use rt_gc::roots::Roots;
 use rt_gc::type_info::TypeInfo;
-use rt_gc::{GcParams, Heap};
+use rt_gc::{Arena, GcParams, Heap};
 
 use crate::image::Image;
 
@@ -126,7 +126,8 @@ impl Program {
         usize::try_from(*address).expect("an address")
     }
 
-    /// Calls `name`, a function that takes nothing, throws nothing and gives a string.
+    /// Calls `name`, a function that takes nothing, throws nothing and gives a string, in an arena of its own, as a
+    /// request has.
     ///
     /// # Panics
     ///
@@ -136,6 +137,7 @@ impl Program {
         let function = std::ptr::with_exposed_provenance::<()>(self.address(name));
         // SAFETY: the caller names a function of this type.
         let function = unsafe { std::mem::transmute::<*const (), extern "C-unwind" fn() -> *mut u8>(function) };
+        let _arena = Arena::enter();
         let base = 0_u128;
         // SAFETY: the frames of the program are below this one, which waits for them.
         let before = unsafe { Heap::set_stack((&raw const base).wrapping_add(1).cast()) };

@@ -1,6 +1,6 @@
 [package]
 name = "rt-object"
-description = "The ELF writer of `object` 0.40.0 (400e64fb), for relocatable files (012, D-063)."
+description = "The ELF writer and the ELF and archive readers of `object` 0.40.0 (400e64fb) (012, 013, D-063)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

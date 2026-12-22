@@ -159,6 +159,27 @@ pub fn new_error(class: ErrorClass, code: &str, message: &str) -> Result<NonNull
     Ok(object)
 }
 
+/// The text `toString` gives: the name and the message joined by `": "`, or one of them when the other is empty.
+///
+/// # Safety
+///
+/// `error` is a live error.
+#[must_use]
+pub unsafe fn text(error: NonNull<u8>) -> String {
+    let of = |string: *mut u8| {
+        let Some(string) = NonNull::new(string) else { return String::new() };
+        // SAFETY: the caller's contract; the name and the message of an error are strings.
+        String::from_utf8_lossy(unsafe { string_object::bytes(string) }).into_owned()
+    };
+    // SAFETY: the caller's contract.
+    let (name, message) = unsafe {
+        let error = error.cast::<ErrorObject>().as_ref();
+        (of(error.name), of(error.message))
+    };
+    let between = if name.is_empty() || message.is_empty() { "" } else { ": " };
+    format!("{name}{between}{message}")
+}
+
 /// The `RangeError` `ERR_OUT_OF_MEMORY`, the same one every time.
 #[must_use]
 pub fn out_of_memory() -> NonNull<u8> {
