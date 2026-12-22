@@ -836,8 +836,8 @@ The decision that makes an experimental module stable (040 FR-014) has this form
 - Context: `rt lsp` answers a request whose handler panics with an error, writes the reason in the log of the editor and
   goes on. It does so with `catch_unwind`, which catches nothing under `panic = "abort"`, the choice of the `release`
   profile. The editor would lose its server at the first defect.
-- Decision: the profile `toolchain` inherits `release` and unwinds, and `rt` is built with it: `cargo build --profile
-  toolchain -p rt-cli`. `librt_start.a` and the programs that rt compiles keep `release`, where a panic aborts (002
-  FR-022). A test of Cargo unwinds under any profile, so `crates/rt-lsp/tests/profile.rs` builds a program with
-  that profile, a server that panics in every request, and checks that it answers the next one.
+- Decision: the profile `toolchain` inherits `release` and unwinds. `cargo build --profile toolchain -p rt-cli` builds
+  the `rt` that ships. `librt_start.a` and the programs that rt compiles keep `release`, where a panic aborts (002
+  FR-022). A test of Cargo unwinds under any profile. For that reason `crates/rt-lsp/tests/profile.rs` runs a program
+  built with that profile: a server that panics in every request has to answer all of them.
 - Affects: 001, 058, 064
