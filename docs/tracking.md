@@ -8,11 +8,11 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 010 T002 to T010 and T012 to T016; 011 T001 to T005, T007 to T009, T011, T013, T014, T017 and T018 |
+| Closed tasks | 010 T002 to T010, T012 to T016 and T021; 011 T001 to T005, T007 to T009, T011, T013, T014, T017 and T018 |
 | Open in 010 | T001 and T019 need generated programs (the layouts are tested with hand-written cases); T011 needs 019 and T018 needs 018; T017 needs the stack switch of 009 T019 for `rt_preempt_yield`; T020 |
 | Open in 011 | the benchmarks and measurements of T006, T015, T016 and T019 and the cost of the arena check in T020; T010, whose test runs only on Linux; the 503 answer of T012, which needs 033; T021 |
-| Tests | on macOS, natively: layouts, `bigint` against a reference engine, the 31 entry points with exceptions through hand-written frames, the ends of the process; the collector against a reference model under random sequences |
-| Miri | the tests of `rt-gc` and those of `rt-abi` that `cargo xtask miri` names pass; Miri skips the frames in assembly |
+| Tests | on macOS, natively: layouts, `bigint` against a reference engine, the 60 entry points with exceptions through hand-written frames, 7,010 calls of string methods against the reference engine, the ends of the process; the collector against a reference model under random sequences |
+| Miri | the tests of `rt-gc` and those of `rt-abi` that `cargo xtask miri` names passed before T021, whose code has not run under Miri; Miri skips the frames in assembly |
 | Not verified | nothing of the cycle has run on Linux, where the tests only build, for musl on both architectures; the x86-64 assembly has run nowhere |
 
 ### Defects found and fixed in the cycle
@@ -27,6 +27,7 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 - `rtc-analysis` gave 16 bytes to a union with a boxed member and one of 16 bytes, which takes 24.
 - `rtc-lower` declared `rt_number_to_string` as a function that never throws; it throws `ERR_RADIX` and
   `ERR_OUT_OF_MEMORY`.
+- `rt-jsnum` took U+0085 as white space, so `Number("\u00851")` was 1 instead of `NaN`.
 - The declarations of a crate in the resolver corpus were ignored by git, so its test failed in a new checkout.
 
 ## 22-12-2026: the IR and the lowering (009)

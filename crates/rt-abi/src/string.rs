@@ -94,7 +94,7 @@ pub(crate) struct IndexEntry {
     /// Its byte offset.
     pub(crate) offset: u32,
     /// The UTF-16 position of its first unit: the mark, or one before it when the mark is the second half of a pair.
-    position: u32,
+    pub(crate) position: u32,
 }
 
 impl IndexEntry {
@@ -417,7 +417,7 @@ fn utf16_width(code_point: u32) -> u32 {
 }
 
 /// The UTF-16 units of a code point; the second is 0 when it takes one.
-fn utf16_of(code_point: u32) -> [u16; 2] {
+pub(crate) fn utf16_of(code_point: u32) -> [u16; 2] {
     let unit = |v: u32| {
         let [a, b, _, _] = v.to_le_bytes();
         u16::from_le_bytes([a, b])
@@ -431,7 +431,7 @@ fn utf16_of(code_point: u32) -> [u16; 2] {
 }
 
 /// The code point at `at`, which starts one, in WTF-8 written by this module, and its byte width.
-fn decode(bytes: &[u8], at: usize) -> (u32, usize) {
+pub(crate) fn decode(bytes: &[u8], at: usize) -> (u32, usize) {
     let tail = |i: usize| u32::from(bytes[at + i] & 0x3F);
     let lead = u32::from(bytes[at]);
     match bytes[at] {
@@ -443,7 +443,7 @@ fn decode(bytes: &[u8], at: usize) -> (u32, usize) {
 }
 
 /// Appends the WTF-8 of a code point, a lone surrogate included.
-fn encode(out: &mut Vec<u8>, code_point: u32) {
+pub(crate) fn encode(out: &mut Vec<u8>, code_point: u32) {
     let tail = |shift: u32| low_byte(0x80 | ((code_point >> shift) & 0x3F));
     match code_point {
         0..0x80 => out.push(low_byte(code_point)),
@@ -470,11 +470,19 @@ pub(crate) fn joins(left: &[u8], right: &[u8]) -> bool {
     pair(left, right).is_some()
 }
 
+/// The 4 bytes of the code point that the end of `left` and the start of `right` make together, if any.
+pub(crate) fn joined_pair(left: &[u8], right: &[u8]) -> Option<[u8; 4]> {
+    let (lead, trail) = pair(left, right)?;
+    let mut bytes = Vec::with_capacity(4);
+    encode(&mut bytes, SUPPLEMENTARY + ((lead - LEADS) << 10) + (trail - TRAILS));
+    bytes.try_into().ok()
+}
+
 /// Appends WTF-8 `bytes` to `out`, joining a lone lead at the end of `out` and a lone trail at the start of `bytes`.
 pub(crate) fn append(out: &mut Vec<u8>, bytes: &[u8]) {
-    if let Some((lead, trail)) = pair(out, bytes) {
+    if let Some(pair) = joined_pair(out, bytes) {
         out.truncate(out.len() - 3);
-        encode(out, SUPPLEMENTARY + ((lead - LEADS) << 10) + (trail - TRAILS));
+        out.extend_from_slice(&pair);
         out.extend_from_slice(&bytes[3..]);
     } else {
         out.extend_from_slice(bytes);
@@ -482,7 +490,7 @@ pub(crate) fn append(out: &mut Vec<u8>, bytes: &[u8]) {
 }
 
 /// The UTF-16 units of WTF-8 `bytes` from the code point at `at`.
-fn units_from(bytes: &[u8], mut at: usize) -> impl Iterator<Item = u16> + '_ {
+pub(crate) fn units_from(bytes: &[u8], mut at: usize) -> impl Iterator<Item = u16> + '_ {
     let mut pending = None;
     std::iter::from_fn(move || {
         if let Some(unit) = pending.take() {

@@ -19,7 +19,10 @@ pub mod promise;
 #[cfg(not(miri))]
 pub mod stack;
 pub mod string;
+mod string_entry;
+mod string_methods;
 pub mod string_object;
+mod text;
 pub mod trace;
 mod unwind;
 
