@@ -1,0 +1,41 @@
+//! The programs of `crates/rtc-tests/lower`, lowered and with their preemption points.
+
+use std::path::Path;
+
+use rtc_lower::{Options, lower, preempt};
+use rtc_types::{File, check};
+
+use crate::{Test, cases};
+
+/// The message of an error, from the first line of the program: the runtime function that throws it and what it is
+/// given, or the name of a binding read too early.
+fn message(thrown: &str) -> String {
+    match thrown.split_once(": ") {
+        Some(("rt_index_gap_fail", given)) => {
+            let (index, length) = given.split_once(' ').expect("an index and a length");
+            format!("The index {index} is past the end of an array of length {length}")
+        }
+        Some(("rt_null_assertion_fail", _)) => "The value is null or undefined".to_owned(),
+        _ => format!("Cannot access '{thrown}' before initialization"),
+    }
+}
+
+/// The files of a program: one per `// @filename: <name>` line, or the whole text as `main.ts`.
+fn files(text: &str) -> Vec<(String, String)> {
+    let named = |part: &str| part.split_once('\n').map(|(name, text)| (name.trim().to_owned(), text.to_owned()));
+    let files: Vec<(String, String)> = text.split("// @filename: ").skip(1).filter_map(named).collect();
+    if files.is_empty() { vec![("main.ts".to_owned(), text.to_owned())] } else { files }
+}
+
+pub fn read(text: &str, out: &Path) -> Test {
+    let parts = files(text);
+    let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
+    let mut program = lower(&check(&inputs).program, &inputs, Options::default()).program;
+    preempt::add(&mut program);
+    program.modules.push(cases::runner());
+    let expected = match text.lines().next().and_then(|line| line.strip_prefix("// @throws: ")) {
+        Some(thrown) => message(thrown),
+        None => std::fs::read_to_string(out).expect("what the program gives"),
+    };
+    Test { program, expected: vec![("the program".to_owned(), expected)] }
+}

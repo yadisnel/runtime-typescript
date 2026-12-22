@@ -1,0 +1,90 @@
+//! What compiled code does (012 SC-001): the functions of each `.ir` file of this folder, whose first lines say what
+//! some calls give, and the programs of `crates/rtc-tests/lower`, which give what they give in Node. Each file runs in
+//! a process of its own, this same executable with its path, on the architecture of the machine; both architectures
+//! compile it.
+
+mod cases;
+mod programs;
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, ObjectFile, Target};
+use rtc_codegen_cranelift::Cranelift;
+use rtc_codegen_harness::Program;
+
+/// What a test runs: the IR of a program, and the text that each of its functions `@case.<N>` gives.
+pub struct Test {
+    /// Its modules, the cases among them.
+    pub program: rtc_ir::Program,
+    /// What each function checks, for messages, and what it gives.
+    pub expected: Vec<(String, String)>,
+}
+
+const TARGETS: [Target; 2] = [Target::X64, Target::Arm64];
+/// The architecture of this machine.
+const HOST: Target = if cfg!(target_arch = "x86_64") { Target::X64 } else { Target::Arm64 };
+
+fn compile(test: &Test, target: Target) -> Vec<ObjectFile> {
+    let options = CodegenOptions::new(target, BuildMode::Development);
+    let compiled = Cranelift.compile_program(&test.program, &options);
+    compiled.unwrap_or_else(|error| panic!("{target:?}: {error}"))
+}
+
+/// Runs the test of a file in this process and gives how many calls it checked.
+fn run(path: &Path) -> usize {
+    let source = std::fs::read_to_string(path).expect("a test");
+    let test = if path.extension().is_some_and(|e| e == "ir") {
+        cases::read(&source)
+    } else {
+        programs::read(&source, &path.with_extension("out"))
+    };
+    for module in &test.program.modules {
+        assert_eq!(rtc_ir::verify::verify(module), Ok(()), "{}", rtc_ir::printer::print(module));
+    }
+    let objects = TARGETS.map(|target| (target, compile(&test, target)));
+    let (_, own) = objects.into_iter().find(|(target, _)| *target == HOST).expect("this architecture");
+    let files: Vec<&[u8]> = own.iter().map(|object| &*object.bytes).collect();
+    let program = Program::load(&files);
+    let mut wrong = Vec::new();
+    for (at, (what, expected)) in test.expected.iter().enumerate() {
+        let given = program.call(&format!("case.{at}"));
+        if given != *expected {
+            wrong.push(format!("{what} gives {given:?}, expected {expected:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    test.expected.len()
+}
+
+/// The files with an extension in a folder, in the order of their names.
+fn files(dir: &Path, extension: &str) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(dir).expect("a folder of tests").map(|entry| entry.expect("an entry").path());
+    let mut out: Vec<PathBuf> = entries.filter(|path| path.extension().is_some_and(|e| e == extension)).collect();
+    out.sort();
+    out
+}
+
+fn main() {
+    let argument = std::env::args().nth(1).unwrap_or_default();
+    if Path::new(&argument).is_file() {
+        println!("{} calls", run(Path::new(&argument)));
+        return;
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let all = files(&root.join("tests/insts"), "ir").into_iter();
+    let all = all.chain(files(&root.join("../rtc-tests/lower"), "ts"));
+    let this = std::env::current_exe().expect("this executable");
+    let mut failed = 0;
+    for path in all.filter(|path| path.to_string_lossy().contains(&*argument)) {
+        let output = Command::new(&this).arg(&path).output().expect("the test runs");
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if output.status.success() {
+            println!("test {name} ... ok ({})", String::from_utf8_lossy(&output.stdout).trim());
+        } else {
+            failed += 1;
+            println!("test {name} ... FAILED: {}\n{}", output.status, String::from_utf8_lossy(&output.stderr));
+        }
+    }
+    assert_eq!(failed, 0, "{failed} files failed");
+}
