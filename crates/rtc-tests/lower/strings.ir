@@ -5,6 +5,8 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#order(v0: str, v1: str) -> str span(main.ts:1:1) {
+    local a v0
+    local b v1
 block0:
     v2 = strcmp v0, v1 span(2:13)
     v3 = iconst.i32 0
@@ -98,6 +100,7 @@ block18:
 }
 
 fn @main.ts#label(v0: union<0>) -> str span(main.ts:5:1) {
+    local value v0
 block0:
     v1 = strconst "<" span(6:10)
     v2 = union_tag v0
@@ -138,6 +141,7 @@ block9:
 }
 
 fn @main.ts#run() -> str span(main.ts:9:8) {
+    local empty v0
 block0:
     v0 = strconst "" span(10:17)
     v1 = strconst "a" span(11:19)

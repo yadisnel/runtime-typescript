@@ -10,12 +10,19 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#apply(v0: closure<(str) -> str>, v1: str) -> str span(main.ts:23:1) {
+    local call v0
+    local to v1
 block0:
     v2 = call_indirect v0(v1) span(24:10)
     return v2 span(24:3)
 }
 
 fn @main.ts#local(v0: str) -> str span(main.ts:27:1) {
+    local prefix v0
+    local Prefixed v2
+    local say v7
+    local also v8
+    local Prefixed v2
 block0:
     v1 = alloc_heap struct<0> span(28:3)
     store_field.barrier v1, 0, v0
@@ -51,6 +58,12 @@ block0:
 }
 
 fn @main.ts#run() -> str span(main.ts:41:8) {
+    local greeters v1
+    local out v8
+    local out v55
+    local out v10
+    local twice v18
+    local greeter v14
 block0:
     v0 = iconst.i64 2 span(42:31)
     v1 = alloc_heap array<ptr>, v0
@@ -150,6 +163,7 @@ block0:
 }
 
 fn @main.ts#Greeter.@static.twice(v0: f64) -> f64 span(main.ts:8:3) {
+    local n v0
 block0:
     v1 = fconst.f64 2.0 span(9:16)
     v2 = fmul v0, v1 span(9:12)
@@ -157,12 +171,16 @@ block0:
 }
 
 fn @main.ts#Greeter.@constructor(v0: struct<2>, v1: str) -> void span(main.ts:3:1) {
+    local name v1
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     return
 }
 
 fn @main.ts#Greeter.hello(v0: struct<2>, v1: str) -> str span(main.ts:5:3) {
+    local to v1
+    local this v0
 block0:
     v2 = strconst "hello " span(6:12)
     v3 = iconst.i8 0
@@ -171,6 +189,7 @@ block0:
 }
 
 fn @main.ts#Loud.@constructor(v0: struct<3>, v1: str) -> void span(main.ts:13:1) {
+    local this v0
 block0:
     v2 = cast.struct<2> v0
     call @main.ts#Greeter.@constructor(v2, v1)
@@ -178,6 +197,8 @@ block0:
 }
 
 fn @main.ts#Loud.hello(v0: struct<3>, v1: str) -> str span(main.ts:14:3) {
+    local to v1
+    local this v0
 block0:
     v2 = strconst "HELLO " span(15:12)
     v3 = iconst.i8 0
@@ -186,6 +207,8 @@ block0:
 }
 
 fn @main.ts#Loud.usual(v0: struct<3>) -> str span(main.ts:17:3) {
+    local plain v1
+    local this v0
 block0:
     v1 = make_closure @main.ts#Greeter.hello.@value span(18:19)
     v2 = strconst "usual" span(19:18)
@@ -194,6 +217,9 @@ block0:
 }
 
 fn @main.ts#local.Prefixed.@static.also(v0: ptr, v1: str) -> str span(main.ts:32:5) {
+    local prefix v2, 0
+    local text v1
+    local this v0
 block0:
     v2 = cast.struct<0> v0
     v3 = load_field v2, 0 span(33:21)
@@ -203,6 +229,8 @@ block0:
 }
 
 fn @main.ts#local.Prefixed.@constructor(v0: struct<1>, v1: ptr) -> void span(main.ts:28:3) {
+    local prefix v2, 0
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     v2 = cast.struct<0> v1
@@ -210,6 +238,9 @@ block0:
 }
 
 fn @main.ts#local.Prefixed.say(v0: struct<1>, v1: str) -> str span(main.ts:29:5) {
+    local prefix v3, 0
+    local text v1
+    local this v0
 block0:
     v2 = load_field v0, 0
     v3 = cast.struct<0> v2
