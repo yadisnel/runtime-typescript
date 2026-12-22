@@ -27,6 +27,18 @@ pub fn similar<'n>(name: &str, known: impl IntoIterator<Item = &'n str>) -> Vec<
     close.into_iter().take(3).map(|(_, name)| name).collect()
 }
 
+/// What is said of a code that does not exist, with the names nearest to it.
+#[must_use]
+pub fn unknown(name: &str) -> String {
+    format!("there is no code `{name}`{}", hint(name, Code::all().map(Code::name)))
+}
+
+/// The end of a message about a name that is not in a list: the names it may be.
+pub(crate) fn hint<'n>(name: &str, known: impl IntoIterator<Item = &'n str>) -> String {
+    let near: Vec<String> = similar(name, known).into_iter().map(|near| format!("`{near}`")).collect();
+    if near.is_empty() { String::new() } else { format!("; the nearest: {}", near.join(", ")) }
+}
+
 /// The name of a list nearest to a misspelled one; none when every one differs too much, or in more than half its
 /// letters.
 #[must_use]
