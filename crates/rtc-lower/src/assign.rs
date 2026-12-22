@@ -1,0 +1,298 @@
+//! Assignments: to a binding, a property, an element of an array or a position of a tuple.
+
+use rtc_analysis::model::ClassId;
+use rtc_ir::{Op, Type, Value};
+use rtc_swc::ast::{
+    AssignExpr, AssignOp, AssignTarget, AssignTargetPat, BinaryOp, Expr, Lit, MemberExpr, MemberProp, Pat,
+    SimpleAssignTarget, UpdateExpr, UpdateOp,
+};
+use rtc_swc::common::{Span, Spanned};
+use rtc_types::intern::TypeId;
+use rtc_types::ir::SymbolId;
+
+use crate::context::{FunctionCx, Lower};
+use crate::destructure::Mode;
+use crate::exprs::bare;
+use crate::ssa::index;
+use crate::types::is_unit;
+
+/// A place the program can name, with the values that tell which one it is.
+#[derive(Clone, Debug)]
+pub(crate) enum Reference {
+    Binding(SymbolId),
+    Property {
+        object: Value,
+        receivers: Vec<TypeId>,
+        name: String,
+    },
+    /// A static member of a class.
+    Static {
+        class: ClassId,
+        name: String,
+    },
+    /// An element of an array, with the index as a `number` and the type of the elements.
+    Element {
+        array: Value,
+        at: Value,
+        element: Type,
+    },
+    /// A position of a tuple.
+    Position {
+        tuple: Value,
+        field: u32,
+        ty: Type,
+    },
+    /// The length of an array.
+    Length(Value),
+    /// The length of a tuple.
+    Size(usize),
+}
+
+/// The name a member access writes, in either form.
+pub(crate) fn written_name(prop: &MemberProp) -> Option<String> {
+    let MemberProp::Computed(computed) = prop else { return rtc_analysis::model::member_name(prop) };
+    match bare(&computed.expr) {
+        Expr::Lit(Lit::Str(text)) => text.value.as_str().map(ToOwned::to_owned),
+        Expr::Lit(Lit::Num(number)) => Some(number.value.to_string()),
+        _ => None,
+    }
+}
+
+impl FunctionCx<'_, '_> {
+    /// The place `expr` names.
+    pub fn reference(&mut self, expr: &Expr) -> Lower<Reference> {
+        if let Some(symbol) = self.cx.named(expr) {
+            return Ok(Reference::Binding(symbol));
+        }
+        match expr {
+            Expr::Paren(inner) => self.reference(&inner.expr),
+            Expr::Member(member) => {
+                if let Some(class) = self.class_value(&member.obj) {
+                    let Some(name) = written_name(&member.prop) else {
+                        return self.fail(member.span, "a computed member");
+                    };
+                    return Ok(Reference::Static { class, name });
+                }
+                let object = self.receiver(&member.obj)?;
+                self.member_reference(member, object)
+            }
+            _ => self.fail(expr.span(), "an assignment to this"),
+        }
+    }
+
+    /// The value of `expr`, the object of a member access; `this` is seen as an instance of its class, so its members
+    /// need no search among the shapes of its type.
+    pub fn receiver(&mut self, expr: &Expr) -> Lower<Value> {
+        if let (Expr::This(_), Some(this)) = (bare(expr), self.this_object()) {
+            return Ok(this);
+        }
+        self.expr(expr)
+    }
+
+    /// The place `member` names in `object`.
+    pub fn member_reference(&mut self, member: &MemberExpr, object: Value) -> Lower<Reference> {
+        let span = member.span;
+        let written = written_name(&member.prop);
+        let ty = self.ty(object);
+        if let Some(class) = self.cx.class_of(&ty) {
+            let Some(name) = written else { return self.fail(span, "a computed member") };
+            let receivers = vec![self.cx.program().classes[class].instance];
+            return Ok(Reference::Property { object, receivers, name });
+        }
+        match ty {
+            Type::Array(_) if written.as_deref() == Some("length") => Ok(Reference::Length(object)),
+            Type::Array(element) => {
+                let MemberProp::Computed(computed) = &member.prop else {
+                    return self.fail(span, "this member of an array");
+                };
+                let at = self.expr(&computed.expr)?;
+                if self.ty(at) != Type::F64 {
+                    return self.fail(span, "an index that is not a `number`");
+                }
+                Ok(Reference::Element { array: object, at, element: *element })
+            }
+            Type::Struct(shape) => {
+                let fields = &self.cx.out.shapes[shape as usize].fields;
+                if written.as_deref() == Some("length") {
+                    return Ok(Reference::Size(fields.len()));
+                }
+                let found = fields.iter().position(|f| Some(f.name.as_str()) == written.as_deref());
+                let Some(field) = found else { return self.fail(span, "this member of a tuple") };
+                Ok(Reference::Position { tuple: object, field: index(field), ty: fields[field].ty.clone() })
+            }
+            Type::Ptr => {
+                let Some(name) = written else { return self.fail(span, "a computed member") };
+                Ok(Reference::Property { object, receivers: vec![self.checked(&member.obj)?], name })
+            }
+            ty => self.fail(span, format!("a member of a value of type {ty}")),
+        }
+    }
+
+    /// The value the place holds, of the type it is declared with.
+    pub fn load(&mut self, reference: &Reference, span: Span) -> Lower<Value> {
+        match reference {
+            Reference::Binding(symbol) => self.binding(*symbol, span),
+            Reference::Property { object, receivers, name } => self.read_property(*object, receivers, name, span),
+            Reference::Static { class, name } => self.read_static(*class, name, span),
+            Reference::Element { array, at, element } => self.read_element(*array, *at, element, span),
+            Reference::Position { tuple, field, ty } => Ok(self.load_field(*tuple, *field, ty.clone())),
+            Reference::Length(array) => {
+                let length = self.length(*array);
+                Ok(self.as_number(length))
+            }
+            Reference::Size(size) => Ok(self.number(f64::from(index(*size)))),
+        }
+    }
+
+    pub fn store(&mut self, reference: &Reference, value: Value, span: Span) -> Lower<()> {
+        match reference {
+            Reference::Binding(symbol) => self.write(*symbol, value, span),
+            Reference::Property { object, receivers, name } => {
+                self.write_property(*object, receivers, name, value, span)
+            }
+            Reference::Static { class, name } => self.write_static(*class, name, value, span),
+            Reference::Element { array, at, element } => {
+                let value = self.fitted(value, element, span)?;
+                self.write_element(*array, *at, value);
+                Ok(())
+            }
+            Reference::Position { tuple, field, ty } => {
+                let value = self.fitted(value, ty, span)?;
+                self.store_field(*tuple, *field, value);
+                Ok(())
+            }
+            Reference::Length(_) | Reference::Size(_) => self.fail(span, "a write of `length`"),
+        }
+    }
+
+    /// The value of `expr`, a member access, of its type after narrowing.
+    pub fn member(&mut self, expr: &Expr, member: &MemberExpr) -> Lower<Value> {
+        let reference = self.reference(expr)?;
+        let value = self.load(&reference, member.span)?;
+        self.narrowed(expr, value)
+    }
+
+    /// The place on the left of an assignment, and whether a `!` asserts that it holds a value.
+    fn target(&mut self, target: &SimpleAssignTarget) -> Lower<(Reference, bool)> {
+        let reference = match target {
+            SimpleAssignTarget::Ident(ident) => self.reference(&Expr::Ident(ident.id.clone()))?,
+            SimpleAssignTarget::Member(member) => self.reference(&Expr::Member(member.clone()))?,
+            SimpleAssignTarget::Paren(paren) => self.reference(&paren.expr)?,
+            SimpleAssignTarget::TsNonNull(inner) => return Ok((self.reference(&inner.expr)?, true)),
+            _ => return self.fail(target.span(), "an assignment to this"),
+        };
+        Ok((reference, false))
+    }
+
+    /// The value an operator reads from a place. The checker refuses one that can be `null` or `undefined` there, unless
+    /// a `!` asserts it is not.
+    fn operand(&mut self, reference: &Reference, asserted: bool, span: Span) -> Lower<Value> {
+        let value = self.load(reference, span)?;
+        if asserted { self.assert_present(value, span) } else { self.present(value, span) }
+    }
+
+    pub fn assign(&mut self, expr: &Expr, assign: &AssignExpr) -> Lower<Value> {
+        let simple = match &assign.left {
+            AssignTarget::Simple(simple) => simple,
+            AssignTarget::Pat(pat) => {
+                let pat = match pat {
+                    AssignTargetPat::Array(array) => Pat::Array(array.clone()),
+                    AssignTargetPat::Object(object) => Pat::Object(object.clone()),
+                    AssignTargetPat::Invalid(invalid) => return self.fail(invalid.span, "an assignment to this"),
+                };
+                let value = self.expr(&assign.right)?;
+                let types = [self.checked(&assign.right)?];
+                self.bind(&pat, value, &types, Mode::Assign)?;
+                return Ok(value);
+            }
+        };
+        let span = simple.span();
+        let (reference, asserted) = self.target(simple)?;
+        let op = match assign.op {
+            AssignOp::Assign => {
+                let value = self.expr(&assign.right)?;
+                self.store(&reference, value, span)?;
+                return Ok(value);
+            }
+            AssignOp::AndAssign => return self.assign_if(expr, &reference, BinaryOp::LogicalAnd, assign),
+            AssignOp::OrAssign => return self.assign_if(expr, &reference, BinaryOp::LogicalOr, assign),
+            AssignOp::NullishAssign => return self.assign_if(expr, &reference, BinaryOp::NullishCoalescing, assign),
+            op => compound(op),
+        };
+        let left = self.operand(&reference, asserted, span)?;
+        let right = self.expr(&assign.right)?;
+        let value = self.operator(op, left, right, assign.span)?;
+        self.store(&reference, value, span)?;
+        Ok(value)
+    }
+
+    /// `x &&= y`, `x ||= y` or `x ??= y`, which writes `x` only when it evaluates `y`.
+    fn assign_if(&mut self, expr: &Expr, target: &Reference, op: BinaryOp, assign: &AssignExpr) -> Lower<Value> {
+        let span = assign.left.span();
+        let left = self.load(target, span)?;
+        let ty = self.type_at(expr)?;
+        let (go_on, stay) = (self.body.block(), self.body.block());
+        let (join, out) = self.join(ty.clone());
+        let go = match op {
+            BinaryOp::NullishCoalescing => self.holds(left, is_unit),
+            _ => self.truthy(left, span)?,
+        };
+        let (then, otherwise) = if op == BinaryOp::LogicalOr { (stay, go_on) } else { (go_on, stay) };
+        self.body.branch(go, then, otherwise);
+        self.body.go_to(stay);
+        self.keep(left, &ty, join, span)?;
+        self.body.go_to(go_on);
+        let value = self.expr(&assign.right)?;
+        self.store(target, value, span)?;
+        let value = self.convert(value, &ty, span)?;
+        self.body.jump_with(join, value);
+        self.body.go_to(join);
+        Ok(out)
+    }
+
+    pub fn update(&mut self, update: &UpdateExpr) -> Lower<Value> {
+        let (arg, asserted) = match &*update.arg {
+            Expr::TsNonNull(inner) => (&*inner.expr, true),
+            arg => (arg, false),
+        };
+        let reference = self.reference(arg)?;
+        let old = self.operand(&reference, asserted, arg.span())?;
+        let old = self.convert(old, &Type::F64, arg.span())?;
+        let one = self.number(1.0);
+        let op = if update.op == UpdateOp::PlusPlus { BinaryOp::Add } else { BinaryOp::Sub };
+        let new = self.operator(op, old, one, update.span)?;
+        self.store(&reference, new, arg.span())?;
+        Ok(if update.prefix { new } else { old })
+    }
+
+    /// Goes to `join` with `left` as a `ty`, or nowhere when the checker saw that the left side always goes on to the
+    /// right one.
+    pub fn keep(&mut self, left: Value, ty: &Type, join: rtc_ir::BlockId, span: Span) -> Lower<()> {
+        let (from, kept) = (self.ty(left), self.cx.members(ty));
+        if self.cx.members(&from).iter().any(|m| kept.contains(m)) {
+            let value = self.convert(left, ty, span)?;
+            self.body.jump_with(join, value);
+        } else {
+            self.body.end(Op::Unreachable);
+        }
+        Ok(())
+    }
+}
+
+/// The operator of a compound assignment.
+fn compound(op: AssignOp) -> BinaryOp {
+    match op {
+        AssignOp::SubAssign => BinaryOp::Sub,
+        AssignOp::MulAssign => BinaryOp::Mul,
+        AssignOp::DivAssign => BinaryOp::Div,
+        AssignOp::ModAssign => BinaryOp::Mod,
+        AssignOp::ExpAssign => BinaryOp::Exp,
+        AssignOp::LShiftAssign => BinaryOp::LShift,
+        AssignOp::RShiftAssign => BinaryOp::RShift,
+        AssignOp::ZeroFillRShiftAssign => BinaryOp::ZeroFillRShift,
+        AssignOp::BitOrAssign => BinaryOp::BitOr,
+        AssignOp::BitXorAssign => BinaryOp::BitXor,
+        AssignOp::BitAndAssign => BinaryOp::BitAnd,
+        _ => BinaryOp::Add,
+    }
+}

@@ -1,0 +1,162 @@
+//! Devirtualization (008 T011, FR-008): which calls are direct, and what the others call.
+
+use rtc_analysis::devirt::{Target, Targets, Why, devirtualize, vtable};
+use rtc_analysis::model::{FunctionKind, Model};
+use rtc_analysis::reach::{Receivers, reach};
+use rtc_types::ir::Program;
+
+mod support;
+
+use support::program;
+
+fn targets(program: &Program) -> (Model<'_>, Targets) {
+    let model = Model::new(program);
+    let found = reach(&model, &[], Receivers::Types);
+    let targets = devirtualize(&model, &found);
+    (model, targets)
+}
+
+/// `Class.name`, or the name of a function outside classes; `new Class` for a constructor.
+fn shown(model: &Model<'_>, id: usize) -> String {
+    let info = &model.functions[id];
+    let class = info.class.map(|c| model.program.classes[c].name.as_str()).unwrap_or_default();
+    match (info.kind, class) {
+        (FunctionKind::Constructor, class) => format!("new {class}"),
+        (_, "") => info.name.clone(),
+        (_, class) => format!("{class}.{}", info.name),
+    }
+}
+
+/// The decision of the call whose text starts with `call`: its kind, the functions it may call and why.
+fn decision(text: &str, call: &str) -> (String, Why) {
+    let program = program(&[("main.ts", text)]);
+    let (model, targets) = targets(&program);
+    let at = u32::try_from(text.find(call).expect("the call")).expect("a short text") + 1;
+    let found = targets.calls.iter().filter(|(node, _)| node.lo == at).max_by_key(|(node, _)| node.hi);
+    let (_, decision) = found.expect("the decision");
+    let names = |ids: &[usize]| ids.iter().map(|id| shown(&model, *id)).collect::<Vec<_>>().join(" ");
+    let target = match &decision.target {
+        Target::Direct(id) => format!("direct {}", shown(&model, *id)),
+        Target::Virtual { slot, methods } => format!("slot {slot} {}", names(methods)),
+        Target::ByClass(found) => format!("by class {}", names(&found.iter().map(|(_, f)| *f).collect::<Vec<_>>())),
+        Target::Value => "value".to_owned(),
+        Target::Mixed(methods) => format!("mixed {}", names(methods)),
+        Target::Native => "native".to_owned(),
+    };
+    (target, decision.why)
+}
+
+const SHAPES: &str = concat!(
+    "abstract class Shape { name(): string { return \"\"; } abstract area(): number; twice(): number { return this.area() * 2; } }\n",
+    "class Circle extends Shape { area(): number { return 1; } }\n",
+);
+const SQUARE: &str =
+    "class Square extends Shape { area(): number { return 2; } static unit(): Square { return new Square(); } }\n";
+
+#[test]
+fn an_abstract_class_with_one_subclass_has_direct_calls() {
+    let text = format!("{SHAPES}function f(p: Shape): number {{ return p.area(); }}\nconsole.log(f(new Circle()));\n");
+    assert_eq!(decision(&text, "p.area()"), ("direct Circle.area".to_owned(), Why::OneImplementation));
+    assert_eq!(decision(&text, "f(new"), ("direct f".to_owned(), Why::Named));
+    assert_eq!(decision(&text, "new Circle()"), ("direct new Circle".to_owned(), Why::Fixed));
+}
+
+#[test]
+fn an_overridden_method_goes_through_its_slot_unless_the_class_is_known() {
+    let text = format!(
+        "{SHAPES}{SQUARE}function f(p: Shape): number {{ return p.area() + p.twice(); }}\nconst own = new Circle();\nlet other: Shape = new Circle();\nother = Square.unit();\nconsole.log(f(own), own.area(), other.area(), new Square().area(), s2()?.area());\nfunction s2(): Shape | undefined {{ return other; }}\n"
+    );
+    let virtual_call = ("slot 1 Circle.area Square.area".to_owned(), Why::Overridden);
+    assert_eq!(decision(&text, "p.area()"), virtual_call);
+    assert_eq!(decision(&text, "this.area()"), virtual_call);
+    assert_eq!(decision(&text, "other.area()"), virtual_call);
+    assert_eq!(decision(&text, "s2()?.area()"), virtual_call);
+    assert_eq!(decision(&text, "p.twice()"), ("direct Shape.twice".to_owned(), Why::OneImplementation));
+    assert_eq!(decision(&text, "own.area()"), ("direct Circle.area".to_owned(), Why::KnownClass));
+    assert_eq!(decision(&text, "new Square().area()"), ("direct Square.area".to_owned(), Why::KnownClass));
+    assert_eq!(decision(&text, "Square.unit()"), ("direct Square.unit".to_owned(), Why::Fixed));
+}
+
+#[test]
+fn a_class_without_instances_does_not_count() {
+    let text = format!(
+        "{SHAPES}class Square extends Shape {{ area(): number {{ return 2; }} static sides(): number {{ return 4; }} }}\nfunction f(p: Shape): number {{ return p.area(); }}\nconsole.log(f(new Circle()), Square.sides());\n"
+    );
+    assert_eq!(decision(&text, "p.area()").0, "direct Circle.area");
+}
+
+#[test]
+fn classes_without_a_common_ancestor_are_told_by_their_type() {
+    let text = concat!(
+        "interface Runs { run(): void }\nclass A { run(): void {} }\nclass B { run(): void {} other(): void {} }\n",
+        "function f(r: Runs): void { r.run(); }\nf(new A());\nf(new B());\n",
+    );
+    assert_eq!(decision(text, "r.run()"), ("by class A.run B.run".to_owned(), Why::Overridden));
+}
+
+#[test]
+fn functions_objects_hold_are_values() {
+    let text = concat!(
+        "interface Runs { run(): number }\nclass A { run(): number { return 1; } }\nclass Holder { run = (): number => 2 }\n",
+        "function f(r: Runs): number { return r.run(); }\nconsole.log(f(new A()), f({ run: () => 3 }));\n",
+        "const only: { go(): number } = { go: () => 4 };\nconst g = [(): number => 5];\nconsole.log(only.go(), g[0]!(), new Holder().run());\n",
+        "function call(k: () => number): number { return k(); }\nconsole.log(call(() => 1), g[\"length\"]);\n",
+    );
+    assert_eq!(decision(text, "r.run()"), ("mixed A.run".to_owned(), Why::Held));
+    assert_eq!(decision(text, "only.go()"), ("value".to_owned(), Why::Held));
+    assert_eq!(decision(text, "g[0]!()"), ("value".to_owned(), Why::Held));
+    assert_eq!(decision(text, "new Holder().run()"), ("value".to_owned(), Why::Held));
+    assert_eq!(decision(text, "k()"), ("value".to_owned(), Why::Held));
+    assert_eq!(decision(text, "console.log(f"), ("native".to_owned(), Why::Library));
+}
+
+#[test]
+fn super_calls_and_statics_are_direct() {
+    let text = concat!(
+        "class A { constructor(readonly n: number) {} m(): number { return 1; } static s = (): number => 1; }\n",
+        "class B extends A { constructor() { super(1); } override m(): number { const f = () => super.m(); return f(); } }\n",
+        "class E extends Error { constructor() { super(\"x\"); } }\n",
+        "console.log(new B().m(), A.s(), new E().message);\n",
+    );
+    assert_eq!(decision(text, "super(1)"), ("direct new A".to_owned(), Why::Fixed));
+    assert_eq!(decision(text, "super.m()"), ("direct A.m".to_owned(), Why::Fixed));
+    assert_eq!(decision(text, "super(\"x\")"), ("native".to_owned(), Why::Library));
+    assert_eq!(decision(text, "A.s()"), ("value".to_owned(), Why::Held));
+}
+
+#[test]
+fn the_slots_of_a_class_follow_those_of_its_base() {
+    let text = concat!(
+        "class A { b(): void {} a(): void {} #p(): void {} static s(): void {} get g(): number { return 1; } q(): void { this.#p(); } }\n",
+        "class B extends A { c(): void {} override a(): void {} }\nexport const b = new B();\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let model = Model::new(&program);
+    let class = program.classes.iter().position(|c| c.name == "B").expect("the class");
+    let names: Vec<String> = vtable(&model, class).into_iter().map(|(name, _)| name).collect();
+    assert_eq!(names, ["b", "a", "g", "q", "c"]);
+}
+
+#[test]
+fn the_calls_of_used_bindings_have_their_targets() {
+    let text = "const run = { go: (): number => f() };\nfunction f(): number { return 1; }\nconsole.log(run.go());\n";
+    assert_eq!(decision(text, "f()").0, "direct f");
+}
+
+#[test]
+fn an_object_that_may_be_of_the_library_has_no_direct_call() {
+    let text = concat!(
+        "interface Listed { at(i: number): number | undefined }\nclass Own { at(i: number): number { return i; } get(k: string): string { return k; } }\n",
+        "class Bag { held = 0; at(i: number): number { return i; } }\nfunction f(list: Listed): unknown { return list.at(0); }\n",
+        "function g(bag: Bag): number { return bag.at(0); }\nfunction h(open: Bag | string): unknown { return open.at(1); }\n",
+        "const map = new Map<string, number>();\nconsole.log(f([1]), f(new Own()), g(new Bag()), h(\"a\"), map.get(\"a\"), [1].at(0), new Own().toString());\n",
+        "const held = { get: (k: string): string => k };\nconsole.log(held.get(\"a\"));\n",
+    );
+    assert_eq!(decision(text, "list.at(0)"), ("mixed Own.at Bag.at".to_owned(), Why::MaybeLibrary));
+    assert_eq!(decision(text, "bag.at(0)"), ("direct Bag.at".to_owned(), Why::OneImplementation));
+    assert_eq!(decision(text, "open.at("), ("mixed Bag.at".to_owned(), Why::MaybeLibrary));
+    assert_eq!(decision(text, "map.get("), ("native".to_owned(), Why::Library));
+    assert_eq!(decision(text, "[1].at(0)"), ("native".to_owned(), Why::Library));
+    assert_eq!(decision(text, "new Own().toString()"), ("native".to_owned(), Why::Library));
+    assert_eq!(decision(text, "held.get("), ("mixed Own.get".to_owned(), Why::Held));
+}

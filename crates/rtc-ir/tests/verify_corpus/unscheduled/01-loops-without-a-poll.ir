@@ -1,0 +1,45 @@
+module m
+file m.ts
+declare @f() -> void
+
+fn @endless() -> void span(m.ts:1:1) {
+block0:
+    jump block1
+block1:
+    jump block1
+}
+
+fn @one_way_without(v0: i1) -> void span(m.ts:1:1) {
+block0:
+    jump block1
+block1:
+    branch v0, block2, block3
+block2:
+    preempt_check
+    jump block1
+block3:
+    branch v0, block1, block4
+block4:
+    return
+}
+
+fn @after_an_error() -> void span(m.ts:1:1) {
+block0:
+    jump block1
+block1:
+    call @f() unwind block2
+    preempt_check
+    jump block1
+block2(v0: ptr):
+    jump block1
+}
+
+fn @polled(v0: i1) -> void span(m.ts:1:1) {
+block0:
+    jump block1
+block1:
+    preempt_check
+    branch v0, block1, block2
+block2:
+    return
+}

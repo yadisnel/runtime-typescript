@@ -132,9 +132,22 @@ impl Checker {
     /// The type the context gives property `name` of an object literal: the union of that property in the members
     /// of the expected type that have it.
     pub(crate) fn contextual_property(&mut self, expected: TypeId, name: &str) -> Option<TypeId> {
+        let expected = self.types.expand(expected);
         let found: Vec<TypeId> =
             self.types.members(expected).into_iter().filter_map(|m| self.property(m, name)).collect();
         if found.is_empty() { None } else { Some(self.types.union(&found)) }
+    }
+
+    /// Whether a member of the expected type gives the property `name` literal types. Each is asked apart: `true` in one
+    /// and `false` in another join in `boolean`.
+    fn expects_literals(&mut self, expected: TypeId, name: &str) -> bool {
+        let expected = self.types.expand(expected);
+        let is_literal =
+            |ty: &Type| matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_));
+        self.types.members(expected).into_iter().any(|member| {
+            let found = self.property(member, name);
+            found.is_some_and(|ty| self.types.members(ty).iter().any(|m| is_literal(self.types.get(*m))))
+        })
     }
 
     /// The name a key of an object literal gives its property: as written, or for a computed key the symbol it holds or
@@ -161,15 +174,8 @@ impl Checker {
                 // A literal stays literal where the context expects literal types of its kind.
                 let contextual = expected.and_then(|e| self.contextual_property(e, &name));
                 let ty = self.check_expr(&kv.value, contextual);
-                let keep = contextual.is_some_and(|c| {
-                    self.types.members(c).iter().any(|m| {
-                        matches!(
-                            self.types.get(*m),
-                            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
-                        )
-                    })
-                });
-                (name, if keep { ty } else { self.types.widen(ty) })
+                let keep = expected.is_some_and(|e| self.expects_literals(e, &name));
+                (name, if keep { ty } else { self.widen_value(&kv.value, ty) })
             }
             Prop::Shorthand(ident) => {
                 let ty = self.read_name(ident);

@@ -120,6 +120,12 @@ impl Checker {
         ty
     }
 
+    /// The type a mutable place takes from `value`, of type `ty`: a literal written there widens; one whose type was told,
+    /// by an assertion or by what a call or a member returns, stays.
+    pub(crate) fn widen_value(&mut self, value: &Expr, ty: TypeId) -> TypeId {
+        if has_told_type(value) { ty } else { self.types.widen(ty) }
+    }
+
     /// The signature a context of type `ty` gives a function with `required` parameters: a union gives the one all its
     /// functions share, whatever else it holds; of several overloads, the only one that passes that many arguments.
     pub(crate) fn contextual_signature(&mut self, ty: TypeId, required: usize) -> Option<Signature> {
@@ -208,4 +214,14 @@ fn annotated_parameters(callee: &Expr) -> Vec<bool> {
         .into_iter()
         .map(|pat| matches!(pat, Pat::Rest(_)) || !crate::generics::untyped(pat))
         .collect()
+}
+
+/// Whether the type of `value` was told, not read from a literal.
+fn has_told_type(value: &Expr) -> bool {
+    match value {
+        Expr::Paren(paren) => has_told_type(&paren.expr),
+        Expr::Cond(cond) => has_told_type(&cond.cons) && has_told_type(&cond.alt),
+        Expr::TsAs(_) | Expr::TsTypeAssertion(_) | Expr::TsConstAssertion(_) | Expr::Call(_) | Expr::Member(_) => true,
+        _ => false,
+    }
 }

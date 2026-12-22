@@ -129,6 +129,10 @@ impl Checker {
             let base_construct = self.types.substitute_signature(&inherited, &map);
             construct = construct.or(Some(base_construct.params));
         }
+        if let (None, Some(parent)) = (base, class.super_class.as_deref()) {
+            instance = self.library_members(parent);
+            construct = construct.or_else(|| Some(self.any_arguments()));
+        }
         abstracts.retain(|name| !members.implemented.contains(name));
         abstracts.extend(members.abstracts);
         let instance = with_own(instance, members.instance);
@@ -138,16 +142,12 @@ impl Checker {
         let name = self.classes[id as usize].name.clone();
         self.types.set_name(instance_type, &name);
         let type_params = self.type_param_list(class.type_params.as_deref());
+        let params = construct.unwrap_or_default();
+        let construct = Signature { params, ret: instance_type, type_params, predicate: None, method: false };
         let info = &mut self.classes[id as usize];
         info.instance = instance_type;
         info.statics = statics;
-        info.construct = Signature {
-            params: construct.unwrap_or_default(),
-            ret: instance_type,
-            type_params,
-            predicate: None,
-            method: false,
-        };
+        info.construct = construct;
         info.is_abstract = class.is_abstract;
         info.abstract_members = abstracts;
         info.base = base;
@@ -155,6 +155,42 @@ impl Checker {
         self.classes[id as usize].prototype_members = self.prototype_members(class, base);
         self.record_class_shape(id);
         instance_type
+    }
+
+    /// Whether `expr` names an error class of the library, which no declaration of the program hides.
+    fn is_library_error(&self, expr: &Expr) -> bool {
+        const ERRORS: [&str; 8] = [
+            "Error",
+            "AggregateError",
+            "EvalError",
+            "RangeError",
+            "ReferenceError",
+            "SyntaxError",
+            "TypeError",
+            "URIError",
+        ];
+        matches!(expr, Expr::Ident(name) if ERRORS.contains(&&*name.sym) && self.lookup(&name.sym).is_none())
+    }
+
+    /// The parameters of the constructor of a class of the library (`extends Error`), which come with its
+    /// declarations: it takes any arguments until then.
+    fn any_arguments(&mut self) -> Vec<Parameter> {
+        let ty = self.types.intern(Type::Array { element: well_known::ERROR, readonly: false });
+        vec![Parameter { name: "args".to_owned(), ty, optional: false, rest: true }]
+    }
+
+    /// What a class inherits from `parent`, a class the program does not declare: what every error has, or nothing.
+    fn library_members(&mut self, parent: &Expr) -> Vec<Property> {
+        if !self.is_library_error(parent) {
+            return Vec::new();
+        }
+        let stack = self.types.union(&[well_known::STRING, well_known::UNDEFINED]);
+        vec![
+            Property::new("name", well_known::STRING),
+            Property::new("message", well_known::STRING),
+            Property { optional: true, ..Property::new("stack", stack) },
+            Property { optional: true, ..Property::new("cause", well_known::UNKNOWN) },
+        ]
     }
 
     /// Gives relations the static side of class `id`: its statics, its `prototype` and its construct signature.
@@ -432,9 +468,6 @@ impl Checker {
         self.parameter(pat, None)
     }
 
-    /// The type of a field's initializer, as hoisting can tell it before any value is declared: a literal widened,
-    /// a template string, an array of such values, or a new instance of a class; the error type otherwise, until
-    /// the body is checked.
     /// The literal type of an initializer that is a literal (a negated number included).
     fn literal_initializer(&mut self, value: &Expr) -> Option<TypeId> {
         Some(match value {
@@ -464,6 +497,9 @@ impl Checker {
         self.types.intern(Type::Object { properties, calls: Vec::new() })
     }
 
+    /// The type of a field's initializer, as hoisting can tell it before any value is declared: a literal widened,
+    /// a template string, an array or an object of such values, a new instance of a class, or the signature a function
+    /// annotates; the error type otherwise, until the body is checked.
     pub(crate) fn initializer_type(&mut self, value: &Expr) -> TypeId {
         match value {
             Expr::Lit(Lit::Str(_)) | Expr::Tpl(_) => well_known::STRING,
@@ -488,7 +524,8 @@ impl Checker {
                 let params: Vec<Parameter> = arrow.params.iter().map(|pat| c.parameter(pat, None)).collect();
                 let ret = arrow.return_type.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
                 let type_params = c.type_param_list(arrow.type_params.as_deref());
-                let call = Signature { params, ret, type_params, predicate: None, method: false };
+                let predicate = c.predicate(arrow.return_type.as_deref(), &params);
+                let call = Signature { params, ret, type_params, predicate, method: false };
                 c.types.intern(Type::Object { properties: Vec::new(), calls: vec![call] })
             }),
             Expr::Fn(function) => self.declared_signature(&function.function),

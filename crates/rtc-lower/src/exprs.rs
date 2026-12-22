@@ -2,12 +2,10 @@
 
 use rtc_ir::text::Wtf8;
 use rtc_ir::{BlockId, Op, Type, Value};
-use rtc_swc::ast::{
-    AssignExpr, AssignOp, AssignTarget, BinExpr, BinaryOp, CallExpr, Callee, CondExpr, Expr, Ident, Lit,
-    SimpleAssignTarget, UnaryOp, UpdateExpr, UpdateOp,
-};
+use rtc_swc::ast::{BinExpr, BinaryOp, CondExpr, Expr, Ident, Lit, UnaryOp};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::well_known;
+use rtc_types::ir::SymbolId;
 
 use crate::context::{FunctionCx, Lower};
 use crate::functions::Source;
@@ -45,7 +43,7 @@ impl FunctionCx<'_, '_> {
             Expr::Unary(unary) => self.unary(unary),
             Expr::Bin(bin) => self.binary_expr(expr, bin),
             Expr::Cond(cond) => self.conditional(expr, cond),
-            Expr::Assign(assign) => self.assign(assign),
+            Expr::Assign(assign) => self.assign(expr, assign),
             Expr::Update(update) => self.update(update),
             Expr::Seq(seq) => {
                 let mut value = self.undefined();
@@ -60,6 +58,16 @@ impl FunctionCx<'_, '_> {
                 let ty = self.checked(expr)?;
                 self.closure(&format!("{}.@arrow", self.name), &Source::arrow(arrow), ty)
             }
+            Expr::Member(member) => self.member(expr, member),
+            Expr::New(new) => self.new_object(new),
+            Expr::This(this) => match self.this_object() {
+                Some(object) => Ok(self.cast(object, &Type::Ptr)),
+                None => self.fail(this.span, "`this` here"),
+            },
+            Expr::SuperProp(prop) => self.super_member(prop),
+            Expr::OptChain(_) => self.chain(expr),
+            Expr::Object(object) => self.object_literal(object),
+            Expr::Array(array) => self.array_literal(expr, array),
             Expr::Fn(function) => self.function_expr(expr, function),
             Expr::TsSatisfies(inner) => self.expr(&inner.expr),
             Expr::TsConstAssertion(inner) => self.expr(&inner.expr),
@@ -92,27 +100,38 @@ impl FunctionCx<'_, '_> {
                 name => self.fail(ident.span, format!("the global `{name}`")),
             };
         };
-        if self.cx.is_function(symbol) {
-            return self.function_value(symbol, ident.span);
-        }
-        let value = self.read(symbol, ident.span)?;
+        let value = self.binding(symbol, ident.span)?;
+        self.narrowed(expr, value)
+    }
+
+    /// The value of a binding or of a function of a module.
+    pub fn binding(&mut self, symbol: SymbolId, span: Span) -> Lower<Value> {
+        if self.cx.is_function(symbol) { self.function_value(symbol, span) } else { self.read(symbol, span) }
+    }
+
+    /// `value`, the one of `expr`, of its type after narrowing.
+    pub fn narrowed(&mut self, expr: &Expr, value: Value) -> Lower<Value> {
         // The checker gives no type to a read it met before the declaration; nothing narrows it there.
-        if self.checked(expr)? == well_known::ERROR {
+        if self.cx.program().type_of(self.cx.file, expr).is_none_or(|ty| ty == well_known::ERROR) {
             return Ok(value);
         }
         let ty = self.type_at(expr)?;
-        self.convert(value, &ty, ident.span)
+        self.convert(value, &ty, expr.span())
     }
 
     /// `expr!`: throws `ERR_NULL_ASSERTION` when the value is `null` or `undefined`.
     fn non_null(&mut self, inner: &Expr) -> Lower<Value> {
         let value = self.expr(inner)?;
+        self.assert_present(value, inner.span())
+    }
+
+    /// `value`, which throws `ERR_NULL_ASSERTION` when it is `null` or `undefined`.
+    pub fn assert_present(&mut self, value: Value, span: Span) -> Lower<Value> {
         let ty = self.ty(value);
         let present: Vec<Type> = self.cx.members(&ty).into_iter().filter(|m| !is_unit(m)).collect();
         if present.is_empty() {
             self.call_runtime("rt_null_assertion_fail", Vec::new());
-            self.body.end(Op::Unreachable);
-            return Ok(self.undefined());
+            return Ok(self.never(Type::Undefined));
         }
         let target = self.cx.union(&present);
         if target == ty {
@@ -125,7 +144,18 @@ impl FunctionCx<'_, '_> {
         self.call_runtime("rt_null_assertion_fail", Vec::new());
         self.body.end(Op::Unreachable);
         self.body.go_to(next);
-        self.convert(value, &target, inner.span())
+        self.convert(value, &target, span)
+    }
+
+    /// `value` without `null` and `undefined`, where the checker saw that it is neither.
+    pub fn present(&mut self, value: Value, span: Span) -> Lower<Value> {
+        let ty = self.ty(value);
+        let members: Vec<Type> = self.cx.members(&ty).into_iter().filter(|m| !is_unit(m)).collect();
+        if members.is_empty() {
+            return Ok(value);
+        }
+        let ty = self.cx.union(&members);
+        self.convert(value, &ty, span)
     }
 
     fn conditional(&mut self, expr: &Expr, cond: &CondExpr) -> Lower<Value> {
@@ -177,6 +207,9 @@ impl FunctionCx<'_, '_> {
             return Ok(value);
         }
         let left = self.expr(&bin.left)?;
+        if bin.op == BinaryOp::InstanceOf {
+            return self.instance_of(left, &bin.right);
+        }
         let right = self.expr(&bin.right)?;
         self.operator(bin.op, left, right, bin.span)
     }
@@ -185,7 +218,6 @@ impl FunctionCx<'_, '_> {
     fn logical(&mut self, op: BinaryOp, left: Value, right: &Expr, ty: &Type) -> Lower<Value> {
         let (go_on, stay) = (self.body.block(), self.body.block());
         let (join, out) = self.join(ty.clone());
-        let left_type = self.ty(left);
         match op {
             BinaryOp::NullishCoalescing => {
                 let absent = self.holds(left, is_unit);
@@ -198,149 +230,11 @@ impl FunctionCx<'_, '_> {
             }
         }
         self.body.go_to(stay);
-        let kept = self.cx.members(ty);
-        if self.cx.members(&left_type).iter().any(|m| kept.contains(m)) {
-            let value = self.convert(left, ty, right.span())?;
-            self.body.jump_with(join, value);
-        } else {
-            // The checker saw that the left side always goes on to the right one.
-            self.body.end(Op::Unreachable);
-        }
+        self.keep(left, ty, join, right.span())?;
         self.body.go_to(go_on);
         let value = self.expr_as(right, ty)?;
         self.body.jump_with(join, value);
         self.body.go_to(join);
         Ok(out)
-    }
-
-    fn assign(&mut self, assign: &AssignExpr) -> Lower<Value> {
-        let AssignTarget::Simple(SimpleAssignTarget::Ident(target)) = &assign.left else {
-            return self.fail(assign.left.span(), "an assignment to something other than a name");
-        };
-        let span = target.id.span;
-        let Some(symbol) = self.cx.referred(&target.id) else {
-            return self.fail(span, "an assignment to a global");
-        };
-        let op = match assign.op {
-            AssignOp::Assign => {
-                let value = self.expr(&assign.right)?;
-                self.write(symbol, value, span)?;
-                return Ok(value);
-            }
-            AssignOp::AndAssign => return self.assign_if(symbol, BinaryOp::LogicalAnd, assign),
-            AssignOp::OrAssign => return self.assign_if(symbol, BinaryOp::LogicalOr, assign),
-            AssignOp::NullishAssign => return self.assign_if(symbol, BinaryOp::NullishCoalescing, assign),
-            op => compound(op),
-        };
-        let left = self.read(symbol, span)?;
-        let left = self.present(left, span)?;
-        let right = self.expr(&assign.right)?;
-        let value = self.operator(op, left, right, assign.span)?;
-        self.write(symbol, value, span)?;
-        Ok(value)
-    }
-
-    /// The value an operator reads from a variable: the checker refuses one that can be `null` or `undefined` there.
-    fn present(&mut self, value: Value, span: Span) -> Lower<Value> {
-        let ty = self.ty(value);
-        let members: Vec<Type> = self.cx.members(&ty).into_iter().filter(|m| !is_unit(m)).collect();
-        if members.is_empty() {
-            return Ok(value);
-        }
-        let ty = self.cx.union(&members);
-        self.convert(value, &ty, span)
-    }
-
-    /// `x &&= y`, `x ||= y` or `x ??= y`, which writes `x` only when it evaluates `y`.
-    fn assign_if(&mut self, symbol: usize, op: BinaryOp, assign: &AssignExpr) -> Lower<Value> {
-        let span = assign.left.span();
-        let left = self.read(symbol, span)?;
-        let ty = self.ty(left);
-        let (go_on, stay) = (self.body.block(), self.body.block());
-        let (join, out) = self.join(ty.clone());
-        let go = match op {
-            BinaryOp::NullishCoalescing => self.holds(left, is_unit),
-            _ => self.truthy(left, span)?,
-        };
-        let (then, otherwise) = if op == BinaryOp::LogicalOr { (stay, go_on) } else { (go_on, stay) };
-        self.body.branch(go, then, otherwise);
-        self.body.go_to(stay);
-        self.body.jump_with(join, left);
-        self.body.go_to(go_on);
-        let value = self.expr_as(&assign.right, &ty)?;
-        self.write(symbol, value, span)?;
-        self.body.jump_with(join, value);
-        self.body.go_to(join);
-        Ok(out)
-    }
-
-    fn update(&mut self, update: &UpdateExpr) -> Lower<Value> {
-        let Expr::Ident(ident) = bare(&update.arg) else {
-            return self.fail(update.span, "an update of something other than a name");
-        };
-        let Some(symbol) = self.cx.referred(ident) else { return self.fail(update.span, "an update of a global") };
-        let declared = self.read(symbol, ident.span)?;
-        let old = self.convert(declared, &Type::F64, ident.span)?;
-        let one = self.number(1.0);
-        let op = if update.op == UpdateOp::PlusPlus { BinaryOp::Add } else { BinaryOp::Sub };
-        let new = self.operator(op, old, one, update.span)?;
-        self.write(symbol, new, ident.span)?;
-        Ok(if update.prefix { new } else { old })
-    }
-
-    fn call(&mut self, expr: &Expr, call: &CallExpr) -> Lower<Value> {
-        let Callee::Expr(callee) = &call.callee else { return self.fail(call.span, "this kind of call") };
-        if call.args.iter().any(|a| a.spread.is_some()) {
-            return self.fail(call.span, "a spread argument");
-        }
-        let named = match bare(callee) {
-            Expr::Ident(ident) => self.cx.referred(ident).filter(|s| self.cx.is_function(*s)),
-            Expr::Member(_) => return self.fail(callee.span(), "a call of a method"),
-            _ => None,
-        };
-        let value = if let Some(symbol) = named {
-            let (function, signature) = self.function_named(symbol, callee.span())?;
-            let args = self.args(call, &signature.params)?;
-            self.call_op(Op::Call { function, args }, signature.ret)
-        } else {
-            let closure = self.expr(callee)?;
-            let Type::Closure(signature) = self.ty(closure) else {
-                return self.fail(callee.span(), "a call of this value");
-            };
-            let args = self.args(call, &signature.params)?;
-            self.call_op(Op::CallIndirect { closure, args }, signature.ret.clone())
-        };
-        if self.checked(expr)? == well_known::NEVER {
-            self.body.end(Op::Unreachable);
-            return Ok(self.undefined());
-        }
-        Ok(value)
-    }
-
-    /// The arguments of a call, each as its parameter takes it, with `undefined` for the ones left out.
-    fn args(&mut self, call: &CallExpr, params: &[Type]) -> Lower<Vec<Value>> {
-        let mut values = call.args.iter().map(|a| self.expr(&a.expr)).collect::<Lower<Vec<_>>>()?;
-        while values.len() < params.len() {
-            values.push(self.undefined());
-        }
-        values.into_iter().zip(params).map(|(value, ty)| self.convert(value, ty, call.span)).collect()
-    }
-}
-
-/// The operator of a compound assignment.
-fn compound(op: AssignOp) -> BinaryOp {
-    match op {
-        AssignOp::SubAssign => BinaryOp::Sub,
-        AssignOp::MulAssign => BinaryOp::Mul,
-        AssignOp::DivAssign => BinaryOp::Div,
-        AssignOp::ModAssign => BinaryOp::Mod,
-        AssignOp::ExpAssign => BinaryOp::Exp,
-        AssignOp::LShiftAssign => BinaryOp::LShift,
-        AssignOp::RShiftAssign => BinaryOp::RShift,
-        AssignOp::ZeroFillRShiftAssign => BinaryOp::ZeroFillRShift,
-        AssignOp::BitOrAssign => BinaryOp::BitOr,
-        AssignOp::BitXorAssign => BinaryOp::BitXor,
-        AssignOp::BitAndAssign => BinaryOp::BitAnd,
-        _ => BinaryOp::Add,
     }
 }

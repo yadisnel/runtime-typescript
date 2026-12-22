@@ -9,7 +9,7 @@ use std::mem::Discriminant;
 use rtc_swc::ast::{CallExpr, Expr, Ident, Module};
 use rtc_swc::common::{Span, Spanned};
 
-use crate::intern::{Interner, TypeId};
+use crate::intern::{Interner, Property, Signature, TypeId};
 
 /// The index of a symbol in [`Program::symbols`].
 pub type SymbolId = usize;
@@ -96,6 +96,10 @@ pub struct ClassIr {
     pub value: TypeId,
     /// Its base class, by index in [`Program::classes`].
     pub base: Option<usize>,
+    /// The signature `new` calls, which gives an instance.
+    pub construct: Signature,
+    /// Its static members, those it inherits included.
+    pub statics: Vec<Property>,
     /// The index of its module's file.
     pub file: usize,
     /// The span of its name at the declaration, or of the class when it has none.

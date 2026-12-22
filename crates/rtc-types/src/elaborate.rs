@@ -26,16 +26,15 @@ impl Checker {
                 }
                 _ => Vec::new(),
             },
-            Expr::Object(object) => {
-                let member = self.closest_member(source, target);
-                self.property_misfits(object, source, member)
-            }
+            Expr::Object(object) => self.property_misfits(object, source, target),
             _ => Vec::new(),
         }
     }
 
     /// The properties of an object literal that do not fit those of `target`.
     fn property_misfits(&mut self, object: &ObjectLit, source: TypeId, target: TypeId) -> Vec<Misfit> {
+        let closest = self.closest_member(source, target);
+        let members = self.types.members(target);
         let mut found = Vec::new();
         for prop in &object.props {
             let PropOrSpread::Prop(prop) = prop else { continue };
@@ -45,7 +44,9 @@ impl Checker {
                 _ => continue,
             };
             let Some(name) = prop_name(key) else { continue };
-            let (Some(own), Some(wanted)) = (self.own_property(source, &name), self.property(target, &name)) else {
+            let (Some(own), Some(wanted)) =
+                (self.own_property(source, &name), self.wanted_of(&members, closest, &name))
+            else {
                 continue;
             };
             match value {
@@ -55,6 +56,15 @@ impl Checker {
             }
         }
         found
+    }
+
+    /// What a target asks of property `name`: what its members give it when all have it, otherwise what the closest does.
+    fn wanted_of(&mut self, members: &[TypeId], closest: TypeId, name: &str) -> Option<TypeId> {
+        let given: Option<Vec<TypeId>> = members.iter().map(|m| self.property(*m, name)).collect();
+        match given {
+            Some(types) => Some(self.types.union(&types)),
+            None => self.property(closest, name),
+        }
     }
 
     /// The member of a union a value is most like, whose parts explain the error: for an object literal the first that
@@ -144,7 +154,6 @@ impl Checker {
             Type::Union(members) => {
                 let only = self.only_array(&members)?;
                 self.check_against(expr, only, at, argument);
-                self.ir.expression(self.file, expr, target);
                 return Some(only);
             }
             Type::Object { .. } if plain && self.own_property(target, NUMBER_INDEX_KEY).is_some() => {

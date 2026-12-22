@@ -1,0 +1,186 @@
+//! What the compiler finds in a project before it generates code: the problems of its entry points, of its modules
+//! and of its types, each at its place.
+
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::path::Path;
+
+use rtc_diag::{Code, Diagnostic, Origin, Source, Span};
+use rtc_resolve::entries::{Entries, Entry, EntryKind, entries};
+use rtc_resolve::graph::{Graph, GraphModule, build_with};
+use rtc_resolve::rules::{Root, TargetKind};
+use rtc_types::{File, Linked, check_linked};
+
+use crate::disk::Disk;
+use crate::pool::Threads;
+use crate::project::{Project, ProjectError};
+
+/// A project read and checked.
+#[derive(Debug)]
+pub struct Analysis {
+    /// The diagnostics, in no order.
+    pub found: Vec<Diagnostic>,
+    /// The files they point into: one per module, in the order of the graph.
+    pub sources: Vec<Source>,
+    /// The modules and their imports.
+    pub graph: Graph,
+}
+
+/// Checks the modules the entry points of the project reach; with `paths`, the files of those paths and what they
+/// reach, and only the diagnostics of those files.
+///
+/// # Errors
+///
+/// When the manifest of a dependency is wrong, or one of the paths does not exist.
+pub fn analyse(project: &Project, paths: &[String], threads: Threads) -> Result<Analysis, ProjectError> {
+    let context = project.context()?;
+    let mut roots = entries(&Disk, &context.project);
+    if !paths.is_empty() {
+        roots = chosen(project, roots, paths)?;
+    }
+    let mut graph = build_with(&Disk, &context, &roots, &threads);
+    let sources: Vec<Source> = graph.modules.iter().map(source).collect();
+    let mut found = of_entries(&roots, &graph);
+    found.extend(graph.diagnostics.iter().map(|d| diagnostic(d.code, &d.message, (d.index, d.start, d.end), "")));
+    found.extend(of_types(&mut graph, &sources));
+    if !paths.is_empty() {
+        let chosen: Vec<usize> = graph.entries.clone();
+        found.retain(|d| d.primary.as_ref().is_none_or(|p| chosen.contains(&p.span.file)));
+    }
+    Ok(Analysis { found, sources, graph })
+}
+
+/// The entry points the paths of the command leave: the files they name and the source files of the folders.
+fn chosen(project: &Project, all: Entries, paths: &[String]) -> Result<Entries, ProjectError> {
+    let mut chosen: Vec<Entry> = Vec::new();
+    for path in paths {
+        let missing = |why: String| ProjectError::Missing(format!("cannot check `{path}`: {why}"));
+        let real = Path::new(path).canonicalize().map_err(|error| missing(error.to_string()))?;
+        let inside = real.strip_prefix(&project.folder).map_err(|_| missing("it is outside the project".to_owned()))?;
+        let mut files = Vec::new();
+        source_files(&real, inside, &mut files);
+        if files.is_empty() {
+            return Err(missing("it has no TypeScript file".to_owned()));
+        }
+        for file in files {
+            if chosen.iter().any(|entry| entry.path == file) {
+                continue;
+            }
+            let known = all.entries.iter().find(|entry| entry.path == file).cloned();
+            // A file that no entry point is becomes one, as a test is: a root that serves no route.
+            chosen.push(known.unwrap_or(Entry { path: file, kind: EntryKind::Test, patterns: Vec::new() }));
+        }
+    }
+    Ok(Entries { entries: chosen, ..all })
+}
+
+/// The TypeScript files at `real`, by their path in the project, sorted.
+fn source_files(real: &Path, inside: &Path, out: &mut Vec<String>) {
+    if real.is_dir() {
+        let mut names: Vec<_> =
+            std::fs::read_dir(real).into_iter().flatten().flatten().map(|e| e.file_name()).collect();
+        names.sort();
+        for name in names.iter().filter(|name| !name.to_string_lossy().starts_with('.')) {
+            source_files(&real.join(name), &inside.join(name), out);
+        }
+    } else if real.extension().is_some_and(|e| e == "ts" || e == "tsx") {
+        out.extend(inside.to_str().filter(|path| !path.ends_with(".d.ts")).map(str::to_owned));
+    }
+}
+
+/// A module as a file the diagnostics point into.
+fn source(module: &GraphModule) -> Source {
+    let origin = match &module.root {
+        Root::Project => Origin::Project,
+        Root::Std => Origin::Standard(format!("rt:{}", standard_name(&module.path))),
+        Root::Dependency(name) => Origin::Dependency(name.clone()),
+    };
+    Source { path: module.path.clone(), text: text(&module.source), origin }
+}
+
+/// The name an import gives a module of the standard library: `collections/mod.ts` is `collections`.
+fn standard_name(path: &str) -> &str {
+    path.strip_suffix("/mod.ts").or_else(|| path.strip_suffix(".ts")).unwrap_or(path)
+}
+
+/// The text of a file with the offsets of the parser, which count from after a byte order mark: each byte that is not
+/// UTF-8 is a `?`.
+fn text(bytes: &[u8]) -> String {
+    let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
+    bytes.utf8_chunks().fold(String::with_capacity(bytes.len()), |mut text, chunk| {
+        text.push_str(chunk.valid());
+        text.extend(chunk.invalid().iter().map(|_| '?'));
+        text
+    })
+}
+
+fn diagnostic(code: &'static str, message: &str, at: (usize, u32, u32), label: &str) -> Diagnostic {
+    let (file, start, end) = at;
+    let base = Code::from_name(code).map_or_else(|| Diagnostic::error(code, message), |code| code.diagnostic(message));
+    base.at(Span { file, start, end }, label)
+}
+
+/// The problems of the entry points, at the start of their files.
+fn of_entries(roots: &Entries, graph: &Graph) -> Vec<Diagnostic> {
+    let module = |path: &str| graph.entries.iter().copied().find(|id| graph.modules[*id].path == path);
+    let placed =
+        |d: &rtc_resolve::entries::Diagnostic| Some(diagnostic(d.code, &d.message, (module(&d.file)?, 0, 0), ""));
+    roots.diagnostics.iter().filter_map(placed).collect()
+}
+
+/// The type errors and the strict rules, over the modules the graph has parsed.
+fn of_types(graph: &mut Graph, sources: &[Source]) -> Vec<Diagnostic> {
+    let typed = |module: &GraphModule| matches!(module.kind, TargetKind::Source | TargetKind::Declaration);
+    let ids: Vec<usize> = (0..graph.modules.len()).filter(|id| typed(&graph.modules[*id])).collect();
+    let place: HashMap<usize, usize> = ids.iter().enumerate().map(|(place, id)| (*id, place)).collect();
+    let names: Vec<String> = ids.iter().map(|id| name(&graph.modules[*id])).collect();
+    let program: Vec<Linked<'_>> = ids
+        .iter()
+        .zip(&names)
+        .map(|(id, name)| {
+            let module = &mut graph.modules[*id];
+            let to = |edge: &rtc_resolve::graph::Edge| Some((edge.specifier.clone(), *place.get(&edge.target?)?));
+            let imports = module.imports.iter().filter_map(to).collect();
+            Linked { file: File { name, text: &sources[*id].text }, module: module.program.take(), imports }
+        })
+        .collect();
+    let checked = check_linked(program);
+    checked
+        .diagnostics
+        .iter()
+        .map(|d| diagnostic(d.code, &d.message, (ids[d.file], d.start, d.end), &d.label))
+        .collect()
+}
+
+/// The name of a module for the type checker.
+fn name(module: &GraphModule) -> String {
+    match &module.root {
+        Root::Project => module.path.clone(),
+        Root::Std => format!("rt:{}", module.path),
+        Root::Dependency(name) => format!("{name}/{}", module.path),
+    }
+}
+
+impl Analysis {
+    /// The graph as `rt check --graph` prints it: the modules in the order they initialize, each with its imports, then
+    /// those that only give types.
+    #[must_use]
+    pub fn graph_text(&self) -> String {
+        let modules = &self.graph.modules;
+        let mut out = String::new();
+        let typed = (0..modules.len()).filter(|id| !self.graph.order.contains(id));
+        for id in self.graph.order.iter().copied().chain(typed) {
+            let entry = match (modules[id].entry, self.graph.order.contains(&id)) {
+                (Some(_), _) => " (entry)",
+                (None, true) => "",
+                (None, false) => " (types only)",
+            };
+            let _ = writeln!(out, "{}{entry}", name(&modules[id]));
+            for edge in &modules[id].imports {
+                let target = edge.target.map_or("not found".to_owned(), |target| name(&modules[target]));
+                let _ = writeln!(out, "  {} -> {target}", edge.specifier);
+            }
+        }
+        out
+    }
+}

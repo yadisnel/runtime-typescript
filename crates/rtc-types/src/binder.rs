@@ -113,6 +113,17 @@ pub(crate) struct DeclaredState {
     pub last_assigned: HashMap<usize, BytePos>,
     /// For each block being checked, innermost last, where each name it assigns is assigned last.
     pub block_assignments: Vec<HashMap<String, BytePos>>,
+    /// The variables whose declaration has not been reached (`late.rs`).
+    pub late: HashMap<usize, crate::late::LateVariable>,
+    /// For each instance field whose value is being checked, the scope its value would have as a function.
+    pub field_scopes: Vec<usize>,
+    /// How many times a type has read with `typeof` a name that was not declared yet.
+    pub early_queries: usize,
+    /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
+    /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
+    pub deferred_reads: Vec<(usize, usize, Span)>,
+    /// The symbols that a declaration checked before its turn assigns, while one is.
+    pub late_marks: Option<Vec<usize>>,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
@@ -235,6 +246,8 @@ pub(crate) struct ReturnContext {
     /// Whether a `return` statement of its own was met: a function expression without one whose end is never
     /// reached returns `never`.
     pub has_return: bool,
+    /// How many frames of narrowed types were open where the function is written.
+    pub frames: usize,
     /// For a constructor, the instance type a value it returns must fit (TS2409).
     pub instance: Option<TypeId>,
 }
@@ -265,16 +278,14 @@ pub(crate) struct Checker {
     pub overloaded: HashSet<usize>,
     /// The modules of the program (`modules.rs`).
     pub modules: Vec<crate::modules::ModuleInfo>,
-    /// The symbols assigned somewhere in the program, a declaration's initializer included.
+    /// The module each import leads to.
+    pub links: crate::links::Links,
     /// The property reads a condition narrowed (`a.b.c`), by their root's symbol and the path after it: each is
     /// a symbol of its own, so its narrowing lives in the frames as a name's does.
     pub path_symbols: HashMap<(usize, String), usize>,
     /// What declarations being checked give the names they declare.
     pub declared: DeclaredState,
     pub ever_assigned: HashSet<usize>,
-    /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
-    /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
-    pub deferred_reads: Vec<(usize, usize, Span)>,
     /// What the typed IR records (`ir.rs`).
     pub ir: crate::ir::Tables,
     /// The imports bound before their module was hoisted, by file and span.
@@ -361,6 +372,7 @@ impl Checker {
             this_types: Vec::new(),
             overloaded: HashSet::new(),
             modules: Vec::new(),
+            links: crate::links::Links::of_names(Vec::new()),
             breaks: Vec::new(),
             ir: crate::ir::Tables::default(),
             type_params: Vec::new(),
@@ -396,7 +408,6 @@ impl Checker {
             ever_assigned: HashSet::new(),
             path_symbols: HashMap::new(),
             declared: DeclaredState::default(),
-            deferred_reads: Vec::new(),
         }
     }
 
@@ -517,6 +528,9 @@ impl Checker {
 
     /// Marks `index` as assigned at this point, and assigned somewhere in the program.
     pub fn mark_assigned(&mut self, index: usize) {
+        if let (false, Some(marks)) = (self.symbols[index].assigned, &mut self.declared.late_marks) {
+            marks.push(index);
+        }
         self.symbols[index].assigned = true;
         self.ever_assigned.insert(index);
     }
@@ -524,7 +538,7 @@ impl Checker {
     /// Reports the deferred reads of names nothing in the program assigns (TS2454), as the official compiler does
     /// for a variable declared without an initializer and never assigned.
     pub fn report_deferred_reads(&mut self) {
-        let reads = std::mem::take(&mut self.deferred_reads);
+        let reads = std::mem::take(&mut self.declared.deferred_reads);
         let file = self.file;
         for (index, read_file, span) in reads {
             if self.ever_assigned.contains(&index) {
@@ -811,15 +825,11 @@ impl Checker {
 
     /// An alias of another module, read among that module's names; its own errors are reported there.
     fn read_abroad(&mut self, alias: &DeferredAlias, args: &[TypeId], at: Span) -> TypeId {
-        let Some(scope) = self.modules[alias.module].scope.take() else { return well_known::ERROR };
-        let scopes = std::mem::replace(&mut self.scopes, vec![scope]);
-        let file = std::mem::replace(&mut self.file, alias.module);
         let found = std::mem::take(&mut self.diagnostics);
-        let ty = self.read_deferred(alias.params.as_ref(), &alias.body, args, at);
+        let read = |checker: &mut Self| checker.read_deferred(alias.params.as_ref(), &alias.body, args, at);
+        let ty = self.in_module(alias.module, read);
         self.diagnostics = found;
-        self.file = file;
-        self.modules[alias.module].scope = std::mem::replace(&mut self.scopes, scopes).into_iter().next();
-        ty
+        ty.unwrap_or(well_known::ERROR)
     }
 
     /// An alias read again at a use: its type parameters bound to the arguments (or their defaults) in a scope of
@@ -1153,8 +1163,11 @@ impl Checker {
     }
 
     fn fn_params(&mut self, params: &[TsFnParam]) -> Vec<Parameter> {
+        // `this` says what a call needs before the dot; it is no argument.
+        let is_this = |param: &&TsFnParam| matches!(param, TsFnParam::Ident(binding) if &*binding.id.sym == "this");
         params
             .iter()
+            .filter(|param| !is_this(param))
             .map(|param| match param {
                 TsFnParam::Ident(binding) if binding.type_ann.is_none() => {
                     let message = format!("Parameter '{}' implicitly has an 'any' type.", binding.id.sym);

@@ -1,0 +1,82 @@
+//! Which module of the program each import leads to.
+
+use std::collections::HashMap;
+
+/// The extensions an import without one may name, in the order the official compiler tries them.
+const EXTENSIONS: [&str; 4] = ["", ".ts", ".tsx", "/index.ts"];
+
+/// The modules the imports of a program lead to: found by the names of the files, or already resolved by the module
+/// graph (006), which has reported the imports that lead nowhere.
+#[derive(Debug)]
+pub(crate) enum Links {
+    /// The paths of the files, and the index of each one without the `/` it may start with.
+    Names(Vec<String>, HashMap<String, usize>),
+    /// The module of each specifier, for each file.
+    Resolved(Vec<HashMap<String, usize>>),
+}
+
+impl Links {
+    /// The links of a program whose files have these names.
+    pub fn of_names(names: Vec<String>) -> Self {
+        let mut index = HashMap::new();
+        for (i, name) in names.iter().enumerate() {
+            index.entry(name.trim_start_matches('/').to_owned()).or_insert(i);
+        }
+        Self::Names(names, index)
+    }
+
+    /// Whether an import that leads nowhere is still to be reported.
+    pub const fn reports_missing(&self) -> bool {
+        matches!(self, Self::Names(..))
+    }
+
+    /// The module `specifier` names from the file `from`.
+    pub fn target(&self, from: usize, specifier: &str) -> Option<usize> {
+        match self {
+            Self::Names(names, index) => by_name(index, &names[from], specifier),
+            Self::Resolved(of_file) => of_file[from].get(specifier).copied(),
+        }
+    }
+}
+
+/// Relative specifiers only, with or without an extension, a `.js` one standing for `.ts`.
+fn by_name(index: &HashMap<String, usize>, from: &str, specifier: &str) -> Option<usize> {
+    // A path from the root of the file system (`/lib/values`) is outside the project, as the official compiler
+    // reads it.
+    if specifier.starts_with('/') {
+        return None;
+    }
+    let relative = [".", ".."].contains(&specifier) || specifier.starts_with("./") || specifier.starts_with("../");
+    if !relative {
+        // A module of the standard library (`rt:ui/jsx-runtime`) is the program's file of that name; any other bare
+        // name is a package, which the official compiler looks for in `node_modules` and never in the program.
+        if !specifier.starts_with("rt:") {
+            return None;
+        }
+        let of = |extension: &&str| index.get(&format!("{specifier}{extension}")).copied();
+        return [".d.ts", ".ts", ".tsx"].iter().filter_map(of).min();
+    }
+    let mut parts: Vec<&str> =
+        from.split('/').collect::<Vec<_>>().split_last().map(|(_, dir)| dir.to_vec()).unwrap_or_default();
+    for part in specifier.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
+    }
+    let joined = parts.join("/");
+    let joined = joined.trim_start_matches('/');
+    // `.`, `..` and a path that ends in `/` name a folder: its `index.ts`.
+    if specifier.ends_with('/') || specifier.rsplit('/').next().is_some_and(|last| last == "." || last == "..") {
+        let name = if joined.is_empty() { "index.ts".to_owned() } else { format!("{joined}/index.ts") };
+        return index.get(&name).copied();
+    }
+    let stem = joined.strip_suffix(".js").map_or_else(|| joined.to_owned(), |s| format!("{s}.ts"));
+    [stem.as_str(), joined]
+        .iter()
+        .flat_map(|base| EXTENSIONS.iter().map(move |extension| format!("{base}{extension}")))
+        .find_map(|name| index.get(&name).copied())
+}

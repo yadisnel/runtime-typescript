@@ -1,15 +1,17 @@
 //! What the closures of a module capture, and how (009 FR-008): by value when nothing writes the variable after the
 //! closure is created, and by a cell that both share otherwise.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
+use rtc_analysis::collect::field_name;
+use rtc_analysis::model::Param;
 use rtc_swc::ast::{
-    AssignExpr, AssignTarget, Decl, Expr, ForHead, ForOfStmt, ForStmt, Function, Ident, Module, ObjectPatProp, Pat,
-    Prop, PropOrSpread, SimpleAssignTarget, Stmt, VarDecl, VarDeclOrExpr,
+    AssignExpr, AssignTarget, AssignTargetPat, Callee, Constructor, Decl, Expr, ForHead, ForOfStmt, ForStmt, Function,
+    Ident, Module, ObjectPatProp, Pat, Prop, PropOrSpread, SimpleAssignTarget, Stmt, VarDecl, VarDeclOrExpr,
 };
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::ir::{Program, SymbolId, SymbolKind};
-use rtc_types::walk::{Visit, walk_decl, walk_expr, walk_function, walk_module, walk_stmt};
+use rtc_types::walk::{Visit, walk_constructor, walk_decl, walk_expr, walk_function, walk_module, walk_stmt};
 
 /// How a variable that closures share is kept.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,6 +25,8 @@ pub(crate) struct Cell {
 pub(crate) struct Captures {
     /// The variables each function takes from outside, by the span of the function, in the order it names them.
     free: HashMap<Span, Vec<SymbolId>>,
+    /// The arrows that use the `this` of the function around them, by their span.
+    this: HashSet<Span>,
     /// The variables kept in a cell.
     pub cells: HashMap<SymbolId, Cell>,
 }
@@ -40,6 +44,7 @@ impl Captures {
             block: 0,
             update: false,
             events: Vec::new(),
+            this: HashSet::new(),
         };
         walk_module(&mut walk, module);
         walk.resolve()
@@ -48,6 +53,11 @@ impl Captures {
     /// What the function at `span` takes from outside.
     pub fn of(&self, span: Span) -> &[SymbolId] {
         self.free.get(&span).map_or(&[], Vec::as_slice)
+    }
+
+    /// Whether the function at `span` is an arrow that uses the `this` of the one around it.
+    pub fn uses_this(&self, span: Span) -> bool {
+        self.this.contains(&span)
     }
 }
 
@@ -74,6 +84,7 @@ pub(crate) fn names(pat: &Pat) -> Vec<&Ident> {
 /// A function met by the walk.
 struct Closure {
     span: Span,
+    arrow: bool,
     /// When it is created: its own place, or the start of the block for a declaration, which is hoisted.
     created: u32,
     loops: Vec<Span>,
@@ -111,6 +122,7 @@ struct Walk<'p> {
     block: u32,
     update: bool,
     events: Vec<Event>,
+    this: HashSet<Span>,
 }
 
 impl Walk<'_> {
@@ -144,7 +156,7 @@ impl Walk<'_> {
 
     /// Walks a function created at `created`.
     fn enter(&mut self, span: Span, created: u32, params: &[&Pat], walk: impl FnOnce(&mut Self)) {
-        self.closures.push(Closure { span, created, loops: self.loops.clone() });
+        self.closures.push(Closure { span, arrow: false, created, loops: self.loops.clone() });
         self.functions.push(self.closures.len() - 1);
         let block = std::mem::replace(&mut self.block, span.lo.0 + 1);
         for param in params {
@@ -153,6 +165,12 @@ impl Walk<'_> {
         walk(self);
         self.block = block;
         self.functions.pop();
+    }
+
+    /// A use of `this`, which the arrows around it take from outside.
+    fn use_this(&mut self) {
+        let around = self.functions.iter().rev().map(|id| &self.closures[*id]);
+        self.this.extend(around.take_while(|c| c.arrow).map(|c| c.span));
     }
 
     fn within_loop(&mut self, span: Span, walk: impl FnOnce(&mut Self)) {
@@ -187,13 +205,28 @@ impl Walk<'_> {
         for declarator in decls {
             self.declare(&declarator.name, head);
         }
+        if let ForHead::Pat(pat) = &stmt.left {
+            self.written(pat, head);
+            self.pat(pat);
+        }
         self.expr(&stmt.right);
         self.stmt(&stmt.body);
     }
 
+    /// The names a pattern assigns to.
+    fn written(&mut self, pat: &Pat, at: u32) {
+        for ident in names(pat) {
+            self.use_of(ident, Kind::Write, at);
+        }
+    }
+
     fn assign(&mut self, assign: &AssignExpr) {
-        if let AssignTarget::Simple(SimpleAssignTarget::Ident(target)) = &assign.left {
-            self.use_of(&target.id, Kind::Write, assign.span.hi.0);
+        let at = assign.span.hi.0;
+        match &assign.left {
+            AssignTarget::Simple(SimpleAssignTarget::Ident(target)) => self.use_of(&target.id, Kind::Write, at),
+            AssignTarget::Pat(AssignTargetPat::Array(array)) => self.written(&Pat::Array(array.clone()), at),
+            AssignTarget::Pat(AssignTargetPat::Object(object)) => self.written(&Pat::Object(object.clone()), at),
+            AssignTarget::Simple(_) | AssignTarget::Pat(AssignTargetPat::Invalid(_)) => {}
         }
     }
 
@@ -201,7 +234,7 @@ impl Walk<'_> {
     fn resolve(self) -> Captures {
         let declarations = self.events.iter().filter(|e| e.kind == Kind::Declare);
         let declared: HashMap<SymbolId, &Event> = declarations.map(|e| (e.symbol, e)).collect();
-        let mut out = Captures::default();
+        let mut out = Captures { this: self.this, ..Captures::default() };
         let mut captured: HashMap<SymbolId, Vec<usize>> = HashMap::new();
         for event in &self.events {
             let Some(declaration) = declared.get(&event.symbol) else { continue };
@@ -275,13 +308,30 @@ impl<'a> Visit<'a> for Walk<'_> {
         self.enter(function.span, self.block, &params, |w| walk_function(w, function));
     }
 
+    fn constructor(&mut self, constructor: &'a Constructor) {
+        self.enter(constructor.span, constructor.span.lo.0, &[], |w| {
+            for param in constructor.params.iter().map(rtc_analysis::collect::constructor_param) {
+                match param {
+                    Param::Pattern(pat) => w.declare(pat, constructor.span.lo.0),
+                    param => field_name(&param).into_iter().for_each(|b| w.declare_name(&b.id, constructor.span.lo.0)),
+                }
+            }
+            walk_constructor(w, constructor);
+        });
+    }
+
     fn expr(&mut self, expr: &'a Expr) {
         match expr {
             Expr::Ident(ident) => self.use_of(ident, Kind::Read, ident.span.lo.0),
             Expr::Arrow(arrow) => {
                 let params: Vec<&Pat> = arrow.params.iter().collect();
-                return self.enter(arrow.span, arrow.span.lo.0, &params, |w| walk_expr(w, expr));
+                return self.enter(arrow.span, arrow.span.lo.0, &params, |w| {
+                    w.closures.iter_mut().rev().take(1).for_each(|c| c.arrow = true);
+                    walk_expr(w, expr);
+                });
             }
+            Expr::This(_) | Expr::SuperProp(_) => self.use_this(),
+            Expr::Call(call) if matches!(call.callee, Callee::Super(_)) => self.use_this(),
             Expr::Fn(function) => {
                 let inner = &function.function;
                 if let Some(name) = &function.ident {

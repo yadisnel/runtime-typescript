@@ -1,10 +1,13 @@
-//! The imports of a module (006 data model, `imports`): its static imports and the re-exports with a source, in the
-//! order of the file. Calls to `import()`, which only island code may hold (003 FR-021), join the list with 043 T005,
-//! which brings SWC's visitors (D-059).
+//! The imports of a module (006 data model, `imports`): its static imports, the re-exports with a source and the types
+//! `import("…")`, in the order of the file. Calls to `import()`, which only island code may hold (003 FR-021), join the
+//! list with 043 T005, which brings SWC's visitors (D-059).
 
 use rtc_swc::ast::{
     Expr, ImportSpecifier, Lit, Module, ModuleDecl, ModuleItem, ObjectLit, Prop, PropName, PropOrSpread, Str,
+    TsImportType,
 };
+
+use crate::walk::{Visit, type_args, walk_module};
 
 /// Whether an import brings values or only types.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,23 +36,38 @@ pub struct Import {
 /// The imports of a module, in the order of the file.
 #[must_use]
 pub fn imports(module: &Module) -> Vec<Import> {
-    module
-        .body
-        .iter()
-        .filter_map(|item| match item {
-            ModuleItem::ModuleDecl(ModuleDecl::Import(decl)) => {
-                let typed = decl.type_only || all_typed(&decl.specifiers);
-                Some(import(&decl.src, typed, decl.with.as_deref()))
-            }
-            ModuleItem::ModuleDecl(ModuleDecl::ExportAll(decl)) => {
-                Some(import(&decl.src, decl.type_only, decl.with.as_deref()))
-            }
-            ModuleItem::ModuleDecl(ModuleDecl::ExportNamed(decl)) => {
-                decl.src.as_deref().map(|src| import(src, decl.type_only, decl.with.as_deref()))
-            }
-            _ => None,
-        })
-        .collect()
+    let declared = module.body.iter().filter_map(|item| match item {
+        ModuleItem::ModuleDecl(ModuleDecl::Import(decl)) => {
+            let typed = decl.type_only || all_typed(&decl.specifiers);
+            Some(import(&decl.src, typed, decl.with.as_deref()))
+        }
+        ModuleItem::ModuleDecl(ModuleDecl::ExportAll(decl)) => {
+            Some(import(&decl.src, decl.type_only, decl.with.as_deref()))
+        }
+        ModuleItem::ModuleDecl(ModuleDecl::ExportNamed(decl)) => {
+            decl.src.as_deref().map(|src| import(src, decl.type_only, decl.with.as_deref()))
+        }
+        _ => None,
+    });
+    let types = import_types(module).into_iter().map(|written| import(&written.arg, true, None));
+    let mut found: Vec<Import> = declared.chain(types).collect();
+    found.sort_by_key(|import| import.start);
+    found
+}
+
+/// The `import("…")`s written in the types of a module, `typeof import("…")` included: imports of types only.
+#[must_use]
+pub fn import_types(module: &Module) -> Vec<&TsImportType> {
+    struct Found<'a>(Vec<&'a TsImportType>);
+    impl<'a> Visit<'a> for Found<'a> {
+        fn import_type(&mut self, import: &'a TsImportType) {
+            self.0.push(import);
+            type_args(self, import.type_args.as_deref());
+        }
+    }
+    let mut found = Found(Vec::new());
+    walk_module(&mut found, module);
+    found.0
 }
 
 /// Whether an import lists names and marks every one `type`.
