@@ -14,6 +14,7 @@ pub use rtc_syntax::walk;
 
 mod alias_cycles;
 mod aliases;
+mod ambient;
 mod arithmetic;
 mod assign_patterns;
 mod binder;
