@@ -23,6 +23,9 @@ version = "0.1.0"
 dependencies = [
  "rt-toml",
  "rtc-diag",
+ "rtc-resolve",
+ "rtc-syntax",
+ "rtc-types",
 ]
 
 [[package]]

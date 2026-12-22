@@ -27,6 +27,12 @@ codegen-units = 1
 panic = "abort"
 debug = "line-tables-only"
 
+# For the long runs of xtask: optimized, and built in much less time than a release.
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+
 [profile.test]
 debug = "line-tables-only"
 
