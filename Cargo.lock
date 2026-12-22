@@ -123,6 +123,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-lint"
+version = "0.1.0"
+dependencies = [
+ "rtc-diag",
+ "rtc-swc",
+ "rtc-syntax",
+ "rtc-types",
+]
+
+[[package]]
 name = "rt-names"
 version = "0.1.0"
 
