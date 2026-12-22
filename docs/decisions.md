@@ -839,3 +839,16 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   portable code does the rest of the text and finds the place of an error. The tests compare every path with the
   portable one.
 - Affects: 001, 027
+
+## D-078. The `unsafe` of `rt-sqlite` and how it is built
+
+- Date and author: 22-12-2026, session, on 036 T001
+- Context: D-051 copies the amalgamation of SQLite, which is C. Rust calls it through declarations that it cannot check, so
+  they need `unsafe`. The C compilers of the build image have the headers of glibc, while musl is what a program of rt links.
+- Decision: `rt-sqlite` keeps its `unsafe` in `src/ffi.rs`: the declarations, two handles that own what they open, and the
+  copies of the texts that the library lends. `cargo xtask check-deps` fails when another file lifts the lint. `build.rs`
+  calls the compiler itself. It turns off the checked functions of glibc and the names of large files with `64`, which musl
+  does not have. The library is serialized, so a connection can go from one thread of the blocking pool to another. It
+  loads no extensions. Double quotes are only for names. Without the cross compiler, `cargo check` passes with a warning
+  and programs with SQLite fail to link.
+- Affects: 001, 036

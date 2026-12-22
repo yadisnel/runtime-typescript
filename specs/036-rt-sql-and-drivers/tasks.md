@@ -8,6 +8,9 @@ Tests of each story come first and are seen to fail.
 
 - [ ] T001 `crates/rt-sqlite`: SQLite amalgamation at a pinned release with its SHA-256, built by `build.rs` with the image's C compiler and no build crate; its declarations written by hand in `src/ffi.rs` (FR-009)
 
+The Rust and the C of T001 are in `crates/rt-sqlite`, with a safe connection over the declarations, and their tests pass on
+macOS. T001 still needs a run in the Linux image: the tests on both targets and a static program that links musl.
+
 ## Phase 2: tests first
 - [ ] T002 [US1] `crates/rtc-tests/sql/` injection corpus and `sql::*` diagnostics; fail first (FR-002)
 - [ ] T003 [US2] `std/sql/tests/`: shared driver suite against PostgreSQL, MySQL, MariaDB and SQLite in Docker; fail first (FR-003, FR-004, FR-005)

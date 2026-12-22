@@ -4,6 +4,20 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: SQLite inside (036)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | none. 036 T001 is written and still needs its run on Linux with musl |
+| Tests | `rt-sqlite`, 10, green on macOS |
+| Not checked | Coverage and Linux with musl |
+
+The amalgamation has the SHA3-256 of the download page. The 36 declarations were compared with `sqlite3.h`, and the tests
+detect 15 changes made on purpose.
+
+From `55838ff7` on, `cargo xtask check-pinned` failed: 036, 050 and 051 had started without their service images. The five
+are in `e2e/compose.yaml` now, not yet run. As MinIO withdrew its images, that one is of the fork `pgsty/minio`.
+
 ## 22-12-2026: the protocols of PostgreSQL and MySQL (036)
 
 | Item | Result |
@@ -14,8 +28,7 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 
 The exchange of SCRAM-SHA-256 is that of RFC 7677, and the proofs of MySQL are those of the tests of
 `go-sql-driver/mysql`. The bytes of `numeric` come from a second program, written in Python from the layout of
-`numeric_send`. The tests detect 101 changes made on purpose, 13 of them after a new case. One more, which only frees
-memory, has no effect that a test sees. The targets `pg_backend_messages` and `mysql_packets` ran for 46 seconds each.
+`numeric_send`. The tests detect 101 changes made on purpose, 13 of them after a new case. The targets `pg_backend_messages` and `mysql_packets` ran for 46 seconds each.
 
 Two defects of the new code came out before its first commit. A list of PostgreSQL with no dimensions and bytes after them
 was read as its first element. The fuzzer found that a row that came before `BindComplete` was given before the columns of
