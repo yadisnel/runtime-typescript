@@ -117,8 +117,10 @@ impl Checker {
             self.check_index_name(ty, computed.span);
             // A field's computed name is a name (`k`, `Symbol.iterator`), which the official compiler binds late, or
             // an expression of a literal type; any other is TS1166.
+            let reads_this = matches!(computed.expr.as_ref(), Expr::Member(m) if matches!(*m.obj, Expr::This(_)));
             let literal = is_entity_name(&computed.expr)
-                || matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::Error);
+                || !reads_this
+                    && matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::Error);
             if matches!(member, ClassMember::ClassProp(_)) && !literal {
                 let message = "A computed property name in a class property declaration must have a simple literal type or a 'unique symbol' type.";
                 self.report_official(1166, computed.span, message.to_owned());
@@ -1418,7 +1420,9 @@ impl Checker {
         // A computed member name is evaluated outside the class's instances and statics.
         if self.declared.in_computed_name {
             self.report_official(2465, span, "'this' cannot be referenced in a computed property name.".to_owned());
-            return well_known::ERROR;
+            // It has the type of the objects all the same, which says what members are read from it.
+            let class = self.computed_name_of.map(|id| self.classes[id as usize].instance);
+            return class.unwrap_or(well_known::ERROR);
         }
         if self.super_pending {
             let message = "'super' must be called before accessing 'this' in the constructor of a derived class.";

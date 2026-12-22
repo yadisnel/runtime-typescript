@@ -106,7 +106,13 @@ impl Checker {
                 facts.extend(self.truth_of_reference(test, truthy));
                 facts
             }
-            Expr::Assign(_) => self.truth_of_reference(test, truthy).into_iter().collect(),
+            // `k = test` tells what `test` tells, and what `k` holds.
+            Expr::Assign(assign) => {
+                let is_plain = assign.op == rtc_swc::ast::AssignOp::Assign;
+                let mut facts = if is_plain { self.facts(&assign.right, truthy) } else { Vec::new() };
+                facts.extend(self.truth_of_reference(test, truthy));
+                facts
+            }
             Expr::Seq(seq) => seq.exprs.last().map(|last| self.facts(last, truthy)).unwrap_or_default(),
             _ => Vec::new(),
         }
@@ -182,7 +188,24 @@ impl Checker {
             }
         }
         facts.extend(self.value_equality(left, right, equal, loose));
+        for (test, other) in [(left, right), (right, left)] {
+            if let Expr::Lit(Lit::Bool(literal)) = unparenthesized(other) {
+                facts.extend(self.tested_against(test, equal == literal.value));
+            }
+        }
         facts
+    }
+
+    /// What a condition compared with `true` or `false` (`isText(v) === true`) tells when it is `truthy`; a property read
+    /// tells nothing but its own value.
+    fn tested_against(&mut self, test: &Expr, truthy: bool) -> Vec<Fact> {
+        match unparenthesized(test) {
+            Expr::Member(_) | Expr::OptChain(_) => Vec::new(),
+            name @ Expr::Ident(_) => {
+                self.alias_of(name, true).map(|init| self.alias_facts(&init, truthy)).unwrap_or_default()
+            }
+            condition => self.facts(condition, truthy),
+        }
     }
 
     /// `name === value` for a literal, `null` or `undefined`: what `name` may hold.
