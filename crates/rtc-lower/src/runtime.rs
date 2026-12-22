@@ -178,6 +178,20 @@ const ENTRIES: &[Entry] = &[
         nothrow: false,
     },
     Entry {
+        name: "rt_string_uri_decode",
+        params: &[Type::Str, Type::I8, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_string_uri_encode",
+        params: &[Type::Str, Type::I8, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
         name: "rt_string_to_well_formed",
         params: &[Type::Str, Type::I8],
         ret: Type::Str,
@@ -212,6 +226,13 @@ const ENTRIES: &[Entry] = &[
         ret: Type::I32,
         safepoint: false,
         nothrow: true,
+    },
+    Entry {
+        name: "rt_bigint_to_string",
+        params: &[Type::BigInt, Type::I32, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
     },
     Entry { name: "rt_tdz_fail", params: &[Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
     Entry {
@@ -279,7 +300,7 @@ mod tests {
             ["string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
         };
         let functions: Vec<&str> = names.filter(is_runtime).collect();
-        assert_eq!(functions.len(), 51);
+        assert_eq!(functions.len(), 53);
         let unknown: Vec<&&str> = functions.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }

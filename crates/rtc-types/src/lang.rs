@@ -6,24 +6,30 @@ use std::collections::HashMap;
 
 use rtc_swc::ast::{
     BinaryOp, CallExpr, Callee, Decl, Expr, ExprOrSpread, Function, Ident, Lit, MemberExpr, MemberProp, Module,
-    ModuleDecl, ModuleItem, Number, OptChainBase, OptChainExpr, Pat, ReturnStmt, Stmt, TsEntityName, TsType, UnaryOp,
+    ModuleDecl, ModuleItem, Number, OptChainBase, OptChainExpr, Pat, Prop, PropOrSpread, ReturnStmt, Stmt,
+    TsEntityName, TsType, UnaryOp,
 };
 use rtc_swc::common::Span;
 use rtc_syntax::walk_mut::change_expressions;
 
 use crate::File;
-use crate::intern::{Interner, Type, TypeId, well_known};
+use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 use crate::ir::{Program, SymbolId};
 
 /// The folder of the modules, which no file of a project can be in.
 const FOLDER: &str = "rt:lang/";
 
+/// The global whose members are the names of the global scope.
+const GLOBAL: &str = "globalThis";
+
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 5] = [
+const MODULES: [(&str, &str, Option<&str>); 7] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
     ("rt:lang/number.ts", include_str!("../../../std/lang/number.ts"), Some("Number")),
+    ("rt:lang/object.ts", include_str!("../../../std/lang/object.ts"), Some("Object")),
+    ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
 ];
 
@@ -56,18 +62,23 @@ fn member_names() -> &'static [String] {
     static NAMES: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     NAMES.get_or_init(|| {
         let modules = MODULES.iter().filter(|(.., global)| global.is_some());
-        let mut names: Vec<String> = modules.flat_map(|(_, text, _)| exported_names(text)).collect();
+        let mut names: Vec<String> = modules
+            .flat_map(|(_, text, global)| {
+                // A program writes the names of the global scope alone.
+                let prefix = if *global == Some(GLOBAL) { "" } else { "." };
+                exported_names(text).map(move |name| format!("{prefix}{name}"))
+            })
+            .collect();
         names.sort_unstable();
         names.dedup();
         names
     })
 }
 
-fn exported_names(text: &'static str) -> impl Iterator<Item = String> {
+fn exported_names(text: &'static str) -> impl Iterator<Item = &'static str> {
     let written = text.lines().filter_map(|line| line.strip_prefix("export "));
     let written = written.filter_map(|line| line.strip_prefix("function ").or_else(|| line.strip_prefix("const ")));
-    let names = written.filter_map(|line| line.split(['<', '(', '$', ' ']).next());
-    names.map(|name| format!(".{name}"))
+    written.filter_map(|line| line.split(['<', '(', '$', ' ']).next())
 }
 
 /// The modules the import of each module leads to, by its specifier; `first` is the file of the first module.
@@ -94,11 +105,11 @@ struct Native {
     parameters: usize,
 }
 
-/// A type parameter, with the parameter its default names and the first argument that has it as its type.
+/// A type parameter, with the parameter its default names and the arguments that have it as their type.
 struct Parameter {
     name: String,
     default: Option<usize>,
-    argument: Option<usize>,
+    arguments: Vec<usize>,
 }
 
 /// The members of a program's core: those of the values of each global, and those of the global.
@@ -188,9 +199,9 @@ fn parameters(function: &Function) -> Vec<Parameter> {
         _ => Some(None),
     });
     let types: Vec<Option<usize>> = types.collect();
-    let argument = |of: usize| types.iter().position(|ty| *ty == Some(of));
+    let arguments = |of: usize| (0..types.len()).filter(|at| types[*at] == Some(of)).collect();
     let all = names.iter().cloned().zip(defaults).enumerate();
-    all.map(|(i, (name, default))| Parameter { name, default, argument: argument(i) }).collect()
+    all.map(|(i, (name, default))| Parameter { name, default, arguments: arguments(i) }).collect()
 }
 
 /// The native function that `function` of the module of `file` only calls, with its own parameters in their order.
@@ -259,6 +270,19 @@ impl Calls<'_> {
 
     /// Changes a member of a global that is read: a constant, or a function that something else will call.
     fn change_value(&mut self, expr: &mut Expr) {
+        match &*expr {
+            Expr::Ident(name) => self.read_global(name),
+            Expr::Object(object) => {
+                for prop in &object.props {
+                    if let PropOrSpread::Prop(prop) = prop
+                        && let Prop::Shorthand(name) = &**prop
+                    {
+                        self.read_global(name);
+                    }
+                }
+            }
+            _ => {}
+        }
         let Expr::Member(member) = &*expr else { return };
         let (Some(global), MemberProp::Ident(name)) = (self.global(&member.obj), &member.prop) else { return };
         let Some(global) = known_global(global) else { return };
@@ -275,12 +299,99 @@ impl Calls<'_> {
         }
     }
 
+    /// Makes `name`, read as a value, the function of the global scope with that name, if it is one that is not generic.
+    fn read_global(&mut self, name: &Ident) {
+        if self.program.symbol_of(self.file, name).is_some() {
+            return;
+        }
+        let found = self.members.of_global.get(&(GLOBAL, name.sym.to_string()));
+        if let Some(found) = found.filter(|found| found.parameters.is_empty()) {
+            self.program.set_reference(self.file, name, (found.symbol, found.ty));
+            self.used.push(found.file);
+        }
+    }
+
     fn call(&mut self, call: &mut CallExpr, given: Option<TypeId>) {
         let Callee::Expr(callee) = &call.callee else { return };
-        let Expr::Member(member) = unparenthesized(callee) else { return };
-        let Some((name, receiver)) = self.member(member, &call.args, (call.span, given)) else { return };
-        call.args.splice(0..0, receiver);
-        call.callee = Callee::Expr(Box::new(Expr::Ident(name)));
+        let found = match unparenthesized(callee) {
+            Expr::Member(member) => self.member(member, &call.args, (call.span, given)),
+            Expr::Ident(name) if self.program.symbol_of(self.file, name).is_none() => {
+                let members = self.members;
+                let found = find(&members.of_global, GLOBAL, &name.sym, &call.args, false);
+                found.map(|found| {
+                    (self.name_of(found, name.clone(), (&call.args, Vec::new()), (call.span, given)), None)
+                })
+            }
+            _ => None,
+        };
+        if let Some((name, receiver)) = found {
+            call.args.splice(0..0, receiver);
+            call.callee = Callee::Expr(Box::new(Expr::Ident(name)));
+        }
+        if let Callee::Expr(callee) = &call.callee {
+            self.instantiate_values(callee, &mut call.args, call.span);
+        }
+    }
+
+    /// Gives the generic functions among `args`, those of the call of `callee` at `span`, the type arguments that its
+    /// parameters ask for: `xs.map(String)` over numbers takes the `String` of a number.
+    fn instantiate_values(&mut self, callee: &Expr, args: &mut [ExprOrSpread], span: Span) {
+        let is_named = |arg: &ExprOrSpread| arg.spread.is_none() && matches!(&*arg.expr, Expr::Ident(_));
+        if !args.iter().any(is_named) {
+            return;
+        }
+        let Some(ty) = self.program.type_of(self.file, callee) else { return };
+        let Some(signature) = self.signature(ty) else { return };
+        let given = self.program.type_arguments_at(self.file, span).map(|given| given.arguments.clone());
+        let given: Vec<(u32, TypeId)> = signature.type_params.iter().copied().zip(given.unwrap_or_default()).collect();
+        for (arg, param) in args.iter_mut().zip(&signature.params) {
+            if arg.spread.is_some() || param.rest {
+                break;
+            }
+            let Expr::Ident(name) = &mut *arg.expr else { continue };
+            let expected = self.program.types.substitute(param.ty, &given);
+            if let Some(expected) = self.signature(expected) {
+                self.instantiate_value(name, &expected);
+            }
+        }
+    }
+
+    /// Gives `name`, when it is a generic function, the type arguments with which it takes the parameters of `expected`.
+    fn instantiate_value(&mut self, name: &Ident, expected: &Signature) {
+        let own = self.program.symbol_of(self.file, name);
+        let (symbol, ty, file) = if let Some(own) = own {
+            let target = self.program.target_of(own);
+            (target, self.program.symbols[target].ty, self.program.symbols[target].file)
+        } else {
+            let Some(found) = self.members.of_global.get(&(GLOBAL, name.sym.to_string())) else { return };
+            (found.symbol, found.ty, found.file)
+        };
+        let Some(signature) = self.signature(ty).filter(|signature| !signature.type_params.is_empty()) else { return };
+        let arguments = signature.type_params.iter().map(|param| {
+            let is_its = |ty: TypeId| matches!(self.program.types.get(ty), Type::Param(of) if of == param);
+            let at = signature.params.iter().position(|own| is_its(own.ty))?;
+            Some(expected.params.get(at).filter(|given| !given.rest)?.ty)
+        });
+        let Some(arguments) = arguments.collect::<Option<Vec<TypeId>>>() else { return };
+        let map: Vec<(u32, TypeId)> = signature.type_params.iter().copied().zip(arguments.iter().copied()).collect();
+        let concrete = Signature { type_params: Vec::new(), predicate: None, ..signature };
+        let concrete = self.program.types.substitute_signature(&concrete, &map);
+        let ty = self.program.types.intern(Type::Object { properties: Vec::new(), calls: vec![concrete] });
+        if own.is_none() {
+            self.used.push(file);
+        }
+        self.program.set_reference(self.file, name, (own.unwrap_or(symbol), ty));
+        self.program.set_value_arguments(self.file, name, arguments);
+    }
+
+    /// The signature of a value of type `ty` that has only one.
+    fn signature(&mut self, ty: TypeId) -> Option<Signature> {
+        let ty = self.program.types.expand(ty);
+        let ty = self.program.types.without_undefined(ty);
+        match self.program.types.get(ty) {
+            Type::Object { calls, .. } if calls.len() == 1 => calls.first().cloned(),
+            _ => None,
+        }
     }
 
     /// `a?.m(b)` keeps its `?.` in a call of the function whose first argument is what may be missing.
@@ -298,6 +409,7 @@ impl Calls<'_> {
         let Some((name, receiver)) = self.member(member, &call.args, (call.span, given)) else { return };
         call.args.splice(0..0, receiver);
         *call.callee = Expr::Ident(name);
+        self.instantiate_values(&call.callee, &mut call.args, call.span);
         chain.optional = optional;
     }
 
@@ -323,34 +435,49 @@ impl Calls<'_> {
             (&members.of_values, global, Some(elements))
         };
         let found = find(group, global, &name.sym, args, takes_function)?;
-        let of_receiver = elements.is_some();
+        let object = elements.is_some().then(|| ExprOrSpread { spread: None, expr: member.obj.clone() });
+        let elements = elements.unwrap_or_default();
+        Some((self.name_of(found, Ident::from(name.clone()), (args, elements), (span, result)), object))
+    }
+
+    /// Records that the call at `span` with `args`, which gives a `result`, is one of `found`, and gives the name to
+    /// call it by in the place of `name`. `elements` are the type arguments of its receiver.
+    fn name_of(
+        &mut self,
+        found: &Member,
+        mut name: Ident,
+        (args, elements): (&[ExprOrSpread], Vec<TypeId>),
+        (span, result): (Span, Option<TypeId>),
+    ) -> Ident {
         let given = self.program.type_arguments_at(self.file, span).map(|given| given.arguments.clone());
-        let given: Vec<TypeId> = elements.into_iter().flatten().chain(given.into_iter().flatten()).collect();
+        let given: Vec<TypeId> = elements.into_iter().chain(given.into_iter().flatten()).collect();
         let arguments = found.parameters.iter().enumerate().fold(Vec::new(), |mut all: Vec<TypeId>, (i, param)| {
             let default = param.default.and_then(|default| all.get(default).copied());
             let made = result.filter(|_| param.name == MADE).and_then(|ty| receiver(&mut self.program.types, ty));
             let made = made.and_then(|(_, elements)| elements.first().copied());
             let told = made.or(given.get(i).copied()).or(default);
-            let of_argument = |calls: &mut Self| {
-                let ty = calls.program.type_of(calls.file, &args.get(param.argument?)?.expr)?;
-                Some(calls.program.types.widen(ty))
-            };
-            all.push(told.or_else(|| of_argument(self)).unwrap_or(well_known::UNKNOWN));
+            all.push(told.or_else(|| self.type_of_arguments(args, param)).unwrap_or(well_known::UNKNOWN));
             all
         });
         let names = found.parameters.iter().map(|param| param.name.clone()).collect();
-        let mut ident = Ident::from(name.clone());
         let is_plain = args.iter().all(|arg| arg.spread.is_none());
         let native = found.forwards.as_ref().filter(|native| is_plain && native.parameters == args.len());
         let (symbol, ty, file) = native.map_or((found.symbol, found.ty, found.file), |n| (n.symbol, n.ty, n.file));
         if native.is_some() {
             // The passes know a native function by its name.
-            ident.sym = self.program.symbols[symbol].name.as_str().into();
+            name.sym = self.program.symbols[symbol].name.as_str().into();
         }
-        self.program.set_call((self.file, span), &ident, (symbol, ty), (names, arguments));
+        self.program.set_call((self.file, span), &name, (symbol, ty), (names, arguments));
         self.used.push(file);
-        let object = of_receiver.then(|| ExprOrSpread { spread: None, expr: member.obj.clone() });
-        Some((ident, object))
+        name
+    }
+
+    /// What the arguments that have the type parameter `param` as their type make it.
+    fn type_of_arguments(&mut self, args: &[ExprOrSpread], param: &Parameter) -> Option<TypeId> {
+        let given = param.arguments.iter().filter_map(|at| args.get(*at));
+        let types: Vec<TypeId> = given.filter_map(|arg| self.program.type_of(self.file, &arg.expr)).collect();
+        let types: Vec<TypeId> = types.into_iter().map(|ty| self.program.types.widen(ty)).collect();
+        (!types.is_empty()).then(|| self.program.types.union(&types))
     }
 
     /// The name of the global of the library that `expr` is.

@@ -291,6 +291,23 @@ extern "C" fn rt_string_is_well_formed(s: *mut u8) -> u8;
 
 `s.isWellFormed()`: 0 when the string has a lone surrogate, else 1.
 
+### `rt_string_uri_encode`
+
+```rust
+extern "C-unwind" fn rt_string_uri_encode(s: *mut u8, component: u8, region: u8) -> *mut u8;
+```
+
+`encodeURIComponent(s)`, or `encodeURI(s)` when `component` is 0. A lone surrogate throws `URIError` `ERR_URI`.
+
+### `rt_string_uri_decode`
+
+```rust
+extern "C-unwind" fn rt_string_uri_decode(s: *mut u8, component: u8, region: u8) -> *mut u8;
+```
+
+`decodeURIComponent(s)`, or `decodeURI(s)` when `component` is 0. An escape that is not of UTF-8 throws `URIError`
+`ERR_URI`.
+
 ### `rt_string_to_well_formed`
 
 ```rust

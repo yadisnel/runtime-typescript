@@ -10,6 +10,8 @@ export declare function retyped<T, U>(value: T): U;
 export declare function flatInto<T, U>(values: U[], value: T, depth: number): void;
 /** The text of a value, as a template gives it. */
 export declare function textOf<T>(value: T): string;
+/** The number of a value, as `+value` gives it. */
+export declare function toNumber<T>(value: T): number;
 
 // The functions of the runtime over strings: `stringSlice` is `rt_string_slice` of 010 `contracts/api-rt-abi.md`. They
 // take whole numbers: `integer` of what they are given.
@@ -45,6 +47,8 @@ export declare function stringToLowerCase(text: string): string;
 export declare function stringToUpperCase(text: string): string;
 export declare function stringToWellFormed(text: string): string;
 export declare function stringTrim(text: string, sides: number): string;
+export declare function stringUriDecode(text: string, isComponent: boolean): string;
+export declare function stringUriEncode(text: string, isComponent: boolean): string;
 
 // The operations on numbers a machine has.
 

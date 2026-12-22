@@ -39,6 +39,10 @@ impl FunctionCx<'_, '_> {
                 self.body.go_to(join);
                 Ok(out)
             }
+            Type::BigInt => {
+                let args = vec![value, self.int(Type::I32, DECIMAL), self.int(Type::I8, REGION_HEAP)];
+                Ok(self.call_runtime("rt_bigint_to_string", args))
+            }
             Type::Null => Ok(self.string("null")),
             Type::Undefined => Ok(self.string("undefined")),
             Type::Union(_) => self.per_member(value, &Type::Str, |f, inner, _| f.text_of(inner, types, span).map(Some)),
