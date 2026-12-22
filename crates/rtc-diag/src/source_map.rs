@@ -44,6 +44,26 @@ impl<'a> LineIndex<'a> {
         self.text
     }
 
+    /// The text of a line, from 1, without its break; empty for a line the text has not.
+    #[must_use]
+    pub fn line(&self, line: u32) -> &'a str {
+        let Some((start, end)) = self.bounds(line) else { return "" };
+        self.text[start..end].trim_end_matches(['\r', '\n'])
+    }
+
+    /// The byte offset where a line, from 1, starts; the end of the text for a line it has not.
+    #[must_use]
+    pub fn line_start(&self, line: u32) -> usize {
+        self.bounds(line).map_or(self.text.len(), |(start, _)| start)
+    }
+
+    /// The bytes of a line with its break.
+    fn bounds(&self, line: u32) -> Option<(usize, usize)> {
+        let index = usize::try_from(line).ok()?.checked_sub(1)?;
+        let start = *self.starts.get(index)?;
+        Some((start, self.starts.get(index + 1).copied().unwrap_or(self.text.len())))
+    }
+
     /// The position of a byte offset. An offset past the end is the end, and one inside a character or between the
     /// CR and the LF of a CRLF is the position of what comes before it.
     #[must_use]
