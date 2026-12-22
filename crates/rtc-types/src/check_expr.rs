@@ -498,6 +498,9 @@ impl Checker {
             }
             MemberProp::Computed(computed) => {
                 let index = self.check_expr(&computed.expr, None);
+                if let Some(ty) = self.symbol_keyed_member(object, &computed.expr) {
+                    return ty;
+                }
                 // A numeric enum's object takes a member's name or a number (TS7015 for another string).
                 if self.numeric_enum_objects.contains(&object)
                     && let Type::StringLiteral(key) = self.types.get(index)
@@ -757,6 +760,7 @@ impl Checker {
         } else {
             self.call_expected = return_context;
             let instantiated = self.instantiate_at_call(&signature, &given, args);
+            self.record_type_arguments(span);
             let arguments = std::mem::take(&mut self.last_type_arguments);
             self.record_instantiation(callee, span, arguments, !given.is_empty());
             instantiated
@@ -847,6 +851,9 @@ impl Checker {
             };
             match self.first_misfit(&signature, &arg_types) {
                 None => {
+                    if !calls[index].type_params.is_empty() {
+                        self.record_type_arguments(span);
+                    }
                     self.ir.call(self.file, span, crate::ir::Callee::Overload(index));
                     return signature.ret;
                 }

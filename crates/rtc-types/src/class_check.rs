@@ -315,6 +315,9 @@ impl Checker {
                     self.uninitialized_fields.clear();
                 }
             }
+            ClassMember::AutoAccessor(accessor) => {
+                self.check_class_member_kind(id, &crate::classes::accessor_field(accessor), body);
+            }
             ClassMember::Method(method) => self.check_class_method(id, method, body),
             ClassMember::PrivateMethod(method) => {
                 self.check_method(&method.function, if method.is_static { info.value } else { info.instance });
@@ -895,6 +898,7 @@ impl Checker {
         }
         // A generic class: its type arguments, given or inferred, make the instance.
         let construct = self.instantiate_at_call(&info.construct, &given, args);
+        self.record_type_arguments(new.span);
         let arguments = std::mem::take(&mut self.last_type_arguments);
         // The span runs from the class's name to the end of its type arguments, where the rules point.
         let end = new.type_args.as_ref().map_or(new.callee.span().hi, |a| a.span.hi);

@@ -276,6 +276,22 @@ impl Checker {
         });
     }
 
+    /// Records the type arguments the `extends` clause of `class` gives its base, at the span of the base.
+    pub(crate) fn record_heritage_arguments(&mut self, class: &rtc_swc::ast::Class, map: &[(u32, TypeId)]) {
+        let Some(base) = class.super_class.as_deref().filter(|_| !map.is_empty()) else { return };
+        let parameters = map.iter().map(|(p, _)| self.type_params[*p as usize].name.clone()).collect();
+        let arguments = map.iter().map(|(_, ty)| *ty).collect();
+        let span = rtc_swc::common::Spanned::span(base);
+        self.ir.type_arguments(self.file, span, crate::ir::TypeArguments { parameters, arguments });
+    }
+
+    /// Records the type arguments the last generic signature took as those of the call or the `new` at `span`.
+    pub(crate) fn record_type_arguments(&mut self, span: Span) {
+        let parameters = self.last_type_parameters.clone();
+        let arguments = self.last_type_arguments.clone();
+        self.ir.type_arguments(self.file, span, crate::ir::TypeArguments { parameters, arguments });
+    }
+
     /// Infers the type parameters of `params` that `target` mentions from a value of type `source` given for it.
     pub(crate) fn infer(&mut self, target: TypeId, source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
         if source == well_known::ERROR {

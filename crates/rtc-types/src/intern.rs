@@ -218,6 +218,8 @@ pub struct Interner {
     instances: HashMap<(TypeId, Vec<(u32, TypeId)>), TypeId>,
     /// The generic types, by index.
     generics: Vec<GenericDef>,
+    /// The order in which each object type first declared its properties (`order.rs`).
+    pub(crate) orders: HashMap<TypeId, Vec<String>>,
 }
 
 /// The ids of the types every program uses, interned first in this order.
@@ -261,6 +263,7 @@ impl Default for Interner {
             constraints: HashMap::new(),
             instances: HashMap::new(),
             generics: Vec::new(),
+            orders: HashMap::new(),
         };
         for ty in [
             Type::Error,
@@ -460,6 +463,12 @@ impl Interner {
         self.generics[generic as usize].params.clone()
     }
 
+    /// The body of a generic type, its type parameters in place.
+    #[must_use]
+    pub fn generic_body(&self, generic: u32) -> TypeId {
+        self.generics[generic as usize].body
+    }
+
     /// `id` with its instances of generic types expanded at the top: the body with the type arguments, which keeps
     /// the instances inside it as they are.
     pub fn expand(&mut self, id: TypeId) -> TypeId {
@@ -508,7 +517,7 @@ impl Interner {
                 let properties =
                     properties.into_iter().map(|p| Property { ty: self.substitute(p.ty, map), ..p }).collect();
                 let calls = calls.into_iter().map(|c| self.substitute_signature(&c, map)).collect();
-                self.intern(Type::Object { properties, calls })
+                self.object_like(id, Type::Object { properties, calls })
             }
             Type::Array { element, readonly } => {
                 let element = self.substitute(element, map);

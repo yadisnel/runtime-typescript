@@ -1,0 +1,53 @@
+//! Types under the type arguments of an instantiation. A generic body is checked once, so its types name its type
+//! parameters; an [`Env`] gives each one, by name, the type it has in one instantiation.
+
+use std::collections::BTreeSet;
+
+use rtc_types::intern::{Interner, Type, TypeId};
+
+/// The type arguments in force in a body, by the name of the parameter; a later one hides an earlier one.
+pub type Env = Vec<(String, TypeId)>;
+
+/// `ty` with the type parameters of `env` replaced.
+pub fn apply(types: &mut Interner, ty: TypeId, env: &Env) -> TypeId {
+    if env.is_empty() {
+        return ty;
+    }
+    let map: Vec<(u32, TypeId)> = parameters(types, ty)
+        .into_iter()
+        .filter_map(|(id, name)| env.iter().rev().find(|(n, _)| *n == name).map(|(_, to)| (id, *to)))
+        .collect();
+    types.substitute(ty, &map)
+}
+
+/// The type parameters `ty` names anywhere inside, with their names.
+pub fn parameters(types: &Interner, ty: TypeId) -> Vec<(u32, String)> {
+    let mut found = Vec::new();
+    let mut seen = BTreeSet::new();
+    let mut pending = vec![ty];
+    while let Some(current) = pending.pop() {
+        if !seen.insert(current) {
+            continue;
+        }
+        if let Type::Param(id) = types.get(current) {
+            found.push((*id, types.display(current)));
+        }
+        pending.extend(parts(types, current));
+    }
+    found.sort();
+    found
+}
+
+/// The types `ty` is made of.
+pub fn parts(types: &Interner, ty: TypeId) -> Vec<TypeId> {
+    match types.get(ty) {
+        Type::Array { element, .. } => vec![*element],
+        Type::Tuple { elements, .. } | Type::Union(elements) => elements.clone(),
+        Type::Instance { args, .. } | Type::Utility { args, .. } => args.clone(),
+        Type::Object { properties, calls } => {
+            let signatures = calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret]));
+            properties.iter().map(|p| p.ty).chain(signatures).collect()
+        }
+        _ => Vec::new(),
+    }
+}
