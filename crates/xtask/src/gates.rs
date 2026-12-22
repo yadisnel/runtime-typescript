@@ -128,10 +128,12 @@ pub fn run_all(shell: &mut dyn Shell, steps: &[Step]) -> Result<(), String> {
 /// The folders with programs of the repository (001 FR-006, FR-007).
 const PROGRAMS: [&str; 3] = ["std", "registry", "examples"];
 
-/// A step that runs `rt`, built from this tree, on programs of `root`.
+/// A step that runs `rt`, built from this tree, on programs of `root`. Cargo looks for its configuration from the
+/// working folder and not from the manifest, so the step names that of this tree.
 fn rt(root: &Path, args: &[&str]) -> Step {
     let manifest = concat!(env!("CARGO_MANIFEST_DIR"), "/../rt-cli/Cargo.toml");
-    let run = ["run", "--quiet", "--manifest-path", manifest, "--"];
+    let config = concat!(env!("CARGO_MANIFEST_DIR"), "/../../.cargo/config.toml");
+    let run = ["run", "--quiet", "--config", config, "--manifest-path", manifest, "--"];
     Step::new("cargo", &[&run, args].concat(), root)
 }
 
