@@ -11,6 +11,7 @@ use crate::assign::{Reference, written_name};
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
+use crate::math::OPERATIONS;
 use crate::runtime::{self, REGION_HEAP};
 
 /// The arguments a call writes.
@@ -106,6 +107,13 @@ impl FunctionCx<'_, '_> {
                 let value = self.expr(value)?;
                 self.text_of(value, &types, arguments.span)?
             }
+            ("keysOf" | "valuesOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue", [value]) => {
+                self.about_properties(name, value, arguments.span)?
+            }
+            ("toNumber", [value]) => {
+                let value = self.expr(value)?;
+                self.number_of(value, arguments.span)?
+            }
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
                 let value = self.expr(value)?;
@@ -114,6 +122,7 @@ impl FunctionCx<'_, '_> {
                 self.flat_into(target, value, depth, arguments.span)?;
                 self.undefined()
             }
+            _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ => return self.native_function(name, &args),
         };
         Ok(Some(value))

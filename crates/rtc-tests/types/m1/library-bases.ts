@@ -1,4 +1,4 @@
-// An interface takes the members of a type of the library, declared for the checker or not.
+// An interface takes the members of a type of the library.
 interface Init extends RequestInit {
   timeout?: number;
 }

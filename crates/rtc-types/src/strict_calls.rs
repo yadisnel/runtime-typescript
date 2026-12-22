@@ -32,7 +32,12 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
             let message = "'arguments' is an array-like object of the call".to_owned();
             rules.emit_at("strict::arguments", ident.span, message, "'arguments'".to_owned());
         }
-        Expr::Ident(_) => annex_b::global_rule(rules, expr),
+        Expr::Ident(ident) => {
+            annex_b::global_rule(rules, expr);
+            if rules.is_global(expr, &ident.sym) {
+                named_rule(rules, &ident.sym, ident.span);
+            }
+        }
         Expr::Bin(binary) if is_loose(binary.op) => {
             if !is_nullish_literal(&binary.left) && !is_nullish_literal(&binary.right) {
                 let op = if binary.op == rtc_swc::ast::BinaryOp::EqEq { "==" } else { "!=" };
@@ -110,8 +115,7 @@ fn global_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) -> b
         || is_indirect_eval(rules, callee)
         || is_global_member(rules, callee, "globalThis", "eval")
     {
-        let message = "'eval' runs code that was not compiled".to_owned();
-        rules.emit_at("strict::eval", call.span, message, "code evaluation".to_owned());
+        eval(rules, call.span);
     } else if rules.is_global(callee, "Function") {
         function_constructor(rules, call.span);
     } else if rules.is_global(callee, "String") {
@@ -150,8 +154,7 @@ fn object_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) {
     {
         rules.emit_at(code, call.span, why.to_owned(), format!("rt has no 'Object.{}'", name.sym));
     } else if is_member_of_global(rules, callee, "Reflect") {
-        let message = "'Reflect' reads and writes properties by name at run time".to_owned();
-        rules.emit_at("strict::proxy", call.span, message, "reflection".to_owned());
+        reflect(rules, call.span);
     } else if is_global_member(rules, callee, "Proxy", "revocable") {
         proxy(rules, call.span);
     }
@@ -179,6 +182,30 @@ fn new_rules(rules: &mut Rules<'_>, new: &NewExpr) {
         let message = "'new Array(n)' makes an array of holes".to_owned();
         rules.emit_at("strict::array-holes", new.span, message, label);
     }
+}
+
+/// `eval`, `Function`, `Proxy` or `Reflect` read without a call, whose own rule reports the calls.
+fn named_rule(rules: &mut Rules<'_>, name: &str, at: Span) {
+    let rule = match name {
+        "eval" => eval,
+        "Function" => function_constructor,
+        "Proxy" => proxy,
+        "Reflect" => reflect,
+        _ => return,
+    };
+    if !rules.is_reported(at) {
+        rule(rules, at);
+    }
+}
+
+fn eval(rules: &mut Rules<'_>, span: Span) {
+    let message = "'eval' runs code that was not compiled".to_owned();
+    rules.emit_at("strict::eval", span, message, "code evaluation".to_owned());
+}
+
+fn reflect(rules: &mut Rules<'_>, span: Span) {
+    let message = "'Reflect' reads and writes properties by name at run time".to_owned();
+    rules.emit_at("strict::proxy", span, message, "reflection".to_owned());
 }
 
 fn function_constructor(rules: &mut Rules<'_>, span: Span) {
@@ -236,6 +263,9 @@ fn assign_rules(rules: &mut Rules<'_>, member: &MemberExpr, assign: Span) {
 fn member_rules(rules: &mut Rules<'_>, member: &MemberExpr) {
     if matches!(&member.prop, MemberProp::Ident(p) if &*p.sym == "__proto__") {
         prototype(rules, member.span);
+    }
+    if let (true, MemberProp::Ident(name)) = (rules.is_global(&member.obj, "globalThis"), &member.prop) {
+        named_rule(rules, &name.sym, member.span);
     }
     annex_b::member_rule(rules, member);
 }

@@ -79,6 +79,10 @@ named! {
         Frem = "frem",
         /// The `**` of ECMAScript.
         Fpow = "fpow",
+        /// The smaller of two floats: NaN if one is, and −0 below 0.
+        Fmin = "fmin",
+        /// The larger of two floats: NaN if one is, and 0 above −0.
+        Fmax = "fmax",
         /// Bitwise and.
         Band = "band",
         /// Bitwise or.
@@ -103,6 +107,16 @@ named! {
     UnaryOp {
         /// Float negation.
         Fneg = "fneg",
+        /// Float without its sign.
+        Fabs = "fabs",
+        /// Square root.
+        Fsqrt = "fsqrt",
+        /// The nearest whole float that is not above.
+        Ffloor = "ffloor",
+        /// The nearest whole float that is not below.
+        Fceil = "fceil",
+        /// Float without its fraction.
+        Fwhole = "fwhole",
         /// Bitwise not.
         Bnot = "bnot",
         /// The length of an array.
@@ -388,6 +402,13 @@ pub enum Op {
         /// The index of the shape.
         shape: u32,
     },
+    /// An object as one of the class of a shape: throws `ERR_BAD_CAST` when it is of another class.
+    CheckedCast {
+        /// The value.
+        value: Value,
+        /// The index of the shape.
+        shape: u32,
+    },
     /// A closure.
     MakeClosure {
         /// The name of the function.
@@ -527,6 +548,7 @@ impl Op {
             | Op::CallIndirect { .. }
             | Op::CallVirtual { .. }
             | Op::CallRuntime { .. }
+            | Op::CheckedCast { .. }
             | Op::Throw(_)
             | Op::Suspend { .. } => true,
             _ => false,
@@ -572,6 +594,7 @@ impl Op {
             | Op::MakeUnion { value, .. }
             | Op::UnionPayload { value, .. }
             | Op::InstanceOf { value, .. }
+            | Op::CheckedCast { value, .. }
             | Op::Branch { cond: value, .. }
             | Op::Switch { value, .. }
             | Op::Throw(value)
@@ -615,6 +638,7 @@ impl Op {
             | Op::MakeUnion { value, .. }
             | Op::UnionPayload { value, .. }
             | Op::InstanceOf { value, .. }
+            | Op::CheckedCast { value, .. }
             | Op::Branch { cond: value, .. }
             | Op::Switch { value, .. }
             | Op::Throw(value)

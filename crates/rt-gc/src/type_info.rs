@@ -11,6 +11,8 @@ use crate::object::kind;
 /// pointer into an object instead of to its start (the elements of an array). The collector looks such a value up in
 /// the heap instead of trusting it.
 pub const AMBIGUOUS: u32 = 1;
+/// In the size of a type in the table of the compiler, whose objects take a multiple of 8 bytes: it is a tuple.
+pub const TUPLE: u32 = 1;
 /// The first id a program or `rt-abi` can register.
 const FIRST_FREE: u32 = kind::ERROR;
 /// More types than a program has; it bounds the table.
@@ -29,6 +31,8 @@ pub struct TypeInfo {
 static REGISTERED: Mutex<Vec<Option<TypeInfo>>> = Mutex::new(Vec::new());
 /// How many registrations there were, so that a heap knows when its copy is old.
 static VERSION: AtomicU32 = AtomicU32::new(0);
+/// The ids of the tuples of the program, which follow one another: the first one and the one after the last.
+static TUPLES: [AtomicU32; 2] = [AtomicU32::new(u32::MAX), AtomicU32::new(0)];
 
 /// The built-in kinds, by id. Strings and arrays: the UTF-16 index and the elements. Continuations: the state struct
 /// and the previous one.
@@ -69,7 +73,8 @@ impl TypeInfo {
     }
 
     /// Registers every type of a table of the compiler (the section `.rt_types`): the number of types and, for each one,
-    /// its id, its size, the number of its pointers and their offsets, all of them 32-bit words.
+    /// its id, its size with [`TUPLE`] added to that of a tuple, the number of its pointers and their offsets, all of
+    /// them 32-bit words. The ids of the tuples follow one another.
     ///
     /// # Panics
     ///
@@ -79,9 +84,19 @@ impl TypeInfo {
         for _ in 0..*count {
             let ([id, size, pointers], after) = rest.split_first_chunk().expect("the table of types is cut");
             let (offsets, after) = after.split_at(*pointers as usize);
-            Self::register(*id, *size, offsets);
+            Self::register(*id, size & !TUPLE, offsets);
+            if size & TUPLE != 0 {
+                TUPLES[0].fetch_min(*id, Ordering::Relaxed);
+                TUPLES[1].fetch_max(id + 1, Ordering::Relaxed);
+            }
             rest = after;
         }
+    }
+
+    /// Whether the objects of a type are tuples of the program.
+    #[must_use]
+    pub fn is_tuple(type_id: u32) -> bool {
+        (TUPLES[0].load(Ordering::Relaxed)..TUPLES[1].load(Ordering::Relaxed)).contains(&type_id)
     }
 
     /// The entry of a type, from the copy of the current core.

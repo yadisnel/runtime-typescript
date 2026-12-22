@@ -95,6 +95,7 @@ impl ModuleCx<'_> {
             Checked::Number | Checked::NumberLiteral(_) => Type::F64,
             Checked::String | Checked::StringLiteral(_) => Type::Str,
             Checked::BigInt => Type::BigInt,
+            Checked::Unknown => self.unknown(),
             Checked::EnumMember { value, .. } => self.value_type(value, span)?,
             Checked::Union(members) => {
                 let members = members.iter().map(|m| self.value_type(*m, span)).collect::<Lower<Vec<_>>>()?;
@@ -228,6 +229,20 @@ impl ModuleCx<'_> {
         self.members(target).contains(member)
             || (matches!(member, Type::Closure(_)) && self.closure_in(target).is_some())
             || self.fits_held(member, target)
+            || (member.is_object() && self.is_unknown(target))
+    }
+
+    /// The type of a value whose type is not known: a union with a member for each way to hold one. An object is a
+    /// `ptr`, and a function has a signature that no function of the program has, since nothing can call it.
+    pub fn unknown(&mut self) -> Type {
+        let members =
+            [Type::I1, Type::F64, Type::Str, Type::BigInt, Type::Ptr, any_closure(), Type::Null, Type::Undefined];
+        self.union(&members)
+    }
+
+    /// Whether `ty` is [`Self::unknown`].
+    pub fn is_unknown(&self, ty: &Type) -> bool {
+        matches!(ty, Type::Union(_)) && self.members(ty).contains(&any_closure())
     }
 
     /// The text of `ty`, the same one in every module: the number of a shape or of a union is of this module only.
@@ -251,6 +266,11 @@ impl ModuleCx<'_> {
         });
         Type::Union(index(id))
     }
+}
+
+/// The type of a function in a value whose type is not known.
+pub(crate) fn any_closure() -> Type {
+    Type::closure(vec![Type::RawPtr], Type::Void)
 }
 
 /// Whether the type has a single value.

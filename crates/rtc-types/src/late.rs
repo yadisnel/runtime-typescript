@@ -119,8 +119,7 @@ impl Checker {
             classes,
             diagnostics: take(&mut self.diagnostics),
             reported: self.declared.auto_lets.reported.clone(),
-            loop_entries: take(&mut self.loop_entries),
-            breaks: take(&mut self.breaks),
+            exits: take(&mut self.exits),
             uninitialized_fields: take(&mut self.uninitialized_fields),
             super_pending: take(&mut self.super_pending),
             call_expected: self.call_expected.take(),
@@ -139,8 +138,7 @@ impl Checker {
         }
         self.diagnostics = around.diagnostics;
         self.declared.auto_lets.reported = around.reported;
-        self.loop_entries = around.loop_entries;
-        self.breaks = around.breaks;
+        self.exits = around.exits;
         self.uninitialized_fields = around.uninitialized_fields;
         self.super_pending = around.super_pending;
         self.call_expected = around.call_expected;
@@ -158,8 +156,7 @@ struct Surroundings {
     classes: Option<Classes>,
     diagnostics: Vec<Diagnostic>,
     reported: HashSet<usize>,
-    loop_entries: Vec<Vec<(usize, TypeId)>>,
-    breaks: Vec<(Option<String>, Vec<Vec<bool>>)>,
+    exits: crate::control_flow::Exits,
     uninitialized_fields: Vec<String>,
     super_pending: bool,
     call_expected: Option<TypeId>,

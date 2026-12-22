@@ -1,9 +1,9 @@
 // What the overloads and the members of a union tell a function written there about its parameters.
 type Convert = { (text: string): string; (count: number): number };
-const both: Convert = (value) => { throw value; };
+const both: Convert = (value) => { throw new Error(String(value)); };
 const read: Convert = (value) => {
   const flag: boolean = value;
-  throw flag;
+  throw new Error(String(flag));
 };
 interface Rule {
   check: string;

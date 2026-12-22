@@ -46,9 +46,13 @@ fn requests_and_answers_match_openssl() {
     let rid = CertId::new(&revoked, &ca).expect("new succeeds");
     let (_, r) = at(&read("revoked.der"), &rid);
     assert!(matches!(r.status, Status::Revoked(_)), "{r:?}");
-    // Without nextUpdate: valid.
+    // Without nextUpdate: ten days.
     let (_, n) = at(&read("no-next-update.der"), &id);
     assert_eq!(n.next_update, None);
+    let last = n.this_update + 10 * 86_400;
+    assert_eq!(n.current_until(), last);
+    assert_eq!(check(&read("no-next-update.der"), &id, &ca, last), Ok(n));
+    assert_eq!(check(&read("no-next-update.der"), &id, &ca, last + 1), Err(Error::Expired));
     // Another certificate's answer, another issuer, a damaged signature, not successful.
     assert_eq!(check(&good, &rid, &ca, now), Err(Error::UnknownIssuer));
     assert_eq!(check(&good, &id, &server, now), Err(Error::BadSignature));

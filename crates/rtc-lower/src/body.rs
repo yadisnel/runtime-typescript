@@ -4,6 +4,7 @@
 use rtc_ir::{BlockId, Edge, Inst, Op, Param, Span, Type, Value};
 
 use crate::locals::Named;
+use crate::runtime;
 use crate::ssa::{self, Finished};
 
 /// A variable of the source that a function keeps in values: a local or a parameter.
@@ -42,6 +43,8 @@ pub(crate) struct Body {
     current: usize,
     /// The place in the source of the next instructions.
     pub span: Span,
+    /// The block that receives the errors of the next instructions; none when they leave the function.
+    pub handler: Option<BlockId>,
 }
 
 /// An edge without arguments.
@@ -53,7 +56,7 @@ impl Body {
     /// An empty body whose place is `span`.
     pub fn new(span: Span) -> Self {
         let blocks = vec![Draft::default()];
-        Self { params: Vec::new(), blocks, vars: Vec::new(), types: Vec::new(), current: 0, span }
+        Self { params: Vec::new(), blocks, vars: Vec::new(), types: Vec::new(), current: 0, span, handler: None }
     }
 
     fn new_value(&mut self, ty: Type) -> Value {
@@ -107,7 +110,8 @@ impl Body {
 
     fn inst(&mut self, result: Option<Value>, op: Op) {
         let span = self.span;
-        self.push(Item::Inst(Inst { result, op, unwind: None, js: None, span }));
+        let unwind = self.handler.filter(|_| runtime::can_throw(&op)).map(to);
+        self.push(Item::Inst(Inst { result, op, unwind, js: None, span }));
     }
 
     /// Adds an instruction that gives a value of type `ty`.

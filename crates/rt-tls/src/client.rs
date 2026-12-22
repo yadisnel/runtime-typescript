@@ -5,12 +5,12 @@
 use std::sync::Arc;
 
 use crate::codec::{Reader, put_vec8, put_vec16};
-use crate::config::{ClientConfig, MAX_TICKET_LEN, Version};
+use crate::config::{ClientConfig, MAX_TICKET_LEN, OcspPolicy, Version};
 use crate::conn::{Connection, ENTROPY_LEN, MAX_TICKETS, Role, State, Ticket};
 use crate::keyschedule::{self, KeySchedule};
 use crate::kx::{self, Ephemeral, KEY_RANDOM_LEN};
 use crate::msgs::{self, ClientHello, Extensions, OfferedPsks, ServerHello, ext, hs};
-use crate::peer::verify_path;
+use crate::peer::{needs_staple, verify_path};
 use crate::suites::{CipherSuite, NamedGroup, SignatureScheme};
 use crate::tls12;
 use crate::{Alert, Error};
@@ -75,6 +75,8 @@ impl Connection {
                 && config.suites.iter().any(|s| s.hash() == t.suite.hash())
                 && verify_path(&config.trust, &t.server_chain, rt_x509::Purpose::ServerAuth, now_ms)
                     .is_ok()
+                && (!needs_staple(config.ocsp, &t.server_chain)
+                    || t.good_until.is_some_and(|until| now_ms.div_euclid(1000) <= until))
         });
         let mut c =
             Connection::new(Role::Client(config), State::ClientWaitServerHello, now_ms, entropy);
@@ -110,7 +112,7 @@ impl Connection {
         };
         let schemes: Vec<u16> = offered.iter().map(|s| s.code()).collect();
         e.push(ext::SIGNATURE_ALGORITHMS, msgs::u16_list(&schemes));
-        if cfg.request_ocsp {
+        if cfg.ocsp != OcspPolicy::Off {
             // OCSP, with no responder list and no request extensions.
             e.push(ext::STATUS_REQUEST, vec![crate::conn::OCSP_STATUS_TYPE, 0, 0, 0, 0]);
         }
@@ -255,6 +257,7 @@ impl Connection {
                     }
                     self.check_staple(status)?;
                 }
+                self.require_staple()?;
                 self.transcript.extend_from_slice(msg);
                 self.state = State::ClientWaitCertVerify;
                 Ok(())
@@ -315,6 +318,7 @@ impl Connection {
         };
         self.resumed = psk.is_some();
         if let (true, Some(t)) = (self.resumed, &self.offered_ticket) {
+            self.good_until = t.good_until;
             self.peer_chain = t.server_chain.clone();
         }
         self.transcript.extend_from_slice(msg);
@@ -475,6 +479,7 @@ impl Connection {
                 lifetime: nst.lifetime,
                 received_ms: self.now_ms,
                 server_chain: self.peer_chain.clone(),
+                good_until: self.good_until,
             });
         }
         Ok(())
