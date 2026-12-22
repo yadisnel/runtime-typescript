@@ -67,6 +67,7 @@ impl Checker {
                     _ => self.lookup(&name.id.sym),
                 };
                 if let Some(index) = index {
+                    self.ir.reference(self.file, &name.id, index);
                     let symbol = &mut self.symbols[index];
                     symbol.ty = ty;
                     symbol.reached = true;

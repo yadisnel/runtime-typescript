@@ -2,17 +2,35 @@
 //! modules the entries import run their initialization; a function is reached when it is named or when the code that
 //! writes it as a value runs; a method, when its class has instances and something uses a member it may be.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::SymbolId;
 
-use crate::collect::{MemberUse, NameUse, Uses};
 use crate::compat::{Admits, admits};
-use crate::model::{ClassId, FunctionId, Model};
+use crate::model::{ClassId, FunctionId, Model, Node};
+use crate::uses::{MemberUse, MemberUseKind, NameUse, Uses};
 
-/// The members that native code or an operator calls without naming them: conversions to a string and JSON.
-const IMPLICIT_MEMBERS: [&str; 3] = ["toString", "valueOf", "toJSON"];
+/// The members that native code, a statement or an operator calls without naming them: the conversions to a string
+/// and JSON, the iteration and promise protocols, and those of the sources and sinks of streams and of listeners.
+pub(crate) const IMPLICIT_MEMBERS: [&str; 16] = [
+    "toString",
+    "valueOf",
+    "toJSON",
+    "next",
+    "return",
+    "throw",
+    "then",
+    "start",
+    "pull",
+    "cancel",
+    "transform",
+    "flush",
+    "write",
+    "close",
+    "abort",
+    "handleEvent",
+];
 
 /// What the use of a member tells of its receiver.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,9 +58,21 @@ pub struct Reach {
 /// file and an exported name.
 #[must_use]
 pub fn reach(model: &Model<'_>, exports: &[(usize, String)], receivers: Receivers) -> Reach {
+    reach_resolved(model, exports, receivers, None)
+}
+
+/// The same, with the methods each called member may be, by the node of the member, where they are known.
+#[must_use]
+pub fn reach_resolved(
+    model: &Model<'_>,
+    exports: &[(usize, String)],
+    receivers: Receivers,
+    resolved: Option<&BTreeMap<Node, Vec<FunctionId>>>,
+) -> Reach {
     let mut walk = Walk {
         model,
         receivers,
+        resolved,
         found: Reach::default(),
         pending: Vec::new(),
         members: BTreeSet::new(),
@@ -60,6 +90,7 @@ pub fn reach(model: &Model<'_>, exports: &[(usize, String)], receivers: Receiver
 struct Walk<'m, 'p> {
     model: &'m Model<'p>,
     receivers: Receivers,
+    resolved: Option<&'m BTreeMap<Node, Vec<FunctionId>>>,
     found: Reach,
     pending: Vec<&'m Uses<'p>>,
     /// The members used so far: name, type of the receiver, whether from `super`.
@@ -152,6 +183,13 @@ impl Walk<'_, '_> {
     }
 
     fn member(&mut self, member: &MemberUse) {
+        let called = member.kind == MemberUseKind::Called;
+        if let Some(methods) = self.resolved.and_then(|r| r.get(&member.node)).filter(|_| called) {
+            for method in methods.clone() {
+                self.function(method);
+            }
+            return;
+        }
         let receiver = match self.receivers {
             Receivers::Names => None,
             Receivers::Types => member.receiver,

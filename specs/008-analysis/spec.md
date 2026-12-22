@@ -63,16 +63,17 @@ Acceptance scenarios:
   superclass fields), each with an offset and alignment per 010, a presence bitmap for optional fields, and a shape id
   shared by structurally identical object types.
 - **FR-002**: Integer inference implements FR-008 of 004: a `number` variable becomes `i64` only with a proof of integer
-  values within ±2^53 and no operation that produces `-0`, `NaN` or a fraction; the proof uses induction variables,
-  `length` bounds, integer-typed sources and range propagation.
-- **FR-003**: Escape analysis classifies every allocation site as `stack` (does not outlive its function and has a
-  fixed size), `arena` (does not outlive the request or task of its core) or `heap`, interprocedurally on the whole
+  values within ±(2^53 − 1) and never `-0`, `NaN` or a fraction; the proof uses induction variables, `length` bounds,
+  integer-typed sources and range propagation.
+- **FR-003**: Escape analysis classifies every allocation site as `stack` (does not outlive its function, has a
+  fixed size and is held only by variables and arguments), `arena` (does not outlive the request or task of its core) or `heap`, interprocedurally on the whole
   program, with function summaries for recursion and for calls through closures and vtables.
 - **FR-004**: A value escapes to the heap when it is stored into a module-level binding, into a heap object, into a
   value of `rt:core` local storage, into a cache, a timer callback, a server `task`, a stream or a promise that outlives
   the request, or when it is passed to a native function not annotated as non-capturing.
-- **FR-005**: An `arena` allocation inside a request becomes a `heap` allocation when the same code runs outside a
-  request (module initialization, timers, tasks); the analysis emits both versions or a runtime branch on the current
+- **FR-005**: An `arena` allocation inside a request becomes a `heap` allocation when the same code runs where there is
+  no arena (module initialization, timers, a task nothing waits for); a server task has its own arena (011 FR-008).
+  The analysis emits both versions or a runtime branch on the current
   arena, chosen by a cost rule in `contracts/escape-rules.md`.
 - **FR-006**: In every build (011 keeps it in release builds) every store of a pointer into a heap object checks that the stored value does not
   point into an arena; a violation aborts with `rt: arena pointer stored in heap` and the types of both objects (D-062), so a defect of the analysis
@@ -94,7 +95,7 @@ Acceptance scenarios:
 - **FR-013**: The analysis is deterministic: the same program and options produce the same annotations and the same
   executable byte for byte.
 - **FR-014**: `rt build --explain <file>:<line>` prints, for the allocations and calls on that line, the decision taken
-  (arena, heap, stack; direct, virtual; inlined or not) and the reason.
+  (arena, heap, stack; direct, virtual; inlined or not) and the reason; the option is wired in 040.
 
 ### Success criteria
 

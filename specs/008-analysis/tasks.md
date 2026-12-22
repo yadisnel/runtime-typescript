@@ -12,25 +12,25 @@
 
 ## Phase 2: escape analysis (story 1, P1, M0)
 
-- [ ] T006 [US1] `crates/rtc-tests/analysis/escape-soundness/`: one program per row of `contracts/escape-rules.md`, expected regions; fail first (FR-003, FR-004, SC-003)
-- [ ] T007 [US1] `crates/rtc-analysis/src/escape.rs`: connection graphs, summaries, regions (FR-003, FR-004)
-- [ ] T008 [US1] `crates/rtc-analysis/src/escape.rs`: inside-and-outside-request code: duplication or arena branch by the cost rule (FR-005)
-- [ ] T009 [US1] check of arena pointers stored in the heap, in development and release builds, lowered in `crates/rtc-lower/src/arena_check.rs`, with a test that a deliberately wrong annotation aborts with the types of both objects (FR-006)
+- [x] T006 [US1] `crates/rtc-tests/analysis/escape-soundness/`: one program per row of `contracts/escape-rules.md`, expected regions; fail first (FR-003, FR-004, SC-003)
+- [x] T007 [US1] `crates/rtc-analysis/src/escape/`: connection graphs, summaries, regions (FR-003, FR-004)
+- [x] T008 [US1] `crates/rtc-analysis/src/escape/mod.rs`: inside-and-outside-request code: duplication or arena branch by the cost rule (FR-005)
+- [ ] T009 [US1] check of arena pointers stored in the heap, in development and release builds, lowered in `crates/rtc-lower/src/arena_check.rs`, with a test that a deliberately wrong annotation aborts with both sites (FR-006)
 - [ ] T010 [US1] arena share measurement on `examples/rest-api` and `examples/fullstack` (SC-001)
 
 ## Phase 3: calls (story 3, P2, M1)
 
-- [ ] T011 [US3] `crates/rtc-analysis/tests/devirt.rs` then `src/devirt.rs` (FR-008)
-- [ ] T012 [US3] `crates/rtc-analysis/tests/inline.rs` then `src/inline.rs` with the limits of `contracts/inlining.md` (FR-009)
+- [x] T011 [US3] `crates/rtc-analysis/tests/devirt.rs` then `src/devirt.rs` (FR-008)
+- [x] T012 [US3] `crates/rtc-analysis/tests/inline.rs` then `src/inline.rs` with the limits of `contracts/inlining.md` (FR-009)
 
 ## Phase 4: remaining passes (M1)
 
-- [ ] T013 [P] integer inference pass tests and wiring with 004's `int_infer.rs` (FR-002)
-- [ ] T014 [P] `crates/rtc-analysis/src/purity.rs` with tests (FR-011)
-- [ ] T015 [P] `crates/rtc-analysis/src/concat.rs` with tests (FR-012)
-- [ ] T016 [P] `crates/rtc-analysis/src/dce.rs` with tests (FR-010)
-- [ ] T017 `crates/rtc-analysis/tests/determinism.rs`: determinism test: two runs and two thread counts give identical tables (FR-013)
-- [ ] T018 `crates/rtc-analysis/src/explain.rs` and `rt build --explain` output tests (FR-014)
+- [x] T013 [P] `crates/rtc-analysis/src/lib.rs`: integer inference pass tests and wiring with 004's `int_infer.rs` (FR-002)
+- [x] T014 [P] `crates/rtc-analysis/src/purity.rs` with tests in `tests/passes.rs` (FR-011)
+- [x] T015 [P] `crates/rtc-analysis/src/concat.rs` with tests in `tests/passes.rs` (FR-012)
+- [x] T016 [P] `crates/rtc-analysis/src/dce.rs` with tests in `tests/passes.rs` (FR-010)
+- [x] T017 `crates/rtc-analysis/tests/analysis.rs`: determinism test: two runs and two thread counts give identical tables (FR-013)
+- [x] T018 `crates/rtc-analysis/src/explain.rs`: the text of `rt build --explain` with its tests; 040 T009 wires the option (FR-014)
 
 ## Phase 5: closing
 

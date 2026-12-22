@@ -124,6 +124,22 @@ impl Checker {
         self.library_argument(ty, ITERATED, 0).or_else(|| self.iterated_by_method(ty))
     }
 
+    /// The type of the function `new Promise(…)` takes, which gives the parameters of an arrow their types: the
+    /// functions that settle the promise, with the value its type argument tells.
+    pub(crate) fn promise_executor(&mut self, new: &rtc_swc::ast::NewExpr) -> Option<TypeId> {
+        let rtc_swc::ast::Expr::Ident(name) = new.callee.as_ref() else { return None };
+        if &*name.sym != "Promise" || self.lookup(&name.sym).is_some() {
+            return None;
+        }
+        let written = new.type_args.iter().flat_map(|a| &a.params).next().map(|t| self.resolve(t));
+        let value = written.unwrap_or(well_known::ERROR);
+        let types = &mut self.types;
+        let resolve = crate::builtins::function(types, &[("value", value, true, false)], well_known::VOID);
+        let reject = crate::builtins::function(types, &[("reason", well_known::ERROR, true, false)], well_known::VOID);
+        let settle = [("resolve", resolve, false, false), ("reject", reject, false, false)];
+        Some(crate::builtins::function(types, &settle, well_known::VOID))
+    }
+
     /// The member of `object` that a read by a well-known symbol gives (`object[Symbol.iterator]`): the one the object
     /// declares, or the iteration method of an array, a tuple or a string.
     pub(crate) fn symbol_keyed_member(&mut self, object: TypeId, key: &rtc_swc::ast::Expr) -> Option<TypeId> {

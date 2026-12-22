@@ -128,16 +128,19 @@ impl Checker {
             let base_construct = self.types.substitute_signature(&inherited, &map);
             construct = construct.or(Some(base_construct.params));
         }
+        if base.is_none() && class.super_class.as_deref().is_some_and(|e| self.is_library_error(e)) {
+            instance = self.error_members();
+        }
+        if base.is_none() && construct.is_none() && class.super_class.is_some() {
+            // The constructor of a class of the library (`extends Error`), whose parameters come with its
+            // declarations: it takes any arguments until then.
+            let ty = self.types.intern(Type::Array { element: well_known::ERROR, readonly: false });
+            construct = Some(vec![Parameter { name: "args".to_owned(), ty, optional: false, rest: true }]);
+        }
         abstracts.retain(|name| !members.implemented.contains(name));
         abstracts.extend(members.abstracts);
-        for own in members.instance {
-            instance.retain(|p| p.name != own.name);
-            instance.push(own);
-        }
-        for own in members.statics {
-            statics.retain(|p| p.name != own.name);
-            statics.push(own);
-        }
+        declare_over(&mut instance, members.instance);
+        declare_over(&mut statics, members.statics);
         statics.sort_by(|a, b| a.name.cmp(&b.name));
         let instance_type = self.types.object(instance, Vec::new());
         let name = self.classes[id as usize].name.clone();
@@ -154,6 +157,32 @@ impl Checker {
         record_heritage(info, class);
         self.classes[id as usize].prototype_members = self.prototype_members(class, base);
         instance_type
+    }
+
+    /// Whether `expr` names an error class of the library, which no declaration of the program hides.
+    fn is_library_error(&self, expr: &Expr) -> bool {
+        const ERRORS: [&str; 8] = [
+            "Error",
+            "AggregateError",
+            "EvalError",
+            "RangeError",
+            "ReferenceError",
+            "SyntaxError",
+            "TypeError",
+            "URIError",
+        ];
+        matches!(expr, Expr::Ident(name) if ERRORS.contains(&&*name.sym) && self.lookup(&name.sym).is_none())
+    }
+
+    /// What every error has.
+    fn error_members(&mut self) -> Vec<Property> {
+        let stack = self.types.union(&[well_known::STRING, well_known::UNDEFINED]);
+        vec![
+            Property::new("name", well_known::STRING),
+            Property::new("message", well_known::STRING),
+            Property { optional: true, ..Property::new("stack", stack) },
+            Property { optional: true, ..Property::new("cause", well_known::UNKNOWN) },
+        ]
     }
 
     /// The name of a class member's key: a written one, a well-known symbol, a `const` that holds a string or a
@@ -486,6 +515,14 @@ pub(crate) fn prop_name(key: &PropName) -> Option<String> {
             key => well_known_key(key),
         },
         PropName::BigInt(_) => None,
+    }
+}
+
+/// Adds the members a class declares itself to those it inherits, in place of the ones they redeclare.
+fn declare_over(inherited: &mut Vec<Property>, own: Vec<Property>) {
+    for property in own {
+        inherited.retain(|p| p.name != property.name);
+        inherited.push(property);
     }
 }
 

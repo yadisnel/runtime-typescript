@@ -1,0 +1,310 @@
+//! Devirtualization (008 FR-008): what each call calls. A method call is direct when the class of its receiver is
+//! known, by the type or by the flow, or when every class the receiver may be has the same implementation.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use rtc_swc::ast::Expr;
+use rtc_types::intern::{Property, TypeId};
+
+use crate::compat::{Admits, admits, may_be_library};
+use crate::model::{
+    ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, member_name, peel, super_name,
+};
+use crate::reach::Reach;
+use crate::uses::{CallSite, Uses};
+
+/// What a call calls.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Target {
+    /// This function.
+    Direct(FunctionId),
+    /// The method in this slot of the vtable of the receiver, one of these.
+    Virtual {
+        /// The slot, among the methods of the class tree in declaration order.
+        slot: usize,
+        /// The methods it may be.
+        methods: Vec<FunctionId>,
+    },
+    /// The method of the receiver's class, told by its type id: the classes have no superclass with the method.
+    ByClass(Vec<(ClassId, FunctionId)>),
+    /// A function value.
+    Value,
+    /// A method of a class, a function value the object holds under the same name, or native code when the object is
+    /// one of the library: the type id tells.
+    Mixed(Vec<FunctionId>),
+    /// Native code.
+    Native,
+}
+
+/// Why a call has its target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Why {
+    /// It names the function.
+    Named,
+    /// It is a static member, `super`, or a constructor.
+    Fixed,
+    /// The receiver is made by a `new` of the class.
+    KnownClass,
+    /// One implementation is all the program has for the receiver's type.
+    OneImplementation,
+    /// The classes the receiver may be implement it differently.
+    Overridden,
+    /// The object, or a variable, holds the function.
+    Held,
+    /// The program does not declare it.
+    Library,
+    /// The receiver may be an object of the library, whose types are structural too.
+    MaybeLibrary,
+}
+
+/// The decision taken for a call.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Decision {
+    /// What it calls.
+    pub target: Target,
+    /// Why.
+    pub why: Why,
+}
+
+/// The targets of the calls of a program.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Targets {
+    /// The decision of each call, by its node.
+    pub calls: BTreeMap<Node, Decision>,
+    /// The methods each called member may be, by the node of the member.
+    pub members: BTreeMap<Node, Vec<FunctionId>>,
+}
+
+/// The targets of the calls `reach` found.
+#[must_use]
+pub fn devirtualize(model: &Model<'_>, reach: &Reach) -> Targets {
+    let mut resolver = Resolver { model, reach, literals: Vec::new(), admitted: HashMap::new() };
+    let mut sources: Vec<(usize, &Uses<'_>)> =
+        reach.functions.iter().map(|id| (model.functions[*id].node.file, &model.uses[*id])).collect();
+    let bindings = model.binding_uses.iter().filter(|(symbol, _)| reach.bindings.contains(symbol));
+    sources.extend(bindings.map(|(symbol, uses)| (model.program.symbols[*symbol].file, uses)));
+    for (file, literal) in
+        sources.iter().flat_map(|(_, u)| u.objects.iter().map(|(file, literal, _)| (*file, *literal)))
+    {
+        let types = &model.program.types;
+        let ty = model.program.type_of(file, literal);
+        resolver.literals.extend(ty.map(|ty| types.declared_properties(ty)));
+    }
+    let mut targets = Targets::default();
+    for id in &reach.functions {
+        for call in &model.uses[*id].calls {
+            resolver.call(*id, call, &mut targets);
+        }
+    }
+    for (symbol, uses) in &model.binding_uses {
+        if reach.bindings.contains(symbol) {
+            let module = model.modules[&model.program.symbols[*symbol].file];
+            uses.calls.iter().for_each(|call| resolver.call(module, call, &mut targets));
+        }
+    }
+    targets
+}
+
+struct Resolver<'m, 'p> {
+    model: &'m Model<'p>,
+    reach: &'m Reach,
+    /// The properties of the object literals that are made.
+    literals: Vec<Vec<Property>>,
+    admitted: HashMap<TypeId, Admits>,
+}
+
+impl Resolver<'_, '_> {
+    fn call(&mut self, id: FunctionId, call: &CallSite<'_>, targets: &mut Targets) {
+        let decision = self.decide(id, call, targets);
+        targets.calls.insert(call.node, decision);
+    }
+
+    fn decide(&mut self, id: FunctionId, call: &CallSite<'_>, targets: &mut Targets) -> Decision {
+        let file = self.model.functions[id].node.file;
+        let fixed = |function: Option<FunctionId>| match function {
+            Some(function) => Decision { target: Target::Direct(function), why: Why::Fixed },
+            None => Decision { target: Target::Native, why: Why::Library },
+        };
+        let Some(callee) = call.callee() else {
+            let base = self.class_around(id).and_then(|c| self.model.classes[c].as_ref()?.base);
+            let constructor = base.and_then(|b| self.model.classes[b].as_ref()).map(|b| b.constructor);
+            return fixed(constructor.filter(|_| call.is_super()));
+        };
+        match self.model.named(file, callee) {
+            Some(Named::Function(function)) => {
+                return Decision { target: Target::Direct(function), why: Why::Named };
+            }
+            Some(Named::Class(class)) => {
+                return fixed(self.model.classes[class].as_ref().map(|c| c.constructor));
+            }
+            Some(Named::Native(_) | Named::Namespace(_)) => {
+                return Decision { target: Target::Native, why: Why::Library };
+            }
+            _ => {}
+        }
+        if let Expr::SuperProp(property) = peel(callee) {
+            let base = self.class_around(id).and_then(|c| self.model.classes[c].as_ref()?.base);
+            let name = super_name(&property.prop);
+            let method = base.zip(name).and_then(|(b, n)| self.model.method(b, &n, FunctionKind::Method, false));
+            return fixed(method.and_then(|m| m.function));
+        }
+        match callee_member(callee) {
+            Some(member) => {
+                let decision = self.member(id, file, member);
+                let methods = decision.target.functions();
+                targets.members.insert(Node::new(file, member.span), methods);
+                decision
+            }
+            None => Decision { target: Target::Value, why: Why::Held },
+        }
+    }
+
+    /// The class the code of `id` is a member of.
+    fn class_around(&self, id: FunctionId) -> Option<ClassId> {
+        let around = std::iter::successors(Some(id), |f| self.model.functions[*f].parent);
+        around.into_iter().find_map(|f| self.model.functions[f].class)
+    }
+
+    fn member(&mut self, id: FunctionId, file: usize, member: &rtc_swc::ast::MemberExpr) -> Decision {
+        let Some(name) = member_name(&member.prop) else { return Decision { target: Target::Value, why: Why::Held } };
+        if let Some(named) = self.model.named(file, &member.obj)
+            && let Named::Class(class) = named
+        {
+            let method = self.model.method(class, &name, FunctionKind::Method, true).and_then(|m| m.function);
+            return match method {
+                Some(function) => Decision { target: Target::Direct(function), why: Why::Fixed },
+                None => Decision { target: Target::Value, why: Why::Held },
+            };
+        }
+        if let Some(class) = self.known_class(file, &member.obj) {
+            let method = self.model.method(class, &name, FunctionKind::Method, false).and_then(|m| m.function);
+            let instance = self.model.program.classes[class].instance;
+            let is_field = self.model.program.types.declared_properties(instance).iter().any(|p| p.name == name);
+            return match method {
+                Some(function) => Decision { target: Target::Direct(function), why: Why::KnownClass },
+                None if is_field => Decision { target: Target::Value, why: Why::Held },
+                None => Decision { target: Target::Native, why: Why::Library },
+            };
+        }
+        let ty = self.model.program.type_of(file, &member.obj);
+        let own = matches!(peel(&member.obj), Expr::This(_)).then(|| self.class_around(id)).flatten();
+        let found = self.implementations(ty, own, &name);
+        let held = own.is_none() && self.is_held(ty, &name);
+        let types = &self.model.program.types;
+        let library = own.is_none() && ty.is_none_or(|ty| may_be_library(types, ty));
+        self.choose(&name, found, held, library)
+    }
+
+    /// The class of an object made by a `new` here, or held for ever by a variable made with one.
+    fn known_class(&self, file: usize, object: &Expr) -> Option<ClassId> {
+        match peel(object) {
+            Expr::New(new) => match self.model.named(file, &new.callee)? {
+                Named::Class(class) => Some(class),
+                _ => None,
+            },
+            Expr::Ident(ident) => {
+                let symbol = self.model.symbol(file, ident)?;
+                self.model.made_with(symbol)
+            }
+            _ => None,
+        }
+    }
+
+    /// The classes a value of type `ty` may be, with the method `name` of each; for `this`, those of `own` and the
+    /// classes that extend it.
+    fn implementations(&mut self, ty: Option<TypeId>, own: Option<ClassId>, name: &str) -> Vec<(ClassId, FunctionId)> {
+        let mut out = Vec::new();
+        for class in &self.reach.instantiated {
+            let method = self.model.method(*class, name, FunctionKind::Method, false);
+            let Some(function) = method.and_then(|m| m.function) else { continue };
+            let fits = if let Some(own) = own {
+                self.model.ancestry(*class).contains(&own)
+            } else {
+                let types = &self.model.program.types;
+                let instance = types.declared_properties(self.model.program.classes[*class].instance);
+                ty.is_none_or(|ty| self.admitted.entry(ty).or_insert_with(|| admits(types, ty)).object(&instance))
+            };
+            if fits {
+                out.push((*class, function));
+            }
+        }
+        out
+    }
+
+    /// Whether an object literal, or a field of a class, of type `ty` may hold a function under `name`.
+    fn is_held(&mut self, ty: Option<TypeId>, name: &str) -> bool {
+        let types = &self.model.program.types;
+        let mut admitted = |object: &[Property]| {
+            ty.is_none_or(|ty| self.admitted.entry(ty).or_insert_with(|| admits(types, ty)).object(object))
+        };
+        let has = |object: &[Property]| object.iter().any(|p| p.name == name);
+        if self.literals.iter().any(|literal| has(literal) && admitted(literal)) {
+            return true;
+        }
+        self.reach.instantiated.iter().any(|class| {
+            let instance = types.declared_properties(self.model.program.classes[*class].instance);
+            let is_method = self.model.method(*class, name, FunctionKind::Method, false).is_some();
+            !is_method && has(&instance) && admitted(&instance)
+        })
+    }
+
+    fn choose(&self, name: &str, found: Vec<(ClassId, FunctionId)>, held: bool, library: bool) -> Decision {
+        let methods: Vec<FunctionId> = found.iter().map(|(_, f)| *f).collect::<BTreeSet<_>>().into_iter().collect();
+        match (methods.as_slice(), held) {
+            ([], false) if library => Decision { target: Target::Native, why: Why::Library },
+            (_, false) if library => Decision { target: Target::Mixed(methods), why: Why::MaybeLibrary },
+            ([], true) if !library => Decision { target: Target::Value, why: Why::Held },
+            ([], false) => Decision { target: Target::Native, why: Why::Library },
+            (_, true) => Decision { target: Target::Mixed(methods), why: Why::Held },
+            ([one], false) => Decision { target: Target::Direct(*one), why: Why::OneImplementation },
+            (_, false) => {
+                let target = match self.slot(name, &found) {
+                    Some(slot) => Target::Virtual { slot, methods },
+                    None => Target::ByClass(found),
+                };
+                Decision { target, why: Why::Overridden }
+            }
+        }
+    }
+
+    /// The slot of `name` in the vtables of the classes of `found`, when an ancestor of all of them declares it.
+    fn slot(&self, name: &str, found: &[(ClassId, FunctionId)]) -> Option<usize> {
+        let mut common = self.model.ancestry(found.first()?.0);
+        for (class, _) in found {
+            let ancestry = self.model.ancestry(*class);
+            common.retain(|c| ancestry.contains(c));
+        }
+        let owner = common.into_iter().find(|c| self.model.method(*c, name, FunctionKind::Method, false).is_some())?;
+        vtable(self.model, owner).iter().position(|(n, kind)| n == name && *kind == FunctionKind::Method)
+    }
+}
+
+impl Target {
+    /// The functions of the program it may call by itself; those of a value are not known here.
+    #[must_use]
+    pub fn functions(&self) -> Vec<FunctionId> {
+        match self {
+            Target::Direct(function) => vec![*function],
+            Target::Virtual { methods, .. } | Target::Mixed(methods) => methods.clone(),
+            Target::ByClass(found) => found.iter().map(|(_, f)| *f).collect(),
+            Target::Value | Target::Native => Vec::new(),
+        }
+    }
+}
+
+/// The methods and accessors with a slot in the vtable of `class`, by slot: those of its superclass first, in
+/// declaration order. A private or static one has none.
+#[must_use]
+pub fn vtable(model: &Model<'_>, class: ClassId) -> Vec<(String, FunctionKind)> {
+    let mut slots: Vec<(String, FunctionKind)> = Vec::new();
+    for ancestor in model.ancestry(class).into_iter().rev() {
+        let methods = model.classes[ancestor].iter().flat_map(|c| &c.methods);
+        for method in methods.filter(|m| !m.is_static && !m.name.starts_with('#')) {
+            let slot = (method.name.clone(), method.kind);
+            if !slots.contains(&slot) {
+                slots.push(slot);
+            }
+        }
+    }
+    slots
+}

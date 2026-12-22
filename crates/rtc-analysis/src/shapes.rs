@@ -11,7 +11,7 @@ use rtc_types::intern::{Interner, Property, Type, TypeId, well_known};
 use crate::collect::{constructor_param, field_name};
 use crate::compat::admits;
 use crate::layout::{Absence, Field, FieldSpec, Layout};
-use crate::model::{ClassId, FunctionKind, Model, Node, key_name};
+use crate::model::{ClassId, ClassInfo, FunctionKind, Model, Node, key_name};
 use crate::repr::Repr;
 use crate::subst::{Env, apply};
 
@@ -167,6 +167,17 @@ impl Shapes {
         }
     }
 
+    /// Gives a place to `name`, assigned in a value of type `receiver`, when the type has it as optional.
+    pub fn add_written(&mut self, types: &mut Interner, receiver: TypeId, name: &str) {
+        for member in types.members(receiver) {
+            let object = types.expand(member);
+            let written = types.declared_properties(object).into_iter().find(|p| p.name == name && p.optional);
+            if let Some(property) = written {
+                self.add_optional(types, object, name, property.ty);
+            }
+        }
+    }
+
     /// How `name` is reached in a value of type `receiver`.
     #[must_use]
     pub fn access(&self, types: &Interner, receiver: TypeId, name: &str) -> FieldAccess {
@@ -260,6 +271,12 @@ struct OwnField {
     optional: bool,
     /// The type of its initializer, or of the parameter that declares it.
     value: Option<TypeId>,
+}
+
+/// The names of the fields a class declares itself.
+pub(crate) fn field_names(model: &Model<'_>, class: &ClassInfo<'_>) -> Vec<String> {
+    let id = model.functions[class.constructor].class;
+    id.map(|id| own_fields(model, id)).unwrap_or_default().into_iter().map(|f| f.name).collect()
 }
 
 /// The fields `class` declares itself, in the order of its body: those a parameter of the constructor declares are

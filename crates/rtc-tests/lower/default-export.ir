@@ -54,7 +54,7 @@ global 0 extern @"value.ts#*default*": f64
 declare @named.ts#Box.@constructor(struct<0>, f64) -> void
 declare @"action.ts#*default*"(f64) -> f64
 declare @named.ts#Box.grow(struct<0>) -> f64
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#run() -> str span(main.ts:5:8) {

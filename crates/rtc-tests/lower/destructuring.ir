@@ -17,7 +17,7 @@ union 3 = ptr | undefined
 union 4 = i1 | undefined
 global 0 @main.ts#defaults: f64
 runtime rt_string_concat(str, str, i8) -> str safepoint
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_index_gap_fail(i64, i64) -> void safepoint
 
 fn @main.ts#port() -> f64 span(main.ts:11:1) {

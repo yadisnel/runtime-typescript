@@ -15,7 +15,7 @@ union 1 = f64 | undefined
 union 2 = ptr | null
 union 3 = f64 | str
 runtime rt_string_concat(str, str, i8) -> str safepoint
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#greet(v0: ptr) -> str span(main.ts:20:1) {
 block0:

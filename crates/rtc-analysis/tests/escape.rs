@@ -1,0 +1,241 @@
+//! Escape analysis (008 T006, FR-003 to FR-005, SC-003): each program of
+//! `crates/rtc-tests/analysis/escape-soundness` breaks into its allocations, one line `<line> <what> <region>` each
+//! in its `.expected` file, with one program per row of `contracts/escape-rules.md` at least.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use rtc_analysis::escape::graph::Reason;
+use rtc_analysis::escape::{Escape, Region, Runs, Versions, analyze};
+use rtc_analysis::model::Model;
+use rtc_analysis::parallel::Here;
+use rtc_analysis::reach::{Receivers, reach};
+use rtc_types::ir::Program;
+use rtc_types::{File, check};
+
+mod support;
+mod threads;
+
+use support::program;
+use threads::Threads;
+
+fn escape<'p>(program: &'p Program, handlers: &[(usize, String)], nocapture: &[&str]) -> (Model<'p>, Escape) {
+    let model = Model::new(program);
+    let found = reach(&model, handlers, Receivers::Types);
+    let nocapture: BTreeSet<String> = nocapture.iter().map(|n| (*n).to_owned()).collect();
+    let escape = analyze(&model, &found, handlers, nocapture, &Here);
+    (model, escape)
+}
+
+/// The line of a byte of `text`, as `rtc-swc` numbers bytes: from 1.
+fn line(text: &str, position: u32) -> usize {
+    text[..position as usize - 1].matches('\n').count() + 1
+}
+
+/// The allocations: line, what is made, region.
+fn regions(text: &str, escape: &Escape) -> Vec<String> {
+    let show = |((node, kind), allocation): (&(rtc_analysis::model::Node, _), &rtc_analysis::escape::Allocation)| {
+        format!("{} {kind:?} {:?}", line(text, node.lo), allocation.region).to_lowercase()
+    };
+    escape.allocations.iter().map(show).collect()
+}
+
+fn corpus() -> Vec<PathBuf> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rtc-tests/analysis/escape-soundness");
+    let entries = std::fs::read_dir(&dir).expect("the corpus").map(|entry| entry.expect("an entry").path());
+    let mut out: Vec<PathBuf> = entries.filter(|path| path.extension().is_some_and(|e| e == "ts")).collect();
+    out.sort();
+    out
+}
+
+#[test]
+fn every_program_of_the_corpus_has_its_regions() {
+    let mut wrong = Vec::new();
+    let programs = corpus();
+    for path in &programs {
+        let text = std::fs::read_to_string(path).expect("a program");
+        let expected = std::fs::read_to_string(path.with_extension("expected")).expect("its regions");
+        let program = program(&[("main.ts", &text)]);
+        let (_, escape) = escape(&program, &[], &[]);
+        let mut found = regions(&text, &escape);
+        let mut wanted: Vec<String> = expected.lines().map(str::to_owned).collect();
+        found.sort();
+        wanted.sort();
+        if found != wanted {
+            wrong.push(format!("{}:\n  found  {found:?}\n  wanted {wanted:?}", path.display()));
+        }
+    }
+    assert!(programs.len() >= 11);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// The region and the reason of the only allocation of kind `kind` at `at` of the program.
+fn decision(text: &str, escape: &Escape, at: usize, kind: &str) -> (Region, Reason) {
+    let found: Vec<_> = escape
+        .allocations
+        .iter()
+        .filter(|((node, k), _)| line(text, node.lo) == at && format!("{k:?}").to_lowercase() == kind)
+        .map(|(_, a)| (a.region, a.reason))
+        .collect();
+    assert_eq!(found.len(), 1, "line {at}, {kind}: {found:?}");
+    found[0]
+}
+
+#[test]
+fn each_decision_has_its_reason() {
+    let text = concat!(
+        "declare function send(v: { n: number }): void;\n",
+        "const held: { n: number }[] = [];\n",
+        "async function detached(v: { n: number }): Promise<void> { console.log(v.n); }\n",
+        "function give(): { n: number } { return { n: 1 }; }\n",
+        "const later: (() => { n: number })[] = [];\n",
+        "export function get(): number {\n",
+        "  const local = { n: 1 };\n",
+        "  held.push({ n: 2 });\n",
+        "  send({ n: 3 });\n",
+        "  void detached({ n: 4 });\n",
+        "  const many = [1];\n",
+        "  for (const f of later) { f(); }\n",
+        "  later.push(() => ({ n: 5 }));\n",
+        "  return local.n + many.length + give().n;\n}\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, escape) = escape(&program, &[(0, "get".to_owned())], &[]);
+    for (at, kind, region, reason) in [
+        (2, "array", Region::Heap, Reason::ModuleBinding),
+        (3, "state", Region::Heap, Reason::FloatingPromise),
+        (4, "object", Region::Arena, Reason::Caller),
+        (7, "object", Region::Stack, Reason::Local),
+        (8, "object", Region::Heap, Reason::ModuleBinding),
+        (9, "object", Region::Heap, Reason::Native),
+        (10, "object", Region::Heap, Reason::FloatingPromise),
+        (11, "array", Region::Arena, Reason::Size),
+        (13, "object", Region::Heap, Reason::UnknownCaller),
+    ] {
+        assert_eq!(decision(text, &escape, at, kind), (region, reason), "line {at}");
+    }
+}
+
+#[test]
+fn a_native_function_declared_not_to_keep_its_arguments_leaves_them_where_they_are() {
+    let text = "declare function peek(v: { n: number }): number;\nexport function get(): number {\n  return peek({ n: 1 });\n}\n";
+    let program = program(&[("main.ts", text)]);
+    let handlers = [(0, "get".to_owned())];
+    let (_, kept) = escape(&program, &handlers, &[]);
+    assert_eq!(decision(text, &kept, 3, "object"), (Region::Heap, Reason::Native));
+    let (_, read) = escape(&program, &handlers, &["peek"]);
+    assert_eq!(decision(text, &read, 3, "object"), (Region::Stack, Reason::Local));
+}
+
+#[test]
+fn code_that_runs_in_both_places_is_compiled_twice_when_it_is_small() {
+    let long = "  n = n * 2 + 1;\n".repeat(60);
+    let text = format!(
+        "function small(): number[] {{ return [1]; }}\nfunction large(): number[] {{\n  let n = 0;\n{long}  return [n];\n}}\nfunction plain(): number {{ return 1; }}\nconst a = small().length + large().length + plain();\nexport function get(): number {{ return small().length + large().length + plain() + a; }}\n"
+    );
+    let program = program(&[("main.ts", &text)]);
+    let (model, escape) = escape(&program, &[(0, "get".to_owned())], &[]);
+    let versions = |name: &str| {
+        let id = model.functions.iter().position(|f| f.name == name).expect("the function");
+        escape.functions[&id]
+    };
+    assert_eq!(versions("small"), Runs { inside: true, outside: true, versions: Versions::Two });
+    assert_eq!(versions("large"), Runs { inside: true, outside: true, versions: Versions::Branch });
+    assert_eq!(versions("plain"), Runs { inside: true, outside: true, versions: Versions::One });
+    assert_eq!(versions("get"), Runs { inside: true, outside: false, versions: Versions::One });
+}
+
+#[test]
+fn a_program_without_requests_uses_the_heap_and_the_stack() {
+    let text = "function f(): number { const o = { n: 1 }; const xs = [o.n]; return xs.length; }\nconsole.log(f());\n";
+    let program = program(&[("main.ts", text)]);
+    let (_, escape) = escape(&program, &[], &[]);
+    assert_eq!(decision(text, &escape, 1, "object"), (Region::Stack, Reason::Local));
+    assert_eq!(decision(text, &escape, 1, "array"), (Region::Heap, Reason::OutsideRequest));
+}
+
+#[test]
+fn every_way_to_write_the_handler_is_a_request() {
+    for (handler, region) in [
+        ("export default { fetch: (): number => make().length };", Region::Arena),
+        ("export default { fetch: function (): number { return make().length; } };", Region::Arena),
+        ("export default { \"fetch\"(): number { return make().length; } };", Region::Arena),
+        ("export default { other(): number { return make().length; } };", Region::Both),
+        ("export default { fetch: run };\nfunction run(): number { return make().length; }", Region::Both),
+        ("const app = { fetch(): number { return make().length; } };\nexport default app;", Region::Both),
+        ("export default { get fetch(): number { return make().length; } };", Region::Both),
+        ("const app = { fetch(): number { return make().length; } };\napp.fetch();", Region::Both),
+    ] {
+        let text = format!("function make(): number[] {{ return [1]; }}\n{handler}\nexport const x = 1;\n");
+        let program = program(&[("main.ts", &text)]);
+        let (_, escape) = escape(&program, &[], &[]);
+        assert_eq!(decision(&text, &escape, 1, "array").0, region, "{handler}");
+    }
+}
+
+/// The regions of the allocations of line 2 of a program whose first line is `prelude` and whose handler is `body`.
+fn handler_line(prelude: &str, body: &str) -> Vec<String> {
+    let text = format!("{prelude}\nexport default {{ fetch(): unknown {{ {body} }} }};\n");
+    let program = program(&[("main.tsx", &text)]);
+    let (_, escape) = escape(&program, &[], &[]);
+    regions(&text, &escape).into_iter().filter(|r| r.starts_with("2 ") && r != "2 object heap").collect()
+}
+
+#[test]
+fn every_kind_of_expression_carries_its_values() {
+    let global = "let g: unknown; const list: unknown[] = []; list.push(g);";
+    for (body, expected) in [
+        ("const a = [1]; g = (a, a); return 0;", vec!["2 array heap"]),
+        ("const a = [1]; g = a.length > 0 ? a : null; return 0;", vec!["2 array heap"]),
+        ("const a = [1]; g = null ?? a; return 0;", vec!["2 array heap"]),
+        ("const a = [1]; g ??= a; return 0;", vec!["2 array heap"]),
+        ("const a = [1]; g = a as unknown; return 0;", vec!["2 array heap"]),
+        ("const a = [1]; g = (a!)!; return 0;", vec!["2 array heap"]),
+        ("const a = [1]; g = a satisfies unknown; return 0;", vec!["2 array heap"]),
+        ("let s = \"\"; s += \"x\" + String(1); return s.length;", vec!["2 string arena"; 3]),
+        ("const r = /a/; return r.test(\"a\");", vec!["2 native arena"]),
+        ("const b = -(2n * 3n); return b > 1n;", vec!["2 native arena"; 2]),
+        ("label: { if (list.length > 0) { g = [1]; break label; } else { g = 1; } } return 0;", vec!["2 array heap"]),
+        ("switch (list.length) { case 1: g = [1]; break; default: g = 2; } return 0;", vec!["2 array heap"]),
+        ("let i = 0; while (i < 1) { i++; g = [1]; } do { i--; } while (i > 0); return 0;", vec!["2 array heap"]),
+        ("try { g = 1; } finally { g = [1]; } return 0;", vec!["2 array heap"]),
+        ("const f = (...xs: number[][]) => { g = xs; }; f([1], [2]); return 0;", vec!["2 array heap"; 3]),
+        ("const f = (...xs: number[]) => xs.length; return f(...[1, 2]);", vec!["2 array arena"; 2]),
+        (
+            "const xs = [[1]]; const ys = [...xs]; g = ys[0]; return 0;",
+            vec!["2 array arena", "2 array heap", "2 array arena"],
+        ),
+    ] {
+        let mut found = handler_line(global, body);
+        let mut expected: Vec<String> = expected.into_iter().map(str::to_owned).collect();
+        found.sort();
+        expected.sort();
+        assert_eq!(found, expected, "{body}");
+    }
+}
+
+#[test]
+fn a_large_program_is_analysed_in_any_number_of_threads_alike() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/modules-200/src");
+    let mut files = Vec::new();
+    let mut folders = vec![dir.clone()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).expect("a folder") {
+            let path = entry.expect("an entry").path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|e| e == "ts" || e == "tsx") {
+                let name = path.strip_prefix(&dir).expect("inside").to_string_lossy().into_owned();
+                files.push((name, std::fs::read_to_string(&path).expect("a module")));
+            }
+        }
+    }
+    files.sort();
+    let files: Vec<File<'_>> = files.iter().map(|(name, text)| File { name, text }).collect();
+    let program = check(&files).program;
+    let model = Model::new(&program);
+    let found = reach(&model, &[], Receivers::Types);
+    let one = analyze(&model, &found, &[], BTreeSet::new(), &Here);
+    assert!(one.functions.len() > 200, "{}", one.functions.len());
+    assert_eq!(one, analyze(&model, &found, &[], BTreeSet::new(), &Threads(7)));
+}

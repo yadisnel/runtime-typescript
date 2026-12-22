@@ -5,7 +5,7 @@ global 0 @main.ts#Late.@ready: i1
 global 1 @main.ts#early: f64
 global 2 @main.ts#early.@ready: i1
 runtime rt_tdz_fail(str) -> void safepoint
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#make() -> f64 span(main.ts:3:1) {
 block0:

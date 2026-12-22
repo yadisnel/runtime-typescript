@@ -16,7 +16,7 @@ vtable 1 extends 0 { "@get.label"(struct<3>) -> str = @main.ts#Derived.@get.labe
 global 0 @main.ts#Base.@static.made: f64
 global 1 @main.ts#Base.@static.log: union<0>
 runtime rt_string_concat(str, str, i8) -> str safepoint
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#describe(v0: ptr) -> str span(main.ts:86:1) {
 block0:

@@ -53,7 +53,7 @@ declare @shapes.ts#Shape.scaled(struct<0>, f64) -> f64
 declare @shapes.ts#Square.area(struct<1>) -> f64
 declare @shapes.ts#Square.@constructor(struct<1>, f64) -> void
 declare @shapes.ts#Shape.@constructor(struct<0>) -> void
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#total(v0: array<ptr>) -> f64 span(main.ts:26:1) {
