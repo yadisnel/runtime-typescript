@@ -124,6 +124,27 @@ fn calls_of_generic_methods_and_overloads_keep_their_type_arguments() {
 }
 
 #[test]
+fn generic_functions_given_as_values_keep_their_type_arguments() {
+    let program = one(concat!(
+        "function same<T>(value: T): T { return value; }\n",
+        "function second<A, B>(first: A, other: B): B { return other; }\n",
+        "function mapped<T, U>(values: readonly T[], change: (value: T) => U): U[] { return values.map(change); }\n",
+        "const tools = { same };\n",
+        "export const all = [[1].map(same), [\"a\"].map(second), mapped([true], tools.same)];\n",
+        "export const kept: (value: 1) => number = same;\nexport const each = [1, 2].reduce(second);\n",
+    ));
+    let mut found = Vec::new();
+    for expr in exprs(&program, 0).into_iter().filter(|e| matches!(e, Expr::Ident(_) | Expr::Member(_))) {
+        if let Some(given) = program.type_arguments_at(0, expr.span()) {
+            let shown: Vec<String> = given.arguments.iter().map(|a| program.types.display(*a)).collect();
+            found.push(format!("{}={}", given.parameters.join(","), shown.join(",")));
+        }
+    }
+    found.sort();
+    assert_eq!(found, ["A,B=number,number", "A,B=string,number", "T=boolean", "T=number", "T=number"]);
+}
+
+#[test]
 fn calls_of_array_methods_give_the_functions_of_std_lang_their_type_arguments() {
     let program = one(concat!(
         "const n = [1, 2];\nconst r: readonly string[] = [\"a\"];\nconst nested = [[1]];\n",

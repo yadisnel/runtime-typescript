@@ -98,7 +98,7 @@ fn linked_string_methods() -> [EntryPoint; 31] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 41] {
+fn linked_functions() -> [EntryPoint; 43] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
@@ -115,6 +115,8 @@ fn linked_functions() -> [EntryPoint; 41] {
         rt_bigint_unary,
         rt_bigint_compare,
         rt_value_is_array,
+        rt_object_freeze,
+        rt_object_is_frozen,
         rt_bigint_to_string,
         rt_throw,
         rt_catch,

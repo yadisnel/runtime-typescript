@@ -1,0 +1,132 @@
+//! Generic functions given where a function is expected (007 FR-002): `values.map(same)` takes the type arguments of
+//! `same` from the parameters expected of it, and `pipe(listed, same)`, which settles none, makes a generic function.
+
+use rtc_swc::ast::Expr;
+use rtc_swc::common::Spanned;
+
+use crate::binder::Checker;
+use crate::intern::{Signature, Type, TypeId, well_known};
+
+/// What inference knows of type parameters: the type of each one told of.
+type Inferences = Vec<(u32, TypeId)>;
+
+impl Checker {
+    /// The signature of a type that is one function without properties; `null` and `undefined` beside it are left out.
+    fn lone_function(&mut self, ty: TypeId) -> Option<Signature> {
+        let ty = self.types.expand(ty);
+        let ty = self.without(ty, &[well_known::NULL, well_known::UNDEFINED]);
+        let ty = self.types.expand(ty);
+        match self.types.get(ty) {
+            Type::Object { properties, calls } if properties.is_empty() && calls.len() == 1 => Some(calls[0].clone()),
+            _ => None,
+        }
+    }
+
+    /// The generic function an argument of type `ty` is, and the one that is not generic expected of it.
+    fn generic_given(&mut self, ty: TypeId, expected: TypeId) -> Option<(Signature, Signature)> {
+        let given = self.lone_function(ty).filter(|s| !s.type_params.is_empty())?;
+        let expected = self.lone_function(expected).filter(|s| s.type_params.is_empty())?;
+        Some((given, expected))
+    }
+
+    /// Whether inference into a parameter of type `expected` waits for what the other arguments tell.
+    pub(crate) fn waits_for_context(&mut self, ty: TypeId, expected: TypeId) -> bool {
+        self.generic_given(ty, expected).is_some()
+    }
+
+    /// Adds to `map` what a generic function of type `ty`, given where `signature` expects `expected`, tells of the type
+    /// parameters of `signature`: it is read with the type arguments that what `map` already knows gives it.
+    pub(crate) fn infer_from_generic(
+        &mut self,
+        signature: &Signature,
+        (expected, ty): (TypeId, TypeId),
+        map: &mut Inferences,
+    ) {
+        let Some((given, _)) = self.generic_given(ty, expected) else { return };
+        if self.compose(signature, &given, expected, map) {
+            return;
+        }
+        let mut known = map.clone();
+        for param in &signature.type_params {
+            if known.iter().all(|(told, _)| told != param) {
+                known.push((*param, self.types.constraint(*param).unwrap_or(well_known::UNKNOWN)));
+            }
+        }
+        let context = self.types.substitute(expected, &known);
+        let Some(context) = self.lone_function(context) else { return };
+        let arguments = self.arguments_in_context(&given, &context);
+        let read = self.types.substitute_signature(&Signature { type_params: Vec::new(), ..given }, &arguments);
+        let read = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![read] });
+        self.infer(expected, read, &signature.type_params, map);
+    }
+
+    /// The type arguments of `given` where `context` is expected: what the parameters of `context` tell of each, or its
+    /// constraint.
+    fn arguments_in_context(&mut self, given: &Signature, context: &Signature) -> Inferences {
+        let mut told = Vec::new();
+        self.infer_params(&given.params, context, &given.type_params, &mut told);
+        let mut arguments: Inferences = Vec::new();
+        for param in &given.type_params {
+            let constraint = self.types.constraint(*param).map(|c| self.types.substitute(c, &arguments));
+            let own = told.iter().find(|(p, _)| p == param).map(|(_, ty)| *ty);
+            let own = own.filter(|ty| constraint.is_none_or(|c| self.assignable(*ty, c)));
+            arguments.push((*param, own.or(constraint).unwrap_or(well_known::UNKNOWN)));
+        }
+        arguments
+    }
+
+    /// Whether the generic function `given` keeps its type parameters: the call of `signature` returns a function, not
+    /// everything is known of its type parameters, and what `given` tells is all new. The function returned takes them.
+    fn compose(&mut self, signature: &Signature, given: &Signature, expected: TypeId, map: &mut Inferences) -> bool {
+        let returns_function = self.lone_function(signature.ret).is_some_and(|s| s.type_params.is_empty());
+        let settled = signature.type_params.iter().all(|param| map.iter().any(|(told, _)| told == param));
+        if !returns_function || settled {
+            return false;
+        }
+        let taken = |checker: &Self, param: u32| {
+            checker.declared.composed.contains(&param)
+                || map.iter().any(|(_, ty)| checker.types.mentions_any(*ty, &[param]))
+        };
+        // The same function given twice has type parameters of its own each time.
+        let own: Vec<u32> = given
+            .type_params
+            .iter()
+            .map(|param| if taken(self, *param) { self.types.renamed_param(*param) } else { *param })
+            .collect();
+        let renamed: Inferences =
+            given.type_params.iter().copied().zip(own.iter().map(|p| self.types.intern(Type::Param(*p)))).collect();
+        let read = Signature { type_params: Vec::new(), ..given.clone() };
+        let read = self.types.substitute_signature(&read, &renamed);
+        let read = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![read] });
+        let mut told = Vec::new();
+        self.infer(expected, read, &signature.type_params, &mut told);
+        if told.is_empty() || told.iter().any(|(param, _)| map.iter().any(|(known, _)| known == param)) {
+            return false;
+        }
+        map.extend(told);
+        self.declared.composed.extend(own);
+        true
+    }
+
+    /// The type a call returns, generic in the type parameters its arguments left open.
+    pub(crate) fn composed_result(&mut self, ret: TypeId, open: Vec<u32>) -> TypeId {
+        let Some(function) = self.lone_function(ret).filter(|_| !open.is_empty()) else { return ret };
+        self.types
+            .intern(Type::Object { properties: Vec::new(), calls: vec![Signature { type_params: open, ..function }] })
+    }
+
+    /// Records the type arguments of a generic function given by its name, or read from an object, where one of type
+    /// `expected` is, at the span of what names it.
+    pub(crate) fn record_function_value(&mut self, value: &Expr, ty: TypeId, expected: TypeId) {
+        let value = crate::flow::unparenthesized(value);
+        if !matches!(value, Expr::Ident(_) | Expr::Member(_)) {
+            return;
+        }
+        let Some((given, context)) = self.generic_given(ty, expected) else { return };
+        let arguments = self.arguments_in_context(&given, &context);
+        let parameters = arguments.iter().map(|(param, _)| self.type_param(*param).name.clone()).collect();
+        // A literal needs no code of its own.
+        let arguments = arguments.iter().map(|(_, ty)| self.types.widen(*ty)).collect();
+        self.ir.type_arguments(self.file, value.span(), crate::ir::TypeArguments { parameters, arguments });
+    }
+}

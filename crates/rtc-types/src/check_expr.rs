@@ -1133,7 +1133,7 @@ impl Checker {
     }
 
     /// What an argument for a parameter may be: its type, and `undefined` when the parameter is optional.
-    fn argument_type(&mut self, param: &crate::intern::Parameter) -> TypeId {
+    pub(crate) fn argument_type(&mut self, param: &crate::intern::Parameter) -> TypeId {
         if param.optional { self.types.union(&[param.ty, well_known::UNDEFINED]) } else { param.ty }
     }
 
@@ -1264,11 +1264,13 @@ impl Checker {
         {
             return ty;
         }
-        if !self.assignable(ty, target) {
-            let in_union = matches!(expr, Expr::Object(object) if self.elaborate_in_union(object, ty, target));
-            if !in_union {
-                self.report_misfit(expr, ty, target, at, argument);
-            }
+        if self.assignable(ty, target) {
+            self.record_function_value(expr, ty, target);
+            return ty;
+        }
+        let in_union = matches!(expr, Expr::Object(object) if self.elaborate_in_union(object, ty, target));
+        if !in_union {
+            self.report_misfit(expr, ty, target, at, argument);
         }
         ty
     }
@@ -1315,6 +1317,10 @@ impl Checker {
             let (s, t) = (self.types.display(ty), self.types.display(target));
             let message = format!("The type '{s}' is 'readonly' and cannot be assigned to the mutable type '{t}'.");
             self.report_numbered(codes::NOT_ASSIGNABLE, 4104, at, message);
+            return;
+        }
+        if let Some(message) = self.nothing_in_common(ty, target) {
+            self.report_numbered(codes::NOT_ASSIGNABLE, 2559, at, message);
             return;
         }
         let message = self.not_assignable(ty, target, argument);
@@ -1638,12 +1644,8 @@ impl Checker {
             let Some(cooked) = &quasi.cooked else { return well_known::STRING };
             text.push_str(&cooked.to_string_lossy());
             let Some(part) = parts.get(i) else { continue };
-            match self.types.get(*part) {
-                Type::StringLiteral(value) => text.push_str(value),
-                Type::NumberLiteral(bits) => text.push_str(&crate::enum_constants::number_text(f64::from_bits(*bits))),
-                Type::BooleanLiteral(value) => text.push_str(if *value { "true" } else { "false" }),
-                _ => return well_known::STRING,
-            }
+            let Some(value) = self.types.literal_text(*part) else { return well_known::STRING };
+            text.push_str(&value);
         }
         self.types.intern(Type::StringLiteral(text))
     }
@@ -1785,9 +1787,12 @@ impl Checker {
         if is_param(left) && !is_param(right) {
             return true;
         }
-        parts
-            .into_iter()
-            .any(|part| self.assignable(part, right) || (self.is_primitive(part) && self.assignable(right, part)))
+        parts.into_iter().any(|part| {
+            // Two objects with nothing in common may still be the same one.
+            self.assignable(part, right)
+                || (self.is_primitive(part) && self.assignable(right, part))
+                || (!self.is_unit(part) && crate::relate::Relations::shares_nothing(&mut self.types, part, right))
+        })
     }
 
     /// The members an operand of an equality is compared by: a type parameter's are its constraint's.

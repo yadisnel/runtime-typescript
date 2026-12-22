@@ -9,7 +9,7 @@
 use std::ptr::NonNull;
 
 use rt_gc::generations::write_barrier;
-use rt_gc::header::Region;
+use rt_gc::header::{Flags, Region};
 
 use crate::alloc::{self, allocate, region};
 use crate::bigint::{self, BigIntError, BinaryOp, UnaryOp};
@@ -244,6 +244,35 @@ pub unsafe extern "C" fn rt_value_is_array(value: *mut u8) -> u8 {
     // SAFETY: the contract of this function.
     let id = unsafe { rt_gc::object::header(object(value)) }.type_id();
     u8::from(id == rt_gc::object::kind::ARRAY || rt_gc::TypeInfo::is_tuple(id))
+}
+
+/// Marks the object `value` as frozen, for `Object.isFrozen`. One in read-only memory already is.
+///
+/// # Safety
+///
+/// `value` is a live object.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_object_freeze(value: *mut u8) {
+    let value = object(value);
+    // SAFETY: the contract of this function; the header of an object outside read-only memory can be written.
+    unsafe {
+        let header = rt_gc::object::header(value);
+        if header.region() != Region::ReadOnly {
+            rt_gc::object::set_header(value, header.with(Flags::FROZEN));
+        }
+    }
+}
+
+/// Whether the object `value` was given to `rt_object_freeze` or is in read-only memory.
+///
+/// # Safety
+///
+/// `value` is a live object.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_object_is_frozen(value: *mut u8) -> u8 {
+    // SAFETY: the contract of this function.
+    let header = unsafe { rt_gc::object::header(object(value)) };
+    u8::from(header.has(Flags::FROZEN) || header.region() == Region::ReadOnly)
 }
 
 extern "C" fn throw_error(error: *mut u8) -> *mut u8 {
@@ -497,6 +526,8 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_bigint_unary,
         rt_bigint_compare,
         rt_value_is_array,
+        rt_object_freeze,
+        rt_object_is_frozen,
         rt_bigint_to_string,
         rt_throw,
         rt_catch,

@@ -182,7 +182,7 @@ impl Checker {
                 instance.push(added);
             }
         }
-        // Two classes with the same members (`TypeError`, `RangeError`) are not the same one.
+        // Two classes with the same members (`TypeError`, `RangeError`) stay apart for `instanceof`.
         instance.retain(|p| p.name != crate::inferred_members::CLASS);
         instance.push(self.class_tag(id));
         statics.sort_by(|a, b| a.name.cmp(&b.name));
