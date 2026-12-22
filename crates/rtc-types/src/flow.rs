@@ -62,9 +62,8 @@ impl Checker {
                 _ => Vec::new(),
             },
             Expr::Call(call) => {
-                let mut facts: Vec<Fact> = self.is_array_test(call, truthy).into_iter().collect();
-                facts.extend(self.predicate_facts(call, truthy));
-                facts
+                // What the declaration of `isArray` says, `arg is unknown[]`, is less than what its test tells.
+                self.is_array_test(call, truthy).map_or_else(|| self.predicate_facts(call, truthy), |fact| vec![fact])
             }
             Expr::Ident(_) | Expr::Member(_) | Expr::OptChain(_) => {
                 // A `const` that holds a condition tells what the condition tells, and its own truthiness.
