@@ -302,6 +302,11 @@ fn lib_names() -> &'static (Vec<&'static str>, Vec<&'static str>) {
     })
 }
 
+/// The names of the types the library declares, sorted.
+pub fn lib_types() -> &'static [&'static str] {
+    &lib_names().0
+}
+
 /// Whether the library declares a type named `name`.
 pub fn lib_type(name: &str) -> bool {
     lib_names().0.binary_search(&name).is_ok()
