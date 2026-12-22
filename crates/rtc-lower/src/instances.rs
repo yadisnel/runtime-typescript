@@ -1,0 +1,175 @@
+//! The instantiations of the program (008 FR-007): each class and each function with its type arguments, and the name
+//! its code has in the IR.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use rtc_analysis::Analysis;
+use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, Model};
+use rtc_analysis::mono;
+use rtc_analysis::shapes::ShapeId;
+use rtc_analysis::subst::Env;
+use rtc_types::intern::{Interner, TypeId, well_known};
+
+/// The index of a class with its type arguments in [`Instances::classes`].
+pub(crate) type ClassKey = usize;
+
+/// A class with its type arguments.
+#[derive(Clone, Debug)]
+pub(crate) struct ClassInstance {
+    pub class: ClassId,
+    pub env: Env,
+    /// The class it extends.
+    pub base: Option<ClassKey>,
+    /// The shape of its objects.
+    pub shape: ShapeId,
+    pub name: String,
+}
+
+/// The classes with objects, and the functions with code of their own: the others are written where a closure is made.
+#[derive(Debug, Default)]
+pub(crate) struct Instances {
+    pub classes: Vec<ClassInstance>,
+    keys: HashMap<(ClassId, Env), ClassKey>,
+    shapes: BTreeMap<ShapeId, ClassKey>,
+    /// The type arguments of each function, in the order the analysis found them, with its name.
+    pub functions: HashMap<FunctionId, Vec<(Env, String)>>,
+    /// The name of each class without its type arguments, for its statics.
+    pub class_names: Vec<String>,
+}
+
+/// The names given so far, to tell apart those that would be the same.
+#[derive(Default)]
+struct Names(HashMap<String, usize>);
+
+impl Names {
+    fn unique(&mut self, name: String) -> String {
+        let count = self.0.entry(name.clone()).or_default();
+        *count += 1;
+        if *count == 1 { name } else { format!("{name}@{count}") }
+    }
+}
+
+impl Instances {
+    /// `declared` are the functions declared at the top level of a module.
+    pub fn new(analysis: &Analysis<'_>, types: &mut Interner, declared: &HashSet<FunctionId>) -> Self {
+        let model = &analysis.model;
+        let mut names = Names::default();
+        let class_names: Vec<String> =
+            (0..model.classes.len()).map(|class| names.unique(class_path(model, class))).collect();
+        let mut out = Self { class_names, ..Self::default() };
+        for (class, env) in &analysis.mono.classes {
+            let arguments: Vec<TypeId> = env.iter().map(|(_, ty)| *ty).collect();
+            let Some(shape) = analysis.shapes.classes.get(&(*class, arguments)) else { continue };
+            let key = out.classes.len();
+            let own = model.classes[*class].as_ref().map_or(0, |info| info.type_params.len());
+            let name = format!("{}{}", out.class_names[*class], suffix(types, &env[env.len() - own..]));
+            let name = if own == env.len() && own == 0 { name } else { names.unique(name) };
+            out.classes.push(ClassInstance { class: *class, env: env.clone(), base: None, shape: *shape, name });
+            out.keys.insert((*class, env.clone()), key);
+            out.shapes.insert(*shape, key);
+        }
+        for key in 0..out.classes.len() {
+            let ClassInstance { class, env, .. } = out.classes[key].clone();
+            let base = mono::base(model, types, class, &env);
+            out.classes[key].base = base.and_then(|base| out.keys.get(&base).copied());
+        }
+        for instance in &analysis.mono.instances {
+            let is_live = analysis.live.functions.contains(&instance.function);
+            if !is_live
+                || !(declared.contains(&instance.function) || is_apart(model, instance.function))
+                || !is_known(&instance.env)
+            {
+                continue;
+            }
+            let name = out.function_name(model, types, instance.function, &instance.env);
+            let name = names.unique(name);
+            out.functions.entry(instance.function).or_default().push((instance.env.clone(), name));
+        }
+        out
+    }
+
+    fn function_name(&self, model: &Model<'_>, types: &Interner, id: FunctionId, env: &Env) -> String {
+        let info = &model.functions[id];
+        let own = suffix(types, &env[env.len() - info.type_params.len()..]);
+        let Some(class) = info.class else { return format!("{}{own}", function_path(model, id)) };
+        let owner = match self.keys.get(&(class, env[..env.len() - info.type_params.len()].to_vec())) {
+            Some(key) if !info.is_static => &self.classes[*key].name,
+            _ => &self.class_names[class],
+        };
+        let place = if info.is_static { "@static." } else { "" };
+        match info.kind {
+            FunctionKind::Constructor => format!("{owner}.@constructor"),
+            FunctionKind::Getter => format!("{owner}.{place}@get.{}", info.name),
+            FunctionKind::Setter => format!("{owner}.{place}@set.{}", info.name),
+            _ => format!("{owner}.{place}{}{own}", info.name),
+        }
+    }
+
+    /// The class `class` with the type arguments `env`; none when the program makes no object of it.
+    pub fn key(&self, class: ClassId, env: &Env) -> Option<ClassKey> {
+        self.keys.get(&(class, env.clone())).copied()
+    }
+
+    /// The class of the objects of `shape`.
+    pub fn of_shape(&self, shape: ShapeId) -> Option<ClassKey> {
+        self.shapes.get(&shape).copied()
+    }
+
+    /// The class `key` and its ancestors, the class first.
+    pub fn ancestry(&self, key: ClassKey) -> Vec<ClassKey> {
+        std::iter::successors(Some(key), |key| self.classes[*key].base).collect()
+    }
+
+    /// The name of the code of `function` with the type arguments `env`; none when nothing runs it.
+    pub fn name_of(&self, function: FunctionId, env: &Env) -> Option<&str> {
+        let found = self.functions.get(&function)?.iter().find(|(e, _)| e == env)?;
+        Some(&found.1)
+    }
+
+    /// The names of the functions with code of their own.
+    pub fn names(&self) -> impl Iterator<Item = &String> {
+        self.functions.values().flatten().map(|(_, name)| name)
+    }
+}
+
+/// Whether `env` gives every type parameter a type: a generic function that is only a value has none.
+fn is_known(env: &Env) -> bool {
+    env.iter().all(|(_, ty)| *ty != well_known::UNKNOWN)
+}
+
+/// Whether the code of `id`, which is not a declaration of a module, is apart from the closure that makes it: a member
+/// of a class, or a generic function.
+fn is_apart(model: &Model<'_>, id: FunctionId) -> bool {
+    model.functions[id].class.is_some() || !model.functions[id].type_params.is_empty()
+}
+
+/// The type arguments `env` as the end of a name.
+fn suffix(types: &Interner, env: &[(String, TypeId)]) -> String {
+    let shown: Vec<String> = env.iter().map(|(_, ty)| types.display(*ty)).collect();
+    if shown.is_empty() { String::new() } else { format!("<{}>", shown.join(", ")) }
+}
+
+/// The name of what is written in the function `parent`, up to its own.
+fn prefix(model: &Model<'_>, parent: Option<FunctionId>) -> String {
+    let Some(parent) = parent else { return String::new() };
+    match model.functions[parent].kind {
+        FunctionKind::Module => format!("{}#", model.functions[parent].name),
+        _ => format!("{}.", function_path(model, parent)),
+    }
+}
+
+fn function_path(model: &Model<'_>, id: FunctionId) -> String {
+    let info = &model.functions[id];
+    let name = if info.name.is_empty() { "@function" } else { info.name.as_str() };
+    match info.class {
+        Some(class) => format!("{}.{name}", class_path(model, class)),
+        None => format!("{}{name}", prefix(model, info.parent)),
+    }
+}
+
+fn class_path(model: &Model<'_>, class: ClassId) -> String {
+    let info = model.classes[class].as_ref();
+    let name = info.map_or("", |info| info.name.as_str());
+    let name = if name.is_empty() { "@class" } else { name };
+    format!("{}{name}", prefix(model, info.map(|info| info.parent)))
+}

@@ -1,13 +1,18 @@
 //! What the lowering says about a construct without a rule, and what it leaves out: the function that holds it, with the
 //! functions written inside it, and nothing else.
 
+use rtc_analysis::analyze;
+use rtc_analysis::parallel::Here;
 use rtc_ir::verify::verify;
 use rtc_lower::{Lowered, Options, lower};
 use rtc_types::{File, check};
 
 fn lowered(text: &str, options: Options) -> Lowered {
     let files = [File { name: "main.ts", text }];
-    lower(&check(&files).program, &files, options)
+    let program = check(&files).program;
+    let handlers = ["f", "bad", "good"].map(|name| (0, name.to_owned())).to_vec();
+    let analysis = analyze(&program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
+    lower(analysis, &files, options)
 }
 
 /// What has no rule in a function whose body is `body`.
@@ -31,8 +36,6 @@ fn a_construct_without_a_rule_is_named() {
         ),
         ("a: { get: () => number }", "({ get b() { return 1; } });", "an accessor of an object"),
         ("g: () => void, h: () => void", "g === h;", "the equality of values of type closure<() -> void>"),
-        ("", "class A {}", "a class declared in a function"),
-        ("", "class A {} new A();", "a class declared in a function"),
         ("a: symbol", "a;", "a value of type `symbol`"),
         (
             "...a: number[]",
@@ -51,8 +54,8 @@ fn a_construct_without_a_rule_is_named() {
         ("a: bigint", "a ? 1 : 2;", "the truth of a value of type bigint"),
         ("a: bigint", "`${a}`;", "the text of a value of type bigint"),
         ("a: string", "a & a;", "`&` on these values"),
-        ("g: <T>(t: T) => T", "g;", "a generic function"),
-        ("", "async function g() {}", "a value of type `Promise<void>`"),
+        ("g: <T>(t: T) => T", "g;", "a generic function as a value"),
+        ("", "async function g() {}", "an `async` function or a generator"),
         ("", "(async () => 1);", "an `async` function or a generator"),
     ];
     let wrong: Vec<_> = cases
@@ -66,14 +69,9 @@ fn a_construct_without_a_rule_is_named() {
 #[test]
 fn a_class_without_a_rule_is_named() {
     let cases = [
-        ("class A<T> { constructor(public t: T) {} }\nnew A(1);", "a generic class"),
-        ("const C = class {};", "this kind of expression"),
-        ("class A { m(): void {} }\nconst f = new A().m;", "a method as a value"),
-        ("class A { static m(): void {} }\nconst f = A.m;", "a method as a value"),
-        ("class A { static n = 1; }\nclass B extends A {}\nB.n = 2;", "a write of a static field through a subclass"),
-        ("class A { async m(): Promise<void> {} }", "an `async` function or a generator"),
+        ("class A { async m(): Promise<void> {} }\nnew A().m();", "an `async` function or a generator"),
         ("class A { n = 1; }\nconst a = [1] instanceof Array;", "an `instanceof` of this value"),
-        ("new Date();", "a `new` of this value"),
+        ("new Date();", "the global `Date`"),
     ];
     let mut wrong = Vec::new();
     for (text, expected) in cases {

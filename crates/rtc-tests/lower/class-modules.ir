@@ -1,7 +1,7 @@
 module "shapes.ts"
 file "shapes.ts"
-shape 0 "@object.0" vtable 0 {  }
-shape 1 "@object.1" extends 0 vtable 1 { side: f64 }
+shape 0 "@object.1" vtable 0 {  }
+shape 1 "@object.0" extends 0 vtable 1 { side: f64 }
 vtable 0 { area(struct<0>) -> f64 = abstract, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
 vtable 1 extends 0 { area(struct<1>) -> f64 = @shapes.ts#Square.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
 
@@ -39,8 +39,8 @@ block0:
 }
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" vtable 0 {  }
-shape 1 "@object.1" extends 0 vtable 1 { side: f64 }
+shape 0 "@object.1" vtable 0 {  }
+shape 1 "@object.0" extends 0 vtable 1 { side: f64 }
 shape 2 "@object.2" extends 0 vtable 2 { radius: f64 }
 shape 3 "@object.3" extends 1 vtable 3 { side: f64 }
 union 0 = ptr | undefined
@@ -48,7 +48,7 @@ vtable 0 { area(struct<0>) -> f64 = abstract, scaled(struct<0>, f64) -> f64 = @s
 vtable 1 extends 0 { area(struct<1>) -> f64 = @shapes.ts#Square.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
 vtable 2 extends 0 { area(struct<2>) -> f64 = @main.ts#Circle.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
 vtable 3 extends 1 { area(struct<3>) -> f64 = @main.ts#Unit.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
-declare @shapes.ts#Shape.area(struct<0>) -> f64
+declare @""(struct<0>) -> f64
 declare @shapes.ts#Shape.scaled(struct<0>, f64) -> f64
 declare @shapes.ts#Square.area(struct<1>) -> f64
 declare @shapes.ts#Square.@constructor(struct<1>, f64) -> void

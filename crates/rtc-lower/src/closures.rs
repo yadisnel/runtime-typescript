@@ -68,12 +68,14 @@ impl FunctionCx<'_, '_> {
         for (position, &symbol) in captured.iter().enumerate() {
             let value = self.capture(symbol, span)?;
             let field = index(position);
-            let place = match self.cx.captures.cells.get(&symbol) {
-                Some(cell) => Place::CapturedCell { field, late: cell.late },
-                None => Place::Captured(field),
+            let place = match self.places.get(&symbol) {
+                Some(Place::Cell { late, .. } | Place::CapturedCell { late, .. }) => {
+                    Place::CapturedCell { field, late: *late }
+                }
+                _ => Place::Captured(field),
             };
             places.push((symbol, place));
-            let field_name = self.cx.program().symbols[symbol].name.clone();
+            let field_name = self.cx.symbol_name(symbol);
             fields.push(Field { name: field_name, ty: self.ty(value), optional: false });
             values.push(value);
         }
@@ -117,14 +119,34 @@ impl FunctionCx<'_, '_> {
         Ok(self.body.emit(Op::MakeClosure { function: name, env: Some(object) }, ty))
     }
 
+    /// A closure of the function `name` of the module, whose code `lower` gives from its parameters the first time
+    /// something asks for it, with the environment `env`.
+    pub fn closure_of(
+        &mut self,
+        name: String,
+        (signature, env): (Signature, Option<Value>),
+        span: Span,
+        lower: impl FnOnce(&mut FunctionCx<'_, '_>, &[Value]) -> Lower<()>,
+    ) -> Lower<Value> {
+        let own = name.starts_with(&format!("{}#", self.cx.out.name));
+        let name = if own { name } else { format!("{}#{name}", self.cx.out.name) };
+        if self.cx.made.insert(name.clone()) {
+            let ty = env.map_or(Type::Ptr, |env| self.ty(env));
+            let environment = Environment { ty, places: Vec::new(), this: None, scope: None };
+            crate::functions::emit(self.cx, name.clone(), span, &signature, Some(environment), lower)?;
+        }
+        Ok(self.body.emit(Op::MakeClosure { function: name, env }, Type::Closure(Box::new(signature))))
+    }
+
     /// A function declared at the top level of a module as a value: a closure without an environment, whose code calls
     /// the function.
     pub fn function_value(&mut self, symbol: SymbolId, span: Span) -> Lower<Value> {
-        let (function, signature) = self.function_named(symbol, span)?;
+        let (function, ty) = self.function_named(symbol, &[], span)?;
+        let signature = self.cx.signature_of(ty, span)?;
         let own = self.cx.program().symbols[symbol].file == self.cx.file;
         let module = self.cx.out.name.clone();
         let name = if own { format!("{function}.@value") } else { format!("{module}#{function}.@value") };
-        if !self.cx.out.functions.iter().any(|f| f.name == name) {
+        if self.cx.made.insert(name.clone()) {
             let thunk = self.thunk(&name, function, &signature);
             self.cx.out.functions.push(thunk);
         }

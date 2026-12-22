@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use xtask::strict_suite::pinned_tsc;
+use xtask::temp::TempDir;
 use xtask::tsc_agree::{Finding, Tsc, split_harness};
 
 fn tsc() -> Tsc {
@@ -12,10 +13,8 @@ fn tsc() -> Tsc {
     Tsc { exe: pinned_tsc(&root).expect("the pinned tsc") }
 }
 
-fn work(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("rt-tsc-agree-{name}-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).expect("a work folder");
-    dir
+fn work(name: &str) -> TempDir {
+    TempDir::new(&format!("tsc-agree-{name}")).expect("a work folder")
 }
 
 #[test]

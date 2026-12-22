@@ -1,6 +1,5 @@
 //! Assignments: to a binding, a property, an element of an array or a position of a tuple.
 
-use rtc_analysis::model::ClassId;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{
     AssignExpr, AssignOp, AssignTarget, AssignTargetPat, BinaryOp, Expr, Lit, MemberExpr, MemberProp, Pat,
@@ -10,6 +9,7 @@ use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::TypeId;
 use rtc_types::ir::SymbolId;
 
+use crate::class_env::ClassRef;
 use crate::context::{FunctionCx, Lower};
 use crate::destructure::Mode;
 use crate::exprs::bare;
@@ -27,7 +27,7 @@ pub(crate) enum Reference {
     },
     /// A static member of a class.
     Static {
-        class: ClassId,
+        class: ClassRef,
         name: String,
     },
     /// An element of an array, with the index as a `number` and the type of the elements.
@@ -61,13 +61,13 @@ pub(crate) fn written_name(prop: &MemberProp) -> Option<String> {
 impl FunctionCx<'_, '_> {
     /// The place `expr` names.
     pub fn reference(&mut self, expr: &Expr) -> Lower<Reference> {
-        if let Some(symbol) = self.cx.named(expr) {
+        if let Some(symbol) = self.cx.named(expr).filter(|s| self.cx.shared.model.class_of(*s).is_none()) {
             return Ok(Reference::Binding(symbol));
         }
         match expr {
             Expr::Paren(inner) => self.reference(&inner.expr),
             Expr::Member(member) => {
-                if let Some(class) = self.class_value(&member.obj) {
+                if let Some(class) = self.class_value(&member.obj)? {
                     let Some(name) = written_name(&member.prop) else {
                         return self.fail(member.span, "a computed member");
                     };
@@ -83,10 +83,10 @@ impl FunctionCx<'_, '_> {
     /// The value of `expr`, the object of a member access; `this` is seen as an instance of its class, so its members
     /// need no search among the shapes of its type.
     pub fn receiver(&mut self, expr: &Expr) -> Lower<Value> {
-        if let (Expr::This(_), Some(this)) = (bare(expr), self.this_object()) {
-            return Ok(this);
+        match (bare(expr), self.this_object()) {
+            (Expr::This(_), Some(this)) => Ok(this),
+            _ => self.expr(expr),
         }
-        self.expr(expr)
     }
 
     /// The place `member` names in `object`.
@@ -96,7 +96,7 @@ impl FunctionCx<'_, '_> {
         let ty = self.ty(object);
         if let Some(class) = self.cx.class_of(&ty) {
             let Some(name) = written else { return self.fail(span, "a computed member") };
-            let receivers = vec![self.cx.program().classes[class].instance];
+            let receivers = vec![self.cx.instance_type(class)];
             return Ok(Reference::Property { object, receivers, name });
         }
         match ty {

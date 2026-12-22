@@ -1,5 +1,7 @@
 //! Functions: their parameters, with defaults, and their result.
 
+use rtc_analysis::mono::extended;
+use rtc_analysis::subst::Env;
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::{ArrowExpr, ArrowFunctionBody, Expr, Pat, Stmt};
 use rtc_swc::common::{Span, Spanned};
@@ -154,14 +156,22 @@ impl FunctionCx<'_, '_> {
         self.bind(pat, value, &[ty], Mode::Declare)
     }
 
-    /// The name and the signature of a function declared at the top level of a module.
-    pub fn function_named(&mut self, symbol: SymbolId, span: Span) -> Lower<(String, Signature)> {
+    /// The name and the checker's type of a function declared at the top level of a module, with the type arguments
+    /// `given`.
+    pub fn function_named(&mut self, symbol: SymbolId, given: &[TypeId], span: Span) -> Lower<(String, TypeId)> {
+        let shared = self.cx.shared;
         let info = &self.cx.program().symbols[symbol];
-        let signature = self.cx.signature_of(info.ty, span)?;
-        let name = self.cx.global_name(symbol);
+        let function = shared.functions.get(&symbol).copied();
+        let names = function.map_or(&[][..], |id| shared.model.functions[id].type_params.as_slice());
+        let env = extended(Env::new(), names, given);
+        let Some(name) = function.and_then(|id| shared.instances.name_of(id, &env)) else {
+            return self.fail(span, "a function the analysis did not find");
+        };
+        let ty = self.cx.instantiated(info.ty, &env);
         if info.file != self.cx.file {
-            self.cx.declare(&name, signature.clone());
+            let signature = self.cx.signature_of(ty, span)?;
+            self.cx.declare(name, signature);
         }
-        Ok((name, signature))
+        Ok((name.to_owned(), ty))
     }
 }
