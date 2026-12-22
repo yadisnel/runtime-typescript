@@ -27,6 +27,14 @@ pub fn similar(name: &str) -> Vec<&'static str> {
     close.into_iter().take(3).map(|(_, name)| name).collect()
 }
 
+/// What is said of a code that does not exist, with the names nearest to it.
+#[must_use]
+pub fn unknown(name: &str) -> String {
+    let near: Vec<String> = similar(name).into_iter().map(|near| format!("`{near}`")).collect();
+    let hint = if near.is_empty() { String::new() } else { format!("; the nearest: {}", near.join(", ")) };
+    format!("there is no code `{name}`{hint}")
+}
+
 /// The name of a list nearest to a misspelled one; none when every one differs too much, or in more than half its
 /// letters.
 #[must_use]

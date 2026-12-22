@@ -14,6 +14,7 @@ pub mod help;
 pub mod info;
 pub mod lint;
 pub mod lsp;
+pub mod mcp;
 pub mod new;
 pub mod rtx;
 pub mod version;

@@ -14,13 +14,7 @@ pub fn run(invocation: &Invocation) -> Output {
         (false, None) => wrong("`rt explain` needs a code, such as `strict::any`".to_owned()),
         (false, Some(name)) => match Code::from_name(name) {
             Some(code) => Output::text(explain::explain(code)),
-            None => wrong(unknown(name)),
+            None => wrong(explain::unknown(name)),
         },
     }
-}
-
-fn unknown(name: &str) -> String {
-    let near: Vec<String> = explain::similar(name).into_iter().map(|near| format!("`{near}`")).collect();
-    let hint = if near.is_empty() { String::new() } else { format!("; the nearest: {}", near.join(", ")) };
-    format!("there is no code `{name}`{hint}")
 }
