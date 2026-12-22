@@ -55,6 +55,9 @@ impl Checker {
             return (ty != crate::intern::well_known::ERROR).then(|| self.types.expand(ty));
         }
         let Expr::Ident(ident) = clause.expr.as_ref() else { return None };
+        if self.lookup_type_name(&ident.sym).is_none() {
+            return self.library_base(ident, clause);
+        }
         // An unknown name is TS2304, as in any other type reference.
         let body = self.named_type(ident);
         if body == crate::intern::well_known::ERROR {
@@ -73,6 +76,27 @@ impl Checker {
         }
     }
 
+    /// The type of the library a heritage clause names: the array types, the iterators and the declared ones.
+    fn library_base(&mut self, name: &rtc_swc::ast::Ident, clause: &TsExprWithTypeArgs) -> Option<TypeId> {
+        let args: Vec<TypeId> =
+            clause.type_args.iter().flat_map(|a| &a.params).map(AsRef::as_ref).map(|a| self.resolve(a)).collect();
+        match (&*name.sym, args.as_slice()) {
+            (array @ ("Array" | "ReadonlyArray"), [element]) => {
+                let array = self.types.intern(Type::Array { element: *element, readonly: array == "ReadonlyArray" });
+                Some(self.array_base(array))
+            }
+            (iterator @ ("Iterator" | "Iterable" | "IterableIterator"), [element, ..]) => {
+                Some(self.iterator_base(iterator, *element))
+            }
+            _ => {
+                let (ty, generic) = self.library_type(&name.sym)?;
+                let Some(generic) = generic else { return Some(ty) };
+                let instance = self.instantiate_generic(&name.sym, &generic, &args, &[], clause.span);
+                Some(self.types.expand(instance))
+            }
+        }
+    }
+
     /// TS2430: a member of the interface that does not fit the member of an interface it extends.
     pub(crate) fn check_interface_heritage(&mut self, interface: &TsInterfaceDecl) {
         let own = self.object_type(&interface.body.body, true);
@@ -86,7 +110,7 @@ impl Checker {
             let Some(parent_type) = self.heritage_type(parent) else { continue };
             let Type::Object { properties: theirs, .. } = self.types.get(parent_type).clone() else { continue };
             // Construct signatures are not compared as members: a derived interface adds overloads.
-            let clash = mine.iter().filter(|p| p.name != crate::intern::CONSTRUCT_KEY).any(|p| {
+            let clash = mine.iter().filter(|p| !crate::library::is_hidden(&p.name)).any(|p| {
                 theirs.iter().any(|q| q.name == p.name && !self.relations.assignable(&mut self.types, p.ty, q.ty))
             });
             if clash {
@@ -111,7 +135,8 @@ impl Checker {
             let Some(parent) = self.heritage_type(clause) else { continue };
             let Type::Object { properties, .. } = self.types.get(parent).clone() else { continue };
             let shown = self.clause_name(clause);
-            for property in properties.into_iter().filter(|p| mine.iter().all(|m| m.name != p.name)) {
+            let written = |p: &Property| p.name != crate::library::CLASS && mine.iter().all(|m| m.name != p.name);
+            for property in properties.into_iter().filter(written) {
                 let earlier = seen.iter().find(|(_, p)| p.name == property.name).cloned();
                 match earlier {
                     Some((first, theirs)) if !self.identical_property(&theirs, &property) => {
@@ -187,10 +212,12 @@ impl Checker {
         let info = self.classes[id as usize].clone();
         for implemented in &class.implements {
             let Some(interface) = self.heritage_type(implemented) else { continue };
-            if self.relations.assignable(&mut self.types, info.instance, interface) {
+            let fits = self.relations.assignable(&mut self.types, info.instance, interface);
+            let shown = self.types.display(interface);
+            if fits {
+                self.mismatched_members(class, info.instance, interface, (&info.name, &shown));
                 continue;
             }
-            let shown = self.types.display(interface);
             if !self.mismatched_members(class, info.instance, interface, (&info.name, &shown)) {
                 let message = format!("Class '{}' incorrectly implements interface '{shown}'.", info.name);
                 self.report_numbered(codes::NOT_ASSIGNABLE, 2420, name_span, message);
@@ -205,6 +232,7 @@ impl Checker {
     /// there was one.
     fn mismatched_members(&mut self, class: &Class, mine: TypeId, theirs: TypeId, (name, base): (&str, &str)) -> bool {
         let Type::Object { properties: theirs, .. } = self.types.get(theirs).clone() else { return false };
+        let instance = mine;
         let Type::Object { properties: mine, .. } = self.types.get(mine).clone() else { return false };
         let mut found = false;
         for member in &class.body {
@@ -219,7 +247,8 @@ impl Checker {
             else {
                 continue;
             };
-            if !self.relations.assignable(&mut self.types, own.ty, other.ty) {
+            let inferred = self.inferred_member(instance, &member_name);
+            if !self.relations.assignable(&mut self.types, inferred.unwrap_or(own.ty), other.ty) {
                 let message = format!(
                     "Property '{member_name}' in type '{name}' is not assignable to the same property in base type '{base}'."
                 );

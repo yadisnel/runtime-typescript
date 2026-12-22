@@ -46,6 +46,7 @@ impl Checker {
                 self.declared.enum_init =
                     Some(EnumInit { name, members: members.clone(), merged: merged.clone(), current });
                 let ty = self.check_expr(init, None);
+                self.check_long_shift(init);
                 let value = self.enum_constant(init, &earlier, 0);
                 if value.is_none() {
                     self.check_computed_member(init, ty, decl.is_const);
