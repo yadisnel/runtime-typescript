@@ -32,7 +32,9 @@ crates/rt-project/src/{project.rs, manifest.rs, analysis.rs, linted.rs, ...}
 crates/rt-lsp/src/{lib.rs, message.rs, server.rs, overlay.rs, uri.rs, handlers/}
 editors/{vscode/, neovim/, helix/, zed/}
 crates/xtask/src/vsix.rs
-crates/rt-mcp/src/{lib.rs, server.rs, tools.rs, resources.rs, prompts.rs}
+crates/rt-project/src/fix.rs
+crates/rt-mcp/src/{lib.rs, shape.rs, project.rs, docs.rs, declared.rs, library.rs, tools.rs, resources.rs}
+crates/rt-mcp/src/{prompts.rs, server.rs, http.rs}
 ```
 
 `rt-project` is what `rt-cli` had to read a project and check it, in a crate of its own: `rt lsp` is a command of
