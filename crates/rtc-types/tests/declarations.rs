@@ -51,3 +51,34 @@ fn a_cache_of_another_version_is_not_read() {
     assert!(!with.reused);
     assert_eq!(with.checked.diagnostics.len(), 1);
 }
+
+/// The messages of a program, with the file of each.
+fn told(files: &[(&str, &str)]) -> Vec<(usize, String)> {
+    let files: Vec<File<'_>> = files.iter().map(|(name, text)| File { name, text }).collect();
+    check(&files).diagnostics.into_iter().map(|d| (d.file, d.message)).collect()
+}
+
+#[test]
+fn a_declared_class_of_a_source_file_needs_no_bodies_or_values() {
+    let declared = "declare class A { readonly x: number; #y: number; constructor(n: number); m(): void; }\n\
+        export declare class B { x: number; private constructor(); static make(): B; }\n\
+        export const a: number = new A(1).x + B.make().x;\n";
+    assert_eq!(told(&[("main.ts", declared)]), []);
+    let written = "export class A { x: number; constructor(n: number); }\n";
+    let messages: Vec<String> = told(&[("main.ts", written)]).into_iter().map(|(_, message)| message).collect();
+    let missing = [
+        "Property 'x' has no initializer and is not definitely assigned in the constructor.",
+        "Constructor implementation is missing.",
+    ];
+    assert_eq!(messages, missing);
+}
+
+#[test]
+fn a_name_exported_as_a_type_and_as_a_value_is_both() {
+    let library = "export type Maybe<T> = { value: T } | null;\n\
+        export const Maybe = { of(value: number): Maybe<number> { return { value }; } };\n\
+        export const Size = 1;\nexport interface Size { width: number }\n";
+    let main = "import { Maybe, Size as S } from \"./library\";\nimport type { Size } from \"./library\";\n\
+        export const a: Maybe<number> = Maybe.of(1);\nexport const b: S = { width: S };\nexport const c: Size = b;\n";
+    assert_eq!(told(&[("main.ts", main), ("library.ts", library)]), []);
+}

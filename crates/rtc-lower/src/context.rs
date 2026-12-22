@@ -45,6 +45,8 @@ pub(crate) struct Shared<'a> {
     pub written_statics: HashSet<String>,
     /// The module bindings that something may read before their declaration runs.
     pub late: HashSet<SymbolId>,
+    /// The types that name themselves, by the number of their shape.
+    pub recursive: RefCell<Vec<TypeId>>,
 }
 
 /// The state of a module.
@@ -65,6 +67,10 @@ pub(crate) struct ModuleCx<'a> {
     pub made: HashSet<String>,
     /// The functions that call one of a signature through another, by both.
     pub adapters: HashMap<String, String>,
+    /// The types whose IR type is being found, outermost first.
+    pub open_types: Vec<TypeId>,
+    /// The shape that holds a value of each type that names itself.
+    pub holders: HashMap<TypeId, u32>,
 }
 
 /// What `this` is in a function: a value, or a field of the environment of an arrow.

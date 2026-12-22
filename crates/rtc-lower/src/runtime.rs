@@ -39,6 +39,7 @@ const ENTRIES: &[Entry] = &[
         nothrow: false,
     },
     Entry { name: "rt_null_assertion_fail", params: &[], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry { name: "rt_stack_check", params: &[], ret: Type::Void, safepoint: true, nothrow: false },
     Entry { name: "rt_error_capture", params: &[Type::Ptr], ret: Type::Void, safepoint: true, nothrow: true },
 ];
 

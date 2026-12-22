@@ -11,7 +11,7 @@ use rtc_analysis::parallel::Here;
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
 use rtc_ir::verify::{verify, verify_scheduled};
-use rtc_lower::{Lowered, Options, lower, preempt};
+use rtc_lower::{Lowered, Options, lower, preempt, stack_check};
 use rtc_types::{File, check};
 use support::Machine;
 
@@ -71,6 +71,7 @@ fn programs_lower_to_their_ir_and_run() {
         let ran = Machine::new(&lowered.program).run("main.ts#run");
         let mut scheduled = lowered.program.clone();
         preempt::add(&mut scheduled);
+        stack_check::add(&mut scheduled);
         assert!(scheduled.modules.iter().all(|m| verify_scheduled(m).is_ok()), "{name}");
         assert_eq!(Machine::new(&scheduled).run("main.ts#run"), ran, "{name}");
         let expected = match text.lines().next().and_then(|l| l.strip_prefix("// @throws: ")) {

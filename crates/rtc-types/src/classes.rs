@@ -135,7 +135,7 @@ impl Checker {
         let generic = self.class_generic(id, class);
         let this = self.this_type(generic);
         let instance = self.with_this_type(Some(this), |c| c.build_members(id, class, generic));
-        self.types.set_generic_body(generic, instance);
+        self.set_generic_body(generic, instance);
         instance
     }
 

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use rtc_analysis::analyze;
 use rtc_analysis::parallel::Here;
-use rtc_lower::{Options, lower, preempt};
+use rtc_lower::{Options, lower, preempt, stack_check};
 use rtc_types::{File, check};
 
 use crate::{Test, cases};
@@ -38,6 +38,7 @@ pub fn read(text: &str, out: &Path) -> Test {
     let analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
     let mut program = lower(analysis, &inputs, Options::default()).program;
     preempt::add(&mut program);
+    stack_check::add(&mut program);
     program.modules.push(cases::runner());
     let expected = match text.lines().next().and_then(|line| line.strip_prefix("// @throws: ")) {
         Some(thrown) => message(thrown),

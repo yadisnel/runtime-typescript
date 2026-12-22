@@ -1,0 +1,267 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.1" { n: f64, next: closure<() -> ptr> }
+shape 1 main.ts#count.@arrow.@env { n: f64 }
+shape 2 "@object.2" { on: i1, label: str, other: closure<() -> ptr> }
+shape 3 main.ts#flip.@arrow.@env { on: i1 }
+shape 4 "@object.3" { n: f64, pong: closure<() -> ptr> }
+shape 5 main.ts#ping.@arrow.@env { n: f64 }
+shape 6 "@object.4" { text: str, ping: closure<() -> ptr> }
+shape 7 main.ts#pong.@arrow.@env { n: f64 }
+shape 8 "@object.0" { at: f64 }
+shape 9 "@object.5" { to: f64, again: closure<() -> ptr> }
+shape 10 main.ts#Walker.step.@arrow.@env { to: f64, by: f64 }
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#count(v0: f64) -> ptr span(main.ts:2:1) {
+    local n v0
+block0:
+    v1 = alloc_heap struct<0> span(3:10)
+    store_field v1, 0, v0
+    v2 = alloc_heap struct<1> span(3:21)
+    store_field v2, 0, v0
+    v3 = make_closure @main.ts#count.@arrow, v2
+    store_field.barrier v1, 1, v3 span(3:10)
+    v4 = cast.ptr v1
+    return v4 span(3:3)
+}
+
+fn @main.ts#count.@arrow(v0: struct<1>) -> ptr span(main.ts:3:21) {
+    local n v0, 0
+block0:
+    v1 = load_field v0, 0 span(3:33)
+    v2 = fconst.f64 1.0 span(3:37)
+    v3 = fadd v1, v2 span(3:33)
+    v4 = call @main.ts#count(v3) span(3:27)
+    return v4 span(3:21)
+}
+
+fn @main.ts#flip(v0: i1) -> ptr span(main.ts:5:1) {
+    local on v0
+block0:
+    v1 = alloc_heap struct<2> span(6:10)
+    store_field v1, 0, v0
+    branch v0, block1, block2 span(6:23)
+block1:
+    v2 = strconst "on" span(6:28)
+    jump block3(v2) span(6:23)
+block2:
+    v3 = strconst "off" span(6:35)
+    jump block3(v3) span(6:23)
+block3(v4: str):
+    store_field.barrier v1, 1, v4 span(6:10)
+    v5 = alloc_heap struct<3> span(6:49)
+    store_field v5, 0, v0
+    v6 = make_closure @main.ts#flip.@arrow, v5
+    store_field.barrier v1, 2, v6 span(6:10)
+    v7 = cast.ptr v1
+    return v7 span(6:3)
+}
+
+fn @main.ts#flip.@arrow(v0: struct<3>) -> ptr span(main.ts:6:49) {
+    local on v0, 0
+block0:
+    v1 = load_field v0, 0 span(6:61)
+    v2 = bnot v1 span(6:60)
+    v3 = call @main.ts#flip(v2) span(6:55)
+    return v3 span(6:49)
+}
+
+fn @main.ts#ping(v0: f64) -> ptr span(main.ts:8:1) {
+    local n v0
+block0:
+    v1 = alloc_heap struct<4> span(9:10)
+    store_field v1, 0, v0
+    v2 = alloc_heap struct<5> span(9:21)
+    store_field v2, 0, v0
+    v3 = make_closure @main.ts#ping.@arrow, v2
+    store_field.barrier v1, 1, v3 span(9:10)
+    v4 = cast.ptr v1
+    return v4 span(9:3)
+}
+
+fn @main.ts#ping.@arrow(v0: struct<5>) -> ptr span(main.ts:9:21) {
+    local n v0, 0
+block0:
+    v1 = load_field v0, 0 span(9:32)
+    v2 = fconst.f64 2.0 span(9:36)
+    v3 = fmul v1, v2 span(9:32)
+    v4 = call @main.ts#pong(v3) span(9:27)
+    return v4 span(9:21)
+}
+
+fn @main.ts#pong(v0: f64) -> ptr span(main.ts:11:1) {
+    local n v0
+block0:
+    v1 = alloc_heap struct<6> span(12:10)
+    v2 = strconst "p" span(12:18)
+    v3 = iconst.i32 10
+    v4 = iconst.i8 0
+    v5 = call_runtime rt_number_to_string(v0, v3, v4)
+    v6 = iconst.i8 0
+    v7 = call_runtime rt_string_concat(v2, v5, v6)
+    store_field.barrier v1, 0, v7 span(12:10)
+    v8 = alloc_heap struct<7> span(12:33)
+    store_field v8, 0, v0
+    v9 = make_closure @main.ts#pong.@arrow, v8
+    store_field.barrier v1, 1, v9 span(12:10)
+    v10 = cast.ptr v1
+    return v10 span(12:3)
+}
+
+fn @main.ts#pong.@arrow(v0: struct<7>) -> ptr span(main.ts:12:33) {
+    local n v0, 0
+block0:
+    v1 = load_field v0, 0 span(12:44)
+    v2 = fconst.f64 1.0 span(12:48)
+    v3 = fadd v1, v2 span(12:44)
+    v4 = call @main.ts#ping(v3) span(12:39)
+    return v4 span(12:33)
+}
+
+fn @main.ts#run() -> str span(main.ts:21:8) {
+    local first v1
+    local third v7
+    local back v15
+    local met v26
+    local walked v38
+block0:
+    v0 = fconst.f64 1.0 span(22:23)
+    v1 = call @main.ts#count(v0) span(22:17)
+    v2 = cast.struct<0> v1 span(23:17)
+    v3 = load_field v2, 1
+    v4 = call_indirect v3()
+    v5 = cast.struct<0> v4
+    v6 = load_field v5, 1
+    v7 = call_indirect v6()
+    v8 = iconst.i1 1 span(24:21)
+    v9 = call @main.ts#flip(v8) span(24:16)
+    v10 = cast.struct<2> v9
+    v11 = load_field v10, 2
+    v12 = call_indirect v11()
+    v13 = cast.struct<2> v12
+    v14 = load_field v13, 2
+    v15 = call_indirect v14()
+    v16 = fconst.f64 3.0 span(25:20)
+    v17 = call @main.ts#ping(v16) span(25:15)
+    v18 = cast.struct<4> v17
+    v19 = load_field v18, 1
+    v20 = call_indirect v19()
+    v21 = cast.struct<6> v20
+    v22 = load_field v21, 1
+    v23 = call_indirect v22()
+    v24 = cast.struct<4> v23
+    v25 = load_field v24, 1
+    v26 = call_indirect v25()
+    v27 = alloc_heap struct<8> span(26:18)
+    v28 = fconst.f64 5.0 span(26:29)
+    call @main.ts#Walker.@constructor(v27, v28) span(26:18)
+    v29 = cast.ptr v27
+    v30 = fconst.f64 2.0 span(26:37)
+    v31 = cast.struct<8> v29 span(26:18)
+    v32 = call @main.ts#Walker.step(v31, v30)
+    v33 = cast.struct<9> v32
+    v34 = load_field v33, 1
+    v35 = call_indirect v34()
+    v36 = cast.struct<9> v35
+    v37 = load_field v36, 1
+    v38 = call_indirect v37()
+    v39 = cast.struct<0> v1 span(27:13)
+    v40 = load_field v39, 0
+    v41 = iconst.i32 10 span(27:10)
+    v42 = iconst.i8 0
+    v43 = call_runtime rt_number_to_string(v40, v41, v42)
+    v44 = strconst " "
+    v45 = iconst.i8 0
+    v46 = call_runtime rt_string_concat(v43, v44, v45)
+    v47 = cast.struct<0> v7 span(27:24)
+    v48 = load_field v47, 0
+    v49 = iconst.i32 10 span(27:10)
+    v50 = iconst.i8 0
+    v51 = call_runtime rt_number_to_string(v48, v49, v50)
+    v52 = iconst.i8 0
+    v53 = call_runtime rt_string_concat(v46, v51, v52)
+    v54 = strconst " "
+    v55 = iconst.i8 0
+    v56 = call_runtime rt_string_concat(v53, v54, v55)
+    v57 = iconst.i1 1 span(27:40)
+    v58 = call @main.ts#flip(v57) span(27:35)
+    v59 = cast.struct<2> v58
+    v60 = load_field v59, 2
+    v61 = call_indirect v60()
+    v62 = cast.struct<2> v61
+    v63 = load_field v62, 1
+    v64 = iconst.i8 0 span(27:10)
+    v65 = call_runtime rt_string_concat(v56, v63, v64)
+    v66 = strconst " "
+    v67 = iconst.i8 0
+    v68 = call_runtime rt_string_concat(v65, v66, v67)
+    v69 = cast.struct<2> v15 span(27:63)
+    v70 = load_field v69, 1
+    v71 = iconst.i8 0 span(27:10)
+    v72 = call_runtime rt_string_concat(v68, v70, v71)
+    v73 = strconst " "
+    v74 = iconst.i8 0
+    v75 = call_runtime rt_string_concat(v72, v73, v74)
+    v76 = cast.struct<6> v26 span(27:77)
+    v77 = load_field v76, 0
+    v78 = iconst.i8 0 span(27:10)
+    v79 = call_runtime rt_string_concat(v75, v77, v78)
+    v80 = strconst " "
+    v81 = iconst.i8 0
+    v82 = call_runtime rt_string_concat(v79, v80, v81)
+    v83 = cast.struct<9> v38 span(27:89)
+    v84 = load_field v83, 0
+    v85 = iconst.i32 10 span(27:10)
+    v86 = iconst.i8 0
+    v87 = call_runtime rt_number_to_string(v84, v85, v86)
+    v88 = iconst.i8 0
+    v89 = call_runtime rt_string_concat(v82, v87, v88)
+    return v89 span(27:3)
+}
+
+fn @main.ts#Walker.@constructor(v0: struct<8>, v1: f64) -> void span(main.ts:14:1) {
+    local at v1
+    local this v0
+block0:
+    store_field v0, 0, v1
+    return
+}
+
+fn @main.ts#Walker.step(v0: struct<8>, v1: f64) -> ptr span(main.ts:16:3) {
+    local by v1
+    local to v3
+    local this v0
+block0:
+    v2 = load_field v0, 0 span(17:16)
+    v3 = fadd v2, v1
+    v4 = alloc_heap struct<9> span(18:12)
+    store_field v4, 0, v3
+    v5 = alloc_heap struct<10> span(18:25)
+    store_field v5, 0, v3
+    store_field v5, 1, v1
+    v6 = make_closure @main.ts#Walker.step.@arrow, v5
+    store_field.barrier v4, 1, v6 span(18:12)
+    v7 = cast.ptr v4
+    return v7 span(18:5)
+}
+
+fn @main.ts#Walker.step.@arrow(v0: struct<10>) -> ptr span(main.ts:18:25) {
+    local by v0, 1
+    local to v0, 0
+block0:
+    v1 = alloc_heap struct<8> span(18:31)
+    v2 = load_field v0, 0 span(18:42)
+    call @main.ts#Walker.@constructor(v1, v2) span(18:31)
+    v3 = cast.ptr v1
+    v4 = load_field v0, 1 span(18:51)
+    v5 = cast.struct<8> v3 span(18:31)
+    v6 = call @main.ts#Walker.step(v5, v4)
+    return v6 span(18:25)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

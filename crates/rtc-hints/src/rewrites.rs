@@ -5,8 +5,8 @@ use std::ops::Range;
 
 use rtc_diag::{Code, Diagnostic, Edit, Origin, Source, Span};
 use rtc_swc::ast::{
-    BinaryOp, Expr, Lit, ModuleDecl, ModuleItem, Stmt, TsExportAssignment, TsImportEqualsDecl, TsKeywordTypeKind,
-    TsModuleRef, TsType,
+    BinaryOp, Expr, Lit, MemberExpr, MemberProp, ModuleDecl, ModuleItem, Stmt, TsExportAssignment, TsImportEqualsDecl,
+    TsKeywordTypeKind, TsModuleRef, TsType,
 };
 use rtc_swc::common::{BytePos, Spanned};
 use rtc_syntax::ext::{ModuleKind, classify};
@@ -65,6 +65,10 @@ pub fn rewrites(text: &str, kind: FileKind, file: usize) -> Vec<Rewrite> {
     out.extend(vars::movable(&module, &bare).into_iter().map(var));
     out
 }
+
+/// The members of Annex B that are another member by an old name.
+const RENAMED: [(&str, &str); 3] =
+    [("toGMTString", "toUTCString"), ("trimLeft", "trimStart"), ("trimRight", "trimEnd")];
 
 const LENGTH_OF_VAR: u32 = 3;
 
@@ -146,6 +150,15 @@ impl Finder<'_> {
         Some(())
     }
 
+    /// A member of Annex B that has the same meaning under another name.
+    fn renamed(&mut self, member: &MemberExpr) {
+        let MemberProp::Ident(name) = &member.prop else { return };
+        if let Some((_, new)) = RENAMED.iter().find(|(old, _)| *old == &*name.sym) {
+            let at = range(name);
+            self.add(Code::StrictAnnexB, at.start, vec![self.edit(at, new)]);
+        }
+    }
+
     fn export(&mut self, export: &TsExportAssignment) -> Option<()> {
         let whole = range(export);
         let word = self.word("=", whole.start..range(&export.expr).start)?;
@@ -188,8 +201,12 @@ impl<'a> Visit<'a> for Finder<'_> {
     }
 
     fn expr(&mut self, expr: &'a Expr) {
-        if let Expr::Bin(binary) = expr {
-            self.comparison(binary);
+        match expr {
+            Expr::Bin(binary) => {
+                self.comparison(binary);
+            }
+            Expr::Member(member) => self.renamed(member),
+            _ => {}
         }
         walk_expr(self, expr);
     }

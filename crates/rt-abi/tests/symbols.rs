@@ -96,7 +96,7 @@ fn linked_string_methods() -> [EntryPoint; 29] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 38] {
+fn linked_functions() -> [EntryPoint; 39] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
@@ -129,6 +129,7 @@ fn linked_functions() -> [EntryPoint; 38] {
         rt_checked_cast_fail,
         rt_null_assertion_fail,
         rt_overflow_fail,
+        rt_stack_check,
         rt_div_zero_fail,
         rt_number_remainder,
         rt_number_power,
