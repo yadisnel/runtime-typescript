@@ -122,12 +122,12 @@ impl FunctionCx<'_, '_> {
             Type::Array(_) if written.as_deref() == Some("length") => Ok(Reference::Length(object)),
             Type::Array(_) if written.as_deref() == Some("raw") => Ok(Reference::Raw(object)),
             Type::Array(element) => {
-                let at = self.index(member, "this member of an array")?;
+                let at = self.position(member, "this member of an array")?;
                 Ok(Reference::Element { array: object, at, element: *element })
             }
             Type::Str if written.as_deref() == Some("length") => Ok(Reference::TextLength(object)),
             Type::Str => {
-                let at = self.index(member, "this member of a string")?;
+                let at = self.position(member, "this member of a string")?;
                 Ok(Reference::Unit { text: object, at })
             }
             Type::Struct(shape) => {
@@ -153,10 +153,13 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    /// The number between the brackets of `member`; `what` says what a member with a name is.
-    fn index(&mut self, member: &MemberExpr, what: &str) -> Lower<Value> {
-        let MemberProp::Computed(computed) = &member.prop else { return self.fail(member.span, what) };
+    /// The index `member` reads, as a `number`; `named` says what a member that is no index is.
+    fn position(&mut self, member: &MemberExpr, named: &str) -> Lower<Value> {
+        let MemberProp::Computed(computed) = &member.prop else {
+            return self.fail(member.span, named);
+        };
         let at = self.expr(&computed.expr)?;
+        let at = self.as_float(at);
         if self.ty(at) != Type::F64 {
             return self.fail(member.span, "an index that is not a `number`");
         }
@@ -239,6 +242,9 @@ impl FunctionCx<'_, '_> {
 
     /// The value of `expr`, a member access, of its type after narrowing.
     pub fn member(&mut self, expr: &Expr, member: &MemberExpr) -> Lower<Value> {
+        if let Some(value) = self.function_constant(member)? {
+            return Ok(value);
+        }
         let reference = self.reference(expr)?;
         let value = self.load(&reference, member.span)?;
         self.narrowed(expr, value)
@@ -305,6 +311,7 @@ impl FunctionCx<'_, '_> {
         let left = self.operand(&reference, asserted, span)?;
         let right = self.expr(&assign.right)?;
         let types = [self.target_type(simple)?, self.checked(&assign.right)?];
+        self.note(left, types[0]);
         let value = self.operator(op, [left, right], types, assign.span)?;
         self.store(&reference, value, span)?;
         Ok(value)
@@ -341,8 +348,15 @@ impl FunctionCx<'_, '_> {
         };
         let reference = self.reference(arg)?;
         let old = self.operand(&reference, asserted, arg.span())?;
-        let old = self.convert(old, &Type::F64, arg.span())?;
-        let one = self.number(1.0);
+        let read = self.checked(arg)?;
+        self.note(old, read);
+        let (old, one) = if self.ty(old) == Type::BigInt {
+            (old, self.body.emit(Op::Bigconst("1".to_owned()), Type::BigInt))
+        } else if let Some(one) = self.native_one(old) {
+            (old, one)
+        } else {
+            (self.convert(old, &Type::F64, arg.span())?, self.number(1.0))
+        };
         let op = if update.op == UpdateOp::PlusPlus { BinaryOp::Add } else { BinaryOp::Sub };
         let new = self.operator(op, [old, one], [well_known::NUMBER; 2], update.span)?;
         self.store(&reference, new, arg.span())?;

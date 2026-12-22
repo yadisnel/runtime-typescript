@@ -2,9 +2,10 @@
 
 use std::fmt::Write as _;
 
+use rt_project::templates;
+
 use crate::args::{GLOBAL, Invocation, UsageError};
 use crate::commands::{COMMANDS, CommandSpec, OptionSpec, Output};
-use crate::templates;
 
 /// Prints the script of a shell.
 pub fn run(invocation: &Invocation) -> Output {

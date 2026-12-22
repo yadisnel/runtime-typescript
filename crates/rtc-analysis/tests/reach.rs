@@ -158,9 +158,11 @@ fn classes_and_functions_written_as_values_are_reached_where_they_are_written() 
         "module rt:lang/array.ts",
         "module rt:lang/native.ts",
         "nested",
+        "new Error",
         "new Made",
         "outer",
         "self",
+        "toString",
     ];
     assert_eq!(reached(&program, Receivers::Types), set(&expected));
 }

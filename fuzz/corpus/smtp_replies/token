@@ -1,0 +1,8 @@
+220 m
+250-m
+250 STARTTLS
+220 go
+250-m
+250 AUTH XOAUTH2
+334 a
+535 no

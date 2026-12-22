@@ -1,0 +1,9 @@
+warning[lint::seo-title-length]: the title of the page has 72 characters
+ --> src/main.ts:2:10
+  |
+2 |   title: "Hand-made wooden tables, chairs and shelves for every room of your house",
+  |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a search engine cuts it at about 60
+  |
+  = help: Write a title of 60 characters or fewer, with the words that tell this page from the others first.
+
+1 warning

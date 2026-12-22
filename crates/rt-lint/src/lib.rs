@@ -3,8 +3,9 @@
 
 #![forbid(unsafe_code)]
 
+mod functions;
 mod module;
-mod names;
+pub mod names;
 mod nodes;
 mod rules;
 mod words;
@@ -33,10 +34,28 @@ pub struct SourceFile<'a> {
     pub imports: HashMap<&'a str, usize>,
 }
 
+/// The texts of the files, by their index in the checked program.
+fn texts<'a>(files: &[SourceFile<'a>]) -> HashMap<usize, &'a str> {
+    files.iter().map(|file| (file.file, file.text)).collect()
+}
+
+/// What the rules that look at a module by itself find in one of the files, in no order.
+#[must_use]
+pub fn lint_alone(program: &Program, files: &[SourceFile<'_>], file: &SourceFile<'_>) -> Vec<Diagnostic> {
+    let texts = texts(files);
+    let mut found = Vec::new();
+    if let Some(module) = Module::of(program, file, &texts) {
+        for rule in rules::OF_A_MODULE {
+            rule(&module, &mut found);
+        }
+    }
+    found
+}
+
 /// What the rules find in the files of a project, in no order.
 #[must_use]
 pub fn lint(program: &Program, files: &[SourceFile<'_>]) -> Vec<Diagnostic> {
-    let texts: HashMap<usize, &str> = files.iter().map(|file| (file.file, file.text)).collect();
+    let texts = texts(files);
     let modules: Vec<Module<'_>> = files.iter().filter_map(|file| Module::of(program, file, &texts)).collect();
     let mut found = Vec::new();
     for module in &modules {
@@ -44,6 +63,7 @@ pub fn lint(program: &Program, files: &[SourceFile<'_>]) -> Vec<Diagnostic> {
             rule(module, &mut found);
         }
     }
+    rules::access::check(&modules, &mut found);
     // What a module that does not parse imports is not known.
     if modules.len() == files.len() {
         rules::exports::check(&modules, &mut found);

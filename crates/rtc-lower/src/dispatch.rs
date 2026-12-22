@@ -4,6 +4,7 @@
 
 use rtc_analysis::compat::admits;
 use rtc_analysis::escape::Region;
+use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::{Expr, SuperPropExpr};
 use rtc_swc::common::{Span, Spanned};
@@ -324,7 +325,8 @@ impl FunctionCx<'_, '_> {
         )
     }
 
-    /// The method `name` that the class `key` declares as a value: a function without `this`, as JavaScript gives it.
+    /// The method `name` that the class `key` declares as a value: a function without `this`, as JavaScript gives it,
+    /// until `call`, `apply` or `bind` puts an object in its environment.
     /// `object` is one of the class, whose environment the method may need.
     fn method_closure(&mut self, object: Value, key: ClassKey, name: &str, span: Span) -> Lower<Value> {
         let method = self.cx.member(key, Member::method(name), span)?;
@@ -345,8 +347,10 @@ impl FunctionCx<'_, '_> {
         let is_local = environment.is_some();
         self.closure_of(format!("{name}.@value"), (signature, environment), span, |f, params| {
             if throws {
-                f.no_receiver();
-                return Ok(());
+                let this = f.given_receiver(&own.params[0], span)?;
+                let args = [this].into_iter().chain(params.iter().copied()).collect();
+                let value = f.call_op(Op::Call { function: name, args }, own.ret);
+                return f.return_value(value, span);
             }
             // The method reads nothing of its object but the environment of its class.
             let this = f.alloc(own.params[0].clone(), Region::Heap);
@@ -357,6 +361,23 @@ impl FunctionCx<'_, '_> {
             let value = f.call_op(Op::Call { function: name, args }, own.ret);
             f.return_value(value, span)
         })
+    }
+
+    /// The object in the environment of a method read as a value, of the type `class`: without one, or with one of
+    /// another class, the method throws, since it reads `this`.
+    fn given_receiver(&mut self, class: &Type, span: Span) -> Lower<Value> {
+        let (Some(object), Type::Struct(shape)) = (self.env, class) else {
+            return self.fail(span, "a method without an object");
+        };
+        let null = self.body.emit(Op::Null, Type::Null);
+        let null = self.cast(null, &Type::Ptr);
+        let is_none = self.compare(IntCond::Eq, object, null);
+        let (none, some) = (self.body.block(), self.body.block());
+        self.body.branch(is_none, none, some);
+        self.body.go_to(none);
+        self.no_receiver();
+        self.body.go_to(some);
+        Ok(self.body.emit(Op::CheckedCast { value: object, shape: *shape }, class.clone()))
     }
 
     /// The code of a method called without an object, which reads `this`.

@@ -5,7 +5,7 @@ mod support;
 
 use std::fs;
 
-use rt_cli::rtx::{Release, Status, parse};
+use rt_project::rtx::{Release, Status, parse};
 use support::{MANIFEST, Project, Ran};
 
 fn readme(status: &str) -> String {

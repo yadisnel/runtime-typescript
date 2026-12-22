@@ -1,0 +1,9 @@
+error[habit::express-app]: Express does not exist in rt; use `router` and `serve`
+ --> src/main.ts:2:20
+  |
+2 | export const app = express();
+  |                    ^^^^^^^^^
+  |
+  = help: List the routes with `router` and start the server with `serve`, both of `rt:http`.
+
+1 error

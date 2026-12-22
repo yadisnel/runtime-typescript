@@ -1,15 +1,20 @@
-//! The programs of `crates/rtc-tests/lower` and `crates/rtc-tests/std`, lowered and with their preemption points.
+//! The programs of `crates/rtc-tests/lower`, `crates/rtc-tests/std` and `crates/rtc-tests/overflow`, lowered and with
+//! their preemption points. Those of `overflow` see the native types of `rt-env.d.ts`.
 
+use std::collections::HashMap;
 use std::path::Path;
 
 use rtc_analysis::analyze;
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::parallel::Here;
-use rtc_lower::{Options, lower, preempt, stack_check};
-use rtc_types::{File, check};
+use rtc_lower::{Options, async_sm, lower, preempt, stack_check};
+use rtc_syntax::parse::{FileKind, parse_file};
+use rtc_types::{Checked, File, Linked, check, check_linked};
 
 use crate::{Test, cases};
+
+const ENVIRONMENT: &str = include_str!("../../../rt-project/templates/new/rt-env.d.ts");
 
 /// The message of an error, from the first line of the program: the runtime function that throws it and what it is
 /// given, or the name of a binding read too early.
@@ -24,6 +29,7 @@ fn message(thrown: &str) -> String {
             format!("The property '{name}' holds a value that its type does not admit")
         }
         Some(("rt_cast_fail", name)) => format!("The value is not of the type '{name}'"),
+        None if thrown == "ERR_INT_OVERFLOW" => "The result does not fit in its integer type".to_owned(),
         _ => format!("Cannot access '{thrown}' before initialization"),
     }
 }
@@ -41,10 +47,21 @@ pub fn abort(text: &str) -> Option<&str> {
     text.lines().next().and_then(|line| line.strip_prefix("// @aborts: "))
 }
 
-pub fn read(text: &str, out: &Path) -> Test {
+/// Whether the output of the program at `path` is that of each build, so it runs in both.
+pub fn has_two_builds(path: &Path) -> bool {
+    path.parent().is_some_and(|folder| folder.ends_with("overflow"))
+}
+
+/// The program of one file with the types of the environment.
+fn check_native(file: File<'_>) -> Checked {
+    let module = parse_file(file.text.as_bytes(), FileKind::Ts).program;
+    check_linked(vec![Linked { file, module, imports: HashMap::new() }], ENVIRONMENT)
+}
+
+pub fn read(text: &str, path: &Path, release: bool) -> Test {
     let parts = files(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
-    let checked = check(&inputs);
+    let checked = if has_two_builds(path) { check_native(inputs[0]) } else { check(&inputs) }.link();
     assert_eq!(checked.diagnostics, []);
     let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];
@@ -56,18 +73,22 @@ pub fn read(text: &str, out: &Path) -> Test {
             }
         }
     }
-    let lowered = lower(analysis, &inputs, Options::default());
+    let lowered = lower(analysis, &inputs, Options { release });
     assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
     let mut program = lowered.program;
+    async_sm::split(&mut program);
     preempt::add(&mut program);
     stack_check::add(&mut program);
-    program.modules.push(cases::runner());
+    let main = program.modules.iter().find_map(|module| module.signature_of("main.ts#run")).expect("a `run`");
+    program.modules.push(cases::runner(&main.ret, &program.initializers));
     if abort(text).is_some() {
         return Test { program, expected: vec![("the program".to_owned(), "the end of the process".to_owned())] };
     }
+    let output = |extension| std::fs::read_to_string(path.with_extension(extension)).expect("what the program gives");
     let expected = match text.lines().next().and_then(|line| line.strip_prefix("// @throws: ")) {
+        Some(_) if release => output("release.out"),
         Some(thrown) => message(thrown),
-        None => std::fs::read_to_string(out).expect("what the program gives"),
+        None => output("out"),
     };
     Test { program, expected: vec![("the program".to_owned(), expected)] }
 }

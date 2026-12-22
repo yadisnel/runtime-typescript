@@ -1,0 +1,11 @@
+INFO {"max_payload":1048576,"nonce":"a","connect_urls":["a:1"]}
+PONG
+HMSG a.b 1 $JS.ACK.S.C.1.2.3.4.5 34 36
+NATS/1.0
+FoodGroup: vegetable
+
+hi
+HMSG a.b 1 28 28
+NATS/1.0 404 No Messages
+
+

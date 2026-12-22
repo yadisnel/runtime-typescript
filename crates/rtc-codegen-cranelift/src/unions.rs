@@ -2,7 +2,7 @@
 //! with its tag, or a tag with the words of a payload.
 
 use rtc_analysis::repr::Repr;
-use rtc_codegen_common::layout::{self, PAYLOAD_OFFSET, Part, PromiseLayout, Scalar, WORD, is_unit};
+use rtc_codegen_common::layout::{self, BuiltInLayout, PAYLOAD_OFFSET, Part, Scalar, WORD, is_unit};
 use rtc_cranelift::ir::condcodes::IntCC;
 use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
 use rtc_ir::{Type, Value};
@@ -16,9 +16,11 @@ const VALUE: i64 = 0;
 const IS_NULL: i64 = 1;
 const IS_UNDEFINED: i64 = 2;
 
-/// The type ids of the objects without a shape.
+/// The name, after `rt.type.`, of the entry with the ids of every promise.
+pub(crate) const ANY_PROMISE: &str = "promise";
+
+/// The type id of a string.
 const STRING: i64 = 2;
-const ARRAY: i64 = 3;
 
 impl<'m> FunctionCx<'_, 'm> {
     fn members(&self, union: u32) -> &'m [Type] {
@@ -180,20 +182,25 @@ impl<'m> FunctionCx<'_, 'm> {
         if rest.is_empty() {
             return Ok(index);
         }
-        if objects.iter().filter(|(_, member)| matches!(member, Type::Array(_))).count() > 1 {
-            return Err(self.error("no header tells an array from another of a different type"));
-        }
         let id = self.b.ins().load(types::I32, MemFlagsData::trusted(), object, 0);
+        let promises = objects.iter().filter(|(_, member)| matches!(member, Type::Promise(_))).count();
         for (at, member) in rest {
             let is_member = match member {
                 Type::Str => self.b.ins().icmp_imm_u(IntCC::Equal, id, STRING),
-                Type::Array(_) => self.b.ins().icmp_imm_u(IntCC::Equal, id, ARRAY),
+                Type::Array(element) => {
+                    let array = self.array_type(element)?;
+                    self.b.ins().icmp(IntCC::Equal, id, array)
+                }
                 Type::Struct(shape) => {
                     let key = self.cx.shapes[*shape as usize].key.clone();
                     self.is_instance(id, &key)?
                 }
+                Type::Promise(_) if promises == 1 => {
+                    // It may have been made as one of a narrower value, so its own type does not tell it.
+                    self.is_instance(id, ANY_PROMISE)?
+                }
                 Type::Promise(value) => {
-                    let key = PromiseLayout::of(self.cx.ir, value).key;
+                    let key = BuiltInLayout::promise(self.cx.ir, value).key;
                     self.is_instance(id, &key)?
                 }
                 other => return Err(self.error(format!("no header tells a {other} from the other members"))),

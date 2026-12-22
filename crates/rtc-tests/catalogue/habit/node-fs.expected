@@ -1,0 +1,9 @@
+error[habit::node-fs]: the `fs` of Node does not exist in rt; use `rt:fs`
+ --> src/main.ts:1:1
+  |
+1 | import { readFileSync } from "node:fs";
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Use `rt:fs`: `readText`, `writeText`, `readFile`, `writeFile`, `readDir`.
+
+1 error

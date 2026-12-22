@@ -19,8 +19,23 @@ pub struct Span {
 pub struct Program {
     /// Its modules.
     pub modules: Vec<Module>,
-    /// The functions that initialize the modules, in the order each core runs them once (FR-015).
-    pub initializers: Vec<String>,
+    /// What initializes the modules, once on each core (FR-015).
+    pub initializers: Initializers,
+}
+
+/// The functions that run the top level of the modules.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Initializers {
+    /// One per module, in their order, when none waits.
+    Each(Vec<String>),
+    /// The `async` function that runs them all in their order and waits for each one, when one waits.
+    Waiting(String),
+}
+
+impl Default for Initializers {
+    fn default() -> Self {
+        Self::Each(Vec::new())
+    }
 }
 
 /// One module of the program, with everything a back end needs to compile it.
@@ -153,6 +168,15 @@ pub struct Local {
     pub path: Vec<u32>,
 }
 
+/// Where an `async` function puts what lives longer than its call.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Suspends {
+    /// The region of its promise, which lives as long as what holds it.
+    pub promise: Region,
+    /// The region of its state, which lives as long as its task.
+    pub state: Region,
+}
+
 /// A function.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Function {
@@ -162,8 +186,8 @@ pub struct Function {
     pub params: Vec<Param>,
     /// The type of its result; for an `async` function, the promise it returns.
     pub ret: Type,
-    /// Whether it is an `async` function that still has its `suspend` points (FR-004).
-    pub is_async: bool,
+    /// For an `async` function that still has its `suspend` points, where its promise and its state go (FR-004).
+    pub suspends: Option<Suspends>,
     /// Where it is declared.
     pub span: Span,
     /// The variables of the source that its values hold. They give no code, so a pass that removes a value removes its
@@ -194,6 +218,22 @@ impl Module {
             let Type::Struct(shape) = ty else { return None };
             self.shapes.get(*shape as usize)?.fields.get(*field as usize).map(|field| &field.ty)
         })
+    }
+
+    /// The text of `ty`, the same one in every module: the number of a shape or of a union is of this module only.
+    #[must_use]
+    pub fn identity(&self, ty: &Type) -> String {
+        let all = |types: &[Type], between| types.iter().map(|ty| self.identity(ty)).collect::<Vec<_>>().join(between);
+        match ty {
+            Type::Struct(shape) => self.shapes[*shape as usize].name.clone(),
+            Type::Union(id) => format!("({})", all(&self.unions[*id as usize], "|")),
+            Type::Array(element) => format!("array<{}>", self.identity(element)),
+            Type::Promise(value) => format!("promise<{}>", self.identity(value)),
+            Type::Closure(signature) => {
+                format!("closure<({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
+            }
+            ty => ty.to_string(),
+        }
     }
 
     /// The signature of the function `name`, of this module or declared in it.
@@ -232,7 +272,8 @@ impl Module {
             | Op::CallIndirect { .. }
             | Op::CallVirtual { .. }
             | Op::ArrayPush { .. }
-            | Op::PromiseNew(_)
+            | Op::PromiseNew { .. }
+            | Op::PromiseWait { .. }
             | Op::Suspend { .. } => true,
             _ => false,
         }

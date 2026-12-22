@@ -39,42 +39,35 @@ block4(v13: union<1>):
     v15 = iconst.i32 1
     v16 = icmp.eq v14, v15
     v17 = bnot v16
-    branch v17, block12, block13 span(17:5)
+    branch v17, block10, block11 span(17:5)
 block5:
     v18 = undefined span(16:19)
     v19 = make_union 1, 1, v18
     jump block4(v19)
 block6:
     v20 = union_payload v2, 0
-    v21 = instance_of v20, struct<1>
+    v21 = instance_of v20, struct<0>
     branch v21, block8, block9
 block7(v22: union<1>):
     jump block4(v22)
 block8:
-    v23 = cast.struct<1> v20
+    v23 = cast.struct<0> v20
     v24 = load_field v23, 2
     jump block7(v24)
 block9:
-    v25 = instance_of v20, struct<0>
-    branch v25, block10, block11
+    v25 = undefined
+    v26 = make_union 1, 1, v25
+    jump block7(v26)
 block10:
-    v26 = cast.struct<0> v20
-    v27 = load_field v26, 2
-    jump block7(v27)
+    v27 = union_payload v13, 0 span(18:20)
+    v28 = make_union 1, 0, v27 span(18:7)
+    store_field.barrier v0, 2, v28
+    jump block12 span(17:5)
 block11:
-    v28 = undefined
-    v29 = make_union 1, 1, v28
-    jump block7(v29)
+    jump block12
 block12:
-    v30 = union_payload v13, 0 span(18:20)
-    v31 = make_union 1, 0, v30 span(18:7)
-    store_field.barrier v0, 2, v31
-    jump block14 span(17:5)
-block13:
-    jump block14
-block14:
-    v32 = cast.ptr v0 span(20:18)
-    call_runtime rt_error_capture(v32) span(20:5)
+    v29 = cast.ptr v0 span(20:18)
+    call_runtime rt_error_capture(v29) span(20:5)
     return span(8:8)
 }
 

@@ -184,7 +184,8 @@ impl Maker<'_, '_> {
             }
             for (symbol, how) in &uses.names {
                 if let Some(target) = model.function_of(*symbol)
-                    && (*how == NameUse::Value || (*how == NameUse::Called && !self.is_generic(target)))
+                    && (matches!(how, NameUse::Value | NameUse::Object)
+                        || (*how == NameUse::Called && !self.is_generic(target)))
                 {
                     self.value(id, target, &env);
                 }

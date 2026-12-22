@@ -19,6 +19,7 @@
 #![forbid(unsafe_code)]
 
 pub use crate::api::*;
+pub use crate::redos::{backtracks_exponentially, needs_backtracking};
 
 #[macro_use]
 mod util;
@@ -38,6 +39,7 @@ mod matchers;
 mod optimizer;
 mod parse;
 mod position;
+mod redos;
 mod scm;
 mod search;
 mod startpredicate;

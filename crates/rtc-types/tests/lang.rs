@@ -12,7 +12,20 @@ const ARRAY: &str = "rt:lang/array.ts";
 fn checked(text: &str) -> Program {
     let checked = check(&[File { name: "main.ts", text }]);
     assert_eq!(checked.diagnostics, [], "{text}");
-    checked.program
+    checked.link().program
+}
+
+#[test]
+fn a_program_stays_as_it_was_written_until_it_is_linked() {
+    let text = "enum Level { Low, High }\nexport const all = [Level.High].map((level) => level + Level.Low);\n";
+    let written = check(&[File { name: "main.ts", text }]);
+    assert_eq!(names(&written.program), ["main.ts"]);
+    assert_eq!(calls(&written.program), [(".".to_owned(), 1, 1)]);
+    let as_parsed = format!("{:?}", written.program.module(0).expect("the module").ast);
+    assert!(as_parsed.contains("TsEnumDecl"), "{as_parsed}");
+    let linked = written.link().program;
+    assert!(names(&linked).contains(&ARRAY));
+    assert!(!format!("{:?}", linked.module(0).expect("the module").ast).contains("TsEnumDecl"));
 }
 
 fn names(program: &Program) -> Vec<&str> {

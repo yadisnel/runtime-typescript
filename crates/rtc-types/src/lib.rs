@@ -49,6 +49,7 @@ mod field_cycles;
 mod field_types;
 mod field_values;
 mod flow;
+mod function_members;
 mod generic_values;
 mod generics;
 mod grammar;
@@ -73,12 +74,15 @@ mod links;
 mod literal_accessors;
 mod literal_freshness;
 mod literal_keys;
+mod mapped_inference;
 mod merging;
 mod missing_names;
 mod module_aliases;
 mod modules;
 mod namespaces;
 mod narrowing;
+mod native_values;
+pub mod numeric;
 mod objects;
 mod optional_chains;
 mod order;
@@ -147,6 +151,19 @@ pub struct Checked {
     pub diagnostics: Vec<Diagnostic>,
     /// The typed IR of the program (`contracts/typed-ir.md`).
     pub program: ir::Program,
+}
+
+impl Checked {
+    /// The program as the passes of the compiler read it: each call of a member of the language core is a call of its
+    /// function in `std/lang/`, and each enum a constant. What shows the program to a person reads it as it was
+    /// written, without this. A program with errors stays as it is.
+    #[must_use]
+    pub fn link(mut self) -> Self {
+        if self.diagnostics.is_empty() {
+            lang::link(&mut self.program);
+        }
+        self
+    }
 }
 
 /// Checks the modules of a program. A file with a syntax error has no module to check; its syntax errors are
@@ -290,7 +307,8 @@ fn check_with_links(
     let strict = strict_rules::check(&program, &texts, &diagnostics);
     diagnostics.extend(strict);
     diagnostics.retain(|d| d.file < written);
-    lang::link(&mut program, diagnostics.is_empty());
+    let modules = program.take_modules();
+    program.set_modules(modules);
     Checked { diagnostics, program }
 }
 
@@ -316,7 +334,9 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
         })
         .collect();
     let mut tables = std::mem::take(&mut checker.ir);
-    tables.map_types(&mut |ty| checker.without_this(ty));
+    // Many expressions have the same type.
+    let mut known = HashMap::new();
+    tables.map_types(&mut |ty| *known.entry(ty).or_insert_with(|| checker.without_this(ty)));
     let symbols = symbol_table(checker);
     let classes = checker
         .classes

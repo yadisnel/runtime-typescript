@@ -1,0 +1,17 @@
+error[habit::react-use-state]: React hooks do not exist in rt; use a signal
+ --> src/habit.tsx:4:29
+  |
+4 |   const [count, setCount] = useState(0);
+  |                             ^^^^^^^^^^^
+  |
+  = help: Declare a signal, `const [count, setCount] = signal(0)`, and read its value with a call, `count()`.
+
+error[habit::react-use-state]: React hooks do not exist in rt; use a signal
+ --> src/habit.tsx:5:18
+  |
+5 |   const [name] = React.useState("Ada");
+  |                  ^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Declare a signal, `const [count, setCount] = signal(0)`, and read its value with a call, `count()`.
+
+2 errors

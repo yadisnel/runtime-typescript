@@ -1,0 +1,18 @@
+220 m
+250-m
+250 STARTTLS
+220 go
+250-m
+250-PIPELINING
+250 AUTH PLAIN
+235 ok
+250 ok
+250 ok
+550 no
+354 go
+250 ok
+451 no
+503 x
+503 x
+503 x
+250 ok

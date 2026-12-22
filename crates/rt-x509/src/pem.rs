@@ -200,13 +200,17 @@ pub fn parse_label(text: &str, wanted: &str) -> Result<Vec<Vec<u8>>, Error> {
 /// Writes one block with 64-character lines.
 #[must_use]
 pub fn encode(lbl: &str, der: &[u8]) -> String {
-    let b64 = base64_encode(der);
-    let mut out = format!("-----BEGIN {lbl}-----\n");
-    for chunk in b64.as_bytes().chunks(LINE_LEN) {
+    let mut b64 = base64_encode(der).into_bytes();
+    // The whole length at once: a text that grows leaves copies of a private key behind.
+    let mut out = String::with_capacity(b64.len() + b64.len() / LINE_LEN + 2 * lbl.len() + 40);
+    let _ = writeln!(out, "-----BEGIN {lbl}-----");
+    for chunk in b64.chunks(LINE_LEN) {
         out.push_str(&String::from_utf8_lossy(chunk));
         out.push('\n');
     }
     let _ = writeln!(out, "-----END {lbl}-----");
+    b64.fill(0);
+    std::hint::black_box(&b64);
     out
 }
 
@@ -249,6 +253,16 @@ mod tests {
         assert_eq!(base64_decode_strict(b"Zm9vYmFy").expect("the test input is valid"), b"foobar");
         for bad in ["Zm9v\nYmFy", "Zm9v YmFy", "Zm9v\u{c}YmFy", " Zm9vYmFy"] {
             assert_eq!(base64_decode_strict(bad.as_bytes()), Err(Error::Pem), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_block_is_written_without_growing() {
+        for len in [1, 47, 48, 49, 5000] {
+            let text = encode(label::PRIVATE_KEY, &vec![7; len]);
+            let needed = base64_encode(&vec![7; len]).len();
+            let room = needed + needed / LINE_LEN + 2 * label::PRIVATE_KEY.len() + 40;
+            assert!(text.len() <= room, "{len}: {} bytes in {room}", text.len());
         }
     }
 

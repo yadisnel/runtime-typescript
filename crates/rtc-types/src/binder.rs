@@ -58,6 +58,10 @@ pub(crate) struct DeclaredState {
     /// The type parameters of generic functions given to the call being read that the function it returns takes
     /// (`generic_values.rs`).
     pub composed: Vec<u32>,
+    /// The type parameters of the call being read whose type a parameter of a function given to it took already.
+    pub fixed: Vec<(u32, TypeId)>,
+    /// The types the last generic signature gave its type parameters.
+    pub last_inferred: Vec<(u32, TypeId)>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.
@@ -357,6 +361,8 @@ pub(crate) struct ReturnContext {
     pub declared: Option<TypeId>,
     /// What the context expects each value it returns to be, without an annotation.
     pub expected: Option<TypeId>,
+    /// What the context expects each value a generator yields to be, without an annotation.
+    pub expected_yield: Option<TypeId>,
     /// The types of its `return` expressions, for an inferred return type.
     pub returned: Vec<TypeId>,
     /// The depth of the function's own scope: a name declared at a lower depth is read later, when it is called.
@@ -585,6 +591,9 @@ impl Checker {
     pub fn assignable(&mut self, source: TypeId, target: TypeId) -> bool {
         // A member without a type written fits as the type its body gives says.
         let source = self.with_late_members(source);
+        if let Some(converts) = self.converts(source, target) {
+            return converts;
+        }
         self.relations.assignable(&mut self.types, source, target)
     }
 
@@ -734,6 +743,11 @@ impl Checker {
     /// Declares a type alias or an interface in the innermost scope.
     pub fn declare_type(&mut self, name: &str, ty: TypeId) {
         self.scopes.last_mut().expect("a scope").types.insert(name.to_owned(), ty);
+    }
+
+    /// Whether the innermost scope declares the type `name` as `ty`.
+    pub(crate) fn declares_type(&self, name: &str, ty: TypeId) -> bool {
+        self.scopes.last().is_some_and(|scope| scope.types.get(name) == Some(&ty))
     }
 
     /// Forgets the type `name` of the innermost scope.

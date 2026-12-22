@@ -256,6 +256,7 @@ impl Checker {
     }
 
     fn bind_object(&mut self, object: &rtc_swc::ast::ObjectPat, ty: TypeId, binding: Binding, origin: Origin) {
+        self.ir.context(self.file, object.span, ty);
         let mut taken: Vec<String> = Vec::new();
         for prop in &object.props {
             match prop {
@@ -352,6 +353,10 @@ impl Checker {
     fn destructured_index(&mut self, object: TypeId, index: TypeId, failed: bool, at: Span) -> TypeId {
         if object == well_known::ERROR {
             return object;
+        }
+        if self.types.waits(object) || self.types.waits(index) {
+            self.check_index_type(object, index, at);
+            return self.known_indexed(object, index);
         }
         let members = self.types.members(index);
         let usable = |m: &TypeId| {

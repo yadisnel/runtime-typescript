@@ -1,0 +1,9 @@
+error[habit::next-use-cache]: rt has no `"use cache"`; use `cached`
+ --> src/main.ts:1:1
+  |
+1 | "use cache";
+  | ^^^^^^^^^^^
+  |
+  = help: Remove the directive and wrap the function in `cached`, or the component in `cachedComponent`.
+
+1 error

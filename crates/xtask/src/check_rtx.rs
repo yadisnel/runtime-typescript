@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use rt_cli::rtx::{Experimental, Release, Status, all};
+use rt_project::rtx::{Experimental, Release, Status, all};
 
 /// The decisions, where a stabilization is recorded.
 const DECISIONS: &str = "docs/decisions.md";

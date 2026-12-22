@@ -187,8 +187,11 @@ fn results_out_of_range_are_errors() {
         assert_eq!(pool.binary(op, a, b), expected, "{op:?}");
     }
     assert_eq!(pool.unary(UnaryOp::AsUintN(MAX_BITS + 1), minus_one), too_large);
-    assert_eq!(pool.unary(UnaryOp::AsUintN(u64::MAX), one), Ok(one));
-    assert_eq!(pool.unary(UnaryOp::AsIntN(u64::MAX), minus_one), Ok(minus_one));
+    let widest = (1 << 53) - 1;
+    assert_eq!(pool.unary(UnaryOp::AsUintN(widest), one), Ok(one));
+    assert_eq!(pool.unary(UnaryOp::AsIntN(widest), minus_one), Ok(minus_one));
+    assert_eq!(pool.unary(UnaryOp::AsUintN(widest + 1), one), Err(BigIntError::Width));
+    assert_eq!(pool.unary(UnaryOp::AsIntN(u64::MAX), one), Err(BigIntError::Width));
     // SAFETY: an inline word, and an `alloc` that gives nothing.
     unsafe {
         assert_eq!(bigint::to_string(one, 1), Err(BigIntError::Radix(1)));

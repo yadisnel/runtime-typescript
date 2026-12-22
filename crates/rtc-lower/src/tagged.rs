@@ -29,7 +29,7 @@ impl FunctionCx<'_, '_> {
         let texts = self.texts(&tagged.tpl)?;
         let argument = |expr| ExprOrSpread { spread: None, expr };
         let args: Vec<ExprOrSpread> = tagged.tpl.exprs.iter().cloned().map(argument).collect();
-        self.call_with(expr, tag, &Arguments { args: &args, span: tagged.span, texts: Some(texts) })
+        self.call_with(expr, tag, &Arguments { args: &args, span: tagged.span, by_native: false, texts: Some(texts) })
     }
 
     /// The array of the texts of `template`, the same one each time.

@@ -21,7 +21,7 @@ use std::thread;
 use rtc_codegen_common::backend::{Backend, CodegenError, CodegenOptions, ObjectFile};
 use rtc_codegen_common::rt_lines;
 use rtc_codegen_common::type_tables::TypeFragment;
-use rtc_ir::{Module, Program};
+use rtc_ir::{Initializers, Module, Program};
 
 pub use crate::clif::{Clif, clif, write_clif};
 use crate::object::ModuleCx;
@@ -40,7 +40,7 @@ impl Backend for Cranelift {
     fn compile_program_object(
         &self,
         types: &[&TypeFragment],
-        initializers: &[String],
+        initializers: &Initializers,
         options: &CodegenOptions,
     ) -> Result<ObjectFile, CodegenError> {
         program::compile(types, initializers, options)

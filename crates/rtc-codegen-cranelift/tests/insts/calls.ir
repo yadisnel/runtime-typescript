@@ -5,6 +5,7 @@
 ; @large_indirect("b") = b
 ; @large_virtual("c") = c
 ; @capture(5) = 12
+; @bound(5) = 56
 ; @many(1, 2, 3, 4, 5, 6, 7, 8, 9, 10) = 1234567900
 ; @mixed(1, 2.5, 3, 0.5) = 7
 ; @small_args(-1, 1, -2) = 510
@@ -133,6 +134,31 @@ block0:
     v5 = iconst.i32 4
     v6 = call_indirect v2(v5)
     return v6
+}
+
+fn @peek(v0: ptr, v1: i32) -> i32 span(calls.ts:1:1) {
+block0:
+    v2 = cast.struct<2> v0
+    v3 = load_field v2, 0
+    v4 = iadd.checked v3, v1
+    return v4
+}
+
+fn @bound(v0: i32) -> i32 span(calls.ts:1:1) {
+block0:
+    v1 = alloc_heap struct<2>
+    store_field v1, 0, v0
+    v2 = cast.ptr v1
+    v3 = make_closure @peek
+    v4 = bind_closure v3, v2
+    v5 = alloc_heap struct<2>
+    v6 = cast.ptr v5
+    v7 = bind_closure v4, v6
+    v8 = iconst.i32 23
+    v9 = call_indirect v4(v8)
+    v10 = call_indirect v7(v8)
+    v11 = iadd.checked v9, v10
+    return v11
 }
 
 fn @digits(v0: i64, v1: i64, v2: i64, v3: i64, v4: i64, v5: i64, v6: i64, v7: i64, v8: i64, v9: i64) -> i64 span(calls.ts:1:1) {

@@ -1,0 +1,17 @@
+error[habit::next-use-cache]: rt has no `"use cache"`; use `cached`
+ --> src/habit.ts:1:1
+  |
+1 | "use cache";
+  | ^^^^^^^^^^^
+  |
+  = help: Remove the directive and wrap the function in `cached`, or the component in `cachedComponent`.
+
+error[habit::next-use-cache]: rt has no `"use cache"`; use `cached`
+ --> src/habit.ts:9:3
+  |
+9 |   "use cache";
+  |   ^^^^^^^^^^^
+  |
+  = help: Remove the directive and wrap the function in `cached`, or the component in `cachedComponent`.
+
+2 errors
