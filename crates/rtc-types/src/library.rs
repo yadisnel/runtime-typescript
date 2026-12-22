@@ -1,6 +1,6 @@
-//! The declarations of the standard library (007 T021, FR-008): `data/lib.d.ts` is hoisted in a scope of its own the
-//! first time a program names something the program does not declare. Its types and values are what a name no scope of
-//! the program binds stands for.
+//! The declarations of the standard library (007 T021, FR-008): each of its files is hoisted in a scope of its own the
+//! first time a program names something it declares. Their types and values are what a name no scope of the program
+//! binds stands for.
 
 use std::rc::Rc;
 
@@ -10,8 +10,12 @@ use rtc_syntax::parse::{FileKind, parse_file};
 use crate::binder::{Checker, Scope};
 use crate::intern::{Property, Type, TypeId};
 
-/// The declarations the checker reads.
-const TEXT: &str = include_str!("../data/lib.d.ts");
+/// How many files the library has.
+pub(crate) const FILES: usize = 3;
+
+/// The declarations the checker reads: a program that names nothing of a file does not pay for it.
+const TEXTS: [&str; FILES] =
+    [include_str!("../data/lib.d.ts"), include_str!("../data/globals.d.ts"), include_str!("../data/web.d.ts")];
 
 /// The error classes, a module of the programs that name one of them.
 pub const ERRORS: &str = include_str!("../data/errors.ts");
@@ -32,7 +36,8 @@ const ERROR_CLASSES: [&str; 9] = [
     "SuppressedError",
 ];
 
-/// The index the library's file has in the tables keyed by file, which no file of a program has.
+/// The index the first file of the library has in the tables keyed by file, which no file of a program has; the others
+/// come before it.
 const LIBRARY_FILE: usize = usize::MAX;
 
 /// The members of the library's objects that a later version of the language adds, with that version (TS2550).
@@ -40,25 +45,42 @@ const LATER: &[(&str, &str, &str)] = &[("MapConstructor", "getOrInsert", "esnext
 
 thread_local! {
     /// The parsed declarations, shared by the checkers of a thread.
-    static MODULE: Rc<Module> = Rc::new(
-        parse_file(TEXT.as_bytes(), FileKind::Dts).program.expect("data/lib.d.ts parses"),
-    );
+    static MODULES: [std::cell::OnceCell<Rc<Module>>; FILES] = const { [const { std::cell::OnceCell::new() }; FILES] };
 }
 
-/// The names the library's declarations declare, sorted.
-fn declared_names() -> &'static [&'static str] {
-    static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+/// The parsed declarations of a file of the library.
+fn module(file: usize) -> Rc<Module> {
+    let parse = || Rc::new(parse_file(TEXTS[file].as_bytes(), FileKind::Dts).program.expect("the library parses"));
+    MODULES.with(|modules| Rc::clone(modules[file].get_or_init(parse)))
+}
+
+/// The names the library's declarations declare, sorted, each with the file that declares it.
+fn declared_names() -> &'static [(&'static str, usize)] {
+    static NAMES: std::sync::OnceLock<Vec<(&'static str, usize)>> = std::sync::OnceLock::new();
     NAMES.get_or_init(|| {
         let heads = ["interface ", "type ", "declare var ", "declare function "];
-        let mut names: Vec<&'static str> = TEXT
-            .lines()
-            .filter_map(|line| heads.iter().find_map(|head| line.strip_prefix(head)))
-            .filter_map(|rest| rest.split(|c: char| !(c.is_alphanumeric() || c == '_')).next())
+        let mut names: Vec<(&'static str, usize)> = TEXTS
+            .iter()
+            .enumerate()
+            .flat_map(|(file, text)| text.lines().map(move |line| (file, line)))
+            .filter_map(|(file, line)| Some((file, heads.iter().find_map(|head| line.strip_prefix(head))?)))
+            .filter_map(|(file, rest)| Some((rest.split(|c: char| !(c.is_alphanumeric() || c == '_')).next()?, file)))
             .collect();
         names.sort_unstable();
         names.dedup();
         names
     })
+}
+
+/// The file of the library that declares `name`.
+fn file_of(name: &str) -> Option<usize> {
+    let names = declared_names();
+    names.binary_search_by_key(&name, |(declared, _)| *declared).ok().map(|at| names[at].1)
+}
+
+/// Whether the library has a declaration of `name`, or a class of its own for an error.
+pub(crate) fn declares(name: &str) -> bool {
+    file_of(name).is_some() || ERROR_CLASSES.contains(&name)
 }
 
 /// The version of the language that adds member `name` to the library type `owner`.
@@ -84,25 +106,42 @@ impl Checker {
         self.declared.errors.filter(|_| ERROR_CLASSES.contains(&name))
     }
 
-    /// Hoists the library's declarations the first time one of them is named; whether `name` is one.
-    fn open_library(&mut self, name: &str) -> bool {
-        if declared_names().binary_search(&name).is_err() {
-            return false;
+    /// The scope of the file of the library that declares `name`, hoisted the first time one of its names is read.
+    fn open_library(&mut self, name: &str) -> Option<&Scope> {
+        let file = file_of(name)?;
+        // A file that is being hoisted needs none of those after it: opening one would read it half built.
+        if self.file > LIBRARY_FILE - file {
+            return None;
         }
-        if self.declared.library.is_none() {
+        self.open_file(file);
+        self.declared.library[file].as_ref()
+    }
+
+    /// Hoists a file of the library, and those before it, unless it is open.
+    fn open_file(&mut self, file: usize) {
+        if self.declared.library[file].is_none() {
+            // A file names types of those before it, which are open by then, and none of those after it.
+            if let Some(before) = file.checked_sub(1) {
+                self.open_file(before);
+            }
             // While it is being hoisted its names are found in its own scope, which is the open one.
-            self.declared.library = Some(Scope::default());
-            let scope = self.library_scope(&MODULE.with(Rc::clone));
-            self.declared.library = Some(scope);
+            self.declared.library[file] = Some(Scope::default());
+            let scope = self.library_scope(file);
+            self.declared.library[file] = Some(scope);
             self.record_library_generics();
         }
-        true
+    }
+
+    /// The scope of the file of the library that declares `name`, when it is open.
+    pub(crate) fn library_scope_of(&self, name: &str) -> Option<&Scope> {
+        self.declared.library[file_of(name)?].as_ref()
     }
 
     /// The scope the library's declarations make, built apart from the program being checked.
-    fn library_scope(&mut self, module: &Module) -> Scope {
+    fn library_scope(&mut self, library: usize) -> Scope {
+        let module = &module(library);
         let scopes = std::mem::replace(&mut self.scopes, vec![Scope::default()]);
-        let file = std::mem::replace(&mut self.file, LIBRARY_FILE);
+        let file = std::mem::replace(&mut self.file, LIBRARY_FILE - library);
         let building = std::mem::replace(&mut self.building_types, true);
         let deferred = std::mem::take(&mut self.deferred_params);
         let statics = std::mem::take(&mut self.static_params);
@@ -137,7 +176,7 @@ impl Checker {
         if let Some(module) = self.error_module(name) {
             return self.modules[module].scope.as_ref()?.type_of(name);
         }
-        self.open_library(name).then(|| self.declared.library.as_ref().and_then(|scope| scope.type_of(name))).flatten()
+        self.open_library(name)?.type_of(name)
     }
 
     /// Whether class `id` is one of the library.
@@ -154,18 +193,12 @@ impl Checker {
 
     /// The type parameters and the interner's index of the generic type the library declares under `name`.
     pub(crate) fn library_generic_type(&mut self, name: &str) -> Option<(Vec<u32>, u32)> {
-        if !self.open_library(name) {
-            return None;
-        }
-        self.declared.library.as_ref().and_then(|scope| scope.generic_of(name)).filter(|(params, _)| !params.is_empty())
+        self.open_library(name)?.generic_of(name).filter(|(params, _)| !params.is_empty())
     }
 
     /// The type of the value the library declares under `name`.
     pub(crate) fn library_value(&mut self, name: &str) -> Option<TypeId> {
-        if !self.open_library(name) {
-            return None;
-        }
-        let symbol = self.declared.library.as_ref().and_then(|scope| scope.value_of(name))?;
+        let symbol = self.open_library(name)?.value_of(name)?;
         Some(self.symbols[symbol].ty)
     }
 

@@ -519,6 +519,17 @@ fn infer_from(types: &mut Interner, written: TypeId, given: TypeId, params: &[u3
             }
         }
         (Type::Union(members), _) => infer_from_union(types, &members, given, params, map),
+        // A reference opened into its members meets one that is not.
+        (Type::Object { .. }, Type::Instance { .. }) => {
+            let opened = types.expand(given);
+            if !matches!(types.get(opened), Type::Instance { .. }) {
+                infer_from(types, written, opened, params, map);
+            }
+        }
+        (Type::Instance { .. }, Type::Object { .. }) if types.has_members_of(given, written) => {
+            let opened = types.expand(written);
+            infer_from(types, opened, given, params, map);
+        }
         (_, Type::Union(parts)) => {
             for part in parts {
                 infer_from(types, written, part, params, map);
@@ -559,6 +570,8 @@ fn infer_from_union(
         let kind = std::mem::discriminant(types.get(member));
         for part in rest.clone() {
             let same = match (types.get(member), types.get(part)) {
+                (Type::Object { .. }, Type::Instance { .. }) => types.has_members_of(member, part),
+                (Type::Instance { .. }, Type::Object { .. }) => types.has_members_of(part, member),
                 (Type::Instance { generic: a, .. }, Type::Instance { generic: b, .. }) => a == b,
                 (_, other) => std::mem::discriminant(other) == kind,
             };
@@ -603,7 +616,6 @@ fn taken_type(types: &mut Interner, param: &Parameter) -> TypeId {
 fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
     let names: &[&str] = match types.get(source) {
         Type::String | Type::StringLiteral(_) => crate::builtins::STRING_MEMBERS,
-        Type::Number | Type::NumberLiteral(_) => crate::builtins::NUMBER_MEMBERS,
         _ => crate::builtins::READONLY_ARRAY_MEMBERS,
     };
     let array = matches!(types.get(source), Type::Array { .. } | Type::Tuple { .. });
@@ -619,11 +631,45 @@ fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<T
     if name == "[Symbol.iterator]" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
         return Some(well_known::ERROR);
     }
+    // The declarations of a string have its members of Annex B, which only their use reports.
+    if matches!(types.get(source), Type::String | Type::StringLiteral(_)) && crate::annex_b::is_of_string(name) {
+        return Some(well_known::ERROR);
+    }
+    match types.get(source) {
+        Type::String | Type::StringLiteral(_) if matches!(name, "toString" | "valueOf") => {
+            return Some(gives(types, well_known::STRING));
+        }
+        Type::Number | Type::NumberLiteral(_) => return crate::builtins::number_member(types, name),
+        Type::Boolean | Type::BooleanLiteral(_) => return crate::builtins::boolean_member(types, name),
+        Type::BigInt if name != "[Symbol.toStringTag]" => return crate::builtins::bigint_member(types, name),
+        Type::BigInt => return Some(types.intern(Type::StringLiteral("BigInt".to_owned()))),
+        Type::Symbol => return symbol_member(types, name),
+        _ => {}
+    }
     // A readonly array or tuple has none of the members that change it.
     let mutable =
         matches!(types.get(source), Type::Array { readonly: false, .. } | Type::Tuple { readonly: false, .. });
     let mutating = mutable && crate::builtins::MUTATING_ARRAY_MEMBERS.contains(&name);
-    (names.contains(&name) || mutating).then_some(well_known::ERROR)
+    if names.contains(&name) || mutating {
+        return Some(well_known::ERROR);
+    }
+    // Every value has the members of `Object`.
+    crate::builtins::object_member(types, name)
+}
+
+/// The type of a function without parameters that returns `result`.
+fn gives(types: &mut Interner, result: TypeId) -> TypeId {
+    types.object(Vec::new(), vec![Signature::new(Vec::new(), result)])
+}
+
+/// The type of the member `name` of a symbol.
+fn symbol_member(types: &mut Interner, name: &str) -> Option<TypeId> {
+    match name {
+        "description" => Some(types.union(&[well_known::STRING, well_known::UNDEFINED])),
+        "valueOf" => Some(gives(types, well_known::SYMBOL)),
+        "[Symbol.toStringTag]" => Some(well_known::STRING),
+        _ => crate::builtins::object_member(types, name),
+    }
 }
 
 /// How many values a discriminant property may have for an object to be related member by member.
