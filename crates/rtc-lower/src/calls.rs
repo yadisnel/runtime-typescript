@@ -107,7 +107,7 @@ impl FunctionCx<'_, '_> {
                 let Type::Array(element) = self.ty(array) else {
                     return self.fail(arguments.span, "an element of a value that is not an array");
                 };
-                let at = self.whole(at);
+                let at = if self.ty(at) == Type::I64 { at } else { self.whole(at) };
                 self.element(array, at, &element)
             }
             ("retyped", [value]) => {
@@ -138,6 +138,7 @@ impl FunctionCx<'_, '_> {
                 self.undefined()
             }
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
+            _ if crate::lists::OPERATIONS.contains(&name) => self.list_operation(name, &args, arguments.span)?,
             _ => return self.native_function(name, &args, arguments.span),
         };
         Ok(Some(value))

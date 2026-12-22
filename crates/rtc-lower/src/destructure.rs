@@ -2,6 +2,7 @@
 
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
+use rtc_analysis::model::peel;
 use rtc_ir::{Type, Value};
 use rtc_swc::ast::{ArrayPat, Expr, ObjectPat, ObjectPatProp, Pat};
 use rtc_swc::common::{Span, Spanned};
@@ -79,7 +80,12 @@ impl FunctionCx<'_, '_> {
             return Ok(value);
         }
         members.retain(|m| *m != Type::Undefined);
-        members.push(self.type_at(default)?);
+        // A generic function has the signature that the type of the binding gives it.
+        let named = peel(default);
+        let is_read = matches!(named, Expr::Ident(_) | Expr::Member(_));
+        if !is_read || self.cx.given(named.span()).is_empty() {
+            members.push(self.type_at(default)?);
+        }
         let ty = self.cx.union(&members);
         let (join, out) = self.join(ty.clone());
         let (missing, present) = (self.body.block(), self.body.block());
