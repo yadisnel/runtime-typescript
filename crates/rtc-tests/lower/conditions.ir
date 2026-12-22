@@ -8,6 +8,7 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#truth(v0: union<0>) -> str span(main.ts:1:1) {
+    local value v0
 block0:
     v1 = union_tag v0 span(2:10)
     switch v1, block8 [0: block4, 1: block5, 2: block6, 3: block7]
@@ -46,6 +47,11 @@ block9(v17: i1):
 }
 
 fn @main.ts#pick(v0: f64, v1: union<1>, v2: union<2>) -> str span(main.ts:5:1) {
+    local a v0
+    local b v1
+    local c v2
+    local first v16
+    local second v35
 block0:
     v3 = fconst.f64 1.0 span(6:22)
     v4 = fcmp.gt v0, v3 span(6:18)
@@ -165,6 +171,17 @@ block31:
 }
 
 fn @main.ts#assign(v0: union<2>, v1: f64) -> str span(main.ts:11:1) {
+    local start v0
+    local zero v1
+    local a v0
+    local a v6
+    local a v9
+    local b v1
+    local b v14
+    local b v16
+    local c v1
+    local c v21
+    local c v23
 block0:
     v2 = union_tag v0 span(13:3)
     v3 = iconst.i32 1
@@ -221,6 +238,9 @@ block9(v22: f64, v23: f64):
 }
 
 fn @main.ts#run() -> str span(main.ts:21:8) {
+    local out v40
+    local out v84
+    local out v102
 block0:
     v0 = strconst "" span(22:19)
     v1 = make_union 0, 2, v0 span(22:13)

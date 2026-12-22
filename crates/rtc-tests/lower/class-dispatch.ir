@@ -21,6 +21,8 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#describe(v0: ptr) -> str span(main.ts:86:1) {
+    local item v0
+    local label v2
 block0:
     v1 = instance_of v0, struct<0> span(87:3)
     branch v1, block2, block3
@@ -173,6 +175,7 @@ block40(v72: str):
 }
 
 fn @main.ts#maybe(v0: union<3>) -> str span(main.ts:92:1) {
+    local item v0
 block0:
     v1 = union_tag v0 span(93:13)
     v2 = iconst.i32 1
@@ -237,6 +240,7 @@ block12(v35: str):
 }
 
 fn @main.ts#base(v0: ptr) -> str span(main.ts:96:1) {
+    local item v0
 block0:
     v1 = cast.struct<0> v0 span(97:3)
     call_virtual v1, 4()
@@ -272,6 +276,12 @@ block3(v11: str):
 }
 
 fn @main.ts#run() -> str span(main.ts:101:8) {
+    local derived v1
+    local out v39
+    local out v65
+    local out v77
+    local out v110
+    local out v151
 block0:
     v0 = strconst "n" span(102:34)
     v1 = call @main.ts#Derived.@static.create(v0) span(102:19)
@@ -460,6 +470,7 @@ block12(v147: str):
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: str) -> f64 span(main.ts:105:45) {
+    local key v1
 block0:
     v2 = strconst "k" span(105:62)
     v3 = streq v1, v2 span(105:54)
@@ -491,12 +502,14 @@ block0:
 }
 
 fn @main.ts#Base.@static.@set.total(v0: f64) -> void span(main.ts:12:3) {
+    local value v0
 block0:
     store_global 2, v0 span(13:5)
     return span(12:3)
 }
 
 fn @main.ts#Base.@static.@set.total.@of.main.ts#Derived(v0: f64) -> void span(main.ts:12:3) {
+    local value v0
 block0:
     store_global 0, v0 span(13:5)
     v1 = iconst.i1 1
@@ -505,6 +518,7 @@ block0:
 }
 
 fn @main.ts#Base.@static.create(v0: str) -> ptr span(main.ts:15:3) {
+    local name v0
 block0:
     v1 = alloc_heap struct<0> span(16:12)
     v2 = undefined
@@ -517,6 +531,8 @@ block0:
 }
 
 fn @main.ts#Base.@constructor(v0: struct<0>, v1: union<0>) -> void span(main.ts:2:1) {
+    local name v5
+    local this v0
 block0:
     v2 = union_tag v1
     v3 = iconst.i32 1
@@ -534,6 +550,7 @@ block3:
 }
 
 fn @main.ts#Base.@get.label(v0: struct<0>) -> str span(main.ts:20:3) {
+    local this v0
 block0:
     v1 = strconst "base " span(21:12)
     v2 = load_field v0, 1 span(21:20)
@@ -543,12 +560,20 @@ block0:
 }
 
 fn @main.ts#Base.@set.label(v0: struct<0>, v1: str) -> void span(main.ts:23:3) {
+    local value v1
+    local this v0
 block0:
     store_field.barrier v0, 1, v1 span(24:5)
     return span(23:3)
 }
 
 fn @main.ts#Base.join(v0: struct<0>, v1: array<str>) -> str span(main.ts:26:3) {
+    local parts v1
+    local out v2
+    local out v13
+    local out v4
+    local part v8
+    local this v0
 block0:
     v2 = load_field v0, 1 span(27:15)
     v3 = iconst.i64 0 span(28:5)
@@ -574,6 +599,8 @@ block4:
 }
 
 fn @main.ts#Base.find(v0: struct<0>, v1: str) -> union<1> span(main.ts:33:3) {
+    local key v1
+    local this v0
 block0:
     v2 = strconst "?" span(34:12)
     v3 = iconst.i8 0
@@ -583,6 +610,7 @@ block0:
 }
 
 fn @main.ts#Base.run(v0: struct<0>) -> void span(main.ts:36:3) {
+    local this v0
 block0:
     v1 = load_field v0, 1 span(37:5)
     v2 = strconst "!" span(37:18)
@@ -593,6 +621,8 @@ block0:
 }
 
 fn @main.ts#Derived.@static.create(v0: str) -> ptr span(main.ts:42:3) {
+    local name v0
+    local made v1
 block0:
     v1 = call @main.ts#Base.@static.create(v0) span(43:18)
     v2 = alloc_heap struct<3> span(44:12)
@@ -615,6 +645,9 @@ block0:
 }
 
 fn @main.ts#Derived.@constructor(v0: struct<3>, v1: str) -> void span(main.ts:41:1) {
+    local name v1
+    local upper v7
+    local this v0
 block0:
     v2 = strconst "<" span(51:19)
     v3 = iconst.i8 0
@@ -636,6 +669,7 @@ block0:
 }
 
 fn @main.ts#Derived.@constructor.@arrow(v0: struct<5>) -> str span(main.ts:49:20) {
+    local this v0, 0
 block0:
     v1 = load_field v0, 0 span(49:37)
     v2 = load_field v0, 0
@@ -652,6 +686,7 @@ block0:
 }
 
 fn @main.ts#Derived.#hidden(v0: struct<3>) -> str span(main.ts:55:3) {
+    local this v0
 block0:
     v1 = strconst "hidden " span(56:12)
     v2 = load_field v0, 1 span(56:22)
@@ -661,6 +696,7 @@ block0:
 }
 
 fn @main.ts#Derived.@get.label(v0: struct<3>) -> str span(main.ts:58:3) {
+    local this v0
 block0:
     v1 = strconst "derived " span(59:12)
     v2 = cast.struct<0> v0 span(59:23)
@@ -671,6 +707,8 @@ block0:
 }
 
 fn @main.ts#Derived.@set.label(v0: struct<3>, v1: str) -> void span(main.ts:61:3) {
+    local value v1
+    local this v0
 block0:
     v2 = cast.struct<0> v0 span(62:5)
     call @main.ts#Base.run(v2)
@@ -682,6 +720,9 @@ block0:
 }
 
 fn @main.ts#Derived.find(v0: struct<3>, v1: union<1>, v2: union<4>) -> f64 span(main.ts:65:3) {
+    local key v1
+    local times v6
+    local this v0
 block0:
     v3 = union_tag v2
     v4 = iconst.i32 1
@@ -708,6 +749,7 @@ block6(v13: f64):
 }
 
 fn @main.ts#Derived.run(v0: struct<3>) -> f64 span(main.ts:68:3) {
+    local this v0
 block0:
     v1 = cast.struct<0> v0 span(69:5)
     call @main.ts#Base.run(v1)
@@ -732,6 +774,7 @@ block0:
 }
 
 fn @main.ts#Other.@constructor(v0: struct<1>) -> void span(main.ts:74:1) {
+    local this v0
 block0:
     v1 = strconst "other" span(75:11)
     store_field.barrier v0, 0, v1 span(74:1)
@@ -739,6 +782,7 @@ block0:
 }
 
 fn @main.ts#Other.find(v0: struct<1>) -> str span(main.ts:76:3) {
+    local this v0
 block0:
     v1 = strconst "found" span(77:12)
     return v1 span(77:5)

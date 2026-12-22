@@ -11,6 +11,7 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_null_assertion_fail() -> void safepoint
 
 fn @main.ts#describe(v0: union<0>) -> str span(main.ts:1:1) {
+    local value v0
 block0:
     v1 = union_tag v0 span(2:7)
     v2 = iconst.i32 2
@@ -209,6 +210,8 @@ block49:
 }
 
 fn @main.ts#same(v0: union<3>, v1: union<4>) -> str span(main.ts:11:1) {
+    local a v0
+    local b v1
 block0:
     v2 = union_tag v0 span(12:13)
     switch v2, block2 [0: block1]
@@ -307,6 +310,7 @@ block28:
 }
 
 fn @main.ts#must(v0: union<5>) -> str span(main.ts:15:1) {
+    local value v0
 block0:
     v1 = union_tag v0 span(16:10)
     v2 = iconst.i32 1
@@ -324,6 +328,9 @@ block2:
 }
 
 fn @main.ts#run() -> str span(main.ts:19:8) {
+    local last v1
+    local last v6
+    local before v4
 block0:
     v0 = undefined span(20:3)
     v1 = make_union 5, 1, v0
