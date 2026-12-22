@@ -56,7 +56,7 @@ program per accepted row and one rejected program per code.
 | Generic instantiation depth | 64 | `strict::generic-depth` |
 | `==` and `!=` | One side is `null` or `undefined` | `strict::loose-equality` |
 | String conversion of objects (`${obj}`, `String(obj)`) | A `toString` method exists, or the object is a plain object (`"[object Object]"`) | `strict::object-coercion` |
-| Arithmetic on objects | Never | `strict::object-coercion` |
+| Arithmetic on objects | Never | `type::other` (TS2362, TS2363, TS2365) |
 
 ## Rejected
 
