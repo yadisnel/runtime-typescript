@@ -1,9 +1,10 @@
 //! The parser of the text format (009 FR-002, `contracts/ir-text-format.md`).
 
 use crate::func::{
-    Block, Declaration, Field, Function, Global, Local, Module, Param, RuntimeFunction, Shape, Slot, Span, Vtable,
+    Block, Declaration, Field, Function, Global, Local, Module, Param, RuntimeFunction, Shape, Slot, Span, Suspends,
+    Vtable,
 };
-use crate::inst::{BlockId, Edge, Inst, JsNumber, Value};
+use crate::inst::{BlockId, Edge, Inst, JsNumber, Region, Value};
 pub use crate::lexer::ParseError;
 use crate::lexer::{Token, tokens};
 use crate::types::{SIMPLE_TYPES, Signature, Type};
@@ -330,7 +331,9 @@ impl Parser {
         let params = self.list(')', Self::param)?;
         self.expect(&Token::Arrow)?;
         let ret = self.ty()?;
-        let is_async = self.eat_word("async");
+        let regions = [Region::Heap, Region::Arena];
+        let pairs = regions.into_iter().flat_map(|promise| regions.map(|state| Suspends { promise, state }));
+        let suspends = pairs.into_iter().find(|suspends| self.eat_word(&suspends.to_string()));
         self.keyword("span")?;
         let span = self.span(None)?;
         self.punct('{')?;
@@ -344,7 +347,7 @@ impl Parser {
             let block = self.block(blocks.len(), span.file, &mut last)?;
             blocks.push(block);
         }
-        Ok(Function { name, params, ret, is_async, span, locals, blocks })
+        Ok(Function { name, params, ret, suspends, span, locals, blocks })
     }
 
     /// A variable after `local`: its name, its value and the fields that lead to it.

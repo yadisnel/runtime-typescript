@@ -6,7 +6,7 @@ use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::codes;
-use crate::intern::{Access, Parameter, Property, Signature, Type, TypeId, well_known};
+use crate::intern::{Access, Parameter, Place, Property, Signature, Type, TypeId, well_known};
 
 /// What an argument of a call passes.
 enum Passed<'a> {
@@ -44,7 +44,7 @@ impl Checker {
                 return None;
             }
             let is_copied = |p: &Property| {
-                let is_own = p.access == Access::Public && !p.on_prototype;
+                let is_own = p.access == Access::Public && p.place != Place::Prototype;
                 p.name != crate::inferred_members::CLASS && (whole || is_own)
             };
             let mut properties = self.types.declared_properties(member);
@@ -52,7 +52,7 @@ impl Checker {
             if self.declared.joined_literals.contains(&member) {
                 properties.retain(|p| !p.optional || p.ty != well_known::UNDEFINED);
             }
-            copied.push(properties.into_iter().filter(is_copied).collect());
+            copied.push(properties.into_iter().filter(is_copied).map(Property::copied).collect());
         }
         let mut all: Vec<Property> = Vec::new();
         for property in copied.iter().flatten() {
@@ -63,7 +63,7 @@ impl Checker {
             let types: Vec<TypeId> = found.iter().map(|p| p.ty).collect();
             let optional = found.len() < copied.len() || found.iter().any(|p| p.optional);
             let ty = self.types.union(&types);
-            all.push(Property { ty, optional, readonly: false, setter: None, ..property.clone() });
+            all.push(Property { ty, optional, ..property.clone() });
         }
         Some(all)
     }

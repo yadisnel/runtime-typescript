@@ -18,6 +18,9 @@ impl Parser {
         if let Some(op) = self.stored(head, suffix)? {
             return Ok(op);
         }
+        if let Some(region) = Region::from_suffix(suffix).filter(|_| head == "promise_new") {
+            return Ok(Op::PromiseNew { region, ty: self.ty()? });
+        }
         let op = if suffix.is_empty() { self.plain(head)? } else { None };
         op.map_or_else(|| self.error(format!("`{word}` is not an instruction")), Ok)
     }
@@ -165,7 +168,16 @@ impl Parser {
             "call_indirect" => Op::CallIndirect { closure: self.value()?, args: self.args()? },
             "call_virtual" => Op::CallVirtual { object: self.value()?, slot: self.tail_index()?, args: self.args()? },
             "call_runtime" => Op::CallRuntime { function: self.name()?, args: self.args()? },
-            "promise_new" => Op::PromiseNew(self.ty()?),
+            "promise_wait" => {
+                let (promise, state) = (self.value()?, self.next_value()?);
+                self.comma()?;
+                Op::PromiseWait { promise, state, resume: self.symbol()? }
+            }
+            "promise_of" => {
+                let promise = self.value()?;
+                self.comma()?;
+                Op::PromiseOf { promise, value: self.name()? }
+            }
             "promise_resolve" => Op::PromiseResolve { promise: self.value()?, value: self.tail_value()? },
             "promise_reject" => Op::PromiseReject { promise: self.value()?, error: self.next_value()? },
             _ => return Ok(None),
@@ -201,7 +213,6 @@ impl Parser {
                 self.comma()?;
                 Op::Suspend { promise, then: self.edge()? }
             }
-            "resume_point" => Op::ResumePoint(self.number()?),
             "unreachable" => Op::Unreachable,
             "preempt_check" => Op::PreemptCheck,
             "safepoint" => Op::Safepoint,

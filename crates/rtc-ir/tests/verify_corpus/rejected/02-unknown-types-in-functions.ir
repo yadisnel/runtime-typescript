@@ -18,6 +18,6 @@ fn @instructions(v0: struct<0>) -> void span(m.ts:1:1) {
 block0:
     v1 = alloc_heap struct<2>
     v2 = cast.struct<3> v0
-    v3 = promise_new union<1>
+    v3 = promise_new.heap union<1>
     return
 }

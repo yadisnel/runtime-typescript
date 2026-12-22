@@ -329,7 +329,8 @@ impl Checker {
             .into_iter()
             .filter(|p| p.name != crate::inferred_members::CLASS && !taken.contains(&p.name))
             .filter(|p| p.access == crate::intern::Access::Public)
-            .filter(|p| !p.on_prototype)
+            .filter(|p| p.place != crate::intern::Place::Prototype)
+            .map(Property::copied)
             .collect();
         self.types.intern(Type::Object { properties: kept, calls: Vec::new() })
     }

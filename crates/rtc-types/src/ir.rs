@@ -9,7 +9,7 @@ use std::mem::Discriminant;
 use rtc_swc::ast::{CallExpr, Expr, Ident, Module};
 use rtc_swc::common::{Span, Spanned};
 
-use crate::intern::{Interner, Property, Signature, TypeId};
+use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
 use crate::library::ERRORS_NAME;
 
 /// The index of a symbol in [`Program::symbols`].
@@ -283,6 +283,9 @@ impl Tables {
 pub struct Program {
     /// The modules that parsed, dependencies before the modules that import them.
     pub modules: Vec<ModuleIr>,
+    /// The modules of the toolchain that nothing leads to. [`Checked::link`](crate::Checked::link) uses those of the
+    /// members that the program calls.
+    unused: Vec<ModuleIr>,
     /// The files of the entry points: the modules no other module imports, or the first one when every module is
     /// in a cycle.
     pub entries: Vec<usize>,
@@ -294,6 +297,10 @@ pub struct Program {
     pub instantiations: Vec<Instantiation>,
     /// The classes.
     pub classes: Vec<ClassIr>,
+    /// The library's type of the texts of a tagged template, when the program names it or has one.
+    pub template_texts: Option<TypeId>,
+    /// The enums.
+    pub enums: Vec<crate::enum_objects::EnumIr>,
     tables: Tables,
 }
 
@@ -306,8 +313,18 @@ impl Program {
         classes: Vec<ClassIr>,
         tables: Tables,
     ) -> Self {
-        let mut out =
-            Self { modules: Vec::new(), entries: Vec::new(), symbols, types, instantiations, classes, tables };
+        let mut out = Self {
+            modules: Vec::new(),
+            unused: Vec::new(),
+            entries: Vec::new(),
+            symbols,
+            types,
+            instantiations,
+            classes,
+            template_texts: None,
+            enums: Vec::new(),
+            tables,
+        };
         out.put_in_order(modules);
         out
     }
@@ -335,7 +352,24 @@ impl Program {
                 next.extend(modules.iter().filter(|m| m.file == file).flat_map(|m| &m.imports));
             }
         }
-        self.put_in_order(modules.into_iter().filter(|m| reached.contains(&m.file)).collect());
+        let (used, unused) = modules.into_iter().partition(|m| reached.contains(&m.file));
+        self.unused = unused;
+        self.put_in_order(used);
+    }
+
+    /// Takes every module out, those that nothing leads to included.
+    pub(crate) fn take_modules(&mut self) -> Vec<ModuleIr> {
+        let mut modules = std::mem::take(&mut self.modules);
+        modules.append(&mut self.unused);
+        modules
+    }
+
+    /// `ty`, or the array of strings that the texts of a tagged template are.
+    pub fn stored_texts(&mut self, ty: TypeId) -> TypeId {
+        if self.template_texts != Some(ty) {
+            return ty;
+        }
+        self.types.intern(Type::Array { element: well_known::STRING, readonly: true })
     }
 
     /// The symbol `symbol` stands for, with its imports followed.

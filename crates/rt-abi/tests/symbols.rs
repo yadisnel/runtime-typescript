@@ -100,8 +100,30 @@ fn linked_string_methods() -> [EntryPoint; 34] {
     )
 }
 
+/// Those of errors and of what ends a program.
+fn linked_failures() -> [EntryPoint; 16] {
+    linked!(
+        rt_throw,
+        rt_catch,
+        rt_personality,
+        rt_error_capture,
+        rt_error_stack,
+        rt_error_stack_limit,
+        rt_error_set_stack_limit,
+        rt_checked_cast_fail,
+        rt_null_assertion_fail,
+        rt_overflow_fail,
+        rt_div_zero_fail,
+        rt_index_gap_fail,
+        rt_property_type_fail,
+        rt_cast_fail,
+        rt_tdz_fail,
+        rt_arena_violation
+    )
+}
+
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 48] {
+fn linked_functions() -> [EntryPoint; 33] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
@@ -126,31 +148,16 @@ fn linked_functions() -> [EntryPoint; 48] {
         rt_object_freeze,
         rt_object_is_frozen,
         rt_bigint_to_string,
-        rt_throw,
-        rt_catch,
-        rt_personality,
-        rt_error_capture,
-        rt_error_stack,
-        rt_error_stack_limit,
-        rt_error_set_stack_limit,
         rt_preempt_yield,
         rt_promise_new,
         rt_promise_resolve,
         rt_promise_reject,
         rt_await,
         rt_microtask_enqueue,
-        rt_checked_cast_fail,
-        rt_null_assertion_fail,
-        rt_overflow_fail,
         rt_stack_check,
-        rt_div_zero_fail,
         rt_number_remainder,
         rt_number_power,
-        rt_number_to_int32,
-        rt_index_gap_fail,
-        rt_property_type_fail,
-        rt_tdz_fail,
-        rt_arena_violation
+        rt_number_to_int32
     )
 }
 
@@ -190,7 +197,7 @@ fn linked_math() -> [(&'static str, *const ()); 29] {
 
 #[test]
 fn compiled_code_links_with_each_name() {
-    let mut linked = [&linked_functions()[..], &linked_string_methods(), &linked_math()].concat();
+    let mut linked = [&linked_functions()[..], &linked_failures(), &linked_string_methods(), &linked_math()].concat();
     let mut defined = entry_points();
     linked.sort_unstable();
     defined.sort_unstable();

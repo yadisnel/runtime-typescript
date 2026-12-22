@@ -20,7 +20,7 @@ const ENVIRONMENT: &str = include_str!("../../rt-project/templates/new/rt-env.d.
 fn lowered(text: &str, options: Options) -> Lowered {
     let module = parse_file(text.as_bytes(), FileKind::Ts).program;
     let program = Linked { file: File { name: "main.ts", text }, module, imports: HashMap::new() };
-    let checked = check_linked(vec![program], ENVIRONMENT);
+    let checked = check_linked(vec![program], ENVIRONMENT).link();
     let errors: Vec<_> = checked.diagnostics.iter().map(|d| (d.code, d.start, &d.message)).collect();
     assert!(errors.is_empty(), "{errors:?}");
     let handlers = vec![(0, "run".to_owned())];

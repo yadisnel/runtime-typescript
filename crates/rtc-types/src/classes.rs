@@ -10,7 +10,7 @@ use rtc_swc::ast::{
 use rtc_swc::common::{Span, Spanned, SyntaxContext};
 
 use crate::binder::Checker;
-use crate::intern::{Access, Parameter, Property, Signature, Type, TypeId, well_known};
+use crate::intern::{Access, Parameter, Place, Property, Signature, Type, TypeId, well_known};
 
 /// A class of the program.
 #[derive(Clone, Debug)]
@@ -423,7 +423,7 @@ impl Checker {
                     optional: prop.is_optional,
                     readonly: prop.readonly,
                     access,
-                    on_prototype: false,
+                    place: Place::Own,
                     setter: None,
                 };
                 push_member(out, property, prop.is_static, prop.is_abstract);
@@ -438,7 +438,7 @@ impl Checker {
                     optional: prop.is_optional,
                     readonly: prop.readonly,
                     access: Access::Private(id),
-                    on_prototype: false,
+                    place: Place::Own,
                     setter: None,
                 };
                 push_member(out, property, prop.is_static, false);
@@ -466,7 +466,7 @@ impl Checker {
                         optional: matches!(&pat, Pat::Ident(binding) if binding.id.optional),
                         readonly: prop.readonly,
                         access,
-                        on_prototype: false,
+                        place: Place::Own,
                         setter: None,
                     });
                     params.push(parameter);
@@ -511,7 +511,8 @@ impl Checker {
             *existing = pair.with_setter(written_ty, written.1);
             return;
         }
-        let property = Property { name, ty, optional: false, readonly, access, on_prototype: !is_static, setter: None };
+        let place = if is_static { Place::Own } else { Place::Prototype };
+        let property = Property { name, ty, optional: false, readonly, access, place, setter: None };
         push_member(out, property, is_static, is_abstract);
     }
 

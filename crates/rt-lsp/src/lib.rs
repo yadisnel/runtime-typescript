@@ -10,6 +10,7 @@ pub mod links;
 pub mod members;
 pub mod message;
 pub mod names;
+pub mod notes;
 pub mod outline;
 pub mod overlay;
 pub mod server;

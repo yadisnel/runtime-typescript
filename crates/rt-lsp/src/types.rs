@@ -62,5 +62,6 @@ pub fn type_at(analysis: &Analysis, unit: &Unit<'_>, offset: u32) -> Option<Type
 pub fn declared_type(analysis: &Analysis, unit: &Unit<'_>, offset: u32) -> Option<TypeId> {
     let own = analysis.checked.program.symbols.iter().filter(|symbol| symbol.file == unit.file);
     let place = |span| Place::of(unit.source, span);
-    own.map(|symbol| (place(&symbol.decl), symbol.ty)).find(|(at, _)| at.holds(unit.source, offset)).map(|(_, ty)| ty)
+    // A loop declares its variable twice: without a type while what it goes through is read, and then with it.
+    own.map(|symbol| (place(&symbol.decl), symbol.ty)).rfind(|(at, _)| at.holds(unit.source, offset)).map(|(_, ty)| ty)
 }

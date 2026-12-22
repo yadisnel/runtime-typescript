@@ -7,7 +7,12 @@ use rt_json_core::Value;
 use rt_lint::names::Kind;
 use rtc_diag::source_map::LineIndex;
 use rtc_diag::{Edit, Span};
-use rtc_swc::ast::{Expr, Ident, MemberProp, Prop, PropName, PropOrSpread};
+use rtc_swc::ast::{
+    Expr, Ident, JSXAttr, JSXAttrName, JSXAttrOrSpread, JSXElement, JSXElementName, JSXOpeningElement, MemberProp,
+    Prop, PropName, PropOrSpread,
+};
+use rtc_syntax::ext::{ModuleKind, classify};
+use rtc_syntax::parse::FileKind;
 use rtc_syntax::walk::{self, Visit};
 use rtc_types::intern::{Access, Property, Type, TypeId, is_signature_key};
 
@@ -19,8 +24,12 @@ use crate::message::object;
 use crate::names::{Unit, Units};
 use crate::server::Refusal;
 
-/// The name the server puts under the cursor.
-const HERE: &str = "rt__here";
+/// The name the server puts under the cursor, in capitals so that as a tag it is a component.
+const HERE: &str = "Rt__here";
+/// What closes the tag that is being written.
+const CLOSED: &str = " />";
+/// The prop that what is inside a tag gives.
+const CHILDREN: &str = "children";
 
 /// The `CompletionItemKind` of the protocol.
 const METHOD: i64 = 2;
@@ -70,6 +79,18 @@ enum Spot<'a> {
     Name(&'a Ident),
     /// A key of an object literal, which has these.
     Key(&'a rtc_swc::ast::ObjectLit),
+    /// The name of a tag.
+    Tag(&'a Ident),
+    /// An attribute of a tag, which has these.
+    Attribute(&'a JSXOpeningElement),
+}
+
+/// The name of an attribute.
+fn attribute(attribute: &JSXAttrOrSpread) -> Option<&str> {
+    match attribute {
+        JSXAttrOrSpread::JSXAttr(JSXAttr { name: JSXAttrName::Ident(name), .. }) => Some(&name.sym),
+        _ => None,
+    }
 }
 
 #[derive(Default)]
@@ -94,6 +115,16 @@ impl<'a> Visit<'a> for Find<'a> {
             _ => {}
         }
         walk::walk_expr(self, expr);
+    }
+
+    fn jsx(&mut self, element: &'a JSXElement) {
+        let tag = &element.opening;
+        match &tag.name {
+            JSXElementName::Ident(name) if &*name.sym == HERE => self.0 = Some(Spot::Tag(name)),
+            _ if tag.attrs.iter().any(|one| attribute(one) == Some(HERE)) => self.0 = Some(Spot::Attribute(tag)),
+            _ => {}
+        }
+        walk::walk_jsx(self, element);
     }
 
     fn ts_type(&mut self, ty: &'a rtc_swc::ast::TsType) {
@@ -214,6 +245,62 @@ fn keys(project: &Checked, unit: &Unit<'_>, object: &rtc_swc::ast::ObjectLit) ->
     ty.map(|ty| members(project, ty)).unwrap_or_default().into_iter().filter(|item| !has(&item.name)).collect()
 }
 
+/// The components that a tag may name.
+fn components(project: &Checked, unit: &Unit<'_>, tag: &Ident) -> Vec<Item> {
+    let is_component =
+        |item: &Item| item.name.starts_with(char::is_uppercase) && matches!(item.kind, FUNCTION | VARIABLE);
+    names(project, unit, tag).into_iter().filter(is_component).collect()
+}
+
+/// The props of a component that its tag does not have yet.
+fn props(project: &Checked, unit: &Unit<'_>, tag: &JSXOpeningElement) -> Option<Vec<Item>> {
+    let JSXElementName::Ident(name) = &tag.name else { return None };
+    let program = &project.analysis.as_ref()?.checked.program;
+    let component = program.type_of(unit.file, &Expr::Ident(name.clone()))?;
+    let Type::Object { calls, .. } = program.types.get(component) else { return None };
+    let is_new = |item: &Item| item.name != CHILDREN && !tag.attrs.iter().any(|one| attribute(one) == Some(&item.name));
+    Some(members(project, calls.first()?.params.first()?.ty).into_iter().filter(is_new).collect())
+}
+
+/// What fits in the place of the name that an edit writes; none when the program does not have it.
+fn found(asked: Asked<'_>, edit: &Edit) -> Option<Vec<Item>> {
+    let with = asked.project.alone(edit)?;
+    let source = with.source(&asked.project.paths[asked.source])?;
+    let units = Units::of(with.analysis.as_ref()?);
+    let unit = units.0.get(&source)?;
+    let mut find = Find::default();
+    walk::walk_module(&mut find, unit.ast);
+    let mut items = match find.0? {
+        Spot::Member(object) => of_module(&with, &units, unit, object).or_else(|| {
+            let ty = with.analysis.as_ref()?.checked.program.type_of(unit.file, object)?;
+            Some(members(&with, ty))
+        })?,
+        Spot::Name(ident) => names(&with, unit, ident),
+        Spot::Key(object) => {
+            let name = object.props.iter().find_map(|prop| match prop {
+                PropOrSpread::Prop(prop) => match prop.as_ref() {
+                    Prop::Shorthand(ident) if &*ident.sym == HERE => Some(ident),
+                    _ => None,
+                },
+                PropOrSpread::Spread(_) => None,
+            })?;
+            let mut keys = keys(&with, unit, object);
+            keys.extend(names(&with, unit, name).into_iter().filter(|item| item.import.is_none()));
+            keys
+        }
+        Spot::Tag(name) => components(&with, unit, name),
+        Spot::Attribute(tag) => props(&with, unit, tag)?,
+    };
+    // What the import moves is before the name of the server, or it is moved by its length.
+    let (start, end) = (edit.span.start, edit.span.end);
+    let size = u32::try_from(edit.text.len()).unwrap_or(0);
+    let back = |byte: u32| if byte > start { (byte + (end - start)).saturating_sub(size) } else { byte };
+    for edit in items.iter_mut().filter_map(|item| item.import.as_mut()) {
+        (edit.span.start, edit.span.end) = (back(edit.span.start), back(edit.span.end));
+    }
+    Some(items)
+}
+
 /// `textDocument/completion`.
 ///
 /// # Errors
@@ -223,40 +310,10 @@ pub fn answer(asked: Asked<'_>, params: &Value, _: UriOf<'_>) -> Result<Value, R
     let offset = position(asked, params)?;
     let text = &asked.project.sources[asked.source].text;
     let (start, end) = word(text, offset);
-    let edit = Edit { span: Span { file: asked.source, start, end }, text: HERE.to_owned() };
-    let found = asked.project.with(&[edit]).and_then(|with| {
-        let source = with.source(&asked.project.paths[asked.source])?;
-        let units = Units::of(with.analysis.as_ref()?);
-        let unit = units.0.get(&source)?;
-        let mut find = Find::default();
-        walk::walk_module(&mut find, unit.ast);
-        let mut items = match find.0? {
-            Spot::Member(object) => of_module(&with, &units, unit, object).or_else(|| {
-                let ty = with.analysis.as_ref()?.checked.program.type_of(unit.file, object)?;
-                Some(members(&with, ty))
-            })?,
-            Spot::Name(ident) => names(&with, unit, ident),
-            Spot::Key(object) => {
-                let name = object.props.iter().find_map(|prop| match prop {
-                    PropOrSpread::Prop(prop) => match prop.as_ref() {
-                        Prop::Shorthand(ident) if &*ident.sym == HERE => Some(ident),
-                        _ => None,
-                    },
-                    PropOrSpread::Spread(_) => None,
-                })?;
-                let mut keys = keys(&with, unit, object);
-                keys.extend(names(&with, unit, name).into_iter().filter(|item| item.import.is_none()));
-                keys
-            }
-        };
-        // What the import moves is before the name of the server, or it is moved by its length.
-        let size = u32::try_from(HERE.len()).unwrap_or(0);
-        let back = |byte: u32| if byte > start { (byte + (end - start)).saturating_sub(size) } else { byte };
-        for edit in items.iter_mut().filter_map(|item| item.import.as_mut()) {
-            (edit.span.start, edit.span.end) = (back(edit.span.start), back(edit.span.end));
-        }
-        Some(items)
-    });
+    let with = |text: String| found(asked, &Edit { span: Span { file: asked.source, start, end }, text });
+    // A tag that is being written has no end yet, and the program does not parse without it.
+    let has_tags = classify(&asked.project.paths[asked.source]) == ModuleKind::Source(FileKind::Tsx);
+    let found = with(HERE.to_owned()).or_else(|| has_tags.then(|| with([HERE, CLOSED].concat()))?);
     let index = LineIndex::new(text);
     let mut items = found.unwrap_or_default();
     items.sort_by(|a, b| a.name.cmp(&b.name));

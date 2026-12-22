@@ -80,6 +80,9 @@ pub fn answer(asked: Asked<'_>, params: &Value, _: UriOf<'_>) -> Result<Value, R
     if let Some(said) = documentation(&project.sources[declared.source].text, declaration.whole.start) {
         text = format!("{text}\n\n{said}");
     }
+    if let Some(note) = project.notes().and_then(|notes| notes.of_variable(declaration)) {
+        text = format!("{text}\n\n{note}");
+    }
     let contents = object([("kind", "markdown".into()), ("value", text.into())]);
     let index = LineIndex::new(&project.sources[asked.source].text);
     let place = mention.place;

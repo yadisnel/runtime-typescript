@@ -14,8 +14,13 @@ use crate::func::{Codegen, FunctionCx, Parts, WORD_PART};
 use crate::insts::UNDEFINED;
 
 /// The region arguments of the runtime.
-pub(crate) const HEAP: i64 = 0;
+const HEAP: i64 = 0;
 const ARENA: i64 = 1;
+
+/// What a function of the runtime takes for `region`.
+pub(crate) fn region_argument(region: Region) -> i64 {
+    if region == Region::Arena { ARENA } else { HEAP }
+}
 
 /// The offset of the vtable pointer in an object.
 const VTABLE: u32 = 8;
@@ -83,6 +88,10 @@ impl FunctionCx<'_, '_> {
             Op::MakeUnion { union, member, value } => self.make_union(*union, *member, *value),
             Op::UnionPayload { value, member } => self.union_payload(*value, *member),
             Op::InstanceOf { value, shape } => self.instance_of(*value, *shape),
+            Op::PromiseOf { promise, value } => {
+                let id = self.header_type(*promise);
+                Ok(vec![self.is_instance(id, &format!("promise<{value}>"))?])
+            }
             Op::CheckedCast { value, shape } => self.checked_cast(*value, *shape),
             op => self.calls(op, ty),
         }
@@ -178,7 +187,7 @@ impl FunctionCx<'_, '_> {
             (Type::Array(element), Some(capacity)) => {
                 let id = self.array_type(element)?;
                 let (kind, size) = self.element_type(element);
-                let region = self.int(types::I8, if region == Region::Arena { ARENA } else { HEAP });
+                let region = self.int(types::I8, region_argument(region));
                 let capacity = self.one(capacity);
                 return self.runtime_value(Runtime::AllocArray, &[id, kind, size, capacity, region]);
             }

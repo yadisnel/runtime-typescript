@@ -1,5 +1,9 @@
 @plain block0: it is only for `async` functions in `suspend v0, block1`
-@state block0: it is only for `async` functions in `resume_point 1`
+@wait_for_text block0: v0 is str, not a promise in `promise_wait v0, v0, @f`
+@resume_missing block0: @g does not exist in `promise_wait v0, v0, @g`
+@resume_other block0: @f does not take the state alone in `promise_wait v0, v0, @f`
+@value_of_nothing block0: `promise_value` does not take promise<void> in `v1 = promise_value v0`
+@state_of_text block0: `promise_state` does not take str in `v1 = promise_state v0`
 @no_value block0: block1 has no parameter for the i32 it receives in `suspend v0, block1`
 @other_value block0: the first parameter of block1 is str, expected i32 in `suspend v0, block1`
 @void_value block0: the edge to block1: 0 arguments, expected 1 in `suspend v0, block1`

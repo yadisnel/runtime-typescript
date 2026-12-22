@@ -21,6 +21,8 @@ pub(crate) enum Exit {
     Jump { block: BlockId, target: usize },
     /// Out of the function.
     Return,
+    /// Out of an `async` function, whose promise follows another one, of this type of [`FunctionCx::followed`].
+    Follow(usize),
 }
 
 /// A `try` with a `finally`, while the code that the `finally` follows is lowered.
@@ -30,8 +32,8 @@ pub(crate) struct Cleanup {
     depth: usize,
     /// The ways out that something takes, each with the block that runs the `finally` for it.
     exits: Vec<(Exit, BlockId)>,
-    /// What a `return` gives, kept while the `finally` runs.
-    result: Option<Var>,
+    /// What each `return` gives, kept while the `finally` runs.
+    results: Vec<(Exit, Var)>,
 }
 
 impl FunctionCx<'_, '_> {
@@ -109,7 +111,7 @@ impl FunctionCx<'_, '_> {
         finish: impl Fn(&mut Self, Option<Value>) -> Lower<()>,
     ) -> Lower<()> {
         let (failed, error) = self.join(Type::Ptr);
-        self.cleanups.push(Cleanup { depth: self.targets.len(), exits: Vec::new(), result: None });
+        self.cleanups.push(Cleanup { depth: self.targets.len(), exits: Vec::new(), results: Vec::new() });
         let outer = self.body.handler.replace(failed);
         run(self)?;
         self.body.handler = outer;
@@ -117,12 +119,13 @@ impl FunctionCx<'_, '_> {
         self.body.go_to(failed);
         finish(self, Some(error))?;
         self.body.end(Op::Throw(error));
-        if let Some(Cleanup { exits, result, .. }) = cleanup {
+        if let Some(Cleanup { exits, results, .. }) = cleanup {
             for (exit, block) in exits {
                 self.body.go_to(block);
                 finish(self, None)?;
-                let value = result.filter(|_| exit == Exit::Return).map(|result| self.body.get(result));
-                self.leave_by(exit, value);
+                let result = results.iter().find(|(of, _)| *of == exit);
+                let value = result.map(|(_, result)| self.body.get(*result));
+                self.leave_by(exit, value)?;
             }
         }
         Ok(())
@@ -157,19 +160,26 @@ impl FunctionCx<'_, '_> {
 
     /// Leaves by `exit`, with the result of the function `value` when it returns one, through the `finally` blocks on
     /// the way.
-    pub fn leave_by(&mut self, exit: Exit, value: Option<Value>) {
+    pub fn leave_by(&mut self, exit: Exit, value: Option<Value>) -> Lower<()> {
         let crosses = |cleanup: &Cleanup| match exit {
             Exit::Jump { target, .. } => target < cleanup.depth,
-            Exit::Return => true,
+            Exit::Return | Exit::Follow(_) => true,
         };
         let Some(mut cleanup) = self.cleanups.pop_if(|cleanup| crosses(cleanup)) else {
-            return match exit {
+            match exit {
                 Exit::Jump { block, .. } => self.body.jump(block),
                 Exit::Return => self.body.end(Op::Return(value)),
-            };
+                Exit::Follow(_) => self.follow(value)?,
+            }
+            return Ok(());
         };
         if let Some(value) = value {
-            let result = *cleanup.result.get_or_insert_with(|| self.body.var(self.ret.clone()));
+            let known = cleanup.results.iter().find(|(of, _)| *of == exit).map(|(_, var)| *var);
+            let result = known.unwrap_or_else(|| {
+                let var = self.body.var(self.body.type_of(value).clone());
+                cleanup.results.push((exit, var));
+                var
+            });
             self.body.set(result, value);
         }
         let known = cleanup.exits.iter().find(|(known, _)| *known == exit).map(|(_, block)| *block);
@@ -180,5 +190,6 @@ impl FunctionCx<'_, '_> {
         });
         self.cleanups.push(cleanup);
         self.body.jump(block);
+        Ok(())
     }
 }

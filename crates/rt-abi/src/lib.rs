@@ -23,6 +23,7 @@ pub mod preempt;
 pub mod promise;
 pub mod rejection;
 #[cfg(not(miri))]
+pub mod settled;
 pub mod stack;
 pub mod string;
 mod string_entry;

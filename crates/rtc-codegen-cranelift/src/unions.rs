@@ -16,6 +16,9 @@ const VALUE: i64 = 0;
 const IS_NULL: i64 = 1;
 const IS_UNDEFINED: i64 = 2;
 
+/// The name, after `rt.type.`, of the entry with the ids of every promise.
+pub(crate) const ANY_PROMISE: &str = "promise";
+
 /// The type id of a string.
 const STRING: i64 = 2;
 
@@ -180,6 +183,7 @@ impl<'m> FunctionCx<'_, 'm> {
             return Ok(index);
         }
         let id = self.b.ins().load(types::I32, MemFlagsData::trusted(), object, 0);
+        let promises = objects.iter().filter(|(_, member)| matches!(member, Type::Promise(_))).count();
         for (at, member) in rest {
             let is_member = match member {
                 Type::Str => self.b.ins().icmp_imm_u(IntCC::Equal, id, STRING),
@@ -190,6 +194,10 @@ impl<'m> FunctionCx<'_, 'm> {
                 Type::Struct(shape) => {
                     let key = self.cx.shapes[*shape as usize].key.clone();
                     self.is_instance(id, &key)?
+                }
+                Type::Promise(_) if promises == 1 => {
+                    // It may have been made as one of a narrower value, so its own type does not tell it.
+                    self.is_instance(id, ANY_PROMISE)?
                 }
                 Type::Promise(value) => {
                     let key = BuiltInLayout::promise(self.cx.ir, value).key;

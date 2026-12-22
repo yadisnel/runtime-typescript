@@ -13,7 +13,7 @@ use crate::builtins;
 use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
-use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
+use crate::intern::{Interner, Place, Property, Signature, Type, TypeId, well_known};
 use crate::thenables::Awaiting;
 use crate::truthiness::Guarded;
 
@@ -1039,7 +1039,7 @@ impl Checker {
             && object.zip(name).is_some_and(|(object, (_, name))| {
                 let object = self.receiver(object);
                 // A method can be called: what cannot, on a prototype, is what a getter gives.
-                self.property_info(object, &name.sym).is_some_and(|property| property.on_prototype)
+                self.property_info(object, &name.sym).is_some_and(|property| property.place == Place::Prototype)
             });
         if is_accessor {
             let message = format!(
@@ -1462,7 +1462,7 @@ impl Checker {
         let mut spread_names: Vec<String> = Vec::new();
         let mut open = false;
         let union = self.declared.union_context.take();
-        let mut keys = Vec::new();
+        let mut keys = crate::literal_keys::WrittenKeys::default();
         let mut overwritten: Vec<(String, Span)> = Vec::new();
         for (position, prop) in object.props.iter().enumerate() {
             let prop = match prop {

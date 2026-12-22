@@ -16,7 +16,7 @@ export declare class Bucket {
   list(options?: { prefix?: string; delimiter?: string }): AsyncIterable<ObjectInfo>;
   copy(from: string, to: string): Promise<void>;
   presignGet(key: string, expires: Duration): string;
-  presignPut(key: string, expires: Duration, options?: { contentType?: string; maxSize?: i64 }): string;
+  presignPut(key: string, expires: Duration, options?: { contentType?: string; size?: i64 }): string;
   presignPost(key: string, expires: Duration, conditions?: { maxSize?: i64; contentTypePrefix?: string }): { url: string; fields: HashMap<string, string> };
 }
 

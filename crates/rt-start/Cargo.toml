@@ -18,6 +18,7 @@ test = false
 doctest = false
 
 [dependencies]
+rt-abi = { path = "../rt-abi" }
 rt-gc = { path = "../rt-gc" }
 rt-runtime = { path = "../rt-runtime" }
 

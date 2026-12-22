@@ -13,6 +13,7 @@ use std::process::Command;
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, ObjectFile, Target};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_codegen_harness::Program;
+use rtc_ir::Initializers;
 
 /// What a test runs: the IR of a program, and the text that each of its functions `@case.<N>` gives.
 pub struct Test {
@@ -50,9 +51,15 @@ fn run(path: &Path, release: bool) -> usize {
     let (_, own) = objects.into_iter().find(|(target, _)| *target == HOST).expect("this architecture");
     let files: Vec<&[u8]> = own.iter().map(|object| &*object.bytes).collect();
     let program = Program::load(&files);
+    if matches!(test.program.initializers, Initializers::Waiting(_)) {
+        program.start();
+    }
     let mut wrong = Vec::new();
     for (at, (what, expected)) in test.expected.iter().enumerate() {
-        let given = program.call(&format!("case.{at}"));
+        let settled = format!("case.{at}.settled");
+        let is_async = test.program.modules.iter().any(|module| module.signature_of(&settled).is_some());
+        let case = format!("case.{at}");
+        let given = if is_async { program.call_async(&case, &settled) } else { program.call(&case) };
         if given != *expected {
             wrong.push(format!("{what} gives {given:?}, expected {expected:?}"));
         }

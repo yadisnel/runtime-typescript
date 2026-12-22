@@ -21,8 +21,8 @@ pub struct Property {
     pub readonly: bool,
     /// Who may read it: anyone, or the members of the class that declares it (and of its subclasses, if protected).
     pub access: Access,
-    /// Whether it is a method or an accessor of a class: it lives on the prototype, so copies leave it out.
-    pub on_prototype: bool,
+    /// Where it lives, which says what a copy of its object gets.
+    pub place: Place,
     /// What writing it takes, when it is an accessor whose setter differs from its getter.
     pub setter: Option<Setter>,
 }
@@ -46,7 +46,7 @@ impl Property {
             optional: false,
             readonly: false,
             access: Access::Public,
-            on_prototype: false,
+            place: Place::Own,
             setter: None,
         }
     }
@@ -62,6 +62,26 @@ impl Property {
     fn types(&self) -> impl Iterator<Item = TypeId> + '_ {
         [self.ty].into_iter().chain(self.setter.map(|setter| setter.ty))
     }
+
+    /// The property that `{ ...object }` and the rest of a pattern make of this one: a writable value. One with only a
+    /// setter gives `undefined`.
+    #[must_use]
+    pub fn copied(self) -> Self {
+        let ty = if self.place == Place::SetOnly { well_known::UNDEFINED } else { self.ty };
+        Self { ty, readonly: false, place: Place::Own, setter: None, ..self }
+    }
+}
+
+/// Where a property lives.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Place {
+    /// In the object itself.
+    #[default]
+    Own,
+    /// In the object itself, with a setter and no getter.
+    SetOnly,
+    /// On the prototype, as the methods and the accessors of a class: copies leave it out.
+    Prototype,
 }
 
 /// Who may read a property.
@@ -321,6 +341,8 @@ pub struct Interner {
     generics: Vec<GenericDef>,
     /// The library's `Iterable`, once its declarations are read: an array, a tuple or a string is one.
     iterable: Option<u32>,
+    /// The library's `Promise` and `PromiseLike`.
+    promises: Vec<u32>,
     /// The static side of each class, by the class's index: an object with its statics and its construct signature.
     class_shapes: HashMap<u32, TypeId>,
     /// The order in which each object type first declared its properties (`order.rs`).
@@ -376,6 +398,7 @@ impl Default for Interner {
             opened: HashMap::new(),
             generics: Vec::new(),
             iterable: None,
+            promises: Vec::new(),
             class_shapes: HashMap::new(),
             orders: HashMap::new(),
         };
@@ -775,6 +798,21 @@ impl Interner {
     #[must_use]
     pub fn is_iterable(&self, generic: u32) -> bool {
         self.iterable == Some(generic)
+    }
+
+    /// Records that a generic is the library's `Promise` or its `PromiseLike`.
+    pub fn set_promise(&mut self, generic: u32) {
+        self.promises.push(generic);
+    }
+
+    /// What a promise of the type `ty` is resolved with; none for a type that is no promise of the library.
+    #[must_use]
+    pub fn promised(&self, ty: TypeId) -> Option<TypeId> {
+        let (generic, args) = match self.get(ty) {
+            Type::Instance { generic, args } => (*generic, args.as_slice()),
+            _ => self.opened_from(ty)?,
+        };
+        args.first().copied().filter(|_| self.promises.contains(&generic))
     }
 
     /// Records the static side of class `class` as an object type, for relations.

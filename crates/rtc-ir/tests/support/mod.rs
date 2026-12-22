@@ -7,7 +7,7 @@ use rtc_ir::text::Wtf8;
 use rtc_ir::types::SIMPLE_TYPES;
 use rtc_ir::{
     Block, BlockId, Declaration, Edge, Field, Function, Global, Inst, Local, Module, Op, Param, RuntimeFunction, Shape,
-    Signature, Slot, Span, Type, Value, Vtable,
+    Signature, Slot, Span, Suspends, Type, Value, Vtable,
 };
 
 /// The names the generator draws: plain ones, one with each kind of character that needs quotes, and an empty one.
@@ -152,6 +152,7 @@ impl Gen {
             22 => Op::MakeUnion { union: field, member: self.small(), value },
             23 => Op::UnionPayload { value, member: field },
             24 if self.maybe(Self::value).is_some() => Op::CheckedCast { value, shape: field },
+            24 if self.flag() => Op::PromiseOf { promise: value, value: self.name() },
             24 => Op::InstanceOf { value, shape: field },
             25 if self.flag() => Op::BindClosure { closure: object, object: value },
             25 => Op::MakeClosure { function: self.name(), env: self.maybe(Self::value) },
@@ -176,8 +177,8 @@ impl Gen {
             34 => Op::Throw(value),
             35 => Op::Unreachable,
             36 => Op::Suspend { promise: value, then: self.edge() },
-            37 => Op::ResumePoint(self.small()),
-            38 => Op::PromiseNew(self.ty()),
+            37 => Op::PromiseWait { promise: value, state: self.value(), resume: self.name() },
+            38 => Op::PromiseNew { region: self.pick(&[Region::Heap, Region::Arena]), ty: self.ty() },
             39 => Op::PromiseResolve { promise: value, value: self.maybe(Self::value) },
             40 => Op::PromiseReject { promise: value, error: self.value() },
             41 => Op::PreemptCheck,
@@ -212,7 +213,10 @@ impl Gen {
             name: self.name(),
             params: self.params(),
             ret: self.ty(),
-            is_async: self.flag(),
+            suspends: self.maybe(|g| {
+                let mut region = || g.pick(&[Region::Heap, Region::Arena]);
+                Suspends { promise: region(), state: region() }
+            }),
             span: self.span(),
             locals: self.many(|g| Local { name: g.name(), value: g.value(), path: g.many(Self::small) }),
             blocks,
@@ -263,7 +267,7 @@ impl Gen {
                 name: "f".to_owned(),
                 params: Vec::new(),
                 ret: Type::Void,
-                is_async: false,
+                suspends: None,
                 span,
                 locals: Vec::new(),
                 blocks: vec![Block { params: Vec::new(), insts: vec![inst] }],
