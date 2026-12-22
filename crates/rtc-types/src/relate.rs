@@ -49,9 +49,6 @@ impl Relations {
             | (Type::NumberLiteral(_), Type::Number)
             | (Type::StringLiteral(_), Type::String) => true,
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
-            // A class value fits a type of construct signatures: its constructor is in the checker's table of
-            // classes, which relations do not see.
-            (Type::Class(_), _) if has_constructs(&to) => true,
             // An enum member fits where its value fits; a numeric enum takes `number` and the literals of its values.
             // A member fits a union that has it, or one of whose members takes its value.
             (Type::EnumMember { .. }, Type::Union(members)) => {
@@ -83,8 +80,13 @@ impl Relations {
             (Type::Tuple { elements: se, readonly: sr }, Type::Tuple { elements: te, readonly: tr }) => {
                 (*tr || !*sr) && se.len() == te.len() && se.iter().zip(te).all(|(a, b)| self.assignable(types, *a, *b))
             }
-            // A class value is the class itself (equal ids are handled above): another class is another value,
-            // whatever its statics.
+            // A class value is related by its static side: its statics and its construct signature.
+            (Type::Class(class), Type::Class(_) | Type::Object { .. }) => {
+                types.class_shape(*class).is_some_and(|shape| self.assignable(types, shape, target))
+            }
+            (_, Type::Class(class)) => {
+                types.class_shape(*class).is_some_and(|shape| self.assignable(types, source, shape))
+            }
             _ => false,
         }
     }
@@ -189,6 +191,13 @@ impl Relations {
         target_calls: &[Signature],
     ) -> bool {
         for wanted in target {
+            if is_construct(&wanted.name) {
+                let found = source.iter().find(|p| is_construct(&p.name));
+                if !found.is_some_and(|found| self.constructs(types, found, wanted)) {
+                    return false;
+                }
+                continue;
+            }
             match source.iter().find(|p| p.name == wanted.name) {
                 Some(found) => {
                     // A private or protected member makes the type nominal: the source must have the same one.
@@ -201,10 +210,36 @@ impl Relations {
                     }
                 }
                 None if wanted.optional => {}
-                None => return false,
+                // A member every object has (`toString`) is there without being declared.
+                None => {
+                    let inherited = crate::builtins::object_member(types, &wanted.name);
+                    if !inherited.is_some_and(|found| self.assignable(types, found, wanted.ty)) {
+                        return false;
+                    }
+                }
             }
         }
         target_calls.iter().all(|t| source_calls.iter().any(|s| self.signature(types, s, t)))
+    }
+
+    /// The construct signatures of `found` where those of `wanted` are expected: an abstract class cannot stand for one
+    /// `new` constructs, nor a private or protected constructor for a more visible one.
+    fn constructs(&mut self, types: &mut Interner, found: &Property, wanted: &Property) -> bool {
+        let is_abstract = |p: &Property| p.name == crate::intern::ABSTRACT_CONSTRUCT_KEY;
+        if is_abstract(found) && !is_abstract(wanted) {
+            return false;
+        }
+        let visible = match (found.access, wanted.access) {
+            (Access::Public, _) | (Access::Protected(_), Access::Private(_)) => true,
+            (Access::Protected(a), Access::Protected(b)) | (Access::Private(a), Access::Private(b)) => a == b,
+            _ => false,
+        };
+        visible && self.assignable(types, found.ty, wanted.ty)
+    }
+
+    /// Forgets every relation decided so far: the static sides of the classes changed.
+    pub fn forget(&mut self) {
+        self.cache.clear();
     }
 
     /// A function of `source` where one of `target` is expected: no more required parameters than the target passes,
@@ -224,7 +259,8 @@ impl Relations {
             if s.rest {
                 return target.params.get(i).filter(|t| t.rest).is_none_or(|t| self.assignable(types, t.ty, s.ty));
             }
-            param_at(types, target, i).is_none_or(|t| self.assignable(types, t, s.ty))
+            param_at(types, target, i)
+                .is_none_or(|t| self.assignable(types, t, s.ty) || (target.method && self.assignable(types, s.ty, t)))
         });
         params_fit && (target.ret == well_known::VOID || self.assignable(types, source.ret, target.ret))
     }
@@ -312,10 +348,9 @@ fn is_unit(ty: &Type) -> bool {
     matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) | Type::EnumMember { .. })
 }
 
-/// Whether a type is one of construct signatures alone (`new (s: string) => T`).
-fn has_constructs(ty: &Type) -> bool {
-    matches!(ty, Type::Object { properties, calls } if calls.is_empty()
-        && properties.iter().any(|p| p.name == crate::intern::CONSTRUCT_KEY))
+/// Whether a member holds construct signatures (`new (s: string) => T`).
+fn is_construct(name: &str) -> bool {
+    name == crate::intern::CONSTRUCT_KEY || name == crate::intern::ABSTRACT_CONSTRUCT_KEY
 }
 
 /// Whether a type fits an object type through the members its values have: a primitive, an array or a tuple.

@@ -264,6 +264,7 @@ impl Checker {
             optional: false,
             readonly: false,
             access: crate::intern::Access::Public,
+            on_prototype: false,
         });
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         Some((symbol, self.types.intern(Type::Object { properties, calls })))
@@ -299,7 +300,7 @@ impl Checker {
             Expr::This(_) => self.this_symbol()?,
             _ => return None,
         };
-        Some((symbol, self.narrowed(symbol).unwrap_or(self.symbols[symbol].ty)))
+        Some((symbol, self.type_here(symbol)))
     }
 
     /// Whether every name between brackets in a chain of reads (`a[k].b`) is a constant, or a parameter nothing assigns.
@@ -350,6 +351,7 @@ impl Checker {
         symbol.ty = ty;
         symbol.name = format!("{}.{path}", symbol.name);
         symbol.alias = None;
+        symbol.assigned = true;
         self.symbols.push(symbol);
         self.path_symbols.insert((root, path), index);
         Some(index)
@@ -607,7 +609,15 @@ impl Checker {
             .filter_map(|name| self.lookup(name))
             .filter_map(|index| self.narrowed(index).map(|ty| (index, ty)))
             .collect();
-        let facts: Vec<Fact> = entries.iter().map(|(index, _)| (*index, self.symbols[*index].ty)).collect();
+        let facts: Vec<Fact> = entries
+            .iter()
+            .map(|(index, _)| {
+                let declared = self.symbols[*index].ty;
+                let open = self.needs_assignment(*index);
+                let ty = if open { self.types.union(&[declared, well_known::UNDEFINED]) } else { declared };
+                (*index, ty)
+            })
+            .collect();
         if !facts.is_empty() {
             self.push_facts(facts);
         }
@@ -621,7 +631,7 @@ impl Checker {
         entries
             .into_iter()
             .map(|(index, entry)| {
-                let end = self.narrowed(index).unwrap_or(self.symbols[index].ty);
+                let end = self.type_here(index);
                 (index, self.types.union(&[entry, end]))
             })
             .collect()
