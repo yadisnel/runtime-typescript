@@ -159,6 +159,15 @@ pub fn register_table(table: &'static [u32]);
 Registers the types of `.rt_types` (012 `contracts/program-object.md`): the number of types and, for each one, its id, its
 size, the number of its pointers and their offsets.
 
+### `Roots::program`
+
+```rust
+pub unsafe fn program(&mut self, report: ProgramRoots);
+```
+
+Reports the module bindings of a compiled program with its `rt_program_roots` (012 `contracts/program-object.md`). A
+function registered with `Heap::add_root_source` calls it.
+
 ### `arena check in release`
 
 ```ts

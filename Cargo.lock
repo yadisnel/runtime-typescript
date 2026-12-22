@@ -87,6 +87,10 @@ name = "rt-object"
 version = "0.1.0"
 
 [[package]]
+name = "rt-regex"
+version = "0.1.0"
+
+[[package]]
 name = "rt-runtime"
 version = "0.1.0"
 dependencies = [
@@ -94,6 +98,14 @@ dependencies = [
  "rt-engine",
  "rt-gc",
  "rt-names",
+]
+
+[[package]]
+name = "rt-start"
+version = "0.1.0"
+dependencies = [
+ "rt-gc",
+ "rt-runtime",
 ]
 
 [[package]]

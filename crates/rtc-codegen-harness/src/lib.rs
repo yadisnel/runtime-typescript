@@ -8,11 +8,10 @@ mod image;
 mod relocate;
 
 use std::cell::Cell;
-use std::ffi::c_void;
 use std::ptr::NonNull;
 
 use rt_abi::{start_core, string_object, symbolize};
-use rt_gc::roots::Roots;
+use rt_gc::roots::{ProgramRoots, Roots};
 use rt_gc::type_info::TypeInfo;
 use rt_gc::{Arena, GcParams, Heap};
 
@@ -22,9 +21,6 @@ use crate::image::Image;
 const HEAP: usize = 256 << 20;
 /// How much the heap grows before a collection: little, so that every test collects.
 const THRESHOLD: usize = 64 << 10;
-
-/// Calls the first argument for each pointer among the module bindings.
-type ProgramRoots = extern "C" fn(extern "C" fn(*mut c_void, *mut c_void, u8), *mut c_void);
 
 unsafe extern "C" {
     fn __register_frame(frame: *const u8);
@@ -52,22 +48,10 @@ fn external(name: &str) -> Option<u64> {
     all.find(|(known, _)| *known == name).map(|(_, function)| function.expose_provenance() as u64)
 }
 
-/// Reports one pointer of a module binding.
-extern "C" fn visit(roots: *mut c_void, address: *mut c_void, ambiguous: u8) {
-    // SAFETY: `program_roots` passes its own argument, and the program the address of a binding.
-    unsafe {
-        let roots = &mut *roots.cast::<Roots<'_>>();
-        if ambiguous == 0 {
-            roots.value(*address.cast::<*mut u8>());
-        } else {
-            roots.words(address.cast(), address.add(8).cast());
-        }
-    }
-}
-
 fn program_roots(roots: &mut Roots<'_>) {
     if let Some(program) = ROOTS.get() {
-        program(visit, std::ptr::from_mut(roots).cast());
+        // SAFETY: the function of the loaded program, whose bindings are of this thread.
+        unsafe { roots.program(program) };
     }
 }
 

@@ -24,3 +24,6 @@ Embedded as JSON in `.rt_manifest` (`sections.md`) and written to `dist/build.js
 ```
 
 Prints the embedded CycloneDX SBOM.
+
+`--rt-info`, `--rt-sbom` and `--rt-licenses` (054) count only as the first argument, print the text and end with 0 without
+starting any core. The exit code is 70 when `.rt_manifest` is damaged and 74 when the text cannot be written.
