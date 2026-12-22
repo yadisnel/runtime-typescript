@@ -12,9 +12,10 @@ use rtc_resolve::provider::MemoryProvider;
 use rtc_resolve::rules::Context;
 
 /// The codes whose program is not a text a page can hold, with the test that produces each.
-const ELSEWHERE: [(&str, &str); 7] = [
+const ELSEWHERE: [(&str, &str); 8] = [
     ("module::no-export", "crates/rtc-resolve/tests/rules.rs"),
     ("module::server-in-client", "crates/rtc-resolve/tests/graph.rs"),
+    ("project::manifest", "crates/rt-cli/tests/manifest.rs"),
     ("syntax::invalid-utf8", "crates/rtc-syntax/tests/parse.rs"),
     ("syntax::too-deep", "crates/rtc-syntax/tests/parse.rs"),
     ("syntax::too-large", "crates/rtc-syntax/tests/parse.rs"),
@@ -110,7 +111,7 @@ fn named(folder: &Path, out: &mut BTreeSet<String>) {
 fn every_code_of_the_compiler_has_its_page() {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut used = BTreeSet::new();
-    for name in ["rtc-resolve", "rtc-syntax", "rtc-types"] {
+    for name in ["rt-cli", "rtc-resolve", "rtc-syntax", "rtc-types"] {
         named(&crates.join(name).join("src"), &mut used);
     }
     assert!(used.len() > 80, "{} codes found", used.len());
