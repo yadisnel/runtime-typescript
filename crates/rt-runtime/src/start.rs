@@ -6,15 +6,22 @@ use std::ffi::OsString;
 use std::fmt;
 use std::sync::OnceLock;
 
-use rt_gc::TypeInfo;
-
 /// What the linker puts in every executable (`contracts/sections.md` of 013).
 #[derive(Clone, Copy, Debug)]
 pub struct Image {
     /// `.rt_manifest`.
     pub manifest: &'static [u8],
-    /// `.rt_types`.
+    /// `.rt_types`, the table of `TypeInfo::register_table` of `rt-gc`.
     pub types: &'static [u32],
+}
+
+/// What the program object defines (`contracts/program-object.md` of 012).
+#[derive(Clone, Copy, Debug)]
+pub struct Program {
+    /// Runs the initializers of the modules, in order.
+    pub initialize: fn(),
+    /// Reports the module bindings of the core to the collector.
+    pub roots: rt_gc::roots::RootSource,
 }
 
 /// The arguments of the process, the program first.
@@ -94,27 +101,6 @@ impl fmt::Display for DamagedManifest {
 
 impl std::error::Error for DamagedManifest {}
 
-/// Registers the types of `.rt_types`: for each one its id, its size, the number of pointers and their offsets. A zero
-/// in the place of an id is the padding between two objects.
-///
-/// # Panics
-///
-/// When a type is cut short or [`TypeInfo::register`] refuses it: the compiler wrote a wrong table.
-pub fn register_types(mut words: &'static [u32]) {
-    while let Some((&id, rest)) = words.split_first() {
-        words = rest;
-        if id == 0 {
-            continue;
-        }
-        let (fields, rest) = words.split_first_chunk().unwrap_or_else(|| panic!("type {id} is cut short"));
-        let [size, count] = *fields;
-        let split = rest.split_at_checked(count as usize);
-        let (pointers, rest) = split.unwrap_or_else(|| panic!("type {id} is cut short"));
-        TypeInfo::register(id, size, pointers);
-        words = rest;
-    }
-}
-
 /// The exit code of an executable that is damaged (`EX_SOFTWARE` of `sysexits.h`).
 #[cfg(target_os = "linux")]
 const DAMAGED_EXIT_CODE: i32 = 70;
@@ -125,18 +111,29 @@ const OUTPUT_EXIT_CODE: i32 = 74;
 #[cfg(target_os = "linux")]
 const CONFIGURATION_EXIT_CODE: i32 = 78;
 
-/// Runs the program and gives the exit code of the process. `initialize` runs once on each core, with its heap ready.
+/// The module bindings of the program, for the start hook of each core.
+#[cfg(target_os = "linux")]
+static ROOTS: OnceLock<rt_gc::roots::RootSource> = OnceLock::new();
+
+/// Runs the program and gives the exit code of the process. The modules are initialized once on each core, with its heap
+/// ready.
 #[cfg(target_os = "linux")]
 #[must_use]
-pub fn run(image: Image, initialize: fn()) -> i32 {
+pub fn run(image: Image, program: Program) -> i32 {
     if let Some(text) = Text::asked(arguments()) {
         return print(text, image.manifest);
     }
-    register_types(image.types);
+    rt_gc::TypeInfo::register_table(image.types);
+    let _ = ROOTS.set(program.roots);
     crate::use_collector();
+    crate::on_core_start(|_| {
+        if let Some(&roots) = ROOTS.get() {
+            rt_gc::Heap::add_root_source(roots);
+        }
+    });
     match crate::Runtime::builder().build() {
         Ok(runtime) => runtime.run(move |_| async move {
-            initialize();
+            (program.initialize)();
             0
         }),
         Err(error) => {

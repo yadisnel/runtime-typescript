@@ -14,7 +14,7 @@
 ## Phase 2: M1, mark and sweep (story 2, P1)
 
 - [x] T007 [US2] `crates/rt-gc/tests/model.rs`: random sequences of allocations, stores, root changes and collections against a reference model; fail first (FR-004)
-- [x] T008 [US2] `roots.rs` and `conservative.rs`: task stacks, module bindings, queues, state structs, native roots through `Heap::root`, `Heap::set_stack` and `Heap::add_root_source` (FR-004)
+- [x] T008 [US2] `roots.rs` and `conservative.rs`: task stacks, module bindings, queues, state structs, native roots through `Heap::root`, `Heap::set_stack` and `Heap::add_root_source`, `Roots::program` (FR-004)
 - [x] T009 [US2] `mark.rs` (incremental) and the lazy sweep of `run.rs` and `space.rs` with `Heap::collect` and `Heap::idle_work` (FR-005)
 - [ ] T010 [US2] collection triggers and `use_collector` in `crates/rt-runtime/src/memory.rs`, which wires `on_core_start`, `on_task_end` and `on_idle` (FR-006)
 - [x] T011 [US2] `finalize.rs`: `Heap::register_finalizer`, `Heap::run_finalizers` and finalizers run on the core (FR-011)

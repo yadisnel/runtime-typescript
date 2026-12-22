@@ -5,10 +5,11 @@
 
 #![cfg(target_os = "linux")]
 
-use std::ffi::{CStr, OsStr, OsString, c_char, c_int};
+use std::ffi::{CStr, OsStr, OsString, c_char, c_int, c_void};
 use std::os::unix::ffi::OsStrExt as _;
 
-use rt_runtime::start::{self, Image};
+use rt_gc::roots::Roots;
+use rt_runtime::start::{self, Image, Program};
 
 rt_runtime::use_engine_allocator!();
 
@@ -31,8 +32,27 @@ unsafe extern "C" {
 }
 
 unsafe extern "C-unwind" {
-    /// Defined by the compiled program: calls the function that initializes each module, in order (009 FR-015).
+    /// Defined by the program object: runs the initializers of the modules, in order.
     safe fn rt_program_init();
+}
+
+unsafe extern "C" {
+    /// Defined by the program object: `ProgramRoots` of `rt-gc`.
+    fn rt_program_roots(visit: extern "C" fn(*mut c_void, *mut c_void, u8), context: *mut c_void);
+}
+
+fn initialize() {
+    rt_program_init();
+}
+
+extern "C" fn report(visit: extern "C" fn(*mut c_void, *mut c_void, u8), context: *mut c_void) {
+    // SAFETY: the arguments are the ones that the contract of the program object asks for.
+    unsafe { rt_program_roots(visit, context) };
+}
+
+fn bindings(roots: &mut Roots<'_>) {
+    // SAFETY: the function of the program object, whose bindings are of each core.
+    unsafe { roots.program(report) };
 }
 
 /// The values between the two symbols that the linker defines for a section.
@@ -78,12 +98,12 @@ pub unsafe extern "C" fn main(count: c_int, values: *const *const c_char) -> c_i
     // SAFETY: no other thread exists yet, and ignoring a signal runs no code.
     unsafe { signal(SIGPIPE, SIG_IGN) };
     // SAFETY: `rt-link` defines each pair as the limits of a read-only section, or both as the same address when no
-    // object has it. `.rt_types` has words of 32 bits aligned to 4 (`contracts/sections.md`).
+    // object has it. `.rt_types` has words of 32 bits aligned to 4 (012 `contracts/program-object.md`).
     let image = unsafe {
         Image {
             manifest: between(&raw const MANIFEST_START, &raw const MANIFEST_STOP),
             types: between(&raw const TYPES_START, &raw const TYPES_STOP),
         }
     };
-    start::run(image, || rt_program_init())
+    start::run(image, Program { initialize, roots: bindings })
 }

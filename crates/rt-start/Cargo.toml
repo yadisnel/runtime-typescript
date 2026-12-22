@@ -18,6 +18,7 @@ test = false
 doctest = false
 
 [dependencies]
+rt-gc = { path = "../rt-gc" }
 rt-runtime = { path = "../rt-runtime" }
 
 [lints.rust]
