@@ -51,10 +51,21 @@ impl Checker {
         if let Expr::Member(member) = clause.expr.as_ref()
             && let (Expr::Ident(namespace), rtc_swc::ast::MemberProp::Ident(name)) = (member.obj.as_ref(), &member.prop)
         {
-            let ty = self.qualified_type(namespace, &name.sym, name.span);
+            let namespace = rtc_swc::ast::TsEntityName::Ident(namespace.clone());
+            let named = self.qualified_type(&namespace, name);
+            let arguments: Vec<&rtc_swc::ast::TsType> =
+                clause.type_args.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
+            let ty = self.named_reference(&name.sym, named, &arguments, clause.span);
             return (ty != crate::intern::well_known::ERROR).then(|| self.types.expand(ty));
         }
         let Expr::Ident(ident) = clause.expr.as_ref() else { return None };
+        // `extends Array<T>`: the members of the array.
+        if (&*ident.sym == "Array" || &*ident.sym == "ReadonlyArray") && self.lookup_type_name(&ident.sym).is_none() {
+            let element = clause.type_args.as_ref().and_then(|a| a.params.first()).map(|t| self.resolve(t))?;
+            let array = Type::Array { element, readonly: &*ident.sym == "ReadonlyArray" };
+            let array = self.types.intern(array);
+            return Some(self.array_as_object(array));
+        }
         // An unknown name is TS2304, as in any other type reference.
         let body = self.named_type(ident);
         if body == crate::intern::well_known::ERROR {
@@ -64,7 +75,7 @@ impl Checker {
             clause.type_args.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
         let args: Vec<TypeId> = arguments.iter().map(|a| self.resolve(a)).collect();
         let spans: Vec<Span> = arguments.iter().map(Spanned::span).collect();
-        match self.lookup_generic(&ident.sym) {
+        match self.lookup_generic(&ident.sym).or_else(|| self.undeclared_generic(&ident.sym)) {
             Some((params, generic)) if !params.is_empty() => {
                 let instance = self.instantiate_named(&ident.sym, generic, &params, &args, &spans, clause.span);
                 Some(self.types.expand(instance))

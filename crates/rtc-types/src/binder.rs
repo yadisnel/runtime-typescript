@@ -42,6 +42,8 @@ pub(crate) enum SymbolKind {
 /// What declarations being checked give the names they declare.
 #[derive(Debug, Default)]
 pub(crate) struct DeclaredState {
+    /// The scope of the library's declarations, once a program names one of them (`library.rs`).
+    pub library: Option<Scope>,
     /// The `let`s without a type or a value, and what types them.
     pub auto_lets: AutoLets,
     /// The enum whose initializers are being checked: its name, its members and the one initialized.
@@ -89,6 +91,8 @@ pub(crate) struct DeclaredState {
     pub exported_names: HashSet<(usize, BytePos)>,
     /// The values exported with `export type * as name from`: types only to an importer.
     pub type_only_exports: HashSet<usize>,
+    /// The union an object literal is checked against by its one object type: the context of its functions.
+    pub union_context: Option<TypeId>,
     /// What each method without a return type was found to return, by its file and place.
     pub inferred_returns: HashMap<(usize, Span), TypeId>,
     /// The type assignments gave each field declared without one, by its file and the place of its name.
@@ -194,6 +198,23 @@ pub(crate) enum Generic {
     Deferred(DeferredAlias),
 }
 
+impl Scope {
+    /// The type declared under `name`.
+    pub fn type_of(&self, name: &str) -> Option<TypeId> {
+        self.types.get(name).copied()
+    }
+
+    /// The type parameters and the interner's index of the generic type declared under `name`.
+    pub fn generic_of(&self, name: &str) -> Option<(Vec<u32>, u32)> {
+        self.generics.get(name).cloned()
+    }
+
+    /// The symbol of the value declared under `name`.
+    pub fn value_of(&self, name: &str) -> Option<usize> {
+        self.values.get(name).copied()
+    }
+}
+
 /// What the function being checked returns.
 #[derive(Debug)]
 pub(crate) struct ReturnContext {
@@ -262,7 +283,7 @@ pub(crate) struct Checker {
     pub ambient: bool,
     /// The namespaces of the program (`namespaces.rs`).
     pub namespaces: crate::namespaces::Namespaces,
-    /// The modelled generics of the library, by name (`lib_types.rs`).
+    /// The generics of the library whose arguments `await`, generators and `for…of` read, by name (`lib_types.rs`).
     pub library_generics: HashMap<String, u32>,
     /// The kind of the next function to check, set by the caller that knows its declaration.
     pub function_kind: crate::lib_types::FunctionKind,
@@ -414,8 +435,14 @@ impl Checker {
     }
 
     /// The types the innermost scope declares.
-    pub fn scope_types(&self) -> HashMap<String, TypeId> {
-        self.scopes.last().map(|s| s.types.clone()).unwrap_or_default()
+    pub fn scope_types(&self) -> HashMap<String, crate::namespaces::NamedType> {
+        let Some(scope) = self.scopes.last() else { return HashMap::new() };
+        let named = |(name, ty): (&String, &TypeId)| {
+            let generic = scope.generic(name);
+            let namespace = scope.namespaces.get(name).copied();
+            (name.clone(), crate::namespaces::NamedType { ty: Some(*ty), generic, value: false, namespace })
+        };
+        scope.types.iter().map(named).collect()
     }
 
     /// Declares a namespace in the innermost scope.
@@ -601,6 +628,11 @@ impl Checker {
         scope.generics.get(name).cloned()
     }
 
+    /// The generic type `name` of the library, when the program declares no type of that name.
+    pub fn undeclared_generic(&mut self, name: &str) -> Option<(Vec<u32>, u32)> {
+        if self.lookup_type(name).is_some() { None } else { self.library_generic_type(name) }
+    }
+
     /// The type alias or interface `name` resolves to.
     pub fn lookup_type_name(&self, name: &str) -> Option<TypeId> {
         self.lookup_type(name)
@@ -614,13 +646,8 @@ impl Checker {
     pub fn resolve(&mut self, ty: &TsType) -> TypeId {
         match ty {
             // A function that returns `x is T` returns a `boolean`; one that asserts it returns nothing.
-            TsType::TsTypePredicate(predicate) => {
-                if predicate.asserts {
-                    well_known::VOID
-                } else {
-                    well_known::BOOLEAN
-                }
-            }
+            TsType::TsTypePredicate(predicate) if predicate.asserts => well_known::VOID,
+            TsType::TsTypePredicate(_) => well_known::BOOLEAN,
             TsType::TsKeywordType(keyword) => keyword_type(keyword.kind),
             TsType::TsTypeLit(literal) => self.type_literal(literal),
             TsType::TsArrayType(array) => {
@@ -654,10 +681,13 @@ impl Checker {
             }
             TsType::TsTypeRef(reference) => match &reference.type_name {
                 TsEntityName::Ident(name) => self.type_reference(name, reference),
-                TsEntityName::TsQualifiedName(qualified) => match &qualified.left {
-                    TsEntityName::Ident(namespace) => self.qualified_reference(namespace, qualified, reference),
-                    TsEntityName::TsQualifiedName(_) => well_known::ERROR,
-                },
+                TsEntityName::TsQualifiedName(qualified) => {
+                    let named = self.qualified_type(&qualified.left, &qualified.right);
+                    let name = qualified.right.sym.to_string();
+                    let arguments: Vec<&TsType> =
+                        reference.type_params.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
+                    self.named_reference(&name, named, &arguments, reference.span)
+                }
             },
             TsType::TsImportType(import) => self.import_type(import),
             _ => self.resolve_operator(ty),
@@ -733,7 +763,7 @@ impl Checker {
             let message = "Static members cannot reference class type parameters.".to_owned();
             self.report_official(2302, name.span, message);
         }
-        match self.lookup_generic(&name.sym) {
+        match self.lookup_generic(&name.sym).or_else(|| self.undeclared_generic(&name.sym)) {
             Some((params, generic)) if !params.is_empty() => {
                 self.instantiate_named(&name.sym, generic, &params, &args, &spans, reference.span)
             }
@@ -829,7 +859,8 @@ impl Checker {
     /// The type a type name refers to; the error type for a name neither the program nor the library declares, which
     /// `type_names.rs` reports.
     pub(crate) fn named_type(&mut self, name: &rtc_swc::ast::Ident) -> TypeId {
-        self.lookup_type(&name.sym).unwrap_or(well_known::ERROR)
+        let found = self.lookup_type(&name.sym).or_else(|| self.library_type(&name.sym));
+        found.unwrap_or(well_known::ERROR)
     }
 
     /// The readonly form of an array or tuple type.
@@ -1010,10 +1041,24 @@ impl Checker {
                     let ty = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] });
                     self.add_method(&mut properties, &mut methods, crate::intern::CONSTRUCT_KEY.to_owned(), ty, false);
                 }
+                TsTypeElement::TsIndexSignature(index) => properties.extend(self.index_signature(index)),
                 _ => {}
             }
         }
         (properties, calls)
+    }
+
+    /// An index signature, kept as a member no program can name.
+    fn index_signature(&mut self, index: &rtc_swc::ast::TsIndexSignature) -> Option<Property> {
+        let Some(TsFnParam::Ident(binding)) = index.params.first() else { return None };
+        let key = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
+        let ty = index.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
+        let name = match key {
+            well_known::NUMBER => crate::intern::NUMBER_INDEX_KEY,
+            well_known::STRING => crate::intern::STRING_INDEX_KEY,
+            _ => return None,
+        };
+        Some(Property { readonly: index.readonly, ..Property::new(name, ty) })
     }
 
     /// A call (TS7020) or construct (TS7013) signature without a return type returns `any` implicitly.
@@ -1191,7 +1236,7 @@ pub(crate) fn key_name(key: &Expr) -> Option<String> {
     match key {
         Expr::Ident(ident) => Some(ident.sym.to_string()),
         Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
-        Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+        Expr::Lit(Lit::Num(n)) => Some(crate::enum_constants::number_text(n.value)),
         _ => None,
     }
 }

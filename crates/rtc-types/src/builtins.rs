@@ -33,58 +33,40 @@ pub const STRING_MEMBERS: &[&str] = &[
     "at",
     "charAt",
     "charCodeAt",
+    "codePointAt",
     "concat",
     "endsWith",
     "includes",
     "indexOf",
+    "isWellFormed",
+    "lastIndexOf",
     "length",
+    "localeCompare",
+    "match",
+    "matchAll",
+    "normalize",
     "padEnd",
     "padStart",
     "repeat",
     "replace",
+    "replaceAll",
+    "search",
     "slice",
     "split",
     "startsWith",
+    "substr",
     "substring",
+    "toLocaleLowerCase",
+    "toLocaleUpperCase",
     "toLowerCase",
+    "toString",
     "toUpperCase",
+    "toWellFormed",
     "trim",
+    "trimEnd",
+    "trimStart",
+    "valueOf",
 ];
-
-/// The type of the member `name` of `string`.
-pub fn string_member(types: &mut Interner, name: &str) -> Option<TypeId> {
-    use well_known::{BOOLEAN as B, NUMBER as N, STRING as S};
-    let n_opt = |name| (name, N, true, false);
-    let ty = match name {
-        "length" => N,
-        "at" => {
-            let ret = types.union(&[S, well_known::UNDEFINED]);
-            function(types, &[("index", N, false, false)], ret)
-        }
-        "charAt" => function(types, &[("pos", N, false, false)], S),
-        "charCodeAt" => function(types, &[("index", N, false, false)], N),
-        "concat" => {
-            let rest = array_of(types, S);
-            function(types, &[("strings", rest, false, true)], S)
-        }
-        "endsWith" | "startsWith" | "includes" => {
-            function(types, &[("searchString", S, false, false), n_opt("position")], B)
-        }
-        "indexOf" => function(types, &[("searchString", S, false, false), n_opt("position")], N),
-        "padEnd" | "padStart" => function(types, &[("maxLength", N, false, false), ("fillString", S, true, false)], S),
-        "repeat" => function(types, &[("count", N, false, false)], S),
-        "replace" => function(types, &[("searchValue", S, false, false), ("replaceValue", S, false, false)], S),
-        "slice" => function(types, &[n_opt("start"), n_opt("end")], S),
-        "split" => {
-            let ret = array_of(types, S);
-            function(types, &[("separator", S, false, false), n_opt("limit")], ret)
-        }
-        "substring" => function(types, &[("start", N, false, false), n_opt("end")], S),
-        "toLowerCase" | "toUpperCase" | "trim" => function(types, &[], S),
-        _ => return None,
-    };
-    Some(ty)
-}
 
 /// The names of the members of `number`.
 pub const NUMBER_MEMBERS: &[&str] =
@@ -208,7 +190,7 @@ pub fn array_member(types: &mut Interner, element: TypeId, readonly: bool, name:
 }
 
 /// The names of the globals.
-pub const GLOBALS: &[&str] = &["BigInt", "Infinity", "Math", "NaN", "Symbol", "console", "undefined"];
+pub const GLOBALS: &[&str] = &["BigInt", "Infinity", "NaN", "Symbol", "console", "undefined"];
 
 /// The well-known symbols, members of `Symbol`.
 const WELL_KNOWN_SYMBOLS: [&str; 16] = [
@@ -290,31 +272,6 @@ pub fn global(types: &mut Interner, name: &str) -> Option<TypeId> {
             let data = array_of(types, well_known::UNKNOWN);
             let log = function(types, &[("data", data, false, true)], well_known::VOID);
             let properties = ["error", "info", "log", "warn"].iter().map(|name| Property::new(*name, log)).collect();
-            types.intern(Type::Object { properties, calls: Vec::new() })
-        }
-        "Math" => {
-            let n = well_known::NUMBER;
-            let one = function(types, &[("x", n, false, false)], n);
-            let values = array_of(types, n);
-            let many = function(types, &[("values", values, false, true)], n);
-            let random = function(types, &[], n);
-            let pow = function(types, &[("x", n, false, false), ("y", n, false, false)], n);
-            let mut properties: Vec<Property> = [
-                ("abs", one),
-                ("ceil", one),
-                ("floor", one),
-                ("max", many),
-                ("min", many),
-                ("pow", pow),
-                ("random", random),
-                ("round", one),
-                ("sqrt", one),
-            ]
-            .iter()
-            .map(|(name, ty)| Property::new(*name, *ty))
-            .collect();
-            properties.push(Property { readonly: true, ..Property::new("PI", n) });
-            properties.sort_by(|a, b| a.name.cmp(&b.name));
             types.intern(Type::Object { properties, calls: Vec::new() })
         }
         _ => return None,

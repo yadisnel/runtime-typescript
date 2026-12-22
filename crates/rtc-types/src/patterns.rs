@@ -404,7 +404,7 @@ impl Checker {
     }
 
     /// Whether a value of type `ty` can be iterated: an array, a tuple or a string in every member.
-    pub fn iterable(&self, ty: TypeId) -> bool {
+    pub fn iterable(&mut self, ty: TypeId) -> bool {
         self.types.members(ty).iter().all(|m| match self.types.get(*m) {
             Type::Error | Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_) => true,
             // A type parameter is iterable when its constraint is.

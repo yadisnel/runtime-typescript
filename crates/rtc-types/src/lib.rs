@@ -38,12 +38,14 @@ pub mod ir;
 mod jsx;
 mod keys;
 mod lib_types;
+mod library;
 mod merging;
 mod module_aliases;
 mod modules;
 mod namespaces;
 mod objects;
 mod order;
+mod overloads;
 mod patterns;
 mod predicates;
 pub mod relate;
@@ -56,6 +58,7 @@ mod type_names;
 mod type_ops;
 mod unions;
 mod using;
+mod variance;
 pub mod walk;
 
 /// One module of the program: its name, as imports name it, and its text.

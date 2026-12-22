@@ -236,16 +236,17 @@ impl Checker {
     ) -> Signature {
         // A function with a parameter of no type needs the context; one without such parameters is checked first, as
         // the official compiler checks it.
-        let is_function = |e: &rtc_swc::ast::Expr| match e {
-            rtc_swc::ast::Expr::Arrow(arrow) => arrow.params.iter().any(untyped),
-            rtc_swc::ast::Expr::Fn(function) => function.function.params.iter().any(|p| untyped(&p.pat)),
-            _ => false,
-        };
+        let is_function = crate::overloads::needs_context;
         let return_context = self.call_expected.take();
-        let mut types: Vec<TypeId> = args
-            .iter()
-            .map(|a| if is_function(&a.expr) { well_known::ERROR } else { self.check_expr(&a.expr, None) })
-            .collect();
+        let mut types: Vec<TypeId> = Vec::new();
+        for (i, arg) in args.iter().enumerate() {
+            let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
+            let context = param.cloned().and_then(|p| {
+                let ty = if p.rest { self.element_of(p.ty) } else { p.ty };
+                self.open_context(ty, &signature.type_params)
+            });
+            types.push(if is_function(&arg.expr) { well_known::ERROR } else { self.check_expr(&arg.expr, context) });
+        }
         if !given.is_empty() || !args.iter().any(|a| is_function(&a.expr)) {
             return self.instantiate_call(signature, given, &types, return_context);
         }
@@ -307,6 +308,15 @@ impl Checker {
             (Type::Class(class), Type::Object { .. }) => self.types.class_shape(*class).unwrap_or(source),
             _ => source,
         };
+        // Each member of a union gives what it tells of a structure.
+        if let Type::Union(members) = self.types.get(source).clone()
+            && !matches!(self.types.get(target), Type::Param(_) | Type::Union(_))
+        {
+            for member in members {
+                self.infer(target, member, params, map);
+            }
+            return;
+        }
         match self.types.get(target).clone() {
             Type::Param(param) if params.contains(&param) => self.add_candidate(param, source, map),
             Type::Array { element, .. } => match self.types.get(source).clone() {
@@ -318,20 +328,7 @@ impl Checker {
                 _ => {}
             },
             Type::Union(members) => self.infer_union(&members, source, params, map),
-            // A tuple infers element by element; an array gives its element to each of them.
-            Type::Tuple { elements, .. } => match self.types.get(source).clone() {
-                Type::Tuple { elements: from, .. } => {
-                    for (element, from) in elements.iter().zip(&from) {
-                        self.infer(*element, *from, params, map);
-                    }
-                }
-                Type::Array { element: from, .. } => {
-                    for element in elements {
-                        self.infer(element, from, params, map);
-                    }
-                }
-                _ => {}
-            },
+            Type::Tuple { elements, .. } => self.infer_tuple(&elements, source, params, map),
             Type::Instance { generic, args } => self.infer_instance(target, (generic, &args), source, params, map),
             Type::Object { properties, calls } => {
                 let Type::Object { properties: from, calls: from_calls } = self.types.get(source).clone() else {
@@ -353,19 +350,62 @@ impl Checker {
         }
     }
 
+    /// A tuple infers element by element; an array gives its element to each of them.
+    fn infer_tuple(&mut self, elements: &[TypeId], source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+        let from = match self.types.get(source).clone() {
+            Type::Tuple { elements: from, .. } => from,
+            Type::Array { element: from, .. } => vec![from; elements.len()],
+            _ => return,
+        };
+        for (element, from) in elements.iter().zip(from) {
+            self.infer(*element, from, params, map);
+        }
+    }
+
     /// Inference into a union target: `T | undefined` takes from a value what is not one of the other members.
     fn infer_union(&mut self, members: &[TypeId], source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
         let fixed: Vec<TypeId> =
             members.iter().copied().filter(|m| !matches!(self.types.get(*m), Type::Param(_))).collect();
         let open: Vec<TypeId> =
             members.iter().copied().filter(|m| matches!(self.types.get(*m), Type::Param(_))).collect();
+        // A member that names the parameters inside (`T[]`, `PromiseLike<T>`, `(x: T) => U`) infers from the members of
+        // the value of its kind; the rest goes to the bare parameters.
+        let mut taken = Vec::new();
+        for shape in fixed.iter().copied().filter(|m| self.types.mentions_any(*m, params)).collect::<Vec<_>>() {
+            for member in self.types.members(source) {
+                if self.same_shape(shape, member) {
+                    self.infer(shape, member, params, map);
+                    taken.push(member);
+                }
+            }
+        }
         // What the fixed members do not take goes to the open one; when they take it all, it still does, as the
         // official compiler infers. With several open members, each takes it.
-        let rest: Vec<TypeId> = self.types.members(source).into_iter().filter(|m| !fixed.contains(m)).collect();
+        let rest: Vec<TypeId> =
+            self.types.members(source).into_iter().filter(|m| !fixed.contains(m) && !taken.contains(m)).collect();
         let rest = self.types.union(&rest);
+        if rest == well_known::NEVER && !taken.is_empty() {
+            return;
+        }
         let given = if rest == well_known::NEVER { source } else { rest };
         for open in open {
             self.infer(open, given, params, map);
+        }
+    }
+
+    /// Whether a value of type `source` is of the kind of `shape`, so that one infers from the other: instances of one
+    /// generic, functions, arrays or tuples.
+    fn same_shape(&mut self, shape: TypeId, source: TypeId) -> bool {
+        match (self.types.get(shape), self.types.get(source)) {
+            (Type::Instance { generic: a, .. }, Type::Instance { generic: b, .. }) if a == b => true,
+            (Type::Instance { generic, .. }, _) if self.is_thenable_generic(*generic) => {
+                self.promised(source).is_some()
+            }
+            // An iterable is read by what it yields.
+            (Type::Instance { generic, .. }, _) if self.is_iterable_generic(*generic) => self.iterable(source),
+            (Type::Object { calls: a, .. }, Type::Object { calls: b, .. }) => a.is_empty() == b.is_empty(),
+            (Type::Array { .. } | Type::Tuple { .. }, Type::Array { .. } | Type::Tuple { .. }) => true,
+            _ => false,
         }
     }
 
@@ -386,6 +426,21 @@ impl Checker {
                 self.infer(*arg, *from, params, map);
             }
             return;
+        }
+        // `PromiseLike<T>` infers from what a promise is resolved with.
+        if self.is_thenable_generic(generic)
+            && let Some(inner) = args.first()
+            && let Some(resolved) = self.promised(source)
+        {
+            return self.infer(*inner, resolved, params, map);
+        }
+        // `Iterable<T>` infers from what the value yields.
+        if self.is_iterable_generic(generic)
+            && let Some(element) = args.first()
+            && self.iterable(source)
+        {
+            let yielded = self.element_of(source);
+            return self.infer(*element, yielded, params, map);
         }
         let expanded = self.types.expand(target);
         if expanded != target {
@@ -431,13 +486,15 @@ impl Checker {
     /// Whether every member of `types` is a literal and all are literals of one primitive.
     fn literals_of_one_primitive(&self, types: &[TypeId]) -> bool {
         let base = |m: TypeId| match self.types.get(m) {
-            Type::StringLiteral(_) => Some(well_known::STRING),
-            Type::NumberLiteral(_) => Some(well_known::NUMBER),
-            Type::BooleanLiteral(_) => Some(well_known::BOOLEAN),
+            Type::StringLiteral(_) => Some((well_known::STRING, None)),
+            Type::NumberLiteral(_) => Some((well_known::NUMBER, None)),
+            Type::BooleanLiteral(_) => Some((well_known::BOOLEAN, None)),
+            // The members of one enum join in it.
+            Type::EnumMember { enum_id, .. } => Some((well_known::NEVER, Some(*enum_id))),
             _ => None,
         };
         let members: Vec<TypeId> = types.iter().flat_map(|t| self.types.members(*t)).collect();
-        let bases: Vec<Option<TypeId>> = members.into_iter().map(base).collect();
+        let bases: Vec<Option<(TypeId, Option<u32>)>> = members.into_iter().map(base).collect();
         bases.first().copied().flatten().is_some_and(|first| bases.iter().all(|b| *b == Some(first)))
     }
 

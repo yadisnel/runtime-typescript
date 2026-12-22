@@ -4,9 +4,12 @@
 
 use std::collections::HashMap;
 
-use rtc_swc::ast::{Decl, Ident, ModuleDecl, ModuleItem, Stmt, TsModuleDecl, TsModuleName, TsNamespaceBody};
+use rtc_swc::ast::{
+    Decl, IdentName, ModuleDecl, ModuleItem, Stmt, TsEntityName, TsModuleDecl, TsModuleName, TsNamespaceBody, TsType,
+};
+use rtc_swc::common::{Span, Spanned};
 
-use crate::binder::Checker;
+use crate::binder::{Checker, Generic};
 use crate::intern::{Type, TypeId, well_known};
 
 impl Checker {
@@ -39,25 +42,81 @@ impl Checker {
         Some((name.sym.to_string(), index))
     }
 
-    /// The type `namespace.member` names: a member of an enum, or a type a namespace exports; TS2503 for an unknown
-    /// namespace, TS2694 for a member it does not have.
-    pub(crate) fn qualified_type(&mut self, namespace: &Ident, member: &str, at: rtc_swc::common::Span) -> TypeId {
-        let found = if let Some(members) = self.enum_members(&namespace.sym) {
-            members.into_iter().find(|m| matches!(self.types.get(*m), Type::EnumMember { name, .. } if name == member))
-        } else {
-            let Some(index) = self.lookup_namespace(&namespace.sym) else {
-                let message = format!("Cannot find namespace '{}'.", namespace.sym);
-                self.report_official(2503, namespace.span, message);
-                return well_known::ERROR;
-            };
-            self.namespaces[index].get(member).copied()
-        };
-        if let Some(ty) = found {
-            return ty;
+    /// What `left.member` names in a type: a member of an enum, or a type a namespace holds; TS2503 for an unknown
+    /// namespace, TS2694 for a member it does not have, TS2749 for one that is only a value. Nothing is said of a name
+    /// that an import could not resolve.
+    pub(crate) fn qualified_type(&mut self, left: &TsEntityName, member: &IdentName) -> NamedType {
+        if let TsEntityName::Ident(name) = left
+            && let Some(members) = self.enum_members(&name.sym)
+        {
+            let found = members
+                .into_iter()
+                .find(|m| matches!(self.types.get(*m), Type::EnumMember { name, .. } if *name == *member.sym));
+            if found.is_none() {
+                self.missing_member(&name.sym, member);
+            }
+            return NamedType { ty: Some(found.unwrap_or(well_known::ERROR)), ..NamedType::default() };
         }
-        let message = format!("Namespace '{}' has no exported member '{member}'.", namespace.sym);
-        self.report_official(2694, at, message);
-        well_known::ERROR
+        let unknown = NamedType { ty: Some(well_known::ERROR), ..NamedType::default() };
+        let Some(index) = self.namespace_of(left) else { return unknown };
+        match self.namespaces[index].get(&*member.sym).cloned() {
+            Some(named) if named.ty.is_some() => named,
+            Some(named) if named.value => {
+                let name = format!("{}.{}", entity_text(left), member.sym);
+                let message = format!(
+                    "'{name}' refers to a value, but is being used as a type here. Did you mean 'typeof {name}'?"
+                );
+                self.report_official(2749, left.span(), message);
+                unknown
+            }
+            _ => {
+                self.missing_member(&entity_text(left), member);
+                unknown
+            }
+        }
+    }
+
+    fn missing_member(&mut self, namespace: &str, member: &IdentName) {
+        let message = format!("Namespace '{namespace}' has no exported member '{}'.", member.sym);
+        self.report_official(2694, member.span, message);
+    }
+
+    /// The namespace an entity name names: TS2503 for a name that is none, TS2694 for a member that is none.
+    fn namespace_of(&mut self, name: &TsEntityName) -> Option<usize> {
+        match name {
+            TsEntityName::Ident(name) => {
+                let found = self.lookup_namespace(&name.sym);
+                let unresolved = self.lookup_type_name(&name.sym) == Some(well_known::ERROR);
+                if found.is_none() && !unresolved {
+                    let message = format!("Cannot find namespace '{}'.", name.sym);
+                    self.report_official(2503, name.span, message);
+                }
+                found
+            }
+            TsEntityName::TsQualifiedName(qualified) => {
+                let outer = self.namespace_of(&qualified.left)?;
+                let found = self.namespaces[outer].get(&*qualified.right.sym).and_then(|named| named.namespace);
+                if found.is_none() {
+                    self.missing_member(&entity_text(&qualified.left), &qualified.right);
+                }
+                found
+            }
+        }
+    }
+
+    /// The type a qualified name names, with the type arguments written after it.
+    pub(crate) fn named_reference(&mut self, name: &str, named: NamedType, arguments: &[&TsType], at: Span) -> TypeId {
+        let body = named.ty.unwrap_or(well_known::ERROR);
+        let args: Vec<TypeId> = arguments.iter().map(|a| self.resolve(a)).collect();
+        let takes_none = |g: &Generic| matches!(g, Generic::Instance(params, _) if params.is_empty());
+        let Some(generic) = named.generic.filter(|g| !takes_none(g)) else {
+            if !args.is_empty() && body != well_known::ERROR {
+                self.report_official(2315, at, format!("Type '{name}' is not generic."));
+            }
+            return body;
+        };
+        let spans: Vec<Span> = arguments.iter().map(Spanned::span).collect();
+        self.instantiate_generic(name, &generic, &args, &spans, at)
     }
 
     /// The name a member of an enum gives as a key (`[Size.Small]`): what its value spells. It is asked while types
@@ -73,27 +132,6 @@ impl Checker {
         let named =
             |ty: &TypeId| matches!(self.types.get(*ty), Type::EnumMember { name: own, .. } if *own == *name.sym);
         self.literal_name(members.into_iter().find(named)?)
-    }
-
-    /// `namespace.Name<…>`: a type of a namespace, instantiated by its type arguments when the namespace is a module
-    /// and the type is generic.
-    pub(crate) fn qualified_reference(
-        &mut self,
-        namespace: &Ident,
-        name: &rtc_swc::ast::TsQualifiedName,
-        reference: &rtc_swc::ast::TsTypeRef,
-    ) -> TypeId {
-        let ty = self.qualified_type(namespace, &name.right.sym, name.right.span);
-        let module = self
-            .lookup_namespace(&namespace.sym)
-            .and_then(|index| self.declared.namespace_modules.get(&index))
-            .copied();
-        let Some(generic) = module.and_then(|m| self.exported_generic(m, &name.right.sym)) else { return ty };
-        let written: Vec<&rtc_swc::ast::TsType> =
-            reference.type_params.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
-        let args: Vec<TypeId> = written.iter().map(|a| self.resolve(a)).collect();
-        let spans: Vec<rtc_swc::common::Span> = written.iter().map(|a| rtc_swc::common::Spanned::span(*a)).collect();
-        self.instantiate_generic(&name.right.sym, &generic, &args, &spans, reference.span)
     }
 
     /// The member types of the enum named `name`, when `name` is an enum.
@@ -123,5 +161,28 @@ impl Checker {
     }
 }
 
-/// The table of namespaces: the types of each one by name.
-pub(crate) type Namespaces = Vec<HashMap<String, TypeId>>;
+/// An entity name as it is written: `a.b`.
+fn entity_text(name: &TsEntityName) -> String {
+    match name {
+        TsEntityName::Ident(name) => name.sym.to_string(),
+        TsEntityName::TsQualifiedName(qualified) => {
+            format!("{}.{}", entity_text(&qualified.left), qualified.right.sym)
+        }
+    }
+}
+
+/// What a namespace holds under a name.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct NamedType {
+    /// The type, if the name has one.
+    pub ty: Option<TypeId>,
+    /// How the type takes type arguments, when it is generic.
+    pub generic: Option<Generic>,
+    /// Whether the name is a value.
+    pub value: bool,
+    /// The namespace of that name, by its index in the table.
+    pub namespace: Option<usize>,
+}
+
+/// The table of namespaces: what each one holds, by name.
+pub(crate) type Namespaces = Vec<HashMap<String, NamedType>>;

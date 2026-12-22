@@ -1,0 +1,129 @@
+//! The declarations of the standard library (007 T021, FR-008): `data/lib.d.ts` is hoisted in a scope of its own the
+//! first time a program names something the program does not declare. Its types and values are what a name no scope of
+//! the program binds stands for.
+
+use std::rc::Rc;
+
+use rtc_swc::ast::{Decl, Module, ModuleItem, Pat, Stmt};
+use rtc_syntax::parse::{FileKind, parse_file};
+
+use crate::binder::{Checker, Scope};
+use crate::intern::{Type, TypeId};
+
+/// The declarations the checker reads.
+const TEXT: &str = include_str!("../data/lib.d.ts");
+
+/// The index the library's file has in the tables keyed by file, which no file of a program has.
+const LIBRARY_FILE: usize = usize::MAX;
+
+thread_local! {
+    /// The parsed declarations, shared by the checkers of a thread.
+    static MODULE: Rc<Module> = Rc::new(
+        parse_file(TEXT.as_bytes(), FileKind::Dts).program.expect("data/lib.d.ts parses"),
+    );
+}
+
+/// The names the library's declarations declare, sorted.
+fn declared_names() -> &'static [&'static str] {
+    static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    NAMES.get_or_init(|| {
+        let heads = ["interface ", "type ", "declare var ", "declare function "];
+        let mut names: Vec<&'static str> = TEXT
+            .lines()
+            .filter_map(|line| heads.iter().find_map(|head| line.strip_prefix(head)))
+            .filter_map(|rest| rest.split(|c: char| !(c.is_alphanumeric() || c == '_')).next())
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        names
+    })
+}
+
+impl Checker {
+    /// Hoists the library's declarations the first time one of them is named; whether `name` is one.
+    fn open_library(&mut self, name: &str) -> bool {
+        if declared_names().binary_search(&name).is_err() {
+            return false;
+        }
+        if self.declared.library.is_none() {
+            // While it is being hoisted its names are found in its own scope, which is the open one.
+            self.declared.library = Some(Scope::default());
+            let scope = self.library_scope(&MODULE.with(Rc::clone));
+            self.declared.library = Some(scope);
+            self.record_library_generics();
+        }
+        true
+    }
+
+    /// The scope the library's declarations make, built apart from the program being checked.
+    fn library_scope(&mut self, module: &Module) -> Scope {
+        let scopes = std::mem::replace(&mut self.scopes, vec![Scope::default()]);
+        let file = std::mem::replace(&mut self.file, LIBRARY_FILE);
+        let building = std::mem::replace(&mut self.building_types, true);
+        let deferred = std::mem::take(&mut self.deferred_params);
+        let statics = std::mem::take(&mut self.static_params);
+        let keys = std::mem::take(&mut self.declared.pending_keys);
+        let reported = self.diagnostics.len();
+        self.hoist_module(module);
+        for item in &module.body {
+            let ModuleItem::Stmt(Stmt::Decl(Decl::Var(var))) = item else { continue };
+            for declarator in &var.decls {
+                let Pat::Ident(binding) = &declarator.name else { continue };
+                let (Some(symbol), Some(annotation)) = (self.lookup_local(&binding.id.sym), &binding.type_ann) else {
+                    continue;
+                };
+                self.symbols[symbol].ty = self.resolve(&annotation.type_ann);
+                self.symbols[symbol].reached = true;
+                self.mark_assigned(symbol);
+            }
+        }
+        self.diagnostics.truncate(reported);
+        self.declared.pending_keys = keys;
+        self.static_params = statics;
+        self.deferred_params = deferred;
+        self.building_types = building;
+        self.file = file;
+        let mut library = std::mem::replace(&mut self.scopes, scopes);
+        library.pop().unwrap_or_default()
+    }
+
+    /// The type the library declares under `name`: an instance of its own for a type without parameters, whose members
+    /// are read when they are needed.
+    pub(crate) fn library_type(&mut self, name: &str) -> Option<TypeId> {
+        self.open_library(name).then(|| self.declared.library.as_ref().and_then(|scope| scope.type_of(name))).flatten()
+    }
+
+    /// The type parameters and the interner's index of the generic type the library declares under `name`.
+    pub(crate) fn library_generic_type(&mut self, name: &str) -> Option<(Vec<u32>, u32)> {
+        if !self.open_library(name) {
+            return None;
+        }
+        self.declared.library.as_ref().and_then(|scope| scope.generic_of(name)).filter(|(params, _)| !params.is_empty())
+    }
+
+    /// The type of the value the library declares under `name`.
+    pub(crate) fn library_value(&mut self, name: &str) -> Option<TypeId> {
+        if !self.open_library(name) {
+            return None;
+        }
+        let symbol = self.declared.library.as_ref().and_then(|scope| scope.value_of(name))?;
+        Some(self.symbols[symbol].ty)
+    }
+
+    /// An array type as the object of its members, for an interface that extends `Array<T>`.
+    pub(crate) fn array_as_object(&mut self, array: TypeId) -> TypeId {
+        let Type::Array { element, readonly } = *self.types.get(array) else { return array };
+        let mutating = if readonly { &[][..] } else { crate::builtins::MUTATING_ARRAY_MEMBERS };
+        let names: Vec<&str> = crate::builtins::READONLY_ARRAY_MEMBERS.iter().chain(mutating).copied().collect();
+        let mut properties: Vec<crate::intern::Property> = names
+            .into_iter()
+            .filter_map(|name| {
+                let ty = crate::builtins::array_member(&mut self.types, element, readonly, name)?;
+                Some(crate::intern::Property::new(name, ty))
+            })
+            .collect();
+        properties.push(crate::intern::Property::new(crate::intern::NUMBER_INDEX_KEY, element));
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        self.types.intern(Type::Object { properties, calls: Vec::new() })
+    }
+}

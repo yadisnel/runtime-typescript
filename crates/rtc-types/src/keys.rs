@@ -7,7 +7,7 @@ use rtc_swc::common::Span;
 
 use crate::binder::{Checker, offset};
 use crate::codes;
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{NUMBER_INDEX_KEY, STRING_INDEX_KEY, Type, TypeId, well_known};
 
 /// The number the official compiler gives a key its object's type does not have.
 const NO_INDEX: u32 = 7053;
@@ -29,6 +29,10 @@ impl Checker {
             && let Some(ty) = self.property(expanded, &name)
         {
             return Some(ty);
+        }
+        // An index signature takes every key of its kind.
+        if self.indexed_by_signature(expanded, key).is_some() {
+            return None;
         }
         let names = self.literal_keys(key);
         if names.is_empty() {
@@ -54,6 +58,17 @@ impl Checker {
             found.push(ty);
         }
         Some(self.types.union(&found))
+    }
+
+    /// What the index signature of `object` that takes `key` gives, for a key that names none of its own properties.
+    pub(crate) fn indexed_by_signature(&self, object: TypeId, key: TypeId) -> Option<TypeId> {
+        if self.literal_name(key).is_some_and(|name| self.own_property(object, &name).is_some()) {
+            return None;
+        }
+        let numeric = matches!(self.types.get(key), Type::Number | Type::NumberLiteral(_));
+        let textual = matches!(self.types.get(key), Type::String | Type::StringLiteral(_));
+        let own = |fits: bool, name: &str| if fits { self.own_property(object, name) } else { None };
+        own(numeric, NUMBER_INDEX_KEY).or_else(|| own(numeric || textual, STRING_INDEX_KEY))
     }
 
     fn report_dynamic_key(&mut self, object: TypeId, key: TypeId, at: Span) {
