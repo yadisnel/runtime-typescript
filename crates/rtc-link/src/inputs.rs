@@ -79,6 +79,9 @@ impl Reason {
     }
 }
 
+/// The name of the object with the sections that rt adds, which is made in memory.
+pub const SECTIONS: &str = "rt-sections.o";
+
 /// A file of the link.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Input {
@@ -131,8 +134,6 @@ pub struct Program {
     pub std_modules: Vec<String>,
     /// The crates `rt-std-*` those modules use: `rt-std-http`.
     pub std_crates: Vec<String>,
-    /// The object with the sections that rt adds.
-    pub sections: Option<PathBuf>,
     /// The static archives of the crates it imports (060).
     pub ffi: Vec<PathBuf>,
     /// The C libraries those crates ask for: `pq`.
@@ -172,7 +173,7 @@ pub fn inputs(
         let object = libraries.join("std").join(format!("{}.o", module.replace('/', "-")));
         list.installed(object, Kind::Object, Reason::StandardLibrary);
     }
-    list.extend(&program.sections, Kind::Object, Reason::Sections);
+    list.extend([&PathBuf::from(SECTIONS)], Kind::Object, Reason::Sections);
     for name in &program.std_crates {
         let archive = libraries.join(format!("lib{}.a", name.replace('-', "_")));
         list.installed(archive, Kind::Archive, Reason::StandardLibraryNative);

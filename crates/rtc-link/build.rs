@@ -1,5 +1,5 @@
-//! Writes the table of the runtime's crates for the bill of materials (FR-011): their licenses and dependencies from
-//! their `Cargo.toml`, and the original of each copied or imported one from `docs/origin.md`.
+//! Writes the table of the runtime's crates for the bill of materials (FR-011): their licenses, notices and
+//! dependencies from their folder, and the original of each copied or imported one from `docs/origin.md`.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -30,6 +30,22 @@ fn original<'t>(origin: &'t str, name: &str) -> Option<(&'t str, &'t str)> {
     rest.strip_suffix('`')?.split_once("` at `")
 }
 
+/// The files of a crate that a program has to carry, as expressions that include their text.
+fn notices(folder: &Path) -> String {
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(folder)
+        .unwrap_or_else(|error| panic!("{}: {error}", folder.display()))
+        .filter_map(|entry| Some(entry.ok()?.path()))
+        .filter(|path| {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            name.starts_with("LICENSE") || name.starts_with("NOTICE")
+        })
+        .collect();
+    paths.sort_unstable();
+    let texts: Vec<String> =
+        paths.iter().map(|path| format!("include_str!({:?})", path.display().to_string())).collect();
+    texts.join(", ")
+}
+
 fn table(root: &Path) -> String {
     let crates = root.join("crates");
     println!("cargo::rerun-if-changed={}", crates.display());
@@ -48,9 +64,10 @@ fn table(root: &Path) -> String {
         let license = value(&section(&toml, "package"), "license").unwrap_or(shared);
         let uses: Vec<&str> = section(&toml, "dependencies").iter().map(|(key, _)| *key).collect();
         let original = original(&origin, &name);
+        let notices = notices(&crates.join(&name));
         let _ = writeln!(
             out,
-            "    RuntimeCrate {{ name: {name:?}, license: {license:?}, uses: &{uses:?}, original: {original:?} }},"
+            "    RuntimeCrate {{ name: {name:?}, license: {license:?}, uses: &{uses:?}, original: {original:?}, notices: &[{notices}] }},"
         );
     }
     out.push_str("];\n");

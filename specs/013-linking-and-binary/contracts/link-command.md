@@ -18,25 +18,25 @@ symbol that an archive and a shared library have comes from the first of the two
 
 `--eh-frame-hdr` writes the table with which `libunwind` finds the unwind information of a static executable.
 
-The build id is the first 20 bytes of a BLAKE3 hash of the options, of the bytes of each input in order and of the
-contents of the sections rt adds. It is known before the link, so the manifest inside the executable can hold it, and it
+The build id is the first 20 bytes of a BLAKE3 hash of the options, of the bytes of each input in order, of the
+contents of the sections rt adds and of the manifest with zeros in place of the id. It is known before the link, so the manifest inside the executable can hold it, and it
 does not depend on where the files are.
 
 ## Inputs with musl
 
 ```text
 <sysroot>/lib/rcrt1.o <sysroot>/lib/crti.o
-<app objects> <std objects> <sections object> <rt-std libraries> <ffi libraries>
+<app objects> <std objects> rt-sections.o <rt-std libraries> <ffi libraries>
 librt_runtime.a <sysroot>/lib/libunwind.a <sysroot>/lib/libc.a <sysroot>/lib/crtn.o
 ```
 
 `<sysroot>` is `sysroot/musl-<target>` of the toolchain. The libraries of rt and the std objects are in
-`lib/rt/<target>-<libc>/`.
+`lib/rt/<target>-<libc>/`. `rt-sections.o` is not a file: `rtc-link` makes it in memory (`sections.md`).
 
 ## Inputs with glibc
 
 ```text
-Scrt1.o crti.o <app objects> <std objects> <sections object> <rt-std libraries> <ffi libraries>
+Scrt1.o crti.o <app objects> <std objects> rt-sections.o <rt-std libraries> <ffi libraries>
 librt_runtime.a libgcc_s.so.1 libm.so.6 libc.so.6 libc_nonshared.a <loader> crtn.o
 ```
 
@@ -45,7 +45,7 @@ The files of glibc come from the system: `usr/lib/<architecture>-linux-gnu`, `us
 
 ## What the linker refuses
 
-Each error names the file and, for a relocation, the section, the place and the symbol. All the symbols without
+Each problem is a `build::link`. The message names the file and, for a relocation, the section, the place and the symbol. All the symbols without
 definition are reported together. The linker refuses an indirect function (`STT_GNU_IFUNC`) defined in the program, code
 that is not position-independent, compressed debugging information, relocations without addends, `.ctors` and `.dtors`,
 thin archives and archives without a table of symbols (D-064).
