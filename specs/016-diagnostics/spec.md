@@ -49,9 +49,11 @@ Acceptance scenarios:
   their display width), and the rewrite rendered as code lines prefixed by `|`.
 - **FR-003**: `--format json` prints one object per line (`contracts/json-format.md`); `--format sarif` prints a SARIF
   2.1.0 log for code-scanning tools.
-- **FR-004**: The catalogue `crates/rtc-diag/catalogue/` has one file per code with its message template, help, rewrite
-  template (when the code has one), explanation page and examples; the build of `rtc-diag` generates the code enum from
-  it and fails when a code is used without an entry.
+- **FR-004**: The catalogue `crates/rtc-diag/catalogue/` has one page per code, `<family>/<name>.md`: its severity, a
+  one-sentence summary, the general help, the explanation, and a wrong and a right example. The build of `rtc-diag`
+  generates the code enum from the pages and fails when a page lacks something, and a test fails when a compiler crate
+  names a code without a page. The message and the edits of a diagnostic are written by the check that finds it, which
+  knows the types and the names involved.
 - **FR-005**: Every code listed by 003, 004, 006, 007, 015 and the later specifications is in the catalogue; this
   specification's `contracts/catalogue-index.md` lists the families and the specification that owns each.
 - **FR-006**: `rt explain <code>` prints the explanation; `rt explain --list` prints every code with its one-line

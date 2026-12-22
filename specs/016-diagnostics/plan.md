@@ -5,11 +5,11 @@
 ## Summary
 
 `rtc-diag` holds the diagnostic type, the three renderers (terminal, JSON, SARIF), the catalogue and the generated code
-enum. Each compiler crate creates diagnostics through the enum, so a code without a catalogue entry does not compile.
+enum. A test reads the sources of the compiler crates and fails when one names a code without a page.
 
 ## Technical context
 
-- Language: Rust; catalogue entries in TOML with Markdown explanation pages.
+- Language: Rust; the catalogue is one Markdown page per code, with its fields before the text.
 - Testing: snapshot tests of each renderer; a test that every code has a producing program.
 
 ## Constitution check
@@ -30,9 +30,11 @@ enum. Each compiler crate creates diagnostics through the enum, so a code withou
 ## Structure
 
 ```text
-crates/rtc-diag/src/{lib.rs, diagnostic.rs, terminal.rs, json.rs, sarif.rs, fix.rs, explain.rs}
-crates/rtc-diag/catalogue/<family>/<name>.toml + <name>.md
+crates/rtc-diag/src/{lib.rs, diagnostic.rs, report.rs, terminal.rs, json.rs, sarif.rs, fix.rs, explain.rs}
+crates/rtc-diag/src/{catalogue.rs, page.rs, examples.rs, source_map.rs, width.rs}
+crates/rtc-diag/catalogue/<family>/<name>.md
 crates/rtc-diag/build.rs
+crates/rtc-tests/tests/catalogue.rs
 ```
 
 ## Performance budget

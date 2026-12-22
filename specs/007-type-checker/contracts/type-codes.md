@@ -5,7 +5,7 @@ Each code maps to the official error numbers it corresponds to. The full table l
 
 | Code | Official numbers | Meaning |
 | --- | --- | --- |
-| `type::not-assignable` | 2322, 2345, 2741, 2739, 2740, 2420, 2416, 2430, 2820, 4104, 2412 | A value of type A where B is expected |
+| `type::not-assignable` | 2322, 2345, 2741, 2739, 2740, 2420, 2416, 2430, 2820, 4104, 2412, 2418 | A value of type A where B is expected |
 | `type::no-property` | 2339, 2551 | The type has no such property |
 | `type::possibly-undefined` | 2532, 18048, 2533, 18049, 18050 | The value may be `undefined`, or `null` and `undefined` |
 | `type::possibly-null` | 2531, 18047, 18050 | The value may be `null` |
@@ -13,7 +13,7 @@ Each code maps to the official error numbers it corresponds to. The full table l
 | `type::wrong-arity` | 2554, 2555 | Wrong number of arguments |
 | `type::no-overload` | 2769 | No overload matches |
 | `type::excess-property` | 2353 | Object literal has an unknown property |
-| `type::implicit-any` | 7006, 7005, 7031, 7008, 7010, 7019, 7032, 7057, 7015, 7033, 7034 | A parameter, binding, member or return has no type |
+| `type::implicit-any` | 7006, 7005, 7031, 7008, 7010, 7019, 7032, 7057, 7015, 7033, 7034, 7053 | A parameter, binding, member or return has no type |
 | `type::unassigned` | 2454 | Used before being assigned |
 | `type::not-all-paths-return` | 7030, 2366, 2355 | A path does not return |
 | `type::readonly` | 2540, 2542 | Assignment to a readonly member |

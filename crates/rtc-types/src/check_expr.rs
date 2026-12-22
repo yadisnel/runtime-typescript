@@ -14,6 +14,7 @@ use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
+use crate::truthiness::Guarded;
 
 impl Checker {
     /// The type of `expr`; `expected` is the type the context expects, which types arrows and literals.
@@ -232,6 +233,7 @@ impl Checker {
     /// `test ? cons : alt`, each branch under what the test tells.
     fn conditional(&mut self, cond: &rtc_swc::ast::CondExpr, expected: Option<TypeId>) -> TypeId {
         self.check_condition(&cond.test);
+        self.check_known_truthy(&cond.test, &[Guarded::Expr(&cond.cons)]);
         let (yes, no) = (self.facts(&cond.test, true), self.facts(&cond.test, false));
         self.push_facts(yes);
         let a = self.check_expr(&cond.cons, expected);
@@ -556,7 +558,10 @@ impl Checker {
                     let position = f64::from_bits(*bits);
                     self.check_tuple_index(object, position, computed.expr.span());
                 }
-                self.indexed(object, index)
+                match self.keyed(object, index, &computed.expr, member.span) {
+                    Some(ty) => ty,
+                    None => self.indexed(object, index),
+                }
             }
             MemberProp::PrivateName(name) => {
                 self.check_private_read(object, member, name);
@@ -1100,11 +1105,18 @@ impl Checker {
     /// a destructuring target, which the parser reports.
     fn supplied<'p>(&mut self, prop: &'p Prop) -> Option<(Option<String>, Span, Supplied<'p>)> {
         Some(match prop {
-            Prop::KeyValue(kv) => (prop_name(&kv.key), kv.key.span(), Supplied::Value(kv.value.as_ref())),
+            Prop::KeyValue(kv) => {
+                let name = self.literal_key_name(&kv.key, true);
+                let computed =
+                    prop_name(&kv.key).is_none() && !matches!(kv.value.as_ref(), Expr::Object(_) | Expr::Array(_));
+                let value = kv.value.as_ref();
+                let value = if computed { Supplied::Computed(value) } else { Supplied::Value(value) };
+                (name, kv.key.span(), value)
+            }
             Prop::Shorthand(ident) => (Some(ident.sym.to_string()), ident.span, Supplied::Shorthand),
             Prop::Method(method) => {
                 let ty = self.declared_signature(&method.function);
-                (prop_name(&method.key), method.key.span(), Supplied::Typed(ty))
+                (self.literal_key_name(&method.key, true), method.key.span(), Supplied::Typed(ty))
             }
             // An accessor supplies its property: a getter with its declared type, a setter with any.
             Prop::Getter(getter) => {
@@ -1166,7 +1178,7 @@ impl Checker {
         target: TypeId,
     ) {
         let Some(wanted) = properties.iter().find(|p| p.name == name) else {
-            if let Supplied::Value(value) = value {
+            if let Supplied::Value(value) | Supplied::Computed(value) = value {
                 self.check_expr(value, None);
             }
             let shown = self.types.display(target);
@@ -1182,6 +1194,17 @@ impl Checker {
                 return;
             }
             Supplied::Typed(ty) => ty,
+            Supplied::Computed(value) => {
+                let ty = self.check_expr(value, Some(wanted.ty));
+                if !self.assignable(ty, wanted.ty) {
+                    let (shown, target) = (self.types.display(ty), self.types.display(wanted.ty));
+                    let message = format!(
+                        "Type of computed property's value is '{shown}', which is not assignable to type '{target}'."
+                    );
+                    self.report_numbered(codes::NOT_ASSIGNABLE, 2418, key_span, message);
+                }
+                return;
+            }
             Supplied::Shorthand => {
                 let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
                 self.read_name(&ident)
@@ -1433,6 +1456,13 @@ impl Checker {
         ty
     }
 
+    /// TS2364 at the left side of an assignment that is no variable or property.
+    fn report_no_target(&mut self, at: Span) -> TypeId {
+        let message = "The left-hand side of an assignment expression must be a variable or a property access.";
+        self.report_official(2364, at, message.to_owned());
+        well_known::ERROR
+    }
+
     /// The type an assignment's target holds, with what writing it reports.
     fn assign_target(&mut self, left: &AssignTarget) -> TypeId {
         match left {
@@ -1443,14 +1473,16 @@ impl Checker {
                 Expr::TsSatisfies(satisfies) => self.assign_satisfies(satisfies),
                 Expr::Ident(ident) => self.assign_name(ident),
                 Expr::Member(member) => self.assign_member(member),
-                _ => well_known::ERROR,
+                Expr::TsAs(_) | Expr::TsNonNull(_) | Expr::TsTypeAssertion(_) => well_known::ERROR,
+                value => {
+                    self.check_expr(value, None);
+                    self.report_no_target(paren.span)
+                }
             },
             // `f<T> = v` assigns to no variable or property (TS2364); `f` is read.
             AssignTarget::Simple(SimpleAssignTarget::TsInstantiation(instantiation)) => {
                 self.check_expr(&instantiation.expr, None);
-                let message = "The left-hand side of an assignment expression must be a variable or a property access.";
-                self.report_official(2364, instantiation.span, message.to_owned());
-                well_known::ERROR
+                self.report_no_target(instantiation.span)
             }
             _ => well_known::ERROR,
         }
@@ -1675,7 +1707,10 @@ impl Checker {
         match &member.prop {
             MemberProp::Ident(name) => self.assign_property(object, member, name),
             MemberProp::Computed(computed) => {
-                self.check_expr(&computed.expr, None);
+                let index = self.check_expr(&computed.expr, None);
+                if let Some(ty) = self.keyed(object, index, &computed.expr, member.span) {
+                    return ty;
+                }
                 if matches!(
                     self.types.get(object),
                     Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. }
@@ -1709,7 +1744,7 @@ impl Checker {
 }
 
 /// The text of a name or of a chain of property reads, as messages quote it.
-fn entity_name(expr: &Expr) -> Option<String> {
+pub(crate) fn entity_name(expr: &Expr) -> Option<String> {
     match expr {
         Expr::Ident(ident) => Some(ident.sym.to_string()),
         Expr::Member(member) => match &member.prop {
@@ -1766,6 +1801,8 @@ fn strip_parens(expr: &Expr) -> &Expr {
 #[derive(Clone, Copy)]
 enum Supplied<'a> {
     Value(&'a Expr),
+    /// The value of a key that is an expression.
+    Computed(&'a Expr),
     Shorthand,
     Typed(TypeId),
 }

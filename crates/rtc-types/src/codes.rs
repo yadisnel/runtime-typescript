@@ -67,7 +67,7 @@ pub const OTHER: &str = "type::other";
 pub const CODES: &[Code] = &[
     Code {
         name: NOT_ASSIGNABLE,
-        official: &[2322, 2345, 2741, 2739, 2740, 2420, 2416, 2430, 2820, 4104, 2412],
+        official: &[2322, 2345, 2741, 2739, 2740, 2420, 2416, 2430, 2820, 4104, 2412, 2418],
         meaning: "A value of type A where B is expected",
     },
     Code { name: NO_PROPERTY, official: &[2339, 2551], meaning: "The type has no such property" },
@@ -83,7 +83,7 @@ pub const CODES: &[Code] = &[
     Code { name: EXCESS_PROPERTY, official: &[2353], meaning: "Object literal has an unknown property" },
     Code {
         name: IMPLICIT_ANY,
-        official: &[7006, 7005, 7031, 7008, 7010, 7019, 7032, 7057, 7015, 7033, 7034],
+        official: &[7006, 7005, 7031, 7008, 7010, 7019, 7032, 7057, 7015, 7033, 7034, 7053],
         meaning: "A parameter, binding, member or return has no type",
     },
     Code { name: UNASSIGNED, official: &[2454], meaning: "Used before being assigned" },
@@ -118,6 +118,9 @@ pub fn for_official(number: u32) -> &'static str {
     CODES.iter().find(|code| code.official.contains(&number)).map_or(OTHER, |code| code.name)
 }
 
+/// `strict::dynamic-key`, which the checker reports with the types it knows.
+pub const DYNAMIC_KEY: &str = "strict::dynamic-key";
+
 /// The codes of the `strict::` family, one per rule of `specs/003-strict-language/contracts/strict-rules.md`.
 pub const STRICT: &[&str] = &[
     "strict::add-property",
@@ -128,7 +131,7 @@ pub const STRICT: &[&str] = &[
     "strict::decorator-shape",
     "strict::delete",
     "strict::dynamic-import",
-    "strict::dynamic-key",
+    DYNAMIC_KEY,
     "strict::eval",
     "strict::for-in",
     "strict::free-this",
