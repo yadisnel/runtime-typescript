@@ -13,7 +13,7 @@ use rt_abi::entry::{
     rt_alloc_arena, rt_alloc_array, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary, rt_bigint_compare,
     rt_bigint_to_string, rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string, rt_preempt_yield, rt_promise_new,
     rt_promise_reject, rt_promise_resolve, rt_string_compare, rt_string_concat, rt_string_from_utf8,
-    rt_string_to_number, rt_string_utf16_index, rt_write_barrier,
+    rt_string_to_number, rt_string_utf16_index, rt_value_is_array, rt_write_barrier,
 };
 use rt_abi::error::ErrorObject;
 use rt_abi::header::{Flags, Region};
@@ -123,6 +123,7 @@ fn arrays_grow_and_keep_their_elements() {
             let object = rt_alloc_array(kind::RAW, 4, 0, to);
             let _kept = (to == HEAP).then(|| Heap::root(live(object)));
             assert!(array(object).elements.is_null() && array(object).buffer().is_none());
+            assert_eq!((rt_value_is_array(object), rt_value_is_array(string("text", to))), (1, 0));
             let mut capacities = Vec::new();
             for i in 0..100_i32 {
                 let list = array(object);

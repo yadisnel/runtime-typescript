@@ -8,6 +8,14 @@ export declare function integer(value: number): number;
 export declare function retyped<T, U>(value: T): U;
 /** Appends `value` to `values`, or its elements when it is an array, those of an element too while `depth` allows. */
 export declare function flatInto<T, U>(values: U[], value: T, depth: number): void;
+/** The names of the enumerable properties of a value, in order. */
+export declare function keysOf<Self>(value: Self): string[];
+/** Their values, in the same order. */
+export declare function valuesOf<Self, Held>(value: Self): Held[];
+/** Whether a value is an array or a tuple. */
+export declare function isArrayValue<Self>(value: Self): boolean;
+/** Whether a value is an array, a tuple or a string, which have a `length` that `keysOf` does not give. */
+export declare function isList<Self>(value: Self): boolean;
 /** The text of a value, as a template gives it. */
 export declare function textOf<T>(value: T): string;
 /** The number of a value, as `+value` gives it. */

@@ -12,6 +12,7 @@ use common::{Core, load, put};
 use rt_gc::object::{Elements, kind};
 use rt_gc::params::CHUNK_SIZE;
 use rt_gc::stats::Histogram;
+use rt_gc::type_info::TUPLE;
 use rt_gc::{Arena, ArenaGuard, CollectKind, GcParams, Heap, OutOfMemory, Roots, TypeInfo};
 
 const NODE: u32 = 330;
@@ -322,7 +323,8 @@ fn types_are_registered_once_with_a_pointer_map_that_fits() {
 #[test]
 fn the_table_of_a_program_registers_its_types() {
     let _core = Core::start(64 << 20, common::verified());
-    TypeInfo::register_table(&[3, 350, 24, 2, 8, 17, 351, 16, 0, 352, 16, 1, 8]);
+    TypeInfo::register_table(&[3, 350, 24, 2, 8, 17, 351, 16 | TUPLE, 0, 352, 16 | TUPLE, 1, 8]);
+    assert_eq!([349, 350, 351, 352, 353].map(TypeInfo::is_tuple), [false, false, true, true, false]);
     let entries = [(350, 24, &[8, 17][..]), (351, 16, &[]), (352, 16, &[8])];
     for (id, size, pointer_offsets) in entries {
         assert_eq!(TypeInfo::of(id), TypeInfo { size, pointer_offsets });

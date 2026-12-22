@@ -33,7 +33,7 @@ pub mod trace;
 mod unwind;
 pub mod uri_entry;
 
-pub use rt_gc::type_info::AMBIGUOUS;
+pub use rt_gc::type_info::{AMBIGUOUS, TUPLE};
 pub use rt_gc::{core_ctx, header, object};
 
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their

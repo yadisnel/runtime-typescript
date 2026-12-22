@@ -5,10 +5,12 @@ Only the members compatible with fixed shapes; the rest are rejected by 003.
 ### `Object.keys`
 
 ```ts
-static keys<T extends object>(o: T): (keyof T & string)[];
+static keys(o: object): string[];
 ```
 
-Static array in declaration order (003 FR-023).
+A new array with the names of the properties the object holds, in declaration order (003 FR-023). An optional property
+that is absent is not in it. The elements are `string`, as in TypeScript: the object may be of a type with more
+properties than the one the program sees.
 
 ### `Object.values`
 
@@ -16,15 +18,16 @@ Static array in declaration order (003 FR-023).
 static values<T extends object>(o: T): T[keyof T][];
 ```
 
-ECMAScript 2025 semantics, checked by the selected test262 tests.
+The values in the order of `keys`. A property the type does not name whose value is of no type of the elements throws
+`TypeError` `ERR_BAD_CAST` (JD-026).
 
 ### `Object.entries`
 
 ```ts
-static entries<T extends object>(o: T): [keyof T & string, T[keyof T]][];
+static entries<T extends object>(o: T): [string, T[keyof T]][];
 ```
 
-ECMAScript 2025 semantics, checked by the selected test262 tests.
+The pairs of `keys` and `values`, with the error of `values`.
 
 ### `Object.freeze`
 
@@ -53,10 +56,10 @@ SameValue.
 ### `Object.hasOwn`
 
 ```ts
-static hasOwn<T extends object>(o: T, key: string): boolean;
+static hasOwn(o: object, key: PropertyKey): boolean;
 ```
 
-Accepted when `key` is a literal or the object is a `JSON.parse` value.
+Whether the object holds a property that `Object.keys` gives with that name, or `key` is `"length"` and it is a list.
 
 ### `Function.prototype.call`
 

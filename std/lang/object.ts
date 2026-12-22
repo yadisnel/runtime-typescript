@@ -1,4 +1,31 @@
-// The members of `Object` that need nothing of the type of the object (019 `contracts/api-object-function-symbol.md`).
+// The members of `Object` (019 `contracts/api-object-function-symbol.md`).
+
+import { elementAt, isList, keysOf, textOf, valuesOf } from "./native.ts";
+
+export function entries<Self, Held>(object: Self): [string, Held][] {
+  const names = keysOf(object);
+  const values = valuesOf<Self, Held>(object);
+  const made: [string, Held][] = [];
+  for (let index = 0; index < names.length; index += 1) {
+    made.push([elementAt(names, index), elementAt(values, index)]);
+  }
+  return made;
+}
+
+/** The types already refuse a write, so the object stays as it is. */
+export function freeze<Self>(object: Self): Self {
+  return object;
+}
+
+export function hasOwn<Self, Key>(object: Self, key: Key): boolean {
+  const wanted = textOf(key);
+  for (const name of keysOf(object)) {
+    if (name === wanted) {
+      return true;
+    }
+  }
+  return wanted === "length" && isList(object);
+}
 
 export function is<T>(first: T, second: T): boolean {
   if (typeof first === "number" && typeof second === "number") {
@@ -8,4 +35,12 @@ export function is<T>(first: T, second: T): boolean {
       : first !== first && second !== second;
   }
   return first === second;
+}
+
+export function keys<Self>(object: Self): string[] {
+  return keysOf(object);
+}
+
+export function values<Self, Held>(object: Self): Held[] {
+  return valuesOf<Self, Held>(object);
 }

@@ -656,6 +656,14 @@ extern "C" fn rt_bigint_compare(a: u64, b: u64) -> i32;
 
 The order of two `bigint` values: −1, 0 or 1.
 
+### `rt_value_is_array`
+
+```rust
+extern "C" fn rt_value_is_array(value: *mut u8) -> u8;
+```
+
+1 when the object `value` is an array or a tuple of the program.
+
 ### `rt_bigint_to_string`
 
 ```rust
@@ -840,6 +848,15 @@ extern "C-unwind" fn rt_tdz_fail(name: *mut u8) -> !;
 ```
 
 Throws `ReferenceError` `ERR_TDZ`; `name` is a string with the name of the binding.
+
+### `rt_property_type_fail`
+
+```rust
+extern "C-unwind" fn rt_property_type_fail(name: *mut u8) -> !;
+```
+
+Throws `TypeError` `ERR_BAD_CAST`; `name` is a string with the name of a property that holds a value its type does not
+admit. It is empty when nothing is known of the object.
 
 ### `rt_arena_violation`
 

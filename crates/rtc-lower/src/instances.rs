@@ -8,7 +8,7 @@ use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, Model};
 use rtc_analysis::mono;
 use rtc_analysis::shapes::ShapeId;
 use rtc_analysis::subst::Env;
-use rtc_types::intern::{Interner, TypeId, well_known};
+use rtc_types::intern::{Interner, TypeId};
 
 /// The index of a class with its type arguments in [`Instances::classes`].
 pub(crate) type ClassKey = usize;
@@ -77,7 +77,7 @@ impl Instances {
             let is_live = analysis.live.functions.contains(&instance.function);
             if !is_live
                 || !(declared.contains(&instance.function) || is_apart(model, instance.function))
-                || !is_known(&instance.env)
+                || !instance.is_asked
             {
                 continue;
             }
@@ -130,11 +130,6 @@ impl Instances {
     pub fn names(&self) -> impl Iterator<Item = &String> {
         self.functions.values().flatten().map(|(_, name)| name)
     }
-}
-
-/// Whether `env` gives every type parameter a type: a generic function that is only a value has none.
-fn is_known(env: &Env) -> bool {
-    env.iter().all(|(_, ty)| *ty != well_known::UNKNOWN)
 }
 
 /// Whether the code of `id`, which is not a declaration of a module, is apart from the closure that makes it: a member
