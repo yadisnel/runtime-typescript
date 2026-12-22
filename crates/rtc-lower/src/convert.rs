@@ -1,0 +1,151 @@
+//! Conversions of a value to another type: into a union, out of one after narrowing, to a boolean.
+
+use rtc_ir::inst::{BinaryOp, FloatCond, IntCond, UnaryOp};
+use rtc_ir::{BlockId, Op, Type, Value};
+use rtc_swc::common::Span;
+
+use crate::body::to;
+use crate::context::{FunctionCx, Lower};
+use crate::ssa::index;
+use crate::types::is_unit;
+
+impl FunctionCx<'_, '_> {
+    /// `value` as a `target`. The checker accepted the move, so a member of a union that `target` does not have is
+    /// one the value cannot hold here.
+    pub fn convert(&mut self, value: Value, target: &Type, span: Span) -> Lower<Value> {
+        let source = self.ty(value);
+        if source == *target {
+            return Ok(value);
+        }
+        if let Type::Union(_) = source {
+            let shared = self.cx.members(&source).into_iter().filter(|m| self.cx.members(target).contains(m));
+            let shared: Vec<Type> = shared.collect();
+            return match shared.as_slice() {
+                [] => self.fail(span, format!("a conversion from {source} to {target}")),
+                [only] => {
+                    let inner = self.payload(value, only);
+                    self.convert(inner, target, span)
+                }
+                _ => self.per_member(value, target, |f, inner, member| {
+                    if shared.contains(member) { f.convert(inner, target, span).map(Some) } else { Ok(None) }
+                }),
+            };
+        }
+        if let (Type::Union(union), Some(member)) = (target, self.member_index(target, &source)) {
+            return Ok(self.body.emit(Op::MakeUnion { union: *union, member, value }, target.clone()));
+        }
+        self.fail(span, format!("a conversion from {source} to {target}"))
+    }
+
+    /// The index of `member` in the union `union`.
+    pub fn member_index(&self, union: &Type, member: &Type) -> Option<u32> {
+        self.cx.members(union).iter().position(|m| m == member).map(index)
+    }
+
+    /// The value of a union that holds its member `member`.
+    pub fn payload(&mut self, value: Value, member: &Type) -> Value {
+        match member {
+            Type::Null => self.body.emit(Op::Null, Type::Null),
+            Type::Undefined => self.undefined(),
+            member => {
+                let union = self.ty(value);
+                let index = self.member_index(&union, member).unwrap_or_default();
+                self.body.emit(Op::UnionPayload { value, member: index }, member.clone())
+            }
+        }
+    }
+
+    pub fn tag(&mut self, value: Value) -> Value {
+        self.body.emit(Op::Unary { op: UnaryOp::UnionTag, arg: value }, Type::I32)
+    }
+
+    /// Lowers `each` for the member a union value holds, and joins the results, of type `result`. A member for which
+    /// `each` gives none is one the value cannot hold.
+    pub fn per_member(
+        &mut self,
+        value: Value,
+        result: &Type,
+        mut each: impl FnMut(&mut Self, Value, &Type) -> Lower<Option<Value>>,
+    ) -> Lower<Value> {
+        let union = self.ty(value);
+        let members = self.cx.members(&union);
+        let tag = self.tag(value);
+        let blocks: Vec<BlockId> = members.iter().map(|_| self.body.block()).collect();
+        let join = self.body.block();
+        let out = self.body.block_param(join, result.clone());
+        let default = to(blocks[blocks.len() - 1]);
+        let cases = blocks[..blocks.len() - 1].iter().enumerate().map(|(i, b)| (i64::from(index(i)), to(*b)));
+        self.body.end(Op::Switch { value: tag, default, cases: cases.collect() });
+        for (member, block) in members.iter().zip(blocks) {
+            self.body.go_to(block);
+            let inner = self.payload(value, member);
+            match each(self, inner, member)? {
+                Some(value) => self.body.jump_with(join, value),
+                None => self.body.end(Op::Unreachable),
+            }
+        }
+        self.body.go_to(join);
+        Ok(out)
+    }
+
+    /// Whether a union value holds one of the members `picked` accepts.
+    pub fn holds(&mut self, value: Value, picked: impl Fn(&Type) -> bool) -> Value {
+        let ty = self.ty(value);
+        let members = self.cx.members(&ty);
+        let matching: Vec<usize> = (0..members.len()).filter(|i| picked(&members[*i])).collect();
+        if matching.len() == members.len() || matching.is_empty() {
+            return self.boolean(!matching.is_empty());
+        }
+        let tag = self.tag(value);
+        let mut out = None;
+        for member in matching {
+            let member = self.int(Type::I32, i64::from(index(member)));
+            let equal = self.body.emit(Op::Icmp { cond: IntCond::Eq, args: [tag, member] }, Type::I1);
+            out = Some(out.map_or(equal, |before| self.binary(BinaryOp::Bor, before, equal, Type::I1)));
+        }
+        out.unwrap_or(tag)
+    }
+
+    /// The `ToBoolean` of ECMAScript.
+    pub fn truthy(&mut self, value: Value, span: Span) -> Lower<Value> {
+        let ty = self.ty(value);
+        match &ty {
+            Type::I1 => Ok(value),
+            Type::F64 => {
+                // Neither zero nor NaN: both comparisons are false with a NaN.
+                let zero = self.number(0.0);
+                let less = self.float(FloatCond::Lt, value, zero);
+                let greater = self.float(FloatCond::Gt, value, zero);
+                Ok(self.binary(BinaryOp::Bor, less, greater, Type::I1))
+            }
+            Type::Str => {
+                let empty = self.string("");
+                let is_empty = self.binary(BinaryOp::Streq, value, empty, Type::I1);
+                Ok(self.not(is_empty))
+            }
+            Type::Union(_) => self.per_member(value, &Type::I1, |f, inner, _| f.truthy(inner, span).map(Some)),
+            Type::Closure(_) => Ok(self.boolean(true)),
+            ty if is_unit(ty) => Ok(self.boolean(false)),
+            ty => self.fail(span, format!("the truth of a value of type {ty}")),
+        }
+    }
+
+    pub fn not(&mut self, value: Value) -> Value {
+        self.body.emit(Op::Unary { op: UnaryOp::Bnot, arg: value }, Type::I1)
+    }
+
+    pub fn binary(&mut self, op: BinaryOp, left: Value, right: Value, ty: Type) -> Value {
+        self.body.emit(Op::Binary { op, args: [left, right] }, ty)
+    }
+
+    pub fn float(&mut self, cond: FloatCond, left: Value, right: Value) -> Value {
+        self.body.emit(Op::Fcmp { cond, args: [left, right] }, Type::I1)
+    }
+
+    /// A block whose parameter, of type `ty`, is the value of the paths that jump to it.
+    pub fn join(&mut self, ty: Type) -> (BlockId, Value) {
+        let block = self.body.block();
+        let value = self.body.block_param(block, ty);
+        (block, value)
+    }
+}

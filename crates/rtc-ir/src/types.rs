@@ -1,0 +1,135 @@
+//! The types of the IR (009 FR-001, `contracts/ir-types.md`).
+
+/// The type of a value.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Type {
+    /// A boolean.
+    I1,
+    /// An 8-bit integer.
+    I8,
+    /// A 16-bit integer.
+    I16,
+    /// A 32-bit integer.
+    I32,
+    /// A 64-bit integer.
+    I64,
+    /// A 32-bit float.
+    F32,
+    /// A 64-bit float.
+    F64,
+    /// Any object of the collected heap.
+    Ptr,
+    /// An address the collector does not own.
+    RawPtr,
+    /// A string.
+    Str,
+    /// A `bigint`.
+    BigInt,
+    /// The type of `null`.
+    Null,
+    /// The type of `undefined`.
+    Undefined,
+    /// The result of a function that returns nothing.
+    Void,
+    /// An object of the shape of this index.
+    Struct(u32),
+    /// A value of one member of the union of this index.
+    Union(u32),
+    /// An array.
+    Array(Box<Type>),
+    /// A closure, with the signature of its calls.
+    Closure(Box<Signature>),
+    /// A promise.
+    Promise(Box<Type>),
+}
+
+/// The types with one word as their text.
+pub const SIMPLE_TYPES: &[(&str, Type)] = &[
+    ("i1", Type::I1),
+    ("i8", Type::I8),
+    ("i16", Type::I16),
+    ("i32", Type::I32),
+    ("i64", Type::I64),
+    ("f32", Type::F32),
+    ("f64", Type::F64),
+    ("ptr", Type::Ptr),
+    ("rawptr", Type::RawPtr),
+    ("str", Type::Str),
+    ("bigint", Type::BigInt),
+    ("null", Type::Null),
+    ("undefined", Type::Undefined),
+    ("void", Type::Void),
+];
+
+impl Type {
+    /// An array of `element`.
+    #[must_use]
+    pub fn array(element: Type) -> Type {
+        Type::Array(Box::new(element))
+    }
+
+    /// A promise of `value`.
+    #[must_use]
+    pub fn promise(value: Type) -> Type {
+        Type::Promise(Box::new(value))
+    }
+
+    /// A closure called with `params` that gives `ret`.
+    #[must_use]
+    pub fn closure(params: Vec<Type>, ret: Type) -> Type {
+        Type::Closure(Box::new(Signature { params, ret }))
+    }
+
+    /// The width in bits of an integer type.
+    #[must_use]
+    pub fn int_bits(&self) -> Option<u32> {
+        match self {
+            Type::I1 => Some(1),
+            Type::I8 => Some(8),
+            Type::I16 => Some(16),
+            Type::I32 => Some(32),
+            Type::I64 => Some(64),
+            _ => None,
+        }
+    }
+
+    /// Whether it is `f32` or `f64`.
+    #[must_use]
+    pub fn is_float(&self) -> bool {
+        matches!(self, Type::F32 | Type::F64)
+    }
+
+    /// Whether its values are pointers to one collected object: what `cast` converts and `icmp.eq` compares.
+    #[must_use]
+    pub fn is_object(&self) -> bool {
+        matches!(self, Type::Ptr | Type::Struct(_) | Type::Array(_) | Type::Promise(_))
+    }
+
+    /// The shapes and the unions the type names, itself and its parts.
+    pub fn visit(&self, f: &mut impl FnMut(&Type)) {
+        f(self);
+        match self {
+            Type::Array(inner) | Type::Promise(inner) => inner.visit(f),
+            Type::Closure(signature) => signature.visit(f),
+            _ => {}
+        }
+    }
+}
+
+/// The parameters and the result of a function.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct Signature {
+    /// The types of the parameters.
+    pub params: Vec<Type>,
+    /// The type of the result, `void` for none.
+    pub ret: Type,
+}
+
+impl Signature {
+    /// Calls `f` with every type of the signature and their parts.
+    pub fn visit(&self, f: &mut impl FnMut(&Type)) {
+        for ty in self.params.iter().chain([&self.ret]) {
+            ty.visit(f);
+        }
+    }
+}

@@ -1,0 +1,120 @@
+module m
+file m.ts
+shape 0 Point { x: f64, name: str, note?: str }
+shape 1 Point3 extends 0 { x: f64, name: str, note?: str, z: f64 }
+shape 2 Animal vtable 0 { age: i32 }
+shape 3 Env { count: i64 }
+union 0 = str | f64 | undefined
+vtable 0 { speak(struct<2>, i32) -> str = @speak, move(struct<2>) -> void = abstract }
+global 0 @total: f64
+global 1 extern @other.name: str
+declare @scale(f64) -> f64
+declare @log(str) -> void
+declare @lambda(ptr, i32) -> f64
+declare @counter(struct<3>) -> i64
+declare @none() -> void
+declare @speak(struct<2>, i32) -> str
+runtime rt_now() -> f64 nothrow
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @f00() -> void span(m.ts:1:1) {
+block0:
+    call @missing()
+    return
+}
+
+fn @f01(v0: f64) -> void span(m.ts:1:1) {
+block0:
+    v1 = call @scale(v0, v0)
+    return
+}
+
+fn @f02(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    v1 = call @scale(v0)
+    return
+}
+
+fn @f03(v0: str) -> void span(m.ts:1:1) {
+block0:
+    v1 = call @log(v0)
+    return
+}
+
+fn @f04() -> void span(m.ts:1:1) {
+block0:
+    call_runtime rt_missing()
+    return
+}
+
+fn @f05(v0: str) -> void span(m.ts:1:1) {
+block0:
+    v1 = call_runtime rt_string_concat(v0)
+    return
+}
+
+fn @f06(v0: str) -> void span(m.ts:1:1) {
+block0:
+    call_indirect v0()
+    return
+}
+
+fn @f07(v0: closure<(i32) -> f64>) -> void span(m.ts:1:1) {
+block0:
+    v1 = call_indirect v0()
+    return
+}
+
+fn @f08() -> void span(m.ts:1:1) {
+block0:
+    v1 = make_closure @missing
+    return
+}
+
+fn @f09() -> void span(m.ts:1:1) {
+block0:
+    v1 = make_closure @none
+    return
+}
+
+fn @f10() -> void span(m.ts:1:1) {
+block0:
+    v1 = make_closure @counter
+    return
+}
+
+fn @f11(v0: struct<0>) -> void span(m.ts:1:1) {
+block0:
+    v1 = make_closure @counter, v0
+    return
+}
+
+fn @f12(v0: struct<3>) -> void span(m.ts:1:1) {
+block0:
+    v1 = make_closure @lambda, v0
+    return
+}
+
+fn @f13(v0: struct<0>) -> void span(m.ts:1:1) {
+block0:
+    call_virtual v0, 0()
+    return
+}
+
+fn @f14(v0: struct<2>) -> void span(m.ts:1:1) {
+block0:
+    call_virtual v0, 7()
+    return
+}
+
+fn @f15(v0: struct<2>) -> void span(m.ts:1:1) {
+block0:
+    v1 = call_virtual v0, 0()
+    return
+}
+
+fn @f16(v0: str) -> void span(m.ts:1:1) {
+block0:
+    call_virtual v0, 0()
+    return
+}

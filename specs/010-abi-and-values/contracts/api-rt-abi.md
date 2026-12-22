@@ -1,6 +1,7 @@
 # Contract: runtime functions called by generated code
 
-All are `extern "C"` symbols of `crates/rt-abi`.
+All are `extern "C"` symbols of `crates/rt-abi`. A `region` argument is 0 for the heap and 1 for the arena of the
+request.
 
 ### `rt_alloc_heap`
 
@@ -206,8 +207,10 @@ Throws `RangeError` `ERR_INDEX_GAP`.
 ### `rt_tdz_fail`
 
 ```rust
-extern "C" fn rt_tdz_fail(name: *const u8) -> !;
+extern "C" fn rt_tdz_fail(name: *mut u8) -> !;
 ```
+
+`name` is the string with the name of the binding.
 
 Throws `ReferenceError` `ERR_TDZ`.
 
