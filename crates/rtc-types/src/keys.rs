@@ -16,12 +16,18 @@ impl Checker {
     /// The type of `object[key]` when `object` has declared fields and `key` is made of literals or is a string, a
     /// number or a symbol; `None` for any other pair, which other rules look at.
     pub(crate) fn keyed(&mut self, object: TypeId, key: TypeId, written: &Expr, at: Span) -> Option<TypeId> {
-        let expanded = self.types.expand(object);
+        let expanded = self.receiver(object);
+        if let Type::Union(members) = self.types.get(expanded).clone() {
+            return self.missing_in_union(object, &members, key, at);
+        }
         let Type::Object { properties, calls } = self.types.get(expanded) else { return None };
         // An object without fields may come from a type with an index signature, reported where it is written.
         // A function takes properties assigned to it, which the checker does not follow.
-        let no_fields = properties.iter().all(|p| p.name == crate::inferred_members::CLASS);
-        if no_fields || !calls.is_empty() || self.numeric_enum_objects.contains(&expanded) {
+        let is_open = |checker: &Self| {
+            checker.tagged_class(expanded).is_some_and(|id| checker.declared.open_classes.contains(&id))
+        };
+        if properties.is_empty() || is_open(self) || !calls.is_empty() || self.numeric_enum_objects.contains(&expanded)
+        {
             return None;
         }
         // A well-known symbol, or a constant that holds a symbol of its own, names a member too.
@@ -49,16 +55,49 @@ impl Checker {
         let mut found = Vec::new();
         for name in names {
             let Some(ty) = self.property(expanded, &name) else {
-                let shown = self.types.display(object);
-                let message = format!(
-                    "Element implicitly has an 'any' type because expression of type '\"{name}\"' can't be used to index type '{shown}'."
-                );
-                self.report_numbered(codes::IMPLICIT_ANY, NO_INDEX, at, message);
+                self.report_no_key((object, expanded), &name, at);
                 return Some(well_known::ERROR);
             };
             found.push(ty);
         }
         Some(self.types.union(&found))
+    }
+
+    /// TS7053 for a key of literals that one of the object types `members` of the union `object` lacks; `None` when all
+    /// have it, or when some member is no object with declared fields.
+    fn missing_in_union(&mut self, object: TypeId, members: &[TypeId], key: TypeId, at: Span) -> Option<TypeId> {
+        let names = self.literal_keys(key);
+        let members: Vec<TypeId> = members.iter().map(|member| self.types.expand(*member)).collect();
+        let has_fields = |ty: &TypeId| match self.types.get(*ty) {
+            Type::Object { properties, calls } => {
+                let is_open = properties.iter().any(|p| crate::intern::is_index_key(&p.name));
+                calls.is_empty() && !properties.is_empty() && !is_open
+            }
+            _ => false,
+        };
+        if !members.iter().all(has_fields) {
+            return None;
+        }
+        let missing = names.iter().find(|name| members.iter().any(|member| self.property(*member, name).is_none()))?;
+        self.report_no_key((object, object), missing, at);
+        Some(well_known::ERROR)
+    }
+
+    /// TS7053 for `object[name]`, whose members `opened` has; TS2576 when `name` is a static member of its class.
+    fn report_no_key(&mut self, (object, opened): (TypeId, TypeId), name: &str, at: Span) {
+        let shown = self.types.display(object);
+        let class = self.tagged_class(opened).map(|id| &self.classes[id as usize]);
+        if let Some(class) = class.filter(|class| class.statics.iter().any(|p| p.name == name)) {
+            let message = format!(
+                "Property '{name}' does not exist on type '{shown}'. Did you mean to access the static member '{}[\"{name}\"]' instead?",
+                class.name
+            );
+            return self.report_numbered(codes::NO_PROPERTY, 2576, at, message);
+        }
+        let message = format!(
+            "Element implicitly has an 'any' type because expression of type '\"{name}\"' can't be used to index type '{shown}'."
+        );
+        self.report_numbered(codes::IMPLICIT_ANY, NO_INDEX, at, message);
     }
 
     /// What a write through a key of literals must fit: every property it may name, by its setter if it has one.

@@ -13,6 +13,13 @@ impl Checker {
         Some(self.resolve(&annotation.type_ann))
     }
 
+    /// The type of `this` in a function expression that declares none, from the function type expected where it is.
+    pub(crate) fn contextual_this(&mut self, function: &Function, contextual: Option<&Signature>) -> Option<TypeId> {
+        let this = contextual?.this?;
+        self.ir.contextual_this.insert((self.file, function.span));
+        Some(this)
+    }
+
     /// The type the `this` parameter of a function type declares, with the parameters that are arguments.
     pub(crate) fn split_this<'p>(&mut self, params: &'p [TsFnParam]) -> (Option<TypeId>, &'p [TsFnParam]) {
         let Some((TsFnParam::Ident(first), others)) = params.split_first().filter(|(p, _)| is_this(p)) else {

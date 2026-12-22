@@ -53,7 +53,8 @@ impl Checker {
                     self.report_official(2689, base.span, message);
                 }
                 _ => {
-                    self.check_expr(parent, None);
+                    let ty = self.check_expr(parent, None);
+                    self.check_base_value(id, parent, ty);
                 }
             }
         }
@@ -116,8 +117,10 @@ impl Checker {
             self.check_index_name(ty, computed.span);
             // A field's computed name is a name (`k`, `Symbol.iterator`), which the official compiler binds late, or
             // an expression of a literal type; any other is TS1166.
+            let reads_this = matches!(computed.expr.as_ref(), Expr::Member(m) if matches!(*m.obj, Expr::This(_)));
             let literal = is_entity_name(&computed.expr)
-                || matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::Error);
+                || !reads_this
+                    && matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::Error);
             if matches!(member, ClassMember::ClassProp(_)) && !literal {
                 let message = "A computed property name in a class property declaration must have a simple literal type or a 'unique symbol' type.";
                 self.report_official(1166, computed.span, message.to_owned());
@@ -152,7 +155,7 @@ impl Checker {
         // A getter without an annotation returns what its setter's annotation takes.
         if method.kind == MethodKind::Getter && method.function.return_type.is_none() {
             let setter = setter_annotation(method, body).map(|annotation| self.resolve(&annotation.type_ann));
-            self.declared.getter_return = setter;
+            self.declared.getter_return = setter.map(|ty| (ty, method.key.span()));
         }
         self.check_accessor_shape(method);
         let ty = self.check_method(&method.function, this, contextual.as_ref());
@@ -430,7 +433,8 @@ impl Checker {
         let contextual = is_paired.then(|| self.property(this, &name)).flatten().map(setter_context);
         if method.kind == MethodKind::Getter && method.function.return_type.is_none() {
             let annotation = other(MethodKind::Setter).and_then(|setter| taken_annotation(&setter.function));
-            self.declared.getter_return = annotation.map(|annotation| self.resolve(&annotation.type_ann));
+            self.declared.getter_return =
+                annotation.map(|annotation| (self.resolve(&annotation.type_ann), method.key.span));
         }
         let ty = self.check_method(&method.function, this, contextual.as_ref());
         self.declared.getter_return = None;
@@ -547,17 +551,19 @@ impl Checker {
 
     /// TS2612: a field of a derived class without an initializer that the base already has, not as an abstract
     /// member; as a class field it would set the base's property to `undefined`.
-    fn check_field_overwrite(&mut self, id: u32, prop: &rtc_swc::ast::ClassProp) {
+    fn check_field_overwrite(&mut self, id: u32, prop: &rtc_swc::ast::ClassProp, body: &[ClassMember]) {
         if prop.value.is_some() || prop.declare || prop.is_static || self.ambient {
             return;
         }
         let Some(base) = self.classes[id as usize].base else { return };
         let Some(name) = prop_name(&prop.key) else { return };
+        // Its constructor gives it a value.
+        if !prop.definite && assigned_in_constructor(body).contains(&name) {
+            return;
+        }
         let base_info = &self.classes[base as usize];
         // Implementing an abstract member of the base overwrites nothing.
-        let inherited = !base_info.abstract_members.contains(&name)
-            && matches!(self.types.get(base_info.instance), Type::Object { properties, .. } if properties.iter().any(|p| p.name == name));
-        if inherited {
+        if !base_info.abstract_members.contains(&name) && self.is_class_field(base, &name) {
             let message = format!(
                 "Property '{name}' will overwrite the base property in '{}'. If this is intentional, add an initializer. Otherwise, add a 'declare' modifier or remove the redundant declaration.",
                 base_info.name
@@ -592,7 +598,17 @@ impl Checker {
             kind: MemberKind::of(prop.is_abstract, self.ambient || prop.declare),
         };
         self.check_override(id, &prop.key, marks);
-        self.check_field_overwrite(id, prop);
+        self.check_field_overwrite(id, prop, body);
+        if prop.definite && prop.type_ann.is_none() && prop.value.is_none() {
+            let message = "Declarations with definite assignment assertions must also have type annotations.";
+            let at = Span { lo: prop.key.span().hi, hi: prop.key.span().hi + rtc_swc::common::BytePos(1) };
+            self.report_official(1264, at, message.to_owned());
+        }
+        if !prop.is_static
+            && let Some(name) = self.class_key_name(&prop.key)
+        {
+            self.check_accessor_override(id, &name, prop.key.span());
+        }
         let Some(value) = &prop.value else { return };
         self.uninitialized_fields = if prop.is_static {
             statics_not_yet_initialized(prop.span.lo, body)
@@ -614,7 +630,11 @@ impl Checker {
             self.declared.field_scopes.push(self.scopes.len() + 1);
         }
         self.declared.members.field_frames.push((self.scopes.len(), self.narrowing.len()));
-        check(self);
+        if is_static {
+            check(self);
+        } else {
+            self.while_building(check);
+        }
         self.declared.members.field_frames.pop();
         if !is_static {
             self.declared.field_scopes.pop();
@@ -629,6 +649,7 @@ impl Checker {
 
     /// Two fields of one name on one side of a class (TS2300 at each), and a getter that returns no value (TS2378).
     fn check_duplicate_members(&mut self, body: &[ClassMember]) {
+        self.check_method_overloads_fit(body);
         self.check_duplicate_methods(body);
         self.check_duplicate_private(body);
         self.check_member_kind_conflicts(body);
@@ -721,15 +742,19 @@ impl Checker {
             };
             members.extend(entry);
         }
-        for (i, (name, is_static, kind, span)) in members.iter().enumerate() {
-            for (_, _, other, other_span) in members[i + 1..].iter().filter(|(n, s, ..)| n == name && s == is_static) {
-                // Two fields and two methods have their own errors; a getter and a setter are one accessor.
-                let allowed = matches!((kind, other), (0, 0) | (1, 1) | (2, 3) | (3, 2));
-                if !allowed {
-                    let message = format!("Duplicate identifier '{name}'.");
-                    self.report_official(2300, *span, message.clone());
-                    self.report_official(2300, *other_span, message);
-                }
+        // Two fields and two methods have their own errors; a getter and a setter are one accessor.
+        let allowed = |one: u8, other: u8| matches!((one, other), (0, 0) | (1, 1) | (2, 3) | (3, 2));
+        // The members that make one symbol: one that cannot join it is an error at each of them.
+        let mut joined: Vec<(String, bool, u8, Span)> = Vec::new();
+        for (name, is_static, kind, span) in members {
+            let same: Vec<(u8, Span)> =
+                joined.iter().filter(|(n, s, ..)| *n == name && *s == is_static).map(|m| (m.2, m.3)).collect();
+            if same.iter().all(|(other, _)| allowed(*other, kind)) {
+                joined.push((name, is_static, kind, span));
+                continue;
+            }
+            for at in same.iter().map(|(_, at)| *at).chain([span]) {
+                self.report_official(2300, at, format!("Duplicate identifier '{name}'."));
             }
         }
     }
@@ -763,6 +788,7 @@ impl Checker {
 
     /// TS2729: `this.name` read or written in a field initializer, for a field not initialized yet.
     pub(crate) fn check_field_order(&mut self, member: &MemberExpr, name: &rtc_swc::ast::IdentName) {
+        self.check_later_static(member, name);
         // `this.x`, or `C.x` for a static of the class `C` being initialized.
         let class_name = self.class_stack.last().map(|id| self.classes[*id as usize].name.clone());
         let read = match member.obj.as_ref() {
@@ -774,6 +800,22 @@ impl Checker {
             return;
         }
         if self.uninitialized_fields.iter().any(|f| *f == *name.sym) {
+            let message = format!("Property '{}' is used before its initialization.", name.sym);
+            self.report_official(2729, name.span, message);
+        }
+    }
+
+    /// TS2729 for a static field of a class declared later, read while a field is given its value.
+    fn check_later_static(&mut self, member: &MemberExpr, name: &rtc_swc::ast::IdentName) {
+        let Expr::Ident(ident) = member.obj.as_ref() else { return };
+        if self.declared.members.field_frames.is_empty() || !self.is_early_read(&ident.sym) {
+            return;
+        }
+        let Some(symbol) = self.lookup(&ident.sym) else { return };
+        let Type::Class(id) = *self.types.get(self.symbols[symbol].ty) else { return };
+        let is_method =
+            |ty: TypeId| matches!(self.types.get(ty), Type::Object { calls, .. } if calls.iter().any(|c| c.method));
+        if self.classes[id as usize].statics.iter().any(|p| *p.name == *name.sym && !is_method(p.ty)) {
             let message = format!("Property '{}' is used before its initialization.", name.sym);
             self.report_official(2729, name.span, message);
         }
@@ -888,11 +930,26 @@ impl Checker {
             );
             self.report(codes::OVERRIDE, at, message);
         } else if !inherited && is_override {
-            let message = format!(
-                "This member cannot have an 'override' modifier because it is not declared in the base class '{}'.",
-                base_info.name
-            );
-            self.report_numbered(codes::OVERRIDE, 4113, at, message);
+            self.report_no_override((&name, at), &base_info, is_static);
+        }
+    }
+
+    /// TS4113 for a member `name` marked `override` that `base` does not have; TS4117 when a member of it is spelled
+    /// much the same.
+    fn report_no_override(&mut self, (name, at): (&str, Span), base: &crate::classes::ClassInfo, is_static: bool) {
+        let members = if is_static { base.statics.clone() } else { self.types.declared_properties(base.instance) };
+        let written = members.iter().map(|p| p.name.as_str()).filter(|name| !crate::intern::is_signature_key(name));
+        let close = crate::binder::suggestion(name, written.filter(|name| *name != crate::inferred_members::CLASS));
+        let message = format!(
+            "This member cannot have an 'override' modifier because it is not declared in the base class '{}'.",
+            base.name
+        );
+        match close {
+            Some(close) => {
+                let message = format!("{message} Did you mean '{close}'?");
+                self.report_numbered(codes::OVERRIDE, 4117, at, message);
+            }
+            None => self.report_numbered(codes::OVERRIDE, 4113, at, message),
         }
     }
 
@@ -919,7 +976,7 @@ impl Checker {
         let saved = std::mem::replace(&mut self.super_pending, derived);
         self.push_this(ThisContext::Typed(info.instance));
         self.record_parameter_properties(constructor);
-        self.bind_params(&refs, None);
+        self.while_building(|c| c.bind_params(&refs, None));
         self.check_parameter_overrides(id, constructor);
         self.constructors.push(id);
         if let Some(body) = &constructor.body {
@@ -954,21 +1011,37 @@ impl Checker {
     }
 
     /// TS4115: a parameter property that overrides a member of the base class without `override`.
+    /// TS2610 for a field over an accessor of the base, which an assignment in the base would not reach.
+    fn check_accessor_override(&mut self, id: u32, name: &str, at: Span) {
+        let class = &self.classes[id as usize];
+        let Some(base) = class.base.map(|base| &self.classes[base as usize]) else { return };
+        let Some(inherited) = self.own_property(base.instance, name) else { return };
+        let is_method =
+            matches!(self.types.get(inherited), Type::Object { calls, .. } if calls.iter().any(|c| c.method));
+        let is_accessor = base.prototype_members.iter().any(|member| member == name) && !is_method;
+        if !is_accessor || base.abstract_members.iter().any(|member| member == name) {
+            return;
+        }
+        let message = format!(
+            "'{name}' is defined as an accessor in class '{}', but is overridden here in '{}' as an instance property.",
+            base.name, class.name
+        );
+        self.report_official(2610, at, message);
+    }
+
     fn check_parameter_overrides(&mut self, id: u32, constructor: &rtc_swc::ast::Constructor) {
         let Some(base) = self.classes[id as usize].base else { return };
         let base_info = self.classes[base as usize].clone();
         for param in &constructor.params {
-            let ParamOrTsParamProp::TsParamProp(prop) = param else { continue };
+            let (ParamOrTsParamProp::TsParamProp(prop), Some(ident)) =
+                (param, crate::classes::parameter_property(param))
+            else {
+                continue;
+            };
+            self.check_accessor_override(id, &ident.sym, ident.span);
             if prop.is_override {
                 continue;
             }
-            let ident = match &prop.param {
-                TsParamPropParam::Ident(binding) => &binding.id,
-                TsParamPropParam::Assign(assign) => match assign.left.as_ref() {
-                    rtc_swc::ast::Pat::Ident(binding) => &binding.id,
-                    _ => continue,
-                },
-            };
             let inherited = matches!(self.types.get(base_info.instance), Type::Object { properties, .. } if properties.iter().any(|p| *p.name == *ident.sym));
             if inherited {
                 let message = format!(
@@ -986,15 +1059,7 @@ impl Checker {
         if self.ambient {
             return;
         }
-        let assigned: Vec<String> = class
-            .body
-            .iter()
-            .find_map(|m| match m {
-                ClassMember::Constructor(c) => c.body.as_ref(),
-                _ => None,
-            })
-            .map(|body| body.stmts.iter().flat_map(this_assignments).collect())
-            .unwrap_or_default();
+        let assigned = assigned_in_constructor(&class.body);
         for member in &crate::field_types::with_accessors_as_fields(&class.body) {
             // A field that needs a value: neither given one, nor optional, static, abstract, declared or definite.
             let (name, annotation, at) = match member {
@@ -1024,7 +1089,7 @@ impl Checker {
             let parameter = matches!(annotation.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeRef(r)
                 if matches!(&r.type_name, rtc_swc::ast::TsEntityName::Ident(n)
                     if class.type_params.as_ref().is_some_and(|p| p.params.iter().any(|tp| tp.name.sym == n.sym))));
-            let open = !parameter && ty == well_known::ERROR
+            let open = !parameter && ty == well_known::ERROR && !self.is_waiting_mapped(&annotation.type_ann)
                 || ty == well_known::UNKNOWN
                 || self.types.members(ty).contains(&well_known::UNDEFINED);
             if !open {
@@ -1125,25 +1190,63 @@ impl Checker {
         }
         self.check_constructor_access(id, new.span);
         let given: Vec<TypeId> = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+        self.new_of_class(new, info, &given, expected)
+    }
+
+    /// `new C(…)` of the class `info`, with the type arguments `given`.
+    fn new_of_class(
+        &mut self,
+        new: &rtc_swc::ast::NewExpr,
+        info: crate::classes::ClassInfo,
+        given: &[TypeId],
+        expected: Option<TypeId>,
+    ) -> TypeId {
+        let args = new.args.as_deref().unwrap_or_default();
+        if info.construct.type_params.is_empty() && !info.overloads.is_empty() {
+            return self.overloaded_new(new, info.overloads, given, expected);
+        }
         if info.construct.type_params.is_empty() {
             let signature =
                 self.types.intern(Type::Object { properties: Vec::new(), calls: vec![info.construct.clone()] });
             self.call_type(new.span, &new.callee, signature, args);
             return info.instance;
         }
-        // A generic class: its type arguments, given or inferred, make the instance.
-        self.call_expected = expected;
-        let construct = self.instantiate_at_call(&info.construct, &given, args);
-        self.record_type_arguments(new.span);
-        let arguments = std::mem::take(&mut self.last_type_arguments);
         // The span runs from the class's name to the end of its type arguments, where the rules point.
         let end = new.type_args.as_ref().map_or(new.callee.span().hi, |a| a.span.hi);
         let at = Span { lo: new.callee.span().lo, hi: end };
+        if !info.overloads.is_empty() {
+            self.last_type_arguments.clear();
+            let instance = self.overloaded_new(new, info.overloads, given, expected);
+            let arguments = std::mem::take(&mut self.last_type_arguments);
+            self.record_instantiation(&new.callee, at, arguments, !given.is_empty());
+            return instance;
+        }
+        // A generic class: its type arguments, given or inferred, make the instance.
+        self.call_expected = expected;
+        let construct = self.instantiate_at_call(&info.construct, given, args);
+        self.record_type_arguments(new.span);
+        let arguments = std::mem::take(&mut self.last_type_arguments);
         self.record_instantiation(&new.callee, at, arguments, !given.is_empty());
         let instance = construct.ret;
         let signature = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![construct] });
         self.call_type(new.span, &new.callee, signature, args);
         instance
+    }
+
+    /// `new C(…)` through the construct signatures `calls` of its class, with the type arguments `given`.
+    fn overloaded_new(
+        &mut self,
+        new: &rtc_swc::ast::NewExpr,
+        calls: Vec<crate::intern::Signature>,
+        given: &[TypeId],
+        expected: Option<TypeId>,
+    ) -> TypeId {
+        let signature = self.types.intern(Type::Object { properties: Vec::new(), calls });
+        self.give_type_arguments(given.to_vec(), new.type_args.as_deref());
+        self.call_expected = expected;
+        let ty = self.call_type(new.span, &new.callee, signature, new.args.as_deref().unwrap_or_default());
+        self.give_type_arguments(Vec::new(), None);
+        ty
     }
 
     /// The construct signatures of a value's type, as a function type of them; a type parameter's are its
@@ -1250,6 +1353,14 @@ impl Checker {
             return well_known::VOID;
         }
         let base = self.super_class().and_then(|id| self.classes[id as usize].base);
+        // A base with other type arguments than it takes has no constructor to check the arguments with.
+        if self.super_class().is_some_and(|id| self.declared.unfit_bases.contains(&id)) {
+            self.check_args_alone(&call.args);
+            self.super_pending = false;
+            return well_known::VOID;
+        }
+        let overloads =
+            self.super_class().map(|id| self.classes[id as usize].base_overloads.clone()).unwrap_or_default();
         let Some(base) = base else {
             for arg in &call.args {
                 self.check_expr(&arg.expr, None);
@@ -1262,7 +1373,8 @@ impl Checker {
             crate::intern::Signature { type_params: Vec::new(), ..self.classes[base as usize].construct.clone() };
         let arguments = self.base_arguments();
         let construct = self.types.substitute_signature(&inherited, &arguments);
-        let signature = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![construct] });
+        let calls = if overloads.is_empty() { vec![construct] } else { overloads };
+        let signature = self.types.intern(Type::Object { properties: Vec::new(), calls });
         let callee = Expr::Invalid(rtc_swc::ast::Invalid { span: call.span });
         self.call_type(call.span, &callee, signature, &call.args);
         // The arguments run before the base constructor: `this` among them is still an error.
@@ -1313,7 +1425,9 @@ impl Checker {
         // A computed member name is evaluated outside the class's instances and statics.
         if self.declared.in_computed_name {
             self.report_official(2465, span, "'this' cannot be referenced in a computed property name.".to_owned());
-            return well_known::ERROR;
+            // It has the type of the objects all the same, which says what members are read from it.
+            let class = self.computed_name_of.map(|id| self.classes[id as usize].instance);
+            return class.unwrap_or(well_known::ERROR);
         }
         if self.super_pending {
             let message = "'super' must be called before accessing 'this' in the constructor of a derived class.";
@@ -1386,15 +1500,18 @@ impl Checker {
         let is_static = matches!(self.this_types.last(), Some(ThisContext::Typed(this)) if Some(*this) == own);
         let base_type = if is_static { self.classes[base as usize].value } else { instance };
         // `super` reads the base's prototype: a field the base defines on its instances is not there.
-        let field = !is_static
-            && !self.classes[base as usize].prototype_members.contains(&name.sym.to_string())
-            && self.own_property(instance, &name.sym).is_some();
-        if field {
+        if !is_static && self.is_class_field(base, &name.sym) {
             let message = format!(
                 "Class field '{}' defined by the parent class is not accessible in the child class via super.",
                 name.sym
             );
             self.report_official(2855, name.span, message);
+        }
+        if !is_static && self.classes[base as usize].abstract_members.contains(&name.sym.to_string()) {
+            let class = &self.classes[base as usize].name;
+            let message =
+                format!("Abstract method '{}' in class '{class}' cannot be accessed via super expression.", name.sym);
+            self.report_official(2513, name.span, message);
         }
         // What the base's members say of `this` is said of the object of the class being checked.
         let seen = match self.declared.this_type.filter(|_| !is_static) {
@@ -1413,7 +1530,11 @@ impl Checker {
         let key = format!("#{name}");
         let itself = object;
         let object = self.receiver(object);
-        let Some(property) = self.property_info(object, &key) else {
+        if let Some(ty) = self.lexical_private(object, &key) {
+            return ty;
+        }
+        let property = self.property_info(object, &key).filter(|p| !self.is_inherited_static(object, p.access));
+        let Some(property) = property else {
             // An object or a class without it: a copy of an instance, or the instance read for a static (TS2339).
             if matches!(self.types.get(object), Type::Object { .. } | Type::Class(_)) {
                 self.missing_property(object, &key, span);
@@ -1444,6 +1565,22 @@ impl Checker {
         if itself == object { property.ty } else { self.property(itself, &key).unwrap_or(property.ty) }
     }
 
+    /// The private member `key` of an instance of a class that extends one around the point being checked: a private
+    /// name is the one of the class it is written in, whatever a subclass declares.
+    fn lexical_private(&mut self, object: TypeId, key: &str) -> Option<TypeId> {
+        let class = self.class_of(object)?;
+        let enclosing = *self.class_stack.iter().rev().find(|id| self.declares_private(**id, key))?;
+        if enclosing == class || !self.derives(class, enclosing) {
+            return None;
+        }
+        self.own_property(self.classes[enclosing as usize].instance, key)
+    }
+
+    /// Whether a private member with `access` is a static that a class inherits, which it does not have.
+    fn is_inherited_static(&self, object: TypeId, access: Access) -> bool {
+        matches!((self.types.get(object), access), (Type::Class(id), Access::Private(owner)) if *id != owner)
+    }
+
     /// Whether class `id` declares the private member `key` itself, on its instances or its statics.
     fn declares_private(&self, id: u32, key: &str) -> bool {
         let info = &self.classes[id as usize];
@@ -1471,6 +1608,16 @@ impl Checker {
     /// Whether `member` is `this.name` in a constructor of the class that declares it, where a readonly field may
     /// be assigned.
     pub(crate) fn initializing(&self, member: &MemberExpr) -> bool {
+        let name = match &member.prop {
+            MemberProp::Ident(name) => name.sym.to_string(),
+            MemberProp::PrivateName(name) => format!("#{}", name.name),
+            MemberProp::Computed(_) => return self.initializing_any(member),
+        };
+        self.initializing_any(member)
+            && self.constructors.last().is_some_and(|id| self.classes[*id as usize].own_fields.contains(&name))
+    }
+
+    fn initializing_any(&self, member: &MemberExpr) -> bool {
         matches!(member.obj.as_ref(), Expr::This(_)) && !self.constructors.is_empty()
     }
 
@@ -1490,6 +1637,15 @@ impl Checker {
             _ => self.own_property(ty, "prototype"),
         }
     }
+}
+
+/// The fields the constructor of a class assigns at its top level.
+fn assigned_in_constructor(body: &[ClassMember]) -> Vec<String> {
+    let constructor = body.iter().find_map(|member| match member {
+        ClassMember::Constructor(constructor) => constructor.body.as_ref(),
+        _ => None,
+    });
+    constructor.map(|body| body.stmts.iter().flat_map(this_assignments).collect()).unwrap_or_default()
 }
 
 /// The annotation of the value a setter takes.

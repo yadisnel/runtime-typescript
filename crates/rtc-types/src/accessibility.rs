@@ -60,6 +60,42 @@ impl Checker {
         self.symbol_at(&root, format!("{path}="), taken)
     }
 
+    /// TS2339 for a property that the members of a union declare apart, one of them as private or protected: the union
+    /// has no such property. True when it is reported.
+    pub(crate) fn check_shared_property(&mut self, object: TypeId, index: TypeId, at: Span) -> bool {
+        let Type::StringLiteral(name) = self.types.get(index).clone() else { return false };
+        let object = self.types.expand(object);
+        let Type::Union(members) = self.types.get(object).clone() else { return false };
+        let mut owners = Vec::new();
+        for member in members {
+            let member = self.opened(member);
+            let Some(declared) = self.declaring_classes(member, &name) else { return false };
+            owners.push(declared);
+        }
+        let hidden = owners.iter().any(|declared| !declared.is_empty());
+        let shared = owners.first().is_some_and(|first| first.iter().any(|o| owners.iter().all(|d| d.contains(o))));
+        if !hidden || shared {
+            return false;
+        }
+        self.missing_property(object, &name, at);
+        true
+    }
+
+    /// The classes that declare the property `name` of `object` as private or protected; none when it has no such
+    /// property.
+    fn declaring_classes(&mut self, object: TypeId, name: &str) -> Option<Vec<u32>> {
+        if let Type::Intersection(members) = self.types.get(object).clone() {
+            let parts: Vec<TypeId> = members.into_iter().map(|member| self.opened(member)).collect();
+            let found: Vec<Vec<u32>> =
+                parts.into_iter().filter_map(|part| self.declaring_classes(part, name)).collect();
+            return (!found.is_empty()).then(|| found.concat());
+        }
+        Some(match self.property_info(object, name)?.access {
+            Access::Public => Vec::new(),
+            Access::Private(owner) | Access::Protected(owner) => vec![owner],
+        })
+    }
+
     fn check_member_access(&mut self, object: TypeId, name: &IdentName, access: Access) {
         let (owner, enclosing) = match access {
             Access::Public => return,
@@ -84,7 +120,7 @@ impl Checker {
     }
 
     /// Whether class `from` is `ancestor` or extends it.
-    fn derives(&self, from: u32, ancestor: u32) -> bool {
+    pub(crate) fn derives(&self, from: u32, ancestor: u32) -> bool {
         let mut class = Some(from);
         while let Some(id) = class {
             if id == ancestor {

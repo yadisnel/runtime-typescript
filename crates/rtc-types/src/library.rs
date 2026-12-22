@@ -38,7 +38,7 @@ const ERROR_CLASSES: [&str; 9] = [
 
 /// The index the first file of the library has in the tables keyed by file, which no file of a program has; the others
 /// come before it.
-const LIBRARY_FILE: usize = usize::MAX;
+pub(crate) const LIBRARY_FILE: usize = usize::MAX;
 
 /// Whether `file` is one of the library.
 pub(crate) fn is_library_file(file: usize) -> bool {
