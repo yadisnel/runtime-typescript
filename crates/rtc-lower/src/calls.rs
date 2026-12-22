@@ -20,11 +20,13 @@ use crate::runtime;
 pub(crate) struct Arguments<'s> {
     pub args: &'s [ExprOrSpread],
     pub span: Span,
+    /// The array of the texts of a tagged template, which goes before `args`.
+    pub texts: Option<Value>,
 }
 
 impl FunctionCx<'_, '_> {
     pub fn call(&mut self, expr: &Expr, call: &CallExpr) -> Lower<Value> {
-        let arguments = Arguments { args: &call.args, span: call.span };
+        let arguments = Arguments { args: &call.args, span: call.span, texts: None };
         let callee = match &call.callee {
             Callee::Expr(callee) => callee,
             Callee::Super(_) => return self.super_constructor(&arguments),
@@ -34,17 +36,22 @@ impl FunctionCx<'_, '_> {
         if let Some(class) = self.class_value(callee)? {
             return self.object_of(class, &arguments);
         }
+        self.call_with(expr, callee, &arguments)
+    }
+
+    /// The call `expr` of what `callee` gives.
+    pub fn call_with(&mut self, expr: &Expr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
-            self.call_declared(symbol, None, callee, &arguments)?
+            self.call_declared(symbol, None, callee, arguments)?
         } else if let Some(name) = self.cx.runtime_name(callee) {
-            self.call_of_runtime(&name, &arguments)?
+            self.call_of_runtime(&name, arguments)?
         } else if let Expr::SuperProp(prop) = callee {
-            self.call_super(prop, &arguments)?
+            self.call_super(prop, arguments)?
         } else if let (Expr::Member(member), None) = (callee, self.cx.named(callee)) {
-            self.call_of_member(member, callee, &arguments)?
+            self.call_of_member(member, callee, arguments)?
         } else {
             let closure = self.expr(callee)?;
-            self.call_value(closure, callee, &arguments)?
+            self.call_value(closure, callee, arguments)?
         };
         if self.checked(expr)? == well_known::NEVER {
             return Ok(self.never(Type::Undefined));
@@ -82,6 +89,9 @@ impl FunctionCx<'_, '_> {
 
     /// The call of a function of `std/lang/native.ts` that is an operation of the IR; none for any other.
     fn call_of_core(&mut self, name: &str, arguments: &Arguments<'_>) -> Lower<Option<Value>> {
+        if arguments.texts.is_some() {
+            return self.fail(arguments.span, "a function of the library as a tag");
+        }
         let args = arguments.args.iter().map(|arg| &*arg.expr).collect::<Vec<_>>();
         let value = match (name, args.as_slice()) {
             ("integer", [value]) => {
@@ -290,7 +300,9 @@ impl FunctionCx<'_, '_> {
         let span = arguments.span;
         let plain = params.len() - usize::from(rest);
         let written: Vec<&ExprOrSpread> = arguments.args.iter().flat_map(spread_elements).collect();
-        let mut values: Vec<Value> = first.into_iter().collect();
+        let mut values: Vec<Value> = first.into_iter().chain(arguments.texts).collect();
+        // The texts of a template go in the array of a rest parameter when there is no other.
+        let over = values.split_off(plain.min(values.len()));
         let (own, rest) = written.split_at((plain - values.len()).min(written.len()));
         for arg in own {
             if arg.spread.is_some() {
@@ -306,9 +318,13 @@ impl FunctionCx<'_, '_> {
             out.push(self.convert(value, ty, span)?);
         }
         if let Some(Type::Array(element)) = params.get(plain) {
-            let capacity = self.int(Type::I64, i64::from(crate::ssa::index(rest.len())));
+            let capacity = self.int(Type::I64, i64::from(crate::ssa::index(over.len() + rest.len())));
             let region = self.cx.region_of(AllocationKind::Array, span)?;
             let array = self.new_array(element, capacity, region);
+            for value in over {
+                let value = self.fitted(value, element, span)?;
+                self.push(array, value);
+            }
             for arg in rest {
                 let value = self.expr(&arg.expr)?;
                 if arg.spread.is_some() {

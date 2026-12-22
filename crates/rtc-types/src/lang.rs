@@ -6,8 +6,8 @@ use std::collections::HashMap;
 
 use rtc_swc::ast::{
     BinaryOp, CallExpr, Callee, Decl, Expr, ExprOrSpread, Function, Ident, Lit, MemberExpr, MemberProp, Module,
-    ModuleDecl, ModuleItem, Number, OptChainBase, OptChainExpr, Pat, Prop, PropOrSpread, ReturnStmt, Stmt,
-    TsEntityName, TsType, UnaryOp,
+    ModuleDecl, ModuleItem, Number, OptChainBase, OptChainExpr, Pat, Prop, PropOrSpread, ReturnStmt, Stmt, TaggedTpl,
+    Tpl, TplElement, TsEntityName, TsType, UnaryOp,
 };
 use rtc_swc::common::Span;
 use rtc_syntax::walk_mut::change_expressions;
@@ -257,6 +257,12 @@ fn value_of(expr: &Expr) -> Option<f64> {
     }
 }
 
+/// The template of `tagged` with its texts as they are written, which is what `String.raw` gives.
+fn as_written(tagged: &TaggedTpl) -> Tpl {
+    let text = |quasi: &TplElement| TplElement { cooked: Some(quasi.raw.clone().into()), ..quasi.clone() };
+    Tpl { span: tagged.span, exprs: tagged.tpl.exprs.clone(), quasis: tagged.tpl.quasis.iter().map(text).collect() }
+}
+
 struct Calls<'p> {
     program: &'p mut Program,
     members: &'p Members,
@@ -271,8 +277,20 @@ impl Calls<'_> {
         match expr {
             Expr::Call(call) => self.call(call, given),
             Expr::OptChain(chain) => self.chain(chain, given),
+            Expr::TaggedTpl(tagged) if self.is_string_raw(&tagged.tag) => {
+                let template = Expr::Tpl(as_written(tagged));
+                self.program.set_type(self.file, &template, well_known::STRING);
+                *expr = template;
+            }
             _ => {}
         }
+    }
+
+    /// Whether `tag` is the function `raw` of the global `String`.
+    fn is_string_raw(&self, tag: &Expr) -> bool {
+        let Expr::Member(member) = unparenthesized(tag) else { return false };
+        self.global(&member.obj) == Some("String")
+            && matches!(&member.prop, MemberProp::Ident(name) if *name.sym == *"raw")
     }
 
     /// Changes a member of a global that is read: a constant, or a function that something else will call.
@@ -442,6 +460,7 @@ impl Calls<'_> {
             (&members.of_global, global, None)
         } else {
             let object = self.program.type_of(self.file, &member.obj)?;
+            let object = self.program.stored_texts(object);
             let (global, elements) = receiver(&mut self.program.types, object)?;
             (&members.of_values, global, Some(elements))
         };
