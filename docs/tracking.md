@@ -78,7 +78,7 @@ server outside the repository) and exchanged 7,000 messages with the clients of 
 | --- | --- |
 | Closed tasks | 009 T001 to T004, T007, T008, T012 and T020 |
 | Open in 009 | T005, T006 and T009 (in progress), T010, T011, T013 to T019, T021 to T023 |
-| Tests | 32 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
+| Tests | 36 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
 | Coverage | not measured |
 
 What still has no rule: `error.stack`, which has no function in the ABI of 010; `new AggregateError(errors)`, which
@@ -112,12 +112,28 @@ Defects of the checker (007) found by the lowering and fixed with a corpus case 
 - An assignment to a property of a union type did not narrow the reads after it.
 - The `this` parameter of a function type counted as an argument. The receiver of a call was not checked (TS2684).
 - A property read through `!` was not taken for the property a condition narrowed.
+- A function, a method, a getter or a field without a written type had the type `error` where it was read before its body
+  was checked, with no diagnostic. Its body is now checked when its type is needed, in generic classes, private members,
+  class expressions and object literals too. A body that needs its own type gives TS7023, or TS7022 at a variable.
 
 Defect of the analysis (008) found and fixed: a static called through `this` was taken for one of the library, so the
 function it calls was removed.
 
-Defect of the checker found and not fixed: a function or a method without a return type has the type `error` where it is
-called before the checker reaches its body, with no diagnostic.
+Defect of the checker found and not fixed here: `map`, `flatMap`, `reduce`, `reduceRight` and `flat` of an array return
+`error`. It goes with the array methods of T006.
+
+Types that name themselves, fixed with the merge of lane1. `function f() { return () => f(); }` got TS7023; what `f`
+returns now has a type that names itself, as in tsc; members of classes and of literals do too. A function inside
+the body that needs its own result gets TS7024, or TS7023 at the name of its variable or property
+(`compiler/returnInfiniteIntersection`). `type Nested = Nested[]` unrolled eight times and ended in the error type; an
+alias without type parameters that names itself is now a type of its own, as an interface is. The answers of the relation
+cache found with a provisional body of a generic type are forgotten when the body changes. An array literal next to a
+string in a union is reported whole, as tsc does.
+
+Two defects these programs showed in other crates. The compiler ran out of stack in the lowering of
+`interface Lazy { (): Lazy }`: a type inside itself is now held in an object (`crates/rtc-lower/src/recursive.rs`). The
+escape analysis did not end with a function that gets itself as an argument, `visit(visit, 0)`: a call inside an
+invocation of the same function now uses the nodes of that invocation.
 
 Another one that is not fixed: `"data" in value` is refused for a `value` of an unconstrained type parameter that
 `typeof value === "object"` narrowed, because the checker has no type for `T & object`.

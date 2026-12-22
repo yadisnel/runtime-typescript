@@ -174,6 +174,10 @@ impl Checker {
             // One array type among types no array fits: the literal is checked against it.
             Type::Union(members) => {
                 let only = self.only_array(&members)?;
+                let is_string = |m: &TypeId| matches!(self.types.get(*m), Type::String | Type::StringLiteral(_));
+                if members.iter().any(is_string) {
+                    return self.array_beside_string(expr, only, at, argument);
+                }
                 self.check_against(expr, only, at, argument);
                 return Some(only);
             }
@@ -184,6 +188,28 @@ impl Checker {
         }
         self.ir.expression(self.file, expr, target);
         Some(target)
+    }
+
+    /// An array literal against the union of `array` and a string, which has elements too: one that would fit a string is
+    /// no error of its own, and with no other the literal is left to be checked whole.
+    fn array_beside_string(&mut self, expr: &Expr, array: TypeId, at: Span, argument: bool) -> Option<TypeId> {
+        let reported = self.diagnostics.len();
+        self.check_against(expr, array, at, argument);
+        if self.diagnostics.len() == reported {
+            return Some(array);
+        }
+        self.diagnostics.truncate(reported);
+        let or_string = |c: &mut Self, ty: TypeId| c.types.union(&[ty, well_known::STRING]);
+        let looser = match self.types.get(array).clone() {
+            Type::Array { element, readonly } => Type::Array { element: or_string(self, element), readonly },
+            Type::Tuple { elements, readonly } => {
+                Type::Tuple { elements: elements.into_iter().map(|e| or_string(self, e)).collect(), readonly }
+            }
+            other => other,
+        };
+        let looser = self.types.intern(looser);
+        self.check_against(expr, looser, at, argument);
+        (self.diagnostics.len() > reported).then_some(array)
     }
 
     /// The elements of an array literal from its first spread on. How many a spread adds is not known, so any of them may

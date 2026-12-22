@@ -1,0 +1,191 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { item: f64 }
+global 0 @main.ts#first: f64
+global 1 @main.ts#first.@ready: i1
+global 2 @main.ts#count: closure<(f64) -> f64>
+global 3 @main.ts#count.@ready: i1
+global 4 @main.ts#box: ptr
+global 5 @main.ts#box.@ready: i1
+runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#twice(v0: f64) -> f64 span(main.ts:3:1) {
+block0:
+    v1 = fconst.f64 2.0 span(4:23)
+    v2 = fmul v0, v1 span(4:19)
+    return v2 span(5:3)
+}
+
+fn @main.ts#sum(v0: f64) -> f64 span(main.ts:7:1) {
+block0:
+    v1 = fconst.f64 0.0 span(8:13)
+    v2 = fcmp.eq v0, v1 span(8:7)
+    branch v2, block1, block2 span(8:3)
+block1:
+    v3 = fconst.f64 0.0 span(9:12)
+    return v3 span(9:5)
+block2:
+    jump block3 span(8:3)
+block3:
+    v4 = fconst.f64 1.0 span(12:21)
+    v5 = fsub v0, v4 span(12:14)
+    v6 = call @main.ts#sum(v5) span(12:10)
+    return v6 span(12:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:36:8) {
+block0:
+    v0 = load_global 1 span(37:13)
+    branch v0, block2, block1
+block1:
+    v1 = strconst "first"
+    call_runtime rt_tdz_fail(v1)
+    unreachable
+block2:
+    v2 = load_global 0
+    v3 = iconst.i32 10 span(37:10)
+    v4 = iconst.i8 0
+    v5 = call_runtime rt_number_to_string(v2, v3, v4)
+    v6 = strconst " "
+    v7 = iconst.i8 0
+    v8 = call_runtime rt_string_concat(v5, v6, v7)
+    v9 = fconst.f64 5.0 span(37:26)
+    v10 = call @main.ts#sum(v9) span(37:22)
+    v11 = iconst.i32 10 span(37:10)
+    v12 = iconst.i8 0
+    v13 = call_runtime rt_number_to_string(v10, v11, v12)
+    v14 = iconst.i8 0
+    v15 = call_runtime rt_string_concat(v8, v13, v14)
+    v16 = strconst " "
+    v17 = iconst.i8 0
+    v18 = call_runtime rt_string_concat(v15, v16, v17)
+    v19 = load_global 3 span(37:32)
+    branch v19, block4, block3
+block3:
+    v20 = strconst "count"
+    call_runtime rt_tdz_fail(v20)
+    unreachable
+block4:
+    v21 = load_global 2
+    v22 = fconst.f64 9.0 span(37:38)
+    v23 = call_indirect v21(v22) span(37:32)
+    v24 = iconst.i32 10 span(37:10)
+    v25 = iconst.i8 0
+    v26 = call_runtime rt_number_to_string(v23, v24, v25)
+    v27 = iconst.i8 0
+    v28 = call_runtime rt_string_concat(v18, v26, v27)
+    v29 = strconst " "
+    v30 = iconst.i8 0
+    v31 = call_runtime rt_string_concat(v28, v29, v30)
+    v32 = load_global 5 span(37:44)
+    branch v32, block6, block5
+block5:
+    v33 = strconst "box"
+    call_runtime rt_tdz_fail(v33)
+    unreachable
+block6:
+    v34 = load_global 4
+    v35 = cast.struct<0> v34
+    v36 = call @"main.ts#Box<number>.again"(v35)
+    v37 = iconst.i32 10 span(37:10)
+    v38 = iconst.i8 0
+    v39 = call_runtime rt_number_to_string(v36, v37, v38)
+    v40 = iconst.i8 0
+    v41 = call_runtime rt_string_concat(v31, v39, v40)
+    v42 = strconst " "
+    v43 = iconst.i8 0
+    v44 = call_runtime rt_string_concat(v41, v42, v43)
+    v45 = load_global 5 span(37:59)
+    branch v45, block8, block7
+block7:
+    v46 = strconst "box"
+    call_runtime rt_tdz_fail(v46)
+    unreachable
+block8:
+    v47 = load_global 4
+    v48 = cast.struct<0> v47
+    v49 = call @"main.ts#Box<number>.shown"(v48)
+    v50 = iconst.i32 10 span(37:10)
+    v51 = iconst.i8 0
+    v52 = call_runtime rt_number_to_string(v49, v50, v51)
+    v53 = iconst.i8 0
+    v54 = call_runtime rt_string_concat(v44, v52, v53)
+    return v54 span(37:3)
+}
+
+fn @"main.ts#Box<number>.@constructor"(v0: struct<0>, v1: f64) -> void span(main.ts:20:1) {
+block0:
+    store_field v0, 0, v1
+    return
+}
+
+fn @"main.ts#Box<number>.again"(v0: struct<0>) -> f64 span(main.ts:22:3) {
+block0:
+    v1 = call @"main.ts#Box<number>.first"(v0) span(23:12)
+    return v1 span(23:5)
+}
+
+fn @"main.ts#Box<number>.first"(v0: struct<0>) -> f64 span(main.ts:25:3) {
+block0:
+    v1 = load_field v0, 0 span(26:12)
+    return v1 span(26:5)
+}
+
+fn @"main.ts#Box<number>.#hidden"(v0: struct<0>) -> f64 span(main.ts:28:3) {
+block0:
+    v1 = load_field v0, 0 span(29:12)
+    return v1 span(29:5)
+}
+
+fn @"main.ts#Box<number>.shown"(v0: struct<0>) -> f64 span(main.ts:31:3) {
+block0:
+    v1 = call @"main.ts#Box<number>.#hidden"(v0) span(32:12)
+    return v1 span(32:5)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    v0 = fconst.f64 4.0 span(2:21)
+    v1 = call @main.ts#twice(v0) span(2:15)
+    store_global 0, v1 span(2:1)
+    v2 = iconst.i1 1
+    store_global 1, v2
+    v3 = make_closure @main.ts#@init.@arrow span(14:15)
+    store_global 2, v3 span(14:1)
+    v4 = iconst.i1 1
+    store_global 3, v4
+    v5 = alloc_heap struct<0> span(35:13)
+    v6 = fconst.f64 7.0 span(35:21)
+    call @"main.ts#Box<number>.@constructor"(v5, v6) span(35:13)
+    v7 = cast.ptr v5
+    store_global 4, v7 span(35:1)
+    v8 = iconst.i1 1
+    store_global 5, v8
+    return span(2:1)
+}
+
+fn @main.ts#@init.@arrow(v0: ptr, v1: f64) -> f64 span(main.ts:14:15) {
+block0:
+    v2 = fconst.f64 3.0 span(15:11)
+    v3 = fcmp.gt v1, v2 span(15:7)
+    branch v3, block1, block2 span(15:3)
+block1:
+    v4 = load_global 3 span(16:12)
+    branch v4, block5, block4
+block2:
+    jump block3 span(15:3)
+block3:
+    return v1 span(18:3)
+block4:
+    v5 = strconst "count" span(16:12)
+    call_runtime rt_tdz_fail(v5)
+    unreachable
+block5:
+    v6 = load_global 2
+    v7 = fconst.f64 1.0 span(16:22)
+    v8 = fsub v1, v7 span(16:18)
+    v9 = call_indirect v6(v8) span(16:12)
+    return v9 span(16:5)
+}

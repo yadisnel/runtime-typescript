@@ -314,7 +314,7 @@ impl Relations {
         visible && self.assignable(types, found.ty, wanted.ty)
     }
 
-    /// Forgets every relation decided so far: the static sides of the classes changed.
+    /// Forgets every relation decided so far: the static side of a class or the body of a generic type changed.
     pub fn forget(&mut self) {
         self.cache.clear();
         self.variances.clear();
