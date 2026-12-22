@@ -31,6 +31,12 @@ block0:
 }
 
 fn @main.ts#show(v0: ptr, v1: array<str>) -> str span(main.ts:16:1) {
+    local host v3
+    local chosen v14
+    local low v18
+    local high v20
+    local first v27
+    local second v48
 block0:
     v2 = cast.struct<0> v0
     v3 = load_field v2, 0
@@ -163,6 +169,8 @@ block23(v85: str):
 }
 
 fn @main.ts#flags(v0: union<3>) -> str span(main.ts:20:1) {
+    local on v22
+    local off v39
 block0:
     v1 = union_tag v0
     v2 = iconst.i32 1
@@ -265,6 +273,31 @@ block27:
 }
 
 fn @main.ts#run() -> str span(main.ts:24:8) {
+    local options v13
+    local out v16
+    local out v48
+    local out v110
+    local out v152
+    local out v178
+    local out v250
+    local out v265
+    local out v303
+    local head v56
+    local tail v58
+    local host v112
+    local others v122
+    local a v154
+    local a v161
+    local b v156
+    local b v163
+    local target v185
+    local source v190
+    local pair v251
+    local n v254
+    local name v255
+    local seen v0, 0
+    local deep v270
+    local read v272
 block0:
     v0 = alloc_heap struct<4>
     v1 = alloc_heap struct<0> span(25:28)
@@ -708,6 +741,8 @@ block53(v246: str):
 }
 
 fn @main.ts#run.@arrow(v0: struct<9>) -> f64 span(main.ts:45:16) {
+    local seen v0, 0, 0
+    local deep v0, 1
 block0:
     v1 = load_field v0, 0 span(45:30)
     v2 = load_field v1, 0
