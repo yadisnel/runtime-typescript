@@ -6,7 +6,9 @@
 
 Write each member in strict TypeScript under `std/lang/` when it is generic and hot (arrays, iterators, collections,
 promises, most of `String` and `Date`), and in Rust under `crates/rt-std-lang` when it needs Unicode tables, ICU,
-regular expressions, number formatting or math functions. Conformance comes from test262; speed from 008's inlining.
+regular expressions, number formatting or math functions. The methods of `String` that are entry points of 010
+(`contracts/api-rt-abi.md`) are not written again: `std/lang/string.ts` calls them. Conformance comes from test262;
+speed from 008's inlining.
 
 ## Technical context
 
