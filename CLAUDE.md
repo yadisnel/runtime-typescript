@@ -1,5 +1,13 @@
 # CLAUDE.md — rt (runtime-typescript)
 
+## Idioma de la conversación
+
+Todo el texto que el agente escribe en la terminal va en español de España: respuestas, avisos de progreso,
+explicaciones, resúmenes y preguntas al propietario, también entre llamadas a herramientas y en el razonamiento. Lo único
+que queda en inglés es el código fuente y lo que sale literal de una herramienta (errores, logs, nombres de ficheros).
+(Propietario, 11-12-2026; repetido el 21-12-2026.)
+
+
 <!-- atbion-common-rules:start (English translation of the block common to every atbion project, D-038; when the Spanish block changes in the other projects, this translation changes whole in the same session, never piecemeal) -->
 ## atbion common rules
 
