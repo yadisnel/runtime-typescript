@@ -745,7 +745,7 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   of the crate (D-056).
 - Affects: 021, 033, 045
 
-## D-071. Each type of array and of promise has its own type id
+## D-072. Each type of array and of promise has its own type id
 
 - Date and author: 22-12-2026, session, on a defect of 012
 - Context: every array had the type id 3 and the id of a promise depended only on how its value is held. The header is
