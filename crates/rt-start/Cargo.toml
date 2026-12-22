@@ -1,0 +1,31 @@
+[package]
+name = "rt-start"
+description = "The startup object of rt executables: the `main` that the C library calls, over `rt-runtime` (013)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+# It refers to symbols that only the linker and the compiled program define, so nothing but an rt program links it.
+[lib]
+crate-type = ["staticlib"]
+test = false
+doctest = false
+
+[dependencies]
+rt-runtime = { path = "../rt-runtime" }
+
+[lints.rust]
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "warn"
+unused_qualifications = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"

@@ -698,3 +698,17 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   relocations of the large code model and of APX. On AArch64 it writes no range extension, so the code of an executable
   has a limit of 128 MiB.
 - Affects: 013, 052, 058
+
+## D-066. The startup object is a crate of its own
+
+- Date and author: 22-12-2026, session, on 013 T006
+- Context: 013 FR-005 places in `rt-runtime` the `main` that the C library calls. That function has a C name, reads the
+  arguments through pointers and finds the sections of the executable with symbols that only `rt-link` defines.
+  `rt-runtime` forbids `unsafe`, and a library that uses those symbols cannot be linked in a test or in the CLI.
+- Decision: the crate `rt-start` holds only that: the allocator of the engine, `main`, and the symbols of the sections
+  and of `rt_program_init`, the function of the compiled program that initializes the modules. It may hold `unsafe`. The toolchain
+  has it as `librt_runtime.a`, a static library with everything it uses. What to do with
+  the arguments and the sections is in `rt_runtime::start`, without `unsafe` and tested on every host.
+  The `main` that Rust writes does not run. `rt-start` ignores `SIGPIPE` as it does, and `rt_runtime::start::arguments()`
+  gives the arguments, because `std::env::args()` is empty in these executables with musl.
+- Affects: 002, 012, 013, 054, 058

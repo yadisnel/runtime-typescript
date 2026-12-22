@@ -19,6 +19,12 @@ The program finds a section between the symbols `__start_<name>` and `__stop_<na
 `__start_.rt_types`. The linker defines them, both with the value 0 when no object has the section. It joins the pieces
 of the objects in the order of the link, with zeros between them where a piece asks for an alignment.
 
+## `rt_program_init`
+
+The compiled program defines this function of the C calling convention, without arguments or result. `rt-start` calls it
+once on each core, when its heap is ready. It calls the functions that initialize the modules, in the order of 009
+FR-015.
+
 ## `.rt_manifest`
 
 | Offset | Size | Field |

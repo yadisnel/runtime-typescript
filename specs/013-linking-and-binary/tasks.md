@@ -12,7 +12,7 @@
 - [x] T003 [US1] `crates/rtc-link/src/inputs.rs`: input list of FR-002 (FR-002)
 - [x] T004 [US1] `crates/rtc-link/src/link.rs`: the in-process call of `rt-link` with the options of `contracts/link-command.md` (FR-001, FR-003)
 - [x] T005 [US1] `crates/rtc-link/src/sections.rs` and `manifest.rs`: the seven extra sections and the manifest (FR-004)
-- [ ] T006 [US1] `crates/rt-runtime/src/start.rs`: startup from `_start` (FR-005)
+- [ ] T006 [US1] `crates/rt-start` and `crates/rt-runtime/src/start.rs`: startup from `_start` (FR-005)
 - [x] T007 [US1] `crates/rtc-link/src/dist.rs`: `dist/` layout, `--strip`, `--split-debuginfo` (FR-007, FR-008)
 - [x] T008 [US1] `crates/rtc-link/src/inputs.rs`: missing target error with the install line (FR-006)
 
@@ -29,4 +29,4 @@
 
 ## Security review (D-054)
 
-- [ ] T014 SBOM generation and embedding in `crates/rtc-link/src/sbom.rs`, schema validation test and `--rt-sbom` (FR-011, SC-005)
+- [ ] T014 SBOM generation and embedding in `crates/rtc-link/src/sbom.rs`, schema validation test and `--rt-sbom` in `crates/rt-runtime/src/start.rs` (FR-011, SC-005)

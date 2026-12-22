@@ -4,6 +4,30 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: linking and the executable (013)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 013 T001, T003, T004, T005, T007 and T008 |
+| Written and not run | the tests of `crates/rtc-link/tests/linux.rs`, which start executables for musl and for glibc, print their manifest and compare two builds from different folders. They run only on Linux |
+| Open in 013 | T002 needs `rt build` (040) and `examples/hello` (065); T006 lacks the configuration (039, 054), the end of a program whose initialization throws (005 T010) and its run on Linux; T009 and T014 lack their run on Linux; T011 needs two containers; T010, T012 and T013 |
+| Tests | on macOS, natively: 25 unit tests of `rt-link` and 52 link tests for both machines, which make their own inputs and also change their bytes at random; the readers of `rt-object` and `rt-dwarf`; `rtc-link`; the part of `rt-runtime` before the cores start |
+| Against `rust-lld` | a Rust program that uses threads and panics, for musl on both machines: the same functions and equivalent references, dynamic relocations and unwind tables |
+| Whole executable | `rt-start` with musl and a hand-written program links for both machines: 1.8 MB on x86-64 and 1.7 MB on arm64 with `--strip` |
+| Coverage | not measured |
+
+### Defects found and fixed in the cycle
+
+- 013 asked for an executable without dynamic section, but a static PIE needs one: `rcrt1.o` finds there the relocations
+  it applies.
+- The build id did not cover the manifest, so two builds that differed only in the version of the application had the
+  same one.
+- D-015 named only the notices of the engine; the executable also carries musl and the Rust library, whose licenses ask
+  for their text. `--rt-licenses` has them.
+- With the `main` of 013, which is not the one Rust writes, `SIGPIPE` ended the process and `std::env::args()` was empty
+  with musl (D-066).
+- `wild` 0.11.0 swaps the sizes of `R_AARCH64_GOTREL64` and `R_AARCH64_GOTREL32`, which `rt-link` does not copy.
+
 ## 22-12-2026: values and the ABI (010), memory and the collector (011)
 
 | Item | Result |

@@ -1,32 +1,13 @@
-//! A small program of two objects, and what its executable holds.
+//! A small program of two objects.
 
 use std::path::PathBuf;
 
 use rt_names::{LINUX_X64, Target};
-use rt_object::read::elf::ElfFile;
 use rt_object::write::{Object, Relocation, SectionId, SectionKind, StandardSection, Symbol, SymbolSection};
 use rt_object::{Architecture, BinaryFormat, Endianness, RelocationFlags, SymbolFlags, SymbolKind, SymbolScope, elf};
-use rtc_link::inputs::{Input, Kind, Libc, Reason, SECTIONS};
-use rtc_link::manifest::{Backend, Manifest, Mode};
+use rtc_link::inputs::{Input, Kind, Reason, SECTIONS};
 
 use super::Folder;
-
-pub fn manifest(target: Target, libc: Libc) -> Manifest {
-    Manifest {
-        name: "hello".to_owned(),
-        version: "1.2.0".to_owned(),
-        rt: "0.1.0".to_owned(),
-        abi: 1,
-        target,
-        libc,
-        mode: Mode::Development,
-        backend: Backend::Cranelift,
-        source_date: None,
-        lock: None,
-        features: Vec::new(),
-        functions: Vec::new(),
-    }
-}
 
 fn object(target: Target) -> Object<'static> {
     let architecture = if target == LINUX_X64 { Architecture::X86_64 } else { Architecture::Aarch64 };
@@ -99,11 +80,4 @@ pub fn inputs(folder: &Folder, target: Target) -> Vec<Input> {
 
 pub fn input(path: PathBuf, reason: Reason) -> Input {
     Input { path, kind: Kind::Object, reason }
-}
-
-/// The contents of a section of an executable.
-pub fn section(executable: &[u8], name: &str) -> Option<Vec<u8>> {
-    let file = ElfFile::parse(executable).expect("an ELF file");
-    let (_, section) = file.sections().section_by_name(name.as_bytes())?;
-    Some(section.data(executable).expect("the contents").to_vec())
 }
