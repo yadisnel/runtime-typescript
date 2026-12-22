@@ -13,3 +13,7 @@ io = false
 
 [lints]
 workspace = true
+
+[dependencies]
+rt-toml = { path = "../rt-toml" }
+rtc-diag = { path = "../rtc-diag" }
