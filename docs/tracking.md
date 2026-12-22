@@ -101,8 +101,14 @@ Defects of the checker (007) found by the lowering and fixed with a corpus case 
 Defect of the analysis (008) found and fixed: a static called through `this` was taken for one of the library, so the
 function it calls was removed.
 
-Defect of the checker found and not fixed here: `map`, `flatMap`, `reduce`, `reduceRight` and `flat` of an array return
-`error`. It goes with the array methods of T006.
+Array methods in the checker (T006): `lib.d.ts` now declares the members of `Array` and `ReadonlyArray`, so `map`,
+`flatMap`, `reduce`, `reduceRight` and `flat` return their type instead of `error`, and each call keeps its type
+arguments and its overload in the IR. A method of a union of arrays without a common signature is the one of an array
+of any of their elements, as in tsc. The constraint of a method's type parameter now gets the type arguments of its
+class (`S extends T` of `Array<string>` extends `string`). A callback that does not fit an optional parameter is reported
+whole. Messages write `any` for the error type and put a function type of a union or an array in parentheses. A function
+that needs its own result to say what is wrong in it (`return () => f().x`) gets TS7024 beside the other error.
+Not fixed: `const { x } = f()` in that place gets TS2339 and lacks the TS7022 that tsc adds at the same name.
 
 Types that name themselves, fixed with the merge of lane1. `function f() { return () => f(); }` got TS7023; what `f`
 returns now has a type that names itself, as in tsc; members of classes and of literals do too. A function inside

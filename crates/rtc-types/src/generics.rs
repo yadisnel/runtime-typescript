@@ -240,10 +240,12 @@ impl Checker {
             }
             let inferred = given.get(i).copied().or_else(|| map.iter().find(|(p, _)| p == param).map(|(_, t)| *t));
             let constraint = self.types.constraint(*param);
-            // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
-            let inferred = inferred.filter(|ty| constraint.is_none_or(|c| given.len() > i || self.assignable(*ty, c)));
-            let ty = inferred
-                .unwrap_or_else(|| self.type_param(*param).default.or(constraint).unwrap_or(well_known::UNKNOWN));
+            let ty = match (inferred, constraint) {
+                // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
+                (Some(ty), Some(constraint)) if given.len() <= i && !self.assignable(ty, constraint) => constraint,
+                (Some(ty), _) => ty,
+                (None, _) => self.type_param(*param).default.or(constraint).unwrap_or(well_known::UNKNOWN),
+            };
             full.push((*param, ty));
         }
         self.last_type_arguments = full.iter().map(|(_, ty)| *ty).collect();

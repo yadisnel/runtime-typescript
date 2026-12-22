@@ -757,14 +757,19 @@ impl Interner {
         param.checked_sub(FIRST_RENAMED).map_or(param, |renamed| self.renamed[renamed as usize])
     }
 
-    /// The new names of the type parameters of `signature` that a type of `map` names: under its own name such a type
-    /// would be read as the signature's parameter.
+    /// The new names of the type parameters of `signature` that a type of `map` names, since under its own name such a
+    /// type would be read as the signature's parameter, and of those whose constraint names a parameter of `map`: the
+    /// `S extends T` of a method of `Array<string>` is one that extends `string`.
     fn renamings(&mut self, signature: &Signature, map: &[(u32, TypeId)]) -> Substitution {
+        let replaced: Vec<u32> = map.iter().map(|(param, _)| *param).collect();
         let captured: Vec<u32> = signature
             .type_params
             .iter()
             .copied()
-            .filter(|p| map.iter().any(|(_, ty)| self.mentions_any(*ty, &[*p])))
+            .filter(|p| {
+                map.iter().any(|(_, ty)| self.mentions_any(*ty, &[*p]))
+                    || self.constraint(*p).is_some_and(|constraint| self.mentions_any(constraint, &replaced))
+            })
             .collect();
         let mut renamings = Vec::new();
         for param in captured {
@@ -897,7 +902,7 @@ impl Interner {
                 first.sort_by(|(a, _), (b, _)| a.cmp(b));
                 let last = nullish.iter().filter(|n| members.contains(n));
                 let ordered = first.iter().map(|(_, m)| m).chain(last);
-                let inner: Vec<String> = ordered.map(|m| self.display_at(*m, next)).collect();
+                let inner: Vec<String> = ordered.map(|m| self.display_member(*m, next)).collect();
                 inner.join(" | ")
             }
             // The rest are named by their keyword.
@@ -937,12 +942,24 @@ impl Interner {
         }
     }
 
+    /// The element of an array, in parentheses when `[]` would read only its end.
     fn display_operand(&self, id: TypeId, depth: usize) -> String {
-        let next = depth;
-        match self.get(id) {
-            Type::Union(_) => format!("({})", self.display_at(id, next)),
-            _ => self.display_at(id, next),
-        }
+        let shown = self.display_member(id, depth);
+        let open = match self.get(id) {
+            Type::Union(_) => !self.names.contains_key(&id),
+            Type::Class(_) => true,
+            _ => false,
+        };
+        if open { format!("({shown})") } else { shown }
+    }
+
+    /// A member of a union: a function type is written in parentheses.
+    fn display_member(&self, id: TypeId, depth: usize) -> String {
+        let shown = self.display_at(id, depth);
+        let is_function = matches!(self.get(id), Type::Object { properties, calls }
+            if !self.names.contains_key(&id) && properties.len() + calls.len() == 1
+                && properties.iter().all(|p| is_construct_key(&p.name)));
+        if is_function { format!("({shown})") } else { shown }
     }
 
     fn display_object(&self, properties: &[Property], calls: &[Signature], depth: usize) -> String {
@@ -1046,10 +1063,10 @@ fn ordered_bits(bits: u64) -> u64 {
     if bits >> 63 == 1 { !bits } else { bits | (1 << 63) }
 }
 
-/// How a type named by a keyword is written: `string`, `void`, the error type as `error`.
+/// How a type named by a keyword is written: `string`, `void`; the error type as `any`, as the official compiler does.
 fn keyword_name(ty: &Type) -> Option<&'static str> {
     Some(match ty {
-        Type::Error => "error",
+        Type::Error => "any",
         Type::Unknown => "unknown",
         Type::Never => "never",
         Type::Void => "void",

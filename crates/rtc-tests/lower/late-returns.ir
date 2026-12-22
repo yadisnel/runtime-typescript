@@ -12,6 +12,8 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#twice(v0: f64) -> f64 span(main.ts:3:1) {
+    local n v0
+    local doubled v2
 block0:
     v1 = fconst.f64 2.0 span(4:23)
     v2 = fmul v0, v1 span(4:19)
@@ -19,6 +21,8 @@ block0:
 }
 
 fn @main.ts#sum(v0: f64) -> f64 span(main.ts:7:1) {
+    local n v0
+    local rest v0
 block0:
     v1 = fconst.f64 0.0 span(8:13)
     v2 = fcmp.eq v0, v1 span(8:7)
@@ -116,30 +120,36 @@ block8:
 }
 
 fn @"main.ts#Box<number>.@constructor"(v0: struct<0>, v1: f64) -> void span(main.ts:20:1) {
+    local item v1
+    local this v0
 block0:
     store_field v0, 0, v1
     return
 }
 
 fn @"main.ts#Box<number>.again"(v0: struct<0>) -> f64 span(main.ts:22:3) {
+    local this v0
 block0:
     v1 = call @"main.ts#Box<number>.first"(v0) span(23:12)
     return v1 span(23:5)
 }
 
 fn @"main.ts#Box<number>.first"(v0: struct<0>) -> f64 span(main.ts:25:3) {
+    local this v0
 block0:
     v1 = load_field v0, 0 span(26:12)
     return v1 span(26:5)
 }
 
 fn @"main.ts#Box<number>.#hidden"(v0: struct<0>) -> f64 span(main.ts:28:3) {
+    local this v0
 block0:
     v1 = load_field v0, 0 span(29:12)
     return v1 span(29:5)
 }
 
 fn @"main.ts#Box<number>.shown"(v0: struct<0>) -> f64 span(main.ts:31:3) {
+    local this v0
 block0:
     v1 = call @"main.ts#Box<number>.#hidden"(v0) span(32:12)
     return v1 span(32:5)
@@ -167,6 +177,7 @@ block0:
 }
 
 fn @main.ts#@init.@arrow(v0: ptr, v1: f64) -> f64 span(main.ts:14:15) {
+    local n v1
 block0:
     v2 = fconst.f64 3.0 span(15:11)
     v3 = fcmp.gt v1, v2 span(15:7)
