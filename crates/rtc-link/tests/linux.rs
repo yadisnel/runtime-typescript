@@ -18,12 +18,12 @@ use rtc_link::inputs::{Libc, Program, Toolchain, inputs};
 use rtc_link::link::Link;
 use rtc_link::sections::Sections;
 
-/// The compiled program: a type for the collector, and the function that initializes the modules.
+/// The program object of 012: a type for the collector, the initializers, and no module binding.
 const PROGRAM: &str = r#"
 #![no_std]
 #[used]
 #[unsafe(link_section = ".rt_types")]
-static TYPES: [u32; 5] = [300, 24, 2, 8, 17];
+static TYPES: [u32; 6] = [1, 300, 24, 2, 8, 17];
 unsafe extern "C" {
     fn write(file: i32, bytes: *const u8, len: usize) -> isize;
 }
@@ -31,6 +31,8 @@ unsafe extern "C" {
 pub extern "C-unwind" fn rt_program_init() {
     unsafe { write(1, b"started\n".as_ptr(), 8) };
 }
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_program_roots(_visit: usize, _context: usize) {}
 "#;
 
 const SBOM: &str = r#"{"bomFormat":"CycloneDX"}"#;
