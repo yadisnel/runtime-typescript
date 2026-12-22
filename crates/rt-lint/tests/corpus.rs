@@ -112,7 +112,9 @@ fn marks(files: &Files) -> Vec<(String, u32, String)> {
     let mut out = Vec::new();
     for (path, text) in files {
         for (line, number) in text.lines().zip(1..) {
-            let codes = line.split("// finds ").skip(1).map(|mark| mark.trim().to_owned());
+            // Inside JSX a mark is a block comment.
+            let marks = line.split("// finds ").flat_map(|part| part.split("/* finds ")).skip(1);
+            let codes = marks.filter_map(|mark| mark.split_whitespace().next()).map(str::to_owned);
             out.extend(codes.map(|code| (path.clone(), number, code)));
         }
     }

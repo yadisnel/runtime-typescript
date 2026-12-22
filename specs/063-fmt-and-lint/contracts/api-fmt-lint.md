@@ -256,6 +256,13 @@ severity: warning
 
 A `/**` comment with a word or a phrase of the prose rules (062), one finding for each one.
 
+### The rules of accessibility
+
+The `lint::a11y-*` rules read the JSX of a module. They know the elements of HTML, and `Image` and `Link` of the standard
+library. What depends on something the module does not say gives no finding: an attribute that arrives with a spread, a
+value that is not constant, and what another component puts around an element or inside it. The names of attributes are
+compared without their case, so `tabIndex` and `tabindex` are the same.
+
 ### `lint::a11y-img-alt`
 
 ```ts
@@ -270,7 +277,8 @@ severity: error
 severity: error
 ```
 
-Form controls need a `<label>`, `aria-label` or `aria-labelledby`.
+Form controls need a `<label>` around them or with their `id`, `aria-label`, `aria-labelledby` or `title`. Hidden inputs and
+buttons need none.
 
 ### `lint::a11y-accessible-name`
 
@@ -278,7 +286,8 @@ Form controls need a `<label>`, `aria-label` or `aria-labelledby`.
 severity: error
 ```
 
-Buttons and links need text or an accessible name.
+Buttons, links and elements with the role of one need text or an accessible name. The `alt` of an image inside is a name,
+and what has `aria-hidden` is not.
 
 ### `lint::a11y-click-events`
 
@@ -286,7 +295,8 @@ Buttons and links need text or an accessible name.
 severity: error
 ```
 
-`onClick` on a non-interactive element needs a role, `tabIndex` and a key handler.
+`onClick` on a non-interactive element needs a role, `tabIndex` and a key handler. An element with `aria-hidden` or the
+role `presentation` needs none.
 
 ### `lint::a11y-aria-valid`
 
@@ -294,7 +304,8 @@ severity: error
 severity: error
 ```
 
-ARIA attributes and roles must exist and match the element.
+ARIA attributes and roles must exist and match the element: the attributes, their values, the roles and what each role
+needs are those of WAI-ARIA 1.2, and the roles of each element those of ARIA in HTML.
 
 ### `lint::a11y-heading-order`
 
@@ -302,7 +313,8 @@ ARIA attributes and roles must exist and match the element.
 severity: warning
 ```
 
-Heading levels do not skip within a component tree.
+Heading levels do not skip within a component tree. The order starts again after a component of the program, which may
+have headings.
 
 ### `lint::a11y-tabindex-positive`
 
@@ -318,7 +330,7 @@ severity: error
 severity: warning
 ```
 
-`autoFocus` moves focus without the user asking.
+`autoFocus` moves focus without the user asking. In a `<dialog>` it is right.
 
 ### `lint::a11y-media-captions`
 
@@ -326,7 +338,7 @@ severity: warning
 severity: warning
 ```
 
-`<video>` and `<audio>` need a captions track.
+`<video>` and `<audio>` need a captions track, except with `muted`.
 
 ### `lint::a11y-html-lang`
 

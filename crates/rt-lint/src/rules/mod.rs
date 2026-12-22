@@ -1,5 +1,6 @@
 //! The rules, one function each.
 
+mod a11y;
 mod catches;
 mod comments;
 mod console;
@@ -25,7 +26,8 @@ use crate::module::Module;
 pub type Rule = fn(&Module<'_>, &mut Vec<Diagnostic>);
 
 /// The rules that look at a module by itself.
-pub const OF_A_MODULE: [Rule; 22] = [
+pub const OF_A_MODULE: [Rule; 23] = [
+    a11y::check,
     unused::variables,
     unused::imports,
     unreachable::check,

@@ -1,0 +1,9 @@
+error[lint::a11y-accessible-name]: `<button>` has no name
+ --> src/main.tsx:2:4
+  |
+2 |   <button type="button">
+  |    ^^^^^^ nobody hears what it does
+  |
+  = help: Write a text in it, or give it an `aria-label`.
+
+1 error
