@@ -309,7 +309,7 @@ impl Checker {
         };
         let kept: Vec<Property> = properties
             .into_iter()
-            .filter(|p| p.name != crate::library::CLASS && !taken.contains(&p.name))
+            .filter(|p| p.name != crate::inferred_members::CLASS && !taken.contains(&p.name))
             .filter(|p| p.access == crate::intern::Access::Public)
             .filter(|p| !p.on_prototype)
             .collect();
@@ -416,7 +416,7 @@ impl Checker {
                 Some(constraint) => constraint != *m && self.iterable(constraint),
                 None => false,
             },
-            _ => !self.iterates_async_alone(*m) && (self.iterated(*m).is_some() || self.iterator_element(*m).is_some()),
+            _ => !self.iterates_async_alone(*m) && self.iterated(*m).is_some(),
         })
     }
 
@@ -432,7 +432,7 @@ impl Checker {
             Type::Tuple { elements, .. } => elements.get(i).copied().unwrap_or(well_known::UNDEFINED),
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
             Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
-            Type::Object { .. } | Type::Instance { .. } => match self.iterator_element(ty) {
+            Type::Object { .. } | Type::Instance { .. } => match self.iterated(ty) {
                 Some(element) => self.types.union(&[element, well_known::UNDEFINED]),
                 None => well_known::ERROR,
             },

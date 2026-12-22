@@ -94,13 +94,7 @@ impl Checker {
             instance: well_known::ERROR,
             value,
             statics: Vec::new(),
-            construct: Signature {
-                params: Vec::new(),
-                ret: well_known::ERROR,
-                type_params: Vec::new(),
-                predicate: None,
-                method: false,
-            },
+            construct: Signature::new(Vec::new(), well_known::ERROR),
             is_abstract: false,
             abstract_members: Vec::new(),
             base: None,
@@ -160,7 +154,7 @@ impl Checker {
             }
         }
         if class.body.iter().any(crate::class_check::infers_its_type) {
-            instance.retain(|p| !crate::library::is_hidden(&p.name));
+            instance.retain(|p| !crate::intern::is_signature_key(&p.name));
             instance.push(self.class_tag(id));
         }
         statics.sort_by(|a, b| a.name.cmp(&b.name));
@@ -169,7 +163,7 @@ impl Checker {
         self.types.set_name(instance_type, &name);
         let type_params = self.type_param_list(class.type_params.as_deref());
         let params = construct.unwrap_or_default();
-        let construct = Signature { params, ret: instance_type, type_params, predicate: None, method: false };
+        let construct = Signature { type_params, ..Signature::new(params, instance_type) };
         let info = &mut self.classes[id as usize];
         info.instance = instance_type;
         info.statics = statics;
@@ -567,7 +561,7 @@ impl Checker {
                 let ret = arrow.return_type.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
                 let type_params = c.type_param_list(arrow.type_params.as_deref());
                 let predicate = c.predicate(arrow.return_type.as_deref(), &params);
-                let call = Signature { params, ret, type_params, predicate, method: false };
+                let call = Signature { type_params, predicate, ..Signature::new(params, ret) };
                 c.types.intern(Type::Object { properties: Vec::new(), calls: vec![call] })
             }),
             Expr::Fn(function) => self.declared_signature(&function.function),

@@ -44,6 +44,7 @@ mod heritage;
 mod import_types;
 mod imports;
 mod infer;
+mod inferred_members;
 pub mod intern;
 pub mod ir;
 mod jsx;
@@ -58,9 +59,12 @@ mod module_aliases;
 mod modules;
 mod namespaces;
 mod objects;
+mod optional_chains;
 mod order;
+mod overloads;
 mod patterns;
 mod predicates;
+mod receivers;
 mod regex_class;
 mod regex_grammar;
 pub mod relate;
@@ -76,6 +80,7 @@ mod type_names;
 mod type_ops;
 mod unions;
 mod using;
+mod variance;
 
 /// One module of the program: its name, as imports name it, and its text.
 #[derive(Clone, Copy, Debug)]

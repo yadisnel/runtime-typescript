@@ -234,8 +234,8 @@ impl Checker {
         }
         let Type::Object { properties, .. } = self.types.get(ty).clone() else { return well_known::ERROR };
         // An index signature, an array an interface extends or members left out give keys rt does not list.
-        let written = |p: &Property| !crate::library::is_hidden(&p.name);
-        if properties.iter().any(|p| !written(p) && p.name != crate::library::CLASS) {
+        let written = |p: &Property| !crate::intern::is_signature_key(&p.name);
+        if properties.iter().any(|p| !written(p) && p.name != crate::inferred_members::CLASS) {
             return well_known::ERROR;
         }
         let names: Vec<TypeId> =

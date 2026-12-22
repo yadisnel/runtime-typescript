@@ -127,12 +127,11 @@ impl Checker {
             .then(|| prop_name(&method.key))
             .flatten()
             .and_then(|name| self.property(this, &name))
-            .map(|ty| crate::intern::Signature {
-                params: vec![crate::intern::Parameter { name: "value".to_owned(), ty, optional: false, rest: false }],
-                ret: well_known::VOID,
-                type_params: Vec::new(),
-                predicate: None,
-                method: false,
+            .map(|ty| {
+                crate::intern::Signature::new(
+                    vec![crate::intern::Parameter { name: "value".to_owned(), ty, optional: false, rest: false }],
+                    well_known::VOID,
+                )
             });
         // A getter without an annotation returns what its setter's annotation takes.
         if method.kind == MethodKind::Getter && method.function.return_type.is_none() {
@@ -159,6 +158,7 @@ impl Checker {
         let ty = if method.kind == MethodKind::Getter {
             self.first_signature(ty).map_or(well_known::ERROR, |s| s.ret)
         } else {
+            let ty = self.with_type_params(function.type_params.as_deref(), |c| c.with_receiver(ty, function));
             let ids = self.type_param_list(function.type_params.as_deref());
             self.generic_signature(ty, ids)
         };
@@ -1009,7 +1009,7 @@ impl Checker {
 
     /// `new C(…)`: the instance of a class (TS2511 for an abstract one), its arguments checked against the
     /// constructor's parameters.
-    pub(crate) fn new_instance(&mut self, new: &rtc_swc::ast::NewExpr) -> TypeId {
+    pub(crate) fn new_instance(&mut self, new: &rtc_swc::ast::NewExpr, expected: Option<TypeId>) -> TypeId {
         self.check_type_arguments(new.type_args.as_deref());
         let callee = self.check_expr(&new.callee, None);
         let args = new.args.as_deref().unwrap_or_default();
@@ -1022,13 +1022,13 @@ impl Checker {
                 }
                 let given = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
                 self.give_type_arguments(given, new.type_args.as_deref());
+                self.call_expected = expected;
                 let ty = self.call_type(new.span, &new.callee, construct, args);
                 self.give_type_arguments(Vec::new(), None);
                 return ty;
             }
-            let context = self.promise_executor(new);
             for arg in args {
-                self.check_expr(&arg.expr, context);
+                self.check_expr(&arg.expr, None);
             }
             self.check_not_constructable(new, callee);
             return well_known::ERROR;
@@ -1046,6 +1046,7 @@ impl Checker {
             return info.instance;
         }
         // A generic class: its type arguments, given or inferred, make the instance.
+        self.call_expected = expected;
         let construct = self.instantiate_at_call(&info.construct, &given, args);
         self.record_type_arguments(new.span);
         let arguments = std::mem::take(&mut self.last_type_arguments);
@@ -1440,12 +1441,16 @@ impl Checker {
     }
 
     /// The instance type of the class `expr` names, for `instanceof`.
-    pub(crate) fn instance_of_class(&self, expr: &Expr) -> Option<TypeId> {
+    pub(crate) fn instance_of_class(&mut self, expr: &Expr) -> Option<TypeId> {
         let Expr::Ident(ident) = expr else { return None };
-        let symbol = self.lookup(&ident.sym)?;
-        match self.types.get(self.symbols[symbol].ty) {
+        let ty = match self.lookup(&ident.sym) {
+            Some(symbol) => self.symbols[symbol].ty,
+            None => self.library_value(&ident.sym)?,
+        };
+        match self.types.get(ty) {
             Type::Class(id) => Some(self.classes[*id as usize].instance),
-            _ => None,
+            // A value with construct signatures makes what its `prototype` is.
+            _ => self.own_property(ty, "prototype"),
         }
     }
 }
