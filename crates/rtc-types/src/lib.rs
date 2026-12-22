@@ -366,12 +366,24 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);
     program.template_texts = template_texts;
     program.enums = checker.enums();
-    let generics = lang_classes::interfaces().filter_map(|name| {
-        let (_, generic) = checker.library_scope_of(name)?.generic_of(name)?;
-        Some((name.to_owned(), generic))
-    });
-    program.library_generics = generics.collect();
+    program.library_generics = class_interfaces(checker);
     program
+}
+
+/// The interner's index of the generic type of each interface of the library that `std/lang/` has a class for.
+fn class_interfaces(checker: &binder::Checker) -> HashMap<String, u32> {
+    let generics = lang_classes::interfaces().filter_map(|name| {
+        let scope = checker.library_scope_of(name)?;
+        let generic = scope.generic_of(name).map(|(_, generic)| generic).or_else(|| {
+            // An interface without parameters is an instance of a generic of its own.
+            match checker.types.get(scope.type_of(name)?) {
+                intern::Type::Instance { generic, .. } => Some(*generic),
+                _ => None,
+            }
+        });
+        Some((name.to_owned(), generic?))
+    });
+    generics.collect()
 }
 
 /// The symbols of a checked program.

@@ -53,6 +53,10 @@ export class DataView extends View {
     this.#start = start;
   }
 
+  get [Symbol.toStringTag](): string {
+    return "DataView";
+  }
+
   get buffer(): ArrayBuffer {
     return this.#buffer;
   }

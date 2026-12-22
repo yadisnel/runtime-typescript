@@ -426,6 +426,11 @@ impl Program {
         self.tables.type_arguments(file, name.span, TypeArguments { parameters: Vec::new(), arguments });
     }
 
+    /// Gives the call at `span` of the module of `file` its type arguments, which take the place of those it has.
+    pub(crate) fn set_arguments(&mut self, file: usize, span: Span, arguments: Vec<TypeId>) {
+        self.tables.type_arguments(file, span, TypeArguments { parameters: Vec::new(), arguments });
+    }
+
     /// The type of `expr`, an expression of the module of `file`, after narrowing at that use.
     #[must_use]
     pub fn type_of(&self, file: usize, expr: &Expr) -> Option<TypeId> {

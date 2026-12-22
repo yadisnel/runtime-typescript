@@ -754,6 +754,17 @@ impl Interner {
         }
     }
 
+    /// Makes the object that a `generic` without parameters stands for, which is what expanding it gives, an instance of
+    /// it, before it has another body.
+    pub(crate) fn close_body(&mut self, generic: u32) {
+        if !self.generic_params(generic).is_empty() {
+            return;
+        }
+        let body = self.generic_body(generic);
+        let object = std::mem::replace(&mut self.types[body.0 as usize], Type::Instance { generic, args: Vec::new() });
+        self.ids.remove(&object);
+    }
+
     /// Forgets the instances the objects `types` come from.
     pub(crate) fn forget_opened(&mut self, types: &[TypeId]) {
         for ty in types {

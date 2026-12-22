@@ -24,7 +24,7 @@ const FOLDER: &str = "rt:lang/";
 const GLOBAL: &str = "globalThis";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 12] = [
+const MODULES: [(&str, &str, Option<&str>); 16] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
@@ -35,6 +35,10 @@ const MODULES: [(&str, &str, Option<&str>); 12] = [
     ("rt:lang/promise.ts", include_str!("../../../std/lang/promise.ts"), Some("Promise")),
     ("rt:lang/iterator.ts", include_str!("../../../std/lang/iterator.ts"), None),
     ("rt:lang/collections.ts", include_str!("../../../std/lang/collections.ts"), None),
+    ("rt:lang/array_buffer.ts", include_str!("../../../std/lang/array_buffer.ts"), None),
+    ("rt:lang/typed_array.ts", include_str!("../../../std/lang/typed_array.ts"), None),
+    ("rt:lang/typed_arrays.ts", include_str!("../../../std/lang/typed_arrays.ts"), None),
+    ("rt:lang/data_view.ts", include_str!("../../../std/lang/data_view.ts"), None),
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
 ];
@@ -400,6 +404,8 @@ impl Calls<'_> {
         if let Some((name, receiver)) = found {
             call.args.splice(0..0, receiver);
             call.callee = Callee::Expr(Box::new(Expr::Ident(name)));
+        } else if let Expr::Member(member) = unparenthesized(callee) {
+            self.classes.call(self.program, self.file, (member, call.span));
         }
         if let Callee::Expr(callee) = &call.callee {
             self.instantiate_values(callee, &mut call.args, call.span);
@@ -483,7 +489,9 @@ impl Calls<'_> {
             },
             _ => return,
         };
-        let Some((name, receiver)) = self.member(member, &call.args, (call.span, given)) else { return };
+        let Some((name, receiver)) = self.member(member, &call.args, (call.span, given)) else {
+            return self.classes.call(self.program, self.file, (member, call.span));
+        };
         call.args.splice(0..0, receiver);
         *call.callee = Expr::Ident(name);
         self.instantiate_values(&call.callee, &mut call.args, call.span);

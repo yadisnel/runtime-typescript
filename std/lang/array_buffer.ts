@@ -86,6 +86,10 @@ export class ArrayBuffer {
     return buffer;
   }
 
+  get [Symbol.toStringTag](): string {
+    return "ArrayBuffer";
+  }
+
   get byteLength(): number {
     return bytesLength(this.#bytes);
   }
