@@ -2,12 +2,12 @@
 //! not only by its text.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 
 use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
 use rtc_ir::typing::Typing;
-use rtc_ir::{Edge, Function, Module, Op, Program, Shape, Type, Value};
+use rtc_ir::{Edge, Function, Initializers, Module, Op, Program, Shape, Type, Value};
 
 /// A value at run time.
 #[derive(Clone, Debug)]
@@ -20,8 +20,17 @@ pub enum Data {
     Object(Rc<Object>),
     Array(Rc<RefCell<Vec<Data>>>),
     Closure(String, Option<Box<Data>>),
+    Promise(Rc<RefCell<Promise>>),
     /// The error of a runtime function.
     Failure(Box<Thrown>),
+}
+
+/// A promise: the type of its value, what it is settled with, and the functions that wait for it with their state.
+#[derive(Debug, Default)]
+pub struct Promise {
+    of: String,
+    settled: Option<Result<Data, Data>>,
+    waiting: Vec<(String, Data)>,
 }
 
 /// An object: the names of its shape and of the shapes it extends, and its fields by name, since a cast shows it through
@@ -51,23 +60,69 @@ pub struct Machine<'p> {
     functions: HashMap<&'p str, (usize, &'p Function)>,
     program: &'p Program,
     globals: RefCell<HashMap<String, Data>>,
+    microtasks: RefCell<VecDeque<(String, Data)>>,
+    /// The elements that each array lost when its length was cut, which stay in its buffer.
+    cut: RefCell<HashMap<*const RefCell<Vec<Data>>, Vec<Data>>>,
 }
 
 impl<'p> Machine<'p> {
     pub fn new(program: &'p Program) -> Self {
         let modules = program.modules.iter().enumerate();
         let functions = modules.flat_map(|(m, module)| module.functions.iter().map(move |f| (&*f.name, (m, f))));
-        Self { functions: functions.collect(), program, globals: RefCell::default() }
+        Self {
+            functions: functions.collect(),
+            program,
+            globals: RefCell::default(),
+            microtasks: RefCell::default(),
+            cut: RefCell::default(),
+        }
     }
 
     /// Initializes the modules and calls `function`, which gives a string.
     pub fn run(&self, function: &str) -> Result<String, Thrown> {
-        for initializer in &self.program.initializers {
-            self.start(initializer)?;
+        match &self.program.initializers {
+            Initializers::Each(names) => names.iter().try_for_each(|name| self.start(name).map(drop))?,
+            Initializers::Waiting(name) => {
+                let started = self.start(name)?;
+                self.microtasks();
+                let Data::Promise(promise) = &started else { panic!("the start gives {started:?}") };
+                let settled = matches!(promise.borrow().settled, Some(Ok(_)));
+                assert!(settled, "the start ends with {started:?}");
+            }
         }
-        match self.start(function)? {
+        let result = self.start(function)?;
+        self.microtasks();
+        let result = match result {
+            Data::Promise(promise) => match promise.borrow_mut().settled.take() {
+                Some(Ok(value)) => value,
+                Some(Err(Data::Failure(thrown))) => return Err(*thrown),
+                other => panic!("the program ends with its promise {other:?}"),
+            },
+            result => result,
+        };
+        match result {
             Data::Text(text) => Ok(text),
             other => panic!("the result is {other:?}"),
+        }
+    }
+
+    /// Runs the microtasks until there are none.
+    fn microtasks(&self) {
+        while let Some((resume, state)) = self.next_microtask() {
+            self.call(&resume, vec![state]).map_err(|stop| panic!("a microtask gives {stop:?}")).ok();
+        }
+    }
+
+    fn next_microtask(&self) -> Option<(String, Data)> {
+        self.microtasks.borrow_mut().pop_front()
+    }
+
+    /// Settles a pending promise and queues what waits for it.
+    fn settle(&self, promise: &RefCell<Promise>, with: Result<Data, Data>) {
+        let mut promise = promise.borrow_mut();
+        if promise.settled.is_none() {
+            promise.settled = Some(with);
+            self.microtasks.borrow_mut().extend(promise.waiting.drain(..));
         }
     }
 
@@ -302,6 +357,16 @@ impl Frame<'_, '_> {
             (UnaryOp::Bnot, Data::Int(value)) => Data::Int(!value),
             (UnaryOp::ArrayLen, Data::Array(items)) => Data::Int(int_of(items.borrow().len())),
             (UnaryOp::UnionTag, Data::Union(tag, _)) => Data::Int(i64::from(tag)),
+            (UnaryOp::PromiseState, Data::Promise(promise)) => Data::Int(match promise.borrow().settled {
+                None => 0,
+                Some(Ok(_)) => 1,
+                Some(Err(_)) => 2,
+            }),
+            (UnaryOp::PromiseValue | UnaryOp::PromiseReason, Data::Promise(promise)) => {
+                let promise = promise.borrow();
+                let (Ok(data) | Err(data)) = promise.settled.as_ref().expect("a settled promise");
+                data.clone()
+            }
             other => panic!("{other:?}"),
         }
     }
@@ -400,11 +465,12 @@ impl Frame<'_, '_> {
         }
     }
 
-    /// The identity of an object or an array.
+    /// The identity of an object, an array or a promise.
     fn address(&self, value: Value) -> usize {
         match self.get(value) {
             Data::Object(object) => Rc::as_ptr(&object).addr(),
             Data::Array(items) => Rc::as_ptr(&items).addr(),
+            Data::Promise(promise) => Rc::as_ptr(&promise).addr(),
             other => panic!("{other:?} has no identity"),
         }
     }
@@ -457,7 +523,13 @@ impl Frame<'_, '_> {
         let at = |index: Value| usize::try_from(self.int(index)).expect("an index");
         match op {
             Op::Alloc { capacity: Some(_), .. } => Data::Array(Rc::default()),
-            Op::LoadElem { array, index } => items(*array).borrow()[at(*index)].clone(),
+            Op::LoadElem { array, index } => {
+                let (array, index) = (items(*array), at(*index));
+                let held = array.borrow().get(index).cloned();
+                held.unwrap_or_else(|| {
+                    self.machine.cut.borrow()[&Rc::as_ptr(&array)][index - array.borrow().len()].clone()
+                })
+            }
             Op::StoreElem { array, index, value, .. } => {
                 items(*array).borrow_mut()[at(*index)] = self.get(*value);
                 Data::Unit
@@ -467,7 +539,9 @@ impl Frame<'_, '_> {
                 Data::Unit
             }
             Op::ArrayTruncate { array, length } => {
-                items(*array).borrow_mut().truncate(at(*length));
+                let array = items(*array);
+                let cut = array.borrow_mut().split_off(at(*length));
+                self.machine.cut.borrow_mut().insert(Rc::as_ptr(&array), cut);
                 Data::Unit
             }
             op => panic!("{op:?}"),
@@ -485,8 +559,8 @@ impl Frame<'_, '_> {
             Op::Alloc { ty: Type::Struct(shape), .. } => self.object(*shape),
             Op::LoadField { object: value, field } => {
                 let data = object(*value).fields.borrow().get(&name(*value, *field)).cloned();
-                // A flag starts as false, as the allocation gives zeroed memory.
-                let flag = self.shape(*value).fields[*field as usize].ty == Type::I1;
+                // A flag starts as false and the state of a state machine as 0: the allocation gives zeroed memory.
+                let flag = matches!(self.shape(*value).fields[*field as usize].ty, Type::I1 | Type::I32);
                 data.unwrap_or_else(|| {
                     if flag { Data::Int(0) } else { panic!("{} was never stored", name(*value, *field)) }
                 })
@@ -543,8 +617,50 @@ impl Frame<'_, '_> {
                 self.machine.call(&function, args)?
             }
             Op::CallRuntime { function, args } => return self.runtime(function, args),
+            op @ (Op::PromiseNew { .. }
+            | Op::PromiseOf { .. }
+            | Op::PromiseResolve { .. }
+            | Op::PromiseReject { .. }
+            | Op::PromiseWait { .. }) => self.promises(op),
             op => self.global(op),
         })
+    }
+
+    fn promise(&self, value: Value) -> Rc<RefCell<Promise>> {
+        let Data::Promise(promise) = self.get(value) else { panic!("{value} is not a promise") };
+        promise
+    }
+
+    fn promises(&self, op: &Op) -> Data {
+        match op {
+            Op::PromiseNew { ty, .. } => {
+                let promise =
+                    Promise { of: self.machine.program.modules[self.module].identity(ty), ..Promise::default() };
+                return Data::Promise(Rc::new(RefCell::new(promise)));
+            }
+            Op::PromiseOf { promise, value } => {
+                return Data::Int(i64::from(self.promise(*promise).borrow().of == *value));
+            }
+            Op::PromiseResolve { promise, value } => {
+                let value = value.map_or(Data::Unit, |value| self.get(value));
+                self.machine.settle(&self.promise(*promise), Ok(value));
+            }
+            Op::PromiseReject { promise, error } => {
+                self.machine.settle(&self.promise(*promise), Err(self.get(*error)));
+            }
+            Op::PromiseWait { promise, state, resume } => {
+                let task = (resume.clone(), self.get(*state));
+                let promise = self.promise(*promise);
+                let is_settled = promise.borrow().settled.is_some();
+                if is_settled {
+                    self.machine.microtasks.borrow_mut().push_back(task);
+                } else {
+                    promise.borrow_mut().waiting.push(task);
+                }
+            }
+            op => panic!("{op:?}"),
+        }
+        Data::Unit
     }
 
     fn runtime(&self, function: &str, args: &[Value]) -> Result<Data, Stop> {
@@ -577,11 +693,14 @@ impl Frame<'_, '_> {
                 Data::Float(a.partial_cmp(&b).map_or(f64::NAN, |order| f64::from(order as i8)))
             }
             "rt_bigint_compare" => Data::Int(self.int(args[0]).cmp(&self.int(args[1])) as i64),
-            "rt_tdz_fail" => return Err(failure(function, self.text(args[0]))),
+            "rt_tdz_fail" | "rt_property_type_fail" | "rt_cast_fail" => {
+                return Err(failure(function, self.text(args[0])));
+            }
             "rt_index_gap_fail" => {
                 return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));
             }
-            "rt_error_capture" | "rt_stack_check" => Data::Unit,
+            // Nothing of these programs writes into a frozen object.
+            "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,
             "rt_null_assertion_fail" => return Err(failure(function, String::new())),
             other => panic!("{other}"),
         })

@@ -16,9 +16,14 @@ pub const ARRAY_OF_STRINGS: u32 = kind::ARRAY;
 /// The bytes of an array, and where it points to its elements, which start inside their buffer.
 const ARRAY_SIZE: u32 = 32;
 const ARRAY_ELEMENTS: u32 = 24;
-/// The bytes of a promise before its value, and the offsets of its continuations and of its reason.
-const PROMISE_SIZE: u32 = 32;
-const PROMISE_POINTERS: [u32; 2] = [16, 24];
+/// The offset of the state of a promise.
+pub const PROMISE_STATE: u32 = 8;
+/// The offset of its reason.
+pub const PROMISE_REASON: u32 = 24;
+/// The offset of its value, which ends it.
+pub const PROMISE_VALUE: u32 = 32;
+/// The offsets of its continuations and of its reason.
+const PROMISE_POINTERS: [u32; 2] = [16, PROMISE_REASON];
 
 /// A machine scalar.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -302,10 +307,10 @@ impl BuiltInLayout {
     #[must_use]
     pub fn promise(module: &Module, ty: &Type) -> Self {
         let value = ValueLayout::of(module, ty);
-        let pointers = PROMISE_POINTERS.into_iter().chain(value.pointers(PROMISE_SIZE)).collect();
+        let pointers = PROMISE_POINTERS.into_iter().chain(value.pointers(PROMISE_VALUE)).collect();
         Self {
             key: format!("promise<{}>", module.identity(ty)),
-            size: PROMISE_SIZE + value.size.next_multiple_of(WORD),
+            size: PROMISE_VALUE + value.size.next_multiple_of(WORD),
             pointers,
         }
     }

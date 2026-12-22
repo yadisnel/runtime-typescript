@@ -63,7 +63,7 @@ a SHA-256 for both architectures; `toolchain:<name>` a `rustup toolchain install
 | --- | --- | --- | --- |
 | PostgreSQL 17, MySQL 8.4, MariaDB 11 | 036, 057, 065 | image digest | `image:postgres`, `image:mysql`, `image:mariadb` |
 | Redis 7, Valkey 8, NATS 2.10 | 030, 037, 044, 066 | image digest | `image:redis`, `image:valkey/valkey`, `image:nats` |
-| MinIO | 051, 065 | image digest | `image:minio/minio` |
+| MinIO, from the last image that Bitnami built: its authors archived the project in 2026 and took their own images down | 051, 065 | image digest | `image:bitnamilegacy/minio` |
 | Mailpit | 050, 065 | image digest | `image:axllent/mailpit` |
 | Pebble (ACME test server) | 032 | image digest | `image:ghcr.io/letsencrypt/pebble` |
 | Dex (OpenID Connect test provider) | 047 | image digest | `image:ghcr.io/dexidp/dex` |

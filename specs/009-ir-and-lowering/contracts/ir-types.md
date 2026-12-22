@@ -87,7 +87,7 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 | Closures | `make_closure`, `bind_closure` |
 | Calls | `call`, `call_indirect`, `call_virtual`, `call_runtime`, each with an optional unwind edge |
 | Control | `jump`, `branch`, `switch`, `return`, `throw`, `unreachable` |
-| Async | `suspend`, `resume_point`, `promise_new`, `promise_resolve`, `promise_reject` |
+| Async | `suspend`, `promise_wait`, `promise_new`, `promise_resolve`, `promise_reject`, `promise_state`, `promise_value`, `promise_reason` |
 | Scheduling | `preempt_check`, `safepoint` |
 | Debug | `breakpoint`; the `span` attached to every instruction |
 
@@ -97,6 +97,8 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 - `load_elem` and `store_elem` do not check the index: the lowering emits the check, so a pass can remove it.
 - `array_push` appends one element and grows the buffer when it is full. `array_truncate` lowers the length and keeps the
   buffer; the lowering checks that the new length is not above the one the array has.
+- The buffer of the texts of a tagged template has one more element after its length, the array of the texts as written.
+  The collector marks the whole buffer, and the array is frozen, so nothing writes over it.
 - `alloc_stack`, `alloc_arena` and `alloc_heap` give an object with every field zeroed, so the collector can run before
   its fields are stored. `alloc_stack` takes only shapes, whose size is fixed. `alloc_arena` takes the heap when there is
   no arena, so a function that runs inside and outside requests has one version of each allocation.
@@ -114,6 +116,8 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
   that capture nothing does not read it.
 - `suspend p, blockN` ends a block of an `async` function. The function continues at `blockN`, whose first parameter is
   the value of the promise, or at its unwind edge with the reason of the rejection.
+- `promise_wait p, s, @f` calls `f(s)` in a microtask once `p` is settled. `promise_state` is 0 for a pending promise, 1 for a
+  fulfilled one and 2 for a rejected one; `promise_value` and `promise_reason` are read only in the last two.
 - `js(number)` or `js(bigint)` on an instruction with 64-bit integers says how the island emitter computes it (FR-017).
 
 - `ftosi` and `ftoui` round towards zero, give 0 for a NaN and the nearest integer of the type for a value out of its
@@ -142,7 +146,8 @@ path without errors runs no test of how it got to the `finally` (005 FR-006).
 - Every operand has the type its instruction takes, and every edge passes as many arguments as its block has parameters,
   with their types.
 - Unwind edges are only on instructions that can throw.
-- `suspend` and `resume_point` are only in `async` functions; `resume_point` is the first instruction of its block.
+- `suspend` is only in functions with the attribute `async`. The state machines replace it and the attribute, so the back
+  end sees neither.
 - An object of `alloc_stack` is not returned, thrown, or stored anywhere, and stores of collected values carry
   `barrier` where the rule above asks for it.
 - After the preemption pass, every cycle of blocks holds a `preempt_check` (FR-012, FR-013).

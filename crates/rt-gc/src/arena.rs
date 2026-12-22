@@ -43,7 +43,17 @@ pub struct Arena {
     parent: Cell<*const Arena>,
     /// The position in the pool's list of arenas in use.
     pub(crate) at: Cell<usize>,
+    /// Its name, from the first time something asks for it.
+    pub(crate) id: Cell<ArenaId>,
+    /// What [`CoreContext::in_request`](core_ctx::CoreContext::in_request) reads for its code.
+    request: u32,
 }
+
+/// The name of an arena, for code that goes on later in the arena where it waited: an arena that ended leaves its name
+/// to no other one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(transparent)]
+pub struct ArenaId(pub(crate) u64);
 
 /// Whether a task serves a request, which decides what happens when memory runs out (FR-012).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,7 +65,7 @@ pub enum TaskKind {
 }
 
 impl Arena {
-    fn new(parent: *const Self) -> Self {
+    fn new(parent: *const Self, request: u32) -> Self {
         Self {
             blocks: RefCell::new(Vec::new()),
             bump: Cell::new(std::ptr::null_mut()),
@@ -64,6 +74,8 @@ impl Arena {
             bytes: Cell::new(0),
             parent: Cell::new(parent),
             at: Cell::new(0),
+            id: Cell::new(ArenaId::default()),
+            request,
         }
     }
 
@@ -75,8 +87,8 @@ impl Arena {
     /// When the core has no heap.
     #[must_use]
     pub fn enter() -> ArenaGuard {
-        let parent = core_ctx::with(|core| core.arena.get().cast::<Self>());
-        let arena = with_cell(|cell| cell.pool.borrow_mut().register(Box::new(Self::new(parent))));
+        let (parent, request) = core_ctx::with(|core| (core.arena.get().cast::<Self>(), core.request.get()));
+        let arena = with_cell(|cell| cell.pool.borrow_mut().register(Box::new(Self::new(parent, request))));
         core_ctx::with(|core| core.arena.set(arena.as_ptr().cast_const().cast()));
         ArenaGuard { arena, core: PhantomData }
     }
@@ -124,6 +136,36 @@ impl Arena {
         // SAFETY: as in `try_alloc`.
         let Some(arena) = (unsafe { current.as_ref() }) else { return false };
         arena.each_filled(|start, end| (start..end).contains(&pointer.addr()))
+    }
+
+    /// The name of the arena that has `pointer`; the default one, which is of no arena, for any other address.
+    #[must_use]
+    pub fn id_of(pointer: *const u8) -> ArenaId {
+        with_cell(|cell| {
+            let mut pool = cell.pool.borrow_mut();
+            if !pool.contains(pointer.addr()) {
+                return ArenaId::default();
+            }
+            let holds = |arena: &Self| arena.each_filled(|start, end| (start..end).contains(&pointer.addr()));
+            let current = core_ctx::with(|core| core.arena.get().cast::<Self>());
+            // SAFETY: as in `try_alloc`.
+            let current = unsafe { current.as_ref() }.filter(|arena| holds(arena)).map(|arena| arena.at.get());
+            let position = current.or_else(|| pool.arenas().position(holds));
+            position.map_or(ArenaId::default(), |at| pool.name(at))
+        })
+    }
+
+    /// Runs `f` in the arena called `id`, or without one for the default name, and then puts the current one back.
+    /// Gives nothing, and does not run it, when that arena has ended.
+    pub fn resume<R>(id: ArenaId, f: impl FnOnce() -> R) -> Option<R> {
+        let mut to = Around { arena: std::ptr::null(), request: 0 };
+        if id != ArenaId::default() {
+            let arena = with_cell(|cell| cell.pool.borrow().named(id))?;
+            // SAFETY: the pool has a name only for an arena in use.
+            to = Around { arena: arena.as_ptr().cast_const().cast(), request: unsafe { arena.as_ref() }.request };
+        }
+        let _around = to.step_in();
+        Some(f())
     }
 
     /// Calls `f` with the bytes in use of each block until it answers `true`; whether it did.
@@ -242,28 +284,34 @@ pub struct ArenaTask<F> {
     arena: Option<(ArenaGuard, *const Arena)>,
 }
 
-/// Puts back the arena and the kind of the code around a task, also when the task panics.
+/// The arena and the kind of some code.
 struct Around {
     arena: *const (),
-    kind: u32,
+    request: u32,
 }
 
-impl Drop for Around {
-    fn drop(&mut self) {
+/// Puts back the arena and the kind of the code around, also when the code inside panics.
+struct PutBack(Around);
+
+impl Around {
+    fn of(kind: TaskKind, arena: *const Arena) -> Self {
+        Self { arena: arena.cast(), request: u32::from(kind == TaskKind::Request) }
+    }
+
+    /// Makes them the current ones until the result drops.
+    fn step_in(self) -> PutBack {
         core_ctx::with(|core| {
-            core.arena.set(self.arena);
-            core.request.set(self.kind);
-        });
+            PutBack(Self { arena: core.arena.replace(self.arena), request: core.request.replace(self.request) })
+        })
     }
 }
 
-impl<F> ArenaTask<F> {
-    /// Makes `arena` and the task's kind the current ones until the result drops.
-    fn step_in(kind: TaskKind, arena: *const Arena) -> Around {
-        core_ctx::with(|core| Around {
-            arena: core.arena.replace(arena.cast()),
-            kind: core.request.replace(u32::from(kind == TaskKind::Request)),
-        })
+impl Drop for PutBack {
+    fn drop(&mut self) {
+        core_ctx::with(|core| {
+            core.arena.set(self.0.arena);
+            core.request.set(self.0.request);
+        });
     }
 }
 
@@ -273,7 +321,7 @@ impl<F: Future> Future for ArenaTask<F> {
     fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<F::Output> {
         let this = &mut *self;
         let resumed = this.arena.as_ref().map_or(std::ptr::null(), |(_, current)| *current);
-        let around = Self::step_in(this.kind, resumed);
+        let around = Around::of(this.kind, resumed).step_in();
         let (guard, current) = this.arena.get_or_insert_with(|| (Arena::enter(), std::ptr::null()));
         // A task that panics has ended the arenas it started.
         *current = guard.arena.as_ptr().cast_const();
@@ -293,7 +341,7 @@ impl<F: Future> Future for ArenaTask<F> {
 impl<F> Drop for ArenaTask<F> {
     fn drop(&mut self) {
         if let Some((guard, current)) = self.arena.take() {
-            let _around = Self::step_in(self.kind, current);
+            let _around = Around::of(self.kind, current).step_in();
             self.task = None;
             drop(guard);
         }

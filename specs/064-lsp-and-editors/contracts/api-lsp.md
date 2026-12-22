@@ -16,7 +16,7 @@ A Language Server Protocol 3.17 server over standard input and output, using the
 notification
 ```
 
-Diagnostics of 016 and lint findings of 063, on open, change (debounced 100 ms) and save.
+Diagnostics of 016 and lint findings of 063, on open, change (debounced 100 ms) and save. After a change, the server checks the document with what it imports, and 400 ms later the whole project.
 
 ### `textDocument/completion`
 
@@ -25,6 +25,8 @@ request
 ```
 
 Members, locals, imports (with auto-import of `rt:*` exports and project modules), JSX elements and props, route paths in `ctx.redirect`, i18n keys (049), `rt.toml` keys.
+
+In a tag, the names that fit are the components in scope and those an import brings. After the name of a component they are the props that the tag does not have yet, also while it has no `/>`. In `rt.toml` they are the keys that the table of the cursor lacks, each with what it takes and its default, the tables that the file lacks, and the values of a key that takes one of a few. The manifest does not have to parse.
 
 ### `textDocument/hover`
 

@@ -45,7 +45,7 @@ impl FunctionCx<'_, '_> {
                 self.load(&reference, member.span)
             }
             OptChainBase::Call(call) => {
-                let arguments = Arguments { args: &call.args, span: call.span, by_native: false };
+                let arguments = Arguments { args: &call.args, span: call.span, by_native: false, texts: None };
                 let method = match &*call.callee {
                     Expr::OptChain(callee) => match &*callee.base {
                         OptChainBase::Member(member) => Some((member, callee.optional)),
@@ -66,7 +66,7 @@ impl FunctionCx<'_, '_> {
                 {
                     let object = self.link(&receiver.expr, exit)?;
                     let object = self.go_on(object, chain.optional, exit, receiver.expr.span())?;
-                    let arguments = Arguments { args, span: call.span, by_native: false };
+                    let arguments = Arguments { args, span: call.span, by_native: false, texts: None };
                     return self.call_declared(symbol, Some(object), &call.callee, &arguments);
                 }
                 let callee = self.link(&call.callee, exit)?;

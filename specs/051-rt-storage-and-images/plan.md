@@ -30,7 +30,8 @@ TypeScript API over an S3 client in Rust and the codecs of 045.
 
 ```text
 std/storage/{mod.ts, s3.ts, local.ts, image.ts, tests/}
-crates/rt-std-storage/src/{s3.rs, sigv4.rs}
+crates/rt-std-storage/src/{sigv4.rs, s3.rs, multipart.rs, answer.rs, xml.rs}
+fuzz/targets/s3_answers.rs
 ```
 
 ## Performance budget

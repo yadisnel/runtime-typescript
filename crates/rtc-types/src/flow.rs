@@ -473,7 +473,7 @@ impl Checker {
             optional: false,
             readonly: false,
             access: crate::intern::Access::Public,
-            on_prototype: false,
+            place: crate::intern::Place::Own,
             setter: None,
         });
         properties.sort_by(|a, b| a.name.cmp(&b.name));

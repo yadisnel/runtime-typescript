@@ -70,10 +70,14 @@ impl Checker {
             Hoisted::Decl(Decl::Var(var)) if var.kind == VarDeclKind::Const => Some(var.decls.iter()),
             _ => None,
         });
-        let pending = keys.flatten().filter_map(crate::enum_constants::key_of_const).collect();
+        let declarators: Vec<&rtc_swc::ast::VarDeclarator> = keys.flatten().collect();
+        let pending = declarators.iter().copied().filter_map(crate::enum_constants::key_of_const).collect();
+        let consts = declarators.into_iter().filter_map(crate::enum_constants::constant_of).collect();
         let outer = std::mem::replace(&mut self.declared.pending_keys, pending);
+        let outer_consts = std::mem::replace(&mut self.declared.pending_consts, consts);
         self.hoist_scope(items);
         self.declared.pending_keys = outer;
+        self.declared.pending_consts = outer_consts;
     }
 
     fn hoist_scope(&mut self, items: &[Hoisted<'_>]) {

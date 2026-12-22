@@ -7,7 +7,10 @@
 
 use std::ffi::{CStr, OsStr, OsString, c_char, c_int, c_void};
 use std::os::unix::ffi::OsStrExt as _;
+use std::ptr::NonNull;
 
+use rt_abi::fail::end_uncaught;
+use rt_abi::settled::Settled;
 use rt_gc::roots::Roots;
 use rt_runtime::start::{self, Image, Program};
 
@@ -32,8 +35,9 @@ unsafe extern "C" {
 }
 
 unsafe extern "C-unwind" {
-    /// Defined by the program object: runs the initializers of the modules, in order.
-    safe fn rt_program_init();
+    /// Defined by the program object: runs the initializers of the modules, in order, and gives the promise of those that
+    /// wait, or null.
+    safe fn rt_program_init() -> *mut u8;
 }
 
 unsafe extern "C" {
@@ -41,8 +45,11 @@ unsafe extern "C" {
     fn rt_program_roots(visit: extern "C" fn(*mut c_void, *mut c_void, u8), context: *mut c_void);
 }
 
-fn initialize() {
-    rt_program_init();
+fn initialize() -> Option<Settled> {
+    let promise = NonNull::new(rt_program_init())?;
+    // SAFETY: the promise of `rt:start#@init`, which is in the heap and has just been made.
+    let settled = unsafe { Settled::new(promise) };
+    Some(settled.unwrap_or_else(|_| end_uncaught("there is no memory to wait for the modules")))
 }
 
 extern "C" fn report(visit: extern "C" fn(*mut c_void, *mut c_void, u8), context: *mut c_void) {

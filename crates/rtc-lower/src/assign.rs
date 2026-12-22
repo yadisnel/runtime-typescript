@@ -54,8 +54,16 @@ pub(crate) enum Reference {
         keys: Vec<Key>,
         places: Vec<Reference>,
     },
+    /// The name of the member of an enum whose value is `at`, from the object of the enum.
+    EnumName {
+        object: Value,
+        holder: TypeId,
+        at: Value,
+    },
     /// The length of an array.
     Length(Value),
+    /// The texts of a template as they are written, from the array of its texts.
+    Raw(Value),
     /// The length of a string.
     TextLength(Value),
     /// The length of a tuple.
@@ -112,6 +120,7 @@ impl FunctionCx<'_, '_> {
         }
         match ty {
             Type::Array(_) if written.as_deref() == Some("length") => Ok(Reference::Length(object)),
+            Type::Array(_) if written.as_deref() == Some("raw") => Ok(Reference::Raw(object)),
             Type::Array(element) => {
                 let at = self.position(member, "this member of an array")?;
                 Ok(Reference::Element { array: object, at, element: *element })
@@ -134,6 +143,9 @@ impl FunctionCx<'_, '_> {
                 })
             }
             Type::Ptr => {
+                if let Some(place) = self.enum_name(member, object)? {
+                    return Ok(place);
+                }
                 let receivers = vec![self.checked(&member.obj)?];
                 self.keyed(member, |_, name| Ok(Reference::Property { object, receivers: receivers.clone(), name }))
             }
@@ -178,6 +190,8 @@ impl FunctionCx<'_, '_> {
                 let length = self.length(*array);
                 Ok(self.as_number(length))
             }
+            Reference::EnumName { object, holder, at } => self.read_enum_name(*object, *holder, *at, span),
+            Reference::Raw(texts) => Ok(self.raw_texts(*texts)),
             Reference::TextLength(text) => {
                 let length = self.text_length(*text);
                 Ok(self.as_number(length))
@@ -219,6 +233,8 @@ impl FunctionCx<'_, '_> {
                 })?;
                 Ok(())
             }
+            Reference::EnumName { .. } => self.fail(span, "a write into an enum"),
+            Reference::Raw(_) => self.fail(span, "a write of the texts of a template"),
             Reference::Size(_) => self.fail(span, "a write of the `length` of a tuple"),
             Reference::TextLength(_) | Reference::Unit { .. } => self.fail(span, "a write into a string"),
         }

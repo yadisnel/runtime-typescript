@@ -85,6 +85,8 @@ pub(crate) struct DeclaredState {
     /// The key names the `const`s of the scope being hoisted give, before their symbols are declared: its classes
     /// are built first.
     pub pending_keys: HashMap<String, String>,
+    /// The initializers of the `const`s of the list being hoisted that may be constant enum expressions, by name.
+    pub pending_consts: HashMap<String, Expr>,
     /// Whether the type a generic stands for is being settled.
     pub settling: Settling,
     /// How many type literals the type being resolved is inside.
@@ -444,6 +446,8 @@ pub(crate) struct Checker {
     pub function_kind: crate::lib_types::FunctionKind,
     /// The index of each enum by the span of its name.
     pub enum_ids: HashMap<(usize, Span), u32>,
+    /// Each enum, for the typed IR.
+    pub enum_irs: HashMap<u32, crate::enum_objects::EnumIr>,
     /// The object of each enum, its value.
     pub enum_objects: HashMap<u32, TypeId>,
     /// The objects of the numeric enums, which read a member's name by its value.
@@ -535,6 +539,7 @@ impl Checker {
             early_imports: HashSet::new(),
             ambient: false,
             function_kind: crate::lib_types::FunctionKind::default(),
+            enum_irs: HashMap::new(),
             enum_objects: HashMap::new(),
             numeric_enum_objects: HashSet::new(),
             const_enum_names: HashSet::new(),
@@ -834,7 +839,7 @@ impl Checker {
         self.lookup_type(name)
     }
 
-    fn lookup_type(&self, name: &str) -> Option<TypeId> {
+    pub(crate) fn lookup_type(&self, name: &str) -> Option<TypeId> {
         self.visible_scopes().find_map(|scope| scope.types.get(name).copied())
     }
 

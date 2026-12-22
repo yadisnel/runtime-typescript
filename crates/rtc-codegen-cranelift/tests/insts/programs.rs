@@ -8,7 +8,7 @@ use rtc_analysis::analyze;
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::parallel::Here;
-use rtc_lower::{Options, lower, preempt, stack_check};
+use rtc_lower::{Options, async_sm, lower, preempt, stack_check};
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::{Checked, File, Linked, check, check_linked};
 
@@ -25,6 +25,10 @@ fn message(thrown: &str) -> String {
             format!("The index {index} is past the end of an array of length {length}")
         }
         Some(("rt_null_assertion_fail", _)) => "The value is null or undefined".to_owned(),
+        Some(("rt_property_type_fail", name)) => {
+            format!("The property '{name}' holds a value that its type does not admit")
+        }
+        Some(("rt_cast_fail", name)) => format!("The value is not of the type '{name}'"),
         None if thrown == "ERR_INT_OVERFLOW" => "The result does not fit in its integer type".to_owned(),
         _ => format!("Cannot access '{thrown}' before initialization"),
     }
@@ -57,7 +61,7 @@ fn check_native(file: File<'_>) -> Checked {
 pub fn read(text: &str, path: &Path, release: bool) -> Test {
     let parts = files(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
-    let checked = if has_two_builds(path) { check_native(inputs[0]) } else { check(&inputs) };
+    let checked = if has_two_builds(path) { check_native(inputs[0]) } else { check(&inputs) }.link();
     assert_eq!(checked.diagnostics, []);
     let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];
@@ -72,9 +76,11 @@ pub fn read(text: &str, path: &Path, release: bool) -> Test {
     let lowered = lower(analysis, &inputs, Options { release });
     assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
     let mut program = lowered.program;
+    async_sm::split(&mut program);
     preempt::add(&mut program);
     stack_check::add(&mut program);
-    program.modules.push(cases::runner());
+    let main = program.modules.iter().find_map(|module| module.signature_of("main.ts#run")).expect("a `run`");
+    program.modules.push(cases::runner(&main.ret, &program.initializers));
     if abort(text).is_some() {
         return Test { program, expected: vec![("the program".to_owned(), "the end of the process".to_owned())] };
     }

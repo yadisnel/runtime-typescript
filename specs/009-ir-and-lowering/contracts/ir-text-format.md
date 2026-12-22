@@ -40,7 +40,8 @@ block4(v12: ptr):
 
 - The parameters of the function are the values of its entry block, `block0`, which has no parameters of its own.
   Blocks are numbered in the order they are written.
-- The attribute `async` of a function goes before its span.
+- The attribute `async.R.R` of a function that waits goes before its span: the regions of its promise and of its state,
+  each one `heap` or `arena`.
 - `local name v3` between the line of the function and `block0` says that the value holds the variable `name` of the
   source, for the debugger (017 FR-002). `local name v3, 0, 1` says that the variable is in the field 1 of the object
   that the field 0 of the value holds. A variable that takes several values has a line for each one.
@@ -72,5 +73,8 @@ block4(v12: ptr):
 | `jump block1(v1)`, `branch v1, block1, block2(v2)` | The edges with their arguments |
 | `switch v1, block9 [0: block1, 1: block2(v2)]` | The value, the default edge and the edge of each case |
 | `return v1`, `throw v1`, `unreachable` | The value, if any |
-| `suspend v1, block2(v3)`, `resume_point 1` | The promise and the block to continue at; the number of the state |
-| `promise_new i64`, `promise_resolve v1, v2`, `promise_reject v1, v2` | The type of the value; the promise and the value, absent for `void` |
+| `suspend v1, block2(v3)` | The promise and the block to continue at |
+| `promise_wait v1, v2, @f` | The promise, the state and the function that takes it |
+| `promise_of v1, "(f64\|undefined)"` | The promise and the type of the value it was made with, as text |
+| `promise_new.heap i64`, `promise_resolve v1, v2`, `promise_reject v1, v2` | The region and the type of the value; the promise and the value, absent for `void` |
+| `promise_state v1`, `promise_value v1`, `promise_reason v1` | The promise |

@@ -23,7 +23,7 @@
 ## Phase 3: story 2, async (P1)
 
 - [ ] T013 [US2] M1, once 020 exists: lowering tests of `async` with liveness across awaits; promise ordering programs in the corpus of 020; fail first (FR-004, FR-005)
-- [ ] T014 [US2] `crates/rtc-lower/src/async_sm.rs` (FR-004)
+- [x] T014 [US2] `crates/rtc-lower/src/async_sm.rs` (FR-004)
 - [ ] T015 [US2] microtask queue per core and `then` ordering in `crates/rt-abi/src/promise.rs` (FR-005)
 - [ ] T016 [US2] `generators.rs` for generators and async generators (FR-006)
 - [ ] T017 [US2] `docs/tracking.md`: memory per awaiting request measured with 50,000 requests (SC-002)

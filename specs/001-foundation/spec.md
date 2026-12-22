@@ -99,7 +99,8 @@ Acceptance scenarios:
 
 - **FR-001**: The repository root has `Cargo.toml` with a workspace whose members are `crates/*` and `crates/xtask`,
   `resolver = "3"`, edition 2024, `rust-version = "1.98"`, shared lints (`unsafe_code = "forbid"` by default,
-  `missing_docs = "warn"`, Clippy `pedantic` with the exceptions listed in `clippy.toml`) and release and test profiles.
+  `missing_docs = "warn"`, Clippy `pedantic` with the exceptions listed in `clippy.toml`) and release, toolchain
+  (D-079) and test profiles.
 - **FR-002**: `rust-toolchain.toml` pins Rust 1.98.0 with the components `rustfmt`, `clippy`, `llvm-tools-preview` and
   `rust-src` (Miri exists only on nightly, see FR-012), and the targets `x86_64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`,
   `aarch64-unknown-linux-gnu` and `aarch64-unknown-linux-musl`.

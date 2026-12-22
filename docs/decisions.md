@@ -882,3 +882,15 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   portable code does the rest of the text and finds the place of an error. The tests compare every path with the
   portable one.
 - Affects: 001, 027
+
+## D-079. The binary `rt` unwinds a panic
+
+- Date and author: 22-12-2026, session, on 064 FR-001
+- Context: `rt lsp` answers a request whose handler panics with an error, writes the reason in the log of the editor and
+  goes on. It does so with `catch_unwind`, which catches nothing under `panic = "abort"`, the choice of the `release`
+  profile. The editor would lose its server at the first defect.
+- Decision: the profile `toolchain` inherits `release` and unwinds. `cargo build --profile toolchain -p rt-cli` builds
+  the `rt` that ships. `librt_start.a` and the programs that rt compiles keep `release`, where a panic aborts (002
+  FR-022). A test of Cargo unwinds under any profile. For that reason `crates/rt-lsp/tests/profile.rs` runs a program
+  built with that profile: a server that panics in every request has to answer all of them.
+- Affects: 001, 058, 064

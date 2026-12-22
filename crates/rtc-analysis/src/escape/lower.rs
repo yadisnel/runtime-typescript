@@ -94,8 +94,10 @@ impl<'p> Lower<'_, 'p> {
         let result = self.label(Label::Return);
         let frame = if info.is_generator { result } else { self.label(Label::Task) };
         let state = self.site(info.node, AllocationKind::State);
-        self.push(Op::Flow(state, result));
         self.push(Op::Hold(state, frame));
+        // What settles the promise is in its value, so the promise may live longer than the state.
+        let given = if info.is_generator { state } else { self.site(info.node, AllocationKind::Promise) };
+        self.push(Op::Flow(given, result));
         self.flow.frame = Some(frame);
     }
 
@@ -446,9 +448,19 @@ impl<'p> Lower<'_, 'p> {
     }
 
     fn returned(&mut self, expr: &'p Expr) {
-        let Some(value) = self.expr_joined(expr, Join::Returned) else { return };
-        let result = self.label(Label::Return);
         let info = &self.model.functions[self.id];
+        let around = self.thrown;
+        if info.is_async {
+            // The promise of the function follows the one it returns, so no `catch` around gets the error of that one.
+            let (thrown, out) = (self.var(), self.label(Label::Throw));
+            self.push(Op::Flow(thrown, around));
+            self.push(Op::Flow(thrown, out));
+            self.thrown = thrown;
+        }
+        let value = self.expr_joined(expr, Join::Returned);
+        self.thrown = around;
+        let Some(value) = value else { return };
+        let result = self.label(Label::Return);
         if info.is_async || info.is_generator {
             self.push(Op::Store { value, object: result });
         } else {
@@ -621,7 +633,7 @@ impl<'p> Lower<'_, 'p> {
             let value = match prop {
                 PropOrSpread::Spread(spread) => {
                     let value = self.expr(&spread.expr);
-                    value.map(|v| self.load(v))
+                    value.map(|v| self.own_values(v))
                 }
                 PropOrSpread::Prop(prop) => match prop.as_ref() {
                     Prop::Shorthand(name) => self.name(name),
@@ -686,7 +698,12 @@ impl<'p> Lower<'_, 'p> {
     fn awaited(&mut self, arg: &'p Expr) -> Var {
         let into = self.var();
         let Some(value) = self.expr_joined(arg, Join::Awaited) else { return into };
-        self.push(Op::Flow(value, into));
+        let types = &self.model.program.types;
+        let is_promise = |ty: TypeId| types.members(ty).iter().all(|member| types.promised(*member).is_some());
+        if !self.type_of(arg).is_some_and(is_promise) {
+            // It may be no promise, and then it is the value.
+            self.push(Op::Flow(value, into));
+        }
         self.push(Op::Load { object: value, into });
         if !matches!(peel(arg), Expr::Call(_)) {
             // A promise made before rejects with a value its task gave up to the core.

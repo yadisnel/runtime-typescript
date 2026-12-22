@@ -9,7 +9,7 @@ use rtc_types::{File, check};
 
 fn lowered(text: &str, options: Options) -> Lowered {
     let files = [File { name: "main.ts", text }];
-    let program = check(&files).program;
+    let program = check(&files).link().program;
     let handlers = ["f", "bad", "good"].map(|name| (0, name.to_owned())).to_vec();
     let analysis = analyze(&program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
     lower(analysis, &files, options)
@@ -32,8 +32,8 @@ fn a_construct_without_a_rule_is_named() {
             "const o = { n: 1 }; const b: { n: number | string } = o; b.n = \"x\";",
             "a write of str where a f64 is kept",
         ),
-        ("a: { get: () => number }", "({ get b() { return 1; } });", "an accessor of an object"),
         ("g: () => void, h: () => void", "g === h;", "the equality of values of type closure<() -> void>"),
+        ("a: { b?: number }", "({ get b() { return 1; }, ...a });", "a spread that may replace an accessor"),
         ("a: symbol", "a;", "a value of type `symbol`"),
         ("a: [number, string?]", "a;", "a tuple with optional or rest elements"),
         ("g: (...a: [number, string]) => void", "g(1, \"a\");", "a rest parameter whose type is a tuple"),
@@ -50,13 +50,12 @@ fn a_construct_without_a_rule_is_named() {
             "class A { static n = 1; static m(): number { return this.n; } } class B {} A.m.call(B);",
             "a class without this static method as its receiver",
         ),
-        ("", "enum E { A }", "this kind of declaration"),
+        ("n: number", "enum E { A = 0 / 0 } E[n];", "the names of an enum with a `NaN`"),
         ("s: string", "s.localeCompare(s);", "this member of a string"),
         ("", "/a/;", "this kind of literal"),
         ("a: string", "a & a;", "`&` on these values"),
         ("g: <T>(t: T) => T", "g;", "a generic function as a value"),
-        ("", "async function g() {}", "an `async` function or a generator"),
-        ("", "(async () => 1);", "an `async` function or a generator"),
+        ("", "function* g(): Generator<number> { yield 1; }", "a generator"),
     ];
     let wrong: Vec<_> = cases
         .into_iter()
@@ -69,7 +68,7 @@ fn a_construct_without_a_rule_is_named() {
 #[test]
 fn a_class_without_a_rule_is_named() {
     let cases = [
-        ("class A { async m(): Promise<void> {} }\nnew A().m();", "an `async` function or a generator"),
+        ("class A { *m(): Generator<number> { yield 1; } }\nnew A().m();", "a generator"),
         ("class A { n = 1; }\nconst a = [1] instanceof Array;", "an `instanceof` of this value"),
         ("new Date();", "the global `Date`"),
     ];

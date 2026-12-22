@@ -1,14 +1,15 @@
 //! The instructions on numbers, strings and constants (012 FR-001, `contracts/lowering.md`).
 
 use rtc_codegen_common::data::{self, BigIntImage};
+use rtc_codegen_common::layout::{PROMISE_REASON, PROMISE_STATE, PROMISE_VALUE};
 use rtc_cranelift::ir::condcodes::{FloatCC, IntCC};
 use rtc_cranelift::ir::immediates::{Ieee32, Ieee64};
-use rtc_cranelift::ir::{self, InstBuilder, types};
+use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
 use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
 use rtc_ir::{Op, Type, Value};
 
 use crate::calls::Runtime;
-use crate::func::{Codegen, FunctionCx, Parts};
+use crate::func::{Codegen, FunctionCx, Parts, WORD_PART};
 use crate::object::clif;
 
 /// The bits of `null` and of `undefined` where they are a value of a pointer type.
@@ -24,6 +25,22 @@ struct Arithmetic {
 }
 
 impl FunctionCx<'_, '_> {
+    /// What the promise `arg` has: its state, its value, of type `ty`, or its error.
+    fn of_promise(&mut self, op: UnaryOp, arg: Value, ty: &Type) -> Parts {
+        let promise = self.one(arg);
+        match op {
+            UnaryOp::PromiseState => {
+                let state = PROMISE_STATE.cast_signed();
+                vec![self.b.ins().load(types::I32, MemFlagsData::trusted(), promise, state)]
+            }
+            UnaryOp::PromiseReason => vec![self.load(WORD_PART, promise, PROMISE_REASON)],
+            _ => {
+                let layout = self.layout(ty);
+                self.load_value(&layout, promise, PROMISE_VALUE)
+            }
+        }
+    }
+
     /// The value of an instruction that does not end its block; `ty` is its type.
     pub fn op(&mut self, op: &Op, ty: &Type) -> Codegen<Parts> {
         let value = match op {
@@ -51,6 +68,9 @@ impl FunctionCx<'_, '_> {
             }
             Op::Binary { op, args } => self.binary(*op, *args)?,
             Op::Unary { op: UnaryOp::UnionTag, arg } => self.union_tag(*arg)?,
+            Op::Unary { op: op @ (UnaryOp::PromiseState | UnaryOp::PromiseReason | UnaryOp::PromiseValue), arg } => {
+                return Ok(self.of_promise(*op, *arg, ty));
+            }
             Op::Unary { op, arg } => self.unary(*op, *arg)?,
             // A cast of a closure, the only conversion to one, keeps its two words.
             Op::Convert { ty: Type::Closure(_), arg, .. } => return Ok(self.parts(*arg)),

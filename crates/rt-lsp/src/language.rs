@@ -8,10 +8,10 @@ use rt_json_core::Value;
 use rt_names::MANIFEST_FILE;
 use rt_project::analysis::{Analysis, is_typescript};
 use rt_project::disk::Changed;
-use rt_project::linted::linted;
+use rt_project::linted::{alone, linted};
 use rt_project::pool::{Threads, deep};
 use rt_project::project::{Project, ProjectError};
-use rtc_diag::{Diagnostic, Edit, Report, Source};
+use rtc_diag::{Diagnostic, Edit, Report, Severity, Source};
 use rtc_resolve::entries::Entry;
 use rtc_resolve::rules::Root;
 
@@ -19,14 +19,24 @@ use crate::handlers;
 use crate::links::Links;
 use crate::message::object;
 use crate::names::{Index, Units};
+use crate::notes::Notes;
 use crate::overlay::{Document, Overlay};
-use crate::server::{Found, Language, Refusal};
+use crate::server::{Found, Language, Published, Refusal};
 use crate::uri;
 
 /// The open documents of a project, by their path after links.
 type Open = BTreeMap<String, Document>;
 
-/// A project as it was the last time it was checked.
+/// How much of a project is checked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Scope<'a> {
+    /// Every module that an entry point or an open document reaches.
+    Whole,
+    /// The file of a path and the modules that it reaches.
+    File(&'a str),
+}
+
+/// A project as it was the last time it was checked, whole or only one file of it.
 #[derive(Debug)]
 pub struct Checked {
     manifest: PathBuf,
@@ -44,15 +54,44 @@ pub struct Checked {
     pub entries: Vec<Entry>,
     /// What keeps it from being checked.
     note: Option<String>,
+    /// Whether every module of the project is here.
+    is_whole: bool,
     /// The names of its modules, gathered the first time something asks for them.
     names: OnceLock<Index>,
+    /// What the compiler decides about it, worked out the first time something asks for it.
+    notes: OnceLock<Notes>,
 }
 
 impl Checked {
+    /// A project of which nothing is known yet.
+    fn new(manifest: &Path, open: &Open) -> Self {
+        Self {
+            manifest: manifest.to_owned(),
+            open: open.clone(),
+            sources: Vec::new(),
+            paths: Vec::new(),
+            report: Report::default(),
+            analysis: None,
+            entries: Vec::new(),
+            note: None,
+            is_whole: true,
+            names: OnceLock::new(),
+            notes: OnceLock::new(),
+        }
+    }
+
+    /// A project that is not checked, with only the text of an open document: what a request that changes the text
+    /// before it checks it starts from.
+    fn unread(manifest: &Path, open: &Open, path: &str) -> Option<Self> {
+        let source = Source::project(path.to_owned(), open.get(path)?.text.clone());
+        let known = Self::new(manifest, open);
+        Some(Self { sources: vec![source], paths: vec![path.to_owned()], is_whole: false, ..known })
+    }
+
     /// Checks the project of a manifest with some documents changed.
-    fn of(manifest: &Path, open: &Open) -> Self {
-        let folder = manifest.parent().unwrap_or(manifest);
-        match deep(|| analysed(manifest, open)) {
+    fn of(manifest: &Path, open: &Open, scope: Scope<'_>) -> Self {
+        let empty = Self { is_whole: scope == Scope::Whole, ..Self::new(manifest, open) };
+        match deep(|| analysed(manifest, open, scope)) {
             Ok((project, analysis, entries)) => {
                 let folders = Folders::of(&project);
                 let modules = &analysis.graph.modules;
@@ -60,44 +99,13 @@ impl Checked {
                 let paths = analysis.sources.iter().enumerate();
                 let paths = paths.map(|(at, source)| folders.path(root(at), &source.path)).collect();
                 let report = Report::new(analysis.found.clone());
-                let sources = analysis.sources.clone();
-                Self {
-                    manifest: manifest.to_owned(),
-                    names: OnceLock::new(),
-                    open: open.clone(),
-                    sources,
-                    paths,
-                    report,
-                    analysis: Some(analysis),
-                    entries,
-                    note: None,
-                }
+                Self { sources: analysis.sources.clone(), paths, report, analysis: Some(analysis), entries, ..empty }
             }
             Err(ProjectError::Wrong(report, sources)) => {
-                let paths = sources.iter().map(|source| shown(&folder.join(&source.path))).collect();
-                Self {
-                    manifest: manifest.to_owned(),
-                    names: OnceLock::new(),
-                    open: open.clone(),
-                    sources,
-                    paths,
-                    report,
-                    analysis: None,
-                    entries: Vec::new(),
-                    note: None,
-                }
+                let paths = sources.iter().map(|source| shown(&empty.folder().join(&source.path))).collect();
+                Self { sources, paths, report, ..empty }
             }
-            Err(ProjectError::Missing(why)) => Self {
-                manifest: manifest.to_owned(),
-                names: OnceLock::new(),
-                open: open.clone(),
-                sources: Vec::new(),
-                paths: Vec::new(),
-                report: Report::default(),
-                analysis: None,
-                entries: Vec::new(),
-                note: Some(why),
-            },
+            Err(ProjectError::Missing(why)) => Self { note: Some(why), ..empty },
         }
     }
 
@@ -114,9 +122,30 @@ impl Checked {
         Some(self.names.get_or_init(|| Index::of(analysis, &Units::of(analysis))))
     }
 
-    /// The same project after some edits, checked. None when an edit is out of its files.
+    /// What the compiler decides about its variables, which depends on all that uses them; none when the project has
+    /// errors or not all of it is here.
+    #[must_use]
+    pub fn notes(&self) -> Option<&Notes> {
+        let is_sound = self.report.diagnostics.iter().all(|d| d.severity != Severity::Error);
+        let analysis = self.analysis.as_ref().filter(|_| is_sound && self.is_whole)?;
+        Some(self.notes.get_or_init(|| deep(|| Notes::of(analysis))))
+    }
+
+    /// The same project after some edits, checked whole. None when an edit is out of its files.
     #[must_use]
     pub fn with(&self, edits: &[Edit]) -> Option<Self> {
+        Some(Self::of(&self.manifest, &self.edited(edits)?, Scope::Whole))
+    }
+
+    /// The file of an edit after it, checked with what it imports and nothing else.
+    #[must_use]
+    pub fn alone(&self, edit: &Edit) -> Option<Self> {
+        let open = self.edited(std::slice::from_ref(edit))?;
+        Some(Self::of(&self.manifest, &open, Scope::File(self.paths.get(edit.span.file)?)))
+    }
+
+    /// The open documents after some edits, those of the edits among them.
+    fn edited(&self, edits: &[Edit]) -> Option<Open> {
         let mut open = self.open.clone();
         let mut edits: Vec<&Edit> = edits.iter().collect();
         // From the last to the first, so that no edit moves the next.
@@ -129,7 +158,14 @@ impl Checked {
                 (document.text.get(..edit.span.start as usize)?, document.text.get(edit.span.end as usize..)?);
             document.text = [before, &edit.text, after].concat();
         }
-        Some(Self::of(&self.manifest, &open))
+        Some(open)
+    }
+
+    /// The bytes of a file: those of the editor when it is open.
+    #[must_use]
+    pub fn read(&self, path: &str) -> Option<Vec<u8>> {
+        let open = self.open.get(path).map(|document| document.text.clone().into_bytes());
+        open.or_else(|| std::fs::read(path).ok())
     }
 
     /// The source of a path.
@@ -171,8 +207,8 @@ fn shown(path: &Path) -> String {
     path.to_string_lossy().into_owned()
 }
 
-/// Checks a project and runs the rules, with its open documents as entry points too.
-fn analysed(manifest: &Path, open: &Open) -> Result<(Project, Analysis, Vec<Entry>), ProjectError> {
+/// Checks a project and runs the rules, with its open documents as entry points too when it is checked whole.
+fn analysed(manifest: &Path, open: &Open, scope: Scope<'_>) -> Result<(Project, Analysis, Vec<Entry>), ProjectError> {
     let given = open.get(&shown(manifest)).map(|document| document.text.as_str());
     let project = match given {
         Some(text) => Project::of(manifest, text)?,
@@ -180,6 +216,10 @@ fn analysed(manifest: &Path, open: &Open) -> Result<(Project, Analysis, Vec<Entr
     };
     let files =
         Changed(open.iter().map(|(path, document)| (path.clone(), document.text.clone().into_bytes())).collect());
+    if let Scope::File(path) = scope {
+        let analysis = alone(&project, Path::new(path), Threads::of(None), &files)?;
+        return Ok((project, analysis, Vec::new()));
+    }
     let is_source = |path: &&PathBuf| is_typescript(path) && !shown(path).ends_with(".d.ts") && path.is_file();
     let paths: Vec<PathBuf> = open.keys().map(PathBuf::from).filter(|path| is_source(&path)).collect();
     let linted = linted(&project, &paths, Threads::of(None), &files)?;
@@ -195,14 +235,57 @@ fn real(path: &str) -> String {
     after(given).or_else(in_folder).map_or_else(|| path.to_owned(), |path| shown(&path))
 }
 
+/// The paths that the editor gives to its documents.
+fn linked(documents: &Overlay) -> Links {
+    let mut links = Links::default();
+    for (given, _) in documents.iter() {
+        let real = real(given);
+        let folder = manifest(&real).and_then(|manifest| manifest.parent().map(Path::to_owned));
+        links.add(&real, given, &folder.unwrap_or_default());
+    }
+    links
+}
+
 /// The projects of an editor, each one checked again when a document of it has changed.
 #[derive(Debug, Default)]
 pub struct Projects {
     checked: BTreeMap<PathBuf, Checked>,
+    /// The last file that was checked without the rest of its project, by its path after links.
+    alone: Option<(String, Checked)>,
     /// The documents out of any project that the log has.
     outside: BTreeSet<String>,
     /// The paths the editor knows.
     links: Links,
+}
+
+/// What a request has to know.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Needs {
+    /// The text of the document, which it changes and checks by itself.
+    Text,
+    /// The document and what it imports.
+    File,
+    /// The whole project.
+    Project,
+}
+
+impl Needs {
+    /// What a method needs. One about the uses of a name, or about what the compiler decides from them, needs the whole
+    /// project.
+    fn of(method: &str) -> Self {
+        match method {
+            "textDocument/completion" => Self::Text,
+            "textDocument/definition"
+            | "textDocument/typeDefinition"
+            | "textDocument/documentSymbol"
+            | "textDocument/foldingRange"
+            | "textDocument/selectionRange"
+            | "textDocument/signatureHelp"
+            | "textDocument/semanticTokens/full"
+            | "textDocument/hover" => Self::File,
+            _ => Self::Project,
+        }
+    }
 }
 
 /// A document a request asks about, in its project.
@@ -229,19 +312,36 @@ impl Projects {
         (projects, outside)
     }
 
-    /// The document of the parameters of a request in its project, checked with the text it has now; none for a
-    /// document out of any project, or that its project does not read.
-    fn asked(&mut self, params: &Value, documents: &Overlay) -> Option<Asked<'_>> {
+    /// The document of the parameters of a request in its project, checked with the text it has now as far as the
+    /// request needs; none for a document out of any project, or that its project does not read.
+    fn asked(&mut self, params: &Value, documents: &Overlay, needs: Needs) -> Option<Asked<'_>> {
         let path = real(&document(params)?);
         let (projects, _) = Self::opened(documents);
         let (manifest, open) = projects.into_iter().find(|(_, open)| open.contains_key(&path))?;
-        self.renew(&manifest, &open);
-        let project = self.checked.get(&manifest)?;
+        let is_current = self.checked.get(&manifest).is_some_and(|checked| checked.open == open);
+        let project = match needs {
+            Needs::Text => &self.alone.insert((path.clone(), Checked::unread(&manifest, &open, &path)?)).1,
+            Needs::File if !is_current => self.file(&manifest, &open, &path),
+            Needs::File | Needs::Project => {
+                self.renew(&manifest, &open);
+                self.checked.get(&manifest)?
+            }
+        };
         Some(Asked { project, source: project.source(&path)? })
+    }
+
+    /// A file checked with what it imports, again when a document has changed.
+    fn file(&mut self, manifest: &Path, open: &Open, path: &str) -> &Checked {
+        let known = self.alone.take().filter(|(of, checked)| {
+            of == path && checked.open == *open && checked.manifest == manifest && checked.analysis.is_some()
+        });
+        let check = || (path.to_owned(), Checked::of(manifest, open, Scope::File(path)));
+        &self.alone.insert(known.unwrap_or_else(check)).1
     }
 
     /// The answer to `workspace/symbol`, over the projects of the open documents.
     fn symbols(&mut self, params: &Value, documents: &Overlay) -> Result<Value, Refusal> {
+        self.links = linked(documents);
         let query = params.get("query").and_then(Value::as_str).ok_or_else(Refusal::parameters)?;
         for (manifest, open) in Self::opened(documents).0 {
             self.renew(&manifest, &open);
@@ -254,7 +354,7 @@ impl Projects {
     /// Checks a project again when its open documents are not those of the last time.
     fn renew(&mut self, manifest: &Path, open: &Open) {
         if self.checked.get(manifest).is_none_or(|checked| checked.open != *open) {
-            self.checked.insert(manifest.to_owned(), Checked::of(manifest, open));
+            self.checked.insert(manifest.to_owned(), Checked::of(manifest, open, Scope::Whole));
         }
     }
 
@@ -271,6 +371,13 @@ fn formatted(params: &Value, documents: &Overlay) -> Result<Value, Refusal> {
         Some(document) if manifest(&real(&path)).is_some() => handlers::formatting::answer(&path, &document.text),
         _ => Ok(Value::Null),
     }
+}
+
+/// The answer to `textDocument/completion` in a manifest, which is no module of its project; none for another document.
+fn completed(params: &Value, documents: &Overlay) -> Option<Result<Value, Refusal>> {
+    let path = document(params)?;
+    let is_manifest = Path::new(&path).file_name().is_some_and(|name| name == MANIFEST_FILE);
+    is_manifest.then(|| documents.get(&path).map_or(Ok(Value::Null), |d| handlers::manifest::answer(&d.text, params)))
 }
 
 /// The path of the document of some parameters, as the editor gives it.
@@ -320,14 +427,11 @@ impl Language for Projects {
 
     fn check(&mut self, documents: &Overlay) -> Found {
         let (projects, outside) = Self::opened(documents);
-        self.links = Links::default();
-        for (given, _) in documents.iter() {
-            let real = real(given);
-            let folder = manifest(&real).and_then(|manifest| manifest.parent().map(Path::to_owned));
-            self.links.add(&real, given, &folder.unwrap_or_default());
-        }
-        self.checked =
-            projects.iter().map(|(manifest, open)| (manifest.clone(), Checked::of(manifest, open))).collect();
+        self.links = linked(documents);
+        self.checked = projects
+            .iter()
+            .map(|(manifest, open)| (manifest.clone(), Checked::of(manifest, open, Scope::Whole)))
+            .collect();
         let uri = |path: &str| self.uri(path);
         let files = self
             .checked
@@ -345,7 +449,26 @@ impl Language for Projects {
         Found { files, notes }
     }
 
+    fn glance(&mut self, path: &str, documents: &Overlay) -> Option<Published> {
+        let path = real(path);
+        let (projects, _) = Self::opened(documents);
+        let (manifest, open) = projects.into_iter().find(|(_, open)| open.contains_key(&path))?;
+        let links = linked(documents);
+        let uri = |path: &str| links.uri(path);
+        let project = self.file(&manifest, &open, &path);
+        project.analysis.as_ref()?;
+        let own = uri(&path);
+        let mut files = handlers::diagnostics::of(project, &shown(&manifest), &uri);
+        let found = files.iter().position(|(file, _)| *file == own).map(|at| files.swap_remove(at).1);
+        Some((own, found.unwrap_or_default()))
+    }
+
     fn answer(&mut self, method: &str, params: &Value, documents: &Overlay) -> Option<Result<Value, Refusal>> {
+        if method == "textDocument/completion"
+            && let Some(answer) = completed(params, documents)
+        {
+            return Some(answer);
+        }
         let handler: handlers::Handler = match method {
             "textDocument/formatting" => return Some(formatted(params, documents)),
             "textDocument/codeAction" => handlers::actions::answer,
@@ -368,8 +491,8 @@ impl Language for Projects {
             _ => return None,
         };
         // The answer to a request about a document the server does not know is that there is nothing.
-        let links = self.links.clone();
-        let Some(asked) = self.asked(params, documents) else { return Some(Ok(Value::Null)) };
+        let links = linked(documents);
+        let Some(asked) = self.asked(params, documents, Needs::of(method)) else { return Some(Ok(Value::Null)) };
         let uri = |path: &str| links.uri(path);
         Some(handler(asked, params, &uri))
     }

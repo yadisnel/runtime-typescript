@@ -13,8 +13,10 @@ use crate::message::{self, ErrorCode, Message, failure, notification, object, su
 use crate::overlay::{Document, Overlay};
 use crate::uri;
 
-/// How long the documents are left alone before they are checked.
+/// How long a document is left alone after a change before it is checked with what it imports.
 pub const DEBOUNCE: Duration = Duration::from_millis(100);
+/// How long after that check the whole projects are.
+pub const SETTLE: Duration = Duration::from_millis(400);
 
 /// The kinds of the messages for the log of the editor.
 const LOG_ERROR: i64 = 1;
@@ -57,6 +59,10 @@ pub trait Language {
     /// The folders the editor has open.
     fn open(&mut self, folders: Vec<PathBuf>);
 
+    /// Checks a document that has changed with what it imports, before the whole project: what is found in it. None when
+    /// only the whole project says it.
+    fn glance(&mut self, path: &str, documents: &Overlay) -> Option<Published>;
+
     /// Checks the projects of the open documents.
     fn check(&mut self, documents: &Overlay) -> Found;
 
@@ -75,6 +81,15 @@ enum Phase {
     Closed,
 }
 
+/// What is checked when its time comes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Due {
+    /// The document of a path that has changed, and the projects after it.
+    File(String),
+    /// The projects.
+    Projects,
+}
+
 struct Session<'a, L, W> {
     language: L,
     output: &'a mut W,
@@ -82,8 +97,8 @@ struct Session<'a, L, W> {
     documents: Overlay,
     /// The files with diagnostics in the editor.
     shown: BTreeSet<String>,
-    /// When the documents are checked, after a change.
-    due: Option<Instant>,
+    /// What is checked next, and when.
+    due: Option<(Instant, Due)>,
 }
 
 type Input = io::Result<Option<Vec<u8>>>;
@@ -112,7 +127,7 @@ pub fn serve(input: impl Read + Send + 'static, output: &mut impl Write, languag
     loop {
         waiting.extend(received.try_iter());
         let Some(next) = waiting.pop_front().or_else(|| session.wait(&received)) else {
-            session.check()?;
+            session.checked()?;
             continue;
         };
         let Some(text) = next? else { return Ok(u8::from(session.phase != Phase::Closed)) };
@@ -153,7 +168,7 @@ impl<L: Language, W: Write> Session<'_, L, W> {
     /// The next message; none when it is time to check the documents.
     fn wait(&self, received: &Receiver<Input>) -> Option<Input> {
         let ended = |_| Ok(None);
-        let Some(due) = self.due else { return Some(received.recv().unwrap_or_else(ended)) };
+        let Some((due, _)) = self.due else { return Some(received.recv().unwrap_or_else(ended)) };
         match received.recv_timeout(due.saturating_duration_since(Instant::now())) {
             Ok(message) => Some(message),
             Err(RecvTimeoutError::Timeout) => None,
@@ -209,7 +224,9 @@ impl<L: Language, W: Write> Session<'_, L, W> {
                     return self.log(LOG_ERROR, &format!("`{method}` is about no document it can read"));
                 };
                 self.documents = documents;
-                self.due = Some(Instant::now() + DEBOUNCE);
+                let changed = document(params).filter(|_| method == "textDocument/didChange");
+                let next = changed.map_or(Due::Projects, |(path, _)| Due::File(path));
+                self.due = Some((Instant::now() + DEBOUNCE, next));
                 Ok(())
             }
             "textDocument/didSave" | "workspace/didChangeWatchedFiles" => self.check(),
@@ -232,6 +249,39 @@ impl<L: Language, W: Write> Session<'_, L, W> {
         Some(self.documents.with(&path, document))
     }
 
+    /// Checks what its time has come for.
+    fn checked(&mut self) -> io::Result<()> {
+        match self.due.take() {
+            Some((_, Due::File(path))) => self.glance(&path),
+            Some((_, Due::Projects)) | None => self.check(),
+        }
+    }
+
+    /// Checks a document that has changed and says what is found in it. What the other files have stays in the editor
+    /// until the projects are checked.
+    fn glance(&mut self, path: &str) -> io::Result<()> {
+        self.due = Some((Instant::now() + SETTLE, Due::Projects));
+        match catch_unwind(AssertUnwindSafe(|| self.language.glance(path, &self.documents))) {
+            Ok(None) => Ok(()),
+            Ok(Some((uri, found))) => {
+                let was_shown = self.shown.remove(&uri);
+                if found.is_empty() && !was_shown {
+                    return Ok(());
+                }
+                if !found.is_empty() {
+                    self.shown.insert(uri.clone());
+                }
+                self.publish(uri, found)
+            }
+            Err(panic) => self.log(LOG_ERROR, &format!("the check failed: {}", reason(&*panic))),
+        }
+    }
+
+    fn publish(&mut self, uri: String, found: Vec<Value>) -> io::Result<()> {
+        let params = object([("uri", uri.into()), ("diagnostics", Value::Array(found))]);
+        message::write(self.output, &notification("textDocument/publishDiagnostics", params))
+    }
+
     /// Checks the documents and says what is found, and that the files with nothing left have nothing.
     fn check(&mut self) -> io::Result<()> {
         self.due = None;
@@ -245,8 +295,7 @@ impl<L: Language, W: Write> Session<'_, L, W> {
         let without = self.shown.difference(&with).map(|uri| (uri.clone(), Vec::new()));
         let all: Vec<Published> = found.into_iter().filter(|(_, d)| !d.is_empty()).chain(without).collect();
         for (uri, diagnostics) in all {
-            let params = object([("uri", uri.into()), ("diagnostics", Value::Array(diagnostics))]);
-            message::write(self.output, &notification("textDocument/publishDiagnostics", params))?;
+            self.publish(uri, diagnostics)?;
         }
         self.shown = with;
         for note in notes {

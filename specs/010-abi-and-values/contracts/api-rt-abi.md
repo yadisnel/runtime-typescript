@@ -867,8 +867,9 @@ without a handler goes once to the function that the runtime gives to `rejection
 extern "C-unwind" fn rt_await(state: *mut u8, promise: *mut u8, resume: extern "C-unwind" fn(*mut u8));
 ```
 
-Runs `resume(state)` in a microtask once the promise is settled, also when it is already. A state in an arena cannot wait
-on a promise of the heap, which can outlive it.
+Runs `resume(state)` in a microtask once the promise is settled, also when it is already. It runs in
+the arena of the state, or without one when the state is in the heap. When the arena of the
+state ends before, for example because the request was cancelled, nothing runs.
 
 ### `rt_microtask_enqueue`
 
@@ -876,7 +877,8 @@ on a promise of the heap, which can outlive it.
 extern "C" fn rt_microtask_enqueue(f: extern "C-unwind" fn(*mut u8), env: *mut u8);
 ```
 
-Queues `f(env)` on the current core.
+Queues `f(env)` on the current core. It runs in the arena of `env`, or without one when `env` is null or in
+the heap, and it does not run when the arena of `env` ends before.
 
 ### `rt_checked_cast_fail`
 
@@ -933,6 +935,14 @@ extern "C-unwind" fn rt_tdz_fail(name: *mut u8) -> !;
 ```
 
 Throws `ReferenceError` `ERR_TDZ`; `name` is a string with the name of the binding.
+
+### `rt_cast_fail`
+
+```rust
+extern "C-unwind" fn rt_cast_fail(expected: *mut u8) -> !;
+```
+
+Throws `TypeError` `ERR_BAD_CAST`, for a cast to some members of a union; `expected` is a string with the type.
 
 ### `rt_property_type_fail`
 

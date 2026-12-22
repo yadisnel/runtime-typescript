@@ -28,7 +28,8 @@ impl FunctionCx<'_, '_> {
 
     /// `new C(…)`.
     pub fn new_object(&mut self, new: &NewExpr) -> Lower<Value> {
-        let arguments = Arguments { args: new.args.as_deref().unwrap_or_default(), span: new.span, by_native: false };
+        let arguments =
+            Arguments { args: new.args.as_deref().unwrap_or_default(), span: new.span, by_native: false, texts: None };
         let Some(of) = self.class_value(&new.callee)? else {
             if self.cx.named(&new.callee).is_none() && !matches!(crate::exprs::bare(&new.callee), Expr::Ident(_)) {
                 return self.fail(new.span, "a `new` of this value");

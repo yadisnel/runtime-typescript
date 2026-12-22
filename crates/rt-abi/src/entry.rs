@@ -22,7 +22,7 @@ use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
 use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
-use crate::promise::{self, PromiseError};
+use crate::promise;
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
     rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_char_at,
@@ -265,6 +265,12 @@ unsafe extern "C" fn tdz_fail(name: *mut u8) -> *mut u8 {
     thrown(error(ErrorClass::Reference, "ERR_TDZ", &message))
 }
 
+unsafe extern "C" fn cast_fail(expected: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_cast_fail`.
+    let expected = String::from_utf8_lossy(unsafe { bytes(object(expected)) });
+    thrown(error(ErrorClass::Type, "ERR_BAD_CAST", &format!("The value is not of the type '{expected}'")))
+}
+
 unsafe extern "C" fn property_type_fail(name: *mut u8) -> *mut u8 {
     // SAFETY: the contract of `rt_property_type_fail`.
     let name = String::from_utf8_lossy(unsafe { bytes(object(name)) });
@@ -307,6 +313,10 @@ throwing! {
 throwing! {
     /// Throws the `ReferenceError` of a binding read before its initialization; `name` is a string.
     fn rt_tdz_fail(name: *mut u8) -> ! = tdz_fail;
+}
+throwing! {
+    /// Throws the `TypeError` of a cast to the type that `expected`, a string, writes.
+    fn rt_cast_fail(expected: *mut u8) -> ! = cast_fail;
 }
 throwing! {
     /// Throws the `TypeError` of a property whose value is not of its type, or of an object without a known one when
@@ -395,8 +405,7 @@ unsafe extern "C" fn await_promise(state: *mut u8, promise: *mut u8, resume: ext
     // SAFETY: the contract of `rt_await`.
     match unsafe { promise::wait(state, object(promise), resume) } {
         Ok(()) => DONE,
-        Err(PromiseError::Memory(failure)) => thrown(memory_error(failure)).addr(),
-        Err(PromiseError::Arena(store)) => arena_store(store),
+        Err(failure) => thrown(memory_error(failure)).addr(),
     }
 }
 
@@ -495,6 +504,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_index_gap_fail,
         rt_tdz_fail,
         rt_property_type_fail,
+        rt_cast_fail,
         rt_arena_violation
     ];
     own.into_iter()

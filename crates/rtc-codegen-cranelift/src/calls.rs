@@ -72,6 +72,7 @@ runtime! {
     PromiseNew = "rt_promise_new"(I32, I8) -> I64,
     PromiseResolve = "rt_promise_resolve"(I64, I64),
     PromiseReject = "rt_promise_reject"(I64, I64),
+    Await = "rt_await"(I64, I64, I64),
 }
 
 impl FunctionCx<'_, '_> {
@@ -196,11 +197,18 @@ impl FunctionCx<'_, '_> {
 
     fn promise(&mut self, op: &Op) -> Codegen<Parts> {
         match op {
-            Op::PromiseNew(ty) => {
+            Op::PromiseNew { region, ty } => {
                 let key = rtc_codegen_common::layout::BuiltInLayout::promise(self.cx.ir, ty).key;
                 let id = self.type_id(&key)?;
-                let heap = self.int(types::I8, crate::memory::HEAP);
-                self.runtime(Runtime::PromiseNew, &[id, heap])
+                let region = self.int(types::I8, crate::memory::region_argument(*region));
+                self.runtime(Runtime::PromiseNew, &[id, region])
+            }
+            Op::PromiseWait { promise, state, resume } => {
+                let resume = self.cx.function(resume)?;
+                let resume = self.callee(resume);
+                let resume = self.b.ins().func_addr(types::I64, resume);
+                let args = [self.one(*state), self.one(*promise), resume];
+                self.runtime(Runtime::Await, &args)
             }
             Op::PromiseResolve { promise, value } => {
                 let promise = self.one(*promise);
@@ -214,7 +222,7 @@ impl FunctionCx<'_, '_> {
                 let args = [self.one(*promise), self.one(*error)];
                 self.runtime(Runtime::PromiseReject, &args)
             }
-            _ => Err(self.error("the state machines of the `async` functions replace `resume_point`")),
+            _ => Err(self.error("the state machines of the `async` functions replace `suspend`")),
         }
     }
 
