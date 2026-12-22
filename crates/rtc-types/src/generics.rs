@@ -15,8 +15,6 @@ use crate::tuples::TupleShape;
 pub(crate) struct TypeParamInfo {
     /// Its name.
     pub name: String,
-    /// Its default, if it has one.
-    pub default: Option<TypeId>,
     /// Whether it is declared `const`: what it infers keeps its literal types.
     pub is_const: bool,
 }
@@ -33,11 +31,7 @@ impl Checker {
         let id = u32::try_from(self.type_params.len()).expect("fewer type parameters than u32::MAX");
         let ty = self.types.intern(Type::Param(id));
         self.types.set_name(ty, &param.name.sym);
-        self.type_params.push(TypeParamInfo {
-            name: param.name.sym.to_string(),
-            default: None,
-            is_const: param.is_const,
-        });
+        self.type_params.push(TypeParamInfo { name: param.name.sym.to_string(), is_const: param.is_const });
         self.type_param_ids.insert((self.file, param.name.span), id);
         id
     }
@@ -91,7 +85,7 @@ impl Checker {
             }
             if let Some(default) = &param.default {
                 let default = self.resolve(default);
-                self.type_params[*id as usize].default = Some(default);
+                self.types.set_type_default(*id, default);
             }
         }
     }
@@ -116,7 +110,7 @@ impl Checker {
     }
 
     fn required_type_arguments(&self, params: &[u32]) -> usize {
-        params.iter().take_while(|p| self.type_param(**p).default.is_none()).count()
+        params.iter().take_while(|p| self.types.type_default(**p).is_none()).count()
     }
 
     /// Type arguments no overload takes: TS2743 when some take fewer and others more, TS2558 with the closest count
@@ -143,7 +137,7 @@ impl Checker {
     /// Whether `given` explicit type arguments fit `params`: at least the ones without a default and at most all of
     /// them; TS2558 at `at` otherwise.
     pub(crate) fn type_argument_count_fits(&mut self, params: &[u32], given: usize, at: Span) -> bool {
-        let required = params.iter().take_while(|p| self.type_param(**p).default.is_none()).count();
+        let required = params.iter().take_while(|p| self.types.type_default(**p).is_none()).count();
         if given >= required && given <= params.len() {
             return true;
         }
@@ -166,7 +160,7 @@ impl Checker {
         spans: &[Span],
         at: Span,
     ) -> TypeId {
-        let required = params.iter().take_while(|p| self.type_param(**p).default.is_none()).count();
+        let required = params.iter().take_while(|p| self.types.type_default(**p).is_none()).count();
         if args.len() < required || args.len() > params.len() {
             let names: Vec<String> = params.iter().map(|p| self.type_param(*p).name.clone()).collect();
             let count = if required == params.len() {
@@ -188,7 +182,7 @@ impl Checker {
             let ty = if let Some(arg) = args.get(i) {
                 *arg
             } else {
-                let default = self.type_param(*param).default.unwrap_or(well_known::UNKNOWN);
+                let default = self.types.type_default(*param).unwrap_or(well_known::UNKNOWN);
                 self.types.substitute(default, &map)
             };
             map.push((*param, ty));
@@ -363,8 +357,9 @@ impl Checker {
             let constraint = self.constraint_with(*param, &known);
             // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
             let inferred = inferred.filter(|ty| constraint.is_none_or(|c| given.len() > i || self.assignable(*ty, c)));
-            let ty = inferred
-                .unwrap_or_else(|| self.type_param(*param).default.or(constraint).unwrap_or(well_known::UNKNOWN));
+            // A default may name the parameters before it.
+            let default = self.types.type_default(*param).map(|ty| self.types.substitute(ty, &full));
+            let ty = inferred.or(default).or(constraint).unwrap_or(well_known::UNKNOWN);
             full.push((*param, ty));
         }
         // An inferred literal needs no code of its own: the instantiation recorded is that of its primitive.

@@ -655,23 +655,43 @@ impl Checker {
                 .map_while(|d| d.filter(|next| *next.ident.sym == *name))
                 .find(|next| next.function.body.is_some());
             if let Some(implementation) = implementation {
-                self.check_overload_fits(function, implementation);
+                self.check_overload_fits((&function.function, function.ident.span), &implementation.function);
             }
         }
     }
 
-    /// TS2394: an overload's parameters and return must each relate to the implementation's in one direction or the
-    /// other, a `void` return relating to any.
-    fn check_overload_fits(&mut self, overload: &rtc_swc::ast::FnDecl, implementation: &rtc_swc::ast::FnDecl) {
-        let (o, i) = (self.first_call(&overload.function), self.first_call(&implementation.function));
+    /// TS2394 at `at`: the parameters and the return of `overload` must each relate to those of `implementation` in one
+    /// direction or the other, a `void` return relating to any. Their type parameters may be anything.
+    pub(crate) fn check_overload_fits(&mut self, (overload, at): (&Function, Span), implementation: &Function) {
+        let (o, i) = (self.erased_call(overload), self.erased_call(implementation));
         let related = |checker: &mut Self, a: TypeId, b: TypeId| checker.assignable(a, b) || checker.assignable(b, a);
         let returns = o.ret == well_known::VOID || related(self, o.ret, i.ret);
         // The implementation may ignore parameters the overload has, not ask for more than it passes.
         let arity = i.min_args() <= o.params.len() || o.params.iter().any(|p| p.rest);
-        let params = arity && o.params.iter().zip(&i.params).all(|(a, b)| related(self, a.ty, b.ty));
+        let params = arity
+            && (0..o.params.len()).all(|at| match (self.type_at(&o.params, at), self.type_at(&i.params, at)) {
+                (Some(a), Some(b)) => related(self, a, b),
+                _ => true,
+            });
         if !returns || !params {
             let message = "This overload signature is not compatible with its implementation signature.";
-            self.report_official(2394, overload.ident.span, message.to_owned());
+            self.report_official(2394, at, message.to_owned());
+        }
+    }
+
+    /// The signature of `function` from its annotations, with anything in the place of its type parameters.
+    fn erased_call(&mut self, function: &Function) -> Signature {
+        let mut call = self.first_call(function);
+        let map: Vec<(u32, TypeId)> = call.type_params.drain(..).map(|param| (param, well_known::ERROR)).collect();
+        self.types.substitute_signature(&call, &map)
+    }
+
+    /// The type of the argument at `at` of a function with the parameters `params`: an element of a rest parameter.
+    fn type_at(&mut self, params: &[Parameter], at: usize) -> Option<TypeId> {
+        let last = params.last().filter(|param| param.rest && at + 1 >= params.len());
+        match last {
+            Some(rest) => Some(self.element_of(rest.ty)),
+            None => params.get(at).map(|param| param.ty),
         }
     }
 

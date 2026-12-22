@@ -1254,7 +1254,7 @@ impl Checker {
     }
 
     /// An index signature, kept as a member no program can name.
-    fn index_signature(&mut self, index: &rtc_swc::ast::TsIndexSignature) -> Option<Property> {
+    pub(crate) fn index_signature(&mut self, index: &rtc_swc::ast::TsIndexSignature) -> Option<Property> {
         let Some(TsFnParam::Ident(binding)) = index.params.first() else { return None };
         let key = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
         let ty = index.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
@@ -1291,12 +1291,7 @@ impl Checker {
             properties.push(Property { optional, ..Property::new(name, ty) });
             return;
         };
-        if let (Type::Object { properties: own, calls: first }, Type::Object { calls: more, .. }) =
-            (self.types.get(properties[at].ty).clone(), self.types.get(ty).clone())
-        {
-            let calls = first.into_iter().chain(more).collect();
-            properties[at].ty = self.types.intern(Type::Object { properties: own, calls });
-        }
+        properties[at].ty = self.types.with_call(properties[at].ty, ty);
     }
 
     /// The name of a signature's key as messages write it, with where it starts: a name, a string, a number, or a

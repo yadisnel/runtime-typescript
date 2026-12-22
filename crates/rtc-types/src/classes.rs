@@ -135,7 +135,7 @@ impl Checker {
             class.super_type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
         let mut map: Vec<(u32, TypeId)> = Vec::new();
         for (i, param) in params.iter().enumerate() {
-            let default = self.type_param(*param).default;
+            let default = self.types.type_default(*param);
             let ty = args.get(i).copied().or_else(|| default.map(|ty| self.types.substitute(ty, &map)));
             map.push((*param, ty.unwrap_or(well_known::ERROR)));
         }
@@ -200,6 +200,8 @@ impl Checker {
         info.is_abstract = class.is_abstract;
         info.abstract_members = abstracts;
         info.base = base;
+        self.types.set_class_base(id, base);
+        let info = &mut self.classes[id as usize];
         info.base_arguments = base_arguments;
         record_heritage(info, class);
         let mut prototype = self.prototype_members(class, base);
@@ -390,6 +392,11 @@ impl Checker {
                 self.method_member(name, &method.function, shape, out);
             }
             ClassMember::Constructor(constructor) => self.constructor_member(id, constructor, out),
+            ClassMember::TsIndexSignature(signature) => {
+                if let Some(property) = self.index_signature(signature) {
+                    push_member(out, property, signature.is_static, false);
+                }
+            }
             _ => {}
         }
     }
@@ -499,6 +506,10 @@ impl Checker {
         if let Some(existing) = side.iter_mut().find(|p| p.name == name) {
             // A getter and a setter of one name make one property, writable.
             existing.readonly = false;
+            // One signature more of a method; the one with the body is not for its callers.
+            if kind == MethodKind::Method && function.body.is_none() {
+                existing.ty = self.types.with_call(existing.ty, ty);
+            }
             return;
         }
         let place = if is_static { Place::Own } else { Place::Prototype };
