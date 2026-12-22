@@ -65,6 +65,12 @@ pub enum Callee {
     },
     /// Any other value with a call signature: an arrow, a function expression or a parameter.
     Closure,
+    /// A value of one of several function types, or a method that objects of several types have, each with its own
+    /// signature.
+    Union {
+        /// The type of a function with the one signature the call passes its arguments through.
+        signature: TypeId,
+    },
     /// The overload, by its index among the callee's signatures, that the arguments fit.
     Overload(usize),
 }
@@ -437,6 +443,16 @@ impl Program {
     #[must_use]
     pub fn callee_of(&self, file: usize, call: &CallExpr) -> Option<Callee> {
         self.tables.calls.get(&(file, call.span)).copied()
+    }
+
+    /// The type of a function with the one signature that the call at `span` passes its arguments through, when what it
+    /// calls is of several function types.
+    #[must_use]
+    pub fn union_signature(&self, file: usize, span: Span) -> Option<TypeId> {
+        match self.tables.calls.get(&(file, span)) {
+            Some(Callee::Union { signature }) => Some(*signature),
+            _ => None,
+        }
     }
 
     /// The type arguments of the call or the `new` at `span` in the module of `file`, methods included.

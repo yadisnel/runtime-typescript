@@ -89,7 +89,7 @@ impl FunctionCx<'_, '_> {
         Ok(self.call_runtime("rt_error_capture", args))
     }
 
-    /// The call of a function of `std/lang/native.ts` that is an operation of the IR; none for any other.
+    /// The call of a function of a `native.ts` that is an operation of the IR; none for any other.
     fn call_of_core(&mut self, name: &str, arguments: &Arguments<'_>) -> Lower<Option<Value>> {
         if arguments.texts.is_some() {
             return self.fail(arguments.span, "a function of the library as a tag");

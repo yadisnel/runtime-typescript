@@ -58,6 +58,16 @@ fn install(project: &Project) {
     }
 }
 
+/// Puts the module `name` of `std/` in the toolchain of `project`.
+fn install_module(project: &Project, name: &str) {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../std/");
+    for entry in std::fs::read_dir(format!("{folder}{name}")).expect("the module") {
+        let path = entry.expect("an entry").path();
+        let file = path.file_name().expect("a name").to_string_lossy();
+        project.write(&format!("toolchain/std/{name}/{file}"), &std::fs::read(&path).expect("a file"));
+    }
+}
+
 /// What the program of the test calls.
 const RUNTIME: &[&str] = &["rt_preempt_yield", "rt_need_preempt"];
 
@@ -140,6 +150,22 @@ fn emit_writes_each_module_and_builds_nothing() {
         assert!(text.contains(said), "{text}");
     }
     assert!(!project.0.join("dist").exists());
+}
+
+#[test]
+fn a_module_of_the_library_is_compiled_with_the_program() {
+    let main = "import { err, ok, type Result } from \"rt:result\";\n\
+                function half(n: number): Result<number, string> { return n % 2 === 0 ? ok(n / 2) : err(`${n} is odd`); }\n\
+                export default { fetch(): number { return half(4).unwrapOr(0) + half(3).unwrapOr(1); } };\n";
+    let project = Project::app(&[("src/main.ts", main)]);
+    install(&project);
+    install_module(&project, "result");
+    assert_eq!(project.rt("check").code, 0);
+    let ran = project.rt("build --emit ir");
+    assert_eq!((ran.code, &*ran.err), (0, ""));
+    let written = ran.out.lines().find(|path| path.contains("result%2Fmod")).expect("the module of the library");
+    let text = std::fs::read_to_string(project.0.join(written)).expect("the module");
+    assert!(text.contains("Ok") && text.contains(".unwrapOr"), "{text}");
 }
 
 #[test]
