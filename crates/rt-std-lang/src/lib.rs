@@ -3,3 +3,6 @@
 //! tests that both have to pass are in `test262/`: `selection.tsv` names them and `harness.ts` is what they import.
 
 #![forbid(unsafe_code)]
+
+pub mod locale;
+pub mod string;

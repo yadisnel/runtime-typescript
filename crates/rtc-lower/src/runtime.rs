@@ -188,6 +188,21 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry { name: "rt_locale_checked", params: &[Type::Str], ret: Type::Str, safepoint: true, nothrow: false },
+    Entry {
+        name: "rt_string_normalize",
+        params: &[Type::Str, Type::Str, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_string_to_locale_case",
+        params: &[Type::Str, Type::Str, Type::I8, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
     Entry {
         name: "rt_string_to_well_formed",
         params: &[Type::Str, Type::I8],

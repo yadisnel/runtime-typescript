@@ -33,6 +33,8 @@ pub use crate::string_entry::{
     rt_string_to_well_formed, rt_string_trim, rt_unsigned_to_string,
 };
 use crate::string_object::{self, bytes};
+use crate::unicode_entry::unicode_entry_points;
+pub use crate::unicode_entry::{rt_locale_checked, rt_string_normalize, rt_string_to_locale_case};
 use crate::unwind::{self, throw, throwing};
 use crate::uri_entry::uri_entry_points;
 use crate::{backtrace, microtasks, num_format, num_parse, preempt, stack, trace};
@@ -500,6 +502,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())
+        .chain(unicode_entry_points())
         .chain(uri_entry_points())
         .collect()
 }
