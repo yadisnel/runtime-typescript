@@ -559,6 +559,9 @@ impl Checker {
     pub fn assignable(&mut self, source: TypeId, target: TypeId) -> bool {
         // A member without a type written fits as the type its body gives says.
         let source = self.with_late_members(source);
+        if let Some(converts) = self.converts(source, target) {
+            return converts;
+        }
         self.relations.assignable(&mut self.types, source, target)
     }
 
@@ -708,6 +711,11 @@ impl Checker {
     /// Declares a type alias or an interface in the innermost scope.
     pub fn declare_type(&mut self, name: &str, ty: TypeId) {
         self.scopes.last_mut().expect("a scope").types.insert(name.to_owned(), ty);
+    }
+
+    /// Whether the innermost scope declares the type `name` as `ty`.
+    pub(crate) fn declares_type(&self, name: &str, ty: TypeId) -> bool {
+        self.scopes.last().is_some_and(|scope| scope.types.get(name) == Some(&ty))
     }
 
     /// Forgets the type `name` of the innermost scope.
