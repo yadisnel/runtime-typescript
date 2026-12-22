@@ -752,6 +752,7 @@ impl Checker {
         } else {
             self.call_expected = return_context;
             let instantiated = self.instantiate_at_call(&signature, &given, args);
+            self.record_type_arguments(span);
             let arguments = std::mem::take(&mut self.last_type_arguments);
             self.record_instantiation(callee, span, arguments, !given.is_empty());
             instantiated
@@ -837,6 +838,9 @@ impl Checker {
             };
             match self.first_misfit(&signature, &arg_types) {
                 None => {
+                    if !calls[index].type_params.is_empty() {
+                        self.record_type_arguments(span);
+                    }
                     self.ir.call(self.file, span, crate::ir::Callee::Overload(index));
                     return signature.ret;
                 }

@@ -862,10 +862,10 @@ impl Checker {
     /// The object type of the members of a type literal or an interface.
     pub fn object_type(&mut self, members: &[TsTypeElement], interface: bool) -> TypeId {
         let (properties, calls) = self.object_members(members, interface);
-        self.types.intern(Type::Object { properties, calls })
+        self.types.object(properties, calls)
     }
 
-    /// The properties, sorted by name, and the call signatures of the members of a type literal or an interface.
+    /// The properties, in declaration order, and the call signatures of the members of a type literal or an interface.
     pub(crate) fn object_members(
         &mut self,
         members: &[TsTypeElement],
@@ -920,7 +920,6 @@ impl Checker {
                 _ => {}
             }
         }
-        properties.sort_by(|a: &Property, b: &Property| a.name.cmp(&b.name));
         (properties, calls)
     }
 

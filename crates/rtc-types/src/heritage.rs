@@ -19,8 +19,8 @@ impl Checker {
         for clause in &interface.extends {
             let Some(parent) = self.heritage_type(clause) else { continue };
             match self.types.get(parent).clone() {
-                Type::Object { properties: inherited, calls: inherited_calls } => {
-                    for property in inherited {
+                Type::Object { calls: inherited_calls, .. } => {
+                    for property in self.types.declared_properties(parent) {
                         properties.retain(|p| p.name != property.name);
                         properties.push(property);
                     }
@@ -41,8 +41,7 @@ impl Checker {
         if !my_calls.is_empty() {
             calls = my_calls;
         }
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
-        self.types.intern(Type::Object { properties, calls })
+        self.types.object(properties, calls)
     }
 
     /// The type a heritage clause names, instantiated by its type arguments; an unknown name is reported where the

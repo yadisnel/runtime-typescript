@@ -325,13 +325,30 @@ impl Checker {
         false
     }
 
+    /// The names module `module` exports, sorted, those of the modules it re-exports with `export *` included.
+    fn exported_names(&self, module: usize) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        let mut seen = vec![module];
+        let mut next = 0;
+        while let Some(current) = seen.get(next).copied() {
+            let own = self.modules[current].exports.keys();
+            // `export *` leaves out the default export.
+            names.extend(own.filter(|n| current == module || *n != "default").cloned());
+            for star in &self.modules[current].star {
+                if !seen.contains(star) {
+                    seen.push(*star);
+                }
+            }
+            next += 1;
+        }
+        names.sort();
+        names.dedup();
+        names
+    }
+
     /// The types module `module` exports, by name, its re-exports included.
     fn exported_types(&self, module: usize) -> HashMap<String, TypeId> {
-        let mut names: Vec<String> = self.modules[module].exports.keys().cloned().collect();
-        for star in &self.modules[module].star {
-            names.extend(self.modules[*star].exports.keys().filter(|n| *n != "default").cloned());
-        }
-        names
+        self.exported_names(module)
             .into_iter()
             .filter_map(|name| {
                 let ty = self.exported(module, &name, 0)?.ty?;
@@ -342,13 +359,7 @@ impl Checker {
 
     /// The exported names of module `module`, each with the type of its value, or the type it names.
     pub(crate) fn export_types(&self, module: usize) -> Vec<(String, TypeId)> {
-        let mut names: Vec<String> = self.modules[module].exports.keys().cloned().collect();
-        for star in &self.modules[module].star {
-            names.extend(self.modules[*star].exports.keys().filter(|n| *n != "default").cloned());
-        }
-        names.sort();
-        names.dedup();
-        names
+        self.exported_names(module)
             .into_iter()
             .filter_map(|name| {
                 let found = self.exported(module, &name, 0)?;
@@ -356,6 +367,12 @@ impl Checker {
                 Some((name, ty))
             })
             .collect()
+    }
+
+    /// The value symbols of the names of [`Self::export_types`], in the same order.
+    pub(crate) fn export_symbols(&self, module: usize) -> Vec<(String, usize)> {
+        let value = |name: String| self.exported(module, &name, 0)?.value.map(|v| (name, v));
+        self.export_types(module).into_iter().filter_map(|(name, _)| value(name)).collect()
     }
 
     /// Binds, before the module is hoisted, the imports of modules already hoisted or not in the program.
@@ -465,6 +482,9 @@ impl Checker {
         }
         if let Some(index) = self.lookup_local(&local.sym) {
             self.symbols[index].ty = ty;
+            if let Some(module) = target {
+                self.declared.namespace_exports.insert(index, module);
+            }
         }
         if let Some(module) = target {
             let types = self.exported_types(module);
@@ -514,21 +534,26 @@ impl Checker {
 
     /// The type of `import * as ns`: an object of the module's exported values.
     pub(crate) fn namespace_type(&mut self, module: usize) -> TypeId {
-        let names: Vec<String> = self.modules[module].exports.keys().cloned().collect();
-        let mut properties: Vec<Property> = names
-            .into_iter()
-            .filter_map(|name| {
-                let value = self.exported(module, &name, 0)?.value?;
-                Some(Property {
-                    name,
-                    ty: self.symbols[value].ty,
-                    optional: false,
-                    readonly: true,
-                    access: crate::intern::Access::Public,
-                })
-            })
-            .collect();
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        self.namespace_type_in(module, &mut Vec::new())
+    }
+
+    /// The type of the object of `module` inside those of `outer`, whose own object a cycle of `export * as` reads
+    /// as the error type.
+    fn namespace_type_in(&mut self, module: usize, outer: &mut Vec<usize>) -> TypeId {
+        if outer.contains(&module) {
+            return well_known::ERROR;
+        }
+        outer.push(module);
+        let mut properties = Vec::new();
+        for name in self.exported_names(module) {
+            let Some(value) = self.exported(module, &name, 0).and_then(|found| found.value) else { continue };
+            let ty = match self.declared.namespace_exports.get(&value).copied() {
+                Some(inner) => self.namespace_type_in(inner, outer),
+                None => self.symbols[value].ty,
+            };
+            properties.push(Property { readonly: true, ..Property::new(name, ty) });
+        }
+        outer.pop();
         self.types.intern(Type::Object { properties, calls: Vec::new() })
     }
 

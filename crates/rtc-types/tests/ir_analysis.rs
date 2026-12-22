@@ -1,0 +1,158 @@
+//! What the typed IR tells the analysis of 008 beyond the types of the expressions: the declaration order of the
+//! properties, the type the context expects of a literal, the type arguments of each call, methods included, where a
+//! class is declared, the symbols a module exports, and a walk that reaches every expression.
+
+use rtc_swc::ast::Expr;
+use rtc_swc::common::Spanned;
+use rtc_types::intern::{TypeId, well_known};
+use rtc_types::ir::Program;
+use rtc_types::walk::{Visit, walk_expr, walk_module};
+use rtc_types::{File, check};
+
+#[derive(Default)]
+struct Walk<'a> {
+    exprs: Vec<&'a Expr>,
+}
+
+impl<'a> Visit<'a> for Walk<'a> {
+    fn expr(&mut self, expr: &'a Expr) {
+        self.exprs.push(expr);
+        walk_expr(self, expr);
+    }
+}
+
+fn exprs(program: &Program, file: usize) -> Vec<&Expr> {
+    let mut walk = Walk::default();
+    walk_module(&mut walk, &program.module(file).expect("the module").ast);
+    walk.exprs
+}
+
+fn one(text: &str) -> Program {
+    let checked = check(&[File { name: "main.ts", text }]);
+    assert_eq!(checked.diagnostics, [], "{text}");
+    checked.program
+}
+
+fn symbol(program: &Program, name: &str) -> TypeId {
+    program.symbols.iter().find(|s| s.name == name).expect("the symbol").ty
+}
+
+fn order(program: &Program, name: &str) -> Vec<String> {
+    program.types.declared_properties(symbol(program, name)).into_iter().map(|p| p.name).collect()
+}
+
+#[test]
+fn an_object_type_keeps_the_order_of_its_declaration() {
+    let program = one(concat!(
+        "interface Point { y: number; x: number }\n",
+        "interface Labeled extends Point { label: string; a?: number }\n",
+        "interface Merged { z: number }\ninterface Merged { b: number }\n",
+        "declare const point: Point;\ndeclare const labeled: Labeled;\ndeclare const merged: Merged;\n",
+        "declare const both: { q: number } & { c: number };\n",
+        "declare const picked: Omit<Labeled, \"x\">;\ndeclare const partial: Partial<Point>;\n",
+        "interface Box<T> { value: T; at: number }\ndeclare const box: Box<string>;\n",
+        "const literal = { ...point, k: 1, d: 2 };\n",
+        "export { labeled, merged, both, picked, partial, box, literal };\n",
+    ));
+    assert_eq!(order(&program, "point"), ["y", "x"]);
+    assert_eq!(order(&program, "labeled"), ["y", "x", "label", "a"]);
+    assert_eq!(order(&program, "merged"), ["z", "b"]);
+    assert_eq!(order(&program, "both"), ["q", "c"]);
+    assert_eq!(order(&program, "picked"), ["y", "label", "a"]);
+    assert_eq!(order(&program, "partial"), ["y", "x"]);
+    assert_eq!(order(&program, "literal"), ["y", "x", "k", "d"]);
+    let mut program = program;
+    let expanded = program.types.expand(symbol(&program, "box"));
+    let names: Vec<String> = program.types.declared_properties(expanded).into_iter().map(|p| p.name).collect();
+    assert_eq!(names, ["value", "at"]);
+    assert!(program.types.declared_properties(well_known::NUMBER).is_empty());
+    let console = program.types.intern(rtc_types::intern::Type::Object {
+        properties: vec![rtc_types::intern::Property::new("never declared", well_known::NUMBER)],
+        calls: Vec::new(),
+    });
+    assert_eq!(program.types.declared_properties(console).len(), 1);
+}
+
+#[test]
+fn a_class_keeps_the_order_of_its_fields_after_its_base() {
+    let program = one(concat!(
+        "class Base { z = 1; b = 2 }\n",
+        "class Derived extends Base { y = \"\"; a = true }\n",
+        "export { Derived };\n",
+    ));
+    let derived = program.classes.iter().find(|c| c.name == "Derived").expect("the class");
+    let names: Vec<String> = program.types.declared_properties(derived.instance).into_iter().map(|p| p.name).collect();
+    assert_eq!(names, ["z", "b", "y", "a"]);
+    assert_eq!((derived.file, derived.decl.hi.0 - derived.decl.lo.0), (0, 7));
+}
+
+#[test]
+fn a_literal_has_the_type_its_context_expects() {
+    let program = one(concat!(
+        "interface Item { id: number; weight?: number }\n",
+        "const item: Item = { id: 1 };\nconst free = { id: 2 };\nexport { item, free };\n",
+    ));
+    let types: Vec<Option<TypeId>> = exprs(&program, 0)
+        .into_iter()
+        .filter(|e| matches!(e, Expr::Object(_)))
+        .map(|e| program.type_of(0, e))
+        .collect();
+    assert_eq!(types, [Some(symbol(&program, "item")), Some(symbol(&program, "free"))]);
+}
+
+#[test]
+fn calls_of_generic_methods_and_overloads_keep_their_type_arguments() {
+    let program = one(concat!(
+        "class Box<T> {\n  constructor(readonly value: T) {}\n  map<U>(f: (v: T) => U): Box<U> { return new Box(f(this.value)); }\n}\n",
+        "class Named extends Box<string> {}\n",
+        "function pick<A>(a: A): A;\nfunction pick<A, B>(a: A, b: B): B;\n",
+        "function pick(a: unknown, b?: unknown): unknown { return b ?? a; }\n",
+        "const box = new Box(1).map<string>((v) => String(v));\nconst two = pick(true, \"b\");\nexport { box, two, Named };\n",
+    ));
+    let mut found = Vec::new();
+    for expr in exprs(&program, 0) {
+        if let Some(arguments) = program.type_arguments_at(0, expr.span()) {
+            assert!(program.types.mentions_param(program.types.generic_body(0)));
+            let shown: Vec<String> = arguments.arguments.iter().map(|a| program.types.display(*a)).collect();
+            found.push(format!("{}={}", arguments.parameters.join(","), shown.join(",")));
+        }
+    }
+    found.sort();
+    assert_eq!(found, ["A,B=boolean,string", "T=U", "T=number", "T=string", "U=string"]);
+}
+
+#[test]
+fn modules_tell_the_symbols_they_export() {
+    let checked = check(&[
+        File {
+            name: "z.ts",
+            text: "export const base = 1;\nexport interface Shape { a: number }\nexport default 3;\n",
+        },
+        File { name: "a.ts", text: "export * from \"./z\";\nexport * from \"./b\";\n" },
+        File { name: "b.ts", text: "export * from \"./a\";\nexport * as inner from \"./a\";\n" },
+        File { name: "main.ts", text: "import * as b from \"./b\";\nexport const out = b.base + b.inner.base;\n" },
+    ]);
+    assert_eq!(checked.diagnostics, []);
+    let program = checked.program;
+    let base = program.symbols.iter().position(|s| s.name == "base").expect("base");
+    let exports = &program.module(2).expect("b").export_symbols;
+    assert_eq!(exports[0], ("base".to_owned(), base));
+    assert_eq!(program.symbols[exports[1].1].namespace, Some(1));
+    assert_eq!(program.module(0).expect("z").export_symbols.len(), 2);
+    let star = program.symbols.iter().find(|s| s.name == "b").expect("the namespace");
+    assert_eq!(star.namespace, Some(2));
+}
+
+#[test]
+fn a_walk_reaches_the_expressions_of_jsx_and_of_assignment_targets() {
+    let text = concat!(
+        "const view = (n: number) => <div id={`${n + 1}`} title=\"t\" {...{ a: n + 2 }} x=<b>{n + 3}</b> y=<>{n + 4}</>>",
+        "text {n + 5}{/* none */}<i>{n + 6}</i><>{n + 7}</>{...[n + 8]}</div>;\n",
+        "let a = 0;\nlet o = { p: 0 };\n",
+        "[a = 1 + 9] = [1];\n({ [`${1 + 10}`]: a, p: a = 1 + 11, ...o } = o);\n",
+        "(o).p = 1;\n(a) = 1 + 12;\n(o!.p) = 2;\n(a as number) = 3;\n(a!) = 4;\n(a satisfies number) = 5;\n",
+    );
+    let program = check(&[File { name: "main.tsx", text }]).program;
+    let sums = exprs(&program, 0).into_iter().filter(|e| matches!(e, Expr::Bin(_))).count();
+    assert_eq!(sums, 12);
+}

@@ -41,6 +41,10 @@ pub(crate) struct ClassInfo {
     /// The names of the instance methods and accessors it declares or inherits: they live on the prototype, so a
     /// spread of an instance does not copy them.
     pub prototype_members: Vec<String>,
+    /// The index of its module's file.
+    pub file: usize,
+    /// The span of its name at the declaration, or of the class when it has none.
+    pub decl: Span,
 }
 
 /// The modifiers of a method, a getter or a setter.
@@ -91,6 +95,8 @@ impl Checker {
             write_only: Vec::new(),
             constructor_access: None,
             prototype_members: Vec::new(),
+            file: self.file,
+            decl: span,
         });
         self.class_ids.insert((self.file, span), id);
         id
@@ -111,10 +117,9 @@ impl Checker {
             let args: Vec<TypeId> =
                 class.super_type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
             let map: Vec<(u32, TypeId)> = info.construct.type_params.iter().copied().zip(args).collect();
+            self.record_heritage_arguments(class, &map);
             let base_instance = self.types.substitute(info.instance, &map);
-            if let Type::Object { properties, .. } = self.types.get(base_instance).clone() {
-                instance = properties;
-            }
+            instance = self.types.declared_properties(base_instance);
             statics = info.statics;
             abstracts = info.abstract_members;
             let base_construct = self.types.substitute_signature(&info.construct, &map);
@@ -130,9 +135,8 @@ impl Checker {
             statics.retain(|p| p.name != own.name);
             statics.push(own);
         }
-        instance.sort_by(|a, b| a.name.cmp(&b.name));
         statics.sort_by(|a, b| a.name.cmp(&b.name));
-        let instance_type = self.types.intern(Type::Object { properties: instance, calls: Vec::new() });
+        let instance_type = self.types.object(instance, Vec::new());
         let name = self.classes[id as usize].name.clone();
         self.types.set_name(instance_type, &name);
         let type_params = self.type_param_list(class.type_params.as_deref());
