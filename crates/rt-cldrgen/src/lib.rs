@@ -1,0 +1,85 @@
+//! Generator of the data of `rt-cldr` (D-050): reads the Unicode Character Database and the data of ICU that
+//! `scripts/fetch-pinned.sh` downloads, and writes the tables in `crates/rt-cldr/data`.
+#![forbid(unsafe_code)]
+
+pub mod builder;
+pub mod collation;
+pub mod locales;
+pub mod parse;
+pub mod resbundle;
+pub mod root_elements;
+pub mod rules;
+pub mod source;
+
+use std::path::Path;
+
+use crate::locales::IcuCollations;
+use crate::source::{Archive, Source};
+
+/// Where the generated files are, under the repository.
+pub const OUTPUT: &str = "crates/rt-cldr/data";
+
+/// The pinned archive `name`, downloaded the first time.
+///
+/// # Errors
+///
+/// When the download fails, its SHA-256 differs or it is not a ZIP archive.
+pub fn pinned(repo: &Path, name: &str) -> Result<Archive, String> {
+    let dir = repo.join("target/tools").join(name);
+    Archive::open(Path::new(&xtask::strict_suite::fetch_pinned(repo, name, &dir)?))
+}
+
+/// Every generated file, name and bytes, from the Unicode Character Database and the data of ICU.
+///
+/// # Errors
+///
+/// When a file is missing or does not read.
+pub fn generate(
+    ucd: &dyn Source,
+    icu: &dyn Source,
+) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
+    let (tables, homeless) = collation::root(ucd, icu)?;
+    let root = tables.to_bytes();
+    let locales =
+        collation::tailorings(&IcuCollations::read(icu, "data/coll/")?, (tables, &homeless))?;
+    Ok(vec![("collation-root.bin", root), ("collation-locales.bin", locales.to_bytes())])
+}
+
+/// Writes `files` in `dir`, or with `check` only compares them; returns a line for each.
+///
+/// # Errors
+///
+/// When a file cannot be written, or with `check` when it is not the same.
+pub fn write(dir: &Path, files: &[(&str, Vec<u8>)], check: bool) -> Result<Vec<String>, String> {
+    let mut said = Vec::new();
+    for (name, bytes) in files {
+        let path = dir.join(name);
+        if check {
+            if std::fs::read(&path).ok().as_ref() != Some(bytes) {
+                return Err(format!(
+                    "{name} is not what the generator writes; run `cargo run -p rt-cldrgen`"
+                ));
+            }
+            said.push(format!("{name} is up to date"));
+        } else {
+            std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+            said.push(format!("{name}, {} bytes", bytes.len()));
+        }
+    }
+    Ok(said)
+}
+
+/// Runs the generator in the repository `repo` with its arguments and returns what to print.
+///
+/// # Errors
+///
+/// When the arguments are wrong, or as [`pinned`], [`generate`] and [`write`].
+pub fn run(args: &[String], repo: &Path) -> Result<String, String> {
+    let check = match args {
+        [] => false,
+        [a] if a == "--check" => true,
+        _ => return Err("usage: rt-cldrgen [--check]".to_owned()),
+    };
+    let files = generate(&pinned(repo, "ucd")?, &pinned(repo, "cldr")?)?;
+    write(&repo.join(OUTPUT), &files, check).map(|said| said.join("\n"))
+}
