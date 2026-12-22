@@ -4,15 +4,16 @@ use std::io::IsTerminal as _;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
+use rt_project::analysis::{Analysis, analyse};
+use rt_project::disk::Disk;
+use rt_project::pool::{Threads, deep};
+use rt_project::project::ProjectError;
+use rt_project::templates::{RT_ENV, RT_ENV_FILE};
 use rtc_diag::{Report, Severity, Source, json, sarif, terminal};
 
-use crate::analysis::{Analysis, analyse};
 use crate::args::{Color, Invocation};
+use crate::cmd::project;
 use crate::commands::{Output, exit};
-use crate::disk::Disk;
-use crate::pool::{Threads, deep};
-use crate::project::{Project, ProjectError};
-use crate::templates::{RT_ENV, RT_ENV_FILE};
 use crate::watch;
 
 /// Checks the project and prints what it finds, once or after each change.
@@ -21,7 +22,7 @@ pub fn run(invocation: &Invocation) -> Output {
 }
 
 fn once(invocation: &Invocation) -> Output {
-    let found = Project::find(invocation).and_then(|project| {
+    let found = project(invocation).and_then(|project| {
         let threads = Threads::of(invocation.value("--jobs"));
         // A path is written from the folder the command runs in.
         let paths = paths(invocation);

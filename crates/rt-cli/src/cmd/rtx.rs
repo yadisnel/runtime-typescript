@@ -1,11 +1,11 @@
 //! `rt rtx list`: the experimental modules of the toolchain (040 SC-006).
 
 use rt_names::EXPERIMENTAL_MODULE_PREFIX;
+use rt_project::project::toolchain;
+use rt_project::rtx::all;
 
 use crate::args::{Invocation, UsageError};
 use crate::commands::{Output, exit};
-use crate::project::toolchain;
-use crate::rtx::all;
 
 /// Prints each module with its entry date, its status and what it is for.
 pub fn run(invocation: &Invocation) -> Output {

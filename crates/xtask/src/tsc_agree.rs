@@ -379,7 +379,7 @@ impl Tsc {
             }
             std::fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
         };
-        for (name, text) in rt_cli::templates::NEW {
+        for (name, text) in rt_project::templates::NEW {
             write(&project.join(name), text)?;
         }
         for (name, text) in &case.files {

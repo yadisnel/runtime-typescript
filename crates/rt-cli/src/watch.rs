@@ -4,9 +4,11 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
+use rt_project::project::{Project, ProjectError};
+
 use crate::args::Invocation;
+use crate::cmd::project;
 use crate::commands::Output;
-use crate::project::{Project, ProjectError};
 
 /// How often the files are looked at. A change shows sooner than a person looks from the editor to the terminal.
 const PERIOD: Duration = Duration::from_millis(200);
@@ -53,7 +55,7 @@ pub fn repeat(invocation: &Invocation, check: impl Fn() -> Output) -> Output {
     let quiet = invocation.has("--quiet");
     loop {
         // The files are looked at before the check, so a change made while it runs is not lost.
-        let folders = match Project::folders(invocation) {
+        let folders = match folders(invocation) {
             Ok(folders) => folders,
             Err(error) => return crate::cmd::check::without_project(invocation, error),
         };
@@ -71,16 +73,16 @@ pub fn repeat(invocation: &Invocation, check: impl Fn() -> Output) -> Output {
     }
 }
 
-impl Project {
-    /// The folder of the project and those of the dependencies given by their path. With a wrong manifest, only the
-    /// first: it is where the manifest is put right.
-    fn folders(invocation: &Invocation) -> Result<Vec<PathBuf>, ProjectError> {
-        match Self::find(invocation) {
-            Ok(project) => Ok([project.folder.clone()].into_iter().chain(project.dependency_folders()).collect()),
-            Err(ProjectError::Wrong(..)) => {
-                Ok(Self::path(invocation)?.parent().map(Path::to_path_buf).into_iter().collect())
-            }
-            Err(missing) => Err(missing),
-        }
+/// The folder of the project and those of the dependencies given by their path. With a wrong manifest, only the
+/// first: it is where the manifest is put right.
+fn folders(invocation: &Invocation) -> Result<Vec<PathBuf>, ProjectError> {
+    match project(invocation) {
+        Ok(project) => Ok([project.folder.clone()].into_iter().chain(project.dependency_folders()).collect()),
+        Err(ProjectError::Wrong(..)) => Ok(Project::path(invocation.folder(), invocation.value("--manifest-path"))?
+            .parent()
+            .map(Path::to_path_buf)
+            .into_iter()
+            .collect()),
+        Err(missing) => Err(missing),
     }
 }

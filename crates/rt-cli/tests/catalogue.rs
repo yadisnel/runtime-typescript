@@ -7,10 +7,10 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rt_cli::analysis::analyse;
-use rt_cli::manifest;
-use rt_cli::pool::{Threads, deep};
-use rt_cli::project::Project;
+use rt_project::analysis::analyse;
+use rt_project::manifest;
+use rt_project::pool::{Threads, deep};
+use rt_project::project::Project;
 use rtc_diag::examples::{Example, examples};
 use rtc_diag::{Code, Report, terminal};
 use rtc_resolve::provider::MemoryProvider;
@@ -29,7 +29,7 @@ const ELSEWHERE: [(Code, &str, &str); 15] = [
     (Code::ModuleNoExport, "crates/rtc-resolve/tests/rules.rs", "codes::NO_EXPORT"),
     (Code::ModuleServerInClient, "crates/rtc-resolve/tests/graph.rs", "codes::SERVER_IN_CLIENT"),
     (Code::ProjectLock, "crates/rt-cli/tests/lock.rs", "project::lock"),
-    (Code::ProjectManifest, "crates/rt-cli/tests/manifest.rs", "project::manifest"),
+    (Code::ProjectManifest, "crates/rt-project/tests/manifest.rs", "project::manifest"),
     (Code::ProjectTsconfigDrift, "crates/rt-cli/tests/check.rs", "project::tsconfig-drift"),
     (Code::SyntaxInvalidUtf8, "crates/rtc-tests/syntax/211-invalid-utf8-lone-continuation.expected", "invalid-utf8"),
     (Code::SyntaxTooDeep, "crates/rtc-tests/syntax/214-too-deep-parentheses.expected", "too-deep"),

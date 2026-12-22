@@ -48,6 +48,7 @@ dependencies = [
  "rt-lint",
  "rt-names",
  "rt-object",
+ "rt-project",
  "rt-runtime",
  "rt-toml",
  "rtc-analysis",
@@ -172,6 +173,21 @@ version = "0.1.0"
 [[package]]
 name = "rt-object"
 version = "0.1.0"
+
+[[package]]
+name = "rt-project"
+version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+ "rt-lint",
+ "rt-names",
+ "rt-toml",
+ "rtc-diag",
+ "rtc-hints",
+ "rtc-resolve",
+ "rtc-syntax",
+ "rtc-types",
+]
 
 [[package]]
 name = "rt-regex"
@@ -393,6 +409,7 @@ dependencies = [
  "rt-cli",
  "rt-hash",
  "rt-names",
+ "rt-project",
  "rtc-syntax",
  "rtc-types",
 ]

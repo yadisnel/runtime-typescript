@@ -6,26 +6,27 @@ use std::path::Path;
 use std::time::Instant;
 
 use rt_names::{LINUX_ARM64, LINUX_X64, Target};
+use rt_project::analysis::{Analysis, analyse};
+use rt_project::disk::Disk;
+use rt_project::pool::{Threads, deep};
+use rt_project::project::Project;
 use rtc_analysis::parallel::Here;
 use rtc_codegen_common::backend::{BuildMode, CodegenOptions};
 use rtc_diag::Report;
 use rtc_link::dist::DebugInfo;
 use rtc_link::inputs::Libc;
 
-use crate::analysis::{Analysis, analyse};
 use crate::args::Invocation;
 use crate::build::{Emit, Failure, Settings, build, emit, lower, machine, table};
 use crate::cmd::check::{printed, without_project};
 use crate::cmd::clean::size;
+use crate::cmd::project;
 use crate::commands::{Output, exit};
-use crate::disk::Disk;
-use crate::pool::{Threads, deep};
-use crate::project::Project;
 
 /// Builds the project, or writes or explains what the compiler makes of it.
 pub fn run(invocation: &Invocation) -> Output {
     let start = Instant::now();
-    let project = match Project::find(invocation) {
+    let project = match project(invocation) {
         Ok(project) => project,
         Err(error) => return without_project(invocation, error),
     };
