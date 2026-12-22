@@ -26,6 +26,7 @@ impl ModuleCx<'_> {
 
     /// The same, with the type arguments `env`.
     pub fn concrete_in(&self, id: TypeId, env: &Env) -> TypeId {
+        let id = self.stored_texts(id);
         let types = &mut *self.shared.types.borrow_mut();
         let mut id = apply(types, id, env);
         // What a generic alias expands to may be a union of instances of other generics.
