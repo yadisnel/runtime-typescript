@@ -31,7 +31,7 @@ Tests of each story come first and are seen to fail.
 
 ## Development with AI agents (D-055)
 
-- [ ] T019 `crates/rt-cli/templates/agents/`: `AGENTS.md`, `CLAUDE.md` and `.mcp.json` written by `rt new` and `rt init`; `rt agents update` with the marked-block test (FR-017, SC-007)
+- [x] T019 `crates/rt-cli/templates/agents/`: `AGENTS.md`, `CLAUDE.md` and `.mcp.json` written by `rt new` and `rt init`; `rt agents update` with the marked-block test (FR-017, SC-007)
 ## Phase 3: closing
 - [ ] T020 `docs/tracking.md`: startup time measurement (SC-004)
 - [ ] T021 coverage of `rt-cli` at 95 % (SC-001)

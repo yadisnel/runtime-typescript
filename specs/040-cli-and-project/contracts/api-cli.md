@@ -30,7 +30,7 @@ Commands owned by this specification and the project files. The other commands a
 rt new <name> [--template minimal|api|fullstack] [--no-git] [--registry <url>]
 ```
 
-Creates `<name>/` with the structure of section 6.2, `rt.toml`, `rt-env.d.ts`, `tsconfig.json` (003), `.gitignore`, a README, an example route and a test; runs `git init` unless `--no-git`. Refuses an existing non-empty folder (exit 2).
+Creates `<name>/` with the structure of section 6.2, `rt.toml`, `rt-env.d.ts`, `tsconfig.json` (003), `.gitignore`, a README, an example route and a test; runs `git init` unless `--no-git` or the folder is inside a git repository. Refuses an existing non-empty folder and a name that `[package] name` does not take (exit 2). `--registry` writes `[registries] default`. When `git` fails, the files stay and the exit code is 3.
 
 ### `rt init`
 
@@ -38,7 +38,7 @@ Creates `<name>/` with the structure of section 6.2, `rt.toml`, `rt-env.d.ts`, `
 rt init [--template minimal|api|fullstack]
 ```
 
-The same in the current folder, without overwriting files; lists what it adds.
+The same in the current folder, without overwriting files and without `git init`; lists what it adds. The name comes from that of the folder.
 
 ### `rt check`
 
@@ -166,4 +166,4 @@ Agent instructions of the project; the marked block is owned by `rt` and refresh
 rt agents update
 ```
 
-Refreshes the marked blocks of `AGENTS.md` and `CLAUDE.md` and the `.mcp.json` entry.
+Refreshes the marked blocks of `AGENTS.md` and `CLAUDE.md` and the `.mcp.json` entry, and lists the files it changed. A file without the block gets it at the end, and one that does not exist is written. A start mark without its end, or a `.mcp.json` that is not an object, leaves that file as it is and ends with exit code 1.

@@ -39,10 +39,10 @@ impl Project {
     ///
     /// When there is no manifest or it is wrong.
     pub fn find(invocation: &Invocation) -> Result<Self, ProjectError> {
-        let start = PathBuf::from(invocation.value("-C").unwrap_or("."));
+        let start = invocation.folder();
         let path = match invocation.value("--manifest-path") {
             Some(path) => start.join(path),
-            None => nearest(&start)?,
+            None => nearest(start)?,
         };
         let cannot =
             |error: std::io::Error| ProjectError::Missing(format!("cannot read `{}`: {error}", path.display()));
