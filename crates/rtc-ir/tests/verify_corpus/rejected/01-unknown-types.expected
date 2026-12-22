@@ -1,0 +1,9 @@
+shape 0: struct<9> is not declared
+shape 0: union<3> is not declared
+union 0: struct<8> is not declared
+vtable 0: struct<7> is not declared
+vtable 0: struct<6> is not declared
+vtable 0: union<5> is not declared
+global 0: struct<4> is not declared
+declare @d: struct<3> is not declared
+runtime r: struct<2> is not declared

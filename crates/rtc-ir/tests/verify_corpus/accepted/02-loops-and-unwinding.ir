@@ -1,0 +1,41 @@
+module m
+file m.ts
+declare @f(i32) -> i32
+
+fn @nested(v0: i32) -> i32 span(m.ts:1:1) {
+block0:
+    v1 = iconst.i32 0
+    jump block1(v1)
+block1(v2: i32):
+    v3 = icmp.slt v2, v0
+    branch v3, block2(v2), block5
+block2(v4: i32):
+    v5 = icmp.slt v4, v0
+    branch v5, block3, block4
+block3:
+    v6 = call @f(v4) unwind block6(v4)
+    v7 = iadd.checked v6, v4 unwind block6(v6)
+    jump block2(v7)
+block4:
+    v8 = iadd.checked v2, v4 unwind block6(v2)
+    jump block1(v8)
+block5:
+    return v2
+block6(v9: ptr, v10: i32):
+    v11 = icmp.eq v10, v0
+    branch v11, block5, block7
+block7:
+    throw v9
+}
+
+fn @blocks_out_of_order(v0: i1) -> i32 span(m.ts:1:1) {
+block0:
+    jump block2
+block1:
+    return v1
+block2:
+    v1 = iconst.i32 3
+    branch v0, block1, block3
+block3:
+    return v1
+}

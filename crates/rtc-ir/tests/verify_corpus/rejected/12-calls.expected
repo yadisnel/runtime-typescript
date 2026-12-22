@@ -1,0 +1,17 @@
+@f00 block0: the function @missing is not declared in `call @missing()`
+@f01 block0: 2 arguments, expected 1 in `v1 = call @scale(v0, v0)`
+@f02 block0: the argument v0 is i32, expected f64 in `v1 = call @scale(v0)`
+@f03 block0: it gives no value, but it defines one in `v1 = call @log(v0)`
+@f04 block0: the runtime function rt_missing is not declared in `call_runtime rt_missing()`
+@f05 block0: 1 arguments, expected 3 in `v1 = call_runtime rt_string_concat(v0)`
+@f06 block0: v0 is str, not a closure in `call_indirect v0()`
+@f07 block0: 0 arguments, expected 1 in `v1 = call_indirect v0()`
+@f08 block0: the function @missing is not declared in `v1 = make_closure @missing`
+@f09 block0: @none has no parameter for its environment in `v1 = make_closure @none`
+@f10 block0: the environment is ptr, expected struct<3> in `v1 = make_closure @counter`
+@f11 block0: the environment is struct<0>, expected struct<3> in `v1 = make_closure @counter, v0`
+@f12 block0: the environment is struct<3>, expected ptr in `v1 = make_closure @lambda, v0`
+@f13 block0: the shape Point has no vtable in `call_virtual v0, 0()`
+@f14 block0: the vtable has no such slot in `call_virtual v0, 7()`
+@f15 block0: 0 arguments, expected 1 in `v1 = call_virtual v0, 0()`
+@f16 block0: v0 is str, not an object with a shape in `call_virtual v0, 0()`
