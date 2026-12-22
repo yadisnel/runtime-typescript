@@ -3,6 +3,9 @@
 
 #![forbid(unsafe_code)]
 
+pub mod args;
+pub mod cmd;
+pub mod commands;
 pub mod manifest;
 pub mod schema;
 
