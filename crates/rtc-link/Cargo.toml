@@ -1,0 +1,21 @@
+[package]
+name = "rtc-link"
+description = "The last phase of a build: the inputs of the link, the sections rt adds, the bill of materials and `dist/` (013)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rt-blake3 = { path = "../rt-blake3" }
+rt-json-core = { path = "../rt-json-core" }
+rt-names = { path = "../rt-names" }
+rtc-diag = { path = "../rtc-diag" }
