@@ -20,7 +20,7 @@ pub fn function(types: &mut Interner, params: &[Param], ret: TypeId) -> TypeId {
         .collect();
     types.intern(Type::Object {
         properties: Vec::new(),
-        calls: vec![Signature { params, ret, type_params: Vec::new(), predicate: None }],
+        calls: vec![Signature { params, ret, type_params: Vec::new(), predicate: None, method: false }],
     })
 }
 
@@ -87,14 +87,44 @@ pub fn string_member(types: &mut Interner, name: &str) -> Option<TypeId> {
 }
 
 /// The names of the members of `number`.
-pub const NUMBER_MEMBERS: &[&str] = &["toFixed", "toString"];
+pub const NUMBER_MEMBERS: &[&str] =
+    &["toExponential", "toFixed", "toLocaleString", "toPrecision", "toString", "valueOf"];
+
+/// `toLocaleString` of a number or a `bigint`: the locales, then the format's options.
+fn locale_text(types: &mut Interner) -> TypeId {
+    let any = well_known::ERROR;
+    function(types, &[("locales", any, true, false), ("options", any, true, false)], well_known::STRING)
+}
+
+/// The type of the member `name` of `bigint`.
+pub fn bigint_member(types: &mut Interner, name: &str) -> Option<TypeId> {
+    match name {
+        "toString" => Some(function(types, &[("radix", well_known::NUMBER, true, false)], well_known::STRING)),
+        "toLocaleString" => Some(locale_text(types)),
+        "valueOf" => Some(function(types, &[], well_known::BIGINT)),
+        _ => object_member(types, name),
+    }
+}
+
+/// The type of the member `name` of `boolean`.
+pub fn boolean_member(types: &mut Interner, name: &str) -> Option<TypeId> {
+    match name {
+        "valueOf" => Some(function(types, &[], well_known::BOOLEAN)),
+        _ => object_member(types, name),
+    }
+}
 
 /// The type of the member `name` of `number`.
 pub fn number_member(types: &mut Interner, name: &str) -> Option<TypeId> {
     match name {
-        "toFixed" => Some(function(types, &[("fractionDigits", well_known::NUMBER, true, false)], well_known::STRING)),
+        "toFixed" | "toExponential" => {
+            Some(function(types, &[("fractionDigits", well_known::NUMBER, true, false)], well_known::STRING))
+        }
+        "toPrecision" => Some(function(types, &[("precision", well_known::NUMBER, true, false)], well_known::STRING)),
+        "toLocaleString" => Some(locale_text(types)),
+        "valueOf" => Some(function(types, &[], well_known::NUMBER)),
         "toString" => Some(function(types, &[("radix", well_known::NUMBER, true, false)], well_known::STRING)),
-        _ => None,
+        _ => object_member(types, name),
     }
 }
 
@@ -178,7 +208,7 @@ pub fn array_member(types: &mut Interner, element: TypeId, readonly: bool, name:
 }
 
 /// The names of the globals.
-pub const GLOBALS: &[&str] = &["Infinity", "Math", "NaN", "Symbol", "console", "undefined"];
+pub const GLOBALS: &[&str] = &["BigInt", "Infinity", "Math", "NaN", "Symbol", "console", "undefined"];
 
 /// The well-known symbols, members of `Symbol`.
 const WELL_KNOWN_SYMBOLS: [&str; 16] = [
@@ -241,6 +271,22 @@ const MATH_FUNCTIONS: [&str; 28] = [
 /// The constants of `Math`.
 const MATH_CONSTANTS: [&str; 8] = ["E", "LN10", "LN2", "LOG10E", "LOG2E", "PI", "SQRT1_2", "SQRT2"];
 
+/// The global `BigInt`: called, it makes a `bigint` (it cannot be constructed); `asIntN` and `asUintN` wrap one to a
+/// number of bits.
+fn bigint_function(types: &mut Interner) -> TypeId {
+    use crate::intern::Property;
+    use well_known::{BIGINT, BOOLEAN, NUMBER, STRING};
+    let value = types.union(&[BIGINT, BOOLEAN, NUMBER, STRING]);
+    let call = function(types, &[("value", value, false, false)], BIGINT);
+    let calls = match types.get(call) {
+        Type::Object { calls, .. } => calls.clone(),
+        _ => Vec::new(),
+    };
+    let wrap = function(types, &[("bits", NUMBER, false, false), ("int", BIGINT, false, false)], BIGINT);
+    let properties = vec![Property::new("asIntN", wrap), Property::new("asUintN", wrap)];
+    types.intern(Type::Object { properties, calls })
+}
+
 /// The type of the global `name`.
 pub fn global(types: &mut Interner, name: &str) -> Option<TypeId> {
     use crate::intern::Property;
@@ -248,6 +294,7 @@ pub fn global(types: &mut Interner, name: &str) -> Option<TypeId> {
         "undefined" => well_known::UNDEFINED,
         "NaN" | "Infinity" => well_known::NUMBER,
         "Symbol" => symbol_constructor(types),
+        "BigInt" => bigint_function(types),
         "console" => {
             let data = array_of(types, well_known::UNKNOWN);
             let log = function(types, &[("data", data, false, true)], well_known::VOID);
@@ -345,7 +392,8 @@ fn array_other_member(types: &mut Interner, element: TypeId, this_array: TypeId,
             function(types, &[("searchElement", element, false, false), ("fromIndex", N, true, false)], ret)
         }
         "join" => function(types, &[("separator", S, true, false)], S),
-        "toString" | "toLocaleString" => function(types, &[], S),
+        "toString" => function(types, &[], S),
+        "toLocaleString" => locale_text(types),
         "concat" => {
             let items = array_of(types, well_known::ERROR);
             function(types, &[("items", items, false, true)], mutable)

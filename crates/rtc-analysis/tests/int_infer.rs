@@ -59,7 +59,7 @@ fn values_made_of_integers_in_range_are_integers() {
         "const a = [1, 2] as const; const v = a[0]; return v;",
         "const v = (n > 0 && xs.length) || 3; return v;",
         "const v = -(xs.length + 1); return v;",
-        "const v = (n, 3); return v;",
+        "const v = (n++, 3); return v;",
         "const v = -3 * 4; return v;",
         "let i = 1; const v = (i = 5); return v + i;",
         "const v = Math.trunc(xs.length) - Math.floor(3) + Math.sign(4); return v;",

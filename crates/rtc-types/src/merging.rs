@@ -33,6 +33,9 @@ fn interface_of<'a>(item: &Hoisted<'a>) -> Option<&'a TsInterfaceDecl> {
     }
 }
 
+/// What an enum that shares its name with another kind of declaration is told (TS2567).
+pub(crate) const ENUM_CONFLICT: &str = "Enum declarations can only merge with namespace or other enum declarations.";
+
 /// The names of the language's own types, which a type alias may not take.
 const RESERVED_TYPE_NAMES: [&str; 11] =
     ["any", "unknown", "never", "void", "undefined", "string", "number", "boolean", "bigint", "symbol", "object"];
@@ -159,6 +162,13 @@ impl Checker {
         }
         let declarations: Vec<(String, bool, rtc_swc::common::Span)> =
             items.iter().filter_map(declared_type_name).collect();
+        let enum_names: Vec<rtc_swc::common::Span> = items
+            .iter()
+            .filter_map(|item| match item {
+                Hoisted::Decl(Decl::TsEnum(e)) => Some(e.id.span),
+                _ => None,
+            })
+            .collect();
         for (name, alias, span) in &declarations {
             let same: Vec<&(String, bool, rtc_swc::common::Span)> =
                 declarations.iter().filter(|(other, ..)| other == name).collect();
@@ -171,6 +181,11 @@ impl Checker {
             }
             let exported = |s: &rtc_swc::common::Span| self.declared.exported_names.contains(&(self.file, s.lo));
             let mixed = same.iter().any(|(_, _, s)| exported(s)) && !same.iter().all(|(_, _, s)| exported(s));
+            // A class or a value of an enum's name is reported where its value is declared.
+            let enums = same.iter().filter(|(_, _, s)| enum_names.contains(s)).count();
+            if enums > 0 && enums < same.len() {
+                continue;
+            }
             let message = if mixed {
                 (
                     2395,
@@ -205,8 +220,11 @@ impl Checker {
         self.declared.interface_merges.first_of.contains_key(&self.interface_key(interface))
     }
 
-    /// Whether a hoisted declaration is a later declaration of an interface.
+    /// Whether a hoisted declaration is a later declaration of an interface or an enum.
     pub(crate) fn is_later_hoisted(&self, item: &Hoisted<'_>) -> bool {
+        if let Hoisted::Decl(Decl::TsEnum(decl)) = item {
+            return self.is_later_enum(decl);
+        }
         interface_of(item).is_some_and(|interface| self.is_later_interface(interface))
     }
 
