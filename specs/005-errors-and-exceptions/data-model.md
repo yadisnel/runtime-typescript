@@ -10,4 +10,4 @@
 | code | string or undefined | Registry of `contracts/runtime-error-codes.md` |
 | frames | array of return addresses | Up to `stackTraceLimit` |
 | async_frames | array of continuation ids | Logical awaiting chain |
-| stack_cache | string or null | Filled on first read of `stack` |
+| stack_cache | string | Takes the place of `frames` on the first read of `stack` |

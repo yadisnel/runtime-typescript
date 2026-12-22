@@ -104,7 +104,7 @@ impl<'a> ModuleCx<'a> {
 
     /// Declares a function of `class` when another module has it.
     pub fn outside(&mut self, class: ClassId, callable: Callable) -> Callable {
-        if self.program().classes[class].file != self.file {
+        if callable.is_live && self.program().classes[class].file != self.file {
             self.declare(&callable.name, callable.signature.clone());
         }
         callable
@@ -225,7 +225,14 @@ impl<'a> ModuleCx<'a> {
             fields.splice(..inherited.len(), inherited);
         }
         let id = index(self.out.shapes.len());
-        self.out.shapes.push(Shape { name: format!("@object.{shape}"), extends, vtable: None, fields });
+        let declared = &self.program().classes[*class];
+        let name = if self.program().declares_errors(declared.file) {
+            // The runtime makes objects of these classes, with a type id of its own for each (010).
+            format!("@error.{}", declared.name)
+        } else {
+            format!("@object.{shape}")
+        };
+        self.out.shapes.push(Shape { name, extends, vtable: None, fields });
         self.class_shapes.insert(key, id);
         if self.shapes().shapes[*shape].layout.vtable {
             let vtable = Vtable {

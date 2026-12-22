@@ -32,7 +32,8 @@ crates for `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl` (and the
 
 ```text
 crates/rtc-link/src/{lib.rs, inputs.rs, sections.rs, link.rs, manifest.rs, sbom.rs, licenses.rs, dist.rs}
-crates/rt-runtime/src/start.rs      entry from _start
+crates/rt-start/                     `main` that _start calls (D-066)
+crates/rt-runtime/src/start.rs      what an executable does before its cores start
 crates/rt-link/
 crates/rt-object/
 crates/rt-dwarf/

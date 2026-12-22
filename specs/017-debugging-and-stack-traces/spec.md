@@ -40,14 +40,19 @@ Independent test: `perf record -g` on the `rest-api` example under load; `perf r
   and columns, with inlined-call information for functions inlined by 008 and by LLVM.
 - **FR-002**: DWARF describes TypeScript types: structs for object types and classes with their fields, strings (a
   pretty-printer script for `gdb` in Python and one for `lldb`, shipped in the toolchain and referenced by a
-  `.debug_gdb_scripts` section), arrays with their length, unions with their tag, numeric types with their width.
+  `.debug_gdb_scripts` section), arrays with their length, unions with their tag, numeric types with their width. It
+  also has the variables of each function, the ones a closure captures included, with the places where the generated
+  code holds them, and the bindings of the modules. `contracts/dwarf.md` has the form of each one.
 - **FR-003**: Function names in DWARF and in the symbol table are the TypeScript names qualified by module path
   (`src/routes/users.ts::GET`), with closures named `<enclosing>::{closure#N}` and async resume functions named after
-  their function.
-- **FR-004**: `.rt_lines` maps every code range to function, file, line and column in a sorted table with
-  delta-encoded entries; lookups are O(log n); the table survives `--strip` (D-024).
+  their function. `contracts/rt-lines.md` has the name of every kind of function.
+- **FR-004**: `.rt_lines` maps every code range to function, file, line and column, with delta-encoded rows; the first
+  lookup orders the functions by address, and lookups are O(log n); the table survives `--strip` (D-024).
 - **FR-005**: Stack traces of errors (005), panics (002), the stall detector (002) and `RT_BACKTRACE` dumps use
-  `.rt_lines`.
+  `.rt_lines`. A panic prints the calls of the program after the stack of the runtime, and the report of a stall has the
+  function, file, line and column next to the address of each frame of compiled code. The report runs in a signal
+  handler, so its lookup takes no memory and no lock. `RT_BACKTRACE=full` asks for every frame; any other value is the
+  same as none.
 - **FR-006**: Frame pointers are on in every function (012, 052), so `perf record --call-graph fp` works.
 - **FR-007**: `SIGQUIT` makes every core dump its current stack and the list of in-flight requests with their age to
   standard error, without stopping the process.
@@ -63,5 +68,6 @@ Independent test: `perf record -g` on the `rest-api` example under load; `perf r
 
 ## Edge cases
 
+- A variable whose value no code reads any more is optimized out: the back ends keep no value for the debugger.
 - Code generated from JSX: lines map to the JSX element's line.
 - Code of `std/`: paths are `rt:<module>/<file>.ts`.

@@ -124,9 +124,11 @@ fn resolved(program: &Program, mut symbol: SymbolId) -> SymbolId {
     symbol
 }
 
-/// The symbol a name of `file` refers to, the exported one for an import.
+/// The symbol a name of `file` refers to, the exported one for an import; none for a name of the environment, which no
+/// module of the program defines.
 fn referred(program: &Program, file: usize, ident: &Ident) -> Option<SymbolId> {
-    program.symbol_of(file, ident).map(|symbol| resolved(program, symbol))
+    let symbol = resolved(program, program.symbol_of(file, ident)?);
+    program.module(program.symbols[symbol].file).map(|_| symbol)
 }
 
 /// The symbol `expr`, an expression of `file`, names: see [`ModuleCx::named`].
@@ -178,6 +180,13 @@ impl<'a> ModuleCx<'a> {
     /// Whether the symbol is a function declared at the top level of a module.
     pub fn is_function(&self, symbol: SymbolId) -> bool {
         self.shared.functions.contains_key(&symbol)
+    }
+
+    /// The name of the function `callee` reads when the module of the error classes declares it without a body.
+    pub fn runtime_name(&self, callee: &Expr) -> Option<String> {
+        let symbol = self.named(callee).filter(|symbol| self.shared.model.class_of(*symbol).is_none())?;
+        let info = &self.program().symbols[symbol];
+        self.program().declares_errors(info.file).then(|| info.name.clone())
     }
 
     /// Whether `pat` declares a binding of the module that nothing uses and whose value runs no code: the analysis
@@ -309,7 +318,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             Ok(done) => done,
             Err(var) => return self.cx.fail(span, format!("variable {} read before it has a value", var.0)),
         };
-        Ok(Function { name, params, ret, is_async: false, span: at, blocks })
+        Ok(Function { name, params, ret, is_async: false, span: at, locals: Vec::new(), blocks })
     }
 
     /// Whether the symbol is a binding of a function, and not of a module.

@@ -86,7 +86,9 @@ Acceptance scenarios:
 - **FR-005**: The compiler emits unwind information (`.eh_frame` and a language-specific data area per function) and
   landing pads for `catch` and `finally`; the runtime provides the personality routine `rt_personality`, which uses
   the unwinder `libunwind.a` that the pinned Rust toolchain ships for its musl targets (D-048).
-- **FR-006**: The non-throwing path of a function with `try` has no instructions added by the `try`.
+- **FR-006**: The non-throwing path of a function with `try` has no instructions added by the `try`. When a handler keeps
+  values during calls of its own, as every `finally` with calls does with the error, the function saves the registers
+  for them at its start and restores them at its end, once per call of the function.
 - **FR-007**: `new Error(message, { cause })` and every subclass capture the return addresses of the call stack at
   construction by walking frame pointers (executables are built with frame pointers), up to `Error.stackTraceLimit`
   frames (default 32, a static field that can be set).

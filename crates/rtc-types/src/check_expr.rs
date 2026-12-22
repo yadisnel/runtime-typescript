@@ -316,7 +316,7 @@ impl Checker {
         if let Some(ty) = builtins::global(&mut self.types, name) {
             return ty;
         }
-        if let Some(ty) = self.library_value(name) {
+        if let Some(ty) = self.error_class(ident).or_else(|| self.library_value(name)) {
             return ty;
         }
         // The globals of Node.js are not in an rt project's library: the official compiler suggests its types.
@@ -331,9 +331,6 @@ impl Checker {
         // errors (`strict::global-write`, `strict::arguments`).
         if name == "globalThis" || (name == "arguments" && !self.returns.is_empty()) {
             return well_known::ERROR;
-        }
-        if let Some(ty) = self.library_value(name) {
-            return ty;
         }
         // The other globals of the library are not modelled yet: they read as the error type, which relates to
         // everything.
@@ -550,6 +547,8 @@ impl Checker {
         let ty = self.apparent_callee(ty);
         match self.types.get(ty) {
             Type::Object { calls, .. } => calls.first().cloned(),
+            // `Error("…")` makes an error, as `new` does.
+            Type::Class(id) if self.is_library_class(*id) => Some(self.classes[*id as usize].construct.clone()),
             _ => None,
         }
     }
@@ -593,7 +592,9 @@ impl Checker {
         let rets: Vec<TypeId> = signatures.iter().map(|s| s.ret).collect();
         let ret = self.types.union(&rets);
         let predicate = union_predicate(&signatures, &mut self.types);
-        let calls = vec![Signature { predicate, ..Signature::new(params, ret) }];
+        let receivers: Vec<TypeId> = signatures.iter().filter_map(|s| s.this).collect();
+        let this = (!receivers.is_empty()).then(|| self.intersection(&receivers));
+        let calls = vec![Signature { predicate, this, ..Signature::new(params, ret) }];
         Some(self.types.intern(Type::Object { properties: Vec::new(), calls }))
     }
 
@@ -803,7 +804,8 @@ impl Checker {
             constraint = self.types.constraint(outer)?;
         }
         let seen = self.seen_from(constraint, object);
-        self.property(seen, name)
+        let found = self.property(seen, name)?;
+        Some(self.returning_receiver(found, constraint, object))
     }
 
     /// What the string index signature of an object gives a property it does not declare, `undefined` included.
@@ -813,6 +815,7 @@ impl Checker {
     }
 
     pub(crate) fn missing_property(&mut self, object: TypeId, name: &str, at: Span) {
+        let object = self.receiver(object);
         let names: Vec<String> = match self.types.get(object) {
             Type::Object { properties, .. } => properties
                 .iter()
@@ -923,6 +926,24 @@ impl Checker {
         }
     }
 
+    /// The signature the call `span` of a generic function uses, with its type arguments recorded.
+    fn generic_call(
+        &mut self,
+        span: Span,
+        callee: &Expr,
+        signature: &Signature,
+        given: &[TypeId],
+        args: &[rtc_swc::ast::ExprOrSpread],
+    ) -> Signature {
+        self.declared.call_receiver = signature.this.map(|_| self.given_receiver(callee));
+        let instantiated = self.instantiate_at_call(signature, given, args);
+        self.declared.call_receiver = None;
+        self.record_type_arguments(span);
+        let arguments = std::mem::take(&mut self.last_type_arguments);
+        self.record_instantiation(callee, span, arguments, !given.is_empty());
+        instantiated
+    }
+
     /// A call of a callee of type `callee_type`.
     pub(crate) fn call_type(
         &mut self,
@@ -949,12 +970,6 @@ impl Checker {
             let calls = calls.clone();
             return self.overloaded_call((span, called_at(callee, span)), &calls, args);
         }
-        if !self.check_receiver(span, callee, &signature) {
-            self.call_type_args_span = None;
-            self.call_expected = None;
-            self.check_args_alone(args);
-            return signature.ret;
-        }
         let resolved = self.resolved_callee(callee);
         self.ir.call(self.file, span, resolved);
         let given = std::mem::take(&mut self.call_type_args);
@@ -970,12 +985,9 @@ impl Checker {
             signature
         } else {
             self.call_expected = return_context;
-            let instantiated = self.instantiate_at_call(&signature, &given, args);
-            self.record_type_arguments(span);
-            let arguments = std::mem::take(&mut self.last_type_arguments);
-            self.record_instantiation(callee, span, arguments, !given.is_empty());
-            instantiated
+            self.generic_call(span, callee, &signature, &given, args)
         };
+        self.check_receiver(&signature, callee, span);
         self.fit_arguments((span, callee), &signature, args, &inferring)
     }
 
@@ -1110,9 +1122,6 @@ impl Checker {
     /// property or the element that does not fit; any other expression reports `type::not-assignable` at `at`
     /// (TS2345 for an argument, TS2322 otherwise).
     pub fn check_against(&mut self, expr: &Expr, target: TypeId, at: Span, argument: bool) -> TypeId {
-        if self.fits_this(expr, target) {
-            return self.check_expr(expr, None);
-        }
         // The context keeps the name of a generic type, whose arguments inference reads; a union, its members.
         let named = target;
         let target = self.types.expand(target);
@@ -1279,7 +1288,7 @@ impl Checker {
     /// The names of the properties a spread brings; `None` when rt does not know the shape of what it spreads.
     fn spread_names(&mut self, expr: &Expr) -> Option<Vec<String>> {
         let ty = self.check_expr(expr, None);
-        let ty = self.types.expand(ty);
+        let ty = self.receiver(ty);
         match self.types.get(ty) {
             Type::Object { properties, .. } => Some(properties.iter().map(|p| p.name.clone()).collect()),
             _ => None,
@@ -1773,10 +1782,10 @@ impl Checker {
         self.record_field_write(assign, value);
         let is_arithmetic =
             !matches!(assign.op, AssignOp::Assign | AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign);
-        // An assignment to a property read a condition narrowed narrows it to what is assigned.
+        // An assignment to a property narrows the reads of it to what is assigned.
         if !is_arithmetic
             && let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = &assign.left
-            && let Some(symbol) = self.narrowed_path(member)
+            && let Some(symbol) = self.assigned_path(member)
         {
             self.narrow_assigned(symbol, value);
         }
@@ -1839,11 +1848,16 @@ impl Checker {
     }
 
     /// Whether an assignment's target is an optional property (`a.name` with `name?:`).
-    fn writes_optional_property(&self, target: &AssignTarget) -> bool {
+    fn writes_optional_property(&mut self, target: &AssignTarget) -> bool {
         let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = target else { return false };
-        let MemberProp::Ident(name) = &member.prop else { return false };
+        let name = match &member.prop {
+            MemberProp::Ident(name) => name.sym.to_string(),
+            MemberProp::PrivateName(name) => format!("#{}", name.name),
+            MemberProp::Computed(_) => return false,
+        };
         let object = self.ir.type_of(self.file, &member.obj).unwrap_or(well_known::ERROR);
-        self.optional_property(object, &name.sym).is_some()
+        let object = self.receiver(object);
+        self.optional_property(object, &name).is_some()
     }
 
     /// The own type of property `name` of `object` when it is optional, without the `undefined` a read adds.
@@ -1939,7 +1953,8 @@ impl Checker {
     /// The type `object.name = …` writes: TS2540 for a readonly property outside its constructor, the property's
     /// own type for an optional one, its type otherwise.
     fn assign_property(&mut self, object: TypeId, member: &MemberExpr, name: &rtc_swc::ast::IdentName) -> TypeId {
-        let object = self.types.expand(object);
+        let itself = object;
+        let object = self.receiver(object);
         // A property is readonly in a union when it is readonly in any member, as the official compiler reads it.
         let readonly = self.types.members(object).iter().any(|member| match self.types.get(*member) {
             Type::Object { properties, .. } => properties.iter().any(|p| p.name == *name.sym && p.readonly),
@@ -1954,10 +1969,11 @@ impl Checker {
         }
         // An optional property is written with its own type: `exactOptionalPropertyTypes` keeps
         // `undefined` out (TS2412).
-        if let Some(own) = self.optional_property(object, &name.sym) {
+        let seen = if itself == object { object } else { self.seen_from(object, itself) };
+        if let Some(own) = self.optional_property(seen, &name.sym) {
             return own;
         }
-        if let Some(ty) = self.property(object, &name.sym) {
+        if let Some(ty) = self.property(itself, &name.sym) {
             ty
         } else {
             self.missing_property(object, &name.sym, name.span);
@@ -1968,7 +1984,7 @@ impl Checker {
     /// A private accessor with a setter only cannot be read (TS2806).
     fn check_private_read(&mut self, object: TypeId, member: &MemberExpr, name: &rtc_swc::ast::PrivateName) {
         let key = format!("#{}", name.name);
-        let expanded = self.types.expand(object);
+        let expanded = self.receiver(object);
         if self.classes.iter().any(|c| c.instance == expanded && c.write_only.contains(&key)) {
             let message = "Private accessor was defined without a getter.".to_owned();
             self.report_official(2806, member.span, message);
@@ -1984,7 +2000,7 @@ impl Checker {
         }
         self.check_private_field_order(member, name);
         let key = format!("#{}", name.name);
-        let expanded = self.types.expand(object);
+        let expanded = self.receiver(object);
         let readonly = match self.types.get(expanded) {
             Type::Object { properties, .. } => properties.iter().any(|p| p.name == key && p.readonly),
             Type::Class(id) => self.classes[*id as usize].statics.iter().any(|p| p.name == key && p.readonly),

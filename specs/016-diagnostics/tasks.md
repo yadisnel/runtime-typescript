@@ -13,7 +13,7 @@
 
 - [x] T005 [US1] `crates/rtc-diag/build.rs`: generated code enum, failure on missing entries (FR-004)
 - [ ] T006 [US1] M1, once 015 exists: `crates/rtc-diag/catalogue/`: catalogue entries for every code of 003, 004, 006, 007 and 015, with examples; the codes of later specifications are added by the task of each specification that introduces them, and the build check of T005 fails while one is missing (FR-005)
-- [ ] T007 [US1] `crates/rtc-diag/tests/`: test that every catalogue code has a producing program in some suite (SC-001)
+- [x] T007 [US1] `crates/rt-cli/tests/catalogue.rs` and `crates/rtc-tests/catalogue/`: every catalogue code has a program that produces it, in its page or in another suite, with its expected output (SC-001)
 
 ## Phase 3: story 2, explain and fix (P2)
 

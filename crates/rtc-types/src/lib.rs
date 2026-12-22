@@ -9,6 +9,7 @@ use std::collections::HashMap;
 
 use rtc_syntax::parse::{FileKind, parse_file};
 
+pub use library::ERRORS;
 use links::Links;
 pub use rtc_syntax::walk;
 
@@ -34,6 +35,7 @@ mod elaborate;
 mod enum_constants;
 mod enum_merges;
 mod enums;
+mod environment;
 mod evolving_arrays;
 mod expando;
 mod field_cycles;
@@ -143,12 +145,17 @@ pub struct Linked<'a> {
     pub imports: HashMap<String, usize>,
 }
 
-/// Checks a program the module graph has parsed and resolved.
+/// Checks a program the module graph has parsed and resolved. Its modules see the names that `environment`, the text of
+/// a declaration file, declares, unless they declare them.
+///
+/// # Panics
+///
+/// When `environment` does not parse.
 #[must_use]
-pub fn check_linked(program: Vec<Linked<'_>>) -> Checked {
+pub fn check_linked(program: Vec<Linked<'_>>, environment: &str) -> Checked {
     let files: Vec<File<'_>> = program.iter().map(|linked| linked.file).collect();
     let (modules, imports) = program.into_iter().map(|linked| (linked.module, linked.imports)).unzip();
-    check_with_links(&files, modules, Links::Resolved(imports))
+    check_with_links(&files, modules, Links::Resolved(imports), Some(environment))
 }
 
 /// The module of a file: a declaration file for a name ending in `.d.ts`, TSX for `.tsx`; `None` with a syntax error.
@@ -167,26 +174,18 @@ pub(crate) fn parse(file: &File<'_>) -> Option<rtc_swc::ast::Module> {
 /// Checks the modules of a program already parsed, one per file.
 pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module>>) -> Checked {
     let links = Links::of_names(files.iter().map(|file| file.name.replace('\\', "/")).collect());
-    check_with_links(files, modules, links)
+    check_with_links(files, modules, links, None)
 }
 
-/// Checks the modules of a program whose imports lead where `links` says.
-fn check_with_links(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module>>, links: Links) -> Checked {
-    let mut checker = binder::Checker::new(0);
-    checker.links = links;
-    checker.modules = files
-        .iter()
-        .map(|file| modules::ModuleInfo {
-            name: file.name.replace('\\', "/"),
-            text: file.text.to_owned(),
-            ..Default::default()
-        })
-        .collect();
+/// Hoists and checks the modules; each comes after those it imports.
+fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::Module>]) {
     // Hoisting first, dependencies before the modules that import them, so a module's imports are bound before
     // its signatures name what they import; an import in a cycle is bound when the module is checked.
-    checker.check_alias_cycles(&modules);
+    checker.check_alias_cycles(modules);
     let mut hoisted = vec![false; modules.len()];
-    let order = modules::hoisting_order(&checker.links, &modules);
+    let order = modules::hoisting_order(&checker.links, modules);
+    // Any module may name the error classes, which name nothing of theirs.
+    let order: Vec<usize> = checker.declared.errors.into_iter().chain(order).take(modules.len()).collect();
     for index in order.iter().copied() {
         checker.enter_module(index);
         if let Some(module) = &modules[index] {
@@ -203,12 +202,46 @@ fn check_with_links(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module
         for index in order.iter().copied() {
             checker.enter_module(index);
             if let Some(module) = &modules[index] {
-                pass(&mut checker, module);
+                pass(checker, module);
             }
             checker.leave_module();
         }
     }
+}
+
+/// Checks the modules of a program whose imports lead where `links` says. The module of the error classes joins those
+/// that may name one.
+fn check_with_links(
+    files: &[File<'_>],
+    mut modules: Vec<Option<rtc_swc::ast::Module>>,
+    links: Links,
+    environment: Option<&str>,
+) -> Checked {
+    let mut checker = binder::Checker::new(0);
+    checker.links = links;
+    let mut files = files.to_vec();
+    if files.iter().any(|file| file.text.contains("Error")) {
+        checker.declared.errors = Some(files.len());
+        files.push(File { name: library::ERRORS_NAME, text: ERRORS });
+        modules.extend(files.last().map(parse));
+    }
+    checker.modules = files
+        .iter()
+        .map(|file| modules::ModuleInfo {
+            name: file.name.replace('\\', "/"),
+            text: file.text.to_owned(),
+            ..Default::default()
+        })
+        .collect();
+    if let Some(text) = environment {
+        checker.declare_environment(text);
+    }
+    check_modules(&mut checker, &modules);
     checker.report_deferred_reads();
+    let errors = checker.declared.errors;
+    if errors.is_some_and(|errors| checker.modules.iter().all(|module| !module.imports.contains(&errors))) {
+        modules.truncate(files.len() - 1);
+    }
     let program = typed_ir(&mut checker, modules);
     let mut diagnostics = checker.diagnostics;
     diagnostics.sort_by_key(|d| (d.file, d.start, d.end));
@@ -225,6 +258,7 @@ fn check_with_links(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
     let strict = strict_rules::check(&program, &texts, &diagnostics);
     diagnostics.extend(strict);
+    diagnostics.retain(|d| Some(d.file) != errors);
     Checked { diagnostics, program }
 }
 
@@ -249,6 +283,8 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
             })
         })
         .collect();
+    let mut tables = std::mem::take(&mut checker.ir);
+    tables.map_types(&mut |ty| checker.without_this(ty));
     let symbols = symbol_table(checker);
     let classes = checker
         .classes
@@ -265,7 +301,6 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
         })
         .collect();
     let types = std::mem::take(&mut checker.types);
-    let mut tables = std::mem::take(&mut checker.ir);
     let instantiations = tables.take_instantiations();
     ir::Program::new(parsed, symbols, types, instantiations, classes, tables)
 }
@@ -274,7 +309,13 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
 fn symbol_table(checker: &mut binder::Checker) -> Vec<ir::SymbolInfo> {
     // What reads the program wants what a name of a class or of an interface stands for.
     let types: Vec<intern::TypeId> = checker.symbols.iter().map(|symbol| symbol.ty).collect();
-    let types: Vec<intern::TypeId> = types.into_iter().map(|ty| checker.opened(ty)).collect();
+    let types: Vec<intern::TypeId> = types
+        .into_iter()
+        .map(|ty| {
+            let opened = checker.opened(ty);
+            checker.without_this(opened)
+        })
+        .collect();
     checker
         .symbols
         .iter()
@@ -291,7 +332,8 @@ fn symbol_table(checker: &mut binder::Checker) -> Vec<ir::SymbolInfo> {
                 name: symbol.name.clone(),
                 kind,
                 file: symbol.file,
-                decl: symbol.decl,
+                // The symbol of a property read that is narrowed (`a.b`) is declared nowhere.
+                decl: if symbol.name.contains('.') { rtc_swc::common::DUMMY_SP } else { symbol.decl },
                 ty,
                 declaring_type: None,
                 target: symbol.alias,

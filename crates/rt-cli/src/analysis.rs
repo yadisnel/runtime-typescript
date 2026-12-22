@@ -15,6 +15,7 @@ use rtc_types::{Checked, File, Linked, check_linked};
 
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
+use crate::templates::RT_ENV;
 use crate::{rtx, tsconfig};
 
 /// A project read and checked.
@@ -148,7 +149,7 @@ fn of_entries(roots: &Entries, graph: &Graph) -> Vec<Diagnostic> {
 /// The type errors and the strict rules.
 fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
     let found = checked.diagnostics.iter();
-    found.map(|d| diagnostic(d.code, &d.message, (typed[d.file], d.start, d.end), &d.label)).collect()
+    found.map(|d| diagnostic(d.code, &message(d), (typed[d.file], d.start, d.end), &d.label)).collect()
 }
 
 /// Checks the modules the graph has parsed: the program, and the module that each of its files is.
@@ -167,12 +168,20 @@ fn check(graph: &mut Graph, sources: &[Source]) -> (Checked, Vec<usize>) {
             Linked { file: File { name, text: &sources[*id].text }, module: module.program.take(), imports }
         })
         .collect();
-    let mut checked = check_linked(program);
+    let mut checked = check_linked(program, RT_ENV);
     // What comes after the checker says where a module is in the project.
+    // The module of the error classes, which the checker adds after them, has its own name.
     for module in &mut checked.program.modules {
-        module.name = name(&graph.modules[ids[module.file]]);
+        if let Some(id) = ids.get(module.file) {
+            module.name = name(&graph.modules[*id]);
+        }
     }
     (checked, ids)
+}
+
+/// The message of a type error, with the number of the official compiler when no code of rt stands for it.
+fn message(d: &rtc_types::Diagnostic) -> String {
+    if d.code == Code::TypeOther.name() { format!("{} (TS{})", d.message, d.official) } else { d.message.clone() }
 }
 
 /// The name of a module for the type checker: that of a module of the project is its path from `src`, by which the

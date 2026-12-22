@@ -94,7 +94,7 @@ fn panic_message(info: &std::panic::PanicHookInfo<'_>) -> String {
 }
 
 /// Installs, once per process, the hook that turns a panic on a core into the end of the process (002 FR-022): it
-/// prints `core N panicked: <message>` and the stack, then exits with code 101 at once, so the process never goes on
+/// prints `core N panicked: <message>`, the stack and the calls of compiled code in it, then exits with code 101 at once, so the process never goes on
 /// with fewer cores serving. A panic on another thread goes to the hook installed before.
 fn install_panic_hook() {
     static INSTALLED: std::sync::Once = std::sync::Once::new();
@@ -107,6 +107,10 @@ fn install_panic_hook() {
             }
             let backtrace = std::backtrace::Backtrace::force_capture();
             eprintln!("core {} panicked: {}\nstack backtrace:\n{backtrace}", this_shard_id(), panic_message(info));
+            let calls = rt_abi::backtrace::here();
+            if !calls.is_empty() {
+                eprintln!("calls of the program:{calls}");
+            }
             exit_immediately(PANIC_EXIT_CODE);
         }));
     });
@@ -148,6 +152,7 @@ impl Builder {
     /// [`StartError::Activation`] for socket activation variables or descriptors that cannot be used.
     pub fn build(self) -> Result<Runtime, StartError> {
         take_activated_sockets()?;
+        rt_abi::trace::set_full(std::env::var(rt_names::env_var("BACKTRACE")).is_ok_and(|value| value == "full"));
         let machine = Machine::read(Path::new("/"), get_current_cpuset().into_iter().collect())?;
         let environment = Environment {
             rt_cores: std::env::var(rt_names::env_var("CORES")).ok(),
@@ -205,6 +210,7 @@ impl Runtime {
             return Err(NO_ENGINE_ALLOCATOR_EXIT_CODE);
         }
         install_panic_hook();
+        rt_engine::engine::util::backtrace::set_frame_note(rt_abi::backtrace::note);
         crate::hooks::freeze();
         crate::memory::set_limit(self.plan.memory_per_core);
         // Started from the calling thread before the engine pins it, so the pool threads keep the process's CPUs.
@@ -228,7 +234,8 @@ impl Runtime {
             return code;
         }
         let _ = CORE_CPUS.set(self.plan.cpus.clone());
-        let program = std::env::args().next().unwrap_or_else(|| rt_names::PRODUCT.to_owned());
+        let program = crate::start::arguments().first();
+        let program = program.map_or_else(|| rt_names::PRODUCT.to_owned(), |name| name.to_string_lossy().into_owned());
         let args = self.engine_args(&program);
         let pinned: Arc<Vec<bool>> = Arc::new((0..self.plan.cores).map(|core| self.plan.pinned(core)).collect());
         let main = Arc::new(main);

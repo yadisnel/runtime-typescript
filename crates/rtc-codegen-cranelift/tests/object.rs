@@ -124,7 +124,7 @@ fn the_tables_are_in_their_sections() {
         assert_eq!(object.section_of("held").map(|s| (s.data.len(), s.align)), Some((8, 8)));
         assert!(sections(".rodata").iter().any(|s| s.data.windows(5).any(|bytes| bytes == b"sound")));
         let undefined = |name: &str| object.symbols.iter().any(|s| s.name == name && s.section == 0);
-        assert!(undefined("other.ts#risky") && undefined("rt_catch"));
+        assert!(undefined("other.ts::risky") && undefined("rt_catch"));
     }
 }
 
@@ -154,9 +154,9 @@ fn the_program_object_has_the_types() {
     for target in TARGETS {
         let options = CodegenOptions::new(target, BuildMode::Development);
         let objects = Cranelift.compile_program(&program, &options).expect("the program compiles");
-        let last = objects.last().expect("the program object");
-        assert_eq!(last.name, "@program");
-        let object = Object::read(&last.bytes);
+        let [_, types, lines] = &objects[..] else { panic!("three objects") };
+        assert_eq!((&*types.name, &*lines.name), ("@program", "@lines"));
+        let object = Object::read(&types.bytes);
         assert_eq!(object.section_of("rt_program_types").map(|s| &*s.name), Some(".rt_types"));
         for name in ["rt.type.Animal{i32}", "rt.type.Dog{i32,ptr}", "rt_program_init", "rt_program_roots"] {
             assert!(object.section_of(name).is_some(), "{name} on {target:?}");
@@ -164,6 +164,25 @@ fn the_program_object_has_the_types() {
         let vtable = object.section_of("rt.vtable.Dog{i32,ptr}").expect("a vtable");
         let names: Vec<&str> = vtable.relocations.iter().map(|r| &*object.symbols[r.symbol].name).collect();
         assert_eq!(names, ["sound", "rt.vtable.Animal{i32}"]);
+    }
+}
+
+#[test]
+fn the_table_of_lines_has_the_distance_to_each_function() {
+    let program = Program { modules: vec![module(MODULE)], initializers: Vec::new() };
+    for (target, relative) in TARGETS.into_iter().zip([2, 261]) {
+        let options = CodegenOptions::new(target, BuildMode::Release);
+        let objects = Cranelift.compile_program(&program, &options).expect("the program compiles");
+        let lines = Object::read(&objects[2].bytes);
+        let table = lines.section_of("rt_program_lines").expect("the table");
+        assert_eq!(&*table.name, ".rt_lines");
+        let functions = objects[0].lines.functions.iter().map(|f| f.symbol.replacen('#', "::", 1));
+        let named = table.relocations.iter().map(|r| lines.symbols[r.symbol].name.clone());
+        assert!(functions.eq(named), "{target:?}");
+        for relocation in &table.relocations {
+            assert_eq!(relocation.kind, relative);
+            assert_eq!(relocation.addend, i64::try_from(relocation.offset).expect("an offset"));
+        }
     }
 }
 
@@ -225,7 +244,7 @@ fn the_bytes_depend_only_on_the_program_and_the_options() {
             Cranelift.compile_program(&program, &options).expect("the program compiles")
         };
         let first = compile(1);
-        assert_eq!(first.len(), MODULES + 1);
+        assert_eq!(first.len(), MODULES + 2);
         for workers in [1, 3, 32] {
             assert!(compile(workers) == first, "{workers} workers on {target:?}");
         }

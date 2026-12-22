@@ -1,7 +1,7 @@
 //! The parser of the text format (009 FR-002, `contracts/ir-text-format.md`).
 
 use crate::func::{
-    Block, Declaration, Field, Function, Global, Module, Param, RuntimeFunction, Shape, Slot, Span, Vtable,
+    Block, Declaration, Field, Function, Global, Local, Module, Param, RuntimeFunction, Shape, Slot, Span, Vtable,
 };
 use crate::inst::{BlockId, Edge, Inst, JsNumber, Value};
 pub use crate::lexer::ParseError;
@@ -334,13 +334,27 @@ impl Parser {
         self.keyword("span")?;
         let span = self.span(None)?;
         self.punct('{')?;
+        let mut locals = Vec::new();
+        while self.eat_word("local") {
+            locals.push(self.local()?);
+        }
         let mut blocks = Vec::new();
         let mut last = span;
         while !self.eat_punct('}') {
             let block = self.block(blocks.len(), span.file, &mut last)?;
             blocks.push(block);
         }
-        Ok(Function { name, params, ret, is_async, span, blocks })
+        Ok(Function { name, params, ret, is_async, span, locals, blocks })
+    }
+
+    /// A variable after `local`: its name, its value and the fields that lead to it.
+    fn local(&mut self) -> Parsed<Local> {
+        let (name, value) = (self.name()?, self.value()?);
+        let mut path = Vec::new();
+        while self.eat_punct(',') {
+            path.push(self.number()?);
+        }
+        Ok(Local { name, value, path })
     }
 
     /// The span between brackets after `span`; without a file it is in `file`.

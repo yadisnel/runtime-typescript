@@ -1,6 +1,7 @@
 //! The rows of `contracts/layouts.md`. Each test writes the bytes a compiled program writes, at the offsets of the
 //! contract, and reads them through the types of the runtime, or the other way round (010 FR-002 to FR-005, FR-007 to
-//! FR-009, FR-013). 010 T001 does the same from generated programs.
+//! FR-009, FR-013). `crates/rtc-codegen-harness/tests/layouts` does
+//! the same from generated programs.
 
 use std::mem::offset_of;
 

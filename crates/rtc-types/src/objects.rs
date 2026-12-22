@@ -58,6 +58,7 @@ impl Checker {
             match prop {
                 PropOrSpread::Spread(spread) => {
                     let ty = self.check_expr(&spread.expr, None);
+                    let ty = self.receiver(ty);
                     // Only an object spreads into an object literal (TS2698); `null` and `undefined` spread nothing.
                     let nullish = |t: &TypeId| *t == well_known::NULL || *t == well_known::UNDEFINED;
                     let members = self.types.members(ty);
@@ -280,7 +281,8 @@ impl Checker {
                 is_expression: true,
             };
             let ty = c.check_function(&function.params, body, function.return_type.as_deref(), contextual.as_ref());
-            c.with_receiver(ty, function)
+            let this = c.declared_this(function);
+            c.with_receiver(ty, this)
         });
         let ids = self.type_param_list(function.type_params.as_deref());
         self.generic_signature(ty, ids)

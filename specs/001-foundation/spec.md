@@ -120,7 +120,8 @@ Acceptance scenarios:
   `license` of a copied or imported crate has an identifier outside D-046 (`MIT`, `Apache-2.0`, `LLVM-exception`,
   `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `Zlib`, `CC0-1.0`, `Unicode-3.0`, `LicenseRef-public-domain`); a crate whose
   `Cargo.toml` declares `[package.metadata.rt] io = false` uses `std::fs`, `std::net`, `std::process`, `std::thread`
-  or `std::time::SystemTime`; a product path (`crates/`, `std/`, `registry/`, `examples/`, `editors/`, `e2e/`, outside
+  or `std::time::SystemTime`; the root of a crate does not forbid `unsafe` and no decision allows it there, or a crate
+  that a decision allows it in one folder lifts the lint outside that folder (D-067); a product path (`crates/`, `std/`, `registry/`, `examples/`, `editors/`, `e2e/`, outside
   test fixtures) holds `package.json`, a JavaScript lock file or `node_modules`, or a source file with `require(` or an
   `npm:` import. Mentions of npm in documentation, diagnostics and the alternatives table of 006 are not
   references.

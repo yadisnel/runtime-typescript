@@ -1,0 +1,9 @@
+error[strict::free-this]: 'this' outside a class has no known type
+ --> src/main.ts:2:10
+  |
+2 |   return this.name;
+  |          ^^^^^^^^^ 'this' in a plain function
+  |
+  = help: Pass the value as a parameter.
+
+1 error

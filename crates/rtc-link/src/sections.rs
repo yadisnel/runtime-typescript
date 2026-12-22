@@ -16,8 +16,8 @@ pub const MANIFEST_VERSION: u32 = 1;
 /// Every section starts at a multiple of this, enough for any table inside.
 const ALIGN: u64 = 16;
 
-/// What the sections hold, besides the manifest. An empty one is not in the executable. The objects of the modules bring
-/// `.rt_lines` and `.rt_types`.
+/// What the sections hold, besides the manifest. An empty one is not in the executable. The program object brings
+/// `.rt_types` (012), and 017 makes `.rt_lines` from the fragments of the modules.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Sections<'a> {
     /// `.rt_assets` (045), of at most [`MAX_ASSETS`] ([`check_assets`]).

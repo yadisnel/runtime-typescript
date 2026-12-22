@@ -1,0 +1,9 @@
+error[strict::top-level-await]: top-level 'await' outside 'src/main.ts', 'rt run' scripts and tests
+ --> src/settings.ts:1:25
+  |
+1 | export const settings = await Promise.resolve(1);
+  |                         ^^^^^ 'settings.ts' would wait while it loads
+  |
+  = help: Move the `await` into a function that `src/main.ts` calls.
+
+1 error

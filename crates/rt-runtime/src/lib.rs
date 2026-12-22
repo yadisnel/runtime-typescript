@@ -32,6 +32,7 @@ mod run;
 mod sendfile;
 #[cfg(target_os = "linux")]
 pub mod signals;
+pub mod start;
 pub mod steer;
 #[cfg(target_os = "linux")]
 mod submit;

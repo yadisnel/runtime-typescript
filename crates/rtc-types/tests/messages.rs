@@ -111,3 +111,42 @@ fn a_star_export_of_an_export_assignment_is_reported_at_the_module() {
         .collect();
     assert_eq!(found, vec![(23, 35), (51, 63)]);
 }
+
+#[test]
+fn a_type_keeps_the_name_it_was_declared_with() {
+    let types = "interface A { a: string }\ntype B = A;\ntype U = \"p\" | \"q\";\ntype V = U;\ntype N = number;\n\
+        type L = \"lit\";\nenum E { X, Y }\ntype M = E.X;\nclass C { z = 1; }\ntype D = C;\n";
+    let cases = [
+        ("B = 1", "Type 'number' is not assignable to type 'A'."),
+        ("U = 1", "Type '1' is not assignable to type 'U'."),
+        ("V = 1", "Type '1' is not assignable to type 'U'."),
+        ("N = \"\"", "Type 'string' is not assignable to type 'number'."),
+        ("L = 1", "Type '1' is not assignable to type '\"lit\"'."),
+        ("M = \"\"", "Type '\"\"' is not assignable to type 'E.X'."),
+        ("E = \"\"", "Type '\"\"' is not assignable to type 'E'."),
+        ("D = 1", "Type 'number' is not assignable to type 'C'."),
+    ];
+    for (declared, want) in cases {
+        assert_eq!(messages(&format!("{types}export const v: {declared};\n")), [want], "{declared}");
+    }
+}
+
+#[test]
+fn a_misspelt_type_is_told_the_closest_one() {
+    let types = "interface Abcd { a: string }\ninterface Other { a: string }\n";
+    let cases = [
+        ("function f<Item>(a: Itm): void {}", "Cannot find name 'Itm'. Did you mean 'Item'?"),
+        ("type T = strng;", "Cannot find name 'strng'. Did you mean 'string'?"),
+        ("type T = Strng;", "Cannot find name 'Strng'. Did you mean 'String'?"),
+        ("type T = Prmise<number>;", "Cannot find name 'Prmise'. Did you mean 'Promise'?"),
+        ("type T = Recrd<string, number>;", "Cannot find name 'Recrd'. Did you mean 'Record'?"),
+        ("type T = Mpa<string, number>;", "Cannot find name 'Mpa'."),
+        ("type T = Abc;", "Cannot find name 'Abc'. Did you mean 'Abcd'?"),
+        // The scope nearest to the name has the last word, whatever is closer outside it.
+        ("function f<Othar>(a: Othr): void {}", "Cannot find name 'Othr'. Did you mean 'Othar'?"),
+        ("type T = u46;", "Cannot find name 'u46'."),
+    ];
+    for (declared, want) in cases {
+        assert_eq!(messages(&format!("{types}export {declared}\n")), [want], "{declared}");
+    }
+}

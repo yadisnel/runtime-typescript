@@ -4,8 +4,10 @@
 
 pub mod backend;
 pub mod data;
+pub mod dwarf;
 pub mod encode;
 pub mod layout;
 pub mod lsda;
+pub mod names;
 pub mod rt_lines;
 pub mod type_tables;

@@ -18,7 +18,7 @@ fn compile_program(&self, program: &IrProgram, options: &CodegenOptions) -> Resu
 ```
 
 Compiles every module in parallel, on `options.workers` threads, and adds the program object of
-`contracts/program-object.md` at the end. LLVM may return one object for the whole program (LTO).
+`contracts/program-object.md` and the object `@lines` with the table of lines (017 `contracts/rt-lines.md`) at the end. LLVM may return one object for the whole program (LTO).
 
 ### `Backend::compile_program_object`
 
