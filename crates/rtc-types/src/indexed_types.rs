@@ -1,0 +1,210 @@
+//! Indexed access types that wait for a type parameter (007 FR-001): `T[K]` is a type of its own until an instantiation
+//! gives its parts. It is read as what its constraints give, and takes what every property it may name takes.
+
+use rtc_swc::common::Span;
+
+use crate::binder::Checker;
+use crate::intern::{Interner, Type, TypeId, well_known};
+use crate::relate::Relations;
+use crate::type_ops::KEYOF;
+
+/// The name a deferred `T[K]` is kept under, which no program can spell as a type name.
+pub(crate) const INDEXED: &str = "[]";
+
+/// How many type parameters a constraint leads through.
+const MAX_CONSTRAINTS: usize = 8;
+
+/// What is known of a `T[K]` or a `keyof T` before its parameters have types.
+#[derive(Clone, Copy, Debug)]
+pub struct Bounds {
+    /// What a value of the type is at least.
+    pub read: TypeId,
+    /// What a value must be for any property it may name to take it.
+    pub write: TypeId,
+}
+
+impl Checker {
+    /// `object[index]`, worked out when neither names a type parameter.
+    pub(crate) fn indexed_type(&mut self, object: TypeId, index: TypeId) -> TypeId {
+        let args = [object, index];
+        if args.contains(&well_known::ERROR) {
+            return well_known::ERROR;
+        }
+        let object = self.types.expand(object);
+        if !self.types.waits(object) && !self.types.waits(index) {
+            let found = self.properties_at(object, index);
+            return if found.is_empty() { well_known::ERROR } else { self.types.union(&found) };
+        }
+        let ty = self.types.intern(Type::Utility { name: INDEXED.to_owned(), args: args.to_vec() });
+        if self.types.bounds(ty).is_none() {
+            // A constraint may name the type itself.
+            self.types.set_bounds(ty, Bounds { read: well_known::ERROR, write: well_known::ERROR });
+            let bounds = self.bounds_of(object, index);
+            self.types.set_bounds(ty, bounds);
+        }
+        ty
+    }
+
+    /// TS2536 for an index that may be no key of its object, when one of the two waits for a type parameter.
+    pub(crate) fn check_index_type(&mut self, object: TypeId, index: TypeId, at: Span) {
+        if [object, index].contains(&well_known::ERROR) || !(self.types.waits(object) || self.types.waits(index)) {
+            return;
+        }
+        let keys = self.keyof(object);
+        if keys == well_known::ERROR || self.assignable(index, keys) {
+            return;
+        }
+        let (index, object) = (self.types.display(index), self.types.display(object));
+        self.report_official(2536, at, format!("Type '{index}' cannot be used to index type '{object}'."));
+    }
+
+    /// `object[index]` of a value: the error type when nothing can be told of it yet.
+    pub(crate) fn known_indexed(&mut self, object: TypeId, index: TypeId) -> TypeId {
+        let ty = self.indexed_type(object, index);
+        if self.read_as(ty) == well_known::ERROR { well_known::ERROR } else { ty }
+    }
+
+    /// `keyof object` while `object` waits for a type parameter: some keys, and at least those of its constraint.
+    pub(crate) fn deferred_keys(&mut self, object: TypeId) -> TypeId {
+        let ty = self.types.intern(Type::Utility { name: KEYOF.to_owned(), args: vec![object] });
+        if self.types.bounds(ty).is_none() {
+            let read = self.types.union(&[well_known::STRING, well_known::NUMBER, well_known::SYMBOL]);
+            self.types.set_bounds(ty, Bounds { read, write: well_known::ERROR });
+            let known = self.constraint_of(object);
+            let write = if self.is_bare(known) { well_known::NEVER } else { self.keys_of(known) };
+            self.types.set_bounds(ty, Bounds { read, write });
+        }
+        ty
+    }
+
+    /// Whether nothing is known of the properties of a type: that of a parameter without a constraint, or with one that
+    /// has none.
+    fn is_bare(&self, ty: TypeId) -> bool {
+        match self.types.get(ty) {
+            Type::Unknown | Type::NonPrimitive => true,
+            Type::Object { properties, calls } => properties.is_empty() && calls.is_empty(),
+            _ => false,
+        }
+    }
+
+    /// The types `object[index]` may have, one for each key.
+    fn properties_at(&mut self, object: TypeId, index: TypeId) -> Vec<TypeId> {
+        let object = self.opened(object);
+        if index == well_known::NUMBER && matches!(self.types.get(object), Type::Array { .. } | Type::Tuple { .. }) {
+            return vec![self.element_of(object)];
+        }
+        self.literal_keys(index).iter().filter_map(|key| self.property(object, key)).collect()
+    }
+
+    fn bounds_of(&mut self, object: TypeId, index: TypeId) -> Bounds {
+        const OPEN: Bounds = Bounds { read: well_known::ERROR, write: well_known::ERROR };
+        let object = self.constraint_of(object);
+        // `Record<K, V>[K]` is `V`, whatever keys `K` gives.
+        if let Type::Utility { name, args } = self.types.get(object) {
+            return if name == "Record" { Bounds { read: args[1], write: args[1] } } else { OPEN };
+        }
+        if self.is_bare(object) {
+            return Bounds { read: well_known::UNKNOWN, write: well_known::NEVER };
+        }
+        let index = self.constraint_of(index);
+        // What a mapped type gives for `K` is its template with `K`, which rt does not keep.
+        if self.declared.mapped_objects.contains(&object) {
+            return OPEN;
+        }
+        let found = self.properties_at(object, index);
+        if found.is_empty() {
+            return OPEN;
+        }
+        Bounds { read: self.types.union(&found), write: self.types.intersect(&found) }
+    }
+
+    /// What is known of a type: the constraint of a type parameter, `unknown` without one, and the keys of the
+    /// constraint for `keyof T`.
+    fn constraint_of(&mut self, ty: TypeId) -> TypeId {
+        let mut current = ty;
+        for _ in 0..MAX_CONSTRAINTS {
+            current = match self.types.get(current).clone() {
+                Type::Param(param) => self.types.constraint(param).unwrap_or(well_known::UNKNOWN),
+                Type::Intersection(members) => {
+                    let known: Vec<TypeId> = members.into_iter().map(|part| self.constraint_of(part)).collect();
+                    return self.types.intersect(&known);
+                }
+                Type::Union(members) => {
+                    let known: Vec<TypeId> = members.into_iter().map(|member| self.constraint_of(member)).collect();
+                    return self.types.union(&known);
+                }
+                Type::Utility { name, args } if name == KEYOF => {
+                    let object = self.constraint_of(args[0]);
+                    let object = self.opened(object);
+                    return self.keys_of(object);
+                }
+                Type::Utility { name, .. } if name == INDEXED => match self.types.bounds(current) {
+                    Some(bounds) => bounds.read,
+                    None => return well_known::ERROR,
+                },
+                _ => return self.opened(current),
+            };
+        }
+        well_known::ERROR
+    }
+
+    /// The member `name` of a type that waits for a type parameter: that of what is known of it.
+    pub(crate) fn waiting_member(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
+        let known = match self.types.bounds(object) {
+            Some(bounds) => bounds.read,
+            None => self.apparent_utility(object),
+        };
+        if known == object || known == well_known::ERROR { Some(well_known::ERROR) } else { self.property(known, name) }
+    }
+
+    /// The type an operator or a condition reads a value of type `ty` as: what is known of an indexed access.
+    pub(crate) fn read_as(&self, ty: TypeId) -> TypeId {
+        self.types.bounds(ty).map_or(ty, |bounds| bounds.read)
+    }
+}
+
+impl Interner {
+    /// The name and the parts of a type that waits for a type parameter.
+    fn waiting(&self, ty: TypeId) -> (&str, &[TypeId]) {
+        match self.get(ty) {
+            Type::Utility { name, args } => (name, args),
+            _ => ("", &[]),
+        }
+    }
+}
+
+impl Relations {
+    /// The relation of two types one of which waits for a type parameter.
+    pub(crate) fn waiting_fits(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
+        if matches!(types.get(source), Type::Utility { .. }) {
+            self.indexed_fits(types, source, target)
+        } else {
+            self.fits_indexed(types, source, target)
+        }
+    }
+
+    /// Whether a value of `source`, which waits for a type parameter, fits `target`: as the same property of the same
+    /// object or a key of it, or as what its constraints give.
+    fn indexed_fits(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
+        if let Type::Union(members) = types.get(target).clone()
+            && members.iter().any(|member| self.assignable(types, source, *member))
+        {
+            return true;
+        }
+        let pairs = match (types.waiting(source), types.waiting(target)) {
+            ((INDEXED, &[object, index]), (INDEXED, &[into, at])) => vec![(object, into), (index, at)],
+            // An object with more properties has more keys.
+            ((KEYOF, &[object]), (KEYOF, &[of])) => vec![(of, object)],
+            _ => Vec::new(),
+        };
+        if !pairs.is_empty() && pairs.into_iter().all(|(from, to)| self.assignable(types, from, to)) {
+            return true;
+        }
+        types.bounds(source).is_none_or(|bounds| self.assignable(types, bounds.read, target))
+    }
+
+    /// Whether `source` fits whatever `target`, which waits for a type parameter, turns out to be.
+    fn fits_indexed(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
+        types.bounds(target).is_none_or(|bounds| self.assignable(types, source, bounds.write))
+    }
+}
