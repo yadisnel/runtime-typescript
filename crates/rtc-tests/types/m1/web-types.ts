@@ -94,3 +94,7 @@ export class Held implements Disposable {
   }
 }
 export class Open implements AsyncDisposable {}
+controller.signal.addEventListener("abort", (event) => {
+  const kind: string = event.type;
+  const wrong: number = event.type;
+});

@@ -37,6 +37,7 @@ fn the_explanation_has_the_page_and_the_list_every_code() {
 
 #[test]
 fn a_misspelled_code_suggests_the_nearest() {
+    let similar = |name: &str| similar(name, Code::all().map(Code::name));
     assert_eq!(similar("strict::vars"), ["strict::var"]);
     assert_eq!(similar("type::not-asignable").first(), Some(&"type::not-assignable"));
     assert!(similar("strict::a").len() <= 3);

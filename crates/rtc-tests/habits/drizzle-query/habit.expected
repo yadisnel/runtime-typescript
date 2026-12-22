@@ -1,0 +1,25 @@
+error[habit::drizzle-query]: Drizzle does not exist in rt; use `sql`
+ --> src/habit.ts:5:15
+  |
+5 | const users = pgTable("users", { id: integer().primaryKey(), name: text().notNull() });
+  |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Write the query with `sql` of `rt:sql` and give it the type of its rows.
+
+error[habit::drizzle-query]: Drizzle does not exist in rt; use `sql`
+ --> src/habit.ts:6:12
+  |
+6 | const db = drizzle("postgres://localhost/app");
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Write the query with `sql` of `rt:sql` and give it the type of its rows.
+
+error[habit::drizzle-query]: Drizzle does not exist in rt; use `sql`
+ --> src/habit.ts:9:46
+  |
+9 |   return await db.select().from(users).where(eq(users.id, id));
+  |                                              ^^^^^^^^^^^^^^^^
+  |
+  = help: Write the query with `sql` of `rt:sql` and give it the type of its rows.
+
+3 errors

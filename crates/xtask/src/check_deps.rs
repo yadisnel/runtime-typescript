@@ -276,7 +276,7 @@ fn npm(root: &Path) -> std::io::Result<Vec<Finding>> {
             let script = file.extension().is_some_and(|ext| SCRIPT_EXTENSIONS.iter().any(|s| ext == *s));
             let bad_source = script && {
                 let text = std::fs::read_to_string(&file).unwrap_or_default();
-                text.contains("require(") || text.contains("from \"npm:") || text.contains("from 'npm:")
+                calls_require(&text) || text.contains("from \"npm:") || text.contains("from 'npm:")
             };
             if NPM_FILES.contains(&name.as_str()) || path.contains("node_modules/") || bad_source {
                 findings.push(Finding::NpmReference(path));
@@ -284,6 +284,22 @@ fn npm(root: &Path) -> std::io::Result<Vec<Finding>> {
         }
     }
     Ok(findings)
+}
+
+/// Whether a source calls the `require` of Node: the declaration of a member with that name, such as
+/// `require(name: string): string`, and a call of a member of another object than `module` are not that.
+fn calls_require(text: &str) -> bool {
+    const CALL: &str = "require(";
+    let is_name = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
+    text.match_indices(CALL).any(|(at, _)| {
+        let (before, after) = (&text[..at], &text[at + CALL.len()..]);
+        let is_member = before.ends_with('.') && !before.ends_with("...") && !before.ends_with("module.");
+        // `require(): T`, or a parameter with its type; `a ? require(b) : c` is a call.
+        let rest = after.trim_start_matches(is_name);
+        let mark = if rest.len() == after.len() { ')' } else { '?' };
+        let is_declared = rest.strip_prefix(mark).unwrap_or(rest).trim_start().starts_with(':');
+        !before.ends_with(is_name) && !is_member && !is_declared
+    })
 }
 
 /// Every file under `dir`, sorted, skipping `target/` and hidden directories; an absent `dir` gives none.

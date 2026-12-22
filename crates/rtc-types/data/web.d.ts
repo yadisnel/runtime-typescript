@@ -1241,3 +1241,125 @@ interface CloseEventInit extends EventInit {
   reason?: string;
   wasClean?: boolean;
 }
+
+// Passkeys as JSON (047).
+
+interface PublicKeyCredentialCreationOptionsJSON {
+  attestation?: string;
+  authenticatorSelection?: AuthenticatorSelectionCriteria;
+  challenge: Base64URLString;
+  excludeCredentials?: PublicKeyCredentialDescriptorJSON[];
+  extensions?: AuthenticationExtensionsClientInputsJSON;
+  hints?: string[];
+  pubKeyCredParams: PublicKeyCredentialParameters[];
+  rp: PublicKeyCredentialRpEntity;
+  timeout?: number;
+  user: PublicKeyCredentialUserEntityJSON;
+}
+interface RegistrationResponseJSON {
+  authenticatorAttachment?: string;
+  clientExtensionResults: AuthenticationExtensionsClientOutputsJSON;
+  id: string;
+  rawId: Base64URLString;
+  response: AuthenticatorAttestationResponseJSON;
+  type: string;
+}
+interface PublicKeyCredentialRequestOptionsJSON {
+  allowCredentials?: PublicKeyCredentialDescriptorJSON[];
+  challenge: Base64URLString;
+  extensions?: AuthenticationExtensionsClientInputsJSON;
+  hints?: string[];
+  rpId?: string;
+  timeout?: number;
+  userVerification?: string;
+}
+interface AuthenticationResponseJSON {
+  authenticatorAttachment?: string;
+  clientExtensionResults: AuthenticationExtensionsClientOutputsJSON;
+  id: string;
+  rawId: Base64URLString;
+  response: AuthenticatorAssertionResponseJSON;
+  type: string;
+}
+interface AuthenticatorSelectionCriteria {
+  authenticatorAttachment?: AuthenticatorAttachment;
+  requireResidentKey?: boolean;
+  residentKey?: ResidentKeyRequirement;
+  userVerification?: UserVerificationRequirement;
+}
+type Base64URLString = string;
+interface PublicKeyCredentialDescriptorJSON {
+  id: Base64URLString;
+  transports?: string[];
+  type: string;
+}
+interface AuthenticationExtensionsClientInputsJSON {
+  appid?: string;
+  credProps?: boolean;
+  largeBlob?: AuthenticationExtensionsLargeBlobInputsJSON;
+  prf?: AuthenticationExtensionsPRFInputsJSON;
+}
+interface PublicKeyCredentialParameters {
+  alg: COSEAlgorithmIdentifier;
+  type: PublicKeyCredentialType;
+}
+interface PublicKeyCredentialRpEntity extends PublicKeyCredentialEntity {
+  id?: string;
+}
+interface PublicKeyCredentialUserEntityJSON {
+  displayName: string;
+  id: Base64URLString;
+  name: string;
+}
+interface AuthenticationExtensionsClientOutputsJSON {
+  appid?: boolean;
+  credProps?: CredentialPropertiesOutput;
+  largeBlob?: AuthenticationExtensionsLargeBlobOutputsJSON;
+  prf?: AuthenticationExtensionsPRFOutputsJSON;
+}
+interface AuthenticatorAttestationResponseJSON {
+  attestationObject: Base64URLString;
+  authenticatorData: Base64URLString;
+  clientDataJSON: Base64URLString;
+  publicKey?: Base64URLString;
+  publicKeyAlgorithm: COSEAlgorithmIdentifier;
+  transports: string[];
+}
+interface AuthenticatorAssertionResponseJSON {
+  authenticatorData: Base64URLString;
+  clientDataJSON: Base64URLString;
+  signature: Base64URLString;
+  userHandle?: Base64URLString;
+}
+type AuthenticatorAttachment = "cross-platform" | "platform";
+type ResidentKeyRequirement = "discouraged" | "preferred" | "required";
+type UserVerificationRequirement = "discouraged" | "preferred" | "required";
+interface AuthenticationExtensionsLargeBlobInputsJSON {
+  read?: boolean;
+  support?: string;
+  write?: Base64URLString;
+}
+interface AuthenticationExtensionsPRFInputsJSON {
+  eval?: AuthenticationExtensionsPRFValuesJSON;
+}
+type COSEAlgorithmIdentifier = number;
+type PublicKeyCredentialType = "public-key";
+interface PublicKeyCredentialEntity {
+  name: string;
+}
+interface CredentialPropertiesOutput {
+  rk?: boolean;
+}
+interface AuthenticationExtensionsLargeBlobOutputsJSON {
+  blob?: Base64URLString;
+  supported?: boolean;
+  written?: boolean;
+}
+interface AuthenticationExtensionsPRFOutputsJSON {
+  enabled?: boolean;
+  results?: AuthenticationExtensionsPRFValuesJSON;
+}
+interface AuthenticationExtensionsPRFValuesJSON {
+  first: Base64URLString;
+  second?: Base64URLString;
+}
