@@ -660,6 +660,20 @@ impl Checker {
             _ => Vec::new(),
         };
         let shown = self.types.display(object);
+        // An instance read for a static of its class.
+        let public = !name.starts_with('#');
+        let class = self
+            .classes
+            .iter()
+            .filter(|_| public)
+            .find(|c| c.instance == object && c.statics.iter().any(|p| p.name == name));
+        if let Some(class) = class {
+            let message = format!(
+                "Property '{name}' does not exist on type '{shown}'. Did you mean to access the static member '{}.{name}' instead?",
+                class.name
+            );
+            return self.report_numbered(codes::NO_PROPERTY, 2576, at, message);
+        }
         let message = match suggestion(name, names.iter().map(String::as_str)) {
             Some(close) => format!("Property '{name}' does not exist on type '{shown}'. Did you mean '{close}'?"),
             None => format!("Property '{name}' does not exist on type '{shown}'."),
@@ -753,7 +767,7 @@ impl Checker {
             && calls.len() > 1
         {
             let calls = calls.clone();
-            return self.overloaded_call(span, &calls, args);
+            return self.overloaded_call(span, called_at(callee, span), &calls, args);
         }
         let resolved = self.resolved_callee(callee);
         self.ir.call(self.file, span, resolved);
@@ -784,7 +798,7 @@ impl Checker {
         }
         let (min, max) = (signature.min_args(), signature.max_args());
         if args.len() < min || max.is_some_and(|max| args.len() > max) {
-            self.report_arity(span, args, min, max);
+            self.report_arity(called_at(callee, span), args, min, max);
             self.check_args_alone(args);
             return signature.ret;
         }
@@ -849,7 +863,13 @@ impl Checker {
 
     /// A call of a function with overloads: the first signature whose arity and parameter types the arguments
     /// fit, or `type::no-overload` at the call (TS2769).
-    fn overloaded_call(&mut self, span: Span, calls: &[Signature], args: &[rtc_swc::ast::ExprOrSpread]) -> TypeId {
+    fn overloaded_call(
+        &mut self,
+        span: Span,
+        called: Span,
+        calls: &[Signature],
+        args: &[rtc_swc::ast::ExprOrSpread],
+    ) -> TypeId {
         let arg_types: Vec<TypeId> = args.iter().map(|a| self.check_expr(&a.expr, None)).collect();
         // Each overload that takes that many arguments, with the first argument it rejects.
         let mut by_arity: Vec<(Signature, (usize, TypeId, TypeId))> = Vec::new();
@@ -879,7 +899,7 @@ impl Checker {
             [] => {
                 let min = calls.iter().map(Signature::min_args).min().unwrap_or(0);
                 let max = calls.iter().map(Signature::max_args).try_fold(0, |most, max| max.map(|m| most.max(m)));
-                self.report_arity(span, args, min, max);
+                self.report_arity(called, args, min, max);
                 return well_known::ERROR;
             }
             [(only, (i, ty, target))] => {
@@ -918,7 +938,7 @@ impl Checker {
     }
 
     /// `type::wrong-arity`: TS2554 with the count or the range the call takes, TS2555 with the least when a rest
-    /// parameter takes any more; at the call for too few, at the first argument too many.
+    /// parameter takes any more; at the call, or the member it calls, for too few, at the first argument too many.
     fn report_arity(&mut self, span: Span, args: &[rtc_swc::ast::ExprOrSpread], min: usize, max: Option<usize>) {
         let got = args.len();
         let (official, expected) = match max {
@@ -1757,4 +1777,14 @@ fn union_predicate(signatures: &[Signature], types: &mut Interner) -> Option<cra
         asked.push(predicate.ty?);
     }
     Some(crate::intern::Predicate { ty: Some(types.union(&asked)), ..first })
+}
+
+/// Where a call of `callee` at `span` begins to be wrong: the name of the member it calls, or the call.
+fn called_at(callee: &Expr, span: Span) -> Span {
+    match callee {
+        Expr::Member(member) if member.span.lo == span.lo && !matches!(member.prop, MemberProp::Computed(_)) => {
+            member.prop.span()
+        }
+        _ => span,
+    }
 }

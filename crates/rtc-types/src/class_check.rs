@@ -1114,26 +1114,38 @@ impl Checker {
             }
             return well_known::ERROR;
         };
-        let instance = self.classes[base as usize].instance;
         match &prop.prop {
-            rtc_swc::ast::SuperProp::Ident(name) => {
-                // `super` reads the base's prototype: a field the base defines on its instances is not there.
-                let field = !self.classes[base as usize].prototype_members.contains(&name.sym.to_string())
-                    && self.own_property(instance, &name.sym).is_some();
-                if field {
-                    let message = format!(
-                        "Class field '{}' defined by the parent class is not accessible in the child class via super.",
-                        name.sym
-                    );
-                    self.report_official(2855, name.span, message);
-                }
-                self.property(instance, &name.sym).unwrap_or(well_known::ERROR)
-            }
+            rtc_swc::ast::SuperProp::Ident(name) => self.member_of_base(base, name),
             rtc_swc::ast::SuperProp::Computed(computed) => {
                 self.check_expr(&computed.expr, None);
                 well_known::ERROR
             }
         }
+    }
+
+    /// The type of `super.name` in a class that extends `base`.
+    fn member_of_base(&mut self, base: u32, name: &rtc_swc::ast::IdentName) -> TypeId {
+        let instance = self.classes[base as usize].instance;
+        // In a static member `this` is the class, and `super` its superclass.
+        let own = self.super_class().map(|id| self.classes[id as usize].value);
+        let is_static = matches!(self.this_types.last(), Some(ThisContext::Typed(this)) if Some(*this) == own);
+        let base_type = if is_static { self.classes[base as usize].value } else { instance };
+        // `super` reads the base's prototype: a field the base defines on its instances is not there.
+        let field = !is_static
+            && !self.classes[base as usize].prototype_members.contains(&name.sym.to_string())
+            && self.own_property(instance, &name.sym).is_some();
+        if field {
+            let message = format!(
+                "Class field '{}' defined by the parent class is not accessible in the child class via super.",
+                name.sym
+            );
+            self.report_official(2855, name.span, message);
+        }
+        let found = self.property(base_type, &name.sym);
+        if found.is_none() {
+            self.missing_property(base_type, &name.sym, name.span);
+        }
+        found.unwrap_or(well_known::ERROR)
     }
 
     /// `object.#name`: the private member, readable only in its class's body (TS18013 elsewhere).

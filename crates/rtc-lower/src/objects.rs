@@ -8,9 +8,9 @@ use std::collections::HashMap;
 
 use rtc_analysis::collect::{MemberUseKind, Uses};
 use rtc_analysis::layout::{Absence, Field as Placed};
-use rtc_analysis::model::Model;
+use rtc_analysis::model::{ClassId, FunctionKind, Model};
 use rtc_analysis::repr::Repr;
-use rtc_analysis::shapes::{ShapeId, Shapes, literal_properties};
+use rtc_analysis::shapes::{Shape as ObjectShape, ShapeId, Shapes, literal_properties};
 use rtc_ir::inst::ConvertOp;
 use rtc_ir::{Field, Op, Type, Value};
 use rtc_swc::ast::{Expr, ObjectLit, ObjectPatProp, Pat, Prop, PropName, PropOrSpread, RestPat};
@@ -40,17 +40,21 @@ pub(crate) struct Objects {
 }
 
 impl Objects {
-    pub fn new(program: &Program, symbols: &HashMap<(usize, Span), SymbolId>) -> Self {
-        let model = Model::new(program);
+    pub fn new(program: &Program, model: &Model<'_>, symbols: &HashMap<(usize, Span), SymbolId>) -> Self {
         let mut out = Self { types: program.types.clone(), shapes: Shapes::default(), made: HashMap::new() };
+        for (class, info) in model.classes.iter().enumerate() {
+            if info.as_ref().is_some_and(|info| info.type_params.is_empty()) {
+                out.shapes.of_class(model, &mut out.types, class, &Vec::new());
+            }
+        }
         let of_functions = model.uses.iter().zip(&model.functions).map(|(uses, f)| (f.node.file, uses));
         let of_bindings = model.binding_uses.iter().map(|(symbol, uses)| (program.symbols[*symbol].file, uses));
         let uses: Vec<(usize, &Uses<'_>)> = of_functions.chain(of_bindings).collect();
         for (file, uses) in &uses {
             for (expr, object) in &uses.objects {
                 let site = (*file, *expr, *object);
-                let shape = out.shapes.of_literal(&model, &mut out.types, site, &Vec::new());
-                let properties = literal_properties(&model, &mut out.types, site, &Vec::new());
+                let shape = out.shapes.of_literal(model, &mut out.types, site, &Vec::new());
+                let properties = literal_properties(model, &mut out.types, site, &Vec::new());
                 out.made.insert((*file, object.span), Made { shape, properties });
             }
         }
@@ -83,11 +87,24 @@ impl Objects {
         }
     }
 
-    /// Whether `name` is a method: a function that no object of the types keeps in a field.
-    pub fn is_method(&self, receivers: &[TypeId], name: &str) -> bool {
-        let function = |ty: TypeId| matches!(self.types.get(ty), Checked::Object { calls, .. } if !calls.is_empty());
-        let properties = self.properties(receivers, name);
-        properties.iter().any(|p| function(p.ty)) && self.shapes.places(&self.types, receivers, name).0.is_empty()
+    /// The shapes of the program.
+    pub fn all(&self) -> &[ObjectShape] {
+        &self.shapes.shapes
+    }
+
+    /// The shape of the instances of `class`; none for a generic class.
+    pub fn class_shape(&self, class: ClassId) -> Option<ShapeId> {
+        self.shapes.classes.get(&(class, Vec::new())).copied()
+    }
+
+    /// Whether the objects of `shape` have a vtable.
+    pub fn has_vtable(&self, shape: ShapeId) -> bool {
+        self.shapes.shapes[shape].layout.vtable
+    }
+
+    /// How each field of `shape` says that it is absent.
+    pub fn absences(&self, shape: ShapeId) -> Vec<Absence> {
+        self.shapes.shapes[shape].layout.fields.iter().map(|f| f.absence).collect()
     }
 
     /// The property `name` of each object type among `receivers`.
@@ -126,7 +143,7 @@ pub(crate) struct Slot {
 /// An object under construction, with the names and the types of its fields.
 struct Building {
     object: Value,
-    fields: Vec<(String, Type, Absence)>,
+    fields: Vec<(String, Type)>,
 }
 
 /// The name of a key, when the program writes it.
@@ -156,6 +173,15 @@ impl ModuleCx<'_> {
 
     /// The IR type of `shape`, whose fields have the types that `properties` gives, or else its own.
     fn shape_type(&mut self, shape: ShapeId, properties: &[Property], span: Span) -> Lower<Type> {
+        if let Some(class) = self.shared.objects.shapes.shapes[shape].class {
+            return self.class_type(class, span);
+        }
+        let fields = self.fields(shape, properties, span)?;
+        Ok(self.shape(&format!("@object.{shape}"), fields))
+    }
+
+    /// The fields of `shape`, with the types that `properties` gives, or else its own.
+    pub fn fields(&mut self, shape: ShapeId, properties: &[Property], span: Span) -> Lower<Vec<Field>> {
         let shared = self.shared;
         let found = &shared.objects.shapes.shapes[shape];
         let mut fields = Vec::new();
@@ -173,7 +199,7 @@ impl ModuleCx<'_> {
             let ty = self.field_type(placed, &of, span)?;
             fields.push(Field { name: placed.name.clone(), ty, optional: placed.presence.is_some() });
         }
-        Ok(self.shape(&format!("@object.{shape}"), fields))
+        Ok(fields)
     }
 }
 
@@ -208,12 +234,19 @@ impl FunctionCx<'_, '_> {
         mut each: impl FnMut(&mut Self, Option<&Slot>) -> Lower<Option<Value>>,
     ) -> Lower<Value> {
         let objects = &self.cx.shared.objects;
-        let (places, absent) = objects.shapes.places(&objects.types, receivers, name);
-        let properties = objects.properties(receivers, name);
+        let ty = self.ty(object);
         let mut views = Vec::new();
-        for (shape, placed) in places {
-            views.push((self.cx.shape_type(shape, &properties, span)?, placed));
-        }
+        let absent = if let Some(shape) = self.cx.class_of(&ty).and_then(|class| objects.class_shape(class)) {
+            views.extend(objects.shapes.shapes[shape].layout.field(name).map(|placed| (ty, placed.clone())));
+            false
+        } else {
+            let (places, absent) = objects.shapes.places(&objects.types, receivers, name);
+            let properties = objects.properties(receivers, name);
+            for (shape, placed) in places {
+                views.push((self.cx.shape_type(shape, &properties, span)?, placed));
+            }
+            absent
+        };
         let Some((first, others)) = views.split_first() else {
             // The program makes no object of these types.
             return Ok(self.never(result.clone()));
@@ -278,14 +311,40 @@ impl FunctionCx<'_, '_> {
         let Some(ty) = self.property_type(receivers, name, span)? else {
             return self.fail(span, format!("the member `{name}`"));
         };
+        if !self.holders(object, receivers, (name, FunctionKind::Method)).classes.is_empty() {
+            return self.fail(span, "a method as a value");
+        }
+        let member = (name, FunctionKind::Getter);
+        let holders = self.holders(object, receivers, member);
+        self.by_class(
+            object,
+            &holders,
+            (&ty, span),
+            |f, class| f.invoke(object, (class, member), &[], (&ty, span)),
+            |f| f.read_field(object, receivers, name, (&ty, span)),
+        )
+    }
+
+    /// The value of the field `name` of `object`, as a `ty`.
+    pub fn read_field(
+        &mut self,
+        object: Value,
+        receivers: &[TypeId],
+        name: &str,
+        (ty, span): (&Type, Span),
+    ) -> Lower<Value> {
         self.per_slot(object, (receivers, name, span), &ty.clone(), |f, slot| {
             let Some(slot) = slot else {
+                if !f.cx.members(ty).contains(&Type::Undefined) {
+                    // Only the instances of a class with a getter have no field, and they do not get here.
+                    return Ok(None);
+                }
                 let undefined = f.undefined();
-                return f.convert(undefined, &ty, span).map(Some);
+                return f.convert(undefined, ty, span).map(Some);
             };
             if slot.absence != Absence::Bit {
                 let value = f.load_field(slot.object, slot.field, slot.ty.clone());
-                return f.convert(value, &ty, span).map(Some);
+                return f.convert(value, ty, span).map(Some);
             }
             let (join, out) = f.join(ty.clone());
             let (held, missing) = (f.body.block(), f.body.block());
@@ -293,11 +352,11 @@ impl FunctionCx<'_, '_> {
             f.body.branch(has, held, missing);
             f.body.go_to(held);
             let value = f.load_field(slot.object, slot.field, slot.ty.clone());
-            let value = f.convert(value, &ty, span)?;
+            let value = f.convert(value, ty, span)?;
             f.body.jump_with(join, value);
             f.body.go_to(missing);
             let undefined = f.undefined();
-            let undefined = f.convert(undefined, &ty, span)?;
+            let undefined = f.convert(undefined, ty, span)?;
             f.body.jump_with(join, undefined);
             f.body.go_to(join);
             Ok(Some(out))
@@ -313,20 +372,51 @@ impl FunctionCx<'_, '_> {
         value: Value,
         span: Span,
     ) -> Lower<()> {
-        self.per_slot(object, (receivers, name, span), &Type::Undefined, |f, slot| {
-            let Some(slot) = slot else { return Ok(None) };
-            let value = f.fitted(value, &slot.ty, span)?;
-            f.store_field(slot.object, slot.field, value);
-            Ok(Some(f.undefined()))
-        })?;
+        let member = (name, FunctionKind::Setter);
+        let holders = self.holders(object, receivers, member);
+        self.by_class(
+            object,
+            &holders,
+            (&Type::Undefined, span),
+            |f, class| f.invoke(object, (class, member), &[value], (&Type::Undefined, span)),
+            |f| {
+                f.per_slot(object, (receivers, name, span), &Type::Undefined, |f, slot| {
+                    let Some(slot) = slot else { return Ok(None) };
+                    let value = f.fitted(value, &slot.ty, span)?;
+                    f.store_field(slot.object, slot.field, value);
+                    Ok(Some(f.undefined()))
+                })
+            },
+        )?;
+        Ok(())
+    }
+
+    /// Stores `undefined` in the fields of a new `object` that hold it, since the zeroed memory of the allocation means
+    /// `null`: those that mark their absence with it, and among those that `starts` accepts the ones whose type has it.
+    pub fn start_fields(
+        &mut self,
+        object: Value,
+        absences: &[Absence],
+        starts: impl Fn(Absence) -> bool,
+        span: Span,
+    ) -> Lower<()> {
+        let Type::Struct(shape) = self.ty(object) else { return Ok(()) };
+        for (position, absence) in absences.iter().enumerate() {
+            let ty = self.cx.out.shapes[shape as usize].fields[position].ty.clone();
+            if *absence == Absence::Undefined || (starts(*absence) && self.cx.members(&ty).contains(&Type::Undefined)) {
+                let undefined = self.undefined();
+                let value = self.convert(undefined, &ty, span)?;
+                self.store_field(object, index(position), value);
+            }
+        }
         Ok(())
     }
 
     /// `value` as a `ty` that holds everything it can be: a wider type sees the same object in TypeScript, and a field
     /// or an element of the narrower one has no room for the rest.
     pub fn fitted(&mut self, value: Value, ty: &Type, span: Span) -> Lower<Value> {
-        let (from, room) = (self.ty(value), self.cx.members(ty));
-        if self.cx.members(&from).iter().any(|m| !room.contains(m)) {
+        let from = self.ty(value);
+        if self.cx.members(&from).iter().any(|m| !self.cx.fits(m, ty)) {
             return self.fail(span, format!("a write of {from} where a {ty} is kept"));
         }
         self.convert(value, ty, span)
@@ -375,16 +465,9 @@ impl FunctionCx<'_, '_> {
         let ty = self.cx.shape_type(made.shape, &made.properties, span)?;
         let object = self.alloc(ty.clone());
         let Type::Struct(shape) = ty else { return self.fail(span, "an object without a shape") };
-        let absences = shared.objects.shapes.shapes[made.shape].layout.fields.iter().map(|f| f.absence);
-        let declared = self.cx.out.shapes[shape as usize].fields.iter().map(|f| (f.name.clone(), f.ty.clone()));
-        let fields: Vec<_> = declared.zip(absences).map(|((name, ty), absence)| (name, ty, absence)).collect();
-        for (position, (_, ty, absence)) in fields.iter().enumerate() {
-            if *absence == Absence::Undefined {
-                let undefined = self.undefined();
-                let value = self.convert(undefined, ty, span)?;
-                self.store_field(object, index(position), value);
-            }
-        }
+        let absences = shared.objects.absences(made.shape);
+        self.start_fields(object, &absences, |_| false, span)?;
+        let fields = self.cx.out.shapes[shape as usize].fields.iter().map(|f| (f.name.clone(), f.ty.clone())).collect();
         Ok(Building { object, fields })
     }
 

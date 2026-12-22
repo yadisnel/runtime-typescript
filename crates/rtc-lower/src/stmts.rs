@@ -1,7 +1,7 @@
 //! Statements: declarations, loops, `switch`, and the jumps out of them.
 
 use rtc_ir::{BlockId, Op, Type};
-use rtc_swc::ast::{Decl, Expr, FnDecl, ForStmt, Ident, IfStmt, Stmt, SwitchStmt, VarDecl, VarDeclOrExpr};
+use rtc_swc::ast::{ClassDecl, Decl, Expr, FnDecl, ForStmt, Ident, IfStmt, Stmt, SwitchStmt, VarDecl, VarDeclOrExpr};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::captures::names;
@@ -33,6 +33,14 @@ impl FunctionCx<'_, '_> {
         let ty = self.cx.program().symbols[symbol].ty;
         let value = self.closure(&format!("{}.{}", self.name, function.ident.sym), &source, ty)?;
         self.define(symbol, value, function.ident.span)
+    }
+
+    fn class_declaration(&mut self, class: &ClassDecl) -> Lower<()> {
+        let symbol = self.cx.declared(&class.ident)?;
+        match self.cx.shared.classes.get(&symbol) {
+            Some(id) => self.define_class(*id, symbol),
+            None => self.fail(class.ident.span, "a class declared in a function"),
+        }
     }
 
     pub fn stmt(&mut self, stmt: &Stmt) -> Lower<()> {
@@ -225,6 +233,7 @@ impl FunctionCx<'_, '_> {
             Decl::Var(vars) => self.variables(vars),
             // A function was created at the start of its block, a type has no code, and the members of an enum are
             // constants where they are read.
+            Decl::Class(class) => self.class_declaration(class),
             Decl::Fn(_) | Decl::TsInterface(_) | Decl::TsTypeAlias(_) => Ok(()),
             _ => self.fail(decl.span(), "this kind of declaration"),
         }

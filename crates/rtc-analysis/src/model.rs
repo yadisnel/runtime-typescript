@@ -394,7 +394,8 @@ pub fn super_name(prop: &SuperProp) -> Option<String> {
 }
 
 /// The name a key of a class, a pattern or an object literal has, a computed one read through `model`.
-pub(crate) fn key_name(model: &Model<'_>, file: usize, key: &PropName) -> Option<String> {
+#[must_use]
+pub fn key_name(model: &Model<'_>, file: usize, key: &PropName) -> Option<String> {
     match key {
         PropName::Ident(name) => Some(name.sym.to_string()),
         PropName::Str(text) => Some(text.value.to_string_lossy().into_owned()),

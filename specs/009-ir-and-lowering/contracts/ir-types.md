@@ -40,6 +40,13 @@ place that shape gives it. When the shapes of a type disagree (`ByShape` in 008)
 | `declare` | The signature of a function of another module |
 | `runtime` | The signature of a runtime function (010); `safepoint` when it may allocate and `nothrow` when it never throws |
 
+The functions of a class are `Class.@constructor`, `Class.method`, `Class.@get.name`, `Class.@set.name` and, for its
+statics, the same names after `@static.`. The first parameter of a constructor, a method or an accessor that is
+not static is the object. A constructor gives values to the fields of an object that `new` allocated, after the constructor of
+the superclass. A slot has the signature of the class that declares the method first. An override with another
+signature fills it through `Class.method.@as.First`, a function that converts the arguments and the result. A function
+used as one of another signature goes through an `@adapter` in the same way.
+
 ## Instruction families
 
 | Family | Instructions |

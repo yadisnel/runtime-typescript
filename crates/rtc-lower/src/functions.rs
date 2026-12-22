@@ -7,7 +7,7 @@ use rtc_types::intern::TypeId;
 use rtc_types::ir::SymbolId;
 
 use crate::captures::names;
-use crate::context::{FunctionCx, Lower, ModuleCx};
+use crate::context::{FunctionCx, Lower, ModuleCx, Receiver, Scope};
 use crate::destructure::Mode;
 use crate::places::Place;
 
@@ -27,10 +27,13 @@ pub(crate) struct Source<'s> {
     pub suspends: bool,
 }
 
-/// The environment of a closure: its type, and where each captured variable is in it.
+/// The environment of a closure: its type, and where each captured variable and `this` are in it.
 pub(crate) struct Environment {
     pub ty: Type,
     pub places: Vec<(SymbolId, Place)>,
+    pub this: Option<u32>,
+    /// The class whose code the closure is written in.
+    pub scope: Option<Scope>,
 }
 
 impl<'s> Source<'s> {
@@ -70,15 +73,29 @@ pub(crate) fn lower(
 ) -> Lower<()> {
     let signature = cx.signature_of(ty, source.span)?;
     let types = cx.parameter_types(ty);
+    emit(cx, name, source.span, &signature, env, |function, params| function.code(source, params, &types))
+}
+
+/// Adds to the module the function `name`, whose code `lower` gives from the values of its parameters.
+pub(crate) fn emit(
+    cx: &mut ModuleCx<'_>,
+    name: String,
+    span: Span,
+    signature: &Signature,
+    env: Option<Environment>,
+    lower: impl FnOnce(&mut FunctionCx<'_, '_>, &[Value]) -> Lower<()>,
+) -> Lower<()> {
     let position = cx.out.functions.len();
-    let mut function = FunctionCx::new(cx, name, signature.ret.clone(), source.span);
+    let mut function = FunctionCx::new(cx, name, signature.ret.clone(), span);
     if let Some(env) = env {
         function.env = Some(function.body.param(env.ty));
         function.places.extend(env.places);
+        function.this = env.this.map(Receiver::Captured);
+        function.scope = env.scope;
     }
     let params: Vec<Value> = signature.params.iter().map(|ty| function.body.param(ty.clone())).collect();
-    let lowered = match function.code(source, &params, &types) {
-        Ok(()) => function.finish(source.span),
+    let lowered = match lower(&mut function, &params) {
+        Ok(()) => function.finish(span),
         Err(error) => Err(error),
     };
     match lowered {
@@ -86,6 +103,8 @@ pub(crate) fn lower(
         Err(error) => {
             // The functions written inside it go with it.
             cx.out.functions.drain(position..);
+            let functions = &cx.out.functions;
+            cx.adapters.retain(|_, name| functions.iter().any(|f| f.name == *name));
             return Err(error);
         }
     }
@@ -93,7 +112,7 @@ pub(crate) fn lower(
 }
 
 impl FunctionCx<'_, '_> {
-    fn code(&mut self, source: &Source<'_>, params: &[Value], types: &[TypeId]) -> Lower<()> {
+    pub fn code(&mut self, source: &Source<'_>, params: &[Value], types: &[TypeId]) -> Lower<()> {
         for ((pat, value), ty) in source.params.iter().zip(params).zip(types) {
             self.parameter(pat, *value, *ty)?;
         }
@@ -110,7 +129,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The end of the code of a function, which returns `undefined`.
-    fn end_of_code(&mut self, span: Span) -> Lower<()> {
+    pub fn end_of_code(&mut self, span: Span) -> Lower<()> {
         let ret = self.ret.clone();
         if ret == Type::Void || self.cx.members(&ret).contains(&Type::Undefined) {
             let value = self.undefined();
@@ -130,7 +149,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Gives a parameter its argument.
-    fn parameter(&mut self, pat: &Pat, value: Value, ty: TypeId) -> Lower<()> {
+    pub fn parameter(&mut self, pat: &Pat, value: Value, ty: TypeId) -> Lower<()> {
         names(pat).into_iter().try_for_each(|ident| self.open(ident).map(|_| ()))?;
         self.bind(pat, value, &[ty], Mode::Declare)
     }
