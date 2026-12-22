@@ -7,7 +7,7 @@ use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::codes;
-use crate::intern::{Signature, Type, TypeId, well_known};
+use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 
 /// A type parameter of the program.
 #[derive(Clone, Debug)]
@@ -173,15 +173,9 @@ impl Checker {
                 let default = self.type_param(*param).default.unwrap_or(well_known::UNKNOWN);
                 self.types.substitute(default, &map)
             };
-            if let (Some(constraint), Some(span)) = (self.types.constraint(*param), spans.get(i)) {
-                let constraint = self.types.substitute(constraint, &map);
-                let constraint = self.settle(constraint);
-                if !self.assignable(ty, constraint) {
-                    self.report_unsatisfied(ty, constraint, *span);
-                }
-            }
             map.push((*param, ty));
         }
+        self.check_constraints(&map, spans);
         let instance = self.types.intern(Type::Instance { generic, args: map.into_iter().map(|(_, ty)| ty).collect() });
         if self.building_types || params.is_empty() {
             return instance;
@@ -202,6 +196,7 @@ impl Checker {
         if let (Some(wanted), Some(receiver)) = (signature.this, self.declared.call_receiver) {
             self.infer(wanted, receiver, &signature.type_params, &mut map);
         }
+        self.infer_rest_arguments(signature, args, &mut map);
         for (i, arg) in args.iter().enumerate() {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
             let Some(param) = param else { continue };
@@ -279,6 +274,32 @@ impl Checker {
         let Some(span) = self.call_type_arg_spans.get(position).copied() else { return };
         if !self.assignable(given, constraint) {
             self.report_unsatisfied(given, constraint, span);
+        }
+    }
+
+    /// Checks the type arguments `map` gives the parameters of a type, those written at `spans`, against the
+    /// constraints, which may name any of the parameters (`T extends Node<T>`).
+    fn check_constraints(&mut self, map: &[(u32, TypeId)], spans: &[Span]) {
+        for ((param, given), at) in map.iter().zip(spans) {
+            let Some(constraint) = self.types.constraint(*param) else { continue };
+            let constraint = self.types.substitute(constraint, map);
+            let constraint = self.settle(constraint);
+            if self.assignable(*given, constraint) {
+                continue;
+            }
+            match &mut self.declared.unfit_arguments {
+                Some(waiting) => waiting.push((*given, constraint, *at)),
+                None => self.report_unsatisfied(*given, constraint, *at),
+            }
+        }
+    }
+
+    /// Checks again the type arguments that did not fit while the types of a list of declarations were built.
+    pub(crate) fn check_unfit_arguments(&mut self, waiting: Vec<(TypeId, TypeId, Span)>) {
+        for (given, constraint, at) in waiting {
+            if !self.assignable(given, constraint) {
+                self.report_unsatisfied(given, constraint, at);
+            }
         }
     }
 
@@ -480,8 +501,14 @@ impl Checker {
         if let (Some(call), Some(from_call)) = (calls.first(), from_calls.first()) {
             // The function's own type parameters are not the ones to infer, though one has the name of another.
             let params = &params.iter().copied().filter(|p| !call.type_params.contains(p)).collect::<Vec<_>>();
-            for (param, from_param) in call.params.iter().zip(&from_call.params) {
-                self.infer(param.ty, from_param.ty, params, map);
+            for (i, (param, from_param)) in call.params.iter().zip(&from_call.params).enumerate() {
+                match self.types.get(param.ty) {
+                    Type::Param(open) if param.rest && !from_param.rest && params.contains(open) => {
+                        let open = *open;
+                        self.infer_rest_parameter(open, &from_call.params[i..], map);
+                    }
+                    _ => self.infer(param.ty, from_param.ty, params, map),
+                }
             }
             self.infer(call.ret, from_call.ret, params, map);
             let told = [call, from_call].map(|signature| signature.predicate.and_then(|predicate| predicate.ty));
@@ -489,6 +516,42 @@ impl Checker {
                 self.infer(asked, told, params, map);
             }
         }
+    }
+
+    /// `(...args: U) => T` takes from a function the tuple of its parameters, unless the arguments of the call told a `U`
+    /// that fits it. A tuple has no optional elements: a function with optional parameters gives as many as there are
+    /// arguments, and leaves `U` open without them.
+    fn infer_rest_parameter(&mut self, open: u32, given: &[crate::intern::Parameter], map: &mut Vec<(u32, TypeId)>) {
+        let told = map.iter().position(|(param, _)| *param == open);
+        let length = told.and_then(|at| match self.types.get(map[at].1) {
+            Type::Tuple { elements, .. } => Some(elements.len()),
+            _ => None,
+        });
+        let required = given.iter().take_while(|p| !p.optional && !p.rest).count();
+        let length = length.filter(|length| (required..=given.len()).contains(length)).unwrap_or(required);
+        let mut taken = well_known::ERROR;
+        if !given.iter().any(|p| p.rest) && (required == given.len() || told.is_some()) {
+            let elements = given[..length].iter().map(|p| self.argument_type(p)).collect();
+            taken = self.types.intern(Type::Tuple { elements, readonly: false });
+        }
+        match told {
+            Some(at) if self.assignable(map[at].1, taken) => {}
+            Some(at) => map[at].1 = taken,
+            None => map.push((open, taken)),
+        }
+    }
+
+    /// `...args: U` takes the tuple of the arguments given for it.
+    fn infer_rest_arguments(&mut self, signature: &Signature, args: &[TypeId], map: &mut Vec<(u32, TypeId)>) {
+        let Some(at) = signature.params.iter().position(|p| p.rest) else { return };
+        let Type::Param(open) = *self.types.get(signature.params[at].ty) else { return };
+        let given = args.get(at..).unwrap_or_default();
+        if given.is_empty() || !signature.type_params.contains(&open) {
+            return;
+        }
+        let elements = given.iter().map(|ty| self.types.widen(*ty)).collect();
+        let told = self.types.intern(Type::Tuple { elements, readonly: false });
+        map.push((open, told));
     }
 
     /// A tuple infers element by element; an array gives its element to each of them.
@@ -539,6 +602,19 @@ impl Checker {
     /// Whether a value of type `source` is of the kind of `shape`, so that one infers from the other: instances of one
     /// generic, functions, arrays or tuples.
     fn same_shape(&mut self, shape: TypeId, source: TypeId) -> bool {
+        // A generic type of the program read here may already be the object it stands for, with the same members.
+        let of_library: Vec<u32> = self.library_generics.values().copied().collect();
+        let is_instance = |types: &Interner, ty| matches!(types.get(ty), Type::Instance { generic, .. } if !of_library.contains(generic));
+        if is_instance(&self.types, shape) != is_instance(&self.types, source) {
+            let (one, other) = (self.types.expand(shape), self.types.expand(source));
+            if let (Type::Object { properties: one, .. }, Type::Object { properties: other, .. }) =
+                (self.types.get(one), self.types.get(other))
+                && !one.is_empty()
+                && one.iter().map(|p| &p.name).eq(other.iter().map(|p| &p.name))
+            {
+                return true;
+            }
+        }
         match (self.types.get(shape), self.types.get(source)) {
             (Type::Instance { generic: a, .. }, Type::Instance { generic: b, .. }) if a == b => true,
             (Type::Instance { generic, .. }, _) if self.is_thenable_generic(*generic) => {

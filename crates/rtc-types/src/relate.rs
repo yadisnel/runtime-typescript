@@ -54,7 +54,7 @@ impl Relations {
         }
         match (&from, &to) {
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
-            (_, Type::Intersection(members)) => members.iter().all(|m| self.assignable(types, source, *m)),
+            (_, Type::Intersection(members)) => members.iter().all(|m| self.fits_part(types, source, *m)),
             (Type::Intersection(members), _) => self.conjunction(types, source, members, (&to, target)),
             // An enum member fits where its value fits; a numeric enum takes `number` and the literals of its values.
             // A member fits a union that has it, or one of whose members takes its value.
@@ -76,6 +76,7 @@ impl Relations {
             (Type::NonPrimitive, Type::Object { properties, calls }) => {
                 self.object_to_object(types, &[], &[], properties, calls)
             }
+            (_, Type::Object { .. }) if Self::shares_nothing(types, source, target) => false,
             // A primitive, an array or a tuple fits an object type through its apparent members.
             (_, Type::Object { properties, calls }) if calls.is_empty() && has_apparent_members(&from) => {
                 self.apparent_fit(types, source, properties)
@@ -90,7 +91,18 @@ impl Relations {
             (Type::Array { .. } | Type::Tuple { .. }, Type::Array { .. } | Type::Tuple { .. }) => {
                 self.arrays(types, &from, &to)
             }
-            // A class value is related by its static side: its statics and its construct signature.
+            _ => self.class_values(types, (&from, source), (&to, target)),
+        }
+    }
+
+    /// A class value is related by its static side: its statics and its construct signature.
+    fn class_values(
+        &mut self,
+        types: &mut Interner,
+        (from, source): (&Type, TypeId),
+        (to, target): (&Type, TypeId),
+    ) -> bool {
+        match (from, to) {
             (Type::Class(class), Type::Class(_) | Type::Object { .. }) => {
                 types.class_shape(*class).is_some_and(|shape| self.assignable(types, shape, target))
             }
@@ -99,6 +111,12 @@ impl Relations {
             }
             _ => false,
         }
+    }
+
+    /// Whether `source` fits a member of an intersection. A mark with only optional properties (`string & { mark?: "id" }`)
+    /// asks for none of them there.
+    fn fits_part(&mut self, types: &mut Interner, source: TypeId, member: TypeId) -> bool {
+        self.assignable(types, source, member) || Self::shares_nothing(types, source, member)
     }
 
     /// Whether a member of the intersection `from` fits `target` alone.
@@ -400,7 +418,9 @@ impl Relations {
             if s.rest {
                 return target.params.get(i).filter(|t| t.rest).is_none_or(|t| self.assignable(types, t.ty, s.ty));
             }
-            param_at(types, target, i).is_none_or(|t| self.parameter(types, s.ty, t, (target.method, position)))
+            let either = target.params.get(i).is_some_and(|t| t.optional);
+            let taken = if s.optional && !either { types.union(&[s.ty, well_known::UNDEFINED]) } else { s.ty };
+            param_at(types, target, i).is_none_or(|t| self.parameter(types, taken, t, (target.method, position)))
         });
         let params_fit = params_fit && self.receivers(types, source, target, position);
         if !params_fit || target.ret == well_known::VOID {
@@ -538,6 +558,13 @@ fn infer_from(types: &mut Interner, written: TypeId, given: TypeId, params: &[u3
                 infer_from(types, w, g, params, map);
             }
         }
+        // A generic type read here may already be the object it stands for.
+        (Type::Instance { .. }, Type::Object { .. }) | (Type::Object { .. }, Type::Instance { .. }) => {
+            let (written, given) = (types.expand(written), types.expand(given));
+            if matches!((types.get(written), types.get(given)), (Type::Object { .. }, Type::Object { .. })) {
+                infer_from(types, written, given, params, map);
+            }
+        }
         (Type::Union(members), _) => infer_from_union(types, &members, given, params, map),
         (_, Type::Union(parts)) => {
             for part in parts {
@@ -580,6 +607,7 @@ fn infer_from_union(
         for part in rest.clone() {
             let same = match (types.get(member), types.get(part)) {
                 (Type::Instance { generic: a, .. }, Type::Instance { generic: b, .. }) => a == b,
+                (Type::Instance { .. }, Type::Object { .. }) | (Type::Object { .. }, Type::Instance { .. }) => true,
                 (_, other) => std::mem::discriminant(other) == kind,
             };
             if same {
@@ -612,12 +640,17 @@ fn param_at(types: &mut Interner, signature: &Signature, index: usize) -> Option
 }
 
 /// The type of member `name` of a primitive, an array or a tuple, as far as relations need it: `length` is a
-/// number, and that of a tuple the number of its elements; the other members the library declares read as the error type, which fits any target.
-fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
+/// number, and that of a tuple the number of its elements; the other members the library declares read as the error
+/// type, which fits any target.
+pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
     let names: &[&str] = match types.get(source) {
+        // rt refuses the members of Annex B by name, and `String` declares them.
+        Type::String | Type::StringLiteral(_) if crate::annex_b::is_of_string(name) => return Some(well_known::ERROR),
         Type::String | Type::StringLiteral(_) => crate::builtins::STRING_MEMBERS,
         Type::Number | Type::NumberLiteral(_) => crate::builtins::NUMBER_MEMBERS,
-        _ => crate::builtins::READONLY_ARRAY_MEMBERS,
+        Type::Array { .. } | Type::Tuple { .. } => crate::builtins::READONLY_ARRAY_MEMBERS,
+        Type::Symbol => &["description", "toString", "valueOf"],
+        _ => &["toLocaleString", "toString", "valueOf"],
     };
     let array = matches!(types.get(source), Type::Array { .. } | Type::Tuple { .. });
     if name == "length"

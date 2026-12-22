@@ -286,9 +286,52 @@ impl Checker {
             }
             TsEntityName::TsQualifiedName(qualified) => {
                 let object = self.entity_value(&qualified.left);
+                if let Some(ty) = self.narrowed_entity(name) {
+                    return ty;
+                }
+                let object = self.present_entity(object, &qualified.left);
                 self.property(object, &qualified.right.sym).unwrap_or(well_known::ERROR)
             }
         }
+    }
+
+    /// The type the conditions around it leave the property `a.b` of `typeof a.b`.
+    fn narrowed_entity(&self, name: &TsEntityName) -> Option<TypeId> {
+        let mut parts: Vec<&str> = Vec::new();
+        let mut rest = name;
+        let root = loop {
+            match rest {
+                TsEntityName::Ident(root) => break self.lookup(&root.sym)?,
+                TsEntityName::TsQualifiedName(qualified) => {
+                    parts.insert(0, &*qualified.right.sym);
+                    rest = &qualified.left;
+                }
+            }
+        };
+        let symbol = *self.path_symbols.get(&(root, parts.join(".")))?;
+        if self.declared.type_literal_depth == 0 { self.narrowed(symbol) } else { None }
+    }
+
+    /// The object a property of `typeof a.b` is read from: TS2532 or TS2531 when it may not be there, by its name
+    /// TS18048 or TS18047.
+    fn present_entity(&mut self, object: TypeId, written: &TsEntityName) -> TypeId {
+        let missing = |nullish| self.types.members(object).contains(&nullish);
+        let (code, named, what) = match (missing(well_known::NULL), missing(well_known::UNDEFINED)) {
+            (false, false) => return object,
+            (false, true) => (2532, 18048, "undefined"),
+            (true, false) => (2531, 18047, "null"),
+            (true, true) => (2533, 18049, "null' or 'undefined"),
+        };
+        let at = rtc_swc::common::Spanned::span(written);
+        match written {
+            TsEntityName::Ident(name) => {
+                self.report_official(named, at, format!("'{}' is possibly '{what}'.", name.sym));
+            }
+            TsEntityName::TsQualifiedName(_) => {
+                self.report_official(code, at, format!("Object is possibly '{what}'."));
+            }
+        }
+        self.non_null(object)
     }
 
     /// `T[K]`: the type of the properties of `T` named by the literal types of `K`, the element of an array or a
@@ -488,13 +531,10 @@ impl Checker {
         let mut texts = Vec::new();
         for member in self.types.members(ty) {
             match self.types.get(member) {
-                Type::StringLiteral(text) => texts.push(text.clone()),
-                Type::NumberLiteral(bits) => texts.push(f64::from_bits(*bits).to_string()),
-                Type::BooleanLiteral(value) => texts.push(value.to_string()),
                 Type::Boolean => texts.extend(["false".to_owned(), "true".to_owned()]),
                 Type::Undefined => texts.push("undefined".to_owned()),
                 Type::Null => texts.push("null".to_owned()),
-                _ => return None,
+                _ => texts.push(self.types.literal_text(member)?),
             }
         }
         Some(texts)

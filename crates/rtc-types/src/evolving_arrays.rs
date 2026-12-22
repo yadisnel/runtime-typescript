@@ -99,6 +99,11 @@ impl Checker {
         self.declared.growing_in_loops.push(grown);
     }
 
+    /// At the end of the body [`Self::enter_growing_loop`] entered.
+    pub(crate) fn leave_growing_loop(&mut self) {
+        self.declared.growing_in_loops.pop();
+    }
+
     fn add_element(&mut self, index: usize, ty: TypeId) {
         let widened = self.types.widen(ty);
         if let Some(elements) = self.declared.evolving.get_mut(&index) {
