@@ -4,7 +4,8 @@
 use std::collections::BTreeSet;
 
 use xtask::tsc_agree::{
-    Case, Corpus, Finding, Outcome, compare, evaluate, parse_tsc_output, select, selection_tsv, split_harness,
+    Case, Comparison, Corpus, Finding, Outcome, compare, differences, evaluate, expected_text, parse_tsc_output,
+    report_tsv, select, selection_tsv, split_harness,
 };
 
 fn finding(file: &str, line: u32, column: u32, code: u32) -> Finding {
@@ -183,4 +184,32 @@ fn a_file_of_the_standard_library_goes_where_the_paths_of_the_project_find_it() 
     );
     assert_eq!(xtask::tsc_agree::project_path(project, "main.tsx"), std::path::PathBuf::from("/p/src/main.tsx"));
     assert_eq!(xtask::tsc_agree::project_path(project, "../x.ts"), std::path::PathBuf::from("/p/src/x.ts"));
+}
+
+#[test]
+fn the_report_names_what_each_checker_alone_finds() {
+    let official = [finding("a.ts", 1, 1, 2322), finding("a.ts", 2, 1, 2304), finding("a.ts", 2, 1, 2304)];
+    let rt = [finding("a.ts", 1, 1, 2345), finding("b.ts", 3, 4, 2339)];
+    let differing = differences(&official, &rt);
+    let expected = Comparison {
+        outcome: Outcome::Positions,
+        missing: vec![finding("a.ts", 2, 1, 2304)],
+        extra: vec![finding("b.ts", 3, 4, 2339)],
+    };
+    assert_eq!(differing, expected);
+    let results = [
+        ("m/agrees".to_owned(), differences(&rt, &rt)),
+        ("m/accepted".to_owned(), differences(&rt[1..], &[])),
+        ("m/differs".to_owned(), differing),
+    ];
+    let report = "accepted\tm/accepted\tb.ts:3:4 TS2339\t\npositions\tm/differs\ta.ts:2:1 TS2304\tb.ts:3:4 TS2339\n";
+    assert_eq!(report_tsv(&results), report);
+}
+
+#[test]
+fn the_expected_file_names_the_files_of_a_program_with_several() {
+    let found = [finding("b.ts", 2, 1, 2304), finding("a.ts", 1, 1, 2322)];
+    let several = split_harness("two", "// @filename: a.ts\nx;\n// @filename: b.ts\ny;\n");
+    assert_eq!(expected_text(&several, &found), "a.ts:1:1 TS2322\nb.ts:2:1 TS2304\n");
+    assert_eq!(expected_text(&split_harness("one", "x;\n"), &found[1..]), "1:1 TS2322\n");
 }
