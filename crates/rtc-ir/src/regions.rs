@@ -53,7 +53,7 @@ impl Regions {
             Op::Alloc { region: Region::Arena, .. } => {
                 self.local.insert(result);
             }
-            Op::Convert { op: ConvertOp::Cast, arg, .. } => {
+            Op::Convert { op: ConvertOp::Cast, arg, .. } | Op::CheckedCast { value: arg, .. } => {
                 if self.local.contains(arg) {
                     self.local.insert(result);
                 }

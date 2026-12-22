@@ -16,6 +16,7 @@ use rtc_types::ir::{Program, SymbolId, SymbolKind};
 use crate::assign::written_name;
 use crate::body::Body;
 use crate::captures::Captures;
+use crate::exceptions::Cleanup;
 use crate::instances::{ClassKey, Instances};
 use crate::places::Place;
 use crate::{Options, Unsupported, runtime};
@@ -113,6 +114,8 @@ pub(crate) struct FunctionCx<'m, 'a> {
     /// The type of its result.
     pub ret: Type,
     pub targets: Vec<Target>,
+    /// The `finally` blocks around the code being lowered, outermost first.
+    pub cleanups: Vec<Cleanup>,
     /// The labels of the statement being lowered.
     pub labels: Vec<String>,
     /// The environment of a closure.
@@ -245,6 +248,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             places: HashMap::new(),
             ret,
             targets: Vec::new(),
+            cleanups: Vec::new(),
             labels: Vec::new(),
             env: None,
             this: None,

@@ -1,6 +1,6 @@
 //! The runtime functions the lowering calls, with the signatures of 010 (`contracts/api-rt-abi.md`).
 
-use rtc_ir::{Module, RuntimeFunction, Signature, Type};
+use rtc_ir::{Module, Op, RuntimeFunction, Signature, Type};
 
 /// The region argument of a runtime function that allocates in the heap.
 pub(crate) const REGION_HEAP: i64 = 0;
@@ -30,6 +30,13 @@ const ENTRIES: &[Entry] = &[
         nothrow: false,
     },
     Entry { name: "rt_string_to_number", params: &[Type::Str], ret: Type::F64, safepoint: false, nothrow: true },
+    Entry {
+        name: "rt_bigint_compare",
+        params: &[Type::BigInt, Type::BigInt],
+        ret: Type::I32,
+        safepoint: false,
+        nothrow: true,
+    },
     Entry { name: "rt_tdz_fail", params: &[Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
     Entry {
         name: "rt_index_gap_fail",
@@ -42,6 +49,14 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "rt_stack_check", params: &[], ret: Type::Void, safepoint: true, nothrow: false },
     Entry { name: "rt_error_capture", params: &[Type::Ptr], ret: Type::Void, safepoint: true, nothrow: true },
 ];
+
+/// Whether `op` can throw.
+pub(crate) fn can_throw(op: &Op) -> bool {
+    match op {
+        Op::CallRuntime { function, .. } => ENTRIES.iter().any(|e| e.name == function && !e.nothrow),
+        op => op.may_throw(),
+    }
+}
 
 /// Declares the runtime function `name` in `module`, once, and gives the type of its result.
 ///

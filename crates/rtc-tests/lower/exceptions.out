@@ -1,0 +1,21 @@
+after 4
+before, RangeError: negative -2
+before, key seven
+finally 3
+finally -3
+6 -1
+goes on
+goes on
+1 2 RangeError/negative -1
+abcdef ac(negative -2)e[negative -1] abc(negative -1)ef abc(no seven)ef
+00 xy 01 xy xy 10 xy xy 20 xy 21 xy xy xy 
+! end!
+dropped -1
+dropped 7
+swallowed
+rethrow
+8 NotFound/no seven
+TypeError/second
+in finally
+closure
+4
