@@ -15,6 +15,7 @@ io = false
 rt-gc = { path = "../rt-gc" }
 rt-jsnum = { path = "../rt-jsnum" }
 rt-libm = { path = "../rt-libm" }
+rt-std-encoding = { path = "../rt-std-encoding" }
 rt-std-lang = { path = "../rt-std-lang" }
 
 # The lints of the workspace, with `unsafe` allowed (constitution, technical constraints) and its comment required.

@@ -18,6 +18,7 @@ pub use crate::bigint_entry::{
     rt_bigint_binary, rt_bigint_compare, rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string,
     rt_bigint_to_number, rt_bigint_to_string, rt_bigint_unary,
 };
+use crate::bytes_entry::bytes_entry_points;
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
 use crate::math_entry::math_entry_points;
@@ -509,6 +510,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
     ];
     own.into_iter()
         .chain(bigint_entry_points())
+        .chain(bytes_entry_points())
         .chain(string_entry_points())
         .chain(number_entry_points())
         .chain(math_entry_points())
