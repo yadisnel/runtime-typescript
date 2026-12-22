@@ -16,6 +16,11 @@ const fn of_numbers(name: &'static str, params: &'static [Type], ret: Type) -> E
     Entry { name, params, ret, safepoint: false, nothrow: true }
 }
 
+/// A function over the bytes of an `ArrayBuffer` that throws nothing.
+const fn of_bytes(name: &'static str, params: &'static [Type], ret: Type) -> Entry {
+    Entry { name, params, ret, safepoint: false, nothrow: true }
+}
+
 /// A function that gives the text of a number.
 const fn text_of_number(name: &'static str) -> Entry {
     Entry { name, params: &[Type::F64, Type::I32, Type::I8], ret: Type::Str, safepoint: true, nothrow: false }
@@ -289,6 +294,36 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    of_bytes("rt_bytes_resize", &[Type::Ptr, Type::I64], Type::Void),
+    Entry { name: "rt_bytes_take", params: &[Type::Ptr, Type::Ptr], ret: Type::Void, safepoint: true, nothrow: false },
+    of_bytes("rt_bytes_copy", &[Type::Ptr, Type::I64, Type::Ptr, Type::I64, Type::I64], Type::Void),
+    of_bytes("rt_bytes_sort", &[Type::Ptr, Type::I32, Type::I64, Type::I64], Type::Void),
+    of_bytes("rt_bytes_get_number", &[Type::Ptr, Type::I32, Type::I64, Type::I8], Type::F64),
+    of_bytes("rt_bytes_set_number", &[Type::Ptr, Type::I32, Type::I64, Type::F64, Type::I8], Type::Void),
+    Entry {
+        name: "rt_bytes_get_bigint",
+        params: &[Type::Ptr, Type::I32, Type::I64, Type::I8, Type::I8],
+        ret: Type::BigInt,
+        safepoint: true,
+        nothrow: false,
+    },
+    of_bytes("rt_bytes_set_bigint", &[Type::Ptr, Type::I64, Type::BigInt, Type::I8], Type::Void),
+    Entry {
+        name: "rt_bytes_to_base64",
+        params: &[Type::Ptr, Type::I64, Type::I64, Type::I8, Type::I8, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_bytes_to_hex",
+        params: &[Type::Ptr, Type::I64, Type::I64, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    of_bytes("rt_bytes_from_base64", &[Type::Ptr, Type::Str, Type::I8, Type::I32], Type::I64),
+    of_bytes("rt_bytes_from_hex", &[Type::Ptr, Type::Str], Type::I64),
     Entry { name: "rt_value_is_array", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
     Entry { name: "rt_object_freeze", params: &[Type::Ptr], ret: Type::Void, safepoint: false, nothrow: true },
     Entry { name: "rt_object_is_frozen", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
@@ -357,10 +392,10 @@ mod tests {
             declared.lines().filter_map(|line| line.strip_prefix("export declare function ")?.split('(').next());
         let is_runtime = |name: &&str| {
             let of_ir = crate::math::OPERATIONS.contains(name);
-            ["bigint", "string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
+            ["bigint", "bytes", "string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
         };
         let functions: Vec<&str> = names.filter(is_runtime).collect();
-        assert_eq!(functions.len(), 60);
+        assert_eq!(functions.len(), 72);
         let unknown: Vec<&&str> = functions.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }

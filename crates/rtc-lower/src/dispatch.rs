@@ -23,7 +23,7 @@ use crate::statics::uses_this;
 #[derive(Clone, Debug)]
 pub(crate) struct Holders {
     pub classes: Vec<ClassKey>,
-    others: bool,
+    pub others: bool,
 }
 
 impl FunctionCx<'_, '_> {

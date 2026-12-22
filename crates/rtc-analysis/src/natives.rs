@@ -211,6 +211,10 @@ fn core_function(name: &str) -> Native {
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
+        "bytesNew" | "bytesGetBigint" => Returned::Fresh,
+        "bytesToBase64" | "bytesToHex" => Returned::String,
+        // The rest write in the bytes they are given, or give a number or a `bigint` of the heap.
+        _ if name.starts_with("bytes") || name.starts_with("element") && name != "elementAt" => Returned::Scalar,
         "integer" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
         | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
         | "stringLength" | "stringStartsWith" => Returned::Scalar,
