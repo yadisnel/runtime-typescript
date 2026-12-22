@@ -55,7 +55,7 @@ With `--watch` it checks again after each change of a TypeScript, TOML or JSON f
 ### `rt build`
 
 ```ts
-rt build [--release] [--target linux-x64|linux-arm64] [--libc musl|gnu] [--cpu <level>] [--strip] [--split-debuginfo] [--out <dir>] [--emit ir|clif|llvm|asm] [--explain <file>[:<line>]] [--timings] [--verbose]
+rt build [--release] [--target linux-x64|linux-arm64] [--libc musl|gnu] [--cpu <level>] [--strip] [--split-debuginfo] [--out <dir>] [--emit ir|clif|llvm|asm] [--explain <file>[:<line>]] [--timings] [--format text|json|sarif] [--verbose]
 ```
 
 Builds the executable (013); development builds use Cranelift and release builds LLVM (052); prints the output path and size.

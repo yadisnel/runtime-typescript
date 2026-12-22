@@ -200,6 +200,16 @@ rt mcp [--http 127.0.0.1:7777]
 
 Starts the MCP server; registered in a project's `.mcp.json` by `rt new`.
 
+It speaks the revision 2026-07-28 of the protocol, where each request carries its version, and 2025-11-25 and 2025-06-18,
+which start with `initialize`. Without `--http`, a message is a line of standard input or output. With `--http`, the
+server is at `/mcp` of that address, which has to be one of loopback, and each request has its answer in one JSON body. It
+refuses with 403 a request whose `Origin` or `Host` is not of loopback, so a page of the web cannot call it.
+
+`tools/list` has the tools that this version of rt can run. A tool that fails, as with a path out of the project, answers
+with `isError` and the reason. Every other answer has its JSON in `structuredContent`, with the `outputSchema` of the
+tool, and the same JSON as text. Paths are those of the project, with `/`. Each call reads the files as they are on the
+disk.
+
 ### `rt_check`
 
 ```ts
@@ -216,21 +226,30 @@ tool rt_fix({ codes?: string[]; paths?: string[] }) → { edits: TextEdit[]; app
 
 Applies the machine-applicable rewrites; annotated as changing files.
 
+`edits` has one change for each file, from the first byte that differs to the last, over the text the file had. `applied`
+says whether a file changed. With `codes`, only the rewrites of those diagnostics are made.
+
 ### `rt_explain`
 
 ```ts
 tool rt_explain({ code: string }) → { text: string; wrong: string; right: string }
 ```
 
-The explanation page of a diagnostic code.
+The explanation page of a diagnostic code. `wrong` and `right` are its examples; a line `// src/a.ts` starts each file of
+an example that has several.
 
 ### `rt_docs`
 
 ```ts
-tool rt_docs({ query: string; module?: string }) → { symbols: { name: string; signature: string; doc: string; example?: string }[] }
+tool rt_docs({ query: string; module?: string }) → { symbols: { module: string; name: string; signature: string; doc: string; example?: string }[] }
 ```
 
 Search of the standard library contracts and of the project's own exports by name and text.
+
+`module` is what an import writes (`rt:http`), the path of a file of the project (`src/lib/total.ts`), or `global` for
+what needs no import, such as `Array.prototype.at` and `i32`. The symbols whose name is the query come first, then those
+whose name has it, and then those whose documentation has it, 50 at most. An empty query lists a module. `example` is the
+`@example` of the documentation.
 
 ### `rt_equivalent`
 
@@ -246,6 +265,8 @@ What to use in rt for an API of another framework (`useState`, `express.Router`,
 tool rt_type_at({ file: string; line: i32; column: i32 }) → { type: string; symbol?: string }
 ```
 
+The type of the value at a position of a file, after narrowing there, and the name under it. Lines and columns count from
+1, columns in UTF-16 units, as those of the diagnostics do.
 
 
 ### `rt_routes`
@@ -254,6 +275,8 @@ tool rt_type_at({ file: string; line: i32; column: i32 }) → { type: string; sy
 tool rt_routes() → { routes: { pattern: string; methods: string[]; file: string; kind: string }[] }
 ```
 
+The routes of `src/routes/`, in the order they are tried. `kind` is `page` or `endpoint`. The methods of an endpoint are
+those its file exports, and a page has `GET`.
 
 
 ### `rt_server_functions`
@@ -278,6 +301,8 @@ Runs tests; annotated as running code.
 tool rt_build({ release?: boolean }) → { ok: boolean; diagnostics: Diagnostic[]; output?: string }
 ```
 
+Builds the executable for the architecture of this machine; annotated as changing files. `output` is what `rt build` says
+besides the diagnostics: the path and the size of the executable, or why there is none.
 
 
 ### `rt_run_route`
@@ -294,4 +319,21 @@ Calls a route through the in-process test server of 055; annotated as running co
 tool rt_registry_search({ query: string }) → { packages: { name: string; version: string; description: string }[] }
 ```
 
+### `rt://`
 
+```ts
+resource rt://routes | rt://server-functions | rt://config | rt://diagnostics | rt://docs/<module>
+```
+
+`rt://routes`, `rt://server-functions` and `rt://diagnostics` are the JSON of `rt_routes`, `rt_server_functions` and
+`rt_check`. `rt://config` is the text of `rt.toml`. `rt://docs/<module>` is the JSON of `rt_docs` for every symbol of a
+module, whose name is percent-encoded where a URI needs it.
+
+### `prompts/get`
+
+```ts
+prompt add-route({ path: string }) | add-server-function({ name: string }) | add-migration({ name: string }) | add-module({ name: string })
+```
+
+The steps of a common task and the files it writes. The path of a route is that of the URL, with its parameters as
+`/users/:id`, and the prompt gives the file that serves it.
