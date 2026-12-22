@@ -5,7 +5,7 @@
 // The length is read once, before the first call of a callback. An array that a callback makes shorter has no holes to
 // visit, so the walk ends with it.
 
-import { elementAt, integer, retyped } from "./native.ts";
+import { elementAt, flatInto, integer, retyped, stringJoin, textOf } from "./native.ts";
 
 /** The position that `index` names in a list of `length` elements, a negative one counted from the end. */
 function position(index: number, length: number): number {
@@ -23,6 +23,17 @@ export function of<T>(...items: T[]): T[] {
 export function at<T>(self: readonly T[], place: number): T | undefined {
   const whole = integer(place);
   return self[whole < 0 ? self.length + whole : whole];
+}
+
+export function concat<T>(self: readonly T[], ...items: (T | readonly T[])[]): T[] {
+  const made: T[] = [];
+  for (const value of self) {
+    made.push(value);
+  }
+  for (const item of items) {
+    flatInto(made, item, 1);
+  }
+  return made;
 }
 
 export function copyWithin<T>(self: T[], target: number, start: number, end?: number): T[] {
@@ -137,6 +148,24 @@ export function findLastIndex<T>(
   return -1;
 }
 
+export function flat<T, Made>(self: readonly T[], depth?: number): Made[] {
+  const made: Made[] = [];
+  flatInto(made, self, depth === undefined ? 2 : integer(depth) + 1);
+  return made;
+}
+
+export function flatMap<T, U>(
+  self: readonly T[],
+  callback: (value: T, index: number, array: readonly T[]) => U | readonly U[],
+): U[] {
+  const made: U[] = [];
+  const length = self.length;
+  for (let index = 0; index < length && index < self.length; index += 1) {
+    flatInto(made, callback(elementAt(self, index), index, self), 1);
+  }
+  return made;
+}
+
 export function forEach<T>(
   self: readonly T[],
   callback: (value: T, index: number, array: readonly T[]) => void,
@@ -167,6 +196,14 @@ export function indexOf<T>(self: readonly T[], value: T, from?: number): number 
     }
   }
   return -1;
+}
+
+export function join<T>(self: readonly T[], separator?: string): string {
+  const parts: string[] = [];
+  for (const value of self) {
+    parts.push(value === undefined || value === null ? "" : textOf(value));
+  }
+  return stringJoin(parts, separator === undefined ? "," : separator);
 }
 
 export function lastIndexOf<T>(self: readonly T[], value: T, from?: number): number {
@@ -429,8 +466,36 @@ function ordered<T>(values: readonly T[], compare: (a: T, b: T) => number): T[] 
   return from;
 }
 
-export function sort<T>(self: T[], compare: (a: T, b: T) => number): T[] {
-  const values = ordered(self, compare);
+/** The same without a comparator: in the order of the texts of the values. */
+function orderedByText<T>(values: readonly T[]): T[] {
+  const texts: string[] = [];
+  const positions: number[] = [];
+  const last: T[] = [];
+  for (const value of values) {
+    if (value === undefined) {
+      last.push(value);
+    } else {
+      positions.push(texts.length);
+    }
+    texts.push(value === undefined ? "" : textOf(value));
+  }
+  const sorted = ordered(positions, (a, b) => {
+    const left = elementAt(texts, a);
+    const right = elementAt(texts, b);
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
+  const made: T[] = [];
+  for (const position of sorted) {
+    made.push(elementAt(values, position));
+  }
+  for (const value of last) {
+    made.push(value);
+  }
+  return made;
+}
+
+/** Writes `values`, as many as `self` had, over its elements. */
+function rewritten<T>(self: T[], values: readonly T[]): T[] {
   // A comparator that changes the array finds its elements written over, as in ECMAScript.
   let index = 0;
   for (const value of values) {
@@ -438,6 +503,22 @@ export function sort<T>(self: T[], compare: (a: T, b: T) => number): T[] {
     index += 1;
   }
   return self;
+}
+
+export function sort$0<T>(self: T[]): T[] {
+  return rewritten(self, orderedByText(self));
+}
+
+export function sort<T>(self: T[], compare: (a: T, b: T) => number): T[] {
+  return rewritten(self, ordered(self, compare));
+}
+
+export function toSorted$0<T>(self: readonly T[]): T[] {
+  return orderedByText(self);
+}
+
+export function toString<T>(self: readonly T[]): string {
+  return join(self);
 }
 
 export function toSorted<T>(self: readonly T[], compare: (a: T, b: T) => number): T[] {

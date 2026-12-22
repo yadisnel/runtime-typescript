@@ -25,6 +25,9 @@ const MODULES: [(&str, &str, Option<&str>); 3] = [
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
 ];
 
+/// The type parameter of a function of `std/lang/` that takes the type of the elements of what a call gives.
+const MADE: &str = "Made";
+
 /// The parameter of a function of `std/lang/` that takes the receiver of its member.
 const RECEIVER: &str = "self";
 
@@ -167,23 +170,24 @@ struct Calls<'p> {
 
 impl Calls<'_> {
     fn change(&mut self, expr: &mut Expr) {
+        let given = self.program.type_of(self.file, expr);
         match expr {
-            Expr::Call(call) => self.call(call),
-            Expr::OptChain(chain) => self.chain(chain),
+            Expr::Call(call) => self.call(call, given),
+            Expr::OptChain(chain) => self.chain(chain, given),
             _ => {}
         }
     }
 
-    fn call(&mut self, call: &mut CallExpr) {
+    fn call(&mut self, call: &mut CallExpr, given: Option<TypeId>) {
         let Callee::Expr(callee) = &call.callee else { return };
         let Expr::Member(member) = unparenthesized(callee) else { return };
-        let Some((name, receiver)) = self.member(member, &call.args, call.span) else { return };
+        let Some((name, receiver)) = self.member(member, &call.args, (call.span, given)) else { return };
         call.args.splice(0..0, receiver);
         call.callee = Callee::Expr(Box::new(Expr::Ident(name)));
     }
 
     /// `a?.m(b)` keeps its `?.` in a call of the function whose first argument is what may be missing.
-    fn chain(&mut self, chain: &mut OptChainExpr) {
+    fn chain(&mut self, chain: &mut OptChainExpr, given: Option<TypeId>) {
         let OptChainBase::Call(call) = &mut *chain.base else { return };
         // `a.m?.(b)` on a member that is always there is `a.m(b)`.
         let (member, optional) = match unparenthesized(&call.callee) {
@@ -194,19 +198,19 @@ impl Calls<'_> {
             },
             _ => return,
         };
-        let Some((name, receiver)) = self.member(member, &call.args, call.span) else { return };
+        let Some((name, receiver)) = self.member(member, &call.args, (call.span, given)) else { return };
         call.args.splice(0..0, receiver);
         *call.callee = Expr::Ident(name);
         chain.optional = optional;
     }
 
-    /// The name of the function that the call at `span` of `member` with `args` calls, and its receiver when it takes
-    /// one.
+    /// The name of the function that the call at `span` of `member` with `args`, which gives a `result`, calls, and its
+    /// receiver when it takes one.
     fn member(
         &mut self,
         member: &MemberExpr,
         args: &[ExprOrSpread],
-        span: Span,
+        (span, result): (Span, Option<TypeId>),
     ) -> Option<(Ident, Option<ExprOrSpread>)> {
         let MemberProp::Ident(name) = &member.prop else { return None };
         let members = self.members;
@@ -227,7 +231,9 @@ impl Calls<'_> {
         let given: Vec<TypeId> = elements.into_iter().flatten().chain(given.into_iter().flatten()).collect();
         let arguments = found.parameters.iter().enumerate().fold(Vec::new(), |mut all: Vec<TypeId>, (i, param)| {
             let default = param.default.and_then(|default| all.get(default).copied());
-            all.push(given.get(i).copied().or(default).unwrap_or(well_known::UNKNOWN));
+            let made = result.filter(|_| param.name == MADE).and_then(|ty| receiver(&mut self.program.types, ty));
+            let made = made.and_then(|(_, elements)| elements.first().copied());
+            all.push(made.or(given.get(i).copied()).or(default).unwrap_or(well_known::UNKNOWN));
             all
         });
         let names = found.parameters.iter().map(|param| param.name.clone()).collect();

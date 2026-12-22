@@ -180,6 +180,9 @@ impl<'m> FunctionCx<'_, 'm> {
         if rest.is_empty() {
             return Ok(index);
         }
+        if objects.iter().filter(|(_, member)| matches!(member, Type::Array(_))).count() > 1 {
+            return Err(self.error("no header tells an array from another of a different type"));
+        }
         let id = self.b.ins().load(types::I32, MemFlagsData::trusted(), object, 0);
         for (at, member) in rest {
             let is_member = match member {

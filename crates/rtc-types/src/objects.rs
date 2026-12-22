@@ -43,8 +43,27 @@ impl Checker {
         if context.tuple.is_some() && !spread {
             return self.types.tuple(elements, false, TupleShape::default());
         }
+        self.type_empty_elements(array, &mut elements);
         let element = if elements.is_empty() { well_known::NEVER } else { self.types.union(&elements) };
         self.types.intern(Type::Array { element, readonly: false })
+    }
+
+    /// Gives each `[]` of `[[1], []]` the type of an array beside it: `never[]` is a subtype of any of them.
+    fn type_empty_elements(&mut self, array: &ArrayLit, elements: &mut [TypeId]) {
+        let is_empty = |types: &crate::intern::Interner, ty: TypeId| matches!(types.get(ty), Type::Array { element, .. } if *element == well_known::NEVER);
+        let other = elements
+            .iter()
+            .copied()
+            .find(|ty| matches!(self.types.get(*ty), Type::Array { .. }) && !is_empty(&self.types, *ty));
+        let Some(other) = other else { return };
+        for (item, ty) in array.elems.iter().flatten().zip(elements) {
+            if is_empty(&self.types, *ty) {
+                *ty = other;
+                if item.spread.is_none() {
+                    self.ir.expression(self.file, &item.expr, other);
+                }
+            }
+        }
     }
 
     /// An object literal: its properties with widened types, the properties of what it spreads, and methods and
