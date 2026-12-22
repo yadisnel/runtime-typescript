@@ -14,6 +14,7 @@ use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
+use crate::thenables::Awaiting;
 use crate::truthiness::Guarded;
 
 impl Checker {
@@ -107,7 +108,7 @@ impl Checker {
                     self.types.union(&[value, promise])
                 });
                 let ty = self.check_expr(&wait.arg, context);
-                self.awaited(ty)
+                self.awaited_at(ty, wait.span, Awaiting::Operand)
             }
             // A target of the error type (an auto-typed `let`) types nothing.
             Expr::Yield(value) => self.yield_expr(value, expected.is_some_and(|e| e != well_known::ERROR)),
@@ -125,7 +126,14 @@ impl Checker {
                 let ty = self.check_expr(&non_null.expr, expected);
                 self.non_null(ty)
             }
-            Expr::Fn(function) => self.function_expression(function, expected),
+            Expr::Fn(function) => {
+                let reported = self.diagnostics.len();
+                let ty = self.function_expression(function, expected);
+                if function.function.return_type.is_none() {
+                    self.check_own_result(expr.span(), ty, reported);
+                }
+                ty
+            }
             Expr::This(this) => self.this_value(this.span),
             Expr::SuperProp(prop) => self.super_member(prop),
             Expr::Class(class) => self.class_expr(class, expected),
@@ -270,6 +278,7 @@ impl Checker {
 
     /// An arrow, its parameters typed by the signature `expected` has, if any.
     fn arrow(&mut self, arrow: &rtc_swc::ast::ArrowExpr, expected: Option<TypeId>) -> TypeId {
+        let reported = self.diagnostics.len();
         let required = required_parameters(arrow.params.iter());
         let contextual = expected.and_then(|e| self.contextual_signature(e, required));
         let params: Vec<&Pat> = arrow.params.iter().collect();
@@ -282,6 +291,9 @@ impl Checker {
                 crate::lib_types::FunctionKind { is_async: arrow.is_async, is_generator: false, is_expression: true };
             c.check_callable(&params, Some(body), arrow.return_type.as_deref(), contextual.as_ref())
         });
+        if arrow.return_type.is_none() {
+            self.check_own_result(arrow.span, ty, reported);
+        }
         let ids = self.type_param_list(arrow.type_params.as_deref());
         self.generic_signature(ty, ids)
     }
@@ -398,7 +410,8 @@ impl Checker {
         // A read inside a function of a name declared outside it happens when the function is called: neither the
         // declaration's point nor the assignments before it apply, as in the official compiler.
         // A declaration checked before its turn, and the value of an instance field, run later too.
-        let late = self.declared.late_marks.is_some() || self.declared.field_scopes.iter().any(|s| symbol.depth < *s);
+        let out_of_turn = self.declared.late_marks.is_some() && symbol.depth <= self.declared.late_depth;
+        let late = out_of_turn || self.declared.field_scopes.iter().any(|s| symbol.depth < *s);
         let deferred = late || self.returns.last().is_some_and(|function| symbol.depth < function.scope);
         // While types are built (an interface's computed key), the program's order does not apply.
         let in_types = self.building_types && symbol.kind == SymbolKind::Enum;
@@ -407,7 +420,8 @@ impl Checker {
             late || self.returns.iter().any(|function| symbol.depth < function.scope && !function.immediate);
         if !symbol.reached && !runs_later && !in_types {
             self.report_early_read(ident, index);
-            return well_known::ERROR;
+            let symbol = &self.symbols[index];
+            return if symbol.kind == SymbolKind::Class { symbol.ty } else { well_known::ERROR };
         }
         if let Some(&assigned) = self.declared.auto_lets.typed.get(&index) {
             return self.auto_typed_read(index, ident, assigned, deferred);
@@ -657,7 +671,7 @@ impl Checker {
                 }
                 match self.keyed(object, index, &computed.expr, member.span) {
                     Some(ty) => ty,
-                    None => self.indexed(object, index),
+                    None => self.indexed(object, index, computed.expr.span()),
                 }
             }
             MemberProp::PrivateName(name) => {
@@ -698,12 +712,20 @@ impl Checker {
 
     /// The type of `object[index]`: an element of a tuple at a literal index, or an array or string element that
     /// may be `undefined` (`noUncheckedIndexedAccess`).
-    fn indexed(&mut self, object: TypeId, index: TypeId) -> TypeId {
+    fn indexed(&mut self, object: TypeId, index: TypeId, at: Span) -> TypeId {
         // A numeric enum's object reads a member's name by its value.
         if self.numeric_enum_objects.contains(&object)
             && matches!(self.types.get(index), Type::Number | Type::NumberLiteral(_))
         {
             return self.types.union(&[well_known::STRING, well_known::UNDEFINED]);
+        }
+        if let Type::StringLiteral(name) = self.types.get(index).clone()
+            && matches!(
+                self.types.get(object),
+                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_)
+            )
+        {
+            return self.indexed_by_name(object, &name, at);
         }
         match self.types.get(object).clone() {
             Type::Tuple { elements, .. } => {
@@ -720,17 +742,31 @@ impl Checker {
             // A type parameter is indexed as its constraint.
             Type::Param(param) => match self.types.constraint(param) {
                 _ if self.types.mentions_param(index) => self.known_indexed(object, index),
-                Some(constraint) if constraint != object => self.indexed(constraint, index),
+                Some(constraint) if constraint != object => self.indexed(constraint, index, at),
                 _ => well_known::ERROR,
             },
             Type::Object { .. } if self.types.mentions_param(index) => self.known_indexed(object, index),
             Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
             Type::Intersection(members) => match self.types.constrained(&members) {
-                known if known != object => self.indexed(known, index),
+                known if known != object => self.indexed(known, index, at),
                 _ => well_known::ERROR,
             },
             _ => well_known::ERROR,
         }
+    }
+
+    /// `text["length"]`: the member of that name, or the element when the name is a position (`pair["0"]`); TS7015 for
+    /// any other name.
+    fn indexed_by_name(&mut self, object: TypeId, name: &str, at: Span) -> TypeId {
+        if let Some(position) = name.parse::<u32>().ok().filter(|position| position.to_string() == name) {
+            let position = self.types.intern(Type::NumberLiteral(f64::from(position).to_bits()));
+            return self.indexed(object, position, at);
+        }
+        self.property(object, name).unwrap_or_else(|| {
+            let message = "Element implicitly has an 'any' type because index expression is not of type 'number'.";
+            self.report_numbered(codes::IMPLICIT_ANY, 7015, at, message.to_owned());
+            well_known::ERROR
+        })
     }
 
     /// `object[index]` of an object: the property a literal names, or what an index signature gives.
@@ -749,15 +785,15 @@ impl Checker {
     pub fn property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         let object = self.types.expand(object);
         let declared = self.declared_property(object, name);
-        // The type of a class has the types its members take from their bodies once these are checked.
-        match self.inferred_member(object, name) {
-            Some(inferred) if declared.is_none_or(|ty| self.has_error(ty)) => Some(inferred),
-            _ => declared,
+        // A member without a type written has the one its body gives.
+        if declared.is_some_and(|ty| !self.has_error(ty)) {
+            return declared;
         }
+        self.inferred_member(object, name).or_else(|| self.type_late_property(object, name)).or(declared)
     }
 
     /// The same as the type of `object` says it.
-    fn declared_property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
+    pub(crate) fn declared_property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         match self.types.get(object).clone() {
             // A member of `unknown` is `strict::unknown-use` (the official TS18046), reported at the value.
             Type::Error | Type::Unknown => Some(well_known::ERROR),
@@ -800,6 +836,9 @@ impl Checker {
             Type::Param(param) => self.constraint_member(param, object, name),
             // A member of a utility over type parameters is a member of the utility over their constraints.
             Type::Utility { .. } => self.waiting_member(object, name),
+            Type::Tuple { elements, .. } if name == "length" => u32::try_from(elements.len())
+                .ok()
+                .map(|length| self.types.intern(Type::NumberLiteral(f64::from(length).to_bits()))),
             Type::Tuple { elements, readonly } => {
                 let element = self.types.union(&elements);
                 builtins::array_member(&mut self.types, element, readonly, name)
@@ -847,6 +886,9 @@ impl Checker {
             _ => Vec::new(),
         };
         let shown = self.types.display(object);
+        if let Some(text) = crate::annex_b::undeclared(shown == "Date", name) {
+            return self.report_labelled(crate::annex_b::ANNEX_B, 2339, at, text);
+        }
         if let Some(version) = crate::library::added_later(&shown, name) {
             let message = format!(
                 "Property '{name}' does not exist on type '{shown}'. Do you need to change your target library? Try changing the 'lib' compiler option to '{version}' or later."
@@ -964,10 +1006,12 @@ impl Checker {
         callee_type: TypeId,
         args: &[rtc_swc::ast::ExprOrSpread],
     ) -> TypeId {
+        let own = self.returns_itself(callee_type, span);
+        let callee_type = self.needs_callee(callee_type);
         let callee_type = self.known(callee, callee_type);
-        if callee_type == well_known::ERROR {
+        if own || callee_type == well_known::ERROR {
             self.check_args_alone(args);
-            return well_known::ERROR;
+            return if own { well_known::NEVER } else { well_known::ERROR };
         }
         let Some(signature) = self.first_signature(callee_type) else {
             let shown = self.types.display(callee_type);

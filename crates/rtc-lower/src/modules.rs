@@ -50,32 +50,40 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         written_statics: written_members(model),
         late,
         instances,
+        recursive: RefCell::new(Vec::new()),
     };
     let mut out = Lowered::default();
     for module in modules {
-        let mut cx = ModuleCx {
-            shared: &shared,
-            file: module.file,
-            index: LineIndex::new(files.get(module.file).map_or(rtc_types::ERRORS, |file| file.text)),
-            captures: Captures::new(model, module.file, &module.ast, symbols),
-            out: rtc_ir::Module {
-                name: module.name.clone(),
-                files: vec![module.name.clone()],
-                ..rtc_ir::Module::default()
-            },
-            unsupported: Vec::new(),
-            names: shared.instances.names().map(|name| (name.clone(), 1)).collect(),
-            class_shapes: HashMap::new(),
-            env: Env::new(),
-            made: HashSet::new(),
-            adapters: HashMap::new(),
-        };
+        let mut cx = begin(&shared, module, files);
         cx.module(module);
         out.program.initializers.push(initializer(&module.name));
         out.program.modules.push(cx.out);
         out.unsupported.extend(cx.unsupported);
     }
     out
+}
+
+/// The state a module begins its lowering with.
+fn begin<'a>(shared: &'a Shared<'a>, module: &ModuleIr, files: &[File<'a>]) -> ModuleCx<'a> {
+    ModuleCx {
+        shared,
+        file: module.file,
+        index: LineIndex::new(files.get(module.file).map_or(rtc_types::ERRORS, |file| file.text)),
+        captures: Captures::new(shared.model, module.file, &module.ast, shared.symbols),
+        out: rtc_ir::Module {
+            name: module.name.clone(),
+            files: vec![module.name.clone()],
+            ..rtc_ir::Module::default()
+        },
+        unsupported: Vec::new(),
+        names: shared.instances.names().map(|name| (name.clone(), 1)).collect(),
+        class_shapes: HashMap::new(),
+        env: Env::new(),
+        made: HashSet::new(),
+        adapters: HashMap::new(),
+        open_types: Vec::new(),
+        holders: HashMap::new(),
+    }
 }
 
 /// The names of the members the program writes.

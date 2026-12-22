@@ -160,6 +160,8 @@ pub(crate) struct DeclaredState {
     pub block_assignments: Vec<HashMap<String, BytePos>>,
     /// The variables whose declaration has not been reached (`late.rs`).
     pub late: HashMap<usize, crate::late::LateVariable>,
+    /// The bodies whose type may be asked for before the checker reaches them (`late_returns.rs`).
+    pub late_returns: crate::late_returns::LateReturns,
     /// For each instance field whose value is being checked, the scope its value would have as a function.
     pub field_scopes: Vec<usize>,
     /// How many times a type has read with `typeof` a name that was not declared yet.
@@ -169,6 +171,14 @@ pub(crate) struct DeclaredState {
     pub deferred_reads: Vec<(usize, usize, Span)>,
     /// The symbols that a declaration checked before its turn assigns, while one is.
     pub late_marks: Option<Vec<usize>>,
+    /// The symbols declared by checking a declaration before its turn, which declares them again.
+    pub late_symbols: Vec<std::ops::Range<usize>>,
+    /// The types of the bodies that give functions which call them again.
+    pub recursive_returns: crate::recursive_returns::RecursiveReturns,
+    /// The aliases without type parameters that name themselves inside another type, by file and place.
+    pub recursive_aliases: HashSet<(usize, BytePos)>,
+    /// The scopes open where that declaration is written: what is declared inside it is read in its order.
+    pub late_depth: usize,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
@@ -230,6 +240,11 @@ pub(crate) struct Scope {
 }
 
 impl Scope {
+    /// The types declared in the scope.
+    pub(crate) fn declared_types(&self) -> impl Iterator<Item = TypeId> + '_ {
+        self.types.values().copied()
+    }
+
     /// The names of the types the scope declares, in no order.
     pub fn type_names(&self) -> Vec<&str> {
         self.types.keys().map(String::as_str).collect()
@@ -471,13 +486,24 @@ impl Checker {
     /// Reports an error whose code covers several official numbers, with the one the official compiler gives it
     /// (0 when the code's row says it).
     pub fn report_numbered(&mut self, code: &'static str, official: u32, span: Span, message: String) {
+        self.report_labelled(code, official, span, (message, String::new()));
+    }
+
+    /// The same with the label of the span.
+    pub fn report_labelled(
+        &mut self,
+        code: &'static str,
+        official: u32,
+        span: Span,
+        (message, label): (String, String),
+    ) {
         self.diagnostics.push(Diagnostic {
             code,
             file: self.file,
             start: offset(span.lo),
             end: offset(span.hi),
             message,
-            label: String::new(),
+            label,
             official,
         });
     }
@@ -490,7 +516,17 @@ impl Checker {
 
     /// Whether `source` is assignable to `target`.
     pub fn assignable(&mut self, source: TypeId, target: TypeId) -> bool {
+        // A member without a type written fits as the type its body gives says.
+        let source = self.with_late_members(source);
         self.relations.assignable(&mut self.types, source, target)
+    }
+
+    /// Gives a generic type its body; what was related with another body is found again.
+    pub fn set_generic_body(&mut self, generic: u32, body: TypeId) {
+        if self.types.generic_body(generic) != body {
+            self.types.set_generic_body(generic, body);
+            self.relations.forget();
+        }
     }
 
     /// Opens a scope.

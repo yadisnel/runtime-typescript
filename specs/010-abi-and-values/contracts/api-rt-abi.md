@@ -559,6 +559,14 @@ extern "C-unwind" fn rt_overflow_fail() -> !;
 
 Throws `RangeError` `ERR_INT_OVERFLOW`.
 
+### `rt_stack_check`
+
+```rust
+extern "C-unwind" fn rt_stack_check();
+```
+
+Throws `RangeError` `ERR_STACK_OVERFLOW` when less than 64 KiB of the stack of the core remain (005 FR-018).
+
 ### `rt_div_zero_fail`
 
 ```rust

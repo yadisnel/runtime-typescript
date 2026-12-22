@@ -1,0 +1,15 @@
+type Nested = Nested[];
+type Chain = [number, Chain | undefined];
+type Json = string | number | Json[] | { inner: Json };
+type Fn = () => Fn;
+const a: Nested = [[], [[]]];
+const b: Chain = [1, [2, undefined]];
+const c: Json = ["a", [1, { inner: ["b"] }]];
+const d: Nested = [1];
+const e: Chain = [1, ["a", undefined]];
+const f: Json = [true];
+const g: string = a[0];
+const h: string = b[1];
+const i: number = b[1]![1]![0];
+const j: string = b[1]![1]![0];
+export { a, b, c, d, e, f, g, h, i, j };

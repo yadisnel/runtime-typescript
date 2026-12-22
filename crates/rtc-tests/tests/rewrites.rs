@@ -13,7 +13,8 @@ use rtc_hints::rewrites::complete;
 type Files = Vec<(String, String)>;
 
 /// The codes of `contracts/rewrites.md`.
-const WITH_REWRITE: [Code; 6] = [
+const WITH_REWRITE: [Code; 7] = [
+    Code::StrictAnnexB,
     Code::StrictAny,
     Code::StrictForIn,
     Code::StrictLooseEquality,

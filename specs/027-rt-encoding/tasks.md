@@ -6,7 +6,7 @@ Tests of each story come first and are seen to fail.
 
 ## Phase 1: copied and imported code (D-046)
 
-- [ ] T001 `crates/rt-encoding-core` copied from `viuzi-encoding` (FR-002)
+- [x] T001 `crates/rt-encoding-core` copied from `viuzi-encoding` (FR-002)
 
 ## Phase 2: tests first
 - [ ] T002 [US1] `std/encoding/tests/`: test vectors and corpora fetched and wired: RFC 4648, RFC 4180, msgpack test suite, protobuf conformance subset; fail first (FR-001, SC-001)

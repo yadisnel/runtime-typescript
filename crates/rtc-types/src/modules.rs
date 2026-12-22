@@ -130,7 +130,7 @@ impl Checker {
             match decl {
                 ModuleDecl::ExportDecl(export) => {
                     for (name, value, ty) in self.declared_names(&export.decl) {
-                        self.modules[index].exports.insert(name, Export::Local { value, ty });
+                        self.export_declared(index, name, value, ty);
                     }
                 }
                 ModuleDecl::ExportDefaultExpr(_) | ModuleDecl::ExportDefaultDecl(_) => {
@@ -170,6 +170,17 @@ impl Checker {
                 _ => {}
             }
         }
+    }
+
+    /// Records a declaration that module `index` exports as `name`, beside the type or the value that another one of the
+    /// same name gives.
+    fn export_declared(&mut self, index: usize, name: String, value: Option<usize>, ty: Option<TypeId>) {
+        let (known_value, known_ty) = match self.modules[index].exports.get(&name) {
+            Some(Export::Local { value, ty }) => (*value, *ty),
+            _ => (None, None),
+        };
+        let export = Export::Local { value: value.or(known_value), ty: ty.or(known_ty) };
+        self.modules[index].exports.insert(name, export);
     }
 
     /// Records the names of `export { … }` and `export { … } from`, as module `index` exports them.
