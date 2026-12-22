@@ -11,6 +11,7 @@ dependencies = [
  "rt-jsnum",
  "rt-libm",
  "rt-runtime",
+ "rt-std-lang",
  "xtask",
 ]
 
@@ -51,8 +52,10 @@ dependencies = [
  "rt-fmt",
  "rt-json-core",
  "rt-lint",
+ "rt-lsp",
  "rt-names",
  "rt-object",
+ "rt-project",
  "rt-runtime",
  "rt-toml",
  "rtc-analysis",
@@ -178,7 +181,26 @@ dependencies = [
 name = "rt-lint"
 version = "0.1.0"
 dependencies = [
+ "rt-regex",
  "rtc-diag",
+ "rtc-swc",
+ "rtc-syntax",
+ "rtc-types",
+]
+
+[[package]]
+name = "rt-lsp"
+version = "0.1.0"
+dependencies = [
+ "rt-fmt",
+ "rt-json-core",
+ "rt-lint",
+ "rt-names",
+ "rt-project",
+ "rt-toml",
+ "rtc-analysis",
+ "rtc-diag",
+ "rtc-resolve",
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
@@ -191,6 +213,21 @@ version = "0.1.0"
 [[package]]
 name = "rt-object"
 version = "0.1.0"
+
+[[package]]
+name = "rt-project"
+version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+ "rt-lint",
+ "rt-names",
+ "rt-toml",
+ "rtc-diag",
+ "rtc-hints",
+ "rtc-resolve",
+ "rtc-syntax",
+ "rtc-types",
+]
 
 [[package]]
 name = "rt-random"
@@ -225,6 +262,7 @@ version = "0.1.0"
 name = "rt-start"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-gc",
  "rt-runtime",
 ]
@@ -269,6 +307,10 @@ dependencies = [
 [[package]]
 name = "rt-std-lang"
 version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-regex",
+]
 
 [[package]]
 name = "rt-std-mail"
@@ -402,6 +444,7 @@ dependencies = [
  "rtc-cranelift",
  "rtc-ir",
  "rtc-lower",
+ "rtc-syntax",
  "rtc-types",
 ]
 
@@ -440,6 +483,7 @@ name = "rtc-diag"
 version = "0.1.0"
 dependencies = [
  "rt-json-core",
+ "rt-toml",
 ]
 
 [[package]]
@@ -546,7 +590,9 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "rt-cli",
+ "rt-hash",
  "rt-names",
+ "rt-project",
  "rt-x509",
  "rtc-syntax",
  "rtc-types",

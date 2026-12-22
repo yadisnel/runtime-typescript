@@ -9,11 +9,10 @@ use std::path::Path;
 use std::{fs, io};
 
 use rt_names::LOCK_FILE;
+use rt_project::project::ProjectError;
+use rt_project::schema::is_version;
 use rt_toml::tree::{self, Item, Table, Value};
 use rtc_diag::{Code, Diagnostic, Report, Source, Span};
-
-use crate::project::ProjectError;
-use crate::schema::is_version;
 
 /// The version of the format.
 const VERSION: i64 = 1;

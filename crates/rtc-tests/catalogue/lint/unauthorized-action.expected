@@ -1,0 +1,9 @@
+warning[lint::unauthorized-action]: the server function reads the session and does not call `authorize`
+ --> src/main.ts:3:7
+  |
+3 |   if (ctx.state.user === null) {
+  |       ^^^^^^^^^^^^^^ the session is read here
+  |
+  = help: Call `authorize` with the policy, the user and the resource before the work.
+
+1 warning

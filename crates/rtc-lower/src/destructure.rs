@@ -1,5 +1,7 @@
 //! Patterns (009 FR-010): each name or place of a pattern takes its part of a value, from left to right.
 
+use rtc_analysis::escape::Region;
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_ir::{Type, Value};
 use rtc_swc::ast::{ArrayPat, Expr, ObjectPat, ObjectPatProp, Pat};
 use rtc_swc::common::{Span, Spanned};
@@ -7,7 +9,7 @@ use rtc_types::intern::TypeId;
 
 use crate::assign::Reference;
 use crate::context::{FunctionCx, Lower};
-use crate::objects::key_text;
+use crate::keys::{Key, Named};
 use crate::ssa::index;
 
 /// What a pattern does with its names.
@@ -99,8 +101,8 @@ impl FunctionCx<'_, '_> {
         for prop in &pat.props {
             match prop {
                 ObjectPatProp::KeyValue(pair) => {
-                    let Some(name) = key_text(&pair.key) else { return self.fail(pair.key.span(), "a computed key") };
-                    self.part(&pair.value, mode, |f| f.property_part(value, types, &name, pat.span))?;
+                    let named = self.names_of(&pair.key)?;
+                    self.part(&pair.value, mode, |f| f.named_part(value, types, &named, pat.span))?;
                 }
                 ObjectPatProp::Assign(assign) => {
                     let (mut piece, _) = self.property_part(value, types, &assign.key.id.sym, assign.span)?;
@@ -118,6 +120,19 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
+    /// The property of `object` that a key of a pattern names.
+    fn named_part(&mut self, object: Value, types: &[TypeId], named: &Named, span: Span) -> Lower<Part> {
+        match named {
+            Named::One(name) => self.property_part(object, types, name, span),
+            Named::OneOf(key, keys) => {
+                let options: Vec<String> = keys.iter().map(Key::name).collect();
+                let of = options.iter().flat_map(|name| self.cx.properties(types, name)).map(|p| p.ty).collect();
+                let read = |f: &mut Self, position: usize| f.read_property(object, types, &options[position], span);
+                Ok((self.choose((*key, keys), span, read)?, of))
+            }
+        }
+    }
+
     fn property_part(&mut self, object: Value, types: &[TypeId], name: &str, span: Span) -> Lower<Part> {
         let value = self.read_property(object, types, name, span)?;
         let of = self.cx.properties(types, name).into_iter().map(|p| p.ty).collect();
@@ -127,13 +142,29 @@ impl FunctionCx<'_, '_> {
     fn array_pattern(&mut self, pat: &ArrayPat, value: Value, types: &[TypeId], mode: Mode) -> Lower<()> {
         let ty = self.ty(value);
         let size = self.cx.tuple_size(&ty);
+        if ty == Type::Str {
+            // A string goes over its code points.
+            let none = self.int(Type::I64, 0);
+            let parts = self.new_array(&Type::Str, none, Region::Both);
+            self.append(parts, value, types, pat.span)?;
+            return self.array_pattern(pat, parts, types, mode);
+        }
+        if size.is_none() && ty.is_object() && !matches!(ty, Type::Array(_)) {
+            return self.iterated_pattern(pat, value, types, mode);
+        }
         for (position, item) in pat.elems.iter().enumerate() {
             let Some(item) = item else { continue };
             match (&ty, size) {
                 (Type::Array(element), _) if matches!(item, Pat::Rest(_)) => {
                     let none = self.int(Type::I64, 0);
-                    let rest = self.new_array(element, none);
-                    self.append(rest, value, i64::from(index(position)), pat.span)?;
+                    let region = self.cx.region_of(AllocationKind::Array, item.span())?;
+                    let rest = self.new_array(element, none, region);
+                    let (from, element) = (i64::from(index(position)), element.clone());
+                    self.each_index(value, from, |f, at, _, _| {
+                        let left = f.element(value, at, &element);
+                        f.push(rest, left);
+                        Ok(())
+                    })?;
                     self.bind(item, rest, types, mode)?;
                 }
                 (Type::Array(element), _) => self.part(item, mode, |f| {
@@ -150,5 +181,27 @@ impl FunctionCx<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    /// An array pattern on an object with an iterator, which gives a value for each place.
+    fn iterated_pattern(&mut self, pat: &ArrayPat, value: Value, types: &[TypeId], mode: Mode) -> Lower<()> {
+        let iterator = self.iterator(value, types, pat.span)?;
+        let of = iterator.values().to_vec();
+        self.within_iterator(&iterator, |f, ended| {
+            for item in &pat.elems {
+                match item {
+                    None => drop(f.take(&iterator, ended)?),
+                    Some(item @ Pat::Rest(_)) => {
+                        let none = f.int(Type::I64, 0);
+                        let region = f.cx.region_of(AllocationKind::Array, item.span())?;
+                        let rest = f.new_array(iterator.value_type(), none, region);
+                        f.take_rest(&iterator, ended, rest)?;
+                        f.bind(item, rest, &of, mode)?;
+                    }
+                    Some(item) => f.part(item, mode, |f| Ok((f.take(&iterator, ended)?, of.clone())))?,
+                }
+            }
+            Ok(())
+        })
     }
 }

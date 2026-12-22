@@ -1,0 +1,29 @@
+[package]
+name = "rt-lsp"
+description = "The language server of rt (064): the protocol, the open documents and what editors ask for."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rt-fmt = { path = "../rt-fmt" }
+rt-json-core = { path = "../rt-json-core" }
+rt-lint = { path = "../rt-lint" }
+rt-names = { path = "../rt-names" }
+rt-project = { path = "../rt-project" }
+rt-toml = { path = "../rt-toml" }
+rtc-analysis = { path = "../rtc-analysis" }
+rtc-diag = { path = "../rtc-diag" }
+rtc-resolve = { path = "../rtc-resolve" }
+rtc-swc = { path = "../rtc-swc" }
+rtc-syntax = { path = "../rtc-syntax" }
+rtc-types = { path = "../rtc-types" }

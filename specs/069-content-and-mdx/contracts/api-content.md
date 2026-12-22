@@ -29,7 +29,7 @@ As described.
 ### `Entry`
 
 ```ts
-interface Entry<T> { slug: string; data: T; body: Component<{}>; headings: { depth: i32; text: string; id: string }[]; readingTime: Duration }
+interface Entry<T> { slug: string; data: T; body: Component<object>; headings: { depth: i32; text: string; id: string }[]; readingTime: Duration }
 ```
 
 As described.

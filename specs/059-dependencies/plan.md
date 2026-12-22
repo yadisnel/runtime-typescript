@@ -33,7 +33,7 @@ crates/rt-cli/src/cmd/deps.rs
 crates/rt-pkg/src/workspace.rs
 crates/rtc-resolve/src/{boundaries.rs, exports.rs}
 crates/rt-cli/src/cmd/{module.rs, tree.rs}
-crates/rt-cli/templates/module/{hexagonal, plain}/
+crates/rt-project/templates/module/{hexagonal, plain}/
 ```
 
 ## Performance budget

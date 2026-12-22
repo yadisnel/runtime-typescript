@@ -1,0 +1,17 @@
+error[habit::node-fs]: the `fs` of Node does not exist in rt; use `rt:fs`
+ --> src/habit.ts:1:1
+  |
+1 | import { readFileSync } from "fs";
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Use `rt:fs`: `readText`, `writeText`, `readFile`, `writeFile`, `readDir`.
+
+error[habit::node-fs]: the `fs` of Node does not exist in rt; use `rt:fs`
+ --> src/habit.ts:2:1
+  |
+2 | import * as files from "node:fs/promises";
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Use `rt:fs`: `readText`, `writeText`, `readFile`, `writeFile`, `readDir`.
+
+2 errors

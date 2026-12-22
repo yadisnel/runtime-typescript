@@ -109,7 +109,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 ### `LogFields`
 
 ```ts
-type LogFields = { readonly [k: string]: LogValue } | object;
+type LogFields = object;
 ```
 
 An object literal of loggable values; `Error` values are logged with message, code, stack and cause.

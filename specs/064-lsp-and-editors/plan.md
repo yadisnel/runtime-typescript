@@ -28,11 +28,15 @@ An LSP server crate on the compiler crates; editor files without dependencies.
 ## Structure
 
 ```text
-crates/rt-lsp/src/{lib.rs, server.rs, overlay.rs, handlers/}
+crates/rt-project/src/{project.rs, manifest.rs, analysis.rs, linted.rs, ...}
+crates/rt-lsp/src/{lib.rs, message.rs, server.rs, overlay.rs, uri.rs, handlers/}
 editors/{vscode/, neovim/, helix/, zed/}
 crates/xtask/src/vsix.rs
 crates/rt-mcp/src/{lib.rs, server.rs, tools.rs, resources.rs, prompts.rs}
 ```
+
+`rt-project` is what `rt-cli` had to read a project and check it, in a crate of its own: `rt lsp` is a command of
+`rt-cli`, so the server cannot depend on it.
 
 ## Performance budget
 

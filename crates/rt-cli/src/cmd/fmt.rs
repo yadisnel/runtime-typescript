@@ -6,15 +6,15 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use rt_fmt::{Failure, FileKind, format};
+use rt_project::analysis::{is_typescript, place, readable, source_files};
+use rt_project::pool::deep;
 use rtc_diag::{Diagnostic, Report, Source};
 use rtc_syntax::parse::parse_file;
 
-use crate::analysis::{is_typescript, place, readable, source_files};
 use crate::args::{Invocation, UsageError};
 use crate::cmd::check::{in_folder, printed, without_project};
+use crate::cmd::project;
 use crate::commands::{Output, exit};
-use crate::pool::deep;
-use crate::project::Project;
 
 /// The name of the standard input when the command gives none.
 const UNNAMED: &str = "stdin.ts";
@@ -25,7 +25,7 @@ pub fn run(invocation: &Invocation) -> Output {
         return piped(invocation);
     }
     let targets = if invocation.arguments.is_empty() {
-        match Project::find(invocation) {
+        match project(invocation) {
             Ok(project) => of_project(&project.folder),
             Err(error) => return without_project(invocation, error),
         }

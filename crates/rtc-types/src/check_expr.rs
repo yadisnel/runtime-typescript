@@ -8,7 +8,7 @@ use rtc_swc::ast::{
 };
 use rtc_swc::common::{Span, Spanned, SyntaxContext};
 
-use crate::binder::{Checker, SymbolKind, key_name, suggestion};
+use crate::binder::{BodyRuns, Checker, SymbolKind, key_name, suggestion};
 use crate::builtins;
 use crate::check_decl::Body;
 use crate::classes::prop_name;
@@ -29,7 +29,7 @@ impl Checker {
     /// The type of `expr`, checking it.
     fn expr_type(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
         match expr {
-            Expr::Lit(lit) => self.literal_type(lit),
+            Expr::Lit(lit) => self.native_literal(expr, expected).unwrap_or_else(|| self.literal_type(lit)),
             Expr::Ident(ident) => self.enum_member_read(ident).unwrap_or_else(|| self.read_name(ident)),
             Expr::Paren(paren) => self.check_expr(&paren.expr, expected),
             Expr::Array(array) => self.array_literal(array, expected),
@@ -51,7 +51,10 @@ impl Checker {
                 }
             },
             Expr::Bin(binary) => self.binary(binary, expected),
-            Expr::Unary(unary) => self.unary(unary),
+            Expr::Unary(unary) => {
+                let own = self.unary(unary);
+                self.native_literal(expr, expected).unwrap_or(own)
+            }
             Expr::Update(update) => self.update(update),
             Expr::Assign(assign) => self.assign(assign),
             Expr::Cond(cond) => self.conditional(cond, expected),
@@ -79,6 +82,9 @@ impl Checker {
                     return literal;
                 }
                 let operand = self.defined(&unary.arg, operand);
+                if let Some(native) = self.native_unary(Some(unary.op), operand) {
+                    return native;
+                }
                 let bigint = operand == well_known::BIGINT && unary.op != UnaryOp::Plus;
                 if bigint { well_known::BIGINT } else { well_known::NUMBER }
             }
@@ -415,8 +421,8 @@ impl Checker {
         // While types are built (an interface's computed key), the program's order does not apply.
         let in_types = self.building_types && symbol.kind == SymbolKind::Enum;
         // The body of a function called where it is written runs there.
-        let runs_later =
-            late || self.returns.iter().any(|function| symbol.depth < function.scope && !function.immediate);
+        let runs_later = late
+            || self.returns.iter().any(|function| symbol.depth < function.scope && function.runs != BodyRuns::Here);
         if !symbol.reached && !runs_later && !in_types {
             self.report_early_read(ident, index);
             let symbol = &self.symbols[index];
@@ -435,7 +441,7 @@ impl Checker {
         {
             return here;
         }
-        self.narrowed_read(index, deferred, ty)
+        self.narrowed(index).unwrap_or(ty)
     }
 
     /// TS2454 at a read of a `let` not assigned on every path to it, unless a condition that leaves `undefined` out
@@ -495,22 +501,6 @@ impl Checker {
             return true;
         }
         false
-    }
-
-    /// The type a read of symbol `index` sees: what a condition narrowed it to, or `ty`. A function inside the one
-    /// that declares a `let` or a parameter runs when called: the narrowing outside holds in it only when the name is
-    /// not assigned after the function is made.
-    fn narrowed_read(&self, index: usize, deferred: bool, ty: TypeId) -> TypeId {
-        if deferred && matches!(self.symbols[index].kind, SymbolKind::Let | SymbolKind::Parameter) {
-            let depth = self.symbols[index].depth;
-            let made = self.returns.iter().find(|r| r.scope > depth).map(|r| r.start);
-            if let (Some(made), Some(last)) = (made, self.declared.last_assigned.get(&index))
-                && *last > made
-            {
-                return ty;
-            }
-        }
-        self.narrowed(index).unwrap_or(ty)
     }
 
     /// A call of an expression, with the type arguments it writes and what its context expects of its result.
@@ -667,6 +657,7 @@ impl Checker {
                 if found.is_some() {
                     self.check_access(object, name);
                     self.check_field_order(member, name);
+                    self.record_method_receiver(member, object, &name.sym);
                 }
                 found.unwrap_or_else(|| {
                     self.missing_property(object, &name.sym, name.span);
@@ -675,6 +666,7 @@ impl Checker {
             }
             MemberProp::Computed(computed) => {
                 let index = self.check_expr(&computed.expr, None);
+                let index = self.as_index(index);
                 if let Some(ty) = self.symbol_keyed_member(object, &computed.expr) {
                     return ty;
                 }
@@ -778,7 +770,9 @@ impl Checker {
                 Some(constraint) if constraint != object => self.indexed(constraint, index, at),
                 _ => well_known::ERROR,
             },
-            Type::Object { .. } if self.types.mentions_param(index) => self.known_indexed(object, index),
+            Type::Object { .. } | Type::Utility { .. } if self.types.mentions_param(index) => {
+                self.known_indexed(object, index)
+            }
             Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
             Type::Intersection(members) => match self.types.constrained(&members) {
                 known if known != object => self.indexed(known, index, at),
@@ -843,14 +837,14 @@ impl Checker {
                     .find(|p| p.name == name)
                     .map(|p| if p.optional { self.types.union(&[p.ty, well_known::UNDEFINED]) } else { p.ty });
                 own.or_else(|| self.string_index(&properties, name))
-                    .or_else(|| if calls.is_empty() { None } else { builtins::function_member(name) })
+                    .or_else(|| if calls.is_empty() { None } else { self.types.function_member(&calls, name) })
                     .or_else(|| builtins::object_member(&mut self.types, name))
             }
             Type::String | Type::StringLiteral(_) => {
                 let string = self.library_type("String")?;
                 self.own_property(string, name).or_else(|| builtins::object_member(&mut self.types, name))
             }
-            Type::Number | Type::NumberLiteral(_) => builtins::number_member(&mut self.types, name),
+            Type::Number | Type::NumberLiteral(_) | Type::Native(_) => builtins::number_member(&mut self.types, name),
             Type::BigInt => builtins::bigint_member(&mut self.types, name),
             Type::Boolean | Type::BooleanLiteral(_) => builtins::boolean_member(&mut self.types, name),
             // A member of an enum has the members of its value.
@@ -862,7 +856,7 @@ impl Checker {
             Type::Class(id) => self
                 .static_member(id, name)
                 .or_else(|| if name == "prototype" { Some(self.classes[id as usize].instance) } else { None })
-                .or_else(|| builtins::function_member(name))
+                .or_else(|| self.types.function_member(&[], name))
                 .or_else(|| builtins::object_member(&mut self.types, name)),
             Type::Intersection(members) => self.intersection_property(object, &members, name),
             // A member of a type parameter is a member of its constraint.
@@ -907,7 +901,9 @@ impl Checker {
                 .map(|p| p.name.clone())
                 .collect(),
             Type::String | Type::StringLiteral(_) => builtins::STRING_MEMBERS.iter().map(|m| (*m).to_owned()).collect(),
-            Type::Number | Type::NumberLiteral(_) => builtins::NUMBER_MEMBERS.iter().map(|m| (*m).to_owned()).collect(),
+            Type::Number | Type::NumberLiteral(_) | Type::Native(_) => {
+                builtins::NUMBER_MEMBERS.iter().map(|m| (*m).to_owned()).collect()
+            }
             Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. } => {
                 builtins::READONLY_ARRAY_MEMBERS.iter().map(|m| (*m).to_owned()).collect()
             }
@@ -1224,6 +1220,9 @@ impl Checker {
         let target = self.types.expand(target);
         let target = self.put_together(target);
         let context = if matches!(self.types.get(target), Type::Union(_)) { target } else { named };
+        if let Expr::Object(object) = expr {
+            self.ir.context(self.file, object.span, context);
+        }
         match (expr, self.types.get(target).clone()) {
             (Expr::Paren(paren), _) => {
                 let ty = self.check_against(&paren.expr, target, at, argument);
@@ -1313,6 +1312,9 @@ impl Checker {
     /// `type::not-assignable` for `ty` where `target` is expected: TS4104 for a readonly array where a mutable one is
     /// expected, TS2820 for a string literal close to one of the union the target is, TS2322 or TS2345 otherwise.
     pub(crate) fn report_not_fitting(&mut self, ty: TypeId, target: TypeId, at: Span, argument: bool) {
+        if self.report_narrowing(ty, target, at) {
+            return;
+        }
         if !argument && self.only_readonly_differs(ty, target) {
             let (s, t) = (self.types.display(ty), self.types.display(target));
             let message = format!("The type '{s}' is 'readonly' and cannot be assigned to the mutable type '{t}'.");
@@ -1544,7 +1546,7 @@ impl Checker {
             BinaryOp::LogicalAnd => self.check_condition(&binary.left),
             BinaryOp::LogicalOr => self.check_condition_in(&binary.left, expected),
             BinaryOp::NullishCoalescing => self.check_expr(&binary.left, expected),
-            _ => self.check_expr(&binary.left, None),
+            op => self.check_expr(&binary.left, self.operand_context(op, expected)),
         };
         // The right operand of `&&` runs where the left is truthy, of `||` where it is falsy.
         let guard = match binary.op {
@@ -1563,12 +1565,13 @@ impl Checker {
             BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => {
                 expected.or_else(|| Some(self.non_null(left)).filter(|ty| *ty != well_known::NEVER))
             }
-            _ => None,
+            op => self.operand_context(op, expected),
         };
         let right = self.check_expr(&binary.right, context);
         if guarded {
             self.pop_facts();
         }
+        let (left, right) = self.beside_native(binary, left, right);
         match binary.op {
             BinaryOp::EqEq | BinaryOp::NotEq | BinaryOp::EqEqEq | BinaryOp::NotEqEq => {
                 self.equality_type(binary, left, right)
@@ -1623,7 +1626,9 @@ impl Checker {
             return;
         }
         let numeric = self.types.union(&[well_known::NUMBER, well_known::BIGINT]);
-        let both_numeric = self.assignable(wide_left, numeric) && self.assignable(wide_right, numeric);
+        // An `i64` or a `u64` is no `number`, and is ordered like one.
+        let both_numeric =
+            [wide_left, wide_right].into_iter().all(|ty| self.is_native_number(ty) || self.assignable(ty, numeric));
         if both_numeric || self.comparable(wide_left, wide_right) {
             return;
         }
@@ -1659,6 +1664,7 @@ impl Checker {
                     Type::String
                         | Type::StringLiteral(_)
                         | Type::Number
+                        | Type::Native(_)
                         | Type::NumberLiteral(_)
                         | Type::Boolean
                         | Type::BooleanLiteral(_)
@@ -1787,6 +1793,9 @@ impl Checker {
         if is_param(left) && !is_param(right) {
             return true;
         }
+        if self.compares_natives(left, right) {
+            return true;
+        }
         parts.into_iter().any(|part| {
             // Two objects with nothing in common may still be the same one.
             self.assignable(part, right)
@@ -1795,7 +1804,8 @@ impl Checker {
         })
     }
 
-    /// The members an operand of an equality is compared by: a type parameter's are its constraint's.
+    /// The members an operand of an equality is compared by: a type parameter's are its constraint's, and those of
+    /// `keyof T` are the types of any key.
     pub(crate) fn compared_members(&mut self, ty: TypeId) -> Vec<TypeId> {
         let mut out = Vec::new();
         for member in self.types.members(ty) {
@@ -1808,6 +1818,9 @@ impl Checker {
                     let members = members.clone();
                     let known = self.types.constrained(&members);
                     out.push(if known == well_known::UNKNOWN { member } else { known });
+                }
+                Type::Utility { name, .. } if name == crate::type_ops::KEYOF => {
+                    out.extend([well_known::STRING, well_known::NUMBER, well_known::SYMBOL]);
                 }
                 _ => out.push(member),
             }
@@ -1952,11 +1965,7 @@ impl Checker {
         if assign.op == AssignOp::Assign || is_logical || declared == well_known::ERROR {
             return declared;
         }
-        let symbol = match &assign.left {
-            AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.lookup(&binding.id.sym),
-            AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.narrowed_path(member),
-            _ => None,
-        };
+        let symbol = self.target_symbol(&assign.left);
         let Some((symbol, narrowed)) = symbol.and_then(|s| self.narrowed(s).map(|ty| (s, ty))) else {
             return self.types.widen(declared);
         };
@@ -1986,7 +1995,18 @@ impl Checker {
         // Its value may not be null or undefined either, unless `+=` joins strings.
         let joins = assign.op == AssignOp::AddAssign && (self.is_string_like(read) || self.is_string_like(value));
         let value = if arithmetic && !joins { self.defined(&assign.right, value) } else { value };
-        Ok(self.compound(assign, read, value))
+        // A logical one reads what the target holds there and takes all its type does.
+        let held = if arithmetic { None } else { self.target_symbol(&assign.left).and_then(|s| self.narrowed(s)) };
+        Ok(self.compound(assign, (held.unwrap_or(read), read), value))
+    }
+
+    /// What narrows the target of an assignment: its variable, or the path of a property.
+    fn target_symbol(&mut self, target: &AssignTarget) -> Option<usize> {
+        match target {
+            AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.lookup(&binding.id.sym),
+            AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.narrowed_path(member),
+            _ => None,
+        }
     }
 
     /// Whether an assignment's target is an optional property (`a.name` with `name?:`).
@@ -2065,16 +2085,12 @@ impl Checker {
             return;
         }
         let declared = self.symbols[index].ty;
-        let fitting: Vec<TypeId> = self
-            .types
-            .members(declared)
-            .into_iter()
-            .filter(|m| self.relations.assignable(&mut self.types, value, *m))
-            .collect();
-        if !fitting.is_empty() {
-            let narrowed = self.types.union(&fitting);
-            self.narrow_to(index, narrowed);
-        }
+        let values = self.types.members(value);
+        let mut fitting = self.types.members(declared);
+        fitting.retain(|m| values.iter().any(|value| self.relations.assignable(&mut self.types, *value, *m)));
+        // What fits no member alone leaves the variable with its declared type, not with what it held before.
+        let narrowed = if fitting.is_empty() { declared } else { self.types.union(&fitting) };
+        self.narrow_to(index, narrowed);
     }
 
     pub(crate) fn assign_name(&mut self, ident: &Ident) -> TypeId {
@@ -2191,6 +2207,7 @@ impl Checker {
             }
             MemberProp::Computed(computed) => {
                 let index = self.check_expr(&computed.expr, None);
+                let index = self.as_index(index);
                 if let Some(ty) = self.keyed(object, index, &computed.expr, member.span) {
                     // A constructor may write the readonly fields of its object.
                     if !matches!(member.obj.as_ref(), Expr::This(_)) {

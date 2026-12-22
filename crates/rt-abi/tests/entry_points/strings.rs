@@ -104,7 +104,7 @@ fn array(strings: &[*mut u8]) -> *mut u8 {
     let capacity = i64::try_from(strings.len()).expect("a length");
     // SAFETY: an array of pointers with room for every string; a new object needs no barrier before the next call.
     unsafe {
-        let object = rt_alloc_array(kind::POINTER, 8, capacity, HEAP);
+        let object = rt_alloc_array(kind::ARRAY, kind::POINTER, 8, capacity, HEAP);
         let fields: &mut Array = live(object).cast().as_mut();
         for (at, string) in strings.iter().enumerate() {
             fields.elements.cast::<std::ffi::c_void>().cast::<*mut u8>().add(at).write(*string);
@@ -284,4 +284,34 @@ fn texts_that_cannot_be_made_are_errors() {
     }));
     let mut context = std::task::Context::from_waker(std::task::Waker::noop());
     assert!(request.as_mut().poll(&mut context).is_ready());
+}
+
+/// 019 FR-004: the tables of Unicode are behind the entry points, which throw what the members throw.
+#[test]
+fn the_members_with_tables_give_their_text_or_throw() {
+    let _core = Core::start();
+    let _arena = Arena::enter();
+    // SAFETY: live strings of this core.
+    unsafe {
+        for (to, region) in [(HEAP, Region::Heap), (ARENA, Region::Arena)] {
+            let split = rt_string_normalize(string("\u{F1}"), string("NFD"), to);
+            assert_eq!((text(split).as_str(), region_of(split)), ("n\u{303}", region));
+            let upper = rt_string_to_locale_case(string("titles"), string("tr"), 1, to);
+            assert_eq!((text(upper).as_str(), region_of(upper)), ("T\u{130}TLES", region));
+            let lower = rt_string_to_locale_case(string("TITLES"), string(""), 0, to);
+            assert_eq!(text(lower), "titles");
+        }
+        let plain = string("plain");
+        assert_eq!(rt_string_normalize(plain, string("NFKC"), HEAP), plain, "the same string");
+        assert_eq!(rt_string_normalize(plain, string("NFKC"), ARENA), plain, "a string of the heap is in no arena");
+        let mut in_arena = rt_string_concat(plain, string("er text"), ARENA);
+        in_arena = rt_string_normalize(in_arena, string("NFC"), HEAP);
+        assert_eq!((text(in_arena).as_str(), region_of(in_arena)), ("plainer text", Region::Heap));
+        assert_eq!(code(|| rt_string_normalize(plain, string("nfc"), HEAP)), "ERR_NORMAL_FORM");
+        let tag = string("sr-Latn-RS");
+        assert_eq!(rt_locale_checked(tag), tag);
+        for wrong in ["", "es_ES", "\u{F1}"] {
+            assert_eq!(code(|| rt_locale_checked(string(wrong))), "ERR_LOCALE", "{wrong}");
+        }
+    }
 }

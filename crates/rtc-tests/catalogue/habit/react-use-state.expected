@@ -1,0 +1,9 @@
+error[habit::react-use-state]: React hooks do not exist in rt; use a signal
+ --> src/main.ts:3:19
+  |
+3 |   const [count] = useState(0);
+  |                   ^^^^^^^^^^^
+  |
+  = help: Declare a signal, `const [count, setCount] = signal(0)`, and read its value with a call, `count()`.
+
+1 error

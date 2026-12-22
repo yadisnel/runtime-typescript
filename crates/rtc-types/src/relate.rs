@@ -247,15 +247,18 @@ impl Relations {
         (to, target): (&Type, TypeId),
     ) -> Option<bool> {
         // Two instances of one generic relate by their arguments; any other instance by its expansion.
-        if let (Type::Instance { generic: g, args: a }, Type::Instance { generic: h, args: b }) = (from, to)
+        if let (Some((g, a)), Some((h, b))) = (instance_of(types, from, source), instance_of(types, to, target))
             && g == h
             && a.len() == b.len()
         {
-            if a.iter().zip(b).all(|(x, y)| self.assignable(types, *x, *y)) {
+            if a == b {
                 return Some(true);
             }
-            if let Some(related) = self.by_variance(types, *g, a, b) {
+            if let Some(related) = self.by_variance(types, g, &a, &b) {
                 return Some(related);
+            }
+            if a.iter().zip(&b).all(|(x, y)| self.assignable(types, *x, *y)) {
+                return Some(true);
             }
         }
         // An array, a tuple or a string is an iterable of its elements.
@@ -385,7 +388,8 @@ impl Relations {
         let constructs = source.iter().any(|p| crate::intern::is_construct_key(&p.name));
         (constructs && wanted.name == "prototype")
             || ((constructs || !source_calls.is_empty())
-                && crate::builtins::function_member(&wanted.name)
+                && types
+                    .function_member(source_calls, &wanted.name)
                     .is_some_and(|found| self.assignable(types, found, wanted.ty)))
     }
 
@@ -553,6 +557,15 @@ fn element_type(types: &mut Interner, source: TypeId) -> Option<TypeId> {
     }
 }
 
+/// The generic type that `ty`, of id `id`, is an instance of, with its type arguments, also once it was expanded.
+fn instance_of(types: &Interner, ty: &Type, id: TypeId) -> Option<(u32, Vec<TypeId>)> {
+    match ty {
+        Type::Instance { generic, args } => Some((*generic, args.clone())),
+        Type::Object { .. } => types.opened_from(id).map(|(generic, args)| (generic, args.to_vec())),
+        _ => None,
+    }
+}
+
 /// A generic `source` instantiated for a call through `target`: each of its type parameters takes what the target's
 /// parameters give it (`T` from `number`, `T[]` from `number[]`), what its return gives it otherwise, and its
 /// constraint, or `unknown`, when neither does.
@@ -689,7 +702,7 @@ fn taken_type(types: &mut Interner, param: &Parameter) -> TypeId {
 pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
     let names: &[&str] = match types.get(source) {
         Type::String | Type::StringLiteral(_) => crate::builtins::STRING_MEMBERS,
-        Type::Number | Type::NumberLiteral(_) => crate::builtins::NUMBER_MEMBERS,
+        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => crate::builtins::NUMBER_MEMBERS,
         Type::Array { .. } | Type::Tuple { .. } => crate::builtins::READONLY_ARRAY_MEMBERS,
         Type::Symbol => &["description", "toString", "valueOf"],
         _ => &["toLocaleString", "toString", "valueOf"],
@@ -715,7 +728,7 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         Type::String | Type::StringLiteral(_) if matches!(name, "toString" | "valueOf") => {
             return Some(gives(types, well_known::STRING));
         }
-        Type::Number | Type::NumberLiteral(_) => return crate::builtins::number_member(types, name),
+        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => return crate::builtins::number_member(types, name),
         Type::Boolean | Type::BooleanLiteral(_) => return crate::builtins::boolean_member(types, name),
         Type::BigInt if name != "[Symbol.toStringTag]" => return crate::builtins::bigint_member(types, name),
         Type::BigInt => return Some(types.intern(Type::StringLiteral("BigInt".to_owned()))),
@@ -789,6 +802,7 @@ fn has_apparent_members(ty: &Type) -> bool {
         Type::String
             | Type::StringLiteral(_)
             | Type::Number
+            | Type::Native(_)
             | Type::NumberLiteral(_)
             | Type::Boolean
             | Type::BooleanLiteral(_)

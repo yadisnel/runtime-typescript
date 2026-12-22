@@ -5,9 +5,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::escape::graph::{Graph, Holder, Label, Level, Place, Reason, Target, Var};
+use crate::escape::lower_calls::rest_position;
 use crate::escape::ops::{Argument, CallOp, CalleeOp, Flow, Join, Op};
 use crate::escape::summary::Summary;
-use crate::model::{FunctionId, FunctionKind, Model, Param};
+use crate::model::{FunctionId, FunctionKind, Model};
 use crate::natives::{Arguments, Callback, Native, Returned};
 
 /// The graph of a function, with what the second phase asks of it.
@@ -19,10 +20,19 @@ pub struct Built {
     pub labels: BTreeMap<Label, Var>,
     /// The calls of functions of the program: each callee with the node its places are in this graph.
     pub invocations: Vec<(FunctionId, BTreeMap<Place, Var>)>,
-    /// The function values its callers give that it calls, with the most arguments it gives them.
-    pub callbacks: BTreeMap<Holder, usize>,
+    /// The function values its callers give that it calls.
+    pub callbacks: BTreeMap<Holder, Given>,
     /// The functions that code not known may call.
     pub leaked: BTreeSet<FunctionId>,
+}
+
+/// What a function gives to a function value that it calls.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Given {
+    /// The most arguments.
+    pub count: usize,
+    /// The position of the array of the rest ones.
+    pub rest: Option<usize>,
 }
 
 /// A call of a function of the program, with the node of each of its labels.
@@ -216,25 +226,19 @@ impl Builder<'_, '_> {
 
     /// A call of a function value the callers give: they resolve it.
     fn callback(&mut self, holder: Holder, call: &CallOp) {
+        if self.built.callbacks.get(&holder).is_some_and(|given| given.rest != call.rest) {
+            // It is called as functions of two types, so its callers do not know what a position is.
+            return self.unknown(call);
+        }
         for (position, argument) in call.arguments.iter().enumerate() {
             let to = self.label(Label::CallbackArgument(holder, position));
             self.graph().flow(argument.value, to);
         }
-        let most = self.built.callbacks.entry(holder).or_default();
-        *most = (*most).max(call.arguments.len());
+        let given = self.built.callbacks.entry(holder).or_default();
+        *given = Given { count: given.count.max(call.arguments.len()), rest: call.rest };
         let result = self.label(Label::CallbackReturn(holder));
         self.graph().flow(result, call.result);
         self.graph().flow(result, call.thrown);
-    }
-
-    /// The node an argument of the callee at `position` goes to: the last parameter takes the rest when it is one.
-    fn parameter(&self, id: FunctionId, position: usize) -> usize {
-        let params = &self.model.functions[id].params;
-        let is_rest = |p: &Param<'_>| matches!(p, Param::Pattern(rtc_swc::ast::Pat::Rest(_)));
-        match params.last() {
-            Some(last) if is_rest(last) => position.min(params.len() - 1),
-            _ => position,
-        }
     }
 
     /// The invocation of function `id` that the call `index` is inside of.
@@ -247,7 +251,7 @@ impl Builder<'_, '_> {
     /// so that a function that calls itself through its arguments has an end.
     fn run_again(&mut self, invocation: usize, call: &CallOp) {
         let (id, nodes) = (self.invocations[invocation].id, self.invocations[invocation].nodes.clone());
-        self.pass(id, &call.arguments, &nodes);
+        self.pass(id, call, &nodes);
         for (label, into) in [(Label::Return, call.result), (Label::Throw, call.thrown)] {
             if let Some(from) = nodes.get(&label) {
                 self.graph().flow(*from, into);
@@ -272,7 +276,7 @@ impl Builder<'_, '_> {
             };
             nodes.insert(label, node);
         }
-        self.pass(id, &call.arguments, &nodes);
+        self.pass(id, call, &nodes);
         let mut places = BTreeMap::new();
         for (label, node) in &nodes {
             places.insert(Place { label: *label, content: false }, *node);
@@ -282,16 +286,18 @@ impl Builder<'_, '_> {
         let invocation = self.invocations.len();
         let within = self.within.get(&index).copied();
         self.invocations.push(Invocation { id, nodes: nodes.clone(), within });
-        for (holder, count) in summary.callbacks() {
+        for (holder, Given { count, rest }) in summary.callbacks() {
             let argument = |i| nodes.get(&Label::CallbackArgument(holder, i)).copied();
-            let arguments = (0..count).filter_map(argument);
+            let arguments = (0..count).filter_map(argument).enumerate();
+            let arguments = arguments.map(|(i, value)| Argument { value, spread: rest == Some(i), ty: None });
             let Some(callee) = places.get(&holder.place()).copied() else { continue };
             let Some(result) = nodes.get(&Label::CallbackReturn(holder)).copied() else { continue };
             self.within.insert(self.calls.len(), invocation);
             self.calls.push(CallOp {
                 callees: vec![CalleeOp::Value(callee)],
                 this: None,
-                arguments: arguments.map(|value| Argument { value, spread: false, ty: None }).collect(),
+                arguments: arguments.collect(),
+                rest,
                 result,
                 thrown: call.thrown,
                 join: Join::Floating,
@@ -300,15 +306,26 @@ impl Builder<'_, '_> {
         self.built.invocations.push((id, places));
     }
 
-    fn pass(&mut self, id: FunctionId, arguments: &[Argument], nodes: &BTreeMap<Label, Var>) {
-        let most = self.model.functions[id].params.len().max(arguments.len());
-        for (position, argument) in arguments.iter().enumerate() {
+    /// Gives the arguments of `call` to the parameters of `id`. A rest parameter holds those from its position on,
+    /// unless the caller already made its array.
+    fn pass(&mut self, id: FunctionId, call: &CallOp, nodes: &BTreeMap<Label, Var>) {
+        let rest = rest_position(self.model, id);
+        let most = self.model.functions[id].params.len().max(call.arguments.len());
+        for (position, argument) in call.arguments.iter().enumerate() {
+            let is_array = call.rest == Some(position);
+            if is_array && rest == call.rest {
+                if let Some(to) = nodes.get(&Label::Param(position)) {
+                    self.graph().flow(argument.value, *to);
+                }
+                continue;
+            }
             let last = if argument.spread { most } else { position };
             let value = if argument.spread { self.graph().content(argument.value) } else { argument.value };
             for position in position..=last {
-                if let Some(to) = nodes.get(&Label::Param(self.parameter(id, position))) {
-                    self.graph().flow(value, *to);
-                }
+                let packed = rest.filter(|rest| position >= *rest);
+                let Some(to) = nodes.get(&Label::Param(packed.unwrap_or(position))).copied() else { continue };
+                let to = if packed.is_some() { self.graph().content(to) } else { to };
+                self.graph().flow(value, to);
             }
         }
     }
@@ -457,6 +474,7 @@ impl Builder<'_, '_> {
                 callees: vec![CalleeOp::Value(argument.value)],
                 this: None,
                 arguments: arguments.into_iter().map(|value| Argument { value, spread: false, ty: None }).collect(),
+                rest: None,
                 result,
                 thrown: call.thrown,
                 join: Join::Floating,

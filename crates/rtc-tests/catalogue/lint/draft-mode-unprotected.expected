@@ -1,0 +1,9 @@
+error[lint::draft-mode-unprotected]: draft mode is turned on without a check of who asks
+ --> src/main.ts:4:3
+  |
+4 |   draftMode(ctx).enable();
+  |   ^^^^^^^^^^^^^^^^^^^^^^^ anyone turns it on
+  |
+  = help: Check who asks before `enable()`: `authorize`, or a signature with `hmac.verify`.
+
+1 error

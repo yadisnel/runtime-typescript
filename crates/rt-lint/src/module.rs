@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use rtc_diag::{Code, Diagnostic, Edit, Span};
-use rtc_swc::ast::{ArrowFunctionBody, Callee, Expr, Lit, Prop, PropName, PropOrSpread, Stmt};
+use rtc_swc::ast::{ArrowFunctionBody, BinaryOp, Callee, Expr, Lit, Prop, PropName, PropOrSpread, Stmt};
 use rtc_swc::common::{Span as Place, Spanned};
 use rtc_syntax::parse::{Comment, FileKind, parse_file};
 use rtc_types::intern::{Type, TypeId};
@@ -60,19 +60,6 @@ fn copies(callee: &Expr) -> bool {
 pub fn first_word(node: Place, word: &str) -> Place {
     let length = u32::try_from(word.len()).unwrap_or(0);
     Place { lo: node.lo, hi: rtc_swc::common::BytePos(node.lo.0 + length) }
-}
-
-/// The value an object literal gives a field.
-#[must_use]
-pub fn field<'e>(object: &'e Expr, name: &str) -> Option<&'e Expr> {
-    let Expr::Object(object) = bare(object) else { return None };
-    object.props.iter().rev().find_map(|prop| match prop {
-        PropOrSpread::Prop(prop) => match prop.as_ref() {
-            Prop::KeyValue(pair) if key(&pair.key) == Some(name) => Some(pair.value.as_ref()),
-            _ => None,
-        },
-        PropOrSpread::Spread(_) => None,
-    })
 }
 
 /// The name of a field, when it is written.
@@ -208,6 +195,26 @@ impl<'a> Module<'a> {
         self.imported(expr).is_some_and(|(from, whole)| from == module && whole == name)
     }
 
+    /// The value an object gives a field, when the module writes the object.
+    #[must_use]
+    pub fn field<'e>(&self, object: &'e Expr, name: &str) -> Option<&'e Expr>
+    where
+        'a: 'e,
+    {
+        let Expr::Object(object) = self.held(object) else { return None };
+        object.props.iter().rev().find_map(|prop| match prop {
+            PropOrSpread::Prop(prop) => match prop.as_ref() {
+                Prop::KeyValue(pair) if key(&pair.key) == Some(name) => Some(pair.value.as_ref()),
+                Prop::Shorthand(own) if &*own.sym == name => match self.names.binding(own)?.kind {
+                    Kind::Variable(init) => init,
+                    _ => None,
+                },
+                _ => None,
+            },
+            PropOrSpread::Spread(_) => None,
+        })
+    }
+
     /// What a `const` holds, or the expression itself.
     #[must_use]
     pub fn held<'e>(&self, expr: &'e Expr) -> &'e Expr
@@ -246,6 +253,39 @@ impl<'a> Module<'a> {
             }
             _ => false,
         }
+    }
+
+    /// The text of an expression without the parts that change while the program runs, and whether it has none.
+    #[must_use]
+    pub fn fixed_text(&self, expr: &Expr) -> (String, bool) {
+        match self.held(expr) {
+            Expr::Lit(Lit::Str(text)) => (str_text(text).to_owned(), true),
+            Expr::Lit(Lit::Num(number)) => (number.value.to_string(), true),
+            Expr::Tpl(template) => {
+                let (mut text, mut whole) = (String::new(), true);
+                for (at, part) in template.quasis.iter().enumerate() {
+                    text.push_str(part.cooked.as_ref().and_then(|cooked| cooked.as_str()).unwrap_or_default());
+                    if let Some(value) = template.exprs.get(at) {
+                        let (value, value_whole) = self.fixed_text(value);
+                        text.push_str(&value);
+                        whole &= value_whole;
+                    }
+                }
+                (text, whole)
+            }
+            Expr::Bin(binary) if binary.op == BinaryOp::Add => {
+                let (left, right) = (self.fixed_text(&binary.left), self.fixed_text(&binary.right));
+                (left.0 + &right.0, left.1 && right.1)
+            }
+            _ => (String::new(), false),
+        }
+    }
+
+    /// The text of an expression that is always the same.
+    #[must_use]
+    pub fn constant_text(&self, expr: &Expr) -> Option<String> {
+        let (text, whole) = self.fixed_text(expr);
+        whole.then_some(text)
     }
 
     /// Whether an expression is a name that no module declares.

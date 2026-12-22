@@ -3,7 +3,7 @@
 use std::fmt;
 use std::num::NonZeroUsize;
 
-use rtc_ir::{Module, Program};
+use rtc_ir::{Initializers, Module, Program};
 
 use crate::rt_lines::LineFragment;
 use crate::type_tables::TypeFragment;
@@ -118,8 +118,8 @@ pub trait Backend {
     /// When the module has something the back end cannot compile.
     fn compile_module(&self, module: &Module, options: &CodegenOptions) -> Result<ObjectFile, CodegenError>;
 
-    /// Compiles the program object (`contracts/program-object.md`) from the type fragments of the modules, whose
-    /// initializers run in the order of `initializers`.
+    /// Compiles the program object (`contracts/program-object.md`) from the type fragments of the modules and what
+    /// initializes them.
     ///
     /// # Errors
     ///
@@ -127,7 +127,7 @@ pub trait Backend {
     fn compile_program_object(
         &self,
         types: &[&TypeFragment],
-        initializers: &[String],
+        initializers: &Initializers,
         options: &CodegenOptions,
     ) -> Result<ObjectFile, CodegenError>;
 

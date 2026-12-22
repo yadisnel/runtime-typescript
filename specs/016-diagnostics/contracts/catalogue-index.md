@@ -24,15 +24,17 @@
 | `time::` | 028 | `time::bad-duration` |
 | `text::` | 025 | `text::format-args` |
 | `core::` | 030 | `core::not-sendable` |
+| `habit::` | 016 | `habit::react-use-state` |
 
 ### `habit::`
 
 ```ts
 error[habit::react-use-state]: React hooks do not exist in rt; use a signal
-  = help: const [count, setCount] = signal(0);
+  = help: Declare a signal, `const [count, setCount] = signal(0)`, and read its value with a call, `count()`.
 ```
 
-The family of habit diagnostics.
+The programs written as in another framework, one code per habit; [habits.md](./habits.md) says what gives each one and
+which diagnostics it takes the place of.
 
 ### `rt explain --from`
 
@@ -40,4 +42,7 @@ The family of habit diagnostics.
 rt explain --from <api>
 ```
 
-Prints the rt equivalent of an API of another framework.
+Prints the rows of `catalogue/equivalents.toml` whose `from` has `<api>`: the names with their framework, what it is in
+rt, a note and an example that compiles. `React.useState`, `useState()` and `usestate` find the row of `useState`. A name
+that no row has, or `--from` next to a code or to `--list`, is an error of use with exit code 2, and the message has the
+nearest names.

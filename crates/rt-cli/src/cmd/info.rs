@@ -3,20 +3,21 @@
 use std::path::Path;
 
 use rt_json_core::{Object, Value as Json};
+use rt_project::project::{Project, ProjectError, toolchain};
+use rt_project::schema::{DEFAULTS, is_secret};
 use rt_toml::tree::{Table, Value};
 
 use crate::args::Invocation;
 use crate::cmd::clean::{PROJECT_CACHE, bytes_in, size, user_cache};
+use crate::cmd::project;
 use crate::commands::Output;
 use crate::lock::quoted;
-use crate::project::{Project, ProjectError, toolchain};
-use crate::schema::{DEFAULTS, is_secret};
 use crate::toolchain::installed;
 
 /// Prints what `rt` knows of the machine and of the project.
 pub fn run(invocation: &Invocation) -> Output {
     // Outside a project there is a toolchain to describe all the same; a wrong manifest is told.
-    let (project, wrong) = match Project::find(invocation) {
+    let (project, wrong) = match project(invocation) {
         Ok(project) => (Some(project), None),
         Err(ProjectError::Missing(_)) if invocation.value("--manifest-path").is_none() => (None, None),
         Err(error) => (None, Some(error)),

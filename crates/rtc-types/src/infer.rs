@@ -162,7 +162,7 @@ impl Checker {
             Type::Boolean => return Some(well_known::FALSE),
             Type::Number => Type::NumberLiteral(0.0_f64.to_bits()),
             Type::String => Type::StringLiteral(String::new()),
-            Type::BigInt | Type::Error | Type::Unknown => return Some(member),
+            Type::BigInt | Type::Native(_) | Type::Error | Type::Unknown => return Some(member),
             _ => return Some(member).filter(|m| self.is_falsy(*m)),
         };
         Some(self.types.intern(part))
@@ -189,19 +189,26 @@ impl Checker {
         }
     }
 
-    /// `target op= value`: the result's type, and TS2322 at the target when it does not fit the target's type.
-    pub fn compound(&mut self, assign: &rtc_swc::ast::AssignExpr, target: TypeId, value: TypeId) -> TypeId {
+    /// `target op= value`, which reads a `read` from the target: the result's type, and TS2322 at the target when it does
+    /// not fit `target`.
+    pub fn compound(
+        &mut self,
+        assign: &rtc_swc::ast::AssignExpr,
+        (read, target): (TypeId, TypeId),
+        value: TypeId,
+    ) -> TypeId {
         use crate::arithmetic::{Operand, Operation};
         let at = assign.left.span();
         let Some(op) = crate::arithmetic::of_assignment(assign.op) else { return value };
+        let value = self.taken_beside(&assign.right, value, target);
         let result = match op {
-            BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => self.logical(op, target, value),
+            BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => self.logical(op, read, value),
             _ => {
                 let operation = Operation { op, assigns: true, at: assign.span };
-                self.operate(operation, Operand { ty: target, at }, Operand { ty: value, at: assign.right.span() })
+                self.operate(operation, Operand { ty: read, at }, Operand { ty: value, at: assign.right.span() })
             }
         };
-        if !self.assignable(result, target) {
+        if !self.assignable(result, target) && !self.report_narrowing(result, target, at) {
             let (s, t) = (self.types.display(result), self.types.display(target));
             self.report(codes::NOT_ASSIGNABLE, at, format!("Type '{s}' is not assignable to type '{t}'."));
         }

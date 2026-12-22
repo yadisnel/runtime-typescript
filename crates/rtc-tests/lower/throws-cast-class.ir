@@ -1,0 +1,72 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { name: str }
+shape 1 "@object.1" extends 0 { name: str }
+runtime rt_cast_fail(str) -> void safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#bark(v0: ptr) -> str span(main.ts:12:1) {
+    local dog v0
+block0:
+    v1 = instance_of v0, struct<1> span(13:11)
+    branch v1, block2, block3
+block1(v2: i1):
+    branch v2, block5, block4
+block2:
+    v3 = iconst.i1 1
+    jump block1(v3)
+block3:
+    v4 = iconst.i1 0
+    jump block1(v4)
+block4:
+    v5 = strconst "Puppy"
+    call_runtime rt_cast_fail(v5)
+    unreachable
+block5:
+    v6 = cast.struct<1> v0 span(13:10)
+    v7 = call @main.ts#Puppy.bark(v6)
+    return v7 span(13:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:16:8) {
+block0:
+    v0 = alloc_stack struct<1> span(17:15)
+    call @main.ts#Puppy.@constructor(v0)
+    v1 = cast.ptr v0
+    v2 = call @main.ts#bark(v1) span(17:10)
+    v3 = alloc_stack struct<0> span(17:35)
+    call @main.ts#Dog.@constructor(v3)
+    v4 = cast.ptr v3
+    v5 = call @main.ts#bark(v4) span(17:30)
+    v6 = iconst.i8 1 span(17:10)
+    v7 = call_runtime rt_string_concat(v2, v5, v6)
+    return v7 span(17:3)
+}
+
+fn @main.ts#Dog.@constructor(v0: struct<0>) -> void span(main.ts:2:1) {
+    local this v0
+block0:
+    v1 = strconst "Rex" span(3:10)
+    store_field.barrier v0, 0, v1 span(2:1)
+    return
+}
+
+fn @main.ts#Puppy.@constructor(v0: struct<1>) -> void span(main.ts:6:1) {
+    local this v0
+block0:
+    v1 = cast.struct<0> v0
+    call @main.ts#Dog.@constructor(v1)
+    return
+}
+
+fn @main.ts#Puppy.bark(v0: struct<1>) -> str span(main.ts:7:3) {
+    local this v0
+block0:
+    v1 = strconst "yip" span(8:12)
+    return v1 span(8:5)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

@@ -1,0 +1,91 @@
+// The exports of `rt:auth` as its contracts declare them, for the programs of the suites until `std/auth` exists.
+
+import type { Bytes } from "rt:bytes";
+import type { Ctx, Middleware, RedisBackend } from "rt:http";
+import type { JsonValue } from "rt:json";
+import type { Mailer } from "rt:mail";
+import type { Database } from "rt:sql";
+import type { Duration } from "rt:time";
+import type { Component, TypedHref } from "rt:ui";
+import type { Email } from "rt:validate";
+
+export declare function session<S extends Serializable>(options: { secret: string | Bytes; cookie?: string; ttl?: Duration; rolling?: boolean; store?: "cookie" | RedisBackend | Database }): SessionManager<S>;
+
+export declare function auth<U>(options: { session: SessionManager<{ userId: string }>; load: (id: string) => Promise<U | null> }): Middleware<object, { user: U | null }> & { require(ctx: Ctx): U };
+
+export declare function policy<U, R, A extends string>(rules: Record<A, (user: U, resource: R) => boolean | Promise<boolean>>): Policy<U, R, A>;
+
+export declare function can<U, R, A extends string>(p: Policy<U, R, A>, user: U | null, action: A, resource: R): Promise<boolean>;
+
+export declare function authorize<U, R, A extends string>(p: Policy<U, R, A>, user: U | null, action: A, resource: R): Promise<void>;
+
+export declare class SessionManager<S> {
+  read(ctx: Ctx): Promise<S | null>;
+  write(ctx: Ctx, data: S): Promise<void>;
+  destroy(ctx: Ctx): Promise<void>;
+  regenerate(ctx: Ctx): Promise<void>;
+  middleware(): Middleware<object, { session: S | null }>;
+}
+
+export declare class OAuthClient {
+  authorize(ctx: Ctx, options?: { prompt?: string; loginHint?: string }): Response;
+  callback(ctx: Ctx): Promise<{ tokens: OAuthTokens; idToken?: IdTokenClaims; profile?: OAuthProfile }>;
+  refresh(refreshToken: string): Promise<OAuthTokens>;
+}
+
+export declare const password: {
+  hash(password: string): Promise<string>;
+  verify(password: string, phc: string): Promise<boolean>;
+  needsRehash(phc: string): boolean;
+};
+
+export declare const signedCookie: {
+  sign(value: string, secret: string | Bytes): string;
+  unsign(signed: string, secrets: (string | Bytes)[]): string | null;
+};
+
+export declare const jwt: {
+  sign<C extends object>(claims: C, key: JwtKey, options?: { expiresIn?: Duration; issuer?: string; audience?: string | string[]; subject?: string; kid?: string }): Promise<string>;
+  verify<C>(token: string, keys: JwtKey | JwtKey[] | JwksSource, options?: { issuer?: string; audience?: string; clockTolerance?: Duration; algorithms?: string[] }): Promise<C & JwtClaims>;
+  decode(token: string): { header: object; payload: JsonValue };
+};
+
+export declare const jwks: {
+  remote(url: string, options?: { cacheTtl?: Duration }): JwksSource;
+};
+
+export declare const oauth: {
+  client(options: { provider: "google" | "github" | "microsoft" | "apple" | OidcDiscovery; clientId: string; clientSecret: string; redirectUri: string; scopes?: string[] }): OAuthClient;
+};
+
+export declare const totp: {
+  generate(secret: Bytes, options?: { digits?: 6 | 8; period?: i32 }): string;
+  verify(secret: Bytes, code: string, options?: { window?: i32 }): boolean;
+  uri(secret: Bytes, account: string, issuer: string): string;
+};
+
+export declare const passkey: {
+  registrationOptions(ctx: Ctx, user: { id: Bytes; name: string; displayName: string }, options?: { residentKey?: "required" | "preferred" }): Promise<PublicKeyCredentialCreationOptionsJSON>;
+  verifyRegistration(ctx: Ctx, response: RegistrationResponseJSON): Promise<StoredCredential>;
+  authenticationOptions(ctx: Ctx, options?: { allowCredentials?: Bytes[]; conditional?: boolean }): Promise<PublicKeyCredentialRequestOptionsJSON>;
+  verifyAuthentication(ctx: Ctx, response: AuthenticationResponseJSON, credential: StoredCredential): Promise<{ newSignCount: u32 }>;
+  client(): { register(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON>; authenticate(options: PublicKeyCredentialRequestOptionsJSON): Promise<AuthenticationResponseJSON> };
+};
+
+export declare const magicLink: {
+  send(ctx: Ctx, email: Email, options: { mailer: Mailer; template: Component<{ url: string }>; redirectTo?: TypedHref }): Promise<void>;
+  verify(ctx: Ctx, token: string): Promise<{ email: Email } | null>;
+};
+
+// What the contracts name and do not declare.
+
+export interface Policy<U, R, A extends string> { readonly rules: Record<A, (user: U, resource: R) => boolean | Promise<boolean>> }
+export type JwtKey = string | Bytes | { readonly pem: string };
+export interface JwksSource { readonly url: string }
+export interface JwtClaims { iss?: string; sub?: string; aud?: string | string[]; exp?: number; iat?: number }
+export interface OidcDiscovery { readonly issuer: string }
+export interface OAuthTokens { accessToken: string; refreshToken?: string; expiresIn?: Duration }
+export interface IdTokenClaims extends JwtClaims { email?: string; name?: string }
+export interface OAuthProfile { id: string; email?: string; name?: string }
+export interface StoredCredential { id: Bytes; publicKey: Bytes; signCount: u32 }
+type Serializable = unknown;

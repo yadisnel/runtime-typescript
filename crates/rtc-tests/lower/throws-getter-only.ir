@@ -1,0 +1,99 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" { value: f64 }
+shape 1 "@object.1" { "get value": closure<() -> f64> }
+runtime rt_property_type_fail(str) -> void safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#raise(v0: ptr) -> f64 span(main.ts:6:1) {
+    local level v0
+block0:
+    v1 = instance_of v0, struct<0> span(7:3)
+    branch v1, block2, block3
+block1(v2: f64):
+    v3 = fconst.f64 1.0 span(7:18)
+    v4 = fadd v2, v3 span(7:3)
+    v5 = instance_of v0, struct<0>
+    branch v5, block7, block8
+block2:
+    v6 = cast.struct<0> v0
+    v7 = load_field v6, 0
+    jump block1(v7)
+block3:
+    v8 = instance_of v0, struct<1>
+    branch v8, block4, block5
+block4:
+    v9 = cast.struct<1> v0
+    v10 = load_field v9, 0
+    v11 = call_indirect v10()
+    jump block1(v11)
+block5:
+    unreachable
+block6(v12: undefined):
+    v13 = instance_of v0, struct<0> span(8:10)
+    branch v13, block10, block11
+block7:
+    v14 = cast.struct<0> v0 span(7:3)
+    store_field v14, 0, v4
+    v15 = undefined
+    jump block6(v15)
+block8:
+    v16 = strconst "value"
+    call_runtime rt_property_type_fail(v16)
+    unreachable
+block9(v17: f64):
+    return v17 span(8:3)
+block10:
+    v18 = cast.struct<0> v0 span(8:10)
+    v19 = load_field v18, 0
+    jump block9(v19)
+block11:
+    v20 = instance_of v0, struct<1>
+    branch v20, block12, block13
+block12:
+    v21 = cast.struct<1> v0
+    v22 = load_field v21, 0
+    v23 = call_indirect v22()
+    jump block9(v23)
+block13:
+    unreachable
+}
+
+fn @main.ts#run() -> str span(main.ts:11:8) {
+    local plain v3
+block0:
+    v0 = alloc_heap struct<0> span(12:23)
+    v1 = fconst.f64 1.0 span(12:32)
+    store_field v0, 0, v1 span(12:23)
+    v2 = cast.ptr v0
+    v3 = call @main.ts#raise(v2) span(12:17)
+    v4 = iconst.i32 10 span(13:10)
+    v5 = iconst.i8 1
+    v6 = call_runtime rt_number_to_string(v3, v4, v5)
+    v7 = strconst " "
+    v8 = iconst.i8 1
+    v9 = call_runtime rt_string_concat(v6, v7, v8)
+    v10 = alloc_heap struct<1> span(13:28)
+    v11 = make_closure @"main.ts#run.get value"
+    store_field.barrier v10, 0, v11
+    v12 = cast.ptr v10
+    v13 = call @main.ts#raise(v12) span(13:22)
+    v14 = iconst.i32 10 span(13:10)
+    v15 = iconst.i8 1
+    v16 = call_runtime rt_number_to_string(v13, v14, v15)
+    v17 = iconst.i8 1
+    v18 = call_runtime rt_string_concat(v9, v16, v17)
+    return v18 span(13:3)
+}
+
+fn @"main.ts#run.get value"(v0: ptr) -> f64 span(main.ts:13:30) {
+block0:
+    v1 = fconst.f64 2.0 span(13:51)
+    return v1 span(13:44)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

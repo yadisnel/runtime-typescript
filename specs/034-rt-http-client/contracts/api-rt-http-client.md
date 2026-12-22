@@ -165,7 +165,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 ### `ClientRequestInit`
 
 ```ts
-interface ClientRequestInit extends RequestInit { query?: Record<string, string | i64 | boolean> | URLSearchParams; json?: unknown; timeout?: Duration; signal?: AbortSignal }
+interface ClientRequestInit extends RequestInit { query?: HashMap<string, string | i64 | boolean> | URLSearchParams; json?: unknown; timeout?: Duration; signal?: AbortSignal }
 ```
 
 `json` serializes with the generated encoder and sets the content type.

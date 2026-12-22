@@ -1,0 +1,9 @@
+error[habit::react-event-handler]: a component outside an island sends no event handlers to the browser
+ --> src/habit.tsx:4:18
+  |
+4 |   return <button onClick={props.save}>Save</button>;
+  |                  ^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Put the component inside `island`, which sends its code to the browser.
+
+1 error

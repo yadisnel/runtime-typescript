@@ -10,7 +10,7 @@
 | `toint` | `fcvt_to_sint_sat` to 64 bits; a value outside that range calls `rt_number_to_int32` |
 | `ftosi`, `ftoui` | `fcvt_to_sint_sat`, `fcvt_to_uint_sat`, and a clamp for 8 and 16 bits |
 | `strconst`, `bigconst` | the address of an immortal object in read-only memory; a `bigint` of 62 bits is an immediate |
-| `alloc_heap`, `alloc_arena` | call of `rt_alloc_heap`, `rt_alloc_arena` or `rt_alloc_array`, then the store of the vtable pointer |
+| `alloc_heap`, `alloc_arena` | call of `rt_alloc_heap`, `rt_alloc_arena` or `rt_alloc_array`, with the id of the type, then the store of the vtable pointer |
 | `alloc_stack` | a stack slot, zeroed, with an immortal header |
 | `load_field`, `store_field` | `load`, `store` with the offset of 010 |
 | `store_field.barrier`, `store_elem.barrier`, `array_push.barrier` | `call rt_write_barrier`, then the store; the payload of a union goes to the barrier only when its tag says it is a pointer |
@@ -22,7 +22,10 @@
 | `throw` with unwind edge | `jump` to its block |
 | `call_virtual` | load vtable slot, `call_indirect` |
 | `preempt_check` | call of `rt_need_preempt`, `brif` to a cold block that calls `rt_preempt_yield` |
-| `suspend`, `resume_point` | none: the state machines of 009 FR-004 replace them before the back end |
+| `suspend` | none: the state machines of 009 FR-004 replace it before the back end |
+| `promise_wait` | a call of `rt_await` with the address of the function |
+| `promise_state`, `promise_value`, `promise_reason` | loads at the offsets of 010 |
+| `promise_of` | the id in the header, compared with `rt.type.promise<…>` |
 | `promise_new`, `promise_resolve`, `promise_reject` | calls of the functions of 010; the value goes by address |
 | `safepoint` | nothing: the collector runs only inside calls |
 | `span` | source location attached to the instruction |

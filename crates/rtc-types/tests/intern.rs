@@ -1,7 +1,7 @@
 //! The interned types (007 T004): one id per distinct type, unions reduced as the official compiler reduces them,
 //! literals widened, and the text messages show.
 
-use rtc_types::intern::{Interner, Property, Type, well_known};
+use rtc_types::intern::{Interner, Place, Property, Type, well_known};
 use rtc_types::tuples::TupleShape;
 
 #[test]
@@ -49,7 +49,7 @@ fn types_show_as_the_official_messages_write_them() {
                 optional: false,
                 readonly: true,
                 access: rtc_types::intern::Access::Public,
-                on_prototype: false,
+                place: Place::Own,
             },
             Property {
                 name: "y".to_owned(),
@@ -57,7 +57,7 @@ fn types_show_as_the_official_messages_write_them() {
                 optional: true,
                 readonly: false,
                 access: rtc_types::intern::Access::Public,
-                on_prototype: false,
+                place: Place::Own,
             },
         ],
         calls: Vec::new(),

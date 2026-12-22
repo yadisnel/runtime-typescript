@@ -1,0 +1,275 @@
+module "main.ts"
+file "main.ts"
+shape 0 "@object.1" vtable 0 { name: str }
+shape 1 "@tuple.str.str" { 0: str, 1: str }
+shape 2 "@object.2" { kind: str, radius: f64 }
+shape 3 "@object.3" { kind: str, side: f64 }
+shape 4 "@object.0" extends 0 vtable 1 { name: str }
+union 0 = f64 | str | null
+union 1 = f64 | str
+union 2 = str | undefined
+vtable 0 { bark(struct<0>) -> str = abstract }
+vtable 1 extends 0 { bark(struct<4>) -> str = @main.ts#Puppy.bark }
+runtime rt_cast_fail(str) -> void safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_length(str) -> i64 nothrow
+
+fn @main.ts#bark(v0: ptr) -> str span(main.ts:17:1) {
+    local dog v0
+block0:
+    v1 = cast.struct<0> v0 span(18:10)
+    v2 = call_virtual v1, 0()
+    return v2 span(18:3)
+}
+
+fn @main.ts#count(v0: union<0>) -> f64 span(main.ts:21:1) {
+    local value v0
+block0:
+    v1 = union_tag v0 span(22:11)
+    switch v1, block3 [0: block1, 1: block2]
+block1:
+    v2 = union_payload v0, 0
+    v3 = iconst.i1 1
+    branch v3, block6, block7
+block2:
+    v4 = union_payload v0, 1
+    v5 = iconst.i1 0
+    jump block8(v5)
+block3:
+    v6 = iconst.i1 0
+    jump block9(v6)
+block4(v7: i1):
+    branch v7, block11, block10
+block5(v8: i1):
+    jump block4(v8)
+block6:
+    v9 = iconst.i1 1
+    jump block5(v9)
+block7:
+    v10 = iconst.i1 0
+    jump block5(v10)
+block8(v11: i1):
+    jump block4(v11)
+block9(v12: i1):
+    jump block4(v12)
+block10:
+    v13 = strconst "number"
+    call_runtime rt_cast_fail(v13)
+    unreachable
+block11:
+    v14 = union_payload v0, 0
+    v15 = fconst.f64 1.0 span(22:30)
+    v16 = fadd v14, v15 span(22:10)
+    return v16 span(22:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:25:8) {
+    local wide v1
+    local letters v2
+    local figure v16
+    local out v48
+    local out v72
+    local maybe v93
+block0:
+    v0 = fconst.f64 3.0 span(26:16)
+    v1 = make_union 1, 0, v0
+    v2 = alloc_stack struct<1> span(27:19)
+    v3 = strconst "a" span(27:20)
+    store_field v2, 0, v3 span(27:19)
+    v4 = strconst "b" span(27:25)
+    store_field v2, 1, v4 span(27:19)
+    v5 = fconst.f64 2.0 span(28:26)
+    v6 = fconst.f64 1.0 span(28:43)
+    v7 = fcmp.gt v5, v6 span(28:26)
+    branch v7, block1, block2
+block1:
+    v8 = alloc_stack struct<2> span(28:47)
+    v9 = strconst "circle" span(28:55)
+    store_field v8, 0, v9 span(28:47)
+    v10 = fconst.f64 2.0 span(28:73)
+    store_field v8, 1, v10 span(28:47)
+    v11 = cast.ptr v8
+    jump block3(v11) span(28:26)
+block2:
+    v12 = alloc_stack struct<3> span(28:79)
+    v13 = strconst "square" span(28:87)
+    store_field v12, 0, v13 span(28:79)
+    v14 = fconst.f64 1.0 span(28:103)
+    store_field v12, 1, v14 span(28:79)
+    v15 = cast.ptr v12
+    jump block3(v15) span(28:26)
+block3(v16: ptr):
+    v17 = alloc_stack struct<4> span(29:21)
+    call @main.ts#Puppy.@constructor(v17)
+    v18 = cast.ptr v17
+    v19 = call @main.ts#bark(v18) span(29:16)
+    v20 = strconst " " span(29:13)
+    v21 = iconst.i8 1
+    v22 = call_runtime rt_string_concat(v19, v20, v21)
+    v23 = fconst.f64 4.0 span(29:43)
+    v24 = make_union 0, 0, v23 span(29:37)
+    v25 = call @main.ts#count(v24)
+    v26 = iconst.i32 10 span(29:13)
+    v27 = iconst.i8 1
+    v28 = call_runtime rt_number_to_string(v25, v26, v27)
+    v29 = iconst.i8 1
+    v30 = call_runtime rt_string_concat(v22, v28, v29)
+    v31 = strconst " "
+    v32 = iconst.i8 1
+    v33 = call_runtime rt_string_concat(v30, v31, v32)
+    v34 = union_tag v1
+    switch v34, block5 [0: block4]
+block4:
+    v35 = union_payload v1, 0
+    v36 = iconst.i32 10
+    v37 = iconst.i8 1
+    v38 = call_runtime rt_number_to_string(v35, v36, v37)
+    jump block6(v38)
+block5:
+    v39 = union_payload v1, 1
+    jump block6(v39)
+block6(v40: str):
+    v41 = iconst.i8 1
+    v42 = call_runtime rt_string_concat(v33, v40, v41)
+    v43 = strconst " "
+    v44 = iconst.i8 1
+    v45 = call_runtime rt_string_concat(v42, v43, v44)
+    v46 = load_field v2, 1 span(29:57)
+    v47 = iconst.i8 1 span(29:13)
+    v48 = call_runtime rt_string_concat(v45, v46, v47)
+    v49 = strconst " " span(30:10)
+    v50 = instance_of v16, struct<2> span(30:15)
+    branch v50, block11, block12
+block7(v51: i1):
+    branch v51, block17, block16
+block8:
+    v52 = iconst.i1 1
+    jump block7(v52)
+block9:
+    v53 = iconst.i1 0
+    jump block7(v53)
+block10(v54: i1):
+    branch v54, block8, block9
+block11:
+    v55 = strconst "circle"
+    v56 = cast.struct<2> v16
+    v57 = load_field v56, 0
+    v58 = streq v57, v55
+    branch v58, block14, block15
+block12:
+    v59 = iconst.i1 0
+    jump block10(v59)
+block13(v60: i1):
+    jump block10(v60)
+block14:
+    v61 = iconst.i1 1
+    jump block13(v61)
+block15:
+    v62 = iconst.i1 0
+    jump block13(v62)
+block16:
+    v63 = strconst "{ kind: \"circle\"; radius: number; }"
+    call_runtime rt_cast_fail(v63)
+    unreachable
+block17:
+    v64 = cast.struct<2> v16 span(30:14)
+    v65 = load_field v64, 1
+    v66 = iconst.i32 10 span(30:10)
+    v67 = iconst.i8 1
+    v68 = call_runtime rt_number_to_string(v65, v66, v67)
+    v69 = iconst.i8 1
+    v70 = call_runtime rt_string_concat(v49, v68, v69)
+    v71 = iconst.i8 1 span(30:3)
+    v72 = call_runtime rt_string_concat(v48, v70, v71)
+    v73 = call_runtime rt_string_length(v72) span(31:18)
+    v74 = sitof.f64 v73
+    v75 = fconst.f64 3.0 span(31:31)
+    v76 = fcmp.gt v74, v75 span(31:18)
+    branch v76, block18, block19
+block18:
+    v77 = strconst "x" span(31:35)
+    v78 = make_union 2, 0, v77 span(31:18)
+    jump block20(v78)
+block19:
+    v79 = undefined span(31:41)
+    v80 = make_union 2, 1, v79 span(31:18)
+    jump block20(v80)
+block20(v81: union<2>):
+    v82 = union_tag v81 span(31:17)
+    switch v82, block22 [0: block21]
+block21:
+    v83 = union_payload v81, 0
+    v84 = strconst "x"
+    v85 = streq v83, v84
+    branch v85, block25, block26
+block22:
+    v86 = iconst.i1 0
+    jump block27(v86)
+block23(v87: i1):
+    branch v87, block29, block28
+block24(v88: i1):
+    jump block23(v88)
+block25:
+    v89 = iconst.i1 1
+    jump block24(v89)
+block26:
+    v90 = iconst.i1 0
+    jump block24(v90)
+block27(v91: i1):
+    jump block23(v91)
+block28:
+    v92 = strconst "string"
+    call_runtime rt_cast_fail(v92)
+    unreachable
+block29:
+    v93 = union_payload v81, 0
+    v94 = strconst " " span(32:10)
+    v95 = iconst.i8 1
+    v96 = call_runtime rt_string_concat(v72, v94, v95)
+    v97 = iconst.i8 1
+    v98 = call_runtime rt_string_concat(v96, v93, v97)
+    v99 = union_tag v1
+    switch v99, block31 [0: block30]
+block30:
+    v100 = union_payload v1, 0
+    v101 = iconst.i32 10
+    v102 = iconst.i8 1
+    v103 = call_runtime rt_number_to_string(v100, v101, v102)
+    jump block32(v103)
+block31:
+    v104 = union_payload v1, 1
+    jump block32(v104)
+block32(v105: str):
+    v106 = iconst.i8 1
+    v107 = call_runtime rt_string_concat(v98, v105, v106)
+    return v107 span(32:3)
+}
+
+fn @main.ts#Dog.@constructor(v0: struct<0>) -> void span(main.ts:2:1) {
+    local this v0
+block0:
+    v1 = strconst "Rex" span(3:10)
+    store_field.barrier v0, 0, v1 span(2:1)
+    return
+}
+
+fn @main.ts#Puppy.@constructor(v0: struct<4>) -> void span(main.ts:9:1) {
+    local this v0
+block0:
+    v1 = cast.struct<0> v0
+    call @main.ts#Dog.@constructor(v1)
+    return
+}
+
+fn @main.ts#Puppy.bark(v0: struct<4>) -> str span(main.ts:10:3) {
+    local this v0
+block0:
+    v1 = strconst "yip" span(11:12)
+    return v1 span(11:5)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

@@ -58,6 +58,10 @@ pub(crate) struct DeclaredState {
     /// The type parameters of generic functions given to the call being read that the function it returns takes
     /// (`generic_values.rs`).
     pub composed: Vec<u32>,
+    /// The type parameters of the call being read whose type a parameter of a function given to it took already.
+    pub fixed: Vec<(u32, TypeId)>,
+    /// The types the last generic signature gave its type parameters.
+    pub last_inferred: Vec<(u32, TypeId)>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.
@@ -81,6 +85,8 @@ pub(crate) struct DeclaredState {
     /// The key names the `const`s of the scope being hoisted give, before their symbols are declared: its classes
     /// are built first.
     pub pending_keys: HashMap<String, String>,
+    /// The initializers of the `const`s of the list being hoisted that may be constant enum expressions, by name.
+    pub pending_consts: HashMap<String, Expr>,
     /// Whether the type a generic stands for is being settled.
     pub settling: Settling,
     /// How many type literals the type being resolved is inside.
@@ -184,6 +190,8 @@ pub(crate) struct DeclaredState {
     pub late_returns: crate::late_returns::LateReturns,
     /// For each instance field whose value is being checked, the scope its value would have as a function.
     pub field_scopes: Vec<usize>,
+    /// The fields and the classes around what is being checked.
+    pub members: MembersAround,
     /// How many times a type has read with `typeof` a name that was not declared yet.
     pub early_queries: usize,
     /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
@@ -321,6 +329,31 @@ pub(crate) enum ResultLiterals {
     Widened,
 }
 
+/// The fields and the classes around what is being checked.
+#[derive(Debug, Default)]
+pub(crate) struct MembersAround {
+    /// The values of fields being checked, static ones too: the depth of the scopes around each, and how many frames of
+    /// narrowed types were open there.
+    pub field_frames: Vec<(usize, usize)>,
+    /// Whether the class being checked is an expression.
+    pub in_class_value: bool,
+    /// Whether the next function checked is a method or an accessor of a literal or of a class expression.
+    pub of_value: bool,
+}
+
+/// When the body of a function runs, for what the code around it knows of a name.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum BodyRuns {
+    /// Where it is written: the function is called there.
+    Here,
+    /// Later, and it is a value, an arrow or a method of a literal: what the code around knows of a name that nothing
+    /// assigns after it holds in it.
+    AsValue,
+    /// Later, and it is a declaration.
+    #[default]
+    Later,
+}
+
 /// What the function being checked returns.
 #[derive(Debug, Default)]
 pub(crate) struct ReturnContext {
@@ -328,6 +361,8 @@ pub(crate) struct ReturnContext {
     pub declared: Option<TypeId>,
     /// What the context expects each value it returns to be, without an annotation.
     pub expected: Option<TypeId>,
+    /// What the context expects each value a generator yields to be, without an annotation.
+    pub expected_yield: Option<TypeId>,
     /// The types of its `return` expressions, for an inferred return type.
     pub returned: Vec<TypeId>,
     /// The depth of the function's own scope: a name declared at a lower depth is read later, when it is called.
@@ -336,8 +371,8 @@ pub(crate) struct ReturnContext {
     pub kind: crate::lib_types::FunctionKind,
     /// The types of its `yield` expressions, for an inferred generator type.
     pub yielded: Vec<TypeId>,
-    /// Whether the function is called where it is written, so its body runs there.
-    pub immediate: bool,
+    /// When its body runs.
+    pub runs: BodyRuns,
     /// What becomes of the literals it returns.
     pub literals: ResultLiterals,
     /// Where its body starts: a name assigned after it holds no narrowing inside it.
@@ -403,6 +438,8 @@ pub(crate) struct Checker {
     pub function_kind: crate::lib_types::FunctionKind,
     /// The index of each enum by the span of its name.
     pub enum_ids: HashMap<(usize, Span), u32>,
+    /// Each enum, for the typed IR.
+    pub enum_irs: HashMap<u32, crate::enum_objects::EnumIr>,
     /// The object of each enum, its value.
     pub enum_objects: HashMap<u32, TypeId>,
     /// The objects of the numeric enums, which read a member's name by its value.
@@ -494,6 +531,7 @@ impl Checker {
             early_imports: HashSet::new(),
             ambient: false,
             function_kind: crate::lib_types::FunctionKind::default(),
+            enum_irs: HashMap::new(),
             enum_objects: HashMap::new(),
             numeric_enum_objects: HashSet::new(),
             const_enum_names: HashSet::new(),
@@ -553,6 +591,9 @@ impl Checker {
     pub fn assignable(&mut self, source: TypeId, target: TypeId) -> bool {
         // A member without a type written fits as the type its body gives says.
         let source = self.with_late_members(source);
+        if let Some(converts) = self.converts(source, target) {
+            return converts;
+        }
         self.relations.assignable(&mut self.types, source, target)
     }
 
@@ -704,6 +745,11 @@ impl Checker {
         self.scopes.last_mut().expect("a scope").types.insert(name.to_owned(), ty);
     }
 
+    /// Whether the innermost scope declares the type `name` as `ty`.
+    pub(crate) fn declares_type(&self, name: &str, ty: TypeId) -> bool {
+        self.scopes.last().is_some_and(|scope| scope.types.get(name) == Some(&ty))
+    }
+
     /// Forgets the type `name` of the innermost scope.
     pub fn undeclare_type(&mut self, name: &str) {
         self.scopes.last_mut().expect("a scope").types.remove(name);
@@ -785,7 +831,7 @@ impl Checker {
         self.lookup_type(name)
     }
 
-    fn lookup_type(&self, name: &str) -> Option<TypeId> {
+    pub(crate) fn lookup_type(&self, name: &str) -> Option<TypeId> {
         self.visible_scopes().find_map(|scope| scope.types.get(name).copied())
     }
 

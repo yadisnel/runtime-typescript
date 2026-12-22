@@ -1,0 +1,9 @@
+error[habit::node-process-env]: `process` does not exist in rt; use `env` of `rt:config`
+ --> src/main.ts:1:29
+  |
+1 | export const port: string = process.env.PORT ?? "3000";
+  |                             ^^^^^^^^^^^
+  |
+  = help: Use `env.get("NAME")` of `rt:config`, or `config` for a typed configuration.
+
+1 error

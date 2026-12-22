@@ -5,7 +5,7 @@ use std::alloc::Layout;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ptr::NonNull;
 
-use crate::arena::{Arena, Block};
+use crate::arena::{Arena, ArenaId, Block};
 use crate::chunk_map::ChunkMap;
 use crate::core_ctx;
 use crate::memory::Memory;
@@ -26,6 +26,10 @@ pub(crate) struct Pool {
     /// The start and size of every block of one object.
     dedicated: BTreeMap<usize, usize>,
     arenas: Vec<NonNull<Arena>>,
+    /// The arenas in use that have a name, by name.
+    named: BTreeMap<u64, NonNull<Arena>>,
+    /// The last name given.
+    last_name: u64,
     /// The bytes of each finished arena.
     pub(crate) finished: Histogram,
 }
@@ -43,6 +47,8 @@ impl Pool {
             free: Vec::new(),
             dedicated: BTreeMap::new(),
             arenas: Vec::new(),
+            named: BTreeMap::new(),
+            last_name: 0,
             finished: Histogram::default(),
         }
     }
@@ -61,6 +67,24 @@ impl Pool {
         self.arenas.iter().map(|arena| unsafe { arena.as_ref() })
     }
 
+    /// The name of the arena at `at`, which gets one the first time.
+    pub(crate) fn name(&mut self, at: usize) -> ArenaId {
+        let arena = self.arenas[at];
+        // SAFETY: an arena of the list is alive.
+        let id = &unsafe { arena.as_ref() }.id;
+        if id.get() == ArenaId::default() {
+            self.last_name += 1;
+            id.set(ArenaId(self.last_name));
+            self.named.insert(self.last_name, arena);
+        }
+        id.get()
+    }
+
+    /// The arena in use called `id`.
+    pub(crate) fn named(&self, id: ArenaId) -> Option<NonNull<Arena>> {
+        self.named.get(&id.0).copied()
+    }
+
     /// Ends the arena at `at`, whose blocks these are: one step per block, whatever is in them.
     pub(crate) fn release(&mut self, at: usize, bytes: usize, blocks: Vec<Block>, memory: &Memory) {
         let arena = self.arenas.swap_remove(at);
@@ -68,6 +92,8 @@ impl Pool {
             // SAFETY: an arena of the list is alive.
             unsafe { moved.as_ref() }.at.set(at);
         }
+        // SAFETY: it is alive until the next line.
+        self.named.remove(&unsafe { arena.as_ref() }.id.get().0);
         // SAFETY: `register` leaked this box, and the list, which had the only copy of the pointer besides the guard
         // that is dropping, does not have it any more.
         drop(unsafe { Box::from_raw(arena.as_ptr()) });

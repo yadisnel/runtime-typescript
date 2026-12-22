@@ -8,7 +8,10 @@
   member, enum member) and, for members, the declaring type.
 - Every call has the resolved callee: function symbol, method with its receiver type, closure value, or overload index.
 - Spans are kept on every node for diagnostics and `.rt_lines`.
+- The IR has the program as it was written, which is what the linter, the language server and every message read. The
+  compiler reads `Checked::link`, where a call of a member of the language core is a call of its function in `std/lang/`
+  and an enum is a constant.
 - The IR is `rtc_types::ir::Program`, in `Checked::program`. It keeps the syntax tree of each module that parsed and
-  answers by node: `type_of(file, expr)`, `symbol_of(file, ident)` and `callee_of(file, call)`, keyed by the node's
+  answers by node: `type_of(file, expr)`, `symbol_of(file, ident)`, `callee_of(file, call)` and `context_of(file, span)`, keyed by the node's
   file, span and kind. Modules come dependencies first; the entry points are the modules no other module imports, or
   the first module when every module is in an import cycle.

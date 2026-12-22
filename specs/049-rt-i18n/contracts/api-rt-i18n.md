@@ -5,7 +5,7 @@ Exports of `rt:i18n`.
 ### `defineMessages`
 
 ```ts
-function defineMessages<M extends MessageTree>(base: M, translations: { [locale: string]: DeepPartial<M> | (() => Promise<DeepPartial<M>>) }): Messages<M>;
+function defineMessages<M extends MessageTree<M>, L extends string>(base: M, translations: Record<L, DeepPartial<M> | (() => Promise<DeepPartial<M>>)>): Messages<M>;
 ```
 
 Messages in ICU MessageFormat 1 syntax (plurals, select, numbers, dates); every key and every placeholder is checked at compile time against the base locale: a missing translation is `i18n::missing-key` (warning, falls back to the base) and a placeholder mismatch is `i18n::placeholder` (error).

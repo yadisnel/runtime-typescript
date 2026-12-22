@@ -28,7 +28,7 @@ Files on disk with the same API, for development and tests.
 ### `Bucket.prototype.put`
 
 ```ts
-put(key: string, body: Bytes | Uint8Array | string | ReadableStream<Uint8Array>, options?: { contentType?: string; cacheControl?: string; metadata?: Record<string, string> }): Promise<{ etag: string }>;
+put(key: string, body: Bytes | Uint8Array | string | ReadableStream<Uint8Array>, options?: { contentType?: string; cacheControl?: string; metadata?: HashMap<string, string> }): Promise<{ etag: string }>;
 ```
 
 Streams; multipart upload above 16 MiB, with four parts on their way at the same time and four attempts for each request.
@@ -105,7 +105,7 @@ for 1 second to 7 days.
 ### `Bucket.prototype.presignPost`
 
 ```ts
-presignPost(key: string, expires: Duration, conditions?: { maxSize?: i64; contentTypePrefix?: string }): { url: string; fields: Record<string, string> };
+presignPost(key: string, expires: Duration, conditions?: { maxSize?: i64; contentTypePrefix?: string }): { url: string; fields: HashMap<string, string> };
 ```
 
 Behaviour as described; errors carry the stable codes of this specification.

@@ -77,6 +77,20 @@ impl<'a> LineIndex<'a> {
         let column = self.text[start..offset].encode_utf16().count();
         Position { line: saturate(line), column: saturate(column + 1) }
     }
+
+    /// The byte offset of a position, as LSP reads one the text has not: past the last line it is the end of the text,
+    /// past the end of a line the end of that line, and between the two units of a character its start.
+    #[must_use]
+    pub fn offset(&self, position: Position) -> u32 {
+        let start = self.line_start(position.line);
+        let mut units = usize::try_from(position.column).unwrap_or(usize::MAX).saturating_sub(1);
+        let before = self.line(position.line).chars().take_while(|character| {
+            let left = units.checked_sub(character.len_utf16());
+            units = left.unwrap_or_default();
+            left.is_some()
+        });
+        saturate(start + before.map(char::len_utf8).sum::<usize>())
+    }
 }
 
 /// A count as `u32`; source files are capped well below 4 GiB, so the cap is never reached on a real file.

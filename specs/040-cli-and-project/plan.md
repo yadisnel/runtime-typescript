@@ -30,7 +30,7 @@ The `rt` binary in `crates/rt-cli`, a thin driver over the compiler crates, with
 
 ```text
 crates/rt-cli/src/{main.rs, args.rs, commands.rs, project.rs, disk.rs, pool.rs, analysis.rs, manifest.rs, schema.rs, lock.rs, cmd/{explain.rs, help.rs, version.rs, new.rs, init.rs, check.rs, build.rs, run.rs, clean.rs, doctor.rs, info.rs, completions.rs}}
-crates/rt-cli/templates/{minimal, api, fullstack}/
+crates/rt-project/templates/{minimal, api, fullstack}/
 e2e/cli/
 std/rtx/
 crates/rt-cli/src/cmd/rtx.rs

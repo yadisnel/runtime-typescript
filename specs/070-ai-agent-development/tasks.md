@@ -10,7 +10,7 @@ Tests of each story come first and are seen to fail.
 - [ ] T003 [US1] `evals/tasks/`: the 40-task corpus with checks (FR-004)
 
 ## Phase 2: tools
-- [ ] T004 [US1] `crates/rt-migrate`, `crates/rt-cli/templates/skills/`, `evals/` and `crates/xtask/src/agent_eval.rs`: `rt migrate`, `agent skills`, `evaluation corpus`, `cargo xtask agent-eval`, `diagnostic improvement loop` (FR-001, FR-002, FR-003, FR-004, FR-005, FR-006)
+- [ ] T004 [US1] `crates/rt-migrate`, `crates/rt-project/templates/skills/`, `evals/` and `crates/xtask/src/agent_eval.rs`: `rt migrate`, `agent skills`, `evaluation corpus`, `cargo xtask agent-eval`, `diagnostic improvement loop` (FR-001, FR-002, FR-003, FR-004, FR-005, FR-006)
 - [ ] T005 `crates/xtask/src/agent_eval.rs`: agent-eval isolation and the owner authorization prompt before any hosted-model run (FR-005)
 - [ ] T006 `crates/rt-migrate/src/next.rs`: release evaluation record and the 5-point rule (FR-006)
 

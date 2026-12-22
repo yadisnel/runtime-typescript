@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use rt_names::{LINUX_X64, LOCK_FILE, Target};
+use rt_project::analysis::Analysis;
+use rt_project::project::{Project, toolchain};
 use rtc_cache::Store;
 use rtc_codegen_common::backend::{self, BuildMode, CodegenOptions};
 use rtc_codegen_cranelift::Cranelift;
@@ -19,9 +21,7 @@ use rtc_link::manifest::{Backend, Manifest, Mode};
 use rtc_link::sbom::{self, Contents};
 use rtc_link::sections::Sections;
 
-use crate::analysis::Analysis;
 use crate::cmd::clean::PROJECT_CACHE;
-use crate::project::{Project, toolchain};
 
 /// What the command line and the manifest say of a build.
 #[derive(Clone, Debug)]

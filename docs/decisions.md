@@ -789,6 +789,20 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   it, as TLS 1.3 removed it and HTTP/2 forbids it (RFC 9113, section 9.2.1).
 - Affects: 032, 033
 
+## D-072. Each type of array and of promise has its own type id
+
+- Date and author: 22-12-2026, session, on a defect of 012
+- Context: every array had the type id 3 and the id of a promise depended only on how its value is held. The header is
+  what tells the members of a union of pointer types, so in `number[] | string[]` and in
+  `Promise<string> | Promise<Point>` the program always took the same member and read strings as numbers.
+- Decision: the table of the program has an entry for each type of array and of promise, whose key is the text of the
+  type, the same one in every module. The arrays of strings keep the id 3, because `rt_string_split` makes them.
+  `rt_alloc_array` takes the id, which changes the ABI to its version 2. The entry of an array has the same mark as
+  that of a tuple, and the ids of both follow one another, because `Array.isArray` looks for the id of an `unknown` in
+  that range. The program does not look at the type of the elements in the buffer because an empty array has no buffer, and the
+  buffers of `Point[]` and of `string[]` have the same type of element.
+- Affects: 010, 011, 012
+
 ## D-073. The functions of `Math` come from `libm`
 
 - Date and author: 22-12-2026, session, on 019 FR-006
@@ -812,9 +826,38 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   Each file is read when a program first names something of it. Any other name of the library is
   `strict::missing-library`, and `tests/library_names.rs` goes through `lib-names.txt` and fails for a name that is
   neither declared nor rejected. The contracts of 021 have the signatures of `web.d.ts`.
+- The types of WebAuthn as JSON are declared for `rt:auth` (047), without `evalByCredential`, whose type is a map with
+  any key.
 - `ReadableStream.from` and the format `"brotli"` are declared although TypeScript 7.0.2 lacks them: the first is in the
   Streams standard and the second is JD-017. The official compiler reports both until its library has them.
 - Affects: 003, 007, 019, 021
+
+## D-075. The contracts of the library follow the rules of 003
+
+- Date and author: 22-12-2026, session, on 016 T012
+- Context: contracts of `rt:` modules had `Record<string, T>`, index signatures and `{}`, which 003 rejects in a
+  program. The declarations of the library go through the same checks, so a module written as its contract said would
+  not compile.
+- In 003 an object has a fixed shape, with each property at a known offset. An index signature has no
+  shape, and reading it by a name that is not there gives `undefined` with the type `T`. `{}` also accepts a
+  number or a string.
+- Decision: the rules of 003 stay and the contracts change. What a program writes in each case:
+  - A map whose keys are data is a `HashMap<string, T>` of `rt:collections`: the query of a request, labels, attributes,
+    headers, metadata, pragmas, environment variables, the fields of an error and the routes of `mockFetch`. A program
+    writes `new HashMap([["page", "home"]])` where the contract took `{ page: "home" }`, and reads `fields.get("email")`
+    where it read `fields.email`. It is the replacement that the table of 003 gives.
+  - When the keys are written in the call, the program goes on writing an object literal. The function has a type
+    parameter for the names, with `Record<A, T>` or a mapped type, which 003 resolves to a fixed shape: `policy`,
+    `cli.command`, `defineMessages` and `select`. An action that a policy does not have is now a type error, as 047
+    says. A program that gives the type
+    arguments of `policy` gives the names too, `policy<User, Post, "edit">(…)`.
+  - `LogFields` was `{ [k: string]: LogValue } | object`, which accepts the same values as `object`.
+  - `Sendable` has `object` for the objects. Their fields are checked by the compiler, with `core::not-sendable`
+    (030 FR-003).
+  - `{}` in `Ctx`, `Middleware` and `Component` is `object`, which has no properties to read either.
+- `every_module_has_a_contract_and_checks` in `crates/rt-cli/tests/habits.rs` checks the declarations of the 35 modules
+  without exceptions.
+- Affects: 003, 016, 030, 033, 034, 036, 038, 039, 044, 047, 049, 050, 051, 053, 055, 067, 069
 
 ## D-076. The vector instructions of `rt-std-json`
 
@@ -852,3 +895,15 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   loads no extensions. Double quotes are only for names. Without the cross compiler, `cargo check` passes with a warning
   and programs with SQLite fail to link.
 - Affects: 001, 036
+
+## D-079. The binary `rt` unwinds a panic
+
+- Date and author: 22-12-2026, session, on 064 FR-001
+- Context: `rt lsp` answers a request whose handler panics with an error, writes the reason in the log of the editor and
+  goes on. It does so with `catch_unwind`, which catches nothing under `panic = "abort"`, the choice of the `release`
+  profile. The editor would lose its server at the first defect.
+- Decision: the profile `toolchain` inherits `release` and unwinds. `cargo build --profile toolchain -p rt-cli` builds
+  the `rt` that ships. `librt_start.a` and the programs that rt compiles keep `release`, where a panic aborts (002
+  FR-022). A test of Cargo unwinds under any profile. For that reason `crates/rt-lsp/tests/profile.rs` runs a program
+  built with that profile: a server that panics in every request has to answer all of them.
+- Affects: 001, 058, 064

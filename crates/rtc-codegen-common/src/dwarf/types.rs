@@ -16,8 +16,8 @@ const STRING: [(&str, u32, Plain); 4] =
     [("byteLength", 8, Plain::U32), ("length", 12, Plain::U32), ("flags", 16, Plain::U32), ("bytes", 32, Plain::Bytes)];
 const ARRAY: [(&str, u32, Plain); 2] = [("length", 8, Plain::I64), ("capacity", 16, Plain::I64)];
 const ELEMENTS: u32 = 24;
-const PROMISE: [(&str, u32, Plain); 2] = [("state", 8, Plain::U32), ("reason", 24, Plain::Object)];
-const PROMISED: u32 = 32;
+const PROMISE: [(&str, u32, Plain); 2] =
+    [("state", layout::PROMISE_STATE, Plain::U32), ("reason", layout::PROMISE_REASON, Plain::Object)];
 const OBJECT: [(&str, u32, Plain); 1] = [("type", 0, Plain::U32)];
 /// The bytes of a string, a promise and the smallest object before what they hold.
 const ARRAY_SIZE: u32 = 32;
@@ -226,7 +226,7 @@ impl<'a> Types<'a> {
         let (members, size) = match ty {
             Type::Str => (&STRING[..], ARRAY_SIZE),
             Type::Array(_) => (&ARRAY[..], ARRAY_SIZE),
-            Type::Promise(value) => (&PROMISE[..], layout::PromiseLayout::of(self.module, value).size),
+            Type::Promise(value) => (&PROMISE[..], layout::BuiltInLayout::promise(self.module, value).size),
             Type::Struct(shape) => (&[][..], self.shapes[*shape as usize].size),
             _ => (&OBJECT[..], HEADER_SIZE),
         };
@@ -236,7 +236,7 @@ impl<'a> Types<'a> {
         }
         match ty {
             Type::Struct(shape) => self.fields(out, entry, *shape),
-            Type::Promise(value) => self.member(out, entry, "value", PROMISED, value),
+            Type::Promise(value) => self.member(out, entry, "value", layout::PROMISE_VALUE, value),
             Type::Array(element) => {
                 let pointer = new(out, dw::DW_TAG_pointer_type);
                 set(out, pointer, dw::DW_AT_byte_size, AttributeValue::Udata(WORD.into()));

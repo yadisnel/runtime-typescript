@@ -6,7 +6,7 @@ use rtc_swc::ast::{CallExpr, Callee, Expr, Lit, Prop, PropOrSpread};
 use rtc_swc::common::Spanned;
 use rtc_syntax::walk::{self, Visit};
 
-use crate::module::{Module, bare, field};
+use crate::module::{Module, bare};
 use crate::names::member_name;
 
 /// The place of the options of `aead.encrypt`.
@@ -44,7 +44,7 @@ pub fn csrf_off(module: &Module<'_>, out: &mut Vec<Diagnostic>) {
         if !module.is_from(callee, "rt:http", "action") {
             continue;
         }
-        let option = call.args.get(1).and_then(|options| field(module.held(&options.expr), "csrf"));
+        let option = call.args.get(1).and_then(|options| module.field(&options.expr, "csrf"));
         if let (Some(value), Some(options)) = (option, call.args.get(1))
             && matches!(module.held(value), Expr::Lit(Lit::Bool(token)) if !token.value)
         {
@@ -60,7 +60,7 @@ pub fn static_nonce(module: &Module<'_>, out: &mut Vec<Diagnostic>) {
         if !module.is_from(callee, "rt:crypto", "aead.encrypt") {
             continue;
         }
-        let nonce = call.args.get(ENCRYPT_OPTIONS).and_then(|options| field(module.held(&options.expr), "nonce"));
+        let nonce = call.args.get(ENCRYPT_OPTIONS).and_then(|options| module.field(&options.expr, "nonce"));
         if let (Some(nonce), Some(options)) = (nonce, call.args.get(ENCRYPT_OPTIONS))
             && module.is_constant(nonce)
         {

@@ -133,6 +133,24 @@ pub fn try_alloc(type_id: u32, size: usize) -> Result<NonNull<u8>, OutOfMemory>;
 
 Allocates a zeroed object in the current arena, or in the heap without one.
 
+### `Arena::id_of`
+
+```rust
+pub fn id_of(pointer: *const u8) -> ArenaId;
+```
+
+The name of the arena that has the object, for code that goes on later with it. `ArenaId::default()` names no arena and is
+the answer for an object of the heap. The name of an arena that ended is never used again.
+
+### `Arena::resume`
+
+```rust
+pub fn resume<R>(id: ArenaId, f: impl FnOnce() -> R) -> Option<R>;
+```
+
+Runs `f` in the arena called `id`, or without an arena for the default name, and then puts the current one back. Gives
+`None`, and does not run `f`, when that arena has ended.
+
 ### `Arena::contains`
 
 ```rust

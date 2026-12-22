@@ -1,0 +1,9 @@
+warning[lint::sql-unchecked]: `rt sql prepare` cannot check this query
+ --> src/main.ts:3:72
+  |
+3 |   return await sql<{ name: string }>`select name from users order by ${sql.id(column)}`;
+  |                                                                        ^^^^^^^^^^^^^^ this part of its text changes while the program runs
+  |
+  = help: Write a whole query for each case, or a `sql.fragment` in a `const`.
+
+1 warning
