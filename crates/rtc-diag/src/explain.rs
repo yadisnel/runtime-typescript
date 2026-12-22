@@ -27,6 +27,14 @@ pub fn similar(name: &str) -> Vec<&'static str> {
     close.into_iter().take(3).map(|(_, name)| name).collect()
 }
 
+/// The name of a list nearest to a misspelled one; none when every one differs too much, or in more than half its
+/// letters.
+#[must_use]
+pub fn nearest<'n>(name: &str, known: impl IntoIterator<Item = &'n str>) -> Option<&'n str> {
+    let close = known.into_iter().map(|other| (distance(name, other), other));
+    close.filter(|(d, other)| *d <= NEAR && *d * 2 <= other.chars().count()).min().map(|(_, other)| other)
+}
+
 /// How many letters have to be added, removed or changed to turn one name into the other.
 fn distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
