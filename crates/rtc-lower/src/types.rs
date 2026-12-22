@@ -6,6 +6,7 @@ use rtc_swc::common::Span;
 use rtc_types::intern::{CONSTRUCT_KEY, Property, Signature, Type as Checked, TypeId};
 
 use crate::context::{Lower, ModuleCx};
+use crate::integers::{ir_type, may_widen};
 use crate::ssa::index;
 
 impl ModuleCx<'_> {
@@ -96,6 +97,7 @@ impl ModuleCx<'_> {
             Checked::Null => Type::Null,
             Checked::Boolean | Checked::BooleanLiteral(_) => Type::I1,
             Checked::Number | Checked::NumberLiteral(_) => Type::F64,
+            Checked::Native(native) => ir_type(native),
             Checked::String | Checked::StringLiteral(_) => Type::Str,
             Checked::BigInt => Type::BigInt,
             // Only the library writes `any`: what an iterator gives with `done: true`, for one.
@@ -246,6 +248,7 @@ impl ModuleCx<'_> {
         self.members(target).contains(member)
             || (matches!(member, Type::Closure(_)) && self.closure_in(target).is_some())
             || self.fits_held(member, target)
+            || self.members(target).iter().any(|to| may_widen(member, to))
             || (member.is_object() && self.is_unknown(target))
     }
 

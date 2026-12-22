@@ -29,7 +29,9 @@ impl FunctionCx<'_, '_> {
                 let ty = f.type_at(expr)?;
                 return Ok(f.never(ty));
             }
-            f.out_of_holder(value?, expr)
+            let value = f.out_of_holder(value?, expr)?;
+            f.note_expr(value, expr);
+            Ok(value)
         })
     }
 
@@ -40,6 +42,9 @@ impl FunctionCx<'_, '_> {
     }
 
     fn expr_here(&mut self, expr: &Expr) -> Lower<Value> {
+        if let Some(value) = self.native_literal(expr) {
+            return Ok(value);
+        }
         match expr {
             Expr::Paren(paren) => self.expr(&paren.expr),
             Expr::Lit(lit) => self.literal(lit),

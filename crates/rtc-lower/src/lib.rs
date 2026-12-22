@@ -35,6 +35,7 @@ mod exprs;
 mod function_members;
 mod functions;
 mod instances;
+mod integers;
 mod iter;
 mod iterators;
 mod keys;
@@ -43,6 +44,7 @@ mod math;
 mod modules;
 mod objects;
 mod operators;
+mod overflow;
 mod places;
 pub mod preempt;
 mod recursive;
@@ -58,7 +60,7 @@ mod types;
 /// What the build asks of the lowering.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Options {
-    /// Whether it is a release build, which has no `debugger` traps.
+    /// Whether it is a release build, which has no `debugger` traps and whose integers wrap.
     pub release: bool,
 }
 

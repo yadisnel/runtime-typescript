@@ -113,24 +113,12 @@ impl FunctionCx<'_, '_> {
         match ty {
             Type::Array(_) if written.as_deref() == Some("length") => Ok(Reference::Length(object)),
             Type::Array(element) => {
-                let MemberProp::Computed(computed) = &member.prop else {
-                    return self.fail(span, "this member of an array");
-                };
-                let at = self.expr(&computed.expr)?;
-                if self.ty(at) != Type::F64 {
-                    return self.fail(span, "an index that is not a `number`");
-                }
+                let at = self.position(member, "this member of an array")?;
                 Ok(Reference::Element { array: object, at, element: *element })
             }
             Type::Str if written.as_deref() == Some("length") => Ok(Reference::TextLength(object)),
             Type::Str => {
-                let MemberProp::Computed(computed) = &member.prop else {
-                    return self.fail(span, "this member of a string");
-                };
-                let at = self.expr(&computed.expr)?;
-                if self.ty(at) != Type::F64 {
-                    return self.fail(span, "an index that is not a `number`");
-                }
+                let at = self.position(member, "this member of a string")?;
                 Ok(Reference::Unit { text: object, at })
             }
             Type::Struct(shape) => {
@@ -151,6 +139,19 @@ impl FunctionCx<'_, '_> {
             }
             ty => self.fail(span, format!("a member of a value of type {ty}")),
         }
+    }
+
+    /// The index `member` reads, as a `number`; `named` says what a member that is no index is.
+    fn position(&mut self, member: &MemberExpr, named: &str) -> Lower<Value> {
+        let MemberProp::Computed(computed) = &member.prop else {
+            return self.fail(member.span, named);
+        };
+        let at = self.expr(&computed.expr)?;
+        let at = self.as_float(at);
+        if self.ty(at) != Type::F64 {
+            return self.fail(member.span, "an index that is not a `number`");
+        }
+        Ok(at)
     }
 
     /// The place `place` gives for the name of `member`, or the ones for each name its key may be.
@@ -294,6 +295,7 @@ impl FunctionCx<'_, '_> {
         let left = self.operand(&reference, asserted, span)?;
         let right = self.expr(&assign.right)?;
         let types = [self.target_type(simple)?, self.checked(&assign.right)?];
+        self.note(left, types[0]);
         let value = self.operator(op, [left, right], types, assign.span)?;
         self.store(&reference, value, span)?;
         Ok(value)
@@ -330,8 +332,12 @@ impl FunctionCx<'_, '_> {
         };
         let reference = self.reference(arg)?;
         let old = self.operand(&reference, asserted, arg.span())?;
+        let read = self.checked(arg)?;
+        self.note(old, read);
         let (old, one) = if self.ty(old) == Type::BigInt {
             (old, self.body.emit(Op::Bigconst("1".to_owned()), Type::BigInt))
+        } else if let Some(one) = self.native_one(old) {
+            (old, one)
         } else {
             (self.convert(old, &Type::F64, arg.span())?, self.number(1.0))
         };
