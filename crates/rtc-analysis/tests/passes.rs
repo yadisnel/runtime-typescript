@@ -60,7 +60,7 @@ fn functions_that_read_what_may_change_only_read() {
         "let count = 0;\nexport function up(): void { count++; }\nexport function f(): number { return count; }\nup();\n",
         "const cache = [1];\nexport function f(): number { return cache.length; }\n",
         "export function f(): number { return Date.now(); }\n",
-        "export function f(): boolean { return navigator !== undefined; }\n",
+        "export function f(): boolean { return crypto !== undefined; }\n",
         "export function f(): number { return Math.random(); }\n",
         "export function f(): number { return new Date().getTime(); }\n",
     ] {

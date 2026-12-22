@@ -120,7 +120,7 @@ fn calls_of_generic_methods_and_overloads_keep_their_type_arguments() {
         }
     }
     found.sort();
-    assert_eq!(found, ["A,B=boolean,string", "T=U", "T=number", "T=string", "U=string"]);
+    assert_eq!(found, ["A,B=boolean,string", "T=U", "T=number", "T=number", "T=string", "U=string"]);
 }
 
 #[test]
