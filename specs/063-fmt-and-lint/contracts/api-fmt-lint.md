@@ -354,7 +354,9 @@ The root layout's `<html>` needs `lang`.
 severity: warning
 ```
 
-A page title over 60 characters (068).
+A page title over 60 characters (068): the `title` of the exported `metadata`, or of an object in `generateMetadata`,
+with its `default` and the fixed text of its `template`, and the text inside `Title`. Only the text the module writes
+counts, so a title with values of the program is over the limit when its fixed text is.
 
 ### `lint::sql-unchecked`
 
@@ -362,7 +364,10 @@ A page title over 60 characters (068).
 severity: warning
 ```
 
-A query with run-time fragments that `rt sql prepare` cannot check (036).
+A query with run-time fragments that `rt sql prepare` cannot check (036): `sql.id` with a name that is not constant,
+`sql.join` with a list or a separator that the module does not write whole, and any other fragment whose text the module
+does not say, such as a parameter or a choice between two. A `sql.fragment`, a `sql.values` and a `sql.in` always have
+the same text, and so does a `const` that holds one. The place is the first of those fragments in the query.
 
 ### `lint::unauthorized-action`
 
@@ -370,7 +375,10 @@ A query with run-time fragments that `rt sql prepare` cannot check (036).
 severity: warning
 ```
 
-A server function that reads the session but calls no `authorize` (047).
+A server function (`query`, `action` or `stream` of 044) that reads the session but calls no `authorize` (047). Reading the
+session is `SessionManager.prototype.read`, `ctx.state.session`, `ctx.state.user` and `require` of `auth`. The rule
+follows the calls to the functions of the project, in the same module or imported by name, so the session and
+`authorize` count where a helper has them. The place is the reading, or the call that leads to it.
 
 ### `lint::draft-mode-unprotected`
 
@@ -378,7 +386,10 @@ A server function that reads the session but calls no `authorize` (047).
 severity: error
 ```
 
-A route that enables draft mode without an authorization check (066).
+A route that enables draft mode without an authorization check (066): `draftMode(ctx).enable()` with no check before it in
+the functions around it. A check is `authorize`, `can`, the reading of a session or a `verify` of 047,
+`signedCookie.unsign`, `hmac.verify`, a `verify` of `sign` and `constantTimeEqual` of 046, there or in a function of the
+project that is called before. A function that another one of the project calls is judged where it is called.
 
 ### `lint::regex-redos`
 
@@ -386,4 +397,8 @@ A route that enables draft mode without an authorization check (066).
 severity: warning
 ```
 
-A regular expression with nested or overlapping quantifiers that can backtrack exponentially (D-054).
+A regular expression with nested or overlapping quantifiers that can backtrack exponentially (D-054): a literal, a
+constant pattern of `RegExp` or `Regex.compile`, and `re` (025). The patterns of 025 count only with a lookaround or a
+reference to a group, because the others run on an automaton that reads each character once. `rt-regex` decides it over
+the pattern the engine runs: a loop that reads some text in two ways, before a place where the match can still fail. A
+pattern of more than 512 characters, with its counted loops written out, is not judged.

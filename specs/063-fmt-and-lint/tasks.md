@@ -19,10 +19,10 @@ Tests of each story come first and are seen to fail.
 
 - [x] T008 fixtures of each `lint::a11y-*` rule, failing and fixed; fail first (FR-007, SC-004)
 - [x] T009 `crates/rt-lint/src/rules/a11y/`: `lint::a11y-img-alt`, `lint::a11y-label`, `lint::a11y-accessible-name`, `lint::a11y-click-events`, `lint::a11y-aria-valid`, `lint::a11y-heading-order`, `lint::a11y-tabindex-positive`, `lint::a11y-autofocus`, `lint::a11y-media-captions`, `lint::a11y-html-lang` (FR-007)
-- [ ] T010 `lint::seo-title-length`, `lint::sql-unchecked`, `lint::unauthorized-action`, `lint::draft-mode-unprotected` with their fixtures (FR-008)
+- [x] T010 `lint::seo-title-length`, `lint::sql-unchecked`, `lint::unauthorized-action`, `lint::draft-mode-unprotected` with their fixtures (FR-008)
 ## Security review (D-054)
 
-- [ ] T011 `lint::regex-redos` with the ReDoS corpus of 056 as fixtures (FR-008)
+- [x] T011 `lint::regex-redos` with the ReDoS corpus of 056 as fixtures (FR-008)
 ## Phase 3: closing
 - [ ] T012 lint speed on `examples/modules-200` (SC-003)
 - [ ] T013 coverage of `rt-fmt` and `rt-lint` at 95 % (SC-001)
