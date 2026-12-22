@@ -1180,6 +1180,8 @@ impl Checker {
             }
             BinaryOp::Add if self.is_string_like(left) || self.is_string_like(right) => well_known::STRING,
             _ if left == well_known::ERROR || right == well_known::ERROR => well_known::ERROR,
+            // Two bigints make a bigint.
+            _ if left == well_known::BIGINT && right == well_known::BIGINT => well_known::BIGINT,
             _ => well_known::NUMBER,
         }
     }
