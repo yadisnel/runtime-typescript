@@ -14,10 +14,10 @@ Tests of each story come first and are seen to fail.
 - [ ] T005 `crates/rt-cli/src/main.rs`: argument parsing, global options, lazy loading of the compiler (FR-002, FR-011)
 - [ ] T006 `crates/rt-cli/templates/`: the three templates of `contracts/templates.md` (FR-005)
 - [x] T007 `crates/rt-cli/src/manifest.rs` and `schema.rs`: schema validation with suggestions (FR-006)
-- [ ] T008 `crates/rt-cli/src/lock.rs`: reading and writing `rt.lock` for 059 (FR-007)
+- [x] T008 `crates/rt-cli/src/lock.rs`: reading and writing `rt.lock` for 059 (FR-007)
 - [ ] T009 `rt build` reporting and `--explain`, `--emit` wiring (FR-008)
 - [ ] T010 `rt run` with cache (FR-009)
-- [ ] T011 `rt doctor` checks (FR-010)
+- [x] T011 `rt doctor` checks (FR-010)
 
 ## `rtx:*`, the experimental modules
 
@@ -31,7 +31,7 @@ Tests of each story come first and are seen to fail.
 
 ## Development with AI agents (D-055)
 
-- [ ] T019 `crates/rt-cli/templates/agents/`: `AGENTS.md`, `CLAUDE.md` and `.mcp.json` written by `rt new` and `rt init`; `rt agents update` with the marked-block test (FR-017, SC-007)
+- [x] T019 `crates/rt-cli/templates/agents/`: `AGENTS.md`, `CLAUDE.md` and `.mcp.json` written by `rt new` and `rt init`; `rt agents update` with the marked-block test (FR-017, SC-007)
 ## Phase 3: closing
 - [ ] T020 `docs/tracking.md`: startup time measurement (SC-004)
 - [ ] T021 coverage of `rt-cli` at 95 % (SC-001)

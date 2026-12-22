@@ -22,7 +22,7 @@
 | `blocking.threads`, `blocking.queue` | i32 | see 002 | 002 |
 | `features.rtx` | bool | false | 040 |
 | `dependencies`, `dev-dependencies` | tables | none | 059 |
-| `registries` | table | D-014 | 059, 061 |
+| `registries` | table; `default` is the address of the registry of the packages | D-014 | 059, 061 |
 | `crates` | table | none | 060 |
 | `tls.mode`, `tls.domains`, `tls.email`, `tls.ca`, `tls.storage`, `tls.storage_key` | see 032 | `"files"` | 032 |
 | `limits.h2.*`, `limits.multipart_parts`, `limits.multipart_files`, `limits.multipart_part`, `limits.regex_max_steps` | see 033, 056 | see 033, 056 | 033, 056 |

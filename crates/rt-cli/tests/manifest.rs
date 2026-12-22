@@ -1,7 +1,7 @@
 //! `rt.toml` (040 story 3, FR-006): what a right manifest gives, and the diagnostic of each thing wrong, at its place.
 
 use rt_cli::manifest::{Manifest, read};
-use rt_cli::schema::{SCHEMA, duration, size};
+use rt_cli::schema::{DEFAULTS, SCHEMA, duration, size};
 use rtc_diag::{Report, Source, terminal};
 
 const PACKAGE: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
@@ -251,4 +251,17 @@ fn the_schema_has_the_keys_of_the_contract() {
     }
     assert!(seen > 0, "the contract has no table of keys");
     assert!(missing.is_empty(), "the schema lacks {missing:?}");
+}
+
+#[test]
+fn a_default_is_a_right_value_and_the_one_of_the_contract() {
+    let contract = include_str!("../../../specs/040-cli-and-project/contracts/manifest-schema.md");
+    for (key, value) in DEFAULTS {
+        let (table, name) = key.split_once('.').expect("a table and a key");
+        let package = "[package]\nname = \"a\"\nversion = \"1.0.0\"\n";
+        assert!(read(&format!("{package}[{table}]\n{name} = {value}\n"), 0).is_ok(), "{key} = {value}");
+        let row = contract.lines().find(|line| line.contains(&format!("`{key}`"))).expect("a row of the contract");
+        let plain = value.trim_matches('"');
+        assert!(row.split(" | ").nth(2).is_some_and(|cell| cell.contains(plain)), "{key} = {value}: {row}");
+    }
 }

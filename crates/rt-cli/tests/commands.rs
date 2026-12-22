@@ -66,8 +66,9 @@ fn the_version_is_a_command_and_an_option() {
 fn the_general_help_names_every_command() {
     let help = rt("");
     assert_eq!(help.code, exit::SUCCESS);
+    let width = COMMANDS.iter().map(|spec| spec.name.len()).max().expect("commands");
     for spec in COMMANDS {
-        assert!(help.out.contains(&format!("  {:7}  {}\n", spec.name, spec.summary)), "{}", help.out);
+        assert!(help.out.contains(&format!("  {:width$}  {}\n", spec.name, spec.summary)), "{}", help.out);
     }
     for line in ["help", "--help", "-h", "--quiet"] {
         assert_eq!(rt(line), help, "{line}");

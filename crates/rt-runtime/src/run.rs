@@ -149,16 +149,22 @@ impl Builder {
     pub fn build(self) -> Result<Runtime, StartError> {
         take_activated_sockets()?;
         let machine = Machine::read(Path::new("/"), get_current_cpuset().into_iter().collect())?;
-        let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
-        let io_uring = ReactorBackendSelector::available()
-            .is_ok_and(|all| all.iter().any(|b| b.name().as_str() == Backend::IoUring.name()));
         let environment = Environment {
             rt_cores: std::env::var(rt_names::env_var("CORES")).ok(),
             rt_reactor: std::env::var(rt_names::env_var("REACTOR")).ok(),
-            probe: Probe { kernel: parse_kernel_release(&release), io_uring },
+            probe: probe(),
         };
         self.build_on(&machine, &environment)
     }
+}
+
+/// What this machine's kernel has.
+#[must_use]
+pub fn probe() -> Probe {
+    let release = std::fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
+    let io_uring = ReactorBackendSelector::available()
+        .is_ok_and(|all| all.iter().any(|b| b.name().as_str() == Backend::IoUring.name()));
+    Probe { kernel: parse_kernel_release(&release), io_uring }
 }
 
 /// Names a core thread `rt-core-N` (FR-018). Core 0 is the process's main thread and keeps the program's name, which

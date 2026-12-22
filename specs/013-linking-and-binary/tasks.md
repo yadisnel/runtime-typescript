@@ -4,7 +4,7 @@
 
 ## Phase 1: copied and imported code (D-046)
 
-- [ ] T001 `crates/rt-link`: import `wild` from a pinned commit, its tests first, reduced to static and PIE ELF for x86_64 and aarch64; `crates/rt-object` and `crates/rt-dwarf` imported from `object` and `gimli` (FR-001, SC-001)
+- [ ] T001 `crates/rt-link`: import `wild` from a pinned commit, its tests first, reduced to static and PIE ELF for x86_64 and aarch64; the readers of `object` and `gimli` added to `crates/rt-object` and `crates/rt-dwarf`, which 012 T001 creates with the writers (D-063) (FR-001, SC-001)
 
 ## Phase 2: story 1, static executables (P1)
 

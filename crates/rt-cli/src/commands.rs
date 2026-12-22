@@ -11,6 +11,8 @@ pub mod exit {
     pub const FAILURE: u8 = 1;
     /// The arguments are not understood.
     pub const USAGE: u8 = 2;
+    /// The machine lacks something: a tool, a permission.
+    pub const ENVIRONMENT: u8 = 3;
     /// The configuration is wrong: `rt.toml` is missing or has something wrong.
     pub const CONFIGURATION: u8 = 78;
 }
@@ -61,6 +63,18 @@ impl Output {
         Self { out, ..Self::default() }
     }
 
+    /// A message for the person, with success.
+    #[must_use]
+    pub fn note(err: String) -> Self {
+        Self { err, ..Self::default() }
+    }
+
+    /// An error of one line.
+    #[must_use]
+    pub fn error(message: &str, code: u8) -> Self {
+        Self { err: format!("error: {message}\n"), code, ..Self::default() }
+    }
+
     /// A usage error: what is wrong, and the command that tells the right form.
     #[must_use]
     pub fn usage(error: &UsageError) -> Self {
@@ -69,8 +83,32 @@ impl Output {
     }
 }
 
+/// The option of the commands that write a project.
+const TEMPLATE: OptionSpec =
+    OptionSpec { name: "--template", value: Some("name"), help: "what the project starts with: minimal" };
+
 /// Every command, in the order of the help.
 pub const COMMANDS: &[CommandSpec] = &[
+    CommandSpec {
+        name: "new",
+        usage: "<name>",
+        summary: "Create a project in a new folder.",
+        options: &[
+            TEMPLATE,
+            OptionSpec { name: "--no-git", value: None, help: "do not make a git repository" },
+            OptionSpec { name: "--registry", value: Some("url"), help: "the registry of its packages" },
+        ],
+        max_arguments: 1,
+        run: cmd::new::run,
+    },
+    CommandSpec {
+        name: "init",
+        usage: "",
+        summary: "Add to this folder the files of a project that it lacks.",
+        options: &[TEMPLATE],
+        max_arguments: 0,
+        run: cmd::new::init,
+    },
     CommandSpec {
         name: "check",
         usage: "[paths…]",
@@ -90,6 +128,50 @@ pub const COMMANDS: &[CommandSpec] = &[
         options: &[OptionSpec { name: "--list", value: None, help: "print every code with its summary" }],
         max_arguments: 1,
         run: cmd::explain::run,
+    },
+    CommandSpec {
+        name: "clean",
+        usage: "",
+        summary: "Remove what rt keeps to build the project faster.",
+        options: &[OptionSpec {
+            name: "--global",
+            value: None,
+            help: "remove what it keeps for every project instead",
+        }],
+        max_arguments: 0,
+        run: cmd::clean::run,
+    },
+    CommandSpec {
+        name: "doctor",
+        usage: "",
+        summary: "Look for what this machine lacks to build and run programs.",
+        options: &[],
+        max_arguments: 0,
+        run: cmd::doctor::run,
+    },
+    CommandSpec {
+        name: "info",
+        usage: "",
+        summary: "Print the toolchain, its caches and the configuration of the project.",
+        options: &[OptionSpec { name: "--json", value: None, help: "print it as one JSON value" }],
+        max_arguments: 0,
+        run: cmd::info::run,
+    },
+    CommandSpec {
+        name: "agents",
+        usage: "update",
+        summary: "Write again the instructions of rt for coding agents.",
+        options: &[],
+        max_arguments: 1,
+        run: cmd::agents::run,
+    },
+    CommandSpec {
+        name: "completions",
+        usage: "bash|zsh|fish",
+        summary: "Print the script with which a shell completes the commands of rt.",
+        options: &[],
+        max_arguments: 1,
+        run: cmd::completions::run,
     },
     CommandSpec {
         name: "help",

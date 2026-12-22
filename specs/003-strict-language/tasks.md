@@ -30,7 +30,7 @@ it and is marked with its milestone.
 ## Phase 4: story 3, editor agreement (P2)
 
 - [ ] T014 [US3] `e2e/tests/new_project_tsc.rs`: `rt new`, import every `rt:*` module, run the official compiler; exit 0 (FR-001, FR-025)
-- [ ] T015 [US3] `project::tsconfig-drift` warning test in `crates/rtc-tests/strict/project/` (FR-025)
+- [x] T015 [US3] `project::tsconfig-drift` warning test in `crates/rt-cli/tests/check.rs` (FR-025)
 
 ## Phase 5: story 4, module state (P2)
 

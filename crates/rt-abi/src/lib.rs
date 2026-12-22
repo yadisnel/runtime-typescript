@@ -28,6 +28,11 @@ mod unwind;
 
 pub use rt_gc::{core_ctx, header, object};
 
+/// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their
+/// calling convention (010 FR-014). It grows by one with every change of them, and an object file or a crate built for
+/// another version is refused.
+pub const ABI_VERSION: u32 = 1;
+
 /// Prepares the current core, whose heap is made, to run compiled code: the types of the errors, the queue of
 /// microtasks, and the roots both hold.
 ///
