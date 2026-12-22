@@ -1,0 +1,86 @@
+//! A project checked with the modules of the standard library: the one of `std/` when it is there, and otherwise its
+//! declarations in `crates/rtc-tests/std/`, which `habits.rs` compares with the contracts.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use rt_project::analysis::{Analysis, analyse};
+use rt_project::manifest;
+use rt_project::pool::Threads;
+use rt_project::project::Project;
+use rtc_diag::{Diagnostic, Origin, Report, terminal};
+use rtc_resolve::provider::MemoryProvider;
+
+const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
+
+/// The declarations the suites use of the modules that `std/` does not have yet.
+const DECLARED: &str = "crates/rtc-tests/std";
+
+pub fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The files of a folder and of the folders in it.
+pub fn files_in(folder: &Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    for entry in fs::read_dir(folder).expect("a folder") {
+        let path = entry.expect("an entry").path();
+        if path.is_dir() { out.extend(files_in(&path)) } else { out.push(path) }
+    }
+    out.sort();
+    out
+}
+
+/// The folder of a module of the library: its own, or the one of its declarations.
+pub fn module_folder(name: &str) -> PathBuf {
+    let own = root().join("std").join(name);
+    if own.join("mod.ts").is_file() { own } else { root().join(DECLARED).join(name) }
+}
+
+/// The modules with declarations, by name.
+pub fn modules() -> Vec<String> {
+    let entries = fs::read_dir(root().join(DECLARED)).expect("the declarations").map(|e| e.expect("a module").path());
+    let folders = entries.filter(|path| path.is_dir());
+    let mut names: Vec<String> =
+        folders.map(|path| path.file_name().expect("a name").to_string_lossy().into_owned()).collect();
+    names.sort();
+    names
+}
+
+/// Checks the files of a project, by their path in it. The library is there for a project that imports one of its
+/// modules: without it, what an example of the catalogue gives does not change when the library grows.
+pub fn check(files: &[(String, String)]) -> Analysis {
+    let mut provider = MemoryProvider::default();
+    for (path, text) in files {
+        provider.insert_file(&format!("/p/{path}"), text.as_bytes().to_vec());
+    }
+    // The toolchain is the folder above the one of the program that runs, as for `rt` in its `bin/`.
+    let program = std::env::current_exe().and_then(fs::canonicalize).expect("the program of the tests");
+    let library = program.ancestors().nth(2).expect("the folder of the build").join("std");
+    let names = modules();
+    let is_imported = |name: &String| files.iter().any(|(_, text)| text.contains(&format!("\"rt:{name}\"")));
+    for name in names.iter().filter(|_| names.iter().any(is_imported)) {
+        let folder = module_folder(name);
+        for path in files_in(&folder) {
+            let at = library.join(name).join(path.strip_prefix(&folder).expect("a file of the module"));
+            provider.insert_file(&at.to_string_lossy(), fs::read(&path).expect("a file of the module"));
+        }
+    }
+    let project = Project { folder: "/p".into(), manifest: manifest::read(MANIFEST, 0).expect("a right manifest") };
+    analyse(&project, &[], Threads(1), &provider).expect("a project")
+}
+
+/// The diagnostics of the project's own files, and those of the library.
+pub fn split(analysis: Analysis) -> (Vec<Diagnostic>, Vec<Diagnostic>, Vec<rtc_diag::Source>) {
+    let Analysis { found, sources, .. } = analysis;
+    let own = |d: &Diagnostic| d.primary.as_ref().is_none_or(|p| sources[p.span.file].origin == Origin::Project);
+    let (own, library) = found.into_iter().partition(own);
+    (own, library, sources)
+}
+
+/// The codes of the project's own diagnostics, and what `rt check` prints for them.
+pub fn checked(files: &[(String, String)]) -> (Vec<&'static str>, String) {
+    let (found, _, sources) = split(check(files));
+    let codes = found.iter().map(|d| d.code).collect();
+    (codes, terminal::render(&Report::new(found), &sources, false))
+}

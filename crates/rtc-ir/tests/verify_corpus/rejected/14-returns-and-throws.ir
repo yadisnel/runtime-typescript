@@ -15,7 +15,7 @@ block0:
     return v0
 }
 
-fn @async_value(v0: i32) -> promise<str> async span(m.ts:1:1) {
+fn @async_value(v0: i32) -> promise<str> async.heap.heap span(m.ts:1:1) {
 block0:
     return v0
 }

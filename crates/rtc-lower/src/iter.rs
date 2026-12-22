@@ -1,14 +1,16 @@
-//! `for…of` (009 FR-007): over an array it is an index loop that reads the length again at each step, as the iterator
-//! of an array does, and over a string a loop over its code points.
+//! `for…of` and spreads (009 FR-007): over an array it is an index loop that reads the length again at each step, as the
+//! iterator of an array does, over a string a loop over its code points, and over any other object the iterator protocol.
 
+use rtc_analysis::escape::Region;
 use rtc_ir::{BlockId, Type, Value};
 use rtc_swc::ast::{ForHead, ForOfStmt, Pat};
-use rtc_swc::common::Spanned;
-use rtc_types::intern::{TypeId, well_known};
+use rtc_swc::common::{Span, Spanned};
+use rtc_types::intern::{Type as Checked, TypeId, well_known};
 
 use crate::captures::names;
 use crate::context::{FunctionCx, Lower};
 use crate::destructure::Mode;
+use crate::ssa::index;
 
 impl FunctionCx<'_, '_> {
     pub fn for_of(&mut self, labels: Vec<String>, stmt: &ForOfStmt) -> Lower<()> {
@@ -30,16 +32,72 @@ impl FunctionCx<'_, '_> {
             f.bind(pat, value, types, mode)?;
             f.loop_body(labels, &stmt.body, next, exit)
         };
-        match self.ty(source) {
+        self.each(source, &types, stmt.right.span(), step)
+    }
+
+    /// Runs `body` with each value of `source`, of one of the checker's types `types`, and the types of the value. `next`
+    /// is where the body goes on with the following one, and `exit` where it stops.
+    fn each(
+        &mut self,
+        source: Value,
+        types: &[TypeId],
+        span: Span,
+        body: impl FnOnce(&mut Self, Value, &[TypeId], BlockId, BlockId) -> Lower<()>,
+    ) -> Lower<()> {
+        let ty = self.ty(source);
+        match &ty {
             Type::Array(element) => self.each_index(source, 0, |f, at, next, exit| {
-                let value = f.element(source, at, &element);
-                let types = f.cx.element_types(&types, 0);
-                step(f, value, &types, next, exit)
+                let value = f.element(source, at, element);
+                let types = f.cx.element_types(types, 0);
+                body(f, value, &types, next, exit)
             }),
             Type::Str => {
-                self.each_symbol(source, |f, value, next, exit| step(f, value, &[well_known::STRING], next, exit))
+                self.each_symbol(source, |f, value, next, exit| body(f, value, &[well_known::STRING], next, exit))
             }
-            _ => self.fail(stmt.right.span(), "a `for…of` over this value"),
+            Type::Struct(_) if self.cx.tuple_size(&ty).is_some() => {
+                let (parts, types) = self.tuple_parts(source, types, span)?;
+                self.each(parts, &types, span, body)
+            }
+            Type::Struct(_) | Type::Ptr => {
+                let iterator = self.iterator(source, types, span)?;
+                let types = iterator.values().to_vec();
+                self.each_value(&iterator, |f, value, next, exit| body(f, value, &types, next, exit))
+            }
+            _ => self.fail(span, "the values of this value"),
         }
+    }
+
+    /// An array with the elements of `tuple`, and the checker's type of the array.
+    fn tuple_parts(&mut self, tuple: Value, types: &[TypeId], span: Span) -> Lower<(Value, Vec<TypeId>)> {
+        let ty = self.ty(tuple);
+        let size = self.cx.tuple_size(&ty).unwrap_or_default();
+        let of: Vec<TypeId> = (0..size).flat_map(|position| self.cx.element_types(types, position)).collect();
+        let fields: Vec<Type> = (0..size).map(|position| self.cx.field_of(&ty, position)).collect();
+        let element = self.cx.union(&fields);
+        let capacity = self.int(Type::I64, i64::from(index(size)));
+        let parts = self.new_array(&element, capacity, Region::Both);
+        for (position, ty) in fields.into_iter().enumerate() {
+            let value = self.load_field(tuple, index(position), ty);
+            self.append_value(parts, value, span)?;
+        }
+        let list = {
+            let mut types = self.cx.shared.types.borrow_mut();
+            let element = types.union(&of);
+            types.intern(Checked::Array { element, readonly: false })
+        };
+        Ok((parts, vec![list]))
+    }
+
+    /// Appends to `target` the values of `source`, of one of the checker's types `types`.
+    pub fn append(&mut self, target: Value, source: Value, types: &[TypeId], span: Span) -> Lower<()> {
+        self.each(source, types, span, |f, value, _, _, _| f.append_value(target, value, span))
+    }
+
+    /// Appends `value` to `target`, as its elements are.
+    pub fn append_value(&mut self, target: Value, value: Value, span: Span) -> Lower<()> {
+        let Type::Array(element) = self.ty(target) else { return self.fail(span, "a list that is not an array") };
+        let value = self.fitted(value, &element, span)?;
+        self.push(target, value);
+        Ok(())
     }
 }

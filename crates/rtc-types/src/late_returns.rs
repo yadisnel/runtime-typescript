@@ -14,6 +14,7 @@ use rtc_swc::common::{BytePos, Span, Spanned};
 use crate::binder::{Checker, SymbolKind};
 use crate::codes;
 use crate::intern::{Type, TypeId, well_known};
+use crate::literal_accessors::getter_annotation;
 use crate::walk::{Visit, walk_expr, walk_stmt};
 
 /// What takes its type from a body.
@@ -247,7 +248,9 @@ impl Checker {
             return Some(ty);
         }
         let prop = late.object.props.iter().find_map(|prop| match prop {
-            PropOrSpread::Prop(prop) if literal_key(prop).is_some_and(|(own, _)| own == name) => Some(prop),
+            PropOrSpread::Prop(prop) if literal_key(&late.object, prop).is_some_and(|(own, _)| own == name) => {
+                Some(prop)
+            }
             _ => None,
         })?;
         let called = matches!(prop.as_ref(), Prop::Method(_));
@@ -281,10 +284,14 @@ impl Checker {
         self.declared.late_returns.literals.push(literal);
         let result = check(self);
         let ended = self.declared.late_returns.literals.pop();
-        for (name, at) in ended.iter().flat_map(|l| &l.object.props).filter_map(|prop| match prop {
-            PropOrSpread::Prop(prop) => literal_key(prop),
-            PropOrSpread::Spread(_) => None,
-        }) {
+        for (name, at) in
+            ended.iter().flat_map(|l| l.object.props.iter().map(move |prop| (l, prop))).filter_map(|(l, prop)| {
+                match prop {
+                    PropOrSpread::Prop(prop) => literal_key(&l.object, prop),
+                    PropOrSpread::Spread(_) => None,
+                }
+            })
+        {
             let Some(literal) = &ended else { continue };
             let what = Inferred::Property(literal.module, literal.object.span.lo, name.clone());
             if self.declared.late_returns.circular.contains(&what) {
@@ -654,10 +661,10 @@ fn is_function(value: &Expr) -> bool {
 }
 
 /// The name of a method or a getter of a literal without a return type, and where it is written.
-fn literal_key(prop: &Prop) -> Option<(String, Span)> {
+fn literal_key(object: &ObjectLit, prop: &Prop) -> Option<(String, Span)> {
     let (key, open) = match prop {
         Prop::Method(m) => (&m.key, m.function.return_type.is_none()),
-        Prop::Getter(g) => (&g.key, g.function.return_type.is_none()),
+        Prop::Getter(g) => (&g.key, getter_annotation(object, g).is_none()),
         _ => return None,
     };
     Some((crate::classes::prop_name(key).filter(|_| open)?, key.span()))

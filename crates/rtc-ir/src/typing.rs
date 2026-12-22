@@ -132,7 +132,9 @@ impl<'a> Typing<'a> {
             ) => ty.clone(),
             (UnaryOp::Bnot, _) if ty.int_bits().is_some() => ty.clone(),
             (UnaryOp::ArrayLen, Type::Array(_)) => Type::I64,
-            (UnaryOp::UnionTag, Type::Union(_)) => Type::I32,
+            (UnaryOp::UnionTag, Type::Union(_)) | (UnaryOp::PromiseState, Type::Promise(_)) => Type::I32,
+            (UnaryOp::PromiseValue, Type::Promise(value)) if **value != Type::Void => (**value).clone(),
+            (UnaryOp::PromiseReason, Type::Promise(_)) => Type::Ptr,
             _ => return Err(format!("`{}` does not take {ty}", op.name())),
         };
         Ok(result)
@@ -180,8 +182,14 @@ impl<'a> Typing<'a> {
 
     fn alloc(&self, region: Region, ty: &Type, capacity: Option<Value>) -> Typed<Type> {
         match (ty, capacity) {
+            (Type::Struct(_), Some(held)) if region == Region::Beside => {
+                self.of(held)?;
+            }
+            (Type::Struct(_), None) if region == Region::Beside => {
+                return Err("`alloc_beside` needs the value the object will hold".to_owned());
+            }
             (Type::Struct(_), None) => {}
-            (Type::Array(_), Some(capacity)) if region != Region::Stack => {
+            (Type::Array(_), Some(capacity)) if !matches!(region, Region::Stack | Region::Beside) => {
                 same(self.of(capacity)?, &Type::I64, "the capacity")?;
             }
             (Type::Struct(_), Some(_)) => return Err("only an array has a capacity".to_owned()),
@@ -234,6 +242,13 @@ impl<'a> Typing<'a> {
             Op::InstanceOf { value, shape } => self.of_class(*value, *shape).map(|_| Type::I1),
             Op::CheckedCast { value, shape } => self.of_class(*value, *shape),
             Op::MakeClosure { function, env } => self.closure(function, *env),
+            Op::BindClosure { closure, object } => {
+                same(self.of(*object)?, &Type::Ptr, "the object")?;
+                match self.of(*closure)? {
+                    ty @ Type::Closure(_) => Ok(ty.clone()),
+                    ty => Err(format!("{closure} is {ty}, not a closure")),
+                }
+            }
             Op::Call { function, args } => {
                 let signature = self.signature_of(function)?;
                 self.args(args, &signature.params)?;
@@ -315,7 +330,8 @@ impl<'a> Typing<'a> {
 
     fn promise(&self, op: &Op) -> Typed<Type> {
         match op {
-            Op::PromiseNew(ty) => return Ok(Type::promise(ty.clone())),
+            Op::PromiseNew { ty, .. } => return Ok(Type::promise(ty.clone())),
+            Op::PromiseOf { promise, .. } => return self.promised(*promise).map(|_| Type::I1),
             Op::PromiseResolve { promise, value } => {
                 let expected = self.promised(*promise)?;
                 self.optional(*value, expected)?;
@@ -324,7 +340,12 @@ impl<'a> Typing<'a> {
                 self.promised(*promise)?;
                 self.error(*error)?;
             }
-            Op::ResumePoint(_) => self.in_async()?,
+            Op::PromiseWait { promise, state, resume } => {
+                self.promised(*promise)?;
+                let expected = Signature { params: vec![self.of(*state)?.clone()], ret: Type::Void };
+                let found = self.module.signature_of(resume).ok_or_else(|| format!("@{resume} does not exist"))?;
+                ensure(found == expected, || format!("@{resume} does not take the state alone"))?;
+            }
             op => self.terminator(op)?,
         }
         Ok(Type::Void)
@@ -350,7 +371,7 @@ impl<'a> Typing<'a> {
     }
 
     fn in_async(&self) -> Typed<()> {
-        ensure(self.function.is_async, || "it is only for `async` functions".to_owned())
+        ensure(self.function.suspends.is_some(), || "it is only for `async` functions".to_owned())
     }
 
     fn terminator(&self, op: &Op) -> Typed<()> {
@@ -368,7 +389,7 @@ impl<'a> Typing<'a> {
                 cases.iter().try_for_each(|(case, edge)| constant(ty, *case).and_then(|_| self.edge(edge, None)))
             }
             Op::Return(value) => match &self.function.ret {
-                Type::Promise(inner) if self.function.is_async => self.optional(*value, inner),
+                Type::Promise(inner) if self.function.suspends.is_some() => self.optional(*value, inner),
                 ret => self.optional(*value, ret),
             },
             Op::Throw(error) => self.error(*error),

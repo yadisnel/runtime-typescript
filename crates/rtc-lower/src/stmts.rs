@@ -145,8 +145,7 @@ impl FunctionCx<'_, '_> {
         let (Some(target), Some(block)) = (position, block) else {
             return self.fail(span, "a jump without its target");
         };
-        self.leave_by(Exit::Jump { block, target }, None);
-        Ok(())
+        self.leave_by(Exit::Jump { block, target }, None)
     }
 
     /// The body of a loop, which `break` leaves to `exit` and `continue` to `next`.

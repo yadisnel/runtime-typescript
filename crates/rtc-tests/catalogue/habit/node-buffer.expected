@@ -1,0 +1,9 @@
+error[habit::node-buffer]: `Buffer` does not exist in rt; use `Bytes`
+ --> src/main.ts:1:28
+  |
+1 | export const hex: string = Buffer.from("hello").toString("hex");
+  |                            ^^^^^^
+  |
+  = help: Use `Bytes` of `rt:bytes`: `Bytes.from(text)`, `toHex()`, `toBase64()`, `toText()`.
+
+1 error

@@ -16,3 +16,6 @@ workspace = true
 
 [dependencies]
 rt-json-core = { path = "../rt-json-core" }
+
+[build-dependencies]
+rt-toml = { path = "../rt-toml" }

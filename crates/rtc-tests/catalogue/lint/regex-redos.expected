@@ -1,0 +1,9 @@
+warning[lint::regex-redos]: the pattern can take an exponential time to fail
+ --> src/main.ts:2:10
+  |
+2 |   return /^(\d+,?)+$/.test(text);
+  |          ^^^^^^^^^^^^ a repetition reads the same text in two ways
+  |
+  = help: Leave a single way to read each text: join the nested repetitions into one, or make the alternatives start with different characters.
+
+1 warning

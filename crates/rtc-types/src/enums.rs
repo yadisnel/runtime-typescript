@@ -2,12 +2,13 @@
 //! A member's type is nominal: it fits its value's primitive, and a numeric enum takes numbers, but a string literal
 //! does not fit a string enum. A numeric enum's object reads a member's name by its value.
 
-use rtc_swc::ast::{Expr, Ident, Lit, MemberExpr, MemberProp, TsEnumDecl, TsEnumMemberId, UnaryOp};
+use rtc_swc::ast::{Expr, Ident, Lit, MemberExpr, MemberProp, TsEnumDecl, TsEnumMemberId};
 
 use rtc_swc::common::Spanned;
 
 use crate::binder::Checker;
-use crate::enum_constants::Constant;
+use crate::enum_constants::{Constant, Earlier};
+use crate::enum_objects::EnumIr;
 use crate::intern::{Property, Type, TypeId, well_known};
 
 /// The enum whose initializers are being checked: a member is read by its bare name there, and one not yet
@@ -22,7 +23,7 @@ pub(crate) struct EnumInit {
 }
 
 /// A member's name as written.
-fn member_name(id: &TsEnumMemberId) -> String {
+pub(crate) fn member_name(id: &TsEnumMemberId) -> String {
     match id {
         TsEnumMemberId::Ident(ident) => ident.sym.to_string(),
         TsEnumMemberId::Str(s) => s.value.to_string_lossy().into_owned(),
@@ -47,7 +48,7 @@ impl Checker {
                     Some(EnumInit { name, members: members.clone(), merged: merged.clone(), current });
                 let ty = self.check_expr(init, None);
                 self.check_long_shift(init);
-                let value = self.enum_constant(init, &earlier, 0);
+                let value = self.enum_constant(init, Earlier { of: &decl.id.sym, members: &earlier }, 0);
                 if value.is_none() {
                     self.check_computed_member(init, ty, decl.is_const);
                 }
@@ -133,38 +134,45 @@ impl Checker {
         let mut members = Vec::new();
         let mut properties: Vec<Property> = Vec::new();
         let group = self.enum_group(decl);
+        let mut constants: Vec<(String, Option<Constant>)> = Vec::new();
         for (at, member) in group.iter().flat_map(|d| d.members.iter().enumerate()) {
             // Each declaration counts its members from zero.
             if at == 0 {
                 next = Some(0.0);
             }
             let name = member_name(&member.id);
-            let value = match member.init.as_deref() {
-                None => next.map(|n| self.types.intern(Type::NumberLiteral(n.to_bits()))),
-                Some(init) => self.constant_value(init),
+            let constant = match member.init.as_deref() {
+                None => next.map(Constant::Number),
+                Some(init) => self.enum_constant(init, Earlier { of: &decl.id.sym, members: &constants }, 0),
             };
-            next = value.and_then(|v| match self.types.get(v) {
-                Type::NumberLiteral(bits) => Some(f64::from_bits(*bits) + 1.0),
+            next = match &constant {
+                Some(Constant::Number(n)) => Some(n + 1.0),
                 _ => None,
-            });
-            let value = value.unwrap_or(well_known::NUMBER);
+            };
+            let value = match &constant {
+                Some(Constant::Number(n)) => self.types.intern(Type::NumberLiteral(n.to_bits())),
+                Some(Constant::Text(text)) => self.types.intern(Type::StringLiteral(text.clone())),
+                None => well_known::NUMBER,
+            };
+            constants.push((name.clone(), constant));
             let member_type = self.types.intern(Type::EnumMember { enum_id: id, name: name.clone(), value });
             self.types.set_name(member_type, &format!("{}.{name}", decl.id.sym));
             members.push(member_type);
             properties.retain(|p| p.name != name);
             properties.push(Property { readonly: true, ..Property::new(name, member_type) });
         }
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
-        let object = self.types.intern(Type::Object { properties, calls: Vec::new() });
-        // An enum without members is not numeric: its object is `{}`, which other objects share.
-        let numeric = !members.is_empty()
-            && members
+        let object = self.types.object(properties, Vec::new());
+        // One member that is a number makes the object read names by number.
+        let numeric = members
             .iter()
-            .all(|m| matches!(self.types.get(*m), Type::EnumMember { value, .. } if !matches!(self.types.get(*value), Type::StringLiteral(_))));
+            .any(|m| matches!(self.types.get(*m), Type::EnumMember { value, .. } if !matches!(self.types.get(*value), Type::StringLiteral(_))));
         if numeric {
             self.numeric_enum_objects.insert(object);
         }
         self.enum_objects.insert(id, object);
+        let names = constants.into_iter().map(|(name, _)| name).zip(members.iter().copied()).collect();
+        let decls = group.iter().map(|d| d.id.span).collect();
+        self.enum_irs.insert(id, EnumIr { file: self.file, decls, object, members: names });
         if decl.is_const {
             self.const_enum_names.insert((self.file, decl.id.span));
         }
@@ -183,22 +191,5 @@ impl Checker {
     pub(crate) fn enum_object(&mut self, decl: &TsEnumDecl) -> TypeId {
         let id = self.enum_id(decl);
         self.enum_objects.get(&id).copied().unwrap_or(well_known::ERROR)
-    }
-
-    /// The constant value of a member's initializer: a number or a string literal, a negated number; `None` for a
-    /// computed one.
-    fn constant_value(&mut self, init: &Expr) -> Option<TypeId> {
-        match init {
-            Expr::Lit(Lit::Num(n)) => Some(self.types.intern(Type::NumberLiteral(n.value.to_bits()))),
-            Expr::Lit(Lit::Str(s)) => {
-                Some(self.types.intern(Type::StringLiteral(s.value.to_string_lossy().into_owned())))
-            }
-            Expr::Unary(unary) if unary.op == UnaryOp::Minus => match unary.arg.as_ref() {
-                Expr::Lit(Lit::Num(n)) => Some(self.types.intern(Type::NumberLiteral((-n.value).to_bits()))),
-                _ => None,
-            },
-            Expr::Paren(paren) => self.constant_value(&paren.expr),
-            _ => None,
-        }
     }
 }

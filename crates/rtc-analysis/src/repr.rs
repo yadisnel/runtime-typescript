@@ -69,6 +69,17 @@ impl Repr {
         }
     }
 
+    /// Whether a value may be a function.
+    #[must_use]
+    pub fn has_closure(&self) -> bool {
+        match self {
+            Repr::Closure => true,
+            Repr::Optional(value) => value.has_closure(),
+            Repr::Union(members) => members.iter().any(Repr::has_closure),
+            _ => false,
+        }
+    }
+
     /// The representation of a value of type `ty`.
     #[must_use]
     pub fn of(types: &Interner, ty: TypeId) -> Self {

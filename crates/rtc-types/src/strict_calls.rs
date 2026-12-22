@@ -338,13 +338,13 @@ fn cast_rule(rules: &mut Rules<'_>, cast: &Expr, inner: &Expr, span: Span) {
     if from == error || to == error {
         return;
     }
-    // Relations expand instances of generic types, which adds types: they work on a copy of the program's.
-    let mut scratch = rules.program.types.clone();
+    let program = rules.program;
+    let scratch = rules.scratch.get_or_insert_with(|| program.types.clone());
     let mut relations = crate::relate::Relations::default();
-    let upcast = relations.assignable(&mut scratch, from, to);
+    let upcast = relations.assignable(scratch, from, to);
     // What a union holds tells whether it is one of the members that fit.
     let members = if matches!(scratch.get(from), Type::Union(_)) { scratch.members(from) } else { Vec::new() };
-    let member = members.iter().any(|member| relations.assignable(&mut scratch, *member, to));
+    let member = members.iter().any(|member| relations.assignable(scratch, *member, to));
     let types = &rules.program.types;
     // A downcast to a subclass of the value's class, or of one of its members, is checked at run time.
     let downcast = rules.program.class_of_instance(to).is_some_and(|class| {

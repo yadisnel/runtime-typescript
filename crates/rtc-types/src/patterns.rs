@@ -7,7 +7,7 @@ use rtc_swc::common::Spanned;
 
 use crate::binder::{Checker, SymbolKind};
 use crate::codes;
-use crate::intern::{Property, Type, TypeId, well_known};
+use crate::intern::{Place, Property, Type, TypeId, well_known};
 
 /// The names `pat` binds, with their spans, in order.
 pub(crate) fn pattern_names(pat: &Pat, out: &mut Vec<(String, Span)>) {
@@ -238,6 +238,7 @@ impl Checker {
     }
 
     fn bind_array(&mut self, array: &rtc_swc::ast::ArrayPat, ty: TypeId, binding: Binding, origin: Origin) {
+        self.ir.array_pattern(self.file, array.span, ty);
         if !self.iterable(ty) {
             self.report_not_iterable(ty, array.span);
         }
@@ -255,6 +256,7 @@ impl Checker {
     }
 
     fn bind_object(&mut self, object: &rtc_swc::ast::ObjectPat, ty: TypeId, binding: Binding, origin: Origin) {
+        self.ir.context(self.file, object.span, ty);
         let mut taken: Vec<String> = Vec::new();
         for prop in &object.props {
             match prop {
@@ -311,7 +313,8 @@ impl Checker {
             .into_iter()
             .filter(|p| p.name != crate::inferred_members::CLASS && !taken.contains(&p.name))
             .filter(|p| p.access == crate::intern::Access::Public)
-            .filter(|p| !p.on_prototype)
+            .filter(|p| p.place != Place::Prototype)
+            .map(Property::copied)
             .collect();
         self.types.intern(Type::Object { properties: kept, calls: Vec::new() })
     }
@@ -350,6 +353,10 @@ impl Checker {
     fn destructured_index(&mut self, object: TypeId, index: TypeId, failed: bool, at: Span) -> TypeId {
         if object == well_known::ERROR {
             return object;
+        }
+        if self.types.waits(object) || self.types.waits(index) {
+            self.check_index_type(object, index, at);
+            return self.known_indexed(object, index);
         }
         let members = self.types.members(index);
         let usable = |m: &TypeId| {
@@ -445,11 +452,14 @@ impl Checker {
             }
             Type::Array { element, .. } => self.types.union(&[element, well_known::UNDEFINED]),
             Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
-            Type::Object { .. } | Type::Instance { .. } => match self.iterated(ty) {
-                Some(element) => self.types.union(&[element, well_known::UNDEFINED]),
-                None => well_known::ERROR,
+            Type::Union(members) => {
+                let pieces: Vec<TypeId> = members.iter().map(|member| self.element_at(*member, i)).collect();
+                self.types.union(&pieces)
+            }
+            _ => match self.element_of(ty) {
+                well_known::ERROR => well_known::ERROR,
+                element => self.types.union(&[element, well_known::UNDEFINED]),
             },
-            _ => well_known::ERROR,
         }
     }
 
@@ -457,8 +467,14 @@ impl Checker {
     fn rest_of(&mut self, ty: TypeId, i: usize) -> TypeId {
         match self.types.get(ty).clone() {
             Type::Tuple { elements, shape, .. } => self.types.tuple_from(&elements, shape, i),
-            Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: false }),
-            _ => well_known::ERROR,
+            Type::Union(members) if members.iter().any(|m| matches!(self.types.get(*m), Type::Tuple { .. })) => {
+                let pieces: Vec<TypeId> = members.iter().map(|member| self.rest_of(*member, i)).collect();
+                self.types.union(&pieces)
+            }
+            _ => match self.element_of(ty) {
+                well_known::ERROR => well_known::ERROR,
+                element => self.types.intern(Type::Array { element, readonly: false }),
+            },
         }
     }
 }

@@ -15,7 +15,7 @@ use rtc_analysis::parallel::in_parallel;
 use rtc_cache::{Found, Inputs, Key, Kind, Store};
 use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptions, ObjectFile};
 use rtc_ir::printer::print;
-use rtc_lower::{Unsupported, lower, preempt, stack_check};
+use rtc_lower::{Unsupported, async_sm, lower, preempt, stack_check};
 use rtc_types::File;
 use rtc_types::ir::Program;
 
@@ -110,6 +110,7 @@ impl Driver<'_> {
         if !lowered.unsupported.is_empty() {
             return Err(BuildError::Unsupported(lowered.unsupported));
         }
+        async_sm::split(&mut lowered.program);
         preempt::add(&mut lowered.program);
         stack_check::add(&mut lowered.program);
         Ok(Lowered { program: lowered.program, timings })
@@ -143,7 +144,8 @@ impl Driver<'_> {
         });
         let mut made = made.into_iter().collect::<Result<Vec<_>, _>>()?;
         let types: Vec<_> = made.iter().map(|made| &made.object.types).collect();
-        let parts = types.iter().map(|types| types.encode()).chain([program.initializers.join("\n").into_bytes()]);
+        let parts =
+            types.iter().map(|types| types.encode()).chain([format!("{:?}", program.initializers).into_bytes()]);
         let compile = || self.backend.compile_program_object(&types, &program.initializers, self.options);
         let last = self.object("@program", self.key("program", &joined(parts)), compile)?;
         made.push(last);

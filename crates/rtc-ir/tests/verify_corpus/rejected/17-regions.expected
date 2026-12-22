@@ -13,3 +13,4 @@
 @heap_field block0: the store of v1 needs a barrier in `store_field v0, 1, v1`
 @element block0: the store of v2 needs a barrier in `store_elem v0, v1, v2`
 @push block0: the store of v2 needs a barrier in `array_push v0, v2`
+@bound block0: v3 points to the frame of the function, and it leaves it in `return v3`

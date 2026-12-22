@@ -2,7 +2,7 @@
 
 use rtc_analysis::repr::Repr;
 use rtc_codegen_common::data::immortal_header;
-use rtc_codegen_common::layout::{Pointer, ValueLayout, WORD, holds_pointer};
+use rtc_codegen_common::layout::{ARRAY_OF_STRINGS, BuiltInLayout, Part, Pointer, ValueLayout, WORD, holds_pointer};
 use rtc_codegen_common::type_tables::runtime_errors;
 use rtc_cranelift::ir::condcodes::IntCC;
 use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
@@ -14,8 +14,13 @@ use crate::func::{Codegen, FunctionCx, Parts, WORD_PART};
 use crate::insts::UNDEFINED;
 
 /// The region arguments of the runtime.
-pub(crate) const HEAP: i64 = 0;
+const HEAP: i64 = 0;
 const ARENA: i64 = 1;
+
+/// What a function of the runtime takes for `region`.
+pub(crate) fn region_argument(region: Region) -> i64 {
+    if region == Region::Arena { ARENA } else { HEAP }
+}
 
 /// The offset of the vtable pointer in an object.
 const VTABLE: u32 = 8;
@@ -82,10 +87,10 @@ impl FunctionCx<'_, '_> {
             }
             Op::MakeUnion { union, member, value } => self.make_union(*union, *member, *value),
             Op::UnionPayload { value, member } => self.union_payload(*value, *member),
-            Op::InstanceOf { value, shape } => {
-                let id = self.header_type(*value);
-                let key = self.cx.shapes[*shape as usize].key.clone();
-                Ok(vec![self.is_instance(id, &key)?])
+            Op::InstanceOf { value, shape } => self.instance_of(*value, *shape),
+            Op::PromiseOf { promise, value } => {
+                let id = self.header_type(*promise);
+                Ok(vec![self.is_instance(id, &format!("promise<{value}>"))?])
             }
             Op::CheckedCast { value, shape } => self.checked_cast(*value, *shape),
             op => self.calls(op, ty),
@@ -124,19 +129,45 @@ impl FunctionCx<'_, '_> {
         let parts = self.parts(value);
         if barrier {
             for (part, word) in layout.parts.iter().zip(&parts) {
-                let pointer = match (part.pointer, &layout.repr) {
-                    (Pointer::No, _) => continue,
-                    (Pointer::Ambiguous, Some(Repr::Union(members))) => {
-                        self.pointer_or_null(members, parts[0], part.offset - WORD, *word)
-                    }
-                    _ => *word,
-                };
+                let Some(pointer) = self.collected(layout, *part, &parts, *word) else { continue };
                 let field = self.b.ins().iadd_imm_s(place.address, i64::from(place.offset + part.offset));
                 self.runtime(Runtime::WriteBarrier, &[place.object, field, pointer])?;
             }
         }
         self.store_value(layout, &parts, place.address, place.offset);
         Ok(())
+    }
+
+    /// The pointer a value holds, or 0.
+    fn pointer_in(&mut self, value: Value) -> Codegen<ir::Value> {
+        let ty = self.ty(value)?;
+        let layout = self.layout(&ty);
+        let parts = self.parts(value);
+        let mut out = self.int(types::I64, 0);
+        for (part, word) in layout.parts.iter().zip(&parts) {
+            if let Some(pointer) = self.collected(&layout, *part, &parts, *word) {
+                out = self.b.ins().bor(out, pointer);
+            }
+        }
+        Ok(out)
+    }
+
+    /// The pointer in the word `word`, the part `part` of a value of parts `parts`: `null` for a union that holds
+    /// something else, and none when it is never one.
+    fn collected(
+        &mut self,
+        layout: &ValueLayout,
+        part: Part,
+        parts: &[ir::Value],
+        word: ir::Value,
+    ) -> Option<ir::Value> {
+        match (part.pointer, &layout.repr) {
+            (Pointer::No, _) => None,
+            (Pointer::Ambiguous, Some(Repr::Union(members))) => {
+                Some(self.pointer_or_null(members, parts[0], part.offset - WORD, word))
+            }
+            _ => Some(word),
+        }
     }
 
     /// The word at `at` of the payload of a union when its tag says it is a pointer, and else `null`.
@@ -154,10 +185,11 @@ impl FunctionCx<'_, '_> {
         let shape = match (ty, capacity) {
             (Type::Struct(shape), _) => *shape as usize,
             (Type::Array(element), Some(capacity)) => {
+                let id = self.array_type(element)?;
                 let (kind, size) = self.element_type(element);
-                let region = self.int(types::I8, if region == Region::Arena { ARENA } else { HEAP });
+                let region = self.int(types::I8, region_argument(region));
                 let capacity = self.one(capacity);
-                return self.runtime_value(Runtime::AllocArray, &[kind, size, capacity, region]);
+                return self.runtime_value(Runtime::AllocArray, &[id, kind, size, capacity, region]);
             }
             _ => return Err(self.error(format!("there are no objects of type {ty}"))),
         };
@@ -169,6 +201,12 @@ impl FunctionCx<'_, '_> {
                 let size = self.int(types::I32, i64::from(size));
                 let function = if region == Region::Arena { Runtime::AllocArena } else { Runtime::AllocHeap };
                 self.runtime_value(function, &[id, size])?
+            }
+            Region::Beside => {
+                let size = self.int(types::I32, i64::from(size));
+                let held = capacity.ok_or_else(|| self.error("`alloc_beside` without the value it will hold"))?;
+                let held = self.pointer_in(held)?;
+                self.runtime_value(Runtime::AllocBeside, &[id, size, held])?
             }
         };
         if self.cx.ir.shapes[shape].vtable.is_some() {
@@ -245,6 +283,14 @@ impl FunctionCx<'_, '_> {
         Ok((address, self.layout(&self.cx.ir.globals[global as usize].ty)))
     }
 
+    /// The id of the type of the arrays of `element`.
+    pub fn array_type(&mut self, element: &Type) -> Codegen<ir::Value> {
+        match BuiltInLayout::array(self.cx.ir, element) {
+            Some(layout) => self.type_id(&layout.key),
+            None => Ok(self.int(types::I32, i64::from(ARRAY_OF_STRINGS))),
+        }
+    }
+
     /// The id of the type `key`, which the program object has.
     pub fn type_id(&mut self, key: &str) -> Codegen<ir::Value> {
         self.type_entry(key, 0)
@@ -272,6 +318,12 @@ impl FunctionCx<'_, '_> {
         let distance = self.b.ins().iadd_imm_s(id, -i64::from(made.start));
         let by_runtime = self.b.ins().icmp_imm_u(IntCC::UnsignedLessThan, distance, i64::from(made.end - made.start));
         Ok(self.b.ins().bor(own, by_runtime))
+    }
+
+    fn instance_of(&mut self, value: Value, shape: u32) -> Codegen<Parts> {
+        let id = self.header_type(value);
+        let key = self.cx.shapes[shape as usize].key.clone();
+        Ok(vec![self.is_instance(id, &key)?])
     }
 
     /// The object `value`, which throws when it is not of the class of the shape or of a subclass.

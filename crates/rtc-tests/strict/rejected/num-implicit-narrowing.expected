@@ -1,0 +1,7 @@
+error[num::implicit-narrowing]: a value of type 'number' may not be one of 'i32'
+ --> src/main.ts:3:7
+  |
+3 | const index: i32 = size;
+  |       ^^^^^
+  |
+  = help: Convert it with the function of `rt:num` that has the name of the type, which checks the value.

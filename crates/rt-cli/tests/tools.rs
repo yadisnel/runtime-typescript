@@ -83,7 +83,7 @@ fn info_describes_the_toolchain_and_the_project() {
     let ran = project.rt("info");
     assert_eq!((ran.code, ran.err.as_str()), (0, ""));
     let expected = [
-        "  ABI         1\n",
+        &format!("  ABI         {}\n", rt_abi::ABI_VERSION),
         "  user cache  3 bytes\n",
         "\napp 1.0.0\n",
         "  cache       5 bytes\n",

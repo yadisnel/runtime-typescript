@@ -7,13 +7,13 @@ help = "Use a module of `rt:`, or a package of the registry."
 `node:`, `npm:`, `jsr:` and web addresses are the sources of other runtimes. The standard library covers files, HTTP, databases and time.
 
 ```ts wrong
-import { readFile } from "node:fs";
-export { readFile };
+import { basename } from "node:path";
+export { basename };
 ```
 
 ```ts right
-import { readFile } from "./files";
-export { readFile };
-// src/files.ts
-export const readFile = 1;
+import { basename } from "./names";
+export { basename };
+// src/names.ts
+export const basename = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 ```

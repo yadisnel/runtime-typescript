@@ -2,10 +2,10 @@
 //! a program the official compiler accepts has no expression of the error type, names resolve to their symbols,
 //! calls to their callees, and modules come in initialization order.
 
-use rtc_swc::ast::Expr;
+use rtc_swc::ast::{Expr, ObjectPat, Pat};
 use rtc_types::intern::{Type, well_known};
 use rtc_types::ir::{Callee, Program, SymbolKind};
-use rtc_types::walk::{Visit, walk_expr, walk_module};
+use rtc_types::walk::{Visit, walk_expr, walk_module, walk_pat};
 use rtc_types::{File, check};
 
 mod support;
@@ -141,8 +141,8 @@ fn calls_resolve_to_their_callees() {
     let program = one(concat!(
         "function g(n: number): number {\n  return n;\n}\n",
         "function h(a: string): string;\nfunction h(a: number): number;\nfunction h(a: string | number): string | number {\n  return a;\n}\n",
-        "const k = (n: number) => n;\n",
-        "export const out = [g(1), h(2), k(3), 1n.toString()];\n",
+        "const k = (n: number) => n;\nconst date = new Date(0);\n",
+        "export const out = [g(1), h(2), k(3), date.getTime()];\n",
     ));
     let calls: Vec<Option<Callee>> = {
         let module = program.module(0).expect("the module");
@@ -161,7 +161,7 @@ fn calls_resolve_to_their_callees() {
     assert_eq!(calls[1], Some(Callee::Overload(1)));
     assert_eq!(calls[2], Some(Callee::Closure));
     let Some(Callee::Method { receiver }) = calls[3] else { panic!("a method: {:?}", calls[3]) };
-    assert!(matches!(program.types.get(receiver), Type::BigInt), "{:?}", program.types.get(receiver));
+    assert_eq!(program.types.display(receiver), "Date");
 }
 
 #[test]
@@ -250,4 +250,43 @@ fn undefined_reaches_optional_parameters_and_the_text_of_a_string() {
         ["Argument of type 'number | undefined' is not assignable to parameter of type 'string | undefined'."]
     );
     assert_eq!(errors(&format!("{start}  return \"\" + (1 + u);\n}}\n")), ["'u' is possibly 'undefined'."]);
+}
+
+/// The object patterns of a module.
+#[derive(Default)]
+struct Patterns<'a>(Vec<&'a ObjectPat>);
+
+impl<'a> Visit<'a> for Patterns<'a> {
+    fn pat(&mut self, pat: &'a Pat) {
+        if let Pat::Object(object) = pat {
+            self.0.push(object);
+        }
+        walk_pat(self, pat);
+    }
+}
+
+#[test]
+fn an_object_literal_and_an_object_pattern_have_the_type_that_declares_their_keys() {
+    let program = one(concat!(
+        "interface Inner {\n  n: number;\n}\ninterface Shape {\n  size: number;\n  inner: Inner;\n}\n",
+        "function id<T>(value: T): T {\n  return value;\n}\n",
+        "export const shape: Shape = { size: 1, inner: { n: 2 } };\n",
+        "export const free = { size: 1 };\n",
+        "export const same = id<Shape>({ size: 3, inner: { n: 4 } });\n",
+        "const { size, inner: { n } } = shape;\nexport const total = size + n;\n",
+        "export const area = ({ size }: Shape): number => size;\n",
+    ));
+    let module = program.module(0).expect("the module");
+    let shown = |span| program.context_of(0, span).map(|ty| program.types.display(ty));
+    let mut walk = Walk::default();
+    walk_module(&mut walk, &module.ast);
+    let literals =
+        walk.exprs.iter().filter_map(|expr| if let Expr::Object(object) = expr { Some(object.span) } else { None });
+    let literals: Vec<Option<String>> = literals.map(shown).collect();
+    let (outer, inner) = (Some("Shape".to_owned()), Some("Inner".to_owned()));
+    assert_eq!(literals, [outer.clone(), inner.clone(), None, outer.clone(), inner.clone()]);
+    let mut patterns = Patterns::default();
+    walk_module(&mut patterns, &module.ast);
+    let patterns: Vec<Option<String>> = patterns.0.iter().map(|object| shown(object.span)).collect();
+    assert_eq!(patterns, [outer.clone(), inner, outer]);
 }

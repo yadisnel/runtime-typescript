@@ -433,7 +433,7 @@ pub fn select(
     let proposals = proposals(suite)?;
     let work = TempDir::new("test262")?;
     let project: &Path = &work;
-    for (name, text) in rt_cli::templates::NEW {
+    for (name, text) in rt_project::templates::NEW {
         write(&project.join(name), text)?;
     }
     write(&project.join("src").join(HARNESS), harness)?;

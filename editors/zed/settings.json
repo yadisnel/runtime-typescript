@@ -1,0 +1,20 @@
+// The language server of rt in Zed. Copy this file to `.zed/settings.json` of a project. Zed starts only the servers it
+// knows, so its server for TypeScript is `rt lsp` in this project. When `rt` is not in the PATH of Zed, write its path.
+{
+  "languages": {
+    "TypeScript": {
+      "language_servers": ["typescript-language-server", "!vtsls"]
+    },
+    "TSX": {
+      "language_servers": ["typescript-language-server", "!vtsls"]
+    }
+  },
+  "lsp": {
+    "typescript-language-server": {
+      "binary": {
+        "path": "rt",
+        "arguments": ["lsp", "--stdio"]
+      }
+    }
+  }
+}

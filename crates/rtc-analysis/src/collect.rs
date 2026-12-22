@@ -15,7 +15,7 @@ use rtc_types::walk::{Visit, walk_decl, walk_expr, walk_item, walk_jsx, walk_pat
 
 use crate::model::{
     Body, ClassId, ClassInfo, FunctionId, FunctionInfo, FunctionKind, MethodInfo, Model, Named, Node, Param, key_name,
-    peel, super_name,
+    pattern_names, peel, super_name,
 };
 use crate::uses::{CallForm, CallSite, LoopSite, MemberUse, MemberUseKind, NameUse, Uses};
 
@@ -85,6 +85,37 @@ pub(crate) fn collect(program: &Program) -> Model<'_> {
     collector.model
 }
 
+/// Whether the top level of a module waits: an `await`, a `for await` or an `await using` outside every function.
+fn waits(module: &rtc_swc::ast::Module) -> bool {
+    struct Waits(bool);
+    impl<'a> Visit<'a> for Waits {
+        fn function(&mut self, _: &'a Function) {}
+
+        fn constructor(&mut self, _: &'a rtc_swc::ast::Constructor) {}
+
+        fn expr(&mut self, expr: &'a Expr) {
+            match expr {
+                Expr::Arrow(_) => {}
+                Expr::Await(_) => self.0 = true,
+                _ => walk_expr(self, expr),
+            }
+        }
+
+        fn stmt(&mut self, stmt: &'a Stmt) {
+            self.0 |= matches!(stmt, Stmt::ForOf(each) if each.is_await);
+            walk_stmt(self, stmt);
+        }
+
+        fn decl(&mut self, decl: &'a Decl) {
+            self.0 |= matches!(decl, Decl::Using(using) if using.is_await);
+            walk_decl(self, decl);
+        }
+    }
+    let mut found = Waits(false);
+    rtc_types::walk::walk_module(&mut found, module);
+    found.0
+}
+
 impl<'p> Collector<'p> {
     fn module(&mut self, module: &'p rtc_types::ir::ModuleIr) {
         self.file = module.file;
@@ -95,7 +126,7 @@ impl<'p> Collector<'p> {
             parent: None,
             class: None,
             is_static: false,
-            is_async: false,
+            is_async: waits(&module.ast),
             is_generator: false,
             params: Vec::new(),
             body: Body::Module(&module.ast),
@@ -240,7 +271,7 @@ impl<'p> Collector<'p> {
                 )?;
                 if let Some(symbol) = own.and_then(|i| self.model.declared(self.file, i)) {
                     self.model.by_symbol.insert(symbol, id);
-                    self.model.owners.insert(symbol, id);
+                    self.model.owners.insert(symbol, self.function);
                 }
                 self.uses().functions.push(id);
                 Some(Literal::Function(id))
@@ -258,7 +289,8 @@ impl<'p> Collector<'p> {
         if how == NameUse::Written {
             self.model.assigned.insert(symbol);
         }
-        if how == NameUse::Value {
+        // The object of a member may be a function too: `f.bind(…)`.
+        if matches!(how, NameUse::Value | NameUse::Object) {
             self.uses().values.push((symbol, ident.span));
         }
         self.uses().names.push((symbol, how));
@@ -274,15 +306,15 @@ impl<'p> Collector<'p> {
 
     fn pattern_names(&mut self, pattern: &'p ObjectPat, node: Node) {
         for prop in &pattern.props {
-            let name = match prop {
+            let names = match prop {
                 ObjectPatProp::Assign(assign) => {
                     self.binding(&assign.key.id);
-                    Some(assign.key.id.sym.to_string())
+                    vec![assign.key.id.sym.to_string()]
                 }
-                ObjectPatProp::KeyValue(kv) => key_name(&self.model, self.file, &kv.key),
-                ObjectPatProp::Rest(_) => None,
+                ObjectPatProp::KeyValue(kv) => pattern_names(&self.model, self.file, &kv.key),
+                ObjectPatProp::Rest(_) => Vec::new(),
             };
-            if let Some(name) = name {
+            for name in names {
                 let read =
                     MemberUse { node, name, receiver: None, kind: MemberUseKind::Read, on_super: false, export: None };
                 self.uses().members.push(read);

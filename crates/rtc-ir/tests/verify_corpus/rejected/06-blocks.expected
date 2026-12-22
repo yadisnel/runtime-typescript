@@ -7,5 +7,4 @@
 @to_entry block0: `jump block0` goes to the entry block
 @unreachable block1: no path reaches it
 @unreachable block2: no path reaches it
-@resume block0: `resume_point 1` is not the first instruction of the block
 @not_a_promise: an `async` function returns i32, not a promise

@@ -141,7 +141,11 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// Something names `class`, whose own code makes objects of it when `has_instances`.
     fn class(&mut self, class: ClassId, has_instances: bool) {
+        // The runtime makes objects of the error classes too.
+        let program = self.model.program;
+        let has_instances = has_instances || program.declares_errors(program.classes[class].file);
         for ancestor in self.model.ancestry(class) {
             self.found.classes.insert(ancestor);
         }

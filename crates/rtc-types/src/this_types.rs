@@ -45,6 +45,9 @@ impl Checker {
     pub(crate) fn without_this(&mut self, ty: TypeId) -> TypeId {
         let mut params = Vec::new();
         self.add_params(ty, &mut params, &mut HashSet::new());
+        if params.is_empty() {
+            return ty;
+        }
         let this: HashSet<u32> = self.declared.this_params.values().copied().collect();
         let of = |param: u32| self.types.constraint(param).filter(|_| this.contains(&param)).map(|ty| (param, ty));
         let map: Vec<(u32, TypeId)> = params.into_iter().filter_map(of).collect();
