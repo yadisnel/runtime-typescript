@@ -3,9 +3,9 @@
 
 use rt_lint::names::str_text;
 use rtc_swc::ast::{
-    Class, ClassMember, Constructor, Decl, DefaultDecl, Expr, Function, Ident, Lit, MethodKind, Module, ModuleDecl,
-    ModuleItem, ObjectPatProp, ParamOrTsParamProp, Pat, PropName, TsEnumMemberId, TsInterfaceDecl, TsParamPropParam,
-    TsTypeElement, VarDeclKind,
+    Class, ClassMember, Constructor, Decl, DefaultDecl, Expr, ForHead, Function, Ident, Lit, MethodKind, Module,
+    ModuleDecl, ModuleItem, ObjectPatProp, ParamOrTsParamProp, Pat, PropName, Stmt, TsEnumMemberId, TsInterfaceDecl,
+    TsParamPropParam, TsTypeElement, VarDecl, VarDeclKind, VarDeclOrExpr,
 };
 use rtc_syntax::walk::{self, Visit};
 
@@ -203,6 +203,49 @@ impl Gather {
         }
     }
 
+    fn variables(&mut self, var: &VarDecl, whole: Place) {
+        let what = match var.kind {
+            VarDeclKind::Const => What::Const,
+            VarDeclKind::Let => What::Let,
+            VarDeclKind::Var => What::Var,
+        };
+        let one = var.decls.len() == 1;
+        for declarator in &var.decls {
+            let own = if one { whole } else { Place::of(self.source, declarator) };
+            self.names(what, &declarator.name, own);
+        }
+    }
+
+    /// The names that a statement declares for its own block: the variables of a loop, what a `catch` takes.
+    fn of_block(&mut self, stmt: &Stmt) {
+        let head = match stmt {
+            Stmt::ForOf(looping) => Some(&looping.left),
+            Stmt::ForIn(looping) => Some(&looping.left),
+            _ => None,
+        };
+        let var = match (head, stmt) {
+            (Some(ForHead::VarDecl(var)), _) => Some(var),
+            (_, Stmt::For(looping)) => match &looping.init {
+                Some(VarDeclOrExpr::VarDecl(var)) => Some(var),
+                _ => None,
+            },
+            _ => None,
+        };
+        let caught = match stmt {
+            Stmt::Try(attempt) => attempt.handler.as_ref().and_then(|handler| handler.param.as_ref()),
+            _ => None,
+        };
+        // The module declares none of them, wherever the statement is.
+        self.depth += 1;
+        if let Some(var) = var {
+            self.variables(var, Place::of(self.source, var.as_ref()));
+        }
+        if let Some(pat) = caught {
+            self.names(What::Const, pat, Place::of(self.source, pat));
+        }
+        self.depth -= 1;
+    }
+
     fn interface(&mut self, interface: &TsInterfaceDecl, whole: Place) {
         self.ident(What::Interface, &interface.id, whole);
     }
@@ -230,6 +273,11 @@ impl<'a> Visit<'a> for Gather {
         self.whole = None;
     }
 
+    fn stmt(&mut self, stmt: &'a Stmt) {
+        self.of_block(stmt);
+        walk::walk_stmt(self, stmt);
+    }
+
     fn decl(&mut self, decl: &'a Decl) {
         let whole = self.whole.take().unwrap_or_else(|| Place::of(self.source, decl));
         match decl {
@@ -245,18 +293,7 @@ impl<'a> Visit<'a> for Gather {
                     }
                 }
             }
-            Decl::Var(var) => {
-                let what = match var.kind {
-                    VarDeclKind::Const => What::Const,
-                    VarDeclKind::Let => What::Let,
-                    VarDeclKind::Var => What::Var,
-                };
-                let one = var.decls.len() == 1;
-                for declarator in &var.decls {
-                    let own = if one { whole } else { Place::of(self.source, declarator) };
-                    self.names(what, &declarator.name, own);
-                }
-            }
+            Decl::Var(var) => self.variables(var, whole),
             Decl::Using(using) => {
                 using.decls.iter().for_each(|declarator| self.names(What::Const, &declarator.name, whole));
             }
