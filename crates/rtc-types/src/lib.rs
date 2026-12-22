@@ -305,7 +305,9 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
         })
         .collect();
     let mut tables = std::mem::take(&mut checker.ir);
-    tables.map_types(&mut |ty| checker.without_this(ty));
+    // Many expressions have the same type.
+    let mut known = HashMap::new();
+    tables.map_types(&mut |ty| *known.entry(ty).or_insert_with(|| checker.without_this(ty)));
     let symbols = symbol_table(checker);
     let classes = checker
         .classes
