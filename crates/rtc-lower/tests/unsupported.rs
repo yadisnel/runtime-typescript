@@ -43,7 +43,7 @@ fn a_construct_without_a_rule_is_named() {
             "const g = (x: number) => x; const t: [number] = [1]; g(...t);",
             "a spread argument for a parameter that is not a rest",
         ),
-        ("", "enum E { A }", "this kind of declaration"),
+        ("n: number", "enum E { A = 0 / 0 } E[n];", "the names of an enum with a `NaN`"),
         ("s: string", "s.normalize();", "this member of a string"),
         ("", "/a/;", "this kind of literal"),
         ("a: bigint", "a + a;", "`+` on these values"),

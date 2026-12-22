@@ -31,6 +31,7 @@ mod context;
 mod convert;
 mod destructure;
 mod dispatch;
+mod enums;
 mod exceptions;
 mod exprs;
 mod functions;
