@@ -82,6 +82,7 @@ impl Checker {
                 ret: well_known::ERROR,
                 type_params: Vec::new(),
                 predicate: None,
+                method: false,
             },
             is_abstract: false,
             abstract_members: Vec::new(),
@@ -122,16 +123,8 @@ impl Checker {
         }
         abstracts.retain(|name| !members.implemented.contains(name));
         abstracts.extend(members.abstracts);
-        for own in members.instance {
-            instance.retain(|p| p.name != own.name);
-            instance.push(own);
-        }
-        for own in members.statics {
-            statics.retain(|p| p.name != own.name);
-            statics.push(own);
-        }
-        instance.sort_by(|a, b| a.name.cmp(&b.name));
-        statics.sort_by(|a, b| a.name.cmp(&b.name));
+        let instance = with_own(instance, members.instance);
+        let statics = with_own(statics, members.statics);
         let instance_type = self.types.intern(Type::Object { properties: instance, calls: Vec::new() });
         let name = self.classes[id as usize].name.clone();
         self.types.set_name(instance_type, &name);
@@ -139,14 +132,41 @@ impl Checker {
         let info = &mut self.classes[id as usize];
         info.instance = instance_type;
         info.statics = statics;
-        info.construct =
-            Signature { params: construct.unwrap_or_default(), ret: instance_type, type_params, predicate: None };
+        info.construct = Signature {
+            params: construct.unwrap_or_default(),
+            ret: instance_type,
+            type_params,
+            predicate: None,
+            method: false,
+        };
         info.is_abstract = class.is_abstract;
         info.abstract_members = abstracts;
         info.base = base;
         record_heritage(info, class);
         self.classes[id as usize].prototype_members = self.prototype_members(class, base);
+        self.record_class_shape(id);
         instance_type
+    }
+
+    /// Gives relations the static side of class `id`: its statics, its `prototype` and its construct signature.
+    fn record_class_shape(&mut self, id: u32) {
+        let info = self.classes[id as usize].clone();
+        let construct = Type::Object { properties: Vec::new(), calls: vec![info.construct] };
+        let construct = self.types.intern(construct);
+        let key = if info.is_abstract { crate::intern::ABSTRACT_CONSTRUCT_KEY } else { crate::intern::CONSTRUCT_KEY };
+        let mut properties = info.statics;
+        properties.push(Property { access: access(info.constructor_access, id), ..Property::new(key, construct) });
+        properties.push(Property { optional: true, ..Property::new("prototype", info.instance) });
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        let shape = self.types.intern(Type::Object { properties, calls: Vec::new() });
+        let value = self.classes[id as usize].value;
+        if let Some(name) = self.types.name(value).map(str::to_owned) {
+            self.types.set_name(shape, &name);
+        }
+        if self.types.class_shape(id) != Some(shape) {
+            self.types.set_class_shape(id, shape);
+            self.relations.forget();
+        }
     }
 
     /// The name of a class member's key: a written one, a well-known symbol, a `const` that holds a string or a
@@ -186,8 +206,10 @@ impl Checker {
     }
 
     /// The class a `extends` clause names.
-    pub(crate) fn base_class(&self, expr: &Expr) -> Option<u32> {
+    pub(crate) fn base_class(&mut self, expr: &Expr) -> Option<u32> {
         match expr {
+            Expr::Paren(paren) => self.base_class(&paren.expr),
+            Expr::Class(class) => Some(self.class_expr_id(class)),
             // Classes of one shape share their instance type: the one of this name is the base.
             Expr::Ident(ident) => {
                 let instance = self.lookup_type_name(&ident.sym)?;
@@ -290,7 +312,14 @@ impl Checker {
                     (None, None) => well_known::ERROR,
                 };
                 let access = access(prop.accessibility, id);
-                let property = Property { name, ty, optional: prop.is_optional, readonly: prop.readonly, access };
+                let property = Property {
+                    name,
+                    ty,
+                    optional: prop.is_optional,
+                    readonly: prop.readonly,
+                    access,
+                    on_prototype: false,
+                };
                 push_member(out, property, prop.is_static, prop.is_abstract);
             }
             ClassMember::PrivateProp(prop) => {
@@ -309,6 +338,7 @@ impl Checker {
                     optional: prop.is_optional,
                     readonly: prop.readonly,
                     access: Access::Private(id),
+                    on_prototype: false,
                 };
                 push_member(out, property, prop.is_static, false);
             }
@@ -335,6 +365,7 @@ impl Checker {
                         optional: false,
                         readonly: prop.readonly,
                         access,
+                        on_prototype: false,
                     });
                     params.push(parameter);
                 }
@@ -353,7 +384,7 @@ impl Checker {
         out: &mut Members,
     ) {
         let MethodShape { kind, access, is_static, is_abstract } = shape;
-        let signature = self.first_call(function);
+        let signature = Signature { method: true, ..self.first_call(function) };
         let (ty, readonly) = match kind {
             MethodKind::Method => {
                 (self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] }), false)
@@ -367,7 +398,7 @@ impl Checker {
             existing.readonly = false;
             return;
         }
-        let property = Property { name, ty, optional: false, readonly, access };
+        let property = Property { name, ty, optional: false, readonly, access, on_prototype: !is_static };
         push_member(out, property, is_static, is_abstract);
     }
 
@@ -393,6 +424,20 @@ impl Checker {
         })
     }
 
+    /// The type of an object literal whose properties are written as `name: value`; the error type for any other.
+    fn object_initializer(&mut self, object: &rtc_swc::ast::ObjectLit) -> TypeId {
+        let mut properties = Vec::new();
+        for prop in &object.props {
+            let rtc_swc::ast::PropOrSpread::Prop(prop) = prop else { return well_known::ERROR };
+            let rtc_swc::ast::Prop::KeyValue(kv) = prop.as_ref() else { return well_known::ERROR };
+            let Some(name) = prop_name(&kv.key) else { return well_known::ERROR };
+            let ty = self.initializer_type(&kv.value);
+            properties.push(Property::new(name, ty));
+        }
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        self.types.intern(Type::Object { properties, calls: Vec::new() })
+    }
+
     pub(crate) fn initializer_type(&mut self, value: &Expr) -> TypeId {
         match value {
             Expr::Lit(Lit::Str(_)) | Expr::Tpl(_) => well_known::STRING,
@@ -412,6 +457,16 @@ impl Checker {
                 _ => well_known::ERROR,
             },
             Expr::Paren(paren) => self.initializer_type(&paren.expr),
+            // A function has the parameters it annotates; what it returns is known once its body is checked.
+            Expr::Arrow(arrow) => self.with_type_params(arrow.type_params.as_deref(), |c| {
+                let params: Vec<Parameter> = arrow.params.iter().map(|pat| c.parameter(pat, None)).collect();
+                let ret = arrow.return_type.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
+                let type_params = c.type_param_list(arrow.type_params.as_deref());
+                let call = Signature { params, ret, type_params, predicate: None, method: false };
+                c.types.intern(Type::Object { properties: Vec::new(), calls: vec![call] })
+            }),
+            Expr::Fn(function) => self.declared_signature(&function.function),
+            Expr::Object(object) => self.object_initializer(object),
             _ => well_known::ERROR,
         }
     }
@@ -428,6 +483,15 @@ fn push_member(out: &mut Members, property: Property, is_static: bool, is_abstra
     let side = if is_static { &mut out.statics } else { &mut out.instance };
     side.retain(|p| p.name != property.name);
     side.push(property);
+}
+
+/// The members a class inherits with its own, which replace those of their names, sorted by name.
+fn with_own(inherited: Vec<Property>, own: Vec<Property>) -> Vec<Property> {
+    let mut members: Vec<Property> =
+        inherited.into_iter().filter(|p| own.iter().all(|mine| mine.name != p.name)).collect();
+    members.extend(own);
+    members.sort_by(|a, b| a.name.cmp(&b.name));
+    members
 }
 
 /// The access a modifier gives a member of class `id`.

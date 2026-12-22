@@ -68,6 +68,7 @@ impl Checker {
                 ret: well_known::ERROR,
                 type_params: Vec::new(),
                 predicate: None,
+                method: false,
             }],
         });
         let mut properties: Vec<Property> = members.iter().map(|m| Property::new(*m, loose)).collect();
@@ -188,8 +189,9 @@ impl Checker {
     /// delegated generator returns.
     pub(crate) fn yield_expr(&mut self, value: &rtc_swc::ast::YieldExpr, typed_context: bool) -> TypeId {
         let (kind, declared) = self.returns.last().map_or((FunctionKind::default(), None), |r| (r.kind, r.declared));
-        // Its value used where nothing types it, in a generator without a return type, is implicitly any (TS7057).
-        if !typed_context && declared.is_none() {
+        // Its value used where nothing types it, in a generator without a return type, is implicitly any (TS7057); the
+        // value of `yield*` is what the source returns.
+        if !typed_context && declared.is_none() && !value.delegate {
             let message = "'yield' expression implicitly results in an 'any' type because its containing generator lacks a return-type annotation.";
             self.report_numbered(crate::codes::IMPLICIT_ANY, 7057, value.span, message.to_owned());
         }
