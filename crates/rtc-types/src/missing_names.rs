@@ -10,16 +10,15 @@ use crate::builtins::{lib_type, lib_value};
 pub(crate) const MISSING: &str = "strict::missing-library";
 
 /// The types the checker makes itself, which no declaration of the library is read for, besides the utility types.
-const MODELLED: [&str; 4] = ["Array", "Function", "Object", "ReadonlyArray"];
+const MODELLED: [&str; 2] = ["Function", "Object"];
 
 /// The values that a rule of their own rejects.
 const RULED: [&str; 6] = ["Function", "Proxy", "Reflect", "escape", "eval", "unescape"];
 
 /// What to use in place of a name that has something in its place.
-const INSTEAD: [(&str, &str); 5] = [
+const INSTEAD: [(&str, &str); 4] = [
     ("BroadcastChannel", "import 'channel' from 'rt:core'"),
     ("EventSource", "import 'EventSource' from 'rt:sse'"),
-    ("Intl", "import 'rt:i18n'"),
     ("WebSocket", "import 'WebSocket' from 'rt:ws'"),
     ("XMLHttpRequest", "use 'fetch'"),
 ];

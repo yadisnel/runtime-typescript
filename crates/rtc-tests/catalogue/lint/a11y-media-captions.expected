@@ -1,0 +1,9 @@
+warning[lint::a11y-media-captions]: `<video>` has no captions
+ --> src/main.tsx:1:22
+  |
+1 | export const film = <video src="/film.mp4" controls />;
+  |                      ^^^^^ nobody reads what it says
+  |
+  = help: Add a `<track kind="captions">` with the text of what is said.
+
+1 warning

@@ -1,0 +1,8 @@
+[package]
+name = "std"
+version = "0.1.0"
+
+[package.exports]
+"./lang/array" = "lang/array.ts"
+"./lang/native" = "lang/native.ts"
+"./lang/string" = "lang/string.ts"

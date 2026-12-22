@@ -1,0 +1,152 @@
+//! IANA time zones without I/O: the database of the pinned release (028), generated into [`tzdata`] by
+//! `rt-tzgen`. Names are case-sensitive.
+//!
+//! A zone gives the local type (offset, daylight saving and abbreviation) of any instant, and how
+//! long it holds: its transitions up to the last one the data lists, and its POSIX rule after that.
+#![forbid(unsafe_code)]
+
+mod posix;
+pub mod tzdata;
+
+pub use posix::Rule;
+
+/// One local time type of a zone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LocalType {
+    /// Seconds east of UTC.
+    pub offset: i32,
+    /// Whether it is daylight saving time.
+    pub dst: bool,
+    /// Its abbreviation (`CET`, `+0530`, `LMT`).
+    pub abbr: &'static str,
+}
+
+/// The data of one zone, as the generator writes it.
+#[derive(Debug)]
+pub struct ZoneData {
+    /// The instants of its transitions, in seconds since the epoch, ascending.
+    pub transitions: &'static [i64],
+    /// The local type each transition goes to.
+    pub indices: &'static [u8],
+    /// Its local types; the first is the one before every transition.
+    pub types: &'static [LocalType],
+    /// The POSIX TZ rule for instants after the last transition.
+    pub footer: &'static str,
+}
+
+/// A time zone of the database.
+#[derive(Clone, Copy, Debug)]
+pub struct Zone {
+    name: &'static str,
+    data: &'static ZoneData,
+}
+
+/// The type of an instant in a zone, and the instant's offset in seconds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Local {
+    /// Seconds east of UTC.
+    pub offset: i32,
+    /// Whether it is daylight saving time.
+    pub dst: bool,
+    /// The abbreviation.
+    pub abbr: &'static str,
+}
+
+/// A time with the same local type, from a change of the clock to the next one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Span {
+    /// Its first instant, in seconds since the epoch, or `None` when nothing changed before.
+    pub start: Option<i64>,
+    /// The instant of the next change, or `None` when there is no other.
+    pub end: Option<i64>,
+    /// The local type.
+    pub local: Local,
+}
+
+/// The seconds of a day.
+const DAY: i64 = 86_400;
+
+impl Zone {
+    /// The zone named `name`, as written in the database (`Europe/Madrid`, `US/Eastern`, `UTC`).
+    #[must_use]
+    pub fn named(name: &str) -> Option<Zone> {
+        let i = tzdata::NAMES.binary_search_by(|(n, _)| (*n).cmp(name)).ok()?;
+        let (name, index) = tzdata::NAMES[i];
+        Some(Zone { name, data: &tzdata::ZONES[usize::from(index)] })
+    }
+
+    /// A zone of data that is not in the database (generated elsewhere, or for a test).
+    #[must_use]
+    pub fn from_data(name: &'static str, data: &'static ZoneData) -> Zone {
+        Zone { name, data }
+    }
+
+    /// Its name.
+    #[must_use]
+    pub fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// The local type at `secs` seconds since the epoch.
+    #[must_use]
+    pub fn at(&self, secs: i64) -> Local {
+        let d = self.data;
+        // After the last transition (or with none) the POSIX rule decides, when there is one.
+        let past_last = d.transitions.last().is_none_or(|l| secs >= *l);
+        if past_last && let Some(rule) = Rule::parse(d.footer) {
+            return rule.at(secs);
+        }
+        let t = match d.transitions.partition_point(|t| *t <= secs) {
+            0 => d.types[0],
+            n => d.types[usize::from(d.indices[n - 1])],
+        };
+        Local { offset: t.offset, dst: t.dst, abbr: t.abbr }
+    }
+
+    /// The local type at `secs` seconds since the epoch, with the changes of the clock around it.
+    #[must_use]
+    pub fn span(&self, secs: i64) -> Span {
+        let transitions = self.data.transitions;
+        let next = transitions.partition_point(|t| *t <= secs);
+        let start = next.checked_sub(1).map(|i| transitions[i]);
+        let local = self.at(secs);
+        if let Some(end) = transitions.get(next) {
+            return Span { start, end: Some(*end), local };
+        }
+        let Some(rule) = Rule::parse(self.data.footer) else {
+            return Span { start, end: None, local };
+        };
+        let (before, end) = rule.changes_around(secs);
+        Span { start: before.max(start), end, local }
+    }
+
+    /// The UTC instant of local time `local` (seconds since the epoch, read as wall clock time), as
+    /// `compatible` of Temporal resolves it. A time that the clock jumps over is read with the offset
+    /// before the jump: `02:30` the night Madrid goes from `02:00` to `03:00` is `01:30Z`. One that
+    /// happens twice is the first: `02:30` the night it goes back is `00:30Z`.
+    #[must_use]
+    pub fn utc_of(&self, local: i64) -> i64 {
+        // No offset is as long as a day, so the instant is after the start of this span.
+        let mut span = self.span(local.saturating_sub(DAY));
+        loop {
+            let utc = local.saturating_sub(i64::from(span.local.offset));
+            let Some(end) = span.end.filter(|end| utc >= *end) else { return utc };
+            let next = self.span(end);
+            if local.saturating_sub(i64::from(next.local.offset)) < end {
+                return utc;
+            }
+            span = next;
+        }
+    }
+}
+
+/// The version of the IANA database.
+#[must_use]
+pub fn version() -> &'static str {
+    tzdata::VERSION
+}
+
+/// Every zone name, in order.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    tzdata::NAMES.iter().map(|(n, _)| *n)
+}

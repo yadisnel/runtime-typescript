@@ -8,9 +8,13 @@ export interface Item133 {
   weight?: number;
 }
 
-export type Kind133 = "small" | "medium" | "large";
+type Kind133 = "small" | "medium" | "large";
 
-export enum Level133 { Low = 1, Mid = 2, High = 3 }
+enum Level133 {
+  Low = 1,
+  Mid = 2,
+  High = 3,
+}
 
 export function score133(item: Item133): number {
   let total = item.id * 31 + item.name.length;
@@ -21,7 +25,7 @@ export function score133(item: Item133): number {
   return item.weight === undefined ? total : total * item.weight;
 }
 
-export function kindOf133(value: number): Kind133 {
+function kindOf133(value: number): Kind133 {
   if (value < 10) return "small";
   return value < 100 ? "medium" : "large";
 }
@@ -53,4 +57,3 @@ export class Store133<T extends Item133 = Item133> {
 }
 
 export const defaults133: Readonly<Item133> = { id: 133, name: "m133", tags: ["a", "b"] };
-

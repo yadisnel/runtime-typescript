@@ -1,6 +1,6 @@
 import { score050, type Item050 } from "./m050";
 import { score091, type Item091 } from "./m091";
-import { score119, type Item119 } from "./m119";
+import { score119, type Item119, Store119, defaults119 } from "./m119";
 
 /** The records of module 120. */
 export interface Item120 {
@@ -10,9 +10,13 @@ export interface Item120 {
   weight?: number;
 }
 
-export type Kind120 = "small" | "medium" | "large";
+type Kind120 = "small" | "medium" | "large";
 
-export enum Level120 { Low = 1, Mid = 2, High = 3 }
+enum Level120 {
+  Low = 1,
+  Mid = 2,
+  High = 3,
+}
 
 export function score120(item: Item120): number {
   let total = item.id * 31 + item.name.length;
@@ -25,7 +29,7 @@ export function score120(item: Item120): number {
   return item.weight === undefined ? total : total * item.weight;
 }
 
-export function kindOf120(value: number): Kind120 {
+function kindOf120(value: number): Kind120 {
   if (value < 10) return "small";
   return value < 100 ? "medium" : "large";
 }
@@ -50,11 +54,10 @@ export class Store120<T extends Item120 = Item120> {
   describe(id: number): string {
     const item = this.find(id);
     if (!item) {
-      return `module 120: no item ${id}`;
+      return `module 120: no item ${id}; ${new Store119().describe(defaults119.id)}`;
     }
     return `${item.name} (${kindOf120(score120(item))}) [${item.tags.join(", ")}]`;
   }
 }
 
 export const defaults120: Readonly<Item120> = { id: 120, name: "m120", tags: ["a", "b"] };
-

@@ -1,0 +1,9 @@
+error[lint::a11y-html-lang]: `<html>` does not say its language
+ --> src/main.tsx:2:4
+  |
+2 |   <html>
+  |    ^^^^ write `lang`
+  |
+  = help: Write `lang` in `<html>`, such as `lang="en"`.
+
+1 error

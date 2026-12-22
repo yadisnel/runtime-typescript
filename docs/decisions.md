@@ -625,8 +625,8 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   regular hash, the keyed hash, key derivation and output of any length.
 - Decision: `rt-blake3` imports the reference implementation and the official `test_vectors/test_vectors.json` of
   `BLAKE3-team/BLAKE3` at 1.8.9 (`3d2992d4`). 046 T001 adds the portable and SIMD Rust paths of the `blake3` crate of
-  the same commit when a measurement asks for their speed, checked against the reference implementation and the
-  vectors, with a decision for their `unsafe`.
+  the same commit, checked against the reference implementation and the vectors, with a decision for their `unsafe`
+  (D-070). The reference implementation stays in the tests of the crate.
 - Affects: 006, 013, 044, 046
 
 ## D-061. `rt-gc` stands below `rt-abi`
@@ -745,7 +745,35 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   of the crate (D-056).
 - Affects: 021, 033, 045
 
-## D-071. The library a program names
+## D-069. The roots of `rt-roots` and their limits
+
+- Date and author: 22-12-2026, session, on 032 T001
+- Context: the CCADB publishes the report of D-049 at one address and replaces it when Mozilla changes its store, so a
+  SHA-256 pins the content of one day and the download fails after the next change. The report also says things that the
+  certificates do not: some CAs are not trusted for certificates issued after a date, and one only for the names of its
+  country.
+- Decision: the repository keeps the pinned report in `crates/rt-roots/data/ccadb.csv`. `cargo xtask roots <file>` takes a new
+  one when its SHA-256 is that of `scripts/fetch-pinned.sh`, and writes the table with the certificates trusted for
+  websites. It stops at any value it does not know. `rt_roots::limits` gives the dates and names, and `rt-x509` applies
+  them when a path ends at that anchor. The data has the license CDLA-Permissive-2.0, which D-008 admitted for
+  `webpki-roots`.
+- Affects: 001, 032, 034
+
+## D-070. The `unsafe` of `rt-blake3` and `rt-random`
+
+- Date and author: 22-12-2026, session, on 046 T001
+- Context: the fast paths of `blake3` are written with the instructions of the processor, which ordinary code may only
+  call in an `unsafe` block, as in D-067. The crate has them in Rust for SSE2, SSE4.1 and AVX2. For NEON it has C, and
+  for AVX-512 C and assembly, which D-046 leaves out. `rt-random` asks the kernel for bytes with `getrandom(2)`, a C
+  function that Rust can only declare as `unsafe`.
+- Decision: `rt-blake3` keeps its `unsafe` in `src/arch/` and `rt-random` in `src/sys.rs`. The rest of both crates denies
+  it. `cargo xtask check-deps` fails when another file lifts the lint. `rt-blake3` has the SSE4.1 and AVX2 paths, chosen
+  when the processor has the instructions. Its NEON path is `c/blake3_neon.c` translated to Rust. The other processors
+  run the portable path. SSE2 is left out because the x86-64 processors made since 2008 have SSE4.1. The tests compare
+  every path with the portable one and with the reference implementation.
+- Affects: 001, 006, 044, 046
+
+## D-072. The library a program names
 
 - Date and author: 22-12-2026, session, on 007 T021
 - Context: a name of the library of TypeScript without a declaration in rt read as the error type, which fits any use.

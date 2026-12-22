@@ -117,7 +117,7 @@ impl Checker {
         mut check: impl FnMut(&mut Self) -> Option<TypeId>,
     ) -> Option<TypeId> {
         let lacking = self.declared.recursive_returns.lacking.len();
-        let mut told = false;
+        let (mut told, mut partial) = (false, None);
         for _ in 0..ROUNDS {
             self.declared.recursive_returns.lacking.truncate(lacking);
             let ty = check(self);
@@ -135,7 +135,9 @@ impl Checker {
                 Round::Inside => {
                     let late = &mut self.declared.recursive_returns;
                     let found = late.lacking.split_off(lacking);
-                    told = !found.is_empty();
+                    told = !found.is_empty() || late.explained;
+                    // The body has a type; what lacks one is what the function inside it returns.
+                    partial = ty.filter(|_| !found.is_empty());
                     late.circular.extend(found);
                     break;
                 }
@@ -155,7 +157,7 @@ impl Checker {
         if !told {
             self.needs_running(what);
         }
-        None
+        partial
     }
 
     fn end_round(&mut self, what: &Inferred, ty: Option<TypeId>, called: bool) -> Round {
@@ -181,13 +183,18 @@ impl Checker {
     pub(crate) fn name_function(&mut self, name: &str, at: Span, value: &Expr) {
         let value = crate::flow::unparenthesized(value);
         if matches!(value, Expr::Arrow(_) | Expr::Fn(_)) {
-            let place = (self.file, value.span().lo);
-            self.declared.recursive_returns.names.insert(place, (name.to_owned(), at));
+            self.name_place(name, at, value.span());
         }
     }
 
+    /// Keeps the name, written at `at`, of the function at `value`.
+    pub(crate) fn name_place(&mut self, name: &str, at: Span, value: Span) {
+        self.declared.recursive_returns.names.insert((self.file, value.lo), (name.to_owned(), at));
+    }
+
     /// TS7024 at a function value of type `ty` that needs what it returns itself, or TS7023 at the name it is given.
-    /// `reported` is how many errors there were before it was checked: one inside it says why it has no type.
+    /// `reported` is how many errors there were before it was checked: one inside it is why it has no type, unless that
+    /// error writes the type itself.
     pub(crate) fn check_own_result(&mut self, at: Span, ty: TypeId, reported: usize) {
         let lacks = self.first_signature(ty).is_some_and(|signature| signature.ret == well_known::ERROR);
         if !lacks {
@@ -198,7 +205,9 @@ impl Checker {
             self.declared.recursive_returns.lacking.push(place);
             return;
         }
-        if self.diagnostics.len() > reported {
+        let unwritten = format!("=> {}", self.types.display(well_known::ERROR));
+        let inside = &self.diagnostics[reported.min(self.diagnostics.len())..];
+        if !inside.is_empty() && inside.iter().all(|error| !error.message.contains(&unwritten)) {
             return;
         }
         if let Some((name, at)) = self.declared.recursive_returns.names.get(&place).cloned() {

@@ -19,7 +19,7 @@ static from<R>(iterable: Iterable<R> | AsyncIterable<R>): ReadableStream<R>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests. The library of TypeScript 7.0.2
-does not declare it, so the official compiler reports its use (D-071).
+does not declare it, so the official compiler reports its use (D-072).
 
 ### `ReadableStream.prototype.locked`
 

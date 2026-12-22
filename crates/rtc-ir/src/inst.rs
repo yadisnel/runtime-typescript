@@ -340,6 +340,13 @@ pub enum Op {
         /// Whether it runs the write barrier with the arena check.
         barrier: bool,
     },
+    /// Drops the elements of an array from a length on, which is not above the one it has.
+    ArrayTruncate {
+        /// The array.
+        array: Value,
+        /// The new length.
+        length: Value,
+    },
     /// Appends an element to an array.
     ArrayPush {
         /// The array.
@@ -552,6 +559,7 @@ impl Op {
             Op::LoadElem { array, index } => vec![*array, *index],
             Op::StoreElem { array, index, value, .. } => vec![*array, *index, *value],
             Op::ArrayPush { array, value, .. } => vec![*array, *value],
+            Op::ArrayTruncate { array, length } => vec![*array, *length],
             Op::Call { args, .. } | Op::CallRuntime { args, .. } => args.clone(),
             Op::CallIndirect { closure: callee, args } | Op::CallVirtual { object: callee, args, .. } => {
                 [*callee].into_iter().chain(args.iter().copied()).collect()
@@ -587,6 +595,7 @@ impl Op {
             Op::StoreField { object: a, value: b, .. }
             | Op::LoadElem { array: a, index: b }
             | Op::ArrayPush { array: a, value: b, .. }
+            | Op::ArrayTruncate { array: a, length: b }
             | Op::PromiseReject { promise: a, error: b } => each(&mut [a, b]),
             Op::StoreElem { array, index, value, .. } => each(&mut [array, index, value]),
             Op::Call { args, .. } | Op::CallRuntime { args, .. } => each(&mut args.iter_mut().collect::<Vec<_>>()),

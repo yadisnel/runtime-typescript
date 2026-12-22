@@ -18,19 +18,22 @@ impl Checker {
         let mut calls = Vec::new();
         for clause in &interface.extends {
             let Some(parent) = self.heritage_type(clause) else { continue };
-            match self.types.get(parent).clone() {
-                Type::Object { calls: inherited_calls, .. } => {
-                    for property in self.types.declared_properties(parent) {
-                        properties.retain(|p| p.name != property.name);
-                        properties.push(property);
+            for part in self.types.conjuncts(parent) {
+                let part = self.array_as_object(part);
+                match self.types.get(part).clone() {
+                    Type::Object { calls: inherited_calls, .. } => {
+                        for property in self.types.declared_properties(part) {
+                            properties.retain(|p| p.name != property.name);
+                            properties.push(property);
+                        }
+                        calls.extend(inherited_calls);
                     }
-                    calls.extend(inherited_calls);
-                }
-                Type::Error => {}
-                // An interface extends object types only (TS2312).
-                _ => {
-                    let message = "An interface can only extend an object type or intersection of object types with statically known members.";
-                    self.report_official(2312, clause.expr.span(), message.to_owned());
+                    Type::Error => {}
+                    // An interface extends object types only (TS2312).
+                    _ => {
+                        let message = "An interface can only extend an object type or intersection of object types with statically known members.";
+                        self.report_official(2312, clause.expr.span(), message.to_owned());
+                    }
                 }
             }
         }

@@ -44,14 +44,20 @@ impl Relations {
 
     fn decide(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
         let (from, to) = (types.get(source).clone(), types.get(target).clone());
+        if self.part_fits(types, &from, (&to, target)) {
+            return true;
+        }
         if let Some(related) = self.instances(types, (&from, source), (&to, target)) {
             return related;
         }
-        if fits_by_kind(&from, &to) {
+        let open = waits_unknown(types, source) || waits_unknown(types, target);
+        if open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to, target) {
             return true;
         }
         match (&from, &to) {
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
+            (_, Type::Intersection(members)) => members.iter().all(|m| self.assignable(types, source, *m)),
+            (Type::Intersection(members), _) => self.conjunction(types, source, members, (&to, target)),
             // An enum member fits where its value fits; a numeric enum takes `number` and the literals of its values.
             // A member fits a union that has it, or one of whose members takes its value.
             (Type::EnumMember { .. }, Type::Union(members)) => {
@@ -63,6 +69,7 @@ impl Relations {
             // A type parameter is assignable where its constraint is, `unknown` when it has none; a target that is
             // a type parameter takes only that parameter (equal ids are handled above).
             (Type::Param(param), _) => self.param_fits(types, *param, source, (&to, target)),
+            (Type::Utility { .. }, _) | (_, Type::Utility { .. }) => self.waiting_fits(types, source, target),
             (_, Type::Union(members)) => {
                 members.iter().any(|m| self.assignable(types, source, *m))
                     || self.fits_by_discriminant(types, source, &from, target)
@@ -80,9 +87,7 @@ impl Relations {
             }
             // An interface that extends an array type is one.
             (Type::Object { properties, .. }, Type::Array { element, readonly }) => {
-                let own = |name: &str| properties.iter().find(|p| p.name == name).map(|p| p.ty);
-                let held = own(NUMBER_INDEX_KEY).filter(|_| own("concat").is_some());
-                (*readonly || own("push").is_some()) && held.is_some_and(|held| self.assignable(types, held, *element))
+                held_as_array(properties, *readonly).is_some_and(|held| self.assignable(types, held, *element))
             }
             (Type::Array { .. } | Type::Tuple { .. }, Type::Array { .. } | Type::Tuple { .. }) => {
                 self.arrays(types, &from, &to)
@@ -96,6 +101,59 @@ impl Relations {
             }
             _ => false,
         }
+    }
+
+    /// Whether a member of the intersection `from` fits `target` alone.
+    fn part_fits(&mut self, types: &mut Interner, from: &Type, (to, target): (&Type, TypeId)) -> bool {
+        let (Type::Intersection(members), false) = (from, matches!(to, Type::Intersection(_))) else { return false };
+        members.iter().any(|member| self.assignable(types, *member, target))
+    }
+
+    /// A type parameter, or an intersection with one, where a union is expected: each member of what is known of it may
+    /// fit a different member of the union, as a `T extends 1 | 2` does in `(1 & T) | (2 & T)`.
+    fn fits_by_constraint(&mut self, types: &mut Interner, source: TypeId, to: &Type, target: TypeId) -> bool {
+        let parts = types.conjuncts(source);
+        let is_open = parts.iter().any(|part| matches!(types.get(*part), Type::Param(_)));
+        let marks = matches!(to, Type::Union(members) if members.iter().any(|m| matches!(types.get(*m), Type::Intersection(_))));
+        if !is_open || !marks {
+            return false;
+        }
+        let known = types.constrained(&parts);
+        types.members(known).into_iter().all(|member| {
+            let one = types.intersect(&[source, member]);
+            one != source && self.assignable(types, one, target)
+        })
+    }
+
+    /// An intersection none of whose members fits `target` alone: a member of a target union may take it whole, the
+    /// members together may fit it, and an object type takes each of its properties from any of them.
+    fn conjunction(
+        &mut self,
+        types: &mut Interner,
+        source: TypeId,
+        members: &[TypeId],
+        (to, target): (&Type, TypeId),
+    ) -> bool {
+        if let Type::Union(choices) = to
+            && choices.iter().any(|choice| self.assignable(types, source, *choice))
+        {
+            return true;
+        }
+        let known = types.constrained(members);
+        if known != source && known != well_known::UNKNOWN && self.assignable(types, known, target) {
+            return true;
+        }
+        let Type::Object { properties, calls } = to else { return false };
+        let split = properties.len() + calls.len() > 1;
+        split
+            && properties.iter().all(|property| {
+                let one = types.intern(Type::Object { properties: vec![property.clone()], calls: Vec::new() });
+                self.assignable(types, source, one)
+            })
+            && calls.iter().all(|call| {
+                let one = types.intern(Type::Object { properties: Vec::new(), calls: vec![call.clone()] });
+                self.assignable(types, source, one)
+            })
     }
 
     /// An array or a tuple where another is expected: a mutable one takes no `readonly` one, and the elements must fit.
@@ -680,12 +738,24 @@ fn is_unit(ty: &Type) -> bool {
     matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) | Type::EnumMember { .. })
 }
 
+/// The type of the elements of an object that has the members of an array, those that write it too unless the array
+/// is only read.
+fn held_as_array(properties: &[Property], readonly: bool) -> Option<TypeId> {
+    let own = |name: &str| properties.iter().find(|p| p.name == name).map(|p| p.ty);
+    own(NUMBER_INDEX_KEY).filter(|_| own("concat").is_some() && (readonly || own("push").is_some()))
+}
+
+/// Whether a type waits for a type parameter and nothing is known of it, which relates it to everything.
+fn waits_unknown(types: &Interner, id: TypeId) -> bool {
+    matches!(types.get(id), Type::Utility { .. }) && types.bounds(id).is_none()
+}
+
 /// Whether every type of the kind of `from` fits every type of the kind of `to`.
 fn fits_by_kind(from: &Type, to: &Type) -> bool {
     matches!(
         (from, to),
-        (Type::Error | Type::Never | Type::Utility { .. }, _)
-            | (_, Type::Error | Type::Unknown | Type::Utility { .. })
+        (Type::Error | Type::Never, _)
+            | (_, Type::Error | Type::Unknown)
             | (Type::Undefined, Type::Void)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::NumberLiteral(_), Type::Number)

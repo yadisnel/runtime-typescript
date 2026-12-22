@@ -68,6 +68,7 @@ block0:
     v7 = alloc_arena array<str>, v2
     store_elem v7, v2, v0
     array_push v7, v0
+    array_truncate v7, v2
     v8 = load_elem v7, v2
     v9 = array_len v7
     v10 = cast.ptr v3

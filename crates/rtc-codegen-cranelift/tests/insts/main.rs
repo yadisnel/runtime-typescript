@@ -1,6 +1,6 @@
 //! What compiled code does (012 SC-001): the functions of each `.ir` file of this folder, whose first lines say what
-//! some calls give, and the programs of `crates/rtc-tests/lower`, which give what they give in Node. Each file runs in
-//! a process of its own, this same executable with its path, on the architecture of the machine; both architectures
+//! some calls give, and the programs of `crates/rtc-tests/lower` and `crates/rtc-tests/std`, which give what they give
+//! in Node. Each file runs in a process of its own, this same executable with its path, on the architecture of the machine; both architectures
 //! compile it.
 
 mod cases;
@@ -73,7 +73,8 @@ fn main() {
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let all = files(&root.join("tests/insts"), "ir").into_iter();
-    let all = all.chain(files(&root.join("../rtc-tests/lower"), "ts"));
+    let programs = ["../rtc-tests/lower", "../rtc-tests/std"].map(|folder| files(&root.join(folder), "ts"));
+    let all = all.chain(programs.into_iter().flatten());
     let this = std::env::current_exe().expect("this executable");
     let mut failed = 0;
     for path in all.filter(|path| path.to_string_lossy().contains(&*argument)) {

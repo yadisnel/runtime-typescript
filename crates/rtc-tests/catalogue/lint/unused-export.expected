@@ -1,0 +1,9 @@
+warning[lint::unused-export]: no module imports `two`
+ --> src/numbers.ts:2:14
+  |
+2 | export const two = 2;
+  |              ^^^ exported here
+  |
+  = help: Remove the `export`, or the declaration if this module does not use it either.
+
+1 warning

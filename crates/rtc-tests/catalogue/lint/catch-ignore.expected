@@ -1,0 +1,9 @@
+error[lint::catch-ignore]: nothing is done with the error
+ --> src/main.ts:5:5
+  |
+5 |   } catch {}
+  |     ^^^^^ the error disappears here
+  |
+  = help: Handle the error, write it in the log, or let it go up by removing the `try`.
+
+1 error

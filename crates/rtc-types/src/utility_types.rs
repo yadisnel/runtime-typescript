@@ -25,12 +25,13 @@ enum Takes {
 }
 
 /// The utility types, each with what its type arguments have to fit.
-const UTILITIES: [(&str, &[Takes]); 22] = [
+const UTILITIES: [(&str, &[Takes]); 23] = [
     ("Awaited", &[Takes::Anything]),
     ("Capitalize", &[Takes::Text]),
     ("ConstructorParameters", &[Takes::Constructor]),
     ("Exclude", &[Takes::Anything, Takes::Anything]),
     ("Extract", &[Takes::Anything, Takes::Anything]),
+    (crate::type_ops::FLAT_ARRAY, &[Takes::Anything, Takes::Anything]),
     ("InstanceType", &[Takes::Constructor]),
     ("Lowercase", &[Takes::Text]),
     ("NoInfer", &[Takes::Anything]),
@@ -66,7 +67,7 @@ impl Checker {
             return well_known::ERROR;
         }
         for ((arg, takes), span) in args.iter().zip(takes).zip(spans) {
-            let Some(constraint) = self.constraint_of(*takes, args[0]) else { continue };
+            let Some(constraint) = self.taken_constraint(*takes, args[0]) else { continue };
             if !self.assignable(*arg, constraint) {
                 let (shown, wanted) = (self.types.display(*arg), self.types.display(constraint));
                 let message = format!("Type '{shown}' does not satisfy the constraint '{wanted}'.");
@@ -76,7 +77,7 @@ impl Checker {
         self.utility(name, args)
     }
 
-    fn constraint_of(&mut self, takes: Takes, first: TypeId) -> Option<TypeId> {
+    fn taken_constraint(&mut self, takes: Takes, first: TypeId) -> Option<TypeId> {
         let any = || Parameter { name: "args".to_owned(), ty: well_known::ERROR, optional: false, rest: true };
         match takes {
             Takes::Anything => None,

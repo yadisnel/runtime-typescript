@@ -1,0 +1,9 @@
+error[lint::disable-comment]: `@ts-ignore` hides a finding instead of fixing it
+ --> src/main.ts:1:4
+  |
+1 | // @ts-ignore
+  |    ^^^^^^^^^^ remove it
+  |
+  = help: Remove the comment and fix what it hides.
+
+1 error

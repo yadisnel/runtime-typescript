@@ -31,7 +31,7 @@ TypeScript API over `rt-crypto`, `rt-blake3` and `rt-argon2`.
 std/crypto/{mod.ts, hash.ts, hmac.ts, aead.ts, sign.ts, kdf.ts, random.ts, keys.ts, tests/}
 crates/rt-std-crypto/src/{lib.rs, secret.rs, random.rs}
 crates/rt-argon2/      Argon2id written from RFC 9106
-crates/rt-blake3/      imported from blake3
+crates/rt-blake3/      imported from blake3 (D-060, D-070)
 crates/rt-random/      copied from viuzi-random
 ```
 

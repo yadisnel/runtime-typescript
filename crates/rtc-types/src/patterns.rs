@@ -336,6 +336,13 @@ impl Checker {
             let piece = if ty == well_known::ERROR { ty } else { self.destructured(ty, &name, at) };
             return (piece, Some(name));
         }
+        // A key of a union of literals reads any of their properties.
+        let members = self.types.members(index);
+        let names: Vec<String> = members.iter().filter_map(|member| self.literal_name(*member)).collect();
+        if !names.is_empty() && names.len() == members.len() && ty != well_known::ERROR {
+            let pieces: Vec<TypeId> = names.iter().map(|name| self.destructured(ty, name, at)).collect();
+            return (self.types.union(&pieces), None);
+        }
         (self.destructured_index(ty, index, failed, at), None)
     }
 
@@ -416,6 +423,10 @@ impl Checker {
                 Some(constraint) => constraint != *m && self.iterable(constraint),
                 None => false,
             },
+            Type::Intersection(members) => {
+                let members = members.clone();
+                members.into_iter().any(|member| self.iterable(member))
+            }
             _ => !self.iterates_async_alone(*m) && self.iterated(*m).is_some(),
         })
     }
@@ -449,5 +460,36 @@ impl Checker {
             Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: false }),
             _ => well_known::ERROR,
         }
+    }
+}
+
+/// The name a parameter has in a message: its own, or the pattern without its defaults.
+pub(crate) fn written_name(pat: &Pat) -> String {
+    match pat {
+        Pat::Ident(binding) => binding.id.sym.to_string(),
+        Pat::Assign(assign) => written_name(&assign.left),
+        Pat::Rest(rest) => format!("...{}", written_name(&rest.arg)),
+        Pat::Array(array) => {
+            let elements: Vec<String> =
+                array.elems.iter().map(|e| e.as_ref().map(written_name).unwrap_or_default()).collect();
+            format!("[{}]", elements.join(", "))
+        }
+        Pat::Object(object) if object.props.is_empty() => "{}".to_owned(),
+        Pat::Object(object) => {
+            let properties: Vec<String> = object.props.iter().map(written_property).collect();
+            format!("{{ {} }}", properties.join(", "))
+        }
+        Pat::Expr(_) | Pat::Invalid(_) => String::new(),
+    }
+}
+
+fn written_property(property: &ObjectPatProp) -> String {
+    match property {
+        ObjectPatProp::Assign(assign) => assign.key.id.sym.to_string(),
+        ObjectPatProp::KeyValue(pair) => {
+            let key = crate::classes::prop_name(&pair.key).unwrap_or_default();
+            format!("{key}: {}", written_name(&pair.value))
+        }
+        ObjectPatProp::Rest(rest) => format!("...{}", written_name(&rest.arg)),
     }
 }

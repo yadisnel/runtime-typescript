@@ -1,0 +1,15 @@
+[package]
+name = "rt-argon2"
+description = "Argon2id, the function that turns a password into a key (RFC 9106), with the BLAKE2b that it uses (RFC 7693)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true

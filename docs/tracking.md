@@ -4,6 +4,56 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: time zones and cron schedules (028, 044)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 028 T002, 044 T021 |
+| Tests | `rt-tz`, `rt-tzgen` and `rt-cron`, green on macOS |
+| Not checked | Coverage, Miri and Linux |
+
+`rt-tz` has the 598 names of the release 2026f of the IANA database. Outside the repository it was compared with the
+`zdump` of that release: 395,022 instants from 1800 to 2450 without a difference. The tests of `rt-cron` compare
+generated schedules with their definition, minute by minute, on seven nights when a clock changes.
+
+### Defects found and fixed in the cycle
+
+- The fix log of `docs/origin.md` has the defects of the three sources.
+
+## 22-12-2026: BLAKE3, Argon2id and random bytes (046)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 046 T001 |
+| Tests | `rt-blake3`, `rt-argon2` and `rt-random`, green on macOS |
+| Not checked | Coverage, Miri and Linux; the SSE4.1 and AVX2 code on a real processor |
+
+`rt-blake3` is compared with the reference implementation of its authors and with the official vectors, on the portable
+path and on NEON. The SSE4.1 and AVX2 code compiles for Linux and gave the same hashes on the arm64 Mac with its
+instructions emulated in Rust, outside the repository. `rt-argon2` gives the vector of RFC 9106 and the keys that
+OpenSSL 4.1.0 derives in 80 cases.
+
+### Defects found and fixed in the cycle
+
+- `rt-random` and the engine read `/dev/urandom`, which a container may lack (fix log of `docs/origin.md`).
+
+## 22-12-2026: TLS, certificates and roots (032)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 032 T001 |
+| Tests | `rt-crypto`, `rt-x509`, `rt-tls`, `rt-roots` and `cargo xtask roots`, green on macOS |
+| Not checked | Coverage, Miri and Linux |
+
+Besides the official vectors, `rt-x509` was compared with `openssl verify` on 10,445 random chains, and `rt-tls` with
+OpenSSL 3.6.3 in 92 handshakes, as client and as server. The 112 roots are those of the file that curl publishes, which
+has one more, trusted only for email. With them `rt-tls` read the answers of nine public servers and refused the expired,
+self-signed and misnamed certificates of badssl.com.
+
+### Defects found and fixed in the cycle
+
+- The fix log of `docs/origin.md` has the defects of the three copied crates; all of them exist in TeselaDB.
+
 ## 22-12-2026: copied and imported libraries (021, 027, 033)
 
 | Item | Result |
@@ -119,8 +169,30 @@ Defects of the checker (007) found by the lowering and fixed with a corpus case 
 Defect of the analysis (008) found and fixed: a static called through `this` was taken for one of the library, so the
 function it calls was removed.
 
-Defect of the checker found and not fixed here: `map`, `flatMap`, `reduce`, `reduceRight` and `flat` of an array return
-`error`. It goes with the array methods of T006.
+Array methods in the checker (T006): `lib.d.ts` now declares the members of `Array` and `ReadonlyArray`, so `map`,
+`flatMap`, `reduce`, `reduceRight` and `flat` return their type instead of `error`, and each call keeps its type
+arguments and its overload in the IR. A method of a union of arrays without a common signature is the one of an array
+of any of their elements, as in tsc. The constraint of a method's type parameter now gets the type arguments of its
+class (`S extends T` of `Array<string>` extends `string`). A callback that does not fit an optional parameter is reported
+whole. Messages write `any` for the error type and put a function type of a union or an array in parentheses. A function
+that needs its own result to say what is wrong in it (`return () => f().x`) gets TS7024 beside the other error.
+Not fixed: `const { x } = f()` in that place gets TS2339 and lacks the TS7022 that tsc adds at the same name.
+
+Predicates in the checker (T006), with the merge of `blocking`. `filter(isDog)` gave `(Cat | Dog)[]`: a type parameter
+named only in a predicate was not inferred. A function that returns one boolean expression and writes no return type
+now has the predicate that expression gives, as in tsc 5.5, so `filter((x) => x !== undefined)` drops `undefined`; methods
+too. The constraint of a type parameter that names another (`S extends T`) is checked with the type argument of that
+one. `x === undefined` of a type without `undefined` narrows to `never`. A `string` fits `String` again: the names of
+Annex B were missing among its members. Messages show the name of a rest parameter and the pattern of a destructured one.
+
+Spread tuples and keys of a union of literals in the checker (T006). `f(...pair)` got TS2556 and `["t", ...pair]` was no
+tuple: a spread tuple now gives its elements one by one to a call, to a tuple and to `as const`, and a call with too few
+or too many of them gets TS2554. A write at a position of a tuple was not checked at all, and a write through a key of
+several names took a value that fits only one of them; both now ask for a value that fits every member the key may name.
+`object["name"] = value` gets TS2540 for a readonly property. An object pattern reads a key of several names. A cast
+from a union to a type that some of its members fit is no longer `strict::unchecked-cast`. Not fixed: a rest parameter
+whose type is a tuple (`...pair: [string, string]`) takes any number of arguments
+(`conformance/es6/restParameters/readonlyRestParameters`).
 
 Types that name themselves, fixed with the merge of lane1. `function f() { return () => f(); }` got TS7023; what `f`
 returns now has a type that names itself, as in tsc; members of classes and of literals do too. A function inside

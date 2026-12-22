@@ -1,0 +1,9 @@
+error[lint::a11y-img-alt]: `<img>` has no `alt`
+ --> src/main.tsx:1:22
+  |
+1 | export const page = <img src="/team.jpg" />;
+  |                      ^^^ nobody hears what it shows
+  |
+  = help: Write `alt` with what the image shows, or `alt=""` if it only decorates.
+
+1 error

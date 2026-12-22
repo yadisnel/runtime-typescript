@@ -14,9 +14,9 @@ export default function Page() {
     <main>
       <h1>orders/[id]</h1>
       <ul>
-      <li>{store036.describe(36)}</li>
-      <li>{store049.describe(49)}</li>
-      <li>{store053.describe(53)}</li>
+        <li>{store036.describe(36)}</li>
+        <li>{store049.describe(49)}</li>
+        <li>{store053.describe(53)}</li>
       </ul>
     </main>
   );

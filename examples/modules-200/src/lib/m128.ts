@@ -10,9 +10,13 @@ export interface Item128 {
   weight?: number;
 }
 
-export type Kind128 = "small" | "medium" | "large";
+type Kind128 = "small" | "medium" | "large";
 
-export enum Level128 { Low = 1, Mid = 2, High = 3 }
+enum Level128 {
+  Low = 1,
+  Mid = 2,
+  High = 3,
+}
 
 export function score128(item: Item128): number {
   let total = item.id * 31 + item.name.length;
@@ -25,7 +29,7 @@ export function score128(item: Item128): number {
   return item.weight === undefined ? total : total * item.weight;
 }
 
-export function kindOf128(value: number): Kind128 {
+function kindOf128(value: number): Kind128 {
   if (value < 10) return "small";
   return value < 100 ? "medium" : "large";
 }
@@ -57,4 +61,3 @@ export class Store128<T extends Item128 = Item128> {
 }
 
 export const defaults128: Readonly<Item128> = { id: 128, name: "m128", tags: ["a", "b"] };
-

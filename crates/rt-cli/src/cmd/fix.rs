@@ -5,39 +5,56 @@ use std::fs;
 use std::path::PathBuf;
 
 use rtc_diag::fix::apply;
-use rtc_diag::{Diagnostic, Edit, Report};
+use rtc_diag::{Diagnostic, Edit, Report, Severity};
 
-use crate::analysis::{Analysis, analyse};
+use crate::analysis::Analysis;
 use crate::args::Invocation;
 use crate::cmd::check::{paths, printed, without_project};
 use crate::commands::{Output, exit};
 use crate::disk::Changed;
+use crate::linted::{Linted, linted};
 use crate::pool::{Threads, deep};
 use crate::project::{Project, ProjectError};
 
+/// How the codes of the rules start.
+const RULES: &str = "lint::";
 const BOM: &[u8] = b"\xef\xbb\xbf";
 
 /// Makes the rewrites of the project and prints what is left.
 pub fn run(invocation: &Invocation) -> Output {
-    let fixed = Project::find(invocation).and_then(|project| {
-        let check = Check { paths: paths(invocation), threads: Threads::of(invocation.value("--jobs")), project };
-        let fixed = deep(|| check.fixed())?;
-        Ok((check.project, fixed))
-    });
-    let (project, Fixed { files, made, analysis }) = match fixed {
+    match Project::find(invocation) {
+        Ok(project) => made(invocation, project, &Shown { rules: false, deny_warnings: false }),
+        Err(error) => without_project(invocation, error),
+    }
+}
+
+/// What a command prints of what is left.
+pub(super) struct Shown {
+    /// Whether the findings of the rules are printed: `rt fix` leaves them to `rt lint`.
+    pub rules: bool,
+    /// Whether a warning makes the command fail.
+    pub deny_warnings: bool,
+}
+
+/// Makes the rewrites of a project and prints what is left.
+pub(super) fn made(invocation: &Invocation, project: Project, shown: &Shown) -> Output {
+    let check = Check { paths: paths(invocation), threads: Threads::of(invocation.value("--jobs")), project };
+    let Fixed { files, made, linted } = match deep(|| check.fixed()) {
         Ok(fixed) => fixed,
         Err(error) => return without_project(invocation, error),
     };
     for (path, bytes) in &files.0 {
         if let Err(error) = fs::write(path, bytes) {
             let shown = PathBuf::from(path);
-            let shown = shown.strip_prefix(&project.folder).unwrap_or(&shown).display();
+            let shown = shown.strip_prefix(&check.project.folder).unwrap_or(&shown).display();
             return Output::error(&format!("cannot write `{shown}`: {error}"), exit::ENVIRONMENT);
         }
     }
-    let report = Report::new(analysis.found);
-    let mut output = printed(invocation, &report, &analysis.sources);
-    if report.fails(false) {
+    let mut found = linted.findings();
+    found.retain(|d| shown.rules || !d.code.starts_with(RULES));
+    let report = Report::new(found);
+    let mut output = printed(invocation, &report, &linted.analysis.sources);
+    if report.fails(shown.deny_warnings) {
         output.code = exit::FAILURE;
     }
     if !invocation.has("--quiet") {
@@ -58,7 +75,7 @@ fn summary(made: usize, files: usize) -> String {
 struct Fixed {
     files: Changed,
     made: usize,
-    analysis: Analysis,
+    linted: Linted,
 }
 
 /// How the project is checked each time.
@@ -71,23 +88,23 @@ struct Check {
 /// The rewrites of a round that are kept, and the project with them.
 struct Round<'d> {
     chosen: Vec<&'d Diagnostic>,
-    best: Option<(Changed, Analysis)>,
+    best: Option<(Changed, Linted)>,
 }
 
 impl Check {
     /// Makes rewrites until none is left that can be made: one may bring to light another.
     fn fixed(&self) -> Result<Fixed, ProjectError> {
         let files = Changed::default();
-        let analysis = analyse(&self.project, &self.paths, self.threads, &files)?;
-        let mut fixed = Fixed { files, made: 0, analysis };
+        let linted = linted(&self.project, &self.paths, self.threads, &files)?;
+        let mut fixed = Fixed { files, made: 0, linted };
         loop {
-            let report = Report::new(fixed.analysis.found.clone());
+            let report = Report::new(fixed.linted.findings());
             let proposed: Vec<&Diagnostic> = report.diagnostics.iter().filter(|d| !d.edits.is_empty()).collect();
             let mut round = Round { chosen: Vec::new(), best: None };
             self.choose(&fixed, &proposed, &mut round)?;
             let made = fixed.made + round.chosen.len();
-            let Some((files, analysis)) = round.best else { return Ok(fixed) };
-            fixed = Fixed { files, made, analysis };
+            let Some((files, linted)) = round.best else { return Ok(fixed) };
+            fixed = Fixed { files, made, linted };
         }
     }
 
@@ -98,10 +115,10 @@ impl Check {
         }
         let trial: Vec<&Diagnostic> = round.chosen.iter().chain(proposed).copied().collect();
         if let Some(files) = self.with(from, &trial) {
-            let analysis = analyse(&self.project, &self.paths, self.threads, &files)?;
-            let before = round.best.as_ref().map_or(&from.analysis, |(_, analysis)| analysis);
-            if improves(before, &analysis) {
-                *round = Round { chosen: trial, best: Some((files, analysis)) };
+            let linted = linted(&self.project, &self.paths, self.threads, &files)?;
+            let before = round.best.as_ref().map_or(&from.linted, |(_, linted)| linted);
+            if improves(&before.analysis, &linted.analysis) {
+                *round = Round { chosen: trial, best: Some((files, linted)) };
                 return Ok(());
             }
         }
@@ -121,10 +138,10 @@ impl Check {
         }
         let mut files = from.files.clone();
         for (file, edits) in edits {
-            let source = &from.analysis.sources[file];
+            let source = &from.linted.analysis.sources[file];
             let path = self.project.folder.join(&source.path).to_str()?.to_owned();
             let text = apply(&source.text, &edits)?.text;
-            let marked = from.analysis.graph.modules[file].source.starts_with(BOM);
+            let marked = from.linted.analysis.graph.modules[file].source.starts_with(BOM);
             let mark = if marked { BOM } else { &[] };
             files.0.insert(path, [mark, text.as_bytes()].concat());
         }
@@ -132,17 +149,22 @@ impl Check {
     }
 }
 
-/// Whether there are fewer diagnostics, and in no file more of a code than there were.
+/// Whether there are fewer errors, or as many and fewer warnings, and in no file more errors of a code than there were.
+/// A rewrite may give a warning: without its only import, an export is unused.
 fn improves(before: &Analysis, after: &Analysis) -> bool {
     let counts = |analysis: &Analysis| {
         let mut counts: BTreeMap<(String, &'static str), usize> = BTreeMap::new();
-        for d in &analysis.found {
+        for d in analysis.found.iter().filter(|d| d.severity == Severity::Error) {
             let path = d.primary.as_ref().map(|p| analysis.sources[p.span.file].path.clone()).unwrap_or_default();
             *counts.entry((path, d.code)).or_default() += 1;
         }
         counts
     };
     let old = counts(before);
-    after.found.len() < before.found.len()
+    let left = |analysis: &Analysis| {
+        let errors = analysis.found.iter().filter(|d| d.severity == Severity::Error).count();
+        (errors, analysis.found.len() - errors)
+    };
+    left(after) < left(before)
         && counts(after).iter().all(|(place, count)| old.get(place).is_some_and(|old| count <= old))
 }

@@ -344,6 +344,7 @@ pub fn walk_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a Expr) {
         Expr::Tpl(t) => t.exprs.iter().for_each(|e| v.expr(e)),
         Expr::TaggedTpl(t) => {
             v.expr(&t.tag);
+            type_args(v, t.type_params.as_deref());
             t.tpl.exprs.iter().for_each(|e| v.expr(e));
         }
         Expr::Array(a) => a.elems.iter().flatten().for_each(|e| v.expr(&e.expr)),
@@ -422,6 +423,7 @@ fn walk_other_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a Expr) {
             OptChainBase::Member(m) => member(v, &m.obj, &m.prop),
             OptChainBase::Call(c) => {
                 v.expr(&c.callee);
+                type_args(v, c.type_args.as_deref());
                 c.args.iter().for_each(|a| v.expr(&a.expr));
             }
         },
@@ -443,8 +445,9 @@ fn assign_target<'a, V: Visit<'a> + ?Sized>(v: &mut V, target: &'a AssignTarget)
     }
 }
 
-/// The expressions of a JSX element: its attributes and its children.
+/// The type arguments of a JSX element, and the expressions of its attributes and its children.
 pub fn walk_jsx<'a, V: Visit<'a> + ?Sized>(v: &mut V, element: &'a JSXElement) {
+    type_args(v, element.opening.type_args.as_deref());
     for attr in &element.opening.attrs {
         match attr {
             JSXAttrOrSpread::SpreadElement(spread) => v.expr(&spread.expr),

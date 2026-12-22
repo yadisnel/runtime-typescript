@@ -33,7 +33,7 @@ Tests of each story come first and are seen to fail.
 
 - [ ] T019 [US7] `std/http/fn/tests/`: three-replica single-runner tests with each backend and a controlled clock; fail first (FR-020, SC-007, SC-009)
 - [ ] T020 [US7] `std/jobs/` and `crates/rt-cli/src/cmd/jobs.rs`: `schedule`, `JobContext`, `single runner`, `missed runs`, `rt jobs`, `/_rt/jobs` (FR-018, FR-019, FR-020, FR-021, FR-022)
-- [ ] T021 `crates/rt-cron` copied from `viuzi-cron` without `thiserror`, over `rt-tz` (FR-019)
+- [x] T021 `crates/rt-cron` copied from `viuzi-cron` without `thiserror`, over `rt-tz` (FR-019)
 - [ ] T022 cron parser with time zones and the `job::bad-cron` diagnostic (FR-019)
 - [ ] T023 `std/jobs/mod.ts`: overlap, timeout, retry and catch-up policies (FR-021)
 - [ ] T024 `std/jobs/record.ts`: run records (FR-022)
