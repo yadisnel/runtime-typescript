@@ -101,6 +101,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-start"
+version = "0.1.0"
+dependencies = [
+ "rt-gc",
+ "rt-runtime",
+]
+
+[[package]]
 name = "rt-toml"
 version = "0.1.0"
 dependencies = [

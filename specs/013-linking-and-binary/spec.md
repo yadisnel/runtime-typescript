@@ -44,7 +44,7 @@ Acceptance scenarios:
 - **FR-001**: The linker is `rt-link`, with the relocations of `wild` (D-048, D-065), called in process by `rtc-link` with an explicit
   input list; no system linker or compiler driver is used for musl targets.
 - **FR-002**: Inputs are the application objects (012 or 052), the prebuilt static libraries of the target
-  (`librt_runtime.a` with `rt-engine`, `rt-runtime`, `rt-gc`, `rt-abi`, and the `rt-std-*` crates the program uses),
+  (`librt_runtime.a`, which is `rt-start` with `rt-engine`, `rt-runtime`, `rt-gc`, `rt-abi`, and the `rt-std-*` crates the program uses),
   the compiled `std/` modules, the static libraries of FFI crates (060), `libunwind.a`, and the musl `rcrt1.o`, `crti.o`,
   `crtn.o`, `libc.a`.
 - **FR-003**: Default output: static PIE (`-static -pie`), `--gc-sections`, `-z relro -z now`, a
@@ -54,8 +54,9 @@ Acceptance scenarios:
   pages, 043), `.rt_routes` (route table, 033), `.rt_fn` (server function table, 044), `.rt_lines` (017), `.rt_types`
   (collector type info, 011) and `.rt_manifest` (`contracts/manifest.md`). `contracts/sections.md` has their layout and
   says who writes each one.
-- **FR-005**: The entry point `_start` of the C runtime calls `main` of `rt-runtime`'s startup object, which reads the
-  configuration (054), installs the engine allocator (002 FR-006), registers the type tables and starts the cores.
+- **FR-005**: The entry point `_start` of the C runtime calls `main` of the startup object `rt-start` (D-066), which
+  installs the engine allocator (002 FR-006); `rt-runtime` reads the configuration (054), registers the type tables,
+  starts the cores and calls `rt_program_init` of the compiled program on each one.
 - **FR-006**: `--target linux-x64|linux-arm64` selects the target; the toolchain ships the musl sysroot and prebuilt
   libraries of both (D-009); a target missing from the toolchain fails with `build::target-missing` and the
   `rt upgrade` line that installs it; so does a file of glibc that the system lacks, with the package that has it.
