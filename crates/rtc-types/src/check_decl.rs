@@ -737,6 +737,7 @@ impl Checker {
                 } else {
                     self.check_expr(&expr.expr, None);
                     self.apply_assertion(&expr.expr);
+                    self.record_never_call(&expr.expr);
                 }
             }
             Stmt::Block(block) => self.check_block(&block.stmts),
@@ -747,7 +748,7 @@ impl Checker {
                 self.check_condition(&looping.test);
                 let (yes, no) = (self.facts(&looping.test, true), self.facts(&looping.test, false));
                 self.push_facts(yes);
-                let joined = self.check_loop(&looping.body, is_true(&looping.test), false);
+                let joined = self.check_loop(&looping.body, crate::exits::is_true(&looping.test), false);
                 self.pop_facts();
                 self.push_facts(joined);
                 // The loop ends when its test is false: that holds after it, until the block ends.
@@ -808,8 +809,8 @@ impl Checker {
         self.narrowing.truncate(frames);
         let otherwise = self.assigned_state();
         // A branch that never reaches the code after the `if` takes no part in what holds there.
-        let then_reaches = !ends_abruptly(&branch.cons);
-        let else_reaches = !branch.alt.as_deref().is_some_and(ends_abruptly);
+        let then_reaches = !self.exits().ends(&branch.cons);
+        let else_reaches = !branch.alt.as_deref().is_some_and(|alt| self.exits().ends(alt));
         let merged: Vec<bool> = match (then_reaches, else_reaches) {
             (false, true) => otherwise,
             (true, false) => then,
@@ -890,7 +891,7 @@ impl Checker {
             if !case.cons.is_empty() {
                 group.clear();
             }
-            if !case.cons.iter().any(ends_abruptly) {
+            if !self.exits().any_ends(&case.cons) {
                 if i < last && !case.cons.is_empty() {
                     self.report(codes::FALLTHROUGH, case.span, "Fallthrough case in switch.".to_owned());
                 }
@@ -932,7 +933,7 @@ impl Checker {
             let facts = self.facts(test, true);
             self.push_facts(facts);
         }
-        let endless = looping.test.as_deref().is_none_or(is_true);
+        let endless = looping.test.as_deref().is_none_or(crate::exits::is_true);
         let joined = self.check_loop(&looping.body, endless, false);
         if let Some(update) = &looping.update {
             self.check_expr(update, None);
@@ -1013,8 +1014,8 @@ impl Checker {
             self.check_block(&handler.body.stmts);
             self.pop_scope();
             let after_catch = self.assigned_state();
-            let try_reaches = !attempt.block.stmts.iter().any(ends_abruptly);
-            let catch_reaches = !handler.body.stmts.iter().any(ends_abruptly);
+            let try_reaches = !self.exits().any_ends(&attempt.block.stmts);
+            let catch_reaches = !self.exits().any_ends(&handler.body.stmts);
             let merged: Vec<bool> = match (try_reaches, catch_reaches) {
                 (true, false) => after_try,
                 (false, true) => after_catch,
@@ -1809,7 +1810,7 @@ impl Checker {
     /// without a value, and `never` for a function expression with no `return` whose end is never reached.
     fn block_return(&mut self, body: Option<Body<'_>>, context: &ReturnContext) -> TypeId {
         let kind = context.kind;
-        let unreachable_end = matches!(body, Some(Body::Block(stmts)) if stmts.iter().any(always_leaves));
+        let unreachable_end = matches!(body, Some(Body::Block(stmts)) if self.exits().any_leaves(stmts));
         let never = kind.is_expression && unreachable_end && !context.has_return;
         let nothing = if never { well_known::NEVER } else { well_known::VOID };
         // A function that returns values and whose end may be reached also returns `undefined` there.
@@ -1915,7 +1916,7 @@ impl Checker {
             matches!(self.types.get(target), Type::Void | Type::Undefined | Type::Unknown | Type::Error | Type::Never)
                 || self.types.members(target).contains(&well_known::UNDEFINED);
         let exhaustive = |s: &Stmt| matches!(s, Stmt::Switch(switch) if self.exhaustive_switch(switch));
-        if takes_undefined || stmts.iter().any(|s| always_leaves(s) || exhaustive(s)) {
+        if takes_undefined || self.exits().any_leaves(stmts) || stmts.iter().any(exhaustive) {
             return;
         }
         // With no `return` of a value at all, the official compiler says so (TS2355); otherwise a path misses it.
@@ -1963,69 +1964,6 @@ pub(crate) fn pattern_annotation(pat: &Pat) -> Option<&TsTypeAnn> {
         Pat::Array(array) => array.type_ann.as_deref(),
         Pat::Object(object) => object.type_ann.as_deref(),
         _ => None,
-    }
-}
-
-/// Whether control never goes past `stmt`: it returns or throws on every path.
-pub(crate) fn always_leaves(stmt: &Stmt) -> bool {
-    match stmt {
-        Stmt::Return(_) | Stmt::Throw(_) => true,
-        Stmt::Block(block) => block.stmts.iter().any(always_leaves),
-        Stmt::If(branch) => branch.alt.as_ref().is_some_and(|alt| always_leaves(&branch.cons) && always_leaves(alt)),
-        Stmt::Labeled(labeled) => always_leaves(&labeled.body),
-        Stmt::Try(attempt) => {
-            let finally_leaves = attempt.finalizer.as_ref().is_some_and(|f| f.stmts.iter().any(always_leaves));
-            let body_leaves = attempt.block.stmts.iter().any(always_leaves)
-                && attempt.handler.as_ref().is_none_or(|h| h.body.stmts.iter().any(always_leaves));
-            finally_leaves || body_leaves
-        }
-        Stmt::Switch(switch) => switch_leaves(switch),
-        // An endless loop that nothing breaks out of never lets control past it.
-        Stmt::While(l) => is_true(&l.test) && !breaks_out(&l.body),
-        Stmt::DoWhile(l) => is_true(&l.test) && !breaks_out(&l.body),
-        Stmt::For(l) => l.test.as_deref().is_none_or(is_true) && !breaks_out(&l.body),
-        _ => false,
-    }
-}
-
-/// Whether a `switch` never lets control past it: it has a `default`, no `break` of its own, and its last clause
-/// leaves; earlier clauses either leave or fall through to the next.
-fn switch_leaves(switch: &rtc_swc::ast::SwitchStmt) -> bool {
-    let has_default = switch.cases.iter().any(|case| case.test.is_none());
-    let breaks = switch.cases.iter().any(|case| case.cons.iter().any(breaks_out));
-    let last_leaves = switch.cases.last().is_some_and(|case| case.cons.iter().any(always_leaves));
-    has_default && !breaks && last_leaves
-}
-
-/// Whether `stmt` holds an unlabeled `break` that leaves the `switch` around it.
-fn breaks_out(stmt: &Stmt) -> bool {
-    match stmt {
-        Stmt::Break(brk) => brk.label.is_none(),
-        Stmt::Block(block) => block.stmts.iter().any(breaks_out),
-        Stmt::If(branch) => breaks_out(&branch.cons) || branch.alt.as_deref().is_some_and(breaks_out),
-        Stmt::Labeled(labeled) => breaks_out(&labeled.body),
-        Stmt::Try(attempt) => {
-            attempt.block.stmts.iter().any(breaks_out)
-                || attempt.handler.as_ref().is_some_and(|h| h.body.stmts.iter().any(breaks_out))
-                || attempt.finalizer.as_ref().is_some_and(|f| f.stmts.iter().any(breaks_out))
-        }
-        _ => false,
-    }
-}
-
-/// Whether `test` is the literal `true`, which makes a loop endless.
-fn is_true(test: &rtc_swc::ast::Expr) -> bool {
-    matches!(test, rtc_swc::ast::Expr::Lit(rtc_swc::ast::Lit::Bool(b)) if b.value)
-}
-
-/// Whether control never reaches the statement after `stmt`: it returns, throws, breaks or continues on every path.
-fn ends_abruptly(stmt: &Stmt) -> bool {
-    match stmt {
-        Stmt::Return(_) | Stmt::Throw(_) | Stmt::Break(_) | Stmt::Continue(_) => true,
-        Stmt::Block(block) => block.stmts.iter().any(ends_abruptly),
-        Stmt::If(branch) => branch.alt.as_deref().is_some_and(|alt| ends_abruptly(&branch.cons) && ends_abruptly(alt)),
-        Stmt::Labeled(labeled) => ends_abruptly(&labeled.body),
-        _ => false,
     }
 }
 

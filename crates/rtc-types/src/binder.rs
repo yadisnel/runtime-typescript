@@ -165,6 +165,8 @@ pub(crate) struct DeclaredState {
     /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
     /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
     pub deferred_reads: Vec<(usize, usize, Span)>,
+    /// The call statements that never return, by file and where they start (`exits.rs`).
+    pub never_calls: HashSet<(usize, BytePos)>,
     /// The symbols that a declaration checked before its turn assigns, while one is.
     pub late_marks: Option<Vec<usize>>,
 }
