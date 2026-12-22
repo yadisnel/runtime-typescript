@@ -18,7 +18,8 @@ files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](track
 takes an array as an `Iterable`, a conversion that the lowering does not have yet.
 
 The checker has the official signatures of `Promise.all` and `Promise.allSettled`, and for them mapped types over arrays
-and tuples (`crates/rtc-types/src/mapped_types.rs`). The lowering takes rest parameters whose type is a tuple.
+and tuples (`crates/rtc-types/src/mapped_types.rs`), while the lowering takes rest parameters whose type is a tuple,
+which `Promise.try` needs to pass to a function the arguments that follow it.
 
 ### Defects found and fixed in the cycle
 
@@ -40,8 +41,8 @@ and tuples (`crates/rtc-types/src/mapped_types.rs`). The lowering takes rest par
 
 ### Defects found and fixed in the cycle
 
-- A promise was allocated beside the state of its function. A promise that outlived the task pointed into an arena that
-  had ended. The analysis of 008 decides each place now.
+- A promise was allocated beside the state of its function, so one that outlived the task pointed into an arena that had
+  ended. The analysis of 008 decides now.
 - A microtask ran in whichever arena was current. It runs in that of its state, or not at all when it has ended.
 - `return p` inside a `try` took the error of `p` as caught.
 - The test of the layouts and that of the licenses expected what the program gave before the allocations followed the
