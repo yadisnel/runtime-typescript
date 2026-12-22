@@ -9,12 +9,12 @@
 ## Phase 2: story 1, static executables (P1)
 
 - [ ] T002 [US1] `e2e/tests/static_binary.rs`: build `examples/hello` for both targets, check no dynamic section, run in `FROM scratch`; fail first (FR-003, FR-006, SC-001)
-- [ ] T003 [US1] `crates/rtc-link/src/inputs.rs`: input list of FR-002 (FR-002)
+- [x] T003 [US1] `crates/rtc-link/src/inputs.rs`: input list of FR-002 (FR-002)
 - [ ] T004 [US1] `crates/rtc-link/src/link.rs`: the in-process call of `rt-link` with the options of `contracts/link-command.md` (FR-001, FR-003)
 - [ ] T005 [US1] `crates/rtc-link/src/sections.rs` and `manifest.rs`: the seven extra sections and the manifest (FR-004)
 - [ ] T006 [US1] `crates/rt-runtime/src/start.rs`: startup from `_start` (FR-005)
 - [ ] T007 [US1] `crates/rtc-link/src/dist.rs`: `dist/` layout, `--strip`, `--split-debuginfo` (FR-007, FR-008)
-- [ ] T008 [US1] `crates/rtc-link/src/inputs.rs`: missing target error with the install line (FR-006)
+- [x] T008 [US1] `crates/rtc-link/src/inputs.rs`: missing target error with the install line (FR-006)
 
 ## Phase 3: story 2, glibc (P2)
 

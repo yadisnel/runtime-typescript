@@ -29,7 +29,7 @@ Switches back to the previous version.
 ### `toolchain archive`
 
 ```ts
-rt-<version>-linux-<arch>.tar.zst: bin/rt (with LLVM linked in, D-052), lib/rt/<target>/{librt_runtime.a, librt_runtime.bc, std objects}, sysroot/musl-<target>/ (from the Rust toolchain's self-contained objects), std/, debug/
+rt-<version>-linux-<arch>.tar.zst: bin/rt (with LLVM linked in, D-052), lib/rt/<target>-<libc>/{librt_runtime.a, librt_runtime.bc, librt_std_*.a, std/*.o}, sysroot/musl-<target>/lib/ (from the Rust toolchain's self-contained objects), std/, debug/
 ```
 
 The layout of an installed toolchain (D-030).
