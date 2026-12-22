@@ -26,6 +26,8 @@ pub enum Arguments {
     Result,
     /// What they hold goes in what it returns.
     ResultHolds,
+    /// The others, and what they hold, in the first.
+    FirstHolds,
     /// Anywhere.
     Kept,
 }
@@ -181,8 +183,14 @@ pub fn function(name: &str) -> Native {
     }
 }
 
+/// It puts its second argument, or what that one holds, in the first.
+const FLAT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
+
 /// The function `name` of `std/lang/native.ts`.
 fn core_function(name: &str) -> Native {
+    if name == "flatInto" {
+        return FLAT_INTO;
+    }
     let result = match name {
         "integer" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf"
         | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith" => Returned::Scalar,
@@ -192,7 +200,9 @@ fn core_function(name: &str) -> Native {
         | "stringRepeat"
         | "stringReplace"
         | "stringSlice"
+        | "stringJoin"
         | "stringSubstring"
+        | "textOf"
         | "stringToLowerCase"
         | "stringToUpperCase"
         | "stringToWellFormed"

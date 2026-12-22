@@ -6,6 +6,10 @@ export declare function elementAt<T>(values: readonly T[], place: number): T;
 export declare function integer(value: number): number;
 /** The same value, of a type that the caller has proved. */
 export declare function retyped<T, U>(value: T): U;
+/** Appends `value` to `values`, or its elements when it is an array, those of an element too while `depth` allows. */
+export declare function flatInto<T, U>(values: U[], value: T, depth: number): void;
+/** The text of a value, as a template gives it. */
+export declare function textOf<T>(value: T): string;
 
 // The functions of the runtime over strings: `stringSlice` is `rt_string_slice` of 010 `contracts/api-rt-abi.md`. They
 // take whole numbers: `integer` of what they are given.
@@ -17,6 +21,7 @@ export declare function stringEndsWith(text: string, search: string, end: number
 export declare function stringFromCodePoint(point: number): string;
 export declare function stringIndexOf(text: string, search: string, from: number): number;
 export declare function stringIsWellFormed(text: string): boolean;
+export declare function stringJoin(parts: readonly string[], separator: string): string;
 export declare function stringLastIndexOf(text: string, search: string, from: number): number;
 export declare function stringLength(text: string): number;
 export declare function stringPad(

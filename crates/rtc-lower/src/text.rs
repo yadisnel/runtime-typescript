@@ -1,0 +1,216 @@
+//! The text of a value (009 FR-010), as the `ToString` of ECMAScript gives it, and the elements of a list of lists. Both
+//! follow the type of the value, so each array type has a function of its own for them, made the first time that
+//! something asks for it.
+
+use rtc_ir::inst::{ConvertOp, IntCond, IntOp, Overflow};
+use rtc_ir::{Op, Signature, Type, Value};
+use rtc_swc::common::Span;
+use rtc_types::intern::TypeId;
+
+use crate::classes::Member;
+use crate::context::{FunctionCx, Lower};
+use crate::functions::emit;
+use crate::runtime::REGION_HEAP;
+use crate::ssa::index;
+
+/// The radix numbers are written in.
+const DECIMAL: i64 = 10;
+/// The name every shape of a tuple starts with.
+const TUPLE: &str = "@tuple.";
+
+impl FunctionCx<'_, '_> {
+    /// The text of `value`, of one of the types `types` when it is an object.
+    pub fn text_of(&mut self, value: Value, types: &[TypeId], span: Span) -> Lower<Value> {
+        match self.ty(value) {
+            Type::Str => Ok(value),
+            Type::F64 => {
+                let (radix, region) = (self.int(Type::I32, DECIMAL), self.int(Type::I8, REGION_HEAP));
+                Ok(self.call_runtime("rt_number_to_string", vec![value, radix, region]))
+            }
+            Type::I1 => {
+                let (join, out) = self.join(Type::Str);
+                let (yes, no) = (self.body.block(), self.body.block());
+                self.body.branch(value, yes, no);
+                for (block, text) in [(yes, "true"), (no, "false")] {
+                    self.body.go_to(block);
+                    let text = self.string(text);
+                    self.body.jump_with(join, text);
+                }
+                self.body.go_to(join);
+                Ok(out)
+            }
+            Type::Null => Ok(self.string("null")),
+            Type::Undefined => Ok(self.string("undefined")),
+            Type::Union(_) => self.per_member(value, &Type::Str, |f, inner, _| f.text_of(inner, types, span).map(Some)),
+            Type::Array(element) => self.text_of_array(value, &element, types, span),
+            Type::Struct(shape) if self.is_tuple(shape) => self.text_of_tuple(value, shape, types, span),
+            Type::Struct(_) | Type::Ptr => self.text_of_object(value, types, span),
+            ty => self.fail(span, format!("the text of a value of type {ty}")),
+        }
+    }
+
+    fn is_tuple(&self, shape: u32) -> bool {
+        self.cx.out.shapes[shape as usize].name.starts_with(TUPLE)
+    }
+
+    /// The text of an element of a list: `""` for `null` and `undefined`.
+    pub fn text_of_element(&mut self, value: Value, types: &[TypeId], span: Span) -> Lower<Value> {
+        match self.ty(value) {
+            Type::Null | Type::Undefined => Ok(self.string("")),
+            Type::Union(_) => {
+                self.per_member(value, &Type::Str, |f, inner, _| f.text_of_element(inner, types, span).map(Some))
+            }
+            _ => self.text_of(value, types, span),
+        }
+    }
+
+    fn joined(&mut self, parts: Value) -> Value {
+        let (comma, region) = (self.string(","), self.int(Type::I8, REGION_HEAP));
+        let parts = self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: Type::Ptr, arg: parts }, Type::Ptr);
+        self.call_runtime("rt_string_join", vec![parts, comma, region])
+    }
+
+    fn text_of_array(&mut self, array: Value, element: &Type, types: &[TypeId], span: Span) -> Lower<Value> {
+        let types = self.cx.element_types(types, 0);
+        let mut name = vec![format!("{}#@text.{}", self.cx.out.name, self.cx.identity(element))];
+        if name[0].contains("ptr") {
+            // The objects of two interfaces have one type here.
+            name.extend(types.iter().map(|ty| format!("{ty:?}")));
+        }
+        let name = name.join(".");
+        if self.cx.made.insert(name.clone()) {
+            let signature = Signature { params: vec![self.ty(array)], ret: Type::Str };
+            emit(self.cx, name.clone(), span, &signature, None, |f, params| {
+                let length = f.length(params[0]);
+                let parts = f.new_array(&Type::Str, length);
+                f.each_index(params[0], 0, |f, at, _, _| {
+                    let value = f.element(params[0], at, element);
+                    let text = f.text_of_element(value, &types, span)?;
+                    f.push(parts, text);
+                    Ok(())
+                })?;
+                let text = f.joined(parts);
+                f.body.end(Op::Return(Some(text)));
+                Ok(())
+            })?;
+        }
+        Ok(self.call_op(Op::Call { function: name, args: vec![array] }, Type::Str))
+    }
+
+    fn text_of_tuple(&mut self, tuple: Value, shape: u32, types: &[TypeId], span: Span) -> Lower<Value> {
+        let fields: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
+        let size = self.int(Type::I64, i64::from(index(fields.len())));
+        let parts = self.new_array(&Type::Str, size);
+        for (position, ty) in fields.into_iter().enumerate() {
+            let value = self.load_field(tuple, index(position), ty);
+            let types = self.cx.element_types(types, position);
+            let text = self.text_of_element(value, &types, span)?;
+            self.push(parts, text);
+        }
+        Ok(self.joined(parts))
+    }
+
+    /// The text of an object: what its `toString` gives, and `"[object Object]"` for one without it.
+    fn text_of_object(&mut self, object: Value, types: &[TypeId], span: Span) -> Lower<Value> {
+        // They come before `toString`, the second only in a sum, which reads neither from a plain object.
+        for name in ["[Symbol.toPrimitive]", "valueOf"] {
+            if !self.holders(object, types, Member::method(name)).classes.is_empty() {
+                return self.fail(span, format!("the text of an object with `{name}`"));
+            }
+        }
+        let member = Member::method("toString");
+        let holders = self.holders(object, types, member);
+        self.by_class(
+            object,
+            &holders,
+            (&Type::Str, span),
+            |f, key| f.invoke(object, (key, member), &[], (&Type::Str, span)),
+            |f| {
+                let Some(property) = f.property_type(types, member.name, span)? else {
+                    return Ok(f.string("[object Object]"));
+                };
+                let held = f.read_field(object, types, member.name, (&property, span))?;
+                let closure = Type::closure(Vec::new(), Type::Str);
+                let closure = f.convert(held, &closure, span)?;
+                Ok(f.call_op(Op::CallIndirect { closure, args: Vec::new() }, Type::Str))
+            },
+        )
+    }
+
+    /// Appends `value` to `target`, or, when it is a list and `depth` is above 0, each of its elements in the same way
+    /// with one less. The types leave out what cannot happen: a list that is no element of `target` was gone into.
+    pub fn flat_into(&mut self, target: Value, value: Value, depth: Value, span: Span) -> Lower<()> {
+        let (to, from) = (self.ty(target), self.ty(value));
+        let name = format!("{}#@flat.{}.{}", self.cx.out.name, self.cx.identity(&from), self.cx.identity(&to));
+        if self.cx.made.insert(name.clone()) {
+            let signature = Signature { params: vec![to, from.clone(), Type::I64], ret: Type::Void };
+            emit(self.cx, name.clone(), span, &signature, None, |f, params| {
+                let [target, value, depth] = params else { return Ok(()) };
+                if matches!(from, Type::Union(_)) {
+                    f.per_member(*value, &Type::Undefined, |f, inner, _| {
+                        f.flat_member(*target, inner, *depth, span)?;
+                        Ok(Some(f.undefined()))
+                    })?;
+                } else {
+                    f.flat_member(*target, *value, *depth, span)?;
+                }
+                f.body.end(Op::Return(None));
+                Ok(())
+            })?;
+        }
+        self.body.effect(Op::Call { function: name, args: vec![target, value, depth] });
+        Ok(())
+    }
+
+    fn flat_member(&mut self, target: Value, value: Value, depth: Value, span: Span) -> Lower<()> {
+        let tuple = match self.ty(value) {
+            Type::Array(_) => None,
+            Type::Struct(shape) if self.is_tuple(shape) => Some(shape),
+            _ => return self.push_fitting(target, value, span),
+        };
+        let (inside, whole, next) = (self.body.block(), self.body.block(), self.body.block());
+        let zero = self.int(Type::I64, 0);
+        let deeper = self.compare(IntCond::Sgt, depth, zero);
+        self.body.branch(deeper, inside, whole);
+        self.body.go_to(inside);
+        let one = self.int(Type::I64, 1);
+        let less = Op::Int { op: IntOp::Sub, overflow: Overflow::Wrapping, unsigned: false, args: [depth, one] };
+        let less = self.body.emit(less, Type::I64);
+        if let Some(shape) = tuple {
+            let fields: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
+            for (position, ty) in fields.into_iter().enumerate() {
+                let field = self.load_field(value, index(position), ty);
+                self.flat_into(target, field, less, span)?;
+            }
+        } else if let Type::Array(element) = self.ty(value) {
+            self.each_index(value, 0, |f, at, _, _| {
+                let item = f.element(value, at, &element);
+                f.flat_into(target, item, less, span)
+            })?;
+        }
+        self.body.jump(next);
+        self.body.go_to(whole);
+        self.push_fitting(target, value, span)?;
+        self.body.jump(next);
+        self.body.go_to(next);
+        Ok(())
+    }
+
+    /// Appends `value`, which cannot come here when it is no element of `target`.
+    fn push_fitting(&mut self, target: Value, value: Value, span: Span) -> Lower<()> {
+        let Type::Array(element) = self.ty(target) else { return self.fail(span, "a list that is not an array") };
+        let ty = self.ty(value);
+        let is_list = |ty: &Type| matches!(ty, Type::Array(_));
+        // An empty list of no type is one of any type, which this cannot tell from one that is gone into.
+        if ty == Type::array(Type::Undefined) && self.cx.members(&element).iter().any(is_list) {
+            return self.fail(span, "an empty list without a type among lists");
+        }
+        if !self.cx.members(&ty).iter().any(|member| self.cx.fits(member, &element)) {
+            self.never(Type::Undefined);
+            return Ok(());
+        }
+        let value = self.convert(value, &element, span)?;
+        self.push(target, value);
+        Ok(())
+    }
+}

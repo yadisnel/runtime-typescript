@@ -101,6 +101,19 @@ impl FunctionCx<'_, '_> {
                 let target = target.map(|ty| self.cx.value_type(ty, arguments.span)).transpose()?;
                 self.convert(value, &target.unwrap_or_else(|| self.ty(value)), arguments.span)?
             }
+            ("textOf", [value]) => {
+                let types = self.cx.given(arguments.span);
+                let value = self.expr(value)?;
+                self.text_of(value, &types, arguments.span)?
+            }
+            ("flatInto", [target, value, depth]) => {
+                let target = self.expr(target)?;
+                let value = self.expr(value)?;
+                let depth = self.expr(depth)?;
+                let depth = self.whole(depth);
+                self.flat_into(target, value, depth, arguments.span)?;
+                self.undefined()
+            }
             _ => return self.native_function(name, &args),
         };
         Ok(Some(value))
@@ -119,6 +132,9 @@ impl FunctionCx<'_, '_> {
                 }
                 (Type::I1, Type::I8) => {
                     self.body.emit(Op::Convert { op: ConvertOp::Uext, ty: Type::I8, arg: value }, Type::I8)
+                }
+                (Type::Array(_), Type::Ptr) => {
+                    self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: Type::Ptr, arg: value }, Type::Ptr)
                 }
                 (ty, param) if ty == *param => value,
                 (ty, _) => return self.fail(arg.span(), format!("a value of type {ty} for the runtime")),

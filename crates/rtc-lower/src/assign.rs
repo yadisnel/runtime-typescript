@@ -6,7 +6,7 @@ use rtc_swc::ast::{
     SimpleAssignTarget, UpdateExpr, UpdateOp,
 };
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{TypeId, well_known};
 use rtc_types::ir::SymbolId;
 
 use crate::class_env::ClassRef;
@@ -213,6 +213,17 @@ impl FunctionCx<'_, '_> {
         Ok((reference, false))
     }
 
+    /// The type of what an operator reads from a place.
+    fn target_type(&self, target: &SimpleAssignTarget) -> Lower<TypeId> {
+        match target {
+            SimpleAssignTarget::Ident(ident) => self.checked(&Expr::Ident(ident.id.clone())),
+            SimpleAssignTarget::Member(member) => self.checked(&Expr::Member(member.clone())),
+            SimpleAssignTarget::Paren(paren) => self.checked(&paren.expr),
+            SimpleAssignTarget::TsNonNull(inner) => self.checked(&inner.expr),
+            _ => self.fail(target.span(), "an assignment to this"),
+        }
+    }
+
     /// The value an operator reads from a place. The checker refuses one that can be `null` or `undefined` there, unless
     /// a `!` asserts it is not.
     fn operand(&mut self, reference: &Reference, asserted: bool, span: Span) -> Lower<Value> {
@@ -250,7 +261,8 @@ impl FunctionCx<'_, '_> {
         };
         let left = self.operand(&reference, asserted, span)?;
         let right = self.expr(&assign.right)?;
-        let value = self.operator(op, left, right, assign.span)?;
+        let types = [self.target_type(simple)?, self.checked(&assign.right)?];
+        let value = self.operator(op, [left, right], types, assign.span)?;
         self.store(&reference, value, span)?;
         Ok(value)
     }
@@ -289,7 +301,7 @@ impl FunctionCx<'_, '_> {
         let old = self.convert(old, &Type::F64, arg.span())?;
         let one = self.number(1.0);
         let op = if update.op == UpdateOp::PlusPlus { BinaryOp::Add } else { BinaryOp::Sub };
-        let new = self.operator(op, old, one, update.span)?;
+        let new = self.operator(op, [old, one], [well_known::NUMBER; 2], update.span)?;
         self.store(&reference, new, arg.span())?;
         Ok(if update.prefix { new } else { old })
     }

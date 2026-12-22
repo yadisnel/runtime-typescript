@@ -1855,6 +1855,7 @@ impl Checker {
         self.declared.compound_target = assign.op != AssignOp::Assign;
         let target = self.assign_target(&assign.left);
         let target = self.compound_target(assign, target);
+        self.record_target(assign, target);
         let optional = self.writes_optional_property(&assign.left);
         let value = if assign.op == AssignOp::Assign && optional {
             self.assign_optional(&assign.right, target, assign.left.span())
@@ -1889,6 +1890,20 @@ impl Checker {
             }
         }
         value
+    }
+
+    /// Records the type of what `target op= value` reads, which the conversion of an object to text depends on.
+    fn record_target(&mut self, assign: &rtc_swc::ast::AssignExpr, ty: TypeId) {
+        let (true, AssignTarget::Simple(target)) = (assign.op != AssignOp::Assign, &assign.left) else { return };
+        match target {
+            SimpleAssignTarget::Ident(binding) => {
+                self.ir.expression(self.file, &Expr::Ident(binding.id.clone()), ty);
+            }
+            SimpleAssignTarget::Member(member) => self.ir.expression(self.file, &Expr::Member(member.clone()), ty),
+            SimpleAssignTarget::Paren(paren) => self.ir.expression(self.file, &paren.expr, ty),
+            SimpleAssignTarget::TsNonNull(inner) => self.ir.expression(self.file, &inner.expr, ty),
+            _ => {}
+        }
     }
 
     /// What `target op= value` reads and what its result must fit: for an arithmetic operator, the type the target is

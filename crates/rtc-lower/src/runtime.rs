@@ -166,6 +166,13 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry {
+        name: "rt_string_join",
+        params: &[Type::Ptr, Type::Str, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
     Entry { name: "rt_tdz_fail", params: &[Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
     Entry {
         name: "rt_index_gap_fail",
@@ -220,7 +227,7 @@ mod tests {
         let names =
             declared.lines().filter_map(|line| line.strip_prefix("export declare function ")?.split('(').next());
         let strings: Vec<&str> = names.filter(|name| name.starts_with("string")).collect();
-        assert_eq!(strings.len(), 20);
+        assert_eq!(strings.len(), 21);
         let unknown: Vec<&&str> = strings.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }

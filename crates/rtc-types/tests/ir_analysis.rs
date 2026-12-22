@@ -147,8 +147,7 @@ fn calls_of_array_methods_give_the_functions_of_std_lang_their_type_arguments() 
     }
     found.sort();
     let expected = [
-        "#1",
-        "A,D=number[][],1",
+        "T,Made=number[],number",
         "T,S=number,1",
         "T,S=number,number",
         "T,U=number,boolean",
@@ -156,8 +155,9 @@ fn calls_of_array_methods_give_the_functions_of_std_lang_their_type_arguments() 
         "T,U=number,string",
         "T,U=number,string",
         "T,U=number[],boolean[]",
+        "T,U=string,number",
         "T=number",
-        "U,This=number,undefined",
+        "T=number",
     ];
     assert_eq!(found, expected);
 }
