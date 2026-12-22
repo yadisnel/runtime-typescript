@@ -39,6 +39,7 @@ mod places;
 pub mod preempt;
 mod runtime;
 mod ssa;
+pub mod stack_check;
 mod statics;
 mod stmts;
 mod strings;
