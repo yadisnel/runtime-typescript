@@ -258,12 +258,13 @@ fn the_examples_of_each_page_do_what_the_page_states() {
 fn a_function_called_by_many_paths_is_followed_once() {
     deep(|| {
         let mut text = "import { draftMode } from \"rt:cache\";\nimport type { Ctx } from \"rt:http\";\ndeclare const ctx: Ctx;\nexport function step0(n: number): number {\n  draftMode(ctx).enable();\n  return n;\n}\n".to_owned();
-        for at in 1..=64 {
+        let step = |at: usize| {
             let before = at - 1;
-            text += &format!(
+            format!(
                 "export function step{at}(n: number): number {{\n  return step{before}(n) + step{before}(n + 1);\n}}\n"
-            );
-        }
+            )
+        };
+        text += &(1..=64).map(step).collect::<String>();
         text += "export function first(n: number): number {\n  return step64(n); // finds lint::draft-mode-unprotected\n}\n";
         text += "export function second(n: number): number {\n  return step64(n); // finds lint::draft-mode-unprotected\n}\n";
         let mut files = vec![("src/main.ts".to_owned(), text)];
