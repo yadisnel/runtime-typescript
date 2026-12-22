@@ -625,8 +625,8 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   regular hash, the keyed hash, key derivation and output of any length.
 - Decision: `rt-blake3` imports the reference implementation and the official `test_vectors/test_vectors.json` of
   `BLAKE3-team/BLAKE3` at 1.8.9 (`3d2992d4`). 046 T001 adds the portable and SIMD Rust paths of the `blake3` crate of
-  the same commit when a measurement asks for their speed, checked against the reference implementation and the
-  vectors, with a decision for their `unsafe`.
+  the same commit, checked against the reference implementation and the vectors, with a decision for their `unsafe`
+  (D-070). The reference implementation stays in the tests of the crate.
 - Affects: 006, 013, 044, 046
 
 ## D-061. `rt-gc` stands below `rt-abi`
@@ -758,3 +758,17 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   them when a path ends at that anchor. The data has the license CDLA-Permissive-2.0, which D-008 admitted for
   `webpki-roots`.
 - Affects: 001, 032, 034
+
+## D-070. The `unsafe` of `rt-blake3` and `rt-random`
+
+- Date and author: 22-12-2026, session, on 046 T001
+- Context: the fast paths of `blake3` are written with the instructions of the processor, which ordinary code may only
+  call in an `unsafe` block, as in D-067. The crate has them in Rust for SSE2, SSE4.1 and AVX2. For NEON it has C, and
+  for AVX-512 C and assembly, which D-046 leaves out. `rt-random` asks the kernel for bytes with `getrandom(2)`, a C
+  function that Rust can only declare as `unsafe`.
+- Decision: `rt-blake3` keeps its `unsafe` in `src/arch/` and `rt-random` in `src/sys.rs`. The rest of both crates denies
+  it. `cargo xtask check-deps` fails when another file lifts the lint. `rt-blake3` has the SSE4.1 and AVX2 paths, chosen
+  when the processor has the instructions. Its NEON path is `c/blake3_neon.c` translated to Rust. The other processors
+  run the portable path. SSE2 is left out because the x86-64 processors made since 2008 have SSE4.1. The tests compare
+  every path with the portable one and with the reference implementation.
+- Affects: 001, 006, 044, 046

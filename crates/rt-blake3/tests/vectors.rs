@@ -6,9 +6,7 @@ use rt_json_core::{Value, parse};
 
 /// The input of a case: the repeating sequence 0, 1, …, 250.
 fn input(len: usize) -> Vec<u8> {
-    (0..len)
-        .map(|i| u8::try_from(i % 251).expect("below 251"))
-        .collect()
+    (0..len).map(|i| u8::try_from(i % 251).expect("below 251")).collect()
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -29,22 +27,12 @@ fn output(mut hasher: Hasher, data: &[u8], step: usize, len: usize) -> String {
 fn every_official_vector_matches() {
     let text = include_bytes!("test_vectors.json");
     let doc = parse(text).expect("the vectors");
-    let key: [u8; KEY_LEN] = doc
-        .get("key")
-        .and_then(Value::as_str)
-        .expect("key")
-        .as_bytes()
-        .try_into()
-        .expect("32");
-    let context = doc
-        .get("context_string")
-        .and_then(Value::as_str)
-        .expect("context");
+    let key: [u8; KEY_LEN] = doc.get("key").and_then(Value::as_str).expect("key").as_bytes().try_into().expect("32");
+    let context = doc.get("context_string").and_then(Value::as_str).expect("context");
     let cases = doc.get("cases").and_then(Value::as_array).expect("cases");
     assert!(cases.len() > 30);
     for case in cases {
-        let len = usize::try_from(case.get("input_len").and_then(Value::as_u64).expect("len"))
-            .expect("small");
+        let len = usize::try_from(case.get("input_len").and_then(Value::as_u64).expect("len")).expect("small");
         let data = input(len);
         let modes: [(&str, &dyn Fn() -> Hasher); 3] = [
             ("hash", &Hasher::new),
@@ -54,21 +42,10 @@ fn every_official_vector_matches() {
         for (mode, new) in modes {
             let expected = case.get(mode).and_then(Value::as_str).expect("an output");
             for step in [len, 1, 63, 1024, 1025] {
-                assert_eq!(
-                    output(new(), &data, step, expected.len() / 2),
-                    expected,
-                    "{mode} {len} by {step}"
-                );
-                assert_eq!(
-                    output(new(), &data, step, OUT_LEN),
-                    expected[..OUT_LEN * 2],
-                    "{mode} {len}"
-                );
+                assert_eq!(output(new(), &data, step, expected.len() / 2), expected, "{mode} {len} by {step}");
+                assert_eq!(output(new(), &data, step, OUT_LEN), expected[..OUT_LEN * 2], "{mode} {len}");
             }
         }
-        assert_eq!(
-            hex(&hash(&data)),
-            case.get("hash").and_then(Value::as_str).expect("hash")[..OUT_LEN * 2]
-        );
+        assert_eq!(hex(&hash(&data)), case.get("hash").and_then(Value::as_str).expect("hash")[..OUT_LEN * 2]);
     }
 }

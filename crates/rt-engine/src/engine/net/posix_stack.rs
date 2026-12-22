@@ -1553,13 +1553,11 @@ pub struct PosixSocketImpl {
 
 thread_local! {
     /// This thread's random engine for local ports: a Lehmer generator (multiplier 16807,
-    /// modulus 2^31 - 1) seeded from `/dev/urandom`.
+    /// modulus 2^31 - 1) seeded by the kernel.
     static RANDOM_ENGINE: Cell<u64> = Cell::new({
         let mut seed = [0u8; 4];
-        let _ = std::fs::File::open("/dev/urandom").and_then(|mut f| {
-            use std::io::Read;
-            f.read_exact(&mut seed)
-        });
+        // Without a seed the ports are only easier to guess.
+        let _ = crate::engine::util::os_random::fill(&mut seed);
         let s = u32::from_ne_bytes(seed) as u64 % 2147483647;
         if s == 0 { 1 } else { s }
     });

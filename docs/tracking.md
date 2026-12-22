@@ -4,6 +4,23 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: BLAKE3, Argon2id and random bytes (046)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 046 T001 |
+| Tests | `rt-blake3`, `rt-argon2` and `rt-random`, green on macOS |
+| Not checked | Coverage, Miri and Linux; the SSE4.1 and AVX2 code on a real processor |
+
+`rt-blake3` is compared with the reference implementation of its authors and with the official vectors, on the portable
+path and on NEON. The SSE4.1 and AVX2 code compiles for Linux and gave the same hashes on the arm64 Mac with its
+instructions emulated in Rust, outside the repository. `rt-argon2` gives the vector of RFC 9106 and the keys that
+OpenSSL 4.1.0 derives in 80 cases.
+
+### Defects found and fixed in the cycle
+
+- `rt-random` and the engine read `/dev/urandom`, which a container may lack (fix log of `docs/origin.md`).
+
 ## 22-12-2026: TLS, certificates and roots (032)
 
 | Item | Result |

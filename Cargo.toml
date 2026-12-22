@@ -51,3 +51,10 @@ opt-level = 3
 # The hash functions of those tests: PBKDF2 calls them in every round.
 [profile.dev.package.rt-hash]
 opt-level = 3
+
+# Their tests hash whole files, and fill 64 MiB for each password.
+[profile.dev.package.rt-blake3]
+opt-level = 3
+
+[profile.dev.package.rt-argon2]
+opt-level = 3
