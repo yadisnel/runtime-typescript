@@ -7,6 +7,10 @@ use crate::intern::{Access, Interner, Property, Type, TypeId, well_known};
 /// How many types an intersection of unions may give before it reads as the error type.
 const LARGEST_PRODUCT: usize = 10_000;
 
+/// How many references to unions one member of an intersection opens. A generic that names itself with other arguments
+/// gives a new reference each time it is opened.
+const MOST_OPENED: usize = 64;
+
 /// What two members of an intersection give together.
 enum Meeting {
     /// One type stands for both.
@@ -34,22 +38,47 @@ impl Interner {
         if flat.contains(&well_known::ERROR) {
             return well_known::ERROR;
         }
-        if flat.iter().any(|m| matches!(self.get(*m), Type::Union(_) | Type::Boolean)) && flat.len() > 1 {
-            return self.distribute(&flat);
+        if flat.len() > 1 {
+            let choices: Vec<Vec<TypeId>> = flat.iter().map(|m| self.choices(*m)).collect();
+            if choices.iter().zip(&flat).any(|(choices, member)| choices.as_slice() != [*member]) {
+                return self.distribute(choices);
+            }
         }
         self.meet_all(&flat)
     }
 
-    /// The intersection of members some of which are unions: the union of the intersections of one member of each.
-    fn distribute(&mut self, flat: &[TypeId]) -> TypeId {
-        let mut chosen: Vec<Vec<TypeId>> = vec![Vec::new()];
-        for member in flat {
-            let mut choices = self.members(*member);
-            // `boolean` stays whole unless a literal of it is there too.
-            if choices.contains(&well_known::BOOLEAN) {
-                choices.retain(|c| *c != well_known::BOOLEAN);
-                choices.extend([well_known::TRUE, well_known::FALSE]);
+    /// The members of `ty`, with those of the unions that its references name in their place: an alias that names itself
+    /// stays a reference in its own members. `boolean` gives its two literals.
+    fn choices(&mut self, ty: TypeId) -> Vec<TypeId> {
+        let mut choices: Vec<TypeId> = Vec::new();
+        let mut opened: Vec<TypeId> = Vec::new();
+        let mut left = self.members(ty);
+        left.reverse();
+        while let Some(member) = left.pop() {
+            let inner = if matches!(self.get(member), Type::Instance { .. }) { self.expand(member) } else { member };
+            // A union that names itself adds nothing the second time.
+            if opened.contains(&member) {
+                continue;
             }
+            if matches!(self.get(inner), Type::Union(_)) && opened.len() < MOST_OPENED {
+                opened.push(member);
+                left.extend(self.members(inner).into_iter().rev());
+            } else if !choices.contains(&member) {
+                choices.push(member);
+            }
+        }
+        if choices.contains(&well_known::BOOLEAN) {
+            choices.retain(|c| *c != well_known::BOOLEAN);
+            choices.extend([well_known::TRUE, well_known::FALSE]);
+        }
+        choices
+    }
+
+    /// The intersection of members some of which are unions: the union of the intersections of one of the `choices` of
+    /// each.
+    fn distribute(&mut self, members: Vec<Vec<TypeId>>) -> TypeId {
+        let mut chosen: Vec<Vec<TypeId>> = vec![Vec::new()];
+        for choices in members {
             if chosen.len().saturating_mul(choices.len()) > LARGEST_PRODUCT {
                 return well_known::ERROR;
             }
