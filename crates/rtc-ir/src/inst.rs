@@ -573,6 +573,48 @@ impl Op {
     }
 }
 
+impl Op {
+    /// Replaces every value of [`Op::operands`] by what `map` gives for it.
+    fn map_operands(&mut self, map: &impl Fn(Value) -> Value) {
+        let each = |values: &mut [&mut Value]| values.iter_mut().for_each(|v| **v = map(**v));
+        match self {
+            Op::Int { args, .. } | Op::Binary { args, .. } | Op::Icmp { args, .. } | Op::Fcmp { args, .. } => {
+                each(&mut args.each_mut());
+            }
+            Op::Alloc { capacity: value, .. } | Op::MakeClosure { env: value, .. } | Op::Return(value) => {
+                each(&mut value.iter_mut().collect::<Vec<_>>());
+            }
+            Op::StoreField { object: a, value: b, .. }
+            | Op::LoadElem { array: a, index: b }
+            | Op::ArrayPush { array: a, value: b, .. }
+            | Op::PromiseReject { promise: a, error: b } => each(&mut [a, b]),
+            Op::StoreElem { array, index, value, .. } => each(&mut [array, index, value]),
+            Op::Call { args, .. } | Op::CallRuntime { args, .. } => each(&mut args.iter_mut().collect::<Vec<_>>()),
+            Op::CallIndirect { closure: callee, args } | Op::CallVirtual { object: callee, args, .. } => {
+                each(&mut [callee]);
+                each(&mut args.iter_mut().collect::<Vec<_>>());
+            }
+            Op::PromiseResolve { promise, value } => {
+                each(&mut [promise]);
+                each(&mut value.iter_mut().collect::<Vec<_>>());
+            }
+            Op::Unary { arg: value, .. }
+            | Op::Convert { arg: value, .. }
+            | Op::LoadField { object: value, .. }
+            | Op::HasField { object: value, .. }
+            | Op::StoreGlobal { value, .. }
+            | Op::MakeUnion { value, .. }
+            | Op::UnionPayload { value, .. }
+            | Op::InstanceOf { value, .. }
+            | Op::Branch { cond: value, .. }
+            | Op::Switch { value, .. }
+            | Op::Throw(value)
+            | Op::Suspend { promise: value, .. } => each(&mut [value]),
+            _ => {}
+        }
+    }
+}
+
 impl Inst {
     /// Every edge it leaves by, the unwind edge last.
     #[must_use]
@@ -585,5 +627,27 @@ impl Inst {
     pub fn uses(&self) -> Vec<Value> {
         let edges = self.all_edges();
         self.op.operands().into_iter().chain(edges.iter().flat_map(|e| e.args.iter().copied())).collect()
+    }
+
+    /// Replaces every value it reads, the arguments of its edges included, by what `map` gives for it.
+    pub fn map_uses(&mut self, map: &impl Fn(Value) -> Value) {
+        self.op.map_operands(map);
+        for edge in self.all_edges_mut() {
+            edge.args.iter_mut().for_each(|v| *v = map(*v));
+        }
+    }
+
+    /// Every edge it leaves by, in the order of [`Inst::all_edges`].
+    pub fn all_edges_mut(&mut self) -> Vec<&mut Edge> {
+        let mut out: Vec<&mut Edge> = match &mut self.op {
+            Op::Jump(edge) | Op::Suspend { then: edge, .. } => vec![edge],
+            Op::Branch { then, otherwise, .. } => vec![then, otherwise],
+            Op::Switch { default, cases, .. } => {
+                [default].into_iter().chain(cases.iter_mut().map(|(_, e)| e)).collect()
+            }
+            _ => Vec::new(),
+        };
+        out.extend(&mut self.unwind);
+        out
     }
 }

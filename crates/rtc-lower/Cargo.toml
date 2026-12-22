@@ -1,0 +1,21 @@
+[package]
+name = "rtc-lower"
+description = "The lowering of the typed IR of 007 to the IR of 009, one module per family of constructs."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rtc-ir = { path = "../rtc-ir" }
+rtc-swc = { path = "../rtc-swc" }
+rtc-syntax = { path = "../rtc-syntax" }
+rtc-types = { path = "../rtc-types" }

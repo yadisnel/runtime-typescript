@@ -5,6 +5,7 @@ mod support;
 
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
+use rtc_ir::{BlockId, Edge, Value};
 use support::{Gen, OPS};
 
 #[test]
@@ -51,4 +52,17 @@ fn comments_and_spaces_do_not_count() {
     let example = contract_example();
     let spaced = example.replace('\n', " ; note\n\n").replace(", ", " ,\t");
     assert_eq!(parse(&spaced), parse(&example));
+}
+
+#[test]
+fn mapping_the_uses_of_an_instruction_reaches_every_one() {
+    for which in 0..OPS {
+        for seed in 0..50 {
+            let mut inst = Gen::module_of(Gen::new(seed).op(which)).functions[0].blocks[0].insts[0].clone();
+            inst.unwind = Some(Edge { block: BlockId(1), args: vec![Value(7)] });
+            let expected: Vec<Value> = inst.uses().iter().map(|v| Value(v.0 + 1000)).collect();
+            inst.map_uses(&|v| Value(v.0 + 1000));
+            assert_eq!(inst.uses(), expected, "{inst:?}");
+        }
+    }
 }

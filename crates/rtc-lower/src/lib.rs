@@ -1,0 +1,63 @@
+//! The lowering of the typed IR of 007 to the IR of 009, one module per family of constructs.
+//!
+//! The result of an expression has the IR type of the checker's type at that place, after narrowing; a value is
+//! converted where the program moves it to a place of another type: an assignment, an argument, a `return`.
+
+#![forbid(unsafe_code)]
+
+use std::collections::HashMap;
+
+use rtc_swc::common::Span;
+use rtc_types::File;
+use rtc_types::ir::{Program, SymbolId};
+
+mod body;
+mod captures;
+mod closures;
+mod context;
+mod convert;
+mod exprs;
+mod functions;
+mod modules;
+mod operators;
+mod places;
+mod runtime;
+mod ssa;
+mod stmts;
+mod strings;
+mod types;
+
+/// What the build asks of the lowering.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Options {
+    /// Whether it is a release build, which has no `debugger` traps.
+    pub release: bool,
+}
+
+/// A construct the lowering has no rule for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unsupported {
+    /// The index of its file.
+    pub file: usize,
+    /// Its place in the file.
+    pub span: Span,
+    /// What it is.
+    pub what: String,
+}
+
+/// The IR of a program.
+#[derive(Clone, Debug, Default)]
+pub struct Lowered {
+    /// The program, without the functions that hold an unsupported construct.
+    pub program: rtc_ir::Program,
+    /// The constructs without a rule.
+    pub unsupported: Vec<Unsupported>,
+}
+
+/// Lowers `program`, the checked program of `files`, which has no errors.
+#[must_use]
+pub fn lower(program: &Program, files: &[File<'_>], options: Options) -> Lowered {
+    let symbols: HashMap<(usize, Span), SymbolId> =
+        program.symbols.iter().enumerate().map(|(id, s)| ((s.file, s.decl), id)).collect();
+    modules::lower(program, files, options, &symbols)
+}

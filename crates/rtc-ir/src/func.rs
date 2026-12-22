@@ -14,6 +14,15 @@ pub struct Span {
     pub column: u32,
 }
 
+/// The modules of a program.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Program {
+    /// Its modules.
+    pub modules: Vec<Module>,
+    /// The functions that initialize the modules, in the order each core runs them once (FR-015).
+    pub initializers: Vec<String>,
+}
+
 /// One module of the program, with everything a back end needs to compile it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Module {

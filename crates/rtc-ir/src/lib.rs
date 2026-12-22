@@ -18,7 +18,7 @@ mod typing;
 pub mod verify;
 
 pub use func::{
-    Block, Declaration, Field, Function, Global, Module, Param, RuntimeFunction, Shape, Slot, Span, Vtable,
+    Block, Declaration, Field, Function, Global, Module, Param, Program, RuntimeFunction, Shape, Slot, Span, Vtable,
 };
 pub use inst::{BlockId, Edge, Inst, Op, Value};
 pub use types::{Signature, Type};
