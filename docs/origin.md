@@ -99,6 +99,7 @@ pinned commit, its license files kept in the crate, its tests brought first, and
 | The 500 most downloaded npm packages (`wooorm/npm-high-impact` commit `caacc114`, the first 500 names of `lib/top-download.js`) | `crates/rtc-resolve/data/npm-top.txt` (data, with `npm-top.LICENSE`) | MIT | 006 |
 | The JSON schemas of CycloneDX 1.6 (`CycloneDX/specification` at 1.6.1, `8a27bfd1`): `bom-1.6`, `spdx` and `jsf-0.82` | `crates/rtc-link/tests/data/` (data of the test that validates the bill of materials) | Apache-2.0 | 013 |
 | The license of musl 1.2.5 (`COPYRIGHT` of the tag `v1.2.5` of `git.musl-libc.org`) | `crates/rtc-link/licenses/musl.txt` (text that `<app> --rt-licenses` prints) | MIT | 013 |
+| The declarations of the standard library of TypeScript (`lib.*.d.ts` of `microsoft/TypeScript` at v7.0.2): the signatures of the names the checker reads | `crates/rtc-types/data/lib.d.ts` (data, with `typescript-lib.LICENSE`) | Apache-2.0 | 007 |
 | Docker's default seccomp profile (`moby/profiles` commit `9ee3204f`, `seccomp/default.json`) | `docker/seccomp-io-uring.json` (data, with the io_uring rule added) | Apache-2.0 | 001 |
 
 ## External component

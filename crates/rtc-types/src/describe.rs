@@ -4,9 +4,8 @@
 
 use std::collections::HashSet;
 
-use crate::intern::{Access, Interner, Property, Type, TypeId, is_construct_key};
+use crate::intern::{Access, Interner, Property, Type, TypeId, is_construct_key, is_signature_key};
 use crate::ir::Program;
-use crate::library::is_hidden;
 
 /// A named type with what it is made of.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -131,7 +130,7 @@ fn members(types: &Interner, id: TypeId) -> Vec<Member> {
     for property in properties {
         if is_construct_key(&property.name) {
             out.extend(of_call("new", property.ty));
-        } else if !is_hidden(&property.name) {
+        } else if !is_signature_key(&property.name) {
             out.push(member(property));
         }
     }

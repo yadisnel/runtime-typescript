@@ -20,7 +20,7 @@ fn function(types: &mut Interner, params: &[(TypeId, bool)], ret: TypeId) -> Typ
         .collect();
     types.intern(Type::Object {
         properties: Vec::new(),
-        calls: vec![Signature { params, ret, type_params: Vec::new(), predicate: None, method: false }],
+        calls: vec![Signature { params, ret, type_params: Vec::new(), predicate: None, method: false, this: None }],
     })
 }
 
@@ -242,6 +242,7 @@ fn a_rest_parameter_of_the_target_passes_its_elements() {
                 type_params: Vec::new(),
                 predicate: None,
                 method: false,
+                this: None,
             }],
         })
     };
