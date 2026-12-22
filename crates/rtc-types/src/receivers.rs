@@ -71,7 +71,8 @@ impl Checker {
         self.report_numbered(codes::NOT_ASSIGNABLE, 2684, at, message);
     }
 
-    fn lacks_property(&mut self, given: TypeId, wanted: TypeId) -> bool {
+    /// Whether an object type has not a property another one requires.
+    pub(crate) fn lacks_property(&mut self, given: TypeId, wanted: TypeId) -> bool {
         let (given, wanted) = (self.receiver(given), self.receiver(wanted));
         let (Type::Object { properties: has, .. }, Type::Object { properties: asks, .. }) =
             (self.types.get(given), self.types.get(wanted))
