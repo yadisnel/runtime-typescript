@@ -13,7 +13,7 @@ const NULL: i64 = 2;
 const FALSE: i64 = 4;
 
 impl FunctionCx<'_, '_> {
-    /// A number of 31 bits for `value`: the same for two values that SameValueZero takes as one.
+    /// A number of 31 bits for `value`: the same for two values that `SameValueZero` takes as one.
     pub fn hash_of(&mut self, value: Value, span: Span) -> Lower<Value> {
         Ok(match self.ty(value) {
             Type::Union(_) => self.per_member(value, &Type::I32, |f, inner, _| f.hash_of(inner, span).map(Some))?,
@@ -35,6 +35,7 @@ impl FunctionCx<'_, '_> {
                 let object = self.cast(value, &Type::Ptr);
                 self.call_runtime("rt_object_hash", vec![object])
             }
+            Type::Closure(_) => self.function_hash(value, span)?,
             ty => return self.fail(span, format!("a value of type {ty} as a key")),
         })
     }

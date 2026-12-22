@@ -214,7 +214,9 @@ impl FunctionCx<'_, '_> {
         if let Some(key) = self.cx.class_of(&ty) {
             let shape = self.cx.shared.instances.classes[key].shape;
             let placed = shapes.shapes[shape].layout.field(name).map(|placed| (ty, placed.clone()));
-            return Ok((placed.into_iter().collect(), false));
+            // A class has no place for an optional method that it declares and does not have.
+            let absent = placed.is_none();
+            return Ok((placed.into_iter().collect(), absent));
         }
         let names = [name, &format!("{accessor}{name}")];
         let (places, absent) = shapes.places(&self.cx.shared.types.borrow(), receivers, &names);

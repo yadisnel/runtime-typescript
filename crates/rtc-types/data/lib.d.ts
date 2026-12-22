@@ -138,9 +138,8 @@ interface Map<K, V> {
 }
 interface MapConstructor {
   readonly [Symbol.species]: any;
-  new (): Map<any, any>;
-  new <K, V>(entries?: Iterable<readonly [K, V]> | null): Map<K, V>;
-  new <K, V>(entries?: readonly (readonly [K, V])[] | null): Map<K, V>;
+  new <K = any, V = any>(entries?: Iterable<readonly [K, V]> | null): Map<K, V>;
+  new <K = any, V = any>(entries?: readonly (readonly [K, V])[] | null): Map<K, V>;
   readonly prototype: Map<any, any>;
   groupBy<K, T>(items: Iterable<T>, keySelector: (item: T, index: number) => K): Map<K, T[]>;
 }

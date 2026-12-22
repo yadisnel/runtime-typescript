@@ -426,7 +426,9 @@ fn convert(op: ConvertOp, from: &Type, to: &Type) -> Typed<Type> {
             let closures = matches!((from, to), (Type::Closure(_), Type::Closure(_)));
             // `null`, `undefined` and a string are held as pointers too.
             let held = matches!((from, to), (Type::Str | Type::Null | Type::Undefined, Type::Ptr));
-            closures || held || (from.is_object() && to.is_object())
+            // The environment and the address of the code of a closure.
+            let parts = matches!((from, to), (Type::Closure(_), Type::Ptr | Type::I64));
+            closures || parts || held || (from.is_object() && to.is_object())
         }
     };
     ensure(fits, || format!("`{}` does not convert {from} to {to}", op.name()))?;

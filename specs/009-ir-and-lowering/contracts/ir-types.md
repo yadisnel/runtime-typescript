@@ -100,7 +100,8 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 
 - `idiv` and `irem` throw `ERR_DIV_ZERO` in both modes; the other integer operations throw only when `checked`.
 - `checked_cast` gives the object as one of the class, or throws `ERR_BAD_CAST`; `null` and `undefined` are of no class.
-- `cast.ptr` also takes a string, `null` and `undefined`, which are held as pointers.
+- `cast.ptr` also takes a string, `null` and `undefined`, which are held as pointers. Of a closure, `cast.ptr` gives its
+  environment, null when it captures nothing, and `cast.i64` the address of its code.
 - `load_elem` and `store_elem` do not check the index: the lowering emits the check, so a pass can remove it.
 - `array_push` appends one element and grows the buffer when it is full. `array_truncate` lowers the length and keeps the
   buffer; the lowering checks that the new length is not above the one the array has.

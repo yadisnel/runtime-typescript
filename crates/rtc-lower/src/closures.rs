@@ -12,6 +12,7 @@ use crate::context::{FunctionCx, Lower};
 use crate::functions::{Environment, Source};
 use crate::places::Place;
 use crate::ssa::index;
+use crate::types::any_closure;
 
 /// The captured variables, each with its place in the environment.
 type Places = Vec<(SymbolId, Place)>;
@@ -98,8 +99,7 @@ impl FunctionCx<'_, '_> {
     /// narrower result than the type it is used as.
     pub fn adapted(&mut self, closure: Value, from: &Signature, to: &Signature, span: Span) -> Lower<Value> {
         let ty = self.ty(closure);
-        let field = Field { name: "function".to_owned(), ty: ty.clone(), optional: false };
-        let env = self.cx.shape("@adapter.@env", vec![field]);
+        let env = self.cx.adapter_env();
         let key = format!("{} to {}", ty, Type::Closure(Box::new(to.clone())));
         let name = if let Some(name) = self.cx.adapters.get(&key) {
             name.clone()
@@ -109,6 +109,7 @@ impl FunctionCx<'_, '_> {
             let environment = Environment { ty: env.clone(), places: Vec::new(), this: None, scope: None };
             crate::functions::emit(self.cx, name.clone(), span, to, Some(environment), |f, params| {
                 let inner = f.captured(0);
+                let inner = f.cast(inner, &ty);
                 let args = f.passed(params, &from.params, span)?;
                 let value = f.call_op(Op::CallIndirect { closure: inner, args }, from.ret.clone());
                 let ret = f.ret.clone();
@@ -122,7 +123,8 @@ impl FunctionCx<'_, '_> {
             name
         };
         let object = self.alloc_beside(env, closure);
-        self.store_field(object, 0, closure);
+        let held = self.cast(closure, &any_closure());
+        self.store_field(object, 0, held);
         let ty = Type::Closure(Box::new(to.clone()));
         Ok(self.body.emit(Op::MakeClosure { function: name, env: Some(object) }, ty))
     }
