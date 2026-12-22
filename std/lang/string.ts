@@ -52,23 +52,23 @@ export function fromCodePoint(...points: number[]): string {
   return text;
 }
 
-export function at(self: string, index: number): string | undefined {
+export function at(self: string, place: number): string | undefined {
   const length = stringLength(self);
-  const whole = integer(index);
+  const whole = integer(place);
   const position = whole < 0 ? length + whole : whole;
   return position < 0 || position >= length ? undefined : stringCharAt(self, position);
 }
 
-export function charAt(self: string, index: number): string {
-  return stringCharAt(self, index);
+export function charAt(self: string, place: number): string {
+  return stringCharAt(self, place);
 }
 
-export function charCodeAt(self: string, index: number): number {
-  return stringCharCodeAt(self, index);
+export function charCodeAt(self: string, place: number): number {
+  return stringCharCodeAt(self, place);
 }
 
-export function codePointAt(self: string, index: number): number | undefined {
-  const point = stringCodePointAt(self, index);
+export function codePointAt(self: string, place: number): number | undefined {
+  const point = stringCodePointAt(self, place);
   return point < 0 ? undefined : point;
 }
 
@@ -109,8 +109,8 @@ export function padStart(self: string, length: number, fill?: string): string {
   return stringPad(self, length, fill === undefined ? " " : fill, false);
 }
 
-export function repeat(self: string, count: number): string {
-  return stringRepeat(self, count);
+export function repeat(self: string, times: number): string {
+  return stringRepeat(self, times);
 }
 
 export function replace(self: string, search: string, replacement: string): string {

@@ -20,8 +20,8 @@ export function of<T>(...items: T[]): T[] {
   return items;
 }
 
-export function at<T>(self: readonly T[], index: number): T | undefined {
-  const whole = integer(index);
+export function at<T>(self: readonly T[], place: number): T | undefined {
+  const whole = integer(place);
   return self[whole < 0 ? self.length + whole : whole];
 }
 
@@ -172,7 +172,11 @@ export function indexOf<T>(self: readonly T[], value: T, from?: number): number 
 export function lastIndexOf<T>(self: readonly T[], value: T, from?: number): number {
   const length = self.length;
   const start = from === undefined ? length - 1 : integer(from);
-  for (let index = start < 0 ? length + start : start < length ? start : length - 1; index >= 0; index -= 1) {
+  for (
+    let index = start < 0 ? length + start : start < length ? start : length - 1;
+    index >= 0;
+    index -= 1
+  ) {
     if (elementAt(self, index) === value) {
       return index;
     }
@@ -180,7 +184,10 @@ export function lastIndexOf<T>(self: readonly T[], value: T, from?: number): num
   return -1;
 }
 
-export function map<T, U>(self: readonly T[], callback: (value: T, index: number, array: readonly T[]) => U): U[] {
+export function map<T, U>(
+  self: readonly T[],
+  callback: (value: T, index: number, array: readonly T[]) => U,
+): U[] {
   const made: U[] = [];
   const length = self.length;
   for (let index = 0; index < length && index < self.length; index += 1) {
@@ -320,10 +327,10 @@ function removed(count: number, start: number, length: number): number {
   return whole < length - start ? whole : length - start;
 }
 
-export function splice<T>(self: T[], start: number, count: number, ...items: T[]): T[] {
+export function splice<T>(self: T[], start: number, removing: number, ...items: T[]): T[] {
   const length = self.length;
   const from = position(start, length);
-  const taken = removed(count, from, length);
+  const taken = removed(removing, from, length);
   const out = slice(self, from, from + taken);
   const rest = slice(self, from + taken);
   self.length = from;
@@ -344,9 +351,14 @@ export function toReversed<T>(self: readonly T[]): T[] {
   return reverse(slice(self));
 }
 
-export function toSpliced<T>(self: readonly T[], start: number, count: number, ...items: T[]): T[] {
+export function toSpliced<T>(
+  self: readonly T[],
+  start: number,
+  removing: number,
+  ...items: T[]
+): T[] {
   const copied = slice(self);
-  splice(copied, start, count, ...items);
+  splice(copied, start, removing, ...items);
   return copied;
 }
 
@@ -359,11 +371,11 @@ export function unshift<T>(self: T[], ...items: T[]): number {
   return self.length;
 }
 
-function replaced<T>(self: readonly T[], index: number, value: T): T[] {
-  const whole = integer(index);
+function replaced<T>(self: readonly T[], place: number, value: T): T[] {
+  const whole = integer(place);
   const at = whole < 0 ? self.length + whole : whole;
   if (at < 0 || at >= self.length) {
-    const error = new RangeError(`Invalid index : ${index}`);
+    const error = new RangeError(`Invalid place : ${place}`);
     error.code = "ERR_INDEX_RANGE";
     throw error;
   }
@@ -398,7 +410,8 @@ function ordered<T>(values: readonly T[], compare: (a: T, b: T) => number): T[] 
       let right = middle;
       while (left < middle || right < end) {
         const isLeft =
-          right >= end || (left < middle && !(compare(elementAt(from, left), elementAt(from, right)) > 0));
+          right >= end ||
+          (left < middle && !(compare(elementAt(from, left), elementAt(from, right)) > 0));
         if (isLeft) {
           to.push(elementAt(from, left));
           left += 1;
