@@ -22,32 +22,54 @@ fn le32(b: &[u8]) -> u32 {
     u32::from_le_bytes([b[0], b[1], b[2], b[3]])
 }
 
+/// The state of `ChaCha20` before its rounds: the constants, the key and the last four words.
+fn state(key: &[u8; 32], last: [u32; 4]) -> [u32; 16] {
+    let mut s = [0u32; 16];
+    s[..4].copy_from_slice(&[0x6170_7865, 0x3320_646e, 0x7962_2d32, 0x6b20_6574]);
+    for i in 0..8 {
+        s[4 + i] = le32(&key[4 * i..]);
+    }
+    s[12..].copy_from_slice(&last);
+    s
+}
+
+/// The 20 rounds.
+fn rounds(s: &mut [u32; 16]) {
+    for _ in 0..10 {
+        quarter_round(s, 0, 4, 8, 12);
+        quarter_round(s, 1, 5, 9, 13);
+        quarter_round(s, 2, 6, 10, 14);
+        quarter_round(s, 3, 7, 11, 15);
+        quarter_round(s, 0, 5, 10, 15);
+        quarter_round(s, 1, 6, 11, 12);
+        quarter_round(s, 2, 7, 8, 13);
+        quarter_round(s, 3, 4, 9, 14);
+    }
+}
+
 /// One 64-byte `ChaCha20` block for `key`, block `counter` and a 12-byte `nonce`.
 #[must_use]
 pub fn chacha20_block(key: &[u8; 32], counter: u32, nonce: &[u8; 12]) -> [u8; 64] {
-    let mut init = [0u32; 16];
-    init[..4].copy_from_slice(&[0x6170_7865, 0x3320_646e, 0x7962_2d32, 0x6b20_6574]);
-    for i in 0..8 {
-        init[4 + i] = le32(&key[4 * i..]);
-    }
-    init[12] = counter;
-    for i in 0..3 {
-        init[13 + i] = le32(&nonce[4 * i..]);
-    }
+    let init = state(key, [counter, le32(&nonce[0..]), le32(&nonce[4..]), le32(&nonce[8..])]);
     let mut s = init;
-    for _ in 0..10 {
-        quarter_round(&mut s, 0, 4, 8, 12);
-        quarter_round(&mut s, 1, 5, 9, 13);
-        quarter_round(&mut s, 2, 6, 10, 14);
-        quarter_round(&mut s, 3, 7, 11, 15);
-        quarter_round(&mut s, 0, 5, 10, 15);
-        quarter_round(&mut s, 1, 6, 11, 12);
-        quarter_round(&mut s, 2, 7, 8, 13);
-        quarter_round(&mut s, 3, 4, 9, 14);
-    }
+    rounds(&mut s);
     let mut out = [0u8; 64];
     for i in 0..16 {
         out[4 * i..4 * i + 4].copy_from_slice(&s[i].wrapping_add(init[i]).to_le_bytes());
+    }
+    out
+}
+
+/// `HChaCha20` (draft-irtf-cfrg-xchacha-03, section 2.2): the key of a 16-byte nonce, from the first and the last row
+/// after the rounds.
+#[must_use]
+pub fn hchacha20(key: &[u8; 32], nonce: &[u8; 16]) -> [u8; 32] {
+    let last = [le32(&nonce[0..]), le32(&nonce[4..]), le32(&nonce[8..]), le32(&nonce[12..])];
+    let mut s = state(key, last);
+    rounds(&mut s);
+    let mut out = [0u8; 32];
+    for (bytes, word) in out.as_chunks_mut::<4>().0.iter_mut().zip(s[..4].iter().chain(&s[12..])) {
+        *bytes = word.to_le_bytes();
     }
     out
 }
@@ -330,4 +352,16 @@ impl ChaCha20Poly1305 {
         self.open_in_place(nonce, aad, &mut out, tag)?;
         Ok(out)
     }
+}
+
+/// The cipher and the nonce of `ChaCha20-Poly1305` that `XChaCha20-Poly1305` uses for `key` and a nonce of 24 bytes
+/// (draft-irtf-cfrg-xchacha-03, section 2.3): the first 16 bytes choose the key and the other 8 are the nonce. Nonces of
+/// this length can be random with any number of messages.
+#[must_use]
+pub fn extended(key: &[u8; 32], nonce: &[u8; 24]) -> (ChaCha20Poly1305, [u8; 12]) {
+    let mut first = [0u8; 16];
+    first.copy_from_slice(&nonce[..16]);
+    let mut rest = [0u8; 12];
+    rest[4..].copy_from_slice(&nonce[16..]);
+    (ChaCha20Poly1305 { key: hchacha20(key, &first) }, rest)
 }

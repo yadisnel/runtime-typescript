@@ -6,6 +6,10 @@ use crate::bigint::{self, MAX_LIMBS, Mont, add_assign, cmov, ct_is_zero, ct_lt, 
 use crate::ct::ct_eq;
 use crate::digest::HashAlgorithm;
 
+mod generate;
+
+pub use generate::{GenerateError, KeyParts, KeySize, generate, is_prime};
+
 /// Smallest accepted modulus, in bits.
 pub const MIN_MODULUS_BITS: usize = 1024;
 
