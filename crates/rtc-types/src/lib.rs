@@ -79,6 +79,7 @@ pub mod summary;
 mod symbol_uses;
 mod syntax_rules;
 mod tagged;
+mod thenables;
 mod this_types;
 mod truthiness;
 mod type_env;

@@ -11,6 +11,8 @@ use crate::intern::{Signature, Type, TypeId, well_known};
 impl Checker {
     /// The type of a tagged template: what its tag returns.
     pub(crate) fn tagged_template(&mut self, tagged: &TaggedTpl) -> TypeId {
+        self.check_type_arguments(tagged.type_params.as_deref());
+        let given: Vec<TypeId> = tagged.type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
         let tag = self.check_expr(&tagged.tag, None);
         let signature = if tag == well_known::ERROR { None } else { self.first_signature(tag) };
         let Some(signature) = signature else {
@@ -27,6 +29,14 @@ impl Checker {
         let texts = self.library_type("TemplateStringsArray").unwrap_or(well_known::ERROR);
         let apparent = self.apparent_callee(tag);
         let overloaded = matches!(self.types.get(apparent), Type::Object { calls, .. } if calls.len() > 1);
+        self.give_type_arguments(given, tagged.type_params.as_deref());
+        let given = std::mem::take(&mut self.call_type_args);
+        if let Some(at) = self.call_type_args_span.take().filter(|_| !overloaded)
+            && !self.type_argument_count_fits(&signature.type_params, given.len(), at)
+        {
+            tagged.tpl.exprs.iter().for_each(|part| _ = self.check_expr(part, None));
+            return well_known::ERROR;
+        }
         // The parts of an overloaded or a generic tag are read before one signature is chosen.
         if overloaded || !signature.type_params.is_empty() {
             let mut types = vec![texts];
@@ -34,7 +44,8 @@ impl Checker {
             if overloaded {
                 return well_known::ERROR;
             }
-            let signature = self.instantiate_call(&signature, &[], &types, None);
+            let signature = self.instantiate_call(&signature, &given, &types, None);
+            self.call_type_arg_spans.clear();
             return self.check_tag_call(tagged, &signature, texts);
         }
         self.check_tag_call(tagged, &signature, texts)

@@ -14,6 +14,7 @@ use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
+use crate::thenables::Awaiting;
 use crate::truthiness::Guarded;
 
 impl Checker {
@@ -107,7 +108,7 @@ impl Checker {
                     self.types.union(&[value, promise])
                 });
                 let ty = self.check_expr(&wait.arg, context);
-                self.awaited(ty)
+                self.awaited_at(ty, wait.span, Awaiting::Operand)
             }
             // A target of the error type (an auto-typed `let`) types nothing.
             Expr::Yield(value) => self.yield_expr(value, expected.is_some_and(|e| e != well_known::ERROR)),
