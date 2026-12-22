@@ -120,6 +120,15 @@ impl FunctionCx<'_, '_> {
             ("keysOf" | "valuesOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue", [value]) => {
                 self.about_properties(name, value, arguments.span)?
             }
+            ("hashOf", [value]) => {
+                let value = self.expr(value)?;
+                let hash = self.hash_of(value, arguments.span)?;
+                self.as_number(hash)
+            }
+            ("keyOf", [value]) => {
+                let value = self.expr(value)?;
+                self.map_key(value, arguments.span)?
+            }
             ("toNumber", [value]) => {
                 let value = self.expr(value)?;
                 self.number_of(value, arguments.span)?

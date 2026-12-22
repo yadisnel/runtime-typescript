@@ -681,6 +681,25 @@ impl Interner {
             .or_insert(instance);
     }
 
+    /// The generic type whose body is `body`.
+    pub(crate) fn generic_with_body(&self, body: TypeId) -> Option<u32> {
+        let position = self.generics.iter().position(|generic| generic.body == body);
+        position.and_then(|generic| u32::try_from(generic).ok())
+    }
+
+    /// Makes the objects that `generic` was expanded to instances of it again, since it has another body.
+    pub(crate) fn close_opened(&mut self, generic: u32) {
+        let of_it = self.opened.iter().filter_map(|(ty, from)| {
+            from.as_ref().filter(|(of, _)| *of == generic).map(|(_, args)| (*ty, args.clone()))
+        });
+        let of_it: Vec<(TypeId, Vec<TypeId>)> = of_it.collect();
+        for (ty, args) in of_it {
+            self.opened.remove(&ty);
+            let object = std::mem::replace(&mut self.types[ty.0 as usize], Type::Instance { generic, args });
+            self.ids.remove(&object);
+        }
+    }
+
     /// Forgets the instances the objects `types` come from.
     pub(crate) fn forget_opened(&mut self, types: &[TypeId]) {
         for ty in types {

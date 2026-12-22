@@ -309,6 +309,8 @@ pub struct Program {
     pub template_texts: Option<TypeId>,
     /// The enums.
     pub enums: Vec<crate::enum_objects::EnumIr>,
+    /// The interfaces of the library that `std/lang/` has a class for, by their name.
+    pub(crate) library_generics: HashMap<String, u32>,
     tables: Tables,
 }
 
@@ -331,6 +333,7 @@ impl Program {
             classes,
             template_texts: None,
             enums: Vec::new(),
+            library_generics: HashMap::new(),
             tables,
         };
         out.put_in_order(modules);

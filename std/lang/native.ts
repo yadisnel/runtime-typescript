@@ -20,6 +20,10 @@ export declare function setFrozen<Self>(value: Self): void;
 export declare function isFrozenValue<Self>(value: Self): boolean;
 /** Whether a value is an array, a tuple or a string, which have a `length` that `keysOf` does not give. */
 export declare function isList<Self>(value: Self): boolean;
+/** A number of 32 bits for a value, the same for two values that are the same key of a map. */
+export declare function hashOf<T>(value: T): number;
+/** The same value, or 0 for -0: the key that a map keeps for it. */
+export declare function keyOf<T>(value: T): T;
 /** The text of a value, as a template gives it. */
 export declare function textOf<T>(value: T): string;
 /** The number of a value, as `+value` gives it. */

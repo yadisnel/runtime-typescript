@@ -15,6 +15,7 @@ use rtc_syntax::walk_mut::change_expressions;
 use crate::File;
 use crate::intern::{Interner, Signature, Type, TypeId, well_known};
 use crate::ir::{Program, SymbolId};
+use crate::lang_classes::Classes;
 
 /// The folder of the modules, which no file of a project can be in.
 const FOLDER: &str = "rt:lang/";
@@ -23,7 +24,7 @@ const FOLDER: &str = "rt:lang/";
 const GLOBAL: &str = "globalThis";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 10] = [
+const MODULES: [(&str, &str, Option<&str>); 12] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
@@ -32,6 +33,8 @@ const MODULES: [(&str, &str, Option<&str>); 10] = [
     ("rt:lang/boolean.ts", include_str!("../../../std/lang/boolean.ts"), Some("Boolean")),
     ("rt:lang/object.ts", include_str!("../../../std/lang/object.ts"), Some("Object")),
     ("rt:lang/promise.ts", include_str!("../../../std/lang/promise.ts"), Some("Promise")),
+    ("rt:lang/iterator.ts", include_str!("../../../std/lang/iterator.ts"), None),
+    ("rt:lang/collections.ts", include_str!("../../../std/lang/collections.ts"), None),
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
 ];
@@ -91,6 +94,7 @@ fn member_names() -> &'static [String] {
                     _ => format!(".{name}"),
                 })
             })
+            .chain(crate::lang_classes::names().map(str::to_owned))
             .collect();
         names.sort_unstable();
         names.dedup();
@@ -154,8 +158,9 @@ pub(crate) fn link(program: &mut Program) {
     let mut modules = program.take_modules();
     crate::enum_objects::change(program, &mut modules);
     let members = Members::of(program, &modules);
+    let classes = Classes::of(program, &modules);
     for module in &mut modules {
-        let mut calls = Calls { program, members: &members, file: module.file, used: Vec::new() };
+        let mut calls = Calls { program, members: &members, classes: &classes, file: module.file, used: Vec::new() };
         change_expressions(&mut module.ast, &mut |expr| calls.change(expr));
         // What is still a member of a global is a value, not what a call calls.
         change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
@@ -286,6 +291,7 @@ fn as_written(tagged: &TaggedTpl) -> Tpl {
 struct Calls<'p> {
     program: &'p mut Program,
     members: &'p Members,
+    classes: &'p Classes,
     file: usize,
     /// The files of the functions called.
     used: Vec<usize>,
@@ -373,7 +379,9 @@ impl Calls<'_> {
         if let Some(found) = found.filter(|found| found.parameters.is_empty()) {
             self.program.set_reference(self.file, name, (found.symbol, found.ty));
             self.used.push(found.file);
+            return;
         }
+        self.used.extend(self.classes.read(self.program, self.file, name));
     }
 
     fn call(&mut self, call: &mut CallExpr, given: Option<TypeId>) {
