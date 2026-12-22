@@ -8525,4 +8525,4 @@ made to a copied file.
 | `crates/rt-tls/src/server.rs`, `crates/rt-tls/src/server12.rs` | `e4728e48` | A server with several certificates stapled the same OCSP response with all of them, so its clients refused every certificate but one. The response goes with its certificate. | yes |
 | `crates/rt-x509/src/ocsp.rs` | `e4728e48` | An OCSP response without `nextUpdate` was valid for ever. It is current for ten days. | yes |
 | `crates/rt-x509/src/chain.rs` | `e4728e48` | The TLS features that a CA asks of the certificates it signs (RFC 7633, section 4.2.2) were ignored. | yes |
-| `crates/rt-regex/src/parse.rs` | `808c059d` | With the flag `v`, two different reserved characters side by side were taken for a reserved pair, so `[^<>]` was refused, and `[a&&&b]` was accepted. A pair is one character twice, and no `&` follows `&&`. | yes |
+| `crates/rt-regex/src/parse.rs` | `808c059d` | With the flag `v`, `[^<>]` was refused, because two different reserved characters side by side were taken for a reserved pair. A pair is one character twice. The parser also accepted `[a&&&b]`, which the grammar forbids. | yes |
