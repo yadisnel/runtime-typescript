@@ -1,4 +1,4 @@
-//! ICU's resource bundle text format, the subset of the collation files.
+//! ICU's resource bundle text format, the subset of its data.
 
 use rt_cldrgen::resbundle::{Res, parse};
 
@@ -37,6 +37,11 @@ fn malformed_bundles_are_refused() {
         "a{\"\\uD800\"}",
         "a{\"\"{}}",
         "a{:x{}}",
+        "a{b:int{x}}",
+        "a{b:int{1",
+        "a{b:alias{}}",
+        "a{{\"x\"}",
+        "a{\"x\", b{}}",
     ] {
         assert!(parse(bad).is_err(), "{bad:?}");
     }
@@ -47,4 +52,25 @@ fn malformed_bundles_are_refused() {
     let (_, res) = parse("sh{ \"%%ALIAS\"{\"sr_Latn\"} b{\"c\"} }").unwrap();
     assert_eq!(res.get("%%ALIAS").and_then(Res::as_str), Some("sr_Latn"));
     assert_eq!(res.get("b").and_then(Res::as_str), Some("c"));
+}
+
+#[test]
+fn arrays_numbers_and_aliases() {
+    let text = "a{ d{ \"x\" \"y\", \"z\" } one{ \"x\", } n{ { \"1\", \"2\" } { b{\"c\"} }, :int{7} } \
+                i:int{-5} v:intvector{ 1, 2,\n 3 } none:intvector{} l:alias{ \"/LOCALE/\" \"d\" } \
+                b:bin{\"00\"} e{ \"\\$\\[＄\" } }";
+    let (_, res) = parse(text).unwrap();
+    let str = |s: &str| Res::Str(s.to_owned());
+    let of = |key: &str| res.get(key).cloned().unwrap();
+    assert_eq!(of("d"), Res::Array(vec![str("xy"), str("z")]));
+    assert_eq!(of("one"), Res::Array(vec![str("x")]));
+    let table = Res::Table(vec![("b".to_owned(), str("c"))]);
+    let pair = Res::Array(vec![str("1"), str("2")]);
+    assert_eq!(of("n"), Res::Array(vec![pair, table, Res::Ints(vec![7])]));
+    assert_eq!(of("i"), Res::Ints(vec![-5]));
+    assert_eq!(of("v"), Res::Ints(vec![1, 2, 3]));
+    assert_eq!(of("none"), Res::Ints(vec![]));
+    assert_eq!(of("l"), Res::Alias("/LOCALE/d".to_owned()));
+    assert_eq!(of("b"), str("00"));
+    assert_eq!(of("e"), str("$[＄"));
 }

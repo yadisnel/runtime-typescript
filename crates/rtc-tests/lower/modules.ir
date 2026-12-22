@@ -4,6 +4,7 @@ global 0 @base.ts#count: f64
 global 1 @base.ts#base: f64
 
 fn @base.ts#bump(v0: f64) -> f64 span(base.ts:3:8) {
+    local by v0
 block0:
     v1 = load_global 0 span(4:3)
     v2 = fadd v1, v0
@@ -31,6 +32,7 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#note(v0: str) -> void span(main.ts:6:1) {
+    local text v0
 block0:
     v1 = load_global 0 span(7:3)
     v2 = strconst "," span(7:10)
@@ -43,6 +45,7 @@ block0:
 }
 
 fn @main.ts#run() -> str span(main.ts:13:8) {
+    local f v2
 block0:
     v0 = fconst.f64 4.0 span(14:8)
     v1 = call @base.ts#bump(v0) span(14:3)

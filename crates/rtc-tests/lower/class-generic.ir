@@ -25,6 +25,13 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#drain(v0: ptr) -> f64 span(main.ts:84:1) {
+    local source v0
+    local total v1
+    local total v11
+    local total v4
+    local item v3
+    local item v13
+    local item v5
 block0:
     v1 = fconst.f64 0.0 span(85:15)
     v2 = cast.struct<0> v0 span(86:19)
@@ -49,6 +56,12 @@ block4:
 }
 
 fn @main.ts#chain(v0: union<1>) -> str span(main.ts:92:1) {
+    local link v0
+    local link v15
+    local link v2
+    local text v1
+    local text v12
+    local text v3
 block0:
     v1 = strconst "" span(93:14)
     jump block1(v0, v1) span(94:3)
@@ -73,6 +86,18 @@ block3:
 }
 
 fn @main.ts#run() -> str span(main.ts:101:8) {
+    local box v2
+    local text v13
+    local list v15
+    local pair v33
+    local same v37
+    local out v82
+    local out v127
+    local out v182
+    local out v225
+    local out v186
+    local some v184
+    local one v190
 block0:
     v0 = alloc_heap struct<2> span(102:15)
     v1 = fconst.f64 2.0 span(102:23)
@@ -398,6 +423,7 @@ block44:
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: f64) -> str span(main.ts:104:24) {
+    local n v1
 block0:
     v2 = strconst "n" span(104:31)
     v3 = iconst.i32 10
@@ -409,6 +435,7 @@ block0:
 }
 
 fn @main.ts#run.@arrow@2(v0: ptr, v1: str) -> ptr span(main.ts:104:44) {
+    local s v1
 block0:
     v2 = alloc_heap struct<3> span(104:52)
     store_field.barrier v2, 0, v1
@@ -419,6 +446,7 @@ block0:
 }
 
 fn @"main.ts#Box.@static.of<string>"(v0: str) -> ptr span(main.ts:14:3) {
+    local value v0
 block0:
     v1 = alloc_heap struct<4> span(15:12)
     call @"main.ts#Box<string>.@constructor"(v1, v0)
@@ -427,24 +455,31 @@ block0:
 }
 
 fn @"main.ts#Box<number>.@constructor"(v0: struct<2>, v1: f64) -> void span(main.ts:3:1) {
+    local value v1
+    local this v0
 block0:
     store_field v0, 0, v1
     return
 }
 
 fn @"main.ts#Box<number>.get"(v0: struct<2>) -> f64 span(main.ts:5:3) {
+    local this v0
 block0:
     v1 = load_field v0, 0 span(6:12)
     return v1 span(6:5)
 }
 
 fn @"main.ts#Box<number>.set"(v0: struct<2>, v1: f64) -> void span(main.ts:8:3) {
+    local value v1
+    local this v0
 block0:
     store_field v0, 0, v1 span(9:5)
     return span(8:3)
 }
 
 fn @"main.ts#Box<number>.map<{ s: string; size: number; }>"(v0: struct<2>, v1: closure<(f64) -> ptr>) -> ptr span(main.ts:11:3) {
+    local change v1
+    local this v0
 block0:
     v2 = alloc_heap struct<8> span(12:12)
     v3 = load_field v0, 0 span(12:27)
@@ -455,6 +490,8 @@ block0:
 }
 
 fn @"main.ts#Box<number>.map<string>"(v0: struct<2>, v1: closure<(f64) -> str>) -> ptr span(main.ts:11:3) {
+    local change v1
+    local this v0
 block0:
     v2 = alloc_heap struct<4> span(12:12)
     v3 = load_field v0, 0 span(12:27)
@@ -465,24 +502,31 @@ block0:
 }
 
 fn @"main.ts#Box<{ s: string; size: number; }>.@constructor"(v0: struct<8>, v1: ptr) -> void span(main.ts:3:1) {
+    local value v1
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     return
 }
 
 fn @"main.ts#Box<{ s: string; size: number; }>.get"(v0: struct<8>) -> ptr span(main.ts:5:3) {
+    local this v0
 block0:
     v1 = load_field v0, 0 span(6:12)
     return v1 span(6:5)
 }
 
 fn @"main.ts#Box<{ s: string; size: number; }>.set"(v0: struct<8>, v1: ptr) -> void span(main.ts:8:3) {
+    local value v1
+    local this v0
 block0:
     store_field.barrier v0, 0, v1 span(9:5)
     return span(8:3)
 }
 
 fn @"main.ts#Box<{ s: string; size: number; }>.map<{ s: string; size: number; }>"(v0: struct<8>, v1: closure<(ptr) -> ptr>) -> ptr span(main.ts:11:3) {
+    local change v1
+    local this v0
 block0:
     v2 = alloc_heap struct<8> span(12:12)
     v3 = load_field v0, 0 span(12:27)
@@ -493,6 +537,8 @@ block0:
 }
 
 fn @"main.ts#Box<{ s: string; size: number; }>.map<string>"(v0: struct<8>, v1: closure<(ptr) -> str>) -> ptr span(main.ts:11:3) {
+    local change v1
+    local this v0
 block0:
     v2 = alloc_heap struct<4> span(12:12)
     v3 = load_field v0, 0 span(12:27)
@@ -503,24 +549,31 @@ block0:
 }
 
 fn @"main.ts#Box<string>.@constructor"(v0: struct<4>, v1: str) -> void span(main.ts:3:1) {
+    local value v1
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     return
 }
 
 fn @"main.ts#Box<string>.get"(v0: struct<4>) -> str span(main.ts:5:3) {
+    local this v0
 block0:
     v1 = load_field v0, 0 span(6:12)
     return v1 span(6:5)
 }
 
 fn @"main.ts#Box<string>.set"(v0: struct<4>, v1: str) -> void span(main.ts:8:3) {
+    local value v1
+    local this v0
 block0:
     store_field.barrier v0, 0, v1 span(9:5)
     return span(8:3)
 }
 
 fn @"main.ts#Box<string>.map<{ s: string; size: number; }>"(v0: struct<4>, v1: closure<(str) -> ptr>) -> ptr span(main.ts:11:3) {
+    local change v1
+    local this v0
 block0:
     v2 = alloc_heap struct<8> span(12:12)
     v3 = load_field v0, 0 span(12:27)
@@ -531,6 +584,8 @@ block0:
 }
 
 fn @"main.ts#Box<string>.map<string>"(v0: struct<4>, v1: closure<(str) -> str>) -> ptr span(main.ts:11:3) {
+    local change v1
+    local this v0
 block0:
     v2 = alloc_heap struct<4> span(12:12)
     v3 = load_field v0, 0 span(12:27)
@@ -541,6 +596,9 @@ block0:
 }
 
 fn @"main.ts#Pair<string, number>.@constructor"(v0: struct<5>, v1: str, v2: f64) -> void span(main.ts:19:1) {
+    local first v1
+    local second v2
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     store_field v0, 1, v2
@@ -548,6 +606,7 @@ block0:
 }
 
 fn @"main.ts#Pair<string, number>.swap"(v0: struct<5>) -> ptr span(main.ts:24:3) {
+    local this v0
 block0:
     v1 = alloc_heap struct<9> span(25:12)
     v2 = load_field v0, 1 span(25:21)
@@ -558,6 +617,9 @@ block0:
 }
 
 fn @"main.ts#Pair<boolean, boolean>.@constructor"(v0: struct<6>, v1: i1, v2: i1) -> void span(main.ts:19:1) {
+    local first v1
+    local second v2
+    local this v0
 block0:
     store_field v0, 0, v1
     store_field v0, 1, v2
@@ -565,6 +627,7 @@ block0:
 }
 
 fn @"main.ts#Pair<boolean, boolean>.swap"(v0: struct<6>) -> ptr span(main.ts:24:3) {
+    local this v0
 block0:
     v1 = alloc_heap struct<6> span(25:12)
     v2 = load_field v0, 1 span(25:21)
@@ -575,6 +638,9 @@ block0:
 }
 
 fn @"main.ts#Pair<number, string>.@constructor"(v0: struct<9>, v1: f64, v2: str) -> void span(main.ts:19:1) {
+    local first v1
+    local second v2
+    local this v0
 block0:
     store_field v0, 0, v1
     store_field.barrier v0, 1, v2
@@ -582,6 +648,7 @@ block0:
 }
 
 fn @"main.ts#Pair<number, string>.swap"(v0: struct<9>) -> ptr span(main.ts:24:3) {
+    local this v0
 block0:
     v1 = alloc_heap struct<5> span(25:12)
     v2 = load_field v0, 1 span(25:21)
@@ -592,6 +659,7 @@ block0:
 }
 
 fn @"main.ts#Same<boolean>.@constructor"(v0: struct<7>, v1: i1, v2: i1) -> void span(main.ts:29:1) {
+    local this v0
 block0:
     v3 = cast.struct<6> v0
     call @"main.ts#Pair<boolean, boolean>.@constructor"(v3, v1, v2)
@@ -599,6 +667,7 @@ block0:
 }
 
 fn @"main.ts#Same<boolean>.both"(v0: struct<7>) -> array<i1> span(main.ts:30:3) {
+    local this v0
 block0:
     v1 = iconst.i64 2 span(31:12)
     v2 = alloc_heap array<i1>, v1
@@ -610,6 +679,7 @@ block0:
 }
 
 fn @"main.ts#List<number>.@constructor"(v0: struct<0>) -> void span(main.ts:39:1) {
+    local this v0
 block0:
     v1 = iconst.i64 0 span(40:17)
     v2 = alloc_heap array<f64>, v1
@@ -620,6 +690,9 @@ block0:
 }
 
 fn @"main.ts#List<number>.push"(v0: struct<0>, v1: array<f64>) -> ptr span(main.ts:42:3) {
+    local items v1
+    local item v6
+    local this v0
 block0:
     v2 = iconst.i64 0 span(43:5)
     jump block1(v2)
@@ -644,6 +717,8 @@ block4:
 }
 
 fn @"main.ts#List<number>.next"(v0: struct<0>) -> union<0> span(main.ts:48:3) {
+    local item v6
+    local this v0
 block0:
     v1 = load_field v0, 0 span(49:18)
     v2 = load_field v0, 1 span(49:30)
@@ -672,11 +747,14 @@ block4:
 }
 
 fn @"main.ts#Reader<number>.@constructor"(v0: struct<10>) -> void span(main.ts:55:1) {
+    local this v0
 block0:
     return
 }
 
 fn @"main.ts#Reader<number>.twice"(v0: struct<10>, v1: str) -> array<f64> span(main.ts:57:3) {
+    local text v1
+    local this v0
 block0:
     v2 = iconst.i64 2 span(58:12)
     v3 = alloc_heap array<f64>, v2
@@ -690,11 +768,14 @@ block0:
 }
 
 fn @"main.ts#Reader<string>.@constructor"(v0: struct<12>) -> void span(main.ts:55:1) {
+    local this v0
 block0:
     return
 }
 
 fn @"main.ts#Reader<string>.twice"(v0: struct<12>, v1: str) -> array<str> span(main.ts:57:3) {
+    local text v1
+    local this v0
 block0:
     v2 = iconst.i64 2 span(58:12)
     v3 = alloc_heap array<str>, v2
@@ -708,6 +789,7 @@ block0:
 }
 
 fn @main.ts#LengthReader.@constructor(v0: struct<11>) -> void span(main.ts:62:1) {
+    local this v0
 block0:
     v1 = cast.struct<10> v0
     call @"main.ts#Reader<number>.@constructor"(v1)
@@ -715,6 +797,8 @@ block0:
 }
 
 fn @main.ts#LengthReader.parse(v0: struct<11>, v1: str) -> f64 span(main.ts:63:3) {
+    local text v1
+    local this v0
 block0:
     v2 = strconst "ab" span(64:21)
     v3 = streq v1, v2 span(64:12)
@@ -730,6 +814,7 @@ block3(v6: f64):
 }
 
 fn @main.ts#TextReader.@constructor(v0: struct<13>) -> void span(main.ts:68:1) {
+    local this v0
 block0:
     v1 = cast.struct<12> v0
     call @"main.ts#Reader<string>.@constructor"(v1)
@@ -737,6 +822,8 @@ block0:
 }
 
 fn @main.ts#TextReader.parse(v0: struct<13>, v1: str) -> str span(main.ts:69:3) {
+    local text v1
+    local this v0
 block0:
     v2 = strconst "<" span(70:12)
     v3 = iconst.i8 0
@@ -748,6 +835,8 @@ block0:
 }
 
 fn @"main.ts#Link<string>.@constructor"(v0: struct<1>, v1: str) -> void span(main.ts:74:1) {
+    local value v1
+    local this v0
 block0:
     v2 = null span(75:26)
     v3 = make_union 1, 1, v2 span(74:1)
@@ -757,6 +846,9 @@ block0:
 }
 
 fn @"main.ts#Link<string>.append"(v0: struct<1>, v1: str) -> ptr span(main.ts:77:3) {
+    local value v1
+    local link v3
+    local this v0
 block0:
     v2 = alloc_heap struct<1> span(78:18)
     call @"main.ts#Link<string>.@constructor"(v2, v1)

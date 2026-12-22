@@ -1,4 +1,4 @@
-//! `rt-cldrgen [--check]`: writes the files of `crates/rt-cldr/data`, or says whether they are what it would write.
+//! `rt-cldrgen [--check]`: writes the generated files of `crates/rt-cldr`, or says whether they are what it would write.
 #![forbid(unsafe_code)]
 
 use std::path::Path;

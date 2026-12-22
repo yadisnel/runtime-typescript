@@ -13,7 +13,7 @@ use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::ssa::index;
 
 /// The field of a cell that holds the variable.
-const CELL_VALUE: u32 = 0;
+pub(crate) const CELL_VALUE: u32 = 0;
 /// The field of a cell that tells whether the declaration of the variable ran.
 const CELL_READY: u32 = 1;
 

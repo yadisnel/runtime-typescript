@@ -3,6 +3,7 @@ file "main.ts"
 runtime rt_index_gap_fail(i64, i64) -> void safepoint
 
 fn @main.ts#run() -> str span(main.ts:3:8) {
+    local items v1
 block0:
     v0 = iconst.i64 1 span(4:17)
     v1 = alloc_heap array<f64>, v0
