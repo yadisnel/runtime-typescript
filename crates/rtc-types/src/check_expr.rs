@@ -1241,11 +1241,13 @@ impl Checker {
         {
             return ty;
         }
-        if !self.assignable(ty, target) {
-            let in_union = matches!(expr, Expr::Object(object) if self.elaborate_in_union(object, ty, target));
-            if !in_union {
-                self.report_misfit(expr, ty, target, at, argument);
-            }
+        if self.assignable(ty, target) {
+            self.record_function_value(expr, ty, target);
+            return ty;
+        }
+        let in_union = matches!(expr, Expr::Object(object) if self.elaborate_in_union(object, ty, target));
+        if !in_union {
+            self.report_misfit(expr, ty, target, at, argument);
         }
         ty
     }

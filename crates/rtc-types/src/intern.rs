@@ -835,7 +835,7 @@ impl Interner {
     }
 
     /// Another type parameter with the declaration of `param`.
-    fn renamed_param(&mut self, param: u32) -> u32 {
+    pub(crate) fn renamed_param(&mut self, param: u32) -> u32 {
         let fresh = FIRST_RENAMED + u32::try_from(self.renamed.len()).expect("fewer type parameters than u32::MAX");
         self.renamed.push(self.declared_param(param));
         let (named, ty) = (self.intern(Type::Param(param)), self.intern(Type::Param(fresh)));
