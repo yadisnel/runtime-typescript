@@ -1,18 +1,30 @@
-//! The bytes of the raw structures of a file, written field by field.
+//! The bytes of the raw structures of a file, written and read field by field.
 
 use crate::Endian;
 use crate::constants::Wrap;
 use crate::endian::{I16, I32, I64, U16, U32, U64};
 
 /// A structure of an object file, which is the bytes of its fields in order, without padding.
-pub trait Pod {
+///
+/// Its fields are arrays of bytes and types over them, so its size in memory is its size in the file.
+pub trait Pod: Copy {
     /// Passes the bytes to `write`, in one or several pieces.
     fn write_to(&self, write: &mut dyn FnMut(&[u8]));
+
+    /// Reads a value from the start of `bytes` and leaves in `bytes` what follows it. `None` when `bytes` is too short;
+    /// what `bytes` holds then is not specified.
+    fn read_from(bytes: &mut &[u8]) -> Option<Self>;
 }
 
 impl<const N: usize> Pod for [u8; N] {
     fn write_to(&self, write: &mut dyn FnMut(&[u8])) {
         write(self);
+    }
+
+    fn read_from(bytes: &mut &[u8]) -> Option<Self> {
+        let (head, tail) = bytes.split_first_chunk()?;
+        *bytes = tail;
+        Some(*head)
     }
 }
 
@@ -25,6 +37,10 @@ macro_rules! pod {
                 let $name { $($field: _),+ } = self;
                 $(crate::pod::Pod::write_to(&self.$field, write);)+
             }
+
+            fn read_from(bytes: &mut &[u8]) -> Option<Self> {
+                Some($name { $($field: crate::pod::Pod::read_from(bytes)?),+ })
+            }
         }
     };
 }
@@ -36,6 +52,10 @@ macro_rules! pod_byte {
         $(impl Pod for $name {
             fn write_to(&self, write: &mut dyn FnMut(&[u8])) {
                 write(&[self.into_inner()]);
+            }
+
+            fn read_from(bytes: &mut &[u8]) -> Option<Self> {
+                <[u8; 1]>::read_from(bytes).map(|[byte]| Self::from_inner(byte))
             }
         })+
     };
@@ -53,9 +73,13 @@ pod_byte!(
 
 macro_rules! pod_endian {
     ($($name:ident),+) => {
-        $(impl<E: Endian, T> Pod for $name<E, T> {
+        $(impl<E: Endian, T: Copy> Pod for $name<E, T> {
             fn write_to(&self, write: &mut dyn FnMut(&[u8])) {
                 write(self.as_bytes());
+            }
+
+            fn read_from(bytes: &mut &[u8]) -> Option<Self> {
+                Pod::read_from(bytes).map(Self::from_raw)
             }
         })+
     };
@@ -101,5 +125,52 @@ mod tests {
             bytes(&Sym64::<LittleEndian>::default()).len(),
             size_of::<Sym64<LittleEndian>>()
         );
+    }
+
+    fn round_trip<T: Pod>() {
+        let size = size_of::<T>();
+        let source: Vec<u8> = (1..).take(size + 3).collect();
+        let mut rest = &source[..];
+        let value = T::read_from(&mut rest).expect("enough bytes");
+        assert_eq!(rest, &source[size..]);
+        assert_eq!(bytes(&value), &source[..size]);
+        assert!(T::read_from(&mut &source[..size - 1]).is_none());
+    }
+
+    #[test]
+    fn what_is_read_is_what_was_written() {
+        use crate::archive;
+        use crate::elf::*;
+        round_trip::<FileHeader32<BigEndian>>();
+        round_trip::<FileHeader64<LittleEndian>>();
+        round_trip::<SectionHeader32<BigEndian>>();
+        round_trip::<SectionHeader64<LittleEndian>>();
+        round_trip::<CompressionHeader32<LittleEndian>>();
+        round_trip::<CompressionHeader64<LittleEndian>>();
+        round_trip::<Sym32<LittleEndian>>();
+        round_trip::<Sym64<LittleEndian>>();
+        round_trip::<Syminfo32<LittleEndian>>();
+        round_trip::<Syminfo64<LittleEndian>>();
+        round_trip::<Rel32<LittleEndian>>();
+        round_trip::<Rel64<LittleEndian>>();
+        round_trip::<Rela32<LittleEndian>>();
+        round_trip::<Rela64<LittleEndian>>();
+        round_trip::<Relr32<LittleEndian>>();
+        round_trip::<Relr64<LittleEndian>>();
+        round_trip::<ProgramHeader32<LittleEndian>>();
+        round_trip::<ProgramHeader64<LittleEndian>>();
+        round_trip::<Dyn32<LittleEndian>>();
+        round_trip::<Dyn64<LittleEndian>>();
+        round_trip::<Versym<LittleEndian>>();
+        round_trip::<Verdef<LittleEndian>>();
+        round_trip::<Verdaux<LittleEndian>>();
+        round_trip::<Verneed<LittleEndian>>();
+        round_trip::<Vernaux<LittleEndian>>();
+        round_trip::<NoteHeader32<LittleEndian>>();
+        round_trip::<NoteHeader64<LittleEndian>>();
+        round_trip::<HashHeader<LittleEndian>>();
+        round_trip::<GnuHashHeader<LittleEndian>>();
+        round_trip::<archive::Header>();
+        round_trip::<I16<LittleEndian>>();
     }
 }
