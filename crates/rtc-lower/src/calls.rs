@@ -325,14 +325,16 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The array of a rest parameter: `values`, and then those of `rest`.
-    fn rest_array(&mut self, values: Vec<Value>, rest: &[&ExprOrSpread], element: &Type, arguments: &Arguments<'_>) -> Lower<Value> {
+    fn rest_array(
+        &mut self,
+        values: Vec<Value>,
+        rest: &[&ExprOrSpread],
+        element: &Type,
+        arguments: &Arguments<'_>,
+    ) -> Lower<Value> {
         let span = arguments.span;
         let capacity = self.int(Type::I64, i64::from(crate::ssa::index(values.len() + rest.len())));
-        let region = if arguments.by_native {
-            Region::Heap
-        } else {
-            self.cx.region_of(AllocationKind::Array, span)?
-        };
+        let region = if arguments.by_native { Region::Heap } else { self.cx.region_of(AllocationKind::Array, span)? };
         let array = self.new_array(element, capacity, region);
         self.push_all(array, values, element, span)?;
         for arg in rest {

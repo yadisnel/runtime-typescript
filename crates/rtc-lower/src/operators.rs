@@ -6,9 +6,9 @@ use rtc_swc::ast::{BinExpr, BinaryOp, Expr, Lit, UnaryExpr, UnaryOp};
 use rtc_swc::common::Span;
 use rtc_types::intern::TypeId;
 
+use crate::alloc::REGION_HEAP;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
-use crate::runtime::REGION_HEAP;
 use crate::ssa::index;
 use crate::types::is_unit;
 

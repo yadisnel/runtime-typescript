@@ -6,7 +6,7 @@ use rtc_analysis::escape::Region;
 use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, Node, Param};
 use rtc_ir::{Field, Op, Signature, Type, Value};
 use rtc_swc::ast::{Expr, ExprOrSpread, MemberExpr, Pat};
-use rtc_swc::common::Spanned;
+use rtc_swc::common::{Span, Spanned};
 
 use crate::assign::written_name;
 use crate::calls::Arguments;
@@ -186,7 +186,11 @@ impl FunctionCx<'_, '_> {
         let more = Arguments { args: more, span, by_native: true };
         let kept = !more.args.is_empty();
         let mut values = vec![closure];
-        values.extend(self.args(&Arguments { args: given, span, by_native: true }, false, &signature.params[..count])?);
+        values.extend(self.args(
+            &Arguments { args: given, span, by_native: true },
+            false,
+            &signature.params[..count],
+        )?);
         if kept {
             values.extend(self.args(&more, true, &signature.params[count..])?);
         }
