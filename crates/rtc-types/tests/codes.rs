@@ -1,6 +1,12 @@
 //! The table of type codes equals the contract `contracts/type-codes.md` of 007 (FR-005).
 
-use rtc_types::codes::{CODES, NO_OVERLOAD, NOT_ASSIGNABLE, OTHER, STRICT, STRICT_OFFICIAL, for_official};
+use std::collections::BTreeSet;
+use std::path::Path;
+
+use rtc_types::codes::{
+    CODES, JSX, NO_OVERLOAD, NOT_ASSIGNABLE, OTHER, STRICT, STRICT_OFFICIAL, TOO_COMPLEX, for_official,
+};
+use rtc_types::{File, check};
 
 #[test]
 fn the_codes_are_the_rows_of_the_contract() {
@@ -29,6 +35,39 @@ fn an_official_number_maps_to_the_first_code_that_lists_it() {
     assert_eq!(for_official(2322), NOT_ASSIGNABLE);
     assert_eq!(for_official(2769), NO_OVERLOAD);
     assert_eq!(for_official(9999), OTHER);
+}
+
+/// The codes of a program, with the number each diagnostic carries.
+fn reported(name: &str, text: &str) -> Vec<(&'static str, u32)> {
+    check(&[File { name, text }]).diagnostics.iter().map(|d| (d.code, d.official)).collect()
+}
+
+#[test]
+fn an_error_given_by_its_number_has_the_code_that_lists_it() {
+    let digits = "type D = \"0\" | \"1\" | \"2\" | \"3\" | \"4\" | \"5\" | \"6\" | \"7\" | \"8\" | \"9\";\n";
+    let wide = format!("{digits}type Code = `${{D}}${{D}}${{D}}${{D}}${{D}}${{D}}`;\nexport type {{ Code }};\n");
+    assert_eq!(reported("main.ts", &wide), [(TOO_COMPLEX, 2590)]);
+    let tag = "declare namespace JSX { interface Element { a: 1 } }\nconst Tag = 1;\nexport const t = <Tag />;\n";
+    assert_eq!(reported("main.tsx", tag), [(JSX, 2604)]);
+    let derived = "class A {}\nexport class B extends A {\n  constructor() {}\n}\n";
+    assert_eq!(reported("main.ts", derived), [(OTHER, 2377)]);
+}
+
+#[test]
+fn a_number_of_two_codes_is_reported_with_the_code_chosen_by_the_check() {
+    let numbers = CODES.iter().flat_map(|code| code.official);
+    let shared: BTreeSet<u32> =
+        numbers.copied().filter(|n| CODES.iter().filter(|code| code.official.contains(n)).count() > 1).collect();
+    // `report_official` would take the first code of these numbers, so no check gives it one of them.
+    assert_eq!(shared, BTreeSet::from([2769, 18050]));
+    let sources = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    for entry in std::fs::read_dir(sources).expect("the sources") {
+        let path = entry.expect("a source").path();
+        let text = std::fs::read_to_string(&path).expect("a source");
+        for number in &shared {
+            assert!(!text.contains(&format!("report_official({number}")), "TS{number} in {}", path.display());
+        }
+    }
 }
 
 #[test]
