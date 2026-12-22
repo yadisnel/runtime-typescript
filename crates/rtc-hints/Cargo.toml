@@ -1,0 +1,20 @@
+[package]
+name = "rtc-hints"
+description = "What a diagnostic adds to the error: the rewrites a machine can apply (016)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rtc-diag = { path = "../rtc-diag" }
+rtc-swc = { path = "../rtc-swc" }
+rtc-syntax = { path = "../rtc-syntax" }
