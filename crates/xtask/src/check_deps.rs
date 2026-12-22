@@ -17,6 +17,7 @@ pub const ALLOWED_LICENSES: &[&str] = &[
     "Zlib",
     "CC0-1.0",
     "Unicode-3.0",
+    "CDLA-Permissive-2.0",
     "LicenseRef-public-domain",
 ];
 

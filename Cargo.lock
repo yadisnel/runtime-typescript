@@ -77,6 +77,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-crypto"
+version = "0.1.0"
+dependencies = [
+ "rt-hash",
+ "rt-json-core",
+]
+
+[[package]]
 name = "rt-deflate"
 version = "0.1.0"
 dependencies = [
@@ -111,7 +119,10 @@ dependencies = [
 name = "rt-http-proto"
 version = "0.1.0"
 dependencies = [
+ "rt-crypto",
+ "rt-tls",
  "rt-types",
+ "rt-x509",
 ]
 
 [[package]]
@@ -149,6 +160,13 @@ name = "rt-regex"
 version = "0.1.0"
 
 [[package]]
+name = "rt-roots"
+version = "0.1.0"
+dependencies = [
+ "rt-x509",
+]
+
+[[package]]
 name = "rt-runtime"
 version = "0.1.0"
 dependencies = [
@@ -167,6 +185,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-tls"
+version = "0.1.0"
+dependencies = [
+ "rt-crypto",
+ "rt-types",
+ "rt-x509",
+]
+
+[[package]]
 name = "rt-toml"
 version = "0.1.0"
 dependencies = [
@@ -176,6 +203,14 @@ dependencies = [
 [[package]]
 name = "rt-types"
 version = "0.1.0"
+
+[[package]]
+name = "rt-x509"
+version = "0.1.0"
+dependencies = [
+ "rt-crypto",
+ "rt-types",
+]
 
 [[package]]
 name = "rtc-analysis"
@@ -360,6 +395,7 @@ version = "0.1.0"
 dependencies = [
  "rt-cli",
  "rt-names",
+ "rt-x509",
  "rtc-syntax",
  "rtc-types",
 ]

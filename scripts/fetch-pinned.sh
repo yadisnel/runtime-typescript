@@ -36,6 +36,8 @@ PINNED=(
   "cldr-common|48|aarch64|06c7c698d6fd8d67cefac15a0206b0109b00e0ef1636f86f84449fa959561f74|https://www.unicode.org/Public/cldr/48/cldr-common-48.zip"
   "icu-collationtest|78.2|x86_64|5bb56ba843a54ed559008cc9254009bc0b61261ee183edc1af994626794458d6|https://raw.githubusercontent.com/unicode-org/icu/release-78.2/icu4c/source/test/testdata/collationtest.txt"
   "icu-collationtest|78.2|aarch64|5bb56ba843a54ed559008cc9254009bc0b61261ee183edc1af994626794458d6|https://raw.githubusercontent.com/unicode-org/icu/release-78.2/icu4c/source/test/testdata/collationtest.txt"
+  "ccadb|2026-12-22|x86_64|43be94ffafaf9546df3d1a43eb98787aa6ce2835d422e71a4b9c71c29eeff538|https://ccadb.my.salesforce-sites.com/mozilla/IncludedCACertificateReportPEMCSV"
+  "ccadb|2026-12-22|aarch64|43be94ffafaf9546df3d1a43eb98787aa6ce2835d422e71a4b9c71c29eeff538|https://ccadb.my.salesforce-sites.com/mozilla/IncludedCACertificateReportPEMCSV"
   "wycheproof|cb2308fa39a7451e03405ef4796d62dc9924d82d|x86_64|3ed3b67610083bc895eec0468fbf1cebfa12e7a2aa7607f0921187c30ebf8261|https://codeload.github.com/C2SP/wycheproof/tar.gz/cb2308fa39a7451e03405ef4796d62dc9924d82d"
   "wycheproof|cb2308fa39a7451e03405ef4796d62dc9924d82d|aarch64|3ed3b67610083bc895eec0468fbf1cebfa12e7a2aa7607f0921187c30ebf8261|https://codeload.github.com/C2SP/wycheproof/tar.gz/cb2308fa39a7451e03405ef4796d62dc9924d82d"
   "cavp-sha|shabytetestvectors|x86_64|929ef80b7b3418aca026643f6f248815913b60e01741a44bba9e118067f4c9b8|https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validation-Program/documents/shs/shabytetestvectors.zip"
