@@ -111,8 +111,8 @@ fn minor_collections_run_until_the_old_objects_grow() {
 #[test]
 fn a_store_during_an_incremental_mark_keeps_its_value() {
     let _core = Core::start(64 << 20, common::verified());
-    let tables = if cfg!(miri) { 4 } else { 200 };
-    let roots: Vec<_> = (0..tables).map(|_| Heap::root(table())).collect();
+    // More objects than the mark reads before it looks at the time.
+    let roots: Vec<_> = (0..200).map(|_| Heap::root(node())).collect();
     Heap::collect(CollectKind::Major);
     while Heap::idle_work(std::time::Duration::from_secs(1)) {}
     for _ in 0..60 {
@@ -126,7 +126,7 @@ fn a_store_during_an_incremental_mark_keeps_its_value() {
     Heap::idle_work(std::time::Duration::ZERO);
     let stored = node();
     store(roots[0].object(), 16, stored.as_ptr());
-    store(roots[tables - 1].object(), 16, stored.as_ptr());
+    store(roots[199].object(), 16, stored.as_ptr());
     assert!(is_old(stored), "marked by the barrier");
     while Heap::idle_work(std::time::Duration::ZERO) {}
     assert!(Heap::stats().major_collections > majors);
@@ -174,7 +174,7 @@ fn heap_objects_between_arena_blocks_are_stored() {
     let arena = Arena::enter();
     let global = node();
     // Blocks of one object and heap segments by turns, so that heap objects lie inside the range of the arenas.
-    for _ in 0..20 {
+    for _ in 0..if cfg!(miri) { 2 } else { 20 } {
         let _ = Arena::alloc(kind::RAW, 1 << 20);
         let young = Heap::alloc(kind::RAW, 900 << 10);
         assert_eq!(barrier(global, young.as_ptr()), Ok(()));

@@ -194,11 +194,14 @@ impl Model {
     }
 }
 
+/// The steps of a sequence and the sequences of each kind of heap; Miri runs fewer, enough for major collections.
+const STEPS: usize = if cfg!(miri) { 600 } else { 6_000 };
+const SEQUENCES: u64 = if cfg!(miri) { 1 } else { 4 };
+
 fn run(seed: u64, params: GcParams) {
-    let steps = if cfg!(miri) { 150 } else { 6_000 };
     let _core = Core::start(256 << 20, params);
     let mut model = Model::new(seed);
-    for _ in 0..steps {
+    for _ in 0..STEPS {
         model.step();
     }
     model.check_exact();
@@ -216,14 +219,14 @@ fn small() -> GcParams {
 
 #[test]
 fn a_heap_with_generations_keeps_what_the_model_reaches() {
-    for seed in 1..=4 {
+    for seed in 1..=SEQUENCES {
         run(seed, small());
     }
 }
 
 #[test]
 fn a_heap_without_generations_keeps_what_the_model_reaches() {
-    for seed in 11..=14 {
+    for seed in 11..11 + SEQUENCES {
         run(seed, GcParams { generational: false, ..small() });
     }
 }

@@ -12,6 +12,7 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 | Open in 010 | T001 and T019 need generated programs (the layouts are tested with hand-written cases); T011 needs 019 and T018 needs 018; T017 needs the stack switch of 009 T019 for `rt_preempt_yield`; T020 |
 | Open in 011 | the benchmarks and measurements of T006, T015, T016 and T019 and the cost of the arena check in T020; T010, whose test runs only on Linux; the 503 answer of T012, which needs 033; T021 |
 | Tests | on macOS, natively: layouts, `bigint` against a reference engine, the 31 entry points with exceptions through hand-written frames, the ends of the process; the collector against a reference model under random sequences |
+| Miri | the tests of `rt-gc` and those of `rt-abi` that `cargo xtask miri` names pass; Miri skips the frames in assembly |
 | Not verified | nothing of the cycle has run on Linux, where the tests only build, for musl on both architectures; the x86-64 assembly has run nowhere |
 
 ### Defects found and fixed in the cycle
