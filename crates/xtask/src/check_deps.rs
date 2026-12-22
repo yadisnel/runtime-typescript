@@ -17,6 +17,7 @@ pub const ALLOWED_LICENSES: &[&str] = &[
     "Zlib",
     "CC0-1.0",
     "Unicode-3.0",
+    "CDLA-Permissive-2.0",
     "LicenseRef-public-domain",
 ];
 
@@ -26,8 +27,9 @@ pub const IO_PATHS: &[&str] = &["std::fs", "std::net", "std::process", "std::thr
 /// Crates allowed to use `unsafe` (constitution, Engineering standards); every other crate forbids it at its root.
 pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rt-start", "rtc-codegen-harness"];
 
-/// Crates that may use `unsafe` in one folder of their sources only (D-067), with that folder.
-pub const UNSAFE_MODULES: &[(&str, &str)] = &[("rt-crypto", "src/arch"), ("rt-hash", "src/arch")];
+/// Crates that may use `unsafe` in one folder or file of their sources only (D-067, D-070), with that path.
+pub const UNSAFE_MODULES: &[(&str, &str)] =
+    &[("rt-blake3", "src/arch"), ("rt-crypto", "src/arch"), ("rt-hash", "src/arch"), ("rt-random", "src/sys.rs")];
 
 /// Directories that hold the product, where npm must not appear.
 pub const PRODUCT_DIRS: &[&str] = &["crates", "std", "registry", "examples", "editors", "e2e"];
@@ -57,7 +59,7 @@ pub enum Finding {
     /// A product path refers to npm.
     NpmReference(String),
     /// A crate outside [`UNSAFE_ALLOWED`] does not forbid `unsafe` at its root, or one of [`UNSAFE_MODULES`] lifts the
-    /// lint outside its folder.
+    /// lint outside its path.
     UnsafeNotForbidden(String),
 }
 

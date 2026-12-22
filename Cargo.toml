@@ -46,3 +46,18 @@ opt-level = 3
 # Its tests go through every code point, and spend the budget of the searches.
 [profile.dev.package.rt-regex]
 opt-level = 3
+
+# Its timing tests take a minute without optimization, and they judge the code that ships.
+[profile.dev.package.rt-crypto]
+opt-level = 3
+
+# The hash functions of those tests: PBKDF2 calls them in every round.
+[profile.dev.package.rt-hash]
+opt-level = 3
+
+# Their tests hash whole files, and fill 64 MiB for each password.
+[profile.dev.package.rt-blake3]
+opt-level = 3
+
+[profile.dev.package.rt-argon2]
+opt-level = 3
