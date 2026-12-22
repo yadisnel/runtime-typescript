@@ -19,6 +19,7 @@ use crate::body::Body;
 use crate::captures::Captures;
 use crate::exceptions::Cleanup;
 use crate::instances::{ClassKey, Instances};
+use crate::iterable_views::Views;
 use crate::places::Place;
 use crate::{Options, Unsupported, runtime};
 
@@ -51,6 +52,8 @@ pub(crate) struct Shared<'a> {
     pub recursive: RefCell<Vec<TypeId>>,
     /// What the objects the lowering adds hold.
     pub held: RefCell<Held>,
+    /// The lists it sees as an `Iterable`.
+    pub views: RefCell<Views>,
 }
 
 /// The state of a module.
@@ -132,6 +135,8 @@ pub(crate) struct FunctionCx<'m, 'a> {
     pub scope: Option<Scope>,
     /// The native numeric types a value can hold, for those whose expression has one.
     pub natives: HashMap<Value, Vec<rtc_types::numeric::Native>>,
+    /// The tuples and the empty arrays of literals that nothing else has yet, with where they go.
+    pub fresh: HashMap<Value, rtc_analysis::escape::Region>,
     /// The values that surely point to an object made here in the frame or in the arena.
     pub local: HashSet<Value>,
 }
@@ -269,6 +274,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             this: None,
             scope: None,
             natives: HashMap::new(),
+            fresh: HashMap::new(),
         }
     }
 

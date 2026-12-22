@@ -64,6 +64,7 @@ mod intersections;
 pub mod ir;
 mod jsx;
 mod keys;
+mod known_utilities;
 mod lang;
 mod lang_classes;
 mod late;

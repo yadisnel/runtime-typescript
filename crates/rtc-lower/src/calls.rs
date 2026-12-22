@@ -45,6 +45,11 @@ impl FunctionCx<'_, '_> {
     pub fn call_with(&mut self, expr: &Expr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
             self.call_declared(symbol, None, callee, arguments)?
+        } else if let Some((symbol, function)) =
+            self.cx.named(callee).and_then(|symbol| Some((symbol, self.cx.generic_function(symbol)?)))
+        {
+            let closure = self.generic_value(symbol, function, arguments.span)?;
+            self.call_value(closure, callee, arguments)?
         } else if let Some(name) = self.cx.runtime_name(callee) {
             self.call_of_runtime(&name, arguments)?
         } else if let Expr::SuperProp(prop) = callee {
@@ -372,7 +377,7 @@ impl FunctionCx<'_, '_> {
             let value = self.expr(&arg.expr)?;
             let span = arg.expr.span();
             match self.ty(value) {
-                Type::Struct(_) if arg.spread.is_some() => {
+                ty if arg.spread.is_some() && self.cx.is_tuple(&ty) => {
                     let values = self.positions(value, span)?;
                     self.push_all(array, values, element, span)?;
                 }
@@ -392,15 +397,6 @@ impl FunctionCx<'_, '_> {
             self.push(array, value);
         }
         Ok(())
-    }
-
-    /// The values of the positions of `tuple`, which an argument spreads.
-    fn positions(&mut self, tuple: Value, span: Span) -> Lower<Vec<Value>> {
-        let Type::Struct(shape) = self.ty(tuple) else {
-            return self.fail(span, "a spread argument of any length for a parameter that is not a rest");
-        };
-        let types: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
-        Ok((0..).zip(types).map(|(at, ty)| self.load_field(tuple, at, ty)).collect())
     }
 }
 
