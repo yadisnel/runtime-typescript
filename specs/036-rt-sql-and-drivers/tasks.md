@@ -27,8 +27,10 @@ macOS. T001 still needs a run in the Linux image: the tests on both targets and 
 - [ ] T012 `std/sql/migrate.ts`: migrations with checksums and advisory locks, run before readiness (FR-006)
 - [ ] T013 `std/sql/telemetry.ts`: spans and metrics per statement fingerprint (FR-010)
 
-The Rust part of T006, T007 and T010 is in `crates/rt-std-sql`, without sockets: `postgres/` and `mysql/` give the bytes to
-write and the events of a connection, and `decode.rs` puts a row in the fields of a row type. T006 and T007 still need
+The Rust part of T006, T007, T008 and T010 is in `crates/rt-std-sql`, without sockets: `postgres/` and `mysql/` give the bytes to
+write and the events of a connection, and `decode.rs` puts a row in the fields of a row type.
+`sqlite.rs` opens a database and maps its values, and the copy of a database is `Connection::backup` of `rt-sqlite`. T008
+still needs `std/sqlite/` and its calls on the blocking pool. T006 and T007 still need
 `std/postgres/`, `std/mysql/` and a run against the servers of T003. T010 needs the compiler to write the fields of each row
 type. The targets of T020 exist with their corpora, and their 24 hours are still to run.
 

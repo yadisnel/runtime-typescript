@@ -42,15 +42,18 @@ stored without the barrier of the collector.
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | none. 036 T001 is written and still needs its run on Linux with musl |
-| Tests | `rt-sqlite`, 10, green on macOS |
+| Closed tasks | none. 036 T001 is written and still needs its run on Linux with musl. The Rust part of T008 is done |
+| Tests | `rt-sqlite`, 10, and `rt-std-sql`, 80, green on macOS |
 | Not checked | Coverage and Linux with musl |
 
 The amalgamation has the SHA3-256 of the download page. The 36 declarations were compared with `sqlite3.h`, and the tests
 detect 15 changes made on purpose.
 
-From `55838ff7` on, `cargo xtask check-pinned` failed: 036, 050 and 051 had started without their service images. The five
-are in `e2e/compose.yaml` now, not yet run. As MinIO withdrew its images, that one is of the fork `pgsty/minio`.
+A test with eight threads that open the same new file found that SQLite answers `database is locked` without a wait when
+two connections change a file to WAL. `sqlite::open` tries again until `busyTimeout` ends.
+
+From `55838ff7` on, `cargo xtask check-pinned` failed: 036, 050 and 051 had started without their service images, which are
+in `e2e/compose.yaml` now. Nobody has started the three databases yet.
 
 ## 22-12-2026: the protocols of PostgreSQL and MySQL (036)
 
