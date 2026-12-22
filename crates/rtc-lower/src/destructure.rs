@@ -125,9 +125,9 @@ impl FunctionCx<'_, '_> {
         match named {
             Named::One(name) => self.property_part(object, types, name, span),
             Named::OneOf(key, keys) => {
-                let names: Vec<String> = keys.iter().map(Key::name).collect();
-                let of = names.iter().flat_map(|name| self.cx.properties(types, name)).map(|p| p.ty).collect();
-                let read = |f: &mut Self, position: usize| f.read_property(object, types, &names[position], span);
+                let options: Vec<String> = keys.iter().map(Key::name).collect();
+                let of = options.iter().flat_map(|name| self.cx.properties(types, name)).map(|p| p.ty).collect();
+                let read = |f: &mut Self, position: usize| f.read_property(object, types, &options[position], span);
                 Ok((self.choose((*key, keys), span, read)?, of))
             }
         }
