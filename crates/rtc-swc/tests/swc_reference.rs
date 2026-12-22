@@ -224,8 +224,31 @@ fn divergences(root: &Path) -> BTreeMap<String, Divergence> {
         .collect()
 }
 
+/// The fixtures are split among this many tests, which run at the same time.
+const PARTS: usize = 4;
+
 #[test]
-fn every_fixture_parses_as_in_the_original() {
+fn the_fixtures_of_part_1_parse_as_in_the_original() {
+    parse_as_in_the_original(0);
+}
+
+#[test]
+fn the_fixtures_of_part_2_parse_as_in_the_original() {
+    parse_as_in_the_original(1);
+}
+
+#[test]
+fn the_fixtures_of_part_3_parse_as_in_the_original() {
+    parse_as_in_the_original(2);
+}
+
+#[test]
+fn the_fixtures_of_part_4_parse_as_in_the_original() {
+    parse_as_in_the_original(3);
+}
+
+/// Checks one of every [`PARTS`] fixtures, from the one numbered `part`.
+fn parse_as_in_the_original(part: usize) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let reference =
         fs::read_to_string(root.join("tests/data/reference.tsv")).expect("the recorded outputs");
@@ -233,7 +256,7 @@ fn every_fixture_parses_as_in_the_original() {
     let differ_dir = root.join("../../target/swc-copy");
     let mut differ = Vec::new();
     let mut cases = 0;
-    for line in reference.lines() {
+    for line in reference.lines().skip(part).step_by(PARTS) {
         let [path, sha, len] = line.split('\t').collect::<Vec<_>>()[..] else {
             panic!("a malformed line: {line}")
         };
@@ -270,7 +293,7 @@ fn every_fixture_parses_as_in_the_original() {
         }
         cases += 1;
     }
-    assert!(cases > 11_900, "{cases} fixtures");
+    assert!(cases * PARTS > 11_900, "{cases} fixtures in this part");
     assert!(
         differ.is_empty(),
         "{} of {cases} fixtures differ from the original (the copy's text is under target/swc-copy):\n{}",

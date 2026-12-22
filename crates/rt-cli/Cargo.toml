@@ -8,8 +8,12 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[[bin]]
+name = "rt"
+path = "src/main.rs"
+
 [package.metadata.rt]
-io = false
+io = true
 
 [lints]
 workspace = true
