@@ -4,7 +4,7 @@
 
 ## Phase 1: story 1, layouts (P1)
 
-- [ ] T001 [US1] `crates/rt-abi/tests/layouts.rs`: one generated program per row of `contracts/layouts.md`, written from TypeScript, read from Rust; fail first (FR-001 to FR-009, FR-012, FR-013)
+- [x] T001 [US1] `crates/rtc-codegen-harness/tests/layouts/`: one generated function per row of `contracts/layouts.md` that compiled code can make, from TypeScript or from the IR for the types TypeScript cannot write yet, read from Rust; fail first (FR-001 to FR-009, FR-012)
 - [x] T002 [US1] `crates/rt-gc/src/header.rs`, re-exported by `rt-abi` (D-061): object header bits (FR-001)
 - [x] T003 [US1] `crates/rt-abi/src/layouts.rs` and the shared rule in `crates/rtc-analysis/src/layout.rs`, compared in `crates/rtc-analysis/tests/layout.rs`: field order and alignment (FR-002)
 - [x] T004 [US1] nullable pointers with `null` and `undefined` sentinels; tagged small optionals (FR-003)
@@ -27,7 +27,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 - [x] T016 [US2] exception and failure entry points: `rt_throw`, `rt_catch`, `rt_personality`, `rt_error_capture`, `rt_checked_cast_fail`, `rt_null_assertion_fail`, `rt_overflow_fail`, `rt_div_zero_fail`, `rt_index_gap_fail`, `rt_tdz_fail`, `rt_arena_violation` (FR-011)
 - [ ] T017 [US2] scheduling entry points: `rt_need_preempt`, `rt_preempt_yield`, `rt_promise_new`, `rt_promise_resolve`, `rt_promise_reject`, `rt_await`, `rt_microtask_enqueue` (FR-011)
 - [ ] T018 [US2] M2, once 018 exists: `crates/rt-abi/src/lib.rs`: ABI version constant and cache invalidation test with 018 (FR-014)
-- [ ] T019 [US2] `crates/rt-abi/tests/calls.rs`: generated-code check that runtime calls are plain C calls on both targets (FR-010, SC-003)
+- [x] T019 [US2] `crates/rtc-codegen-cranelift/tests/calls.rs`: generated-code check that runtime calls are plain C calls on both targets (FR-010, SC-003)
 
 ## Phase 3: closing
 
@@ -36,3 +36,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 4: strings for the lowering of 009 (story 2)
 
 - [x] T021 [US2] `crates/rt-abi/tests/entry_points/strings.rs` first, against the reference engine, then `crates/rt-abi/src/string_methods.rs` and `string_entry.rs`: `rt_string_length`, `rt_string_equals`, `rt_string_next`, `rt_string_symbol`, `rt_string_char_at`, `rt_string_char_code_at`, `rt_string_code_point_at`, `rt_string_from_code_point`, `rt_string_slice`, `rt_string_substring`, `rt_string_index_of`, `rt_string_last_index_of`, `rt_string_starts_with`, `rt_string_ends_with`, `rt_string_repeat`, `rt_string_pad`, `rt_string_trim`, `rt_string_replace`, `rt_string_split`, `rt_string_join`, `rt_string_to_lower_case`, `rt_string_to_upper_case`, `rt_string_is_well_formed`, `rt_string_to_well_formed`, `rt_string_buffer_new`, `rt_string_buffer_append`, `rt_string_buffer_finish`, `rt_integer_to_string`, `rt_unsigned_to_string` (FR-011)
+
+## Phase 5: layouts of types that come later (story 1)
+
+- [ ] T022 [US1] once 022 and the state machines of 009 exist: the rows of `decimal` and of a continuation in `crates/rtc-codegen-harness/tests/layouts/` (FR-009, FR-013)
