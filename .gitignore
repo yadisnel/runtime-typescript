@@ -2,6 +2,8 @@ target/
 .sccache/
 dist/
 .rt/
+# Test projects carry the files `rt check` would write.
+!crates/rtc-tests/**/.rt/
 fuzz/artifacts/
 .DS_Store
 .idea/
