@@ -243,7 +243,7 @@ pub unsafe extern "C" fn rt_bigint_compare(a: u64, b: u64) -> i32 {
 pub unsafe extern "C" fn rt_value_is_array(value: *mut u8) -> u8 {
     // SAFETY: the contract of this function.
     let id = unsafe { rt_gc::object::header(object(value)) }.type_id();
-    u8::from(id == rt_gc::object::kind::ARRAY || rt_gc::TypeInfo::is_tuple(id))
+    u8::from(rt_gc::TypeInfo::is_list(id))
 }
 
 /// Marks the object `value` as frozen, for `Object.isFrozen`. One in read-only memory already is.
