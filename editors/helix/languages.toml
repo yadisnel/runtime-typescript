@@ -1,0 +1,21 @@
+# The language server of rt in Helix. Copy these tables to `languages.toml` of the configuration of Helix, or to
+# `.helix/languages.toml` of a project. The server starts only for a file under a folder with an `rt.toml`.
+[language-server.rt]
+command = "rt"
+args = ["lsp", "--stdio"]
+required-root-patterns = ["rt.toml"]
+
+[[language]]
+name = "typescript"
+roots = ["rt.toml", "tsconfig.json"]
+language-servers = ["rt", "typescript-language-server"]
+
+[[language]]
+name = "tsx"
+roots = ["rt.toml", "tsconfig.json"]
+language-servers = ["rt", "typescript-language-server"]
+
+[[language]]
+name = "toml"
+roots = ["rt.toml"]
+language-servers = ["rt", "taplo"]
