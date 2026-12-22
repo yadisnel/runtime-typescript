@@ -112,8 +112,8 @@ Acceptance scenarios:
   accepted and lowered to simple operations.
 - **FR-013**: Object spread `{ ...a, b }` is accepted only when the resulting type is known; it compiles to a
   field-by-field copy.
-- **FR-014**: `throw` accepts only values whose type is `Error` or a subclass; the variable of `catch` has type `Error`
-  (005).
+- **FR-014**: `throw` accepts only values whose type is `Error` or a subclass, or `unknown`, which is checked when it is
+  thrown; the variable of `catch` has type `unknown`, as with `useUnknownInCatchVariables` (005).
 - **FR-015**: `JSON.parse` returns `unknown` backed by a tagged JSON value; on that value, and only on it, narrowing with
   `typeof`, `Array.isArray` and `"key" in value` followed by `value.key` is accepted (019).
 - **FR-016**: Module-level bindings are instantiated once per core, in module order, before `main` or the first request

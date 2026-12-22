@@ -1,0 +1,5 @@
+string 1, number 1, boolean 1, boolean 0, object 1, object 0, undefined 0, object 1, object 1, bigint 1, function 1, string 0, number 0, bigint 0, 
+text a, number 3, yes, no, point 4, null, undefined, object, object, text , number 1, 
+point 4 text kept number 4 undefined point 4
+true false true false true true
+object object

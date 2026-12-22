@@ -8,7 +8,7 @@ use rt_x509::ocsp::{self, CertId, Status};
 use rt_x509::{Certificate, Purpose, VerifyOptions, verify_chain};
 
 use crate::codec::Reader;
-use crate::config::Trust;
+use crate::config::{OcspPolicy, Trust};
 use crate::conn::{Connection, OCSP_STATUS_TYPE, Role};
 use crate::msgs;
 use crate::suites::SignatureScheme;
@@ -48,6 +48,15 @@ pub(crate) fn verify_path(
     Ok(path.into_iter().cloned().collect())
 }
 
+/// Whether the server of `chain`, leaf first, must have stapled a response that says good.
+pub(crate) fn needs_staple(policy: OcspPolicy, chain: &[Certificate]) -> bool {
+    match policy {
+        OcspPolicy::Off => false,
+        OcspPolicy::WhenStapled => chain.first().is_some_and(Certificate::must_staple),
+        OcspPolicy::Required => true,
+    }
+}
+
 impl Connection {
     fn trust(&self) -> &Trust {
         match &self.role {
@@ -79,8 +88,8 @@ impl Connection {
 
     /// Checks an OCSP response the server stapled (`CertificateStatus`: status type ocsp and the
     /// response) for the validated leaf: a revoked certificate fails the handshake, an answer that
-    /// does not check is `bad_certificate_status_response`, `good` and `unknown` go on.
-    pub(crate) fn check_staple(&self, status: &[u8]) -> Result<(), Error> {
+    /// does not check is `bad_certificate_status_response`, and `unknown` counts as no answer.
+    pub(crate) fn check_staple(&mut self, status: &[u8]) -> Result<(), Error> {
         let bad = Error::Local(Alert::BadCertificateStatusResponse);
         let mut r = Reader::new(status);
         if r.u8()? != OCSP_STATUS_TYPE {
@@ -98,12 +107,27 @@ impl Connection {
             .ok_or(bad)?;
         let id = CertId::new(leaf, issuer).map_err(|_| bad)?;
         match ocsp::check(response, &id, issuer, self.now_ms.div_euclid(1000)) {
-            Ok(c) if matches!(c.status, Status::Revoked(_)) => {
-                Err(Error::Certificate(rt_x509::Error::Revoked))
+            Ok(c) => {
+                match c.status {
+                    Status::Good => self.good_until = Some(c.current_until()),
+                    Status::Unknown => {}
+                    Status::Revoked(_) => {
+                        return Err(Error::Certificate(rt_x509::Error::Revoked));
+                    }
+                }
+                Ok(())
             }
-            Ok(_) => Ok(()),
             Err(_) => Err(bad),
         }
+    }
+
+    /// Fails when the client or the certificate requires a stapled response that says good and none came.
+    pub(crate) fn require_staple(&self) -> Result<(), Error> {
+        let Role::Client(cfg) = &self.role else { return Ok(()) };
+        if self.good_until.is_none() && needs_staple(cfg.ocsp, &self.peer_chain) {
+            return Err(Error::StapleRequired);
+        }
+        Ok(())
     }
 
     /// Checks a `CertificateVerify` from the peer.

@@ -20,7 +20,9 @@ that no code is listed twice.
 | `ERR_BIGINT_RANGE` | `RangeError` | 010 | `bigint` result over 2^20 bits, or a negative exponent |
 | `ERR_CODE_POINT` | `RangeError` | 010 | `String.fromCodePoint` with a value that is no code point |
 | `ERR_REPEAT_COUNT` | `RangeError` | 010 | `repeat` with a negative or infinite count |
+| `ERR_DIGITS` | `RangeError` | 010 | `toFixed` or `toExponential` with a count of digits outside 0 to 100, `toPrecision` with one outside 1 to 100 |
 | `ERR_RADIX` | `RangeError` | 010 | `toString` with a radix outside 2 to 36 |
+| `ERR_URI` | `URIError` | 010 | `encodeURI` or a relative of a lone surrogate, or `decodeURI` or a relative of an escape that is not of UTF-8 |
 | `ERR_BASE64` | `SyntaxError` | 027 | Malformed base64 input |
 | `ERR_CORE_STOPPED` | `Error` | 030 | The target core stopped during `submitTo` |
 | `ERR_CRYPTO_AUTH` | `CryptoError` | 046 | Authentication tag or signature did not verify |

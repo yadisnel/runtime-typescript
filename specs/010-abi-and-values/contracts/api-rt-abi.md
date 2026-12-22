@@ -292,6 +292,23 @@ extern "C" fn rt_string_is_well_formed(s: *mut u8) -> u8;
 
 `s.isWellFormed()`: 0 when the string has a lone surrogate, else 1.
 
+### `rt_string_uri_encode`
+
+```rust
+extern "C-unwind" fn rt_string_uri_encode(s: *mut u8, component: u8, region: u8) -> *mut u8;
+```
+
+`encodeURIComponent(s)`, or `encodeURI(s)` when `component` is 0. A lone surrogate throws `URIError` `ERR_URI`.
+
+### `rt_string_uri_decode`
+
+```rust
+extern "C-unwind" fn rt_string_uri_decode(s: *mut u8, component: u8, region: u8) -> *mut u8;
+```
+
+`decodeURIComponent(s)`, or `decodeURI(s)` when `component` is 0. An escape that is not of UTF-8 throws `URIError`
+`ERR_URI`.
+
 ### `rt_string_to_well_formed`
 
 ```rust
@@ -381,6 +398,239 @@ extern "C" fn rt_number_to_int32(value: f64) -> i32;
 
 `value | 0`. Compiled code converts by itself the values an `i64` holds and calls this function for the rest.
 
+### `rt_number_parse_float`
+
+```rust
+extern "C" fn rt_number_parse_float(s: *mut u8) -> f64;
+```
+
+`parseFloat(s)`.
+
+### `rt_number_parse_int`
+
+```rust
+extern "C" fn rt_number_parse_int(s: *mut u8, radix: i32) -> f64;
+```
+
+`parseInt(s, radix)`. A radix of 0 is the one the text says.
+
+### `rt_number_to_exponential`
+
+```rust
+extern "C-unwind" fn rt_number_to_exponential(value: f64, digits: i32, region: u8) -> *mut u8;
+```
+
+`value.toExponential(digits)`, with as few digits as tell the number apart for -1. More than 100 throw `RangeError`
+`ERR_DIGITS`.
+
+### `rt_number_to_fixed`
+
+```rust
+extern "C-unwind" fn rt_number_to_fixed(value: f64, digits: i32, region: u8) -> *mut u8;
+```
+
+`value.toFixed(digits)`. A count outside 0 to 100 throws `RangeError` `ERR_DIGITS`.
+
+### `rt_number_to_precision`
+
+```rust
+extern "C-unwind" fn rt_number_to_precision(value: f64, precision: i32, region: u8) -> *mut u8;
+```
+
+`value.toPrecision(precision)`. A precision outside 1 to 100 throws `RangeError` `ERR_DIGITS`.
+
+### `rt_math_acos`
+
+```rust
+extern "C" fn rt_math_acos(x: f64) -> f64;
+```
+
+The arc cosine.
+
+### `rt_math_acosh`
+
+```rust
+extern "C" fn rt_math_acosh(x: f64) -> f64;
+```
+
+The inverse hyperbolic cosine.
+
+### `rt_math_asin`
+
+```rust
+extern "C" fn rt_math_asin(x: f64) -> f64;
+```
+
+The arc sine.
+
+### `rt_math_asinh`
+
+```rust
+extern "C" fn rt_math_asinh(x: f64) -> f64;
+```
+
+The inverse hyperbolic sine.
+
+### `rt_math_atan`
+
+```rust
+extern "C" fn rt_math_atan(x: f64) -> f64;
+```
+
+The arc tangent.
+
+### `rt_math_atan2`
+
+```rust
+extern "C" fn rt_math_atan2(y: f64, x: f64) -> f64;
+```
+
+The angle of the point `(x, y)`.
+
+### `rt_math_atanh`
+
+```rust
+extern "C" fn rt_math_atanh(x: f64) -> f64;
+```
+
+The inverse hyperbolic tangent.
+
+### `rt_math_cbrt`
+
+```rust
+extern "C" fn rt_math_cbrt(x: f64) -> f64;
+```
+
+The cube root.
+
+### `rt_math_clz32`
+
+```rust
+extern "C" fn rt_math_clz32(x: f64) -> i32;
+```
+
+How many zeros the `ToUint32` of `x` starts with.
+
+### `rt_math_cos`
+
+```rust
+extern "C" fn rt_math_cos(x: f64) -> f64;
+```
+
+The cosine.
+
+### `rt_math_cosh`
+
+```rust
+extern "C" fn rt_math_cosh(x: f64) -> f64;
+```
+
+The hyperbolic cosine.
+
+### `rt_math_exp`
+
+```rust
+extern "C" fn rt_math_exp(x: f64) -> f64;
+```
+
+`e` to the power of the argument.
+
+### `rt_math_expm1`
+
+```rust
+extern "C" fn rt_math_expm1(x: f64) -> f64;
+```
+
+`e` to the power of the argument, minus 1.
+
+### `rt_math_f16round`
+
+```rust
+extern "C" fn rt_math_f16round(x: f64) -> f64;
+```
+
+The nearest number of 16 bits, a tie going to the even one.
+
+### `rt_math_hypot`
+
+```rust
+extern "C" fn rt_math_hypot(x: f64, y: f64) -> f64;
+```
+
+The square root of `x * x + y * y`, without overflow.
+
+### `rt_math_log`
+
+```rust
+extern "C" fn rt_math_log(x: f64) -> f64;
+```
+
+The natural logarithm.
+
+### `rt_math_log10`
+
+```rust
+extern "C" fn rt_math_log10(x: f64) -> f64;
+```
+
+The logarithm in base 10.
+
+### `rt_math_log1p`
+
+```rust
+extern "C" fn rt_math_log1p(x: f64) -> f64;
+```
+
+The natural logarithm of 1 plus the argument.
+
+### `rt_math_log2`
+
+```rust
+extern "C" fn rt_math_log2(x: f64) -> f64;
+```
+
+The logarithm in base 2.
+
+### `rt_math_random`
+
+```rust
+extern "C" fn rt_math_random() -> f64;
+```
+
+A number from 0 up to 1. Each core has its own generator, with a seed of the operating system.
+
+### `rt_math_sin`
+
+```rust
+extern "C" fn rt_math_sin(x: f64) -> f64;
+```
+
+The sine.
+
+### `rt_math_sinh`
+
+```rust
+extern "C" fn rt_math_sinh(x: f64) -> f64;
+```
+
+The hyperbolic sine.
+
+### `rt_math_tan`
+
+```rust
+extern "C" fn rt_math_tan(x: f64) -> f64;
+```
+
+The tangent.
+
+### `rt_math_tanh`
+
+```rust
+extern "C" fn rt_math_tanh(x: f64) -> f64;
+```
+
+The hyperbolic tangent.
+
 ### `rt_bigint_binary`
 
 ```rust
@@ -406,6 +656,30 @@ extern "C" fn rt_bigint_compare(a: u64, b: u64) -> i32;
 ```
 
 The order of two `bigint` values: −1, 0 or 1.
+
+### `rt_value_is_array`
+
+```rust
+extern "C" fn rt_value_is_array(value: *mut u8) -> u8;
+```
+
+1 when the object `value` is an array or a tuple of the program.
+
+### `rt_object_freeze`
+
+```rust
+extern "C" fn rt_object_freeze(value: *mut u8);
+```
+
+Sets the flag `FROZEN` of the header of the object `value`. One in read-only memory stays as it is.
+
+### `rt_object_is_frozen`
+
+```rust
+extern "C" fn rt_object_is_frozen(value: *mut u8) -> u8;
+```
+
+1 when `value` has the flag `FROZEN` or is in read-only memory.
 
 ### `rt_bigint_to_string`
 
@@ -591,6 +865,15 @@ extern "C-unwind" fn rt_tdz_fail(name: *mut u8) -> !;
 ```
 
 Throws `ReferenceError` `ERR_TDZ`; `name` is a string with the name of the binding.
+
+### `rt_property_type_fail`
+
+```rust
+extern "C-unwind" fn rt_property_type_fail(name: *mut u8) -> !;
+```
+
+Throws `TypeError` `ERR_BAD_CAST`; `name` is a string with the name of a property that holds a value its type does not
+admit. It is empty when nothing is known of the object.
 
 ### `rt_arena_violation`
 

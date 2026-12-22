@@ -13,7 +13,7 @@ use rtc_swc::common::{BytePos, Span, Spanned};
 use crate::Diagnostic;
 use crate::binder::offset;
 use crate::intern::{Interner, Type, TypeId, well_known};
-use crate::ir::Program;
+use crate::ir::{ClassIr, Program};
 use crate::walk::{Visit, walk_class, walk_expr, walk_function, walk_module, walk_stmt, walk_type};
 
 /// The strict-mode diagnostics of a checked program: `texts` are the sources of its files, by index. A diagnostic
@@ -120,6 +120,12 @@ impl<'a> Rules<'a> {
     /// Records a diagnostic at a span.
     pub fn emit_at(&mut self, code: &'static str, span: Span, message: String, label: String) {
         self.emit(code, offset(span.lo), offset(span.hi), message, label);
+    }
+
+    /// Whether a rule already reported a construct that holds `span`.
+    pub fn is_reported(&self, span: Span) -> bool {
+        let (start, end) = (offset(span.lo), offset(span.hi));
+        self.out.iter().any(|d| d.file == self.file && d.start <= start && end <= d.end)
     }
 
     /// The source text of a span.
@@ -362,17 +368,50 @@ impl<'a> Rules<'a> {
         self.emit("strict::var", start, start + 3, message, "'var' declaration".to_owned());
     }
 
-    /// `throw` of a primitive, an object literal or an array (`strict::throw-non-error`).
+    /// `throw` of a value whose type is neither an error class nor one that may hold an error, like `unknown`
+    /// (`strict::throw-non-error`).
     fn throw_rule(&mut self, throw: &rtc_swc::ast::ThrowStmt) {
         let thrown = match strip(&throw.arg) {
             Expr::Object(_) => Some("an object literal"),
             Expr::Array(_) => Some("an array"),
-            arg => self.type_of(arg).and_then(|ty| primitive_name(&self.program.types, ty)),
+            arg => self.type_of(arg).and_then(|ty| self.non_error(ty)),
         };
         if let Some(thrown) = thrown {
             let message = "'throw' of a value that is not an Error loses its stack and its type".to_owned();
             self.emit_at("strict::throw-non-error", throw.span, message, format!("throws {thrown}"));
         }
+    }
+
+    /// What a value of type `ty` is when it is no error; for a union, what the first such member is.
+    fn non_error(&self, ty: TypeId) -> Option<&'static str> {
+        let types = &self.program.types;
+        match types.get(ty) {
+            _ if ty == well_known::ERROR => None,
+            Type::Union(members) => members.iter().find_map(|member| self.non_error(*member)),
+            Type::Param(param) => types.constraint(*param).and_then(|bound| self.non_error(bound)),
+            Type::Array { .. } | Type::Tuple { .. } => Some("an array"),
+            Type::Class(_) => Some("a class"),
+            Type::EnumMember { .. } => Some("a member of an enum"),
+            Type::Object { calls, .. } if !calls.is_empty() => Some("a function"),
+            Type::Object { .. } | Type::Instance { .. } => {
+                (!self.is_error_object(ty)).then_some("an object whose class does not extend Error")
+            }
+            _ => primitive_name(types, ty),
+        }
+    }
+
+    /// Whether `ty` is the type of the objects of an error class of the library or of a class that extends one.
+    fn is_error_object(&self, ty: TypeId) -> bool {
+        let generic = |ty: TypeId| match self.program.types.get(ty) {
+            Type::Instance { generic, .. } => Some(*generic),
+            _ => None,
+        };
+        let classes = &self.program.classes;
+        let own =
+            |class: &ClassIr| class.instance == ty || (generic(ty).is_some() && generic(class.instance) == generic(ty));
+        let class = classes.iter().find(|class| own(class));
+        std::iter::successors(class, |class| class.base.map(|base| &classes[base]))
+            .any(|class| self.program.declares_errors(class.file))
     }
 
     fn type_rules(&mut self, ty: &'a TsType) {
@@ -650,7 +689,6 @@ fn primitive_name(types: &Interner, ty: TypeId) -> Option<&'static str> {
         Type::Symbol => Some("a symbol"),
         Type::Null => Some("null"),
         Type::Undefined | Type::Void => Some("undefined"),
-        _ if ty == well_known::ERROR => None,
         _ => None,
     }
 }

@@ -54,12 +54,8 @@ fn setup(tls12: bool) -> Setup {
             now + 86_400,
         );
         lp.alt_names = vec![GeneralName::Dns(name.into())];
-        CertifiedKey {
-            chain: vec![
-                generate::issue(&lp, &key.public_key(), &ca, &ca_key).expect("issue succeeds"),
-            ],
-            key,
-        }
+        let cert = generate::issue(&lp, &key.public_key(), &ca, &ca_key).expect("issue succeeds");
+        CertifiedKey::new(vec![cert], key)
     };
     let server_id = leaf(2, HOST);
     let client_id = leaf(3, "client");

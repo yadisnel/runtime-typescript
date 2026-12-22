@@ -81,7 +81,8 @@ fn a_class_keeps_the_order_of_its_fields_after_its_base() {
         "export { Derived };\n",
     ));
     let derived = program.classes.iter().find(|c| c.name == "Derived").expect("the class");
-    let names: Vec<String> = program.types.declared_properties(derived.instance).into_iter().map(|p| p.name).collect();
+    let written = program.types.declared_properties(derived.instance).into_iter().map(|p| p.name);
+    let names: Vec<String> = written.filter(|name| !rtc_types::intern::is_signature_key(name)).collect();
     assert_eq!(names, ["z", "b", "y", "a"]);
     assert_eq!((derived.file, derived.decl.hi.0 - derived.decl.lo.0), (0, 7));
 }
@@ -119,7 +120,28 @@ fn calls_of_generic_methods_and_overloads_keep_their_type_arguments() {
         }
     }
     found.sort();
-    assert_eq!(found, ["A,B=boolean,string", "T=U", "T=number", "T=string", "U=string"]);
+    assert_eq!(found, ["A,B=boolean,string", "T=U", "T=number", "T=number", "T=string", "U=string"]);
+}
+
+#[test]
+fn generic_functions_given_as_values_keep_their_type_arguments() {
+    let program = one(concat!(
+        "function same<T>(value: T): T { return value; }\n",
+        "function second<A, B>(first: A, other: B): B { return other; }\n",
+        "function mapped<T, U>(values: readonly T[], change: (value: T) => U): U[] { return values.map(change); }\n",
+        "const tools = { same };\n",
+        "export const all = [[1].map(same), [\"a\"].map(second), mapped([true], tools.same)];\n",
+        "export const kept: (value: 1) => number = same;\nexport const each = [1, 2].reduce(second);\n",
+    ));
+    let mut found = Vec::new();
+    for expr in exprs(&program, 0).into_iter().filter(|e| matches!(e, Expr::Ident(_) | Expr::Member(_))) {
+        if let Some(given) = program.type_arguments_at(0, expr.span()) {
+            let shown: Vec<String> = given.arguments.iter().map(|a| program.types.display(*a)).collect();
+            found.push(format!("{}={}", given.parameters.join(","), shown.join(",")));
+        }
+    }
+    found.sort();
+    assert_eq!(found, ["A,B=number,number", "A,B=string,number", "T=boolean", "T=number", "T=number"]);
 }
 
 #[test]

@@ -5,7 +5,7 @@ Extends the M0 subset of 014 without changing it.
 ### `Request`
 
 ```ts
-constructor(input: string | URL | Request, init?: RequestInit);
+constructor(input: RequestInfo | URL, init?: RequestInit);
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -37,7 +37,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `Request.prototype.body`
 
 ```ts
-readonly body: ReadableStream<Uint8Array> | null;
+readonly body: ReadableStream<Uint8Array<ArrayBuffer>> | null;
 ```
 
 Server requests stream the body from the socket without buffering.
@@ -61,7 +61,7 @@ Aborted when the client disconnects or the request times out.
 ### `Request.prototype.redirect`
 
 ```ts
-readonly redirect: "follow" | "error" | "manual";
+readonly redirect: RequestRedirect;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -85,7 +85,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `Request.prototype.bytes`
 
 ```ts
-bytes(): Promise<Uint8Array>;
+bytes(): Promise<Uint8Array<ArrayBuffer>>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -130,6 +130,68 @@ clone(): Request;
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
 
+### `Request.prototype.cache`
+
+```ts
+readonly cache: RequestCache;
+```
+
+The value of the constructor. An island passes it to the browser; the client of the server has no cache, page or cookies of its
+own, so it does not read it.
+
+### `Request.prototype.credentials`
+
+```ts
+readonly credentials: RequestCredentials;
+```
+
+The value of the constructor. An island passes it to the browser; the client of the server has no cache, page or cookies of its
+own, so it does not read it.
+
+### `Request.prototype.destination`
+
+```ts
+readonly destination: RequestDestination;
+```
+
+Always `""` on the server; the browser fills it in an island.
+
+### `Request.prototype.integrity`
+
+```ts
+readonly integrity: string;
+```
+
+The value of the constructor. An island passes it to the browser; the client of the server has no cache, page or cookies of its
+own, so it does not read it.
+
+### `Request.prototype.mode`
+
+```ts
+readonly mode: RequestMode;
+```
+
+The value of the constructor. An island passes it to the browser; the client of the server has no cache, page or cookies of its
+own, so it does not read it.
+
+### `Request.prototype.referrer`
+
+```ts
+readonly referrer: string;
+```
+
+The value of the constructor. An island passes it to the browser; the client of the server has no cache, page or cookies of its
+own, so it does not read it.
+
+### `Request.prototype.referrerPolicy`
+
+```ts
+readonly referrerPolicy: ReferrerPolicy;
+```
+
+The value of the constructor. An island passes it to the browser; the client of the server has no cache, page or cookies of its
+own, so it does not read it.
+
 ### `Response`
 
 ```ts
@@ -141,7 +203,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `Response.json`
 
 ```ts
-static json<T>(data: T, init?: ResponseInit): Response;
+static json(data: any, init?: ResponseInit): Response;
 ```
 
 Serializer generated for `T` (026).
@@ -197,7 +259,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `Response.prototype.body`
 
 ```ts
-readonly body: ReadableStream<Uint8Array> | null;
+readonly body: ReadableStream<Uint8Array<ArrayBuffer>> | null;
 ```
 
 Written to the socket in streaming as it is produced.
@@ -245,7 +307,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `Response.prototype.bytes`
 
 ```ts
-bytes(): Promise<Uint8Array>;
+bytes(): Promise<Uint8Array<ArrayBuffer>>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -349,7 +411,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `Headers.prototype.forEach`
 
 ```ts
-forEach(f: (value: string, name: string, h: Headers) => void): void;
+forEach(callbackfn: (value: string, key: string, parent: Headers) => void, thisArg?: any): void;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -374,6 +436,14 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 
 ```ts
 values(): HeadersIterator<string>;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `Headers.prototype.[Symbol.iterator]`
+
+```ts
+[Symbol.iterator](): HeadersIterator<[string, string]>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.

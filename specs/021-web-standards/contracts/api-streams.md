@@ -5,7 +5,9 @@ The WHATWG Streams standard, backed by the engine's streams for sockets and file
 ### `ReadableStream`
 
 ```ts
-constructor(source?: UnderlyingSource<R>, strategy?: QueuingStrategy<R>);
+new (underlyingSource: UnderlyingByteSource, strategy?: { highWaterMark?: number }): ReadableStream<Uint8Array<ArrayBuffer>>;
+new <R = any>(underlyingSource: UnderlyingDefaultSource<R>, strategy?: QueuingStrategy<R>): ReadableStream<R>;
+new <R = any>(underlyingSource?: UnderlyingSource<R>, strategy?: QueuingStrategy<R>): ReadableStream<R>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -16,7 +18,8 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 static from<R>(iterable: Iterable<R> | AsyncIterable<R>): ReadableStream<R>;
 ```
 
-As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests. The library of TypeScript 7.0.2
+does not declare it, so the official compiler reports its use (D-074).
 
 ### `ReadableStream.prototype.locked`
 
@@ -37,7 +40,9 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `ReadableStream.prototype.getReader`
 
 ```ts
-getReader(options?: { mode?: "byob" }): ReadableStreamDefaultReader<R> | ReadableStreamBYOBReader;
+getReader(options: { mode: "byob" }): ReadableStreamBYOBReader;
+getReader(): ReadableStreamDefaultReader<R>;
+getReader(options?: ReadableStreamGetReaderOptions): ReadableStreamReader<R>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -53,7 +58,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `ReadableStream.prototype.pipeTo`
 
 ```ts
-pipeTo(dest: WritableStream<R>, options?: StreamPipeOptions): Promise<void>;
+pipeTo(destination: WritableStream<R>, options?: StreamPipeOptions): Promise<void>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -69,10 +74,18 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `ReadableStream.prototype.values`
 
 ```ts
-values(options?: { preventCancel?: boolean }): AsyncIterableIterator<R>;
+values(options?: ReadableStreamIteratorOptions): ReadableStreamAsyncIterator<R>;
 ```
 
 Also `for await` over the stream.
+
+### `ReadableStream.prototype.[Symbol.asyncIterator]`
+
+```ts
+[Symbol.asyncIterator](options?: ReadableStreamIteratorOptions): ReadableStreamAsyncIterator<R>;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
 
 ### `ReadableStreamDefaultReader.prototype.read`
 
@@ -109,10 +122,18 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `ReadableStreamBYOBReader.prototype.read`
 
 ```ts
-read<T extends ArrayBufferView>(view: T, options?: { min?: i64 }): Promise<ReadableStreamReadResult<T>>;
+read<T extends Exclude<BufferSource, ArrayBuffer>>(view: T, options?: ReadableStreamBYOBReaderReadOptions): Promise<ReadableStreamReadResult<T>>;
 ```
 
 Reads from the socket directly into the given view.
+
+### `ReadableStreamBYOBReader.prototype.releaseLock`
+
+```ts
+releaseLock(): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
 
 ### `ReadableStreamDefaultController.prototype.enqueue`
 
@@ -133,7 +154,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `ReadableStreamDefaultController.prototype.error`
 
 ```ts
-error(e: Error): void;
+error(e?: Error): void;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -149,7 +170,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `WritableStream`
 
 ```ts
-constructor(sink?: UnderlyingSink<W>, strategy?: QueuingStrategy<W>);
+new <W = any>(underlyingSink?: UnderlyingSink<W>, strategy?: QueuingStrategy<W>): WritableStream<W>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -234,10 +255,18 @@ readonly desiredSize: f64 | null;
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
 
+### `WritableStreamDefaultWriter.prototype.closed`
+
+```ts
+readonly closed: Promise<void>;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
 ### `TransformStream`
 
 ```ts
-constructor(transformer?: Transformer<I, O>, writableStrategy?: QueuingStrategy<I>, readableStrategy?: QueuingStrategy<O>);
+new <I = any, O = any>(transformer?: Transformer<I, O>, writableStrategy?: QueuingStrategy<I>, readableStrategy?: QueuingStrategy<O>): TransformStream<I, O>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -261,7 +290,23 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `ByteLengthQueuingStrategy`
 
 ```ts
-constructor(init: { highWaterMark: f64 });
+constructor(init: QueuingStrategyInit);
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `ByteLengthQueuingStrategy.prototype.highWaterMark`
+
+```ts
+readonly highWaterMark: number;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `ByteLengthQueuingStrategy.prototype.size`
+
+```ts
+readonly size: QueuingStrategySize<ArrayBufferView>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -269,7 +314,23 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `CountQueuingStrategy`
 
 ```ts
-constructor(init: { highWaterMark: f64 });
+constructor(init: QueuingStrategyInit);
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `CountQueuingStrategy.prototype.highWaterMark`
+
+```ts
+readonly highWaterMark: number;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `CountQueuingStrategy.prototype.size`
+
+```ts
+readonly size: QueuingStrategySize;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -277,15 +338,159 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `CompressionStream`
 
 ```ts
-constructor(format: "gzip" | "deflate" | "deflate-raw" | "brotli");
+constructor(format: CompressionFormat);
 ```
 
 `brotli` is an rt extension, listed in `docs/js-divergences.md`.
 
+### `CompressionStream.prototype.readable`
+
+```ts
+readonly readable: ReadableStream<Uint8Array<ArrayBuffer>>;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `CompressionStream.prototype.writable`
+
+```ts
+readonly writable: WritableStream<BufferSource>;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
 ### `DecompressionStream`
 
 ```ts
-constructor(format: "gzip" | "deflate" | "deflate-raw" | "brotli");
+constructor(format: CompressionFormat);
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `DecompressionStream.prototype.readable`
+
+```ts
+readonly readable: ReadableStream<Uint8Array<ArrayBuffer>>;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `DecompressionStream.prototype.writable`
+
+```ts
+readonly writable: WritableStream<BufferSource>;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `ReadableByteStreamController.prototype.byobRequest`
+
+```ts
+readonly byobRequest: ReadableStreamBYOBRequest | null;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `ReadableByteStreamController.prototype.desiredSize`
+
+```ts
+readonly desiredSize: number | null;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `ReadableByteStreamController.prototype.close`
+
+```ts
+close(): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `ReadableByteStreamController.prototype.enqueue`
+
+```ts
+enqueue(chunk: ArrayBufferView<ArrayBuffer>): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `ReadableByteStreamController.prototype.error`
+
+```ts
+error(e?: Error): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `ReadableStreamBYOBRequest.prototype.view`
+
+```ts
+readonly view: ArrayBufferView<ArrayBuffer> | null;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `ReadableStreamBYOBRequest.prototype.respond`
+
+```ts
+respond(bytesWritten: number): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `ReadableStreamBYOBRequest.prototype.respondWithNewView`
+
+```ts
+respondWithNewView(view: ArrayBufferView<ArrayBuffer>): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `WritableStreamDefaultController.prototype.signal`
+
+```ts
+readonly signal: AbortSignal;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `WritableStreamDefaultController.prototype.error`
+
+```ts
+error(e?: Error): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `TransformStreamDefaultController.prototype.desiredSize`
+
+```ts
+readonly desiredSize: number | null;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `TransformStreamDefaultController.prototype.enqueue`
+
+```ts
+enqueue(chunk?: O): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `TransformStreamDefaultController.prototype.error`
+
+```ts
+error(reason?: Error): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `TransformStreamDefaultController.prototype.terminate`
+
+```ts
+terminate(): void;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.

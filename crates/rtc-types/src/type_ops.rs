@@ -1,6 +1,6 @@
 //! Type operators (007 T016, FR-001): `keyof`, `typeof`, indexed access `T[K]`, mapped types, conditional types,
-//! template literal types and the utility types of the library (`Partial`, `Required`, `Readonly`, `Pick`, `Omit`,
-//! `Record`, `NonNullable`, `Exclude`, `Extract`, `ReturnType`, `Parameters`, `InstanceType`). Over concrete types
+//! template literal types and the utility types of the library that read objects and unions (`Partial`, `Required`,
+//! `Readonly`, `Pick`, `Omit`, `Record`, `NonNullable`, `Exclude`, `Extract`; the others in `utility_types.rs`). Over concrete types
 //! they are evaluated as the official compiler evaluates them; over a type parameter still open they read as the
 //! error type, which relates to everything.
 
@@ -9,32 +9,15 @@ use rtc_swc::ast::{
     TsType, TsTypeOperatorOp, TsTypeParam, TsTypeQuery, TsTypeQueryExpr,
 };
 
-use crate::binder::Checker;
+use crate::binder::{Checker, Settling};
 use crate::indexed_types::INDEXED;
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
-
-/// The utility types of the library this module evaluates.
-const UTILITIES: &[&str] = &[
-    "Partial",
-    "Required",
-    "Readonly",
-    "Pick",
-    "Omit",
-    "Record",
-    "NonNullable",
-    "Exclude",
-    "Extract",
-    "ReturnType",
-    "Parameters",
-    "InstanceType",
-    FLAT_ARRAY,
-];
 
 /// The name a deferred `keyof T` is kept under, which no program can spell as a type name.
 pub(crate) const KEYOF: &str = "keyof";
 
 /// What `flat` gives an array of, by how many levels it flattens.
-const FLAT_ARRAY: &str = "FlatArray";
+pub(crate) const FLAT_ARRAY: &str = "FlatArray";
 
 /// The deepest level the library's `FlatArray` counts; a depth of type `number` goes through all of them.
 const MAX_FLAT_DEPTH: u32 = 20;
@@ -45,13 +28,25 @@ const SETTLE_DEPTH: usize = 8;
 impl Checker {
     /// Whether `name` is a utility type of the library that the program does not declare itself.
     pub(crate) fn is_utility(&self, name: &str) -> bool {
-        UTILITIES.contains(&name) && self.lookup_type_name(name).is_none()
+        crate::utility_types::is_utility_name(name) && self.lookup_type_name(name).is_none()
     }
 
     /// `ty` with the utility types an instantiation gave types to worked out, inside unions, objects, arrays and
     /// tuples too.
     pub(crate) fn settle(&mut self, ty: TypeId) -> TypeId {
         self.settle_at(ty, 0)
+    }
+
+    /// [`Self::settle`] for the type a generic of the program stands for. Working a utility type out opens types too:
+    /// those are settled only where they are a utility type themselves, since a type whose members name it has no end.
+    pub(crate) fn settle_opened(&mut self, ty: TypeId) -> TypeId {
+        if self.declared.settling == Settling::Running && !matches!(self.types.get(ty), Type::Utility { .. }) {
+            return ty;
+        }
+        let outer = std::mem::replace(&mut self.declared.settling, Settling::Running);
+        let settled = self.settle(ty);
+        self.declared.settling = outer;
+        settled
     }
 
     fn settle_at(&mut self, ty: TypeId, depth: usize) -> TypeId {
@@ -138,14 +133,7 @@ impl Checker {
                 let keep = name == "Pick";
                 self.select(*object, |p| keys.contains(&p.name) == keep)
             }
-            ("Record", [keys, value]) => {
-                let names = self.literal_keys(*keys);
-                if names.is_empty() {
-                    return well_known::ERROR;
-                }
-                let properties = names.into_iter().map(|n| Property::new(n, *value)).collect();
-                self.object_of(properties)
-            }
+            ("Record", [keys, value]) => self.record(*keys, *value),
             ("NonNullable", [ty]) => {
                 let kept: Vec<TypeId> = self
                     .types
@@ -161,18 +149,8 @@ impl Checker {
                     self.types.members(*ty).into_iter().filter(|m| self.assignable(*m, *other) == keep).collect();
                 self.types.union(&kept)
             }
-            ("ReturnType", [function]) => self.signature_of(*function).map_or(well_known::ERROR, |s| s.ret),
-            ("Parameters", [function]) => match self.signature_of(*function) {
-                Some(signature) => {
-                    let signature = self.types.spread_params(&signature);
-                    self.types.tuple_of_params(&signature.params)
-                }
-                None => well_known::ERROR,
-            },
-            ("InstanceType", [class]) => match self.types.get(*class) {
-                Type::Class(id) => self.classes[*id as usize].instance,
-                _ => well_known::ERROR,
-            },
+            ("ThisType", [_]) => self.object_of(Vec::new()),
+            (_, [ty]) => self.distributed_utility(name, *ty),
             _ => well_known::ERROR,
         }
     }
@@ -221,13 +199,6 @@ impl Checker {
             if levels > 0 {
                 self.flatten(element, levels - 1, every, found);
             }
-        }
-    }
-
-    fn signature_of(&self, function: TypeId) -> Option<Signature> {
-        match self.types.get(function) {
-            Type::Object { calls, .. } => calls.first().cloned(),
-            _ => None,
         }
     }
 
@@ -347,9 +318,52 @@ impl Checker {
             }
             TsEntityName::TsQualifiedName(qualified) => {
                 let object = self.entity_value(&qualified.left);
+                if let Some(ty) = self.narrowed_entity(name) {
+                    return ty;
+                }
+                let object = self.present_entity(object, &qualified.left);
                 self.property(object, &qualified.right.sym).unwrap_or(well_known::ERROR)
             }
         }
+    }
+
+    /// The type the conditions around it leave the property `a.b` of `typeof a.b`.
+    fn narrowed_entity(&self, name: &TsEntityName) -> Option<TypeId> {
+        let mut parts: Vec<&str> = Vec::new();
+        let mut rest = name;
+        let root = loop {
+            match rest {
+                TsEntityName::Ident(root) => break self.lookup(&root.sym)?,
+                TsEntityName::TsQualifiedName(qualified) => {
+                    parts.insert(0, &*qualified.right.sym);
+                    rest = &qualified.left;
+                }
+            }
+        };
+        let symbol = *self.path_symbols.get(&(root, parts.join(".")))?;
+        if self.declared.type_literal_depth == 0 { self.narrowed(symbol) } else { None }
+    }
+
+    /// The object a property of `typeof a.b` is read from: TS2532 or TS2531 when it may not be there, by its name
+    /// TS18048 or TS18047.
+    fn present_entity(&mut self, object: TypeId, written: &TsEntityName) -> TypeId {
+        let missing = |nullish| self.types.members(object).contains(&nullish);
+        let (code, named, what) = match (missing(well_known::NULL), missing(well_known::UNDEFINED)) {
+            (false, false) => return object,
+            (false, true) => (2532, 18048, "undefined"),
+            (true, false) => (2531, 18047, "null"),
+            (true, true) => (2533, 18049, "null' or 'undefined"),
+        };
+        let at = rtc_swc::common::Spanned::span(written);
+        match written {
+            TsEntityName::Ident(name) => {
+                self.report_official(named, at, format!("'{}' is possibly '{what}'.", name.sym));
+            }
+            TsEntityName::TsQualifiedName(_) => {
+                self.report_official(code, at, format!("Object is possibly '{what}'."));
+            }
+        }
+        self.non_null(object)
     }
 
     /// `T[K]`: the type of the properties of `T` named by the literal types of `K`, the element of an array or a
@@ -549,13 +563,10 @@ impl Checker {
         let mut texts = Vec::new();
         for member in self.types.members(ty) {
             match self.types.get(member) {
-                Type::StringLiteral(text) => texts.push(text.clone()),
-                Type::NumberLiteral(bits) => texts.push(f64::from_bits(*bits).to_string()),
-                Type::BooleanLiteral(value) => texts.push(value.to_string()),
                 Type::Boolean => texts.extend(["false".to_owned(), "true".to_owned()]),
                 Type::Undefined => texts.push("undefined".to_owned()),
                 Type::Null => texts.push("null".to_owned()),
-                _ => return None,
+                _ => texts.push(self.types.literal_text(member)?),
             }
         }
         Some(texts)

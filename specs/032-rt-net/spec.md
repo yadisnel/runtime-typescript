@@ -67,6 +67,15 @@ Acceptance scenarios:
   from the environment or a secret file and never from `rt.toml`; they are never printed or logged.
 - **FR-011**: OCSP responses are stapled and refreshed; a must-staple certificate without a fresh response logs an error and keeps the last valid one.
 - **FR-012**: Status is visible through `rt tls status` and the metrics `rt_tls_cert_expiry_seconds` per domain (053).
+- **FR-013**: A TLS client follows the revocation policy of D-071. By default it asks for the OCSP response of the
+  server and checks it. A response that says revoked, or one that does not check, fails the handshake. Without a
+  response, or with one that says unknown, the handshake goes on, unless the certificate is must-staple (RFC 7633).
+  With `ocsp: "required"` every server needs a response that says good. With `crl` every certificate of the path needs
+  a current CRL.
+- **FR-014**: No AES-GCM key protects more than 2^24 records of data (RFC 8446, section 5.5; RFC 9325, section 4.4).
+  TLS 1.3 changes the key. TLS 1.2 has no key change without a renegotiation, which rt refuses, so the connection sends
+  `close_notify` and the write fails with `ERR_TLS_KEY_LIMIT` without sending part of its data. From 15/16 of the limit
+  the connection says that it should be replaced, and an HTTP server closes it after the response in progress (033).
 
 ### Success criteria
 
@@ -80,6 +89,10 @@ Acceptance scenarios:
 ## Edge cases
 
 - A peer that resets during a TLS handshake: `ERR_TLS_HANDSHAKE` with the alert.
+- A must-staple certificate whose server announces a response in TLS 1.2 and does not send it: `ERR_TLS_CERT`.
+- An OCSP response without `nextUpdate`: it is current for ten days from `thisUpdate`.
+- A session ticket of a server that needs an OCSP response: the session resumes while the response of the first
+  handshake is current; after that the handshake is full.
 - A DNS response larger than 512 bytes: retried over TCP.
 - The certificate authority is down at renewal: retries with backoff until expiry minus 7 days, then logs at error level every hour.
 - A domain that stops pointing to the server: validation fails and the error names the domain.

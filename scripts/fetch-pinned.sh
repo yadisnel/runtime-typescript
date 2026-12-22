@@ -113,16 +113,20 @@ for row in "${PINNED[@]}"; do
     echo "$file"
     exit 0
   fi
-  if ! curl -sSfL --retry 3 -o "$file" "$url"; then
+  # Several processes may ask for the file at once: each downloads its own and gives it the name when it is whole.
+  part=$(mktemp "$file.XXXXXX")
+  trap 'rm -f "$part"' EXIT
+  if ! curl -sSfL --retry 3 -o "$part" "$url"; then
     echo "fetch-pinned: download of $name $version failed" >&2
     exit 1
   fi
-  got=$(sha256_of "$file")
+  got=$(sha256_of "$part")
   if [[ $got != "$sha" ]]; then
     echo "fetch-pinned: $name $version: SHA-256 $got differs from the pinned $sha" >&2
-    rm -f "$file"
     exit 1
   fi
+  chmod 644 "$part"
+  mv -f "$part" "$file"
   echo "$file"
   exit 0
 done

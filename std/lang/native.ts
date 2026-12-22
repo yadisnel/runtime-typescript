@@ -8,8 +8,22 @@ export declare function integer(value: number): number;
 export declare function retyped<T, U>(value: T): U;
 /** Appends `value` to `values`, or its elements when it is an array, those of an element too while `depth` allows. */
 export declare function flatInto<T, U>(values: U[], value: T, depth: number): void;
+/** The names of the enumerable properties of a value, in order. */
+export declare function keysOf<Self>(value: Self): string[];
+/** Their values, in the same order. */
+export declare function valuesOf<Self, Held>(value: Self): Held[];
+/** Whether a value is an array or a tuple. */
+export declare function isArrayValue<Self>(value: Self): boolean;
+/** Marks a value as frozen when it is an object. */
+export declare function setFrozen<Self>(value: Self): void;
+/** Whether a value is a frozen object, or no object. */
+export declare function isFrozenValue<Self>(value: Self): boolean;
+/** Whether a value is an array, a tuple or a string, which have a `length` that `keysOf` does not give. */
+export declare function isList<Self>(value: Self): boolean;
 /** The text of a value, as a template gives it. */
 export declare function textOf<T>(value: T): string;
+/** The number of a value, as `+value` gives it. */
+export declare function toNumber<T>(value: T): number;
 
 // The functions of the runtime over strings: `stringSlice` is `rt_string_slice` of 010 `contracts/api-rt-abi.md`. They
 // take whole numbers: `integer` of what they are given.
@@ -45,3 +59,55 @@ export declare function stringToLowerCase(text: string): string;
 export declare function stringToUpperCase(text: string): string;
 export declare function stringToWellFormed(text: string): string;
 export declare function stringTrim(text: string, sides: number): string;
+export declare function stringUriDecode(text: string, isComponent: boolean): string;
+export declare function stringUriEncode(text: string, isComponent: boolean): string;
+
+// The operations on numbers a machine has.
+
+export declare function mathAbs(x: number): number;
+export declare function mathCeil(x: number): number;
+export declare function mathFloor(x: number): number;
+export declare function mathFround(x: number): number;
+/** The low 32 bits of the product of two whole numbers of 32 bits. */
+export declare function mathImul(x: number, y: number): number;
+/** The larger of two numbers: a NaN when one is, and 0 above -0. */
+export declare function mathMax(x: number, y: number): number;
+/** The smaller of two numbers: a NaN when one is, and -0 below 0. */
+export declare function mathMin(x: number, y: number): number;
+export declare function mathSqrt(x: number): number;
+export declare function mathTrunc(x: number): number;
+
+// The functions of the runtime over numbers: `mathSin` is `rt_math_sin`.
+
+export declare function mathAcos(x: number): number;
+export declare function mathAcosh(x: number): number;
+export declare function mathAsin(x: number): number;
+export declare function mathAsinh(x: number): number;
+export declare function mathAtan(x: number): number;
+export declare function mathAtan2(y: number, x: number): number;
+export declare function mathAtanh(x: number): number;
+export declare function mathCbrt(x: number): number;
+export declare function mathClz32(x: number): number;
+export declare function mathCos(x: number): number;
+export declare function mathCosh(x: number): number;
+export declare function mathExp(x: number): number;
+export declare function mathExpm1(x: number): number;
+export declare function mathF16round(x: number): number;
+export declare function mathHypot(x: number, y: number): number;
+export declare function mathLog(x: number): number;
+export declare function mathLog10(x: number): number;
+export declare function mathLog1p(x: number): number;
+export declare function mathLog2(x: number): number;
+export declare function mathRandom(): number;
+export declare function mathSin(x: number): number;
+export declare function mathSinh(x: number): number;
+export declare function mathTan(x: number): number;
+export declare function mathTanh(x: number): number;
+export declare function numberParseFloat(text: string): number;
+/** `radix` is 0 when the text says it. */
+export declare function numberParseInt(text: string, radix: number): number;
+/** `digits` is -1 for as few as tell the number apart. */
+export declare function numberToExponential(value: number, digits: number): string;
+export declare function numberToFixed(value: number, digits: number): string;
+export declare function numberToPrecision(value: number, precision: number): string;
+export declare function numberToString(value: number, radix: number): string;

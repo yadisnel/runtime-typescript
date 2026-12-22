@@ -9,10 +9,8 @@ use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::{Checker, ResultLiterals, ReturnContext, SymbolKind};
 use crate::codes;
-use crate::flow::Fact;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
 use crate::patterns::Binding;
-use crate::truthiness::Guarded;
 
 /// The name of a default export without one of its own.
 const DEFAULT_NAME: &str = "default";
@@ -97,8 +95,10 @@ impl Checker {
         // Only the last pass reports what it finds: the earlier ones read placeholders.
         let mut previous: Vec<TypeId> = Vec::new();
         let first = self.diagnostics.len();
+        let outer = self.declared.unfit_arguments.take();
         for _ in 0..=items.len() {
             let begin = self.diagnostics.len();
+            self.declared.unfit_arguments = Some(Vec::new());
             let current: Vec<TypeId> = items.iter().filter_map(|item| self.hoist_type(item)).collect();
             let settled = current == previous;
             previous = current;
@@ -107,6 +107,8 @@ impl Checker {
                 break;
             }
         }
+        let waiting = std::mem::replace(&mut self.declared.unfit_arguments, outer).unwrap_or_default();
+        self.check_unfit_arguments(waiting);
         let settled = first..self.diagnostics.len();
         self.building_types = building;
         self.check_circular_aliases(items);
@@ -291,7 +293,7 @@ impl Checker {
     }
 
     /// Declares the statements' declarations, as [`Self::hoist_all`] does.
-    fn hoist_stmts<'a>(&mut self, stmts: impl Iterator<Item = &'a Stmt> + Clone) {
+    pub(crate) fn hoist_stmts<'a>(&mut self, stmts: impl Iterator<Item = &'a Stmt> + Clone) {
         let items: Vec<Hoisted<'a>> = stmts
             .clone()
             .filter_map(|stmt| match stmt {
@@ -532,7 +534,7 @@ impl Checker {
 
     /// Declares the value a declaration binds: a function with its signature, a class, and `let` and `const` names
     /// in their temporal dead zone.
-    fn hoist_decl(&mut self, decl: &Decl) {
+    pub(crate) fn hoist_decl(&mut self, decl: &Decl) {
         match decl {
             Decl::Fn(function) => self.hoist_function(function),
             Decl::Using(using) => self.hoist_decl(&Decl::Var(Box::new(crate::using::as_const(using)))),
@@ -719,9 +721,8 @@ impl Checker {
 
     /// Checks the statements of a block in a new scope.
     pub fn check_block(&mut self, stmts: &[Stmt]) {
-        let frames = self.narrowing.len();
         let names = assigned_names(stmts.iter());
-        self.declared.auto_lets.assigned_names.push(names.clone());
+        self.declared.auto_lets.assigned_names.push(names);
         self.declared.block_assignments.push(crate::flow::last_assignments(stmts));
         self.push_scope();
         self.hoist_stmts(stmts.iter());
@@ -736,22 +737,12 @@ impl Checker {
         for stmt in stmts {
             self.check_stmt(stmt);
         }
-        // What the block assigns keeps the type it was narrowed to after the block, unlike what its conditions tell.
         self.declared.auto_lets.assigned_names.pop();
         self.declared.block_assignments.pop();
-        let kept: Vec<(usize, TypeId)> = self
-            .assigned_symbols(&names)
-            .into_iter()
-            .filter_map(|index| self.narrowed(index).map(|ty| (index, ty)))
-            .collect();
         self.pop_scope();
-        self.narrowing.truncate(frames);
-        for (index, ty) in kept {
-            self.narrow_to(index, ty);
-        }
     }
 
-    fn check_stmt(&mut self, stmt: &Stmt) {
+    pub(crate) fn check_stmt(&mut self, stmt: &Stmt) {
         match stmt {
             Stmt::Decl(decl) => self.check_decl(decl),
             Stmt::Expr(expr) => {
@@ -762,44 +753,28 @@ impl Checker {
                 } else {
                     self.check_expr(&expr.expr, None);
                     self.apply_assertion(&expr.expr);
-                    self.record_never_call(&expr.expr);
+                    if self.is_never_call(&expr.expr) {
+                        self.leave_path();
+                    }
                 }
             }
             Stmt::Block(block) => self.check_block(&block.stmts),
-            Stmt::Return(ret) => self.check_return(ret.span, ret.arg.as_deref()),
-            Stmt::If(branch) => self.check_if(branch),
-            Stmt::While(looping) => {
-                self.widen_loop_assignments(&looping.body);
-                self.check_condition(&looping.test);
-                let (yes, no) = (self.facts(&looping.test, true), self.facts(&looping.test, false));
-                self.push_facts(yes);
-                let joined = self.check_loop(&looping.body, crate::exits::is_true(&looping.test), false);
-                self.pop_facts();
-                self.push_facts(joined);
-                // The loop ends when its test is false: that holds after it, until the block ends.
-                self.push_facts(no);
+            Stmt::Return(ret) => {
+                self.check_return(ret.span, ret.arg.as_deref());
+                self.leave_path();
             }
+            Stmt::If(branch) => self.check_if(branch),
+            Stmt::While(looping) => self.check_while(&looping.test, &looping.body),
             Stmt::Switch(switch) => self.check_switch(switch),
             Stmt::For(looping) => self.check_for(looping),
-            Stmt::DoWhile(looping) => {
-                self.widen_loop_assignments(&looping.body);
-                // The body runs at least once, so what it assigns is assigned after the loop.
-                let joined = self.check_loop(&looping.body, false, true);
-                self.check_condition(&looping.test);
-                self.push_facts(joined);
-            }
-            Stmt::Break(brk) => {
-                // An unlabelled `break` leaves the innermost loop or switch; a labelled one, the statement so labelled.
-                let label = brk.label.as_ref().map(|l| l.sym.to_string());
-                let state = self.assigned_state();
-                if let Some(frame) = self.breaks.iter_mut().rev().find(|(own, _)| *own == label) {
-                    frame.1.push(state);
-                }
-            }
+            Stmt::DoWhile(looping) => self.check_do_while(&looping.test, &looping.body),
+            Stmt::Break(jump) => self.jump(jump.label.as_ref().map(|l| &*l.sym), false),
+            Stmt::Continue(jump) => self.jump(jump.label.as_ref().map(|l| &*l.sym), true),
             Stmt::ForIn(looping) => self.check_for_in(looping),
             Stmt::Labeled(labeled) => self.check_labelled(labeled),
             Stmt::Throw(throw) => {
                 self.check_expr(&throw.arg, None);
+                self.leave_path();
             }
             Stmt::Try(attempt) => self.check_try(attempt),
             Stmt::ForOf(looping) => self.check_for_of(looping),
@@ -807,344 +782,7 @@ impl Checker {
         }
     }
 
-    /// An `if`: each branch under what its test tells, merged definite assignment, and when one branch always
-    /// leaves, what the other branch's condition tells holds after the `if`, until the block ends.
-    fn check_if(&mut self, branch: &rtc_swc::ast::IfStmt) {
-        self.check_condition(&branch.test);
-        self.check_known_truthy(&branch.test, &[Guarded::Stmt(&branch.cons)]);
-        if let Stmt::Empty(empty) = branch.cons.as_ref() {
-            let message = "The body of an 'if' statement cannot be the empty statement.".to_owned();
-            self.report_official(1313, empty.span, message);
-        }
-        let (yes, no) = (self.facts(&branch.test, true), self.facts(&branch.test, false));
-        let tracked = self.if_tracked(branch, &yes, &no);
-        let frames = self.narrowing.len();
-        let before = self.assigned_state();
-        self.push_facts(yes);
-        self.check_stmt(&branch.cons);
-        let then_types = self.types_of(&tracked);
-        self.narrowing.truncate(frames);
-        let then = self.assigned_state();
-        self.restore_assigned(&before);
-        self.push_facts(no);
-        if let Some(alt) = &branch.alt {
-            self.check_stmt(alt);
-        }
-        let else_types = self.types_of(&tracked);
-        self.narrowing.truncate(frames);
-        let otherwise = self.assigned_state();
-        // A branch that never reaches the code after the `if` takes no part in what holds there.
-        let then_reaches = !self.exits().ends(&branch.cons);
-        let else_reaches = !branch.alt.as_deref().is_some_and(|alt| self.exits().ends(alt));
-        let merged: Vec<bool> = match (then_reaches, else_reaches) {
-            (false, true) => otherwise,
-            (true, false) => then,
-            _ => then.iter().zip(&otherwise).map(|(a, b)| *a && *b).collect(),
-        };
-        self.restore_assigned(&merged);
-        let mut joined = Vec::new();
-        for (k, &(symbol, assigned)) in tracked.iter().enumerate() {
-            let ty = match (then_reaches, else_reaches) {
-                (true, false) => then_types[k],
-                (false, true) => else_types[k],
-                (true, true) if assigned => self.types.union(&[then_types[k], else_types[k]]),
-                _ => continue,
-            };
-            joined.push((symbol, ty));
-        }
-        if !joined.is_empty() {
-            self.push_facts(joined);
-        }
-    }
-
-    /// The names whose type after an `if` may differ from before it: those its test narrows, and those its branches
-    /// assign (marked `true`).
-    fn if_tracked(&self, branch: &rtc_swc::ast::IfStmt, yes: &[Fact], no: &[Fact]) -> Vec<(usize, bool)> {
-        let mut names = Vec::new();
-        crate::flow::assigned_in(&branch.cons, &mut names);
-        if let Some(alt) = &branch.alt {
-            crate::flow::assigned_in(alt, &mut names);
-        }
-        let mut tracked: Vec<(usize, bool)> = self.assigned_symbols(&names).into_iter().map(|s| (s, true)).collect();
-        for (symbol, _) in yes.iter().chain(no) {
-            if !tracked.iter().any(|(s, _)| s == symbol) {
-                tracked.push((*symbol, false));
-            }
-        }
-        tracked.sort_unstable();
-        tracked.dedup_by_key(|(s, _)| *s);
-        tracked
-    }
-
-    /// The type each tracked name has here: its narrowed type, or its declared one.
-    fn types_of(&mut self, tracked: &[(usize, bool)]) -> Vec<TypeId> {
-        tracked.iter().map(|&(symbol, _)| self.type_here(symbol)).collect()
-    }
-
-    /// A `switch`: its clauses share one scope, as in the official compiler.
-    fn check_switch(&mut self, switch: &rtc_swc::ast::SwitchStmt) {
-        let discriminant = self.check_expr(&switch.discriminant, None);
-        // A `break` in a switch leaves the switch, not a loop around it.
-        self.breaks.push((None, Vec::new()));
-        let frames = self.narrowing.len();
-        self.push_scope();
-        self.hoist_stmts(switch.cases.iter().flat_map(|case| &case.cons));
-        let before = self.assigned_state();
-        let mut falling: Option<Vec<bool>> = None;
-        let last = switch.cases.len().saturating_sub(1);
-        let values = self.case_values(switch, discriminant);
-        let all_values: Vec<TypeId> = values.iter().flatten().copied().collect();
-        // The values of the clauses that fall into the current one, which narrow it together.
-        let mut group: Vec<TypeId> = Vec::new();
-        for (i, case) in switch.cases.iter().enumerate() {
-            // A clause starts from the switch's start, or also from the end of the clause that falls into it.
-            self.check_using_in_case(case);
-            let start = falling.take().map_or_else(|| before.clone(), |end| both(&before, &end));
-            self.restore_assigned(&start);
-            group.extend(values[i]);
-            let facts = if case.test.is_none() {
-                self.switch_facts(&switch.discriminant, &all_values, true)
-            } else {
-                self.switch_facts(&switch.discriminant, &group, false)
-            };
-            let clause_frames = self.narrowing.len();
-            self.push_facts(facts);
-            for stmt in &case.cons {
-                self.check_stmt(stmt);
-            }
-            self.narrowing.truncate(clause_frames);
-            if !case.cons.is_empty() {
-                group.clear();
-            }
-            if !self.exits().any_ends(&case.cons) {
-                if i < last && !case.cons.is_empty() {
-                    self.report(codes::FALLTHROUGH, case.span, "Fallthrough case in switch.".to_owned());
-                }
-                falling = Some(self.assigned_state());
-            }
-        }
-        // After the switch: each `break`, the end of the last clause, and the start when no clause is `default`.
-        let mut exits = self.breaks.pop().map(|(_, states)| states).unwrap_or_default();
-        exits.extend(falling);
-        if !switch.cases.iter().any(|case| case.test.is_none()) {
-            exits.push(before.clone());
-        }
-        let merged = exits
-            .iter()
-            .fold(None, |acc: Option<Vec<bool>>, exit| Some(acc.map_or_else(|| exit.clone(), |acc| both(&acc, exit))));
-        self.restore_assigned(&merged.unwrap_or(before));
-        self.pop_scope();
-        self.narrowing.truncate(frames);
-    }
-
-    /// A classic `for`: its declarations in their own scope, then the test, the update and the body, which may not
-    /// run.
-    fn check_for(&mut self, looping: &rtc_swc::ast::ForStmt) {
-        let frames = self.narrowing.len();
-        self.push_scope();
-        match &looping.init {
-            Some(rtc_swc::ast::VarDeclOrExpr::VarDecl(var)) => {
-                self.hoist_decl(&Decl::Var(var.clone()));
-                self.check_var(var);
-            }
-            Some(rtc_swc::ast::VarDeclOrExpr::Expr(expr)) => {
-                self.check_expr(expr, None);
-            }
-            None => {}
-        }
-        self.widen_loop_assignments(&looping.body);
-        if let Some(test) = &looping.test {
-            self.check_condition(test);
-            let facts = self.facts(test, true);
-            self.push_facts(facts);
-        }
-        let endless = looping.test.as_deref().is_none_or(crate::exits::is_true);
-        let joined = self.check_loop(&looping.body, endless, false);
-        if let Some(update) = &looping.update {
-            self.check_expr(update, None);
-        }
-        self.pop_scope();
-        self.narrowing.truncate(frames);
-        self.push_facts(joined);
-    }
-
-    /// `try`, `catch` with its binding typed `unknown` (`useUnknownInCatchVariables`), and `finally`.
-    /// A labelled statement: after it, what holds where its body ends merged with each `break` to its label.
-    fn check_labelled(&mut self, labeled: &rtc_swc::ast::LabeledStmt) {
-        self.breaks.push((Some(labeled.label.sym.to_string()), Vec::new()));
-        self.check_stmt(&labeled.body);
-        let breaks = self.breaks.pop().map(|(_, states)| states).unwrap_or_default();
-        let merged = breaks.iter().fold(self.assigned_state(), |acc, state| both(&acc, state));
-        self.restore_assigned(&merged);
-    }
-
-    /// The type of each clause's value, checked against the discriminant's type (`None` for `default`).
-    fn case_values(&mut self, switch: &rtc_swc::ast::SwitchStmt, discriminant: TypeId) -> Vec<Option<TypeId>> {
-        switch
-            .cases
-            .iter()
-            .map(|case| {
-                case.test.as_ref().map(|test| {
-                    let value = self.check_expr(test, None);
-                    self.check_case_value(discriminant, value, test.span());
-                    value
-                })
-            })
-            .collect()
-    }
-
-    /// A `case` value the `switch` value can never equal, as an equality compares them (TS2678).
-    fn check_case_value(&mut self, discriminant: TypeId, value: TypeId, span: Span) {
-        if self.comparable(discriminant, value) {
-            return;
-        }
-        let (a, b) = (self.types.display(value), self.types.display(discriminant));
-        self.report_numbered(codes::COMPARISON, 2678, span, format!("Type '{a}' is not comparable to type '{b}'."));
-    }
-
-    /// A `try`: the `catch` may start before anything the `try` assigns, so what is assigned after them is what both
-    /// assign, or what the one that reaches the end assigns; the `finally` adds what it assigns.
-    fn check_try(&mut self, attempt: &rtc_swc::ast::TryStmt) {
-        let before = self.assigned_state();
-        self.check_block(&attempt.block.stmts);
-        let after_try = self.assigned_state();
-        if let Some(handler) = &attempt.handler {
-            self.restore_assigned(&before);
-            self.push_scope();
-            if let Some(Pat::Ident(binding)) = &handler.param {
-                let ty = binding.type_ann.as_ref().map_or(well_known::UNKNOWN, |t| self.resolve(&t.type_ann));
-                // What is thrown has no known type: an annotation may only say so (TS1196).
-                let open = |a: &TsTypeAnn| {
-                    matches!(a.type_ann.as_ref(), rtc_swc::ast::TsType::TsKeywordType(k)
-                        if matches!(k.kind, rtc_swc::ast::TsKeywordTypeKind::TsAnyKeyword | rtc_swc::ast::TsKeywordTypeKind::TsUnknownKeyword))
-                };
-                if let Some(annotation) = binding.type_ann.as_deref().filter(|a| !open(a)) {
-                    let message = "Catch clause variable type annotation must be 'any' or 'unknown' if specified.";
-                    self.report_official(1196, annotation.type_ann.span(), message.to_owned());
-                }
-                let index = self.declare(&binding.id.sym, ty, SymbolKind::Let, binding.id.span);
-                self.symbols[index].reached = true;
-                self.mark_assigned(index);
-                if assigned_names(handler.body.stmts.iter()).iter().any(|n| *n == *binding.id.sym) {
-                    self.declared.reassigned.insert(index);
-                }
-                if let Some(at) = crate::flow::last_assignments(&handler.body.stmts).get(&*binding.id.sym) {
-                    self.declared.last_assigned.insert(index, *at);
-                }
-            } else if let Some(pattern) = &handler.param {
-                // A destructured binding reads what is thrown, of unknown type.
-                self.bind_pattern(pattern, well_known::UNKNOWN, Binding::New(SymbolKind::Let));
-            }
-            self.check_catch_redeclarations(handler);
-            self.check_block(&handler.body.stmts);
-            self.pop_scope();
-            let after_catch = self.assigned_state();
-            let try_reaches = !self.exits().any_ends(&attempt.block.stmts);
-            let catch_reaches = !self.exits().any_ends(&handler.body.stmts);
-            let merged: Vec<bool> = match (try_reaches, catch_reaches) {
-                (true, false) => after_try,
-                (false, true) => after_catch,
-                _ => after_try.iter().zip(&after_catch).map(|(a, b)| *a && *b).collect(),
-            };
-            self.restore_assigned(&merged);
-        }
-        if let Some(finalizer) = &attempt.finalizer {
-            let merged = self.assigned_state();
-            self.restore_assigned(&before);
-            self.check_block(&finalizer.stmts);
-            let after_finally = self.assigned_state();
-            let joined: Vec<bool> = merged.iter().zip(&after_finally).map(|(a, b)| *a || *b).collect();
-            self.restore_assigned(&joined);
-        }
-    }
-
-    fn check_for_in(&mut self, looping: &rtc_swc::ast::ForInStmt) {
-        if let ForHead::UsingDecl(using) = &looping.left {
-            self.check_using_in_for_in(using);
-        }
-        let object = self.check_loop_source(&looping.left, &looping.right);
-        self.widen_loop_assignments(&looping.body);
-        let before = self.assigned_state();
-        self.push_scope();
-        // The names of a type parameter's properties are its keys that are strings.
-        let name = if matches!(self.types.get(object), Type::Param(_)) {
-            let keys = self.keyof(object);
-            self.types.intersect(&[keys, well_known::STRING])
-        } else {
-            well_known::STRING
-        };
-        match &looping.left {
-            ForHead::VarDecl(var) => self.bind_loop_variable(var, name),
-            // What an object of an unknown type names is unknown too.
-            head @ ForHead::Pat(_) if object == well_known::ERROR => self.assign_loop_head(head, object),
-            head @ ForHead::Pat(_) => self.assign_loop_head(head, name),
-            ForHead::UsingDecl(_) => {}
-        }
-        let joined = self.check_loop_body(&looping.body);
-        self.pop_scope();
-        self.push_facts(joined);
-        // The loop may never run: what its head assigns is not assigned after it.
-        self.restore_assigned(&before);
-    }
-
-    /// A `for…of`: its variable takes the element type of what it iterates, and TS2488 when that is not iterable.
-    fn check_for_of(&mut self, looping: &rtc_swc::ast::ForOfStmt) {
-        // A `using` head binds its name as a `const` one does.
-        let head = match &looping.left {
-            ForHead::UsingDecl(using) => ForHead::VarDecl(Box::new(crate::using::as_const(using))),
-            other => other.clone(),
-        };
-        let iterated = self.check_loop_source(&head, &looping.right);
-        let iterated = self.known(&looping.right, iterated);
-        self.widen_loop_assignments(&looping.body);
-        self.check_iterated(iterated, looping.right.span(), looping.is_await);
-        let element = self.element_of(iterated);
-        let before = self.assigned_state();
-        self.push_scope();
-        match &looping.left {
-            ForHead::VarDecl(var) => self.bind_loop_variable(var, element),
-            // An existing name or member the loop assigns.
-            head @ ForHead::Pat(_) => self.assign_loop_head(head, element),
-            ForHead::UsingDecl(using) => self.bind_loop_variable(&crate::using::as_const(using), element),
-        }
-        let joined = self.check_loop_body(&looping.body);
-        self.pop_scope();
-        self.push_facts(joined);
-        self.restore_assigned(&before);
-    }
-
-    /// Checks the body of a loop, which may not run: what it assigns is not definitely assigned after it.
-    fn check_loop_body(&mut self, body: &Stmt) -> Vec<Fact> {
-        self.check_loop(body, false, false)
-    }
-
-    /// Checks the body of a loop and sets the definite assignment after it: where its test is false (`endless`
-    /// loops have none) — the state before the body, or after it for a `do…while` (`runs_once`) — merged with the
-    /// state at each `break` of the loop.
-    fn check_loop(&mut self, body: &Stmt, endless: bool, runs_once: bool) -> Vec<Fact> {
-        let before = self.assigned_state();
-        self.breaks.push((None, Vec::new()));
-        self.check_stmt(body);
-        let joined = self.join_loop_assignments();
-        let breaks = self.breaks.pop().map(|(_, states)| states).unwrap_or_default();
-        let after = self.assigned_state();
-        let mut exits: Vec<Vec<bool>> = breaks;
-        if !endless {
-            exits.push(if runs_once { after.clone() } else { before.clone() });
-        }
-        let merged: Vec<bool> = (0..after.len())
-            .map(|i| {
-                if i >= before.len() {
-                    return after[i];
-                }
-                exits.iter().all(|state| state.get(i).copied().unwrap_or(true))
-            })
-            .collect();
-        self.restore_assigned(&merged);
-        joined
-    }
-
-    fn bind_loop_variable(&mut self, var: &VarDecl, element: TypeId) {
+    pub(crate) fn bind_loop_variable(&mut self, var: &VarDecl, element: TypeId) {
         let kind = if var.kind == VarDeclKind::Const { SymbolKind::Const } else { SymbolKind::Let };
         for declarator in &var.decls {
             if let Pat::Ident(binding) = &declarator.name {
@@ -1160,7 +798,7 @@ impl Checker {
 
     /// The value a `for…of` or `for…in` loop goes over, checked where the names a `let` or `const` head declares
     /// exist but are not yet reached: reading one there is TS2448, and TS7022 at the name it reads itself through.
-    fn check_loop_source(&mut self, head: &ForHead, source: &rtc_swc::ast::Expr) -> TypeId {
+    pub(crate) fn check_loop_source(&mut self, head: &ForHead, source: &rtc_swc::ast::Expr) -> TypeId {
         let ForHead::VarDecl(var) = head else { return self.check_expr(source, None) };
         if var.kind == VarDeclKind::Var {
             return self.check_expr(source, None);
@@ -1801,14 +1439,21 @@ impl Checker {
         }
     }
 
-    /// Checks the body of a function, whose narrowings end with it; gives back `context` with what it returns.
-    pub(crate) fn in_function(&mut self, context: ReturnContext, check: impl FnOnce(&mut Self)) -> ReturnContext {
+    /// Checks the body of a function, whose narrowings end with it; gives back `context` with what it returns, and
+    /// whether some path gets to the end of the body.
+    pub(crate) fn in_function(
+        &mut self,
+        context: ReturnContext,
+        check: impl FnOnce(&mut Self),
+    ) -> (ReturnContext, bool) {
         self.returns.push(context);
+        let around = std::mem::replace(&mut self.exits.dead, false);
         let frames = self.narrowing.len();
         self.push_facts(Vec::new());
         check(self);
         self.narrowing.truncate(frames);
-        self.returns.pop().expect("the function's return context")
+        let ends = !std::mem::replace(&mut self.exits.dead, around);
+        (self.returns.pop().expect("the function's return context"), ends)
     }
 
     /// The function type of `signature`.
@@ -1849,7 +1494,7 @@ impl Checker {
             ..ReturnContext::default()
         };
         let mut expression_type = None;
-        let context = self.in_function(context, |c| match body {
+        let (context, ends) = self.in_function(context, |c| match body {
             Some(Body::Block(stmts)) => c.check_body(stmts),
             Some(Body::Expr(expr)) => expression_type = Some(c.expression_body(expr, declared, kind)),
             None => {}
@@ -1858,13 +1503,13 @@ impl Checker {
         if let (Some(Body::Block(stmts)), Some(annotation), Some(target)) = (body, return_type, declared) {
             let target = self.return_target(kind, target);
             if !kind.is_generator {
-                self.check_all_paths_return(stmts, annotation, target);
+                self.check_all_paths_return(stmts, annotation, target, ends);
             }
         }
         let ret = match (declared, expression_type) {
             (Some(target), _) => target,
             (None, Some(ty)) => self.inferred_return(kind, ty, well_known::NEVER),
-            (None, None) => self.block_return(body, &context),
+            (None, None) => self.block_return(body, &context, ends),
         };
         let ret = if declared.is_none() { self.declared.recursive_returns.named_result(ret) } else { ret };
         let predicate = predicate.or(context.refined.filter(|_| ret == well_known::BOOLEAN));
@@ -1873,9 +1518,9 @@ impl Checker {
 
     /// The return type a block body without an annotation gives its function: the union of what it returns, `void`
     /// without a value, and `never` for a function expression with no `return` whose end is never reached.
-    fn block_return(&mut self, body: Option<Body<'_>>, context: &ReturnContext) -> TypeId {
+    fn block_return(&mut self, body: Option<Body<'_>>, context: &ReturnContext, ends: bool) -> TypeId {
         let kind = context.kind;
-        let unreachable_end = matches!(body, Some(Body::Block(stmts)) if self.exits().any_leaves(stmts));
+        let unreachable_end = matches!(body, Some(Body::Block(_))) && !ends;
         let never = kind.is_expression && unreachable_end && !context.has_return;
         let nothing = if never { well_known::NEVER } else { well_known::VOID };
         // A function that returns values and whose end may be reached also returns `undefined` there.
@@ -1976,12 +1621,11 @@ impl Checker {
     }
 
     /// TS2366: a function whose return type does not take `undefined` must not reach the end of its body.
-    fn check_all_paths_return(&mut self, stmts: &[Stmt], annotation: &TsTypeAnn, target: TypeId) {
+    fn check_all_paths_return(&mut self, stmts: &[Stmt], annotation: &TsTypeAnn, target: TypeId, ends: bool) {
         let takes_undefined =
             matches!(self.types.get(target), Type::Void | Type::Undefined | Type::Unknown | Type::Error | Type::Never)
                 || self.types.members(target).contains(&well_known::UNDEFINED);
-        let exhaustive = |s: &Stmt| matches!(s, Stmt::Switch(switch) if self.exhaustive_switch(switch));
-        if takes_undefined || self.exits().any_leaves(stmts) || stmts.iter().any(exhaustive) {
+        if takes_undefined || !ends {
             return;
         }
         // With no `return` of a value at all, the official compiler says so (TS2355); otherwise a path misses it.
@@ -2032,11 +1676,6 @@ pub(crate) fn pattern_annotation(pat: &Pat) -> Option<&TsTypeAnn> {
     }
 }
 
-/// What is assigned in both states.
-fn both(a: &[bool], b: &[bool]) -> Vec<bool> {
-    a.iter().zip(b).map(|(x, y)| *x && *y).collect()
-}
-
 /// A declaration of a list being hoisted.
 #[derive(Clone, Copy)]
 pub(crate) enum Hoisted<'a> {
@@ -2081,7 +1720,7 @@ pub(crate) fn default_class_name(class: &rtc_swc::ast::ClassExpr) -> (Span, &str
 }
 
 /// The names the statements assign anywhere, as `assigned_in` reads them.
-fn assigned_names<'a>(stmts: impl Iterator<Item = &'a Stmt>) -> Vec<String> {
+pub(crate) fn assigned_names<'a>(stmts: impl Iterator<Item = &'a Stmt>) -> Vec<String> {
     let mut names = Vec::new();
     for stmt in stmts {
         crate::flow::assigned_in(stmt, &mut names);

@@ -13,7 +13,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `TextEncoder.prototype.encode`
 
 ```ts
-encode(input?: string): Uint8Array;
+encode(input?: string): Uint8Array<ArrayBuffer>;
 ```
 
 Copies the WTF-8 bytes, replacing lone surrogates (D-018).
@@ -21,7 +21,7 @@ Copies the WTF-8 bytes, replacing lone surrogates (D-018).
 ### `TextEncoder.prototype.encodeInto`
 
 ```ts
-encodeInto(src: string, dest: Uint8Array): { read: i64; written: i64 };
+encodeInto(source: string, destination: Uint8Array<ArrayBufferLike>): TextEncoderEncodeIntoResult;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -29,7 +29,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `TextDecoder`
 
 ```ts
-constructor(label?: string, options?: { fatal?: boolean; ignoreBOM?: boolean });
+constructor(label?: string, options?: TextDecoderOptions);
 ```
 
 Encodings: UTF-8, UTF-16LE, UTF-16BE, ISO-8859-1 to 16, windows-1250 to 1258 and the rest of the WHATWG Encoding standard.
@@ -37,7 +37,7 @@ Encodings: UTF-8, UTF-16LE, UTF-16BE, ISO-8859-1 to 16, windows-1250 to 1258 and
 ### `TextDecoder.prototype.decode`
 
 ```ts
-decode(input?: BufferSource, options?: { stream?: boolean }): string;
+decode(input?: AllowSharedBufferSource, options?: TextDecodeOptions): string;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -50,10 +50,42 @@ constructor();
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
 
+### `TextEncoderStream.prototype.readable`
+
+```ts
+readonly readable: ReadableStream<Uint8Array<ArrayBuffer>>;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `TextEncoderStream.prototype.writable`
+
+```ts
+readonly writable: WritableStream<string>;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
 ### `TextDecoderStream`
 
 ```ts
-constructor(label?: string, options?: { fatal?: boolean; ignoreBOM?: boolean });
+constructor(label?: string, options?: TextDecoderOptions);
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `TextDecoderStream.prototype.readable`
+
+```ts
+readonly readable: ReadableStream<string>;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `TextDecoderStream.prototype.writable`
+
+```ts
+readonly writable: WritableStream<BufferSource>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.

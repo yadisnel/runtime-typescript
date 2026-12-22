@@ -52,6 +52,8 @@ impl FunctionCx<'_, '_> {
             Op::Binary { op, args } => self.binary(*op, *args)?,
             Op::Unary { op: UnaryOp::UnionTag, arg } => self.union_tag(*arg)?,
             Op::Unary { op, arg } => self.unary(*op, *arg)?,
+            // A cast of a closure, the only conversion to one, keeps its two words.
+            Op::Convert { ty: Type::Closure(_), arg, .. } => return Ok(self.parts(*arg)),
             Op::Convert { op, ty, arg } => self.convert(*op, ty, *arg)?,
             Op::Icmp { cond, args } => {
                 let (a, b) = (self.one(args[0]), self.one(args[1]));
@@ -185,6 +187,8 @@ impl FunctionCx<'_, '_> {
             BinaryOp::Fdiv => self.b.ins().fdiv(a, b),
             BinaryOp::Frem => self.by_runtime(Runtime::NumberRemainder, a, b)?,
             BinaryOp::Fpow => self.by_runtime(Runtime::NumberPower, a, b)?,
+            BinaryOp::Fmin => self.b.ins().fmin(a, b),
+            BinaryOp::Fmax => self.b.ins().fmax(a, b),
             BinaryOp::Band => self.b.ins().band(a, b),
             BinaryOp::Bor => self.b.ins().bor(a, b),
             BinaryOp::Bxor => self.b.ins().bxor(a, b),
@@ -211,6 +215,11 @@ impl FunctionCx<'_, '_> {
         let value = self.one(arg);
         Ok(match op {
             UnaryOp::Fneg => self.b.ins().fneg(value),
+            UnaryOp::Fabs => self.b.ins().fabs(value),
+            UnaryOp::Fsqrt => self.b.ins().sqrt(value),
+            UnaryOp::Ffloor => self.b.ins().floor(value),
+            UnaryOp::Fceil => self.b.ins().ceil(value),
+            UnaryOp::Fwhole => self.b.ins().trunc(value),
             UnaryOp::Bnot if self.ty(arg)? == Type::I1 => self.b.ins().bxor_imm_u(value, 1),
             UnaryOp::Bnot => self.b.ins().bnot(value),
             _ => self.array_length(value),

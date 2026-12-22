@@ -29,6 +29,9 @@ pub struct Instance {
     pub env: Env,
     /// The instantiation whose code serves it; itself when it has code of its own.
     pub merged_into: InstanceId,
+    /// Whether the program gives it these type arguments. A generic function that is only a value has `unknown` for
+    /// them, and so does the code inside it.
+    pub is_asked: bool,
 }
 
 /// The instantiations of a program.
@@ -61,6 +64,7 @@ pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
         },
         ids: HashMap::new(),
         edges: Vec::new(),
+        guessed: Vec::new(),
         methods: Vec::new(),
         depths: HashMap::new(),
     };
@@ -70,6 +74,7 @@ pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
         }
     }
     maker.run();
+    maker.mark_asked();
     merge(model, &mut maker.mono, &maker.edges);
     maker.mono
 }
@@ -127,6 +132,8 @@ struct Maker<'m, 'p> {
     ids: HashMap<(FunctionId, Env), InstanceId>,
     /// The instantiations each one calls or creates, in the order of its code.
     edges: Vec<Vec<InstanceId>>,
+    /// Those of `edges`, by the one they come from, that go to a generic function without its type arguments.
+    guessed: Vec<(InstanceId, InstanceId)>,
     /// The type arguments given to generic methods, by the name called.
     methods: Vec<(String, Vec<TypeId>)>,
     depths: HashMap<TypeId, usize>,
@@ -137,7 +144,7 @@ impl Maker<'_, '_> {
         let next = self.mono.instances.len();
         let id = *self.ids.entry((function, env.clone())).or_insert(next);
         if id == next {
-            self.mono.instances.push(Instance { function, env, merged_into: id });
+            self.mono.instances.push(Instance { function, env, merged_into: id, is_asked: false });
             self.edges.push(Vec::new());
         }
         id
@@ -182,6 +189,18 @@ impl Maker<'_, '_> {
                     self.value(id, target, &env);
                 }
             }
+            for (symbol, span) in &uses.values {
+                let Some(target) = model.function_of(*symbol).filter(|target| self.is_generic(*target)) else {
+                    continue;
+                };
+                let arguments = given(model, &mut self.mono.types, (file, *span), &env);
+                if !arguments.is_empty() {
+                    let info = &model.functions[target];
+                    let to = extended(outer(model, info.parent, &env), &info.type_params, &arguments);
+                    let made = self.instance(target, to);
+                    self.edges[id].push(made);
+                }
+            }
             for literal in &uses.functions {
                 let named = model.by_symbol.values().any(|f| f == literal);
                 if !named || !self.is_generic(*literal) {
@@ -209,6 +228,53 @@ impl Maker<'_, '_> {
         let to = extended(outer(self.model, info.parent, env), &info.type_params, &[]);
         let target = self.instance(function, to);
         self.edges[from].push(target);
+        if !info.type_params.is_empty() {
+            self.guessed.push((from, target));
+        }
+    }
+
+    /// Marks the instantiations whose type arguments the program gives: those without an `unknown`, and those that one
+    /// of them needs with an `unknown` it does write.
+    fn mark_asked(&mut self) {
+        let mut pending: Vec<InstanceId> = Vec::new();
+        for (id, instance) in self.mono.instances.iter_mut().enumerate() {
+            instance.is_asked = instance.env.iter().all(|(_, ty)| *ty != well_known::UNKNOWN);
+            pending.extend(instance.is_asked.then_some(id));
+        }
+        let mut asked = self.edges.clone();
+        for (from, to) in &self.guessed {
+            let at = asked[*from].iter().position(|target| target == to);
+            at.map(|at| asked[*from].swap_remove(at));
+        }
+        while let Some(from) = pending.pop() {
+            let mut needed = std::mem::take(&mut asked[from]);
+            needed.extend(self.members_with(from));
+            for to in needed {
+                if !std::mem::replace(&mut self.mono.instances[to].is_asked, true) {
+                    pending.push(to);
+                }
+            }
+        }
+    }
+
+    /// The instantiations an object needs when `constructor` is of one: the methods of its class with the same type
+    /// arguments, and the constructor of its superclass.
+    fn members_with(&mut self, constructor: InstanceId) -> Vec<InstanceId> {
+        let Instance { function, env, .. } = self.mono.instances[constructor].clone();
+        let info = &self.model.functions[function];
+        let Some(class) = info.class.filter(|_| info.kind == FunctionKind::Constructor) else { return Vec::new() };
+        let base = base(self.model, &mut self.mono.types, class, &env);
+        let is_member = |instance: &Instance| {
+            let of = &self.model.functions[instance.function];
+            of.class == Some(class) && !of.is_static && instance.env.starts_with(&env)
+        };
+        let instances = self.mono.instances.iter().enumerate();
+        let members = instances.filter(|(_, instance)| is_member(instance)).map(|(id, _)| id);
+        let base = base.and_then(|(base, env)| {
+            let constructor = self.model.classes[base].as_ref()?.constructor;
+            self.ids.get(&(constructor, env)).copied()
+        });
+        members.chain(base).collect()
     }
 
     /// A class made where it is declared without type arguments: one a value holds, or one that is not generic.

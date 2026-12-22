@@ -31,7 +31,8 @@ pub mod suites;
 pub mod tls12;
 
 pub use config::{
-    CertifiedKey, ClientAuth, ClientConfig, ServerConfig, SniIdentity, Trust, Version, name_matches,
+    CertifiedKey, ClientAuth, ClientConfig, OcspPolicy, ServerConfig, SniIdentity, Trust, Version,
+    name_matches,
 };
 pub use conn::{Connection, ENTROPY_LEN, Ticket};
 
@@ -163,6 +164,11 @@ pub enum Error {
     Peer(Alert),
     /// The peer's certificate did not validate; the alert sent is derived from it.
     Certificate(rt_x509::Error),
+    /// The server stapled no OCSP response that calls its certificate good, and the client or the certificate
+    /// (RFC 7633) requires one.
+    StapleRequired,
+    /// The data would pass the records that the TLS 1.2 key may protect; the connection sent `close_notify`.
+    KeyLimit,
     /// The connection is closed or failed earlier.
     Closed,
 }
@@ -174,7 +180,8 @@ impl Error {
         match self {
             Error::Local(a) => Some(a),
             Error::Certificate(e) => Some(Alert::for_certificate(e)),
-            Error::Peer(_) | Error::Closed => None,
+            Error::StapleRequired => Some(Alert::CertificateUnknown),
+            Error::Peer(_) | Error::KeyLimit | Error::Closed => None,
         }
     }
 }
@@ -185,6 +192,10 @@ impl std::fmt::Display for Error {
             Error::Local(a) => write!(f, "TLS error, sent alert {}", a.code()),
             Error::Peer(a) => write!(f, "TLS peer sent alert {}", a.code()),
             Error::Certificate(e) => write!(f, "TLS peer certificate: {e}"),
+            Error::StapleRequired => {
+                f.write_str("TLS server gave no OCSP response that calls its certificate good")
+            }
+            Error::KeyLimit => f.write_str("TLS 1.2 key reached the records it may protect"),
             Error::Closed => f.write_str("TLS connection closed"),
         }
     }
@@ -219,10 +230,14 @@ mod tests {
         }
         assert_eq!(Error::Peer(Alert::CloseNotify).alert(), None);
         assert_eq!(Error::Closed.alert(), None);
+        assert_eq!(Error::KeyLimit.alert(), None);
+        assert_eq!(Error::StapleRequired.alert(), Some(Alert::CertificateUnknown));
         for e in [
             Error::Local(Alert::DecodeError),
             Error::Peer(Alert::CloseNotify),
             Error::Certificate(X::Expired),
+            Error::StapleRequired,
+            Error::KeyLimit,
             Error::Closed,
         ] {
             assert!(!e.to_string().is_empty());

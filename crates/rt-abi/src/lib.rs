@@ -13,6 +13,7 @@ pub mod fail;
 pub mod image;
 pub mod layouts;
 mod lsda;
+pub mod math_entry;
 pub mod microtasks;
 pub mod num_format;
 pub mod num_parse;
@@ -30,8 +31,9 @@ pub mod symbolize;
 mod text;
 pub mod trace;
 mod unwind;
+pub mod uri_entry;
 
-pub use rt_gc::type_info::AMBIGUOUS;
+pub use rt_gc::type_info::{AMBIGUOUS, TUPLE};
 pub use rt_gc::{core_ctx, header, object};
 
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their

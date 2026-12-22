@@ -268,8 +268,8 @@ impl Connection {
                 )?;
                 self.requested_cert = true;
             }
-            let mut entries: Vec<msgs::CertEntry> = cfg
-                .identity_for(self.server_name.as_deref())
+            let identity = cfg.identity_for(self.server_name.as_deref());
+            let mut entries: Vec<msgs::CertEntry> = identity
                 .chain
                 .iter()
                 .map(|c| msgs::CertEntry {
@@ -278,7 +278,7 @@ impl Connection {
                 })
                 .collect();
             // The OCSP response goes with the leaf, for a client that asked (RFC 8446, 4.4.2.1).
-            let staple = cfg.ocsp_staple.as_ref().filter(|r| r.len() <= MAX_STAPLE_LEN);
+            let staple = identity.ocsp.as_ref().filter(|r| r.len() <= MAX_STAPLE_LEN);
             if let (true, Some(staple), Some(leaf)) =
                 (self.ocsp_requested, staple, entries.first_mut())
             {
@@ -287,12 +287,7 @@ impl Connection {
             self.send_handshake(&msgs::CertificateMsg { context: Vec::new(), entries }.encode())?;
             let content = kx::verify_content(true, &self.transcript_hash()?);
             let salt = self.random::<64>()?;
-            let sig = kx::sign(
-                &cfg.identity_for(self.server_name.as_deref()).key,
-                scheme,
-                &content,
-                &salt,
-            )?;
+            let sig = kx::sign(&identity.key, scheme, &content, &salt)?;
             self.send_handshake(
                 &msgs::CertificateVerify { scheme: scheme.code(), signature: sig }.encode(),
             )?;

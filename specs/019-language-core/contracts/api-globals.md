@@ -93,15 +93,18 @@ Deep copy generated per type; for serializable types (015 contract); `DataCloneE
 ### `setTimeout`
 
 ```ts
-function setTimeout<A extends unknown[]>(f: (...args: A) => void, ms?: f64, ...args: A): Timeout;
+function setTimeout<A extends unknown[]>(handler: (...args: A) => void, timeout?: number, ...args: A): number;
+function setTimeout(handler: (value: void) => void, timeout?: number): number;
 ```
 
-Timer on the current core (030); the callback runs on that core.
+Timer on the current core (030); the callback runs on that core. The result is the number that names the timer. The
+second signature takes the `resolve` of a promise, whose value may be left out. A text to run is not a callback: rt
+has no code evaluation (003).
 
 ### `clearTimeout`
 
 ```ts
-function clearTimeout(t: Timeout | undefined): void;
+function clearTimeout(id: number | undefined): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -109,7 +112,8 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `setInterval`
 
 ```ts
-function setInterval<A extends unknown[]>(f: (...args: A) => void, ms?: f64, ...args: A): Timeout;
+function setInterval<A extends unknown[]>(handler: (...args: A) => void, timeout?: number, ...args: A): number;
+function setInterval(handler: (value: void) => void, timeout?: number): number;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
@@ -117,7 +121,7 @@ ECMAScript 2025 semantics, checked by the selected test262 tests.
 ### `clearInterval`
 
 ```ts
-function clearInterval(t: Timeout | undefined): void;
+function clearInterval(id: number | undefined): void;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.

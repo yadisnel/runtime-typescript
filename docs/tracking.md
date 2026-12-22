@@ -4,6 +4,22 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: revoked certificates and the TLS 1.2 key limit (032)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 032 T020 |
+| Tests | `rt-tls` and `rt-x509`, green on macOS |
+| Not checked | Coverage, Miri and Linux |
+
+Eleven protections of the change were removed one at a time. A test failed for each one; the time of the response in
+the ticket of a resumed session had no test at first and has one now.
+
+### Defects found and fixed in the cycle
+
+- The fix log of `docs/origin.md` has the defects of `rt-tls` and `rt-x509`.
+- The specification did not say what a client does with a certificate whose revocation nobody checked (D-071).
+
 ## 22-12-2026: time zones and cron schedules (028, 044)
 
 | Item | Result |
@@ -193,6 +209,16 @@ several names took a value that fits only one of them; both now ask for a value 
 from a union to a type that some of its members fit is no longer `strict::unchecked-cast`. Not fixed: a rest parameter
 whose type is a tuple (`...pair: [string, string]`) takes any number of arguments
 (`conformance/es6/restParameters/readonlyRestParameters`).
+
+Exceptions and `unknown` (T010, still open for `using`). `throw`, `try`, `catch` and `finally` lower to unwind edges; the
+statements of a `finally` are lowered once for each way out of the `try`, so the path without an error has no test of
+its own. A value of type `unknown` is a union of what a value can be, and so `typeof`, `instanceof` and the comparisons
+work on it. The instruction `checked_cast` gives an object as one of a class or throws `ERR_BAD_CAST`; `throw` uses it
+for every value that is not a `new`. Defects fixed on the way: `instanceof RangeError` was false for the errors that the
+runtime makes, which have type ids of their own (010 `contracts/layouts.md`); `instanceof` narrowed by the members of
+the class, so two classes with the same members were one, and `instanceof TypeError` removed `Error` where it did not
+hold; `strict::throw-non-error` looked only at literals and primitives, so a variable that holds an object went through;
+003 FR-014 and 005 FR-002 gave the variable of `catch` the type `Error`, and the checker gives it `unknown`, like tsc.
 
 Types that name themselves, fixed with the merge of lane1. `function f() { return () => f(); }` got TS7023; what `f`
 returns now has a type that names itself, as in tsc; members of classes and of literals do too. A function inside

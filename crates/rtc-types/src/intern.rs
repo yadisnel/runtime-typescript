@@ -680,6 +680,17 @@ impl Interner {
         self.substitute(def.body, &map)
     }
 
+    /// Whether the reference `instance` opens into the members that the object type `object` has.
+    pub(crate) fn has_members_of(&mut self, object: TypeId, instance: TypeId) -> bool {
+        let opened = self.expand(instance);
+        let (Type::Object { properties: own, .. }, Type::Object { properties: other, .. }) =
+            (self.get(object), self.get(opened))
+        else {
+            return false;
+        };
+        !own.is_empty() && own.iter().map(|p| &p.name).eq(other.iter().map(|p| &p.name))
+    }
+
     /// Records which generic is the library's `Iterable`.
     pub fn set_iterable(&mut self, generic: u32) {
         self.iterable = Some(generic);
@@ -835,7 +846,7 @@ impl Interner {
     }
 
     /// Another type parameter with the declaration of `param`.
-    fn renamed_param(&mut self, param: u32) -> u32 {
+    pub(crate) fn renamed_param(&mut self, param: u32) -> u32 {
         let fresh = FIRST_RENAMED + u32::try_from(self.renamed.len()).expect("fewer type parameters than u32::MAX");
         self.renamed.push(self.declared_param(param));
         let (named, ty) = (self.intern(Type::Param(param)), self.intern(Type::Param(fresh)));

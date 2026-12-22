@@ -25,4 +25,4 @@ order of their initializers, and changes only when one of those does.
 - Ids start at 256 and follow the keys in alphabetical order, each class right before its subclasses. `instance_of` compares
   the id in the header with the range of the class.
 - `.rt_types` holds 32-bit words: the number of types and, for each one, its id, its size, the number of its pointers and
-  their offsets, with the bit 0 set where the slot may hold something else.
+  their offsets, with the bit 0 set where the slot may hold something else. The bit 0 of the size is set in a tuple.

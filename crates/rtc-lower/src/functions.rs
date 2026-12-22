@@ -11,6 +11,7 @@ use rtc_types::ir::SymbolId;
 use crate::captures::names;
 use crate::context::{FunctionCx, Lower, ModuleCx, Receiver, Scope};
 use crate::destructure::Mode;
+use crate::exceptions::Exit;
 use crate::places::Place;
 
 /// The body of a function in the source.
@@ -146,7 +147,7 @@ impl FunctionCx<'_, '_> {
     pub fn return_value(&mut self, value: Value, span: Span) -> Lower<()> {
         let ret = self.ret.clone();
         let value = if ret == Type::Void { None } else { Some(self.convert(value, &ret, span)?) };
-        self.body.end(Op::Return(value));
+        self.leave_by(Exit::Return, value);
         Ok(())
     }
 
