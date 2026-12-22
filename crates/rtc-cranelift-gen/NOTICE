@@ -1,0 +1,11 @@
+rtc-cranelift-gen
+
+This crate holds the code generators of Cranelift (cranelift-isle,
+cranelift-srcgen, cranelift-codegen-meta, cranelift-codegen-shared and
+cranelift-assembler-x64-meta) from https://github.com/bytecodealliance/wasmtime
+at commit 78604e5c0d89dbd6eabf7cf79b190cd653a470fd (v52.0.0), by the Cranelift
+Project Developers, licensed under the Apache License, Version 2.0, with the
+LLVM exception (see LICENSE).
+
+The rt project changed it: every file and every change is listed in the
+inventory of docs/origin.md, under crates/rtc-cranelift-gen.
