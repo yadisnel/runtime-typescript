@@ -11,6 +11,7 @@ dependencies = [
  "rt-jsnum",
  "rt-libm",
  "rt-runtime",
+ "rt-std-encoding",
  "rt-std-lang",
  "xtask",
 ]

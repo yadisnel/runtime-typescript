@@ -2,5 +2,6 @@
 //! against a decoder of the test and the portable crate.
 
 mod generated;
+mod into;
 mod refused;
 mod vectors;
