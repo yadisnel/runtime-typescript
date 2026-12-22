@@ -21,13 +21,13 @@ Tests of each story come first and are seen to fail.
 
 ## `rtx:*`, the experimental modules
 
-- [ ] T012 [US4] `crates/rt-cli/tests/`: fixture module lifecycle tests; fail first (FR-012, SC-005)
-- [ ] T013 [US4] `std/rtx/` and `crates/rt-cli/src/cmd/rtx.rs`: `rtx:*`, `rtx/README`, `rt rtx list`, `stabilization`, `removal` (FR-012, FR-013, FR-014, FR-015)
-- [ ] T014 README template and check in `cargo xtask check-rtx` (FR-013)
-- [ ] T015 `docs/decisions.md`: decision log entry template for stabilizations (FR-014)
-- [ ] T016 `crates/xtask/src/check_rtx.rs`: release notes check for announced removals (FR-015)
+- [x] T012 [US4] `crates/rt-cli/tests/`: fixture module lifecycle tests; fail first (FR-012, SC-005)
+- [x] T013 [US4] `std/rtx/` and `crates/rt-cli/src/cmd/rtx.rs`: `rtx:*`, `rtx/README`, `rt rtx list`, `stabilization`, `removal` (FR-012, FR-013, FR-014, FR-015)
+- [x] T014 README template and check in `cargo xtask check-rtx` (FR-013)
+- [x] T015 `docs/decisions.md`: decision log entry template for stabilizations (FR-014)
+- [x] T016 `crates/xtask/src/check_rtx.rs`: release notes check for announced removals (FR-015)
 - [ ] T017 semantic versioning check of `rt:*` exports between releases in `cargo xtask api-diff` (FR-016)
-- [ ] T018 `rt rtx list` test (SC-006)
+- [x] T018 `rt rtx list` test (SC-006)
 
 ## Development with AI agents (D-055)
 

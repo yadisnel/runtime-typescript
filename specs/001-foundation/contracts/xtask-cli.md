@@ -18,6 +18,7 @@ usage or environment error.
 | `cargo xtask specs` | | Specification checks (FR-021) |
 | `cargo xtask origin` | `--write`, `--check`, `--tree-hash <folder>` | Generated tables of `docs/origin.md`; the SHA-256 of a folder row (FR-017) |
 | `cargo xtask check-workflows` | | `actionlint` and SHA pinning (FR-016) |
+| `cargo xtask check-rtx` | | Pages, stabilizations and announced removals of the experimental modules (040 FR-013 to FR-015) |
 | `cargo xtask ci` | `--quick` | Every gate in order (FR-011) |
 
 ### `cargo xtask fuzz`

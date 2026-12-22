@@ -3,6 +3,18 @@
 Each decision has a number, a date, who took it, the problem, what was decided and the specifications it changes. A
 decision is replaced by a later one that names it; it is never deleted.
 
+The decision that makes an experimental module stable (040 FR-014) has this form:
+
+```text
+## D-NNN. Stabilization of `rtx:<m>`
+
+- Date and author: <day>, <who>
+- Module and version: `rtx:<m>` is `rt:<m>` in <release>, and the old name works until <release>
+- Evidence: the release since which its API has not changed; the specification with the contract of every symbol; its
+  coverage of lines, functions and branches; the examples that use it
+- Affects: <specifications>
+```
+
 ## D-001. Product and CLI name
 
 - Date and author: 11-12-2026, session, on the open question of section 15.2 of the design document

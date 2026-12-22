@@ -166,6 +166,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::agents::run,
     },
     CommandSpec {
+        name: "rtx",
+        usage: "list",
+        summary: "List the experimental modules of this version of rt.",
+        options: &[],
+        max_arguments: 1,
+        run: cmd::rtx::run,
+    },
+    CommandSpec {
         name: "completions",
         usage: "bash|zsh|fish",
         summary: "Print the script with which a shell completes the commands of rt.",
