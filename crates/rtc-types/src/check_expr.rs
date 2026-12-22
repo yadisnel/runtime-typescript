@@ -318,6 +318,26 @@ impl Checker {
         well_known::ERROR
     }
 
+    /// A read of a class, an enum, a `let` or a `const` that runs before its declaration.
+    fn report_early_read(&mut self, ident: &Ident, index: usize) {
+        let name: &str = &ident.sym;
+        let kind = self.symbols[index].kind;
+        // A variable read before its declaration is also read before any assignment (TS2454).
+        if kind == SymbolKind::Class {
+            self.report_official(2449, ident.span, format!("Class '{name}' used before its declaration."));
+        } else if kind == SymbolKind::Enum {
+            self.report_official(2450, ident.span, format!("Enum '{name}' used before its declaration."));
+        } else {
+            let message = format!("Block-scoped variable '{name}' used before its declaration.");
+            self.report_official(2448, ident.span, message);
+            self.declared.early_reads.insert(index);
+            if !self.symbols[index].assigned {
+                let message = format!("Variable '{name}' is used before being assigned.");
+                self.report(codes::UNASSIGNED, ident.span, message);
+            }
+        }
+    }
+
     /// The type of a read of `ident`: `type::unknown-name` when nothing binds it (TS2304, or TS2552 with a
     /// suggestion), and `type::unassigned` when a `let` is read before every path assigns it (TS2454).
     pub fn read_name(&mut self, ident: &Ident) -> TypeId {
@@ -330,31 +350,23 @@ impl Checker {
             return well_known::ERROR;
         }
         if let Some(target) = self.symbols[index].alias {
+            self.type_late(target);
             return self.symbols[target].ty;
         }
+        self.type_late(index);
         let symbol = &self.symbols[index];
         // A read inside a function of a name declared outside it happens when the function is called: neither the
         // declaration's point nor the assignments before it apply, as in the official compiler.
-        let deferred = self.returns.last().is_some_and(|function| symbol.depth < function.scope);
+        // A declaration checked before its turn, and the value of an instance field, run later too.
+        let late = self.declared.late_marks.is_some() || self.declared.field_scopes.iter().any(|s| symbol.depth < *s);
+        let deferred = late || self.returns.last().is_some_and(|function| symbol.depth < function.scope);
         // While types are built (an interface's computed key), the program's order does not apply.
         let in_types = self.building_types && symbol.kind == SymbolKind::Enum;
         // The body of a function called where it is written runs there.
-        let runs_later = self.returns.iter().any(|function| symbol.depth < function.scope && !function.immediate);
+        let runs_later =
+            late || self.returns.iter().any(|function| symbol.depth < function.scope && !function.immediate);
         if !symbol.reached && !runs_later && !in_types {
-            // A variable read before its declaration is also read before any assignment (TS2454).
-            if symbol.kind == SymbolKind::Class {
-                self.report_official(2449, ident.span, format!("Class '{name}' used before its declaration."));
-            } else if symbol.kind == SymbolKind::Enum {
-                self.report_official(2450, ident.span, format!("Enum '{name}' used before its declaration."));
-            } else {
-                let message = format!("Block-scoped variable '{name}' used before its declaration.");
-                self.report_official(2448, ident.span, message);
-                self.declared.early_reads.insert(index);
-                if !self.symbols[index].assigned {
-                    let message = format!("Variable '{name}' is used before being assigned.");
-                    self.report(codes::UNASSIGNED, ident.span, message);
-                }
-            }
+            self.report_early_read(ident, index);
             return well_known::ERROR;
         }
         if let Some(&assigned) = self.declared.auto_lets.typed.get(&index) {
@@ -369,7 +381,7 @@ impl Checker {
             && !self.types.members(ty).contains(&well_known::UNDEFINED)
         {
             if deferred {
-                self.deferred_reads.push((index, self.file, ident.span));
+                self.declared.deferred_reads.push((index, self.file, ident.span));
             } else {
                 let message = format!("Variable '{name}' is used before being assigned.");
                 self.report(codes::UNASSIGNED, ident.span, message);

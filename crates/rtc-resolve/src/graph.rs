@@ -60,6 +60,8 @@ pub struct GraphDiagnostic {
     pub message: String,
     /// The module's path from its root.
     pub module: String,
+    /// The module's index in [`Graph::modules`].
+    pub index: usize,
     /// The first byte.
     pub start: u32,
     /// The byte after the last.
@@ -91,7 +93,7 @@ pub(crate) fn offset(pos: BytePos) -> u32 {
 pub struct Loaded {
     source: Vec<u8>,
     program: Option<Module>,
-    diagnostics: Vec<GraphDiagnostic>,
+    diagnostics: Vec<rtc_syntax::parse::Diagnostic>,
     imports: Vec<(Import, Result<Target, ResolveError>)>,
 }
 
@@ -199,10 +201,6 @@ fn load(
     let Some(Parsed { program, diagnostics, .. }) = parse(kind, &path, &source) else {
         return Loaded { source, program: None, diagnostics: Vec::new(), imports: Vec::new() };
     };
-    let diagnostics = diagnostics
-        .into_iter()
-        .map(|d| GraphDiagnostic { code: d.code, message: d.message, module: path.clone(), start: d.start, end: d.end })
-        .collect();
     let from = ModuleRef { root, path };
     let imports = program
         .as_ref()
@@ -226,7 +224,15 @@ fn join(
     queue: &mut VecDeque<usize>,
 ) {
     let path = graph.modules[id].path.clone();
-    graph.diagnostics.extend(loaded.diagnostics);
+    let placed = |d: rtc_syntax::parse::Diagnostic| GraphDiagnostic {
+        code: d.code,
+        message: d.message,
+        module: path.clone(),
+        index: id,
+        start: d.start,
+        end: d.end,
+    };
+    graph.diagnostics.extend(loaded.diagnostics.into_iter().map(placed));
     let mut edges = Vec::new();
     for (import, target) in loaded.imports {
         let target = match target {
@@ -237,6 +243,7 @@ fn join(
                     code: e.code,
                     message: e.message,
                     module: path.clone(),
+                    index: id,
                     start,
                     end,
                 });
@@ -415,6 +422,7 @@ fn tdz_reads(graph: &Graph) -> Vec<GraphDiagnostic> {
                     code: codes::TDZ_CERTAIN,
                     message,
                     module: module.path.clone(),
+                    index: id,
                     start: read.start,
                     end: read.end,
                 });
@@ -453,6 +461,7 @@ pub fn server_in_client(
                     code: codes::SERVER_IN_CLIENT,
                     message,
                     module: module.path.clone(),
+                    index: id,
                     start: edge.start,
                     end: edge.end,
                 });

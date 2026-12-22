@@ -5,7 +5,12 @@
 
 #![forbid(unsafe_code)]
 
+use std::collections::HashMap;
+
 use rtc_syntax::parse::{FileKind, parse_file};
+
+use links::Links;
+pub use rtc_syntax::walk;
 
 mod aliases;
 mod binder;
@@ -32,7 +37,9 @@ pub mod intern;
 pub mod ir;
 mod jsx;
 mod keys;
+mod late;
 mod lib_types;
+mod links;
 mod merging;
 mod module_aliases;
 mod modules;
@@ -51,7 +58,6 @@ mod type_names;
 mod type_ops;
 mod unions;
 mod using;
-pub mod walk;
 
 /// One module of the program: its name, as imports name it, and its text.
 #[derive(Clone, Copy, Debug)]
@@ -99,6 +105,25 @@ pub fn check(files: &[File<'_>]) -> Checked {
     check_parsed(files, modules)
 }
 
+/// A module the module graph (006) has parsed, with the modules its imports lead to.
+#[derive(Debug)]
+pub struct Linked<'a> {
+    /// Its name and its text.
+    pub file: File<'a>,
+    /// Its syntax tree; `None` with a syntax error.
+    pub module: Option<rtc_swc::ast::Module>,
+    /// The index in the program of the module each specifier leads to. The graph has reported those that are missing.
+    pub imports: HashMap<String, usize>,
+}
+
+/// Checks a program the module graph has parsed and resolved.
+#[must_use]
+pub fn check_linked(program: Vec<Linked<'_>>) -> Checked {
+    let files: Vec<File<'_>> = program.iter().map(|linked| linked.file).collect();
+    let (modules, imports) = program.into_iter().map(|linked| (linked.module, linked.imports)).unzip();
+    check_with_links(&files, modules, Links::Resolved(imports))
+}
+
 /// The module of a file: a declaration file for a name ending in `.d.ts`, TSX for `.tsx`; `None` with a syntax error.
 pub(crate) fn parse(file: &File<'_>) -> Option<rtc_swc::ast::Module> {
     let tsx = std::path::Path::new(file.name).extension().is_some_and(|e| e.eq_ignore_ascii_case("tsx"));
@@ -114,7 +139,14 @@ pub(crate) fn parse(file: &File<'_>) -> Option<rtc_swc::ast::Module> {
 
 /// Checks the modules of a program already parsed, one per file.
 pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module>>) -> Checked {
+    let links = Links::of_names(files.iter().map(|file| file.name.replace('\\', "/")).collect());
+    check_with_links(files, modules, links)
+}
+
+/// Checks the modules of a program whose imports lead where `links` says.
+fn check_with_links(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module>>, links: Links) -> Checked {
     let mut checker = binder::Checker::new(0);
+    checker.links = links;
     checker.modules = files
         .iter()
         .map(|file| modules::ModuleInfo {
@@ -127,7 +159,8 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
     // its signatures name what they import; an import in a cycle is bound when the module is checked.
     checker.check_alias_cycles(&modules);
     let mut hoisted = vec![false; modules.len()];
-    for index in modules::hoisting_order(&checker.modules, &modules) {
+    let order = modules::hoisting_order(&checker.links, &modules);
+    for index in order.iter().copied() {
         checker.enter_module(index);
         if let Some(module) = &modules[index] {
             checker.bind_early_imports(module, &hoisted);
@@ -137,12 +170,15 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
         hoisted[index] = true;
         checker.leave_module();
     }
-    for (index, module) in modules.iter().enumerate() {
-        checker.enter_module(index);
-        if let Some(module) = module {
-            checker.check_module(module);
+    // Every import is bound before the first module is checked, and each module comes after those it imports.
+    for pass in [binder::Checker::bind_other_imports, binder::Checker::check_module] {
+        for index in order.iter().copied() {
+            checker.enter_module(index);
+            if let Some(module) = &modules[index] {
+                pass(&mut checker, module);
+            }
+            checker.leave_module();
         }
-        checker.leave_module();
     }
     checker.report_deferred_reads();
     let program = typed_ir(&mut checker, modules);

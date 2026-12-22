@@ -310,7 +310,7 @@ impl Checker {
                         self.uninitialized_fields = fields_not_yet_initialized(prop.key.span, body);
                     }
                     self.push_this(ThisContext::Typed(this));
-                    self.check_expr(value, None);
+                    self.check_field_value(value, prop.type_ann.as_deref(), prop.key.span, prop.is_static);
                     self.pop_this();
                     self.uninitialized_fields.clear();
                 }
@@ -474,17 +474,35 @@ impl Checker {
             fields_not_yet_initialized(prop.key.span(), body)
         };
         self.push_this(ThisContext::Typed(if prop.is_static { info.value } else { info.instance }));
-        match &prop.type_ann {
+        self.check_field_value(value, prop.type_ann.as_deref(), prop.key.span(), prop.is_static);
+        self.pop_this();
+        self.uninitialized_fields.clear();
+    }
+
+    /// The value of a field against its type, if it has one. That of an instance field runs when the class is
+    /// instantiated.
+    fn check_field_value(
+        &mut self,
+        value: &Expr,
+        annotation: Option<&rtc_swc::ast::TsTypeAnn>,
+        name: Span,
+        is_static: bool,
+    ) {
+        if !is_static {
+            self.declared.field_scopes.push(self.scopes.len() + 1);
+        }
+        match annotation {
             Some(annotation) => {
                 let declared = self.resolve(&annotation.type_ann);
-                self.check_against(value, declared, prop.key.span(), false);
+                self.check_against(value, declared, name, false);
             }
             None => {
                 self.check_expr(value, None);
             }
         }
-        self.pop_this();
-        self.uninitialized_fields.clear();
+        if !is_static {
+            self.declared.field_scopes.pop();
+        }
     }
 
     /// Two fields of one name on one side of a class (TS2300 at each), and a getter that returns no value (TS2378).
@@ -743,6 +761,7 @@ impl Checker {
                 yielded: Vec::new(),
                 start: body.span.lo,
                 has_return: false,
+                frames: self.narrowing.len(),
                 instance: Some(info.instance),
             });
             self.check_body(&body.stmts);
