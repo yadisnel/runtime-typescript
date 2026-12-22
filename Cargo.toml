@@ -61,3 +61,10 @@ opt-level = 3
 
 [profile.dev.package.rt-argon2]
 opt-level = 3
+
+# Their tests go through every change of every time zone, and through every minute of a night.
+[profile.dev.package.rt-tz]
+opt-level = 3
+
+[profile.dev.package.rt-cron]
+opt-level = 3
