@@ -1,7 +1,7 @@
 //! AES (CAVP KAT), AES-CTR (RFC 3686), AES-CBC, AES-GCM and ChaCha20-Poly1305 (Wycheproof).
 
 use rt_crypto::aes::{Aes, InvalidKeyLength};
-use rt_crypto::chacha20poly1305::{ChaCha20Poly1305, Poly1305};
+use rt_crypto::chacha20poly1305::{ChaCha20Poly1305, Poly1305, extended, hchacha20};
 use rt_crypto::modes::{AesGcm, DecryptError, cbc_decrypt, cbc_encrypt, ctr_xor};
 
 use crate::common::{cavp, check, field, hex, wycheproof};
@@ -138,6 +138,34 @@ fn chacha20_poly1305_matches_wycheproof() {
     let cipher = ChaCha20Poly1305::new(&[0; 32]);
     assert_eq!(cipher.open(&[0; 12], &[], &[0; 15]), Err(DecryptError));
     assert_eq!(format!("{cipher:?}"), "ChaCha20Poly1305");
+}
+
+#[test]
+fn hchacha20_matches_the_vector_of_its_draft() {
+    let key: [u8; 32] = std::array::from_fn(|i| u8::try_from(i).expect("below 32"));
+    let nonce: [u8; 16] = hex("000000090000004a0000000031415927").try_into().expect("16");
+    let expected = hex("82413b4227b27bfed30e42508a877d73a0f9e4d58a74a853c12ec41326d3ecdc");
+    assert_eq!(hchacha20(&key, &nonce).to_vec(), expected);
+}
+
+#[test]
+fn xchacha20_poly1305_matches_wycheproof() {
+    let n = wycheproof("xchacha20_poly1305_test.json", |c| {
+        let key: [u8; 32] = c.hex("key").try_into().expect("32");
+        let Ok(nonce) = <[u8; 24]>::try_from(c.hex("iv")) else {
+            check(c, false);
+            return;
+        };
+        let (cipher, nonce) = extended(&key, &nonce);
+        let (aad, msg) = (c.hex("aad"), c.hex("msg"));
+        let sealed = [c.hex("ct"), c.hex("tag")].concat();
+        let opened = cipher.open(&nonce, &aad, &sealed);
+        check(c, opened.as_deref() == Ok(&msg[..]));
+        if opened.is_ok() {
+            assert_eq!(cipher.seal(&nonce, &aad, &msg), sealed, "tc {}", c.id());
+        }
+    });
+    assert_eq!(n, 315);
 }
 
 #[test]
