@@ -261,6 +261,14 @@ fn pure_io(root: &Path, dir: &Path) -> std::io::Result<Vec<Finding>> {
     Ok(findings)
 }
 
+/// Whether a script calls the `require` of CommonJS: a method with that name, as `ctx.auth.require()`, is another thing,
+/// and so is its declaration without parameters.
+fn calls_require(text: &str) -> bool {
+    const CALL: &str = "require(";
+    let in_name = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$' | '.');
+    text.match_indices(CALL).any(|(at, _)| !text[..at].ends_with(in_name) && !text[at + CALL.len()..].starts_with(')'))
+}
+
 fn npm(root: &Path) -> std::io::Result<Vec<Finding>> {
     let mut findings = Vec::new();
     for top in PRODUCT_DIRS {
@@ -274,7 +282,7 @@ fn npm(root: &Path) -> std::io::Result<Vec<Finding>> {
             let script = file.extension().is_some_and(|ext| SCRIPT_EXTENSIONS.iter().any(|s| ext == *s));
             let bad_source = script && {
                 let text = std::fs::read_to_string(&file).unwrap_or_default();
-                text.contains("require(") || text.contains("from \"npm:") || text.contains("from 'npm:")
+                calls_require(&text) || text.contains("from \"npm:") || text.contains("from 'npm:")
             };
             if NPM_FILES.contains(&name.as_str()) || path.contains("node_modules/") || bad_source {
                 findings.push(Finding::NpmReference(path));
