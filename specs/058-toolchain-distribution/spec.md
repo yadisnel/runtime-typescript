@@ -39,7 +39,7 @@ Independent test: upgrade, check `rt --version`, roll back.
 ### Functional requirements
 
 - **FR-001**: Every entry of `contracts/api-distribution.md` exists with its behaviour.
-- **FR-002**: The archive contains everything needed to build for both targets with musl, and for glibc with the system sysroot (D-009).
+- **FR-002**: The archive contains everything needed to build for both targets with musl, and for glibc with the system sysroot (D-009). Its `rt` is built with the profile `toolchain`, and the runtime with `release` (D-079).
 - **FR-003**: Archives are reproducible: fixed `SOURCE_DATE_EPOCH`, sorted entries, fixed ownership and permissions, pinned inputs.
 - **FR-004**: The manifest lists every file with its SHA-256 and is signed with Ed25519; the public key is embedded in `install.sh` and in `rt` for `rt upgrade`; key rotation is supported by a list of keys with validity dates.
 - **FR-005**: The release signing key lives in Vault and reaches `cargo xtask release` through a pipe; it is never written to disk or printed (common rules).

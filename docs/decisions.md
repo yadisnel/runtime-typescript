@@ -829,3 +829,15 @@ The decision that makes an experimental module stable (040 FR-014) has this form
 - `ReadableStream.from` and the format `"brotli"` are declared although TypeScript 7.0.2 lacks them: the first is in the
   Streams standard and the second is JD-017. The official compiler reports both until its library has them.
 - Affects: 003, 007, 019, 021
+
+## D-079. The binary `rt` unwinds a panic
+
+- Date and author: 22-12-2026, session, on 064 FR-001
+- Context: `rt lsp` answers a request whose handler panics with an error, writes the reason in the log of the editor and
+  goes on. It does so with `catch_unwind`, which catches nothing under `panic = "abort"`, the choice of the `release`
+  profile. The editor would lose its server at the first defect.
+- Decision: the profile `toolchain` inherits `release` and unwinds, and `rt` is built with it: `cargo build --profile
+  toolchain -p rt-cli`. `librt_start.a` and the programs that rt compiles keep `release`, where a panic aborts (002
+  FR-022). A test of Cargo unwinds under any profile, so `crates/rt-lsp/tests/profile.rs` builds a server that panics as
+  a program, with that profile, and goes on with the session.
+- Affects: 001, 058, 064
