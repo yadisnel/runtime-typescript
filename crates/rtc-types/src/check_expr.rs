@@ -496,6 +496,9 @@ impl Checker {
             }
             MemberProp::Computed(computed) => {
                 let index = self.check_expr(&computed.expr, None);
+                if let Some(ty) = self.symbol_keyed_member(object, &computed.expr) {
+                    return ty;
+                }
                 // A numeric enum's object takes a member's name or a number (TS7015 for another string).
                 if self.numeric_enum_objects.contains(&object)
                     && let Type::StringLiteral(key) = self.types.get(index)

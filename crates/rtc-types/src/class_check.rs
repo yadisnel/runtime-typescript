@@ -315,6 +315,9 @@ impl Checker {
                     self.uninitialized_fields.clear();
                 }
             }
+            ClassMember::AutoAccessor(accessor) => {
+                self.check_class_member_kind(id, &crate::classes::accessor_field(accessor), body);
+            }
             ClassMember::Method(method) => self.check_class_method(id, method, body),
             ClassMember::PrivateMethod(method) => {
                 self.check_method(&method.function, if method.is_static { info.value } else { info.instance });

@@ -4,9 +4,10 @@
 //! `class_check.rs` checks the body and the uses.
 
 use rtc_swc::ast::{
-    Accessibility, Class, ClassMember, Expr, Lit, MethodKind, ParamOrTsParamProp, Pat, PropName, TsParamPropParam,
+    Accessibility, AutoAccessor, Class, ClassMember, ClassProp, Expr, Key, Lit, MethodKind, ParamOrTsParamProp, Pat,
+    PrivateProp, PropName, TsParamPropParam,
 };
-use rtc_swc::common::Span;
+use rtc_swc::common::{Span, SyntaxContext};
 
 use crate::binder::Checker;
 use crate::intern::{Access, Parameter, Property, Signature, Type, TypeId, well_known};
@@ -122,7 +123,9 @@ impl Checker {
             instance = self.types.declared_properties(base_instance);
             statics = info.statics;
             abstracts = info.abstract_members;
-            let base_construct = self.types.substitute_signature(&info.construct, &map);
+            // The clause gives the class's parameters their types, so none is the signature's own any more.
+            let inherited = Signature { type_params: Vec::new(), ..info.construct };
+            let base_construct = self.types.substitute_signature(&inherited, &map);
             construct = construct.or(Some(base_construct.params));
         }
         abstracts.retain(|name| !members.implemented.contains(name));
@@ -243,6 +246,7 @@ impl Checker {
         let is_static = match member {
             ClassMember::ClassProp(p) => p.is_static,
             ClassMember::PrivateProp(p) => p.is_static,
+            ClassMember::AutoAccessor(a) => a.is_static,
             ClassMember::Method(m) => m.is_static,
             ClassMember::PrivateMethod(m) => m.is_static,
             _ => false,
@@ -254,6 +258,7 @@ impl Checker {
     fn class_member_kind(&mut self, id: u32, member: &ClassMember, out: &mut Members) {
         match member {
             ClassMember::ClassProp(_) | ClassMember::PrivateProp(_) => self.field_member(id, member, out),
+            ClassMember::AutoAccessor(accessor) => self.field_member(id, &accessor_field(accessor), out),
             ClassMember::Method(method) => {
                 let Some(name) = self.class_key_name(&method.key) else { return };
                 let shape = MethodShape {
@@ -460,6 +465,44 @@ pub(crate) fn prop_name(key: &PropName) -> Option<String> {
             _ => None,
         },
         PropName::BigInt(_) => None,
+    }
+}
+
+/// The field an `accessor` member declares: its getter and its setter read and write it, so its type and its value are
+/// checked as a field's.
+pub(crate) fn accessor_field(accessor: &AutoAccessor) -> ClassMember {
+    let (value, type_ann) = (accessor.value.clone(), accessor.type_ann.clone());
+    let AutoAccessor { span, is_static, accessibility, is_abstract, is_override, definite, .. } = *accessor;
+    match &accessor.key {
+        Key::Public(key) => ClassMember::ClassProp(ClassProp {
+            span,
+            key: key.clone(),
+            value,
+            type_ann,
+            is_static,
+            decorators: Vec::new(),
+            accessibility,
+            is_abstract,
+            is_optional: false,
+            is_override,
+            readonly: false,
+            declare: false,
+            definite,
+        }),
+        Key::Private(key) => ClassMember::PrivateProp(PrivateProp {
+            span,
+            ctxt: SyntaxContext::default(),
+            key: key.clone(),
+            value,
+            type_ann,
+            is_static,
+            decorators: Vec::new(),
+            accessibility,
+            is_optional: false,
+            is_override,
+            readonly: false,
+            definite,
+        }),
     }
 }
 
