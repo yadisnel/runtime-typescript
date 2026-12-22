@@ -244,6 +244,18 @@ of an optional field that no object of the program has was impossible code too, 
 `return` stopped when it closed it. The analysis read only the first of the names a computed key may be, and did not
 read the key of a call at all.
 
+009 T006, accessors of object literals. A getter and a setter of a literal are two function fields of its shape; a read
+of the property calls the first, a write the second. `Object.keys` does not call the getter; `Object.values` and copies
+do. A read of a property that has only a setter, or a write of one with only a getter through another type, throws
+`ERR_BAD_CAST` (JD-030). A spread with an optional property after an accessor of its name is refused, because the
+literal would have one of two shapes.
+
+The programs showed five defects of the checker (007), fixed with `types/m1/literal-accessors` and
+`types/m1/literal-keys`. A property with only a setter was not in the type of the literal. One with only a getter could
+be written. A getter without a type did not take the one of its setter's parameter. A copy kept `readonly`, and an
+optional property of a spread hid the one before it instead of giving the union of both. Repeated keys of accessors and
+methods got no error (TS1118, TS1119, TS2300).
+
 Types that name themselves, fixed with the merge of lane1. `function f() { return () => f(); }` got TS7023; what `f`
 returns now has a type that names itself, as in tsc; members of classes and of literals do too. A function inside
 the body that needs its own result gets TS7024, or TS7023 at the name of its variable or property

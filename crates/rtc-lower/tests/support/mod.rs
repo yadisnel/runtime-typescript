@@ -494,7 +494,7 @@ impl Frame<'_, '_> {
                 Data::Text(symbol_at(&self.text(args[0]), self.int(args[1])).expect("a code point").to_string())
             }
             "rt_bigint_compare" => Data::Int(self.int(args[0]).cmp(&self.int(args[1])) as i64),
-            "rt_tdz_fail" => return Err(failure(function, self.text(args[0]))),
+            "rt_tdz_fail" | "rt_property_type_fail" => return Err(failure(function, self.text(args[0]))),
             "rt_index_gap_fail" => {
                 return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));
             }

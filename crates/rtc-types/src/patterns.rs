@@ -7,7 +7,7 @@ use rtc_swc::common::Spanned;
 
 use crate::binder::{Checker, SymbolKind};
 use crate::codes;
-use crate::intern::{Property, Type, TypeId, well_known};
+use crate::intern::{Place, Property, Type, TypeId, well_known};
 
 /// The names `pat` binds, with their spans, in order.
 pub(crate) fn pattern_names(pat: &Pat, out: &mut Vec<(String, Span)>) {
@@ -312,7 +312,8 @@ impl Checker {
             .into_iter()
             .filter(|p| p.name != crate::inferred_members::CLASS && !taken.contains(&p.name))
             .filter(|p| p.access == crate::intern::Access::Public)
-            .filter(|p| !p.on_prototype)
+            .filter(|p| p.place != Place::Prototype)
+            .map(Property::copied)
             .collect();
         self.types.intern(Type::Object { properties: kept, calls: Vec::new() })
     }
