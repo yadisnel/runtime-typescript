@@ -17,7 +17,14 @@ pub fn apply(types: &mut Interner, ty: TypeId, env: &Env) -> TypeId {
         .into_iter()
         .filter_map(|(id, name)| env.iter().rev().find(|(n, _)| *n == name).map(|(_, to)| (id, *to)))
         .collect();
-    types.substitute(ty, &map)
+    let ty = types.substitute(ty, &map);
+    types.worked_out(ty)
+}
+
+/// What the generic type `ty` stands for with its type arguments, whose types are known.
+pub fn open(types: &mut Interner, ty: TypeId) -> TypeId {
+    let ty = types.expand(ty);
+    types.worked_out(ty)
 }
 
 /// The type parameters `ty` names anywhere inside, with their names.

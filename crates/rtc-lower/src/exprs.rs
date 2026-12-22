@@ -123,13 +123,22 @@ impl FunctionCx<'_, '_> {
             // Nothing narrows it, and a generic one has here the type arguments the place gives it.
             return self.function_value(symbol, ident.span);
         }
+        if let Some(function) = self.cx.generic_function(symbol) {
+            return self.generic_value(symbol, function, ident.span);
+        }
         let value = self.read(symbol, ident.span)?;
         self.narrowed(expr, value)
     }
 
     /// The value of a binding or of a function of a module.
     pub fn binding(&mut self, symbol: SymbolId, span: Span) -> Lower<Value> {
-        if self.cx.is_function(symbol) { self.function_value(symbol, span) } else { self.read(symbol, span) }
+        if self.cx.is_function(symbol) {
+            return self.function_value(symbol, span);
+        }
+        match self.cx.generic_function(symbol) {
+            Some(function) => self.generic_value(symbol, function, span),
+            None => self.read(symbol, span),
+        }
     }
 
     /// `value`, the one of `expr`, of its type after narrowing.

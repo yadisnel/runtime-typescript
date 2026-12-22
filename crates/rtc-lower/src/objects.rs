@@ -441,6 +441,7 @@ impl FunctionCx<'_, '_> {
         value: Value,
         span: Span,
     ) -> Lower<()> {
+        let value = self.accepted(value, receivers, name, span)?;
         let member = Member::setter(name);
         let holders = self.holders(object, receivers, member);
         self.by_class(

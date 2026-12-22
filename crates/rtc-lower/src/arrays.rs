@@ -6,19 +6,38 @@ use rtc_ir::inst::{ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
 use rtc_ir::{Field, Op, Type, Value};
 use rtc_swc::ast::{ArrayLit, Expr};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{Type as Checked, TypeId};
 
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::ssa::index;
+
+/// The start of the name of the shape of a tuple.
+const TUPLE: &str = "@tuple.";
 
 impl ModuleCx<'_> {
     /// The type of a tuple with these elements: a shape whose fields are the positions.
     pub fn tuple(&mut self, elements: &[TypeId], span: Span) -> Lower<Type> {
         let types = elements.iter().map(|e| self.value_type(*e, span)).collect::<Lower<Vec<_>>>()?;
+        Ok(self.tuple_of(types))
+    }
+
+    /// The same, of the elements `types`.
+    pub fn tuple_of(&mut self, types: Vec<Type>) -> Type {
         let texts: Vec<String> = types.iter().map(|ty| self.identity(ty)).collect();
         let fields = types.into_iter().enumerate().map(|(i, ty)| Field { name: i.to_string(), ty, optional: false });
         let fields = fields.collect();
-        Ok(self.shape(&format!("@tuple.{}", texts.join(".")), fields))
+        self.shape(&format!("{TUPLE}{}", texts.join(".")), fields)
+    }
+
+    /// Whether `ty` is the type of a tuple.
+    pub fn is_tuple(&self, ty: &Type) -> bool {
+        matches!(ty, Type::Struct(shape) if self.out.shapes[*shape as usize].name.starts_with(TUPLE))
+    }
+
+    /// The type of the elements of the tuple type `ty` from the position `from` on; any other type as it is.
+    pub fn tuple_from(&self, ty: TypeId, from: usize) -> TypeId {
+        let Checked::Tuple { elements, shape, .. } = self.structure(self.concrete(ty)) else { return ty };
+        self.shared.types.borrow_mut().tuple_from(&elements, shape, from)
     }
 
     /// How many elements a tuple has; none for any other type.
@@ -106,15 +125,23 @@ impl FunctionCx<'_, '_> {
         let types: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
         let region = self.cx.region_of(AllocationKind::Object, literal.span)?;
         let object = self.alloc(Type::Struct(shape), region);
-        for (position, (item, ty)) in literal.elems.iter().flatten().zip(types).enumerate() {
-            if item.spread.is_some() {
-                return self.fail(literal.span, "a spread in a tuple");
-            }
+        let mut positions = types.iter().enumerate().map(|(i, ty)| (index(i), ty));
+        for item in literal.elems.iter().flatten() {
             let value = self.expr(&item.expr)?;
-            let value = self.fitted(value, &ty, item.expr.span())?;
-            self.store_field(object, index(position), value);
+            let parts = if item.spread.is_some() { self.positions(value, item.expr.span())? } else { vec![value] };
+            for (part, (position, ty)) in parts.into_iter().zip(&mut positions) {
+                let part = self.fitted(part, ty, item.expr.span())?;
+                self.store_field(object, position, part);
+            }
         }
         Ok(object)
+    }
+
+    /// The elements of `tuple`, in order.
+    pub fn positions(&mut self, tuple: Value, span: Span) -> Lower<Vec<Value>> {
+        let Type::Struct(shape) = self.ty(tuple) else { return self.fail(span, "a spread of this value in a tuple") };
+        let types: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
+        Ok(types.into_iter().enumerate().map(|(i, ty)| self.load_field(tuple, index(i), ty)).collect())
     }
 
     /// The whole part of a `number`: 0 for a NaN, and the nearest `i64` for one out of its range.

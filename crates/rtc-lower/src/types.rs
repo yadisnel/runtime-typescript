@@ -1,6 +1,6 @@
 //! The IR types of the checker's types.
 
-use rtc_analysis::subst::{Env, apply};
+use rtc_analysis::subst::{Env, apply, open};
 use rtc_ir::Type;
 use rtc_swc::common::Span;
 use rtc_types::intern::{CONSTRUCT_KEY, Property, Signature, Type as Checked, TypeId};
@@ -35,7 +35,7 @@ impl ModuleCx<'_> {
             if !members.iter().any(|m| matches!(types.get(*m), Checked::Instance { .. })) {
                 return id;
             }
-            let members: Vec<TypeId> = members.into_iter().map(|m| types.expand(m)).collect();
+            let members: Vec<TypeId> = members.into_iter().map(|m| open(types, m)).collect();
             id = types.union(&members);
         }
     }
