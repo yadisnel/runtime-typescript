@@ -128,6 +128,24 @@ pub(crate) fn frame_note(frame: Frame, write: &mut dyn FnMut(&str)) {
     }
 }
 
+/// Writes a line about an access to memory that failed, when it knows why: it gets the address, that of the instruction
+/// and the frame pointer. It runs in a signal handler, as a [`FrameNote`] does.
+pub type FaultNote = fn(usize, usize, usize, &mut dyn FnMut(&str));
+
+static FAULT_NOTE: OnceLock<FaultNote> = OnceLock::new();
+
+/// Sets what the engine prints before its report of a segmentation fault. Only the first call counts.
+pub fn set_fault_note(note: FaultNote) {
+    let _ = FAULT_NOTE.set(note);
+}
+
+/// Writes the note of a segmentation fault, if there is one.
+pub(crate) fn fault_note(address: usize, ip: usize, frame: usize, write: &mut dyn FnMut(&str)) {
+    if let Some(note) = FAULT_NOTE.get() {
+        note(address, ip, frame, write);
+    }
+}
+
 /// Invokes `func` for each frame of the current call stack (at most 100), innermost first.
 ///
 /// With `incremental == false` (the default mode) the stack is walked first and `func` is then
