@@ -8,18 +8,27 @@ files, [the compiler](tracking/2026-12-22-compiler.md) and [the libraries](track
 
 ## 22-12-2026: promises (019)
 
-`std/lang/promise.ts` has the members of `Promise` and its constructor. Two programs of `crates/rtc-tests/std` run them.
-`promise-members` prints what Node prints, with its microtasks in the same order. `promise-reasons` covers JD-004.
-T022 is open because `Promise.any` makes an `AggregateError`, whose constructor takes an array as an `Iterable`, and the
-lowering has no such conversion yet.
+| Item | Result |
+| --- | --- |
+| Closed tasks | None: 019 T022 lacks `Promise.any` |
+| Tests | `promise-members` prints what Node prints, with its microtasks in the same order; `promise-reasons` covers JD-004 |
+| Not checked | Linux, x86-64 and coverage |
 
-The checker has the official signatures of `Promise.all` and `Promise.allSettled`, so it now has mapped types over arrays
+`std/lang/promise.ts` has the constructor and every member but `any`, which makes an `AggregateError`: its constructor
+takes an array as an `Iterable`, a conversion that the lowering does not have yet.
+
+The checker has the official signatures of `Promise.all` and `Promise.allSettled`, and for them mapped types over arrays
 and tuples (`crates/rtc-types/src/mapped_types.rs`). The lowering takes rest parameters whose type is a tuple.
 
-Three defects found on the way and fixed. An object type matched the shape of another one whose function takes fewer types of
-arguments, as `Pair<string>` did for `Pair<number>`. A promise that is never fulfilled, returned by an `async` function,
-did not compile. The verifier refused a literal of a list or an object with an `await` inside, because its values were
-stored without the barrier of the collector.
+### Defects found and fixed in the cycle
+
+- An object type matched the shape of another one whose function takes fewer types of arguments, as `Pair<string>` did
+  for `Pair<number>`.
+- An `async` function that returned a promise that is never fulfilled did not compile.
+- A literal of a list or an object with an `await` inside stored its values without the barrier of the collector when the
+  function went on, so the verifier refused the program.
+- `f.apply(null)` for a function that needs arguments, and a write of `f.name` or `f.length`, passed or had another
+  error than the one of tsc.
 
 ## 22-12-2026: functions that wait (009)
 
