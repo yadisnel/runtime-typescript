@@ -1,5 +1,6 @@
 //! Calls: of a declared function, of a closure and of a member, with rest parameters and spread arguments.
 
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, MemberExpr};
@@ -11,7 +12,7 @@ use crate::assign::{Reference, written_name};
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
-use crate::runtime::{self, REGION_HEAP};
+use crate::runtime;
 
 /// The arguments a call writes.
 pub(crate) struct Arguments<'s> {
@@ -104,7 +105,8 @@ impl FunctionCx<'_, '_> {
             ("textOf", [value]) => {
                 let types = self.cx.given(arguments.span);
                 let value = self.expr(value)?;
-                self.text_of(value, &types, arguments.span)?
+                let region = self.string_region(arguments.span)?;
+                self.text_of(value, &types, region, arguments.span)?
             }
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
@@ -114,14 +116,14 @@ impl FunctionCx<'_, '_> {
                 self.flat_into(target, value, depth, arguments.span)?;
                 self.undefined()
             }
-            _ => return self.native_function(name, &args),
+            _ => return self.native_function(name, &args, arguments.span),
         };
         Ok(Some(value))
     }
 
     /// The call of a runtime function: its numbers are the whole part of what it is given, and its last argument is
     /// the region of what it makes.
-    fn native_function(&mut self, name: &str, args: &[&Expr]) -> Lower<Option<Value>> {
+    fn native_function(&mut self, name: &str, args: &[&Expr], span: Span) -> Lower<Option<Value>> {
         let Some((function, params)) = runtime::native(name) else { return Ok(None) };
         let mut values = Vec::new();
         for (arg, param) in args.iter().zip(params) {
@@ -141,7 +143,8 @@ impl FunctionCx<'_, '_> {
             });
         }
         if values.len() < params.len() {
-            values.push(self.int(Type::I8, REGION_HEAP));
+            let region = self.made_region(span)?;
+            values.push(self.int(Type::I8, region));
         }
         let given = self.call_runtime(function, values);
         let value = match self.ty(given) {
@@ -268,7 +271,8 @@ impl FunctionCx<'_, '_> {
         }
         if let Some(Type::Array(element)) = params.get(plain) {
             let capacity = self.int(Type::I64, i64::from(crate::ssa::index(rest.len())));
-            let array = self.new_array(element, capacity);
+            let region = self.cx.region_of(AllocationKind::Array, span)?;
+            let array = self.new_array(element, capacity, region);
             for arg in rest {
                 let value = self.expr(&arg.expr)?;
                 if arg.spread.is_some() {

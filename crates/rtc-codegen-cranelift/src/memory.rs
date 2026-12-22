@@ -2,7 +2,7 @@
 
 use rtc_analysis::repr::Repr;
 use rtc_codegen_common::data::immortal_header;
-use rtc_codegen_common::layout::{Pointer, ValueLayout, WORD, holds_pointer};
+use rtc_codegen_common::layout::{Part, Pointer, ValueLayout, WORD, holds_pointer};
 use rtc_codegen_common::type_tables::runtime_errors;
 use rtc_cranelift::ir::condcodes::IntCC;
 use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
@@ -116,19 +116,45 @@ impl FunctionCx<'_, '_> {
         let parts = self.parts(value);
         if barrier {
             for (part, word) in layout.parts.iter().zip(&parts) {
-                let pointer = match (part.pointer, &layout.repr) {
-                    (Pointer::No, _) => continue,
-                    (Pointer::Ambiguous, Some(Repr::Union(members))) => {
-                        self.pointer_or_null(members, parts[0], part.offset - WORD, *word)
-                    }
-                    _ => *word,
-                };
+                let Some(pointer) = self.collected(layout, *part, &parts, *word) else { continue };
                 let field = self.b.ins().iadd_imm_s(place.address, i64::from(place.offset + part.offset));
                 self.runtime(Runtime::WriteBarrier, &[place.object, field, pointer])?;
             }
         }
         self.store_value(layout, &parts, place.address, place.offset);
         Ok(())
+    }
+
+    /// The pointer a value holds, or 0.
+    fn pointer_in(&mut self, value: Value) -> Codegen<ir::Value> {
+        let ty = self.ty(value)?;
+        let layout = self.layout(&ty);
+        let parts = self.parts(value);
+        let mut out = self.int(types::I64, 0);
+        for (part, word) in layout.parts.iter().zip(&parts) {
+            if let Some(pointer) = self.collected(&layout, *part, &parts, *word) {
+                out = self.b.ins().bor(out, pointer);
+            }
+        }
+        Ok(out)
+    }
+
+    /// The pointer in the word `word`, the part `part` of a value of parts `parts`: `null` for a union that holds
+    /// something else, and none when it is never one.
+    fn collected(
+        &mut self,
+        layout: &ValueLayout,
+        part: Part,
+        parts: &[ir::Value],
+        word: ir::Value,
+    ) -> Option<ir::Value> {
+        match (part.pointer, &layout.repr) {
+            (Pointer::No, _) => None,
+            (Pointer::Ambiguous, Some(Repr::Union(members))) => {
+                Some(self.pointer_or_null(members, parts[0], part.offset - WORD, word))
+            }
+            _ => Some(word),
+        }
     }
 
     /// The word at `at` of the payload of a union when its tag says it is a pointer, and else `null`.
@@ -161,6 +187,12 @@ impl FunctionCx<'_, '_> {
                 let size = self.int(types::I32, i64::from(size));
                 let function = if region == Region::Arena { Runtime::AllocArena } else { Runtime::AllocHeap };
                 self.runtime_value(function, &[id, size])?
+            }
+            Region::Beside => {
+                let size = self.int(types::I32, i64::from(size));
+                let held = capacity.ok_or_else(|| self.error("`alloc_beside` without the value it will hold"))?;
+                let held = self.pointer_in(held)?;
+                self.runtime_value(Runtime::AllocBeside, &[id, size, held])?
             }
         };
         if self.cx.ir.shapes[shape].vtable.is_some() {

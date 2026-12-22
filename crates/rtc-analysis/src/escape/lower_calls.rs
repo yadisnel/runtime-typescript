@@ -2,13 +2,15 @@
 //! accesses to members that run an accessor.
 
 use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, SuperProp};
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{Type, TypeId};
 
 use crate::escape::facts::is_core_value;
 use crate::escape::graph::{Label, Var};
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Op};
-use crate::model::{ClassId, FunctionKind, Named, Node, callee_member, member_name, peel, super_name};
+use crate::model::{
+    Body, ClassId, FunctionId, FunctionKind, Model, Named, Node, Param, callee_member, member_name, peel, super_name,
+};
 use crate::natives::{self, Arguments, Native, Returned};
 use crate::uses::CallForm;
 
@@ -32,6 +34,9 @@ impl<'p> Lower<'_, 'p> {
                 Callee::Expr(callee) => (callee, call.args.as_slice()),
                 Callee::Super(_) => {
                     let arguments = self.arguments(&call.args);
+                    let base = self.base().and_then(|(_, base)| self.model.classes[base?].as_ref());
+                    let rest = base.and_then(|base| rest_position(self.model, base.constructor));
+                    let arguments = self.packed(arguments, rest, node);
                     self.super_call(arguments);
                     return None;
                 }
@@ -55,10 +60,54 @@ impl<'p> Lower<'_, 'p> {
         {
             self.convert(text.value, text.ty);
         }
+        let rest = self.rest(&callees, self.type_of(callee));
+        let arguments = self.packed(arguments, rest, node);
         let result = self.result(&callees, node);
         let thrown = self.thrown;
-        self.push(Op::Call(CallOp { callees, this, arguments, result, thrown, join }));
+        self.push(Op::Call(CallOp { callees, this, arguments, rest, result, thrown, join }));
         Some(result)
+    }
+
+    /// The position of the rest parameter of what a call calls, whose type is `ty`: the caller goes by the type, which
+    /// can ask for other parameters than the function has. Native code takes its arguments one by one.
+    fn rest(&self, callees: &[CalleeOp], ty: Option<TypeId>) -> Option<usize> {
+        if callees.iter().all(|callee| matches!(callee, CalleeOp::Native(_))) {
+            return None;
+        }
+        let types = &self.model.program.types;
+        let calls = |member: TypeId| {
+            let shape = match types.get(member) {
+                Type::Instance { generic, .. } => types.generic_body(*generic),
+                _ => member,
+            };
+            let Type::Object { calls, .. } = types.get(shape) else { return None };
+            (!calls.is_empty()).then_some(calls)
+        };
+        if let Some(calls) = ty.and_then(|ty| types.members(ty).into_iter().find_map(calls)) {
+            return calls.iter().find_map(|call| call.params.iter().position(|param| param.rest));
+        }
+        callees.iter().find_map(|callee| match callee {
+            CalleeOp::Functions(ids) => ids.iter().find_map(|id| rest_position(self.model, *id)),
+            _ => None,
+        })
+    }
+
+    /// The arguments with those from the position `rest` on in the array the caller makes of them at `node`.
+    fn packed(&mut self, mut arguments: Vec<Argument>, rest: Option<usize>, node: Node) -> Vec<Argument> {
+        let Some(rest) = rest else { return arguments };
+        let array = self.site(node, AllocationKind::Array);
+        for (position, argument) in arguments.iter().enumerate() {
+            if position >= rest || argument.spread {
+                let value = if argument.spread { self.load(argument.value) } else { argument.value };
+                self.push(Op::Store { value, object: array });
+            }
+        }
+        arguments.truncate(rest);
+        while arguments.len() < rest {
+            arguments.push(Argument { value: self.var(), spread: false, ty: None });
+        }
+        arguments.push(Argument { value: array, spread: true, ty: None });
+        arguments
     }
 
     /// The node of a call's result, an allocation when native code makes it.
@@ -193,24 +242,28 @@ impl<'p> Lower<'_, 'p> {
 
     fn super_call(&mut self, arguments: Vec<Argument>) {
         let base = self.base().and_then(|(_, base)| self.model.classes[base?].as_ref());
+        let rest = base.and_then(|base| rest_position(self.model, base.constructor));
         let callee = match base {
             Some(base) => CalleeOp::Functions(vec![base.constructor]),
             // A class of the library: an error keeps its message and its cause.
             None => CalleeOp::Native(Native { result: Returned::Scalar, arguments: Arguments::Receiver, ..OWN }),
         };
         let (this, result, thrown) = (Some(self.this), self.var(), self.thrown);
-        self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, result, thrown, join: Join::Floating }));
+        let join = Join::Floating;
+        self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, rest, result, thrown, join }));
     }
 
-    /// A derived class without a constructor passes its arguments to its base's.
+    /// A derived class without a constructor passes its arguments to its base's, the array of a rest one included.
     pub fn implicit_super(&mut self, _: &'p Class) {
         let count = self.base().map_or(0, |(class, _)| {
             let ancestry = self.model.ancestry(class);
             let constructors = ancestry.iter().filter_map(|c| self.model.classes[*c].as_ref());
             constructors.map(|c| self.model.functions[c.constructor].params.len()).max().unwrap_or_default()
         });
-        let arguments = (0..count.max(1))
-            .map(|i| Argument { value: self.label(Label::Param(i)), spread: false, ty: None })
+        let rest = rest_position(self.model, self.id);
+        let count = rest.map_or(count.max(1), |rest| rest + 1);
+        let arguments = (0..count)
+            .map(|i| Argument { value: self.label(Label::Param(i)), spread: rest == Some(i), ty: None })
             .collect();
         self.super_call(arguments);
     }
@@ -228,11 +281,14 @@ impl<'p> Lower<'_, 'p> {
                 (CalleeOp::Native(natives::OPAQUE), AllocationKind::Native)
             }
         };
+        let rest = self.rest(std::slice::from_ref(&callee), None);
+        let arguments = self.packed(arguments, rest, node);
         let made = self.site(node, kind);
         let is_native = matches!(callee, CalleeOp::Native(_));
         let result = if is_native { made } else { self.var() };
         let (this, thrown) = ((!is_native).then_some(made), self.thrown);
-        self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, result, thrown, join: Join::Floating }));
+        let join = Join::Floating;
+        self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, rest, result, thrown, join }));
         made
     }
 
@@ -282,7 +338,8 @@ impl<'p> Lower<'_, 'p> {
             callees.push(CalleeOp::Value(held));
         }
         let (this, thrown) = (Some(object), self.thrown);
-        self.push(Op::Call(CallOp { callees, this, arguments, result, thrown, join: Join::Floating }));
+        let join = Join::Floating;
+        self.push(Op::Call(CallOp { callees, this, arguments, rest: None, result, thrown, join }));
     }
 
     /// Calls the methods of the program that `name`, a member the language calls by itself, is on `this`.
@@ -300,6 +357,7 @@ impl<'p> Lower<'_, 'p> {
             callees,
             this: Some(this),
             arguments: Vec::new(),
+            rest: None,
             result,
             thrown,
             join: Join::Awaited,
@@ -357,9 +415,28 @@ impl<'p> Lower<'_, 'p> {
         let (thrown, result) = (self.thrown, self.var());
         let arguments = vec![Argument { value: made, spread: false, ty: None }];
         let join = Join::Floating;
-        self.push(Op::Call(CallOp { callees: vec![callee], this: None, arguments, result, thrown, join }));
+        self.push(Op::Call(CallOp { callees: vec![callee], this: None, arguments, rest: None, result, thrown, join }));
         self.push(Op::Store { value: result, object: made });
     }
+}
+
+/// The position of the rest parameter of the function `id`; the constructor a class does not write has that of its
+/// superclass.
+pub fn rest_position(model: &Model<'_>, id: FunctionId) -> Option<usize> {
+    let own = |id: FunctionId| {
+        let is_rest = |param: &Param<'_>| matches!(param, Param::Pattern(rtc_swc::ast::Pat::Rest(_)));
+        model.functions[id].params.iter().position(is_rest)
+    };
+    let Body::Class(_) = model.functions[id].body else { return own(id) };
+    let ancestry = model.functions[id].class.map(|class| model.ancestry(class)).unwrap_or_default();
+    let mut constructors = ancestry.iter().filter_map(|class| Some(model.classes[*class].as_ref()?.constructor));
+    let is_written = |id: &FunctionId| match model.functions[*id].body {
+        Body::Class(class) => {
+            class.body.iter().any(|m| matches!(m, rtc_swc::ast::ClassMember::Constructor(c) if c.body.is_some()))
+        }
+        _ => false,
+    };
+    constructors.find(is_written).and_then(own)
 }
 
 /// A native function of the class a class of the program extends.

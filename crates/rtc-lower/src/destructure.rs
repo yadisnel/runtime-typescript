@@ -1,5 +1,6 @@
 //! Patterns (009 FR-010): each name or place of a pattern takes its part of a value, from left to right.
 
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_ir::{Type, Value};
 use rtc_swc::ast::{ArrayPat, Expr, ObjectPat, ObjectPatProp, Pat};
 use rtc_swc::common::{Span, Spanned};
@@ -132,7 +133,8 @@ impl FunctionCx<'_, '_> {
             match (&ty, size) {
                 (Type::Array(element), _) if matches!(item, Pat::Rest(_)) => {
                     let none = self.int(Type::I64, 0);
-                    let rest = self.new_array(element, none);
+                    let region = self.cx.region_of(AllocationKind::Array, item.span())?;
+                    let rest = self.new_array(element, none, region);
                     self.append(rest, value, i64::from(index(position)), pat.span)?;
                     self.bind(item, rest, types, mode)?;
                 }

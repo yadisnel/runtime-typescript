@@ -8,7 +8,7 @@ use rtc_swc::ast::{
 };
 use rtc_swc::common::{Span, Spanned, SyntaxContext};
 
-use crate::binder::{Checker, SymbolKind, key_name, suggestion};
+use crate::binder::{BodyRuns, Checker, SymbolKind, key_name, suggestion};
 use crate::builtins;
 use crate::check_decl::Body;
 use crate::classes::prop_name;
@@ -416,8 +416,8 @@ impl Checker {
         // While types are built (an interface's computed key), the program's order does not apply.
         let in_types = self.building_types && symbol.kind == SymbolKind::Enum;
         // The body of a function called where it is written runs there.
-        let runs_later =
-            late || self.returns.iter().any(|function| symbol.depth < function.scope && !function.immediate);
+        let runs_later = late
+            || self.returns.iter().any(|function| symbol.depth < function.scope && function.runs != BodyRuns::Here);
         if !symbol.reached && !runs_later && !in_types {
             self.report_early_read(ident, index);
             let symbol = &self.symbols[index];
@@ -436,7 +436,7 @@ impl Checker {
         {
             return here;
         }
-        self.narrowed_read(index, deferred, ty)
+        self.narrowed(index).unwrap_or(ty)
     }
 
     /// TS2454 at a read of a `let` not assigned on every path to it, unless a condition that leaves `undefined` out
@@ -496,22 +496,6 @@ impl Checker {
             return true;
         }
         false
-    }
-
-    /// The type a read of symbol `index` sees: what a condition narrowed it to, or `ty`. A function inside the one
-    /// that declares a `let` or a parameter runs when called: the narrowing outside holds in it only when the name is
-    /// not assigned after the function is made.
-    fn narrowed_read(&self, index: usize, deferred: bool, ty: TypeId) -> TypeId {
-        if deferred && matches!(self.symbols[index].kind, SymbolKind::Let | SymbolKind::Parameter) {
-            let depth = self.symbols[index].depth;
-            let made = self.returns.iter().find(|r| r.scope > depth).map(|r| r.start);
-            if let (Some(made), Some(last)) = (made, self.declared.last_assigned.get(&index))
-                && *last > made
-            {
-                return ty;
-            }
-        }
-        self.narrowed(index).unwrap_or(ty)
     }
 
     /// A call of an expression, with the type arguments it writes and what its context expects of its result.

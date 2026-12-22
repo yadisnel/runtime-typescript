@@ -150,12 +150,8 @@ impl<'p> Lower<'_, 'p> {
         for (index, param) in params.iter().enumerate() {
             let given = self.label(Label::Param(index));
             match param {
-                // The extra arguments all go to the parameter's node, which the array made of them holds.
-                Param::Pattern(Pat::Rest(rest)) => {
-                    let array = self.site(self.node(rest), AllocationKind::Array);
-                    self.push(Op::Store { value: given, object: array });
-                    self.pattern(&rest.arg, Some(array));
-                }
+                // The caller makes the array of the extra arguments.
+                Param::Pattern(Pat::Rest(rest)) => self.pattern(&rest.arg, Some(given)),
                 Param::Pattern(pat) => self.pattern(pat, Some(given)),
                 Param::Field(binding) => {
                     if let Some(symbol) = self.model.declared(self.file, &binding.id) {
@@ -208,7 +204,11 @@ impl<'p> Lower<'_, 'p> {
     /// A captured variable that is assigned lives in a cell its closures share, as long as the longest of them.
     fn cells(&mut self) {
         for (symbol, var) in self.flow.variables.clone() {
-            if self.facts.is_captured(symbol) && self.model.assigned.contains(&symbol) {
+            if !self.facts.is_captured(symbol) {
+                continue;
+            }
+            self.flow.captured.push(symbol);
+            if self.model.assigned.contains(&symbol) {
                 let info = &self.model.program.symbols[symbol];
                 let node = Node::new(info.file, info.decl);
                 self.flow.sites.push(SiteOp { var, node, kind: AllocationKind::Cell, in_loop: false });
@@ -524,7 +524,16 @@ impl<'p> Lower<'_, 'p> {
             }
             Expr::Object(object) => Some(self.object(object)),
             Expr::Arrow(arrow) => self.function(self.node(arrow)),
-            Expr::Fn(f) => self.function(self.node(f.function.as_ref())),
+            Expr::Fn(f) => {
+                let value = self.function(self.node(f.function.as_ref()));
+                // Its own name is a variable around it, which its code captures.
+                let own = f.ident.as_ref().and_then(|name| self.model.declared(self.file, name));
+                if let (Some(value), Some(own)) = (value, own.filter(|own| self.facts.is_captured(*own))) {
+                    let own = self.symbol(own);
+                    self.push(Op::Flow(value, own));
+                }
+                value
+            }
             Expr::Class(c) => {
                 self.class(&c.class);
                 None

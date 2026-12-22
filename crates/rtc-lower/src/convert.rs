@@ -39,6 +39,10 @@ impl FunctionCx<'_, '_> {
         }
         if self.cx.is_unknown(target) && (source.is_object() || matches!(source, Type::Closure(_))) {
             let held = if source.is_object() { Type::Ptr } else { any_closure() };
+            // Code that asks for a function may adapt it.
+            if !source.is_object() {
+                self.cx.hold(&source);
+            }
             let value = self.cast(value, &held);
             return self.convert(value, target, span);
         }

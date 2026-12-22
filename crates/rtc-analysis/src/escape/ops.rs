@@ -72,6 +72,9 @@ pub struct CallOp {
     pub this: Option<Var>,
     /// The arguments; a spread one stands for all from its position on.
     pub arguments: Vec<Argument>,
+    /// The position of the array the caller makes of the arguments a rest parameter takes, the last argument; it is
+    /// passed as if it were spread, except to a function whose rest parameter is there.
+    pub rest: Option<usize>,
     /// The result.
     pub result: Var,
     /// Where what it throws goes.
@@ -148,6 +151,8 @@ pub struct Flow {
     pub sites: Vec<SiteOp>,
     /// The node every value of a function that suspends must outlive: its task, or its generator object.
     pub frame: Option<Var>,
+    /// Those of its variables that the functions inside it capture.
+    pub captured: Vec<SymbolId>,
     /// The nodes of its own variables.
     pub variables: BTreeMap<SymbolId, Var>,
 }

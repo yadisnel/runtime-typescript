@@ -52,6 +52,7 @@ macro_rules! runtime {
 runtime! {
     AllocHeap = "rt_alloc_heap"(I32, I32) -> I64,
     AllocArena = "rt_alloc_arena"(I32, I32) -> I64,
+    AllocBeside = "rt_alloc_beside"(I32, I32, I64) -> I64,
     AllocArray = "rt_alloc_array"(I32, I32, I64, I8) -> I64,
     ArrayGrow = "rt_array_grow"(I64, I32, I32, I64),
     WriteBarrier = "rt_write_barrier"(I64, I64, I64),

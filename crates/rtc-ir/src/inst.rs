@@ -193,6 +193,8 @@ named! {
         Arena = "alloc_arena",
         /// The heap of the core.
         Heap = "alloc_heap",
+        /// The arena when a value it will hold is in one, and else the heap.
+        Beside = "alloc_beside",
     }
 }
 
@@ -288,13 +290,13 @@ pub enum Op {
         /// The arguments.
         args: [Value; 2],
     },
-    /// An allocation, with its capacity for an array.
+    /// An allocation, with its capacity for an array and, for `alloc_beside`, the value it will hold.
     Alloc {
         /// Where it goes.
         region: Region,
         /// The type of the result.
         ty: Type,
-        /// The capacity of an array.
+        /// The capacity of an array, or the value the object of an `alloc_beside` will hold.
         capacity: Option<Value>,
     },
     /// The value of a field.
