@@ -203,6 +203,10 @@ fn core_function(name: &str) -> Native {
     if matches!(name, "mathRandom" | "dateNow") {
         return REPORTS;
     }
+    if matches!(name, "jsonObject" | "jsonParse") {
+        // The arrays they are given get objects of the heap.
+        return native(Arguments::Kept, Returned::Scalar);
+    }
     if name == "valuesOf" {
         return native(Arguments::ResultHolds, Returned::Fresh);
     }

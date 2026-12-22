@@ -15,6 +15,7 @@ io = false
 rt-gc = { path = "../rt-gc" }
 rt-jsnum = { path = "../rt-jsnum" }
 rt-libm = { path = "../rt-libm" }
+rt-std-json = { path = "../rt-std-json" }
 rt-std-lang = { path = "../rt-std-lang" }
 rt-tz = { path = "../rt-tz" }
 

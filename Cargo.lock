@@ -11,6 +11,7 @@ dependencies = [
  "rt-jsnum",
  "rt-libm",
  "rt-runtime",
+ "rt-std-json",
  "rt-std-lang",
  "rt-tz",
  "xtask",
@@ -315,7 +316,7 @@ dependencies = [
 name = "rt-std-json"
 version = "0.1.0"
 dependencies = [
- "rt-abi",
+ "rt-jsnum",
  "rt-json-core",
 ]
 

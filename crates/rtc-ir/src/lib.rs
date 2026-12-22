@@ -19,7 +19,7 @@ pub mod verify;
 
 pub use func::{
     Block, Declaration, Field, Function, Global, Initializers, Local, Module, Param, Program, RuntimeFunction, Shape,
-    Slot, Span, Suspends, Vtable,
+    Slot, Span, Suspends, UNKNOWN_ARRAY, Vtable,
 };
 pub use inst::{BlockId, Edge, Inst, Op, Value};
 pub use types::{Signature, Type};
