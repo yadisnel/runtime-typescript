@@ -1479,8 +1479,10 @@ impl Checker {
         if let (Some(annotation), Some(target)) = (return_type, declared) {
             self.check_result_annotation(kind, annotation, target, body.is_some());
         }
+        let expected_yield = contextual.filter(|_| declared.is_none()).and_then(|c| self.expected_yield(kind, c.ret));
         let context = ReturnContext {
             declared,
+            expected_yield,
             expected: contextual
                 .map(|c| self.return_target(kind, c.ret))
                 .filter(|ty| !matches!(*ty, well_known::ERROR | well_known::VOID)),

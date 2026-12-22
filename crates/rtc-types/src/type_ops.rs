@@ -301,6 +301,13 @@ impl Checker {
     pub(crate) fn keyof(&mut self, ty: TypeId) -> TypeId {
         // `keyof T` waits for the instantiation that gives `T` a type.
         let expanded = self.types.expand(ty);
+        match self.types.get(expanded).clone() {
+            Type::Utility { name, args } if name == "Record" => return args[0],
+            Type::Utility { name, args } if ["Partial", "Required", "Readonly"].contains(&&*name) => {
+                return self.keyof(args[0]);
+            }
+            _ => {}
+        }
         if self.types.waits(expanded) {
             return self.deferred_keys(ty);
         }
@@ -420,6 +427,9 @@ impl Checker {
             _ => None,
         };
         let keys = self.resolve(constraint);
+        if let Type::Param(_) = self.types.get(keys) {
+            return self.mapped_over_parameter(mapped, keys);
+        }
         if keys == well_known::ERROR || self.types.mentions_param(keys) {
             return well_known::ERROR;
         }
@@ -441,6 +451,22 @@ impl Checker {
         let object = self.object_of(properties);
         self.declared.mapped_objects.insert(object);
         object
+    }
+
+    /// `{ [P in K]: V }` over a type parameter `K` is `Record<K, V>` when `V` does not name `P`.
+    fn mapped_over_parameter(&mut self, mapped: &TsMappedType, keys: TypeId) -> TypeId {
+        let Some(value) = mapped.type_ann.as_deref().filter(|_| mapped.optional.is_none() && mapped.readonly.is_none())
+        else {
+            return well_known::ERROR;
+        };
+        let key = self.type_param_id(&mapped.type_param);
+        self.types.set_constraint(key, keys);
+        let named = self.types.intern(Type::Param(key));
+        self.push_scope();
+        self.declare_type(&mapped.type_param.name.sym, named);
+        let value = self.resolve(value);
+        self.pop_scope();
+        if self.types.mentions_any(value, &[key]) { well_known::ERROR } else { self.utility("Record", &[keys, value]) }
     }
 
     /// `A extends B ? X : Y` over concrete types.

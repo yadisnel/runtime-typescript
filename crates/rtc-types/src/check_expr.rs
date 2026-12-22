@@ -755,7 +755,9 @@ impl Checker {
                 Some(constraint) if constraint != object => self.indexed(constraint, index, at),
                 _ => well_known::ERROR,
             },
-            Type::Object { .. } if self.types.mentions_param(index) => self.known_indexed(object, index),
+            Type::Object { .. } | Type::Utility { .. } if self.types.mentions_param(index) => {
+                self.known_indexed(object, index)
+            }
             Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
             Type::Intersection(members) => match self.types.constrained(&members) {
                 known if known != object => self.indexed(known, index, at),

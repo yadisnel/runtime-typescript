@@ -50,6 +50,10 @@ pub(crate) struct DeclaredState {
     /// The type parameters of generic functions given to the call being read that the function it returns takes
     /// (`generic_values.rs`).
     pub composed: Vec<u32>,
+    /// The type parameters of the call being read whose type a parameter of a function given to it took already.
+    pub fixed: Vec<(u32, TypeId)>,
+    /// The types the last generic signature gave its type parameters.
+    pub last_inferred: Vec<(u32, TypeId)>,
     /// The module of the declarations of the environment, when the program has them (`environment.rs`).
     pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.
@@ -318,6 +322,8 @@ pub(crate) struct ReturnContext {
     pub declared: Option<TypeId>,
     /// What the context expects each value it returns to be, without an annotation.
     pub expected: Option<TypeId>,
+    /// What the context expects each value a generator yields to be, without an annotation.
+    pub expected_yield: Option<TypeId>,
     /// The types of its `return` expressions, for an inferred return type.
     pub returned: Vec<TypeId>,
     /// The depth of the function's own scope: a name declared at a lower depth is read later, when it is called.
