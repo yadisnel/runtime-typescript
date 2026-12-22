@@ -32,3 +32,11 @@ class Keyed {
 }
 
 export { key, label, wrong, text, kind, made, isIt, inside, back, Keyed };
+
+interface Marked {
+  readonly [key]: string;
+  [Symbol.toPrimitive]: number;
+}
+const marked: Marked = { [key]: "a", [Symbol.toPrimitive]: 1 };
+const unmarked: Marked = { [Symbol.toPrimitive]: 1 };
+export { marked, unmarked };

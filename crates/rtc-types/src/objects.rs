@@ -132,7 +132,7 @@ impl Checker {
         }
         let context = typed.then_some(well_known::STRING);
         let ty = self.check_expr(&computed.expr, context);
-        self.literal_name(ty)
+        self.literal_name(ty).or_else(|| self.symbol_key_name(&computed.expr))
     }
 
     fn literal_property(&mut self, prop: &Prop, expected: Option<TypeId>) -> Option<Property> {
