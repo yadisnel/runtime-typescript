@@ -1,0 +1,4363 @@
+exec	a		abcabc	0	0-1
+matches	a		abcabc		0-1
+replace	a		abcabc		bcabc
+split	a		abcabc	2	=|=bc
+exec	a	g	abcabc	1	3-4
+matches	a	g	abcabc		0-1,3-4
+replace	a	g	abcabc	x	xbcxbc
+split	a	g	abcabc	100	=|=bc|=bc
+exec	a	i	abcabc	0	0-1
+matches	a	i	abcabc		0-1
+replace	a	i	abcabc	$	$bcabc
+split	a	i	abcabc	100	=|=bc|=bc
+exec	a	u	abcabc	0	0-1
+matches	a	u	abcabc		0-1
+replace	a	u	abcabc	$$	$bcabc
+split	a	u	abcabc	100	=|=bc|=bc
+exec	a	gu	abcabc	0	0-1
+matches	a	gu	abcabc		0-1,3-4
+replace	a	gu	abcabc	[$&]	[a]bc[a]bc
+split	a	gu	abcabc	100	=|=bc|=bc
+exec	a	iu	abcabc	0	0-1
+matches	a	iu	abcabc		0-1
+replace	a	iu	abcabc	$`|$'	|bcabcbcabc
+split	a	iu	abcabc	2	=|=bc
+exec	a	v	abcabc	0	0-1
+matches	a	v	abcabc		0-1
+replace	a	v	abcabc	$0$1$01$10$2$02	$0$1$01$10$2$02bcabc
+split	a	v	abcabc	100	=|=bc|=bc
+exec	a	gv	abcabc	3	3-4
+matches	a	gv	abcabc		0-1,3-4
+replace	a	gv	abcabc	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<bc$<x>$<year>$<nope>$<bc
+split	a	gv	abcabc	100	=|=bc|=bc
+exec	a	iv	abcabc	0	0-1
+matches	a	iv	abcabc		0-1
+replace	a	iv	abcabc	$<\ud835\udc9c>	$<\ud835\udc9c>bcabc
+split	a	iv	abcabc	100	=|=bc|=bc
+exec	a	y	abcabc	1	null
+matches	a	y	abcabc		0-1
+replace	a	y	abcabc	\u00e9$1	\u00e9$1bcabc
+split	a	y	abcabc	100	=|=bc|=bc
+exec	a	gy	abcabc	2	null
+matches	a	gy	abcabc		0-1
+replace	a	gy	abcabc	\ud83d$1\ude00	\ud83d$1\ude00bcabc
+split	a	gy	abcabc	2	=|=bc
+exec	a	uy	abcabc	3	3-4
+matches	a	uy	abcabc		0-1
+replace	a	uy	abcabc		bcabc
+split	a	uy	abcabc	100	=|=bc|=bc
+exec	a	m	abcabc	0	0-1
+matches	a	m	abcabc		0-1
+replace	a	m	abcabc	x	xbcabc
+split	a	m	abcabc	100	=|=bc|=bc
+exec	a	gm	abcabc	1	3-4
+matches	a	gm	abcabc		0-1,3-4
+replace	a	gm	abcabc	$	$bc$bc
+split	a	gm	abcabc	100	=|=bc|=bc
+exec	a	s	abcabc	0	0-1
+matches	a	s	abcabc		0-1
+replace	a	s	abcabc	$$	$bcabc
+split	a	s	abcabc	100	=|=bc|=bc
+exec	a	gs	abcabc	3	3-4
+matches	a	gs	abcabc		0-1,3-4
+replace	a	gs	abcabc	[$&]	[a]bc[a]bc
+split	a	gs	abcabc	2	=|=bc
+exec	a	dgimsuy	abcabc	0	0-1
+matches	a	dgimsuy	abcabc		0-1
+replace	a	dgimsuy	abcabc	$`|$'	|bcabcbcabc
+split	a	dgimsuy	abcabc	100	=|=bc|=bc
+exec	(b)(x)?		abc	0	1-2 1-2 _
+matches	(b)(x)?		abc		1-2 1-2 _
+replace	(b)(x)?		abc	$0$1$01$10$2$02	a$0bbb0c
+split	(b)(x)?		abc	100	=a|=b|_|=c
+exec	(b)(x)?	g	abc	2	null
+matches	(b)(x)?	g	abc		1-2 1-2 _
+replace	(b)(x)?	g	abc	$<x>$<year>$<nope>$<	a$<x>$<year>$<nope>$<c
+split	(b)(x)?	g	abc	100	=a|=b|_|=c
+exec	(b)(x)?	i	abc	0	1-2 1-2 _
+matches	(b)(x)?	i	abc		1-2 1-2 _
+replace	(b)(x)?	i	abc	$<\ud835\udc9c>	a$<\ud835\udc9c>c
+split	(b)(x)?	i	abc	100	=a|=b|_|=c
+exec	(b)(x)?	u	abc	0	1-2 1-2 _
+matches	(b)(x)?	u	abc		1-2 1-2 _
+replace	(b)(x)?	u	abc	\u00e9$1	a\u00e9bc
+split	(b)(x)?	u	abc	2	=a|=b
+exec	(b)(x)?	gu	abc	1	1-2 1-2 _
+matches	(b)(x)?	gu	abc		1-2 1-2 _
+replace	(b)(x)?	gu	abc	\ud83d$1\ude00	a\ud83db\ude00c
+split	(b)(x)?	gu	abc	100	=a|=b|_|=c
+exec	(b)(x)?	iu	abc	0	1-2 1-2 _
+matches	(b)(x)?	iu	abc		1-2 1-2 _
+replace	(b)(x)?	iu	abc		ac
+split	(b)(x)?	iu	abc	100	=a|=b|_|=c
+exec	(b)(x)?	v	abc	0	1-2 1-2 _
+matches	(b)(x)?	v	abc		1-2 1-2 _
+replace	(b)(x)?	v	abc	x	axc
+split	(b)(x)?	v	abc	100	=a|=b|_|=c
+exec	(b)(x)?	gv	abc	0	1-2 1-2 _
+matches	(b)(x)?	gv	abc		1-2 1-2 _
+replace	(b)(x)?	gv	abc	$	a$c
+split	(b)(x)?	gv	abc	100	=a|=b|_|=c
+exec	(b)(x)?	iv	abc	0	1-2 1-2 _
+matches	(b)(x)?	iv	abc		1-2 1-2 _
+replace	(b)(x)?	iv	abc	$$	a$c
+split	(b)(x)?	iv	abc	2	=a|=b
+exec	(b)(x)?	y	abc	2	null
+matches	(b)(x)?	y	abc		
+replace	(b)(x)?	y	abc	[$&]	abc
+split	(b)(x)?	y	abc	100	=a|=b|_|=c
+exec	(b)(x)?	gy	abc	3	null
+matches	(b)(x)?	gy	abc		
+replace	(b)(x)?	gy	abc	$`|$'	abc
+split	(b)(x)?	gy	abc	100	=a|=b|_|=c
+exec	(b)(x)?	uy	abc	0	null
+matches	(b)(x)?	uy	abc		
+replace	(b)(x)?	uy	abc	$0$1$01$10$2$02	abc
+split	(b)(x)?	uy	abc	100	=a|=b|_|=c
+exec	(b)(x)?	m	abc	0	1-2 1-2 _
+matches	(b)(x)?	m	abc		1-2 1-2 _
+replace	(b)(x)?	m	abc	$<x>$<year>$<nope>$<	a$<x>$<year>$<nope>$<c
+split	(b)(x)?	m	abc	100	=a|=b|_|=c
+exec	(b)(x)?	gm	abc	2	null
+matches	(b)(x)?	gm	abc		1-2 1-2 _
+replace	(b)(x)?	gm	abc	$<\ud835\udc9c>	a$<\ud835\udc9c>c
+split	(b)(x)?	gm	abc	2	=a|=b
+exec	(b)(x)?	s	abc	0	1-2 1-2 _
+matches	(b)(x)?	s	abc		1-2 1-2 _
+replace	(b)(x)?	s	abc	\u00e9$1	a\u00e9bc
+split	(b)(x)?	s	abc	100	=a|=b|_|=c
+exec	(b)(x)?	gs	abc	0	1-2 1-2 _
+matches	(b)(x)?	gs	abc		1-2 1-2 _
+replace	(b)(x)?	gs	abc	\ud83d$1\ude00	a\ud83db\ude00c
+split	(b)(x)?	gs	abc	100	=a|=b|_|=c
+exec	(b)(x)?	dgimsuy	abc	1	1-2 1-2 _
+matches	(b)(x)?	dgimsuy	abc		
+replace	(b)(x)?	dgimsuy	abc		abc
+split	(b)(x)?	dgimsuy	abc	100	=a|=b|_|=c
+exec			ab	0	0-0
+matches			ab		0-0
+replace			ab	x	xab
+split			ab	100	=a|=b
+exec		g	ab	3	null
+matches		g	ab		0-0,1-1,2-2
+replace		g	ab	$	$a$b$
+split		g	ab	2	=a|=b
+exec		i	ab	0	0-0
+matches		i	ab		0-0
+replace		i	ab	$$	$ab
+split		i	ab	100	=a|=b
+exec		u	ab	0	0-0
+matches		u	ab		0-0
+replace		u	ab	[$&]	[]ab
+split		u	ab	100	=a|=b
+exec		gu	ab	2	2-2
+matches		gu	ab		0-0,1-1,2-2
+replace		gu	ab	$`|$'	|abaa|bbab|
+split		gu	ab	100	=a|=b
+exec		iu	ab	0	0-0
+matches		iu	ab		0-0
+replace		iu	ab	$0$1$01$10$2$02	$0$1$01$10$2$02ab
+split		iu	ab	100	=a|=b
+exec		v	ab	0	0-0
+matches		v	ab		0-0
+replace		v	ab	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<ab
+split		v	ab	2	=a|=b
+exec		gv	ab	1	1-1
+matches		gv	ab		0-0,1-1,2-2
+replace		gv	ab	$<\ud835\udc9c>	$<\ud835\udc9c>a$<\ud835\udc9c>b$<\ud835\udc9c>
+split		gv	ab	100	=a|=b
+exec		iv	ab	0	0-0
+matches		iv	ab		0-0
+replace		iv	ab	\u00e9$1	\u00e9$1ab
+split		iv	ab	100	=a|=b
+exec		y	ab	3	null
+matches		y	ab		0-0
+replace		y	ab	\ud83d$1\ude00	\ud83d$1\ude00ab
+split		y	ab	100	=a|=b
+exec		gy	ab	0	0-0
+matches		gy	ab		0-0,1-1,2-2
+replace		gy	ab		ab
+split		gy	ab	100	=a|=b
+exec		uy	ab	1	1-1
+matches		uy	ab		0-0
+replace		uy	ab	x	xab
+split		uy	ab	2	=a|=b
+exec		m	ab	0	0-0
+matches		m	ab		0-0
+replace		m	ab	$	$ab
+split		m	ab	100	=a|=b
+exec		gm	ab	3	null
+matches		gm	ab		0-0,1-1,2-2
+replace		gm	ab	$$	$a$b$
+split		gm	ab	100	=a|=b
+exec		s	ab	0	0-0
+matches		s	ab		0-0
+replace		s	ab	[$&]	[]ab
+split		s	ab	100	=a|=b
+exec		gs	ab	1	1-1
+matches		gs	ab		0-0,1-1,2-2
+replace		gs	ab	$`|$'	|abaa|bbab|
+split		gs	ab	100	=a|=b
+exec		dgimsuy	ab	2	2-2
+matches		dgimsuy	ab		0-0,1-1,2-2
+replace		dgimsuy	ab	$0$1$01$10$2$02	$0$1$01$10$2$02a$0$1$01$10$2$02b$0$1$01$10$2$02
+split		dgimsuy	ab	2	=a|=b
+exec	^		a\u000ab	0	0-0
+matches	^		a\u000ab		0-0
+replace	^		a\u000ab	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<a\u000ab
+split	^		a\u000ab	100	=a\u000ab
+exec	^	g	a\u000ab	0	0-0
+matches	^	g	a\u000ab		0-0
+replace	^	g	a\u000ab	$<\ud835\udc9c>	$<\ud835\udc9c>a\u000ab
+split	^	g	a\u000ab	100	=a\u000ab
+exec	^	i	a\u000ab	0	0-0
+matches	^	i	a\u000ab		0-0
+replace	^	i	a\u000ab	\u00e9$1	\u00e9$1a\u000ab
+split	^	i	a\u000ab	100	=a\u000ab
+exec	^	u	a\u000ab	0	0-0
+matches	^	u	a\u000ab		0-0
+replace	^	u	a\u000ab	\ud83d$1\ude00	\ud83d$1\ude00a\u000ab
+split	^	u	a\u000ab	100	=a\u000ab
+exec	^	gu	a\u000ab	3	null
+matches	^	gu	a\u000ab		0-0
+replace	^	gu	a\u000ab		a\u000ab
+split	^	gu	a\u000ab	2	=a\u000ab
+exec	^	iu	a\u000ab	0	0-0
+matches	^	iu	a\u000ab		0-0
+replace	^	iu	a\u000ab	x	xa\u000ab
+split	^	iu	a\u000ab	100	=a\u000ab
+exec	^	v	a\u000ab	0	0-0
+matches	^	v	a\u000ab		0-0
+replace	^	v	a\u000ab	$	$a\u000ab
+split	^	v	a\u000ab	100	=a\u000ab
+exec	^	gv	a\u000ab	2	null
+matches	^	gv	a\u000ab		0-0
+replace	^	gv	a\u000ab	$$	$a\u000ab
+split	^	gv	a\u000ab	100	=a\u000ab
+exec	^	iv	a\u000ab	0	0-0
+matches	^	iv	a\u000ab		0-0
+replace	^	iv	a\u000ab	[$&]	[]a\u000ab
+split	^	iv	a\u000ab	100	=a\u000ab
+exec	^	y	a\u000ab	0	0-0
+matches	^	y	a\u000ab		0-0
+replace	^	y	a\u000ab	$`|$'	|a\u000aba\u000ab
+split	^	y	a\u000ab	2	=a\u000ab
+exec	^	gy	a\u000ab	1	null
+matches	^	gy	a\u000ab		0-0
+replace	^	gy	a\u000ab	$0$1$01$10$2$02	$0$1$01$10$2$02a\u000ab
+split	^	gy	a\u000ab	100	=a\u000ab
+exec	^	uy	a\u000ab	2	null
+matches	^	uy	a\u000ab		0-0
+replace	^	uy	a\u000ab	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<a\u000ab
+split	^	uy	a\u000ab	100	=a\u000ab
+exec	^	m	a\u000ab	0	0-0
+matches	^	m	a\u000ab		0-0
+replace	^	m	a\u000ab	$<\ud835\udc9c>	$<\ud835\udc9c>a\u000ab
+split	^	m	a\u000ab	100	=a\u000a|=b
+exec	^	gm	a\u000ab	0	0-0
+matches	^	gm	a\u000ab		0-0,2-2
+replace	^	gm	a\u000ab	\u00e9$1	\u00e9$1a\u000a\u00e9$1b
+split	^	gm	a\u000ab	100	=a\u000a|=b
+exec	^	s	a\u000ab	0	0-0
+matches	^	s	a\u000ab		0-0
+replace	^	s	a\u000ab	\ud83d$1\ude00	\ud83d$1\ude00a\u000ab
+split	^	s	a\u000ab	2	=a\u000ab
+exec	^	gs	a\u000ab	2	null
+matches	^	gs	a\u000ab		0-0
+replace	^	gs	a\u000ab		a\u000ab
+split	^	gs	a\u000ab	100	=a\u000ab
+exec	^	dgimsuy	a\u000ab	3	null
+matches	^	dgimsuy	a\u000ab		0-0
+replace	^	dgimsuy	a\u000ab	x	xa\u000ab
+split	^	dgimsuy	a\u000ab	100	=a\u000a|=b
+exec	$		a\u000ab	0	3-3
+matches	$		a\u000ab		3-3
+replace	$		a\u000ab	$	a\u000ab$
+split	$		a\u000ab	100	=a\u000ab
+exec	$	g	a\u000ab	1	3-3
+matches	$	g	a\u000ab		3-3
+replace	$	g	a\u000ab	$$	a\u000ab$
+split	$	g	a\u000ab	100	=a\u000ab
+exec	$	i	a\u000ab	0	3-3
+matches	$	i	a\u000ab		3-3
+replace	$	i	a\u000ab	[$&]	a\u000ab[]
+split	$	i	a\u000ab	2	=a\u000ab
+exec	$	u	a\u000ab	0	3-3
+matches	$	u	a\u000ab		3-3
+replace	$	u	a\u000ab	$`|$'	a\u000aba\u000ab|
+split	$	u	a\u000ab	100	=a\u000ab
+exec	$	gu	a\u000ab	0	3-3
+matches	$	gu	a\u000ab		3-3
+replace	$	gu	a\u000ab	$0$1$01$10$2$02	a\u000ab$0$1$01$10$2$02
+split	$	gu	a\u000ab	100	=a\u000ab
+exec	$	iu	a\u000ab	0	3-3
+matches	$	iu	a\u000ab		3-3
+replace	$	iu	a\u000ab	$<x>$<year>$<nope>$<	a\u000ab$<x>$<year>$<nope>$<
+split	$	iu	a\u000ab	100	=a\u000ab
+exec	$	v	a\u000ab	0	3-3
+matches	$	v	a\u000ab		3-3
+replace	$	v	a\u000ab	$<\ud835\udc9c>	a\u000ab$<\ud835\udc9c>
+split	$	v	a\u000ab	100	=a\u000ab
+exec	$	gv	a\u000ab	3	3-3
+matches	$	gv	a\u000ab		3-3
+replace	$	gv	a\u000ab	\u00e9$1	a\u000ab\u00e9$1
+split	$	gv	a\u000ab	2	=a\u000ab
+exec	$	iv	a\u000ab	0	3-3
+matches	$	iv	a\u000ab		3-3
+replace	$	iv	a\u000ab	\ud83d$1\ude00	a\u000ab\ud83d$1\ude00
+split	$	iv	a\u000ab	100	=a\u000ab
+exec	$	y	a\u000ab	1	null
+matches	$	y	a\u000ab		
+replace	$	y	a\u000ab		a\u000ab
+split	$	y	a\u000ab	100	=a\u000ab
+exec	$	gy	a\u000ab	2	null
+matches	$	gy	a\u000ab		
+replace	$	gy	a\u000ab	x	a\u000ab
+split	$	gy	a\u000ab	100	=a\u000ab
+exec	$	uy	a\u000ab	3	3-3
+matches	$	uy	a\u000ab		
+replace	$	uy	a\u000ab	$	a\u000ab
+split	$	uy	a\u000ab	100	=a\u000ab
+exec	$	m	a\u000ab	0	1-1
+matches	$	m	a\u000ab		1-1
+replace	$	m	a\u000ab	$$	a$\u000ab
+split	$	m	a\u000ab	2	=a|=\u000ab
+exec	$	gm	a\u000ab	1	1-1
+matches	$	gm	a\u000ab		1-1,3-3
+replace	$	gm	a\u000ab	[$&]	a[]\u000ab[]
+split	$	gm	a\u000ab	100	=a|=\u000ab
+exec	$	s	a\u000ab	0	3-3
+matches	$	s	a\u000ab		3-3
+replace	$	s	a\u000ab	$`|$'	a\u000aba\u000ab|
+split	$	s	a\u000ab	100	=a\u000ab
+exec	$	gs	a\u000ab	3	3-3
+matches	$	gs	a\u000ab		3-3
+replace	$	gs	a\u000ab	$0$1$01$10$2$02	a\u000ab$0$1$01$10$2$02
+split	$	gs	a\u000ab	100	=a\u000ab
+exec	$	dgimsuy	a\u000ab	0	null
+matches	$	dgimsuy	a\u000ab		
+replace	$	dgimsuy	a\u000ab	$<x>$<year>$<nope>$<	a\u000ab
+split	$	dgimsuy	a\u000ab	100	=a|=\u000ab
+exec	.		\u000a\u000d\u2028a	0	3-4
+matches	.		\u000a\u000d\u2028a		3-4
+replace	.		\u000a\u000d\u2028a	$<\ud835\udc9c>	\u000a\u000d\u2028$<\ud835\udc9c>
+split	.		\u000a\u000d\u2028a	2	=\u000a\u000d\u2028|=
+exec	.	g	\u000a\u000d\u2028a	2	3-4
+matches	.	g	\u000a\u000d\u2028a		3-4
+replace	.	g	\u000a\u000d\u2028a	\u00e9$1	\u000a\u000d\u2028\u00e9$1
+split	.	g	\u000a\u000d\u2028a	100	=\u000a\u000d\u2028|=
+exec	.	i	\u000a\u000d\u2028a	0	3-4
+matches	.	i	\u000a\u000d\u2028a		3-4
+replace	.	i	\u000a\u000d\u2028a	\ud83d$1\ude00	\u000a\u000d\u2028\ud83d$1\ude00
+split	.	i	\u000a\u000d\u2028a	100	=\u000a\u000d\u2028|=
+exec	.	u	\u000a\u000d\u2028a	0	3-4
+matches	.	u	\u000a\u000d\u2028a		3-4
+replace	.	u	\u000a\u000d\u2028a		\u000a\u000d\u2028
+split	.	u	\u000a\u000d\u2028a	100	=\u000a\u000d\u2028|=
+exec	.	gu	\u000a\u000d\u2028a	1	3-4
+matches	.	gu	\u000a\u000d\u2028a		3-4
+replace	.	gu	\u000a\u000d\u2028a	x	\u000a\u000d\u2028x
+split	.	gu	\u000a\u000d\u2028a	100	=\u000a\u000d\u2028|=
+exec	.	iu	\u000a\u000d\u2028a	0	3-4
+matches	.	iu	\u000a\u000d\u2028a		3-4
+replace	.	iu	\u000a\u000d\u2028a	$	\u000a\u000d\u2028$
+split	.	iu	\u000a\u000d\u2028a	2	=\u000a\u000d\u2028|=
+exec	.	v	\u000a\u000d\u2028a	0	3-4
+matches	.	v	\u000a\u000d\u2028a		3-4
+replace	.	v	\u000a\u000d\u2028a	$$	\u000a\u000d\u2028$
+split	.	v	\u000a\u000d\u2028a	100	=\u000a\u000d\u2028|=
+exec	.	gv	\u000a\u000d\u2028a	0	3-4
+matches	.	gv	\u000a\u000d\u2028a		3-4
+replace	.	gv	\u000a\u000d\u2028a	[$&]	\u000a\u000d\u2028[a]
+split	.	gv	\u000a\u000d\u2028a	100	=\u000a\u000d\u2028|=
+exec	.	iv	\u000a\u000d\u2028a	0	3-4
+matches	.	iv	\u000a\u000d\u2028a		3-4
+replace	.	iv	\u000a\u000d\u2028a	$`|$'	\u000a\u000d\u2028\u000a\u000d\u2028|
+split	.	iv	\u000a\u000d\u2028a	100	=\u000a\u000d\u2028|=
+exec	.	y	\u000a\u000d\u2028a	2	null
+matches	.	y	\u000a\u000d\u2028a		
+replace	.	y	\u000a\u000d\u2028a	$0$1$01$10$2$02	\u000a\u000d\u2028a
+split	.	y	\u000a\u000d\u2028a	100	=\u000a\u000d\u2028|=
+exec	.	gy	\u000a\u000d\u2028a	3	3-4
+matches	.	gy	\u000a\u000d\u2028a		
+replace	.	gy	\u000a\u000d\u2028a	$<x>$<year>$<nope>$<	\u000a\u000d\u2028a
+split	.	gy	\u000a\u000d\u2028a	2	=\u000a\u000d\u2028|=
+exec	.	uy	\u000a\u000d\u2028a	0	null
+matches	.	uy	\u000a\u000d\u2028a		
+replace	.	uy	\u000a\u000d\u2028a	$<\ud835\udc9c>	\u000a\u000d\u2028a
+split	.	uy	\u000a\u000d\u2028a	100	=\u000a\u000d\u2028|=
+exec	.	m	\u000a\u000d\u2028a	0	3-4
+matches	.	m	\u000a\u000d\u2028a		3-4
+replace	.	m	\u000a\u000d\u2028a	\u00e9$1	\u000a\u000d\u2028\u00e9$1
+split	.	m	\u000a\u000d\u2028a	100	=\u000a\u000d\u2028|=
+exec	.	gm	\u000a\u000d\u2028a	2	3-4
+matches	.	gm	\u000a\u000d\u2028a		3-4
+replace	.	gm	\u000a\u000d\u2028a	\ud83d$1\ude00	\u000a\u000d\u2028\ud83d$1\ude00
+split	.	gm	\u000a\u000d\u2028a	100	=\u000a\u000d\u2028|=
+exec	.	s	\u000a\u000d\u2028a	0	0-1
+matches	.	s	\u000a\u000d\u2028a		0-1
+replace	.	s	\u000a\u000d\u2028a		\u000d\u2028a
+split	.	s	\u000a\u000d\u2028a	100	=|=|=|=|=
+exec	.	gs	\u000a\u000d\u2028a	0	0-1
+matches	.	gs	\u000a\u000d\u2028a		0-1,1-2,2-3,3-4
+replace	.	gs	\u000a\u000d\u2028a	x	xxxx
+split	.	gs	\u000a\u000d\u2028a	2	=|=
+exec	.	dgimsuy	\u000a\u000d\u2028a	1	1-2
+matches	.	dgimsuy	\u000a\u000d\u2028a		0-1,1-2,2-3,3-4
+replace	.	dgimsuy	\u000a\u000d\u2028a	$	$$$$
+split	.	dgimsuy	\u000a\u000d\u2028a	100	=|=|=|=|=
+exec	(a+)+b		aaab	0	0-4 0-3
+matches	(a+)+b		aaab		0-4 0-3
+replace	(a+)+b		aaab	$$	$
+split	(a+)+b		aaab	100	=|=aaa|=
+exec	(a+)+b	g	aaab	3	null
+matches	(a+)+b	g	aaab		0-4 0-3
+replace	(a+)+b	g	aaab	[$&]	[aaab]
+split	(a+)+b	g	aaab	100	=|=aaa|=
+exec	(a+)+b	i	aaab	0	0-4 0-3
+matches	(a+)+b	i	aaab		0-4 0-3
+replace	(a+)+b	i	aaab	$`|$'	|
+split	(a+)+b	i	aaab	100	=|=aaa|=
+exec	(a+)+b	u	aaab	0	0-4 0-3
+matches	(a+)+b	u	aaab		0-4 0-3
+replace	(a+)+b	u	aaab	$0$1$01$10$2$02	$0aaaaaaaaa0$2$02
+split	(a+)+b	u	aaab	2	=|=aaa
+exec	(a+)+b	gu	aaab	2	2-4 2-3
+matches	(a+)+b	gu	aaab		0-4 0-3
+replace	(a+)+b	gu	aaab	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	(a+)+b	gu	aaab	100	=|=aaa|=
+exec	(a+)+b	iu	aaab	0	0-4 0-3
+matches	(a+)+b	iu	aaab		0-4 0-3
+replace	(a+)+b	iu	aaab	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	(a+)+b	iu	aaab	100	=|=aaa|=
+exec	(a+)+b	v	aaab	0	0-4 0-3
+matches	(a+)+b	v	aaab		0-4 0-3
+replace	(a+)+b	v	aaab	\u00e9$1	\u00e9aaa
+split	(a+)+b	v	aaab	100	=|=aaa|=
+exec	(a+)+b	gv	aaab	1	1-4 1-3
+matches	(a+)+b	gv	aaab		0-4 0-3
+replace	(a+)+b	gv	aaab	\ud83d$1\ude00	\ud83daaa\ude00
+split	(a+)+b	gv	aaab	100	=|=aaa|=
+exec	(a+)+b	iv	aaab	0	0-4 0-3
+matches	(a+)+b	iv	aaab		0-4 0-3
+replace	(a+)+b	iv	aaab		
+split	(a+)+b	iv	aaab	2	=|=aaa
+exec	(a+)+b	y	aaab	3	null
+matches	(a+)+b	y	aaab		0-4 0-3
+replace	(a+)+b	y	aaab	x	x
+split	(a+)+b	y	aaab	100	=|=aaa|=
+exec	(a+)+b	gy	aaab	0	0-4 0-3
+matches	(a+)+b	gy	aaab		0-4 0-3
+replace	(a+)+b	gy	aaab	$	$
+split	(a+)+b	gy	aaab	100	=|=aaa|=
+exec	(a+)+b	uy	aaab	1	1-4 1-3
+matches	(a+)+b	uy	aaab		0-4 0-3
+replace	(a+)+b	uy	aaab	$$	$
+split	(a+)+b	uy	aaab	100	=|=aaa|=
+exec	(a+)+b	m	aaab	0	0-4 0-3
+matches	(a+)+b	m	aaab		0-4 0-3
+replace	(a+)+b	m	aaab	[$&]	[aaab]
+split	(a+)+b	m	aaab	100	=|=aaa|=
+exec	(a+)+b	gm	aaab	3	null
+matches	(a+)+b	gm	aaab		0-4 0-3
+replace	(a+)+b	gm	aaab	$`|$'	|
+split	(a+)+b	gm	aaab	2	=|=aaa
+exec	(a+)+b	s	aaab	0	0-4 0-3
+matches	(a+)+b	s	aaab		0-4 0-3
+replace	(a+)+b	s	aaab	$0$1$01$10$2$02	$0aaaaaaaaa0$2$02
+split	(a+)+b	s	aaab	100	=|=aaa|=
+exec	(a+)+b	gs	aaab	1	1-4 1-3
+matches	(a+)+b	gs	aaab		0-4 0-3
+replace	(a+)+b	gs	aaab	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	(a+)+b	gs	aaab	100	=|=aaa|=
+exec	(a+)+b	dgimsuy	aaab	2	2-4 2-3
+matches	(a+)+b	dgimsuy	aaab		0-4 0-3
+replace	(a+)+b	dgimsuy	aaab	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	(a+)+b	dgimsuy	aaab	100	=|=aaa|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)		on 2026-12 and 2027-01	0	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)		on 2026-12 and 2027-01		3-10 3-7 8-10
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)		on 2026-12 and 2027-01	\u00e9$1	on \u00e92026 and 2027-01
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)		on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	g	on 2026-12 and 2027-01	0	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	g	on 2026-12 and 2027-01		3-10 3-7 8-10,15-22 15-19 20-22
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	g	on 2026-12 and 2027-01	\ud83d$1\ude00	on \ud83d2026\ude00 and \ud83d2027\ude00
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	g	on 2026-12 and 2027-01	2	=on |=2026
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	i	on 2026-12 and 2027-01	0	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	i	on 2026-12 and 2027-01		3-10 3-7 8-10
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	i	on 2026-12 and 2027-01		on  and 2027-01
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	i	on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	u	on 2026-12 and 2027-01	0	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	u	on 2026-12 and 2027-01		3-10 3-7 8-10
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	u	on 2026-12 and 2027-01	x	on x and 2027-01
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	u	on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gu	on 2026-12 and 2027-01	3	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gu	on 2026-12 and 2027-01		3-10 3-7 8-10,15-22 15-19 20-22
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gu	on 2026-12 and 2027-01	$	on $ and $
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gu	on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	iu	on 2026-12 and 2027-01	0	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	iu	on 2026-12 and 2027-01		3-10 3-7 8-10
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	iu	on 2026-12 and 2027-01	$$	on $ and 2027-01
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	iu	on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	v	on 2026-12 and 2027-01	0	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	v	on 2026-12 and 2027-01		3-10 3-7 8-10
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	v	on 2026-12 and 2027-01	[$&]	on [2026-12] and 2027-01
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	v	on 2026-12 and 2027-01	2	=on |=2026
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gv	on 2026-12 and 2027-01	2	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gv	on 2026-12 and 2027-01		3-10 3-7 8-10,15-22 15-19 20-22
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gv	on 2026-12 and 2027-01	$`|$'	on on | and 2027-01 and on 2026-12 and |
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gv	on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	iv	on 2026-12 and 2027-01	0	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	iv	on 2026-12 and 2027-01		3-10 3-7 8-10
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	iv	on 2026-12 and 2027-01	$0$1$01$10$2$02	on $020262026202601212 and 2027-01
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	iv	on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	y	on 2026-12 and 2027-01	0	null
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	y	on 2026-12 and 2027-01		
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	y	on 2026-12 and 2027-01	$<x>$<year>$<nope>$<	on 2026-12 and 2027-01
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	y	on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gy	on 2026-12 and 2027-01	1	null
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gy	on 2026-12 and 2027-01		
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gy	on 2026-12 and 2027-01	$<\ud835\udc9c>	on 2026-12 and 2027-01
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gy	on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	uy	on 2026-12 and 2027-01	2	null
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	uy	on 2026-12 and 2027-01		
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	uy	on 2026-12 and 2027-01	\u00e9$1	on 2026-12 and 2027-01
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	uy	on 2026-12 and 2027-01	2	=on |=2026
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	m	on 2026-12 and 2027-01	0	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	m	on 2026-12 and 2027-01		3-10 3-7 8-10
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	m	on 2026-12 and 2027-01	\ud83d$1\ude00	on \ud83d2026\ude00 and 2027-01
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	m	on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gm	on 2026-12 and 2027-01	0	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gm	on 2026-12 and 2027-01		3-10 3-7 8-10,15-22 15-19 20-22
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gm	on 2026-12 and 2027-01		on  and 
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gm	on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	s	on 2026-12 and 2027-01	0	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	s	on 2026-12 and 2027-01		3-10 3-7 8-10
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	s	on 2026-12 and 2027-01	x	on x and 2027-01
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	s	on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gs	on 2026-12 and 2027-01	2	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gs	on 2026-12 and 2027-01		3-10 3-7 8-10,15-22 15-19 20-22
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gs	on 2026-12 and 2027-01	$	on $ and $
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	gs	on 2026-12 and 2027-01	100	=on |=2026|=12|= and |=2027|=01|=
+exec	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	dgimsuy	on 2026-12 and 2027-01	3	3-10 3-7 8-10
+matches	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	dgimsuy	on 2026-12 and 2027-01		
+replace	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	dgimsuy	on 2026-12 and 2027-01	$$	on 2026-12 and 2027-01
+split	(?<year>\u005cd{4})-(?<month>\u005cd\u005cd)	dgimsuy	on 2026-12 and 2027-01	2	=on |=2026
+exec	(?:(?<x>a)|(?<x>b))c		acbc	0	0-2 0-1 _
+matches	(?:(?<x>a)|(?<x>b))c		acbc		0-2 0-1 _
+replace	(?:(?<x>a)|(?<x>b))c		acbc	[$&]	[ac]bc
+split	(?:(?<x>a)|(?<x>b))c		acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	g	acbc	1	2-4 _ 2-3
+matches	(?:(?<x>a)|(?<x>b))c	g	acbc		0-2 0-1 _,2-4 _ 2-3
+replace	(?:(?<x>a)|(?<x>b))c	g	acbc	$`|$'	|bcac|
+split	(?:(?<x>a)|(?<x>b))c	g	acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	i	acbc	0	0-2 0-1 _
+matches	(?:(?<x>a)|(?<x>b))c	i	acbc		0-2 0-1 _
+replace	(?:(?<x>a)|(?<x>b))c	i	acbc	$0$1$01$10$2$02	$0aaa0bc
+split	(?:(?<x>a)|(?<x>b))c	i	acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	u	acbc	0	0-2 0-1 _
+matches	(?:(?<x>a)|(?<x>b))c	u	acbc		0-2 0-1 _
+replace	(?:(?<x>a)|(?<x>b))c	u	acbc	$<x>$<year>$<nope>$<	a$<bc
+split	(?:(?<x>a)|(?<x>b))c	u	acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	gu	acbc	0	0-2 0-1 _
+matches	(?:(?<x>a)|(?<x>b))c	gu	acbc		0-2 0-1 _,2-4 _ 2-3
+replace	(?:(?<x>a)|(?<x>b))c	gu	acbc	$<\ud835\udc9c>	
+split	(?:(?<x>a)|(?<x>b))c	gu	acbc	2	=|=a
+exec	(?:(?<x>a)|(?<x>b))c	iu	acbc	0	0-2 0-1 _
+matches	(?:(?<x>a)|(?<x>b))c	iu	acbc		0-2 0-1 _
+replace	(?:(?<x>a)|(?<x>b))c	iu	acbc	\u00e9$1	\u00e9abc
+split	(?:(?<x>a)|(?<x>b))c	iu	acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	v	acbc	0	0-2 0-1 _
+matches	(?:(?<x>a)|(?<x>b))c	v	acbc		0-2 0-1 _
+replace	(?:(?<x>a)|(?<x>b))c	v	acbc	\ud83d$1\ude00	\ud83da\ude00bc
+split	(?:(?<x>a)|(?<x>b))c	v	acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	gv	acbc	3	null
+matches	(?:(?<x>a)|(?<x>b))c	gv	acbc		0-2 0-1 _,2-4 _ 2-3
+replace	(?:(?<x>a)|(?<x>b))c	gv	acbc		
+split	(?:(?<x>a)|(?<x>b))c	gv	acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	iv	acbc	0	0-2 0-1 _
+matches	(?:(?<x>a)|(?<x>b))c	iv	acbc		0-2 0-1 _
+replace	(?:(?<x>a)|(?<x>b))c	iv	acbc	x	xbc
+split	(?:(?<x>a)|(?<x>b))c	iv	acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	y	acbc	1	null
+matches	(?:(?<x>a)|(?<x>b))c	y	acbc		0-2 0-1 _
+replace	(?:(?<x>a)|(?<x>b))c	y	acbc	$	$bc
+split	(?:(?<x>a)|(?<x>b))c	y	acbc	2	=|=a
+exec	(?:(?<x>a)|(?<x>b))c	gy	acbc	2	2-4 _ 2-3
+matches	(?:(?<x>a)|(?<x>b))c	gy	acbc		0-2 0-1 _,2-4 _ 2-3
+replace	(?:(?<x>a)|(?<x>b))c	gy	acbc	$$	$$
+split	(?:(?<x>a)|(?<x>b))c	gy	acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	uy	acbc	3	null
+matches	(?:(?<x>a)|(?<x>b))c	uy	acbc		0-2 0-1 _
+replace	(?:(?<x>a)|(?<x>b))c	uy	acbc	[$&]	[ac]bc
+split	(?:(?<x>a)|(?<x>b))c	uy	acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	m	acbc	0	0-2 0-1 _
+matches	(?:(?<x>a)|(?<x>b))c	m	acbc		0-2 0-1 _
+replace	(?:(?<x>a)|(?<x>b))c	m	acbc	$`|$'	|bcbc
+split	(?:(?<x>a)|(?<x>b))c	m	acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	gm	acbc	1	2-4 _ 2-3
+matches	(?:(?<x>a)|(?<x>b))c	gm	acbc		0-2 0-1 _,2-4 _ 2-3
+replace	(?:(?<x>a)|(?<x>b))c	gm	acbc	$0$1$01$10$2$02	$0aaa0$00bb
+split	(?:(?<x>a)|(?<x>b))c	gm	acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	s	acbc	0	0-2 0-1 _
+matches	(?:(?<x>a)|(?<x>b))c	s	acbc		0-2 0-1 _
+replace	(?:(?<x>a)|(?<x>b))c	s	acbc	$<x>$<year>$<nope>$<	a$<bc
+split	(?:(?<x>a)|(?<x>b))c	s	acbc	2	=|=a
+exec	(?:(?<x>a)|(?<x>b))c	gs	acbc	3	null
+matches	(?:(?<x>a)|(?<x>b))c	gs	acbc		0-2 0-1 _,2-4 _ 2-3
+replace	(?:(?<x>a)|(?<x>b))c	gs	acbc	$<\ud835\udc9c>	
+split	(?:(?<x>a)|(?<x>b))c	gs	acbc	100	=|=a|_|=|_|=b|=
+exec	(?:(?<x>a)|(?<x>b))c	dgimsuy	acbc	0	0-2 0-1 _
+matches	(?:(?<x>a)|(?<x>b))c	dgimsuy	acbc		0-2 0-1 _,2-4 _ 2-3
+replace	(?:(?<x>a)|(?<x>b))c	dgimsuy	acbc	\u00e9$1	\u00e9a\u00e9
+split	(?:(?<x>a)|(?<x>b))c	dgimsuy	acbc	100	=|=a|_|=|_|=b|=
+exec	(?<=\u005c$)\u005cd+		a $42 43	0	3-5
+matches	(?<=\u005c$)\u005cd+		a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+		a $42 43	\ud83d$1\ude00	a $\ud83d$1\ude00 43
+split	(?<=\u005c$)\u005cd+		a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	g	a $42 43	2	3-5
+matches	(?<=\u005c$)\u005cd+	g	a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+	g	a $42 43		a $ 43
+split	(?<=\u005c$)\u005cd+	g	a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	i	a $42 43	0	3-5
+matches	(?<=\u005c$)\u005cd+	i	a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+	i	a $42 43	x	a $x 43
+split	(?<=\u005c$)\u005cd+	i	a $42 43	2	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	u	a $42 43	0	3-5
+matches	(?<=\u005c$)\u005cd+	u	a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+	u	a $42 43	$	a $$ 43
+split	(?<=\u005c$)\u005cd+	u	a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	gu	a $42 43	1	3-5
+matches	(?<=\u005c$)\u005cd+	gu	a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+	gu	a $42 43	$$	a $$ 43
+split	(?<=\u005c$)\u005cd+	gu	a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	iu	a $42 43	0	3-5
+matches	(?<=\u005c$)\u005cd+	iu	a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+	iu	a $42 43	[$&]	a $[42] 43
+split	(?<=\u005c$)\u005cd+	iu	a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	v	a $42 43	0	3-5
+matches	(?<=\u005c$)\u005cd+	v	a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+	v	a $42 43	$`|$'	a $a $| 43 43
+split	(?<=\u005c$)\u005cd+	v	a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	gv	a $42 43	0	3-5
+matches	(?<=\u005c$)\u005cd+	gv	a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+	gv	a $42 43	$0$1$01$10$2$02	a $$0$1$01$10$2$02 43
+split	(?<=\u005c$)\u005cd+	gv	a $42 43	2	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	iv	a $42 43	0	3-5
+matches	(?<=\u005c$)\u005cd+	iv	a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+	iv	a $42 43	$<x>$<year>$<nope>$<	a $$<x>$<year>$<nope>$< 43
+split	(?<=\u005c$)\u005cd+	iv	a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	y	a $42 43	2	null
+matches	(?<=\u005c$)\u005cd+	y	a $42 43		
+replace	(?<=\u005c$)\u005cd+	y	a $42 43	$<\ud835\udc9c>	a $42 43
+split	(?<=\u005c$)\u005cd+	y	a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	gy	a $42 43	3	3-5
+matches	(?<=\u005c$)\u005cd+	gy	a $42 43		
+replace	(?<=\u005c$)\u005cd+	gy	a $42 43	\u00e9$1	a $42 43
+split	(?<=\u005c$)\u005cd+	gy	a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	uy	a $42 43	0	null
+matches	(?<=\u005c$)\u005cd+	uy	a $42 43		
+replace	(?<=\u005c$)\u005cd+	uy	a $42 43	\ud83d$1\ude00	a $42 43
+split	(?<=\u005c$)\u005cd+	uy	a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	m	a $42 43	0	3-5
+matches	(?<=\u005c$)\u005cd+	m	a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+	m	a $42 43		a $ 43
+split	(?<=\u005c$)\u005cd+	m	a $42 43	2	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	gm	a $42 43	2	3-5
+matches	(?<=\u005c$)\u005cd+	gm	a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+	gm	a $42 43	x	a $x 43
+split	(?<=\u005c$)\u005cd+	gm	a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	s	a $42 43	0	3-5
+matches	(?<=\u005c$)\u005cd+	s	a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+	s	a $42 43	$	a $$ 43
+split	(?<=\u005c$)\u005cd+	s	a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	gs	a $42 43	0	3-5
+matches	(?<=\u005c$)\u005cd+	gs	a $42 43		3-5
+replace	(?<=\u005c$)\u005cd+	gs	a $42 43	$$	a $$ 43
+split	(?<=\u005c$)\u005cd+	gs	a $42 43	100	=a $|= 43
+exec	(?<=\u005c$)\u005cd+	dgimsuy	a $42 43	1	null
+matches	(?<=\u005c$)\u005cd+	dgimsuy	a $42 43		
+replace	(?<=\u005c$)\u005cd+	dgimsuy	a $42 43	[$&]	a $42 43
+split	(?<=\u005c$)\u005cd+	dgimsuy	a $42 43	100	=a $|= 43
+exec	(?<!\u005c$)\u005cb\u005cd+		$42 43	0	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+		$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+		$42 43	$`|$'	$42 $42 |
+split	(?<!\u005c$)\u005cb\u005cd+		$42 43	2	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	g	$42 43	3	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+	g	$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+	g	$42 43	$0$1$01$10$2$02	$42 $0$1$01$10$2$02
+split	(?<!\u005c$)\u005cb\u005cd+	g	$42 43	100	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	i	$42 43	0	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+	i	$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+	i	$42 43	$<x>$<year>$<nope>$<	$42 $<x>$<year>$<nope>$<
+split	(?<!\u005c$)\u005cb\u005cd+	i	$42 43	100	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	u	$42 43	0	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+	u	$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+	u	$42 43	$<\ud835\udc9c>	$42 $<\ud835\udc9c>
+split	(?<!\u005c$)\u005cb\u005cd+	u	$42 43	100	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	gu	$42 43	2	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+	gu	$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+	gu	$42 43	\u00e9$1	$42 \u00e9$1
+split	(?<!\u005c$)\u005cb\u005cd+	gu	$42 43	100	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	iu	$42 43	0	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+	iu	$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+	iu	$42 43	\ud83d$1\ude00	$42 \ud83d$1\ude00
+split	(?<!\u005c$)\u005cb\u005cd+	iu	$42 43	2	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	v	$42 43	0	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+	v	$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+	v	$42 43		$42 
+split	(?<!\u005c$)\u005cb\u005cd+	v	$42 43	100	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	gv	$42 43	1	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+	gv	$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+	gv	$42 43	x	$42 x
+split	(?<!\u005c$)\u005cb\u005cd+	gv	$42 43	100	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	iv	$42 43	0	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+	iv	$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+	iv	$42 43	$	$42 $
+split	(?<!\u005c$)\u005cb\u005cd+	iv	$42 43	100	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	y	$42 43	3	null
+matches	(?<!\u005c$)\u005cb\u005cd+	y	$42 43		
+replace	(?<!\u005c$)\u005cb\u005cd+	y	$42 43	$$	$42 43
+split	(?<!\u005c$)\u005cb\u005cd+	y	$42 43	100	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	gy	$42 43	0	null
+matches	(?<!\u005c$)\u005cb\u005cd+	gy	$42 43		
+replace	(?<!\u005c$)\u005cb\u005cd+	gy	$42 43	[$&]	$42 43
+split	(?<!\u005c$)\u005cb\u005cd+	gy	$42 43	2	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	uy	$42 43	1	null
+matches	(?<!\u005c$)\u005cb\u005cd+	uy	$42 43		
+replace	(?<!\u005c$)\u005cb\u005cd+	uy	$42 43	$`|$'	$42 43
+split	(?<!\u005c$)\u005cb\u005cd+	uy	$42 43	100	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	m	$42 43	0	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+	m	$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+	m	$42 43	$0$1$01$10$2$02	$42 $0$1$01$10$2$02
+split	(?<!\u005c$)\u005cb\u005cd+	m	$42 43	100	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	gm	$42 43	3	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+	gm	$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+	gm	$42 43	$<x>$<year>$<nope>$<	$42 $<x>$<year>$<nope>$<
+split	(?<!\u005c$)\u005cb\u005cd+	gm	$42 43	100	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	s	$42 43	0	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+	s	$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+	s	$42 43	$<\ud835\udc9c>	$42 $<\ud835\udc9c>
+split	(?<!\u005c$)\u005cb\u005cd+	s	$42 43	100	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	gs	$42 43	1	4-6
+matches	(?<!\u005c$)\u005cb\u005cd+	gs	$42 43		4-6
+replace	(?<!\u005c$)\u005cb\u005cd+	gs	$42 43	\u00e9$1	$42 \u00e9$1
+split	(?<!\u005c$)\u005cb\u005cd+	gs	$42 43	2	=$42 |=
+exec	(?<!\u005c$)\u005cb\u005cd+	dgimsuy	$42 43	2	null
+matches	(?<!\u005c$)\u005cb\u005cd+	dgimsuy	$42 43		
+replace	(?<!\u005c$)\u005cb\u005cd+	dgimsuy	$42 43	\ud83d$1\ude00	$42 43
+split	(?<!\u005c$)\u005cb\u005cd+	dgimsuy	$42 43	100	=$42 |=
+exec	(?=(a))a\u005c1?		aab	0	0-2 0-1
+matches	(?=(a))a\u005c1?		aab		0-2 0-1
+replace	(?=(a))a\u005c1?		aab		b
+split	(?=(a))a\u005c1?		aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	g	aab	0	0-2 0-1
+matches	(?=(a))a\u005c1?	g	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	g	aab	x	xb
+split	(?=(a))a\u005c1?	g	aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	i	aab	0	0-2 0-1
+matches	(?=(a))a\u005c1?	i	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	i	aab	$	$b
+split	(?=(a))a\u005c1?	i	aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	u	aab	0	0-2 0-1
+matches	(?=(a))a\u005c1?	u	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	u	aab	$$	$b
+split	(?=(a))a\u005c1?	u	aab	2	=|=a
+exec	(?=(a))a\u005c1?	gu	aab	3	null
+matches	(?=(a))a\u005c1?	gu	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	gu	aab	[$&]	[aa]b
+split	(?=(a))a\u005c1?	gu	aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	iu	aab	0	0-2 0-1
+matches	(?=(a))a\u005c1?	iu	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	iu	aab	$`|$'	|bb
+split	(?=(a))a\u005c1?	iu	aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	v	aab	0	0-2 0-1
+matches	(?=(a))a\u005c1?	v	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	v	aab	$0$1$01$10$2$02	$0aaa0$2$02b
+split	(?=(a))a\u005c1?	v	aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	gv	aab	2	null
+matches	(?=(a))a\u005c1?	gv	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	gv	aab	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<b
+split	(?=(a))a\u005c1?	gv	aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	iv	aab	0	0-2 0-1
+matches	(?=(a))a\u005c1?	iv	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	iv	aab	$<\ud835\udc9c>	$<\ud835\udc9c>b
+split	(?=(a))a\u005c1?	iv	aab	2	=|=a
+exec	(?=(a))a\u005c1?	y	aab	0	0-2 0-1
+matches	(?=(a))a\u005c1?	y	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	y	aab	\u00e9$1	\u00e9ab
+split	(?=(a))a\u005c1?	y	aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	gy	aab	1	1-2 1-2
+matches	(?=(a))a\u005c1?	gy	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	gy	aab	\ud83d$1\ude00	\ud83da\ude00b
+split	(?=(a))a\u005c1?	gy	aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	uy	aab	2	null
+matches	(?=(a))a\u005c1?	uy	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	uy	aab		b
+split	(?=(a))a\u005c1?	uy	aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	m	aab	0	0-2 0-1
+matches	(?=(a))a\u005c1?	m	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	m	aab	x	xb
+split	(?=(a))a\u005c1?	m	aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	gm	aab	0	0-2 0-1
+matches	(?=(a))a\u005c1?	gm	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	gm	aab	$	$b
+split	(?=(a))a\u005c1?	gm	aab	2	=|=a
+exec	(?=(a))a\u005c1?	s	aab	0	0-2 0-1
+matches	(?=(a))a\u005c1?	s	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	s	aab	$$	$b
+split	(?=(a))a\u005c1?	s	aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	gs	aab	2	null
+matches	(?=(a))a\u005c1?	gs	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	gs	aab	[$&]	[aa]b
+split	(?=(a))a\u005c1?	gs	aab	100	=|=a|=b
+exec	(?=(a))a\u005c1?	dgimsuy	aab	3	null
+matches	(?=(a))a\u005c1?	dgimsuy	aab		0-2 0-1
+replace	(?=(a))a\u005c1?	dgimsuy	aab	$`|$'	|bb
+split	(?=(a))a\u005c1?	dgimsuy	aab	100	=|=a|=b
+exec	(a*)*		b	0	0-0 _
+matches	(a*)*		b		0-0 _
+replace	(a*)*		b	$0$1$01$10$2$02	$00$2$02b
+split	(a*)*		b	100	=b
+exec	(a*)*	g	b	1	1-1 _
+matches	(a*)*	g	b		0-0 _,1-1 _
+replace	(a*)*	g	b	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<b$<x>$<year>$<nope>$<
+split	(a*)*	g	b	2	=b
+exec	(a*)*	i	b	0	0-0 _
+matches	(a*)*	i	b		0-0 _
+replace	(a*)*	i	b	$<\ud835\udc9c>	$<\ud835\udc9c>b
+split	(a*)*	i	b	100	=b
+exec	(a*)*	u	b	0	0-0 _
+matches	(a*)*	u	b		0-0 _
+replace	(a*)*	u	b	\u00e9$1	\u00e9b
+split	(a*)*	u	b	100	=b
+exec	(a*)*	gu	b	0	0-0 _
+matches	(a*)*	gu	b		0-0 _,1-1 _
+replace	(a*)*	gu	b	\ud83d$1\ude00	\ud83d\ude00b\ud83d\ude00
+split	(a*)*	gu	b	100	=b
+exec	(a*)*	iu	b	0	0-0 _
+matches	(a*)*	iu	b		0-0 _
+replace	(a*)*	iu	b		b
+split	(a*)*	iu	b	100	=b
+exec	(a*)*	v	b	0	0-0 _
+matches	(a*)*	v	b		0-0 _
+replace	(a*)*	v	b	x	xb
+split	(a*)*	v	b	2	=b
+exec	(a*)*	gv	b	3	null
+matches	(a*)*	gv	b		0-0 _,1-1 _
+replace	(a*)*	gv	b	$	$b$
+split	(a*)*	gv	b	100	=b
+exec	(a*)*	iv	b	0	0-0 _
+matches	(a*)*	iv	b		0-0 _
+replace	(a*)*	iv	b	$$	$b
+split	(a*)*	iv	b	100	=b
+exec	(a*)*	y	b	1	1-1 _
+matches	(a*)*	y	b		0-0 _
+replace	(a*)*	y	b	[$&]	[]b
+split	(a*)*	y	b	100	=b
+exec	(a*)*	gy	b	2	null
+matches	(a*)*	gy	b		0-0 _,1-1 _
+replace	(a*)*	gy	b	$`|$'	|bbb|
+split	(a*)*	gy	b	100	=b
+exec	(a*)*	uy	b	3	null
+matches	(a*)*	uy	b		0-0 _
+replace	(a*)*	uy	b	$0$1$01$10$2$02	$00$2$02b
+split	(a*)*	uy	b	2	=b
+exec	(a*)*	m	b	0	0-0 _
+matches	(a*)*	m	b		0-0 _
+replace	(a*)*	m	b	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<b
+split	(a*)*	m	b	100	=b
+exec	(a*)*	gm	b	1	1-1 _
+matches	(a*)*	gm	b		0-0 _,1-1 _
+replace	(a*)*	gm	b	$<\ud835\udc9c>	$<\ud835\udc9c>b$<\ud835\udc9c>
+split	(a*)*	gm	b	100	=b
+exec	(a*)*	s	b	0	0-0 _
+matches	(a*)*	s	b		0-0 _
+replace	(a*)*	s	b	\u00e9$1	\u00e9b
+split	(a*)*	s	b	100	=b
+exec	(a*)*	gs	b	3	null
+matches	(a*)*	gs	b		0-0 _,1-1 _
+replace	(a*)*	gs	b	\ud83d$1\ude00	\ud83d\ude00b\ud83d\ude00
+split	(a*)*	gs	b	100	=b
+exec	(a*)*	dgimsuy	b	0	0-0 _
+matches	(a*)*	dgimsuy	b		0-0 _,1-1 _
+replace	(a*)*	dgimsuy	b		b
+split	(a*)*	dgimsuy	b	2	=b
+exec	(z)((a+)?(b+)?(c))*		zaacbbbcac	0	0-10 0-1 8-10 8-9 _ 9-10
+matches	(z)((a+)?(b+)?(c))*		zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*		zaacbbbcac	x	x
+split	(z)((a+)?(b+)?(c))*		zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	g	zaacbbbcac	2	null
+matches	(z)((a+)?(b+)?(c))*	g	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	g	zaacbbbcac	$	$
+split	(z)((a+)?(b+)?(c))*	g	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	i	zaacbbbcac	0	0-10 0-1 8-10 8-9 _ 9-10
+matches	(z)((a+)?(b+)?(c))*	i	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	i	zaacbbbcac	$$	$
+split	(z)((a+)?(b+)?(c))*	i	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	u	zaacbbbcac	0	0-10 0-1 8-10 8-9 _ 9-10
+matches	(z)((a+)?(b+)?(c))*	u	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	u	zaacbbbcac	[$&]	[zaacbbbcac]
+split	(z)((a+)?(b+)?(c))*	u	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	gu	zaacbbbcac	1	null
+matches	(z)((a+)?(b+)?(c))*	gu	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	gu	zaacbbbcac	$`|$'	|
+split	(z)((a+)?(b+)?(c))*	gu	zaacbbbcac	2	=|=z
+exec	(z)((a+)?(b+)?(c))*	iu	zaacbbbcac	0	0-10 0-1 8-10 8-9 _ 9-10
+matches	(z)((a+)?(b+)?(c))*	iu	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	iu	zaacbbbcac	$0$1$01$10$2$02	$0zzz0acac
+split	(z)((a+)?(b+)?(c))*	iu	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	v	zaacbbbcac	0	0-10 0-1 8-10 8-9 _ 9-10
+matches	(z)((a+)?(b+)?(c))*	v	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	v	zaacbbbcac	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	(z)((a+)?(b+)?(c))*	v	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	gv	zaacbbbcac	0	0-10 0-1 8-10 8-9 _ 9-10
+matches	(z)((a+)?(b+)?(c))*	gv	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	gv	zaacbbbcac	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	(z)((a+)?(b+)?(c))*	gv	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	iv	zaacbbbcac	0	0-10 0-1 8-10 8-9 _ 9-10
+matches	(z)((a+)?(b+)?(c))*	iv	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	iv	zaacbbbcac	\u00e9$1	\u00e9z
+split	(z)((a+)?(b+)?(c))*	iv	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	y	zaacbbbcac	2	null
+matches	(z)((a+)?(b+)?(c))*	y	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	y	zaacbbbcac	\ud83d$1\ude00	\ud83dz\ude00
+split	(z)((a+)?(b+)?(c))*	y	zaacbbbcac	2	=|=z
+exec	(z)((a+)?(b+)?(c))*	gy	zaacbbbcac	3	null
+matches	(z)((a+)?(b+)?(c))*	gy	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	gy	zaacbbbcac		
+split	(z)((a+)?(b+)?(c))*	gy	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	uy	zaacbbbcac	0	0-10 0-1 8-10 8-9 _ 9-10
+matches	(z)((a+)?(b+)?(c))*	uy	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	uy	zaacbbbcac	x	x
+split	(z)((a+)?(b+)?(c))*	uy	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	m	zaacbbbcac	0	0-10 0-1 8-10 8-9 _ 9-10
+matches	(z)((a+)?(b+)?(c))*	m	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	m	zaacbbbcac	$	$
+split	(z)((a+)?(b+)?(c))*	m	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	gm	zaacbbbcac	2	null
+matches	(z)((a+)?(b+)?(c))*	gm	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	gm	zaacbbbcac	$$	$
+split	(z)((a+)?(b+)?(c))*	gm	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	s	zaacbbbcac	0	0-10 0-1 8-10 8-9 _ 9-10
+matches	(z)((a+)?(b+)?(c))*	s	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	s	zaacbbbcac	[$&]	[zaacbbbcac]
+split	(z)((a+)?(b+)?(c))*	s	zaacbbbcac	2	=|=z
+exec	(z)((a+)?(b+)?(c))*	gs	zaacbbbcac	0	0-10 0-1 8-10 8-9 _ 9-10
+matches	(z)((a+)?(b+)?(c))*	gs	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	gs	zaacbbbcac	$`|$'	|
+split	(z)((a+)?(b+)?(c))*	gs	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	(z)((a+)?(b+)?(c))*	dgimsuy	zaacbbbcac	1	null
+matches	(z)((a+)?(b+)?(c))*	dgimsuy	zaacbbbcac		0-10 0-1 8-10 8-9 _ 9-10
+replace	(z)((a+)?(b+)?(c))*	dgimsuy	zaacbbbcac	$0$1$01$10$2$02	$0zzz0acac
+split	(z)((a+)?(b+)?(c))*	dgimsuy	zaacbbbcac	100	=|=z|=ac|=a|_|=c|=
+exec	[^]		\u000a	0	0-1
+matches	[^]		\u000a		0-1
+replace	[^]		\u000a	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	[^]		\u000a	100	=|=
+exec	[^]	g	\u000a	3	null
+matches	[^]	g	\u000a		0-1
+replace	[^]	g	\u000a	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	[^]	g	\u000a	100	=|=
+exec	[^]	i	\u000a	0	0-1
+matches	[^]	i	\u000a		0-1
+replace	[^]	i	\u000a	\u00e9$1	\u00e9$1
+split	[^]	i	\u000a	2	=|=
+exec	[^]	u	\u000a	0	0-1
+matches	[^]	u	\u000a		0-1
+replace	[^]	u	\u000a	\ud83d$1\ude00	\ud83d$1\ude00
+split	[^]	u	\u000a	100	=|=
+exec	[^]	gu	\u000a	2	null
+matches	[^]	gu	\u000a		0-1
+replace	[^]	gu	\u000a		
+split	[^]	gu	\u000a	100	=|=
+exec	[^]	iu	\u000a	0	0-1
+matches	[^]	iu	\u000a		0-1
+replace	[^]	iu	\u000a	x	x
+split	[^]	iu	\u000a	100	=|=
+exec	[^]	v	\u000a	0	0-1
+matches	[^]	v	\u000a		0-1
+replace	[^]	v	\u000a	$	$
+split	[^]	v	\u000a	100	=|=
+exec	[^]	gv	\u000a	1	null
+matches	[^]	gv	\u000a		0-1
+replace	[^]	gv	\u000a	$$	$
+split	[^]	gv	\u000a	2	=|=
+exec	[^]	iv	\u000a	0	0-1
+matches	[^]	iv	\u000a		0-1
+replace	[^]	iv	\u000a	[$&]	[\u000a]
+split	[^]	iv	\u000a	100	=|=
+exec	[^]	y	\u000a	3	null
+matches	[^]	y	\u000a		0-1
+replace	[^]	y	\u000a	$`|$'	|
+split	[^]	y	\u000a	100	=|=
+exec	[^]	gy	\u000a	0	0-1
+matches	[^]	gy	\u000a		0-1
+replace	[^]	gy	\u000a	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	[^]	gy	\u000a	100	=|=
+exec	[^]	uy	\u000a	1	null
+matches	[^]	uy	\u000a		0-1
+replace	[^]	uy	\u000a	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	[^]	uy	\u000a	100	=|=
+exec	[^]	m	\u000a	0	0-1
+matches	[^]	m	\u000a		0-1
+replace	[^]	m	\u000a	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	[^]	m	\u000a	2	=|=
+exec	[^]	gm	\u000a	3	null
+matches	[^]	gm	\u000a		0-1
+replace	[^]	gm	\u000a	\u00e9$1	\u00e9$1
+split	[^]	gm	\u000a	100	=|=
+exec	[^]	s	\u000a	0	0-1
+matches	[^]	s	\u000a		0-1
+replace	[^]	s	\u000a	\ud83d$1\ude00	\ud83d$1\ude00
+split	[^]	s	\u000a	100	=|=
+exec	[^]	gs	\u000a	1	null
+matches	[^]	gs	\u000a		0-1
+replace	[^]	gs	\u000a		
+split	[^]	gs	\u000a	100	=|=
+exec	[^]	dgimsuy	\u000a	2	null
+matches	[^]	dgimsuy	\u000a		0-1
+replace	[^]	dgimsuy	\u000a	x	x
+split	[^]	dgimsuy	\u000a	100	=|=
+exec	[]		a	0	null
+matches	[]		a		
+replace	[]		a	$	a
+split	[]		a	2	=a
+exec	[]	g	a	0	null
+matches	[]	g	a		
+replace	[]	g	a	$$	a
+split	[]	g	a	100	=a
+exec	[]	i	a	0	null
+matches	[]	i	a		
+replace	[]	i	a	[$&]	a
+split	[]	i	a	100	=a
+exec	[]	u	a	0	null
+matches	[]	u	a		
+replace	[]	u	a	$`|$'	a
+split	[]	u	a	100	=a
+exec	[]	gu	a	3	null
+matches	[]	gu	a		
+replace	[]	gu	a	$0$1$01$10$2$02	a
+split	[]	gu	a	100	=a
+exec	[]	iu	a	0	null
+matches	[]	iu	a		
+replace	[]	iu	a	$<x>$<year>$<nope>$<	a
+split	[]	iu	a	2	=a
+exec	[]	v	a	0	null
+matches	[]	v	a		
+replace	[]	v	a	$<\ud835\udc9c>	a
+split	[]	v	a	100	=a
+exec	[]	gv	a	2	null
+matches	[]	gv	a		
+replace	[]	gv	a	\u00e9$1	a
+split	[]	gv	a	100	=a
+exec	[]	iv	a	0	null
+matches	[]	iv	a		
+replace	[]	iv	a	\ud83d$1\ude00	a
+split	[]	iv	a	100	=a
+exec	[]	y	a	0	null
+matches	[]	y	a		
+replace	[]	y	a		a
+split	[]	y	a	100	=a
+exec	[]	gy	a	1	null
+matches	[]	gy	a		
+replace	[]	gy	a	x	a
+split	[]	gy	a	2	=a
+exec	[]	uy	a	2	null
+matches	[]	uy	a		
+replace	[]	uy	a	$	a
+split	[]	uy	a	100	=a
+exec	[]	m	a	0	null
+matches	[]	m	a		
+replace	[]	m	a	$$	a
+split	[]	m	a	100	=a
+exec	[]	gm	a	0	null
+matches	[]	gm	a		
+replace	[]	gm	a	[$&]	a
+split	[]	gm	a	100	=a
+exec	[]	s	a	0	null
+matches	[]	s	a		
+replace	[]	s	a	$`|$'	a
+split	[]	s	a	100	=a
+exec	[]	gs	a	2	null
+matches	[]	gs	a		
+replace	[]	gs	a	$0$1$01$10$2$02	a
+split	[]	gs	a	2	=a
+exec	[]	dgimsuy	a	3	null
+matches	[]	dgimsuy	a		
+replace	[]	dgimsuy	a	$<x>$<year>$<nope>$<	a
+split	[]	dgimsuy	a	100	=a
+exec	\u005cbfoo\u005cb		a foo, food	0	2-5
+matches	\u005cbfoo\u005cb		a foo, food		2-5
+replace	\u005cbfoo\u005cb		a foo, food	$<\ud835\udc9c>	a $<\ud835\udc9c>, food
+split	\u005cbfoo\u005cb		a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	g	a foo, food	1	2-5
+matches	\u005cbfoo\u005cb	g	a foo, food		2-5
+replace	\u005cbfoo\u005cb	g	a foo, food	\u00e9$1	a \u00e9$1, food
+split	\u005cbfoo\u005cb	g	a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	i	a foo, food	0	2-5
+matches	\u005cbfoo\u005cb	i	a foo, food		2-5
+replace	\u005cbfoo\u005cb	i	a foo, food	\ud83d$1\ude00	a \ud83d$1\ude00, food
+split	\u005cbfoo\u005cb	i	a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	u	a foo, food	0	2-5
+matches	\u005cbfoo\u005cb	u	a foo, food		2-5
+replace	\u005cbfoo\u005cb	u	a foo, food		a , food
+split	\u005cbfoo\u005cb	u	a foo, food	2	=a |=, food
+exec	\u005cbfoo\u005cb	gu	a foo, food	0	2-5
+matches	\u005cbfoo\u005cb	gu	a foo, food		2-5
+replace	\u005cbfoo\u005cb	gu	a foo, food	x	a x, food
+split	\u005cbfoo\u005cb	gu	a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	iu	a foo, food	0	2-5
+matches	\u005cbfoo\u005cb	iu	a foo, food		2-5
+replace	\u005cbfoo\u005cb	iu	a foo, food	$	a $, food
+split	\u005cbfoo\u005cb	iu	a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	v	a foo, food	0	2-5
+matches	\u005cbfoo\u005cb	v	a foo, food		2-5
+replace	\u005cbfoo\u005cb	v	a foo, food	$$	a $, food
+split	\u005cbfoo\u005cb	v	a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	gv	a foo, food	3	null
+matches	\u005cbfoo\u005cb	gv	a foo, food		2-5
+replace	\u005cbfoo\u005cb	gv	a foo, food	[$&]	a [foo], food
+split	\u005cbfoo\u005cb	gv	a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	iv	a foo, food	0	2-5
+matches	\u005cbfoo\u005cb	iv	a foo, food		2-5
+replace	\u005cbfoo\u005cb	iv	a foo, food	$`|$'	a a |, food, food
+split	\u005cbfoo\u005cb	iv	a foo, food	2	=a |=, food
+exec	\u005cbfoo\u005cb	y	a foo, food	1	null
+matches	\u005cbfoo\u005cb	y	a foo, food		
+replace	\u005cbfoo\u005cb	y	a foo, food	$0$1$01$10$2$02	a foo, food
+split	\u005cbfoo\u005cb	y	a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	gy	a foo, food	2	2-5
+matches	\u005cbfoo\u005cb	gy	a foo, food		
+replace	\u005cbfoo\u005cb	gy	a foo, food	$<x>$<year>$<nope>$<	a foo, food
+split	\u005cbfoo\u005cb	gy	a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	uy	a foo, food	3	null
+matches	\u005cbfoo\u005cb	uy	a foo, food		
+replace	\u005cbfoo\u005cb	uy	a foo, food	$<\ud835\udc9c>	a foo, food
+split	\u005cbfoo\u005cb	uy	a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	m	a foo, food	0	2-5
+matches	\u005cbfoo\u005cb	m	a foo, food		2-5
+replace	\u005cbfoo\u005cb	m	a foo, food	\u00e9$1	a \u00e9$1, food
+split	\u005cbfoo\u005cb	m	a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	gm	a foo, food	1	2-5
+matches	\u005cbfoo\u005cb	gm	a foo, food		2-5
+replace	\u005cbfoo\u005cb	gm	a foo, food	\ud83d$1\ude00	a \ud83d$1\ude00, food
+split	\u005cbfoo\u005cb	gm	a foo, food	2	=a |=, food
+exec	\u005cbfoo\u005cb	s	a foo, food	0	2-5
+matches	\u005cbfoo\u005cb	s	a foo, food		2-5
+replace	\u005cbfoo\u005cb	s	a foo, food		a , food
+split	\u005cbfoo\u005cb	s	a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	gs	a foo, food	3	null
+matches	\u005cbfoo\u005cb	gs	a foo, food		2-5
+replace	\u005cbfoo\u005cb	gs	a foo, food	x	a x, food
+split	\u005cbfoo\u005cb	gs	a foo, food	100	=a |=, food
+exec	\u005cbfoo\u005cb	dgimsuy	a foo, food	0	null
+matches	\u005cbfoo\u005cb	dgimsuy	a foo, food		
+replace	\u005cbfoo\u005cb	dgimsuy	a foo, food	$	a foo, food
+split	\u005cbfoo\u005cb	dgimsuy	a foo, food	100	=a |=, food
+exec	\u005cw+		h\u00e9llo w\u00f6rld	0	0-1
+matches	\u005cw+		h\u00e9llo w\u00f6rld		0-1
+replace	\u005cw+		h\u00e9llo w\u00f6rld	$$	$\u00e9llo w\u00f6rld
+split	\u005cw+		h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	g	h\u00e9llo w\u00f6rld	2	2-5
+matches	\u005cw+	g	h\u00e9llo w\u00f6rld		0-1,2-5,6-7,8-11
+replace	\u005cw+	g	h\u00e9llo w\u00f6rld	[$&]	[h]\u00e9[llo] [w]\u00f6[rld]
+split	\u005cw+	g	h\u00e9llo w\u00f6rld	2	=|=\u00e9
+exec	\u005cw+	i	h\u00e9llo w\u00f6rld	0	0-1
+matches	\u005cw+	i	h\u00e9llo w\u00f6rld		0-1
+replace	\u005cw+	i	h\u00e9llo w\u00f6rld	$`|$'	|\u00e9llo w\u00f6rld\u00e9llo w\u00f6rld
+split	\u005cw+	i	h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	u	h\u00e9llo w\u00f6rld	0	0-1
+matches	\u005cw+	u	h\u00e9llo w\u00f6rld		0-1
+replace	\u005cw+	u	h\u00e9llo w\u00f6rld	$0$1$01$10$2$02	$0$1$01$10$2$02\u00e9llo w\u00f6rld
+split	\u005cw+	u	h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	gu	h\u00e9llo w\u00f6rld	1	2-5
+matches	\u005cw+	gu	h\u00e9llo w\u00f6rld		0-1,2-5,6-7,8-11
+replace	\u005cw+	gu	h\u00e9llo w\u00f6rld	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<\u00e9$<x>$<year>$<nope>$< $<x>$<year>$<nope>$<\u00f6$<x>$<year>$<nope>$<
+split	\u005cw+	gu	h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	iu	h\u00e9llo w\u00f6rld	0	0-1
+matches	\u005cw+	iu	h\u00e9llo w\u00f6rld		0-1
+replace	\u005cw+	iu	h\u00e9llo w\u00f6rld	$<\ud835\udc9c>	$<\ud835\udc9c>\u00e9llo w\u00f6rld
+split	\u005cw+	iu	h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	v	h\u00e9llo w\u00f6rld	0	0-1
+matches	\u005cw+	v	h\u00e9llo w\u00f6rld		0-1
+replace	\u005cw+	v	h\u00e9llo w\u00f6rld	\u00e9$1	\u00e9$1\u00e9llo w\u00f6rld
+split	\u005cw+	v	h\u00e9llo w\u00f6rld	2	=|=\u00e9
+exec	\u005cw+	gv	h\u00e9llo w\u00f6rld	0	0-1
+matches	\u005cw+	gv	h\u00e9llo w\u00f6rld		0-1,2-5,6-7,8-11
+replace	\u005cw+	gv	h\u00e9llo w\u00f6rld	\ud83d$1\ude00	\ud83d$1\ude00\u00e9\ud83d$1\ude00 \ud83d$1\ude00\u00f6\ud83d$1\ude00
+split	\u005cw+	gv	h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	iv	h\u00e9llo w\u00f6rld	0	0-1
+matches	\u005cw+	iv	h\u00e9llo w\u00f6rld		0-1
+replace	\u005cw+	iv	h\u00e9llo w\u00f6rld		\u00e9llo w\u00f6rld
+split	\u005cw+	iv	h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	y	h\u00e9llo w\u00f6rld	2	2-5
+matches	\u005cw+	y	h\u00e9llo w\u00f6rld		0-1
+replace	\u005cw+	y	h\u00e9llo w\u00f6rld	x	x\u00e9llo w\u00f6rld
+split	\u005cw+	y	h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	gy	h\u00e9llo w\u00f6rld	3	3-5
+matches	\u005cw+	gy	h\u00e9llo w\u00f6rld		0-1
+replace	\u005cw+	gy	h\u00e9llo w\u00f6rld	$	$\u00e9llo w\u00f6rld
+split	\u005cw+	gy	h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	uy	h\u00e9llo w\u00f6rld	0	0-1
+matches	\u005cw+	uy	h\u00e9llo w\u00f6rld		0-1
+replace	\u005cw+	uy	h\u00e9llo w\u00f6rld	$$	$\u00e9llo w\u00f6rld
+split	\u005cw+	uy	h\u00e9llo w\u00f6rld	2	=|=\u00e9
+exec	\u005cw+	m	h\u00e9llo w\u00f6rld	0	0-1
+matches	\u005cw+	m	h\u00e9llo w\u00f6rld		0-1
+replace	\u005cw+	m	h\u00e9llo w\u00f6rld	[$&]	[h]\u00e9llo w\u00f6rld
+split	\u005cw+	m	h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	gm	h\u00e9llo w\u00f6rld	2	2-5
+matches	\u005cw+	gm	h\u00e9llo w\u00f6rld		0-1,2-5,6-7,8-11
+replace	\u005cw+	gm	h\u00e9llo w\u00f6rld	$`|$'	|\u00e9llo w\u00f6rld\u00e9h\u00e9| w\u00f6rld h\u00e9llo |\u00f6rld\u00f6h\u00e9llo w\u00f6|
+split	\u005cw+	gm	h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	s	h\u00e9llo w\u00f6rld	0	0-1
+matches	\u005cw+	s	h\u00e9llo w\u00f6rld		0-1
+replace	\u005cw+	s	h\u00e9llo w\u00f6rld	$0$1$01$10$2$02	$0$1$01$10$2$02\u00e9llo w\u00f6rld
+split	\u005cw+	s	h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	gs	h\u00e9llo w\u00f6rld	0	0-1
+matches	\u005cw+	gs	h\u00e9llo w\u00f6rld		0-1,2-5,6-7,8-11
+replace	\u005cw+	gs	h\u00e9llo w\u00f6rld	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<\u00e9$<x>$<year>$<nope>$< $<x>$<year>$<nope>$<\u00f6$<x>$<year>$<nope>$<
+split	\u005cw+	gs	h\u00e9llo w\u00f6rld	100	=|=\u00e9|= |=\u00f6|=
+exec	\u005cw+	dgimsuy	h\u00e9llo w\u00f6rld	1	null
+matches	\u005cw+	dgimsuy	h\u00e9llo w\u00f6rld		0-1
+replace	\u005cw+	dgimsuy	h\u00e9llo w\u00f6rld	$<\ud835\udc9c>	$<\ud835\udc9c>\u00e9llo w\u00f6rld
+split	\u005cw+	dgimsuy	h\u00e9llo w\u00f6rld	2	=|=\u00e9
+exec	\u005cs		a\u00a0b\ufeffc	0	1-2
+matches	\u005cs		a\u00a0b\ufeffc		1-2
+replace	\u005cs		a\u00a0b\ufeffc	\u00e9$1	a\u00e9$1b\ufeffc
+split	\u005cs		a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	g	a\u00a0b\ufeffc	3	3-4
+matches	\u005cs	g	a\u00a0b\ufeffc		1-2,3-4
+replace	\u005cs	g	a\u00a0b\ufeffc	\ud83d$1\ude00	a\ud83d$1\ude00b\ud83d$1\ude00c
+split	\u005cs	g	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	i	a\u00a0b\ufeffc	0	1-2
+matches	\u005cs	i	a\u00a0b\ufeffc		1-2
+replace	\u005cs	i	a\u00a0b\ufeffc		ab\ufeffc
+split	\u005cs	i	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	u	a\u00a0b\ufeffc	0	1-2
+matches	\u005cs	u	a\u00a0b\ufeffc		1-2
+replace	\u005cs	u	a\u00a0b\ufeffc	x	axb\ufeffc
+split	\u005cs	u	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	gu	a\u00a0b\ufeffc	2	3-4
+matches	\u005cs	gu	a\u00a0b\ufeffc		1-2,3-4
+replace	\u005cs	gu	a\u00a0b\ufeffc	$	a$b$c
+split	\u005cs	gu	a\u00a0b\ufeffc	2	=a|=b
+exec	\u005cs	iu	a\u00a0b\ufeffc	0	1-2
+matches	\u005cs	iu	a\u00a0b\ufeffc		1-2
+replace	\u005cs	iu	a\u00a0b\ufeffc	$$	a$b\ufeffc
+split	\u005cs	iu	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	v	a\u00a0b\ufeffc	0	1-2
+matches	\u005cs	v	a\u00a0b\ufeffc		1-2
+replace	\u005cs	v	a\u00a0b\ufeffc	[$&]	a[\u00a0]b\ufeffc
+split	\u005cs	v	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	gv	a\u00a0b\ufeffc	1	1-2
+matches	\u005cs	gv	a\u00a0b\ufeffc		1-2,3-4
+replace	\u005cs	gv	a\u00a0b\ufeffc	$`|$'	aa|b\ufeffcba\u00a0b|cc
+split	\u005cs	gv	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	iv	a\u00a0b\ufeffc	0	1-2
+matches	\u005cs	iv	a\u00a0b\ufeffc		1-2
+replace	\u005cs	iv	a\u00a0b\ufeffc	$0$1$01$10$2$02	a$0$1$01$10$2$02b\ufeffc
+split	\u005cs	iv	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	y	a\u00a0b\ufeffc	3	3-4
+matches	\u005cs	y	a\u00a0b\ufeffc		
+replace	\u005cs	y	a\u00a0b\ufeffc	$<x>$<year>$<nope>$<	a\u00a0b\ufeffc
+split	\u005cs	y	a\u00a0b\ufeffc	2	=a|=b
+exec	\u005cs	gy	a\u00a0b\ufeffc	0	null
+matches	\u005cs	gy	a\u00a0b\ufeffc		
+replace	\u005cs	gy	a\u00a0b\ufeffc	$<\ud835\udc9c>	a\u00a0b\ufeffc
+split	\u005cs	gy	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	uy	a\u00a0b\ufeffc	1	1-2
+matches	\u005cs	uy	a\u00a0b\ufeffc		
+replace	\u005cs	uy	a\u00a0b\ufeffc	\u00e9$1	a\u00a0b\ufeffc
+split	\u005cs	uy	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	m	a\u00a0b\ufeffc	0	1-2
+matches	\u005cs	m	a\u00a0b\ufeffc		1-2
+replace	\u005cs	m	a\u00a0b\ufeffc	\ud83d$1\ude00	a\ud83d$1\ude00b\ufeffc
+split	\u005cs	m	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	gm	a\u00a0b\ufeffc	3	3-4
+matches	\u005cs	gm	a\u00a0b\ufeffc		1-2,3-4
+replace	\u005cs	gm	a\u00a0b\ufeffc		abc
+split	\u005cs	gm	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	s	a\u00a0b\ufeffc	0	1-2
+matches	\u005cs	s	a\u00a0b\ufeffc		1-2
+replace	\u005cs	s	a\u00a0b\ufeffc	x	axb\ufeffc
+split	\u005cs	s	a\u00a0b\ufeffc	2	=a|=b
+exec	\u005cs	gs	a\u00a0b\ufeffc	1	1-2
+matches	\u005cs	gs	a\u00a0b\ufeffc		1-2,3-4
+replace	\u005cs	gs	a\u00a0b\ufeffc	$	a$b$c
+split	\u005cs	gs	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	\u005cs	dgimsuy	a\u00a0b\ufeffc	2	null
+matches	\u005cs	dgimsuy	a\u00a0b\ufeffc		
+replace	\u005cs	dgimsuy	a\u00a0b\ufeffc	$$	a\u00a0b\ufeffc
+split	\u005cs	dgimsuy	a\u00a0b\ufeffc	100	=a|=b|=c
+exec	[/\u005c]]+		a/]b	0	1-3
+matches	[/\u005c]]+		a/]b		1-3
+replace	[/\u005c]]+		a/]b	[$&]	a[/]]b
+split	[/\u005c]]+		a/]b	100	=a|=b
+exec	[/\u005c]]+	g	a/]b	0	1-3
+matches	[/\u005c]]+	g	a/]b		1-3
+replace	[/\u005c]]+	g	a/]b	$`|$'	aa|bb
+split	[/\u005c]]+	g	a/]b	100	=a|=b
+exec	[/\u005c]]+	i	a/]b	0	1-3
+matches	[/\u005c]]+	i	a/]b		1-3
+replace	[/\u005c]]+	i	a/]b	$0$1$01$10$2$02	a$0$1$01$10$2$02b
+split	[/\u005c]]+	i	a/]b	2	=a|=b
+exec	[/\u005c]]+	u	a/]b	0	1-3
+matches	[/\u005c]]+	u	a/]b		1-3
+replace	[/\u005c]]+	u	a/]b	$<x>$<year>$<nope>$<	a$<x>$<year>$<nope>$<b
+split	[/\u005c]]+	u	a/]b	100	=a|=b
+exec	[/\u005c]]+	gu	a/]b	3	null
+matches	[/\u005c]]+	gu	a/]b		1-3
+replace	[/\u005c]]+	gu	a/]b	$<\ud835\udc9c>	a$<\ud835\udc9c>b
+split	[/\u005c]]+	gu	a/]b	100	=a|=b
+exec	[/\u005c]]+	iu	a/]b	0	1-3
+matches	[/\u005c]]+	iu	a/]b		1-3
+replace	[/\u005c]]+	iu	a/]b	\u00e9$1	a\u00e9$1b
+split	[/\u005c]]+	iu	a/]b	100	=a|=b
+invalid	[/\u005c]]+	v			
+invalid	[/\u005c]]+	gv			
+invalid	[/\u005c]]+	iv			
+exec	[/\u005c]]+	y	a/]b	0	null
+matches	[/\u005c]]+	y	a/]b		
+replace	[/\u005c]]+	y	a/]b	$	a/]b
+split	[/\u005c]]+	y	a/]b	100	=a|=b
+exec	[/\u005c]]+	gy	a/]b	1	1-3
+matches	[/\u005c]]+	gy	a/]b		
+replace	[/\u005c]]+	gy	a/]b	$$	a/]b
+split	[/\u005c]]+	gy	a/]b	100	=a|=b
+exec	[/\u005c]]+	uy	a/]b	2	2-3
+matches	[/\u005c]]+	uy	a/]b		
+replace	[/\u005c]]+	uy	a/]b	[$&]	a/]b
+split	[/\u005c]]+	uy	a/]b	100	=a|=b
+exec	[/\u005c]]+	m	a/]b	0	1-3
+matches	[/\u005c]]+	m	a/]b		1-3
+replace	[/\u005c]]+	m	a/]b	$`|$'	aa|bb
+split	[/\u005c]]+	m	a/]b	2	=a|=b
+exec	[/\u005c]]+	gm	a/]b	0	1-3
+matches	[/\u005c]]+	gm	a/]b		1-3
+replace	[/\u005c]]+	gm	a/]b	$0$1$01$10$2$02	a$0$1$01$10$2$02b
+split	[/\u005c]]+	gm	a/]b	100	=a|=b
+exec	[/\u005c]]+	s	a/]b	0	1-3
+matches	[/\u005c]]+	s	a/]b		1-3
+replace	[/\u005c]]+	s	a/]b	$<x>$<year>$<nope>$<	a$<x>$<year>$<nope>$<b
+split	[/\u005c]]+	s	a/]b	100	=a|=b
+exec	[/\u005c]]+	gs	a/]b	2	2-3
+matches	[/\u005c]]+	gs	a/]b		1-3
+replace	[/\u005c]]+	gs	a/]b	$<\ud835\udc9c>	a$<\ud835\udc9c>b
+split	[/\u005c]]+	gs	a/]b	100	=a|=b
+exec	[/\u005c]]+	dgimsuy	a/]b	3	null
+matches	[/\u005c]]+	dgimsuy	a/]b		
+replace	[/\u005c]]+	dgimsuy	a/]b	\u00e9$1	a/]b
+split	[/\u005c]]+	dgimsuy	a/]b	100	=a|=b
+exec	\ud83d\ude00		a\ud83d\ude00b	0	1-3
+matches	\ud83d\ude00		a\ud83d\ude00b		1-3
+replace	\ud83d\ude00		a\ud83d\ude00b	\ud83d$1\ude00	a\ud83d$1\ude00b
+split	\ud83d\ude00		a\ud83d\ude00b	2	=a|=b
+exec	\ud83d\ude00	g	a\ud83d\ude00b	1	1-3
+matches	\ud83d\ude00	g	a\ud83d\ude00b		1-3
+replace	\ud83d\ude00	g	a\ud83d\ude00b		ab
+split	\ud83d\ude00	g	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00	i	a\ud83d\ude00b	0	1-3
+matches	\ud83d\ude00	i	a\ud83d\ude00b		1-3
+replace	\ud83d\ude00	i	a\ud83d\ude00b	x	axb
+split	\ud83d\ude00	i	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00	u	a\ud83d\ude00b	0	1-3
+matches	\ud83d\ude00	u	a\ud83d\ude00b		1-3
+replace	\ud83d\ude00	u	a\ud83d\ude00b	$	a$b
+split	\ud83d\ude00	u	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00	gu	a\ud83d\ude00b	0	1-3
+matches	\ud83d\ude00	gu	a\ud83d\ude00b		1-3
+replace	\ud83d\ude00	gu	a\ud83d\ude00b	$$	a$b
+split	\ud83d\ude00	gu	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00	iu	a\ud83d\ude00b	0	1-3
+matches	\ud83d\ude00	iu	a\ud83d\ude00b		1-3
+replace	\ud83d\ude00	iu	a\ud83d\ude00b	[$&]	a[\ud83d\ude00]b
+split	\ud83d\ude00	iu	a\ud83d\ude00b	2	=a|=b
+exec	\ud83d\ude00	v	a\ud83d\ude00b	0	1-3
+matches	\ud83d\ude00	v	a\ud83d\ude00b		1-3
+replace	\ud83d\ude00	v	a\ud83d\ude00b	$`|$'	aa|bb
+split	\ud83d\ude00	v	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00	gv	a\ud83d\ude00b	3	null
+matches	\ud83d\ude00	gv	a\ud83d\ude00b		1-3
+replace	\ud83d\ude00	gv	a\ud83d\ude00b	$0$1$01$10$2$02	a$0$1$01$10$2$02b
+split	\ud83d\ude00	gv	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00	iv	a\ud83d\ude00b	0	1-3
+matches	\ud83d\ude00	iv	a\ud83d\ude00b		1-3
+replace	\ud83d\ude00	iv	a\ud83d\ude00b	$<x>$<year>$<nope>$<	a$<x>$<year>$<nope>$<b
+split	\ud83d\ude00	iv	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00	y	a\ud83d\ude00b	1	1-3
+matches	\ud83d\ude00	y	a\ud83d\ude00b		
+replace	\ud83d\ude00	y	a\ud83d\ude00b	$<\ud835\udc9c>	a\ud83d\ude00b
+split	\ud83d\ude00	y	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00	gy	a\ud83d\ude00b	2	null
+matches	\ud83d\ude00	gy	a\ud83d\ude00b		
+replace	\ud83d\ude00	gy	a\ud83d\ude00b	\u00e9$1	a\ud83d\ude00b
+split	\ud83d\ude00	gy	a\ud83d\ude00b	2	=a|=b
+exec	\ud83d\ude00	uy	a\ud83d\ude00b	3	null
+matches	\ud83d\ude00	uy	a\ud83d\ude00b		
+replace	\ud83d\ude00	uy	a\ud83d\ude00b	\ud83d$1\ude00	a\ud83d\ude00b
+split	\ud83d\ude00	uy	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00	m	a\ud83d\ude00b	0	1-3
+matches	\ud83d\ude00	m	a\ud83d\ude00b		1-3
+replace	\ud83d\ude00	m	a\ud83d\ude00b		ab
+split	\ud83d\ude00	m	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00	gm	a\ud83d\ude00b	1	1-3
+matches	\ud83d\ude00	gm	a\ud83d\ude00b		1-3
+replace	\ud83d\ude00	gm	a\ud83d\ude00b	x	axb
+split	\ud83d\ude00	gm	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00	s	a\ud83d\ude00b	0	1-3
+matches	\ud83d\ude00	s	a\ud83d\ude00b		1-3
+replace	\ud83d\ude00	s	a\ud83d\ude00b	$	a$b
+split	\ud83d\ude00	s	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00	gs	a\ud83d\ude00b	3	null
+matches	\ud83d\ude00	gs	a\ud83d\ude00b		1-3
+replace	\ud83d\ude00	gs	a\ud83d\ude00b	$$	a$b
+split	\ud83d\ude00	gs	a\ud83d\ude00b	2	=a|=b
+exec	\ud83d\ude00	dgimsuy	a\ud83d\ude00b	0	null
+matches	\ud83d\ude00	dgimsuy	a\ud83d\ude00b		
+replace	\ud83d\ude00	dgimsuy	a\ud83d\ude00b	[$&]	a\ud83d\ude00b
+split	\ud83d\ude00	dgimsuy	a\ud83d\ude00b	100	=a|=b
+exec	\ud83d\ude00+		\ud83d\ude00\ud83d\ude00	0	0-2
+matches	\ud83d\ude00+		\ud83d\ude00\ud83d\ude00		0-2
+replace	\ud83d\ude00+		\ud83d\ude00\ud83d\ude00	$`|$'	|\ud83d\ude00\ud83d\ude00
+split	\ud83d\ude00+		\ud83d\ude00\ud83d\ude00	100	=|=|=
+exec	\ud83d\ude00+	g	\ud83d\ude00\ud83d\ude00	2	2-4
+matches	\ud83d\ude00+	g	\ud83d\ude00\ud83d\ude00		0-2,2-4
+replace	\ud83d\ude00+	g	\ud83d\ude00\ud83d\ude00	$0$1$01$10$2$02	$0$1$01$10$2$02$0$1$01$10$2$02
+split	\ud83d\ude00+	g	\ud83d\ude00\ud83d\ude00	100	=|=|=
+exec	\ud83d\ude00+	i	\ud83d\ude00\ud83d\ude00	0	0-2
+matches	\ud83d\ude00+	i	\ud83d\ude00\ud83d\ude00		0-2
+replace	\ud83d\ude00+	i	\ud83d\ude00\ud83d\ude00	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<\ud83d\ude00
+split	\ud83d\ude00+	i	\ud83d\ude00\ud83d\ude00	100	=|=|=
+exec	\ud83d\ude00+	u	\ud83d\ude00\ud83d\ude00	0	0-4
+matches	\ud83d\ude00+	u	\ud83d\ude00\ud83d\ude00		0-4
+replace	\ud83d\ude00+	u	\ud83d\ude00\ud83d\ude00	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	\ud83d\ude00+	u	\ud83d\ude00\ud83d\ude00	2	=|=
+exec	\ud83d\ude00+	gu	\ud83d\ude00\ud83d\ude00	1	0-4
+matches	\ud83d\ude00+	gu	\ud83d\ude00\ud83d\ude00		0-4
+replace	\ud83d\ude00+	gu	\ud83d\ude00\ud83d\ude00	\u00e9$1	\u00e9$1
+split	\ud83d\ude00+	gu	\ud83d\ude00\ud83d\ude00	100	=|=
+exec	\ud83d\ude00+	iu	\ud83d\ude00\ud83d\ude00	0	0-4
+matches	\ud83d\ude00+	iu	\ud83d\ude00\ud83d\ude00		0-4
+replace	\ud83d\ude00+	iu	\ud83d\ude00\ud83d\ude00	\ud83d$1\ude00	\ud83d$1\ude00
+split	\ud83d\ude00+	iu	\ud83d\ude00\ud83d\ude00	100	=|=
+exec	\ud83d\ude00+	v	\ud83d\ude00\ud83d\ude00	0	0-4
+matches	\ud83d\ude00+	v	\ud83d\ude00\ud83d\ude00		0-4
+replace	\ud83d\ude00+	v	\ud83d\ude00\ud83d\ude00		
+split	\ud83d\ude00+	v	\ud83d\ude00\ud83d\ude00	100	=|=
+exec	\ud83d\ude00+	gv	\ud83d\ude00\ud83d\ude00	0	0-4
+matches	\ud83d\ude00+	gv	\ud83d\ude00\ud83d\ude00		0-4
+replace	\ud83d\ude00+	gv	\ud83d\ude00\ud83d\ude00	x	x
+split	\ud83d\ude00+	gv	\ud83d\ude00\ud83d\ude00	100	=|=
+exec	\ud83d\ude00+	iv	\ud83d\ude00\ud83d\ude00	0	0-4
+matches	\ud83d\ude00+	iv	\ud83d\ude00\ud83d\ude00		0-4
+replace	\ud83d\ude00+	iv	\ud83d\ude00\ud83d\ude00	$	$
+split	\ud83d\ude00+	iv	\ud83d\ude00\ud83d\ude00	2	=|=
+exec	\ud83d\ude00+	y	\ud83d\ude00\ud83d\ude00	2	2-4
+matches	\ud83d\ude00+	y	\ud83d\ude00\ud83d\ude00		0-2
+replace	\ud83d\ude00+	y	\ud83d\ude00\ud83d\ude00	$$	$\ud83d\ude00
+split	\ud83d\ude00+	y	\ud83d\ude00\ud83d\ude00	100	=|=|=
+exec	\ud83d\ude00+	gy	\ud83d\ude00\ud83d\ude00	3	null
+matches	\ud83d\ude00+	gy	\ud83d\ude00\ud83d\ude00		0-2,2-4
+replace	\ud83d\ude00+	gy	\ud83d\ude00\ud83d\ude00	[$&]	[\ud83d\ude00][\ud83d\ude00]
+split	\ud83d\ude00+	gy	\ud83d\ude00\ud83d\ude00	100	=|=|=
+exec	\ud83d\ude00+	uy	\ud83d\ude00\ud83d\ude00	0	0-4
+matches	\ud83d\ude00+	uy	\ud83d\ude00\ud83d\ude00		0-4
+replace	\ud83d\ude00+	uy	\ud83d\ude00\ud83d\ude00	$`|$'	|
+split	\ud83d\ude00+	uy	\ud83d\ude00\ud83d\ude00	100	=|=
+exec	\ud83d\ude00+	m	\ud83d\ude00\ud83d\ude00	0	0-2
+matches	\ud83d\ude00+	m	\ud83d\ude00\ud83d\ude00		0-2
+replace	\ud83d\ude00+	m	\ud83d\ude00\ud83d\ude00	$0$1$01$10$2$02	$0$1$01$10$2$02\ud83d\ude00
+split	\ud83d\ude00+	m	\ud83d\ude00\ud83d\ude00	100	=|=|=
+exec	\ud83d\ude00+	gm	\ud83d\ude00\ud83d\ude00	2	2-4
+matches	\ud83d\ude00+	gm	\ud83d\ude00\ud83d\ude00		0-2,2-4
+replace	\ud83d\ude00+	gm	\ud83d\ude00\ud83d\ude00	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<$<x>$<year>$<nope>$<
+split	\ud83d\ude00+	gm	\ud83d\ude00\ud83d\ude00	2	=|=
+exec	\ud83d\ude00+	s	\ud83d\ude00\ud83d\ude00	0	0-2
+matches	\ud83d\ude00+	s	\ud83d\ude00\ud83d\ude00		0-2
+replace	\ud83d\ude00+	s	\ud83d\ude00\ud83d\ude00	$<\ud835\udc9c>	$<\ud835\udc9c>\ud83d\ude00
+split	\ud83d\ude00+	s	\ud83d\ude00\ud83d\ude00	100	=|=|=
+exec	\ud83d\ude00+	gs	\ud83d\ude00\ud83d\ude00	0	0-2
+matches	\ud83d\ude00+	gs	\ud83d\ude00\ud83d\ude00		0-2,2-4
+replace	\ud83d\ude00+	gs	\ud83d\ude00\ud83d\ude00	\u00e9$1	\u00e9$1\u00e9$1
+split	\ud83d\ude00+	gs	\ud83d\ude00\ud83d\ude00	100	=|=|=
+exec	\ud83d\ude00+	dgimsuy	\ud83d\ude00\ud83d\ude00	1	0-4
+matches	\ud83d\ude00+	dgimsuy	\ud83d\ude00\ud83d\ude00		0-4
+replace	\ud83d\ude00+	dgimsuy	\ud83d\ude00\ud83d\ude00	\ud83d$1\ude00	\ud83d$1\ude00
+split	\ud83d\ude00+	dgimsuy	\ud83d\ude00\ud83d\ude00	100	=|=
+exec	[\ud83d\ude00]		\ud83d\ude00	0	0-1
+matches	[\ud83d\ude00]		\ud83d\ude00		0-1
+replace	[\ud83d\ude00]		\ud83d\ude00		\ude00
+split	[\ud83d\ude00]		\ud83d\ude00	100	=|=|=
+exec	[\ud83d\ude00]	g	\ud83d\ude00	3	null
+matches	[\ud83d\ude00]	g	\ud83d\ude00		0-1,1-2
+replace	[\ud83d\ude00]	g	\ud83d\ude00	x	xx
+split	[\ud83d\ude00]	g	\ud83d\ude00	2	=|=
+exec	[\ud83d\ude00]	i	\ud83d\ude00	0	0-1
+matches	[\ud83d\ude00]	i	\ud83d\ude00		0-1
+replace	[\ud83d\ude00]	i	\ud83d\ude00	$	$\ude00
+split	[\ud83d\ude00]	i	\ud83d\ude00	100	=|=|=
+exec	[\ud83d\ude00]	u	\ud83d\ude00	0	0-2
+matches	[\ud83d\ude00]	u	\ud83d\ude00		0-2
+replace	[\ud83d\ude00]	u	\ud83d\ude00	$$	$
+split	[\ud83d\ude00]	u	\ud83d\ude00	100	=|=
+exec	[\ud83d\ude00]	gu	\ud83d\ude00	2	null
+matches	[\ud83d\ude00]	gu	\ud83d\ude00		0-2
+replace	[\ud83d\ude00]	gu	\ud83d\ude00	[$&]	[\ud83d\ude00]
+split	[\ud83d\ude00]	gu	\ud83d\ude00	100	=|=
+exec	[\ud83d\ude00]	iu	\ud83d\ude00	0	0-2
+matches	[\ud83d\ude00]	iu	\ud83d\ude00		0-2
+replace	[\ud83d\ude00]	iu	\ud83d\ude00	$`|$'	|
+split	[\ud83d\ude00]	iu	\ud83d\ude00	100	=|=
+exec	[\ud83d\ude00]	v	\ud83d\ude00	0	0-2
+matches	[\ud83d\ude00]	v	\ud83d\ude00		0-2
+replace	[\ud83d\ude00]	v	\ud83d\ude00	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	[\ud83d\ude00]	v	\ud83d\ude00	2	=|=
+exec	[\ud83d\ude00]	gv	\ud83d\ude00	1	0-2
+matches	[\ud83d\ude00]	gv	\ud83d\ude00		0-2
+replace	[\ud83d\ude00]	gv	\ud83d\ude00	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	[\ud83d\ude00]	gv	\ud83d\ude00	100	=|=
+exec	[\ud83d\ude00]	iv	\ud83d\ude00	0	0-2
+matches	[\ud83d\ude00]	iv	\ud83d\ude00		0-2
+replace	[\ud83d\ude00]	iv	\ud83d\ude00	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	[\ud83d\ude00]	iv	\ud83d\ude00	100	=|=
+exec	[\ud83d\ude00]	y	\ud83d\ude00	3	null
+matches	[\ud83d\ude00]	y	\ud83d\ude00		0-1
+replace	[\ud83d\ude00]	y	\ud83d\ude00	\u00e9$1	\u00e9$1\ude00
+split	[\ud83d\ude00]	y	\ud83d\ude00	100	=|=|=
+exec	[\ud83d\ude00]	gy	\ud83d\ude00	0	0-1
+matches	[\ud83d\ude00]	gy	\ud83d\ude00		0-1,1-2
+replace	[\ud83d\ude00]	gy	\ud83d\ude00	\ud83d$1\ude00	\ud83d$1\ude00\ud83d$1\ude00
+split	[\ud83d\ude00]	gy	\ud83d\ude00	100	=|=|=
+exec	[\ud83d\ude00]	uy	\ud83d\ude00	1	0-2
+matches	[\ud83d\ude00]	uy	\ud83d\ude00		0-2
+replace	[\ud83d\ude00]	uy	\ud83d\ude00		
+split	[\ud83d\ude00]	uy	\ud83d\ude00	2	=|=
+exec	[\ud83d\ude00]	m	\ud83d\ude00	0	0-1
+matches	[\ud83d\ude00]	m	\ud83d\ude00		0-1
+replace	[\ud83d\ude00]	m	\ud83d\ude00	x	x\ude00
+split	[\ud83d\ude00]	m	\ud83d\ude00	100	=|=|=
+exec	[\ud83d\ude00]	gm	\ud83d\ude00	3	null
+matches	[\ud83d\ude00]	gm	\ud83d\ude00		0-1,1-2
+replace	[\ud83d\ude00]	gm	\ud83d\ude00	$	$$
+split	[\ud83d\ude00]	gm	\ud83d\ude00	100	=|=|=
+exec	[\ud83d\ude00]	s	\ud83d\ude00	0	0-1
+matches	[\ud83d\ude00]	s	\ud83d\ude00		0-1
+replace	[\ud83d\ude00]	s	\ud83d\ude00	$$	$\ude00
+split	[\ud83d\ude00]	s	\ud83d\ude00	100	=|=|=
+exec	[\ud83d\ude00]	gs	\ud83d\ude00	1	1-2
+matches	[\ud83d\ude00]	gs	\ud83d\ude00		0-1,1-2
+replace	[\ud83d\ude00]	gs	\ud83d\ude00	[$&]	[\ud83d][\ude00]
+split	[\ud83d\ude00]	gs	\ud83d\ude00	100	=|=|=
+exec	[\ud83d\ude00]	dgimsuy	\ud83d\ude00	2	null
+matches	[\ud83d\ude00]	dgimsuy	\ud83d\ude00		0-2
+replace	[\ud83d\ude00]	dgimsuy	\ud83d\ude00	$`|$'	|
+split	[\ud83d\ude00]	dgimsuy	\ud83d\ude00	2	=|=
+exec	.		\ud83d\ude00	0	0-1
+matches	.		\ud83d\ude00		0-1
+replace	.		\ud83d\ude00	$0$1$01$10$2$02	$0$1$01$10$2$02\ude00
+split	.		\ud83d\ude00	100	=|=|=
+exec	.	g	\ud83d\ude00	0	0-1
+matches	.	g	\ud83d\ude00		0-1,1-2
+replace	.	g	\ud83d\ude00	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<$<x>$<year>$<nope>$<
+split	.	g	\ud83d\ude00	100	=|=|=
+exec	.	i	\ud83d\ude00	0	0-1
+matches	.	i	\ud83d\ude00		0-1
+replace	.	i	\ud83d\ude00	$<\ud835\udc9c>	$<\ud835\udc9c>\ude00
+split	.	i	\ud83d\ude00	100	=|=|=
+exec	.	u	\ud83d\ude00	0	0-2
+matches	.	u	\ud83d\ude00		0-2
+replace	.	u	\ud83d\ude00	\u00e9$1	\u00e9$1
+split	.	u	\ud83d\ude00	100	=|=
+exec	.	gu	\ud83d\ude00	3	null
+matches	.	gu	\ud83d\ude00		0-2
+replace	.	gu	\ud83d\ude00	\ud83d$1\ude00	\ud83d$1\ude00
+split	.	gu	\ud83d\ude00	2	=|=
+exec	.	iu	\ud83d\ude00	0	0-2
+matches	.	iu	\ud83d\ude00		0-2
+replace	.	iu	\ud83d\ude00		
+split	.	iu	\ud83d\ude00	100	=|=
+exec	.	v	\ud83d\ude00	0	0-2
+matches	.	v	\ud83d\ude00		0-2
+replace	.	v	\ud83d\ude00	x	x
+split	.	v	\ud83d\ude00	100	=|=
+exec	.	gv	\ud83d\ude00	2	null
+matches	.	gv	\ud83d\ude00		0-2
+replace	.	gv	\ud83d\ude00	$	$
+split	.	gv	\ud83d\ude00	100	=|=
+exec	.	iv	\ud83d\ude00	0	0-2
+matches	.	iv	\ud83d\ude00		0-2
+replace	.	iv	\ud83d\ude00	$$	$
+split	.	iv	\ud83d\ude00	100	=|=
+exec	.	y	\ud83d\ude00	0	0-1
+matches	.	y	\ud83d\ude00		0-1
+replace	.	y	\ud83d\ude00	[$&]	[\ud83d]\ude00
+split	.	y	\ud83d\ude00	2	=|=
+exec	.	gy	\ud83d\ude00	1	1-2
+matches	.	gy	\ud83d\ude00		0-1,1-2
+replace	.	gy	\ud83d\ude00	$`|$'	|\ude00\ud83d|
+split	.	gy	\ud83d\ude00	100	=|=|=
+exec	.	uy	\ud83d\ude00	2	null
+matches	.	uy	\ud83d\ude00		0-2
+replace	.	uy	\ud83d\ude00	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	.	uy	\ud83d\ude00	100	=|=
+exec	.	m	\ud83d\ude00	0	0-1
+matches	.	m	\ud83d\ude00		0-1
+replace	.	m	\ud83d\ude00	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<\ude00
+split	.	m	\ud83d\ude00	100	=|=|=
+exec	.	gm	\ud83d\ude00	0	0-1
+matches	.	gm	\ud83d\ude00		0-1,1-2
+replace	.	gm	\ud83d\ude00	$<\ud835\udc9c>	$<\ud835\udc9c>$<\ud835\udc9c>
+split	.	gm	\ud83d\ude00	100	=|=|=
+exec	.	s	\ud83d\ude00	0	0-1
+matches	.	s	\ud83d\ude00		0-1
+replace	.	s	\ud83d\ude00	\u00e9$1	\u00e9$1\ude00
+split	.	s	\ud83d\ude00	2	=|=
+exec	.	gs	\ud83d\ude00	2	null
+matches	.	gs	\ud83d\ude00		0-1,1-2
+replace	.	gs	\ud83d\ude00	\ud83d$1\ude00	\ud83d$1\ude00\ud83d$1\ude00
+split	.	gs	\ud83d\ude00	100	=|=|=
+exec	.	dgimsuy	\ud83d\ude00	3	null
+matches	.	dgimsuy	\ud83d\ude00		0-2
+replace	.	dgimsuy	\ud83d\ude00		
+split	.	dgimsuy	\ud83d\ude00	100	=|=
+exec	^.$		\ud83d\ude00	0	null
+matches	^.$		\ud83d\ude00		
+replace	^.$		\ud83d\ude00	x	\ud83d\ude00
+split	^.$		\ud83d\ude00	100	=\ud83d\ude00
+exec	^.$	g	\ud83d\ude00	1	null
+matches	^.$	g	\ud83d\ude00		
+replace	^.$	g	\ud83d\ude00	$	\ud83d\ude00
+split	^.$	g	\ud83d\ude00	100	=\ud83d\ude00
+exec	^.$	i	\ud83d\ude00	0	null
+matches	^.$	i	\ud83d\ude00		
+replace	^.$	i	\ud83d\ude00	$$	\ud83d\ude00
+split	^.$	i	\ud83d\ude00	2	=\ud83d\ude00
+exec	^.$	u	\ud83d\ude00	0	0-2
+matches	^.$	u	\ud83d\ude00		0-2
+replace	^.$	u	\ud83d\ude00	[$&]	[\ud83d\ude00]
+split	^.$	u	\ud83d\ude00	100	=|=
+exec	^.$	gu	\ud83d\ude00	0	0-2
+matches	^.$	gu	\ud83d\ude00		0-2
+replace	^.$	gu	\ud83d\ude00	$`|$'	|
+split	^.$	gu	\ud83d\ude00	100	=|=
+exec	^.$	iu	\ud83d\ude00	0	0-2
+matches	^.$	iu	\ud83d\ude00		0-2
+replace	^.$	iu	\ud83d\ude00	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	^.$	iu	\ud83d\ude00	100	=|=
+exec	^.$	v	\ud83d\ude00	0	0-2
+matches	^.$	v	\ud83d\ude00		0-2
+replace	^.$	v	\ud83d\ude00	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	^.$	v	\ud83d\ude00	100	=|=
+exec	^.$	gv	\ud83d\ude00	3	null
+matches	^.$	gv	\ud83d\ude00		0-2
+replace	^.$	gv	\ud83d\ude00	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	^.$	gv	\ud83d\ude00	2	=|=
+exec	^.$	iv	\ud83d\ude00	0	0-2
+matches	^.$	iv	\ud83d\ude00		0-2
+replace	^.$	iv	\ud83d\ude00	\u00e9$1	\u00e9$1
+split	^.$	iv	\ud83d\ude00	100	=|=
+exec	^.$	y	\ud83d\ude00	1	null
+matches	^.$	y	\ud83d\ude00		
+replace	^.$	y	\ud83d\ude00	\ud83d$1\ude00	\ud83d\ude00
+split	^.$	y	\ud83d\ude00	100	=\ud83d\ude00
+exec	^.$	gy	\ud83d\ude00	2	null
+matches	^.$	gy	\ud83d\ude00		
+replace	^.$	gy	\ud83d\ude00		\ud83d\ude00
+split	^.$	gy	\ud83d\ude00	100	=\ud83d\ude00
+exec	^.$	uy	\ud83d\ude00	3	null
+matches	^.$	uy	\ud83d\ude00		0-2
+replace	^.$	uy	\ud83d\ude00	x	x
+split	^.$	uy	\ud83d\ude00	100	=|=
+exec	^.$	m	\ud83d\ude00	0	null
+matches	^.$	m	\ud83d\ude00		
+replace	^.$	m	\ud83d\ude00	$	\ud83d\ude00
+split	^.$	m	\ud83d\ude00	2	=\ud83d\ude00
+exec	^.$	gm	\ud83d\ude00	1	null
+matches	^.$	gm	\ud83d\ude00		
+replace	^.$	gm	\ud83d\ude00	$$	\ud83d\ude00
+split	^.$	gm	\ud83d\ude00	100	=\ud83d\ude00
+exec	^.$	s	\ud83d\ude00	0	null
+matches	^.$	s	\ud83d\ude00		
+replace	^.$	s	\ud83d\ude00	[$&]	\ud83d\ude00
+split	^.$	s	\ud83d\ude00	100	=\ud83d\ude00
+exec	^.$	gs	\ud83d\ude00	3	null
+matches	^.$	gs	\ud83d\ude00		
+replace	^.$	gs	\ud83d\ude00	$`|$'	\ud83d\ude00
+split	^.$	gs	\ud83d\ude00	100	=\ud83d\ude00
+exec	^.$	dgimsuy	\ud83d\ude00	0	0-2
+matches	^.$	dgimsuy	\ud83d\ude00		0-2
+replace	^.$	dgimsuy	\ud83d\ude00	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	^.$	dgimsuy	\ud83d\ude00	100	=|=
+exec	\u005cud83d		\ud83d\ude00	0	0-1
+matches	\u005cud83d		\ud83d\ude00		0-1
+replace	\u005cud83d		\ud83d\ude00	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<\ude00
+split	\u005cud83d		\ud83d\ude00	2	=|=\ude00
+exec	\u005cud83d	g	\ud83d\ude00	2	null
+matches	\u005cud83d	g	\ud83d\ude00		0-1
+replace	\u005cud83d	g	\ud83d\ude00	$<\ud835\udc9c>	$<\ud835\udc9c>\ude00
+split	\u005cud83d	g	\ud83d\ude00	100	=|=\ude00
+exec	\u005cud83d	i	\ud83d\ude00	0	0-1
+matches	\u005cud83d	i	\ud83d\ude00		0-1
+replace	\u005cud83d	i	\ud83d\ude00	\u00e9$1	\u00e9$1\ude00
+split	\u005cud83d	i	\ud83d\ude00	100	=|=\ude00
+exec	\u005cud83d	u	\ud83d\ude00	0	null
+matches	\u005cud83d	u	\ud83d\ude00		
+replace	\u005cud83d	u	\ud83d\ude00	\ud83d$1\ude00	\ud83d\ude00
+split	\u005cud83d	u	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cud83d	gu	\ud83d\ude00	1	null
+matches	\u005cud83d	gu	\ud83d\ude00		
+replace	\u005cud83d	gu	\ud83d\ude00		\ud83d\ude00
+split	\u005cud83d	gu	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cud83d	iu	\ud83d\ude00	0	null
+matches	\u005cud83d	iu	\ud83d\ude00		
+replace	\u005cud83d	iu	\ud83d\ude00	x	\ud83d\ude00
+split	\u005cud83d	iu	\ud83d\ude00	2	=\ud83d\ude00
+exec	\u005cud83d	v	\ud83d\ude00	0	null
+matches	\u005cud83d	v	\ud83d\ude00		
+replace	\u005cud83d	v	\ud83d\ude00	$	\ud83d\ude00
+split	\u005cud83d	v	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cud83d	gv	\ud83d\ude00	0	null
+matches	\u005cud83d	gv	\ud83d\ude00		
+replace	\u005cud83d	gv	\ud83d\ude00	$$	\ud83d\ude00
+split	\u005cud83d	gv	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cud83d	iv	\ud83d\ude00	0	null
+matches	\u005cud83d	iv	\ud83d\ude00		
+replace	\u005cud83d	iv	\ud83d\ude00	[$&]	\ud83d\ude00
+split	\u005cud83d	iv	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cud83d	y	\ud83d\ude00	2	null
+matches	\u005cud83d	y	\ud83d\ude00		0-1
+replace	\u005cud83d	y	\ud83d\ude00	$`|$'	|\ude00\ude00
+split	\u005cud83d	y	\ud83d\ude00	100	=|=\ude00
+exec	\u005cud83d	gy	\ud83d\ude00	3	null
+matches	\u005cud83d	gy	\ud83d\ude00		0-1
+replace	\u005cud83d	gy	\ud83d\ude00	$0$1$01$10$2$02	$0$1$01$10$2$02\ude00
+split	\u005cud83d	gy	\ud83d\ude00	2	=|=\ude00
+exec	\u005cud83d	uy	\ud83d\ude00	0	null
+matches	\u005cud83d	uy	\ud83d\ude00		
+replace	\u005cud83d	uy	\ud83d\ude00	$<x>$<year>$<nope>$<	\ud83d\ude00
+split	\u005cud83d	uy	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cud83d	m	\ud83d\ude00	0	0-1
+matches	\u005cud83d	m	\ud83d\ude00		0-1
+replace	\u005cud83d	m	\ud83d\ude00	$<\ud835\udc9c>	$<\ud835\udc9c>\ude00
+split	\u005cud83d	m	\ud83d\ude00	100	=|=\ude00
+exec	\u005cud83d	gm	\ud83d\ude00	2	null
+matches	\u005cud83d	gm	\ud83d\ude00		0-1
+replace	\u005cud83d	gm	\ud83d\ude00	\u00e9$1	\u00e9$1\ude00
+split	\u005cud83d	gm	\ud83d\ude00	100	=|=\ude00
+exec	\u005cud83d	s	\ud83d\ude00	0	0-1
+matches	\u005cud83d	s	\ud83d\ude00		0-1
+replace	\u005cud83d	s	\ud83d\ude00	\ud83d$1\ude00	\ud83d$1\ude00\ude00
+split	\u005cud83d	s	\ud83d\ude00	100	=|=\ude00
+exec	\u005cud83d	gs	\ud83d\ude00	0	0-1
+matches	\u005cud83d	gs	\ud83d\ude00		0-1
+replace	\u005cud83d	gs	\ud83d\ude00		\ude00
+split	\u005cud83d	gs	\ud83d\ude00	2	=|=\ude00
+exec	\u005cud83d	dgimsuy	\ud83d\ude00	1	null
+matches	\u005cud83d	dgimsuy	\ud83d\ude00		
+replace	\u005cud83d	dgimsuy	\ud83d\ude00	x	\ud83d\ude00
+split	\u005cud83d	dgimsuy	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cude00		\ud83d\ude00\ude00	0	1-2
+matches	\u005cude00		\ud83d\ude00\ude00		1-2
+replace	\u005cude00		\ud83d\ude00\ude00	$	\ud83d$\ude00
+split	\u005cude00		\ud83d\ude00\ude00	100	=\ud83d|=|=
+exec	\u005cude00	g	\ud83d\ude00\ude00	3	null
+matches	\u005cude00	g	\ud83d\ude00\ude00		1-2,2-3
+replace	\u005cude00	g	\ud83d\ude00\ude00	$$	\ud83d$$
+split	\u005cude00	g	\ud83d\ude00\ude00	100	=\ud83d|=|=
+exec	\u005cude00	i	\ud83d\ude00\ude00	0	1-2
+matches	\u005cude00	i	\ud83d\ude00\ude00		1-2
+replace	\u005cude00	i	\ud83d\ude00\ude00	[$&]	\ud83d[\ude00]\ude00
+split	\u005cude00	i	\ud83d\ude00\ude00	100	=\ud83d|=|=
+exec	\u005cude00	u	\ud83d\ude00\ude00	0	2-3
+matches	\u005cude00	u	\ud83d\ude00\ude00		2-3
+replace	\u005cude00	u	\ud83d\ude00\ude00	$`|$'	\ud83d\ude00\ud83d\ude00|
+split	\u005cude00	u	\ud83d\ude00\ude00	2	=\ud83d\ude00|=
+exec	\u005cude00	gu	\ud83d\ude00\ude00	2	2-3
+matches	\u005cude00	gu	\ud83d\ude00\ude00		2-3
+replace	\u005cude00	gu	\ud83d\ude00\ude00	$0$1$01$10$2$02	\ud83d\ude00$0$1$01$10$2$02
+split	\u005cude00	gu	\ud83d\ude00\ude00	100	=\ud83d\ude00|=
+exec	\u005cude00	iu	\ud83d\ude00\ude00	0	2-3
+matches	\u005cude00	iu	\ud83d\ude00\ude00		2-3
+replace	\u005cude00	iu	\ud83d\ude00\ude00	$<x>$<year>$<nope>$<	\ud83d\ude00$<x>$<year>$<nope>$<
+split	\u005cude00	iu	\ud83d\ude00\ude00	100	=\ud83d\ude00|=
+exec	\u005cude00	v	\ud83d\ude00\ude00	0	2-3
+matches	\u005cude00	v	\ud83d\ude00\ude00		2-3
+replace	\u005cude00	v	\ud83d\ude00\ude00	$<\ud835\udc9c>	\ud83d\ude00$<\ud835\udc9c>
+split	\u005cude00	v	\ud83d\ude00\ude00	100	=\ud83d\ude00|=
+exec	\u005cude00	gv	\ud83d\ude00\ude00	1	2-3
+matches	\u005cude00	gv	\ud83d\ude00\ude00		2-3
+replace	\u005cude00	gv	\ud83d\ude00\ude00	\u00e9$1	\ud83d\ude00\u00e9$1
+split	\u005cude00	gv	\ud83d\ude00\ude00	100	=\ud83d\ude00|=
+exec	\u005cude00	iv	\ud83d\ude00\ude00	0	2-3
+matches	\u005cude00	iv	\ud83d\ude00\ude00		2-3
+replace	\u005cude00	iv	\ud83d\ude00\ude00	\ud83d$1\ude00	\ud83d\ude00\ud83d$1\ude00
+split	\u005cude00	iv	\ud83d\ude00\ude00	2	=\ud83d\ude00|=
+exec	\u005cude00	y	\ud83d\ude00\ude00	3	null
+matches	\u005cude00	y	\ud83d\ude00\ude00		
+replace	\u005cude00	y	\ud83d\ude00\ude00		\ud83d\ude00\ude00
+split	\u005cude00	y	\ud83d\ude00\ude00	100	=\ud83d|=|=
+exec	\u005cude00	gy	\ud83d\ude00\ude00	0	null
+matches	\u005cude00	gy	\ud83d\ude00\ude00		
+replace	\u005cude00	gy	\ud83d\ude00\ude00	x	\ud83d\ude00\ude00
+split	\u005cude00	gy	\ud83d\ude00\ude00	100	=\ud83d|=|=
+exec	\u005cude00	uy	\ud83d\ude00\ude00	1	null
+matches	\u005cude00	uy	\ud83d\ude00\ude00		
+replace	\u005cude00	uy	\ud83d\ude00\ude00	$	\ud83d\ude00\ude00
+split	\u005cude00	uy	\ud83d\ude00\ude00	100	=\ud83d\ude00|=
+exec	\u005cude00	m	\ud83d\ude00\ude00	0	1-2
+matches	\u005cude00	m	\ud83d\ude00\ude00		1-2
+replace	\u005cude00	m	\ud83d\ude00\ude00	$$	\ud83d$\ude00
+split	\u005cude00	m	\ud83d\ude00\ude00	100	=\ud83d|=|=
+exec	\u005cude00	gm	\ud83d\ude00\ude00	3	null
+matches	\u005cude00	gm	\ud83d\ude00\ude00		1-2,2-3
+replace	\u005cude00	gm	\ud83d\ude00\ude00	[$&]	\ud83d[\ude00][\ude00]
+split	\u005cude00	gm	\ud83d\ude00\ude00	2	=\ud83d|=
+exec	\u005cude00	s	\ud83d\ude00\ude00	0	1-2
+matches	\u005cude00	s	\ud83d\ude00\ude00		1-2
+replace	\u005cude00	s	\ud83d\ude00\ude00	$`|$'	\ud83d\ud83d|\ude00\ude00
+split	\u005cude00	s	\ud83d\ude00\ude00	100	=\ud83d|=|=
+exec	\u005cude00	gs	\ud83d\ude00\ude00	1	1-2
+matches	\u005cude00	gs	\ud83d\ude00\ude00		1-2,2-3
+replace	\u005cude00	gs	\ud83d\ude00\ude00	$0$1$01$10$2$02	\ud83d$0$1$01$10$2$02$0$1$01$10$2$02
+split	\u005cude00	gs	\ud83d\ude00\ude00	100	=\ud83d|=|=
+exec	\u005cude00	dgimsuy	\ud83d\ude00\ude00	2	2-3
+matches	\u005cude00	dgimsuy	\ud83d\ude00\ude00		
+replace	\u005cude00	dgimsuy	\ud83d\ude00\ude00	$<x>$<year>$<nope>$<	\ud83d\ude00\ude00
+split	\u005cude00	dgimsuy	\ud83d\ude00\ude00	100	=\ud83d\ude00|=
+exec	\u005cu{1F600}		\ud83d\ude00	0	null
+matches	\u005cu{1F600}		\ud83d\ude00		
+replace	\u005cu{1F600}		\ud83d\ude00	$<\ud835\udc9c>	\ud83d\ude00
+split	\u005cu{1F600}		\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cu{1F600}	g	\ud83d\ude00	0	null
+matches	\u005cu{1F600}	g	\ud83d\ude00		
+replace	\u005cu{1F600}	g	\ud83d\ude00	\u00e9$1	\ud83d\ude00
+split	\u005cu{1F600}	g	\ud83d\ude00	2	=\ud83d\ude00
+exec	\u005cu{1F600}	i	\ud83d\ude00	0	null
+matches	\u005cu{1F600}	i	\ud83d\ude00		
+replace	\u005cu{1F600}	i	\ud83d\ude00	\ud83d$1\ude00	\ud83d\ude00
+split	\u005cu{1F600}	i	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cu{1F600}	u	\ud83d\ude00	0	0-2
+matches	\u005cu{1F600}	u	\ud83d\ude00		0-2
+replace	\u005cu{1F600}	u	\ud83d\ude00		
+split	\u005cu{1F600}	u	\ud83d\ude00	100	=|=
+exec	\u005cu{1F600}	gu	\ud83d\ude00	3	null
+matches	\u005cu{1F600}	gu	\ud83d\ude00		0-2
+replace	\u005cu{1F600}	gu	\ud83d\ude00	x	x
+split	\u005cu{1F600}	gu	\ud83d\ude00	100	=|=
+exec	\u005cu{1F600}	iu	\ud83d\ude00	0	0-2
+matches	\u005cu{1F600}	iu	\ud83d\ude00		0-2
+replace	\u005cu{1F600}	iu	\ud83d\ude00	$	$
+split	\u005cu{1F600}	iu	\ud83d\ude00	100	=|=
+exec	\u005cu{1F600}	v	\ud83d\ude00	0	0-2
+matches	\u005cu{1F600}	v	\ud83d\ude00		0-2
+replace	\u005cu{1F600}	v	\ud83d\ude00	$$	$
+split	\u005cu{1F600}	v	\ud83d\ude00	2	=|=
+exec	\u005cu{1F600}	gv	\ud83d\ude00	2	null
+matches	\u005cu{1F600}	gv	\ud83d\ude00		0-2
+replace	\u005cu{1F600}	gv	\ud83d\ude00	[$&]	[\ud83d\ude00]
+split	\u005cu{1F600}	gv	\ud83d\ude00	100	=|=
+exec	\u005cu{1F600}	iv	\ud83d\ude00	0	0-2
+matches	\u005cu{1F600}	iv	\ud83d\ude00		0-2
+replace	\u005cu{1F600}	iv	\ud83d\ude00	$`|$'	|
+split	\u005cu{1F600}	iv	\ud83d\ude00	100	=|=
+exec	\u005cu{1F600}	y	\ud83d\ude00	0	null
+matches	\u005cu{1F600}	y	\ud83d\ude00		
+replace	\u005cu{1F600}	y	\ud83d\ude00	$0$1$01$10$2$02	\ud83d\ude00
+split	\u005cu{1F600}	y	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cu{1F600}	gy	\ud83d\ude00	1	null
+matches	\u005cu{1F600}	gy	\ud83d\ude00		
+replace	\u005cu{1F600}	gy	\ud83d\ude00	$<x>$<year>$<nope>$<	\ud83d\ude00
+split	\u005cu{1F600}	gy	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cu{1F600}	uy	\ud83d\ude00	2	null
+matches	\u005cu{1F600}	uy	\ud83d\ude00		0-2
+replace	\u005cu{1F600}	uy	\ud83d\ude00	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	\u005cu{1F600}	uy	\ud83d\ude00	2	=|=
+exec	\u005cu{1F600}	m	\ud83d\ude00	0	null
+matches	\u005cu{1F600}	m	\ud83d\ude00		
+replace	\u005cu{1F600}	m	\ud83d\ude00	\u00e9$1	\ud83d\ude00
+split	\u005cu{1F600}	m	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cu{1F600}	gm	\ud83d\ude00	0	null
+matches	\u005cu{1F600}	gm	\ud83d\ude00		
+replace	\u005cu{1F600}	gm	\ud83d\ude00	\ud83d$1\ude00	\ud83d\ude00
+split	\u005cu{1F600}	gm	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cu{1F600}	s	\ud83d\ude00	0	null
+matches	\u005cu{1F600}	s	\ud83d\ude00		
+replace	\u005cu{1F600}	s	\ud83d\ude00		\ud83d\ude00
+split	\u005cu{1F600}	s	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cu{1F600}	gs	\ud83d\ude00	2	null
+matches	\u005cu{1F600}	gs	\ud83d\ude00		
+replace	\u005cu{1F600}	gs	\ud83d\ude00	x	\ud83d\ude00
+split	\u005cu{1F600}	gs	\ud83d\ude00	100	=\ud83d\ude00
+exec	\u005cu{1F600}	dgimsuy	\ud83d\ude00	3	null
+matches	\u005cu{1F600}	dgimsuy	\ud83d\ude00		0-2
+replace	\u005cu{1F600}	dgimsuy	\ud83d\ude00	$	$
+split	\u005cu{1F600}	dgimsuy	\ud83d\ude00	2	=|=
+exec	\u005cp{Lu}		aB\u00c9	0	null
+matches	\u005cp{Lu}		aB\u00c9		
+replace	\u005cp{Lu}		aB\u00c9	$$	aB\u00c9
+split	\u005cp{Lu}		aB\u00c9	100	=aB\u00c9
+exec	\u005cp{Lu}	g	aB\u00c9	1	null
+matches	\u005cp{Lu}	g	aB\u00c9		
+replace	\u005cp{Lu}	g	aB\u00c9	[$&]	aB\u00c9
+split	\u005cp{Lu}	g	aB\u00c9	100	=aB\u00c9
+exec	\u005cp{Lu}	i	aB\u00c9	0	null
+matches	\u005cp{Lu}	i	aB\u00c9		
+replace	\u005cp{Lu}	i	aB\u00c9	$`|$'	aB\u00c9
+split	\u005cp{Lu}	i	aB\u00c9	100	=aB\u00c9
+exec	\u005cp{Lu}	u	aB\u00c9	0	1-2
+matches	\u005cp{Lu}	u	aB\u00c9		1-2
+replace	\u005cp{Lu}	u	aB\u00c9	$0$1$01$10$2$02	a$0$1$01$10$2$02\u00c9
+split	\u005cp{Lu}	u	aB\u00c9	100	=a|=|=
+exec	\u005cp{Lu}	gu	aB\u00c9	0	1-2
+matches	\u005cp{Lu}	gu	aB\u00c9		1-2,2-3
+replace	\u005cp{Lu}	gu	aB\u00c9	$<x>$<year>$<nope>$<	a$<x>$<year>$<nope>$<$<x>$<year>$<nope>$<
+split	\u005cp{Lu}	gu	aB\u00c9	2	=a|=
+exec	\u005cp{Lu}	iu	aB\u00c9	0	0-1
+matches	\u005cp{Lu}	iu	aB\u00c9		0-1
+replace	\u005cp{Lu}	iu	aB\u00c9	$<\ud835\udc9c>	$<\ud835\udc9c>B\u00c9
+split	\u005cp{Lu}	iu	aB\u00c9	100	=|=|=|=
+exec	\u005cp{Lu}	v	aB\u00c9	0	1-2
+matches	\u005cp{Lu}	v	aB\u00c9		1-2
+replace	\u005cp{Lu}	v	aB\u00c9	\u00e9$1	a\u00e9$1\u00c9
+split	\u005cp{Lu}	v	aB\u00c9	100	=a|=|=
+exec	\u005cp{Lu}	gv	aB\u00c9	3	null
+matches	\u005cp{Lu}	gv	aB\u00c9		1-2,2-3
+replace	\u005cp{Lu}	gv	aB\u00c9	\ud83d$1\ude00	a\ud83d$1\ude00\ud83d$1\ude00
+split	\u005cp{Lu}	gv	aB\u00c9	100	=a|=|=
+exec	\u005cp{Lu}	iv	aB\u00c9	0	0-1
+matches	\u005cp{Lu}	iv	aB\u00c9		0-1
+replace	\u005cp{Lu}	iv	aB\u00c9		B\u00c9
+split	\u005cp{Lu}	iv	aB\u00c9	100	=|=|=|=
+exec	\u005cp{Lu}	y	aB\u00c9	1	null
+matches	\u005cp{Lu}	y	aB\u00c9		
+replace	\u005cp{Lu}	y	aB\u00c9	x	aB\u00c9
+split	\u005cp{Lu}	y	aB\u00c9	2	=aB\u00c9
+exec	\u005cp{Lu}	gy	aB\u00c9	2	null
+matches	\u005cp{Lu}	gy	aB\u00c9		
+replace	\u005cp{Lu}	gy	aB\u00c9	$	aB\u00c9
+split	\u005cp{Lu}	gy	aB\u00c9	100	=aB\u00c9
+exec	\u005cp{Lu}	uy	aB\u00c9	3	null
+matches	\u005cp{Lu}	uy	aB\u00c9		
+replace	\u005cp{Lu}	uy	aB\u00c9	$$	aB\u00c9
+split	\u005cp{Lu}	uy	aB\u00c9	100	=a|=|=
+exec	\u005cp{Lu}	m	aB\u00c9	0	null
+matches	\u005cp{Lu}	m	aB\u00c9		
+replace	\u005cp{Lu}	m	aB\u00c9	[$&]	aB\u00c9
+split	\u005cp{Lu}	m	aB\u00c9	100	=aB\u00c9
+exec	\u005cp{Lu}	gm	aB\u00c9	1	null
+matches	\u005cp{Lu}	gm	aB\u00c9		
+replace	\u005cp{Lu}	gm	aB\u00c9	$`|$'	aB\u00c9
+split	\u005cp{Lu}	gm	aB\u00c9	100	=aB\u00c9
+exec	\u005cp{Lu}	s	aB\u00c9	0	null
+matches	\u005cp{Lu}	s	aB\u00c9		
+replace	\u005cp{Lu}	s	aB\u00c9	$0$1$01$10$2$02	aB\u00c9
+split	\u005cp{Lu}	s	aB\u00c9	2	=aB\u00c9
+exec	\u005cp{Lu}	gs	aB\u00c9	3	null
+matches	\u005cp{Lu}	gs	aB\u00c9		
+replace	\u005cp{Lu}	gs	aB\u00c9	$<x>$<year>$<nope>$<	aB\u00c9
+split	\u005cp{Lu}	gs	aB\u00c9	100	=aB\u00c9
+exec	\u005cp{Lu}	dgimsuy	aB\u00c9	0	0-1
+matches	\u005cp{Lu}	dgimsuy	aB\u00c9		0-1,1-2,2-3
+replace	\u005cp{Lu}	dgimsuy	aB\u00c9	$<\ud835\udc9c>	$<\ud835\udc9c>$<\ud835\udc9c>$<\ud835\udc9c>
+split	\u005cp{Lu}	dgimsuy	aB\u00c9	100	=|=|=|=
+exec	\u005cP{Lu}		AbC	0	null
+matches	\u005cP{Lu}		AbC		
+replace	\u005cP{Lu}		AbC	\u00e9$1	AbC
+split	\u005cP{Lu}		AbC	100	=AbC
+exec	\u005cP{Lu}	g	AbC	2	null
+matches	\u005cP{Lu}	g	AbC		
+replace	\u005cP{Lu}	g	AbC	\ud83d$1\ude00	AbC
+split	\u005cP{Lu}	g	AbC	100	=AbC
+exec	\u005cP{Lu}	i	AbC	0	null
+matches	\u005cP{Lu}	i	AbC		
+replace	\u005cP{Lu}	i	AbC		AbC
+split	\u005cP{Lu}	i	AbC	2	=AbC
+exec	\u005cP{Lu}	u	AbC	0	1-2
+matches	\u005cP{Lu}	u	AbC		1-2
+replace	\u005cP{Lu}	u	AbC	x	AxC
+split	\u005cP{Lu}	u	AbC	100	=A|=C
+exec	\u005cP{Lu}	gu	AbC	1	1-2
+matches	\u005cP{Lu}	gu	AbC		1-2
+replace	\u005cP{Lu}	gu	AbC	$	A$C
+split	\u005cP{Lu}	gu	AbC	100	=A|=C
+exec	\u005cP{Lu}	iu	AbC	0	0-1
+matches	\u005cP{Lu}	iu	AbC		0-1
+replace	\u005cP{Lu}	iu	AbC	$$	$bC
+split	\u005cP{Lu}	iu	AbC	100	=|=|=|=
+exec	\u005cP{Lu}	v	AbC	0	1-2
+matches	\u005cP{Lu}	v	AbC		1-2
+replace	\u005cP{Lu}	v	AbC	[$&]	A[b]C
+split	\u005cP{Lu}	v	AbC	100	=A|=C
+exec	\u005cP{Lu}	gv	AbC	0	1-2
+matches	\u005cP{Lu}	gv	AbC		1-2
+replace	\u005cP{Lu}	gv	AbC	$`|$'	AA|CC
+split	\u005cP{Lu}	gv	AbC	2	=A|=C
+exec	\u005cP{Lu}	iv	AbC	0	null
+matches	\u005cP{Lu}	iv	AbC		
+replace	\u005cP{Lu}	iv	AbC	$0$1$01$10$2$02	AbC
+split	\u005cP{Lu}	iv	AbC	100	=AbC
+exec	\u005cP{Lu}	y	AbC	2	null
+matches	\u005cP{Lu}	y	AbC		
+replace	\u005cP{Lu}	y	AbC	$<x>$<year>$<nope>$<	AbC
+split	\u005cP{Lu}	y	AbC	100	=AbC
+exec	\u005cP{Lu}	gy	AbC	3	null
+matches	\u005cP{Lu}	gy	AbC		
+replace	\u005cP{Lu}	gy	AbC	$<\ud835\udc9c>	AbC
+split	\u005cP{Lu}	gy	AbC	100	=AbC
+exec	\u005cP{Lu}	uy	AbC	0	null
+matches	\u005cP{Lu}	uy	AbC		
+replace	\u005cP{Lu}	uy	AbC	\u00e9$1	AbC
+split	\u005cP{Lu}	uy	AbC	100	=A|=C
+exec	\u005cP{Lu}	m	AbC	0	null
+matches	\u005cP{Lu}	m	AbC		
+replace	\u005cP{Lu}	m	AbC	\ud83d$1\ude00	AbC
+split	\u005cP{Lu}	m	AbC	2	=AbC
+exec	\u005cP{Lu}	gm	AbC	2	null
+matches	\u005cP{Lu}	gm	AbC		
+replace	\u005cP{Lu}	gm	AbC		AbC
+split	\u005cP{Lu}	gm	AbC	100	=AbC
+exec	\u005cP{Lu}	s	AbC	0	null
+matches	\u005cP{Lu}	s	AbC		
+replace	\u005cP{Lu}	s	AbC	x	AbC
+split	\u005cP{Lu}	s	AbC	100	=AbC
+exec	\u005cP{Lu}	gs	AbC	0	null
+matches	\u005cP{Lu}	gs	AbC		
+replace	\u005cP{Lu}	gs	AbC	$	AbC
+split	\u005cP{Lu}	gs	AbC	100	=AbC
+exec	\u005cP{Lu}	dgimsuy	AbC	1	1-2
+matches	\u005cP{Lu}	dgimsuy	AbC		0-1,1-2,2-3
+replace	\u005cP{Lu}	dgimsuy	AbC	$$	$$$
+split	\u005cP{Lu}	dgimsuy	AbC	100	=|=|=|=
+invalid	[\u005cp{L}--[a-z]]				
+invalid	[\u005cp{L}--[a-z]]	g			
+invalid	[\u005cp{L}--[a-z]]	i			
+invalid	[\u005cp{L}--[a-z]]	u			
+invalid	[\u005cp{L}--[a-z]]	gu			
+invalid	[\u005cp{L}--[a-z]]	iu			
+exec	[\u005cp{L}--[a-z]]	v	abC	0	2-3
+matches	[\u005cp{L}--[a-z]]	v	abC		2-3
+replace	[\u005cp{L}--[a-z]]	v	abC	\ud83d$1\ude00	ab\ud83d$1\ude00
+split	[\u005cp{L}--[a-z]]	v	abC	100	=ab|=
+exec	[\u005cp{L}--[a-z]]	gv	abC	1	2-3
+matches	[\u005cp{L}--[a-z]]	gv	abC		2-3
+replace	[\u005cp{L}--[a-z]]	gv	abC		ab
+split	[\u005cp{L}--[a-z]]	gv	abC	100	=ab|=
+exec	[\u005cp{L}--[a-z]]	iv	abC	0	null
+matches	[\u005cp{L}--[a-z]]	iv	abC		
+replace	[\u005cp{L}--[a-z]]	iv	abC	x	abC
+split	[\u005cp{L}--[a-z]]	iv	abC	100	=abC
+invalid	[\u005cp{L}--[a-z]]	y			
+invalid	[\u005cp{L}--[a-z]]	gy			
+invalid	[\u005cp{L}--[a-z]]	uy			
+invalid	[\u005cp{L}--[a-z]]	m			
+invalid	[\u005cp{L}--[a-z]]	gm			
+invalid	[\u005cp{L}--[a-z]]	s			
+invalid	[\u005cp{L}--[a-z]]	gs			
+invalid	[\u005cp{L}--[a-z]]	dgimsuy			
+exec	[a-z&&[aeiou]]		xe	0	null
+matches	[a-z&&[aeiou]]		xe		
+replace	[a-z&&[aeiou]]		xe	\ud83d$1\ude00	xe
+split	[a-z&&[aeiou]]		xe	100	=xe
+exec	[a-z&&[aeiou]]	g	xe	0	null
+matches	[a-z&&[aeiou]]	g	xe		
+replace	[a-z&&[aeiou]]	g	xe		xe
+split	[a-z&&[aeiou]]	g	xe	100	=xe
+exec	[a-z&&[aeiou]]	i	xe	0	null
+matches	[a-z&&[aeiou]]	i	xe		
+replace	[a-z&&[aeiou]]	i	xe	x	xe
+split	[a-z&&[aeiou]]	i	xe	100	=xe
+invalid	[a-z&&[aeiou]]	u			
+invalid	[a-z&&[aeiou]]	gu			
+invalid	[a-z&&[aeiou]]	iu			
+invalid	[a-z&&[aeiou]]	v			
+invalid	[a-z&&[aeiou]]	gv			
+invalid	[a-z&&[aeiou]]	iv			
+exec	[a-z&&[aeiou]]	y	xe	0	null
+matches	[a-z&&[aeiou]]	y	xe		
+replace	[a-z&&[aeiou]]	y	xe	$<\ud835\udc9c>	xe
+split	[a-z&&[aeiou]]	y	xe	100	=xe
+exec	[a-z&&[aeiou]]	gy	xe	1	null
+matches	[a-z&&[aeiou]]	gy	xe		
+replace	[a-z&&[aeiou]]	gy	xe	\u00e9$1	xe
+split	[a-z&&[aeiou]]	gy	xe	100	=xe
+invalid	[a-z&&[aeiou]]	uy			
+exec	[a-z&&[aeiou]]	m	xe	0	null
+matches	[a-z&&[aeiou]]	m	xe		
+replace	[a-z&&[aeiou]]	m	xe		xe
+split	[a-z&&[aeiou]]	m	xe	100	=xe
+exec	[a-z&&[aeiou]]	gm	xe	0	null
+matches	[a-z&&[aeiou]]	gm	xe		
+replace	[a-z&&[aeiou]]	gm	xe	x	xe
+split	[a-z&&[aeiou]]	gm	xe	2	=xe
+exec	[a-z&&[aeiou]]	s	xe	0	null
+matches	[a-z&&[aeiou]]	s	xe		
+replace	[a-z&&[aeiou]]	s	xe	$	xe
+split	[a-z&&[aeiou]]	s	xe	100	=xe
+exec	[a-z&&[aeiou]]	gs	xe	2	null
+matches	[a-z&&[aeiou]]	gs	xe		
+replace	[a-z&&[aeiou]]	gs	xe	$$	xe
+split	[a-z&&[aeiou]]	gs	xe	100	=xe
+invalid	[a-z&&[aeiou]]	dgimsuy			
+exec	\u005cp{RGI_Emoji}		\ud83d\udc68\u200d\ud83d\udc69	0	null
+matches	\u005cp{RGI_Emoji}		\ud83d\udc68\u200d\ud83d\udc69		
+replace	\u005cp{RGI_Emoji}		\ud83d\udc68\u200d\ud83d\udc69	$`|$'	\ud83d\udc68\u200d\ud83d\udc69
+split	\u005cp{RGI_Emoji}		\ud83d\udc68\u200d\ud83d\udc69	100	=\ud83d\udc68\u200d\ud83d\udc69
+exec	\u005cp{RGI_Emoji}	g	\ud83d\udc68\u200d\ud83d\udc69	1	null
+matches	\u005cp{RGI_Emoji}	g	\ud83d\udc68\u200d\ud83d\udc69		
+replace	\u005cp{RGI_Emoji}	g	\ud83d\udc68\u200d\ud83d\udc69	$0$1$01$10$2$02	\ud83d\udc68\u200d\ud83d\udc69
+split	\u005cp{RGI_Emoji}	g	\ud83d\udc68\u200d\ud83d\udc69	2	=\ud83d\udc68\u200d\ud83d\udc69
+exec	\u005cp{RGI_Emoji}	i	\ud83d\udc68\u200d\ud83d\udc69	0	null
+matches	\u005cp{RGI_Emoji}	i	\ud83d\udc68\u200d\ud83d\udc69		
+replace	\u005cp{RGI_Emoji}	i	\ud83d\udc68\u200d\ud83d\udc69	$<x>$<year>$<nope>$<	\ud83d\udc68\u200d\ud83d\udc69
+split	\u005cp{RGI_Emoji}	i	\ud83d\udc68\u200d\ud83d\udc69	100	=\ud83d\udc68\u200d\ud83d\udc69
+invalid	\u005cp{RGI_Emoji}	u			
+invalid	\u005cp{RGI_Emoji}	gu			
+invalid	\u005cp{RGI_Emoji}	iu			
+exec	\u005cp{RGI_Emoji}	v	\ud83d\udc68\u200d\ud83d\udc69	0	0-2
+matches	\u005cp{RGI_Emoji}	v	\ud83d\udc68\u200d\ud83d\udc69		0-2
+replace	\u005cp{RGI_Emoji}	v	\ud83d\udc68\u200d\ud83d\udc69		\u200d\ud83d\udc69
+split	\u005cp{RGI_Emoji}	v	\ud83d\udc68\u200d\ud83d\udc69	2	=|=\u200d
+exec	\u005cp{RGI_Emoji}	gv	\ud83d\udc68\u200d\ud83d\udc69	3	3-5
+matches	\u005cp{RGI_Emoji}	gv	\ud83d\udc68\u200d\ud83d\udc69		0-2,3-5
+replace	\u005cp{RGI_Emoji}	gv	\ud83d\udc68\u200d\ud83d\udc69	x	x\u200dx
+split	\u005cp{RGI_Emoji}	gv	\ud83d\udc68\u200d\ud83d\udc69	100	=|=\u200d|=
+exec	\u005cp{RGI_Emoji}	iv	\ud83d\udc68\u200d\ud83d\udc69	0	0-2
+matches	\u005cp{RGI_Emoji}	iv	\ud83d\udc68\u200d\ud83d\udc69		0-2
+replace	\u005cp{RGI_Emoji}	iv	\ud83d\udc68\u200d\ud83d\udc69	$	$\u200d\ud83d\udc69
+split	\u005cp{RGI_Emoji}	iv	\ud83d\udc68\u200d\ud83d\udc69	100	=|=\u200d|=
+exec	\u005cp{RGI_Emoji}	y	\ud83d\udc68\u200d\ud83d\udc69	1	null
+matches	\u005cp{RGI_Emoji}	y	\ud83d\udc68\u200d\ud83d\udc69		
+replace	\u005cp{RGI_Emoji}	y	\ud83d\udc68\u200d\ud83d\udc69	$$	\ud83d\udc68\u200d\ud83d\udc69
+split	\u005cp{RGI_Emoji}	y	\ud83d\udc68\u200d\ud83d\udc69	100	=\ud83d\udc68\u200d\ud83d\udc69
+exec	\u005cp{RGI_Emoji}	gy	\ud83d\udc68\u200d\ud83d\udc69	2	null
+matches	\u005cp{RGI_Emoji}	gy	\ud83d\udc68\u200d\ud83d\udc69		
+replace	\u005cp{RGI_Emoji}	gy	\ud83d\udc68\u200d\ud83d\udc69	[$&]	\ud83d\udc68\u200d\ud83d\udc69
+split	\u005cp{RGI_Emoji}	gy	\ud83d\udc68\u200d\ud83d\udc69	100	=\ud83d\udc68\u200d\ud83d\udc69
+invalid	\u005cp{RGI_Emoji}	uy			
+exec	\u005cp{RGI_Emoji}	m	\ud83d\udc68\u200d\ud83d\udc69	0	null
+matches	\u005cp{RGI_Emoji}	m	\ud83d\udc68\u200d\ud83d\udc69		
+replace	\u005cp{RGI_Emoji}	m	\ud83d\udc68\u200d\ud83d\udc69	$0$1$01$10$2$02	\ud83d\udc68\u200d\ud83d\udc69
+split	\u005cp{RGI_Emoji}	m	\ud83d\udc68\u200d\ud83d\udc69	100	=\ud83d\udc68\u200d\ud83d\udc69
+exec	\u005cp{RGI_Emoji}	gm	\ud83d\udc68\u200d\ud83d\udc69	1	null
+matches	\u005cp{RGI_Emoji}	gm	\ud83d\udc68\u200d\ud83d\udc69		
+replace	\u005cp{RGI_Emoji}	gm	\ud83d\udc68\u200d\ud83d\udc69	$<x>$<year>$<nope>$<	\ud83d\udc68\u200d\ud83d\udc69
+split	\u005cp{RGI_Emoji}	gm	\ud83d\udc68\u200d\ud83d\udc69	100	=\ud83d\udc68\u200d\ud83d\udc69
+exec	\u005cp{RGI_Emoji}	s	\ud83d\udc68\u200d\ud83d\udc69	0	null
+matches	\u005cp{RGI_Emoji}	s	\ud83d\udc68\u200d\ud83d\udc69		
+replace	\u005cp{RGI_Emoji}	s	\ud83d\udc68\u200d\ud83d\udc69	$<\ud835\udc9c>	\ud83d\udc68\u200d\ud83d\udc69
+split	\u005cp{RGI_Emoji}	s	\ud83d\udc68\u200d\ud83d\udc69	100	=\ud83d\udc68\u200d\ud83d\udc69
+exec	\u005cp{RGI_Emoji}	gs	\ud83d\udc68\u200d\ud83d\udc69	3	null
+matches	\u005cp{RGI_Emoji}	gs	\ud83d\udc68\u200d\ud83d\udc69		
+replace	\u005cp{RGI_Emoji}	gs	\ud83d\udc68\u200d\ud83d\udc69	\u00e9$1	\ud83d\udc68\u200d\ud83d\udc69
+split	\u005cp{RGI_Emoji}	gs	\ud83d\udc68\u200d\ud83d\udc69	100	=\ud83d\udc68\u200d\ud83d\udc69
+invalid	\u005cp{RGI_Emoji}	dgimsuy			
+exec	\u017f		sS\u017f	0	2-3
+matches	\u017f		sS\u017f		2-3
+replace	\u017f		sS\u017f		sS
+split	\u017f		sS\u017f	100	=sS|=
+exec	\u017f	g	sS\u017f	2	2-3
+matches	\u017f	g	sS\u017f		2-3
+replace	\u017f	g	sS\u017f	x	sSx
+split	\u017f	g	sS\u017f	100	=sS|=
+exec	\u017f	i	sS\u017f	0	2-3
+matches	\u017f	i	sS\u017f		2-3
+replace	\u017f	i	sS\u017f	$	sS$
+split	\u017f	i	sS\u017f	100	=sS|=
+exec	\u017f	u	sS\u017f	0	2-3
+matches	\u017f	u	sS\u017f		2-3
+replace	\u017f	u	sS\u017f	$$	sS$
+split	\u017f	u	sS\u017f	100	=sS|=
+exec	\u017f	gu	sS\u017f	1	2-3
+matches	\u017f	gu	sS\u017f		2-3
+replace	\u017f	gu	sS\u017f	[$&]	sS[\u017f]
+split	\u017f	gu	sS\u017f	2	=sS|=
+exec	\u017f	iu	sS\u017f	0	0-1
+matches	\u017f	iu	sS\u017f		0-1
+replace	\u017f	iu	sS\u017f	$`|$'	|S\u017fS\u017f
+split	\u017f	iu	sS\u017f	100	=|=|=|=
+exec	\u017f	v	sS\u017f	0	2-3
+matches	\u017f	v	sS\u017f		2-3
+replace	\u017f	v	sS\u017f	$0$1$01$10$2$02	sS$0$1$01$10$2$02
+split	\u017f	v	sS\u017f	100	=sS|=
+exec	\u017f	gv	sS\u017f	0	2-3
+matches	\u017f	gv	sS\u017f		2-3
+replace	\u017f	gv	sS\u017f	$<x>$<year>$<nope>$<	sS$<x>$<year>$<nope>$<
+split	\u017f	gv	sS\u017f	100	=sS|=
+exec	\u017f	iv	sS\u017f	0	0-1
+matches	\u017f	iv	sS\u017f		0-1
+replace	\u017f	iv	sS\u017f	$<\ud835\udc9c>	$<\ud835\udc9c>S\u017f
+split	\u017f	iv	sS\u017f	100	=|=|=|=
+exec	\u017f	y	sS\u017f	2	2-3
+matches	\u017f	y	sS\u017f		
+replace	\u017f	y	sS\u017f	\u00e9$1	sS\u017f
+split	\u017f	y	sS\u017f	2	=sS|=
+exec	\u017f	gy	sS\u017f	3	null
+matches	\u017f	gy	sS\u017f		
+replace	\u017f	gy	sS\u017f	\ud83d$1\ude00	sS\u017f
+split	\u017f	gy	sS\u017f	100	=sS|=
+exec	\u017f	uy	sS\u017f	0	null
+matches	\u017f	uy	sS\u017f		
+replace	\u017f	uy	sS\u017f		sS\u017f
+split	\u017f	uy	sS\u017f	100	=sS|=
+exec	\u017f	m	sS\u017f	0	2-3
+matches	\u017f	m	sS\u017f		2-3
+replace	\u017f	m	sS\u017f	x	sSx
+split	\u017f	m	sS\u017f	100	=sS|=
+exec	\u017f	gm	sS\u017f	2	2-3
+matches	\u017f	gm	sS\u017f		2-3
+replace	\u017f	gm	sS\u017f	$	sS$
+split	\u017f	gm	sS\u017f	100	=sS|=
+exec	\u017f	s	sS\u017f	0	2-3
+matches	\u017f	s	sS\u017f		2-3
+replace	\u017f	s	sS\u017f	$$	sS$
+split	\u017f	s	sS\u017f	2	=sS|=
+exec	\u017f	gs	sS\u017f	0	2-3
+matches	\u017f	gs	sS\u017f		2-3
+replace	\u017f	gs	sS\u017f	[$&]	sS[\u017f]
+split	\u017f	gs	sS\u017f	100	=sS|=
+exec	\u017f	dgimsuy	sS\u017f	1	1-2
+matches	\u017f	dgimsuy	sS\u017f		0-1,1-2,2-3
+replace	\u017f	dgimsuy	sS\u017f	$`|$'	|S\u017fs|\u017fsS|
+split	\u017f	dgimsuy	sS\u017f	100	=|=|=|=
+exec	\u212a		kK\u212a	0	2-3
+matches	\u212a		kK\u212a		2-3
+replace	\u212a		kK\u212a	$0$1$01$10$2$02	kK$0$1$01$10$2$02
+split	\u212a		kK\u212a	100	=kK|=
+exec	\u212a	g	kK\u212a	3	null
+matches	\u212a	g	kK\u212a		2-3
+replace	\u212a	g	kK\u212a	$<x>$<year>$<nope>$<	kK$<x>$<year>$<nope>$<
+split	\u212a	g	kK\u212a	100	=kK|=
+exec	\u212a	i	kK\u212a	0	2-3
+matches	\u212a	i	kK\u212a		2-3
+replace	\u212a	i	kK\u212a	$<\ud835\udc9c>	kK$<\ud835\udc9c>
+split	\u212a	i	kK\u212a	2	=kK|=
+exec	\u212a	u	kK\u212a	0	2-3
+matches	\u212a	u	kK\u212a		2-3
+replace	\u212a	u	kK\u212a	\u00e9$1	kK\u00e9$1
+split	\u212a	u	kK\u212a	100	=kK|=
+exec	\u212a	gu	kK\u212a	2	2-3
+matches	\u212a	gu	kK\u212a		2-3
+replace	\u212a	gu	kK\u212a	\ud83d$1\ude00	kK\ud83d$1\ude00
+split	\u212a	gu	kK\u212a	100	=kK|=
+exec	\u212a	iu	kK\u212a	0	0-1
+matches	\u212a	iu	kK\u212a		0-1
+replace	\u212a	iu	kK\u212a		K\u212a
+split	\u212a	iu	kK\u212a	100	=|=|=|=
+exec	\u212a	v	kK\u212a	0	2-3
+matches	\u212a	v	kK\u212a		2-3
+replace	\u212a	v	kK\u212a	x	kKx
+split	\u212a	v	kK\u212a	100	=kK|=
+exec	\u212a	gv	kK\u212a	1	2-3
+matches	\u212a	gv	kK\u212a		2-3
+replace	\u212a	gv	kK\u212a	$	kK$
+split	\u212a	gv	kK\u212a	2	=kK|=
+exec	\u212a	iv	kK\u212a	0	0-1
+matches	\u212a	iv	kK\u212a		0-1
+replace	\u212a	iv	kK\u212a	$$	$K\u212a
+split	\u212a	iv	kK\u212a	100	=|=|=|=
+exec	\u212a	y	kK\u212a	3	null
+matches	\u212a	y	kK\u212a		
+replace	\u212a	y	kK\u212a	[$&]	kK\u212a
+split	\u212a	y	kK\u212a	100	=kK|=
+exec	\u212a	gy	kK\u212a	0	null
+matches	\u212a	gy	kK\u212a		
+replace	\u212a	gy	kK\u212a	$`|$'	kK\u212a
+split	\u212a	gy	kK\u212a	100	=kK|=
+exec	\u212a	uy	kK\u212a	1	null
+matches	\u212a	uy	kK\u212a		
+replace	\u212a	uy	kK\u212a	$0$1$01$10$2$02	kK\u212a
+split	\u212a	uy	kK\u212a	100	=kK|=
+exec	\u212a	m	kK\u212a	0	2-3
+matches	\u212a	m	kK\u212a		2-3
+replace	\u212a	m	kK\u212a	$<x>$<year>$<nope>$<	kK$<x>$<year>$<nope>$<
+split	\u212a	m	kK\u212a	2	=kK|=
+exec	\u212a	gm	kK\u212a	3	null
+matches	\u212a	gm	kK\u212a		2-3
+replace	\u212a	gm	kK\u212a	$<\ud835\udc9c>	kK$<\ud835\udc9c>
+split	\u212a	gm	kK\u212a	100	=kK|=
+exec	\u212a	s	kK\u212a	0	2-3
+matches	\u212a	s	kK\u212a		2-3
+replace	\u212a	s	kK\u212a	\u00e9$1	kK\u00e9$1
+split	\u212a	s	kK\u212a	100	=kK|=
+exec	\u212a	gs	kK\u212a	1	2-3
+matches	\u212a	gs	kK\u212a		2-3
+replace	\u212a	gs	kK\u212a	\ud83d$1\ude00	kK\ud83d$1\ude00
+split	\u212a	gs	kK\u212a	100	=kK|=
+exec	\u212a	dgimsuy	kK\u212a	2	2-3
+matches	\u212a	dgimsuy	kK\u212a		0-1,1-2,2-3
+replace	\u212a	dgimsuy	kK\u212a		
+split	\u212a	dgimsuy	kK\u212a	100	=|=|=|=
+exec	stra\u00dfe		STRA\u1e9eE	0	null
+matches	stra\u00dfe		STRA\u1e9eE		
+replace	stra\u00dfe		STRA\u1e9eE	x	STRA\u1e9eE
+split	stra\u00dfe		STRA\u1e9eE	2	=STRA\u1e9eE
+exec	stra\u00dfe	g	STRA\u1e9eE	0	null
+matches	stra\u00dfe	g	STRA\u1e9eE		
+replace	stra\u00dfe	g	STRA\u1e9eE	$	STRA\u1e9eE
+split	stra\u00dfe	g	STRA\u1e9eE	100	=STRA\u1e9eE
+exec	stra\u00dfe	i	STRA\u1e9eE	0	null
+matches	stra\u00dfe	i	STRA\u1e9eE		
+replace	stra\u00dfe	i	STRA\u1e9eE	$$	STRA\u1e9eE
+split	stra\u00dfe	i	STRA\u1e9eE	100	=STRA\u1e9eE
+exec	stra\u00dfe	u	STRA\u1e9eE	0	null
+matches	stra\u00dfe	u	STRA\u1e9eE		
+replace	stra\u00dfe	u	STRA\u1e9eE	[$&]	STRA\u1e9eE
+split	stra\u00dfe	u	STRA\u1e9eE	100	=STRA\u1e9eE
+exec	stra\u00dfe	gu	STRA\u1e9eE	3	null
+matches	stra\u00dfe	gu	STRA\u1e9eE		
+replace	stra\u00dfe	gu	STRA\u1e9eE	$`|$'	STRA\u1e9eE
+split	stra\u00dfe	gu	STRA\u1e9eE	100	=STRA\u1e9eE
+exec	stra\u00dfe	iu	STRA\u1e9eE	0	0-6
+matches	stra\u00dfe	iu	STRA\u1e9eE		0-6
+replace	stra\u00dfe	iu	STRA\u1e9eE	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	stra\u00dfe	iu	STRA\u1e9eE	2	=|=
+exec	stra\u00dfe	v	STRA\u1e9eE	0	null
+matches	stra\u00dfe	v	STRA\u1e9eE		
+replace	stra\u00dfe	v	STRA\u1e9eE	$<x>$<year>$<nope>$<	STRA\u1e9eE
+split	stra\u00dfe	v	STRA\u1e9eE	100	=STRA\u1e9eE
+exec	stra\u00dfe	gv	STRA\u1e9eE	2	null
+matches	stra\u00dfe	gv	STRA\u1e9eE		
+replace	stra\u00dfe	gv	STRA\u1e9eE	$<\ud835\udc9c>	STRA\u1e9eE
+split	stra\u00dfe	gv	STRA\u1e9eE	100	=STRA\u1e9eE
+exec	stra\u00dfe	iv	STRA\u1e9eE	0	0-6
+matches	stra\u00dfe	iv	STRA\u1e9eE		0-6
+replace	stra\u00dfe	iv	STRA\u1e9eE	\u00e9$1	\u00e9$1
+split	stra\u00dfe	iv	STRA\u1e9eE	100	=|=
+exec	stra\u00dfe	y	STRA\u1e9eE	0	null
+matches	stra\u00dfe	y	STRA\u1e9eE		
+replace	stra\u00dfe	y	STRA\u1e9eE	\ud83d$1\ude00	STRA\u1e9eE
+split	stra\u00dfe	y	STRA\u1e9eE	100	=STRA\u1e9eE
+exec	stra\u00dfe	gy	STRA\u1e9eE	1	null
+matches	stra\u00dfe	gy	STRA\u1e9eE		
+replace	stra\u00dfe	gy	STRA\u1e9eE		STRA\u1e9eE
+split	stra\u00dfe	gy	STRA\u1e9eE	2	=STRA\u1e9eE
+exec	stra\u00dfe	uy	STRA\u1e9eE	2	null
+matches	stra\u00dfe	uy	STRA\u1e9eE		
+replace	stra\u00dfe	uy	STRA\u1e9eE	x	STRA\u1e9eE
+split	stra\u00dfe	uy	STRA\u1e9eE	100	=STRA\u1e9eE
+exec	stra\u00dfe	m	STRA\u1e9eE	0	null
+matches	stra\u00dfe	m	STRA\u1e9eE		
+replace	stra\u00dfe	m	STRA\u1e9eE	$	STRA\u1e9eE
+split	stra\u00dfe	m	STRA\u1e9eE	100	=STRA\u1e9eE
+exec	stra\u00dfe	gm	STRA\u1e9eE	0	null
+matches	stra\u00dfe	gm	STRA\u1e9eE		
+replace	stra\u00dfe	gm	STRA\u1e9eE	$$	STRA\u1e9eE
+split	stra\u00dfe	gm	STRA\u1e9eE	100	=STRA\u1e9eE
+exec	stra\u00dfe	s	STRA\u1e9eE	0	null
+matches	stra\u00dfe	s	STRA\u1e9eE		
+replace	stra\u00dfe	s	STRA\u1e9eE	[$&]	STRA\u1e9eE
+split	stra\u00dfe	s	STRA\u1e9eE	100	=STRA\u1e9eE
+exec	stra\u00dfe	gs	STRA\u1e9eE	2	null
+matches	stra\u00dfe	gs	STRA\u1e9eE		
+replace	stra\u00dfe	gs	STRA\u1e9eE	$`|$'	STRA\u1e9eE
+split	stra\u00dfe	gs	STRA\u1e9eE	2	=STRA\u1e9eE
+exec	stra\u00dfe	dgimsuy	STRA\u1e9eE	3	null
+matches	stra\u00dfe	dgimsuy	STRA\u1e9eE		0-6
+replace	stra\u00dfe	dgimsuy	STRA\u1e9eE	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	stra\u00dfe	dgimsuy	STRA\u1e9eE	100	=|=
+exec	\u03c3		\u03a3\u03c2	0	null
+matches	\u03c3		\u03a3\u03c2		
+replace	\u03c3		\u03a3\u03c2	$<x>$<year>$<nope>$<	\u03a3\u03c2
+split	\u03c3		\u03a3\u03c2	100	=\u03a3\u03c2
+exec	\u03c3	g	\u03a3\u03c2	1	null
+matches	\u03c3	g	\u03a3\u03c2		
+replace	\u03c3	g	\u03a3\u03c2	$<\ud835\udc9c>	\u03a3\u03c2
+split	\u03c3	g	\u03a3\u03c2	100	=\u03a3\u03c2
+exec	\u03c3	i	\u03a3\u03c2	0	0-1
+matches	\u03c3	i	\u03a3\u03c2		0-1
+replace	\u03c3	i	\u03a3\u03c2	\u00e9$1	\u00e9$1\u03c2
+split	\u03c3	i	\u03a3\u03c2	100	=|=|=
+exec	\u03c3	u	\u03a3\u03c2	0	null
+matches	\u03c3	u	\u03a3\u03c2		
+replace	\u03c3	u	\u03a3\u03c2	\ud83d$1\ude00	\u03a3\u03c2
+split	\u03c3	u	\u03a3\u03c2	2	=\u03a3\u03c2
+exec	\u03c3	gu	\u03a3\u03c2	0	null
+matches	\u03c3	gu	\u03a3\u03c2		
+replace	\u03c3	gu	\u03a3\u03c2		\u03a3\u03c2
+split	\u03c3	gu	\u03a3\u03c2	100	=\u03a3\u03c2
+exec	\u03c3	iu	\u03a3\u03c2	0	0-1
+matches	\u03c3	iu	\u03a3\u03c2		0-1
+replace	\u03c3	iu	\u03a3\u03c2	x	x\u03c2
+split	\u03c3	iu	\u03a3\u03c2	100	=|=|=
+exec	\u03c3	v	\u03a3\u03c2	0	null
+matches	\u03c3	v	\u03a3\u03c2		
+replace	\u03c3	v	\u03a3\u03c2	$	\u03a3\u03c2
+split	\u03c3	v	\u03a3\u03c2	100	=\u03a3\u03c2
+exec	\u03c3	gv	\u03a3\u03c2	3	null
+matches	\u03c3	gv	\u03a3\u03c2		
+replace	\u03c3	gv	\u03a3\u03c2	$$	\u03a3\u03c2
+split	\u03c3	gv	\u03a3\u03c2	100	=\u03a3\u03c2
+exec	\u03c3	iv	\u03a3\u03c2	0	0-1
+matches	\u03c3	iv	\u03a3\u03c2		0-1
+replace	\u03c3	iv	\u03a3\u03c2	[$&]	[\u03a3]\u03c2
+split	\u03c3	iv	\u03a3\u03c2	2	=|=
+exec	\u03c3	y	\u03a3\u03c2	1	null
+matches	\u03c3	y	\u03a3\u03c2		
+replace	\u03c3	y	\u03a3\u03c2	$`|$'	\u03a3\u03c2
+split	\u03c3	y	\u03a3\u03c2	100	=\u03a3\u03c2
+exec	\u03c3	gy	\u03a3\u03c2	2	null
+matches	\u03c3	gy	\u03a3\u03c2		
+replace	\u03c3	gy	\u03a3\u03c2	$0$1$01$10$2$02	\u03a3\u03c2
+split	\u03c3	gy	\u03a3\u03c2	100	=\u03a3\u03c2
+exec	\u03c3	uy	\u03a3\u03c2	3	null
+matches	\u03c3	uy	\u03a3\u03c2		
+replace	\u03c3	uy	\u03a3\u03c2	$<x>$<year>$<nope>$<	\u03a3\u03c2
+split	\u03c3	uy	\u03a3\u03c2	100	=\u03a3\u03c2
+exec	\u03c3	m	\u03a3\u03c2	0	null
+matches	\u03c3	m	\u03a3\u03c2		
+replace	\u03c3	m	\u03a3\u03c2	$<\ud835\udc9c>	\u03a3\u03c2
+split	\u03c3	m	\u03a3\u03c2	100	=\u03a3\u03c2
+exec	\u03c3	gm	\u03a3\u03c2	1	null
+matches	\u03c3	gm	\u03a3\u03c2		
+replace	\u03c3	gm	\u03a3\u03c2	\u00e9$1	\u03a3\u03c2
+split	\u03c3	gm	\u03a3\u03c2	2	=\u03a3\u03c2
+exec	\u03c3	s	\u03a3\u03c2	0	null
+matches	\u03c3	s	\u03a3\u03c2		
+replace	\u03c3	s	\u03a3\u03c2	\ud83d$1\ude00	\u03a3\u03c2
+split	\u03c3	s	\u03a3\u03c2	100	=\u03a3\u03c2
+exec	\u03c3	gs	\u03a3\u03c2	3	null
+matches	\u03c3	gs	\u03a3\u03c2		
+replace	\u03c3	gs	\u03a3\u03c2		\u03a3\u03c2
+split	\u03c3	gs	\u03a3\u03c2	100	=\u03a3\u03c2
+exec	\u03c3	dgimsuy	\u03a3\u03c2	0	0-1
+matches	\u03c3	dgimsuy	\u03a3\u03c2		0-1,1-2
+replace	\u03c3	dgimsuy	\u03a3\u03c2	x	xx
+split	\u03c3	dgimsuy	\u03a3\u03c2	100	=|=|=
+exec	[^x]		X	0	0-1
+matches	[^x]		X		0-1
+replace	[^x]		X	$	$
+split	[^x]		X	100	=|=
+exec	[^x]	g	X	2	null
+matches	[^x]	g	X		0-1
+replace	[^x]	g	X	$$	$
+split	[^x]	g	X	2	=|=
+exec	[^x]	i	X	0	null
+matches	[^x]	i	X		
+replace	[^x]	i	X	[$&]	X
+split	[^x]	i	X	100	=X
+exec	[^x]	u	X	0	0-1
+matches	[^x]	u	X		0-1
+replace	[^x]	u	X	$`|$'	|
+split	[^x]	u	X	100	=|=
+exec	[^x]	gu	X	1	null
+matches	[^x]	gu	X		0-1
+replace	[^x]	gu	X	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	[^x]	gu	X	100	=|=
+exec	[^x]	iu	X	0	null
+matches	[^x]	iu	X		
+replace	[^x]	iu	X	$<x>$<year>$<nope>$<	X
+split	[^x]	iu	X	100	=X
+exec	[^x]	v	X	0	0-1
+matches	[^x]	v	X		0-1
+replace	[^x]	v	X	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	[^x]	v	X	2	=|=
+exec	[^x]	gv	X	0	0-1
+matches	[^x]	gv	X		0-1
+replace	[^x]	gv	X	\u00e9$1	\u00e9$1
+split	[^x]	gv	X	100	=|=
+exec	[^x]	iv	X	0	null
+matches	[^x]	iv	X		
+replace	[^x]	iv	X	\ud83d$1\ude00	X
+split	[^x]	iv	X	100	=X
+exec	[^x]	y	X	2	null
+matches	[^x]	y	X		0-1
+replace	[^x]	y	X		
+split	[^x]	y	X	100	=|=
+exec	[^x]	gy	X	3	null
+matches	[^x]	gy	X		0-1
+replace	[^x]	gy	X	x	x
+split	[^x]	gy	X	100	=|=
+exec	[^x]	uy	X	0	0-1
+matches	[^x]	uy	X		0-1
+replace	[^x]	uy	X	$	$
+split	[^x]	uy	X	2	=|=
+exec	[^x]	m	X	0	0-1
+matches	[^x]	m	X		0-1
+replace	[^x]	m	X	$$	$
+split	[^x]	m	X	100	=|=
+exec	[^x]	gm	X	2	null
+matches	[^x]	gm	X		0-1
+replace	[^x]	gm	X	[$&]	[X]
+split	[^x]	gm	X	100	=|=
+exec	[^x]	s	X	0	0-1
+matches	[^x]	s	X		0-1
+replace	[^x]	s	X	$`|$'	|
+split	[^x]	s	X	100	=|=
+exec	[^x]	gs	X	0	0-1
+matches	[^x]	gs	X		0-1
+replace	[^x]	gs	X	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	[^x]	gs	X	100	=|=
+exec	[^x]	dgimsuy	X	1	null
+matches	[^x]	dgimsuy	X		
+replace	[^x]	dgimsuy	X	$<x>$<year>$<nope>$<	X
+split	[^x]	dgimsuy	X	2	=X
+exec	(?i:a)b		Ab AB	0	0-2
+matches	(?i:a)b		Ab AB		0-2
+replace	(?i:a)b		Ab AB	$<\ud835\udc9c>	$<\ud835\udc9c> AB
+split	(?i:a)b		Ab AB	100	=|= AB
+exec	(?i:a)b	g	Ab AB	3	null
+matches	(?i:a)b	g	Ab AB		0-2
+replace	(?i:a)b	g	Ab AB	\u00e9$1	\u00e9$1 AB
+split	(?i:a)b	g	Ab AB	100	=|= AB
+exec	(?i:a)b	i	Ab AB	0	0-2
+matches	(?i:a)b	i	Ab AB		0-2
+replace	(?i:a)b	i	Ab AB	\ud83d$1\ude00	\ud83d$1\ude00 AB
+split	(?i:a)b	i	Ab AB	100	=|= |=
+exec	(?i:a)b	u	Ab AB	0	0-2
+matches	(?i:a)b	u	Ab AB		0-2
+replace	(?i:a)b	u	Ab AB		 AB
+split	(?i:a)b	u	Ab AB	100	=|= AB
+exec	(?i:a)b	gu	Ab AB	2	null
+matches	(?i:a)b	gu	Ab AB		0-2
+replace	(?i:a)b	gu	Ab AB	x	x AB
+split	(?i:a)b	gu	Ab AB	2	=|= AB
+exec	(?i:a)b	iu	Ab AB	0	0-2
+matches	(?i:a)b	iu	Ab AB		0-2
+replace	(?i:a)b	iu	Ab AB	$	$ AB
+split	(?i:a)b	iu	Ab AB	100	=|= |=
+exec	(?i:a)b	v	Ab AB	0	0-2
+matches	(?i:a)b	v	Ab AB		0-2
+replace	(?i:a)b	v	Ab AB	$$	$ AB
+split	(?i:a)b	v	Ab AB	100	=|= AB
+exec	(?i:a)b	gv	Ab AB	1	null
+matches	(?i:a)b	gv	Ab AB		0-2
+replace	(?i:a)b	gv	Ab AB	[$&]	[Ab] AB
+split	(?i:a)b	gv	Ab AB	100	=|= AB
+exec	(?i:a)b	iv	Ab AB	0	0-2
+matches	(?i:a)b	iv	Ab AB		0-2
+replace	(?i:a)b	iv	Ab AB	$`|$'	| AB AB
+split	(?i:a)b	iv	Ab AB	100	=|= |=
+exec	(?i:a)b	y	Ab AB	3	null
+matches	(?i:a)b	y	Ab AB		0-2
+replace	(?i:a)b	y	Ab AB	$0$1$01$10$2$02	$0$1$01$10$2$02 AB
+split	(?i:a)b	y	Ab AB	2	=|= AB
+exec	(?i:a)b	gy	Ab AB	0	0-2
+matches	(?i:a)b	gy	Ab AB		0-2
+replace	(?i:a)b	gy	Ab AB	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$< AB
+split	(?i:a)b	gy	Ab AB	100	=|= AB
+exec	(?i:a)b	uy	Ab AB	1	null
+matches	(?i:a)b	uy	Ab AB		0-2
+replace	(?i:a)b	uy	Ab AB	$<\ud835\udc9c>	$<\ud835\udc9c> AB
+split	(?i:a)b	uy	Ab AB	100	=|= AB
+exec	(?i:a)b	m	Ab AB	0	0-2
+matches	(?i:a)b	m	Ab AB		0-2
+replace	(?i:a)b	m	Ab AB	\u00e9$1	\u00e9$1 AB
+split	(?i:a)b	m	Ab AB	100	=|= AB
+exec	(?i:a)b	gm	Ab AB	3	null
+matches	(?i:a)b	gm	Ab AB		0-2
+replace	(?i:a)b	gm	Ab AB	\ud83d$1\ude00	\ud83d$1\ude00 AB
+split	(?i:a)b	gm	Ab AB	100	=|= AB
+exec	(?i:a)b	s	Ab AB	0	0-2
+matches	(?i:a)b	s	Ab AB		0-2
+replace	(?i:a)b	s	Ab AB		 AB
+split	(?i:a)b	s	Ab AB	2	=|= AB
+exec	(?i:a)b	gs	Ab AB	1	null
+matches	(?i:a)b	gs	Ab AB		0-2
+replace	(?i:a)b	gs	Ab AB	x	x AB
+split	(?i:a)b	gs	Ab AB	100	=|= AB
+exec	(?i:a)b	dgimsuy	Ab AB	2	null
+matches	(?i:a)b	dgimsuy	Ab AB		0-2
+replace	(?i:a)b	dgimsuy	Ab AB	$	$ AB
+split	(?i:a)b	dgimsuy	Ab AB	100	=|= |=
+exec	(?<\ud835\udc9c>.)		q	0	0-1 0-1
+matches	(?<\ud835\udc9c>.)		q		0-1 0-1
+replace	(?<\ud835\udc9c>.)		q	$$	$
+split	(?<\ud835\udc9c>.)		q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	g	q	0	0-1 0-1
+matches	(?<\ud835\udc9c>.)	g	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	g	q	[$&]	[q]
+split	(?<\ud835\udc9c>.)	g	q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	i	q	0	0-1 0-1
+matches	(?<\ud835\udc9c>.)	i	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	i	q	$`|$'	|
+split	(?<\ud835\udc9c>.)	i	q	2	=|=q
+exec	(?<\ud835\udc9c>.)	u	q	0	0-1 0-1
+matches	(?<\ud835\udc9c>.)	u	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	u	q	$0$1$01$10$2$02	$0qqq0$2$02
+split	(?<\ud835\udc9c>.)	u	q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	gu	q	3	null
+matches	(?<\ud835\udc9c>.)	gu	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	gu	q	$<x>$<year>$<nope>$<	$<
+split	(?<\ud835\udc9c>.)	gu	q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	iu	q	0	0-1 0-1
+matches	(?<\ud835\udc9c>.)	iu	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	iu	q	$<\ud835\udc9c>	q
+split	(?<\ud835\udc9c>.)	iu	q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	v	q	0	0-1 0-1
+matches	(?<\ud835\udc9c>.)	v	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	v	q	\u00e9$1	\u00e9q
+split	(?<\ud835\udc9c>.)	v	q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	gv	q	2	null
+matches	(?<\ud835\udc9c>.)	gv	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	gv	q	\ud83d$1\ude00	\ud83dq\ude00
+split	(?<\ud835\udc9c>.)	gv	q	2	=|=q
+exec	(?<\ud835\udc9c>.)	iv	q	0	0-1 0-1
+matches	(?<\ud835\udc9c>.)	iv	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	iv	q		
+split	(?<\ud835\udc9c>.)	iv	q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	y	q	0	0-1 0-1
+matches	(?<\ud835\udc9c>.)	y	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	y	q	x	x
+split	(?<\ud835\udc9c>.)	y	q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	gy	q	1	null
+matches	(?<\ud835\udc9c>.)	gy	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	gy	q	$	$
+split	(?<\ud835\udc9c>.)	gy	q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	uy	q	2	null
+matches	(?<\ud835\udc9c>.)	uy	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	uy	q	$$	$
+split	(?<\ud835\udc9c>.)	uy	q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	m	q	0	0-1 0-1
+matches	(?<\ud835\udc9c>.)	m	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	m	q	[$&]	[q]
+split	(?<\ud835\udc9c>.)	m	q	2	=|=q
+exec	(?<\ud835\udc9c>.)	gm	q	0	0-1 0-1
+matches	(?<\ud835\udc9c>.)	gm	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	gm	q	$`|$'	|
+split	(?<\ud835\udc9c>.)	gm	q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	s	q	0	0-1 0-1
+matches	(?<\ud835\udc9c>.)	s	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	s	q	$0$1$01$10$2$02	$0qqq0$2$02
+split	(?<\ud835\udc9c>.)	s	q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	gs	q	2	null
+matches	(?<\ud835\udc9c>.)	gs	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	gs	q	$<x>$<year>$<nope>$<	$<
+split	(?<\ud835\udc9c>.)	gs	q	100	=|=q|=
+exec	(?<\ud835\udc9c>.)	dgimsuy	q	3	null
+matches	(?<\ud835\udc9c>.)	dgimsuy	q		0-1 0-1
+replace	(?<\ud835\udc9c>.)	dgimsuy	q	$<\ud835\udc9c>	q
+split	(?<\ud835\udc9c>.)	dgimsuy	q	100	=|=q|=
+exec	(?<$\u00e9_>.)		q	0	0-1 0-1
+matches	(?<$\u00e9_>.)		q		0-1 0-1
+replace	(?<$\u00e9_>.)		q	\u00e9$1	\u00e9q
+split	(?<$\u00e9_>.)		q	2	=|=q
+exec	(?<$\u00e9_>.)	g	q	1	null
+matches	(?<$\u00e9_>.)	g	q		0-1 0-1
+replace	(?<$\u00e9_>.)	g	q	\ud83d$1\ude00	\ud83dq\ude00
+split	(?<$\u00e9_>.)	g	q	100	=|=q|=
+exec	(?<$\u00e9_>.)	i	q	0	0-1 0-1
+matches	(?<$\u00e9_>.)	i	q		0-1 0-1
+replace	(?<$\u00e9_>.)	i	q		
+split	(?<$\u00e9_>.)	i	q	100	=|=q|=
+exec	(?<$\u00e9_>.)	u	q	0	0-1 0-1
+matches	(?<$\u00e9_>.)	u	q		0-1 0-1
+replace	(?<$\u00e9_>.)	u	q	x	x
+split	(?<$\u00e9_>.)	u	q	100	=|=q|=
+exec	(?<$\u00e9_>.)	gu	q	0	0-1 0-1
+matches	(?<$\u00e9_>.)	gu	q		0-1 0-1
+replace	(?<$\u00e9_>.)	gu	q	$	$
+split	(?<$\u00e9_>.)	gu	q	100	=|=q|=
+exec	(?<$\u00e9_>.)	iu	q	0	0-1 0-1
+matches	(?<$\u00e9_>.)	iu	q		0-1 0-1
+replace	(?<$\u00e9_>.)	iu	q	$$	$
+split	(?<$\u00e9_>.)	iu	q	2	=|=q
+exec	(?<$\u00e9_>.)	v	q	0	0-1 0-1
+matches	(?<$\u00e9_>.)	v	q		0-1 0-1
+replace	(?<$\u00e9_>.)	v	q	[$&]	[q]
+split	(?<$\u00e9_>.)	v	q	100	=|=q|=
+exec	(?<$\u00e9_>.)	gv	q	3	null
+matches	(?<$\u00e9_>.)	gv	q		0-1 0-1
+replace	(?<$\u00e9_>.)	gv	q	$`|$'	|
+split	(?<$\u00e9_>.)	gv	q	100	=|=q|=
+exec	(?<$\u00e9_>.)	iv	q	0	0-1 0-1
+matches	(?<$\u00e9_>.)	iv	q		0-1 0-1
+replace	(?<$\u00e9_>.)	iv	q	$0$1$01$10$2$02	$0qqq0$2$02
+split	(?<$\u00e9_>.)	iv	q	100	=|=q|=
+exec	(?<$\u00e9_>.)	y	q	1	null
+matches	(?<$\u00e9_>.)	y	q		0-1 0-1
+replace	(?<$\u00e9_>.)	y	q	$<x>$<year>$<nope>$<	$<
+split	(?<$\u00e9_>.)	y	q	100	=|=q|=
+exec	(?<$\u00e9_>.)	gy	q	2	null
+matches	(?<$\u00e9_>.)	gy	q		0-1 0-1
+replace	(?<$\u00e9_>.)	gy	q	$<\ud835\udc9c>	
+split	(?<$\u00e9_>.)	gy	q	2	=|=q
+exec	(?<$\u00e9_>.)	uy	q	3	null
+matches	(?<$\u00e9_>.)	uy	q		0-1 0-1
+replace	(?<$\u00e9_>.)	uy	q	\u00e9$1	\u00e9q
+split	(?<$\u00e9_>.)	uy	q	100	=|=q|=
+exec	(?<$\u00e9_>.)	m	q	0	0-1 0-1
+matches	(?<$\u00e9_>.)	m	q		0-1 0-1
+replace	(?<$\u00e9_>.)	m	q	\ud83d$1\ude00	\ud83dq\ude00
+split	(?<$\u00e9_>.)	m	q	100	=|=q|=
+exec	(?<$\u00e9_>.)	gm	q	1	null
+matches	(?<$\u00e9_>.)	gm	q		0-1 0-1
+replace	(?<$\u00e9_>.)	gm	q		
+split	(?<$\u00e9_>.)	gm	q	100	=|=q|=
+exec	(?<$\u00e9_>.)	s	q	0	0-1 0-1
+matches	(?<$\u00e9_>.)	s	q		0-1 0-1
+replace	(?<$\u00e9_>.)	s	q	x	x
+split	(?<$\u00e9_>.)	s	q	100	=|=q|=
+exec	(?<$\u00e9_>.)	gs	q	3	null
+matches	(?<$\u00e9_>.)	gs	q		0-1 0-1
+replace	(?<$\u00e9_>.)	gs	q	$	$
+split	(?<$\u00e9_>.)	gs	q	2	=|=q
+exec	(?<$\u00e9_>.)	dgimsuy	q	0	0-1 0-1
+matches	(?<$\u00e9_>.)	dgimsuy	q		0-1 0-1
+replace	(?<$\u00e9_>.)	dgimsuy	q	$$	$
+split	(?<$\u00e9_>.)	dgimsuy	q	100	=|=q|=
+exec	\u005ck<n>(?<n>a)		a	0	0-1 0-1
+matches	\u005ck<n>(?<n>a)		a		0-1 0-1
+replace	\u005ck<n>(?<n>a)		a	[$&]	[a]
+split	\u005ck<n>(?<n>a)		a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	g	a	2	null
+matches	\u005ck<n>(?<n>a)	g	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	g	a	$`|$'	|
+split	\u005ck<n>(?<n>a)	g	a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	i	a	0	0-1 0-1
+matches	\u005ck<n>(?<n>a)	i	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	i	a	$0$1$01$10$2$02	$0aaa0$2$02
+split	\u005ck<n>(?<n>a)	i	a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	u	a	0	0-1 0-1
+matches	\u005ck<n>(?<n>a)	u	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	u	a	$<x>$<year>$<nope>$<	$<
+split	\u005ck<n>(?<n>a)	u	a	2	=|=a
+exec	\u005ck<n>(?<n>a)	gu	a	1	null
+matches	\u005ck<n>(?<n>a)	gu	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	gu	a	$<\ud835\udc9c>	
+split	\u005ck<n>(?<n>a)	gu	a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	iu	a	0	0-1 0-1
+matches	\u005ck<n>(?<n>a)	iu	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	iu	a	\u00e9$1	\u00e9a
+split	\u005ck<n>(?<n>a)	iu	a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	v	a	0	0-1 0-1
+matches	\u005ck<n>(?<n>a)	v	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	v	a	\ud83d$1\ude00	\ud83da\ude00
+split	\u005ck<n>(?<n>a)	v	a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	gv	a	0	0-1 0-1
+matches	\u005ck<n>(?<n>a)	gv	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	gv	a		
+split	\u005ck<n>(?<n>a)	gv	a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	iv	a	0	0-1 0-1
+matches	\u005ck<n>(?<n>a)	iv	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	iv	a	x	x
+split	\u005ck<n>(?<n>a)	iv	a	2	=|=a
+exec	\u005ck<n>(?<n>a)	y	a	2	null
+matches	\u005ck<n>(?<n>a)	y	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	y	a	$	$
+split	\u005ck<n>(?<n>a)	y	a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	gy	a	3	null
+matches	\u005ck<n>(?<n>a)	gy	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	gy	a	$$	$
+split	\u005ck<n>(?<n>a)	gy	a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	uy	a	0	0-1 0-1
+matches	\u005ck<n>(?<n>a)	uy	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	uy	a	[$&]	[a]
+split	\u005ck<n>(?<n>a)	uy	a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	m	a	0	0-1 0-1
+matches	\u005ck<n>(?<n>a)	m	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	m	a	$`|$'	|
+split	\u005ck<n>(?<n>a)	m	a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	gm	a	2	null
+matches	\u005ck<n>(?<n>a)	gm	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	gm	a	$0$1$01$10$2$02	$0aaa0$2$02
+split	\u005ck<n>(?<n>a)	gm	a	2	=|=a
+exec	\u005ck<n>(?<n>a)	s	a	0	0-1 0-1
+matches	\u005ck<n>(?<n>a)	s	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	s	a	$<x>$<year>$<nope>$<	$<
+split	\u005ck<n>(?<n>a)	s	a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	gs	a	0	0-1 0-1
+matches	\u005ck<n>(?<n>a)	gs	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	gs	a	$<\ud835\udc9c>	
+split	\u005ck<n>(?<n>a)	gs	a	100	=|=a|=
+exec	\u005ck<n>(?<n>a)	dgimsuy	a	1	null
+matches	\u005ck<n>(?<n>a)	dgimsuy	a		0-1 0-1
+replace	\u005ck<n>(?<n>a)	dgimsuy	a	\u00e9$1	\u00e9a
+split	\u005ck<n>(?<n>a)	dgimsuy	a	100	=|=a|=
+exec	\u005c0		\u0000	0	0-1
+matches	\u005c0		\u0000		0-1
+replace	\u005c0		\u0000	\ud83d$1\ude00	\ud83d$1\ude00
+split	\u005c0		\u0000	100	=|=
+exec	\u005c0	g	\u0000	3	null
+matches	\u005c0	g	\u0000		0-1
+replace	\u005c0	g	\u0000		
+split	\u005c0	g	\u0000	2	=|=
+exec	\u005c0	i	\u0000	0	0-1
+matches	\u005c0	i	\u0000		0-1
+replace	\u005c0	i	\u0000	x	x
+split	\u005c0	i	\u0000	100	=|=
+exec	\u005c0	u	\u0000	0	0-1
+matches	\u005c0	u	\u0000		0-1
+replace	\u005c0	u	\u0000	$	$
+split	\u005c0	u	\u0000	100	=|=
+exec	\u005c0	gu	\u0000	2	null
+matches	\u005c0	gu	\u0000		0-1
+replace	\u005c0	gu	\u0000	$$	$
+split	\u005c0	gu	\u0000	100	=|=
+exec	\u005c0	iu	\u0000	0	0-1
+matches	\u005c0	iu	\u0000		0-1
+replace	\u005c0	iu	\u0000	[$&]	[\u0000]
+split	\u005c0	iu	\u0000	100	=|=
+exec	\u005c0	v	\u0000	0	0-1
+matches	\u005c0	v	\u0000		0-1
+replace	\u005c0	v	\u0000	$`|$'	|
+split	\u005c0	v	\u0000	2	=|=
+exec	\u005c0	gv	\u0000	1	null
+matches	\u005c0	gv	\u0000		0-1
+replace	\u005c0	gv	\u0000	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	\u005c0	gv	\u0000	100	=|=
+exec	\u005c0	iv	\u0000	0	0-1
+matches	\u005c0	iv	\u0000		0-1
+replace	\u005c0	iv	\u0000	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	\u005c0	iv	\u0000	100	=|=
+exec	\u005c0	y	\u0000	3	null
+matches	\u005c0	y	\u0000		0-1
+replace	\u005c0	y	\u0000	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	\u005c0	y	\u0000	100	=|=
+exec	\u005c0	gy	\u0000	0	0-1
+matches	\u005c0	gy	\u0000		0-1
+replace	\u005c0	gy	\u0000	\u00e9$1	\u00e9$1
+split	\u005c0	gy	\u0000	100	=|=
+exec	\u005c0	uy	\u0000	1	null
+matches	\u005c0	uy	\u0000		0-1
+replace	\u005c0	uy	\u0000	\ud83d$1\ude00	\ud83d$1\ude00
+split	\u005c0	uy	\u0000	2	=|=
+exec	\u005c0	m	\u0000	0	0-1
+matches	\u005c0	m	\u0000		0-1
+replace	\u005c0	m	\u0000		
+split	\u005c0	m	\u0000	100	=|=
+exec	\u005c0	gm	\u0000	3	null
+matches	\u005c0	gm	\u0000		0-1
+replace	\u005c0	gm	\u0000	x	x
+split	\u005c0	gm	\u0000	100	=|=
+exec	\u005c0	s	\u0000	0	0-1
+matches	\u005c0	s	\u0000		0-1
+replace	\u005c0	s	\u0000	$	$
+split	\u005c0	s	\u0000	100	=|=
+exec	\u005c0	gs	\u0000	1	null
+matches	\u005c0	gs	\u0000		0-1
+replace	\u005c0	gs	\u0000	$$	$
+split	\u005c0	gs	\u0000	100	=|=
+exec	\u005c0	dgimsuy	\u0000	2	null
+matches	\u005c0	dgimsuy	\u0000		0-1
+replace	\u005c0	dgimsuy	\u0000	[$&]	[\u0000]
+split	\u005c0	dgimsuy	\u0000	2	=|=
+exec	\u005ccA		\u0001	0	0-1
+matches	\u005ccA		\u0001		0-1
+replace	\u005ccA		\u0001	$`|$'	|
+split	\u005ccA		\u0001	100	=|=
+exec	\u005ccA	g	\u0001	0	0-1
+matches	\u005ccA	g	\u0001		0-1
+replace	\u005ccA	g	\u0001	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	\u005ccA	g	\u0001	100	=|=
+exec	\u005ccA	i	\u0001	0	0-1
+matches	\u005ccA	i	\u0001		0-1
+replace	\u005ccA	i	\u0001	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	\u005ccA	i	\u0001	100	=|=
+exec	\u005ccA	u	\u0001	0	0-1
+matches	\u005ccA	u	\u0001		0-1
+replace	\u005ccA	u	\u0001	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	\u005ccA	u	\u0001	100	=|=
+exec	\u005ccA	gu	\u0001	3	null
+matches	\u005ccA	gu	\u0001		0-1
+replace	\u005ccA	gu	\u0001	\u00e9$1	\u00e9$1
+split	\u005ccA	gu	\u0001	2	=|=
+exec	\u005ccA	iu	\u0001	0	0-1
+matches	\u005ccA	iu	\u0001		0-1
+replace	\u005ccA	iu	\u0001	\ud83d$1\ude00	\ud83d$1\ude00
+split	\u005ccA	iu	\u0001	100	=|=
+exec	\u005ccA	v	\u0001	0	0-1
+matches	\u005ccA	v	\u0001		0-1
+replace	\u005ccA	v	\u0001		
+split	\u005ccA	v	\u0001	100	=|=
+exec	\u005ccA	gv	\u0001	2	null
+matches	\u005ccA	gv	\u0001		0-1
+replace	\u005ccA	gv	\u0001	x	x
+split	\u005ccA	gv	\u0001	100	=|=
+exec	\u005ccA	iv	\u0001	0	0-1
+matches	\u005ccA	iv	\u0001		0-1
+replace	\u005ccA	iv	\u0001	$	$
+split	\u005ccA	iv	\u0001	100	=|=
+exec	\u005ccA	y	\u0001	0	0-1
+matches	\u005ccA	y	\u0001		0-1
+replace	\u005ccA	y	\u0001	$$	$
+split	\u005ccA	y	\u0001	2	=|=
+exec	\u005ccA	gy	\u0001	1	null
+matches	\u005ccA	gy	\u0001		0-1
+replace	\u005ccA	gy	\u0001	[$&]	[\u0001]
+split	\u005ccA	gy	\u0001	100	=|=
+exec	\u005ccA	uy	\u0001	2	null
+matches	\u005ccA	uy	\u0001		0-1
+replace	\u005ccA	uy	\u0001	$`|$'	|
+split	\u005ccA	uy	\u0001	100	=|=
+exec	\u005ccA	m	\u0001	0	0-1
+matches	\u005ccA	m	\u0001		0-1
+replace	\u005ccA	m	\u0001	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	\u005ccA	m	\u0001	100	=|=
+exec	\u005ccA	gm	\u0001	0	0-1
+matches	\u005ccA	gm	\u0001		0-1
+replace	\u005ccA	gm	\u0001	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	\u005ccA	gm	\u0001	100	=|=
+exec	\u005ccA	s	\u0001	0	0-1
+matches	\u005ccA	s	\u0001		0-1
+replace	\u005ccA	s	\u0001	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	\u005ccA	s	\u0001	2	=|=
+exec	\u005ccA	gs	\u0001	2	null
+matches	\u005ccA	gs	\u0001		0-1
+replace	\u005ccA	gs	\u0001	\u00e9$1	\u00e9$1
+split	\u005ccA	gs	\u0001	100	=|=
+exec	\u005ccA	dgimsuy	\u0001	3	null
+matches	\u005ccA	dgimsuy	\u0001		0-1
+replace	\u005ccA	dgimsuy	\u0001	\ud83d$1\ude00	\ud83d$1\ude00
+split	\u005ccA	dgimsuy	\u0001	100	=|=
+exec	\u005cx41\u005cu0042		AB	0	0-2
+matches	\u005cx41\u005cu0042		AB		0-2
+replace	\u005cx41\u005cu0042		AB		
+split	\u005cx41\u005cu0042		AB	100	=|=
+exec	\u005cx41\u005cu0042	g	AB	1	null
+matches	\u005cx41\u005cu0042	g	AB		0-2
+replace	\u005cx41\u005cu0042	g	AB	x	x
+split	\u005cx41\u005cu0042	g	AB	100	=|=
+exec	\u005cx41\u005cu0042	i	AB	0	0-2
+matches	\u005cx41\u005cu0042	i	AB		0-2
+replace	\u005cx41\u005cu0042	i	AB	$	$
+split	\u005cx41\u005cu0042	i	AB	2	=|=
+exec	\u005cx41\u005cu0042	u	AB	0	0-2
+matches	\u005cx41\u005cu0042	u	AB		0-2
+replace	\u005cx41\u005cu0042	u	AB	$$	$
+split	\u005cx41\u005cu0042	u	AB	100	=|=
+exec	\u005cx41\u005cu0042	gu	AB	0	0-2
+matches	\u005cx41\u005cu0042	gu	AB		0-2
+replace	\u005cx41\u005cu0042	gu	AB	[$&]	[AB]
+split	\u005cx41\u005cu0042	gu	AB	100	=|=
+exec	\u005cx41\u005cu0042	iu	AB	0	0-2
+matches	\u005cx41\u005cu0042	iu	AB		0-2
+replace	\u005cx41\u005cu0042	iu	AB	$`|$'	|
+split	\u005cx41\u005cu0042	iu	AB	100	=|=
+exec	\u005cx41\u005cu0042	v	AB	0	0-2
+matches	\u005cx41\u005cu0042	v	AB		0-2
+replace	\u005cx41\u005cu0042	v	AB	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	\u005cx41\u005cu0042	v	AB	100	=|=
+exec	\u005cx41\u005cu0042	gv	AB	3	null
+matches	\u005cx41\u005cu0042	gv	AB		0-2
+replace	\u005cx41\u005cu0042	gv	AB	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	\u005cx41\u005cu0042	gv	AB	2	=|=
+exec	\u005cx41\u005cu0042	iv	AB	0	0-2
+matches	\u005cx41\u005cu0042	iv	AB		0-2
+replace	\u005cx41\u005cu0042	iv	AB	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	\u005cx41\u005cu0042	iv	AB	100	=|=
+exec	\u005cx41\u005cu0042	y	AB	1	null
+matches	\u005cx41\u005cu0042	y	AB		0-2
+replace	\u005cx41\u005cu0042	y	AB	\u00e9$1	\u00e9$1
+split	\u005cx41\u005cu0042	y	AB	100	=|=
+exec	\u005cx41\u005cu0042	gy	AB	2	null
+matches	\u005cx41\u005cu0042	gy	AB		0-2
+replace	\u005cx41\u005cu0042	gy	AB	\ud83d$1\ude00	\ud83d$1\ude00
+split	\u005cx41\u005cu0042	gy	AB	100	=|=
+exec	\u005cx41\u005cu0042	uy	AB	3	null
+matches	\u005cx41\u005cu0042	uy	AB		0-2
+replace	\u005cx41\u005cu0042	uy	AB		
+split	\u005cx41\u005cu0042	uy	AB	100	=|=
+exec	\u005cx41\u005cu0042	m	AB	0	0-2
+matches	\u005cx41\u005cu0042	m	AB		0-2
+replace	\u005cx41\u005cu0042	m	AB	x	x
+split	\u005cx41\u005cu0042	m	AB	2	=|=
+exec	\u005cx41\u005cu0042	gm	AB	1	null
+matches	\u005cx41\u005cu0042	gm	AB		0-2
+replace	\u005cx41\u005cu0042	gm	AB	$	$
+split	\u005cx41\u005cu0042	gm	AB	100	=|=
+exec	\u005cx41\u005cu0042	s	AB	0	0-2
+matches	\u005cx41\u005cu0042	s	AB		0-2
+replace	\u005cx41\u005cu0042	s	AB	$$	$
+split	\u005cx41\u005cu0042	s	AB	100	=|=
+exec	\u005cx41\u005cu0042	gs	AB	3	null
+matches	\u005cx41\u005cu0042	gs	AB		0-2
+replace	\u005cx41\u005cu0042	gs	AB	[$&]	[AB]
+split	\u005cx41\u005cu0042	gs	AB	100	=|=
+exec	\u005cx41\u005cu0042	dgimsuy	AB	0	0-2
+matches	\u005cx41\u005cu0042	dgimsuy	AB		0-2
+replace	\u005cx41\u005cu0042	dgimsuy	AB	$`|$'	|
+split	\u005cx41\u005cu0042	dgimsuy	AB	100	=|=
+exec	a{2,3}?		aaaa	0	0-2
+matches	a{2,3}?		aaaa		0-2
+replace	a{2,3}?		aaaa	$0$1$01$10$2$02	$0$1$01$10$2$02aa
+split	a{2,3}?		aaaa	2	=|=
+exec	a{2,3}?	g	aaaa	2	2-4
+matches	a{2,3}?	g	aaaa		0-2,2-4
+replace	a{2,3}?	g	aaaa	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<$<x>$<year>$<nope>$<
+split	a{2,3}?	g	aaaa	100	=|=|=
+exec	a{2,3}?	i	aaaa	0	0-2
+matches	a{2,3}?	i	aaaa		0-2
+replace	a{2,3}?	i	aaaa	$<\ud835\udc9c>	$<\ud835\udc9c>aa
+split	a{2,3}?	i	aaaa	100	=|=|=
+exec	a{2,3}?	u	aaaa	0	0-2
+matches	a{2,3}?	u	aaaa		0-2
+replace	a{2,3}?	u	aaaa	\u00e9$1	\u00e9$1aa
+split	a{2,3}?	u	aaaa	100	=|=|=
+exec	a{2,3}?	gu	aaaa	1	1-3
+matches	a{2,3}?	gu	aaaa		0-2,2-4
+replace	a{2,3}?	gu	aaaa	\ud83d$1\ude00	\ud83d$1\ude00\ud83d$1\ude00
+split	a{2,3}?	gu	aaaa	100	=|=|=
+exec	a{2,3}?	iu	aaaa	0	0-2
+matches	a{2,3}?	iu	aaaa		0-2
+replace	a{2,3}?	iu	aaaa		aa
+split	a{2,3}?	iu	aaaa	2	=|=
+exec	a{2,3}?	v	aaaa	0	0-2
+matches	a{2,3}?	v	aaaa		0-2
+replace	a{2,3}?	v	aaaa	x	xaa
+split	a{2,3}?	v	aaaa	100	=|=|=
+exec	a{2,3}?	gv	aaaa	0	0-2
+matches	a{2,3}?	gv	aaaa		0-2,2-4
+replace	a{2,3}?	gv	aaaa	$	$$
+split	a{2,3}?	gv	aaaa	100	=|=|=
+exec	a{2,3}?	iv	aaaa	0	0-2
+matches	a{2,3}?	iv	aaaa		0-2
+replace	a{2,3}?	iv	aaaa	$$	$aa
+split	a{2,3}?	iv	aaaa	100	=|=|=
+exec	a{2,3}?	y	aaaa	2	2-4
+matches	a{2,3}?	y	aaaa		0-2
+replace	a{2,3}?	y	aaaa	[$&]	[aa]aa
+split	a{2,3}?	y	aaaa	100	=|=|=
+exec	a{2,3}?	gy	aaaa	3	null
+matches	a{2,3}?	gy	aaaa		0-2,2-4
+replace	a{2,3}?	gy	aaaa	$`|$'	|aaaa|
+split	a{2,3}?	gy	aaaa	2	=|=
+exec	a{2,3}?	uy	aaaa	0	0-2
+matches	a{2,3}?	uy	aaaa		0-2
+replace	a{2,3}?	uy	aaaa	$0$1$01$10$2$02	$0$1$01$10$2$02aa
+split	a{2,3}?	uy	aaaa	100	=|=|=
+exec	a{2,3}?	m	aaaa	0	0-2
+matches	a{2,3}?	m	aaaa		0-2
+replace	a{2,3}?	m	aaaa	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<aa
+split	a{2,3}?	m	aaaa	100	=|=|=
+exec	a{2,3}?	gm	aaaa	2	2-4
+matches	a{2,3}?	gm	aaaa		0-2,2-4
+replace	a{2,3}?	gm	aaaa	$<\ud835\udc9c>	$<\ud835\udc9c>$<\ud835\udc9c>
+split	a{2,3}?	gm	aaaa	100	=|=|=
+exec	a{2,3}?	s	aaaa	0	0-2
+matches	a{2,3}?	s	aaaa		0-2
+replace	a{2,3}?	s	aaaa	\u00e9$1	\u00e9$1aa
+split	a{2,3}?	s	aaaa	100	=|=|=
+exec	a{2,3}?	gs	aaaa	0	0-2
+matches	a{2,3}?	gs	aaaa		0-2,2-4
+replace	a{2,3}?	gs	aaaa	\ud83d$1\ude00	\ud83d$1\ude00\ud83d$1\ude00
+split	a{2,3}?	gs	aaaa	2	=|=
+exec	a{2,3}?	dgimsuy	aaaa	1	1-3
+matches	a{2,3}?	dgimsuy	aaaa		0-2,2-4
+replace	a{2,3}?	dgimsuy	aaaa		
+split	a{2,3}?	dgimsuy	aaaa	100	=|=|=
+exec	a{0}		a	0	0-0
+matches	a{0}		a		0-0
+replace	a{0}		a	x	xa
+split	a{0}		a	100	=a
+exec	a{0}	g	a	3	null
+matches	a{0}	g	a		0-0,1-1
+replace	a{0}	g	a	$	$a$
+split	a{0}	g	a	100	=a
+exec	a{0}	i	a	0	0-0
+matches	a{0}	i	a		0-0
+replace	a{0}	i	a	$$	$a
+split	a{0}	i	a	100	=a
+exec	a{0}	u	a	0	0-0
+matches	a{0}	u	a		0-0
+replace	a{0}	u	a	[$&]	[]a
+split	a{0}	u	a	2	=a
+exec	a{0}	gu	a	2	null
+matches	a{0}	gu	a		0-0,1-1
+replace	a{0}	gu	a	$`|$'	|aaa|
+split	a{0}	gu	a	100	=a
+exec	a{0}	iu	a	0	0-0
+matches	a{0}	iu	a		0-0
+replace	a{0}	iu	a	$0$1$01$10$2$02	$0$1$01$10$2$02a
+split	a{0}	iu	a	100	=a
+exec	a{0}	v	a	0	0-0
+matches	a{0}	v	a		0-0
+replace	a{0}	v	a	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<a
+split	a{0}	v	a	100	=a
+exec	a{0}	gv	a	1	1-1
+matches	a{0}	gv	a		0-0,1-1
+replace	a{0}	gv	a	$<\ud835\udc9c>	$<\ud835\udc9c>a$<\ud835\udc9c>
+split	a{0}	gv	a	100	=a
+exec	a{0}	iv	a	0	0-0
+matches	a{0}	iv	a		0-0
+replace	a{0}	iv	a	\u00e9$1	\u00e9$1a
+split	a{0}	iv	a	2	=a
+exec	a{0}	y	a	3	null
+matches	a{0}	y	a		0-0
+replace	a{0}	y	a	\ud83d$1\ude00	\ud83d$1\ude00a
+split	a{0}	y	a	100	=a
+exec	a{0}	gy	a	0	0-0
+matches	a{0}	gy	a		0-0,1-1
+replace	a{0}	gy	a		a
+split	a{0}	gy	a	100	=a
+exec	a{0}	uy	a	1	1-1
+matches	a{0}	uy	a		0-0
+replace	a{0}	uy	a	x	xa
+split	a{0}	uy	a	100	=a
+exec	a{0}	m	a	0	0-0
+matches	a{0}	m	a		0-0
+replace	a{0}	m	a	$	$a
+split	a{0}	m	a	100	=a
+exec	a{0}	gm	a	3	null
+matches	a{0}	gm	a		0-0,1-1
+replace	a{0}	gm	a	$$	$a$
+split	a{0}	gm	a	2	=a
+exec	a{0}	s	a	0	0-0
+matches	a{0}	s	a		0-0
+replace	a{0}	s	a	[$&]	[]a
+split	a{0}	s	a	100	=a
+exec	a{0}	gs	a	1	1-1
+matches	a{0}	gs	a		0-0,1-1
+replace	a{0}	gs	a	$`|$'	|aaa|
+split	a{0}	gs	a	100	=a
+exec	a{0}	dgimsuy	a	2	null
+matches	a{0}	dgimsuy	a		0-0,1-1
+replace	a{0}	dgimsuy	a	$0$1$01$10$2$02	$0$1$01$10$2$02a$0$1$01$10$2$02
+split	a{0}	dgimsuy	a	100	=a
+exec	(a)|b		ba	0	0-1 _
+matches	(a)|b		ba		0-1 _
+replace	(a)|b		ba	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<a
+split	(a)|b		ba	100	=|_|=|=a|=
+exec	(a)|b	g	ba	0	0-1 _
+matches	(a)|b	g	ba		0-1 _,1-2 1-2
+replace	(a)|b	g	ba	$<\ud835\udc9c>	$<\ud835\udc9c>$<\ud835\udc9c>
+split	(a)|b	g	ba	2	=|_
+exec	(a)|b	i	ba	0	0-1 _
+matches	(a)|b	i	ba		0-1 _
+replace	(a)|b	i	ba	\u00e9$1	\u00e9a
+split	(a)|b	i	ba	100	=|_|=|=a|=
+exec	(a)|b	u	ba	0	0-1 _
+matches	(a)|b	u	ba		0-1 _
+replace	(a)|b	u	ba	\ud83d$1\ude00	\ud83d\ude00a
+split	(a)|b	u	ba	100	=|_|=|=a|=
+exec	(a)|b	gu	ba	3	null
+matches	(a)|b	gu	ba		0-1 _,1-2 1-2
+replace	(a)|b	gu	ba		
+split	(a)|b	gu	ba	100	=|_|=|=a|=
+exec	(a)|b	iu	ba	0	0-1 _
+matches	(a)|b	iu	ba		0-1 _
+replace	(a)|b	iu	ba	x	xa
+split	(a)|b	iu	ba	100	=|_|=|=a|=
+exec	(a)|b	v	ba	0	0-1 _
+matches	(a)|b	v	ba		0-1 _
+replace	(a)|b	v	ba	$	$a
+split	(a)|b	v	ba	2	=|_
+exec	(a)|b	gv	ba	2	null
+matches	(a)|b	gv	ba		0-1 _,1-2 1-2
+replace	(a)|b	gv	ba	$$	$$
+split	(a)|b	gv	ba	100	=|_|=|=a|=
+exec	(a)|b	iv	ba	0	0-1 _
+matches	(a)|b	iv	ba		0-1 _
+replace	(a)|b	iv	ba	[$&]	[b]a
+split	(a)|b	iv	ba	100	=|_|=|=a|=
+exec	(a)|b	y	ba	0	0-1 _
+matches	(a)|b	y	ba		0-1 _
+replace	(a)|b	y	ba	$`|$'	|aa
+split	(a)|b	y	ba	100	=|_|=|=a|=
+exec	(a)|b	gy	ba	1	1-2 1-2
+matches	(a)|b	gy	ba		0-1 _,1-2 1-2
+replace	(a)|b	gy	ba	$0$1$01$10$2$02	$00$2$02$0aaa0$2$02
+split	(a)|b	gy	ba	100	=|_|=|=a|=
+exec	(a)|b	uy	ba	2	null
+matches	(a)|b	uy	ba		0-1 _
+replace	(a)|b	uy	ba	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<a
+split	(a)|b	uy	ba	2	=|_
+exec	(a)|b	m	ba	0	0-1 _
+matches	(a)|b	m	ba		0-1 _
+replace	(a)|b	m	ba	$<\ud835\udc9c>	$<\ud835\udc9c>a
+split	(a)|b	m	ba	100	=|_|=|=a|=
+exec	(a)|b	gm	ba	0	0-1 _
+matches	(a)|b	gm	ba		0-1 _,1-2 1-2
+replace	(a)|b	gm	ba	\u00e9$1	\u00e9\u00e9a
+split	(a)|b	gm	ba	100	=|_|=|=a|=
+exec	(a)|b	s	ba	0	0-1 _
+matches	(a)|b	s	ba		0-1 _
+replace	(a)|b	s	ba	\ud83d$1\ude00	\ud83d\ude00a
+split	(a)|b	s	ba	100	=|_|=|=a|=
+exec	(a)|b	gs	ba	2	null
+matches	(a)|b	gs	ba		0-1 _,1-2 1-2
+replace	(a)|b	gs	ba		
+split	(a)|b	gs	ba	100	=|_|=|=a|=
+exec	(a)|b	dgimsuy	ba	3	null
+matches	(a)|b	dgimsuy	ba		0-1 _,1-2 1-2
+replace	(a)|b	dgimsuy	ba	x	xx
+split	(a)|b	dgimsuy	ba	2	=|_
+exec	\u005cd{2}|\u005cd		123	0	0-2
+matches	\u005cd{2}|\u005cd		123		0-2
+replace	\u005cd{2}|\u005cd		123	$	$3
+split	\u005cd{2}|\u005cd		123	100	=|=|=
+exec	\u005cd{2}|\u005cd	g	123	1	1-3
+matches	\u005cd{2}|\u005cd	g	123		0-2,2-3
+replace	\u005cd{2}|\u005cd	g	123	$$	$$
+split	\u005cd{2}|\u005cd	g	123	100	=|=|=
+exec	\u005cd{2}|\u005cd	i	123	0	0-2
+matches	\u005cd{2}|\u005cd	i	123		0-2
+replace	\u005cd{2}|\u005cd	i	123	[$&]	[12]3
+split	\u005cd{2}|\u005cd	i	123	100	=|=|=
+exec	\u005cd{2}|\u005cd	u	123	0	0-2
+matches	\u005cd{2}|\u005cd	u	123		0-2
+replace	\u005cd{2}|\u005cd	u	123	$`|$'	|33
+split	\u005cd{2}|\u005cd	u	123	100	=|=|=
+exec	\u005cd{2}|\u005cd	gu	123	0	0-2
+matches	\u005cd{2}|\u005cd	gu	123		0-2,2-3
+replace	\u005cd{2}|\u005cd	gu	123	$0$1$01$10$2$02	$0$1$01$10$2$02$0$1$01$10$2$02
+split	\u005cd{2}|\u005cd	gu	123	2	=|=
+exec	\u005cd{2}|\u005cd	iu	123	0	0-2
+matches	\u005cd{2}|\u005cd	iu	123		0-2
+replace	\u005cd{2}|\u005cd	iu	123	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<3
+split	\u005cd{2}|\u005cd	iu	123	100	=|=|=
+exec	\u005cd{2}|\u005cd	v	123	0	0-2
+matches	\u005cd{2}|\u005cd	v	123		0-2
+replace	\u005cd{2}|\u005cd	v	123	$<\ud835\udc9c>	$<\ud835\udc9c>3
+split	\u005cd{2}|\u005cd	v	123	100	=|=|=
+exec	\u005cd{2}|\u005cd	gv	123	3	null
+matches	\u005cd{2}|\u005cd	gv	123		0-2,2-3
+replace	\u005cd{2}|\u005cd	gv	123	\u00e9$1	\u00e9$1\u00e9$1
+split	\u005cd{2}|\u005cd	gv	123	100	=|=|=
+exec	\u005cd{2}|\u005cd	iv	123	0	0-2
+matches	\u005cd{2}|\u005cd	iv	123		0-2
+replace	\u005cd{2}|\u005cd	iv	123	\ud83d$1\ude00	\ud83d$1\ude003
+split	\u005cd{2}|\u005cd	iv	123	100	=|=|=
+exec	\u005cd{2}|\u005cd	y	123	1	1-3
+matches	\u005cd{2}|\u005cd	y	123		0-2
+replace	\u005cd{2}|\u005cd	y	123		3
+split	\u005cd{2}|\u005cd	y	123	2	=|=
+exec	\u005cd{2}|\u005cd	gy	123	2	2-3
+matches	\u005cd{2}|\u005cd	gy	123		0-2,2-3
+replace	\u005cd{2}|\u005cd	gy	123	x	xx
+split	\u005cd{2}|\u005cd	gy	123	100	=|=|=
+exec	\u005cd{2}|\u005cd	uy	123	3	null
+matches	\u005cd{2}|\u005cd	uy	123		0-2
+replace	\u005cd{2}|\u005cd	uy	123	$	$3
+split	\u005cd{2}|\u005cd	uy	123	100	=|=|=
+exec	\u005cd{2}|\u005cd	m	123	0	0-2
+matches	\u005cd{2}|\u005cd	m	123		0-2
+replace	\u005cd{2}|\u005cd	m	123	$$	$3
+split	\u005cd{2}|\u005cd	m	123	100	=|=|=
+exec	\u005cd{2}|\u005cd	gm	123	1	1-3
+matches	\u005cd{2}|\u005cd	gm	123		0-2,2-3
+replace	\u005cd{2}|\u005cd	gm	123	[$&]	[12][3]
+split	\u005cd{2}|\u005cd	gm	123	100	=|=|=
+exec	\u005cd{2}|\u005cd	s	123	0	0-2
+matches	\u005cd{2}|\u005cd	s	123		0-2
+replace	\u005cd{2}|\u005cd	s	123	$`|$'	|33
+split	\u005cd{2}|\u005cd	s	123	2	=|=
+exec	\u005cd{2}|\u005cd	gs	123	3	null
+matches	\u005cd{2}|\u005cd	gs	123		0-2,2-3
+replace	\u005cd{2}|\u005cd	gs	123	$0$1$01$10$2$02	$0$1$01$10$2$02$0$1$01$10$2$02
+split	\u005cd{2}|\u005cd	gs	123	100	=|=|=
+exec	\u005cd{2}|\u005cd	dgimsuy	123	0	0-2
+matches	\u005cd{2}|\u005cd	dgimsuy	123		0-2,2-3
+replace	\u005cd{2}|\u005cd	dgimsuy	123	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<$<x>$<year>$<nope>$<
+split	\u005cd{2}|\u005cd	dgimsuy	123	100	=|=|=
+invalid	(				
+invalid	(	g			
+invalid	(	i			
+invalid	(	u			
+invalid	(	gu			
+invalid	(	iu			
+invalid	(	v			
+invalid	(	gv			
+invalid	(	iv			
+invalid	(	y			
+invalid	(	gy			
+invalid	(	uy			
+invalid	(	m			
+invalid	(	gm			
+invalid	(	s			
+invalid	(	gs			
+invalid	(	dgimsuy			
+invalid	)				
+invalid	)	g			
+invalid	)	i			
+invalid	)	u			
+invalid	)	gu			
+invalid	)	iu			
+invalid	)	v			
+invalid	)	gv			
+invalid	)	iv			
+invalid	)	y			
+invalid	)	gy			
+invalid	)	uy			
+invalid	)	m			
+invalid	)	gm			
+invalid	)	s			
+invalid	)	gs			
+invalid	)	dgimsuy			
+invalid	[				
+invalid	[	g			
+invalid	[	i			
+invalid	[	u			
+invalid	[	gu			
+invalid	[	iu			
+invalid	[	v			
+invalid	[	gv			
+invalid	[	iv			
+invalid	[	y			
+invalid	[	gy			
+invalid	[	uy			
+invalid	[	m			
+invalid	[	gm			
+invalid	[	s			
+invalid	[	gs			
+invalid	[	dgimsuy			
+invalid	a**				
+invalid	a**	g			
+invalid	a**	i			
+invalid	a**	u			
+invalid	a**	gu			
+invalid	a**	iu			
+invalid	a**	v			
+invalid	a**	gv			
+invalid	a**	iv			
+invalid	a**	y			
+invalid	a**	gy			
+invalid	a**	uy			
+invalid	a**	m			
+invalid	a**	gm			
+invalid	a**	s			
+invalid	a**	gs			
+invalid	a**	dgimsuy			
+invalid	\u005c				
+invalid	\u005c	g			
+invalid	\u005c	i			
+invalid	\u005c	u			
+invalid	\u005c	gu			
+invalid	\u005c	iu			
+invalid	\u005c	v			
+invalid	\u005c	gv			
+invalid	\u005c	iv			
+invalid	\u005c	y			
+invalid	\u005c	gy			
+invalid	\u005c	uy			
+invalid	\u005c	m			
+invalid	\u005c	gm			
+invalid	\u005c	s			
+invalid	\u005c	gs			
+invalid	\u005c	dgimsuy			
+invalid	(?<n>a)(?<n>b)				
+invalid	(?<n>a)(?<n>b)	g			
+invalid	(?<n>a)(?<n>b)	i			
+invalid	(?<n>a)(?<n>b)	u			
+invalid	(?<n>a)(?<n>b)	gu			
+invalid	(?<n>a)(?<n>b)	iu			
+invalid	(?<n>a)(?<n>b)	v			
+invalid	(?<n>a)(?<n>b)	gv			
+invalid	(?<n>a)(?<n>b)	iv			
+invalid	(?<n>a)(?<n>b)	y			
+invalid	(?<n>a)(?<n>b)	gy			
+invalid	(?<n>a)(?<n>b)	uy			
+invalid	(?<n>a)(?<n>b)	m			
+invalid	(?<n>a)(?<n>b)	gm			
+invalid	(?<n>a)(?<n>b)	s			
+invalid	(?<n>a)(?<n>b)	gs			
+invalid	(?<n>a)(?<n>b)	dgimsuy			
+invalid	a{2,1}				
+invalid	a{2,1}	g			
+invalid	a{2,1}	i			
+invalid	a{2,1}	u			
+invalid	a{2,1}	gu			
+invalid	a{2,1}	iu			
+invalid	a{2,1}	v			
+invalid	a{2,1}	gv			
+invalid	a{2,1}	iv			
+invalid	a{2,1}	y			
+invalid	a{2,1}	gy			
+invalid	a{2,1}	uy			
+invalid	a{2,1}	m			
+invalid	a{2,1}	gm			
+invalid	a{2,1}	s			
+invalid	a{2,1}	gs			
+invalid	a{2,1}	dgimsuy			
+exec	\u005cu{110000}		a	0	null
+matches	\u005cu{110000}		a		
+replace	\u005cu{110000}		a	$0$1$01$10$2$02	a
+split	\u005cu{110000}		a	100	=a
+exec	\u005cu{110000}	g	a	1	null
+matches	\u005cu{110000}	g	a		
+replace	\u005cu{110000}	g	a	$<x>$<year>$<nope>$<	a
+split	\u005cu{110000}	g	a	100	=a
+exec	\u005cu{110000}	i	a	0	null
+matches	\u005cu{110000}	i	a		
+replace	\u005cu{110000}	i	a	$<\ud835\udc9c>	a
+split	\u005cu{110000}	i	a	100	=a
+invalid	\u005cu{110000}	u			
+invalid	\u005cu{110000}	gu			
+invalid	\u005cu{110000}	iu			
+invalid	\u005cu{110000}	v			
+invalid	\u005cu{110000}	gv			
+invalid	\u005cu{110000}	iv			
+exec	\u005cu{110000}	y	a	1	null
+matches	\u005cu{110000}	y	a		
+replace	\u005cu{110000}	y	a	[$&]	a
+split	\u005cu{110000}	y	a	100	=a
+exec	\u005cu{110000}	gy	a	2	null
+matches	\u005cu{110000}	gy	a		
+replace	\u005cu{110000}	gy	a	$`|$'	a
+split	\u005cu{110000}	gy	a	100	=a
+invalid	\u005cu{110000}	uy			
+exec	\u005cu{110000}	m	a	0	null
+matches	\u005cu{110000}	m	a		
+replace	\u005cu{110000}	m	a	$<x>$<year>$<nope>$<	a
+split	\u005cu{110000}	m	a	100	=a
+exec	\u005cu{110000}	gm	a	1	null
+matches	\u005cu{110000}	gm	a		
+replace	\u005cu{110000}	gm	a	$<\ud835\udc9c>	a
+split	\u005cu{110000}	gm	a	2	=a
+exec	\u005cu{110000}	s	a	0	null
+matches	\u005cu{110000}	s	a		
+replace	\u005cu{110000}	s	a	\u00e9$1	a
+split	\u005cu{110000}	s	a	100	=a
+exec	\u005cu{110000}	gs	a	3	null
+matches	\u005cu{110000}	gs	a		
+replace	\u005cu{110000}	gs	a	\ud83d$1\ude00	a
+split	\u005cu{110000}	gs	a	100	=a
+invalid	\u005cu{110000}	dgimsuy			
+exec	\u005cp{Nope}		a	0	null
+matches	\u005cp{Nope}		a		
+replace	\u005cp{Nope}		a	x	a
+split	\u005cp{Nope}		a	100	=a
+exec	\u005cp{Nope}	g	a	2	null
+matches	\u005cp{Nope}	g	a		
+replace	\u005cp{Nope}	g	a	$	a
+split	\u005cp{Nope}	g	a	2	=a
+exec	\u005cp{Nope}	i	a	0	null
+matches	\u005cp{Nope}	i	a		
+replace	\u005cp{Nope}	i	a	$$	a
+split	\u005cp{Nope}	i	a	100	=a
+invalid	\u005cp{Nope}	u			
+invalid	\u005cp{Nope}	gu			
+invalid	\u005cp{Nope}	iu			
+invalid	\u005cp{Nope}	v			
+invalid	\u005cp{Nope}	gv			
+invalid	\u005cp{Nope}	iv			
+exec	\u005cp{Nope}	y	a	2	null
+matches	\u005cp{Nope}	y	a		
+replace	\u005cp{Nope}	y	a	\ud83d$1\ude00	a
+split	\u005cp{Nope}	y	a	100	=a
+exec	\u005cp{Nope}	gy	a	3	null
+matches	\u005cp{Nope}	gy	a		
+replace	\u005cp{Nope}	gy	a		a
+split	\u005cp{Nope}	gy	a	100	=a
+invalid	\u005cp{Nope}	uy			
+exec	\u005cp{Nope}	m	a	0	null
+matches	\u005cp{Nope}	m	a		
+replace	\u005cp{Nope}	m	a	$	a
+split	\u005cp{Nope}	m	a	100	=a
+exec	\u005cp{Nope}	gm	a	2	null
+matches	\u005cp{Nope}	gm	a		
+replace	\u005cp{Nope}	gm	a	$$	a
+split	\u005cp{Nope}	gm	a	100	=a
+exec	\u005cp{Nope}	s	a	0	null
+matches	\u005cp{Nope}	s	a		
+replace	\u005cp{Nope}	s	a	[$&]	a
+split	\u005cp{Nope}	s	a	100	=a
+exec	\u005cp{Nope}	gs	a	0	null
+matches	\u005cp{Nope}	gs	a		
+replace	\u005cp{Nope}	gs	a	$`|$'	a
+split	\u005cp{Nope}	gs	a	100	=a
+invalid	\u005cp{Nope}	dgimsuy			
+invalid	[b-a]				
+invalid	[b-a]	g			
+invalid	[b-a]	i			
+invalid	[b-a]	u			
+invalid	[b-a]	gu			
+invalid	[b-a]	iu			
+invalid	[b-a]	v			
+invalid	[b-a]	gv			
+invalid	[b-a]	iv			
+invalid	[b-a]	y			
+invalid	[b-a]	gy			
+invalid	[b-a]	uy			
+invalid	[b-a]	m			
+invalid	[b-a]	gm			
+invalid	[b-a]	s			
+invalid	[b-a]	gs			
+invalid	[b-a]	dgimsuy			
+invalid	(?<1>a)				
+invalid	(?<1>a)	g			
+invalid	(?<1>a)	i			
+invalid	(?<1>a)	u			
+invalid	(?<1>a)	gu			
+invalid	(?<1>a)	iu			
+invalid	(?<1>a)	v			
+invalid	(?<1>a)	gv			
+invalid	(?<1>a)	iv			
+invalid	(?<1>a)	y			
+invalid	(?<1>a)	gy			
+invalid	(?<1>a)	uy			
+invalid	(?<1>a)	m			
+invalid	(?<1>a)	gm			
+invalid	(?<1>a)	s			
+invalid	(?<1>a)	gs			
+invalid	(?<1>a)	dgimsuy			
+exec	\u005c2(a)		a	0	null
+matches	\u005c2(a)		a		
+replace	\u005c2(a)		a	$<\ud835\udc9c>	a
+split	\u005c2(a)		a	2	=a
+exec	\u005c2(a)	g	a	1	null
+matches	\u005c2(a)	g	a		
+replace	\u005c2(a)	g	a	\u00e9$1	a
+split	\u005c2(a)	g	a	100	=a
+exec	\u005c2(a)	i	a	0	null
+matches	\u005c2(a)	i	a		
+replace	\u005c2(a)	i	a	\ud83d$1\ude00	a
+split	\u005c2(a)	i	a	100	=a
+invalid	\u005c2(a)	u			
+invalid	\u005c2(a)	gu			
+invalid	\u005c2(a)	iu			
+invalid	\u005c2(a)	v			
+invalid	\u005c2(a)	gv			
+invalid	\u005c2(a)	iv			
+exec	\u005c2(a)	y	a	1	null
+matches	\u005c2(a)	y	a		
+replace	\u005c2(a)	y	a	$0$1$01$10$2$02	a
+split	\u005c2(a)	y	a	100	=a
+exec	\u005c2(a)	gy	a	2	null
+matches	\u005c2(a)	gy	a		
+replace	\u005c2(a)	gy	a	$<x>$<year>$<nope>$<	a
+split	\u005c2(a)	gy	a	2	=a
+invalid	\u005c2(a)	uy			
+exec	\u005c2(a)	m	a	0	null
+matches	\u005c2(a)	m	a		
+replace	\u005c2(a)	m	a	\u00e9$1	a
+split	\u005c2(a)	m	a	100	=a
+exec	\u005c2(a)	gm	a	1	null
+matches	\u005c2(a)	gm	a		
+replace	\u005c2(a)	gm	a	\ud83d$1\ude00	a
+split	\u005c2(a)	gm	a	100	=a
+exec	\u005c2(a)	s	a	0	null
+matches	\u005c2(a)	s	a		
+replace	\u005c2(a)	s	a		a
+split	\u005c2(a)	s	a	100	=a
+exec	\u005c2(a)	gs	a	3	null
+matches	\u005c2(a)	gs	a		
+replace	\u005c2(a)	gs	a	x	a
+split	\u005c2(a)	gs	a	2	=a
+invalid	\u005c2(a)	dgimsuy			
+exec	{		{	0	0-1
+matches	{		{		0-1
+replace	{		{	$$	$
+split	{		{	100	=|=
+exec	{	g	{	2	null
+matches	{	g	{		0-1
+replace	{	g	{	[$&]	[{]
+split	{	g	{	100	=|=
+exec	{	i	{	0	0-1
+matches	{	i	{		0-1
+replace	{	i	{	$`|$'	|
+split	{	i	{	100	=|=
+invalid	{	u			
+invalid	{	gu			
+invalid	{	iu			
+invalid	{	v			
+invalid	{	gv			
+invalid	{	iv			
+exec	{	y	{	2	null
+matches	{	y	{		0-1
+replace	{	y	{	x	x
+split	{	y	{	100	=|=
+exec	{	gy	{	3	null
+matches	{	gy	{		0-1
+replace	{	gy	{	$	$
+split	{	gy	{	100	=|=
+invalid	{	uy			
+exec	{	m	{	0	0-1
+matches	{	m	{		0-1
+replace	{	m	{	[$&]	[{]
+split	{	m	{	100	=|=
+exec	{	gm	{	2	null
+matches	{	gm	{		0-1
+replace	{	gm	{	$`|$'	|
+split	{	gm	{	2	=|=
+exec	{	s	{	0	0-1
+matches	{	s	{		0-1
+replace	{	s	{	$0$1$01$10$2$02	$0$1$01$10$2$02
+split	{	s	{	100	=|=
+exec	{	gs	{	0	0-1
+matches	{	gs	{		0-1
+replace	{	gs	{	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	{	gs	{	100	=|=
+invalid	{	dgimsuy			
+exec	]		]	0	0-1
+matches	]		]		0-1
+replace	]		]	\u00e9$1	\u00e9$1
+split	]		]	100	=|=
+exec	]	g	]	3	null
+matches	]	g	]		0-1
+replace	]	g	]	\ud83d$1\ude00	\ud83d$1\ude00
+split	]	g	]	2	=|=
+exec	]	i	]	0	0-1
+matches	]	i	]		0-1
+replace	]	i	]		
+split	]	i	]	100	=|=
+invalid	]	u			
+invalid	]	gu			
+invalid	]	iu			
+invalid	]	v			
+invalid	]	gv			
+invalid	]	iv			
+exec	]	y	]	3	null
+matches	]	y	]		0-1
+replace	]	y	]	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	]	y	]	100	=|=
+exec	]	gy	]	0	0-1
+matches	]	gy	]		0-1
+replace	]	gy	]	$<\ud835\udc9c>	$<\ud835\udc9c>
+split	]	gy	]	100	=|=
+invalid	]	uy			
+exec	]	m	]	0	0-1
+matches	]	m	]		0-1
+replace	]	m	]	\ud83d$1\ude00	\ud83d$1\ude00
+split	]	m	]	100	=|=
+exec	]	gm	]	3	null
+matches	]	gm	]		0-1
+replace	]	gm	]		
+split	]	gm	]	100	=|=
+exec	]	s	]	0	0-1
+matches	]	s	]		0-1
+replace	]	s	]	x	x
+split	]	s	]	100	=|=
+exec	]	gs	]	1	null
+matches	]	gs	]		0-1
+replace	]	gs	]	$	$
+split	]	gs	]	100	=|=
+invalid	]	dgimsuy			
+exec	a			0	null
+matches	a				
+replace	a			[$&]	
+split	a			100	=
+exec	a	g		0	null
+matches	a	g			
+replace	a	g		$`|$'	
+split	a	g		100	=
+exec	a	i		0	null
+matches	a	i			
+replace	a	i		$0$1$01$10$2$02	
+split	a	i		100	=
+exec	a	u		0	null
+matches	a	u			
+replace	a	u		$<x>$<year>$<nope>$<	
+split	a	u		100	=
+exec	a	gu		3	null
+matches	a	gu			
+replace	a	gu		$<\ud835\udc9c>	
+split	a	gu		2	=
+exec	a	iu		0	null
+matches	a	iu			
+replace	a	iu		\u00e9$1	
+split	a	iu		100	=
+exec	a	v		0	null
+matches	a	v			
+replace	a	v		\ud83d$1\ude00	
+split	a	v		100	=
+exec	a	gv		2	null
+matches	a	gv			
+replace	a	gv			
+split	a	gv		100	=
+exec	a	iv		0	null
+matches	a	iv			
+replace	a	iv		x	
+split	a	iv		100	=
+exec	a	y		0	null
+matches	a	y			
+replace	a	y		$	
+split	a	y		2	=
+exec	a	gy		1	null
+matches	a	gy			
+replace	a	gy		$$	
+split	a	gy		100	=
+exec	a	uy		2	null
+matches	a	uy			
+replace	a	uy		[$&]	
+split	a	uy		100	=
+exec	a	m		0	null
+matches	a	m			
+replace	a	m		$`|$'	
+split	a	m		100	=
+exec	a	gm		0	null
+matches	a	gm			
+replace	a	gm		$0$1$01$10$2$02	
+split	a	gm		100	=
+exec	a	s		0	null
+matches	a	s			
+replace	a	s		$<x>$<year>$<nope>$<	
+split	a	s		2	=
+exec	a	gs		2	null
+matches	a	gs			
+replace	a	gs		$<\ud835\udc9c>	
+split	a	gs		100	=
+exec	a	dgimsuy		3	null
+matches	a	dgimsuy			
+replace	a	dgimsuy		\u00e9$1	
+split	a	dgimsuy		100	=
+exec				0	0-0
+matches					0-0
+replace				\ud83d$1\ude00	\ud83d$1\ude00
+split				100	
+exec		g		1	null
+matches		g			0-0
+replace		g			
+split		g		100	
+exec		i		0	0-0
+matches		i			0-0
+replace		i		x	x
+split		i		2	
+exec		u		0	0-0
+matches		u			0-0
+replace		u		$	$
+split		u		100	
+exec		gu		0	0-0
+matches		gu			0-0
+replace		gu		$$	$
+split		gu		100	
+exec		iu		0	0-0
+matches		iu			0-0
+replace		iu		[$&]	[]
+split		iu		100	
+exec		v		0	0-0
+matches		v			0-0
+replace		v		$`|$'	|
+split		v		100	
+exec		gv		3	null
+matches		gv			0-0
+replace		gv		$0$1$01$10$2$02	$0$1$01$10$2$02
+split		gv		2	
+exec		iv		0	0-0
+matches		iv			0-0
+replace		iv		$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split		iv		100	
+exec		y		1	null
+matches		y			0-0
+replace		y		$<\ud835\udc9c>	$<\ud835\udc9c>
+split		y		100	
+exec		gy		2	null
+matches		gy			0-0
+replace		gy		\u00e9$1	\u00e9$1
+split		gy		100	
+exec		uy		3	null
+matches		uy			0-0
+replace		uy		\ud83d$1\ude00	\ud83d$1\ude00
+split		uy		100	
+exec		m		0	0-0
+matches		m			0-0
+replace		m			
+split		m		2	
+exec		gm		1	null
+matches		gm			0-0
+replace		gm		x	x
+split		gm		100	
+exec		s		0	0-0
+matches		s			0-0
+replace		s		$	$
+split		s		100	
+exec		gs		3	null
+matches		gs			0-0
+replace		gs		$$	$
+split		gs		100	
+exec		dgimsuy		0	0-0
+matches		dgimsuy			0-0
+replace		dgimsuy		[$&]	[]
+split		dgimsuy		100	
+exec	$^			0	0-0
+matches	$^				0-0
+replace	$^			$`|$'	|
+split	$^			2	
+exec	$^	g		2	null
+matches	$^	g			0-0
+replace	$^	g		$0$1$01$10$2$02	$0$1$01$10$2$02
+split	$^	g		100	
+exec	$^	i		0	0-0
+matches	$^	i			0-0
+replace	$^	i		$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	$^	i		100	
+exec	$^	u		0	0-0
+matches	$^	u			0-0
+replace	$^	u		$<\ud835\udc9c>	$<\ud835\udc9c>
+split	$^	u		100	
+exec	$^	gu		1	null
+matches	$^	gu			0-0
+replace	$^	gu		\u00e9$1	\u00e9$1
+split	$^	gu		100	
+exec	$^	iu		0	0-0
+matches	$^	iu			0-0
+replace	$^	iu		\ud83d$1\ude00	\ud83d$1\ude00
+split	$^	iu		2	
+exec	$^	v		0	0-0
+matches	$^	v			0-0
+replace	$^	v			
+split	$^	v		100	
+exec	$^	gv		0	0-0
+matches	$^	gv			0-0
+replace	$^	gv		x	x
+split	$^	gv		100	
+exec	$^	iv		0	0-0
+matches	$^	iv			0-0
+replace	$^	iv		$	$
+split	$^	iv		100	
+exec	$^	y		2	null
+matches	$^	y			0-0
+replace	$^	y		$$	$
+split	$^	y		100	
+exec	$^	gy		3	null
+matches	$^	gy			0-0
+replace	$^	gy		[$&]	[]
+split	$^	gy		2	
+exec	$^	uy		0	0-0
+matches	$^	uy			0-0
+replace	$^	uy		$`|$'	|
+split	$^	uy		100	
+exec	$^	m		0	0-0
+matches	$^	m			0-0
+replace	$^	m		$0$1$01$10$2$02	$0$1$01$10$2$02
+split	$^	m		100	
+exec	$^	gm		2	null
+matches	$^	gm			0-0
+replace	$^	gm		$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<
+split	$^	gm		100	
+exec	$^	s		0	0-0
+matches	$^	s			0-0
+replace	$^	s		$<\ud835\udc9c>	$<\ud835\udc9c>
+split	$^	s		100	
+exec	$^	gs		0	0-0
+matches	$^	gs			0-0
+replace	$^	gs		\u00e9$1	\u00e9$1
+split	$^	gs		2	
+exec	$^	dgimsuy		1	null
+matches	$^	dgimsuy			0-0
+replace	$^	dgimsuy		\ud83d$1\ude00	\ud83d$1\ude00
+split	$^	dgimsuy		100	
+exec	\ud83d		\ud83d\ude00	0	0-1
+matches	\ud83d		\ud83d\ude00		0-1
+replace	\ud83d		\ud83d\ude00		\ude00
+split	\ud83d		\ud83d\ude00	100	=|=\ude00
+exec	\ud83d	g	\ud83d\ude00	3	null
+matches	\ud83d	g	\ud83d\ude00		0-1
+replace	\ud83d	g	\ud83d\ude00	x	x\ude00
+split	\ud83d	g	\ud83d\ude00	100	=|=\ude00
+exec	\ud83d	i	\ud83d\ude00	0	0-1
+matches	\ud83d	i	\ud83d\ude00		0-1
+replace	\ud83d	i	\ud83d\ude00	$	$\ude00
+split	\ud83d	i	\ud83d\ude00	100	=|=\ude00
+exec	\ud83d	u	\ud83d\ude00	0	null
+matches	\ud83d	u	\ud83d\ude00		
+replace	\ud83d	u	\ud83d\ude00	$$	\ud83d\ude00
+split	\ud83d	u	\ud83d\ude00	2	=\ud83d\ude00
+exec	\ud83d	gu	\ud83d\ude00	2	null
+matches	\ud83d	gu	\ud83d\ude00		
+replace	\ud83d	gu	\ud83d\ude00	[$&]	\ud83d\ude00
+split	\ud83d	gu	\ud83d\ude00	100	=\ud83d\ude00
+exec	\ud83d	iu	\ud83d\ude00	0	null
+matches	\ud83d	iu	\ud83d\ude00		
+replace	\ud83d	iu	\ud83d\ude00	$`|$'	\ud83d\ude00
+split	\ud83d	iu	\ud83d\ude00	100	=\ud83d\ude00
+exec	\ud83d	v	\ud83d\ude00	0	null
+matches	\ud83d	v	\ud83d\ude00		
+replace	\ud83d	v	\ud83d\ude00	$0$1$01$10$2$02	\ud83d\ude00
+split	\ud83d	v	\ud83d\ude00	100	=\ud83d\ude00
+exec	\ud83d	gv	\ud83d\ude00	1	null
+matches	\ud83d	gv	\ud83d\ude00		
+replace	\ud83d	gv	\ud83d\ude00	$<x>$<year>$<nope>$<	\ud83d\ude00
+split	\ud83d	gv	\ud83d\ude00	100	=\ud83d\ude00
+exec	\ud83d	iv	\ud83d\ude00	0	null
+matches	\ud83d	iv	\ud83d\ude00		
+replace	\ud83d	iv	\ud83d\ude00	$<\ud835\udc9c>	\ud83d\ude00
+split	\ud83d	iv	\ud83d\ude00	2	=\ud83d\ude00
+exec	\ud83d	y	\ud83d\ude00	3	null
+matches	\ud83d	y	\ud83d\ude00		0-1
+replace	\ud83d	y	\ud83d\ude00	\u00e9$1	\u00e9$1\ude00
+split	\ud83d	y	\ud83d\ude00	100	=|=\ude00
+exec	\ud83d	gy	\ud83d\ude00	0	0-1
+matches	\ud83d	gy	\ud83d\ude00		0-1
+replace	\ud83d	gy	\ud83d\ude00	\ud83d$1\ude00	\ud83d$1\ude00\ude00
+split	\ud83d	gy	\ud83d\ude00	100	=|=\ude00
+exec	\ud83d	uy	\ud83d\ude00	1	null
+matches	\ud83d	uy	\ud83d\ude00		
+replace	\ud83d	uy	\ud83d\ude00		\ud83d\ude00
+split	\ud83d	uy	\ud83d\ude00	100	=\ud83d\ude00
+exec	\ud83d	m	\ud83d\ude00	0	0-1
+matches	\ud83d	m	\ud83d\ude00		0-1
+replace	\ud83d	m	\ud83d\ude00	x	x\ude00
+split	\ud83d	m	\ud83d\ude00	100	=|=\ude00
+exec	\ud83d	gm	\ud83d\ude00	3	null
+matches	\ud83d	gm	\ud83d\ude00		0-1
+replace	\ud83d	gm	\ud83d\ude00	$	$\ude00
+split	\ud83d	gm	\ud83d\ude00	2	=|=\ude00
+exec	\ud83d	s	\ud83d\ude00	0	0-1
+matches	\ud83d	s	\ud83d\ude00		0-1
+replace	\ud83d	s	\ud83d\ude00	$$	$\ude00
+split	\ud83d	s	\ud83d\ude00	100	=|=\ude00
+exec	\ud83d	gs	\ud83d\ude00	1	null
+matches	\ud83d	gs	\ud83d\ude00		0-1
+replace	\ud83d	gs	\ud83d\ude00	[$&]	[\ud83d]\ude00
+split	\ud83d	gs	\ud83d\ude00	100	=|=\ude00
+exec	\ud83d	dgimsuy	\ud83d\ude00	2	null
+matches	\ud83d	dgimsuy	\ud83d\ude00		
+replace	\ud83d	dgimsuy	\ud83d\ude00	$`|$'	\ud83d\ude00
+split	\ud83d	dgimsuy	\ud83d\ude00	100	=\ud83d\ude00
+exec	\ud83d		\ud83da	0	0-1
+matches	\ud83d		\ud83da		0-1
+replace	\ud83d		\ud83da	$0$1$01$10$2$02	$0$1$01$10$2$02a
+split	\ud83d		\ud83da	100	=|=a
+exec	\ud83d	g	\ud83da	0	0-1
+matches	\ud83d	g	\ud83da		0-1
+replace	\ud83d	g	\ud83da	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<a
+split	\ud83d	g	\ud83da	2	=|=a
+exec	\ud83d	i	\ud83da	0	0-1
+matches	\ud83d	i	\ud83da		0-1
+replace	\ud83d	i	\ud83da	$<\ud835\udc9c>	$<\ud835\udc9c>a
+split	\ud83d	i	\ud83da	100	=|=a
+exec	\ud83d	u	\ud83da	0	0-1
+matches	\ud83d	u	\ud83da		0-1
+replace	\ud83d	u	\ud83da	\u00e9$1	\u00e9$1a
+split	\ud83d	u	\ud83da	100	=|=a
+exec	\ud83d	gu	\ud83da	3	null
+matches	\ud83d	gu	\ud83da		0-1
+replace	\ud83d	gu	\ud83da	\ud83d$1\ude00	\ud83d$1\ude00a
+split	\ud83d	gu	\ud83da	100	=|=a
+exec	\ud83d	iu	\ud83da	0	0-1
+matches	\ud83d	iu	\ud83da		0-1
+replace	\ud83d	iu	\ud83da		a
+split	\ud83d	iu	\ud83da	100	=|=a
+exec	\ud83d	v	\ud83da	0	0-1
+matches	\ud83d	v	\ud83da		0-1
+replace	\ud83d	v	\ud83da	x	xa
+split	\ud83d	v	\ud83da	2	=|=a
+exec	\ud83d	gv	\ud83da	2	null
+matches	\ud83d	gv	\ud83da		0-1
+replace	\ud83d	gv	\ud83da	$	$a
+split	\ud83d	gv	\ud83da	100	=|=a
+exec	\ud83d	iv	\ud83da	0	0-1
+matches	\ud83d	iv	\ud83da		0-1
+replace	\ud83d	iv	\ud83da	$$	$a
+split	\ud83d	iv	\ud83da	100	=|=a
+exec	\ud83d	y	\ud83da	0	0-1
+matches	\ud83d	y	\ud83da		0-1
+replace	\ud83d	y	\ud83da	[$&]	[\ud83d]a
+split	\ud83d	y	\ud83da	100	=|=a
+exec	\ud83d	gy	\ud83da	1	null
+matches	\ud83d	gy	\ud83da		0-1
+replace	\ud83d	gy	\ud83da	$`|$'	|aa
+split	\ud83d	gy	\ud83da	100	=|=a
+exec	\ud83d	uy	\ud83da	2	null
+matches	\ud83d	uy	\ud83da		0-1
+replace	\ud83d	uy	\ud83da	$0$1$01$10$2$02	$0$1$01$10$2$02a
+split	\ud83d	uy	\ud83da	2	=|=a
+exec	\ud83d	m	\ud83da	0	0-1
+matches	\ud83d	m	\ud83da		0-1
+replace	\ud83d	m	\ud83da	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<a
+split	\ud83d	m	\ud83da	100	=|=a
+exec	\ud83d	gm	\ud83da	0	0-1
+matches	\ud83d	gm	\ud83da		0-1
+replace	\ud83d	gm	\ud83da	$<\ud835\udc9c>	$<\ud835\udc9c>a
+split	\ud83d	gm	\ud83da	100	=|=a
+exec	\ud83d	s	\ud83da	0	0-1
+matches	\ud83d	s	\ud83da		0-1
+replace	\ud83d	s	\ud83da	\u00e9$1	\u00e9$1a
+split	\ud83d	s	\ud83da	100	=|=a
+exec	\ud83d	gs	\ud83da	2	null
+matches	\ud83d	gs	\ud83da		0-1
+replace	\ud83d	gs	\ud83da	\ud83d$1\ude00	\ud83d$1\ude00a
+split	\ud83d	gs	\ud83da	100	=|=a
+exec	\ud83d	dgimsuy	\ud83da	3	null
+matches	\ud83d	dgimsuy	\ud83da		0-1
+replace	\ud83d	dgimsuy	\ud83da		a
+split	\ud83d	dgimsuy	\ud83da	2	=|=a
+exec	(?:)		\ud83d\ude00b	0	0-0
+matches	(?:)		\ud83d\ude00b		0-0
+replace	(?:)		\ud83d\ude00b	x	x\ud83d\ude00b
+split	(?:)		\ud83d\ude00b	100	=\ud83d|=\ude00|=b
+exec	(?:)	g	\ud83d\ude00b	1	1-1
+matches	(?:)	g	\ud83d\ude00b		0-0,1-1,2-2,3-3
+replace	(?:)	g	\ud83d\ude00b	$	$\ud83d$\ude00$b$
+split	(?:)	g	\ud83d\ude00b	100	=\ud83d|=\ude00|=b
+exec	(?:)	i	\ud83d\ude00b	0	0-0
+matches	(?:)	i	\ud83d\ude00b		0-0
+replace	(?:)	i	\ud83d\ude00b	$$	$\ud83d\ude00b
+split	(?:)	i	\ud83d\ude00b	100	=\ud83d|=\ude00|=b
+exec	(?:)	u	\ud83d\ude00b	0	0-0
+matches	(?:)	u	\ud83d\ude00b		0-0
+replace	(?:)	u	\ud83d\ude00b	[$&]	[]\ud83d\ude00b
+split	(?:)	u	\ud83d\ude00b	100	=\ud83d\ude00|=b
+exec	(?:)	gu	\ud83d\ude00b	0	0-0
+matches	(?:)	gu	\ud83d\ude00b		0-0,2-2,3-3
+replace	(?:)	gu	\ud83d\ude00b	$`|$'	|\ud83d\ude00b\ud83d\ude00\ud83d\ude00|bb\ud83d\ude00b|
+split	(?:)	gu	\ud83d\ude00b	2	=\ud83d\ude00|=b
+exec	(?:)	iu	\ud83d\ude00b	0	0-0
+matches	(?:)	iu	\ud83d\ude00b		0-0
+replace	(?:)	iu	\ud83d\ude00b	$0$1$01$10$2$02	$0$1$01$10$2$02\ud83d\ude00b
+split	(?:)	iu	\ud83d\ude00b	100	=\ud83d\ude00|=b
+exec	(?:)	v	\ud83d\ude00b	0	0-0
+matches	(?:)	v	\ud83d\ude00b		0-0
+replace	(?:)	v	\ud83d\ude00b	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<\ud83d\ude00b
+split	(?:)	v	\ud83d\ude00b	100	=\ud83d\ude00|=b
+exec	(?:)	gv	\ud83d\ude00b	3	3-3
+matches	(?:)	gv	\ud83d\ude00b		0-0,2-2,3-3
+replace	(?:)	gv	\ud83d\ude00b	$<\ud835\udc9c>	$<\ud835\udc9c>\ud83d\ude00$<\ud835\udc9c>b$<\ud835\udc9c>
+split	(?:)	gv	\ud83d\ude00b	100	=\ud83d\ude00|=b
+exec	(?:)	iv	\ud83d\ude00b	0	0-0
+matches	(?:)	iv	\ud83d\ude00b		0-0
+replace	(?:)	iv	\ud83d\ude00b	\u00e9$1	\u00e9$1\ud83d\ude00b
+split	(?:)	iv	\ud83d\ude00b	100	=\ud83d\ude00|=b
+exec	(?:)	y	\ud83d\ude00b	1	1-1
+matches	(?:)	y	\ud83d\ude00b		0-0
+replace	(?:)	y	\ud83d\ude00b	\ud83d$1\ude00	\ud83d$1\ude00\ud83d\ude00b
+split	(?:)	y	\ud83d\ude00b	2	=\ud83d|=\ude00
+exec	(?:)	gy	\ud83d\ude00b	2	2-2
+matches	(?:)	gy	\ud83d\ude00b		0-0,1-1,2-2,3-3
+replace	(?:)	gy	\ud83d\ude00b		\ud83d\ude00b
+split	(?:)	gy	\ud83d\ude00b	100	=\ud83d|=\ude00|=b
+exec	(?:)	uy	\ud83d\ude00b	3	3-3
+matches	(?:)	uy	\ud83d\ude00b		0-0
+replace	(?:)	uy	\ud83d\ude00b	x	x\ud83d\ude00b
+split	(?:)	uy	\ud83d\ude00b	100	=\ud83d\ude00|=b
+exec	(?:)	m	\ud83d\ude00b	0	0-0
+matches	(?:)	m	\ud83d\ude00b		0-0
+replace	(?:)	m	\ud83d\ude00b	$	$\ud83d\ude00b
+split	(?:)	m	\ud83d\ude00b	100	=\ud83d|=\ude00|=b
+exec	(?:)	gm	\ud83d\ude00b	1	1-1
+matches	(?:)	gm	\ud83d\ude00b		0-0,1-1,2-2,3-3
+replace	(?:)	gm	\ud83d\ude00b	$$	$\ud83d$\ude00$b$
+split	(?:)	gm	\ud83d\ude00b	100	=\ud83d|=\ude00|=b
+exec	(?:)	s	\ud83d\ude00b	0	0-0
+matches	(?:)	s	\ud83d\ude00b		0-0
+replace	(?:)	s	\ud83d\ude00b	[$&]	[]\ud83d\ude00b
+split	(?:)	s	\ud83d\ude00b	2	=\ud83d|=\ude00
+exec	(?:)	gs	\ud83d\ude00b	3	3-3
+matches	(?:)	gs	\ud83d\ude00b		0-0,1-1,2-2,3-3
+replace	(?:)	gs	\ud83d\ude00b	$`|$'	|\ud83d\ude00b\ud83d\ud83d|\ude00b\ude00\ud83d\ude00|bb\ud83d\ude00b|
+split	(?:)	gs	\ud83d\ude00b	100	=\ud83d|=\ude00|=b
+exec	(?:)	dgimsuy	\ud83d\ude00b	0	0-0
+matches	(?:)	dgimsuy	\ud83d\ude00b		0-0,2-2,3-3
+replace	(?:)	dgimsuy	\ud83d\ude00b	$0$1$01$10$2$02	$0$1$01$10$2$02\ud83d\ude00$0$1$01$10$2$02b$0$1$01$10$2$02
+split	(?:)	dgimsuy	\ud83d\ude00b	100	=\ud83d\ude00|=b
+exec	,		a,b,,c,	0	1-2
+matches	,		a,b,,c,		1-2
+replace	,		a,b,,c,	$<x>$<year>$<nope>$<	a$<x>$<year>$<nope>$<b,,c,
+split	,		a,b,,c,	100	=a|=b|=|=c|=
+exec	,	g	a,b,,c,	2	3-4
+matches	,	g	a,b,,c,		1-2,3-4,4-5,6-7
+replace	,	g	a,b,,c,	$<\ud835\udc9c>	a$<\ud835\udc9c>b$<\ud835\udc9c>$<\ud835\udc9c>c$<\ud835\udc9c>
+split	,	g	a,b,,c,	100	=a|=b|=|=c|=
+exec	,	i	a,b,,c,	0	1-2
+matches	,	i	a,b,,c,		1-2
+replace	,	i	a,b,,c,	\u00e9$1	a\u00e9$1b,,c,
+split	,	i	a,b,,c,	2	=a|=b
+exec	,	u	a,b,,c,	0	1-2
+matches	,	u	a,b,,c,		1-2
+replace	,	u	a,b,,c,	\ud83d$1\ude00	a\ud83d$1\ude00b,,c,
+split	,	u	a,b,,c,	100	=a|=b|=|=c|=
+exec	,	gu	a,b,,c,	1	1-2
+matches	,	gu	a,b,,c,		1-2,3-4,4-5,6-7
+replace	,	gu	a,b,,c,		abc
+split	,	gu	a,b,,c,	100	=a|=b|=|=c|=
+exec	,	iu	a,b,,c,	0	1-2
+matches	,	iu	a,b,,c,		1-2
+replace	,	iu	a,b,,c,	x	axb,,c,
+split	,	iu	a,b,,c,	100	=a|=b|=|=c|=
+exec	,	v	a,b,,c,	0	1-2
+matches	,	v	a,b,,c,		1-2
+replace	,	v	a,b,,c,	$	a$b,,c,
+split	,	v	a,b,,c,	100	=a|=b|=|=c|=
+exec	,	gv	a,b,,c,	0	1-2
+matches	,	gv	a,b,,c,		1-2,3-4,4-5,6-7
+replace	,	gv	a,b,,c,	$$	a$b$$c$
+split	,	gv	a,b,,c,	2	=a|=b
+exec	,	iv	a,b,,c,	0	1-2
+matches	,	iv	a,b,,c,		1-2
+replace	,	iv	a,b,,c,	[$&]	a[,]b,,c,
+split	,	iv	a,b,,c,	100	=a|=b|=|=c|=
+exec	,	y	a,b,,c,	2	null
+matches	,	y	a,b,,c,		
+replace	,	y	a,b,,c,	$`|$'	a,b,,c,
+split	,	y	a,b,,c,	100	=a|=b|=|=c|=
+exec	,	gy	a,b,,c,	3	3-4
+matches	,	gy	a,b,,c,		
+replace	,	gy	a,b,,c,	$0$1$01$10$2$02	a,b,,c,
+split	,	gy	a,b,,c,	100	=a|=b|=|=c|=
+exec	,	uy	a,b,,c,	0	null
+matches	,	uy	a,b,,c,		
+replace	,	uy	a,b,,c,	$<x>$<year>$<nope>$<	a,b,,c,
+split	,	uy	a,b,,c,	100	=a|=b|=|=c|=
+exec	,	m	a,b,,c,	0	1-2
+matches	,	m	a,b,,c,		1-2
+replace	,	m	a,b,,c,	$<\ud835\udc9c>	a$<\ud835\udc9c>b,,c,
+split	,	m	a,b,,c,	2	=a|=b
+exec	,	gm	a,b,,c,	2	3-4
+matches	,	gm	a,b,,c,		1-2,3-4,4-5,6-7
+replace	,	gm	a,b,,c,	\u00e9$1	a\u00e9$1b\u00e9$1\u00e9$1c\u00e9$1
+split	,	gm	a,b,,c,	100	=a|=b|=|=c|=
+exec	,	s	a,b,,c,	0	1-2
+matches	,	s	a,b,,c,		1-2
+replace	,	s	a,b,,c,	\ud83d$1\ude00	a\ud83d$1\ude00b,,c,
+split	,	s	a,b,,c,	100	=a|=b|=|=c|=
+exec	,	gs	a,b,,c,	0	1-2
+matches	,	gs	a,b,,c,		1-2,3-4,4-5,6-7
+replace	,	gs	a,b,,c,		abc
+split	,	gs	a,b,,c,	100	=a|=b|=|=c|=
+exec	,	dgimsuy	a,b,,c,	1	1-2
+matches	,	dgimsuy	a,b,,c,		
+replace	,	dgimsuy	a,b,,c,	x	a,b,,c,
+split	,	dgimsuy	a,b,,c,	100	=a|=b|=|=c|=
+exec	(,)		a,b	0	1-2 1-2
+matches	(,)		a,b		1-2 1-2
+replace	(,)		a,b	$	a$b
+split	(,)		a,b	2	=a|=,
+exec	(,)	g	a,b	3	null
+matches	(,)	g	a,b		1-2 1-2
+replace	(,)	g	a,b	$$	a$b
+split	(,)	g	a,b	100	=a|=,|=b
+exec	(,)	i	a,b	0	1-2 1-2
+matches	(,)	i	a,b		1-2 1-2
+replace	(,)	i	a,b	[$&]	a[,]b
+split	(,)	i	a,b	100	=a|=,|=b
+exec	(,)	u	a,b	0	1-2 1-2
+matches	(,)	u	a,b		1-2 1-2
+replace	(,)	u	a,b	$`|$'	aa|bb
+split	(,)	u	a,b	100	=a|=,|=b
+exec	(,)	gu	a,b	2	null
+matches	(,)	gu	a,b		1-2 1-2
+replace	(,)	gu	a,b	$0$1$01$10$2$02	a$0,,,0$2$02b
+split	(,)	gu	a,b	100	=a|=,|=b
+exec	(,)	iu	a,b	0	1-2 1-2
+matches	(,)	iu	a,b		1-2 1-2
+replace	(,)	iu	a,b	$<x>$<year>$<nope>$<	a$<x>$<year>$<nope>$<b
+split	(,)	iu	a,b	2	=a|=,
+exec	(,)	v	a,b	0	1-2 1-2
+matches	(,)	v	a,b		1-2 1-2
+replace	(,)	v	a,b	$<\ud835\udc9c>	a$<\ud835\udc9c>b
+split	(,)	v	a,b	100	=a|=,|=b
+exec	(,)	gv	a,b	1	1-2 1-2
+matches	(,)	gv	a,b		1-2 1-2
+replace	(,)	gv	a,b	\u00e9$1	a\u00e9,b
+split	(,)	gv	a,b	100	=a|=,|=b
+exec	(,)	iv	a,b	0	1-2 1-2
+matches	(,)	iv	a,b		1-2 1-2
+replace	(,)	iv	a,b	\ud83d$1\ude00	a\ud83d,\ude00b
+split	(,)	iv	a,b	100	=a|=,|=b
+exec	(,)	y	a,b	3	null
+matches	(,)	y	a,b		
+replace	(,)	y	a,b		a,b
+split	(,)	y	a,b	100	=a|=,|=b
+exec	(,)	gy	a,b	0	null
+matches	(,)	gy	a,b		
+replace	(,)	gy	a,b	x	a,b
+split	(,)	gy	a,b	2	=a|=,
+exec	(,)	uy	a,b	1	1-2 1-2
+matches	(,)	uy	a,b		
+replace	(,)	uy	a,b	$	a,b
+split	(,)	uy	a,b	100	=a|=,|=b
+exec	(,)	m	a,b	0	1-2 1-2
+matches	(,)	m	a,b		1-2 1-2
+replace	(,)	m	a,b	$$	a$b
+split	(,)	m	a,b	100	=a|=,|=b
+exec	(,)	gm	a,b	3	null
+matches	(,)	gm	a,b		1-2 1-2
+replace	(,)	gm	a,b	[$&]	a[,]b
+split	(,)	gm	a,b	100	=a|=,|=b
+exec	(,)	s	a,b	0	1-2 1-2
+matches	(,)	s	a,b		1-2 1-2
+replace	(,)	s	a,b	$`|$'	aa|bb
+split	(,)	s	a,b	100	=a|=,|=b
+exec	(,)	gs	a,b	1	1-2 1-2
+matches	(,)	gs	a,b		1-2 1-2
+replace	(,)	gs	a,b	$0$1$01$10$2$02	a$0,,,0$2$02b
+split	(,)	gs	a,b	2	=a|=,
+exec	(,)	dgimsuy	a,b	2	null
+matches	(,)	dgimsuy	a,b		
+replace	(,)	dgimsuy	a,b	$<x>$<year>$<nope>$<	a,b
+split	(,)	dgimsuy	a,b	100	=a|=,|=b
+exec	(-)|,		a,b-c	0	1-2 _
+matches	(-)|,		a,b-c		1-2 _
+replace	(-)|,		a,b-c	$<\ud835\udc9c>	a$<\ud835\udc9c>b-c
+split	(-)|,		a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	g	a,b-c	0	1-2 _
+matches	(-)|,	g	a,b-c		1-2 _,3-4 3-4
+replace	(-)|,	g	a,b-c	\u00e9$1	a\u00e9b\u00e9-c
+split	(-)|,	g	a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	i	a,b-c	0	1-2 _
+matches	(-)|,	i	a,b-c		1-2 _
+replace	(-)|,	i	a,b-c	\ud83d$1\ude00	a\ud83d\ude00b-c
+split	(-)|,	i	a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	u	a,b-c	0	1-2 _
+matches	(-)|,	u	a,b-c		1-2 _
+replace	(-)|,	u	a,b-c		ab-c
+split	(-)|,	u	a,b-c	2	=a|_
+exec	(-)|,	gu	a,b-c	3	3-4 3-4
+matches	(-)|,	gu	a,b-c		1-2 _,3-4 3-4
+replace	(-)|,	gu	a,b-c	x	axbxc
+split	(-)|,	gu	a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	iu	a,b-c	0	1-2 _
+matches	(-)|,	iu	a,b-c		1-2 _
+replace	(-)|,	iu	a,b-c	$	a$b-c
+split	(-)|,	iu	a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	v	a,b-c	0	1-2 _
+matches	(-)|,	v	a,b-c		1-2 _
+replace	(-)|,	v	a,b-c	$$	a$b-c
+split	(-)|,	v	a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	gv	a,b-c	2	3-4 3-4
+matches	(-)|,	gv	a,b-c		1-2 _,3-4 3-4
+replace	(-)|,	gv	a,b-c	[$&]	a[,]b[-]c
+split	(-)|,	gv	a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	iv	a,b-c	0	1-2 _
+matches	(-)|,	iv	a,b-c		1-2 _
+replace	(-)|,	iv	a,b-c	$`|$'	aa|b-cb-c
+split	(-)|,	iv	a,b-c	2	=a|_
+exec	(-)|,	y	a,b-c	0	null
+matches	(-)|,	y	a,b-c		
+replace	(-)|,	y	a,b-c	$0$1$01$10$2$02	a,b-c
+split	(-)|,	y	a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	gy	a,b-c	1	1-2 _
+matches	(-)|,	gy	a,b-c		
+replace	(-)|,	gy	a,b-c	$<x>$<year>$<nope>$<	a,b-c
+split	(-)|,	gy	a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	uy	a,b-c	2	null
+matches	(-)|,	uy	a,b-c		
+replace	(-)|,	uy	a,b-c	$<\ud835\udc9c>	a,b-c
+split	(-)|,	uy	a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	m	a,b-c	0	1-2 _
+matches	(-)|,	m	a,b-c		1-2 _
+replace	(-)|,	m	a,b-c	\u00e9$1	a\u00e9b-c
+split	(-)|,	m	a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	gm	a,b-c	0	1-2 _
+matches	(-)|,	gm	a,b-c		1-2 _,3-4 3-4
+replace	(-)|,	gm	a,b-c	\ud83d$1\ude00	a\ud83d\ude00b\ud83d-\ude00c
+split	(-)|,	gm	a,b-c	2	=a|_
+exec	(-)|,	s	a,b-c	0	1-2 _
+matches	(-)|,	s	a,b-c		1-2 _
+replace	(-)|,	s	a,b-c		ab-c
+split	(-)|,	s	a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	gs	a,b-c	2	3-4 3-4
+matches	(-)|,	gs	a,b-c		1-2 _,3-4 3-4
+replace	(-)|,	gs	a,b-c	x	axbxc
+split	(-)|,	gs	a,b-c	100	=a|_|=b|=-|=c
+exec	(-)|,	dgimsuy	a,b-c	3	3-4 3-4
+matches	(-)|,	dgimsuy	a,b-c		
+replace	(-)|,	dgimsuy	a,b-c	$	a,b-c
+split	(-)|,	dgimsuy	a,b-c	100	=a|_|=b|=-|=c
+exec	\u005cs*		a b  c	0	0-0
+matches	\u005cs*		a b  c		0-0
+replace	\u005cs*		a b  c	$$	$a b  c
+split	\u005cs*		a b  c	100	=a|=b|=c
+exec	\u005cs*	g	a b  c	1	1-2
+matches	\u005cs*	g	a b  c		0-0,1-2,2-2,3-5,5-5,6-6
+replace	\u005cs*	g	a b  c	[$&]	[]a[ ][]b[  ][]c[]
+split	\u005cs*	g	a b  c	2	=a|=b
+exec	\u005cs*	i	a b  c	0	0-0
+matches	\u005cs*	i	a b  c		0-0
+replace	\u005cs*	i	a b  c	$`|$'	|a b  ca b  c
+split	\u005cs*	i	a b  c	100	=a|=b|=c
+exec	\u005cs*	u	a b  c	0	0-0
+matches	\u005cs*	u	a b  c		0-0
+replace	\u005cs*	u	a b  c	$0$1$01$10$2$02	$0$1$01$10$2$02a b  c
+split	\u005cs*	u	a b  c	100	=a|=b|=c
+exec	\u005cs*	gu	a b  c	0	0-0
+matches	\u005cs*	gu	a b  c		0-0,1-2,2-2,3-5,5-5,6-6
+replace	\u005cs*	gu	a b  c	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<a$<x>$<year>$<nope>$<$<x>$<year>$<nope>$<b$<x>$<year>$<nope>$<$<x>$<year>$<nope>$<c$<x>$<year>$<nope>$<
+split	\u005cs*	gu	a b  c	100	=a|=b|=c
+exec	\u005cs*	iu	a b  c	0	0-0
+matches	\u005cs*	iu	a b  c		0-0
+replace	\u005cs*	iu	a b  c	$<\ud835\udc9c>	$<\ud835\udc9c>a b  c
+split	\u005cs*	iu	a b  c	100	=a|=b|=c
+exec	\u005cs*	v	a b  c	0	0-0
+matches	\u005cs*	v	a b  c		0-0
+replace	\u005cs*	v	a b  c	\u00e9$1	\u00e9$1a b  c
+split	\u005cs*	v	a b  c	2	=a|=b
+exec	\u005cs*	gv	a b  c	3	3-5
+matches	\u005cs*	gv	a b  c		0-0,1-2,2-2,3-5,5-5,6-6
+replace	\u005cs*	gv	a b  c	\ud83d$1\ude00	\ud83d$1\ude00a\ud83d$1\ude00\ud83d$1\ude00b\ud83d$1\ude00\ud83d$1\ude00c\ud83d$1\ude00
+split	\u005cs*	gv	a b  c	100	=a|=b|=c
+exec	\u005cs*	iv	a b  c	0	0-0
+matches	\u005cs*	iv	a b  c		0-0
+replace	\u005cs*	iv	a b  c		a b  c
+split	\u005cs*	iv	a b  c	100	=a|=b|=c
+exec	\u005cs*	y	a b  c	1	1-2
+matches	\u005cs*	y	a b  c		0-0
+replace	\u005cs*	y	a b  c	x	xa b  c
+split	\u005cs*	y	a b  c	100	=a|=b|=c
+exec	\u005cs*	gy	a b  c	2	2-2
+matches	\u005cs*	gy	a b  c		0-0,1-2,2-2,3-5,5-5,6-6
+replace	\u005cs*	gy	a b  c	$	$a$$b$$c$
+split	\u005cs*	gy	a b  c	100	=a|=b|=c
+exec	\u005cs*	uy	a b  c	3	3-5
+matches	\u005cs*	uy	a b  c		0-0
+replace	\u005cs*	uy	a b  c	$$	$a b  c
+split	\u005cs*	uy	a b  c	2	=a|=b
+exec	\u005cs*	m	a b  c	0	0-0
+matches	\u005cs*	m	a b  c		0-0
+replace	\u005cs*	m	a b  c	[$&]	[]a b  c
+split	\u005cs*	m	a b  c	100	=a|=b|=c
+exec	\u005cs*	gm	a b  c	1	1-2
+matches	\u005cs*	gm	a b  c		0-0,1-2,2-2,3-5,5-5,6-6
+replace	\u005cs*	gm	a b  c	$`|$'	|a b  caa|b  ca |b  cba b|ca b  |cca b  c|
+split	\u005cs*	gm	a b  c	100	=a|=b|=c
+exec	\u005cs*	s	a b  c	0	0-0
+matches	\u005cs*	s	a b  c		0-0
+replace	\u005cs*	s	a b  c	$0$1$01$10$2$02	$0$1$01$10$2$02a b  c
+split	\u005cs*	s	a b  c	100	=a|=b|=c
+exec	\u005cs*	gs	a b  c	3	3-5
+matches	\u005cs*	gs	a b  c		0-0,1-2,2-2,3-5,5-5,6-6
+replace	\u005cs*	gs	a b  c	$<x>$<year>$<nope>$<	$<x>$<year>$<nope>$<a$<x>$<year>$<nope>$<$<x>$<year>$<nope>$<b$<x>$<year>$<nope>$<$<x>$<year>$<nope>$<c$<x>$<year>$<nope>$<
+split	\u005cs*	gs	a b  c	100	=a|=b|=c
+exec	\u005cs*	dgimsuy	a b  c	0	0-0
+matches	\u005cs*	dgimsuy	a b  c		0-0,1-2,2-2,3-5,5-5,6-6
+replace	\u005cs*	dgimsuy	a b  c	$<\ud835\udc9c>	$<\ud835\udc9c>a$<\ud835\udc9c>$<\ud835\udc9c>b$<\ud835\udc9c>$<\ud835\udc9c>c$<\ud835\udc9c>
+split	\u005cs*	dgimsuy	a b  c	2	=a|=b
+exec	<(\u005c/)?([^<>]+)>		A<B>b</B>c<x>	0	1-4 _ 2-3
+matches	<(\u005c/)?([^<>]+)>		A<B>b</B>c<x>		1-4 _ 2-3
+replace	<(\u005c/)?([^<>]+)>		A<B>b</B>c<x>	\u00e9$1	A\u00e9b</B>c<x>
+split	<(\u005c/)?([^<>]+)>		A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	g	A<B>b</B>c<x>	2	5-9 6-7 7-8
+matches	<(\u005c/)?([^<>]+)>	g	A<B>b</B>c<x>		1-4 _ 2-3,5-9 6-7 7-8,10-13 _ 11-12
+replace	<(\u005c/)?([^<>]+)>	g	A<B>b</B>c<x>	\ud83d$1\ude00	A\ud83d\ude00b\ud83d/\ude00c\ud83d\ude00
+split	<(\u005c/)?([^<>]+)>	g	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	i	A<B>b</B>c<x>	0	1-4 _ 2-3
+matches	<(\u005c/)?([^<>]+)>	i	A<B>b</B>c<x>		1-4 _ 2-3
+replace	<(\u005c/)?([^<>]+)>	i	A<B>b</B>c<x>		Ab</B>c<x>
+split	<(\u005c/)?([^<>]+)>	i	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	u	A<B>b</B>c<x>	0	1-4 _ 2-3
+matches	<(\u005c/)?([^<>]+)>	u	A<B>b</B>c<x>		1-4 _ 2-3
+replace	<(\u005c/)?([^<>]+)>	u	A<B>b</B>c<x>	x	Axb</B>c<x>
+split	<(\u005c/)?([^<>]+)>	u	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	gu	A<B>b</B>c<x>	1	1-4 _ 2-3
+matches	<(\u005c/)?([^<>]+)>	gu	A<B>b</B>c<x>		1-4 _ 2-3,5-9 6-7 7-8,10-13 _ 11-12
+replace	<(\u005c/)?([^<>]+)>	gu	A<B>b</B>c<x>	$	A$b$c$
+split	<(\u005c/)?([^<>]+)>	gu	A<B>b</B>c<x>	2	=A|_
+exec	<(\u005c/)?([^<>]+)>	iu	A<B>b</B>c<x>	0	1-4 _ 2-3
+matches	<(\u005c/)?([^<>]+)>	iu	A<B>b</B>c<x>		1-4 _ 2-3
+replace	<(\u005c/)?([^<>]+)>	iu	A<B>b</B>c<x>	$$	A$b</B>c<x>
+split	<(\u005c/)?([^<>]+)>	iu	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	v	A<B>b</B>c<x>	0	1-4 _ 2-3
+matches	<(\u005c/)?([^<>]+)>	v	A<B>b</B>c<x>		1-4 _ 2-3
+replace	<(\u005c/)?([^<>]+)>	v	A<B>b</B>c<x>	[$&]	A[<B>]b</B>c<x>
+split	<(\u005c/)?([^<>]+)>	v	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	gv	A<B>b</B>c<x>	0	1-4 _ 2-3
+matches	<(\u005c/)?([^<>]+)>	gv	A<B>b</B>c<x>		1-4 _ 2-3,5-9 6-7 7-8,10-13 _ 11-12
+replace	<(\u005c/)?([^<>]+)>	gv	A<B>b</B>c<x>	$`|$'	AA|b</B>c<x>bA<B>b|c<x>cA<B>b</B>c|
+split	<(\u005c/)?([^<>]+)>	gv	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	iv	A<B>b</B>c<x>	0	1-4 _ 2-3
+matches	<(\u005c/)?([^<>]+)>	iv	A<B>b</B>c<x>		1-4 _ 2-3
+replace	<(\u005c/)?([^<>]+)>	iv	A<B>b</B>c<x>	$0$1$01$10$2$02	A$00BBb</B>c<x>
+split	<(\u005c/)?([^<>]+)>	iv	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	y	A<B>b</B>c<x>	2	null
+matches	<(\u005c/)?([^<>]+)>	y	A<B>b</B>c<x>		
+replace	<(\u005c/)?([^<>]+)>	y	A<B>b</B>c<x>	$<x>$<year>$<nope>$<	A<B>b</B>c<x>
+split	<(\u005c/)?([^<>]+)>	y	A<B>b</B>c<x>	2	=A|_
+exec	<(\u005c/)?([^<>]+)>	gy	A<B>b</B>c<x>	3	null
+matches	<(\u005c/)?([^<>]+)>	gy	A<B>b</B>c<x>		
+replace	<(\u005c/)?([^<>]+)>	gy	A<B>b</B>c<x>	$<\ud835\udc9c>	A<B>b</B>c<x>
+split	<(\u005c/)?([^<>]+)>	gy	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	uy	A<B>b</B>c<x>	0	null
+matches	<(\u005c/)?([^<>]+)>	uy	A<B>b</B>c<x>		
+replace	<(\u005c/)?([^<>]+)>	uy	A<B>b</B>c<x>	\u00e9$1	A<B>b</B>c<x>
+split	<(\u005c/)?([^<>]+)>	uy	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	m	A<B>b</B>c<x>	0	1-4 _ 2-3
+matches	<(\u005c/)?([^<>]+)>	m	A<B>b</B>c<x>		1-4 _ 2-3
+replace	<(\u005c/)?([^<>]+)>	m	A<B>b</B>c<x>	\ud83d$1\ude00	A\ud83d\ude00b</B>c<x>
+split	<(\u005c/)?([^<>]+)>	m	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	gm	A<B>b</B>c<x>	2	5-9 6-7 7-8
+matches	<(\u005c/)?([^<>]+)>	gm	A<B>b</B>c<x>		1-4 _ 2-3,5-9 6-7 7-8,10-13 _ 11-12
+replace	<(\u005c/)?([^<>]+)>	gm	A<B>b</B>c<x>		Abc
+split	<(\u005c/)?([^<>]+)>	gm	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	s	A<B>b</B>c<x>	0	1-4 _ 2-3
+matches	<(\u005c/)?([^<>]+)>	s	A<B>b</B>c<x>		1-4 _ 2-3
+replace	<(\u005c/)?([^<>]+)>	s	A<B>b</B>c<x>	x	Axb</B>c<x>
+split	<(\u005c/)?([^<>]+)>	s	A<B>b</B>c<x>	2	=A|_
+exec	<(\u005c/)?([^<>]+)>	gs	A<B>b</B>c<x>	0	1-4 _ 2-3
+matches	<(\u005c/)?([^<>]+)>	gs	A<B>b</B>c<x>		1-4 _ 2-3,5-9 6-7 7-8,10-13 _ 11-12
+replace	<(\u005c/)?([^<>]+)>	gs	A<B>b</B>c<x>	$	A$b$c$
+split	<(\u005c/)?([^<>]+)>	gs	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
+exec	<(\u005c/)?([^<>]+)>	dgimsuy	A<B>b</B>c<x>	1	1-4 _ 2-3
+matches	<(\u005c/)?([^<>]+)>	dgimsuy	A<B>b</B>c<x>		
+replace	<(\u005c/)?([^<>]+)>	dgimsuy	A<B>b</B>c<x>	$$	A<B>b</B>c<x>
+split	<(\u005c/)?([^<>]+)>	dgimsuy	A<B>b</B>c<x>	100	=A|_|=B|=b|=/|=B|=c|_|=x|=
