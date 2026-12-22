@@ -2,7 +2,10 @@
 
 use crate::support::{Project, edited, edits, over, string};
 use rt_json_core::Value;
+use rt_lsp::language::Projects;
 use rt_lsp::message::object;
+use rt_lsp::overlay::{Document, Overlay};
+use rt_lsp::server::Language as _;
 
 /// A key that the type does not know, as in section 4.3 of the design.
 const KEYED: &str = "export function count(words: string[]): number {\n  var seen: any = 1;\n  return words.length + Number(seen);\n}\n";
@@ -117,4 +120,114 @@ fn the_imports_are_put_in_order_without_those_nobody_uses() {
         edited(text, edits(found[0].get("edit").expect("an edit"), &project.uri("src/main.ts"))),
         "// The head.\nimport { a, c } from \"./one\";\nimport { d } from \"./two\";\n\nexport const sum = a + d + c;\n"
     );
+}
+
+/// What is found in a file that has changed, without the rest of its project, and then with it.
+fn both(project: &Project, path: &str, text: &str) -> (Option<Vec<String>>, Vec<String>) {
+    let real = rt_lsp::uri::path(&project.uri(path)).expect("a path");
+    let documents = Overlay::default().with(&real, Document { version: 1, text: text.to_owned() });
+    let codes = |found: &[Value]| found.iter().map(|d| string(d, "code")).collect::<Vec<_>>();
+    let mut language = Projects::default();
+    let alone = language.glance(&real, &documents).map(|(uri, found)| {
+        assert_eq!(uri, project.uri(path));
+        codes(&found)
+    });
+    let whole = language.check(&documents).files;
+    let own = whole.iter().find(|(uri, _)| *uri == project.uri(path)).map(|(_, found)| codes(found));
+    (alone, own.unwrap_or_default())
+}
+
+#[test]
+fn a_changed_file_is_checked_with_what_it_imports_before_its_project() {
+    let project = Project::new(&[
+        ("src/main.ts", "import { one } from \"./one\";\nexport const two: number = one;\n"),
+        ("src/one.ts", "import { zero } from \"./zero\";\nexport const one = zero;\n"),
+        ("src/zero.ts", "export const zero = 0;\n"),
+    ]);
+    let not_assignable = "type::not-assignable".to_owned();
+    // The type of an import is known, and the rules run.
+    let text = "import { zero } from \"./zero\";\nexport const one: string = zero;\nconst spare = 1;\n";
+    let (alone, whole) = both(&project, "src/one.ts", text);
+    let alone = alone.expect("a check");
+    assert!(alone.contains(&not_assignable) && alone.iter().any(|code| code.starts_with("lint::")), "{alone:?}");
+    assert_eq!(alone, whole);
+    // What nobody uses is known when the whole project is.
+    let text = "import { zero } from \"./zero\";\nexport const one = zero;\nexport const spare = 1;\n";
+    let (alone, whole) = both(&project, "src/one.ts", text);
+    assert_eq!((alone, whole.len()), (Some(Vec::new()), 1), "{whole:?}");
+    assert_eq!(both(&project, "rt.toml", "[package]\nname = 1\nversion = \"1.0.0\"\n").0, None);
+}
+
+#[test]
+fn a_request_after_a_change_sees_the_text_of_every_open_document() {
+    let project = Project::new(&[
+        ("src/main.ts", "export const old = 1;\n"),
+        ("src/one.ts", "export const one = 1;\n"),
+        ("src/lone.ts", "export const before = 1;\n"),
+    ]);
+    let main = "import { renamed } from \"./one\";\nexport const two = renamed;\nexport const three = aft;\n";
+    let texts = [
+        ("src/main.ts", main),
+        ("src/one.ts", "export const renamed = 1;\n"),
+        ("src/lone.ts", "export const after = 1;\n"),
+    ];
+    let documents = texts.iter().fold(Overlay::default(), |documents, (path, text)| {
+        let path = rt_lsp::uri::path(&project.uri(path)).expect("a path");
+        documents.with(&path, Document { version: 1, text: (*text).to_owned() })
+    });
+    let mut language = Projects::default();
+    let mut ask = |method: &str, needle: &str| {
+        let at = over(main, needle).get("end").expect("a position").clone();
+        let params = object([("textDocument", project.document("src/main.ts")), ("position", at)]);
+        language.answer(method, &params, &documents).expect("a method").expect("a result")
+    };
+    let places = ask("textDocument/definition", "= renamed");
+    assert_eq!(places.as_array().map(|places| string(&places[0], "uri")), Some(project.uri("src/one.ts")));
+    let names = ask("textDocument/completion", "= aft");
+    let names: Vec<String> = names.as_array().expect("a list").iter().map(|item| string(item, "label")).collect();
+    assert!(names.contains(&"after".to_owned()) && !names.contains(&"before".to_owned()), "{names:?}");
+}
+
+#[test]
+fn a_file_checked_by_the_interfaces_of_its_imports_has_the_errors_of_the_whole_project() {
+    let shapes = r#"export class Box<T> {
+  readonly held: T;
+  constructor(held: T) {
+    this.held = held;
+  }
+  get(): T {
+    return this.held;
+  }
+  size() {
+    return 1;
+  }
+}
+export function isText(value: string | number): value is string {
+  return typeof value === "string";
+}
+export function doubled(value: number) {
+  return value * 2;
+}
+export function written(value: number): string {
+  return `${value}`;
+}
+export const limit: number = 10;
+export const pair = { left: 1, right: "a" };
+"#;
+    let text = r#"import { Box, doubled, isText, limit, pair, written } from "./shapes";
+export function use(value: string | number): string {
+  return isText(value) ? value : written(value);
+}
+export const right = [new Box(1).get() + doubled(limit), new Box("a").size() + pair.left];
+export const a: string = new Box(1).get();
+export const b: string = new Box(1).size();
+export const c: string = doubled(limit);
+export const d: number = written(limit);
+export const e: string = limit;
+export const f: number = pair.right;
+"#;
+    let project = Project::new(&[("src/main.ts", text), ("src/shapes.ts", shapes)]);
+    let (alone, whole) = both(&project, "src/main.ts", text);
+    assert_eq!(alone.as_ref(), Some(&whole));
+    assert_eq!(whole.iter().filter(|code| *code == "type::not-assignable").count(), 6, "{whole:?}");
 }
