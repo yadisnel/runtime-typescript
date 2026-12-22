@@ -706,6 +706,15 @@ impl Interner {
         self.names.get(&id).map(String::as_str)
     }
 
+    /// Whether messages write a type by the name a declaration gives it: `number`, a literal and the member of an enum
+    /// are written as they are.
+    #[must_use]
+    pub fn takes_name(&self, id: TypeId) -> bool {
+        let ty = self.get(id);
+        let literal = matches!(ty, Type::BooleanLiteral(_) | Type::NumberLiteral(_) | Type::StringLiteral(_));
+        !literal && !matches!(ty, Type::EnumMember { .. }) && keyword_name(ty).is_none()
+    }
+
     /// Records the name an interface or an alias gives a type; a later name replaces an earlier one.
     pub fn set_name(&mut self, id: TypeId, name: &str) {
         self.names.insert(id, name.to_owned());
