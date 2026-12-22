@@ -1,0 +1,44 @@
+//! What `rt explain` prints (016 FR-006).
+
+use crate::catalogue::Code;
+
+/// The explanation of a code: its name and its summary, what to do, and its page.
+#[must_use]
+pub fn explain(code: Code) -> String {
+    format!("{}: {}\n\n{}\n\nWhat to do: {}\n", code.name(), code.summary(), code.page(), code.help())
+}
+
+/// Every code with its summary, one per line, aligned.
+#[must_use]
+pub fn list() -> String {
+    let width = Code::all().map(|code| code.name().len()).max().unwrap_or(0);
+    Code::all().map(|code| format!("{:width$}  {}\n", code.name(), code.summary())).collect::<Vec<_>>().concat()
+}
+
+/// How many letters a name may differ in and still be suggested.
+const NEAR: usize = 2;
+
+/// The names nearest to `name`, for a code that does not exist: three at most, the nearest first.
+#[must_use]
+pub fn similar(name: &str) -> Vec<&'static str> {
+    let mut close: Vec<(usize, &'static str)> =
+        Code::all().map(|code| (distance(name, code.name()), code.name())).filter(|(d, _)| *d <= NEAR).collect();
+    close.sort_unstable();
+    close.into_iter().take(3).map(|(_, name)| name).collect()
+}
+
+/// How many letters have to be added, removed or changed to turn one name into the other.
+fn distance(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut row: Vec<usize> = (0..=b.len()).collect();
+    for (i, x) in a.chars().enumerate() {
+        let mut diagonal = row[0];
+        row[0] = i + 1;
+        for (j, y) in b.iter().enumerate() {
+            let changed = diagonal + usize::from(x != *y);
+            diagonal = row[j + 1];
+            row[j + 1] = changed.min(row[j] + 1).min(diagonal + 1);
+        }
+    }
+    row[b.len()]
+}

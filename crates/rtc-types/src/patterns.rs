@@ -344,11 +344,11 @@ impl Checker {
         let index = self.check_expr(&computed.expr, None);
         let failed = index == well_known::ERROR && self.diagnostics.len() > before;
         if let Some(name) = crate::classes::prop_name(key) {
-            return (self.destructured(ty, &name, key.span()), Some(name));
+            return (self.destructured(ty, &name, computed.expr.span()), Some(name));
         }
         let at = computed.expr.span();
         self.check_index_name(index, computed.span);
-        if let Some(name) = self.unit_name(index) {
+        if let Some(name) = self.literal_name(index).or_else(|| self.symbol_key_name(&computed.expr)) {
             let piece = if ty == well_known::ERROR { ty } else { self.destructured(ty, &name, at) };
             return (piece, Some(name));
         }
@@ -363,7 +363,7 @@ impl Checker {
         let members = self.types.members(index);
         let usable = |m: &TypeId| {
             matches!(self.types.get(*m), Type::String | Type::Number | Type::Symbol | Type::Error)
-                || self.unit_name(*m).is_some()
+                || self.literal_name(*m).is_some()
         };
         if failed || !members.iter().all(usable) {
             let shown = self.types.display(index);
@@ -379,17 +379,6 @@ impl Checker {
         let message = format!("Type '{}' has no matching index signature for type '{}'.", shown.0, shown.1);
         self.report_official(2537, at, message);
         well_known::ERROR
-    }
-
-    /// The property a type of one value names as a key: the text of a string or number literal, or of an enum
-    /// member's value.
-    pub(crate) fn unit_name(&self, ty: TypeId) -> Option<String> {
-        match self.types.get(ty) {
-            Type::StringLiteral(text) => Some(text.clone()),
-            Type::NumberLiteral(bits) => Some(crate::enum_constants::number_text(f64::from_bits(*bits))),
-            Type::EnumMember { value, .. } => self.unit_name(*value),
-            _ => None,
-        }
     }
 
     /// `{}`, the object type without members.

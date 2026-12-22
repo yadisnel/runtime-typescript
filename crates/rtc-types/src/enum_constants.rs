@@ -151,7 +151,7 @@ impl Checker {
     /// the module that declares it is checked: an enum of another module may read it first.
     pub(crate) fn record_const_value(&mut self, kind: SymbolKind, declarator: &VarDeclarator, index: usize) {
         let (Pat::Ident(binding), Some(init)) = (&declarator.name, declarator.init.as_deref()) else { return };
-        let init = crate::flow::unparenthesized(init);
+        let init = without_const(init);
         if kind == SymbolKind::Const && is_symbol_call(init) && binding.type_ann.as_deref().is_none_or(is_unique_symbol)
         {
             self.declared.unique_symbols.insert(index);
@@ -198,7 +198,7 @@ fn is_symbol_call(expr: &Expr) -> bool {
 pub(crate) fn key_of_const(declarator: &VarDeclarator) -> Option<(String, String)> {
     let (Pat::Ident(binding), Some(init)) = (&declarator.name, declarator.init.as_deref()) else { return None };
     let name = binding.id.sym.to_string();
-    let init = crate::flow::unparenthesized(init);
+    let init = without_const(init);
     if is_symbol_call(init) && binding.type_ann.as_deref().is_none_or(is_unique_symbol) {
         return Some((name.clone(), format!("[{name}]")));
     }
@@ -215,4 +215,12 @@ pub(crate) fn key_of_const(declarator: &VarDeclarator) -> Option<(String, String
 /// Whether an annotation is `unique symbol`.
 fn is_unique_symbol(annotation: &rtc_swc::ast::TsTypeAnn) -> bool {
     matches!(annotation.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeOperator(operator) if operator.op == rtc_swc::ast::TsTypeOperatorOp::Unique)
+}
+
+/// An initializer without its parentheses and its `as const`, which leave a literal the value it is.
+fn without_const(expr: &Expr) -> &Expr {
+    match crate::flow::unparenthesized(expr) {
+        Expr::TsConstAssertion(assertion) => without_const(&assertion.expr),
+        expr => expr,
+    }
 }

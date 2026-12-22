@@ -177,7 +177,17 @@ impl Checker {
             return Some(name);
         }
         let PropName::Computed(computed) = key else { return None };
-        let Expr::Ident(ident) = computed.expr.as_ref() else { return None };
+        self.constant_key_name(&computed.expr)
+    }
+
+    /// The name of the member a symbol keys: a well-known one or a constant that holds a symbol of its own.
+    pub(crate) fn symbol_key_name(&self, key: &Expr) -> Option<String> {
+        well_known_key(key).or_else(|| self.constant_key_name(key))
+    }
+
+    /// The name a constant that holds a string, a number or a symbol of its own gives as a key.
+    pub(crate) fn constant_key_name(&self, key: &Expr) -> Option<String> {
+        let Expr::Ident(ident) = key else { return None };
         if let Some(name) = self.declared.pending_keys.get(&*ident.sym) {
             return Some(name.clone());
         }
@@ -510,16 +520,24 @@ pub(crate) fn prop_name(key: &PropName) -> Option<String> {
         PropName::Str(s) => Some(s.value.to_string_lossy().into_owned()),
         PropName::Num(n) => Some(n.value.to_string()),
         // A well-known symbol key is named as the official compiler writes it: `[Symbol.iterator]`.
+        // A literal between brackets is the name it spells.
         PropName::Computed(computed) => match computed.expr.as_ref() {
-            Expr::Member(member) => match (member.obj.as_ref(), &member.prop) {
-                (Expr::Ident(symbol), rtc_swc::ast::MemberProp::Ident(name)) if &*symbol.sym == "Symbol" => {
-                    Some(format!("[Symbol.{}]", name.sym))
-                }
-                _ => None,
-            },
-            _ => None,
+            Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
+            Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+            key => well_known_key(key),
         },
         PropName::BigInt(_) => None,
+    }
+}
+
+/// `[Symbol.iterator]` for the key `Symbol.iterator`.
+fn well_known_key(key: &Expr) -> Option<String> {
+    let Expr::Member(member) = key else { return None };
+    match (member.obj.as_ref(), &member.prop) {
+        (Expr::Ident(symbol), rtc_swc::ast::MemberProp::Ident(name)) if &*symbol.sym == "Symbol" => {
+            Some(format!("[Symbol.{}]", name.sym))
+        }
+        _ => None,
     }
 }
 

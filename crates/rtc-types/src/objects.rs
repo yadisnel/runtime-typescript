@@ -120,21 +120,17 @@ impl Checker {
         if found.is_empty() { None } else { Some(self.types.union(&found)) }
     }
 
-    /// The name a key of an object literal gives its property: as written, or for a computed key the literal type of
-    /// its expression, which is checked. The key of a method that is not a generator gives its expression a context
+    /// The name a key of an object literal gives its property: as written, or for a computed key the symbol it holds or
+    /// the literal type of its expression, which is checked. The key of a method that is not a generator gives its expression a context
     /// (a `yield` there is not TS7057, as in the official compiler).
-    fn literal_key_name(&mut self, key: &rtc_swc::ast::PropName, typed: bool) -> Option<String> {
+    pub(crate) fn literal_key_name(&mut self, key: &rtc_swc::ast::PropName, typed: bool) -> Option<String> {
         let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
         if let Some(name) = prop_name(key) {
             return Some(name);
         }
         let context = typed.then_some(well_known::STRING);
         let ty = self.check_expr(&computed.expr, context);
-        match self.types.get(ty) {
-            Type::StringLiteral(text) => Some(text.clone()),
-            Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
-            _ => None,
-        }
+        self.literal_name(ty).or_else(|| self.symbol_key_name(&computed.expr))
     }
 
     fn literal_property(&mut self, prop: &Prop, expected: Option<TypeId>) -> Option<Property> {

@@ -13,3 +13,9 @@ io = false
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+rtc-diag = { path = "../rtc-diag" }
+rtc-resolve = { path = "../rtc-resolve" }
+rtc-syntax = { path = "../rtc-syntax" }
+rtc-types = { path = "../rtc-types" }
