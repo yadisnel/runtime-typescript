@@ -141,6 +141,8 @@ name = "rtc-codegen-common"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-dwarf",
+ "rt-object",
  "rtc-analysis",
  "rtc-ir",
 ]
@@ -164,6 +166,12 @@ version = "0.1.0"
 dependencies = [
  "rt-abi",
  "rt-gc",
+ "rtc-analysis",
+ "rtc-codegen-common",
+ "rtc-codegen-cranelift",
+ "rtc-ir",
+ "rtc-lower",
+ "rtc-types",
 ]
 
 [[package]]

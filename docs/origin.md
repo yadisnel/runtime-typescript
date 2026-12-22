@@ -7218,4 +7218,4 @@ made to a copied file.
 | `crates/rt-regex/src/parse.rs` | `4f20a7d5` | A chain of alternatives was a tree as deep as their number, so a pattern with 60,000 alternatives overflowed the stack and ended the process. The tree is balanced. | yes |
 | `crates/rt-regex/src/parse.rs` | `4f20a7d5` | The alternatives of a named group were known by their depth and not by their group, so `(?:(?<n>a)\|x)(?:y\|(?<n>b))` was accepted. Each pair of groups of a name was compared. The names are followed from group to group. | yes |
 | `crates/rt-regex/src/parse.rs` | `4f20a7d5` | `\P{Lu}` with the flags `iv` matched `c`: the set was complemented and then folded, as with `u`. With `v` it is folded first. | yes |
-| `crates/rt-regex/src/parse.rs` | `4f20a7d5` | Without the flag `u`, the escapes of a surrogate pair were one code point, and a surrogate pair in the name of a group was refused. Its own tests of both were ignored. | yes |
+| `crates/rt-regex/src/parse.rs` | `4f20a7d5` | Without the flag `u`, the escapes of a surrogate pair were one code point. A surrogate pair in the name of a group was refused. Its own tests of both were ignored. | yes |
