@@ -16,6 +16,7 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#city(v0: union<0>) -> str span(main.ts:14:1) {
+    local person v0
 block0:
     v1 = union_tag v0 span(15:10)
     v2 = iconst.i32 1
@@ -58,6 +59,7 @@ block7(v25: str):
 }
 
 fn @main.ts#length(v0: union<3>) -> f64 span(main.ts:18:1) {
+    local items v0
 block0:
     v1 = union_tag v0 span(19:10)
     v2 = iconst.i32 1
@@ -90,6 +92,7 @@ block6(v17: f64):
 }
 
 fn @main.ts#choose(v0: i1) -> union<3> span(main.ts:22:1) {
+    local many v0
 block0:
     branch v0, block1, block2 span(23:10)
 block1:
@@ -110,6 +113,15 @@ block3(v8: union<3>):
 }
 
 fn @main.ts#run() -> str span(main.ts:26:8) {
+    local calls v0, 0
+    local count v3
+    local ada v12
+    local bob v25
+    local out v50
+    local out v111
+    local out v193
+    local out v218
+    local out v339
 block0:
     v0 = alloc_heap struct<2>
     v1 = fconst.f64 0.0 span(27:15)
@@ -599,6 +611,7 @@ block76(v335: str):
 }
 
 fn @main.ts#run.@arrow(v0: struct<3>) -> str span(main.ts:28:17) {
+    local calls v0, 0, 0
 block0:
     v1 = load_field v0, 0 span(29:5)
     v2 = load_field v1, 0
@@ -611,6 +624,7 @@ block0:
 }
 
 fn @main.ts#run.@arrow@2(v0: ptr, v1: str) -> str span(main.ts:36:12) {
+    local other v1
 block0:
     v2 = strconst "hello " span(36:23)
     v3 = iconst.i8 0

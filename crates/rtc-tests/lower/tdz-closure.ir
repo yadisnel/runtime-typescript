@@ -6,6 +6,9 @@ runtime rt_tdz_fail(str) -> void safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#run() -> str span(main.ts:2:8) {
+    local read v2
+    local early v3
+    local x v0, 0
 block0:
     v0 = alloc_heap struct<0>
     v1 = alloc_heap struct<1> span(3:16)
@@ -23,6 +26,7 @@ block0:
 }
 
 fn @main.ts#run.@arrow(v0: struct<1>) -> str span(main.ts:3:16) {
+    local x v0, 0, 0
 block0:
     v1 = load_field v0, 0 span(3:30)
     v2 = load_field v1, 1

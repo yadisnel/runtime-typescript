@@ -23,6 +23,7 @@ runtime rt_tdz_fail(str) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#show(v0: ptr) -> str span(main.ts:104:1) {
+    local thing v0
 block0:
     v1 = strconst "<" span(105:10)
     v2 = instance_of v0, struct<1> span(105:14)
@@ -92,6 +93,7 @@ block16:
 }
 
 fn @main.ts#kind(v0: union<2>) -> str span(main.ts:108:1) {
+    local value v0
 block0:
     v1 = union_tag v0 span(109:7)
     switch v1, block5 [0: block4]
@@ -164,6 +166,16 @@ block20(v30: i1):
 }
 
 fn @main.ts#run() -> str span(main.ts:118:8) {
+    local dog v6
+    local puppy v13
+    local out v31
+    local out v67
+    local out v96
+    local out v118
+    local out v151
+    local out v210
+    local counter v154
+    local up v156
 block0:
     v0 = alloc_heap struct<1> span(119:15)
     v1 = undefined
@@ -424,6 +436,8 @@ block0:
 }
 
 fn @main.ts#Animal.@constructor(v0: struct<0>, v1: str) -> void span(main.ts:7:1) {
+    local name v1
+    local this v0
 block0:
     v2 = fconst.f64 4.0 span(9:27)
     store_field v0, 0, v2 span(7:1)
@@ -442,6 +456,8 @@ block0:
 }
 
 fn @main.ts#Animal.note(v0: struct<0>, v1: str) -> void span(main.ts:20:3) {
+    local text v1
+    local this v0
 block0:
     v2 = load_field v0, 1 span(21:5)
     v3 = strconst ";" span(21:17)
@@ -454,6 +470,7 @@ block0:
 }
 
 fn @main.ts#Animal.describe(v0: struct<0>) -> str span(main.ts:24:3) {
+    local this v0
 block0:
     v1 = load_field v0, 3 span(25:15)
     v2 = strconst " " span(25:12)
@@ -484,18 +501,24 @@ block0:
 }
 
 fn @main.ts#Animal.@get.history(v0: struct<0>) -> str span(main.ts:28:3) {
+    local this v0
 block0:
     v1 = load_field v0, 1 span(29:12)
     return v1 span(29:5)
 }
 
 fn @main.ts#Animal.@set.secret(v0: struct<0>, v1: f64) -> void span(main.ts:32:3) {
+    local value v1
+    local this v0
 block0:
     store_field v0, 2, v1 span(33:5)
     return span(32:3)
 }
 
 fn @main.ts#Dog.@constructor(v0: struct<1>, v1: str, v2: union<0>) -> void span(main.ts:37:1) {
+    local name v1
+    local owner v2
+    local this v0
 block0:
     v3 = cast.struct<0> v0 span(42:5)
     call @main.ts#Animal.@constructor(v3, v1)
@@ -521,12 +544,15 @@ block3:
 }
 
 fn @main.ts#Dog.sound(v0: struct<1>) -> str span(main.ts:48:3) {
+    local this v0
 block0:
     v1 = strconst "woof" span(49:12)
     return v1 span(49:5)
 }
 
 fn @main.ts#Dog.learn(v0: struct<1>, v1: union<0>) -> ptr span(main.ts:52:3) {
+    local trick v5
+    local this v0
 block0:
     v2 = union_tag v1
     v3 = iconst.i32 1
@@ -548,6 +574,7 @@ block3:
 }
 
 fn @main.ts#Puppy.@constructor(v0: struct<2>, v1: str, v2: union<0>) -> void span(main.ts:58:1) {
+    local this v0
 block0:
     v3 = cast.struct<1> v0
     call @main.ts#Dog.@constructor(v3, v1, v2)
@@ -555,6 +582,7 @@ block0:
 }
 
 fn @main.ts#Puppy.sound(v0: struct<2>) -> str span(main.ts:59:3) {
+    local this v0
 block0:
     v1 = strconst "small " span(60:12)
     v2 = cast.struct<1> v0 span(60:21)
@@ -565,6 +593,8 @@ block0:
 }
 
 fn @main.ts#Puppy.note(v0: struct<2>, v1: str) -> void span(main.ts:63:3) {
+    local text v1
+    local this v0
 block0:
     v2 = cast.struct<0> v0 span(64:5)
     v3 = strconst "puppy " span(64:16)
@@ -575,6 +605,7 @@ block0:
 }
 
 fn @main.ts#Puppy.describe(v0: struct<2>) -> str span(main.ts:67:3) {
+    local this v0
 block0:
     v1 = cast.struct<0> v0 span(68:15)
     v2 = call @main.ts#Animal.describe(v1)
@@ -585,6 +616,7 @@ block0:
 }
 
 fn @main.ts#Counter.@static.scale(v0: f64) -> f64 span(main.ts:77:3) {
+    local n v0
 block0:
     v1 = fconst.f64 10.0 span(78:16)
     v2 = fmul v0, v1 span(78:12)
@@ -610,6 +642,7 @@ block0:
 }
 
 fn @main.ts#Counter.@constructor(v0: struct<4>) -> void span(main.ts:72:1) {
+    local this v0
 block0:
     v1 = fconst.f64 0.0 span(75:11)
     store_field v0, 0, v1 span(72:1)
@@ -621,6 +654,7 @@ block0:
 }
 
 fn @main.ts#Counter.@constructor.@arrow(v0: struct<5>) -> f64 span(main.ts:90:8) {
+    local this v0, 0
 block0:
     v1 = load_field v0, 0 span(91:5)
     v2 = load_field v1, 0
@@ -633,6 +667,9 @@ block0:
 }
 
 fn @main.ts#Counter.adder(v0: struct<4>, v1: f64) -> closure<() -> f64> span(main.ts:95:3) {
+    local by v1
+    local add v3
+    local this v0
 block0:
     v2 = alloc_heap struct<6> span(96:17)
     store_field v2, 0, v1
@@ -642,6 +679,9 @@ block0:
 }
 
 fn @main.ts#Counter.adder.@arrow(v0: struct<6>) -> f64 span(main.ts:96:17) {
+    local by v0, 0
+    local inner v4
+    local this v0, 1
 block0:
     v1 = load_field v0, 1 span(97:21)
     v2 = load_field v0, 0
@@ -654,6 +694,8 @@ block0:
 }
 
 fn @main.ts#Counter.adder.@arrow.@arrow(v0: struct<7>) -> f64 span(main.ts:97:21) {
+    local by v0, 0
+    local this v0, 1
 block0:
     v1 = load_field v0, 1 span(97:36)
     v2 = load_field v1, 0

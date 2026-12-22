@@ -34,6 +34,7 @@ block0:
 }
 
 fn @main.ts#Late.@constructor(v0: struct<0>) -> void span(main.ts:9:1) {
+    local this v0
 block0:
     v1 = load_global 2 span(10:19)
     branch v1, block2, block1

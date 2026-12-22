@@ -10,6 +10,7 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @entries.ts#show(v0: union<2>) -> str span(entries.ts:5:8) {
+    local entry v0
 block0:
     v1 = union_tag v0 span(6:10)
     v2 = iconst.i32 2
@@ -32,6 +33,7 @@ block3(v12: str):
 }
 
 fn @entries.ts#named(v0: union<3>) -> str span(entries.ts:9:8) {
+    local pair v0
 block0:
     v1 = union_tag v0 span(10:10)
     v2 = iconst.i32 1
@@ -87,6 +89,7 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#last(v0: array<union<0>>) -> union<1> span(main.ts:3:1) {
+    local values v0
 block0:
     v1 = array_len v0 span(4:17)
     v2 = sitof.f64 v1
@@ -123,6 +126,8 @@ block7(v19: union<1>):
 }
 
 fn @main.ts#run() -> str span(main.ts:7:8) {
+    local pair v0
+    local entry v4
 block0:
     v0 = alloc_heap struct<0> span(8:46)
     v1 = strconst "a" span(8:47)

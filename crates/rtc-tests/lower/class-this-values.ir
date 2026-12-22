@@ -9,6 +9,9 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#run() -> str span(main.ts:39:8) {
+    local a v4
+    local b v16
+    local box v23
 block0:
     v0 = alloc_heap struct<1> span(40:13)
     v1 = undefined
@@ -104,6 +107,7 @@ block6(v61: str):
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: ptr) -> str span(main.ts:44:100) {
+    local x v1
 block0:
     v2 = cast.struct<2> v1 span(44:107)
     v3 = load_field v2, 0
@@ -111,6 +115,7 @@ block0:
 }
 
 fn @main.ts#Node1.@constructor(v0: struct<0>) -> void span(main.ts:2:1) {
+    local this v0
 block0:
     v1 = fconst.f64 1.0 span(4:11)
     store_field v0, 1, v1 span(2:1)
@@ -118,6 +123,9 @@ block0:
 }
 
 fn @main.ts#Node1.link(v0: struct<0>, v1: ptr) -> ptr span(main.ts:5:3) {
+    local other v1
+    local self v3
+    local this v0
 block0:
     v2 = make_union 0, 0, v1 span(6:5)
     store_field.barrier v0, 0, v2
@@ -133,6 +141,10 @@ block0:
 }
 
 fn @main.ts#Node1.last(v0: struct<0>) -> ptr span(main.ts:11:3) {
+    local at v1
+    local at v11
+    local at v2
+    local this v0
 block0:
     v1 = cast.ptr v0 span(12:20)
     jump block1(v1) span(13:5)
@@ -154,6 +166,7 @@ block3:
 }
 
 fn @main.ts#Node1.all(v0: struct<0>) -> array<ptr> span(main.ts:18:3) {
+    local this v0
 block0:
     v1 = load_field v0, 0 span(19:12)
     v2 = union_tag v1
@@ -196,6 +209,8 @@ block7:
 }
 
 fn @main.ts#Named.@constructor(v0: struct<1>, v1: str) -> void span(main.ts:22:1) {
+    local name v1
+    local this v0
 block0:
     v2 = cast.struct<0> v0 span(24:5)
     call @main.ts#Node1.@constructor(v2)
@@ -204,6 +219,7 @@ block0:
 }
 
 fn @main.ts#Named.shout(v0: struct<1>) -> str span(main.ts:26:3) {
+    local this v0
 block0:
     v1 = load_field v0, 2 span(27:15)
     v2 = strconst "!" span(27:12)
@@ -213,18 +229,23 @@ block0:
 }
 
 fn @"main.ts#Box<string>.@constructor"(v0: struct<2>, v1: str) -> void span(main.ts:30:1) {
+    local item v1
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     return
 }
 
 fn @"main.ts#Box<string>.same"(v0: struct<2>) -> ptr span(main.ts:32:3) {
+    local this v0
 block0:
     v1 = cast.ptr v0 span(33:12)
     return v1 span(33:5)
 }
 
 fn @"main.ts#Box<string>.pick"(v0: struct<2>, v1: closure<(ptr) -> str>) -> str span(main.ts:35:3) {
+    local f v1
+    local this v0
 block0:
     v2 = cast.ptr v0 span(36:14)
     v3 = call_indirect v1(v2) span(36:12)

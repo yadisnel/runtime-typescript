@@ -1,9 +1,10 @@
 //! The body of a function while it is lowered: blocks whose instructions read and write variables, turned into SSA form
 //! when the function is complete (009 FR-001, research R3).
 
-use rtc_ir::{Block, BlockId, Edge, Inst, Op, Param, Span, Type, Value};
+use rtc_ir::{BlockId, Edge, Inst, Op, Param, Span, Type, Value};
 
-use crate::ssa;
+use crate::locals::Named;
+use crate::ssa::{self, Finished};
 
 /// A variable of the source that a function keeps in values: a local or a parameter.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -161,9 +162,9 @@ impl Body {
         self.push(Item::Set { var, value });
     }
 
-    /// The parameters and the blocks of the function in SSA form, or a variable read on a path that gives it no
+    /// The parameters, the places of the variables `named` and the blocks of the function in SSA form, or a variable read on a path that gives it no
     /// value.
-    pub fn finish(self) -> Result<(Vec<Param>, Vec<Block>), Var> {
-        ssa::construct(self)
+    pub fn finish(self, named: &[Named]) -> Result<Finished, Var> {
+        ssa::construct(self, named)
     }
 }
