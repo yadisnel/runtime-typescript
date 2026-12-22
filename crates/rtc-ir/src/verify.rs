@@ -7,7 +7,7 @@ use std::fmt::Display;
 use crate::cfg::{Cfg, Definitions};
 use crate::func::{Function, Module, Shape, Vtable};
 use crate::inst::{BlockId, Inst, Op};
-use crate::printer::print_inst;
+use crate::printer::{print_inst, print_place};
 use crate::regions::Regions;
 use crate::types::{Signature, Type};
 use crate::typing::Typing;
@@ -274,6 +274,11 @@ fn values(module: &Module, function: &Function, errors: &mut Errors) {
                 return;
             }
         }
+    }
+    errors.place = format!("@{}", function.name);
+    for local in &function.locals {
+        let found = typing.of(local.value).map(|ty| module.type_at(ty, &local.path).is_some());
+        errors.require(found == Ok(true), || format!("the variable `{}` is not at {}", local.name, print_place(local)));
     }
 }
 
