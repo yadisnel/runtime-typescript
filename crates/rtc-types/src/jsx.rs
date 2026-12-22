@@ -23,7 +23,7 @@ impl Checker {
             m.name.strip_suffix(".d.ts").or_else(|| m.name.strip_suffix(".ts")).is_some_and(|n| n == RUNTIME)
         });
         let index = runtime.and_then(|m| m.namespaces.get("JSX").copied()).or_else(|| self.lookup_namespace("JSX"))?;
-        self.namespaces[index].get(member).copied()
+        self.namespaces[index].get(member)?.ty
     }
 
     /// A JSX element: its tag's props, its attributes and children checked; a `JSX.Element`.

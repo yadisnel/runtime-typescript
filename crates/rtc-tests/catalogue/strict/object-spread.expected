@@ -1,0 +1,17 @@
+error[strict::object-spread]: the object spread has no known type
+ --> src/main.ts:2:12
+  |
+2 |   return { ...a, ...b };
+  |            ^^^^ spread of 'a', of the type parameter 'T'
+  |
+  = help: Give the parameters object types, and declare the type of the result.
+
+error[strict::object-spread]: the object spread has no known type
+ --> src/main.ts:2:18
+  |
+2 |   return { ...a, ...b };
+  |                  ^^^^ spread of 'b', of the type parameter 'U'
+  |
+  = help: Give the parameters object types, and declare the type of the result.
+
+2 errors

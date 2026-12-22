@@ -112,6 +112,7 @@ impl Checker {
         }
         let statics = self.static_scope(id, member);
         self.check_class_member_kind(id, member, body);
+        self.check_member_cycle(id, member);
         self.static_params = statics;
     }
 
@@ -119,8 +120,11 @@ impl Checker {
     /// getter without one returns what its setter's annotation takes.
     fn check_class_method(&mut self, id: u32, method: &rtc_swc::ast::ClassMethod, body: &[ClassMember]) {
         let info = self.classes[id as usize].clone();
-        let marks =
-            Marks { is_override: method.is_override, is_static: method.is_static, is_abstract: method.is_abstract };
+        let marks = Marks {
+            is_override: method.is_override,
+            is_static: method.is_static,
+            kind: MemberKind::of(method.is_abstract, self.ambient),
+        };
         self.check_override(id, &method.key, marks);
         if method.kind != MethodKind::Method {
             self.check_accessor_this(&method.function);
@@ -131,13 +135,11 @@ impl Checker {
             .then(|| prop_name(&method.key))
             .flatten()
             .and_then(|name| self.property(this, &name))
-            .map(|ty| crate::intern::Signature {
-                params: vec![crate::intern::Parameter { name: "value".to_owned(), ty, optional: false, rest: false }],
-                ret: well_known::VOID,
-                type_params: Vec::new(),
-                predicate: None,
-                method: false,
-                this: None,
+            .map(|ty| {
+                crate::intern::Signature::new(
+                    vec![crate::intern::Parameter { name: "value".to_owned(), ty, optional: false, rest: false }],
+                    well_known::VOID,
+                )
             });
         // A getter without an annotation returns what its setter's annotation takes.
         if method.kind == MethodKind::Getter && method.function.return_type.is_none() {
@@ -152,25 +154,41 @@ impl Checker {
 
     /// Keeps the type the body of a method or a getter without a return type gives it, for the reads after it.
     fn record_inferred_member(&mut self, id: u32, method: &rtc_swc::ast::ClassMethod, this: TypeId, ty: TypeId) {
-        let function = &method.function;
-        if !infers_return(method) {
+        if !infers_return(&method.function, method.kind) {
             return;
         }
         let Some(name) = self.class_key_name(&method.key) else { return };
         // The implementation of overloads says nothing of what a call returns.
-        if self.property(this, &name).and_then(|own| self.call_count(own)).is_some_and(|calls| calls > 1) {
+        let this = self.types.expand(this);
+        if self.declared_property(this, &name).and_then(|own| self.call_count(own)).is_some_and(|calls| calls > 1) {
             return;
         }
-        let ty = if method.kind == MethodKind::Getter {
+        self.record_inferred_type(id, (method.is_static, name), &method.function, method.kind, ty);
+    }
+
+    /// Keeps `ty`, the type the body of `function` gives it, for the member of class `id` that is static or not and has
+    /// the name `member` says.
+    fn record_inferred_type(
+        &mut self,
+        id: u32,
+        (is_static, name): (bool, String),
+        function: &rtc_swc::ast::Function,
+        kind: MethodKind,
+        ty: TypeId,
+    ) {
+        let ty = if kind == MethodKind::Getter {
             self.first_signature(ty).map_or(well_known::ERROR, |s| s.ret)
         } else {
+            let ty = self.with_type_params(function.type_params.as_deref(), |c| {
+                let this = c.declared_this(function);
+                c.with_receiver(ty, this)
+            });
             let ids = self.type_param_list(function.type_params.as_deref());
             self.generic_signature(ty, ids)
         };
-        // One of a generic class names its type parameters, which each instance replaces: it is left as it was.
-        if self.classes[id as usize].construct.type_params.is_empty() {
-            self.declared.inferred_members.insert((id, method.is_static, name), ty);
-        }
+        let what = crate::late_returns::Inferred::Member(id, is_static, name.clone());
+        let ty = self.settled(&what, ty, kind != MethodKind::Getter);
+        self.declared.inferred_members.insert((id, is_static, name), ty);
     }
 
     /// How many call signatures a type has.
@@ -314,7 +332,6 @@ impl Checker {
     /// A setter's parameter may not have a default (TS1052); a getter without an annotation that returns its own
     /// value is TS7023.
     fn check_accessor_shape(&mut self, method: &rtc_swc::ast::ClassMethod) {
-        let name = prop_name(&method.key).unwrap_or_default();
         if method.kind == MethodKind::Setter
             && let Some(param) = method.function.params.first()
         {
@@ -327,49 +344,55 @@ impl Checker {
             let message = "A 'set' accessor parameter cannot have an initializer.".to_owned();
             self.report_official(1052, method.key.span(), message);
         }
-        if method.kind == MethodKind::Getter
-            && method.function.return_type.is_none()
-            && method.function.body.as_ref().is_some_and(|b| returns_own(&b.stmts, &name))
-        {
-            let message = format!(
-                "'{name}' implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its return expressions."
-            );
-            self.report_numbered(codes::IMPLICIT_ANY, 7023, method.key.span(), message);
+    }
+
+    /// Checks a `#name` field, whose value gives its type when it has none written.
+    fn check_private_field(&mut self, id: u32, prop: &rtc_swc::ast::PrivateProp, body: &[ClassMember]) {
+        let at = prop.key.span;
+        let Some(value) = &prop.value else {
+            if prop.type_ann.is_none() && self.inferred_field(at).is_none() {
+                let message = format!("Member '#{}' implicitly has an 'any' type.", prop.key.name);
+                self.report_numbered(codes::IMPLICIT_ANY, 7008, at, message);
+            }
+            return;
+        };
+        let info = &self.classes[id as usize];
+        let this = if prop.is_static { info.value } else { info.instance };
+        if !prop.is_static {
+            self.uninitialized_fields = fields_not_yet_initialized(at, body);
         }
+        self.push_this(ThisContext::Typed(this));
+        self.in_field(prop.is_static, |c| {
+            if let Some(annotation) = prop.type_ann.as_deref() {
+                c.check_annotated_value(annotation, value, at);
+            } else {
+                let ty = c.check_expr(value, None);
+                let ty = if prop.readonly { ty } else { c.widen_value(value, ty) };
+                let key = (id, prop.is_static, format!("#{}", prop.key.name));
+                c.declared.inferred_members.insert(key, ty);
+            }
+        });
+        self.pop_this();
+        self.uninitialized_fields.clear();
     }
 
     fn check_class_member_kind(&mut self, id: u32, member: &ClassMember, body: &[ClassMember]) {
         let info = self.classes[id as usize].clone();
         match member {
             ClassMember::ClassProp(prop) => self.check_field(id, prop, body),
-            ClassMember::PrivateProp(prop) => {
-                let untyped = prop.type_ann.is_none() && prop.value.is_none();
-                if untyped && self.inferred_field(prop.key.span).is_none() {
-                    let message = format!("Member '#{}' implicitly has an 'any' type.", prop.key.name);
-                    self.report_numbered(codes::IMPLICIT_ANY, 7008, prop.key.span, message);
-                }
-                if let Some(value) = &prop.value {
-                    let this = if prop.is_static { info.value } else { info.instance };
-                    if !prop.is_static {
-                        self.uninitialized_fields = fields_not_yet_initialized(prop.key.span, body);
-                    }
-                    self.push_this(ThisContext::Typed(this));
-                    self.in_field(prop.is_static, |c| match prop.type_ann.as_deref() {
-                        Some(annotation) => c.check_annotated_value(annotation, value, prop.key.span),
-                        None => {
-                            c.check_expr(value, None);
-                        }
-                    });
-                    self.pop_this();
-                    self.uninitialized_fields.clear();
-                }
-            }
+            ClassMember::PrivateProp(prop) => self.check_private_field(id, prop, body),
             ClassMember::AutoAccessor(accessor) => {
                 self.check_class_member_kind(id, &crate::classes::accessor_field(accessor), body);
             }
             ClassMember::Method(method) => self.check_class_method(id, method, body),
             ClassMember::PrivateMethod(method) => {
-                self.check_method(&method.function, if method.is_static { info.value } else { info.instance });
+                let this = if method.is_static { info.value } else { info.instance };
+                let ty = self.check_method(&method.function, this);
+                if infers_return(&method.function, method.kind) {
+                    let name = format!("#{}", method.key.name);
+                    self.record_inferred_type(id, (method.is_static, name), &method.function, method.kind, ty);
+                }
+                self.check_private_setter(method, body);
             }
             ClassMember::Constructor(constructor) => self.check_constructor(id, constructor),
             ClassMember::StaticBlock(block) => {
@@ -389,11 +412,21 @@ impl Checker {
         }
     }
 
+    /// TS7032 for a `#name` setter whose property has no type.
+    fn check_private_setter(&mut self, method: &rtc_swc::ast::PrivateMethod, body: &[ClassMember]) {
+        let getter = |m: &ClassMember| matches!(m, ClassMember::PrivateMethod(o) if o.kind == MethodKind::Getter && o.key.name == method.key.name);
+        if method.kind == MethodKind::Setter && !body.iter().any(getter) {
+            let name = format!("#{}", method.key.name);
+            self.check_setter_type(method.function.params.first().map(|p| &p.pat), &name, method.key.span);
+        }
+    }
+
     /// A method without a body that no later member of its name implements (TS2391), and a setter without a
     /// parameter type and no getter (TS7032, as `noImplicitAny` asks).
     fn check_method_shape(&mut self, member: &ClassMember, later: &[ClassMember], all: &[ClassMember]) {
         if let ClassMember::Constructor(constructor) = member
             && constructor.body.is_none()
+            && !self.ambient
             && !later.iter().any(|m| matches!(m, ClassMember::Constructor(c) if c.body.is_some()))
         {
             self.report_official(2390, constructor.span, "Constructor implementation is missing.".to_owned());
@@ -434,17 +467,22 @@ impl Checker {
             }
         }
         if method.kind == MethodKind::Setter
-            && let Some(param) = method.function.params.first().map(|p| &p.pat)
-            && matches!(param, rtc_swc::ast::Pat::Ident(_) | rtc_swc::ast::Pat::Assign(_))
-            && !annotated_param(param)
             && !has_getter(method, all)
             && let Some(name) = name.or_else(|| self.key_text(&method.key))
         {
-            let message = format!(
-                "Property '{name}' implicitly has type 'any', because its set accessor lacks a parameter type annotation."
-            );
-            self.report_numbered(codes::IMPLICIT_ANY, 7032, method.key.span(), message);
+            self.check_setter_type(method.function.params.first().map(|p| &p.pat), &name, method.key.span());
         }
+    }
+
+    /// TS7032 at `at`, the name of a setter without a getter, when its parameter has no type to give the property.
+    pub(crate) fn check_setter_type(&mut self, param: Option<&rtc_swc::ast::Pat>, name: &str, at: Span) {
+        if param.is_none_or(annotated_param) {
+            return;
+        }
+        let message = format!(
+            "Property '{name}' implicitly has type 'any', because its set accessor lacks a parameter type annotation."
+        );
+        self.report_numbered(codes::IMPLICIT_ANY, 7032, at, message);
     }
 
     /// An overload whose implementation does not follow it, reported as the official compiler does by the member
@@ -479,7 +517,7 @@ impl Checker {
     /// TS2612: a field of a derived class without an initializer that the base already has, not as an abstract
     /// member; as a class field it would set the base's property to `undefined`.
     fn check_field_overwrite(&mut self, id: u32, prop: &rtc_swc::ast::ClassProp) {
-        if prop.value.is_some() || prop.declare || prop.is_static {
+        if prop.value.is_some() || prop.declare || prop.is_static || self.ambient {
             return;
         }
         let Some(base) = self.classes[id as usize].base else { return };
@@ -498,7 +536,7 @@ impl Checker {
     }
 
     /// The name of a member as messages write it: its key, or a computed key's source text between brackets.
-    fn key_text(&self, key: &rtc_swc::ast::PropName) -> Option<String> {
+    pub(crate) fn key_text(&self, key: &rtc_swc::ast::PropName) -> Option<String> {
         let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
         let span = computed.expr.span();
         let (lo, hi) = (crate::binder::offset(span.lo) as usize, crate::binder::offset(span.hi) as usize);
@@ -517,7 +555,11 @@ impl Checker {
             let message = format!("Member '{name}' implicitly has an 'any' type.");
             self.report_numbered(codes::IMPLICIT_ANY, 7008, prop.key.span(), message);
         }
-        let marks = Marks { is_override: prop.is_override, is_static: prop.is_static, is_abstract: prop.is_abstract };
+        let marks = Marks {
+            is_override: prop.is_override,
+            is_static: prop.is_static,
+            kind: MemberKind::of(prop.is_abstract, self.ambient || prop.declare),
+        };
         self.check_override(id, &prop.key, marks);
         self.check_field_overwrite(id, prop);
         let Some(value) = &prop.value else { return };
@@ -704,8 +746,8 @@ impl Checker {
         }
     }
 
-    fn check_method(&mut self, function: &rtc_swc::ast::Function, this: TypeId) {
-        self.check_method_with(function, this, None);
+    fn check_method(&mut self, function: &rtc_swc::ast::Function, this: TypeId) -> TypeId {
+        self.check_method_with(function, this, None)
     }
 
     fn check_method_with(
@@ -760,9 +802,11 @@ impl Checker {
     }
 
     /// `override` on a member the base has not on the same side (TS4113), or a member that overrides one without it
-    /// (TS4114, and TS4116 for an abstract member that overrides an abstract one, as `noImplicitOverride` asks).
+    /// (TS4114, and TS4116 for an abstract member that overrides an abstract one, as `noImplicitOverride` asks), which an
+    /// ambient member need not say.
     fn check_override(&mut self, id: u32, key: &rtc_swc::ast::PropName, marks: Marks) {
-        let Marks { is_override, is_static, is_abstract } = marks;
+        let Marks { is_override, is_static, kind } = marks;
+        let asked = !is_override && kind != MemberKind::Ambient;
         let at = key.span();
         let Some(name) = self.class_key_name(key) else {
             if is_override && matches!(key, rtc_swc::ast::PropName::Computed(_)) {
@@ -789,13 +833,13 @@ impl Checker {
         };
         // Implementing an abstract member needs no `override`; declaring it abstract again does.
         let over_abstract = !is_static && base_info.abstract_members.contains(&name);
-        if inherited && !is_override && over_abstract && is_abstract {
+        if inherited && asked && over_abstract && kind == MemberKind::Abstract {
             let message = format!(
                 "This member must have an 'override' modifier because it overrides an abstract method that is declared in the base class '{}'.",
                 base_info.name
             );
             self.report_numbered(codes::OVERRIDE, 4116, at, message);
-        } else if inherited && !is_override && !over_abstract {
+        } else if inherited && asked && !over_abstract {
             let message = format!(
                 "This member must have an 'override' modifier because it overrides a member in the base class '{}'.",
                 base_info.name
@@ -901,8 +945,11 @@ impl Checker {
     }
 
     /// Fields with a type that holds no `undefined`, no initializer and no assignment at the top level of the
-    /// constructor (TS2564, as `strictPropertyInitialization` asks).
+    /// constructor (TS2564, as `strictPropertyInitialization` asks). Those of an ambient class have it elsewhere.
     fn check_initialized(&mut self, class: &Class) {
+        if self.ambient {
+            return;
+        }
         let assigned: Vec<String> = class
             .body
             .iter()
@@ -977,6 +1024,7 @@ impl Checker {
     fn class_expr_in(&mut self, class: &rtc_swc::ast::ClassExpr) -> TypeId {
         let Some(name) = &class.ident else {
             let id = self.class_expr_id(class);
+            self.record_late_class(id, &class.class);
             let value = self.classes[id as usize].value;
             self.check_class(id, &class.class, class.class.span);
             if self.has_inferred_members(&class.class) {
@@ -998,8 +1046,9 @@ impl Checker {
         self.mark_assigned(symbol);
         // The members that name the class read it now that its name is bound.
         let instance = self.with_type_params(class.class.type_params.as_deref(), |c| c.build_class(id, &class.class));
-        self.types.set_generic_body(generic, instance);
+        self.set_generic_body(generic, instance);
         self.declare_type(&name.sym, instance);
+        self.record_late_class(id, &class.class);
         self.check_class(id, &class.class, name.span);
         if self.has_inferred_members(&class.class) {
             self.with_type_params(class.class.type_params.as_deref(), |c| c.build_class(id, &class.class));
@@ -1010,7 +1059,7 @@ impl Checker {
 
     /// `new C(…)`: the instance of a class (TS2511 for an abstract one), its arguments checked against the
     /// constructor's parameters.
-    pub(crate) fn new_instance(&mut self, new: &rtc_swc::ast::NewExpr) -> TypeId {
+    pub(crate) fn new_instance(&mut self, new: &rtc_swc::ast::NewExpr, expected: Option<TypeId>) -> TypeId {
         self.check_type_arguments(new.type_args.as_deref());
         let callee = self.check_expr(&new.callee, None);
         let args = new.args.as_deref().unwrap_or_default();
@@ -1023,13 +1072,13 @@ impl Checker {
                 }
                 let given = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
                 self.give_type_arguments(given, new.type_args.as_deref());
+                self.call_expected = expected;
                 let ty = self.call_type(new.span, &new.callee, construct, args);
                 self.give_type_arguments(Vec::new(), None);
                 return ty;
             }
-            let context = self.promise_executor(new);
             for arg in args {
-                self.check_expr(&arg.expr, context);
+                self.check_expr(&arg.expr, None);
             }
             self.check_not_constructable(new, callee);
             return well_known::ERROR;
@@ -1047,6 +1096,7 @@ impl Checker {
             return info.instance;
         }
         // A generic class: its type arguments, given or inferred, make the instance.
+        self.call_expected = expected;
         let construct = self.instantiate_at_call(&info.construct, &given, args);
         self.record_type_arguments(new.span);
         let arguments = std::mem::take(&mut self.last_type_arguments);
@@ -1110,6 +1160,7 @@ impl Checker {
     /// `new` on a value that is not a class: a function, which has call signatures but no construct one, is
     /// TS7009 (its instance implicitly `any`); a primitive is TS2351.
     fn check_not_constructable(&mut self, new: &rtc_swc::ast::NewExpr, callee: TypeId) {
+        let callee = self.known(&new.callee, callee);
         if callee == well_known::ERROR {
             return;
         }
@@ -1456,12 +1507,16 @@ impl Checker {
     }
 
     /// The instance type of the class `expr` names, for `instanceof`.
-    pub(crate) fn instance_of_class(&self, expr: &Expr) -> Option<TypeId> {
+    pub(crate) fn instance_of_class(&mut self, expr: &Expr) -> Option<TypeId> {
         let Expr::Ident(ident) = expr else { return None };
-        let symbol = self.lookup(&ident.sym)?;
-        match self.types.get(self.symbols[symbol].ty) {
+        let ty = match self.lookup(&ident.sym) {
+            Some(symbol) => self.symbols[symbol].ty,
+            None => self.library_value(&ident.sym)?,
+        };
+        match self.types.get(ty) {
             Type::Class(id) => Some(self.classes[*id as usize].instance),
-            _ => None,
+            // A value with construct signatures makes what its `prototype` is.
+            _ => self.own_property(ty, "prototype"),
         }
     }
 }
@@ -1479,7 +1534,26 @@ fn needs_value(prop: &rtc_swc::ast::ClassProp) -> bool {
 struct Marks {
     is_override: bool,
     is_static: bool,
-    is_abstract: bool,
+    kind: MemberKind,
+}
+
+/// What a member of a class is to the rules of `override`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MemberKind {
+    Concrete,
+    Abstract,
+    /// Declared without a body or a value, abstract or not.
+    Ambient,
+}
+
+impl MemberKind {
+    fn of(is_abstract: bool, is_ambient: bool) -> Self {
+        match (is_ambient, is_abstract) {
+            (true, _) => Self::Ambient,
+            (false, true) => Self::Abstract,
+            (false, false) => Self::Concrete,
+        }
+    }
 }
 
 /// Whether a statement holds a `super(…)` call anywhere outside the functions and classes inside it.
@@ -1593,14 +1667,16 @@ fn computed_name(expr: &Expr) -> Option<String> {
 }
 
 /// Whether the return type of a method or a getter comes from its body.
-fn infers_return(method: &rtc_swc::ast::ClassMethod) -> bool {
-    method.function.return_type.is_none() && method.function.body.is_some() && method.kind != MethodKind::Setter
+fn infers_return(function: &rtc_swc::ast::Function, kind: MethodKind) -> bool {
+    function.return_type.is_none() && function.body.is_some() && kind != MethodKind::Setter
 }
 
 /// Whether the type of an instance member comes from its body.
 pub(crate) fn infers_its_type(member: &ClassMember) -> bool {
     match member {
-        ClassMember::Method(method) => !method.is_static && infers_return(method),
+        ClassMember::Method(method) => !method.is_static && infers_return(&method.function, method.kind),
+        ClassMember::PrivateMethod(method) => !method.is_static && infers_return(&method.function, method.kind),
+        ClassMember::PrivateProp(prop) => !prop.is_static && prop.type_ann.is_none() && prop.value.is_some(),
         ClassMember::ClassProp(prop) => {
             !prop.is_static
                 && prop.type_ann.is_none()
@@ -1733,41 +1809,10 @@ fn annotated_param(pat: &rtc_swc::ast::Pat) -> bool {
     match pat {
         rtc_swc::ast::Pat::Ident(binding) => binding.type_ann.is_some(),
         rtc_swc::ast::Pat::Assign(assign) => annotated_param(&assign.left),
+        rtc_swc::ast::Pat::Array(array) => array.type_ann.is_some(),
+        rtc_swc::ast::Pat::Object(object) => object.type_ann.is_some(),
         _ => true,
     }
-}
-
-/// Whether a `return` of the statements reads `this.name`, outside nested functions.
-fn returns_own(stmts: &[Stmt], name: &str) -> bool {
-    struct Reads<'n> {
-        name: &'n str,
-        in_return: bool,
-        found: bool,
-    }
-    impl<'a> crate::walk::Visit<'a> for Reads<'_> {
-        fn stmt(&mut self, stmt: &'a Stmt) {
-            let was = self.in_return;
-            self.in_return |= matches!(stmt, Stmt::Return(_));
-            crate::walk::walk_stmt(self, stmt);
-            self.in_return = was;
-        }
-        fn expr(&mut self, expr: &'a Expr) {
-            if self.in_return
-                && let Expr::Member(member) = expr
-                && matches!(member.obj.as_ref(), Expr::This(_))
-                && matches!(&member.prop, MemberProp::Ident(prop) if *prop.sym == *self.name)
-            {
-                self.found = true;
-            }
-            crate::walk::walk_expr(self, expr);
-        }
-        fn function(&mut self, _function: &'a rtc_swc::ast::Function) {}
-    }
-    let mut reads = Reads { name, in_return: false, found: false };
-    for stmt in stmts {
-        crate::walk::Visit::stmt(&mut reads, stmt);
-    }
-    reads.found
 }
 
 /// The `break` and `continue` statements of `stmts` whose target is outside them: with a label they do not declare,

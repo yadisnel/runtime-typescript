@@ -1,17 +1,17 @@
-//! The library declarations the checker reads (007 FR-012, FR-001): `data/prelude.d.ts`, a module of its own whose
-//! names every module of the program sees unless it declares them. It is read the first time a program names one of
-//! its types or values.
-//!
-//! Members no program can name carry what an object type has no place for: the element an index signature gives, the
-//! array or the iterator an interface extends, and the mark of a type with more members than the declarations write.
+//! The declarations of the standard library (007 T021, FR-008): `data/lib.d.ts` is hoisted in a scope of its own the
+//! first time a program names something the program does not declare. Its types and values are what a name no scope of
+//! the program binds stands for.
 
-use rtc_swc::ast::{Expr, Ident, Module, TsIndexSignature};
+use std::rc::Rc;
 
-use crate::binder::{Checker, Generic};
-use crate::intern::{Property, Type, TypeId, well_known};
+use rtc_swc::ast::{Decl, Expr, Ident, Module, ModuleItem, Pat, Stmt};
+use rtc_syntax::parse::{FileKind, parse_file};
 
-/// The library's declarations.
-const PRELUDE: &str = include_str!("../data/prelude.d.ts");
+use crate::binder::{Checker, Scope};
+use crate::intern::{Property, Type, TypeId};
+
+/// The declarations the checker reads.
+const TEXT: &str = include_str!("../data/lib.d.ts");
 
 /// The error classes, a module of the programs that name one of them.
 pub const ERRORS: &str = include_str!("../data/errors.ts");
@@ -32,39 +32,34 @@ const ERROR_CLASSES: [&str; 9] = [
     "SuppressedError",
 ];
 
-/// The member that holds the type a number index gives.
-pub(crate) const NUMBER_INDEX: &str = "\u{1}number";
-
-/// The member that holds the type a string index gives.
-pub(crate) const STRING_INDEX: &str = "\u{1}string";
-
-/// The member that holds the array type an interface extends.
-pub(crate) const ARRAY_BASE: &str = "\u{1}array";
-
-/// The member that marks a type with members the declarations leave out.
-const OPEN: &str = "\u{1}open";
-
-/// The member that holds what the `next()` of an iterator an interface extends gives.
-pub(crate) const ITERATED: &str = "\u{1}iterated";
-
-/// The member that tells which class an instance is of, for the types its methods' bodies give.
-pub(crate) const CLASS: &str = "\u{1}class";
-
-/// Whether a member is one of those no program can name.
-pub(crate) fn is_hidden(name: &str) -> bool {
-    name.starts_with('\u{1}')
-}
+/// The index the library's file has in the tables keyed by file, which no file of a program has.
+const LIBRARY_FILE: usize = usize::MAX;
 
 /// The members of the library's objects that a later version of the language adds, with that version (TS2550).
-const LATER: &[(&str, &str, &str)] = &[
-    ("Intl", "DurationFormat", "es2025"),
-    ("MapConstructor", "getOrInsert", "esnext"),
-    ("Math", "f16round", "es2025"),
-    ("RegExpConstructor", "escape", "es2025"),
-];
+const LATER: &[(&str, &str, &str)] = &[("MapConstructor", "getOrInsert", "esnext")];
 
-/// The methods that make an object iterable.
-const ITERATION_METHODS: [&str; 2] = ["[Symbol.iterator]", "[Symbol.asyncIterator]"];
+thread_local! {
+    /// The parsed declarations, shared by the checkers of a thread.
+    static MODULE: Rc<Module> = Rc::new(
+        parse_file(TEXT.as_bytes(), FileKind::Dts).program.expect("data/lib.d.ts parses"),
+    );
+}
+
+/// The names the library's declarations declare, sorted.
+fn declared_names() -> &'static [&'static str] {
+    static NAMES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+    NAMES.get_or_init(|| {
+        let heads = ["interface ", "type ", "declare var ", "declare function "];
+        let mut names: Vec<&'static str> = TEXT
+            .lines()
+            .filter_map(|line| heads.iter().find_map(|head| line.strip_prefix(head)))
+            .filter_map(|rest| rest.split(|c: char| !(c.is_alphanumeric() || c == '_')).next())
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        names
+    })
+}
 
 /// The version of the language that adds member `name` to the library type `owner`.
 pub(crate) fn added_later(owner: &str, name: &str) -> Option<&'static str> {
@@ -72,17 +67,10 @@ pub(crate) fn added_later(owner: &str, name: &str) -> Option<&'static str> {
 }
 
 impl Checker {
-    /// The type of the library value `name`, when the declarations model it.
-    pub(crate) fn library_value(&mut self, name: &str) -> Option<TypeId> {
-        let module = self.library_module()?;
-        let symbol = self.modules[module].scope.as_ref()?.value(name)?;
-        Some(self.symbols[symbol].ty)
-    }
-
     /// The class of the error module `ident` reads: the module that reads it imports that one.
     pub(crate) fn error_class(&mut self, ident: &Ident) -> Option<TypeId> {
-        let module = self.declared.errors.filter(|_| ERROR_CLASSES.contains(&&*ident.sym))?;
-        let symbol = self.modules[module].scope.as_ref()?.value(&ident.sym)?;
+        let module = self.error_module(&ident.sym)?;
+        let symbol = self.modules[module].scope.as_ref()?.value_of(&ident.sym)?;
         self.ir.reference(self.file, ident, symbol);
         let imports = &mut self.modules[self.file].imports;
         if !imports.contains(&module) {
@@ -91,62 +79,65 @@ impl Checker {
         Some(self.symbols[symbol].ty)
     }
 
-    /// The library type `name` and how it takes type arguments, when the declarations model it.
-    pub(crate) fn library_type(&mut self, name: &str) -> Option<(TypeId, Option<Generic>)> {
-        if !crate::builtins::lib_type(name) {
-            return None;
+    /// The module of the error classes, when `name` is one of them.
+    fn error_module(&self, name: &str) -> Option<usize> {
+        self.declared.errors.filter(|_| ERROR_CLASSES.contains(&name))
+    }
+
+    /// Hoists the library's declarations the first time one of them is named; whether `name` is one.
+    fn open_library(&mut self, name: &str) -> bool {
+        if declared_names().binary_search(&name).is_err() {
+            return false;
         }
-        let errors = self.declared.errors.filter(|_| ERROR_CLASSES.contains(&name));
-        let module = errors.or_else(|| self.library_module())?;
-        let scope = self.modules[module].scope.as_ref()?;
-        Some((scope.ty(name)?, scope.generic(name)))
-    }
-
-    /// The module of the declarations, hoisted the first time; `None` while it is.
-    fn library_module(&mut self) -> Option<usize> {
-        if let Some(module) = self.declared.library {
-            return self.modules[module].scope.is_some().then_some(module);
+        if self.declared.library.is_none() {
+            // While it is being hoisted its names are found in its own scope, which is the open one.
+            self.declared.library = Some(Scope::default());
+            let scope = self.library_scope(&MODULE.with(Rc::clone));
+            self.declared.library = Some(scope);
+            self.record_library_generics();
         }
-        let index = self.modules.len();
-        self.declared.library = Some(index);
-        let name = "prelude.d.ts";
-        self.modules.push(crate::modules::ModuleInfo { name: name.to_owned(), ..Default::default() });
-        let ast = crate::parse(&crate::File { name, text: PRELUDE })?;
-        self.hoist_library(index, &ast);
-        Some(index)
+        true
     }
 
-    /// Hoists the declarations in a scope of their own, whatever is being checked meanwhile.
-    fn hoist_library(&mut self, index: usize, ast: &Module) {
-        let scopes = std::mem::replace(&mut self.scopes, vec![crate::binder::Scope::default()]);
-        let file = std::mem::replace(&mut self.file, index);
-        let ambient = std::mem::replace(&mut self.ambient, true);
-        let building = std::mem::replace(&mut self.building_types, false);
-        let found = std::mem::take(&mut self.diagnostics);
-        self.hoist_module(ast);
-        self.type_library_values(ast);
-        self.diagnostics = found;
-        self.building_types = building;
-        self.ambient = ambient;
-        self.file = file;
-        self.modules[index].scope = std::mem::replace(&mut self.scopes, scopes).into_iter().next();
-    }
-
-    /// Gives each `declare const` of the declarations its annotation.
-    fn type_library_values(&mut self, ast: &Module) {
-        use rtc_swc::ast::{Decl, ModuleItem, Pat, Stmt};
-        for item in &ast.body {
+    /// The scope the library's declarations make, built apart from the program being checked.
+    fn library_scope(&mut self, module: &Module) -> Scope {
+        let scopes = std::mem::replace(&mut self.scopes, vec![Scope::default()]);
+        let file = std::mem::replace(&mut self.file, LIBRARY_FILE);
+        let building = std::mem::replace(&mut self.building_types, true);
+        let deferred = std::mem::take(&mut self.deferred_params);
+        let statics = std::mem::take(&mut self.static_params);
+        let keys = std::mem::take(&mut self.declared.pending_keys);
+        let reported = self.diagnostics.len();
+        self.hoist_module(module);
+        for item in &module.body {
             let ModuleItem::Stmt(Stmt::Decl(Decl::Var(var))) = item else { continue };
             for declarator in &var.decls {
                 let Pat::Ident(binding) = &declarator.name else { continue };
-                let Some(annotation) = &binding.type_ann else { continue };
-                let ty = self.resolve(&annotation.type_ann);
-                let Some(symbol) = self.lookup(&binding.id.sym) else { continue };
-                self.symbols[symbol].ty = ty;
+                let (Some(symbol), Some(annotation)) = (self.lookup_local(&binding.id.sym), &binding.type_ann) else {
+                    continue;
+                };
+                self.symbols[symbol].ty = self.resolve(&annotation.type_ann);
                 self.symbols[symbol].reached = true;
                 self.mark_assigned(symbol);
             }
         }
+        self.diagnostics.truncate(reported);
+        self.declared.pending_keys = keys;
+        self.static_params = statics;
+        self.deferred_params = deferred;
+        self.building_types = building;
+        self.file = file;
+        let mut library = std::mem::replace(&mut self.scopes, scopes);
+        library.pop().unwrap_or_default()
+    }
+
+    /// The type the library declares under `name`: an error class, or an instance of its own for a type without
+    /// parameters, whose members are read when they are needed.
+    pub(crate) fn library_type(&mut self, name: &str) -> Option<TypeId> {
+        if let Some(module) = self.error_module(name) {
+            return self.modules[module].scope.as_ref()?.type_of(name);
+        }
+        self.open_library(name).then(|| self.declared.library.as_ref().and_then(|scope| scope.type_of(name))).flatten()
     }
 
     /// Whether class `id` is one of the library.
@@ -156,186 +147,43 @@ impl Checker {
 
     /// The class `name` of the library.
     pub(crate) fn library_class(&mut self, name: &str) -> Option<u32> {
-        let (instance, _) = self.library_type(name)?;
+        let instance = self.library_type(name)?;
         let ids = (0..self.classes.len()).filter_map(|id| u32::try_from(id).ok());
         ids.filter(|id| self.is_library_class(*id)).find(|id| self.classes[*id as usize].instance == instance)
     }
 
-    /// The member that names class `id` in its instance type.
-    pub(crate) fn class_tag(&mut self, id: u32) -> Property {
-        let ty = self.types.intern(Type::NumberLiteral(f64::from(id).to_bits()));
-        Property { optional: true, ..Property::new(CLASS, ty) }
-    }
-
-    /// The type the body of a method or a getter without a return type gives member `name` of an instance or of a
-    /// class value, found in the class or in the ones it extends.
-    pub(crate) fn inferred_member(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
-        let (mut class, is_static) = if let Type::Class(id) = self.types.get(object) {
-            (*id, true)
-        } else {
-            let tag = self.own_property(object, CLASS)?;
-            let id = (0..self.classes.len()).filter_map(|id| u32::try_from(id).ok()).find(
-                |id| matches!(self.types.get(tag), Type::NumberLiteral(bits) if *bits == f64::from(*id).to_bits()),
-            )?;
-            (id, false)
-        };
-        for _ in 0..=self.classes.len() {
-            if let Some(found) = self.declared.inferred_members.get(&(class, is_static, name.to_owned())) {
-                let found = *found;
-                let base = self.classes[class as usize].instance;
-                return Some(if is_static { found } else { self.returning_receiver(found, base, object) });
-            }
-            class = self.classes[class as usize].base?;
-        }
-        None
-    }
-
-    /// A method of type `method` that returns `this` gives the type of what it is called on: `object`, an instance of
-    /// a class that extends the one whose instances are `base`.
-    pub(crate) fn returning_receiver(&mut self, method: TypeId, base: TypeId, object: TypeId) -> TypeId {
-        let Type::Object { properties, mut calls } = self.types.get(method).clone() else { return method };
-        if base == object || calls.iter().all(|call| call.ret != base) {
-            return method;
-        }
-        for call in calls.iter_mut().filter(|call| call.ret == base) {
-            call.ret = object;
-        }
-        self.types.intern(Type::Object { properties, calls })
-    }
-
-    /// An index signature as the member that holds its type, optional so an object without one still fits.
-    pub(crate) fn index_member(&mut self, signature: &TsIndexSignature) -> Option<Property> {
-        let [rtc_swc::ast::TsFnParam::Ident(key)] = signature.params.as_slice() else { return None };
-        let key = self.resolve(&key.type_ann.as_ref()?.type_ann);
-        let name = match key {
-            well_known::NUMBER => NUMBER_INDEX,
-            well_known::STRING => STRING_INDEX,
-            _ => return None,
-        };
-        let ty = self.resolve(&signature.type_ann.as_ref()?.type_ann);
-        Some(Property { optional: true, readonly: signature.readonly, ..Property::new(name, ty) })
-    }
-
-    /// The object an interface that extends `Array<T>` or `ReadonlyArray<T>` inherits: the array, in its member.
-    pub(crate) fn array_base(&mut self, array: TypeId) -> TypeId {
-        let base = Property { optional: true, ..Property::new(ARRAY_BASE, array) };
-        self.types.intern(Type::Object { properties: vec![base], calls: Vec::new() })
-    }
-
-    /// What an interface inherits from `Iterator<T>`, `Iterable<T>` or `IterableIterator<T>`.
-    pub(crate) fn iterator_base(&mut self, name: &str, element: TypeId) -> TypeId {
-        let mut properties = Vec::new();
-        if name != "Iterable" {
-            properties.push(Property { optional: true, ..Property::new(ITERATED, element) });
-            properties.push(Property::new("next", well_known::ERROR));
-        }
-        if name != "Iterator" {
-            let iterator = self.library_instance("Iterator", vec![element, well_known::ERROR, well_known::ERROR]);
-            let method = crate::builtins::function(&mut self.types, &[], iterator);
-            properties.push(Property::new("[Symbol.iterator]", method));
-        }
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
-        self.types.intern(Type::Object { properties, calls: Vec::new() })
-    }
-
-    /// Whether an interface that is both an iterator and an iterable gives one element as the first and another as
-    /// the second: no generator is both.
-    pub(crate) fn iterates_two_ways(&mut self, ty: TypeId) -> bool {
-        let (Some(own), Some(given)) = (self.hidden_member(ty, ITERATED), self.iterator_element(ty)) else {
-            return false;
-        };
-        !self.assignable(own, given)
-    }
-
-    /// The array type the only array of `target` extends: `target` itself, or the one member of a union that takes an
-    /// array.
-    pub(crate) fn only_array_base(&mut self, target: TypeId) -> Option<TypeId> {
-        let mut found = None;
-        for member in self.types.members(target) {
-            let expanded = self.types.expand(member);
-            match self.types.get(expanded) {
-                Type::Array { .. } | Type::Tuple { .. } | Type::Error | Type::Unknown | Type::Param(_) => return None,
-                _ => {}
-            }
-            // One that asks for members no array literal has takes none.
-            if let Type::Object { properties, .. } = self.types.get(expanded)
-                && properties.iter().all(|p| p.optional)
-                && let Some(base) = self.own_property(expanded, ARRAY_BASE)
-                && found.replace(base).is_some()
-            {
-                return None;
-            }
-        }
-        found
-    }
-
-    /// The hidden member `key` of an object type.
-    pub(crate) fn hidden_member(&mut self, object: TypeId, key: &str) -> Option<TypeId> {
-        let object = self.types.expand(object);
-        self.own_property(object, key)
-    }
-
-    /// The type member `name` of an object type has through what the type does not write out: the array it extends,
-    /// its string index, or no known one for a type with more members.
-    pub(crate) fn unwritten_member(&mut self, properties: &[Property], name: &str) -> Option<TypeId> {
-        let hidden = |key: &str| properties.iter().find(|p| p.name == key).map(|p| p.ty);
-        if let Some(found) = hidden(ARRAY_BASE).and_then(|array| self.property(array, name)) {
-            return Some(found);
-        }
-        if let Some(value) = hidden(STRING_INDEX) {
-            return Some(self.types.union(&[value, well_known::UNDEFINED]));
-        }
-        hidden(OPEN).map(|_| well_known::ERROR)
-    }
-
-    /// The element `object[key]` reads through an index signature or the array the type extends, for a key that names
-    /// none of its members; `None` when it has neither.
-    pub(crate) fn index_element(&mut self, object: TypeId, key: TypeId) -> Option<TypeId> {
-        let numeric = matches!(self.types.get(key), Type::Number | Type::NumberLiteral(_));
-        let element = if numeric {
-            match self.hidden_member(object, ARRAY_BASE) {
-                Some(array) => Some(self.element_of(array)),
-                None => self.hidden_member(object, NUMBER_INDEX),
-            }
-        } else {
-            None
-        };
-        let element = element.or_else(|| self.hidden_member(object, STRING_INDEX));
-        if let Some(element) = element {
-            return Some(self.types.union(&[element, well_known::UNDEFINED]));
-        }
-        self.hidden_member(object, OPEN).map(|_| well_known::ERROR)
-    }
-
-    /// What `object[key] = …` writes through a number index: its element, without the `undefined` a read adds.
-    pub(crate) fn element_written(&mut self, object: TypeId, key: TypeId) -> Option<TypeId> {
-        if !matches!(self.types.get(key), Type::Number | Type::NumberLiteral(_)) {
+    /// The type parameters and the interner's index of the generic type the library declares under `name`.
+    pub(crate) fn library_generic_type(&mut self, name: &str) -> Option<(Vec<u32>, u32)> {
+        if !self.open_library(name) {
             return None;
         }
-        self.hidden_member(object, NUMBER_INDEX)
+        self.declared.library.as_ref().and_then(|scope| scope.generic_of(name)).filter(|(params, _)| !params.is_empty())
     }
 
-    /// What iterating a value gives through its `[Symbol.iterator]()` or its `[Symbol.asyncIterator]()`: the element of the iterator it returns, or the
-    /// `value` its `next()` returns; `None` for a type without that method.
-    pub(crate) fn iterator_element(&mut self, ty: TypeId) -> Option<TypeId> {
-        if let Some(array) = self.hidden_member(ty, ARRAY_BASE) {
-            return Some(self.element_of(array));
+    /// The type of the value the library declares under `name`.
+    pub(crate) fn library_value(&mut self, name: &str) -> Option<TypeId> {
+        if !self.open_library(name) {
+            return None;
         }
-        let expanded = self.types.expand(ty);
-        let method = ITERATION_METHODS.iter().find_map(|name| self.own_property(expanded, name))?;
-        let Some(signature) = self.first_signature(method) else { return Some(well_known::ERROR) };
-        // A method that returns `this` returns the object itself.
-        let iterator = if signature.ret == well_known::ERROR { expanded } else { signature.ret };
-        if let Some(element) = self.iterator_yields(iterator) {
-            return Some(element);
-        }
-        let next = self.property(iterator, "next").and_then(|next| self.first_signature(next));
-        // An asynchronous iterator gives a promise of each result.
-        let result = next.map_or(well_known::ERROR, |next| self.awaited(next.ret));
-        if self.types.get(result) == &Type::Error {
-            return Some(well_known::ERROR);
-        }
-        Some(self.property(result, "value").unwrap_or(well_known::ERROR))
+        let symbol = self.declared.library.as_ref().and_then(|scope| scope.value_of(name))?;
+        Some(self.symbols[symbol].ty)
+    }
+
+    /// An array type as the object of its members, for an interface that extends `Array<T>`.
+    pub(crate) fn array_as_object(&mut self, array: TypeId) -> TypeId {
+        let Type::Array { element, readonly } = *self.types.get(array) else { return array };
+        let mutating = if readonly { &[][..] } else { crate::builtins::MUTATING_ARRAY_MEMBERS };
+        let names: Vec<&str> = crate::builtins::READONLY_ARRAY_MEMBERS.iter().chain(mutating).copied().collect();
+        let mut properties: Vec<Property> = names
+            .into_iter()
+            .filter_map(|name| {
+                let ty = crate::builtins::array_member(&mut self.types, element, readonly, name)?;
+                Some(Property::new(name, ty))
+            })
+            .collect();
+        properties.push(Property::new(crate::intern::NUMBER_INDEX_KEY, element));
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        self.types.intern(Type::Object { properties, calls: Vec::new() })
     }
 
     /// The type of `Object.freeze(value)`: a readonly array, a function as it is, or the object with its properties

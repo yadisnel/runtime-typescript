@@ -22,7 +22,10 @@ pub(crate) fn bare(expr: &Expr) -> &Expr {
 impl FunctionCx<'_, '_> {
     /// The value of `expr`.
     pub fn expr(&mut self, expr: &Expr) -> Lower<Value> {
-        self.at(expr.span(), |f| f.expr_here(expr))
+        self.at(expr.span(), |f| {
+            let value = f.expr_here(expr)?;
+            f.out_of_holder(value, expr)
+        })
     }
 
     /// The value of `expr` as a `ty`.

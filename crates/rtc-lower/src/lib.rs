@@ -37,6 +37,7 @@ mod objects;
 mod operators;
 mod places;
 pub mod preempt;
+mod recursive;
 mod runtime;
 mod ssa;
 pub mod stack_check;

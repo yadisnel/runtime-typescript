@@ -1,0 +1,6 @@
+next done
+after next true ERR_INDEX_GAP
+same length done
+longer true ERR_INDEX_GAP
+shorter done
+1

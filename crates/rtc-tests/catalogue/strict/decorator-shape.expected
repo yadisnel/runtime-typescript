@@ -1,0 +1,9 @@
+error[strict::decorator-shape]: a class decorator returns a class of another shape
+ --> src/main.ts:2:3
+  |
+2 |   return class extends target {
+  |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ adds the field 'id' to 'User'
+  |
+  = help: Return the class it receives, and declare the fields in the class.
+
+1 error

@@ -63,6 +63,7 @@ impl Checker {
     pub(crate) fn close_this(&mut self, generic: u32, open: TypeId) -> TypeId {
         let param = self.this_param(generic);
         let itself = self.types.constraint(param).unwrap_or(well_known::ERROR);
+        self.types.begin_origin(generic, open);
         let closed = self.types.substitute(open, &[(param, itself)]);
         if closed != open {
             self.declared.open_types.insert(closed, OpenType { param, open });
@@ -118,7 +119,7 @@ impl Checker {
         let parts: Vec<TypeId> = members.iter().map(|m| self.seen_from(*m, this)).collect();
         let open = self.joined(&parts);
         let closed = self.close_this(generic, open);
-        self.types.set_generic_body(generic, closed);
+        self.set_generic_body(generic, closed);
         self.declared.open_intersections.insert(members.to_vec(), closed);
         closed
     }
@@ -153,7 +154,7 @@ impl Checker {
         let params = self.types.generic_params(generic);
         let mut map: Vec<(u32, TypeId)> = Vec::new();
         for (i, param) in params.into_iter().enumerate() {
-            let default = self.type_params[param as usize].default.unwrap_or(well_known::UNKNOWN);
+            let default = self.type_param(param).default.unwrap_or(well_known::UNKNOWN);
             let ty = args.get(i).copied().unwrap_or_else(|| self.types.substitute(default, &map));
             map.push((param, ty));
         }

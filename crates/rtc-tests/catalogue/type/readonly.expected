@@ -1,0 +1,9 @@
+error[type::readonly]: Cannot assign to 'name' because it is a read-only property.
+ --> src/main.ts:2:6
+  |
+2 | user.name = "eva";
+  |      ^^^^
+  |
+  = help: Make a new value with the change, or remove `readonly` if the value may change.
+
+1 error

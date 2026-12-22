@@ -21,6 +21,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-brotli"
+version = "0.1.0"
+
+[[package]]
 name = "rt-cldr"
 version = "0.1.0"
 
@@ -66,6 +70,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-compress"
+version = "0.1.0"
+dependencies = [
+ "rt-types",
+]
+
+[[package]]
 name = "rt-deflate"
 version = "0.1.0"
 dependencies = [
@@ -75,6 +86,10 @@ dependencies = [
 
 [[package]]
 name = "rt-dwarf"
+version = "0.1.0"
+
+[[package]]
+name = "rt-encoding-core"
 version = "0.1.0"
 
 [[package]]
@@ -95,6 +110,13 @@ version = "0.1.0"
 
 [[package]]
 name = "rt-hash"
+version = "0.1.0"
+dependencies = [
+ "rt-types",
+]
+
+[[package]]
+name = "rt-http-proto"
 version = "0.1.0"
 dependencies = [
  "rt-types",
@@ -161,6 +183,10 @@ dependencies = [
  "rt-gc",
  "rt-runtime",
 ]
+
+[[package]]
+name = "rt-std-lang"
+version = "0.1.0"
 
 [[package]]
 name = "rt-toml"
@@ -336,7 +362,6 @@ version = "0.1.0"
 dependencies = [
  "rtc-diag",
  "rtc-hints",
- "rtc-resolve",
  "rtc-syntax",
  "rtc-types",
 ]

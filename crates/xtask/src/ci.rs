@@ -12,6 +12,7 @@ pub const FULL: &[(&str, &[&str])] = &[
     ("coverage", &["--min", "95"]),
     ("fuzz", &["--all", "--time", "60"]),
     ("strict-suite", &[]),
+    ("strict-suite", &["--suite", "lang"]),
     ("differential", &[]),
     ("bench-reference", &[]),
     ("specs", &[]),

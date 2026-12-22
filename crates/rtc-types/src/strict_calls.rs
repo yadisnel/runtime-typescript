@@ -3,6 +3,7 @@
 use rtc_swc::ast::{CallExpr, Callee, Expr, Lit, MemberExpr, MemberProp, NewExpr, UnaryOp};
 use rtc_swc::common::{Span, Spanned};
 
+use crate::annex_b;
 use crate::binder::offset;
 use crate::intern::Type;
 use crate::ir::SymbolKind;
@@ -31,6 +32,7 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
             let message = "'arguments' is an array-like object of the call".to_owned();
             rules.emit_at("strict::arguments", ident.span, message, "'arguments'".to_owned());
         }
+        Expr::Ident(_) => annex_b::global_rule(rules, expr),
         Expr::Bin(binary) if is_loose(binary.op) => {
             if !is_nullish_literal(&binary.left) && !is_nullish_literal(&binary.right) {
                 let op = if binary.op == rtc_swc::ast::BinaryOp::EqEq { "==" } else { "!=" };
@@ -44,10 +46,6 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
             }
         }
         Expr::Member(member) => member_rules(rules, member),
-        // `key in value` reads the value as an object.
-        Expr::Bin(binary) if binary.op == rtc_swc::ast::BinaryOp::In => {
-            unknown_use(rules, &binary.right, binary.right.span());
-        }
         Expr::Object(object) => spread_rules(rules, object),
         Expr::Tpl(_) | Expr::Bin(_) => coercion_rules(rules, expr),
         Expr::TsAs(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
@@ -143,11 +141,14 @@ fn object_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) {
             let message = "'Object.assign' writes fields onto an existing object".to_owned();
             rules.emit_at("strict::object-assign", call.span, message, label);
         }
-    } else if ["setPrototypeOf", "defineProperty", "defineProperties"]
-        .iter()
-        .any(|m| is_global_member(rules, callee, "Object", m))
-    {
+    } else if is_global_member(rules, callee, "Object", "setPrototypeOf") {
         prototype(rules, call.span);
+    } else if let Expr::Member(member) = callee
+        && rules.is_global(&member.obj, "Object")
+        && let MemberProp::Ident(name) = &member.prop
+        && let Some((code, why)) = annex_b::of_object(&name.sym)
+    {
+        rules.emit_at(code, call.span, why.to_owned(), format!("rt has no 'Object.{}'", name.sym));
     } else if is_member_of_global(rules, callee, "Reflect") {
         let message = "'Reflect' reads and writes properties by name at run time".to_owned();
         rules.emit_at("strict::proxy", call.span, message, "reflection".to_owned());
@@ -231,25 +232,12 @@ fn assign_rules(rules: &mut Rules<'_>, member: &MemberExpr, assign: Span) {
     }
 }
 
-/// A read of `__proto__`, or a use of an `unknown` value that no guard narrowed.
+/// A read of `__proto__`.
 fn member_rules(rules: &mut Rules<'_>, member: &MemberExpr) {
     if matches!(&member.prop, MemberProp::Ident(p) if &*p.sym == "__proto__") {
         prototype(rules, member.span);
-        return;
     }
-    unknown_use(rules, &member.obj, member.span);
-}
-
-/// A use of `value` as an object when its type is `unknown` and no guard narrowed it (`strict::unknown-use`, the
-/// official TS18046), over `at`: the read for a member, the value for `in`.
-fn unknown_use(rules: &mut Rules<'_>, value: &Expr, at: Span) {
-    if rules.type_of(value).is_some_and(|ty| ty == crate::intern::well_known::UNKNOWN) {
-        let message = match strip(value) {
-            Expr::Ident(ident) => format!("'{}' is 'unknown' and no guard narrows it before this use", ident.sym),
-            _ => "the value is 'unknown' and no guard narrows it before this use".to_owned(),
-        };
-        rules.emit_at("strict::unknown-use", at, message, "use of an unknown value".to_owned());
-    }
+    annex_b::member_rule(rules, member);
 }
 
 /// `(0, eval)(…)`: a sequence that ends with the global `eval`.
