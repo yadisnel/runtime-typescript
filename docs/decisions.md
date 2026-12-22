@@ -798,8 +798,8 @@ The decision that makes an experimental module stable (040 FR-014) has this form
 - Decision: the table of the program has an entry for each type of array and of promise, whose key is the text of the
   type, the same one in every module. The arrays of strings keep the id 3, because `rt_string_split` makes them.
   `rt_alloc_array` takes the id, which changes the ABI to its version 2. The entry of an array has the same mark as
-  that of a tuple, and the ids of both follow one another: `Array.isArray` of an `unknown` looks for the id among them.
-  The program does not look at the type of the elements in the buffer because an empty array has no buffer, and the
+  that of a tuple, and the ids of both follow one another, because `Array.isArray` looks for the id of an `unknown` in
+  that range. The program does not look at the type of the elements in the buffer because an empty array has no buffer, and the
   buffers of `Point[]` and of `string[]` have the same type of element.
 - Affects: 010, 011, 012
 
