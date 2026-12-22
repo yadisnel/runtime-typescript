@@ -119,8 +119,11 @@ impl Checker {
     /// getter without one returns what its setter's annotation takes.
     fn check_class_method(&mut self, id: u32, method: &rtc_swc::ast::ClassMethod, body: &[ClassMember]) {
         let info = self.classes[id as usize].clone();
-        let marks =
-            Marks { is_override: method.is_override, is_static: method.is_static, is_abstract: method.is_abstract };
+        let marks = Marks {
+            is_override: method.is_override,
+            is_static: method.is_static,
+            kind: MemberKind::of(method.is_abstract, self.ambient),
+        };
         self.check_override(id, &method.key, marks);
         if method.kind != MethodKind::Method {
             self.check_accessor_this(&method.function);
@@ -406,6 +409,7 @@ impl Checker {
     fn check_method_shape(&mut self, member: &ClassMember, later: &[ClassMember], all: &[ClassMember]) {
         if let ClassMember::Constructor(constructor) = member
             && constructor.body.is_none()
+            && !self.ambient
             && !later.iter().any(|m| matches!(m, ClassMember::Constructor(c) if c.body.is_some()))
         {
             self.report_official(2390, constructor.span, "Constructor implementation is missing.".to_owned());
@@ -496,7 +500,7 @@ impl Checker {
     /// TS2612: a field of a derived class without an initializer that the base already has, not as an abstract
     /// member; as a class field it would set the base's property to `undefined`.
     fn check_field_overwrite(&mut self, id: u32, prop: &rtc_swc::ast::ClassProp) {
-        if prop.value.is_some() || prop.declare || prop.is_static {
+        if prop.value.is_some() || prop.declare || prop.is_static || self.ambient {
             return;
         }
         let Some(base) = self.classes[id as usize].base else { return };
@@ -534,7 +538,11 @@ impl Checker {
             let message = format!("Member '{name}' implicitly has an 'any' type.");
             self.report_numbered(codes::IMPLICIT_ANY, 7008, prop.key.span(), message);
         }
-        let marks = Marks { is_override: prop.is_override, is_static: prop.is_static, is_abstract: prop.is_abstract };
+        let marks = Marks {
+            is_override: prop.is_override,
+            is_static: prop.is_static,
+            kind: MemberKind::of(prop.is_abstract, self.ambient || prop.declare),
+        };
         self.check_override(id, &prop.key, marks);
         self.check_field_overwrite(id, prop);
         let Some(value) = &prop.value else { return };
@@ -777,9 +785,11 @@ impl Checker {
     }
 
     /// `override` on a member the base has not on the same side (TS4113), or a member that overrides one without it
-    /// (TS4114, and TS4116 for an abstract member that overrides an abstract one, as `noImplicitOverride` asks).
+    /// (TS4114, and TS4116 for an abstract member that overrides an abstract one, as `noImplicitOverride` asks), which an
+    /// ambient member need not say.
     fn check_override(&mut self, id: u32, key: &rtc_swc::ast::PropName, marks: Marks) {
-        let Marks { is_override, is_static, is_abstract } = marks;
+        let Marks { is_override, is_static, kind } = marks;
+        let asked = !is_override && kind != MemberKind::Ambient;
         let at = key.span();
         let Some(name) = self.class_key_name(key) else {
             if is_override && matches!(key, rtc_swc::ast::PropName::Computed(_)) {
@@ -806,13 +816,13 @@ impl Checker {
         };
         // Implementing an abstract member needs no `override`; declaring it abstract again does.
         let over_abstract = !is_static && base_info.abstract_members.contains(&name);
-        if inherited && !is_override && over_abstract && is_abstract {
+        if inherited && asked && over_abstract && kind == MemberKind::Abstract {
             let message = format!(
                 "This member must have an 'override' modifier because it overrides an abstract method that is declared in the base class '{}'.",
                 base_info.name
             );
             self.report_numbered(codes::OVERRIDE, 4116, at, message);
-        } else if inherited && !is_override && !over_abstract {
+        } else if inherited && asked && !over_abstract {
             let message = format!(
                 "This member must have an 'override' modifier because it overrides a member in the base class '{}'.",
                 base_info.name
@@ -918,8 +928,11 @@ impl Checker {
     }
 
     /// Fields with a type that holds no `undefined`, no initializer and no assignment at the top level of the
-    /// constructor (TS2564, as `strictPropertyInitialization` asks).
+    /// constructor (TS2564, as `strictPropertyInitialization` asks). Those of an ambient class have it elsewhere.
     fn check_initialized(&mut self, class: &Class) {
+        if self.ambient {
+            return;
+        }
         let assigned: Vec<String> = class
             .body
             .iter()
@@ -1502,7 +1515,26 @@ fn needs_value(prop: &rtc_swc::ast::ClassProp) -> bool {
 struct Marks {
     is_override: bool,
     is_static: bool,
-    is_abstract: bool,
+    kind: MemberKind,
+}
+
+/// What a member of a class is to the rules of `override`.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MemberKind {
+    Concrete,
+    Abstract,
+    /// Declared without a body or a value, abstract or not.
+    Ambient,
+}
+
+impl MemberKind {
+    fn of(is_abstract: bool, is_ambient: bool) -> Self {
+        match (is_ambient, is_abstract) {
+            (true, _) => Self::Ambient,
+            (false, true) => Self::Abstract,
+            (false, false) => Self::Concrete,
+        }
+    }
 }
 
 /// Whether a statement holds a `super(…)` call anywhere outside the functions and classes inside it.
