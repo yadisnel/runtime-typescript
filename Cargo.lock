@@ -313,6 +313,7 @@ version = "0.1.0"
 dependencies = [
  "rt-cldr",
  "rt-crypto",
+ "rt-sqlite",
  "rt-std-encoding",
  "rt-x509",
 ]

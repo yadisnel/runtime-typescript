@@ -4,3 +4,4 @@ mod decode;
 mod mysql;
 mod pool;
 mod postgres;
+mod sqlite;

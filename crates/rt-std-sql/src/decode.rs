@@ -122,8 +122,16 @@ impl Plan {
     ///
     /// [`Reason::Null`] and [`Reason::Mismatch`].
     pub fn decode(&self, mut value: impl FnMut(usize) -> Result<Value, Mismatch>) -> Result<Vec<Value>, DecodeError> {
+        self.decode_as(|at, _| value(at))
+    }
+
+    /// The same, where `value` knows the type of the field.
+    pub(crate) fn decode_as(
+        &self,
+        mut value: impl FnMut(usize, &Kind) -> Result<Value, Mismatch>,
+    ) -> Result<Vec<Value>, DecodeError> {
         let read = |(field, at): (&Field, &usize)| {
-            let value = value(*at).map_err(|_| field.error(Reason::Mismatch))?;
+            let value = value(*at, &field.kind).map_err(|_| field.error(Reason::Mismatch))?;
             let is_null = value == Value::Null;
             convert(value, &field.kind).map_err(|_| field.error(if is_null { Reason::Null } else { Reason::Mismatch }))
         };
