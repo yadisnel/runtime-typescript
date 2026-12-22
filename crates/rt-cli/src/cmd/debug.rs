@@ -7,9 +7,10 @@ use std::os::unix::process::CommandExt as _;
 use std::path::Path;
 use std::process::Command;
 
+use rt_project::project::{Project, toolchain};
+
 use crate::args::{Invocation, UsageError};
 use crate::commands::{Output, exit};
-use crate::project::{Project, toolchain};
 
 /// The folder of the toolchain with the scripts of the debuggers.
 const SCRIPTS: &str = "debug";
@@ -25,7 +26,9 @@ pub fn run(invocation: &Invocation) -> Output {
         Err(error) => return Output::error(&format!("cannot debug `{app}`: {error}"), exit::ENVIRONMENT),
     };
     // Without a project the sources are looked for from the current folder.
-    let sources = Project::path(invocation).ok().and_then(|path| Some(path.parent()?.to_path_buf()));
+    let sources = Project::path(invocation.folder(), invocation.value("--manifest-path"))
+        .ok()
+        .and_then(|path| Some(path.parent()?.to_path_buf()));
     let sources = sources.or_else(|| invocation.folder().canonicalize().ok()).unwrap_or_default();
     let lldb = invocation.has("--lldb");
     let (debugger, script) = if lldb { ("lldb", "rt_lldb.py") } else { ("gdb", "rt_gdb.py") };

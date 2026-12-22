@@ -248,16 +248,16 @@ fn quoted(words: &[&str]) -> String {
 }
 
 /// What the name of a package is made of.
-pub(crate) const NAME_RULE: &str = "a name has lowercase letters, digits and hyphens, and starts with a letter";
+pub const NAME_RULE: &str = "a name has lowercase letters, digits and hyphens, and starts with a letter";
 
 /// Whether a text can be the name of a package.
-pub(crate) fn is_name(text: &str) -> bool {
+pub fn is_name(text: &str) -> bool {
     text.starts_with(|c: char| c.is_ascii_lowercase())
         && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
 /// Whether a text is a version.
-pub(crate) fn is_version(text: &str) -> bool {
+pub fn is_version(text: &str) -> bool {
     let (rest, build) = text.split_once('+').map_or((text, None), |(rest, build)| (rest, Some(build)));
     let (core, pre) = rest.split_once('-').map_or((rest, None), |(core, pre)| (core, Some(pre)));
     let number = |part: &str| {

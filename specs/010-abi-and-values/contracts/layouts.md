@@ -55,7 +55,7 @@ The implementations are `ObjectLayout` in `crates/rt-abi/src/layouts.rs` and `La
 | 0 | free cell of the heap |
 | 1 | bytes without pointers; as an element type, elements without pointers |
 | 2 | string |
-| 3 | array |
+| 3 | array of strings, and append buffer |
 | 4 | element buffer |
 | 5 | limbs of a `bigint` |
 | 6 | continuation |
@@ -63,7 +63,7 @@ The implementations are `ObjectLayout` in `crates/rt-abi/src/layouts.rs` and `La
 | 8 | element type: closure |
 | 9, 10 | element types: general union of 16 and of 24 bytes |
 | 16 to 24 | `Error`, `TypeError`, `RangeError`, `SyntaxError`, `ReferenceError`, `URIError`, `EvalError`, `AggregateError`, `SuppressedError` |
-| 256 and up | the types of the program |
+| 256 and up | the types of the program: its shapes, and each type of array and of promise |
 
 The error classes that a program compiles have ids of the program as well. A test of whether an object is of one of them
 accepts both ids, and for `Error` every id from 16 to 24.

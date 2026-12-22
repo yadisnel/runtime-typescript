@@ -172,7 +172,8 @@ fn unions(rows: &Rows) {
 
 /// The type and the size of the elements of an array, after checking its buffer.
 fn elements(array: Object) -> (u32, u32) {
-    assert_eq!((array.header().type_id(), array.size()), (kind::ARRAY, 32));
+    assert!(array.header().type_id() >= kind::FIRST_PROGRAM, "each type of array is a type of the program");
+    assert_eq!(array.size(), 32);
     let start = array.at::<Array>(0).buffer().expect("a buffer");
     // SAFETY: the buffer of an array of the program.
     let start = unsafe { start.as_ref() };

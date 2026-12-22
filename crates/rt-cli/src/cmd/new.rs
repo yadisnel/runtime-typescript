@@ -6,11 +6,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use rt_names::MANIFEST_FILE;
+use rt_project::schema::{NAME_RULE, is_name};
+use rt_project::templates::{ALL, DEFAULT, Template};
 
 use crate::args::{Invocation, UsageError};
 use crate::commands::{Output, exit};
-use crate::schema::{NAME_RULE, is_name};
-use crate::templates::{ALL, DEFAULT, Template};
 
 /// The name of a project whose folder gives none.
 const UNNAMED: &str = "app";

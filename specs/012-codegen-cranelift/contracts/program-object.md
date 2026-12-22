@@ -16,9 +16,15 @@ order of their initializers, and changes only when one of those does.
 - A module binding is a thread-local symbol of the module that declares it, with its name in the IR; each core has its own.
 - The symbol of a function is its name in TypeScript with its module (017 `contracts/rt-lines.md`). A module names the functions of others, the runtime functions of
   010 and the symbols of this table as undefined symbols.
-- The key of a type is the name of its shape and how each field is held: `cell{f64}` and `cell{ptr}` are two types. A promise
-  is `promise{…}` with how its value is held.
-- Ids start at 256 and follow the keys in alphabetical order, each class right before its subclasses. `instance_of` compares
-  the id in the header with the range of the class.
+- The key of a type is the name of its shape and how each field is held: `cell{f64}` and `cell{ptr}` are two types. The key of
+  an array is `array<…>` with the text of the type of its elements, and that of a promise is `promise<…>` with the text
+  of the type of its value: `array<f64>`, `array<Point>`, `promise<(f64|str)>`. That text has the names of the shapes
+  and never their numbers, which are of one module. The arrays of strings are not in the table; the runtime makes them
+  too, and their id is 3 (010).
+- A module gives the table the arrays and the promises that it makes and those that are members of its unions.
+- Ids start at 256 and follow the keys in alphabetical order, each class right before its subclasses. The arrays and the
+  tuples come after the rest, so that one range of ids has them all: `rt_value_is_array` looks for the id in it.
+  `instance_of` compares the id in the header with the range of the class.
 - `.rt_types` holds 32-bit words: the number of types and, for each one, its id, its size, the number of its pointers and
-  their offsets, with the bit 0 set where the slot may hold something else. The bit 0 of the size is set in a tuple.
+  their offsets, with the bit 0 set where the slot may hold something else. The bit 0 of the size is set in an array
+  and in a tuple.

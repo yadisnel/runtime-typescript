@@ -789,6 +789,20 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   it, as TLS 1.3 removed it and HTTP/2 forbids it (RFC 9113, section 9.2.1).
 - Affects: 032, 033
 
+## D-072. Each type of array and of promise has its own type id
+
+- Date and author: 22-12-2026, session, on a defect of 012
+- Context: every array had the type id 3 and the id of a promise depended only on how its value is held. The header is
+  what tells the members of a union of pointer types, so in `number[] | string[]` and in
+  `Promise<string> | Promise<Point>` the program always took the same member and read strings as numbers.
+- Decision: the table of the program has an entry for each type of array and of promise, whose key is the text of the
+  type, the same one in every module. The arrays of strings keep the id 3, because `rt_string_split` makes them.
+  `rt_alloc_array` takes the id, which changes the ABI to its version 2. The entry of an array has the same mark as
+  that of a tuple, and the ids of both follow one another, because `Array.isArray` looks for the id of an `unknown` in
+  that range. The program does not look at the type of the elements in the buffer because an empty array has no buffer, and the
+  buffers of `Point[]` and of `string[]` have the same type of element.
+- Affects: 010, 011, 012
+
 ## D-073. The functions of `Math` come from `libm`
 
 - Date and author: 22-12-2026, session, on 019 FR-006

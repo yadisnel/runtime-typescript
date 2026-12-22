@@ -71,8 +71,8 @@ extern "C" fn alloc_beside(type_id: u32, size: u32, held: *mut u8) -> *mut u8 {
     or_throw(allocate(type_id, size as usize, region), memory_error)
 }
 
-extern "C" fn alloc_array(elem_type: u32, elem_size: u32, capacity: i64, to: u8) -> *mut u8 {
-    or_throw(alloc::new_array((elem_type, elem_size), capacity, region(to)), memory_error)
+extern "C" fn alloc_array(type_id: u32, elem_type: u32, elem_size: u32, capacity: i64, to: u8) -> *mut u8 {
+    or_throw(alloc::new_array(type_id, (elem_type, elem_size), capacity, region(to)), memory_error)
 }
 
 unsafe extern "C" fn array_grow(array: *mut u8, elem_type: u32, elem_size: u32, min_capacity: i64) -> usize {
@@ -96,8 +96,8 @@ throwing! {
     fn rt_alloc_beside(type_id: u32, size: u32, held: *mut u8) -> *mut u8 = alloc_beside;
 }
 throwing! {
-    /// Allocates an array and its buffer.
-    fn rt_alloc_array(elem_type: u32, elem_size: u32, capacity: i64, region: u8) -> *mut u8 = alloc_array;
+    /// Allocates an array of a type and its buffer.
+    fn rt_alloc_array(type_id: u32, elem_type: u32, elem_size: u32, capacity: i64, region: u8) -> *mut u8 = alloc_array;
 }
 throwing! {
     /// Makes room in an array for `min_capacity` elements.
@@ -191,7 +191,7 @@ pub unsafe extern "C" fn rt_string_to_number(s: *mut u8) -> f64 {
 pub unsafe extern "C" fn rt_value_is_array(value: *mut u8) -> u8 {
     // SAFETY: the contract of this function.
     let id = unsafe { rt_gc::object::header(object(value)) }.type_id();
-    u8::from(id == rt_gc::object::kind::ARRAY || rt_gc::TypeInfo::is_tuple(id))
+    u8::from(rt_gc::TypeInfo::is_list(id))
 }
 
 /// Marks the object `value` as frozen, for `Object.isFrozen`. One in read-only memory already is.

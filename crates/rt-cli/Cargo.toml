@@ -24,6 +24,7 @@ rt-fmt = { path = "../rt-fmt" }
 rt-json-core = { path = "../rt-json-core" }
 rt-lint = { path = "../rt-lint" }
 rt-names = { path = "../rt-names" }
+rt-project = { path = "../rt-project" }
 rt-toml = { path = "../rt-toml" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-cache = { path = "../rtc-cache" }

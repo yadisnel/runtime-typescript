@@ -28,7 +28,7 @@
 
 - [x] T017 [US3] `crates/rt-gc/tests/generations.rs`: minor collections keep old objects, card marking finds old-to-young pointers; fail first (FR-007)
 - [x] T018 [US3] `generations.rs` and `cards.rs`, barrier wired to `rt_write_barrier` (FR-007)
-- [ ] T019 [US3] pause benchmarks with 1 and 4 GiB of live cache, M1 and M4 compared, results in `docs/tracking.md` (SC-001)
+- [ ] T019 [US3] pause benchmarks with 1 and 4 GiB of live cache, M1 and M4 compared, and the marking of a heap of arrays before and after the type ids of D-072 (commit `2fba984a`), which has not been measured; results in `docs/tracking.md` (SC-001)
 
 ## Security review (D-054)
 

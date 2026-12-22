@@ -111,13 +111,13 @@ pub(crate) fn chosen(project: &Project, all: &Entries, paths: &[PathBuf]) -> Res
 const NOT_SOURCES: [&str; 2] = ["target", "node_modules"];
 
 /// Whether the name of a file is that of a TypeScript one.
-pub(crate) fn is_typescript(path: &Path) -> bool {
+pub fn is_typescript(path: &Path) -> bool {
     path.extension().is_some_and(|extension| extension == "ts" || extension == "tsx")
 }
 
 /// The TypeScript files at `real`, by their path in the project, sorted; without declarations, hidden files and the
 /// folders of [`NOT_SOURCES`].
-pub(crate) fn source_files(real: &Path, inside: &Path, out: &mut Vec<String>) {
+pub fn source_files(real: &Path, inside: &Path, out: &mut Vec<String>) {
     if real.is_dir() {
         let mut names: Vec<_> =
             std::fs::read_dir(real).into_iter().flatten().flatten().map(|e| e.file_name()).collect();
@@ -148,7 +148,7 @@ fn standard_name(path: &str) -> &str {
 
 /// The text of a file with the offsets of the parser, which count from after a byte order mark: each byte that is not
 /// UTF-8 is a `?`.
-pub(crate) fn readable(bytes: &[u8]) -> String {
+pub fn readable(bytes: &[u8]) -> String {
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     bytes.utf8_chunks().fold(String::with_capacity(bytes.len()), |mut text, chunk| {
         text.push_str(chunk.valid());
@@ -157,7 +157,9 @@ pub(crate) fn readable(bytes: &[u8]) -> String {
     })
 }
 
-pub(crate) fn place(code: &'static str, message: &str, at: (usize, u32, u32), label: &str) -> Diagnostic {
+/// A diagnostic of the catalogue at some bytes of a file, `(file, start, end)`, with the text under them.
+#[must_use]
+pub fn place(code: &'static str, message: &str, at: (usize, u32, u32), label: &str) -> Diagnostic {
     let (file, start, end) = at;
     let base = Code::from_name(code).map_or_else(|| Diagnostic::error(code, message), |code| code.diagnostic(message));
     base.at(Span { file, start, end }, label)

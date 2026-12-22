@@ -39,8 +39,8 @@ the rejections that do not depend on classes), M1 rows (classes, generics, closu
 crates/rtc-tests/strict/accepted/<row>.ts         + <row>.out (expected output)
 crates/rtc-tests/strict/rejected/<code>.ts        + <code>.expected + <code>.fixed.ts
 crates/xtask/src/strict_suite.rs
-crates/rt-cli/templates/new/tsconfig.json
-crates/rt-cli/templates/new/rt-env.d.ts
+crates/rt-project/templates/new/tsconfig.json
+crates/rt-project/templates/new/rt-env.d.ts
 ```
 
 ## Performance budget

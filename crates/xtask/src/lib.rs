@@ -25,6 +25,7 @@ pub mod temp;
 pub mod test262;
 pub mod test_runner;
 pub mod tsc_agree;
+pub mod vsix;
 pub mod workflows;
 
 use std::path::{Path, PathBuf};
@@ -34,7 +35,7 @@ use gates::{Shell, System};
 /// Help text printed on a usage error.
 pub const USAGE: &str = "usage: cargo xtask <command>\n\ncommands: ci, fmt, lint, check-deps, test, coverage, miri, \
 fuzz, origin, import, specs, strict-suite, differential, bench-reference, tsc-agree, test262, check-workflows, check-pinned, check-rtx,
-api-diff [<tag>], roots [--check | <csv>]";
+api-diff [<tag>], roots [--check | <csv>], vsix";
 
 /// Commands of the contract `xtask-cli.md` of 001, in the order of `USAGE`.
 pub const COMMANDS: &[&str] = &[
@@ -60,6 +61,7 @@ pub const COMMANDS: &[&str] = &[
     "check-rtx",
     "api-diff",
     "roots",
+    "vsix",
 ];
 
 /// Turns any error into a message with its context: `ctx(fs::read(p), "origin")` fails with `origin: <error>`.
@@ -115,6 +117,10 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
         "check-deps" => run_check_deps(root),
         "api-diff" => report("api-diff", api_diff::check(root, rest.first().map(String::as_str))),
         "check-rtx" => report("check-rtx", check_rtx::check(root, env!("CARGO_PKG_VERSION"))),
+        "vsix" => {
+            println!("{}", vsix::pack(root, env!("CARGO_PKG_VERSION")).map_err(Error::Failed)?.display());
+            Ok(())
+        }
         "check-pinned" => report("check-pinned", check_pinned::check(root)),
         "check-workflows" => {
             report("check-workflows", workflows::unpinned(root))?;

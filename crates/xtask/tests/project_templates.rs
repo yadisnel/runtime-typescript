@@ -34,7 +34,7 @@ fn at<'a>(value: &'a Value, path: &str) -> Option<&'a Value> {
 
 #[test]
 fn tsconfig_has_every_required_value() {
-    let tsconfig = json::parse(&read("crates/rt-cli/templates/new/tsconfig.json")).expect("tsconfig.json is JSON");
+    let tsconfig = json::parse(&read("crates/rt-project/templates/new/tsconfig.json")).expect("tsconfig.json is JSON");
     let rows = required_options();
     assert_eq!(rows.len(), 17, "the contract has 17 options: {rows:?}");
     for (option, required) in rows {
@@ -52,7 +52,7 @@ fn tsconfig_has_every_required_value() {
 #[test]
 fn rt_env_declares_every_name_of_its_contract() {
     let contract = read("specs/003-strict-language/contracts/api-rt-env.md");
-    let template = read("crates/rt-cli/templates/new/rt-env.d.ts");
+    let template = read("crates/rt-project/templates/new/rt-env.d.ts");
     let normalize = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
     let template = normalize(&template);
     let blocks: Vec<&str> = contract.split("```ts\n").skip(1).filter_map(|rest| rest.split("```").next()).collect();

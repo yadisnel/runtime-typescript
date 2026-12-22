@@ -12,7 +12,7 @@ use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::Diagnostic;
 use crate::binder::offset;
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{Interner, Type, TypeId, well_known};
 use crate::ir::{ClassIr, Program};
 use crate::walk::{Visit, walk_class, walk_expr, walk_function, walk_module, walk_stmt, walk_type};
 
@@ -20,11 +20,14 @@ use crate::walk::{Visit, walk_class, walk_expr, walk_function, walk_module, walk
 /// inside a top-level item that has a type error among `type_errors` is dropped.
 pub(crate) fn check(program: &Program, texts: &[&str], type_errors: &[Diagnostic]) -> Vec<Diagnostic> {
     let mut out = Vec::new();
+    let mut scratch = None;
     // A declaration file declares the library's types; the rules are for the program's code.
     for module in program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")) {
         let mut rules = Rules::new(program, module.file, &module.name, texts[module.file]);
+        rules.scratch = scratch;
         rules.module_level(&module.ast);
         walk_module(&mut rules, &module.ast);
+        scratch = rules.scratch.take();
         let items: Vec<(u32, u32)> =
             module.ast.body.iter().map(|item| (offset(item.span().lo), offset(item.span().hi))).collect();
         let broken = |d: &Diagnostic| {
@@ -64,6 +67,9 @@ pub(crate) struct Rules<'a> {
     pub name: &'a str,
     pub text: &'a str,
     pub out: Vec<Diagnostic>,
+    /// The types of the program and those that a relation adds when it expands an instance of a generic type. The copy
+    /// is made once, for the first relation of the program.
+    pub scratch: Option<Interner>,
     this: Vec<ThisContext>,
     /// The labels around the walk, innermost last, each with whether it labels a loop.
     labels: Vec<(String, bool)>,
@@ -93,6 +99,7 @@ impl<'a> Rules<'a> {
             name,
             text,
             out: Vec::new(),
+            scratch: None,
             this: vec![ThisContext::Module],
             labels: Vec::new(),
             functions: 0,
@@ -673,7 +680,7 @@ pub(crate) fn strip(expr: &Expr) -> &Expr {
 }
 
 /// How a thrown primitive is named: "a string", "a number" and so on; `None` for any other type.
-fn primitive_name(types: &crate::intern::Interner, ty: TypeId) -> Option<&'static str> {
+fn primitive_name(types: &Interner, ty: TypeId) -> Option<&'static str> {
     match types.get(ty) {
         Type::String | Type::StringLiteral(_) => Some("a string"),
         Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some("a number"),
