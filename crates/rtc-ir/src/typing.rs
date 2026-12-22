@@ -161,6 +161,11 @@ impl<'a> Typing<'a> {
                 same(self.of(*value)?, self.element(*array)?, "the value")?;
                 Ok(Type::Void)
             }
+            Op::ArrayTruncate { array, length } => {
+                same(self.of(*length)?, &Type::I64, "the length")?;
+                self.element(*array)?;
+                Ok(Type::Void)
+            }
             Op::LoadGlobal(global) => Ok(self.global(*global)?.clone()),
             Op::StoreGlobal { global, value } => {
                 same(self.of(*value)?, self.global(*global)?, "the value")?;

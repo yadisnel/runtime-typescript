@@ -338,7 +338,8 @@ impl Builder<'_, '_> {
         for (position, argument) in call.arguments.iter().enumerate() {
             let known = native.callback.is_some_and(|c| c.takes(position));
             let kept = matches!(native.arguments, Arguments::Receiver | Arguments::Result);
-            if !known && !kept && !self.built.graph.targets(argument.value).is_empty() {
+            let given_back = matches!(native.result, Returned::Argument | Returned::ArgumentElement);
+            if !known && !kept && !given_back && !self.built.graph.targets(argument.value).is_empty() {
                 self.changed |= self.graph().raise_all(argument.value, Level::Core, Reason::Native);
             }
         }
@@ -393,6 +394,12 @@ impl Builder<'_, '_> {
             }
             Returned::Receiver => {
                 self.graph().flow(this, call.result);
+            }
+            Returned::ArgumentElement => {
+                if let Some(argument) = call.arguments.first() {
+                    let from = self.graph().content(argument.value);
+                    self.graph().flow(from, call.result);
+                }
             }
             Returned::Argument => {
                 if let Some(argument) = call.arguments.first() {

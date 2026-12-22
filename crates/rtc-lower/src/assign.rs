@@ -42,8 +42,15 @@ pub(crate) enum Reference {
         field: u32,
         ty: Type,
     },
+    /// A UTF-16 unit of a string, with the index as a `number`.
+    Unit {
+        text: Value,
+        at: Value,
+    },
     /// The length of an array.
     Length(Value),
+    /// The length of a string.
+    TextLength(Value),
     /// The length of a tuple.
     Size(usize),
 }
@@ -111,6 +118,17 @@ impl FunctionCx<'_, '_> {
                 }
                 Ok(Reference::Element { array: object, at, element: *element })
             }
+            Type::Str if written.as_deref() == Some("length") => Ok(Reference::TextLength(object)),
+            Type::Str => {
+                let MemberProp::Computed(computed) = &member.prop else {
+                    return self.fail(span, "this member of a string");
+                };
+                let at = self.expr(&computed.expr)?;
+                if self.ty(at) != Type::F64 {
+                    return self.fail(span, "an index that is not a `number`");
+                }
+                Ok(Reference::Unit { text: object, at })
+            }
             Type::Struct(shape) => {
                 let fields = &self.cx.out.shapes[shape as usize].fields;
                 if written.as_deref() == Some("length") {
@@ -140,6 +158,11 @@ impl FunctionCx<'_, '_> {
                 let length = self.length(*array);
                 Ok(self.as_number(length))
             }
+            Reference::TextLength(text) => {
+                let length = self.text_length(*text);
+                Ok(self.as_number(length))
+            }
+            Reference::Unit { text, at } => self.read_unit(*text, *at, span),
             Reference::Size(size) => Ok(self.number(f64::from(index(*size)))),
         }
     }
@@ -161,7 +184,13 @@ impl FunctionCx<'_, '_> {
                 self.store_field(*tuple, *field, value);
                 Ok(())
             }
-            Reference::Length(_) | Reference::Size(_) => self.fail(span, "a write of `length`"),
+            Reference::Length(array) => {
+                let value = self.fitted(value, &Type::F64, span)?;
+                self.write_length(*array, value);
+                Ok(())
+            }
+            Reference::Size(_) => self.fail(span, "a write of the `length` of a tuple"),
+            Reference::TextLength(_) | Reference::Unit { .. } => self.fail(span, "a write into a string"),
         }
     }
 

@@ -1116,9 +1116,11 @@ interface String {
   matchAll(regexp: RegExp): IterableIterator<RegExpExecArray>;
   normalize(form?: string): string;
   replace(searchValue: string | RegExp, replaceValue: string): string;
-  replace(searchValue: string | RegExp, replacer: (substring: string, ...args: any[]) => string): string;
+  replace(searchValue: string, replacer: (substring: string, offset: number, string: string) => string): string;
+  replace(searchValue: RegExp, replacer: (substring: string, ...args: any[]) => string): string;
   replaceAll(searchValue: string | RegExp, replaceValue: string): string;
-  replaceAll(searchValue: string | RegExp, replacer: (substring: string, ...args: any[]) => string): string;
+  replaceAll(searchValue: string, replacer: (substring: string, offset: number, string: string) => string): string;
+  replaceAll(searchValue: RegExp, replacer: (substring: string, ...args: any[]) => string): string;
   search(regexp: string | RegExp): number;
   slice(start?: number, end?: number): string;
   split(separator: string | RegExp, limit?: number): string[];

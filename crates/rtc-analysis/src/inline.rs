@@ -143,15 +143,17 @@ fn closure_arguments(
     targets: &Targets,
     inlining: &mut Inlining,
 ) {
-    if targets.calls.get(&call.node).map(|d| &d.target) != Some(&Target::Native) {
-        return;
-    }
-    let member = call.callee().and_then(callee_member).and_then(|m| member_name(&m.prop));
+    let (member, position) = match targets.calls.get(&call.node).map(|d| &d.target) {
+        Some(Target::Native) => (call.callee().and_then(callee_member).and_then(|m| member_name(&m.prop)), 0),
+        // A function of the language core takes the value it is a member of first.
+        Some(Target::Direct(function)) => (model.core_member(*function).map(str::to_owned), 1),
+        _ => return,
+    };
     let known = member.and_then(|name| natives::method(&name)).and_then(|native| native.callback);
     if known.is_none_or(|callback| callback == natives::Callback::Settled) {
         return;
     }
-    let node = match call.arguments().first().map(|a| peel(a)) {
+    let node = match call.arguments().get(position).map(|a| peel(a)) {
         Some(Expr::Arrow(arrow)) => Node::new(model.functions[id].node.file, arrow.span),
         Some(Expr::Fn(f)) => Node::new(model.functions[id].node.file, f.function.span),
         _ => return,

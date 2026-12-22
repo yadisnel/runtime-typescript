@@ -117,8 +117,7 @@ fn a_line_is_explained_with_the_decision_and_the_reason_of_each_allocation_and_c
     assert_eq!(
         at(9),
         concat!(
-            "src/main.ts:9:18: call to the library: the program does not declare it\n",
-            "src/main.ts:9:18: library object in the arena: its size or its number is known only when it runs\n",
+            "src/main.ts:9:18: call direct to map: it is called by name; inlined: nothing else calls it\n",
             "src/main.ts:9:29: closure on the stack: nothing outside its function holds it\n",
             "src/main.ts:9:29: closure; inlined: a function of the library calls it for each element\n",
             "src/main.ts:9:36: call virtual through slot 0 to Circle.area, Square.area: the classes of the type implement it differently\n",
@@ -133,7 +132,7 @@ fn a_line_is_explained_with_the_decision_and_the_reason_of_each_allocation_and_c
         )
     );
     assert_eq!(at(11), "");
-    assert_eq!(explain(&analysis, 1, "other.ts", EXPLAINED, None), "");
+    assert_eq!(explain(&analysis, 99, "other.ts", EXPLAINED, None), "");
     let whole = explain(&analysis, 0, "src/main.ts", EXPLAINED, None);
     assert!(whole.contains(&at(9)), "{whole}");
 }
