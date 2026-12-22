@@ -4,6 +4,19 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: the native part of `rt:crypto` (046)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None. The Rust part of T004, T005 and T006 is done; the calls from `std/crypto/` are not |
+| Tests | `rt-std-crypto`, `rt-crypto` and `rt-x509`, green on macOS |
+| Not checked | Coverage, Miri, Linux, the throughput of SC-002 and the timing statistics of SC-003 on the server |
+
+The vectors are those of Wycheproof. The files for XChaCha20-Poly1305 and for primality are new, from the same commit.
+OpenSSL 4.1.0 accepts a new RSA key of each length (`openssl pkey -check`). Tests detect 19 of
+20 changes made on purpose, four of them since they showed that a test was missing. The other change showed a line that
+was not needed.
+
 ## 22-12-2026: the DNS resolver (032)
 
 | Item | Result |

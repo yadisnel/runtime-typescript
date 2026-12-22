@@ -226,6 +226,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-crypto"
+version = "0.1.0"
+dependencies = [
+ "rt-argon2",
+ "rt-blake3",
+ "rt-crypto",
+ "rt-json-core",
+ "rt-random",
+ "rt-std-encoding",
+ "rt-x509",
+]
+
+[[package]]
 name = "rt-std-encoding"
 version = "0.1.0"
 dependencies = [
