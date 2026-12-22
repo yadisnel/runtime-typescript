@@ -1,0 +1,291 @@
+//! Shapes (008 FR-001): the fixed layout of every object literal, class and tuple of the program, and how a member
+//! is read through a type. Two object types with the same fields in the same order share a shape. Object types are
+//! structural, so a value of a type may have a wider shape than the type's own: [`Shapes::access`] tells whether one
+//! offset serves every value a type admits or the read goes by the shape id of the object.
+
+use std::collections::{BTreeMap, HashMap};
+
+use rtc_swc::ast::{ClassMember, Expr, ObjectLit, Prop, PropOrSpread};
+use rtc_types::intern::{Interner, Property, Type, TypeId, well_known};
+
+use crate::collect::{constructor_param, field_name};
+use crate::compat::admits;
+use crate::layout::{Absence, Field, FieldSpec, Layout};
+use crate::model::{ClassId, FunctionKind, Model, Node, key_name};
+use crate::repr::Repr;
+use crate::subst::{Env, apply};
+
+/// The index of a shape in [`Shapes::shapes`].
+pub type ShapeId = usize;
+
+/// The prefix of the field that holds the getter of an accessor of an object literal.
+const GETTER: &str = "get ";
+/// The prefix of the field that holds its setter.
+const SETTER: &str = "set ";
+
+/// The shape of an object.
+#[derive(Clone, Debug)]
+pub struct Shape {
+    /// The class of its objects, or none for literals and tuples.
+    pub class: Option<ClassId>,
+    /// Its layout.
+    pub layout: Layout,
+    /// The properties its objects have, methods included.
+    pub properties: Vec<Property>,
+}
+
+/// What two objects share when they have one shape: their class, whether they have a vtable pointer, and their fields
+/// level by level.
+type ShapeKey = (Option<ClassId>, bool, Vec<Vec<FieldSpec>>);
+
+/// How a member of a value is reached.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FieldAccess {
+    /// Every value of the type holds it at the same place.
+    Fixed(Field),
+    /// The place depends on the shape id of the object: the shapes that hold it, each with its place.
+    ByShape(Vec<(ShapeId, Field)>),
+    /// No object of the program has the field: a method, or a member of the standard library.
+    None,
+}
+
+/// The shapes of a program.
+#[derive(Clone, Debug, Default)]
+pub struct Shapes {
+    /// The shapes, by id.
+    pub shapes: Vec<Shape>,
+    /// The shape of each class, with the type arguments of a generic one.
+    pub classes: BTreeMap<(ClassId, Vec<TypeId>), ShapeId>,
+    /// The shape of each object literal, with the type arguments in force where it is generic code.
+    pub literals: BTreeMap<(Node, Vec<TypeId>), ShapeId>,
+    by_fields: HashMap<ShapeKey, ShapeId>,
+}
+
+impl Shapes {
+    fn add(
+        &mut self,
+        class: Option<ClassId>,
+        vtable: bool,
+        levels: Vec<Vec<FieldSpec>>,
+        properties: Vec<Property>,
+    ) -> ShapeId {
+        let layout = Layout::new(&levels, vtable);
+        let next = self.shapes.len();
+        let id = *self.by_fields.entry((class, vtable, levels)).or_insert(next);
+        if id == next {
+            self.shapes.push(Shape { class, layout, properties });
+        }
+        id
+    }
+
+    /// The shape of an object type or a tuple; none for a type whose values are not laid out by it.
+    pub fn of_type(&mut self, types: &mut Interner, ty: TypeId) -> Option<ShapeId> {
+        let ty = types.expand(ty);
+        let properties = match types.get(ty) {
+            Type::Object { calls, .. } if calls.is_empty() => types.declared_properties(ty),
+            Type::Tuple { elements, .. } => {
+                elements.iter().enumerate().map(|(i, e)| Property::new(i.to_string(), *e)).collect()
+            }
+            _ => return None,
+        };
+        let level = properties.iter().map(|p| field(types, &p.name, p.ty, p.optional)).collect();
+        Some(self.add(None, false, vec![level], properties))
+    }
+
+    /// The shape of the object literal `object` of `file`, whose type is `ty`: the one of the object type it is
+    /// checked against, with a pair of functions for each accessor.
+    pub fn of_literal(
+        &mut self,
+        model: &Model<'_>,
+        types: &mut Interner,
+        (file, literal, object): (usize, &Expr, &ObjectLit),
+        env: &Env,
+    ) -> ShapeId {
+        let key = (Node::new(file, object.span), env.iter().map(|(_, ty)| *ty).collect::<Vec<_>>());
+        if let Some(id) = self.literals.get(&key) {
+            return *id;
+        }
+        let written = literal_names(model, file, object);
+        let ty = model.program.type_of(file, literal).unwrap_or(well_known::ERROR);
+        let ty = apply(types, ty, env);
+        let properties = chosen_member(types, ty, &written);
+        let mut level = Vec::new();
+        for property in &properties {
+            let accessors = written.iter().filter(|(n, k)| *n == property.name && *k != FunctionKind::Function);
+            let before = level.len();
+            for (name, kind) in accessors {
+                let prefix = if *kind == FunctionKind::Getter { GETTER } else { SETTER };
+                level.push(FieldSpec { name: format!("{prefix}{name}"), repr: Repr::Closure, absence: Absence::Never });
+            }
+            if level.len() == before {
+                level.push(field(types, &property.name, property.ty, property.optional));
+            }
+        }
+        let id = self.add(None, false, vec![level], properties);
+        self.literals.insert(key, id);
+        id
+    }
+
+    /// The shape of the instances of `class` with the type arguments `env` gives its parameters.
+    pub fn of_class(&mut self, model: &Model<'_>, types: &mut Interner, class: ClassId, env: &Env) -> ShapeId {
+        let key = (class, env.iter().map(|(_, ty)| *ty).collect::<Vec<_>>());
+        if let Some(id) = self.classes.get(&key) {
+            return *id;
+        }
+        let instance = apply(types, model.program.classes[class].instance, env);
+        let properties = types.declared_properties(instance);
+        let mut levels: Vec<Vec<FieldSpec>> = Vec::new();
+        for ancestor in model.ancestry(class).into_iter().rev() {
+            let mut level: Vec<FieldSpec> = Vec::new();
+            for own in own_fields(model, ancestor) {
+                let known = |f: &FieldSpec| f.name == own.name;
+                // A field declared again keeps the place its superclass gave it.
+                if level.iter().chain(levels.iter().flatten()).any(known) {
+                    continue;
+                }
+                let found = properties.iter().find(|p| p.name == own.name).filter(|p| p.ty != well_known::ERROR);
+                let ty = found.map(|p| p.ty).or(own.value).unwrap_or(well_known::ERROR);
+                let ty = apply(types, ty, env);
+                level.push(field(types, &own.name, ty, own.optional));
+            }
+            levels.push(level);
+        }
+        let id = self.add(Some(class), needs_vtable(model, class), levels, properties);
+        self.classes.insert(key, id);
+        id
+    }
+
+    /// Gives a place to the optional field `name`, of type `ty`, in every object that a value of type `receiver` may
+    /// be and that was made without it: the program assigns it through that type.
+    pub fn add_optional(&mut self, types: &mut Interner, receiver: TypeId, name: &str, ty: TypeId) {
+        let admitted = admits(types, receiver);
+        for shape in &mut self.shapes {
+            if shape.layout.field(name).is_some() || !admitted.object(&shape.properties) {
+                continue;
+            }
+            let spec = field(types, name, ty, true);
+            shape.layout.extend(&[spec]);
+            shape.properties.push(Property { optional: true, ..Property::new(name, ty) });
+        }
+    }
+
+    /// How `name` is reached in a value of type `receiver`.
+    #[must_use]
+    pub fn access(&self, types: &Interner, receiver: TypeId, name: &str) -> FieldAccess {
+        let admitted = admits(types, receiver);
+        let mut places: Vec<(ShapeId, Field)> = Vec::new();
+        let mut absent = false;
+        for (id, shape) in self.shapes.iter().enumerate().filter(|(_, s)| admitted.object(&s.properties)) {
+            match shape.layout.field(name) {
+                Some(field) => places.push((id, field.clone())),
+                None => absent = true,
+            }
+        }
+        match places.first() {
+            None => FieldAccess::None,
+            Some((_, first)) if !absent && places.iter().all(|(_, f)| f == first) => FieldAccess::Fixed(first.clone()),
+            Some(_) => FieldAccess::ByShape(places),
+        }
+    }
+}
+
+/// A field of type `ty`; an optional one also holds `undefined` when its type says so.
+fn field(types: &Interner, name: &str, ty: TypeId, optional: bool) -> FieldSpec {
+    let repr = Repr::of(types, ty);
+    let absence = match (optional, &repr) {
+        (false, _) => Absence::Never,
+        (true, Repr::Pointer) if !types.members(ty).contains(&well_known::UNDEFINED) => Absence::Undefined,
+        (true, _) => Absence::Bit,
+    };
+    FieldSpec { name: name.to_owned(), repr, absence }
+}
+
+/// The names an object literal writes, each with the accessor it is, or [`FunctionKind::Function`] for a value.
+fn literal_names(model: &Model<'_>, file: usize, object: &ObjectLit) -> Vec<(String, FunctionKind)> {
+    let written = object.props.iter().filter_map(|prop| match prop {
+        PropOrSpread::Spread(_) => None,
+        PropOrSpread::Prop(prop) => Some(match prop.as_ref() {
+            Prop::Shorthand(name) => (name.sym.to_string(), FunctionKind::Function),
+            Prop::Assign(assign) => (assign.key.sym.to_string(), FunctionKind::Function),
+            Prop::KeyValue(kv) => (key_name(model, file, &kv.key)?, FunctionKind::Function),
+            Prop::Method(m) => (key_name(model, file, &m.key)?, FunctionKind::Function),
+            Prop::Getter(g) => (key_name(model, file, &g.key)?, FunctionKind::Getter),
+            Prop::Setter(s) => (key_name(model, file, &s.key)?, FunctionKind::Setter),
+        }),
+    });
+    written.collect()
+}
+
+/// The properties of the object type among the members of `ty` that a literal writing the names `written` makes: the
+/// first one that has them all and requires no other, or the first object type.
+fn chosen_member(types: &mut Interner, ty: TypeId, written: &[(String, FunctionKind)]) -> Vec<Property> {
+    let members: Vec<TypeId> = types.members(ty).into_iter().map(|m| types.expand(m)).collect();
+    let objects: Vec<Vec<Property>> = members
+        .into_iter()
+        .filter(|m| matches!(types.get(*m), Type::Object { .. }))
+        .map(|m| types.declared_properties(m))
+        .collect();
+    let has = |object: &&Vec<Property>| written.iter().all(|(n, _)| object.iter().any(|p| p.name == *n));
+    objects.iter().find(has).or(objects.first()).cloned().unwrap_or_default()
+}
+
+/// A field a class declares itself.
+struct OwnField {
+    name: String,
+    optional: bool,
+    /// The type of its initializer, or of the parameter that declares it.
+    value: Option<TypeId>,
+}
+
+/// The fields `class` declares itself, in the order of its body: those a parameter of the constructor declares are
+/// at the constructor.
+fn own_fields(model: &Model<'_>, class: ClassId) -> Vec<OwnField> {
+    let Some(info) = &model.classes[class] else { return Vec::new() };
+    let type_of = |value: Option<&Expr>| value.and_then(|v| model.program.type_of(info.file, v));
+    let mut out = Vec::new();
+    for member in &info.ast.body {
+        match member {
+            ClassMember::ClassProp(p) if !p.is_static && !p.declare => {
+                let Some(name) = key_name(model, info.file, &p.key) else { continue };
+                out.push(OwnField { name, optional: p.is_optional, value: type_of(p.value.as_deref()) });
+            }
+            ClassMember::PrivateProp(p) if !p.is_static => out.push(OwnField {
+                name: format!("#{}", p.key.name),
+                optional: p.is_optional,
+                value: type_of(p.value.as_deref()),
+            }),
+            ClassMember::AutoAccessor(a) if !a.is_static => {
+                let name = match &a.key {
+                    rtc_swc::ast::Key::Private(name) => Some(format!("#{}", name.name)),
+                    rtc_swc::ast::Key::Public(key) => key_name(model, info.file, key),
+                };
+                let value = type_of(a.value.as_deref());
+                out.extend(name.map(|name| OwnField { name, optional: false, value }));
+            }
+            ClassMember::Constructor(c) if c.body.is_some() => {
+                let fields = c.params.iter().map(constructor_param).filter_map(|p| field_name(&p));
+                out.extend(fields.map(|binding| OwnField {
+                    name: binding.id.sym.to_string(),
+                    optional: binding.id.optional,
+                    // The parameter's own type: the instance's leaves out the one its default gives.
+                    value: model.declared(info.file, &binding.id).map(|id| model.program.symbols[id].ty),
+                }));
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// Whether the objects of `class` have a vtable pointer: some class of its inheritance tree has an overridden
+/// method, and every class of the tree has the pointer then, so that a field keeps its offset in the subclasses.
+fn needs_vtable(model: &Model<'_>, class: ClassId) -> bool {
+    let root = |c: ClassId| model.ancestry(c).last().copied();
+    let tree = (0..model.classes.len()).filter(|c| root(*c) == root(class));
+    tree.filter_map(|c| model.classes[c].as_ref()).any(|info| {
+        info.methods
+            .iter()
+            .filter(|m| !m.is_static && !m.name.starts_with('#'))
+            .any(|m| info.base.is_some_and(|base| model.method(base, &m.name, m.kind, false).is_some()))
+    })
+}

@@ -13,7 +13,7 @@ Each code maps to the official error numbers it corresponds to. The full table l
 | `type::wrong-arity` | 2554, 2555 | Wrong number of arguments |
 | `type::no-overload` | 2769 | No overload matches |
 | `type::excess-property` | 2353 | Object literal has an unknown property |
-| `type::implicit-any` | 7006, 7005, 7031, 7008, 7010, 7019, 7032, 7057, 7015, 7033, 7034, 7053 | A parameter, binding, member or return has no type |
+| `type::implicit-any` | 7006, 7005, 7031, 7008, 7010, 7019, 7032, 7057, 7015, 7033, 7034, 7039, 7053 | A parameter, binding, member or return has no type |
 | `type::unassigned` | 2454 | Used before being assigned |
 | `type::not-all-paths-return` | 7030, 2366, 2355 | A path does not return |
 | `type::readonly` | 2540, 2542 | Assignment to a readonly member |
@@ -23,8 +23,8 @@ Each code maps to the official error numbers it corresponds to. The full table l
 | `type::override` | 4114, 4113, 4115, 4112 | `override` missing or wrong |
 | `type::circular` | 2456, 2502 | Circular type reference |
 | `type::too-complex` | 2590 | Union too large |
-| `type::unknown-name` | 2304, 2552, 2591 | Name not found |
-| `type::duplicate` | 2300, 2451, 2323, 2393, 2528, 2717, 1117 | Duplicate identifier or default export |
+| `type::unknown-name` | 2304, 2552, 2591, 2690, 2693, 2749 | Name not found |
+| `type::duplicate` | 2300, 2451, 2323, 2393, 2528, 2717, 1117, 2567 | Duplicate identifier or default export |
 | `type::comparison` | 2367, 2678 | Comparison that is always false |
 | `type::fallthrough` | 7029 | A `case` clause falls through to the next |
 | `type::await-non-promise` | 1308, 2801 | `await` misuse |

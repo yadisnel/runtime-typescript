@@ -110,12 +110,7 @@ impl Checker {
                 let ty = self.check_expr(&non_null.expr, expected);
                 self.non_null(ty)
             }
-            Expr::Fn(function) => {
-                let contextual = expected.and_then(|e| self.first_signature(e));
-                let ty = self.check_function_value(&function.function, contextual.as_ref(), true);
-                let ids = self.type_param_list(function.function.type_params.as_deref());
-                self.generic_signature(ty, ids)
-            }
+            Expr::Fn(function) => self.function_expression(function, expected),
             Expr::This(this) => self.this_value(this.span),
             Expr::SuperProp(prop) => self.super_member(prop),
             Expr::Class(class) => self.class_expr(class),
@@ -130,6 +125,20 @@ impl Checker {
             Expr::New(new) => self.new_instance(new),
             _ => well_known::ERROR,
         }
+    }
+
+    /// A `function` expression; its own name, if it has one, is read in its body.
+    fn function_expression(&mut self, function: &rtc_swc::ast::FnExpr, expected: Option<TypeId>) -> TypeId {
+        let contextual = expected.and_then(|e| self.contextual_signature(e));
+        self.push_scope();
+        if let Some(name) = &function.ident {
+            let ty = self.declared_signature(&function.function);
+            self.declare(&name.sym, ty, SymbolKind::Function, name.span);
+        }
+        let ty = self.check_function_value(&function.function, contextual.as_ref(), true);
+        self.pop_scope();
+        let ids = self.type_param_list(function.function.type_params.as_deref());
+        self.generic_signature(ty, ids)
     }
 
     /// `a?.b` and `f?.()`: the chain stops at `null` or `undefined`, which joins the result's type.
@@ -232,7 +241,7 @@ impl Checker {
 
     /// An arrow, its parameters typed by the signature `expected` has, if any.
     fn arrow(&mut self, arrow: &rtc_swc::ast::ArrowExpr, expected: Option<TypeId>) -> TypeId {
-        let contextual = expected.and_then(|e| self.first_signature(e));
+        let contextual = expected.and_then(|e| self.contextual_signature(e));
         let params: Vec<&Pat> = arrow.params.iter().collect();
         let body = match arrow.body.as_ref() {
             ArrowFunctionBody::FunctionBody(body) => Body::Block(&body.stmts),
@@ -295,6 +304,10 @@ impl Checker {
         if builtins::lib_value(name) {
             return well_known::ERROR;
         }
+        if self.is_type_only_name(name) {
+            self.report_type_as_value(ident, false);
+            return well_known::ERROR;
+        }
         let mut candidates = self.names_in_scope();
         candidates.extend(builtins::GLOBALS.iter().map(|g| (*g).to_owned()));
         let message = match suggestion(name, candidates.iter().map(String::as_str)) {
@@ -325,7 +338,9 @@ impl Checker {
         let deferred = self.returns.last().is_some_and(|function| symbol.depth < function.scope);
         // While types are built (an interface's computed key), the program's order does not apply.
         let in_types = self.building_types && symbol.kind == SymbolKind::Enum;
-        if !symbol.reached && !deferred && !in_types {
+        // The body of a function called where it is written runs there.
+        let runs_later = self.returns.iter().any(|function| symbol.depth < function.scope && !function.immediate);
+        if !symbol.reached && !runs_later && !in_types {
             // A variable read before its declaration is also read before any assignment (TS2454).
             if symbol.kind == SymbolKind::Class {
                 self.report_official(2449, ident.span, format!("Class '{name}' used before its declaration."));
@@ -401,6 +416,7 @@ impl Checker {
     fn call_expr(&mut self, call: &rtc_swc::ast::CallExpr, callee: &Expr, expected: Option<TypeId>) -> TypeId {
         self.check_type_arguments(call.type_args.as_deref());
         let given: Vec<TypeId> = call.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+        self.declared.immediate = matches!(strip_parens(callee), Expr::Arrow(_) | Expr::Fn(_));
         let callee_type = self.check_expr(callee, None);
         self.call_expected = expected;
         self.call_type_args = given;
@@ -414,6 +430,12 @@ impl Checker {
         self.call_type_args_span = None;
         self.call_type_arg_spans.clear();
         ty
+    }
+
+    /// The signature a context gives a function: an optional parameter's `undefined` takes no part in it.
+    fn contextual_signature(&mut self, expected: TypeId) -> Option<Signature> {
+        let defined = self.non_null(expected);
+        self.first_signature(defined)
     }
 
     pub(crate) fn first_signature(&mut self, ty: TypeId) -> Option<Signature> {
@@ -498,6 +520,9 @@ impl Checker {
             }
             MemberProp::Computed(computed) => {
                 let index = self.check_expr(&computed.expr, None);
+                if let Some(ty) = self.symbol_keyed_member(object, &computed.expr) {
+                    return ty;
+                }
                 // A numeric enum's object takes a member's name or a number (TS7015 for another string).
                 if self.numeric_enum_objects.contains(&object)
                     && let Type::StringLiteral(key) = self.types.get(index)
@@ -757,6 +782,7 @@ impl Checker {
         } else {
             self.call_expected = return_context;
             let instantiated = self.instantiate_at_call(&signature, &given, args);
+            self.record_type_arguments(span);
             let arguments = std::mem::take(&mut self.last_type_arguments);
             self.record_instantiation(callee, span, arguments, !given.is_empty());
             instantiated
@@ -847,6 +873,9 @@ impl Checker {
             };
             match self.first_misfit(&signature, &arg_types) {
                 None => {
+                    if !calls[index].type_params.is_empty() {
+                        self.record_type_arguments(span);
+                    }
                     self.ir.call(self.file, span, crate::ir::Callee::Overload(index));
                     return signature.ret;
                 }
@@ -887,7 +916,11 @@ impl Checker {
     ) -> Option<(usize, TypeId, TypeId)> {
         arg_types.iter().enumerate().find_map(|(i, ty)| {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest))?;
-            let target = if param.rest { self.element_of(param.ty) } else { param.ty };
+            let target = match param {
+                p if p.rest => self.element_of(p.ty),
+                p if p.optional => self.types.union(&[p.ty, well_known::UNDEFINED]),
+                p => p.ty,
+            };
             (!self.assignable(*ty, target)).then_some((i, *ty, target))
         })
     }

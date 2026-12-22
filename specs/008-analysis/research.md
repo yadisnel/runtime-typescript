@@ -10,6 +10,10 @@
 
 - Decision: merge instantiations whose lowered IR is identical after replacing pointer types by a generic pointer.
 - Reason: limits code growth from generics over reference types, which all share one representation.
+- The pass decides it on the typed IR, before the lowering: two instantiations of a function are one when their
+  arguments are held the same way, the function only moves the values of those types, and it calls merged
+  instantiations. A test, an operator, a conversion or a member of a value counts as a look into it, and so does every
+  call of native code outside a list of the array members that move elements.
 
 ## R3. Determinism
 
