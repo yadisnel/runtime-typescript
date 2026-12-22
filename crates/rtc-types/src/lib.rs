@@ -73,6 +73,7 @@ mod late;
 mod late_returns;
 mod lib_types;
 mod library;
+mod library_classes;
 mod links;
 mod literal_accessors;
 mod literal_freshness;
@@ -356,6 +357,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
             statics: c.statics.clone(),
             file: c.file,
             decl: c.decl,
+            library: c.library.clone(),
         })
         .collect();
     let types = std::mem::take(&mut checker.types);

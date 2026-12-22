@@ -140,7 +140,7 @@ impl Checker {
     fn last_construct(&mut self, constructor: TypeId) -> Option<Signature> {
         if let Type::Class(id) = self.types.get(constructor) {
             let class = &self.classes[*id as usize];
-            return Some(Signature { ret: class.instance, ..class.construct.clone() });
+            return class.constructs().pop().map(|last| Signature { ret: class.instance, ..last });
         }
         let signatures = self.construct_signatures(constructor)?;
         self.last_call(signatures)

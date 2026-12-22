@@ -53,7 +53,8 @@ impl Checker {
                     self.report_official(2689, base.span, message);
                 }
                 _ => {
-                    self.check_expr(parent, None);
+                    let ty = self.check_expr(parent, None);
+                    self.check_base_value(id, parent, ty);
                 }
             }
         }
@@ -559,9 +560,7 @@ impl Checker {
         }
         let base_info = &self.classes[base as usize];
         // Implementing an abstract member of the base overwrites nothing.
-        let inherited = !base_info.abstract_members.contains(&name)
-            && matches!(self.types.get(base_info.instance), Type::Object { properties, .. } if properties.iter().any(|p| p.name == name));
-        if inherited {
+        if !base_info.abstract_members.contains(&name) && self.is_class_field(base, &name) {
             let message = format!(
                 "Property '{name}' will overwrite the base property in '{}'. If this is intentional, add an initializer. Otherwise, add a 'declare' modifier or remove the redundant declaration.",
                 base_info.name
@@ -924,11 +923,26 @@ impl Checker {
             );
             self.report(codes::OVERRIDE, at, message);
         } else if !inherited && is_override {
-            let message = format!(
-                "This member cannot have an 'override' modifier because it is not declared in the base class '{}'.",
-                base_info.name
-            );
-            self.report_numbered(codes::OVERRIDE, 4113, at, message);
+            self.report_no_override((&name, at), &base_info, is_static);
+        }
+    }
+
+    /// TS4113 for a member `name` marked `override` that `base` does not have; TS4117 when a member of it is spelled
+    /// much the same.
+    fn report_no_override(&mut self, (name, at): (&str, Span), base: &crate::classes::ClassInfo, is_static: bool) {
+        let members = if is_static { base.statics.clone() } else { self.types.declared_properties(base.instance) };
+        let written = members.iter().map(|p| p.name.as_str()).filter(|name| !crate::intern::is_signature_key(name));
+        let close = crate::binder::suggestion(name, written.filter(|name| *name != crate::inferred_members::CLASS));
+        let message = format!(
+            "This member cannot have an 'override' modifier because it is not declared in the base class '{}'.",
+            base.name
+        );
+        match close {
+            Some(close) => {
+                let message = format!("{message} Did you mean '{close}'?");
+                self.report_numbered(codes::OVERRIDE, 4117, at, message);
+            }
+            None => self.report_numbered(codes::OVERRIDE, 4113, at, message),
         }
     }
 
@@ -1169,25 +1183,63 @@ impl Checker {
         }
         self.check_constructor_access(id, new.span);
         let given: Vec<TypeId> = new.type_args.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+        self.new_of_class(new, info, &given, expected)
+    }
+
+    /// `new C(…)` of the class `info`, with the type arguments `given`.
+    fn new_of_class(
+        &mut self,
+        new: &rtc_swc::ast::NewExpr,
+        info: crate::classes::ClassInfo,
+        given: &[TypeId],
+        expected: Option<TypeId>,
+    ) -> TypeId {
+        let args = new.args.as_deref().unwrap_or_default();
+        if info.construct.type_params.is_empty() && !info.overloads.is_empty() {
+            return self.overloaded_new(new, info.overloads, given, expected);
+        }
         if info.construct.type_params.is_empty() {
             let signature =
                 self.types.intern(Type::Object { properties: Vec::new(), calls: vec![info.construct.clone()] });
             self.call_type(new.span, &new.callee, signature, args);
             return info.instance;
         }
-        // A generic class: its type arguments, given or inferred, make the instance.
-        self.call_expected = expected;
-        let construct = self.instantiate_at_call(&info.construct, &given, args);
-        self.record_type_arguments(new.span);
-        let arguments = std::mem::take(&mut self.last_type_arguments);
         // The span runs from the class's name to the end of its type arguments, where the rules point.
         let end = new.type_args.as_ref().map_or(new.callee.span().hi, |a| a.span.hi);
         let at = Span { lo: new.callee.span().lo, hi: end };
+        if !info.overloads.is_empty() {
+            self.last_type_arguments.clear();
+            let instance = self.overloaded_new(new, info.overloads, given, expected);
+            let arguments = std::mem::take(&mut self.last_type_arguments);
+            self.record_instantiation(&new.callee, at, arguments, !given.is_empty());
+            return instance;
+        }
+        // A generic class: its type arguments, given or inferred, make the instance.
+        self.call_expected = expected;
+        let construct = self.instantiate_at_call(&info.construct, given, args);
+        self.record_type_arguments(new.span);
+        let arguments = std::mem::take(&mut self.last_type_arguments);
         self.record_instantiation(&new.callee, at, arguments, !given.is_empty());
         let instance = construct.ret;
         let signature = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![construct] });
         self.call_type(new.span, &new.callee, signature, args);
         instance
+    }
+
+    /// `new C(…)` through the construct signatures `calls` of its class, with the type arguments `given`.
+    fn overloaded_new(
+        &mut self,
+        new: &rtc_swc::ast::NewExpr,
+        calls: Vec<crate::intern::Signature>,
+        given: &[TypeId],
+        expected: Option<TypeId>,
+    ) -> TypeId {
+        let signature = self.types.intern(Type::Object { properties: Vec::new(), calls });
+        self.give_type_arguments(given.to_vec(), new.type_args.as_deref());
+        self.call_expected = expected;
+        let ty = self.call_type(new.span, &new.callee, signature, new.args.as_deref().unwrap_or_default());
+        self.give_type_arguments(Vec::new(), None);
+        ty
     }
 
     /// The construct signatures of a value's type, as a function type of them; a type parameter's are its
@@ -1300,6 +1352,8 @@ impl Checker {
             self.super_pending = false;
             return well_known::VOID;
         }
+        let overloads =
+            self.super_class().map(|id| self.classes[id as usize].base_overloads.clone()).unwrap_or_default();
         let Some(base) = base else {
             for arg in &call.args {
                 self.check_expr(&arg.expr, None);
@@ -1312,7 +1366,8 @@ impl Checker {
             crate::intern::Signature { type_params: Vec::new(), ..self.classes[base as usize].construct.clone() };
         let arguments = self.base_arguments();
         let construct = self.types.substitute_signature(&inherited, &arguments);
-        let signature = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![construct] });
+        let calls = if overloads.is_empty() { vec![construct] } else { overloads };
+        let signature = self.types.intern(Type::Object { properties: Vec::new(), calls });
         let callee = Expr::Invalid(rtc_swc::ast::Invalid { span: call.span });
         self.call_type(call.span, &callee, signature, &call.args);
         // The arguments run before the base constructor: `this` among them is still an error.
@@ -1436,10 +1491,7 @@ impl Checker {
         let is_static = matches!(self.this_types.last(), Some(ThisContext::Typed(this)) if Some(*this) == own);
         let base_type = if is_static { self.classes[base as usize].value } else { instance };
         // `super` reads the base's prototype: a field the base defines on its instances is not there.
-        let field = !is_static
-            && !self.classes[base as usize].prototype_members.contains(&name.sym.to_string())
-            && self.own_property(instance, &name.sym).is_some();
-        if field {
+        if !is_static && self.is_class_field(base, &name.sym) {
             let message = format!(
                 "Class field '{}' defined by the parent class is not accessible in the child class via super.",
                 name.sym

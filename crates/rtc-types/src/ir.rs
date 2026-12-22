@@ -105,6 +105,9 @@ pub struct ClassIr {
     pub file: usize,
     /// The span of its name at the declaration, or of the class when it has none.
     pub decl: Span,
+    /// The name of the library's global it is (`Map`), for one that a class of the program extends: it has no
+    /// declaration in [`Program::modules`].
+    pub library: Option<String>,
 }
 
 /// One module of the program.
