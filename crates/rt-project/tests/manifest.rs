@@ -1,7 +1,7 @@
 //! `rt.toml` (040 story 3, FR-006): what a right manifest gives, and the diagnostic of each thing wrong, at its place.
 
-use rt_cli::manifest::{Manifest, read};
-use rt_cli::schema::{DEFAULTS, SCHEMA, duration, size};
+use rt_project::manifest::{Manifest, read};
+use rt_project::schema::{DEFAULTS, SCHEMA, duration, size};
 use rtc_diag::{Report, Source, terminal};
 
 const PACKAGE: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
