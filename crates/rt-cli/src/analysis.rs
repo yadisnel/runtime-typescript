@@ -6,12 +6,13 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use rtc_diag::{Code, Diagnostic, Origin, Source, Span};
+use rtc_hints::rewrites::complete;
 use rtc_resolve::entries::{Entries, Entry, EntryKind, entries};
 use rtc_resolve::graph::{Graph, GraphModule, build_with};
+use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Root, TargetKind};
 use rtc_types::{File, Linked, check_linked};
 
-use crate::disk::Disk;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
 use crate::tsconfig;
@@ -28,18 +29,23 @@ pub struct Analysis {
 }
 
 /// Checks the modules the entry points of the project reach; with `paths`, the files of those paths and what they
-/// reach, and only the diagnostics of those files.
+/// reach, and only the diagnostics of those files. The source files are read through `files`.
 ///
 /// # Errors
 ///
 /// When the manifest of a dependency is wrong, or one of the paths does not exist.
-pub fn analyse(project: &Project, paths: &[PathBuf], threads: Threads) -> Result<Analysis, ProjectError> {
+pub fn analyse(
+    project: &Project,
+    paths: &[PathBuf],
+    threads: Threads,
+    files: &(dyn SourceProvider + Sync),
+) -> Result<Analysis, ProjectError> {
     let context = project.context()?;
-    let mut roots = entries(&Disk, &context.project);
+    let mut roots = entries(files, &context.project);
     if !paths.is_empty() {
         roots = chosen(project, roots, paths)?;
     }
-    let mut graph = build_with(&Disk, &context, &roots, &threads);
+    let mut graph = build_with(files, &context, &roots, &threads);
     let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
     let mut found = of_entries(&roots, &graph);
     found.extend(graph.diagnostics.iter().map(|d| diagnostic(d.code, &d.message, (d.index, d.start, d.end), "")));
@@ -52,7 +58,7 @@ pub fn analyse(project: &Project, paths: &[PathBuf], threads: Threads) -> Result
         let chosen: Vec<usize> = graph.entries.clone();
         found.retain(|d| d.primary.as_ref().is_none_or(|p| chosen.contains(&p.span.file)));
     }
-    Ok(Analysis { found, sources, graph })
+    Ok(Analysis { found: complete(found, &sources), sources, graph })
 }
 
 /// The entry points the paths of the command leave: the files they name and the source files of the folders.

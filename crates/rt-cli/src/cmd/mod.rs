@@ -6,6 +6,7 @@ pub mod clean;
 pub mod completions;
 pub mod doctor;
 pub mod explain;
+pub mod fix;
 pub mod help;
 pub mod info;
 pub mod new;

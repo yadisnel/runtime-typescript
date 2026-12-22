@@ -28,6 +28,7 @@ dependencies = [
  "rt-runtime",
  "rt-toml",
  "rtc-diag",
+ "rtc-hints",
  "rtc-resolve",
  "rtc-syntax",
  "rtc-types",
@@ -106,6 +107,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-hints"
+version = "0.1.0"
+dependencies = [
+ "rtc-diag",
+ "rtc-swc",
+ "rtc-syntax",
+]
+
+[[package]]
 name = "rtc-ir"
 version = "0.1.0"
 dependencies = [
@@ -154,6 +164,7 @@ name = "rtc-tests"
 version = "0.1.0"
 dependencies = [
  "rtc-diag",
+ "rtc-hints",
  "rtc-resolve",
  "rtc-syntax",
  "rtc-types",

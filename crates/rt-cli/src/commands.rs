@@ -122,6 +122,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::check::run,
     },
     CommandSpec {
+        name: "fix",
+        usage: "[paths…]",
+        summary: "Make the rewrites that the diagnostics of the project propose.",
+        options: &[],
+        max_arguments: usize::MAX,
+        run: cmd::fix::run,
+    },
+    CommandSpec {
         name: "explain",
         usage: "<code>",
         summary: "Explain a diagnostic code, with a program that has the error and one that does not.",
