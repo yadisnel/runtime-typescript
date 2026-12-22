@@ -350,10 +350,10 @@ block2:
     jump block3(v3)
 block3(v4: array<str>):
     v5 = make_closure @main.ts#either.@arrow span(14:19)
-    v6 = alloc_beside struct<0>, v5 span(14:10)
-    v7 = cast.closure<(rawptr) -> void> v5
-    store_field.barrier v6, 0, v7
-    v8 = make_closure @main.ts#@adapter.0, v6
+    v6 = cast.closure<(rawptr) -> void> v5 span(14:10)
+    v7 = alloc_beside struct<0>, v5
+    store_field.barrier v7, 0, v6
+    v8 = make_closure @main.ts#@adapter.0, v7
     v9 = call @"rt:lang/array.ts#map<string, string>"(v4, v8)
     v10 = strconst "+" span(14:47)
     v11 = make_union 2, 0, v10 span(14:10)

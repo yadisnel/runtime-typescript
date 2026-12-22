@@ -342,10 +342,10 @@ block0:
     v5 = cast.ptr v4
     array_push v1, v5 span(36:29)
     v6 = make_closure @main.ts#called.@arrow span(37:22)
-    v7 = alloc_beside struct<4>, v6 span(37:10)
-    v8 = cast.closure<(rawptr) -> void> v6
-    store_field.barrier v7, 0, v8
-    v9 = make_closure @main.ts#@adapter.0, v7
+    v7 = cast.closure<(rawptr) -> void> v6 span(37:10)
+    v8 = alloc_beside struct<4>, v6
+    store_field.barrier v8, 0, v7
+    v9 = make_closure @main.ts#@adapter.0, v8
     v10 = call @"rt:lang/array.ts#map<Source, string>"(v1, v9)
     v11 = undefined
     v12 = make_union 2, 1, v11

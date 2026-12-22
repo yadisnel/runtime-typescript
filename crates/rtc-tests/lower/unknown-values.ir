@@ -802,10 +802,10 @@ block25(v112: union<0>):
     v131 = iconst.i8 1
     v132 = call_runtime rt_string_concat(v129, v130, v131)
     v133 = make_closure @main.ts#run.@arrow span(74:59)
-    v134 = alloc_beside struct<4>, v133 span(74:53)
-    v135 = cast.closure<(rawptr) -> void> v133
-    store_field.barrier v134, 0, v135
-    v136 = make_closure @main.ts#@adapter.0, v134
+    v134 = cast.closure<(rawptr) -> void> v133 span(74:53)
+    v135 = alloc_beside struct<4>, v133
+    store_field.barrier v135, 0, v134
+    v136 = make_closure @main.ts#@adapter.0, v135
     v137 = call @main.ts#given(v136)
     v138 = iconst.i8 1 span(74:10)
     v139 = call_runtime rt_string_concat(v132, v137, v138)
@@ -813,10 +813,10 @@ block25(v112: union<0>):
     v141 = iconst.i8 1
     v142 = call_runtime rt_string_concat(v139, v140, v141)
     v143 = make_closure @main.ts#run.@arrow@2 span(74:77)
-    v144 = alloc_beside struct<4>, v143 span(74:71)
-    v145 = cast.closure<(rawptr) -> void> v143
-    store_field.barrier v144, 0, v145
-    v146 = make_closure @main.ts#@adapter.1, v144
+    v144 = cast.closure<(rawptr) -> void> v143 span(74:71)
+    v145 = alloc_beside struct<4>, v143
+    store_field.barrier v145, 0, v144
+    v146 = make_closure @main.ts#@adapter.1, v145
     v147 = call @main.ts#given(v146)
     v148 = iconst.i8 1 span(74:10)
     v149 = call_runtime rt_string_concat(v142, v147, v148)
@@ -826,10 +826,10 @@ block25(v112: union<0>):
     v153 = alloc_arena struct<5> span(74:96)
     store_field.barrier v153, 0, v2
     v154 = make_closure @main.ts#run.@arrow@3, v153
-    v155 = alloc_beside struct<4>, v154 span(74:90)
-    v156 = cast.closure<(rawptr) -> void> v154
-    store_field.barrier v155, 0, v156
-    v157 = make_closure @main.ts#@adapter.2, v155
+    v155 = cast.closure<(rawptr) -> void> v154 span(74:90)
+    v156 = alloc_beside struct<4>, v154
+    store_field.barrier v156, 0, v155
+    v157 = make_closure @main.ts#@adapter.2, v156
     v158 = call @main.ts#given(v157)
     v159 = iconst.i8 1 span(74:10)
     v160 = call_runtime rt_string_concat(v152, v158, v159)

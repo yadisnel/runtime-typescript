@@ -24,7 +24,7 @@ pub enum Why {
     Small,
     /// Nothing else calls it.
     CalledOnce,
-    /// It is a closure a function of the library calls for each element.
+    /// It is a closure a function of the library calls for each element, or that function.
     ClosureArgument,
     /// It calls itself, directly or through others.
     Recursive,
@@ -72,7 +72,7 @@ pub fn decide(model: &Model<'_>, reach: &Reach, targets: &Targets, exports: &BTr
     for (id, uses) in callers {
         let mut budget = model.functions[id].size.saturating_mul(MAX_GROWTH);
         for call in &uses.calls {
-            closure_arguments(model, id, call, targets, &mut inlining);
+            let takes_closure = closure_argument(model, id, call, targets, &mut inlining);
             let Some(Target::Direct(function)) = targets.calls.get(&call.node).map(|d| &d.target) else { continue };
             let info = &model.functions[*function];
             let once = counts.get(function) == Some(&1) && !used.contains(function) && !exports.contains(function);
@@ -82,6 +82,8 @@ pub fn decide(model: &Model<'_>, reach: &Reach, targets: &Targets, exports: &BTr
                 (false, Why::Recursive)
             } else if once {
                 (true, Why::CalledOnce)
+            } else if takes_closure {
+                (true, Why::ClosureArgument)
             } else if info.size >= MAX_SMALL_SIZE {
                 (false, Why::Large)
             } else if info.size > budget {
@@ -135,32 +137,34 @@ fn reaches(edges: &BTreeMap<FunctionId, BTreeSet<FunctionId>>, from: FunctionId,
     false
 }
 
-/// The closures written as arguments of a call of the library that calls them before it returns.
-fn closure_arguments(
+/// The closure written as the argument of a call of the library that calls it before it returns; whether it is inlined,
+/// and then the function of the library is too: only its copy calls this closure.
+fn closure_argument(
     model: &Model<'_>,
     id: FunctionId,
     call: &CallSite<'_>,
     targets: &Targets,
     inlining: &mut Inlining,
-) {
+) -> bool {
     let (member, position) = match targets.calls.get(&call.node).map(|d| &d.target) {
         Some(Target::Native) => (call.callee().and_then(callee_member).and_then(|m| member_name(&m.prop)), 0),
         // A function of the language core takes the value it is a member of first.
         Some(Target::Direct(function)) => (model.core_member(*function).map(str::to_owned), 1),
-        _ => return,
+        _ => return false,
     };
     let known = member.and_then(|name| natives::method(&name)).and_then(|native| native.callback);
     if known.is_none_or(|callback| callback == natives::Callback::Settled) {
-        return;
+        return false;
     }
     let node = match call.arguments().get(position).map(|a| peel(a)) {
         Some(Expr::Arrow(arrow)) => Node::new(model.functions[id].node.file, arrow.span),
         Some(Expr::Fn(f)) => Node::new(model.functions[id].node.file, f.function.span),
-        _ => return,
+        _ => return false,
     };
-    let Some(function) = model.function_at(node) else { return };
+    let Some(function) = model.function_at(node) else { return false };
     let info = &model.functions[function];
     let suspends = info.is_async || info.is_generator;
     let why = if suspends { Why::Suspends } else { Why::ClosureArgument };
     inlining.insert(node, Decision { function, inline: !suspends, why });
+    !suspends
 }

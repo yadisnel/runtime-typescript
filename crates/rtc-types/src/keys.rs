@@ -152,6 +152,38 @@ impl Checker {
         self.taken_by_all(&found)
     }
 
+    /// What `object[index]` gives when `object` is one of the types `members`, all of them lists or texts.
+    pub(crate) fn indexed_union(&mut self, members: &[TypeId], index: TypeId, at: Span) -> TypeId {
+        let mut read = Vec::new();
+        for member in members {
+            let list = self.types.expand(*member);
+            match self.types.get(list) {
+                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_) => {
+                    read.push(self.indexed(list, index, at));
+                }
+                _ => return well_known::ERROR,
+            }
+        }
+        self.types.union(&read)
+    }
+
+    /// What a write of an element at `index` must fit when the list is of one of the types `members`: any of them, as the
+    /// official compiler has it. A readonly list is reported by the caller, which gets no type.
+    pub(crate) fn written_in_union(&mut self, members: &[TypeId], index: TypeId, at: Span) -> Option<TypeId> {
+        let mut wanted = Vec::new();
+        for member in members {
+            let list = self.types.expand(*member);
+            wanted.push(match self.types.get(list).clone() {
+                Type::Array { element, readonly: false } => element,
+                // A tuple too short for the index only matters when it is alone.
+                Type::Tuple { readonly: false, .. } => self.indexed(list, index, at),
+                Type::Array { .. } | Type::Tuple { .. } => return None,
+                _ => return Some(well_known::ERROR),
+            });
+        }
+        Some(self.types.union(&wanted))
+    }
+
     /// TS2493 for each literal of the type `index` past the end of the tuple `object`.
     pub(crate) fn check_tuple_indexes(&mut self, object: TypeId, index: TypeId, at: Span) {
         for member in self.types.members(index) {

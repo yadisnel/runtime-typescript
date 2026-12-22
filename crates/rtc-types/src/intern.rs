@@ -761,6 +761,15 @@ impl Interner {
         self.opened.get(&ty)?.as_ref().map(|(generic, args)| (*generic, args.as_slice()))
     }
 
+    /// The generic type that `ty` is an instance of, with its type arguments, also once it was expanded.
+    pub(crate) fn reference_of(&self, ty: TypeId) -> Option<(u32, Vec<TypeId>)> {
+        match self.get(ty) {
+            Type::Instance { generic, args } => Some((*generic, args.clone())),
+            Type::Object { .. } => self.opened_from(ty).map(|(generic, args)| (generic, args.to_vec())),
+            _ => None,
+        }
+    }
+
     /// Keeps the type arguments that gave `ty`; two lists that give one type leave it without any.
     fn record_origin(&mut self, ty: TypeId, arguments: Option<Vec<(u32, TypeId)>>) {
         self.origins

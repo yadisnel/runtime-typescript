@@ -1,0 +1,8 @@
+module m
+file m.ts
+fn @f() -> void span(m.ts:1:1) {
+    inlined @g span(m.ts:2:1) at(m.ts:3:1 in 1)
+    local x v0 in 2
+block0:
+    return span(4:1 in 3)
+}

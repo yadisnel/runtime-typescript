@@ -124,8 +124,10 @@ impl ModuleCx<'_> {
     /// The type of an `Iterable` whose values are of type `value`.
     fn view_of(&mut self, value: &Type) -> Type {
         let field = |name: &str, ty| Field { name: name.to_owned(), ty, optional: false };
+        let has_texts = self.members(value).contains(&Type::Str);
+        let whole = if has_texts { self.union(&[Type::Ptr, Type::Str]) } else { Type::Ptr };
         let fields = vec![
-            field("object", Type::Ptr),
+            field("object", whole),
             field("list", Type::Ptr),
             field("length", Type::closure(vec![Type::Ptr], Type::I64)),
             field("element", Type::closure(vec![Type::Ptr, Type::I64], value.clone())),
@@ -195,15 +197,16 @@ impl FunctionCx<'_, '_> {
                 ty if self.cx.is_view(ty) => self.seen_again(value, &view, span)?,
                 Type::Str => {
                     let symbols = self.symbols(value, span)?;
-                    self.view(symbols, symbols, &view, span)?
+                    self.view(value, symbols, &view, span)?
                 }
                 _ => self.view(value, value, &view, span)?,
             };
             return self.convert(seen, target, span).map(Some);
         }
         if self.cx.is_view(&source) && self.cx.members(target).contains(&Type::Ptr) {
-            let object = self.whole_object(value);
-            return self.convert(object, target, span).map(Some);
+            let takes_texts = self.cx.members(target).contains(&Type::Str);
+            let whole = if takes_texts { self.seen_through(value) } else { self.whole_object(value)? };
+            return self.convert(whole, target, span).map(Some);
         }
         Ok(None)
     }
@@ -245,8 +248,11 @@ impl FunctionCx<'_, '_> {
         let name = self.cx.out.shapes[*shape as usize].name.clone();
         self.cx.shared.views.borrow_mut().made.insert(name);
         let functions = self.list_functions(&self.ty(list), &self.cx.viewed(view), span)?;
-        let (object, list) = (self.cast(object, &Type::Ptr), self.cast(list, &Type::Ptr));
-        let made = self.alloc_beside(view.clone(), list);
+        // The list of the characters of a text is new, and the text may be in an arena.
+        let beside = if self.ty(object) == Type::Str { object } else { list };
+        let whole = self.cx.field_of(view, OBJECT as usize);
+        let (object, list) = (self.kept_as(object, &whole), self.cast(list, &Type::Ptr));
+        let made = self.alloc_beside(view.clone(), beside);
         self.store_field(made, OBJECT, object);
         self.store_field(made, LIST, list);
         for (field, function) in [LENGTH, ELEMENT].into_iter().zip(functions) {
@@ -340,7 +346,8 @@ impl FunctionCx<'_, '_> {
         let is_list = self.is_list_view(value);
         self.body.branch(is_list, list, other);
         self.body.go_to(list);
-        let object = self.load_field(value, OBJECT, Type::Ptr);
+        let whole = self.cx.field_of(&self.ty(value), OBJECT as usize);
+        let object = self.load_field(value, OBJECT, whole);
         let seen = self.view(object, value, view, span)?;
         self.body.jump_with(join, seen);
         self.body.go_to(other);
@@ -356,23 +363,58 @@ impl FunctionCx<'_, '_> {
         self.body.emit(Op::InstanceOf { value, shape }, Type::I1)
     }
 
-    /// The object of the program that `value`, an object, is.
-    pub fn whole_object(&mut self, value: Value) -> Value {
-        if !self.cx.is_view(self.body.type_of(value)) {
+    /// The value of the program that `value`, an object, is: an object, or a text too when it is an `Iterable` that a
+    /// text can be.
+    pub fn seen_through(&mut self, value: Value) -> Value {
+        let ty = self.ty(value);
+        if !self.cx.is_view(&ty) {
             return self.cast(value, &Type::Ptr);
         }
-        let (join, out) = self.join(Type::Ptr);
+        let whole = self.cx.field_of(&ty, OBJECT as usize);
+        let (join, out) = self.join(whole.clone());
         let (list, other) = (self.body.block(), self.body.block());
         let is_list = self.is_list_view(value);
         self.body.branch(is_list, list, other);
         self.body.go_to(list);
-        let object = self.load_field(value, OBJECT, Type::Ptr);
+        let object = self.load_field(value, OBJECT, whole.clone());
         self.body.jump_with(join, object);
         self.body.go_to(other);
-        let same = self.cast(value, &Type::Ptr);
+        let same = self.kept_as(value, &whole);
         self.body.jump_with(join, same);
         self.body.go_to(join);
         out
+    }
+
+    /// `value`, a text or an object, as a view whose first field is of type `whole` keeps it.
+    fn kept_as(&mut self, value: Value, whole: &Type) -> Value {
+        let ty = self.ty(value);
+        if ty == *whole {
+            return value;
+        }
+        let value = if ty == Type::Str { value } else { self.cast(value, &Type::Ptr) };
+        let member = self.cx.members(whole).iter().position(|member| member == self.body.type_of(value));
+        match (whole, member) {
+            (Type::Union(union), Some(member)) => {
+                self.body.emit(Op::MakeUnion { union: *union, member: index(member), value }, whole.clone())
+            }
+            _ => value,
+        }
+    }
+
+    /// The object that `value`, an object, is, where a text has no place: a text throws.
+    fn whole_object(&mut self, value: Value) -> Lower<Value> {
+        let whole = self.seen_through(value);
+        if self.ty(whole) == Type::Ptr {
+            return Ok(whole);
+        }
+        self.per_member(whole, &Type::Ptr, |f, inner, member| {
+            if *member == Type::Ptr {
+                return Ok(Some(inner));
+            }
+            let shown = f.string("object");
+            f.call_runtime("rt_cast_fail", vec![shown]);
+            Ok(None)
+        })
     }
 
     /// `value` for code that has no rule for a list in an `Iterable`; `what` names it.

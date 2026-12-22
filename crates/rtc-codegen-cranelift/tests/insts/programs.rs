@@ -8,7 +8,7 @@ use rtc_analysis::analyze;
 use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::parallel::Here;
-use rtc_lower::{Options, async_sm, lower, preempt, stack_check};
+use rtc_lower::{Options, async_sm, inline, lower, preempt, stack_check};
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_types::{Checked, File, Linked, check, check_linked};
 
@@ -76,6 +76,7 @@ pub fn read(text: &str, path: &Path, release: bool) -> Test {
     let lowered = lower(analysis, &inputs, Options { release });
     assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
     let mut program = lowered.program;
+    inline::run(&mut program, &lowered.inlined);
     async_sm::split(&mut program);
     preempt::add(&mut program);
     stack_check::add(&mut program);

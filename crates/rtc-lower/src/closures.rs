@@ -33,6 +33,7 @@ impl FunctionCx<'_, '_> {
             this: this.map(|_| index(captured.len())),
             scope: self.scope,
         };
+        self.mark_closure(source.span, &name);
         crate::functions::lower(self.cx, name.clone(), source, ty, Some(environment))?;
         let ty = Type::Closure(Box::new(signature));
         Ok(self.body.emit(Op::MakeClosure { function: name, env }, ty))
@@ -122,8 +123,8 @@ impl FunctionCx<'_, '_> {
             })?;
             name
         };
-        let object = self.alloc_beside(env, closure);
         let held = self.cast(closure, &any_closure());
+        let object = self.alloc_beside(env, closure);
         self.store_field(object, 0, held);
         let ty = Type::Closure(Box::new(to.clone()));
         Ok(self.body.emit(Op::MakeClosure { function: name, env: Some(object) }, ty))
@@ -182,6 +183,7 @@ impl FunctionCx<'_, '_> {
             ret: signature.ret.clone(),
             suspends: None,
             span,
+            inlined: Vec::new(),
             locals: Vec::new(),
             blocks,
         }

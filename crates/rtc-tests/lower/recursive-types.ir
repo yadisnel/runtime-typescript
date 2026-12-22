@@ -28,10 +28,10 @@ block0:
     v2 = fadd v0, v1 span(21:3)
     store_global 0, v2
     v3 = make_closure @main.ts#lazy.@arrow span(22:10)
-    v4 = alloc_beside struct<1>, v3 span(22:3)
-    v5 = cast.closure<(rawptr) -> void> v3
-    store_field.barrier v4, 0, v5
-    v6 = make_closure @main.ts#@adapter.0, v4
+    v4 = cast.closure<(rawptr) -> void> v3 span(22:3)
+    v5 = alloc_beside struct<1>, v3
+    store_field.barrier v5, 0, v4
+    v6 = make_closure @main.ts#@adapter.0, v5
     return v6
 }
 
@@ -58,10 +58,10 @@ block0:
     v2 = fadd v1, v0
     store_global 0, v2
     v3 = make_closure @main.ts#step.@arrow span(26:10)
-    v4 = alloc_beside struct<1>, v3 span(26:3)
-    v5 = cast.closure<(rawptr) -> void> v3
-    store_field.barrier v4, 0, v5
-    v6 = make_closure @main.ts#@adapter.1, v4
+    v4 = cast.closure<(rawptr) -> void> v3 span(26:3)
+    v5 = alloc_beside struct<1>, v3
+    store_field.barrier v5, 0, v4
+    v6 = make_closure @main.ts#@adapter.1, v5
     return v6
 }
 
@@ -183,10 +183,10 @@ block0:
     v2 = fadd v1, v0
     store_global 0, v2
     v3 = make_closure @main.ts#ping.@arrow span(44:10)
-    v4 = alloc_beside struct<1>, v3 span(44:3)
-    v5 = cast.closure<(rawptr) -> void> v3
-    store_field.barrier v4, 0, v5
-    v6 = make_closure @main.ts#@adapter.5, v4
+    v4 = cast.closure<(rawptr) -> void> v3 span(44:3)
+    v5 = alloc_beside struct<1>, v3
+    store_field.barrier v5, 0, v4
+    v6 = make_closure @main.ts#@adapter.5, v5
     return v6
 }
 
@@ -197,10 +197,10 @@ block0:
     v3 = fadd v2, v1
     store_global 0, v3
     v4 = make_closure @main.ts#ping.@value span(46:12)
-    v5 = alloc_beside struct<1>, v4 span(46:5)
-    v6 = cast.closure<(rawptr) -> void> v4
-    store_field.barrier v5, 0, v6
-    v7 = make_closure @main.ts#@adapter.2, v5
+    v5 = cast.closure<(rawptr) -> void> v4 span(46:5)
+    v6 = alloc_beside struct<1>, v4
+    store_field.barrier v6, 0, v5
+    v7 = make_closure @main.ts#@adapter.2, v6
     return v7
 }
 
@@ -215,10 +215,10 @@ block0:
     v2 = load_field v0, 0
     v3 = cast.closure<(f64) -> closure<(f64) -> closure<(f64) -> struct<6>>>> v2
     v4 = call_indirect v3(v1)
-    v5 = alloc_beside struct<1>, v4
-    v6 = cast.closure<(rawptr) -> void> v4
-    store_field.barrier v5, 0, v6
-    v7 = make_closure @main.ts#@adapter.3, v5
+    v5 = cast.closure<(rawptr) -> void> v4
+    v6 = alloc_beside struct<1>, v4
+    store_field.barrier v6, 0, v5
+    v7 = make_closure @main.ts#@adapter.3, v6
     return v7
 }
 
@@ -227,10 +227,10 @@ block0:
     v2 = load_field v0, 0
     v3 = cast.closure<(f64) -> closure<(f64) -> struct<6>>> v2
     v4 = call_indirect v3(v1)
-    v5 = alloc_beside struct<1>, v4
-    v6 = cast.closure<(rawptr) -> void> v4
-    store_field.barrier v5, 0, v6
-    v7 = make_closure @main.ts#@adapter.4, v5
+    v5 = cast.closure<(rawptr) -> void> v4
+    v6 = alloc_beside struct<1>, v4
+    store_field.barrier v6, 0, v5
+    v7 = make_closure @main.ts#@adapter.4, v6
     v8 = alloc_beside struct<7>, v7
     store_field.barrier v8, 0, v7
     return v8
@@ -242,10 +242,10 @@ block0:
     v3 = cast.closure<(f64) -> struct<6>> v2
     v4 = call_indirect v3(v1)
     v5 = load_field v4, 0
-    v6 = alloc_beside struct<1>, v5
-    v7 = cast.closure<(rawptr) -> void> v5
-    store_field.barrier v6, 0, v7
-    v8 = make_closure @main.ts#@adapter.3, v6
+    v6 = cast.closure<(rawptr) -> void> v5
+    v7 = alloc_beside struct<1>, v5
+    store_field.barrier v7, 0, v6
+    v8 = make_closure @main.ts#@adapter.3, v7
     return v8
 }
 
@@ -254,10 +254,10 @@ block0:
     v2 = load_field v0, 0
     v3 = cast.closure<(f64) -> closure<(f64) -> closure<(f64) -> struct<7>>>> v2
     v4 = call_indirect v3(v1)
-    v5 = alloc_beside struct<1>, v4
-    v6 = cast.closure<(rawptr) -> void> v4
-    store_field.barrier v5, 0, v6
-    v7 = make_closure @main.ts#@adapter.6, v5
+    v5 = cast.closure<(rawptr) -> void> v4
+    v6 = alloc_beside struct<1>, v4
+    store_field.barrier v6, 0, v5
+    v7 = make_closure @main.ts#@adapter.6, v6
     return v7
 }
 
@@ -266,10 +266,10 @@ block0:
     v2 = load_field v0, 0
     v3 = cast.closure<(f64) -> closure<(f64) -> struct<7>>> v2
     v4 = call_indirect v3(v1)
-    v5 = alloc_beside struct<1>, v4
-    v6 = cast.closure<(rawptr) -> void> v4
-    store_field.barrier v5, 0, v6
-    v7 = make_closure @main.ts#@adapter.7, v5
+    v5 = cast.closure<(rawptr) -> void> v4
+    v6 = alloc_beside struct<1>, v4
+    store_field.barrier v6, 0, v5
+    v7 = make_closure @main.ts#@adapter.7, v6
     v8 = alloc_beside struct<6>, v7
     store_field.barrier v8, 0, v7
     return v8
@@ -281,10 +281,10 @@ block0:
     v3 = cast.closure<(f64) -> struct<7>> v2
     v4 = call_indirect v3(v1)
     v5 = load_field v4, 0
-    v6 = alloc_beside struct<1>, v5
-    v7 = cast.closure<(rawptr) -> void> v5
-    store_field.barrier v6, 0, v7
-    v8 = make_closure @main.ts#@adapter.6, v6
+    v6 = cast.closure<(rawptr) -> void> v5
+    v7 = alloc_beside struct<1>, v5
+    store_field.barrier v7, 0, v6
+    v8 = make_closure @main.ts#@adapter.6, v7
     return v8
 }
 
@@ -510,10 +510,10 @@ block0:
     v0 = fconst.f64 0.0 span(19:13)
     store_global 0, v0 span(19:1)
     v1 = make_closure @main.ts#@init.@arrow span(49:24)
-    v2 = alloc_beside struct<1>, v1 span(49:1)
-    v3 = cast.closure<(rawptr) -> void> v1
-    store_field.barrier v2, 0, v3
-    v4 = make_closure @main.ts#@adapter.8, v2
+    v2 = cast.closure<(rawptr) -> void> v1 span(49:1)
+    v3 = alloc_beside struct<1>, v1
+    store_field.barrier v3, 0, v2
+    v4 = make_closure @main.ts#@adapter.8, v3
     store_global 1, v4
     return span(2:1)
 }

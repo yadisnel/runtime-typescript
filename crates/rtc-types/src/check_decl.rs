@@ -1092,8 +1092,7 @@ impl Checker {
             }
             (Some(init), None) => {
                 let ty = self.destructured_init(&declarator.name, init);
-                let is_object = matches!(declarator.name, Pat::Object(_));
-                self.declared.pattern_place = if is_object { self.place_of(init) } else { None };
+                self.know_parts(&declarator.name, init);
                 ty
             }
             (None, Some(target)) => target,
