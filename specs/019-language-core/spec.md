@@ -105,6 +105,6 @@ the code and the rewrite of 003, so that I know what rt has instead.
 ## Edge cases
 
 - `Array.prototype.sort` with an inconsistent comparator: terminates and returns a permutation, as ECMAScript requires.
-- `RegExp` catastrophic backtracking: `regress` has no time limit; a regular expression of a request runs under the
-  request's time limit (D-035) and the preemption of 009, so it is cancelled with the request.
+- `RegExp` catastrophic backtracking: the match ends with `ERR_REGEX_STEPS` past the step limit of 056 (FR-011), and the
+  one of a request ends before that when the request's time limit (D-035) cancels it.
 - `Intl` with a locale string that is not well-formed: `RangeError`, as ECMA-402 requires.
