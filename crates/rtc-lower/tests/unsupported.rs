@@ -51,7 +51,7 @@ fn a_construct_without_a_rule_is_named() {
             "a class without this static method as its receiver",
         ),
         ("", "enum E { A }", "this kind of declaration"),
-        ("s: string", "s.normalize();", "this member of a string"),
+        ("s: string", "s.localeCompare(s);", "this member of a string"),
         ("", "/a/;", "this kind of literal"),
         ("a: string", "a & a;", "`&` on these values"),
         ("g: <T>(t: T) => T", "g;", "a generic function as a value"),
