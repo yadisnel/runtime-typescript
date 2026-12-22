@@ -558,6 +558,13 @@ pub fn known_differences(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
+/// How many cases are checked at once: the number in `RT_WORKERS`, for a machine other builds share, or one per
+/// core.
+#[must_use]
+pub fn workers(limit: Option<&str>, cores: usize) -> usize {
+    limit.and_then(|n| n.parse().ok()).filter(|n| *n > 0).unwrap_or(cores)
+}
+
 /// The comparison of each case with `tsc`, its projects made under `work`, on `workers` threads.
 ///
 /// # Errors
