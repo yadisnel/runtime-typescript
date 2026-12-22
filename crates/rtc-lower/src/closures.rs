@@ -22,9 +22,16 @@ impl FunctionCx<'_, '_> {
         let signature = self.cx.signature_of(ty, source.span)?;
         let captured = self.cx.captures.of(source.span).to_vec();
         let name = self.cx.unique_name(name.to_owned());
-        let (env, places) = self.environment(&name, &captured, source.span)?;
-        let environment = Environment { ty: env.map_or(Type::Ptr, |env| self.ty(env)), places };
-        crate::functions::lower(self.cx, name.clone(), source, &signature, Some(environment))?;
+        // An arrow has the `this` of the function around it.
+        let this = if self.cx.captures.uses_this(source.span) { self.this_object() } else { None };
+        let (env, places) = self.environment(&name, &captured, this, source.span)?;
+        let environment = Environment {
+            ty: env.map_or(Type::Ptr, |env| self.ty(env)),
+            places,
+            this: this.map(|_| index(captured.len())),
+            scope: self.scope,
+        };
+        crate::functions::lower(self.cx, name.clone(), source, ty, Some(environment))?;
         let ty = Type::Closure(Box::new(signature));
         Ok(self.body.emit(Op::MakeClosure { function: name, env }, ty))
     }
@@ -46,9 +53,15 @@ impl FunctionCx<'_, '_> {
         Ok(value)
     }
 
-    /// The struct with the captured variables, and where the closure finds each one.
-    fn environment(&mut self, name: &str, captured: &[SymbolId], span: Span) -> Lower<(Option<Value>, Places)> {
-        if captured.is_empty() {
+    /// The struct with the captured variables and `this`, and where the closure finds each one.
+    fn environment(
+        &mut self,
+        name: &str,
+        captured: &[SymbolId],
+        this: Option<Value>,
+        span: Span,
+    ) -> Lower<(Option<Value>, Places)> {
+        if captured.is_empty() && this.is_none() {
             return Ok((None, Vec::new()));
         }
         let (mut fields, mut places, mut values) = (Vec::new(), Vec::new(), Vec::new());
@@ -64,12 +77,44 @@ impl FunctionCx<'_, '_> {
             fields.push(Field { name: field_name, ty: self.ty(value), optional: false });
             values.push(value);
         }
+        if let Some(this) = this {
+            fields.push(Field { name: "this".to_owned(), ty: self.ty(this), optional: false });
+            values.push(this);
+        }
         let shape = self.cx.shape(&format!("{name}.@env"), fields);
         let env = self.alloc(shape);
         for (position, value) in values.into_iter().enumerate() {
             self.store_field(env, index(position), value);
         }
         Ok((Some(env), places))
+    }
+
+    /// `closure`, a function with the signature `from`, as one with the signature `to`: a function that converts the
+    /// arguments, calls it and converts the result. TypeScript lets a function have fewer parameters, wider ones or a
+    /// narrower result than the type it is used as.
+    pub fn adapted(&mut self, closure: Value, from: &Signature, to: &Signature, span: Span) -> Lower<Value> {
+        let ty = self.ty(closure);
+        let field = Field { name: "function".to_owned(), ty: ty.clone(), optional: false };
+        let env = self.cx.shape("@adapter.@env", vec![field]);
+        let key = format!("{} to {}", ty, Type::Closure(Box::new(to.clone())));
+        let name = if let Some(name) = self.cx.adapters.get(&key) {
+            name.clone()
+        } else {
+            let name = format!("{}#@adapter.{}", self.cx.out.name, self.cx.adapters.len());
+            self.cx.adapters.insert(key, name.clone());
+            let environment = Environment { ty: env.clone(), places: Vec::new(), this: None, scope: None };
+            crate::functions::emit(self.cx, name.clone(), span, to, Some(environment), |f, params| {
+                let inner = f.captured(0);
+                let args = f.passed(params, &from.params, span)?;
+                let value = f.call_op(Op::CallIndirect { closure: inner, args }, from.ret.clone());
+                f.return_value(value, span)
+            })?;
+            name
+        };
+        let object = self.alloc(env);
+        self.store_field(object, 0, closure);
+        let ty = Type::Closure(Box::new(to.clone()));
+        Ok(self.body.emit(Op::MakeClosure { function: name, env: Some(object) }, ty))
     }
 
     /// A function declared at the top level of a module as a value: a closure without an environment, whose code calls

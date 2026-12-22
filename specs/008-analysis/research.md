@@ -5,6 +5,8 @@
 - Decision: interprocedural, flow-insensitive points-to with per-function summaries (connection graphs in the style of
   Choi et al., "Escape analysis for Java", OOPSLA 1999), specialized to three regions: stack, arena, heap.
 - Reason: a request handler calls many small functions; intraprocedural analysis would send most values to the heap.
+- A flow of a value makes what both ends hold one node, so the graph stays linear in the size of the function. What an
+  object holds is one node, whatever the field: a value stored in one field and read from another counts as the same.
 
 ## R2. Merging identical instantiations
 

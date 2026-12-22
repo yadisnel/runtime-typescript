@@ -12,7 +12,9 @@ publish.workspace = true
 io = true
 
 [dependencies]
+rt-abi = { path = "../rt-abi" }
 rt-engine = { path = "../rt-engine" }
+rt-gc = { path = "../rt-gc" }
 rt-names = { path = "../rt-names" }
 
 [lints]
@@ -87,4 +89,9 @@ harness = false
 [[test]]
 name = "handover_load"
 path = "tests/entry/handover_load.rs"
+harness = false
+
+[[test]]
+name = "memory"
+path = "tests/entry/memory.rs"
 harness = false

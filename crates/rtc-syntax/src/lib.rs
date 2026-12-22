@@ -9,4 +9,5 @@ pub mod ext;
 pub mod imports;
 pub mod json;
 pub mod parse;
+pub mod walk;
 pub use rtc_diag::source_map;

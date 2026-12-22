@@ -13,7 +13,6 @@ use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::binder::{Checker, SymbolKind};
 use crate::intern::{Type, TypeId, well_known};
-use crate::modules::resolve_specifier;
 
 /// A name of a module: one it binds by importing it, or one it exports.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -129,11 +128,10 @@ impl Checker {
     /// TS2303 at each import and each listed export whose name comes back to itself through the program's modules, or
     /// TS2456 at the type aliases of such a cycle when it has any.
     pub(crate) fn check_alias_cycles(&mut self, modules: &[Option<Module>]) {
-        let names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
         let mut aliases = Aliases::default();
         for (index, ast) in modules.iter().enumerate() {
             let Some(ast) = ast else { continue };
-            aliases.collect(index, ast, |src| resolve_specifier(&names, &names[index], &src.value.to_string_lossy()));
+            aliases.collect(index, ast, |src| self.links.target(index, &src.value.to_string_lossy()));
         }
         let file = self.file;
         for (alias, at) in &aliases.written {

@@ -66,6 +66,7 @@ impl Checker {
     }
 
     fn hoist_scope(&mut self, items: &[Hoisted<'_>]) {
+        let early_queries = self.declared.early_queries;
         self.group_interfaces(items);
         self.group_enums(items);
         self.check_circular_bases(items);
@@ -105,6 +106,43 @@ impl Checker {
             match item {
                 Hoisted::Decl(decl) => self.hoist_decl(decl),
                 Hoisted::Default(decl) => self.hoist_default(decl),
+            }
+        }
+        if self.declared.early_queries != early_queries {
+            self.read_queries_again(items);
+        }
+    }
+
+    /// Builds again the types and the signatures of a list of declarations, whose `typeof`s read values declared
+    /// further down.
+    fn read_queries_again(&mut self, items: &[Hoisted<'_>]) {
+        let file = self.file;
+        self.deferred_reads_done.retain(|(module, ..), _| *module != file);
+        for item in items {
+            self.hoist_type(item);
+        }
+        let mut typed: Vec<usize> = Vec::new();
+        for item in items {
+            match item {
+                Hoisted::Decl(Decl::Fn(function)) => {
+                    let Some(index) = self.lookup_local(&function.ident.sym) else { continue };
+                    if self.symbols[index].kind != SymbolKind::Function {
+                        continue;
+                    }
+                    if typed.contains(&index) {
+                        self.add_overload(index, &function.function);
+                    } else {
+                        self.symbols[index].ty = self.declared_signature(&function.function);
+                        typed.push(index);
+                    }
+                }
+                Hoisted::Decl(Decl::Class(class)) => {
+                    let id = self.class_id(class.ident.span, &class.ident.sym);
+                    if let Some(index) = self.lookup_local(&class.ident.sym) {
+                        self.symbols[index].ty = self.classes[id as usize].value;
+                    }
+                }
+                _ => {}
             }
         }
     }
@@ -252,11 +290,7 @@ impl Checker {
     pub fn check_module(&mut self, module: &Module) {
         self.check_export_assignment(module);
         self.check_syntax_rules(module);
-        for import in module.body.iter().filter_map(crate::modules::as_import) {
-            if !self.early_imports.contains(&(self.file, import.span)) {
-                self.bind_import(import);
-            }
-        }
+        self.type_namespace_imports();
         self.rebuild_called_bases(module);
         let functions: Vec<Option<&rtc_swc::ast::FnDecl>> = module
             .body
@@ -273,7 +307,6 @@ impl Checker {
         self.check_overloads(&functions);
         self.check_import_conflicts(module);
         self.check_import_aliases(module);
-        self.type_namespace_imports();
         self.check_type_names(module);
         let statements = module.body.iter().filter_map(|item| match item {
             ModuleItem::Stmt(stmt) => Some(stmt),
@@ -333,16 +366,12 @@ impl Checker {
     }
 
     /// The modules the `export *`s of a module name before the declaration at `at`.
-    fn earlier_stars(&mut self, module: &Module, at: Span) -> Vec<usize> {
-        let names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
-        let from = names[self.file].clone();
+    fn earlier_stars(&self, module: &Module, at: Span) -> Vec<usize> {
         let sources = module.body.iter().filter_map(|item| match item {
             ModuleItem::ModuleDecl(ModuleDecl::ExportAll(all)) if all.span.lo < at.lo => Some(&all.src),
             _ => None,
         });
-        sources
-            .filter_map(|src| crate::modules::resolve_specifier(&names, &from, &src.value.to_string_lossy()))
-            .collect()
+        sources.filter_map(|src| self.links.target(self.file, &src.value.to_string_lossy())).collect()
     }
 
     fn check_module_decl(&mut self, decl: &ModuleDecl, earlier: &[usize]) {
@@ -462,8 +491,10 @@ impl Checker {
                 for declarator in &var.decls {
                     let mut names = Vec::new();
                     crate::patterns::pattern_names(&declarator.name, &mut names);
+                    let alone = std::rc::Rc::new(VarDecl { decls: vec![declarator.clone()], ..VarDecl::clone(var) });
                     for (name, span) in names {
                         let index = self.declare(&name, well_known::ERROR, kind, span);
+                        self.record_late(index, &alone);
                         self.record_const_value(kind, declarator, index);
                     }
                 }
@@ -494,16 +525,22 @@ impl Checker {
     /// the implementation's excluded.
     fn hoist_function(&mut self, function: &rtc_swc::ast::FnDecl) {
         let name: &str = &function.ident.sym;
-        let ty = self.declared_signature(&function.function);
         let previous = self.lookup_local(name).filter(|i| self.symbols[*i].kind == SymbolKind::Function);
         let Some(index) = previous else {
+            let ty = self.declared_signature(&function.function);
             let index = self.declare(name, ty, SymbolKind::Function, function.ident.span);
             if function.function.body.is_none() {
                 self.overloaded.insert(index);
             }
             return;
         };
-        if function.function.body.is_some() {
+        self.add_overload(index, &function.function);
+    }
+
+    /// Adds the signature of another declaration of the function `index`; its implementation adds none.
+    fn add_overload(&mut self, index: usize, function: &Function) {
+        let ty = self.declared_signature(function);
+        if function.body.is_some() {
             return;
         }
         let mut calls = match self.types.get(self.symbols[index].ty) {
@@ -975,7 +1012,7 @@ impl Checker {
         self.push_scope();
         match &looping.left {
             ForHead::VarDecl(var) => self.bind_loop_variable(var, well_known::STRING),
-            ForHead::Pat(pat) => self.assign_loop_head(pat, well_known::STRING),
+            head @ ForHead::Pat(_) => self.assign_loop_head(head, well_known::STRING),
             ForHead::UsingDecl(_) => {}
         }
         let joined = self.check_loop_body(&looping.body);
@@ -1005,24 +1042,13 @@ impl Checker {
         match &looping.left {
             ForHead::VarDecl(var) => self.bind_loop_variable(var, element),
             // An existing name or member the loop assigns.
-            ForHead::Pat(pat) => self.assign_loop_head(pat, element),
+            head @ ForHead::Pat(_) => self.assign_loop_head(head, element),
             ForHead::UsingDecl(using) => self.bind_loop_variable(&crate::using::as_const(using), element),
         }
         let joined = self.check_loop_body(&looping.body);
         self.pop_scope();
         self.push_facts(joined);
         self.restore_assigned(&before);
-    }
-
-    /// The head of a loop that declares nothing: a name, a member or a pattern of them takes each element.
-    fn assign_loop_head(&mut self, head: &Pat, element: TypeId) {
-        match head {
-            Pat::Ident(binding) => self.assign_loop_target(&binding.id, element),
-            Pat::Expr(expr) => {
-                self.check_expr(expr, None);
-            }
-            _ => self.bind_pattern(head, element, Binding::Assigned),
-        }
     }
 
     /// Checks the body of a loop, which may not run: what it assigns is not definitely assigned after it.
@@ -1402,7 +1428,7 @@ impl Checker {
                 (Some(target), None) => target,
                 (None, Some(init)) => {
                     let ty = self.check_expr(init, None);
-                    if var.kind == VarDeclKind::Const { ty } else { self.types.widen(ty) }
+                    if var.kind == VarDeclKind::Const { ty } else { self.widen_value(init, ty) }
                 }
                 (None, None) => well_known::ERROR,
             };
@@ -1589,6 +1615,22 @@ impl Checker {
         ty
     }
 
+    /// The annotation of a result: of a generator, and of an `async` function with a body.
+    fn check_result_annotation(
+        &mut self,
+        kind: crate::lib_types::FunctionKind,
+        annotation: &TsTypeAnn,
+        target: TypeId,
+        has_body: bool,
+    ) {
+        if kind.is_generator {
+            self.check_generator_annotation(kind, annotation, target);
+        }
+        if has_body {
+            self.check_async_annotation(kind, annotation, target);
+        }
+    }
+
     fn check_callable_body(
         &mut self,
         params: &[&Pat],
@@ -1603,11 +1645,8 @@ impl Checker {
         let signature_params = self.bind_params(params, contextual);
         let declared = return_type.map(|t| self.resolve(&t.type_ann)).or_else(|| self.declared.getter_return.take());
         let predicate = self.predicate(return_type, &signature_params);
-        if let (Some(annotation), Some(target), true) = (return_type, declared, kind.is_generator) {
-            self.check_generator_annotation(kind, annotation, target);
-        }
-        if let (Some(annotation), Some(target), true) = (return_type, declared, body.is_some()) {
-            self.check_async_annotation(kind, annotation, target);
+        if let (Some(annotation), Some(target)) = (return_type, declared) {
+            self.check_result_annotation(kind, annotation, target, body.is_some());
         }
         self.returns.push(ReturnContext {
             declared,
@@ -1618,6 +1657,7 @@ impl Checker {
             immediate,
             start: body_start(body),
             has_return: false,
+            frames: self.narrowing.len(),
             instance: None,
         });
         let mut expression_type = None;
@@ -1801,7 +1841,7 @@ fn annotated(pat: &Pat) -> bool {
 }
 
 /// The annotation of a destructuring pattern.
-fn pattern_annotation(pat: &Pat) -> Option<&TsTypeAnn> {
+pub(crate) fn pattern_annotation(pat: &Pat) -> Option<&TsTypeAnn> {
     match pat {
         Pat::Array(array) => array.type_ann.as_deref(),
         Pat::Object(object) => object.type_ann.as_deref(),

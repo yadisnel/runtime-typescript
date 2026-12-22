@@ -5,7 +5,7 @@ union 1 = str | undefined
 union 2 = str | null
 union 3 = i1 | str | undefined
 runtime rt_string_concat(str, str, i8) -> str safepoint
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#truth(v0: union<0>) -> str span(main.ts:1:1) {
 block0:
@@ -173,50 +173,51 @@ block0:
 block1:
     v5 = strconst "filled" span(13:9)
     v6 = make_union 2, 0, v5 span(13:3)
-    jump block3(v6, v6)
+    jump block3(v5, v6)
 block2:
-    jump block3(v0, v0)
-block3(v7: union<2>, v8: union<2>):
-    v9 = fconst.f64 0.0 span(15:3)
-    v10 = fcmp.lt v1, v9
-    v11 = fcmp.gt v1, v9
-    v12 = bor v10, v11
-    branch v12, block5, block4
+    v7 = union_payload v0, 0
+    jump block3(v7, v0)
+block3(v8: str, v9: union<2>):
+    v10 = fconst.f64 0.0 span(15:3)
+    v11 = fcmp.lt v1, v10
+    v12 = fcmp.gt v1, v10
+    v13 = bor v11, v12
+    branch v13, block5, block4
 block4:
-    v13 = fconst.f64 5.0 span(15:9)
-    jump block6(v13, v13) span(15:3)
+    v14 = fconst.f64 5.0 span(15:9)
+    jump block6(v14, v14) span(15:3)
 block5:
     jump block6(v1, v1)
-block6(v14: f64, v15: f64):
-    v16 = fconst.f64 0.0 span(17:3)
-    v17 = fcmp.lt v1, v16
-    v18 = fcmp.gt v1, v16
-    v19 = bor v17, v18
-    branch v19, block7, block8
+block6(v15: f64, v16: f64):
+    v17 = fconst.f64 0.0 span(17:3)
+    v18 = fcmp.lt v1, v17
+    v19 = fcmp.gt v1, v17
+    v20 = bor v18, v19
+    branch v20, block7, block8
 block7:
-    v20 = fconst.f64 9.0 span(17:9)
-    jump block9(v20, v20) span(17:3)
+    v21 = fconst.f64 9.0 span(17:9)
+    jump block9(v21, v21) span(17:3)
 block8:
     jump block9(v1, v1)
-block9(v21: f64, v22: f64):
-    v23 = union_payload v8, 0 span(18:13)
-    v24 = strconst " " span(18:10)
-    v25 = iconst.i8 0
-    v26 = call_runtime rt_string_concat(v23, v24, v25)
-    v27 = iconst.i32 10
-    v28 = iconst.i8 0
-    v29 = call_runtime rt_number_to_string(v15, v27, v28)
-    v30 = iconst.i8 0
-    v31 = call_runtime rt_string_concat(v26, v29, v30)
-    v32 = strconst " "
-    v33 = iconst.i8 0
-    v34 = call_runtime rt_string_concat(v31, v32, v33)
-    v35 = iconst.i32 10
-    v36 = iconst.i8 0
-    v37 = call_runtime rt_number_to_string(v22, v35, v36)
-    v38 = iconst.i8 0
-    v39 = call_runtime rt_string_concat(v34, v37, v38)
-    return v39 span(18:3)
+block9(v22: f64, v23: f64):
+    v24 = union_payload v9, 0 span(18:13)
+    v25 = strconst " " span(18:10)
+    v26 = iconst.i8 0
+    v27 = call_runtime rt_string_concat(v24, v25, v26)
+    v28 = iconst.i32 10
+    v29 = iconst.i8 0
+    v30 = call_runtime rt_number_to_string(v16, v28, v29)
+    v31 = iconst.i8 0
+    v32 = call_runtime rt_string_concat(v27, v30, v31)
+    v33 = strconst " "
+    v34 = iconst.i8 0
+    v35 = call_runtime rt_string_concat(v32, v33, v34)
+    v36 = iconst.i32 10
+    v37 = iconst.i8 0
+    v38 = call_runtime rt_number_to_string(v23, v36, v37)
+    v39 = iconst.i8 0
+    v40 = call_runtime rt_string_concat(v35, v38, v39)
+    return v40 span(18:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:21:8) {

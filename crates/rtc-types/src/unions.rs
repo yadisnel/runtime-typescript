@@ -149,7 +149,7 @@ impl Checker {
     }
 
     pub(crate) fn discriminated(&mut self, object: &ObjectLit, union: TypeId) -> Option<TypeId> {
-        let members = self.types.members(union);
+        let members: Vec<TypeId> = self.types.members(union).into_iter().map(|m| self.types.expand(m)).collect();
         if !members.iter().all(|m| matches!(self.types.get(*m), Type::Object { .. })) {
             return None;
         }

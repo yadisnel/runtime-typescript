@@ -1,0 +1,51 @@
+//! The memory of compiled code on each core (011 FR-002, FR-006, FR-012): [`use_collector`] ties the heap and the arenas
+//! of `rt-gc` and the state of `rt-abi` to the hooks of the runtime.
+
+use std::sync::OnceLock;
+
+use rt_engine::engine::core::posix::exit_immediately;
+use rt_gc::{GcParams, Heap};
+
+use crate::{CoreId, on_core_start, on_idle, on_task_end};
+
+/// The bytes each core may use, from the plan of the runtime.
+static LIMIT: OnceLock<usize> = OnceLock::new();
+
+/// Keeps the memory per core for the start hooks; called once before the cores start.
+pub(crate) fn set_limit(bytes: u64) {
+    let _ = LIMIT.set(usize::try_from(bytes).unwrap_or(usize::MAX));
+}
+
+fn start(core: CoreId) {
+    Heap::init_core(core.0, LIMIT.get().copied().unwrap_or(usize::MAX));
+    rt_abi::start_core();
+    rt_abi::stack::use_thread_stack();
+}
+
+fn task_ended() {
+    Heap::run_finalizers();
+}
+
+fn idle() -> bool {
+    Heap::idle_work(GcParams::default().slice)
+}
+
+/// Writes why the process ends and ends it, without waiting for the other cores.
+fn end(message: &str, code: i32) -> ! {
+    eprintln!("{message}");
+    exit_immediately(code)
+}
+
+/// Gives every core what compiled code needs, from its start on: the heap and the arenas within the memory per core,
+/// the state of `rt-abi`, collection work while the core is idle and finalizers at the end of each task. Called once,
+/// before [`Runtime::run`](crate::Runtime::run).
+///
+/// # Panics
+///
+/// When the runtime already runs, or the second time.
+pub fn use_collector() {
+    rt_abi::fail::set_end(end);
+    on_core_start(start);
+    on_task_end(task_ended);
+    on_idle(idle);
+}

@@ -315,7 +315,7 @@ impl Checker {
                         self.uninitialized_fields = fields_not_yet_initialized(prop.key.span, body);
                     }
                     self.push_this(ThisContext::Typed(this));
-                    self.check_expr(value, None);
+                    self.check_field_value(value, prop.type_ann.as_deref(), prop.key.span, prop.is_static);
                     self.pop_this();
                     self.uninitialized_fields.clear();
                 }
@@ -483,17 +483,35 @@ impl Checker {
             fields_not_yet_initialized(prop.key.span(), body)
         };
         self.push_this(ThisContext::Typed(if prop.is_static { info.value } else { info.instance }));
-        match &prop.type_ann {
+        self.check_field_value(value, prop.type_ann.as_deref(), prop.key.span(), prop.is_static);
+        self.pop_this();
+        self.uninitialized_fields.clear();
+    }
+
+    /// The value of a field against its type, if it has one. That of an instance field runs when the class is
+    /// instantiated.
+    fn check_field_value(
+        &mut self,
+        value: &Expr,
+        annotation: Option<&rtc_swc::ast::TsTypeAnn>,
+        name: Span,
+        is_static: bool,
+    ) {
+        if !is_static {
+            self.declared.field_scopes.push(self.scopes.len() + 1);
+        }
+        match annotation {
             Some(annotation) => {
                 let declared = self.resolve(&annotation.type_ann);
-                self.check_against(value, declared, prop.key.span(), false);
+                self.check_against(value, declared, name, false);
             }
             None => {
                 self.check_expr(value, None);
             }
         }
-        self.pop_this();
-        self.uninitialized_fields.clear();
+        if !is_static {
+            self.declared.field_scopes.pop();
+        }
     }
 
     /// Two fields of one name on one side of a class (TS2300 at each), and a getter that returns no value (TS2378).
@@ -789,6 +807,7 @@ impl Checker {
                 yielded: Vec::new(),
                 start: body.span.lo,
                 has_return: false,
+                frames: self.narrowing.len(),
                 instance: Some(info.instance),
             });
             self.check_body(&body.stmts);
@@ -1200,26 +1219,38 @@ impl Checker {
             }
             return well_known::ERROR;
         };
-        let instance = self.classes[base as usize].instance;
         match &prop.prop {
-            rtc_swc::ast::SuperProp::Ident(name) => {
-                // `super` reads the base's prototype: a field the base defines on its instances is not there.
-                let field = !self.classes[base as usize].prototype_members.contains(&name.sym.to_string())
-                    && self.own_property(instance, &name.sym).is_some();
-                if field {
-                    let message = format!(
-                        "Class field '{}' defined by the parent class is not accessible in the child class via super.",
-                        name.sym
-                    );
-                    self.report_official(2855, name.span, message);
-                }
-                self.property(instance, &name.sym).unwrap_or(well_known::ERROR)
-            }
+            rtc_swc::ast::SuperProp::Ident(name) => self.member_of_base(base, name),
             rtc_swc::ast::SuperProp::Computed(computed) => {
                 self.check_expr(&computed.expr, None);
                 well_known::ERROR
             }
         }
+    }
+
+    /// The type of `super.name` in a class that extends `base`.
+    fn member_of_base(&mut self, base: u32, name: &rtc_swc::ast::IdentName) -> TypeId {
+        let instance = self.classes[base as usize].instance;
+        // In a static member `this` is the class, and `super` its superclass.
+        let own = self.super_class().map(|id| self.classes[id as usize].value);
+        let is_static = matches!(self.this_types.last(), Some(ThisContext::Typed(this)) if Some(*this) == own);
+        let base_type = if is_static { self.classes[base as usize].value } else { instance };
+        // `super` reads the base's prototype: a field the base defines on its instances is not there.
+        let field = !is_static
+            && !self.classes[base as usize].prototype_members.contains(&name.sym.to_string())
+            && self.own_property(instance, &name.sym).is_some();
+        if field {
+            let message = format!(
+                "Class field '{}' defined by the parent class is not accessible in the child class via super.",
+                name.sym
+            );
+            self.report_official(2855, name.span, message);
+        }
+        let found = self.property(base_type, &name.sym);
+        if found.is_none() {
+            self.missing_property(base_type, &name.sym, name.span);
+        }
+        found.unwrap_or(well_known::ERROR)
     }
 
     /// `object.#name`: the private member, readable only in its class's body (TS18013 elsewhere).

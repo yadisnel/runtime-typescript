@@ -1,0 +1,241 @@
+module "shapes.ts"
+file "shapes.ts"
+shape 0 "@object.0" vtable 0 {  }
+shape 1 "@object.1" extends 0 vtable 1 { side: f64 }
+vtable 0 { area(struct<0>) -> f64 = abstract, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
+vtable 1 extends 0 { area(struct<1>) -> f64 = @shapes.ts#Square.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
+
+fn @shapes.ts#Shape.@constructor(v0: struct<0>) -> void span(shapes.ts:1:8) {
+block0:
+    return
+}
+
+fn @shapes.ts#Shape.scaled(v0: struct<0>, v1: f64) -> f64 span(shapes.ts:3:3) {
+block0:
+    v2 = call_virtual v0, 0() span(4:12)
+    v3 = fmul v2, v1
+    return v3 span(4:5)
+}
+
+fn @shapes.ts#Square.@constructor(v0: struct<1>, v1: f64) -> void span(shapes.ts:8:8) {
+block0:
+    v2 = cast.struct<0> v0 span(10:5)
+    call @shapes.ts#Shape.@constructor(v2)
+    store_field v0, 0, v1
+    return span(8:8)
+}
+
+fn @shapes.ts#Square.area(v0: struct<1>) -> f64 span(shapes.ts:13:3) {
+block0:
+    v1 = load_field v0, 0 span(14:12)
+    v2 = fconst.f64 2.0 span(14:25)
+    v3 = fpow v1, v2 span(14:12)
+    return v3 span(14:5)
+}
+
+fn @shapes.ts#@init() -> void span(shapes.ts:1:1) {
+block0:
+    return
+}
+module "main.ts"
+file "main.ts"
+shape 0 "@object.0" vtable 0 {  }
+shape 1 "@object.1" extends 0 vtable 1 { side: f64 }
+shape 2 "@object.2" extends 0 vtable 2 { radius: f64 }
+shape 3 "@object.3" extends 1 vtable 3 { side: f64 }
+union 0 = ptr | undefined
+vtable 0 { area(struct<0>) -> f64 = abstract, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
+vtable 1 extends 0 { area(struct<1>) -> f64 = @shapes.ts#Square.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
+vtable 2 extends 0 { area(struct<2>) -> f64 = @main.ts#Circle.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
+vtable 3 extends 1 { area(struct<3>) -> f64 = @main.ts#Unit.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
+declare @shapes.ts#Shape.area(struct<0>) -> f64
+declare @shapes.ts#Shape.scaled(struct<0>, f64) -> f64
+declare @shapes.ts#Square.area(struct<1>) -> f64
+declare @shapes.ts#Square.@constructor(struct<1>, f64) -> void
+declare @shapes.ts#Shape.@constructor(struct<0>) -> void
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#total(v0: array<ptr>) -> f64 span(main.ts:26:1) {
+block0:
+    v1 = fconst.f64 0.0 span(27:13)
+    v2 = iconst.i64 0 span(28:3)
+    jump block1(v1, v2)
+block1(v3: f64, v4: i64):
+    v5 = array_len v0
+    v6 = icmp.slt v4, v5
+    branch v6, block2, block4
+block2:
+    v7 = load_elem v0, v4
+    v8 = cast.struct<0> v7 span(29:12)
+    v9 = call_virtual v8, 0()
+    v10 = fadd v3, v9 span(29:5)
+    jump block3 span(28:3)
+block3:
+    v11 = iconst.i64 1
+    v12 = iadd.wrapping v4, v11
+    jump block1(v10, v12)
+block4:
+    return v3 span(31:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:34:8) {
+block0:
+    v0 = iconst.i64 3 span(35:18)
+    v1 = alloc_heap array<ptr>, v0
+    v2 = alloc_heap struct<1> span(35:19)
+    v3 = fconst.f64 3.0 span(35:30)
+    call @shapes.ts#Square.@constructor(v2, v3) span(35:19)
+    v4 = cast.ptr v2
+    array_push.barrier v1, v4 span(35:18)
+    v5 = alloc_heap struct<2> span(35:34)
+    v6 = fconst.f64 2.0 span(35:45)
+    call @main.ts#Circle.@constructor(v5, v6) span(35:34)
+    v7 = cast.ptr v5
+    array_push.barrier v1, v7 span(35:18)
+    v8 = alloc_heap struct<3> span(35:49)
+    call @main.ts#Unit.@constructor(v8)
+    v9 = cast.ptr v8
+    array_push.barrier v1, v9 span(35:18)
+    v10 = call @main.ts#total(v1) span(36:13)
+    v11 = iconst.i32 10 span(36:10)
+    v12 = iconst.i8 0
+    v13 = call_runtime rt_number_to_string(v10, v11, v12)
+    v14 = strconst " "
+    v15 = iconst.i8 0
+    v16 = call_runtime rt_string_concat(v13, v14, v15)
+    v17 = alloc_heap struct<3> span(36:30)
+    call @main.ts#Unit.@constructor(v17)
+    v18 = cast.ptr v17
+    v19 = fconst.f64 2.0 span(36:48)
+    v20 = cast.struct<0> v18 span(36:30)
+    v21 = call @shapes.ts#Shape.scaled(v20, v19)
+    v22 = iconst.i32 10 span(36:10)
+    v23 = iconst.i8 0
+    v24 = call_runtime rt_number_to_string(v21, v22, v23)
+    v25 = iconst.i8 0
+    v26 = call_runtime rt_string_concat(v16, v24, v25)
+    v27 = strconst " "
+    v28 = iconst.i8 0
+    v29 = call_runtime rt_string_concat(v26, v27, v28)
+    v30 = fconst.f64 2.0 span(36:61)
+    v31 = ftosi.i64 v30 span(36:54)
+    v32 = sitof.f64 v31
+    v33 = fcmp.eq v32, v30
+    branch v33, block2, block4
+block1(v34: union<0>):
+    v35 = union_tag v34
+    switch v35, block6 [0: block5]
+block2:
+    v36 = array_len v1
+    v37 = icmp.ult v31, v36
+    branch v37, block3, block4
+block3:
+    v38 = load_elem v1, v31
+    v39 = make_union 0, 0, v38
+    jump block1(v39)
+block4:
+    v40 = undefined
+    v41 = make_union 0, 1, v40
+    jump block1(v41)
+block5:
+    v42 = union_payload v34, 0
+    v43 = instance_of v42, struct<1>
+    jump block7(v43)
+block6:
+    v44 = iconst.i1 0
+    jump block7(v44)
+block7(v45: i1):
+    branch v45, block9, block10 span(36:10)
+block8(v46: str):
+    v47 = iconst.i8 0
+    v48 = call_runtime rt_string_concat(v29, v46, v47)
+    v49 = strconst " "
+    v50 = iconst.i8 0
+    v51 = call_runtime rt_string_concat(v48, v49, v50)
+    v52 = fconst.f64 1.0 span(36:92)
+    v53 = ftosi.i64 v52 span(36:85)
+    v54 = sitof.f64 v53
+    v55 = fcmp.eq v54, v52
+    branch v55, block12, block14
+block9:
+    v56 = strconst "true" span(36:10)
+    jump block8(v56)
+block10:
+    v57 = strconst "false"
+    jump block8(v57)
+block11(v58: union<0>):
+    v59 = union_tag v58 span(36:85)
+    switch v59, block16 [0: block15]
+block12:
+    v60 = array_len v1
+    v61 = icmp.ult v53, v60
+    branch v61, block13, block14
+block13:
+    v62 = load_elem v1, v53
+    v63 = make_union 0, 0, v62
+    jump block11(v63)
+block14:
+    v64 = undefined
+    v65 = make_union 0, 1, v64
+    jump block11(v65)
+block15:
+    v66 = union_payload v58, 0
+    v67 = instance_of v66, struct<1>
+    jump block17(v67)
+block16:
+    v68 = iconst.i1 0
+    jump block17(v68)
+block17(v69: i1):
+    branch v69, block19, block20 span(36:10)
+block18(v70: str):
+    v71 = iconst.i8 0
+    v72 = call_runtime rt_string_concat(v51, v70, v71)
+    return v72 span(36:3)
+block19:
+    v73 = strconst "true" span(36:10)
+    jump block18(v73)
+block20:
+    v74 = strconst "false"
+    jump block18(v74)
+}
+
+fn @main.ts#Circle.@constructor(v0: struct<2>, v1: f64) -> void span(main.ts:3:1) {
+block0:
+    v2 = cast.struct<0> v0 span(7:5)
+    call @shapes.ts#Shape.@constructor(v2)
+    store_field v0, 0, v1 span(8:5)
+    return span(3:1)
+}
+
+fn @main.ts#Circle.area(v0: struct<2>) -> f64 span(main.ts:11:3) {
+block0:
+    v1 = fconst.f64 3.0 span(12:12)
+    v2 = load_field v0, 0 span(12:16)
+    v3 = fconst.f64 2.0 span(12:31)
+    v4 = fpow v2, v3 span(12:16)
+    v5 = fmul v1, v4 span(12:12)
+    return v5 span(12:5)
+}
+
+fn @main.ts#Unit.@constructor(v0: struct<3>) -> void span(main.ts:16:1) {
+block0:
+    v1 = fconst.f64 1.0 span(18:11)
+    v2 = cast.struct<1> v0 span(18:5)
+    call @shapes.ts#Square.@constructor(v2, v1)
+    return span(16:1)
+}
+
+fn @main.ts#Unit.area(v0: struct<3>) -> f64 span(main.ts:21:3) {
+block0:
+    v1 = cast.struct<1> v0 span(22:12)
+    v2 = call @shapes.ts#Square.area(v1)
+    v3 = fconst.f64 100.0 span(22:27)
+    v4 = fadd v2, v3 span(22:12)
+    return v4 span(22:5)
+}
+
+fn @main.ts#@init() -> void span(main.ts:1:1) {
+block0:
+    return
+}

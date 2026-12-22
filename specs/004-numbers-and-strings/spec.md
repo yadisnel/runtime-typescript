@@ -99,8 +99,9 @@ Acceptance scenarios:
 - **FR-007**: Bitwise operators on `i32`, `u32`, `i64`, `u64` and `u8` operate natively on that width; on `number` they
   follow ECMAScript `ToInt32` and `ToUint32`.
 - **FR-008**: A variable of type `number` is held as an `i64` register only when the analysis of 008 proves that every
-  value it takes is an integer within ±2^53 and no operation on it can produce `-0`, `NaN` or a fraction; otherwise it
-  is `f64`. The result is never observable.
+  value it takes is an integer within ±(2^53 − 1) and never `-0`; otherwise it is `f64`. An operation that reads it and
+  can give `-0`, `NaN`, a fraction or a value out of that range (`i / 2`, `-i`) is done on `f64`. The result is never
+  observable.
 - **FR-009**: Conversion of a number to a string follows ECMAScript `Number::toString` (shortest round-trip
   digits, exponent thresholds, `-0` printed as `0`), and `toString(radix)`, `toFixed`, `toExponential` and
   `toPrecision` follow ECMAScript; integer types print their exact decimal value.

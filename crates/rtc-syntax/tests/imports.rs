@@ -36,6 +36,50 @@ fn type_only_imports_are_of_kind_type() {
 }
 
 #[test]
+fn an_import_type_is_of_kind_type_and_keeps_its_place() {
+    let src = "let a: import(\"./a\").A;\nexport { b } from \"./b\";\nfunction f(): import(\"./c\").C<import(\"./d\").D> { return a; }\n";
+    let found = of(src);
+    let listed: Vec<(&str, ImportKind)> = found.iter().map(|i| (i.specifier.as_str(), i.kind)).collect();
+    assert_eq!(listed, [("./a", Type), ("./b", Value), ("./c", Type), ("./d", Type)]);
+}
+
+#[test]
+fn an_import_type_is_found_wherever_a_type_is_written() {
+    let places = [
+        "type A<T extends HERE> = T;",
+        "type A<T = HERE> = T;",
+        "type A = `a${HERE}`;",
+        "type A<T> = T extends (infer U extends HERE)[] ? U : 0;",
+        "type A = <T extends HERE>(value: T) => void;",
+        "type A = new <T extends HERE>(value: T) => object;",
+        "type A = typeof HERE;",
+        "type A = { [K in keyof HERE]: 1 };",
+        "interface A<T extends HERE> { a: T }",
+        "interface A extends Array<HERE> {}",
+        "interface A { m<T extends HERE>(value: T): void }",
+        "interface A { <T extends HERE>(value: T): void }",
+        "interface A { new <T extends HERE>(value: T): void }",
+        "export default interface A<T extends HERE> { a: T }",
+        "function f<T extends HERE>(): void {}",
+        "function f(this: HERE): void {}",
+        "function f(value: unknown): value is HERE { return true; }",
+        "const f = <T extends HERE>(value: T): void => {};",
+        "class A<T extends HERE> {}",
+        "class A extends B<HERE> {}",
+        "class A implements B<HERE> {}",
+        "class A { m<T extends HERE>(): void {} }",
+        "let a = f<HERE>();",
+        "let a = new B<HERE>();",
+    ];
+    for place in places {
+        let src: &'static str = place.replace("HERE", "import(\"./a\").A").leak();
+        let found = of(src);
+        assert_eq!(found.len(), 1, "{place}");
+        assert_eq!((found[0].specifier.as_str(), found[0].kind), ("./a", Type), "{place}");
+    }
+}
+
+#[test]
 fn the_json_attribute_is_recognized() {
     let src = "import data from \"./d.json\" with { type: \"json\" };\nimport more from \"./m.json\" with { \"type\": \"json\" };\nimport css from \"./s.css\" with { type: \"css\" };\nexport { x } from \"./x.json\" with { type: \"json\" };\nexport * from \"./y.json\" with { kind: \"json\" };\n";
     let json: Vec<bool> = of(src).iter().map(|i| i.json).collect();

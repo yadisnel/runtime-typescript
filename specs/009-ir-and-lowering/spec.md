@@ -82,10 +82,11 @@ Acceptance scenarios:
 - **FR-010**: Destructuring, spread, rest, default parameters, optional chaining, `??`, logical assignment, template
   literals and tagged templates lower to simple operations; tagged templates pass a frozen strings array created once.
 - **FR-011**: `try`, `catch`, `finally` and `using` lower to landing pads and cleanup blocks (005).
-- **FR-012**: Every loop back edge and every function entry without a call in its loop body gets a preemption point
-  that polls `rt_need_preempt` (002) and yields when it is set; for synchronous code the yield saves the native stack
-  segment of the task with the engine's thread switching, and a loop inside an `async` function yields through its state
-  machine.
+- **FR-012**: Every loop back edge gets a preemption point, and so does the entry of every function that can be called
+  again before it returns, where a call of a closure or of a method counts as a call of any function they can name. A
+  function that neither loops nor recurs ends by itself and has none. A preemption point polls `rt_need_preempt` (002)
+  and yields when it is set; for synchronous code the yield saves the native stack segment of the task with the engine's
+  thread switching, and a loop inside an `async` function yields through its state machine.
 - **FR-013**: Safepoints for the collector are the calls into the runtime that may allocate and the preemption points;
   between safepoints, generated code holds heap pointers in registers freely (the collector scans stacks
   conservatively, 011).

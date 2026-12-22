@@ -12,7 +12,7 @@ use rtc_swc::common::Span;
 use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::{Program, SymbolId};
 
-use crate::collect::Uses;
+use crate::uses::Uses;
 
 /// The index of a function in [`Model::functions`].
 pub type FunctionId = usize;
@@ -181,6 +181,8 @@ pub struct Model<'p> {
     pub(crate) by_node: HashMap<Node, FunctionId>,
     pub(crate) by_symbol: HashMap<SymbolId, FunctionId>,
     pub(crate) class_symbols: HashMap<SymbolId, ClassId>,
+    /// The class of the object a variable nothing assigns again is declared with.
+    pub(crate) made: HashMap<SymbolId, ClassId>,
     pub(crate) by_decl: HashMap<Node, SymbolId>,
     /// The function each binding is declared in.
     pub(crate) owners: HashMap<SymbolId, FunctionId>,
@@ -205,6 +207,12 @@ impl<'p> Model<'p> {
     #[must_use]
     pub fn function_of(&self, symbol: SymbolId) -> Option<FunctionId> {
         self.by_symbol.get(&symbol).copied()
+    }
+
+    /// The class of the object `symbol` always holds: it is declared with a `new` of the class, and never assigned.
+    #[must_use]
+    pub fn made_with(&self, symbol: SymbolId) -> Option<ClassId> {
+        self.made.get(&symbol).copied()
     }
 
     /// The binding the name at `ident`, a declaration of `file`, declares.
@@ -394,7 +402,8 @@ pub fn super_name(prop: &SuperProp) -> Option<String> {
 }
 
 /// The name a key of a class, a pattern or an object literal has, a computed one read through `model`.
-pub(crate) fn key_name(model: &Model<'_>, file: usize, key: &PropName) -> Option<String> {
+#[must_use]
+pub fn key_name(model: &Model<'_>, file: usize, key: &PropName) -> Option<String> {
     match key {
         PropName::Ident(name) => Some(name.sym.to_string()),
         PropName::Str(text) => Some(text.value.to_string_lossy().into_owned()),

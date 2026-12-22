@@ -7,13 +7,52 @@
 | `i64`, `u64`, `f64`, `number` | native | 8, 8 |
 | `u8` | native | 1, 1 |
 | Pointer types (objects, strings, arrays, closures' environment) | address; 0 `null`, 8 `undefined` | 8, 8 |
-| Primitive or small `T \| null \| undefined` | tag (0 value, 1 null, 2 undefined) + value | size of T + alignment of T, align of T |
-| General union | tag u8 + payload of the largest member (boxed above 16 bytes) | ≤ 24, 8 |
-| Object and class | header (8), vtable pointer if needed (8), fields in declaration order with natural alignment and padding | multiple of 8 |
-| Array | header (8), length i64, capacity i64, buffer pointer | 32, 8 |
+| `T \| null \| undefined` of a type that is not a pointer type | tag u8 (0 value, 1 null, 2 undefined), then the value at the alignment of T | size of T + alignment of T, align of T |
+| General union | tag u8 (the number of the member in the type's order), payload at byte 8 as large as the largest member; a member over 16 bytes is a pointer to a box; a `decimal` payload is only 8-aligned | 16 or 24, 8 |
+| Object and class | header (8), vtable pointer if needed (8), then for each class of the chain, superclass first: the presence bits of its fields and the fields | a multiple of its alignment, 8 (16 with a `decimal` field) |
+| Array | header (8), length i64, capacity i64, pointer to the first element (null while the capacity is 0) | 32, 8 |
+| Element buffer | header (8), element type id u32, element size u32, elements from byte 16 | 16 + capacity × element size, 16 |
 | Closure | code pointer, environment pointer | 16, 8 |
-| `bigint` | inline 62-bit tagged or pointer to limbs | 8, 8 |
-| `decimal` | coefficient 96 bits, sign 1 bit, scale 5 bits, 26 bits zero | 16, 16 |
+| `bigint` | `v × 4 + 1` for a value `v` of 62 bits, else a pointer to its limbs | 8, 8 |
+| Limbs of a `bigint` | header (8), negative u32 (0 or 1), count u32, `count` u64 of the magnitude, least significant first | 16 + 8 × count, 8 |
+| Vtable | class type id u32, 4 bytes of padding, superclass vtable or null, one code pointer per slot in declaration order | 16 + 8 × slots, 8 |
+| `promise <T>` | header (8), state u32 (0 pending, 1 fulfilled, 2 rejected), flags u32 (bit 0: handled), last continuation, reason of the rejection, value from byte 32 | 32 + size of T, 8 or 16 |
+| Error | header (8), vtable pointer (always there; null while the program overrides nothing), `name`, `message`, `cause`, `code`, trace or null; then `errors` in `AggregateError`, `error` and `suppressed` in `SuppressedError` | 56, 64 or 72, 8 |
+| Trace of an error | header (8), count i64, `count` return addresses, the innermost first | 16 + 8 × count, 8 |
+| Continuation | header (8), resume function, state struct, continuation registered before it or null | 32, 8 |
+| String | the fields of `contracts/string-representation.md` of 004, bytes from byte 32 | 32 + byte length, 8 |
+| `decimal` | from the least significant bit: coefficient 96 bits, sign 1 bit, scale 5 bits, 26 bits zero; zero has no sign | 16, 16 |
+
+## Fields
 
 Field order rule: declaration order; for classes, superclass fields first. Padding is never reordered away for classes;
 for anonymous object types the shape keeps declaration order as well, so `JSON.stringify` and `Object.keys` follow it.
+
+- Each field starts at the next multiple of its alignment after the end of the field before it. The first field of a
+  subclass follows the last field of its superclass, inside the superclass's trailing padding when it fits.
+- An optional field has a presence bit, unless its type is a pointer type without `undefined`: that field is absent when
+  it holds `undefined`. The bits of the fields a class declares are in whole bytes right before its first field, in
+  declaration order from bit 0 of the first byte up.
+- Every class of an inheritance tree has the vtable pointer when any class of the tree has an overridden method, so that
+  the fields of a class have the same offsets in its subclasses.
+- Every object starts at a multiple of 16.
+
+The implementations are `ObjectLayout` in `crates/rt-abi/src/layouts.rs` and `Layout` in
+`crates/rtc-analysis/src/layout.rs`; `crates/rtc-analysis/tests/layout.rs` compares them.
+
+## Built-in type ids
+
+| Id | Kind |
+| --- | --- |
+| 0 | free cell of the heap |
+| 1 | bytes without pointers; as an element type, elements without pointers |
+| 2 | string |
+| 3 | array |
+| 4 | element buffer |
+| 5 | limbs of a `bigint` |
+| 6 | continuation |
+| 7 | element type: one pointer or `bigint` |
+| 8 | element type: closure |
+| 9, 10 | element types: general union of 16 and of 24 bytes |
+| 16 to 24 | `Error`, `TypeError`, `RangeError`, `SyntaxError`, `ReferenceError`, `URIError`, `EvalError`, `AggregateError`, `SuppressedError` |
+| 256 and up | the types of the program |

@@ -91,7 +91,7 @@ fn miri_runs_on_the_crates_that_exist() {
     std::fs::write(root.join("crates/rt-gc/Cargo.toml"), "[package]\nname = \"rt-gc\"\n").expect("toml");
     let mut shell = Recorder { fail_on: Some("miri"), ..Recorder::default() };
     assert!(matches!(run(&root, &mut shell, &["miri"]), Err(Error::Failed(_))));
-    assert_eq!(shell.lines, ["cargo +nightly-2026-08-26 miri test --package rt-gc --lib"]);
+    assert_eq!(shell.lines, ["cargo +nightly-2026-08-26 miri test --package rt-gc --lib --tests"]);
     std::fs::remove_dir_all(root).expect("cleanup");
 }
 

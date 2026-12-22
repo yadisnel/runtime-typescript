@@ -48,6 +48,8 @@ rt check [paths…] [--format text|json|sarif] [--deny-warnings] [--graph] [--wa
 
 Runs parsing, type checking, strict rules and analysis without code generation (section 4.3); writes `.rt/types/` for editors; exit 1 on errors.
 
+It checks the modules that the entry points of 006 reach. With paths, it checks those files and the TypeScript files of those folders, also when no entry point reaches them, and reports only their diagnostics. `--graph` prints the modules in the order they initialize, each with its imports, then those that only give types. A project without `rt.toml`, a manifest with diagnostics or a path that cannot be checked ends with exit code 78.
+
 ### `rt build`
 
 ```ts

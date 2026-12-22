@@ -62,28 +62,38 @@ Independent test: same as story 2 with a 4 GiB cache; minor collections take und
   within `server.memory_per_core` (002).
 - **FR-003**: Small objects (up to 8 KiB) are allocated from size-class pages (16-byte steps up to 128 bytes, then 12.5 %
   steps); large objects get their own page run; allocation is a bump or free-list pop with no locks.
-- **FR-004**: The M1 collector is non-moving mark and sweep: roots are the stacks of every task of the core (scanned
-  conservatively: any word that points into an allocated object of the heap marks it, interior pointers included), the
-  module bindings of the core, the core's microtask and timer queues, the state structs of suspended async functions
-  (traced as heap objects) and the handles held by native code; heap objects are traced with the
-  pointer maps of their type ids.
-- **FR-005**: Marking is incremental with a time slice of 1 ms on idle and runs to completion on allocation pressure;
-  sweeping is lazy, page by page, on allocation.
+- **FR-004**: The M1 collector is non-moving mark and sweep. Its roots are the stack in use and the stacks of the parked
+  tasks of the core (scanned conservatively: any word that points into an allocated object of the heap marks it,
+  interior pointers included), the arenas in use (scanned the same way, FR-009), the module bindings of the core, the
+  core's microtask and timer queues, the errors in flight and the handles held by native code. The state structs of
+  suspended async functions are heap or arena objects that those queues and the promises point to. Heap objects are
+  traced with the pointer maps of their type ids.
+- **FR-005**: Marking is incremental with a time slice of 1 ms on idle and runs to completion on allocation pressure.
+  While a mark is under way, `rt_write_barrier` marks every pointer the program stores in a heap object, and the mark
+  ends by reading the roots again without interruption. Sweeping is lazy, page by page, on allocation.
 - **FR-006**: A collection starts when allocated bytes since the last one exceed `max(8 MiB, live_bytes ×
-  heap_growth)` with `heap_growth` 1.0 by default, or on idle when the heap has grown 50 % since the last collection.
-- **FR-007**: The M4 collector adds generations with sticky mark bits: a minor collection marks from the roots and from
-  dirty cards only, and leaves old objects marked; the write barrier `rt_write_barrier` (010) marks a 512-byte card
-  dirty when an old object gets a pointer to a young one; a major collection clears the marks.
+  heap_growth)` with `heap_growth` 1.0 by default, or on idle when they exceed half of `max(8 MiB, live_bytes)`. With
+  generations (FR-007) a minor collection starts every 8 MiB, and it is a major one when the live bytes reached what
+  this formula allowed after the last major one.
+- **FR-007**: The M4 collector adds generations with sticky mark bits: an object that survives a collection is old, and the
+  bit that says so is its mark for every minor collection. A minor collection marks from the roots and from dirty cards
+  only, takes old objects as alive and sweeps only the pages allocated in since the last one; the write barrier
+  `rt_write_barrier` (010) marks a 512-byte card dirty when an old object gets a pointer to a young one; a major
+  collection does not look at that bit.
 - **FR-008**: Each request and each server task gets an arena: a chain of 64 KiB blocks from a per-core free list,
-  bump allocation, objects over 16 KiB in dedicated blocks; the arena is released by `on_task_end` (002) when its task
-  ends, including when the task ends by cancellation or by an exception.
-- **FR-009**: Arena objects are never traced by the collector, except that the stack scan of a running task that
-  points into its own arena does not mark anything (arena pointers are recognized by address range and ignored).
+  bump allocation, objects over 16 KiB in dedicated blocks. The arena belongs to the future of its task (`Arena::run`),
+  which makes it the current one each time the task runs, because the tasks of a core run by turns, and releases it when
+  the task ends, also when it ends by cancellation or by an exception, after the values of the task are dropped.
+- **FR-009**: Arena objects are never marked, moved nor freed one by one, and a pointer to one marks nothing. The arenas in
+  use are roots: an arena object can hold the only pointer to a heap object (a value a request took from a cache that
+  dropped it since), so a collection reads their blocks conservatively, up to the last allocated byte.
 - **FR-010**: Read-only data (string literals, `as const` values, `comptime` results, assets) lives in the executable's
   read-only segments with immortal headers and is never scanned or freed.
 - **FR-011**: Finalization is limited to native resources: a heap object holding a native handle (socket, file, SQLite
-  statement) registers a finalizer that runs on its core after the sweep finds it dead; `FinalizationRegistry` and
-  `WeakRef` of the language core (019) use the same mechanism.
+  statement) registers a finalizer that runs on its core, once, after a mark finds the object dead; the object and what it
+  points to stay readable until then and are freed by the next collection. Finalizers run at the end of a task, on idle
+  and after an explicit collection, never inside an allocation. `FinalizationRegistry` and `WeakRef` of the language core
+  (019) use the same mechanism.
 - **FR-012**: When a core cannot allocate within its memory limit after a full collection, it throws `RangeError`
   `ERR_OUT_OF_MEMORY` in the allocating task if that task is a request (the request fails with 503), and aborts the
   process with exit code 137 and a log line otherwise (054).
@@ -92,7 +102,11 @@ Independent test: same as story 2 with a 4 GiB cache; minor collections take und
 - **FR-014**: `RT_GC_VERIFY=1` makes every collection verify the heap (every pointer from a live object points to a live
   object; no heap object points into an arena) and abort with the offending object on failure.
 - **FR-015**: `RT_GC_STRESS=1` collects at every allocation in development builds, for tests.
-- **FR-016**: Release builds keep the arena check of 008 FR-006 in the write barrier: every store of a pointer into a heap object compares the stored address with the core's arena ranges, one comparison against two bounds, and aborts with `rt: arena pointer stored in heap` and both allocation sites when it hits; a soundness defect of escape analysis becomes a crash with its cause, never a use-after-free.
+- **FR-016**: Release builds keep the arena check of 008 FR-006 in the write barrier: every store of a pointer into a heap
+  object compares the stored address with the range of the core's arenas, one comparison against two bounds. Heap segments
+  can lie inside that range, so a hit is confirmed with the region in the header of the stored object. The process ends with
+  `rt: arena pointer stored in heap` and the types of both objects; a soundness defect of escape analysis becomes a crash
+  with its cause, never a use-after-free.
 
 ### Success criteria
 
@@ -110,3 +124,5 @@ Independent test: same as story 2 with a 4 GiB cache; minor collections take und
   to objects referenced by exact addresses or interior pointers, and measured by the verifier's statistics.
 - A request that lives for hours (a stream): its arena grows; streams allocate per message in a per-message arena
   (035, 044) so the stream's own arena holds only its state.
+- An array of an outer arena that grows while an inner one is current: its new buffer goes to the heap, because the inner
+  arena ends first; the scan of the outer arena keeps it alive.

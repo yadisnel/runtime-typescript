@@ -50,15 +50,7 @@ impl Checker {
             },
             Expr::Bin(binary) => self.binary(binary, expected),
             Expr::Unary(unary) => self.unary(unary),
-            Expr::Update(update) => {
-                self.check_expr(&update.arg, None);
-                if let Expr::Ident(ident) = update.arg.as_ref()
-                    && let Some(index) = self.lookup(&ident.sym)
-                {
-                    self.ever_assigned.insert(index);
-                }
-                well_known::NUMBER
-            }
+            Expr::Update(update) => self.update(update),
             Expr::Assign(assign) => self.assign(assign),
             Expr::Cond(cond) => self.conditional(cond, expected),
             Expr::Arrow(arrow) => self.arrow(arrow, expected),
@@ -336,6 +328,26 @@ impl Checker {
         well_known::ERROR
     }
 
+    /// A read of a class, an enum, a `let` or a `const` that runs before its declaration.
+    fn report_early_read(&mut self, ident: &Ident, index: usize) {
+        let name: &str = &ident.sym;
+        let kind = self.symbols[index].kind;
+        // A variable read before its declaration is also read before any assignment (TS2454).
+        if kind == SymbolKind::Class {
+            self.report_official(2449, ident.span, format!("Class '{name}' used before its declaration."));
+        } else if kind == SymbolKind::Enum {
+            self.report_official(2450, ident.span, format!("Enum '{name}' used before its declaration."));
+        } else {
+            let message = format!("Block-scoped variable '{name}' used before its declaration.");
+            self.report_official(2448, ident.span, message);
+            self.declared.early_reads.insert(index);
+            if !self.symbols[index].assigned {
+                let message = format!("Variable '{name}' is used before being assigned.");
+                self.report(codes::UNASSIGNED, ident.span, message);
+            }
+        }
+    }
+
     /// The type of a read of `ident`: `type::unknown-name` when nothing binds it (TS2304, or TS2552 with a
     /// suggestion), and `type::unassigned` when a `let` is read before every path assigns it (TS2454).
     pub fn read_name(&mut self, ident: &Ident) -> TypeId {
@@ -348,31 +360,23 @@ impl Checker {
             return well_known::ERROR;
         }
         if let Some(target) = self.symbols[index].alias {
+            self.type_late(target);
             return self.symbols[target].ty;
         }
+        self.type_late(index);
         let symbol = &self.symbols[index];
         // A read inside a function of a name declared outside it happens when the function is called: neither the
         // declaration's point nor the assignments before it apply, as in the official compiler.
-        let deferred = self.returns.last().is_some_and(|function| symbol.depth < function.scope);
+        // A declaration checked before its turn, and the value of an instance field, run later too.
+        let late = self.declared.late_marks.is_some() || self.declared.field_scopes.iter().any(|s| symbol.depth < *s);
+        let deferred = late || self.returns.last().is_some_and(|function| symbol.depth < function.scope);
         // While types are built (an interface's computed key), the program's order does not apply.
         let in_types = self.building_types && symbol.kind == SymbolKind::Enum;
         // The body of a function called where it is written runs there.
-        let runs_later = self.returns.iter().any(|function| symbol.depth < function.scope && !function.immediate);
+        let runs_later =
+            late || self.returns.iter().any(|function| symbol.depth < function.scope && !function.immediate);
         if !symbol.reached && !runs_later && !in_types {
-            // A variable read before its declaration is also read before any assignment (TS2454).
-            if symbol.kind == SymbolKind::Class {
-                self.report_official(2449, ident.span, format!("Class '{name}' used before its declaration."));
-            } else if symbol.kind == SymbolKind::Enum {
-                self.report_official(2450, ident.span, format!("Enum '{name}' used before its declaration."));
-            } else {
-                let message = format!("Block-scoped variable '{name}' used before its declaration.");
-                self.report_official(2448, ident.span, message);
-                self.declared.early_reads.insert(index);
-                if !self.symbols[index].assigned {
-                    let message = format!("Variable '{name}' is used before being assigned.");
-                    self.report(codes::UNASSIGNED, ident.span, message);
-                }
-            }
+            self.report_early_read(ident, index);
             return well_known::ERROR;
         }
         if let Some(&assigned) = self.declared.auto_lets.typed.get(&index) {
@@ -392,7 +396,7 @@ impl Checker {
     /// assignment anywhere.
     fn unassigned_read(&mut self, index: usize, ident: &Ident, deferred: bool) -> Option<TypeId> {
         if deferred {
-            self.deferred_reads.push((index, self.file, ident.span));
+            self.declared.deferred_reads.push((index, self.file, ident.span));
             return None;
         }
         let here = self.narrowed(index);
@@ -742,6 +746,20 @@ impl Checker {
             _ => Vec::new(),
         };
         let shown = self.types.display(object);
+        // An instance read for a static of its class.
+        let public = !name.starts_with('#');
+        let class = self
+            .classes
+            .iter()
+            .filter(|_| public)
+            .find(|c| c.instance == object && c.statics.iter().any(|p| p.name == name));
+        if let Some(class) = class {
+            let message = format!(
+                "Property '{name}' does not exist on type '{shown}'. Did you mean to access the static member '{}.{name}' instead?",
+                class.name
+            );
+            return self.report_numbered(codes::NO_PROPERTY, 2576, at, message);
+        }
         let message = match suggestion(name, names.iter().map(String::as_str)) {
             Some(close) => format!("Property '{name}' does not exist on type '{shown}'. Did you mean '{close}'?"),
             None => format!("Property '{name}' does not exist on type '{shown}'."),
@@ -751,7 +769,7 @@ impl Checker {
 
     /// `ty` without `undefined`, reporting `type::possibly-undefined` at `expr` when it had it: TS18048 with the
     /// expression's name for a name or a property read, TS2532 otherwise.
-    fn defined(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
+    pub(crate) fn defined(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
         let members = self.types.members(ty);
         let (null, undefined) = (members.contains(&well_known::NULL), members.contains(&well_known::UNDEFINED));
         if !null && !undefined {
@@ -835,7 +853,7 @@ impl Checker {
             && calls.len() > 1
         {
             let calls = calls.clone();
-            return self.overloaded_call(span, &calls, args);
+            return self.overloaded_call((span, called_at(callee, span)), &calls, args);
         }
         let resolved = self.resolved_callee(callee);
         self.ir.call(self.file, span, resolved);
@@ -863,7 +881,7 @@ impl Checker {
         }
         let (min, max) = (self.least_arguments(&signature), signature.max_args());
         if args.len() < min || max.is_some_and(|max| args.len() > max) {
-            self.report_arity(span, args, min, max);
+            self.report_arity(called_at(callee, span), args, min, max);
             self.check_args_alone(args);
             return signature.ret;
         }
@@ -958,7 +976,7 @@ impl Checker {
     }
 
     /// `type::wrong-arity`: TS2554 with the count or the range the call takes, TS2555 with the least when a rest
-    /// parameter takes any more; at the call for too few, at the first argument too many.
+    /// parameter takes any more; at the call, or the member it calls, for too few, at the first argument too many.
     pub(crate) fn report_arity(
         &mut self,
         span: Span,
@@ -981,9 +999,10 @@ impl Checker {
     /// property or the element that does not fit; any other expression reports `type::not-assignable` at `at`
     /// (TS2345 for an argument, TS2322 otherwise).
     pub fn check_against(&mut self, expr: &Expr, target: TypeId, at: Span, argument: bool) -> TypeId {
-        // The context keeps the name of a generic type, whose arguments inference reads.
-        let context = target;
+        // The context keeps the name of a generic type, whose arguments inference reads; a union, its members.
+        let named = target;
         let target = self.types.expand(target);
+        let context = if matches!(self.types.get(target), Type::Union(_)) { target } else { named };
         match (expr, self.types.get(target).clone()) {
             (Expr::Paren(paren), _) => {
                 let ty = self.check_against(&paren.expr, target, at, argument);
@@ -1051,7 +1070,7 @@ impl Checker {
     /// `type::not-assignable` for `ty` where `target` is expected: TS4104 for a readonly array where a mutable one is
     /// expected, TS2820
     /// for a string literal close to one the target takes, TS2322 or TS2345 otherwise.
-    fn report_not_fitting(&mut self, ty: TypeId, target: TypeId, at: Span, argument: bool) {
+    pub(crate) fn report_not_fitting(&mut self, ty: TypeId, target: TypeId, at: Span, argument: bool) {
         if !argument && self.only_readonly_differs(ty, target) {
             let (s, t) = (self.types.display(ty), self.types.display(target));
             let message = format!("The type '{s}' is 'readonly' and cannot be assigned to the mutable type '{t}'.");
@@ -1329,6 +1348,7 @@ impl Checker {
                 well_known::BOOLEAN
             }
             _ if left == well_known::ERROR || right == well_known::ERROR => well_known::ERROR,
+            // Two bigints make a bigint.
             _ if left == well_known::BIGINT && right == well_known::BIGINT => well_known::BIGINT,
             _ => well_known::NUMBER,
         }
@@ -1506,6 +1526,18 @@ impl Checker {
         ty
     }
 
+    /// `(a as T) = v` and `a! = v`: the value is checked against the asserted type, and `a` is assigned.
+    pub(crate) fn assign_asserted(&mut self, target: &Expr) -> TypeId {
+        let ty = self.check_expr(target, None);
+        if let Expr::Ident(name) = asserted(target) {
+            self.assign_name(name);
+            if let Some(index) = self.lookup(&name.sym) {
+                self.mark_assigned(index);
+            }
+        }
+        ty
+    }
+
     /// TS2364 at the left side of an assignment that is no variable or property.
     fn report_no_target(&mut self, at: Span) -> TypeId {
         let message = "The left-hand side of an assignment expression must be a variable or a property access.";
@@ -1523,16 +1555,27 @@ impl Checker {
                 Expr::TsSatisfies(satisfies) => self.assign_satisfies(satisfies),
                 Expr::Ident(ident) => self.assign_name(ident),
                 Expr::Member(member) => self.assign_member(member),
-                Expr::TsAs(_) | Expr::TsNonNull(_) | Expr::TsTypeAssertion(_) => well_known::ERROR,
+                asserted @ (Expr::TsAs(_) | Expr::TsNonNull(_) | Expr::TsTypeAssertion(_)) => {
+                    self.assign_through(asserted).unwrap_or(well_known::ERROR)
+                }
                 value => {
                     self.check_expr(value, None);
                     self.report_no_target(paren.span)
                 }
             },
+            AssignTarget::Simple(SimpleAssignTarget::TsNonNull(inner)) => {
+                self.assign_through(&inner.expr).unwrap_or(well_known::ERROR)
+            }
             // `f<T> = v` assigns to no variable or property (TS2364); `f` is read.
             AssignTarget::Simple(SimpleAssignTarget::TsInstantiation(instantiation)) => {
                 self.check_expr(&instantiation.expr, None);
                 self.report_no_target(instantiation.span)
+            }
+            AssignTarget::Simple(SimpleAssignTarget::TsAs(assertion)) => {
+                self.assign_asserted(&Expr::TsAs(assertion.clone()))
+            }
+            AssignTarget::Simple(SimpleAssignTarget::TsTypeAssertion(assertion)) => {
+                self.assign_asserted(&Expr::TsTypeAssertion(assertion.clone()))
             }
             _ => well_known::ERROR,
         }
@@ -1545,7 +1588,7 @@ impl Checker {
         if let AssignTarget::Pat(pattern) = &assign.left {
             let pattern = Pat::from(pattern.clone());
             let value = self.destructured_init(&pattern, &assign.right);
-            self.bind_pattern(&pattern, value, crate::patterns::Binding::Assigned);
+            self.assign_pattern(&pattern, value);
             return value;
         }
         self.declared.compound_target = assign.op != AssignOp::Assign;
@@ -1562,6 +1605,7 @@ impl Checker {
                 AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) if arithmetic => {
                     self.defined(&Expr::Ident(binding.id.clone()), target)
                 }
+                AssignTarget::Simple(SimpleAssignTarget::TsNonNull(_)) => self.non_null(target),
                 _ => target,
             };
             let value = self.check_expr(&assign.right, None);
@@ -1668,15 +1712,6 @@ impl Checker {
         if !fitting.is_empty() {
             let narrowed = self.types.union(&fitting);
             self.narrow_to(index, narrowed);
-        }
-    }
-
-    /// The name a `for…of` assigns: TS2304 when nothing binds it; assigned from here on.
-    pub(crate) fn assign_loop_target(&mut self, ident: &Ident, element: TypeId) {
-        self.assign_name(ident);
-        if let Some(index) = self.lookup(&ident.sym) {
-            self.mark_assigned(index);
-            self.narrow_assigned(index, element);
         }
     }
 
@@ -1885,4 +1920,24 @@ fn union_predicate(signatures: &[Signature], types: &mut Interner) -> Option<cra
         asked.push(predicate.ty?);
     }
     Some(crate::intern::Predicate { ty: Some(types.union(&asked)), ..first })
+}
+
+/// Where a call of `callee` at `span` begins to be wrong: the name of the member it calls, or the call.
+fn called_at(callee: &Expr, span: Span) -> Span {
+    match callee {
+        Expr::Member(member) if member.span.lo == span.lo && !matches!(member.prop, MemberProp::Computed(_)) => {
+            member.prop.span()
+        }
+        _ => span,
+    }
+}
+
+/// `expr` without its parentheses and type assertions.
+fn asserted(expr: &Expr) -> &Expr {
+    match crate::flow::unparenthesized(expr) {
+        Expr::TsAs(assertion) => asserted(&assertion.expr),
+        Expr::TsNonNull(assertion) => asserted(&assertion.expr),
+        Expr::TsTypeAssertion(assertion) => asserted(&assertion.expr),
+        other => other,
+    }
 }

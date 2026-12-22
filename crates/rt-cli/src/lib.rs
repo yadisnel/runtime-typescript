@@ -3,10 +3,14 @@
 
 #![forbid(unsafe_code)]
 
+pub mod analysis;
 pub mod args;
 pub mod cmd;
 pub mod commands;
+pub mod disk;
 pub mod manifest;
+pub mod pool;
+pub mod project;
 pub mod schema;
 
 /// The templates of `rt new`, by the path they take in the new project.

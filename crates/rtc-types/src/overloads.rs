@@ -38,8 +38,13 @@ pub(crate) fn needs_context(expr: &Expr) -> bool {
 
 impl Checker {
     /// A call of a function with overloads: the first signature whose arity and parameter types the arguments fit, or
-    /// `type::no-overload` (TS2769).
-    pub(crate) fn overloaded_call(&mut self, span: Span, calls: &[Signature], args: &[ExprOrSpread]) -> TypeId {
+    /// `type::no-overload` (TS2769). `called` is where a call with too few arguments is reported.
+    pub(crate) fn overloaded_call(
+        &mut self,
+        (span, called): (Span, Span),
+        calls: &[Signature],
+        args: &[ExprOrSpread],
+    ) -> TypeId {
         let type_args = std::mem::take(&mut self.call_type_args);
         let expected = self.call_expected.take();
         let candidates: Vec<(usize, &Signature)> = calls
@@ -81,7 +86,7 @@ impl Checker {
         if candidates.is_empty() {
             let min = calls.iter().map(Signature::min_args).min().unwrap_or(0);
             let max = calls.iter().map(Signature::max_args).try_fold(0, |most, max| max.map(|m| most.max(m)));
-            self.report_arity(span, args, min, max);
+            self.report_arity(called, args, min, max);
             return well_known::ERROR;
         }
         self.report_no_overload(span, calls, &given, &misfits);

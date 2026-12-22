@@ -7,7 +7,7 @@ that no code is listed twice.
 | Code | Class | Thrown by | Meaning |
 | --- | --- | --- | --- |
 | `ERR_INT_OVERFLOW` | `RangeError` | 004 | Integer overflow in a development build |
-| `ERR_DIV_ZERO` | `RangeError` | 004, 022 | Integer division by zero |
+| `ERR_DIV_ZERO` | `RangeError` | 004, 010, 022 | Integer division by zero |
 | `ERR_NOT_FINITE` | `RangeError` | 022 | `NaN` or infinity converted to an integer |
 | `ERR_STRING_TOO_LONG` | `RangeError` | 004 | String over 2^32 − 1 bytes |
 | `ERR_INDEX_GAP` | `RangeError` | 003 | Write beyond the end of an array |
@@ -16,6 +16,8 @@ that no code is listed twice.
 | `ERR_TDZ` | `ReferenceError` | 003 | Binding read before initialization |
 | `ERR_STACK_OVERFLOW` | `RangeError` | 005 | Recursion exhausted the core's stack |
 | `ERR_UNHANDLED_REJECTION` | `Error` | 005 | Wraps a non-error rejection reason in logs |
+| `ERR_BIGINT_RANGE` | `RangeError` | 010 | `bigint` result over 2^20 bits, or a negative exponent |
+| `ERR_RADIX` | `RangeError` | 010 | `toString` with a radix outside 2 to 36 |
 | `ERR_BASE64` | `SyntaxError` | 027 | Malformed base64 input |
 | `ERR_CORE_STOPPED` | `Error` | 030 | The target core stopped during `submitTo` |
 | `ERR_CRYPTO_AUTH` | `CryptoError` | 046 | Authentication tag or signature did not verify |

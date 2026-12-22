@@ -90,7 +90,7 @@ impl Checker {
 
     fn bind_pattern_in(&mut self, pat: &Pat, ty: TypeId, binding: Binding, origin: Origin) {
         match pat {
-            Pat::Ident(name) if binding == Binding::Assigned => self.assign_piece(&name.id, ty),
+            Pat::Ident(name) if binding == Binding::Assigned => self.assign_piece(&Expr::Ident(name.id.clone()), ty),
             Pat::Ident(name) => {
                 if origin == Origin::Untyped && ty == well_known::ERROR {
                     let message = format!("Binding element '{}' implicitly has an 'any' type.", name.id.sym);
@@ -101,6 +101,7 @@ impl Checker {
                     Binding::Hoisted | Binding::Assigned => self.lookup(&name.id.sym),
                 };
                 if let Some(index) = index {
+                    self.ir.reference(self.file, &name.id, index);
                     let symbol = &mut self.symbols[index];
                     symbol.ty = ty;
                     symbol.reached = true;
@@ -115,7 +116,7 @@ impl Checker {
             }
             // The rest of an array pattern is a binding element like the others (TS7031 when untyped).
             Pat::Rest(rest) => self.bind_pattern_in(&rest.arg, ty, binding, origin),
-            Pat::Expr(expr) => self.assign_piece_to(expr, ty),
+            Pat::Expr(expr) => self.assign_piece(expr, ty),
             Pat::Invalid(_) => {}
         }
     }
@@ -147,38 +148,6 @@ impl Checker {
                 }
                 ObjectPatProp::Rest(_) => {}
             }
-        }
-    }
-
-    /// The part of a destructured value a pattern assigns to `name`: it must fit the name's type (TS2322).
-    fn assign_piece(&mut self, name: &rtc_swc::ast::Ident, ty: TypeId) {
-        let target = self.assign_name(name);
-        let Some(index) = self.lookup(&name.sym) else { return };
-        let typed = !self.declared.auto_lets.typed.contains_key(&index);
-        if typed && !self.assignable(ty, target) {
-            let message = self.not_assignable(ty, target, false);
-            self.report(codes::NOT_ASSIGNABLE, name.span, message);
-        }
-        self.forget_paths(index);
-        self.mark_assigned(index);
-        self.narrow_assigned(index, ty);
-    }
-
-    /// The part a pattern assigns to an expression: a member takes a value of its type; `[(a satisfies T)] = v` reads
-    /// and assigns `a`.
-    fn assign_piece_to(&mut self, expr: &Expr, ty: TypeId) {
-        let target = match crate::flow::unparenthesized(expr) {
-            Expr::TsSatisfies(satisfies) => {
-                self.assign_satisfies(satisfies);
-                return;
-            }
-            Expr::Ident(name) => return self.assign_piece(name, ty),
-            Expr::Member(member) => self.assign_member(member),
-            other => self.check_expr(other, None),
-        };
-        if !self.assignable(ty, target) {
-            let message = self.not_assignable(ty, target, false);
-            self.report(codes::NOT_ASSIGNABLE, expr.span(), message);
         }
     }
 
