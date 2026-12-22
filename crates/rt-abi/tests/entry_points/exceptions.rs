@@ -7,7 +7,7 @@ use crate::common::Core;
 use crate::frames::{caught, finally};
 use rt_abi::entry::{
     rt_checked_cast_fail, rt_div_zero_fail, rt_error_capture, rt_index_gap_fail, rt_null_assertion_fail,
-    rt_overflow_fail, rt_tdz_fail, rt_throw,
+    rt_overflow_fail, rt_property_type_fail, rt_tdz_fail, rt_throw,
 };
 use rt_abi::error::{ErrorClass, ErrorObject, new_error, out_of_memory};
 use rt_abi::layouts::{Nullable, nullable_pointer};
@@ -116,8 +116,9 @@ fn a_panic_of_native_code_passes_the_catch_and_runs_the_finally() {
 #[test]
 fn each_failure_throws_its_error() {
     static NAME: Literal<5> = Literal::ascii(b"total");
+    static NONE: Literal<0> = Literal::ascii(b"");
     let _core = Core::start();
-    // SAFETY: each one throws inside a `catch`; the name is a string.
+    // SAFETY: each one throws inside a `catch`; the names are strings.
     unsafe {
         let cast = caught(|| rt_checked_cast_fail(300, 301));
         expect(cast, ErrorClass::Type, "ERR_BAD_CAST", "The value has the type 301, not 300");
@@ -127,6 +128,11 @@ fn each_failure_throws_its_error() {
         expect(gap, ErrorClass::Range, "ERR_INDEX_GAP", "The index 7 is past the end of an array of length 3");
         let tdz = caught(|| rt_tdz_fail(NAME.object()));
         expect(tdz, ErrorClass::Reference, "ERR_TDZ", "Cannot access 'total' before initialization");
+        let property = caught(|| rt_property_type_fail(NAME.object()));
+        let message = "The property 'total' holds a value that its type does not admit";
+        expect(property, ErrorClass::Type, "ERR_BAD_CAST", message);
+        let object = caught(|| rt_property_type_fail(NONE.object()));
+        expect(object, ErrorClass::Type, "ERR_BAD_CAST", "The properties of this object are not known");
     }
 }
 

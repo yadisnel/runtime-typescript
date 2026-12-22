@@ -31,6 +31,7 @@ mod classes;
 pub mod codes;
 mod constraint_cycles;
 mod contexts;
+mod control_flow;
 pub mod declarations;
 mod decorators;
 pub mod describe;
@@ -46,6 +47,7 @@ mod field_cycles;
 mod field_types;
 mod field_values;
 mod flow;
+mod generic_values;
 mod generics;
 mod grammar;
 mod heritage;
@@ -71,6 +73,7 @@ mod missing_names;
 mod module_aliases;
 mod modules;
 mod namespaces;
+mod narrowing;
 mod objects;
 mod optional_chains;
 mod order;
@@ -101,6 +104,7 @@ mod unknown_use;
 mod using;
 mod utility_types;
 mod variance;
+mod weak_types;
 
 /// One module of the program: its name, as imports name it, and its text.
 #[derive(Clone, Copy, Debug)]

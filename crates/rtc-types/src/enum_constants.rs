@@ -6,7 +6,7 @@
 use rtc_swc::ast::{BinaryOp, Expr, Lit, Pat, UnaryOp, VarDeclarator};
 
 use crate::binder::{Checker, SymbolKind};
-use crate::intern::{Type, TypeId, well_known};
+use crate::intern::{Interner, Type, TypeId, well_known};
 
 /// How deep the values of `const` names are followed.
 const CONSTANT_DEPTH: usize = 8;
@@ -24,6 +24,19 @@ impl Constant {
         match self {
             Constant::Text(text) => text.clone(),
             Constant::Number(n) => number_text(*n),
+        }
+    }
+}
+
+impl Interner {
+    /// The text a template makes of the value of a literal type or of a member of an enum.
+    pub(crate) fn literal_text(&self, ty: TypeId) -> Option<String> {
+        match self.get(ty) {
+            Type::StringLiteral(text) => Some(text.clone()),
+            Type::NumberLiteral(bits) => Some(number_text(f64::from_bits(*bits))),
+            Type::BooleanLiteral(value) => Some(value.to_string()),
+            Type::EnumMember { value, .. } => self.literal_text(*value),
+            _ => None,
         }
     }
 }
@@ -59,7 +72,7 @@ fn arithmetic(op: BinaryOp, left: f64, right: f64) -> Option<f64> {
         BinaryOp::Mul => left * right,
         BinaryOp::Div => left / right,
         BinaryOp::Mod => left % right,
-        BinaryOp::Exp => left.powf(right),
+        BinaryOp::Exp => rt_jsnum::number::power(left, right),
         BinaryOp::BitOr => f64::from(int32(left) | int32(right)),
         BinaryOp::BitAnd => f64::from(int32(left) & int32(right)),
         BinaryOp::BitXor => f64::from(int32(left) ^ int32(right)),

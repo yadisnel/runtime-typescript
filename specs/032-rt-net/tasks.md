@@ -18,7 +18,7 @@ Tests of each story come first and are seen to fail.
 - [ ] T006 [US1] `std/net/` and `crates/rt-std-net`: `TcpStream.prototype.localAddr`, `TcpStream.prototype.remoteAddr`, `TcpStream.prototype.shutdown`, `TcpStream.prototype.close`, `udp.bind`, `UdpSocket`, `UdpSocket.prototype.send`, `UdpSocket.prototype.recv`, `UdpSocket.prototype.connect`, `UdpSocket.prototype.joinMulticast`, `UdpSocket.prototype.leaveMulticast`, `UdpSocket.prototype.setBroadcast`, `UdpSocket.prototype.setTtl`, `UdpSocket.prototype.localAddr` (FR-001, FR-002)
 - [ ] T007 [US1] `std/net/` and `crates/rt-std-net`: `UdpSocket.prototype.close`, `tls.connect`, `tls.upgrade`, `tls.serverConfig`, `TlsServerConfig.prototype.reload`, `TlsStream.prototype.alpnProtocol`, `TlsStream.prototype.peerCertificate`, `TlsStream.prototype.protocolVersion`, `dns.lookup`, `dns.resolve4`, `dns.resolve6`, `dns.resolveCname`, `dns.resolveMx`, `dns.resolveTxt` (FR-001, FR-004, FR-005)
 - [ ] T008 [US1] `std/net/` and `crates/rt-std-net`: `dns.resolveSrv`, `dns.reverse`, `unix.connect`, `unix.listen`, `ip.isIP`, `ip.parse`, `ip.inCidr`, `ip.isPrivate`, `SocketAddr`, `NetError` (FR-001, FR-002, FR-005, FR-006)
-- [ ] T009 `crates/rt-std-net/src/tls.rs`: `rt-tls` per core, reload, `rt-roots` (FR-004)
+- [ ] T009 `crates/rt-std-net/src/tls.rs`: `rt-tls` per core, reload, `rt-roots`, the options `ocsp`, `crl`, `clientCrl` and `ocspResponse`, `ERR_TLS_KEY_LIMIT` (FR-004, FR-013, FR-014)
 - [ ] T010 `crates/rt-std-net/src/dns/`: resolver, cache, `/etc/resolv.conf` and `/etc/hosts` (FR-005)
 - [ ] T011 Happy Eyeballs in `tcp.connect` (FR-005)
 
@@ -37,3 +37,6 @@ Tests of each story come first and are seen to fail.
 - [ ] T018 `docs/tracking.md`: echo throughput against the engine (SC-003)
 - [ ] T019 coverage of `std/net/` and `rt-std-net` at 95 % (SC-001, SC-002)
 
+## Revocation and key limit (D-071)
+
+- [x] T020 [US2] `crates/rt-tls` and `crates/rt-x509`: `OcspPolicy`, must-staple, the TLS feature extension and the record limit of a TLS 1.2 key, tests first (FR-013, FR-014)

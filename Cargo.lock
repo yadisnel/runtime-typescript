@@ -9,6 +9,7 @@ dependencies = [
  "rt-engine",
  "rt-gc",
  "rt-jsnum",
+ "rt-libm",
  "rt-runtime",
  "xtask",
 ]
@@ -150,6 +151,7 @@ dependencies = [
 name = "rt-jsnum"
 version = "0.1.0"
 dependencies = [
+ "rt-libm",
  "xtask",
 ]
 
@@ -159,6 +161,10 @@ version = "0.1.0"
 dependencies = [
  "rt-types",
 ]
+
+[[package]]
+name = "rt-libm"
+version = "0.1.0"
 
 [[package]]
 name = "rt-link"
@@ -432,6 +438,7 @@ name = "rtc-types"
 version = "0.1.0"
 dependencies = [
  "rt-blake3",
+ "rt-jsnum",
  "rtc-swc",
  "rtc-syntax",
 ]

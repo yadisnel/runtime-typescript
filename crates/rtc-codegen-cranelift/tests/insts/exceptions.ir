@@ -16,10 +16,19 @@
 ; @same_function(1) = 0
 ; @many_throws(20000) = 20000
 ; @wide_result(1) = 9
+; @classes(0) = 110
+; @classes(5) = 0
+; @cast_error(0) = 1
+; @cast_other(5) throws ERR_BAD_CAST
+; @cast_null() throws ERR_BAD_CAST
+; @cast_caught(5) = -1
 module "exceptions.ts"
 file "exceptions.ts"
 shape 0 Thrown { vtable: i64, name: str, message: str, cause: ptr, code: str }
 shape 1 Animal vtable 0 { age: i32 }
+shape 2 "@error.Error" { name: str }
+shape 3 "@error.RangeError" extends 2 { name: str }
+shape 4 "@error.TypeError" extends 2 { name: str }
 union 0 = closure<() -> f64> | f64
 vtable 0 { risky(struct<1>, i32) -> i32 = @risky_method }
 global 0 @finished: i32
@@ -32,6 +41,63 @@ block0:
     v1 = iconst.i32 100
     v2 = idiv.checked v1, v0
     return v2
+}
+
+fn @classes(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = call @risky(v0) unwind block1
+    v2 = iconst.i32 0
+    return v2
+block1(v3: ptr):
+    v4 = instance_of v3, struct<2>
+    v5 = instance_of v3, struct<3>
+    v6 = instance_of v3, struct<4>
+    v7 = uext.i32 v4
+    v8 = uext.i32 v5
+    v9 = uext.i32 v6
+    v10 = iconst.i32 10
+    v11 = imul.wrapping v7, v10
+    v12 = iadd.wrapping v11, v8
+    v13 = imul.wrapping v12, v10
+    v14 = iadd.wrapping v13, v9
+    return v14
+}
+
+fn @cast_error(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = call @risky(v0) unwind block1
+    return v1
+block1(v2: ptr):
+    v3 = checked_cast v2, struct<2>
+    v4 = iconst.i32 1
+    return v4
+}
+
+fn @cast_other(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = alloc_heap struct<1>
+    v2 = checked_cast v1, struct<2>
+    return v0
+}
+
+fn @cast_null() -> i32 span(exceptions.ts:1:1) {
+block0:
+    v0 = null
+    v1 = cast.ptr v0
+    v2 = checked_cast v1, struct<2>
+    v3 = iconst.i32 0
+    return v3
+}
+
+fn @cast_caught(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = strconst "text"
+    v2 = cast.ptr v1
+    v3 = checked_cast v2, struct<2> unwind block1
+    return v0
+block1(v4: ptr):
+    v5 = iconst.i32 -1
+    return v5
 }
 
 fn @risky_closure(v0: ptr, v1: i32) -> i32 span(exceptions.ts:1:1) {

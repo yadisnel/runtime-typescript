@@ -151,6 +151,7 @@ impl Gen {
             21 => Op::StoreGlobal { global: field, value },
             22 => Op::MakeUnion { union: field, member: self.small(), value },
             23 => Op::UnionPayload { value, member: field },
+            24 if self.maybe(Self::value).is_some() => Op::CheckedCast { value, shape: field },
             24 => Op::InstanceOf { value, shape: field },
             25 => Op::MakeClosure { function: self.name(), env: self.maybe(Self::value) },
             26 => Op::Call { function: self.name(), args: self.values() },

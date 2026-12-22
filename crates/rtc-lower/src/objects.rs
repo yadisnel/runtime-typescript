@@ -112,7 +112,29 @@ impl<'a> ModuleCx<'a> {
     }
 }
 
+/// Those of `fields`, which are in declaration order, that `Object.keys` gives, in its order: the indices of an array by
+/// number, then the rest. A private name is not a property, nor is what the compiler adds.
+fn enumerable(fields: &[Placed]) -> Vec<&Placed> {
+    let is_added = |name: &str| name.starts_with(CLASS_FIELD) || name == TRACE_FIELD || name.starts_with('#');
+    let named = fields.iter().filter(|field| !is_added(&field.name));
+    let (mut indices, others): (Vec<&Placed>, Vec<&Placed>) = named.partition(|f| array_index(&f.name).is_some());
+    indices.sort_by_key(|field| array_index(&field.name));
+    indices.into_iter().chain(others).collect()
+}
+
+/// The index of an array that `name` is.
+fn array_index(name: &str) -> Option<u32> {
+    name.parse::<u32>().ok().filter(|index| *index != u32::MAX && index.to_string() == name)
+}
+
 impl ModuleCx<'_> {
+    /// How many superclasses the class of the objects of type `ty` has.
+    fn ancestors(&self, ty: &Type) -> usize {
+        let Type::Struct(shape) = ty else { return 0 };
+        let above = |shape: &u32| self.out.shapes[*shape as usize].extends;
+        std::iter::successors(above(shape), above).count()
+    }
+
     /// Whether one of `views` is a superclass of the class of `shape`.
     fn is_seen(&self, shape: u32, views: &[(Type, Placed)]) -> bool {
         let above = |shape: &u32| self.out.shapes[*shape as usize].extends;
@@ -357,28 +379,74 @@ impl FunctionCx<'_, '_> {
         mut then: impl FnMut(&mut Self, Value) -> Lower<()>,
     ) -> Lower<()> {
         self.per_slot(object, (receivers, name, span), &Type::Undefined, |f, slot| {
-            let Some(slot) = slot else { return Ok(Some(f.undefined())) };
-            let next = f.body.block();
-            let has = match slot.absence {
-                Absence::Never => f.boolean(true),
-                Absence::Bit => f.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1),
-                Absence::Undefined => {
-                    let value = f.load_field(slot.object, slot.field, slot.ty.clone());
-                    f.holds(value, |member| *member != Type::Undefined)
-                }
-            };
-            let held = f.body.block();
-            f.body.branch(has, held, next);
-            f.body.go_to(held);
-            let mut value = f.load_field(slot.object, slot.field, slot.ty.clone());
-            if slot.absence == Absence::Undefined {
-                value = f.present(value, span)?;
+            if let Some(slot) = slot {
+                f.when_held(slot, span, &mut then)?;
             }
-            then(f, value)?;
-            f.body.jump(next);
-            f.body.go_to(next);
             Ok(Some(f.undefined()))
         })?;
+        Ok(())
+    }
+
+    /// What `then` does with the value in `slot`, when the object holds the field.
+    fn when_held(&mut self, slot: &Slot, span: Span, mut then: impl FnMut(&mut Self, Value) -> Lower<()>) -> Lower<()> {
+        let has = match slot.absence {
+            Absence::Never => {
+                let value = self.load_field(slot.object, slot.field, slot.ty.clone());
+                return then(self, value);
+            }
+            Absence::Bit => self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1),
+            Absence::Undefined => {
+                let value = self.load_field(slot.object, slot.field, slot.ty.clone());
+                self.holds(value, |member| *member != Type::Undefined)
+            }
+        };
+        let (held, next) = (self.body.block(), self.body.block());
+        self.body.branch(has, held, next);
+        self.body.go_to(held);
+        let mut value = self.load_field(slot.object, slot.field, slot.ty.clone());
+        if slot.absence == Absence::Undefined {
+            value = self.present(value, span)?;
+        }
+        then(self, value)?;
+        self.body.jump(next);
+        self.body.go_to(next);
+        Ok(())
+    }
+
+    /// Lowers `then` for each enumerable property that `object`, of one of the types `receivers`, holds, with its name
+    /// and its value, in the order of ECMAScript.
+    pub fn each_property(
+        &mut self,
+        object: Value,
+        receivers: &[TypeId],
+        span: Span,
+        mut then: impl FnMut(&mut Self, &str, Value) -> Lower<()>,
+    ) -> Lower<()> {
+        let next = self.body.block();
+        let shapes = self.cx.shapes().admitted(&self.cx.shared.types.borrow(), receivers);
+        let mut views = Vec::new();
+        for shape in shapes {
+            views.push((self.cx.shape_type(shape, &[], span)?, shape));
+        }
+        // An object of a class is one of its superclass too, so the class asks first.
+        views.sort_by_key(|(ty, _)| std::cmp::Reverse(self.cx.ancestors(ty)));
+        for (ty, id) in views {
+            let Type::Struct(shape) = ty else { continue };
+            let (yes, other) = (self.body.block(), self.body.block());
+            let held = self.body.emit(Op::InstanceOf { value: object, shape }, Type::I1);
+            self.body.branch(held, yes, other);
+            self.body.go_to(yes);
+            let layout = &self.cx.shapes().shapes[id].layout;
+            for placed in enumerable(&layout.fields) {
+                let slot = self.slot(object, &(ty.clone(), placed.clone()), &placed.name);
+                self.when_held(&slot, span, |f, value| then(f, &placed.name, value))?;
+            }
+            self.body.jump(next);
+            self.body.go_to(other);
+        }
+        // An `unknown` that `typeof` says is an object may be one of no shape: a list, a promise.
+        self.wrong_property("");
+        self.body.go_to(next);
         Ok(())
     }
 

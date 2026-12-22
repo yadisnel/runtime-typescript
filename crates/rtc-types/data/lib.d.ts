@@ -1211,7 +1211,7 @@ interface TemplateStringsArray extends ReadonlyArray<string> {
 interface ArrayConstructor {
   new (...items: any[]): any;
   (...items: any[]): any;
-  isArray: any;
+  isArray(arg: unknown): arg is unknown[];
   readonly prototype: any;
   from: any;
   of: any;

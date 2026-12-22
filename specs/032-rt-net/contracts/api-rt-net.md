@@ -240,7 +240,18 @@ Behaviour as described; errors carry the stable codes of this specification.
 function connect(host: string, port: i32, options?: TlsClientOptions): Promise<TlsStream>;
 ```
 
-`rt-tls` client with the roots of `rt-roots` (D-049); options `ca`, `cert`, `key`, `alpn`, `servername`, `minVersion`, `insecureSkipVerify` (refused in release builds unless `RT_ALLOW_INSECURE_TLS=1`).
+`rt-tls` client with the roots of `rt-roots` (D-049); options `ca`, `cert`, `key`, `alpn`, `servername`, `minVersion`, `insecureSkipVerify` (refused in release builds unless `RT_ALLOW_INSECURE_TLS=1`), `ocsp` and `crl`.
+
+`ocsp` says what to do with the OCSP response of the server (FR-013). The client never asks the CA itself.
+
+| `ocsp` | Asks for the response | No response, or one that says unknown | Response that says revoked or does not check |
+| --- | --- | --- | --- |
+| `"stapled"` (default) | yes | goes on; `ERR_TLS_CERT` if the certificate is must-staple | `ERR_TLS_CERT` |
+| `"required"` | yes | `ERR_TLS_CERT` | `ERR_TLS_CERT` |
+| `"off"` | no | goes on | not asked for |
+
+`crl` is a PEM text with CRLs. When it is given, every certificate of the path below the root needs a current CRL of its
+issuer: `ERR_TLS_CERT` when it is revoked or no CRL covers it.
 
 ### `tls.upgrade`
 
@@ -253,10 +264,12 @@ STARTTLS.
 ### `tls.serverConfig`
 
 ```ts
-function serverConfig(options: { cert: string | Bytes; key: string | Bytes; alpn?: string[]; clientCa?: string | Bytes; requireClientCert?: boolean; minVersion?: "1.2" | "1.3" }): TlsServerConfig;
+function serverConfig(options: { cert: string | Bytes; key: string | Bytes; alpn?: string[]; clientCa?: string | Bytes; requireClientCert?: boolean; clientCrl?: string | Bytes; ocspResponse?: Bytes; minVersion?: "1.2" | "1.3" }): TlsServerConfig;
 ```
 
-PEM inputs; one TLS configuration per core; certificate reload without restart through `TlsServerConfig.reload`.
+PEM inputs; one TLS configuration per core; certificate reload without restart through `TlsServerConfig.reload`. `ocspResponse` is the DER response stapled
+for the clients that ask. A client certificate is checked against `clientCrl` as `crl` in `tls.connect`; without it, its
+revocation is not checked.
 
 ### `TlsServerConfig.prototype.reload`
 
@@ -416,4 +429,4 @@ Behaviour as described; errors carry the stable codes of this specification.
 class NetError extends Error { code: string; syscall: string }
 ```
 
-`ECONNREFUSED`, `ETIMEDOUT`, `EHOSTUNREACH`, `ERR_DNS_NOTFOUND`, `ERR_TLS_HANDSHAKE`, `ERR_TLS_CERT` and the rest.
+`ECONNREFUSED`, `ETIMEDOUT`, `EHOSTUNREACH`, `ERR_DNS_NOTFOUND`, `ERR_TLS_HANDSHAKE`, `ERR_TLS_CERT`, `ERR_TLS_KEY_LIMIT` (FR-014) and the rest.

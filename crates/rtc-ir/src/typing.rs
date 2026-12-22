@@ -126,7 +126,10 @@ impl<'a> Typing<'a> {
     fn unary(&self, op: UnaryOp, arg: Value) -> Typed<Type> {
         let ty = self.of(arg)?;
         let result = match (op, ty) {
-            (UnaryOp::Fneg, Type::F32 | Type::F64) => ty.clone(),
+            (
+                UnaryOp::Fneg | UnaryOp::Fabs | UnaryOp::Fsqrt | UnaryOp::Ffloor | UnaryOp::Fceil | UnaryOp::Fwhole,
+                Type::F32 | Type::F64,
+            ) => ty.clone(),
             (UnaryOp::Bnot, _) if ty.int_bits().is_some() => ty.clone(),
             (UnaryOp::ArrayLen, Type::Array(_)) => Type::I64,
             (UnaryOp::UnionTag, Type::Union(_)) => Type::I32,
@@ -228,12 +231,8 @@ impl<'a> Typing<'a> {
                 Type::Union(union) => Ok(self.member(*union, *member)?.clone()),
                 other => Err(format!("{value} is {other}, not a union")),
             },
-            Op::InstanceOf { value, shape } => {
-                let ty = self.of(*value)?;
-                ensure(matches!(ty, Type::Ptr | Type::Struct(_)), || format!("{value} is {ty}, not an object"))?;
-                ensure(self.module.shapes.len() > *shape as usize, || format!("there is no shape {shape}"))?;
-                Ok(Type::I1)
-            }
+            Op::InstanceOf { value, shape } => self.of_class(*value, *shape).map(|_| Type::I1),
+            Op::CheckedCast { value, shape } => self.of_class(*value, *shape),
             Op::MakeClosure { function, env } => self.closure(function, *env),
             Op::Call { function, args } => {
                 let signature = self.signature_of(function)?;
@@ -260,6 +259,14 @@ impl<'a> Typing<'a> {
 
     fn signature_of(&self, function: &str) -> Typed<Signature> {
         self.module.signature_of(function).ok_or_else(|| format!("the function @{function} is not declared"))
+    }
+
+    /// The object `value` as one of the class of `shape`.
+    fn of_class(&self, value: Value, shape: u32) -> Typed<Type> {
+        let ty = self.of(value)?;
+        ensure(matches!(ty, Type::Ptr | Type::Struct(_)), || format!("{value} is {ty}, not an object"))?;
+        ensure(self.module.shapes.len() > shape as usize, || format!("there is no shape {shape}"))?;
+        Ok(Type::Struct(shape))
     }
 
     fn closure(&self, function: &str, env: Option<Value>) -> Typed<Type> {
@@ -394,7 +401,12 @@ fn convert(op: ConvertOp, from: &Type, to: &Type) -> Typed<Type> {
         ConvertOp::Fext => (from, to) == (&Type::F32, &Type::F64),
         ConvertOp::Ftrunc => (from, to) == (&Type::F64, &Type::F32),
         ConvertOp::ToInt => (from, to) == (&Type::F64, &Type::I32),
-        ConvertOp::Cast => from.is_object() && to.is_object(),
+        ConvertOp::Cast => {
+            let closures = matches!((from, to), (Type::Closure(_), Type::Closure(_)));
+            // `null`, `undefined` and a string are held as pointers too.
+            let held = matches!((from, to), (Type::Str | Type::Null | Type::Undefined, Type::Ptr));
+            closures || held || (from.is_object() && to.is_object())
+        }
     };
     ensure(fits, || format!("`{}` does not convert {from} to {to}", op.name()))?;
     Ok(to.clone())
