@@ -156,6 +156,9 @@ impl Checker {
         {
             self.declared.unique_symbols.insert(index);
         }
+        if kind == SymbolKind::Const && binding.type_ann.is_none() {
+            self.declared.widening_consts.insert(index);
+        }
         let candidate = matches!(
             init,
             Expr::Lit(_) | Expr::Bin(_) | Expr::Unary(_) | Expr::Tpl(_) | Expr::Ident(_) | Expr::Member(_)
@@ -213,7 +216,7 @@ pub(crate) fn key_of_const(declarator: &VarDeclarator) -> Option<(String, String
 }
 
 /// Whether an annotation is `unique symbol`.
-fn is_unique_symbol(annotation: &rtc_swc::ast::TsTypeAnn) -> bool {
+pub(crate) fn is_unique_symbol(annotation: &rtc_swc::ast::TsTypeAnn) -> bool {
     matches!(annotation.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeOperator(operator) if operator.op == rtc_swc::ast::TsTypeOperatorOp::Unique)
 }
 
@@ -222,5 +225,32 @@ fn without_const(expr: &Expr) -> &Expr {
     match crate::flow::unparenthesized(expr) {
         Expr::TsConstAssertion(assertion) => without_const(&assertion.expr),
         expr => expr,
+    }
+}
+
+/// How many bits a shift moves over: a longer one starts again.
+const SHIFT_WIDTH: f64 = 32.0;
+
+impl Checker {
+    /// TS6807 for a shift in an enum by 32 bits or more, which moves by the rest alone.
+    pub(crate) fn check_long_shift(&mut self, init: &Expr) {
+        let Expr::Bin(binary) = crate::flow::unparenthesized(init) else { return };
+        if !matches!(binary.op, BinaryOp::LShift | BinaryOp::RShift | BinaryOp::ZeroFillRShift) {
+            return;
+        }
+        let Some(Constant::Number(by)) = self.enum_constant(&binary.right, &[], 0) else { return };
+        if by.abs() < SHIFT_WIDTH {
+            return;
+        }
+        let text = self.modules.get(self.file).map(|m| m.text.clone()).unwrap_or_default();
+        let span = rtc_swc::common::Spanned::span(&binary.left);
+        let left = text.get(crate::binder::offset(span.lo) as usize..crate::binder::offset(span.hi) as usize);
+        let message = format!(
+            "This operation can be simplified. This shift is identical to `{} {} {}`.",
+            left.unwrap_or_default(),
+            binary.op.as_str(),
+            number_text(by % SHIFT_WIDTH)
+        );
+        self.report_official(6807, binary.span, message);
     }
 }

@@ -20,8 +20,16 @@ impl Checker {
         let Type::Object { properties, calls } = self.types.get(expanded) else { return None };
         // An object without fields may come from a type with an index signature, reported where it is written.
         // A function takes properties assigned to it, which the checker does not follow.
-        if properties.is_empty() || !calls.is_empty() || self.numeric_enum_objects.contains(&expanded) {
+        let no_fields = properties.iter().all(|p| p.name == crate::library::CLASS);
+        if no_fields || !calls.is_empty() || self.numeric_enum_objects.contains(&expanded) {
             return None;
+        }
+        // An element of an array the type extends, or one an index signature gives.
+        let names = self.literal_keys(key);
+        if !names.iter().any(|name| self.own_property(expanded, name).is_some())
+            && let Some(element) = self.index_element(expanded, key).filter(|_| key != well_known::SYMBOL)
+        {
+            return Some(element);
         }
         // A well-known symbol, or a constant that holds a symbol of its own, names a member too.
         if key == well_known::SYMBOL
@@ -30,7 +38,6 @@ impl Checker {
         {
             return Some(ty);
         }
-        let names = self.literal_keys(key);
         if names.is_empty() {
             let open = matches!(self.types.get(key), Type::String | Type::Number | Type::Symbol);
             if open {

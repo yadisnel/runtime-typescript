@@ -31,6 +31,8 @@ pub(crate) struct ClassInfo {
     pub abstract_members: Vec<String>,
     /// Its base class.
     pub base: Option<u32>,
+    /// What the `extends` clause gives each type parameter of the base class.
+    pub base_arguments: Vec<(u32, TypeId)>,
     /// Whether it has an `extends` clause, whether or not its base is a class of the program.
     pub derived: bool,
     /// Whether its `extends` clause is `null`: its constructor may not call `super()` (TS17005).
@@ -55,6 +57,16 @@ struct MethodShape {
     access: Access,
     is_static: bool,
     is_abstract: bool,
+}
+
+/// What a class takes from its base.
+#[derive(Default)]
+struct Inherited {
+    instance: Vec<Property>,
+    statics: Vec<Property>,
+    abstracts: Vec<String>,
+    construct: Option<Vec<Parameter>>,
+    base_arguments: Vec<(u32, TypeId)>,
 }
 
 /// The members a class declares, before its base's are added.
@@ -94,6 +106,7 @@ impl Checker {
             base: None,
             derived: false,
             extends_null: false,
+            base_arguments: Vec::new(),
             write_only: Vec::new(),
             constructor_access: None,
             prototype_members: Vec::new(),
@@ -104,6 +117,25 @@ impl Checker {
         id
     }
 
+    /// What `class` inherits from class `base`: `extends Base<A>` inherits the base instantiated by its type arguments.
+    fn inherited(&mut self, class: &Class, base: u32) -> Inherited {
+        let info = self.classes[base as usize].clone();
+        let args: Vec<TypeId> =
+            class.super_type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+        let map: Vec<(u32, TypeId)> = info.construct.type_params.iter().copied().zip(args).collect();
+        self.record_heritage_arguments(class, &map);
+        let base_instance = self.types.substitute(info.instance, &map);
+        // The clause gives the class's parameters their types, so none is the signature's own any more.
+        let construct = Signature { type_params: Vec::new(), ..info.construct };
+        Inherited {
+            instance: self.types.declared_properties(base_instance),
+            statics: info.statics,
+            abstracts: info.abstract_members,
+            construct: Some(self.types.substitute_signature(&construct, &map).params),
+            base_arguments: map,
+        }
+    }
+
     /// Builds the entry of class `id` from its declaration and gives its instance type.
     pub(crate) fn build_class(&mut self, id: u32, class: &Class) -> TypeId {
         let base = class.super_class.as_deref().and_then(|e| self.base_class(e));
@@ -111,32 +143,26 @@ impl Checker {
         for member in &class.body {
             self.class_member(id, member, &mut members);
         }
-        let (mut instance, mut statics, mut abstracts) = (Vec::new(), Vec::new(), Vec::new());
-        let mut construct = members.construct.take();
-        if let Some(base) = base {
-            let info = self.classes[base as usize].clone();
-            // `extends Base<A>`: what the class inherits is the base instantiated by its type arguments.
-            let args: Vec<TypeId> =
-                class.super_type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
-            let map: Vec<(u32, TypeId)> = info.construct.type_params.iter().copied().zip(args).collect();
-            self.record_heritage_arguments(class, &map);
-            let base_instance = self.types.substitute(info.instance, &map);
-            instance = self.types.declared_properties(base_instance);
-            statics = info.statics;
-            abstracts = info.abstract_members;
-            // The clause gives the class's parameters their types, so none is the signature's own any more.
-            let inherited = Signature { type_params: Vec::new(), ..info.construct };
-            let base_construct = self.types.substitute_signature(&inherited, &map);
-            construct = construct.or(Some(base_construct.params));
-        }
-        if let (None, Some(parent)) = (base, class.super_class.as_deref()) {
-            instance = self.library_members(parent);
-            construct = construct.or_else(|| Some(self.any_arguments()));
-        }
+        let mut inherited = base.map(|base| self.inherited(class, base)).unwrap_or_default();
+        let construct = members.construct.take().or(inherited.construct.take());
+        // A class of the library that no declaration describes takes any arguments.
+        let library = class.super_class.as_deref().filter(|_| base.is_none());
+        let construct = construct.or_else(|| library.map(|_| self.any_arguments()));
+        inherited.instance.extend(library.map(|parent| self.library_members(parent)).unwrap_or_default());
+        let Inherited { instance, statics, mut abstracts, base_arguments, .. } = inherited;
         abstracts.retain(|name| !members.implemented.contains(name));
         abstracts.extend(members.abstracts);
-        let instance = with_own(instance, members.instance);
+        let mut instance = with_own(instance, members.instance);
         let mut statics = with_own(statics, members.statics);
+        for added in self.class_interface_members(id) {
+            if instance.iter().all(|p| p.name != added.name) {
+                instance.push(added);
+            }
+        }
+        if class.body.iter().any(crate::class_check::infers_its_type) {
+            instance.retain(|p| !crate::library::is_hidden(&p.name));
+            instance.push(self.class_tag(id));
+        }
         statics.sort_by(|a, b| a.name.cmp(&b.name));
         let instance_type = self.types.object(instance, Vec::new());
         let name = self.classes[id as usize].name.clone();
@@ -151,8 +177,11 @@ impl Checker {
         info.is_abstract = class.is_abstract;
         info.abstract_members = abstracts;
         info.base = base;
+        info.base_arguments = base_arguments;
         record_heritage(info, class);
-        self.classes[id as usize].prototype_members = self.prototype_members(class, base);
+        let mut prototype = self.prototype_members(class, base);
+        prototype.extend(self.class_interface_methods(id));
+        self.classes[id as usize].prototype_members = prototype;
         self.record_class_shape(id);
         instance_type
     }
@@ -194,14 +223,18 @@ impl Checker {
     }
 
     /// Gives relations the static side of class `id`: its statics, its `prototype` and its construct signature.
-    fn record_class_shape(&mut self, id: u32) {
+    pub(crate) fn record_class_shape(&mut self, id: u32) {
         let info = self.classes[id as usize].clone();
         let construct = Type::Object { properties: Vec::new(), calls: vec![info.construct] };
         let construct = self.types.intern(construct);
         let key = if info.is_abstract { crate::intern::ABSTRACT_CONSTRUCT_KEY } else { crate::intern::CONSTRUCT_KEY };
         let mut properties = info.statics;
+        for own in &mut properties {
+            let inferred = self.declared.inferred_members.get(&(id, true, own.name.clone())).copied();
+            own.ty = inferred.unwrap_or(own.ty);
+        }
         properties.push(Property { access: access(info.constructor_access, id), ..Property::new(key, construct) });
-        properties.push(Property { optional: true, ..Property::new("prototype", info.instance) });
+        properties.push(Property::new("prototype", info.instance));
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         let shape = self.types.intern(Type::Object { properties, calls: Vec::new() });
         let value = self.classes[id as usize].value;
@@ -242,6 +275,10 @@ impl Checker {
         if self.declared.unique_symbols.contains(&symbol) {
             return Some(format!("[{}]", ident.sym));
         }
+        // One with an annotation has its type, which says what key it is.
+        if !self.declared.widening_consts.contains(&symbol) {
+            return None;
+        }
         match self.declared.const_values.get(&symbol)? {
             Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
             Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
@@ -253,6 +290,11 @@ impl Checker {
     fn prototype_members(&self, class: &Class, base: Option<u32>) -> Vec<String> {
         let own = class.body.iter().filter_map(|member| match member {
             ClassMember::Method(method) if !method.is_static => self.class_key_name(&method.key),
+            // An `accessor` is a getter and a setter of the prototype.
+            ClassMember::AutoAccessor(accessor) if !accessor.is_static => match &accessor.key {
+                Key::Public(key) => self.class_key_name(key),
+                Key::Private(_) => None,
+            },
             ClassMember::PrivateMethod(method) if !method.is_static => Some(format!("#{}", method.key.name)),
             // An `accessor` field is a getter and a setter.
             ClassMember::AutoAccessor(accessor) if !accessor.is_static => match &accessor.key {

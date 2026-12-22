@@ -1,0 +1,6 @@
+first.ts:4:13 TS2456
+second.ts:2:13 TS2456
+through.ts:2:15 TS1380
+through.ts:3:18 TS1380
+types.ts:4:16 TS1380
+types.ts:5:15 TS1380

@@ -14,6 +14,9 @@ use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
 use crate::patterns::Binding;
 use crate::truthiness::Guarded;
 
+/// The name of a default export without one of its own.
+const DEFAULT_NAME: &str = "default";
+
 /// The length of the `return` keyword, where the official compiler reports a returned value that does not fit.
 const RETURN_KEYWORD: u32 = 6;
 
@@ -43,6 +46,7 @@ impl Checker {
                 self.declared.exported_names.insert((file, span.lo));
             }
         }
+        self.bind_early_aliases(module);
         self.hoist_all(&items);
         let stmts = module.body.iter().filter_map(|item| match item {
             ModuleItem::Stmt(stmt) => Some(stmt),
@@ -68,6 +72,7 @@ impl Checker {
     fn hoist_scope(&mut self, items: &[Hoisted<'_>]) {
         let early_queries = self.declared.early_queries;
         self.group_interfaces(items);
+        self.pair_class_interfaces(items);
         self.group_enums(items);
         self.check_circular_bases(items);
         self.check_type_declarations(items);
@@ -202,14 +207,17 @@ impl Checker {
     /// Declares the type an alias or an interface names, and gives it.
     fn hoist_type(&mut self, item: &Hoisted<'_>) -> Option<TypeId> {
         let class = match item {
-            Hoisted::Decl(Decl::Class(c)) => Some((&c.ident, &c.class)),
-            Hoisted::Default(DefaultDecl::Class(c)) => c.ident.as_ref().map(|i| (i, &c.class)),
+            Hoisted::Decl(Decl::Class(c)) => Some((c.ident.span, &*c.ident.sym, &c.class)),
+            Hoisted::Default(DefaultDecl::Class(c)) => {
+                let (span, name) = default_class_name(c);
+                Some((span, name, &c.class))
+            }
             _ => None,
         };
-        if let Some((ident, class)) = class {
-            let id = self.class_id(ident.span, &ident.sym);
+        if let Some((span, name, class)) = class {
+            let id = self.class_id(span, name);
             let ty = self.with_type_params(class.type_params.as_deref(), |c| c.build_class(id, class));
-            self.declare_type(&ident.sym, ty);
+            self.declare_type(name, ty);
             self.set_body(item, ty);
             return Some(ty);
         }
@@ -222,7 +230,7 @@ impl Checker {
             }
             // A later declaration of an interface adds to the type its first one builds.
             Hoisted::Decl(Decl::TsInterface(interface)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(interface))
-                if self.is_later_interface(interface) =>
+                if self.is_later_interface(interface) || self.joins_class(interface) =>
             {
                 return None;
             }
@@ -288,6 +296,7 @@ impl Checker {
 
     /// Checks the statements of a module whose declarations are hoisted and whose imports are bound here.
     pub fn check_module(&mut self, module: &Module) {
+        self.declared.module_start = module.body.first().map_or(module.span.lo, |item| item.span().lo);
         self.check_export_assignment(module);
         self.check_syntax_rules(module);
         self.type_namespace_imports();
@@ -1010,11 +1019,7 @@ impl Checker {
         };
         let iterated = self.check_loop_source(&head, &looping.right);
         self.widen_loop_assignments(&looping.body);
-        if !self.iterable(iterated) {
-            let shown = self.types.display(iterated);
-            let message = format!("Type '{shown}' must have a '[Symbol.iterator]()' method that returns an iterator.");
-            self.report_official(2488, looping.right.span(), message);
-        }
+        self.check_iterated(iterated, looping.right.span(), looping.is_await);
         let element = self.element_of(iterated);
         let before = self.assigned_state();
         self.push_scope();
@@ -1096,7 +1101,34 @@ impl Checker {
         }
         let ty = self.check_expr(source, None);
         self.pop_scope();
-        for (index, name, span) in declared {
+        self.report_own_reads(declared);
+        ty
+    }
+
+    /// The variables `pattern` declares without an annotation, none read yet: [`Self::report_own_reads`] takes them
+    /// once their initializer is checked. One the initializer asserts has the type of the assertion.
+    fn untyped_names(&mut self, pattern: &Pat, init: Option<&rtc_swc::ast::Expr>) -> Vec<(usize, String, Span)> {
+        use rtc_swc::ast::Expr;
+        let asserted = init
+            .is_none_or(|init| matches!(crate::flow::unparenthesized(init), Expr::TsAs(_) | Expr::TsTypeAssertion(_)));
+        if asserted || annotated(pattern) {
+            return Vec::new();
+        }
+        let mut names = Vec::new();
+        crate::patterns::pattern_names(pattern, &mut names);
+        let found: Vec<(usize, String, Span)> =
+            names.into_iter().filter_map(|(name, span)| self.lookup(&name).map(|index| (index, name, span))).collect();
+        for (index, ..) in &found {
+            self.declared.early_reads.remove(index);
+            self.declared.initializing.push(*index);
+        }
+        found
+    }
+
+    /// TS7022 at each of `names`, of no type of their own, that was read while its value was checked.
+    fn report_own_reads(&mut self, names: Vec<(usize, String, Span)>) {
+        self.declared.initializing.retain(|index| names.iter().all(|(own, ..)| own != index));
+        for (index, name, span) in names {
             if self.declared.early_reads.contains(&index) {
                 let message = format!(
                     "'{name}' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer."
@@ -1104,12 +1136,14 @@ impl Checker {
                 self.report_numbered(codes::IMPLICIT_ANY, 7022, span, message);
             }
         }
-        ty
     }
 
     /// The type of the elements a `for…of` loop over a value of type `iterated` reads.
     pub fn element_of(&mut self, iterated: TypeId) -> TypeId {
         if let Some(element) = self.iterated(iterated) {
+            return element;
+        }
+        if let Some(element) = self.iterator_element(iterated) {
             return element;
         }
         let iterated = self.types.expand(iterated);
@@ -1390,8 +1424,10 @@ impl Checker {
 
     pub(crate) fn check_var(&mut self, var: &VarDecl) {
         for declarator in &var.decls {
+            let names = self.untyped_names(&declarator.name, declarator.init.as_deref());
             let Pat::Ident(binding) = &declarator.name else {
                 self.check_var_pattern(var.kind, declarator);
+                self.report_own_reads(names);
                 continue;
             };
             let declared = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann));
@@ -1406,25 +1442,20 @@ impl Checker {
                 }
                 (Some(target), None) => target,
                 (None, Some(init)) => {
+                    self.name_class_value(&binding.id.sym, init);
                     let ty = self.check_expr(init, None);
-                    if var.kind == VarDeclKind::Const { ty } else { self.types.widen(ty) }
+                    if var.kind == VarDeclKind::Const { ty } else { self.widened_value(init, ty) }
                 }
                 (None, None) => well_known::ERROR,
             };
+            self.report_own_reads(names);
             if let Some(index) = self.lookup(&binding.id.sym) {
+                let empty = declared.is_none() && self.begins_empty(&binding.id, declarator.init.as_deref());
+                let ty = if empty { self.follow_elements(index) } else { ty };
                 if var.kind == VarDeclKind::Let && declared.is_none() {
                     self.record_auto_let(declarator, &binding.id.sym, index);
                 }
-                let names = self.declared.auto_lets.assigned_names.last();
-                if var.kind != VarDeclKind::Const
-                    && names.is_some_and(|names| names.iter().any(|n| *n == *binding.id.sym))
-                {
-                    self.declared.reassigned.insert(index);
-                }
-                let last = self.declared.block_assignments.last().and_then(|block| block.get(&*binding.id.sym));
-                if let (VarDeclKind::Let, Some(at)) = (var.kind, last.copied()) {
-                    self.declared.last_assigned.insert(index, at);
-                }
+                self.record_reassigned(var.kind, &binding.id.sym, index);
                 self.record_alias(var.kind, declarator, index);
                 let ty = if declared.is_none() { self.with_expandos(index, ty) } else { ty };
                 let symbol = &mut self.symbols[index];
@@ -1434,6 +1465,31 @@ impl Checker {
                 if declarator.init.is_some() || declared.is_none() || declarator.definite {
                     self.mark_assigned(index);
                 }
+            }
+        }
+    }
+
+    /// Keeps whether the variable `name` is assigned again after its declaration, and where last.
+    fn record_reassigned(&mut self, kind: VarDeclKind, name: &str, index: usize) {
+        let names = self.declared.auto_lets.assigned_names.last();
+        if kind != VarDeclKind::Const && names.is_some_and(|names| names.iter().any(|n| *n == *name)) {
+            self.declared.reassigned.insert(index);
+        }
+        let last = self.declared.block_assignments.last().and_then(|block| block.get(name));
+        if let (VarDeclKind::Let, Some(at)) = (kind, last.copied()) {
+            self.declared.last_assigned.insert(index, at);
+        }
+    }
+
+    /// `const C = class { … }`: the methods of the class read `C` as the class it names.
+    fn name_class_value(&mut self, name: &str, init: &rtc_swc::ast::Expr) {
+        if let rtc_swc::ast::Expr::Class(class) = crate::flow::unparenthesized(init)
+            && let Some(symbol) = self.lookup(name)
+        {
+            let id = self.class_expr_id(class);
+            self.symbols[symbol].ty = self.classes[id as usize].value;
+            if class.ident.is_none() {
+                name.clone_into(&mut self.classes[id as usize].name);
             }
         }
     }
@@ -1490,8 +1546,9 @@ impl Checker {
             self.check_returned(expr, target, expr.span(), kind);
             return target;
         }
-        let ty = self.check_expr(expr, contextual.map(|c| c.ret));
-        if kind.is_async { self.awaited(ty) } else { ty }
+        let ty = self.check_returning(|c| c.check_expr(expr, contextual.map(|c| c.ret)));
+        let ty = if kind.is_async { self.awaited(ty) } else { ty };
+        self.widened_value(expr, ty)
     }
 
     /// A returned value against what the function must return: in an `async` function, a promise of it fits too.
@@ -1502,7 +1559,10 @@ impl Checker {
         at: Span,
         kind: crate::lib_types::FunctionKind,
     ) {
-        if !kind.is_async {
+        // A literal is no promise: what does not fit is reported inside it, as in any other function.
+        let literal =
+            matches!(crate::flow::unparenthesized(arg), rtc_swc::ast::Expr::Object(_) | rtc_swc::ast::Expr::Array(_));
+        if literal || !kind.is_async {
             self.check_against(arg, target, at, false);
             return;
         }
@@ -1525,6 +1585,18 @@ impl Checker {
         self.report(codes::NOT_ASSIGNABLE, at, message);
         let message = "Return type of constructor signature must be assignable to the instance type of the class.";
         self.report_official(2409, at, message.to_owned());
+    }
+
+    /// Runs `check` over a value the innermost function returns.
+    fn check_returning(&mut self, check: impl FnOnce(&mut Self) -> TypeId) -> TypeId {
+        if let Some(function) = self.returns.last_mut() {
+            function.returning = true;
+        }
+        let ty = check(self);
+        if let Some(function) = self.returns.last_mut() {
+            function.returning = false;
+        }
+        ty
     }
 
     fn check_return(&mut self, span: Span, arg: Option<&rtc_swc::ast::Expr>) {
@@ -1554,9 +1626,9 @@ impl Checker {
             self.check_returned(arg, target, keyword, kind);
             target
         } else {
-            let ty = self.check_expr(arg, None);
+            let ty = self.check_returning(|c| c.check_expr(arg, None));
             let ty = if kind.is_async { self.awaited(ty) } else { ty };
-            self.types.widen(ty)
+            self.widened_value(arg, ty)
         };
         if let Some(context) = self.returns.last_mut() {
             context.returned.push(ty);
@@ -1636,6 +1708,7 @@ impl Checker {
             immediate,
             start: body_start(body),
             has_return: false,
+            returning: false,
             frames: self.narrowing.len(),
             instance: None,
         });
@@ -1655,10 +1728,7 @@ impl Checker {
         }
         let ret = match (declared, expression_type) {
             (Some(target), _) => target,
-            (None, Some(ty)) => {
-                let ty = self.types.widen(ty);
-                self.inferred_return(kind, ty, well_known::NEVER)
-            }
+            (None, Some(ty)) => self.inferred_return(kind, ty, well_known::NEVER),
             (None, None) => self.block_return(body, &context),
         };
         self.types.intern(Type::Object {
@@ -1915,7 +1985,7 @@ impl Hoisted<'_> {
             }
             Hoisted::Decl(Decl::TsTypeAlias(a)) => a.type_params.as_deref().map(|p| (p, a.id.span)),
             Hoisted::Default(DefaultDecl::Class(c)) => {
-                c.class.type_params.as_deref().zip(c.ident.as_ref().map(|i| i.span))
+                c.class.type_params.as_deref().map(|p| (p, default_class_name(c).0))
             }
             _ => None,
         }
@@ -1929,10 +1999,16 @@ impl Hoisted<'_> {
             }
             Hoisted::Decl(Decl::TsTypeAlias(alias)) => Some(&alias.id.sym),
             Hoisted::Decl(Decl::TsEnum(e)) => Some(&e.id.sym),
-            Hoisted::Default(DefaultDecl::Class(class)) => class.ident.as_ref().map(|i| &*i.sym),
+            Hoisted::Default(DefaultDecl::Class(class)) => Some(default_class_name(class).1),
             _ => None,
         }
     }
+}
+
+/// The name a class exported by default declares and its span: `default`, which no other declaration can take, when it
+/// has none.
+pub(crate) fn default_class_name(class: &rtc_swc::ast::ClassExpr) -> (Span, &str) {
+    class.ident.as_ref().map_or((class.class.span, DEFAULT_NAME), |ident| (ident.span, &*ident.sym))
 }
 
 /// The names the statements assign anywhere, as `assigned_in` reads them.
