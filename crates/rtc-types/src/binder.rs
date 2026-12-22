@@ -1081,11 +1081,7 @@ impl Checker {
         match key {
             Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
             Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
-            _ => match self.types.get(self.ir.type_of(self.file, key)?) {
-                Type::StringLiteral(text) => Some(text.clone()),
-                Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
-                _ => None,
-            },
+            _ => self.literal_name(self.ir.type_of(self.file, key)?),
         }
     }
 }
@@ -1094,6 +1090,7 @@ pub(crate) fn key_name(key: &Expr) -> Option<String> {
     match key {
         Expr::Ident(ident) => Some(ident.sym.to_string()),
         Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
+        Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
         _ => None,
     }
 }
