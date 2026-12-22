@@ -200,3 +200,59 @@ fn a_file_that_does_not_parse_has_no_module() {
     assert_eq!(program.module(1).map(|m| m.file), Some(1));
     assert!(matches!(program.types.get(well_known::STRING), Type::String));
 }
+
+#[test]
+fn a_logical_operator_keeps_what_its_left_side_can_give() {
+    let program = one(concat!(
+        "function f(b: boolean, n: number, s: string, u: string | undefined, z: string | null): void {\n",
+        "  const list = [b && u, n && u, s && u, b || u, z || n, z ?? n];\n  let t = z;\n  let r = z;\n",
+        "  t ??= s;\n  const read: string = t;\n  r &&= s;\n  list.length + read.length;\n}\nexport { f };\n",
+    ));
+    let types: Vec<String> = {
+        let module = program.module(0).expect("the module");
+        let mut walk = Walk::default();
+        walk_module(&mut walk, &module.ast);
+        let shown = walk.exprs.into_iter().filter(|e| match e {
+            Expr::Assign(_) => true,
+            Expr::Bin(bin) => ["&&", "||", "??"].contains(&bin.op.as_str()),
+            _ => false,
+        });
+        shown.map(|e| program.types.display(program.type_of(0, e).expect("a type"))).collect()
+    };
+    let members = |text: &str| {
+        let mut members: Vec<String> = text.split(" | ").map(str::to_owned).collect();
+        members.sort();
+        members
+    };
+    // What the official compiler gives for each one.
+    let expected = [
+        "false | string | undefined",
+        "0 | string | undefined",
+        "string | undefined",
+        "true | string | undefined",
+        "string | number",
+        "string | number",
+        "string",
+        "string | null",
+    ];
+    assert_eq!(types.iter().map(|t| members(t)).collect::<Vec<_>>(), expected.map(members));
+}
+
+#[test]
+fn undefined_reaches_optional_parameters_and_the_text_of_a_string() {
+    let errors = |text: &str| -> Vec<String> {
+        let checked = check(&[File { name: "main.ts", text }]);
+        checked.diagnostics.into_iter().map(|d| d.message).collect()
+    };
+    let start = "function f(a = \"x\", b?: string): string {\n  return a + b;\n}\nexport function g(u: number | undefined, t: string | undefined): string {\n";
+    assert_eq!(errors(&format!("{start}  return f(undefined, t) + f(t) + u + null;\n}}\n")), Vec::<String>::new());
+    assert_eq!(
+        errors(&format!("{start}  return f(5);\n}}\n")),
+        ["Argument of type 'number' is not assignable to parameter of type 'string'."]
+    );
+    assert_eq!(
+        errors(&format!("{start}  return f(\"a\", u);\n}}\n")),
+        ["Argument of type 'number | undefined' is not assignable to parameter of type 'string | undefined'."]
+    );
+    assert_eq!(errors(&format!("{start}  return \"\" + (1 + u);\n}}\n")), ["'u' is possibly 'undefined'."]);
+}

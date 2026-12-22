@@ -1,0 +1,245 @@
+//! Where the bindings live: values of the function, cells shared with closures, the environment of a closure, and the
+//! globals of the modules.
+
+use rtc_ir::inst::Region;
+use rtc_ir::{Field, Op, Shape, Type, Value};
+use rtc_swc::ast::{Decl, Ident, Stmt};
+use rtc_swc::common::Span;
+use rtc_types::ir::SymbolId;
+
+use crate::body::Var;
+use crate::captures::names;
+use crate::context::{FunctionCx, Lower, ModuleCx};
+use crate::ssa::index;
+
+/// The field of a cell that holds the variable.
+const CELL_VALUE: u32 = 0;
+/// The field of a cell that tells whether the declaration of the variable ran.
+const CELL_READY: u32 = 1;
+
+/// Where a binding of a function lives.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Place {
+    /// In a value of the function.
+    Value(Var),
+    /// In the cell this variable points to.
+    Cell { cell: Var, late: bool },
+    /// In a field of the environment.
+    Captured(u32),
+    /// In the cell a field of the environment points to.
+    CapturedCell { field: u32, late: bool },
+}
+
+/// The globals of a module binding.
+struct Globals {
+    value: u32,
+    ty: Type,
+    /// Whether its declaration ran, for a binding that something may read too early.
+    ready: Option<u32>,
+}
+
+impl ModuleCx<'_> {
+    /// The shape with this name and these fields.
+    pub fn shape(&mut self, name: &str, fields: Vec<Field>) -> Type {
+        let found = self.out.shapes.iter().position(|s| s.name == name && s.fields == fields);
+        let id = found.unwrap_or_else(|| {
+            self.out.shapes.push(Shape { name: name.to_owned(), extends: None, vtable: None, fields });
+            self.out.shapes.len() - 1
+        });
+        Type::Struct(index(id))
+    }
+
+    /// The type of the cell of a variable of type `ty`.
+    pub fn cell_type(&mut self, ty: Type, late: bool) -> Type {
+        let mut fields = vec![Field { name: "value".to_owned(), ty, optional: false }];
+        if late {
+            fields.push(Field { name: "ready".to_owned(), ty: Type::I1, optional: false });
+        }
+        self.shape("cell", fields)
+    }
+
+    /// The type of a variable: the one it is declared with.
+    pub fn symbol_type(&mut self, symbol: SymbolId, span: Span) -> Lower<Type> {
+        self.value_type(self.program().symbols[symbol].ty, span)
+    }
+
+    fn globals_of(&mut self, symbol: SymbolId, span: Span) -> Lower<Globals> {
+        let ty = self.symbol_type(symbol, span)?;
+        let external = self.program().symbols[symbol].file != self.file;
+        let name = self.global_name(symbol);
+        let late = self.shared.late.contains(&symbol);
+        let value = self.global(name.clone(), ty.clone(), external);
+        let ready = late.then(|| self.global(format!("{name}.@ready"), Type::I1, external));
+        Ok(Globals { value, ty, ready })
+    }
+}
+
+impl FunctionCx<'_, '_> {
+    /// A new object of `ty`, a shape. Its region is the heap until the analysis of 008 gives one (T011).
+    pub fn alloc(&mut self, ty: Type) -> Value {
+        self.body.emit(Op::Alloc { region: Region::Heap, ty: ty.clone(), capacity: None }, ty)
+    }
+
+    /// The field `field`, of type `ty`, of an object.
+    fn load_field(&mut self, object: Value, field: u32, ty: Type) -> Value {
+        self.body.emit(Op::LoadField { object, field }, ty)
+    }
+
+    pub fn store_field(&mut self, object: Value, field: u32, value: Value) {
+        let barrier = self.cx.out.is_collected(self.body.type_of(value));
+        self.body.effect(Op::StoreField { object, field, value, barrier });
+    }
+
+    /// Prepares the names that `stmts`, the statements of a block, declare: the cells exist from its start, since a
+    /// closure can be created before the declaration of what it captures.
+    pub fn open_block(&mut self, stmts: &[Stmt]) -> Lower<()> {
+        for stmt in stmts {
+            let idents: Vec<&Ident> = match stmt {
+                Stmt::Decl(Decl::Var(vars)) => vars.decls.iter().flat_map(|d| names(&d.name)).collect(),
+                Stmt::Decl(Decl::Fn(function)) => vec![&function.ident],
+                _ => Vec::new(),
+            };
+            for ident in idents {
+                self.open(ident)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Gives a name of the function a place, without a value.
+    pub fn open(&mut self, ident: &Ident) -> Lower<SymbolId> {
+        let symbol = self.cx.declared(ident)?;
+        if !self.is_local(symbol) {
+            return Ok(symbol);
+        }
+        let ty = self.cx.symbol_type(symbol, ident.span)?;
+        let known = self.places.get(&symbol).copied();
+        let place = if let Some(cell) = self.cx.captures.cells.get(&symbol).copied() {
+            let shape = self.cx.cell_type(ty, cell.late);
+            let object = self.alloc(shape.clone());
+            // The block can run again: its variables are the same, with a new cell.
+            let var = if let Some(Place::Cell { cell, .. }) = known { cell } else { self.body.var(shape) };
+            self.body.set(var, object);
+            Place::Cell { cell: var, late: cell.late }
+        } else {
+            known.unwrap_or_else(|| Place::Value(self.body.var(ty)))
+        };
+        self.places.insert(symbol, place);
+        Ok(symbol)
+    }
+
+    /// Gives a declared name its first value.
+    pub fn define(&mut self, symbol: SymbolId, value: Value, span: Span) -> Lower<()> {
+        self.write(symbol, value, span)?;
+        if let Some(Place::Cell { cell, late: true }) = self.places.get(&symbol).copied() {
+            let (object, ready) = (self.body.get(cell), self.boolean(true));
+            self.store_field(object, CELL_READY, ready);
+        }
+        if !self.is_local(symbol)
+            && let Some(global) = self.cx.globals_of(symbol, span)?.ready
+        {
+            let value = self.boolean(true);
+            self.body.effect(Op::StoreGlobal { global, value });
+        }
+        Ok(())
+    }
+
+    /// Gives a binding a value of any type it admits.
+    pub fn write(&mut self, symbol: SymbolId, value: Value, span: Span) -> Lower<()> {
+        let ty = self.cx.symbol_type(symbol, span)?;
+        let value = self.convert(value, &ty, span)?;
+        if !self.is_local(symbol) {
+            let global = self.cx.globals_of(symbol, span)?.value;
+            self.body.effect(Op::StoreGlobal { global, value });
+            return Ok(());
+        }
+        let cell = match self.place(symbol, span)? {
+            Place::Value(var) => {
+                self.body.set(var, value);
+                return Ok(());
+            }
+            Place::Cell { cell, .. } => self.body.get(cell),
+            Place::CapturedCell { field, .. } => self.captured(field),
+            Place::Captured(_) => return self.fail(span, "a write to a variable captured by value"),
+        };
+        self.store_field(cell, CELL_VALUE, value);
+        Ok(())
+    }
+
+    fn place(&self, symbol: SymbolId, span: Span) -> Lower<Place> {
+        let place = self.places.get(&symbol).copied();
+        place.map_or_else(|| self.fail(span, "a name without a place"), Ok)
+    }
+
+    /// The value of a field of the environment.
+    fn captured(&mut self, field: u32) -> Value {
+        // Only a function with an environment has places in it.
+        let env = self.env.unwrap_or(Value(0));
+        let ty = match self.body.type_of(env) {
+            Type::Struct(shape) => self.cx.out.shapes[*shape as usize].fields[field as usize].ty.clone(),
+            other => other.clone(),
+        };
+        self.load_field(env, field, ty)
+    }
+
+    /// The value of a binding, of the type it is declared with.
+    pub fn read(&mut self, symbol: SymbolId, span: Span) -> Lower<Value> {
+        let ty = self.cx.symbol_type(symbol, span)?;
+        if !self.is_local(symbol) {
+            let globals = self.cx.globals_of(symbol, span)?;
+            if let Some(ready) = globals.ready {
+                let ready = self.body.emit(Op::LoadGlobal(ready), Type::I1);
+                self.check_ready(ready, symbol);
+            }
+            return Ok(self.body.emit(Op::LoadGlobal(globals.value), globals.ty));
+        }
+        let cell = match self.place(symbol, span)? {
+            Place::Value(var) => return Ok(self.body.get(var)),
+            Place::Captured(field) => return Ok(self.captured(field)),
+            // The checker refuses a read before the declaration in the same function.
+            Place::Cell { cell, .. } => self.body.get(cell),
+            Place::CapturedCell { field, late } => {
+                let cell = self.captured(field);
+                if late {
+                    let ready = self.load_field(cell, CELL_READY, Type::I1);
+                    self.check_ready(ready, symbol);
+                }
+                cell
+            }
+        };
+        Ok(self.load_field(cell, CELL_VALUE, ty))
+    }
+
+    /// Throws `ERR_TDZ` when `ready` is false.
+    fn check_ready(&mut self, ready: Value, symbol: SymbolId) {
+        let (fail, next) = (self.body.block(), self.body.block());
+        self.body.branch(ready, next, fail);
+        self.body.go_to(fail);
+        let name = self.cx.program().symbols[symbol].name.clone();
+        let name = self.string(&name);
+        self.call_runtime("rt_tdz_fail", vec![name]);
+        self.body.end(Op::Unreachable);
+        self.body.go_to(next);
+    }
+
+    /// What a closure that captures `symbol` keeps in its environment: the value, or the cell.
+    pub fn capture(&mut self, symbol: SymbolId, span: Span) -> Lower<Value> {
+        Ok(match self.place(symbol, span)? {
+            Place::Value(var) | Place::Cell { cell: var, .. } => self.body.get(var),
+            Place::Captured(field) | Place::CapturedCell { field, .. } => self.captured(field),
+        })
+    }
+
+    /// The variable of the next iteration of a `for`: a new cell with the same value, since the closures of the
+    /// iteration that ends keep the old one.
+    pub fn renew(&mut self, symbol: SymbolId, span: Span) -> Lower<()> {
+        let Some(Place::Cell { cell, .. }) = self.places.get(&symbol).copied() else { return Ok(()) };
+        let old = self.body.get(cell);
+        let ty = self.cx.symbol_type(symbol, span)?;
+        let value = self.load_field(old, CELL_VALUE, ty);
+        let new = self.alloc(self.ty(old));
+        self.store_field(new, CELL_VALUE, value);
+        self.body.set(cell, new);
+        Ok(())
+    }
+}

@@ -1,0 +1,15 @@
+@f00 block0: `sext` does not convert i64 to i32 in `v1 = sext.i32 v0`
+@f01 block0: `sext` does not convert i1 to i32 in `v1 = sext.i32 v0`
+@f02 block0: `uext` does not convert f64 to i32 in `v1 = uext.i32 v0`
+@f03 block0: `uext` does not convert i32 to i32 in `v1 = uext.i32 v0`
+@f04 block0: `trunc` does not convert i32 to i64 in `v1 = trunc.i64 v0`
+@f05 block0: `trunc` does not convert i32 to i1 in `v1 = trunc.i1 v0`
+@f06 block0: `sitof` does not convert i1 to f64 in `v1 = sitof.f64 v0`
+@f07 block0: `uitof` does not convert i32 to i64 in `v1 = uitof.i64 v0`
+@f08 block0: `ftosi` does not convert i32 to i32 in `v1 = ftosi.i32 v0`
+@f09 block0: `ftoui` does not convert f64 to i1 in `v1 = ftoui.i1 v0`
+@f10 block0: `fext` does not convert f64 to f32 in `v1 = fext.f32 v0`
+@f11 block0: `ftrunc` does not convert f32 to f64 in `v1 = ftrunc.f64 v0`
+@f12 block0: `toint` does not convert f64 to i64 in `v1 = toint.i64 v0`
+@f13 block0: `cast` does not convert struct<0> to str in `v1 = cast.str v0`
+@f14 block0: `cast` does not convert i64 to struct<0> in `v1 = cast.struct<0> v0`

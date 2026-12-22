@@ -1,0 +1,76 @@
+//! The lowering rules (009 T005, SC-001): each program of `crates/rtc-tests/lower` gives the IR of its `.ir` file, which
+//! the verifier accepts and which round-trips, and running it gives the text of its `.out` file, the one Node gives.
+//! `RT_LOWER_BLESS=1` rewrites the `.ir` files.
+
+mod support;
+
+use std::path::{Path, PathBuf};
+
+use rtc_ir::parser::parse;
+use rtc_ir::printer::print;
+use rtc_ir::verify::verify;
+use rtc_lower::{Lowered, Options, lower};
+use rtc_types::{File, check};
+use support::Machine;
+
+/// The programs of the corpus, in name order.
+fn programs() -> Vec<PathBuf> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rtc-tests/lower");
+    let entries = std::fs::read_dir(&dir).expect("the corpus").map(|e| e.expect("an entry").path());
+    let mut out: Vec<PathBuf> = entries.filter(|p| p.extension().is_some_and(|e| e == "ts")).collect();
+    out.sort();
+    out
+}
+
+/// The files of a program: one per `// @filename: <name>` line, or the whole text as `main.ts`.
+fn files(text: &str) -> Vec<(String, String)> {
+    let mut parts = text.split("// @filename: ");
+    let first = parts.next().unwrap_or_default();
+    let rest: Vec<(String, String)> =
+        parts.filter_map(|p| p.split_once('\n')).map(|(n, t)| (n.trim().to_owned(), t.to_owned())).collect();
+    if rest.is_empty() { vec![("main.ts".to_owned(), first.to_owned())] } else { rest }
+}
+
+fn lowered(text: &str, options: Options) -> Lowered {
+    let parts = files(text);
+    let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
+    let checked = check(&inputs);
+    let errors: Vec<_> = checked.diagnostics.iter().map(|d| (d.code, &d.message)).collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    lower(&checked.program, &inputs, options)
+}
+
+#[test]
+fn programs_lower_to_their_ir_and_run() {
+    let bless = std::env::var_os("RT_LOWER_BLESS").is_some();
+    let mut wrong = Vec::new();
+    for path in programs() {
+        let name = path.file_stem().expect("a name").to_string_lossy().into_owned();
+        let text = std::fs::read_to_string(&path).expect("a program");
+        let lowered = lowered(&text, Options::default());
+        assert_eq!(lowered.unsupported, [], "{name}");
+        let mut ir = String::new();
+        for module in &lowered.program.modules {
+            let printed = print(module);
+            assert_eq!(parse(&printed).as_ref(), Ok(module), "{name}\n{printed}");
+            assert_eq!(verify(module), Ok(()), "{name}\n{printed}");
+            ir.push_str(&printed);
+        }
+        let file = path.with_extension("ir");
+        if bless {
+            std::fs::write(&file, &ir).expect("the IR is written");
+        }
+        if std::fs::read_to_string(&file).unwrap_or_default() != ir {
+            wrong.push(format!("{name}: another IR\n{ir}"));
+        }
+        let ran = Machine::new(&lowered.program).run("main.ts#run");
+        let expected = match text.lines().next().and_then(|l| l.strip_prefix("// @throws: ")) {
+            Some(late) => Err(("rt_tdz_fail".to_owned(), late.to_owned())),
+            None => Ok(std::fs::read_to_string(path.with_extension("out")).expect("an .out file")),
+        };
+        if ran != expected {
+            wrong.push(format!("{name}: gives {ran:?}, expected {expected:?}"));
+        }
+    }
+    assert!(wrong.is_empty(), "{} wrong\n{}", wrong.len(), wrong.join("\n"));
+}

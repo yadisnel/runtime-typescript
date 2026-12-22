@@ -211,17 +211,19 @@ impl Checker {
         self.types.object(properties, Vec::new())
     }
 
-    /// The names a union of string or number literal types holds.
-    fn literal_keys(&self, keys: TypeId) -> Vec<String> {
-        self.types
-            .members(keys)
-            .into_iter()
-            .filter_map(|m| match self.types.get(m) {
-                Type::StringLiteral(s) => Some(s.clone()),
-                Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
-                _ => None,
-            })
-            .collect()
+    /// The names a union of string or number literal types, or of members of an enum, holds.
+    pub(crate) fn literal_keys(&self, keys: TypeId) -> Vec<String> {
+        self.types.members(keys).into_iter().filter_map(|m| self.literal_name(m)).collect()
+    }
+
+    /// The property a literal type names; a member of an enum names what its value does.
+    pub(crate) fn literal_name(&self, key: TypeId) -> Option<String> {
+        match self.types.get(key) {
+            Type::StringLiteral(s) => Some(s.clone()),
+            Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
+            Type::EnumMember { value, .. } => self.literal_name(*value),
+            _ => None,
+        }
     }
 
     /// `keyof T`: the union of the names of an object type's properties.
@@ -252,10 +254,7 @@ impl Checker {
                     let narrowed = if self.declared.type_literal_depth == 0 { self.narrowed(s) } else { None };
                     narrowed.unwrap_or(self.symbols[s].ty)
                 }
-                // A reserved word (`typeof default`) names no value anywhere (TS2304). Other names may be values
-                // declared after the type is built (a parameter in its function's return type, a value hoisted
-                // after the types): they read as the error type.
-                None if RESERVED_WORDS.contains(&&*ident.sym) => self.unbound_name(ident),
+                // `type_names.rs` reports a name nothing declares.
                 None => well_known::ERROR,
             },
             TsEntityName::TsQualifiedName(qualified) => {
@@ -295,16 +294,15 @@ impl Checker {
         if keys == well_known::ERROR || self.types.mentions_param(keys) {
             return well_known::ERROR;
         }
-        let names = self.literal_keys(keys);
         let mut properties = Vec::new();
-        for name in names {
+        for key in self.types.members(keys) {
+            let Some(name) = self.literal_name(key) else { continue };
             let original = source.and_then(|s| match self.types.get(s) {
                 Type::Object { properties, .. } => properties.iter().find(|p| p.name == name).cloned(),
                 _ => None,
             });
             self.push_scope();
-            let literal = self.types.intern(Type::StringLiteral(name.clone()));
-            self.declare_type(&mapped.type_param.name.sym, literal);
+            self.declare_type(&mapped.type_param.name.sym, key);
             let ty = mapped.type_ann.as_deref().map_or(well_known::ERROR, |t| self.resolve(t));
             self.pop_scope();
             let optional = modifier(mapped.optional, original.as_ref().is_some_and(|p| p.optional));
@@ -501,42 +499,3 @@ fn infer_params(ty: &TsType) -> Vec<TsTypeParam> {
     crate::walk::Visit::ts_type(&mut finder, ty);
     finder.0
 }
-
-/// The reserved words a `typeof` query may hold but no declaration can bind (`this` is read by the strict rules).
-const RESERVED_WORDS: [&str; 35] = [
-    "break",
-    "case",
-    "catch",
-    "class",
-    "const",
-    "continue",
-    "debugger",
-    "default",
-    "delete",
-    "do",
-    "else",
-    "enum",
-    "export",
-    "extends",
-    "false",
-    "finally",
-    "for",
-    "function",
-    "if",
-    "import",
-    "in",
-    "instanceof",
-    "new",
-    "null",
-    "return",
-    "super",
-    "switch",
-    "throw",
-    "true",
-    "try",
-    "typeof",
-    "var",
-    "void",
-    "while",
-    "with",
-];

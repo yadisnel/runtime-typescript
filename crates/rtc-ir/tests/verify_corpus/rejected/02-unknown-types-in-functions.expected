@@ -1,0 +1,5 @@
+@signature: struct<1> is not declared
+@params block1: union<0> is not declared
+@instructions block0: struct<2> is not declared
+@instructions block0: struct<3> is not declared
+@instructions block0: union<1> is not declared

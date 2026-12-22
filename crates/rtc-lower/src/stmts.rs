@@ -1,0 +1,250 @@
+//! Statements: declarations, loops, `switch`, and the jumps out of them.
+
+use rtc_ir::{BlockId, Op, Type};
+use rtc_swc::ast::{Decl, Expr, FnDecl, ForStmt, Ident, IfStmt, Pat, Stmt, SwitchStmt, VarDecl, VarDeclOrExpr};
+use rtc_swc::common::{Span, Spanned};
+
+use crate::captures::names;
+use crate::context::{FunctionCx, Lower, Target};
+use crate::exprs::bare;
+use crate::functions::Source;
+
+impl FunctionCx<'_, '_> {
+    /// The statements of a block, whose functions exist from its start.
+    pub fn block(&mut self, stmts: &[Stmt]) -> Lower<()> {
+        self.open_block(stmts)?;
+        for stmt in stmts {
+            if let Stmt::Decl(Decl::Fn(function)) = stmt {
+                self.function_declaration(function)?;
+            }
+        }
+        stmts.iter().try_for_each(|stmt| self.stmt(stmt))
+    }
+
+    fn function_declaration(&mut self, function: &FnDecl) -> Lower<()> {
+        let symbol = self.cx.declared(&function.ident)?;
+        if !self.is_local(symbol) {
+            return Ok(());
+        }
+        let Some(source) = Source::function(&function.function) else {
+            return self.fail(function.ident.span, "a function with overloads");
+        };
+        let ty = self.cx.program().symbols[symbol].ty;
+        let value = self.closure(&format!("{}.{}", self.name, function.ident.sym), &source, ty)?;
+        self.define(symbol, value, function.ident.span)
+    }
+
+    pub fn stmt(&mut self, stmt: &Stmt) -> Lower<()> {
+        self.at(stmt.span(), |f| f.stmt_here(stmt))
+    }
+
+    fn stmt_here(&mut self, stmt: &Stmt) -> Lower<()> {
+        let labels = std::mem::take(&mut self.labels);
+        match stmt {
+            Stmt::Empty(_) => Ok(()),
+            Stmt::Expr(stmt) => self.expr(&stmt.expr).map(|_| ()),
+            Stmt::Block(block) if labels.is_empty() => self.block(&block.stmts),
+            Stmt::Decl(decl) => self.declaration(decl),
+            Stmt::Return(stmt) => {
+                let value = match &stmt.arg {
+                    Some(arg) => self.expr(arg)?,
+                    None => self.undefined(),
+                };
+                self.return_value(value, stmt.span)
+            }
+            Stmt::If(stmt) => self.if_else(stmt),
+            Stmt::Labeled(stmt) => {
+                self.labels = labels;
+                self.labels.push(stmt.label.sym.to_string());
+                self.stmt(&stmt.body)
+            }
+            Stmt::Break(stmt) => self.leave(stmt.span, stmt.label.as_ref(), false),
+            Stmt::Continue(stmt) => self.leave(stmt.span, stmt.label.as_ref(), true),
+            Stmt::While(stmt) => self.while_loop(labels, &stmt.test, &stmt.body),
+            Stmt::DoWhile(stmt) => self.do_while(labels, &stmt.test, &stmt.body),
+            Stmt::For(stmt) => self.for_loop(labels, stmt),
+            Stmt::Switch(stmt) => self.switch(labels, stmt),
+            Stmt::Debugger(_) => {
+                if !self.cx.shared.options.release {
+                    self.body.effect(Op::Breakpoint);
+                }
+                Ok(())
+            }
+            // Any other statement a label names: only a `break` can leave it.
+            stmt if !labels.is_empty() => {
+                let next = self.body.block();
+                self.within(Target { labels, break_to: next, continue_to: None, plain: false }, |f| f.stmt(stmt))?;
+                self.body.jump(next);
+                self.body.go_to(next);
+                Ok(())
+            }
+            _ => self.fail(stmt.span(), "this kind of statement"),
+        }
+    }
+
+    fn if_else(&mut self, stmt: &IfStmt) -> Lower<()> {
+        let (then, otherwise, next) = (self.body.block(), self.body.block(), self.body.block());
+        self.condition(&stmt.test, then, otherwise)?;
+        self.body.go_to(then);
+        self.stmt(&stmt.cons)?;
+        self.body.jump(next);
+        self.body.go_to(otherwise);
+        if let Some(alt) = &stmt.alt {
+            self.stmt(alt)?;
+        }
+        self.body.jump(next);
+        self.body.go_to(next);
+        Ok(())
+    }
+
+    /// Lowers what is inside a statement that jumps can name.
+    fn within(&mut self, target: Target, lower: impl FnOnce(&mut Self) -> Lower<()>) -> Lower<()> {
+        self.targets.push(target);
+        let out = lower(self);
+        self.targets.pop();
+        out
+    }
+
+    /// `break` or `continue`, with or without a label.
+    fn leave(&mut self, span: Span, label: Option<&Ident>, continues: bool) -> Lower<()> {
+        let named = |target: &&Target| match label {
+            Some(label) => target.labels.iter().any(|l| **l == *label.sym),
+            None if continues => target.continue_to.is_some(),
+            None => target.plain,
+        };
+        let target = self.targets.iter().rev().find(named);
+        let block = target.and_then(|t| if continues { t.continue_to } else { Some(t.break_to) });
+        let Some(block) = block else { return self.fail(span, "a jump without its target") };
+        self.body.jump(block);
+        Ok(())
+    }
+
+    /// The body of a loop, which `break` leaves to `exit` and `continue` to `next`.
+    fn loop_body(&mut self, labels: Vec<String>, body: &Stmt, next: BlockId, exit: BlockId) -> Lower<()> {
+        let target = Target { labels, break_to: exit, continue_to: Some(next), plain: true };
+        self.within(target, |f| f.stmt(body))?;
+        self.body.jump(next);
+        Ok(())
+    }
+
+    fn while_loop(&mut self, labels: Vec<String>, test: &Expr, body: &Stmt) -> Lower<()> {
+        let (head, inside, exit) = (self.body.block(), self.body.block(), self.body.block());
+        self.body.jump(head);
+        self.body.go_to(head);
+        self.condition(test, inside, exit)?;
+        self.body.go_to(inside);
+        self.loop_body(labels, body, head, exit)?;
+        self.body.go_to(exit);
+        Ok(())
+    }
+
+    fn do_while(&mut self, labels: Vec<String>, test: &Expr, body: &Stmt) -> Lower<()> {
+        let (inside, check, exit) = (self.body.block(), self.body.block(), self.body.block());
+        self.body.jump(inside);
+        self.body.go_to(inside);
+        self.loop_body(labels, body, check, exit)?;
+        self.body.go_to(check);
+        self.condition(test, inside, exit)?;
+        self.body.go_to(exit);
+        Ok(())
+    }
+
+    fn for_loop(&mut self, labels: Vec<String>, stmt: &ForStmt) -> Lower<()> {
+        let mut declared = Vec::new();
+        match &stmt.init {
+            Some(VarDeclOrExpr::VarDecl(decl)) => {
+                for ident in decl.decls.iter().flat_map(|d| names(&d.name)) {
+                    declared.push((self.open(ident)?, ident.span));
+                }
+                self.variables(decl)?;
+            }
+            Some(VarDeclOrExpr::Expr(expr)) => {
+                self.expr(expr)?;
+            }
+            None => {}
+        }
+        let (head, inside, update, exit) = (self.body.block(), self.body.block(), self.body.block(), self.body.block());
+        self.body.jump(head);
+        self.body.go_to(head);
+        match &stmt.test {
+            Some(test) => self.condition(test, inside, exit)?,
+            None => self.body.jump(inside),
+        }
+        self.body.go_to(inside);
+        self.loop_body(labels, &stmt.body, update, exit)?;
+        self.body.go_to(update);
+        for (symbol, span) in declared {
+            self.renew(symbol, span)?;
+        }
+        if let Some(update) = &stmt.update {
+            self.expr(update)?;
+        }
+        self.body.jump(head);
+        self.body.go_to(exit);
+        Ok(())
+    }
+
+    /// A `switch`: its tests in order, then the code of its cases, each one going on to the next.
+    fn switch(&mut self, labels: Vec<String>, stmt: &SwitchStmt) -> Lower<()> {
+        let value = self.expr(&stmt.discriminant)?;
+        let exit = self.body.block();
+        let blocks: Vec<BlockId> = stmt.cases.iter().map(|_| self.body.block()).collect();
+        let mut default = exit;
+        for (case, &block) in stmt.cases.iter().zip(&blocks) {
+            let Some(test) = &case.test else {
+                default = block;
+                continue;
+            };
+            let test_value = self.expr(bare(test))?;
+            let equal = self.strict_equal(value, test_value, test.span())?;
+            let next = self.body.block();
+            self.body.branch(equal, block, next);
+            self.body.go_to(next);
+        }
+        self.body.jump(default);
+        let target = Target { labels, break_to: exit, continue_to: None, plain: true };
+        self.within(target, |f| {
+            for case in &stmt.cases {
+                f.open_block(&case.cons)?;
+            }
+            for (position, case) in stmt.cases.iter().enumerate() {
+                f.body.go_to(blocks[position]);
+                case.cons.iter().try_for_each(|stmt| f.stmt(stmt))?;
+                f.body.jump(blocks.get(position + 1).copied().unwrap_or(exit));
+            }
+            Ok(())
+        })?;
+        self.body.go_to(exit);
+        Ok(())
+    }
+
+    fn declaration(&mut self, decl: &Decl) -> Lower<()> {
+        match decl {
+            Decl::Var(vars) => self.variables(vars),
+            // A function was created at the start of its block, and a type has no code.
+            Decl::Fn(_) | Decl::TsInterface(_) | Decl::TsTypeAlias(_) => Ok(()),
+            _ => self.fail(decl.span(), "this kind of declaration"),
+        }
+    }
+
+    fn variables(&mut self, vars: &VarDecl) -> Lower<()> {
+        for declarator in &vars.decls {
+            let Pat::Ident(ident) = &declarator.name else {
+                return self.fail(declarator.name.span(), "a pattern in a declaration");
+            };
+            let symbol = self.cx.declared(&ident.id)?;
+            let value = if let Some(init) = &declarator.init {
+                self.at(declarator.span, |f| f.expr(init))?
+            } else {
+                let ty = self.cx.symbol_type(symbol, ident.id.span)?;
+                if !self.cx.members(&ty).contains(&Type::Undefined) {
+                    // Its first assignment gives it a value, and the checker refuses a read before.
+                    continue;
+                }
+                self.undefined()
+            };
+            self.define(symbol, value, ident.id.span)?;
+        }
+        Ok(())
+    }
+}

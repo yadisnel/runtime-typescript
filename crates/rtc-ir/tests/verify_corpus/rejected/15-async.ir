@@ -1,0 +1,74 @@
+module m
+file m.ts
+declare @f() -> i32
+
+fn @plain(v0: promise<i32>) -> void span(m.ts:1:1) {
+block0:
+    suspend v0, block1
+block1(v1: i32):
+    return
+}
+
+fn @state() -> void span(m.ts:1:1) {
+block0:
+    resume_point 1
+    return
+}
+
+fn @no_value(v0: promise<i32>) -> promise<void> async span(m.ts:1:1) {
+block0:
+    suspend v0, block1
+block1:
+    return
+}
+
+fn @other_value(v0: promise<i32>) -> promise<void> async span(m.ts:1:1) {
+block0:
+    suspend v0, block1
+block1(v1: str):
+    return
+}
+
+fn @void_value(v0: promise<void>) -> promise<void> async span(m.ts:1:1) {
+block0:
+    suspend v0, block1
+block1(v1: i32):
+    return
+}
+
+fn @not_a_promise(v0: i32) -> promise<void> async span(m.ts:1:1) {
+block0:
+    suspend v0, block1
+block1:
+    return
+}
+
+fn @resolve_nothing(v0: promise<i32>) -> void span(m.ts:1:1) {
+block0:
+    promise_resolve v0
+    return
+}
+
+fn @resolve_other(v0: promise<void>, v1: i32) -> void span(m.ts:1:1) {
+block0:
+    promise_resolve v0, v1
+    return
+}
+
+fn @resolve_text(v0: str) -> void span(m.ts:1:1) {
+block0:
+    promise_resolve v0
+    return
+}
+
+fn @reject_text(v0: promise<void>, v1: str) -> void span(m.ts:1:1) {
+block0:
+    promise_reject v0, v1
+    return
+}
+
+fn @reject_nothing(v0: ptr) -> void span(m.ts:1:1) {
+block0:
+    promise_reject v0, v0
+    return
+}

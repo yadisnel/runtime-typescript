@@ -48,6 +48,14 @@ pub trait Visit<'a> {
     fn ts_type(&mut self, ty: &'a TsType) {
         walk_type(self, ty);
     }
+    /// A constructor.
+    fn constructor(&mut self, constructor: &'a rtc_swc::ast::Constructor) {
+        walk_constructor(self, constructor);
+    }
+    /// A member of a type literal or an interface.
+    fn type_element(&mut self, member: &'a TsTypeElement) {
+        walk_type_element(self, member);
+    }
 }
 
 /// Walks every item of a module.
@@ -257,7 +265,7 @@ pub fn walk_class<'a, V: Visit<'a> + ?Sized>(v: &mut V, class: &'a Class) {
     class.super_class.iter().for_each(|e| v.expr(e));
     for member in &class.body {
         match member {
-            ClassMember::Constructor(constructor) => walk_constructor(v, constructor),
+            ClassMember::Constructor(constructor) => v.constructor(constructor),
             ClassMember::Method(method) => v.function(&method.function),
             ClassMember::PrivateMethod(method) => v.function(&method.function),
             ClassMember::ClassProp(prop) => {
@@ -284,7 +292,7 @@ pub fn walk_class<'a, V: Visit<'a> + ?Sized>(v: &mut V, class: &'a Class) {
 }
 
 /// The parameters, parameter properties included, and the body of a constructor.
-fn walk_constructor<'a, V: Visit<'a> + ?Sized>(v: &mut V, constructor: &'a rtc_swc::ast::Constructor) {
+pub fn walk_constructor<'a, V: Visit<'a> + ?Sized>(v: &mut V, constructor: &'a rtc_swc::ast::Constructor) {
     for param in &constructor.params {
         match param {
             ParamOrTsParamProp::Param(param) => {
@@ -544,23 +552,28 @@ fn fn_param<'a, V: Visit<'a> + ?Sized>(v: &mut V, param: &'a TsFnParam) {
     }
 }
 
-/// The types in the members of a type literal or an interface.
+/// The members of a type literal or an interface.
 fn members<'a, V: Visit<'a> + ?Sized>(v: &mut V, members: &'a [TsTypeElement]) {
     for member in members {
-        let (params, ann) = match member {
-            TsTypeElement::TsPropertySignature(p) => (&[][..], p.type_ann.as_ref()),
-            TsTypeElement::TsGetterSignature(g) => (&[][..], g.type_ann.as_ref()),
-            TsTypeElement::TsSetterSignature(s) => (std::slice::from_ref(&s.param), None),
-            TsTypeElement::TsMethodSignature(m) => (m.params.as_slice(), m.type_ann.as_ref()),
-            TsTypeElement::TsCallSignatureDecl(c) => (c.params.as_slice(), c.type_ann.as_ref()),
-            TsTypeElement::TsConstructSignatureDecl(c) => (c.params.as_slice(), c.type_ann.as_ref()),
-            TsTypeElement::TsIndexSignature(i) => (i.params.as_slice(), i.type_ann.as_ref()),
-        };
-        for param in params {
-            fn_param(v, param);
-        }
-        if let Some(ann) = ann {
-            v.ts_type(&ann.type_ann);
-        }
+        v.type_element(member);
+    }
+}
+
+/// The types in a member of a type literal or an interface.
+pub fn walk_type_element<'a, V: Visit<'a> + ?Sized>(v: &mut V, member: &'a TsTypeElement) {
+    let (params, ann) = match member {
+        TsTypeElement::TsPropertySignature(p) => (&[][..], p.type_ann.as_ref()),
+        TsTypeElement::TsGetterSignature(g) => (&[][..], g.type_ann.as_ref()),
+        TsTypeElement::TsSetterSignature(s) => (std::slice::from_ref(&s.param), None),
+        TsTypeElement::TsMethodSignature(m) => (m.params.as_slice(), m.type_ann.as_ref()),
+        TsTypeElement::TsCallSignatureDecl(c) => (c.params.as_slice(), c.type_ann.as_ref()),
+        TsTypeElement::TsConstructSignatureDecl(c) => (c.params.as_slice(), c.type_ann.as_ref()),
+        TsTypeElement::TsIndexSignature(i) => (i.params.as_slice(), i.type_ann.as_ref()),
+    };
+    for param in params {
+        fn_param(v, param);
+    }
+    if let Some(ann) = ann {
+        v.ts_type(&ann.type_ann);
     }
 }
