@@ -35,14 +35,20 @@ impl Location<'_> {
     }
 }
 
-/// A table of lines.
+/// The bytes of a table.
+#[derive(Clone, Copy, Debug)]
+struct Lines<'t> {
+    bytes: &'t [u8],
+    /// How many functions it has, and where the places of the files start.
+    functions: u32,
+    files: usize,
+}
+
+/// A table of lines, with its functions by their start: the linker gives them their order in memory.
 #[derive(Debug)]
 pub struct Table<'t> {
-    bytes: &'t [u8],
-    /// The functions by their start: the linker gives them their order in memory.
+    lines: Lines<'t>,
     order: Vec<u32>,
-    /// Where the places of the files start.
-    files: usize,
 }
 
 /// Reads the variable part of a table.
@@ -86,25 +92,18 @@ impl<'t> Reader<'t> {
     }
 }
 
-impl<'t> Table<'t> {
+impl<'t> Lines<'t> {
     /// The table with these bytes, or `None` when they are not one of this version.
-    #[must_use]
-    pub fn new(bytes: &'t [u8]) -> Option<Self> {
-        let mut table = Self { bytes, order: Vec::new(), files: 0 };
+    fn new(bytes: &'t [u8]) -> Option<Self> {
+        let mut lines = Self { bytes, functions: 0, files: 0 };
         let version = u16::from_le_bytes([*bytes.get(4)?, *bytes.get(5)?]);
-        if bytes[..4] != MAGIC || version != VERSION || table.word(8)? as usize != bytes.len() {
+        if bytes[..4] != MAGIC || version != VERSION || lines.word(8)? as usize != bytes.len() {
             return None;
         }
-        let (functions, files) = (table.word(12)?, table.word(16)? as usize);
-        table.files = HEADER + functions as usize * FUNCTION;
-        if table.files + files * 4 > bytes.len() {
-            return None;
-        }
-        table.order = (0..functions).collect();
-        let mut order = std::mem::take(&mut table.order);
-        order.sort_by_key(|function| table.start(*function));
-        table.order = order;
-        Some(table)
+        lines.functions = lines.word(12)?;
+        lines.files = HEADER + lines.functions as usize * FUNCTION;
+        let end = lines.files + lines.word(16)? as usize * 4;
+        (end <= bytes.len()).then_some(lines)
     }
 
     fn word(&self, at: usize) -> Option<u32> {
@@ -120,26 +119,25 @@ impl<'t> Table<'t> {
         self.field(function, 0).map(u32::cast_signed)
     }
 
-    /// The place of the instruction at `address`; `None` when it is not in a function of the table.
-    #[must_use]
-    pub fn find(&self, address: usize) -> Option<Location<'t>> {
-        let distance = i32::try_from(address.wrapping_sub(self.bytes.as_ptr().addr()).cast_signed()).ok()?;
-        let after = self.order.partition_point(|function| self.start(*function) <= Some(distance));
-        let function = *self.order.get(after.checked_sub(1)?)?;
-        let offset = distance.abs_diff(self.start(function)?);
-        if offset >= self.field(function, 4)? {
-            return None;
-        }
-        self.location(self.field(function, 8)?, offset)
+    /// The distance from the table to `address`; no function is farther than 2 GiB.
+    fn distance(&self, address: usize) -> Option<i32> {
+        i32::try_from(address.wrapping_sub(self.bytes.as_ptr().addr()).cast_signed()).ok()
+    }
+
+    /// How far into `function` the instruction at `distance` from the table is, when it is in it.
+    fn offset(&self, function: u32, distance: i32) -> Option<u32> {
+        let start = self.start(function)?;
+        let offset = distance.abs_diff(start);
+        (distance >= start && offset < self.field(function, 4)?).then_some(offset)
     }
 
     fn reader(&self, at: u32) -> Reader<'t> {
         Reader { bytes: self.bytes, at: at as usize }
     }
 
-    /// The place `offset` bytes into the function with the record at `record`.
-    fn location(&self, record: u32, offset: u32) -> Option<Location<'t>> {
-        let mut rows = self.reader(record);
+    /// The place `offset` bytes into `function`.
+    fn location(&self, function: u32, offset: u32) -> Option<Location<'t>> {
+        let mut rows = self.reader(self.field(function, 8)?);
         let hidden = rows.unsigned()? & HIDDEN != 0;
         let function = self.reader(rows.number()?).text()?;
         let count = rows.unsigned()?;
@@ -161,7 +159,33 @@ impl<'t> Table<'t> {
     }
 }
 
-/// The start of the table of the program, and the table once something looks for a place.
+impl<'t> Table<'t> {
+    /// The table with these bytes, or `None` when they are not one of this version.
+    #[must_use]
+    pub fn new(bytes: &'t [u8]) -> Option<Self> {
+        let lines = Lines::new(bytes)?;
+        let mut order: Vec<u32> = (0..lines.functions).collect();
+        order.sort_by_key(|function| lines.start(*function));
+        Some(Self { lines, order })
+    }
+
+    /// The place of the instruction at `address`; `None` when it is not in a function of the table.
+    #[must_use]
+    pub fn find(&self, address: usize) -> Option<Location<'t>> {
+        let (function, offset) = self.function(address)?;
+        self.lines.location(function, offset)
+    }
+
+    /// The function with the instruction at `address`, and how far into it that is.
+    fn function(&self, address: usize) -> Option<(u32, u32)> {
+        let distance = self.lines.distance(address)?;
+        let after = self.order.partition_point(|function| self.lines.start(*function) <= Some(distance));
+        let function = *self.order.get(after.checked_sub(1)?)?;
+        Some((function, self.lines.offset(function, distance)?))
+    }
+}
+
+/// The table of the program as it is in memory, and the table once something looks for a place.
 static PROGRAM: OnceLock<&'static [u8]> = OnceLock::new();
 static TABLE: OnceLock<Option<Table<'static>>> = OnceLock::new();
 
@@ -183,11 +207,32 @@ pub unsafe fn set_table(table: *const u8) {
     assert!(PROGRAM.set(bytes).is_ok(), "the table of lines is set twice");
 }
 
+fn program() -> Option<&'static Table<'static>> {
+    let table = PROGRAM.get()?;
+    TABLE.get_or_init(|| Table::new(table)).as_ref()
+}
+
 /// The place in the source of the instruction at `address`, when it is compiled TypeScript.
 #[must_use]
 pub fn locate(address: usize) -> Option<Location<'static>> {
-    let table = PROGRAM.get()?;
-    TABLE.get_or_init(|| Table::new(table)).as_ref()?.find(address)
+    program()?.find(address)
+}
+
+/// The same as [`locate`] for a signal handler: it allocates nothing and waits for nobody, and looks at the functions one
+/// by one.
+#[must_use]
+pub fn locate_in_signal(address: usize) -> Option<Location<'static>> {
+    let lines = Lines::new(PROGRAM.get()?)?;
+    let distance = lines.distance(address)?;
+    let in_function = |function| Some((function, lines.offset(function, distance)?));
+    let (function, offset) = (0..lines.functions).find_map(in_function)?;
+    lines.location(function, offset)
+}
+
+/// Whether the call that returns to `address` is in compiled code. Without a table nobody knows, and it may be.
+#[must_use]
+pub fn is_compiled(address: usize) -> bool {
+    program().is_none_or(|table| table.function(address.wrapping_sub(1)).is_some())
 }
 
 #[cfg(test)]
@@ -219,7 +264,7 @@ mod tests {
 
     /// The place `offset` bytes after the start `start` of a function.
     fn find<'t>(table: &Table<'t>, start: i32, offset: usize) -> Option<Location<'t>> {
-        table.find(table.bytes.as_ptr().addr().wrapping_add_signed(start as isize) + offset)
+        table.find(table.lines.bytes.as_ptr().addr().wrapping_add_signed(start as isize) + offset)
     }
 
     #[test]
