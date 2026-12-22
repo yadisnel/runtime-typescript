@@ -200,7 +200,8 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ("for (var i = 0; i < 1; i++) {}\n", "strict::var", 1, 6),
     ("for (var k in { a: 1 }) {}\n", "strict::var", 1, 6),
     ("for (var v of [1]) {}\n", "strict::var", 1, 6),
-    ("declare const s: symbol;\nmodule \"plugins\" {}\nexport { s };\n", "strict::namespace", 2, 1),
+    // The official compiler refuses a quoted name here itself (TS1035).
+    ("declare const s: symbol;\nmodule \"plugins\" {}\nexport { s };\n", "", 0, 0),
     ("function fail(): never {\n  throw { code: 1 };\n}\nexport { fail };\n", "strict::throw-non-error", 2, 3),
     ("function fail(): never {\n  throw [1];\n}\nexport { fail };\n", "strict::throw-non-error", 2, 3),
     ("function fail(): never {\n  throw 404;\n}\nexport { fail };\n", "strict::throw-non-error", 2, 3),
