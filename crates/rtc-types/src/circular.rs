@@ -1,7 +1,7 @@
 //! Circular base types (007 T013, FR-001): an interface whose base type needs the interface itself is TS2310 at its
 //! name. The base needs it when the interface's heritage names it again, directly or through other interfaces, or
 //! through a type alias that reads the interface's members (`keyof I`, `I[K]`); a type argument alone does not
-//! (`interface Tree extends Array<Tree>` is fine). A type alias on such a cycle is TS2456, and a mapped type of an
+//! (`interface Tree extends Array<Tree>` is fine). `alias_cycles.rs` has the cycles of aliases; here, a mapped type of an
 //! alias whose keys (`[K in keyof T]`) read the members of the interface the cycle passes through is TS2313 at its
 //! `keyof T`.
 
@@ -141,12 +141,22 @@ impl Checker {
                 self.report_official(2310, span, message);
             }
         }
-        self.report_circular_aliases(items, &graph, &through);
+        self.report_circular_keys(items, &graph, &through);
     }
 
-    /// TS2456 at each alias on a cycle that reads its own members, and TS2313 at the keys of the mapped types of an
+    /// Records the aliases without type parameters that name themselves: their references stay instances.
+    pub(crate) fn record_recursive_aliases(&mut self, items: &[Hoisted<'_>]) {
+        for item in items {
+            let Hoisted::Decl(Decl::TsTypeAlias(alias)) = item else { continue };
+            if alias.type_params.is_none() && names_itself(items, &alias.id.sym) {
+                self.declared.recursive_aliases.insert((self.file, alias.id.span.lo));
+            }
+        }
+    }
+
+    /// TS2313 at the keys of the mapped types of an
     /// alias a circular interface reads itself through.
-    fn report_circular_aliases(
+    fn report_circular_keys(
         &mut self,
         items: &[Hoisted<'_>],
         graph: &HashMap<String, Vec<Edge>>,
@@ -155,15 +165,6 @@ impl Checker {
         for item in items {
             let Hoisted::Decl(Decl::TsTypeAlias(alias)) = item else { continue };
             let name = alias.id.sym.to_string();
-            // An alias that repeats an import's name may mean the imported type.
-            if needs_itself(graph, &name) || (is_itself(items, &name) && !self.imports_name(&name)) {
-                self.report_numbered(
-                    crate::codes::CIRCULAR,
-                    2456,
-                    alias.id.span,
-                    format!("Type alias '{name}' circularly references itself."),
-                );
-            }
             let params: Vec<&rtc_swc::ast::TsTypeParam> = alias.type_params.iter().flat_map(|p| &p.params).collect();
             let circular =
                 through.iter().filter(|(interface, base, _)| *base == name && needs_itself(graph, interface));
@@ -200,6 +201,29 @@ fn needs_itself(graph: &HashMap<String, Vec<Edge>>, start: &str) -> bool {
     false
 }
 
+/// Whether the alias `start` names itself, directly or through other aliases (`type T = T[]`).
+fn names_itself(items: &[Hoisted<'_>], start: &str) -> bool {
+    let named = |name: &str| {
+        let bodies = items.iter().filter_map(|item| match item {
+            Hoisted::Decl(Decl::TsTypeAlias(alias)) if *alias.id.sym == *name => Some(names_of(&alias.type_ann, false)),
+            _ => None,
+        });
+        bodies.flatten().map(|(name, _)| name).collect::<Vec<_>>()
+    };
+    let mut seen: Vec<String> = Vec::new();
+    let mut pending = named(start);
+    while let Some(name) = pending.pop() {
+        if name == start {
+            return true;
+        }
+        if !seen.contains(&name) {
+            pending.extend(named(&name));
+            seen.push(name);
+        }
+    }
+    false
+}
+
 /// The aliases a type is made of at once: itself, or the members of a union or an intersection.
 pub(crate) fn made_of<'a>(ty: &'a TsType, out: &mut Vec<&'a str>) {
     match ty {
@@ -220,30 +244,4 @@ pub(crate) fn made_of<'a>(ty: &'a TsType, out: &mut Vec<&'a str>) {
         }
         _ => {}
     }
-}
-
-/// Whether the alias `start` is made of itself, directly or through other aliases (`type T = T | number`).
-fn is_itself(items: &[Hoisted<'_>], start: &str) -> bool {
-    let body = |name: &str| {
-        items.iter().find_map(|item| match item {
-            Hoisted::Decl(Decl::TsTypeAlias(alias)) if *alias.id.sym == *name => Some(alias.type_ann.as_ref()),
-            _ => None,
-        })
-    };
-    let mut seen: Vec<&str> = Vec::new();
-    let mut pending: Vec<&str> = vec![start];
-    while let Some(ty) = pending.pop().and_then(body) {
-        let mut parts = Vec::new();
-        made_of(ty, &mut parts);
-        for part in parts {
-            if part == start {
-                return true;
-            }
-            if !seen.contains(&part) && body(part).is_some() {
-                seen.push(part);
-                pending.push(part);
-            }
-        }
-    }
-    false
 }

@@ -28,16 +28,18 @@ union 2 = i32 | null
 global 0 @src/app.ts#count: i64
 global 1 @src/app.ts#count.@ready: i1
 declare @src/db.ts#save(struct<0>) -> i64
+declare @src/db.ts#total(bigint, null) -> undefined
 
-fn @_start(v0: struct<0>, v1: struct<2>) -> void span(src/app.ts:1:1) {
+fn @_start(v0: struct<0>, v1: struct<2>, v2: bigint, v3: null) -> void span(src/app.ts:1:1) {
 block0:
-    v2 = call @src/app.ts#GET(v0)
-    store_global 0, v2
-    v3 = iconst.i1 1
-    store_global 1, v3
-    v4 = call @src/app.ts#GET.@arrow(v1)
-    v5 = make_union 1, 0, v4
-    call @src/app.ts#show(v5, v1)
+    v4 = call @src/app.ts#GET(v0)
+    store_global 0, v4
+    v5 = iconst.i1 1
+    store_global 1, v5
+    v6 = call @src/app.ts#GET.@arrow(v1)
+    v7 = make_union 1, 0, v6
+    call @src/app.ts#show(v7, v1)
+    v8 = call @src/db.ts#total(v2, v3)
     return
 }
 
@@ -88,6 +90,14 @@ fn @src/db.ts#save(v0: struct<0>) -> i64 span(src/db.ts:100:3) {
 block0:
     v1 = iconst.i64 1 span(src/db.ts:101:7)
     return v1
+}
+
+fn @src/db.ts#total(v0: bigint, v1: null) -> undefined span(src/db.ts:110:1) {
+    local sum v0
+    local none v1
+block0:
+    v2 = undefined
+    return v2
 }
 "#;
 
@@ -244,5 +254,15 @@ fn the_types_have_the_layouts_of_the_runtime() {
         let optional = unit.type_of(unit.child("src/app.ts::keep"));
         assert_eq!((optional.name(), optional.number(dw::DW_AT_byte_size)), ("i32 | null", 8));
         assert_eq!(members(unit, optional)[1], member("value", 4, "i32"));
+
+        let total = units[1].child("src/db.ts::total");
+        for (entry, name, word) in [
+            (total.child("sum"), "bigint", "i64"),
+            (total.child("none"), "null", "address"),
+            (total, "undefined", "address"),
+        ] {
+            let ty = units[1].type_of(entry);
+            assert_eq!((ty.tag, ty.name(), units[1].type_of(ty).name()), (dw::DW_TAG_typedef, name, word));
+        }
     });
 }

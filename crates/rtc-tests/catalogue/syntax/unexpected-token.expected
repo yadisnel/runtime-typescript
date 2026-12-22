@@ -1,0 +1,9 @@
+error[syntax::unexpected-token]: Expected ',', got ';'
+ --> src/main.ts:1:21
+  |
+1 | const total = (1 + 2;
+  |                     ^
+  |
+  = help: Look just before the marked place: a bracket, a comma or an operator is often missing.
+
+1 error

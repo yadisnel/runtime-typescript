@@ -13,7 +13,7 @@ without the file has no warning.
 | `compilerOptions.useUnknownInCatchVariables` | `true` | Narrowed to `Error` by rt (FR-014) |
 | `compilerOptions.noFallthroughCasesInSwitch` | `true` | |
 | `compilerOptions.target` | `"ES2024"` | Semantics of the reference engine |
-| `compilerOptions.lib` | `["ES2024", "ESNext.Disposable", "DOM", "DOM.Iterable"]` | The default library of ES2024 (whose DOM part declares `console` and timers) plus the declarations `using` needs |
+| `compilerOptions.lib` | `["ES2025", "ESNext.Array", "ESNext.Disposable", "ESNext.TypedArrays", "DOM", "DOM.Iterable"]` | The members of 019, which has the library of ES2025, `Array.fromAsync` and the base64 and hex methods of `Uint8Array`; the DOM part declares `console` and the timers, and `ESNext.Disposable` what `using` needs |
 | `compilerOptions.module` | `"preserve"` | rt resolves modules itself |
 | `compilerOptions.moduleResolution` | `"bundler"` | `rt:*` mapped by `paths` |
 | `compilerOptions.moduleDetection` | `"force"` | Every file is a module, as rt compiles it (006), so top-level `await` in `src/main.ts` type-checks (FR-017) |

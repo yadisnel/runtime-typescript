@@ -142,6 +142,19 @@ pub(crate) struct Tables {
     calls: HashMap<(usize, Span), Callee>,
     instantiations: Vec<Instantiation>,
     type_arguments: HashMap<(usize, Span), TypeArguments>,
+    /// What the declarations being checked before their turn have replaced, oldest first.
+    replaced: Vec<Replaced>,
+    /// How many of those declarations are open.
+    out_of_turn: usize,
+}
+
+/// An entry of [`Tables`] before a declaration checked out of its turn replaced it.
+#[derive(Debug)]
+enum Replaced {
+    Expression(NodeKey, TypeId),
+    Reference((usize, Span), SymbolId),
+    Call((usize, Span), Callee),
+    TypeArguments((usize, Span), TypeArguments),
 }
 
 /// The type arguments of a call or a `new` of generic code, written or inferred.
@@ -157,17 +170,21 @@ impl Tables {
     /// Records the type of `expr` in `file`; a node checked again keeps the type of its last check.
     pub fn expression(&mut self, file: usize, expr: &Expr, ty: TypeId) {
         let key = NodeKey { file, span: expr.span(), kind: std::mem::discriminant(expr) };
-        self.expr_types.insert(key, ty);
+        let before = self.expr_types.insert(key, ty);
+        self.keep(before.map(|ty| Replaced::Expression(key, ty)));
     }
 
     /// Records the symbol a name reference in `file` resolves to.
     pub fn reference(&mut self, file: usize, ident: &Ident, symbol: SymbolId) {
-        self.references.insert((file, ident.span), symbol);
+        let key = (file, ident.span);
+        let before = self.references.insert(key, symbol);
+        self.keep(before.map(|symbol| Replaced::Reference(key, symbol)));
     }
 
     /// Records the callee of the call at `span` in `file`.
     pub fn call(&mut self, file: usize, span: Span, callee: Callee) {
-        self.calls.insert((file, span), callee);
+        let before = self.calls.insert((file, span), callee);
+        self.keep(before.map(|callee| Replaced::Call((file, span), callee)));
     }
 
     /// Records an instantiation.
@@ -177,7 +194,43 @@ impl Tables {
 
     /// Records the type arguments of the call or the `new` at `span` in `file`.
     pub fn type_arguments(&mut self, file: usize, span: Span, arguments: TypeArguments) {
-        self.type_arguments.insert((file, span), arguments);
+        let before = self.type_arguments.insert((file, span), arguments);
+        self.keep(before.map(|arguments| Replaced::TypeArguments((file, span), arguments)));
+    }
+
+    fn keep(&mut self, replaced: Option<Replaced>) {
+        if self.out_of_turn > 0 {
+            self.replaced.extend(replaced);
+        }
+    }
+
+    /// Begins to check a declaration before its turn. The result goes to [`Self::end_out_of_turn`].
+    pub fn begin_out_of_turn(&mut self) -> (usize, usize) {
+        self.out_of_turn += 1;
+        (self.replaced.len(), self.instantiations.len())
+    }
+
+    /// Ends it: what it replaced is again as it was, since that code may have been checked in its turn, and the
+    /// instantiations it made are forgotten, since they are made again.
+    pub fn end_out_of_turn(&mut self, (replaced, instantiations): (usize, usize)) {
+        self.out_of_turn -= 1;
+        self.instantiations.truncate(instantiations);
+        for entry in self.replaced.split_off(replaced).into_iter().rev() {
+            match entry {
+                Replaced::Expression(key, ty) => {
+                    self.expr_types.insert(key, ty);
+                }
+                Replaced::Reference(key, symbol) => {
+                    self.references.insert(key, symbol);
+                }
+                Replaced::Call(key, callee) => {
+                    self.calls.insert(key, callee);
+                }
+                Replaced::TypeArguments(key, arguments) => {
+                    self.type_arguments.insert(key, arguments);
+                }
+            }
+        }
     }
 
     /// Gives each type recorded what `f` makes of it.

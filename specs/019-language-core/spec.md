@@ -94,8 +94,11 @@ the code and the rewrite of 003, so that I know what rt has instead.
 ### Success criteria
 
 - **SC-001**: 100 % of the selected test262 tests pass on both targets in development and release builds.
-- **SC-002**: The selection keeps at least 80 % of the test262 tests of the built-ins these contracts list; the
-  excluded tests are those that use rejected constructs, each directory with its reason.
+- **SC-002**: The selection keeps every test262 test of the built-ins these contracts list that rt can express, and
+  `selection.tsv` gives the reason of each one left out: a construct that 003 rejects, a type error of the official
+  compiler, a member that is not in the contracts, a harness file that needs one of those, the flag of a module or of a
+  test outside strict mode, or a proposal. The tests that the rewrite would change are at most 1 % of those kept. A
+  member with no test kept has its own tests (T004).
 - **SC-003**: Literal-callback chains of `map` and `filter` within 5 % of hand-written loops.
 - **SC-004**: `JSON.stringify` of a 1 MB typed object graph at least 3 times faster than Node 24 on the same machine.
 

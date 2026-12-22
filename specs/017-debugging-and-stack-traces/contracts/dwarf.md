@@ -4,6 +4,9 @@ The object of each module has its DWARF 5 in 32-bit form: `.debug_info`, `.debug
 `.debug_line_str`, `.debug_str`, `.debug_rnglists` and `.debug_loclists`. `rtc_codegen_common::dwarf::add` writes it. The
 linker relocates it, and leaves it out with `--strip`.
 
+The program object has the section `.debug_gdb_scripts` with one entry, the Python file `rt_gdb.py`. `gdb` looks for it
+in its source path and asks for it to be in `auto-load safe-path`. `rt debug` loads it by its path.
+
 ## Unit, lines and functions
 
 - The unit has the path of the module as its name, `.` as its directory, C11 as its language and one range for each
@@ -21,7 +24,8 @@ linker relocates it, and leaves it out with `--strip`.
 
 | Type | Entry |
 | --- | --- |
-| `boolean`, `u8`, `i16`, `i32`, `i64`, `f32`, `number`, `bigint`, `null`, `undefined` | A base type with that name |
+| `boolean`, `u8`, `i16`, `i32`, `i64`, `f32`, `number` | A base type with that name; `lldb` shows the name that C has for it |
+| `bigint`, `null`, `undefined` | A typedef with that name, of `i64` the first one and of `address` the others |
 | `string` | A pointer to a structure `string` with `byteLength`, `length`, `flags` and `bytes` |
 | `T[]` | A pointer to a structure `T[]` with `length`, `capacity` and `elements`, a pointer to the first one |
 | An object type or a class | A pointer to a structure with its name and its fields, those of the superclass first; an optional field `x` with a presence bit has also a member `x?` of one bit |

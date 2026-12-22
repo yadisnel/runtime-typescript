@@ -1,0 +1,9 @@
+error[strict::unknown-use]: 'value' is 'unknown' and no guard narrows it before this use
+ --> src/main.ts:2:13
+  |
+2 | console.log(value.length);
+  |             ^^^^^ use of an unknown value
+  |
+  = help: Narrow it first with `typeof`, `Array.isArray`, `instanceof` or `in`.
+
+1 error

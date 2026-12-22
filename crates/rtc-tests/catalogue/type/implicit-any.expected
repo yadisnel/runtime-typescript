@@ -1,0 +1,9 @@
+error[type::implicit-any]: Parameter 'n' implicitly has an 'any' type.
+ --> src/main.ts:1:17
+  |
+1 | function double(n) {
+  |                 ^
+  |
+  = help: Write its type.
+
+1 error

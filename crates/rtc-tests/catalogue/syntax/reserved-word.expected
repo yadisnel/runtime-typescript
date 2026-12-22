@@ -1,0 +1,9 @@
+error[syntax::reserved-word]: `enum` cannot be used as an identifier in strict mode
+ --> src/main.ts:1:5
+  |
+1 | let enum = 1;
+  |     ^^^^
+  |
+  = help: Choose another name.
+
+1 error

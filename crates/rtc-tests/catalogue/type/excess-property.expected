@@ -1,0 +1,9 @@
+error[type::excess-property]: Object literal may only specify known properties, and 'prot' does not exist in type 'Options'.
+ --> src/main.ts:4:28
+  |
+4 | const options: Options = { prot: 80 };
+  |                            ^^^^
+  |
+  = help: Remove the property, or declare it in the type.
+
+1 error

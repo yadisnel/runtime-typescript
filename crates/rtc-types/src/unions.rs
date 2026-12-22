@@ -9,6 +9,7 @@ use crate::binder::Checker;
 use crate::codes;
 use crate::flow::Fact;
 use crate::intern::{Property, Type, TypeId, well_known};
+use crate::optional_chains::{is_chain, property_read};
 
 impl Checker {
     /// `name.key === value` (or `!==` when not `equal`): the members of the name's union whose property `key` may
@@ -21,7 +22,7 @@ impl Checker {
     /// discriminant stands for (`const { kind } = obj; switch (kind)`).
     pub(crate) fn switch_facts(&mut self, discriminant: &Expr, values: &[TypeId], default: bool) -> Vec<Fact> {
         let mut facts: Vec<Fact> = self.clause_fact(discriminant, values, default).into_iter().collect();
-        if let Some(read) = self.alias_of(discriminant, false).filter(|init| matches!(init, Expr::Member(_))) {
+        if let Some(read) = self.alias_of(discriminant, false).filter(|init| property_read(init).is_some()) {
             facts.extend(self.clause_fact(&read, values, default));
         }
         facts
@@ -31,14 +32,16 @@ impl Checker {
     /// members that may hold one of them; in the `default` clause, the members that hold none of them.
     pub(crate) fn clause_fact(&mut self, discriminant: &Expr, values: &[TypeId], default: bool) -> Option<Fact> {
         // The object may be a name, a property read (`a.b.kind`) or `this`.
-        let (object, key) = match crate::flow::unparenthesized(discriminant) {
-            Expr::Member(member) => match &member.prop {
+        let (object, key) = match property_read(discriminant) {
+            Some(member) => match &member.prop {
                 MemberProp::Ident(key) => (member.obj.as_ref(), Some(key.sym.to_string())),
                 _ => return None,
             },
-            other => (other, None),
+            None => (crate::flow::unparenthesized(discriminant), None),
         };
+        let chain = is_chain(discriminant);
         let (symbol, ty) = self.reference(object)?;
+        let ty = self.types.expand(ty);
         if !matches!(self.types.get(ty), Type::Union(_)) {
             return None;
         }
@@ -46,7 +49,10 @@ impl Checker {
         for candidate in self.types.members(ty) {
             let held = match &key {
                 Some(key) => {
-                    let Some(property) = self.property(candidate, key) else {
+                    // A chain gives `undefined` for an object that is not there.
+                    let absent = candidate == well_known::NULL || candidate == well_known::UNDEFINED;
+                    let read = if chain && absent { Some(candidate) } else { self.property(candidate, key) };
+                    let Some(property) = read.map(|ty| if absent { well_known::UNDEFINED } else { ty }) else {
                         kept.push(candidate);
                         continue;
                     };
@@ -159,7 +165,7 @@ impl Checker {
     /// discriminant's key when its value selects none. `None` when the union has no discriminant the literal sets.
     pub(crate) fn discriminated(&mut self, object: &ObjectLit, union: TypeId) -> Option<TypeId> {
         let union = self.opened(union);
-        let members = self.types.members(union);
+        let members: Vec<TypeId> = self.types.members(union).into_iter().map(|m| self.types.expand(m)).collect();
         if !members.iter().all(|m| matches!(self.types.get(*m), Type::Object { .. })) {
             return None;
         }

@@ -1,0 +1,11 @@
+error[type::fallthrough]: Fallthrough case in switch.
+ --> src/main.ts:4:5
+  |
+4 |       case 1:
+  |       ^^^^^^^
+5 | |       text = "one";
+  | |___________________^
+  |
+  = help: End it with `break`, `return` or `throw`.
+
+1 error

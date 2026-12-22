@@ -188,7 +188,9 @@ impl Reference for NodeReference {
         std::fs::write(js.join("package.json"), "{ \"type\": \"module\" }\n").map_err(at(&js.join("package.json")))?;
         let hook = work.join("resolve-extensionless.mjs");
         std::fs::write(&hook, RESOLVE_HOOK).map_err(at(&hook))?;
+        // The zone that rt has without `TZ` (JD-012).
         let ran = Command::new(&self.node)
+            .env("TZ", "UTC")
             .arg("--import")
             .arg(format!("file://{}", hook.display()))
             .arg(js.join("src/main.js"))
@@ -272,6 +274,8 @@ fn official_check(official: &dyn OfficialChecker, name: &str, source: &Path) -> 
 /// The options of the command.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct Options {
+    /// The folder of the suite in `crates/rtc-tests`: `strict` when it is not given, or `lang`.
+    pub suite: Option<String>,
     /// Build with `--release`.
     pub release: bool,
     /// Only this accepted row.
@@ -282,7 +286,10 @@ pub struct Options {
     pub record: bool,
 }
 
-/// Reads `[--release] [--row <row>] [--code <code>]` or `--record`.
+/// The suites of programs: the language of 003, and the notes of rt in the contracts of 019.
+const SUITES: [&str; 2] = ["strict", "lang"];
+
+/// Reads `[--suite <name>] [--release] [--row <row>] [--code <code>]` or `--record`.
 ///
 /// # Errors
 ///
@@ -295,11 +302,18 @@ pub fn options(args: &[String]) -> Result<Options, String> {
         match arg.as_str() {
             "--release" => out.release = true,
             "--record" => out.record = true,
+            "--suite" => {
+                let name = value()?;
+                if !SUITES.contains(&name.as_str()) {
+                    return Err(format!("strict-suite has no suite `{name}`"));
+                }
+                out.suite = Some(name);
+            }
             "--row" => out.row = Some(value()?),
             "--code" => out.code = Some(value()?),
             other => {
                 return Err(format!(
-                    "strict-suite takes [--release] [--row <row>] [--code <code>] or --record, not `{other}`"
+                    "strict-suite takes [--suite strict|lang] [--release] [--row <row>] [--code <code>] or --record, not `{other}`"
                 ));
             }
         }
@@ -381,7 +395,7 @@ fn check_accepted(folder: &Path, row: &str, compiler: &dyn Compiler, release: bo
     // The executable is in the work folder, which lasts until the end.
     let work = work_dir(row)?;
     let exe = compiler.build(&source_of(folder, row), &work, release).map_err(|d| format!("does not compile:\n{d}"))?;
-    let output = Command::new(&exe).output().map_err(at(&exe))?;
+    let output = Command::new(&exe).env_remove("TZ").output().map_err(at(&exe))?;
     if !output.status.success() {
         return Err(format!("{} (stderr {:?})", output.status, String::from_utf8_lossy(&output.stderr)));
     }

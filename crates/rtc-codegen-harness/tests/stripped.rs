@@ -80,6 +80,11 @@ fn check(target: Target) {
     let stripped = linked(&objects, Debug::Strip);
     let stripped = ElfFile::parse(&stripped).expect("an executable");
     assert!(has_section(&whole, SHT_SYMTAB) && !has_section(&stripped, SHT_SYMTAB));
+    let scripts = |file: &ElfFile<'_>| {
+        let (_, section) = file.sections().section_by_name(b".debug_gdb_scripts")?;
+        Some(section.data(file.data()).expect("its bytes").to_vec())
+    };
+    assert_eq!((scripts(&whole), scripts(&stripped)), (Some(b"\x01rt_gdb.py\0".to_vec()), None));
     assert_eq!(lines(&stripped), lines(&whole), "nothing moves without the symbols");
 
     let (address, bytes) = lines(&stripped);

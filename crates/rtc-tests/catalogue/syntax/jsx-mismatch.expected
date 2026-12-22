@@ -1,0 +1,9 @@
+error[syntax::jsx-mismatch]: Expected corresponding JSX closing tag for <div>
+ --> src/routes/index.tsx:1:34
+  |
+1 | export default () => <div>hello</span>;
+  |                                  ^^^^
+  |
+  = help: Close the elements in the reverse order of their opening.
+
+1 error

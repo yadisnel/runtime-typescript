@@ -38,7 +38,9 @@ crates/rt-cli/src/cmd/{explain.rs, fix.rs}
 crates/rtc-diag/src/{catalogue.rs, page.rs, examples.rs, source_map.rs, width.rs}
 crates/rtc-diag/catalogue/<family>/<name>.md
 crates/rtc-diag/build.rs
-crates/rtc-tests/tests/{catalogue.rs, rewrites.rs}
+crates/rt-cli/tests/{catalogue.rs, fix.rs}
+crates/rtc-tests/catalogue/<family>/<name>.expected
+crates/rtc-tests/tests/rewrites.rs
 ```
 
 ## Performance budget

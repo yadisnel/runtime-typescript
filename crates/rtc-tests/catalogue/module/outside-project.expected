@@ -1,0 +1,9 @@
+error[module::outside-project]: `../../shared/helper` leads outside the folder of the importing module's project or package
+ --> src/main.ts:1:24
+  |
+1 | import { helper } from "../../shared/helper";
+  |                        ^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Move the file into the project, or publish it as a package.
+
+1 error

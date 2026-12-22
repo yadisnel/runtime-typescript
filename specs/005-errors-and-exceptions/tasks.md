@@ -28,7 +28,7 @@
 - [x] T013 [US4] `crates/rt-abi/src/trace.rs`: stack capture by frame pointers and `stackTraceLimit` with tests (FR-007)
 - [x] T014 [US4] `crates/rtc-codegen-harness/tests/stacks.rs` first, then `crates/rt-abi/src/backtrace.rs`: lazy symbolization through `.rt_lines`, format of `contracts/stack-format.md`, `Caused by:` chains, `RT_BACKTRACE=full` (FR-008, FR-009)
 - [x] T015 [US4] `crates/rtc-codegen-harness/tests/stripped.rs`: `.rt_lines` of a stripped release executable, linked for both targets, has every function and line (story 4, FR-008)
-- [ ] T016 [US4] deep recursion test then the prologue stack check of recursive functions in `crates/rtc-lower/src/stack_check.rs` throwing `ERR_STACK_OVERFLOW`, and the guard-page abort message for native overflows (FR-018)
+- [ ] T016 [US4] deep recursion test (`crates/rtc-codegen-harness/tests/overflow.rs`) then the stack check at the entry of recursive functions in `crates/rtc-lower/src/stack_check.rs` throwing `ERR_STACK_OVERFLOW`, and the guard-page abort message for native overflows (`crates/rt-abi/tests/program_frames.rs`, on Linux) (FR-018)
 
 ## Phase 5: codes and closing
 
