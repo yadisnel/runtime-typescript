@@ -145,22 +145,17 @@ impl Checker {
         let this = if method.is_static { info.value } else { info.instance };
         // A setter without an annotation takes the type of its getter.
         let contextual = (method.kind == MethodKind::Setter && has_getter(method, body))
-            .then(|| prop_name(&method.key))
+            .then(|| self.class_key_name(&method.key))
             .flatten()
             .and_then(|name| self.property(this, &name))
-            .map(|ty| {
-                crate::intern::Signature::new(
-                    vec![crate::intern::Parameter { name: "value".to_owned(), ty, optional: false, rest: false }],
-                    well_known::VOID,
-                )
-            });
+            .map(setter_context);
         // A getter without an annotation returns what its setter's annotation takes.
         if method.kind == MethodKind::Getter && method.function.return_type.is_none() {
             let setter = setter_annotation(method, body).map(|annotation| self.resolve(&annotation.type_ann));
             self.declared.getter_return = setter;
         }
         self.check_accessor_shape(method);
-        let ty = self.check_method_with(&method.function, this, contextual.as_ref());
+        let ty = self.check_method(&method.function, this, contextual.as_ref());
         self.declared.getter_return = None;
         self.record_inferred_member(id, method, this, ty);
     }
@@ -349,6 +344,7 @@ impl Checker {
             && let Some(param) = method.function.params.first()
         {
             self.check_setter_parameter(&param.pat);
+            self.check_setter_returns(&method.function);
         }
         if method.kind == MethodKind::Setter
             && let Some(param) = method.function.params.first()
@@ -398,15 +394,7 @@ impl Checker {
                 self.check_class_member_kind(id, &crate::classes::accessor_field(accessor), body);
             }
             ClassMember::Method(method) => self.check_class_method(id, method, body),
-            ClassMember::PrivateMethod(method) => {
-                let this = if method.is_static { info.value } else { info.instance };
-                let ty = self.check_method(&method.function, this);
-                if infers_return(&method.function, method.kind) {
-                    let name = format!("#{}", method.key.name);
-                    self.record_inferred_type(id, (method.is_static, name), &method.function, method.kind, ty);
-                }
-                self.check_private_setter(method, body);
-            }
+            ClassMember::PrivateMethod(method) => self.check_private_method(id, method, body),
             ClassMember::Constructor(constructor) => self.check_constructor(id, constructor),
             ClassMember::StaticBlock(block) => {
                 // A static block is a function of its own: a jump may not leave it (TS1107).
@@ -425,9 +413,39 @@ impl Checker {
         }
     }
 
+    /// Checks a `#name` method or accessor; a pair of accessors gives each other the types they lack.
+    fn check_private_method(&mut self, id: u32, method: &rtc_swc::ast::PrivateMethod, body: &[ClassMember]) {
+        let info = &self.classes[id as usize];
+        let this = if method.is_static { info.value } else { info.instance };
+        let name = format!("#{}", method.key.name);
+        let other = |kind: MethodKind| {
+            body.iter().find_map(|member| match member {
+                ClassMember::PrivateMethod(other) if other.kind == kind && other.key.name == method.key.name => {
+                    Some(other)
+                }
+                _ => None,
+            })
+        };
+        let is_paired = method.kind == MethodKind::Setter && other(MethodKind::Getter).is_some();
+        let contextual = is_paired.then(|| self.property(this, &name)).flatten().map(setter_context);
+        if method.kind == MethodKind::Getter && method.function.return_type.is_none() {
+            let annotation = other(MethodKind::Setter).and_then(|setter| taken_annotation(&setter.function));
+            self.declared.getter_return = annotation.map(|annotation| self.resolve(&annotation.type_ann));
+        }
+        let ty = self.check_method(&method.function, this, contextual.as_ref());
+        self.declared.getter_return = None;
+        if infers_return(&method.function, method.kind) {
+            self.record_inferred_type(id, (method.is_static, name), &method.function, method.kind, ty);
+        }
+        self.check_private_setter(method, body);
+    }
+
     /// TS7032 for a `#name` setter whose property has no type.
     fn check_private_setter(&mut self, method: &rtc_swc::ast::PrivateMethod, body: &[ClassMember]) {
         let getter = |m: &ClassMember| matches!(m, ClassMember::PrivateMethod(o) if o.kind == MethodKind::Getter && o.key.name == method.key.name);
+        if method.kind == MethodKind::Setter {
+            self.check_setter_returns(&method.function);
+        }
         if method.kind == MethodKind::Setter && !body.iter().any(getter) {
             let name = format!("#{}", method.key.name);
             self.check_setter_type(method.function.params.first().map(|p| &p.pat), &name, method.key.span);
@@ -761,11 +779,7 @@ impl Checker {
         }
     }
 
-    fn check_method(&mut self, function: &rtc_swc::ast::Function, this: TypeId) -> TypeId {
-        self.check_method_with(function, this, None)
-    }
-
-    fn check_method_with(
+    fn check_method(
         &mut self,
         function: &rtc_swc::ast::Function,
         this: TypeId,
@@ -780,7 +794,15 @@ impl Checker {
                 is_expression: false,
             };
             c.declared.members.of_value = c.declared.members.in_class_value;
+            // A `this` parameter says what `this` is in the body.
+            let own = c.declared_this(function);
+            if let Some(own) = own {
+                c.push_this(ThisContext::Typed(own));
+            }
             let ty = c.check_function(&function.params, body, function.return_type.as_deref(), contextual);
+            if own.is_some() {
+                c.pop_this();
+            }
             if body.is_some() && function.return_type.is_none() {
                 c.record_inferred_return(function, ty);
             }
@@ -1436,78 +1458,8 @@ impl Checker {
         self.classes[id as usize].statics.iter().find(|p| p.name == name).map(|p| p.ty)
     }
 
-    /// TS2341 for a private member read outside its class, TS2445 for a protected one outside its class and its
-    /// subclasses.
-    pub(crate) fn check_access(&mut self, object: TypeId, name: &rtc_swc::ast::IdentName) {
-        let object = self.receiver(object);
-        let object = self.opened(object);
-        let Some(property) = self.property_info(object, &name.sym) else { return };
-        let within = |checker: &Self, owner: u32, protected: bool| {
-            checker.class_stack.iter().any(|current| {
-                let mut class = Some(*current);
-                while let Some(c) = class {
-                    if c == owner {
-                        return true;
-                    }
-                    class = if protected { checker.classes[c as usize].base } else { None };
-                }
-                false
-            })
-        };
-        let (owner, protected) = match property.access {
-            Access::Public => return,
-            Access::Private(owner) => (owner, false),
-            Access::Protected(owner) => (owner, true),
-        };
-        if within(self, owner, protected) {
-            if protected {
-                self.check_protected_receiver(object, owner, &name.sym, name.span);
-            }
-            return;
-        }
-        let class = self.classes[owner as usize].name.clone();
-        let message = if protected {
-            format!(
-                "Property '{}' is protected and only accessible within class '{class}' and its subclasses.",
-                name.sym
-            )
-        } else {
-            format!("Property '{}' is private and only accessible within class '{class}'.", name.sym)
-        };
-        self.report(codes::PRIVATE, name.span, message);
-    }
-
-    /// TS2446: a protected instance member read in a subclass of its owner through an instance that is not of that
-    /// subclass (or of one of its own subclasses).
-    fn check_protected_receiver(&mut self, object: TypeId, owner: u32, name: &str, at: Span) {
-        let derives = |checker: &Self, from: u32, ancestor: u32| {
-            let mut class = Some(from);
-            while let Some(c) = class {
-                if c == ancestor {
-                    return true;
-                }
-                class = checker.classes[c as usize].base;
-            }
-            false
-        };
-        let Some(enclosing) = self.class_stack.iter().rev().copied().find(|c| derives(self, *c, owner)) else { return };
-        let receiver = self
-            .classes
-            .iter()
-            .position(|c| c.instance == object && matches!(self.types.get(object), Type::Object { .. }));
-        let Some(receiver) = receiver.and_then(|r| u32::try_from(r).ok()) else { return };
-        if enclosing == owner || derives(self, receiver, enclosing) {
-            return;
-        }
-        let (wanted, found) = (&self.classes[enclosing as usize].name, &self.classes[receiver as usize].name);
-        let message = format!(
-            "Property '{name}' is protected and only accessible through an instance of class '{wanted}'. This is an instance of class '{found}'."
-        );
-        self.report_numbered(codes::PRIVATE, 2446, at, message);
-    }
-
     /// The property `name` of an object type, with its access.
-    fn property_info(&self, object: TypeId, name: &str) -> Option<Property> {
+    pub(crate) fn property_info(&self, object: TypeId, name: &str) -> Option<Property> {
         match self.types.get(object) {
             Type::Object { properties, .. } => properties.iter().find(|p| p.name == name).cloned(),
             Type::Class(id) => self.classes[*id as usize].statics.iter().find(|p| p.name == name).cloned(),
@@ -1538,6 +1490,20 @@ impl Checker {
             _ => self.own_property(ty, "prototype"),
         }
     }
+}
+
+/// The annotation of the value a setter takes.
+fn taken_annotation(setter: &rtc_swc::ast::Function) -> Option<&rtc_swc::ast::TsTypeAnn> {
+    match &setter.params.first()?.pat {
+        rtc_swc::ast::Pat::Ident(binding) => binding.type_ann.as_deref(),
+        _ => None,
+    }
+}
+
+/// What a setter without an annotation takes: the type `ty` its getter gives.
+fn setter_context(ty: TypeId) -> crate::intern::Signature {
+    let value = crate::intern::Parameter { name: "value".to_owned(), ty, optional: false, rest: false };
+    crate::intern::Signature::new(vec![value], well_known::VOID)
 }
 
 /// Whether a field must be given a value: it has none, and is neither optional, static, abstract, declared nor
@@ -1692,10 +1658,26 @@ fn infers_return(function: &rtc_swc::ast::Function, kind: MethodKind) -> bool {
 
 /// Whether the class has a getter of the setter's name.
 fn has_getter(setter: &rtc_swc::ast::ClassMethod, members: &[ClassMember]) -> bool {
-    let name = prop_name(&setter.key);
-    members
-        .iter()
-        .any(|m| matches!(m, ClassMember::Method(o) if o.kind == MethodKind::Getter && prop_name(&o.key) == name))
+    // A key made by an operation names no member, not even that of the same operation.
+    let Some(name) = accessor_name(&setter.key) else { return false };
+    let is_same = |key: &rtc_swc::ast::PropName| accessor_name(key).as_ref() == Some(&name);
+    members.iter().any(|m| matches!(m, ClassMember::Method(o) if o.kind == MethodKind::Getter && is_same(&o.key)))
+}
+
+/// The name of an accessor: its key, or the variable or the member access that a computed one is, as it is written.
+fn accessor_name(key: &rtc_swc::ast::PropName) -> Option<String> {
+    let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
+    let mut names = Vec::new();
+    let mut expr = computed.expr.as_ref();
+    while let Expr::Member(member) = expr {
+        let MemberProp::Ident(name) = &member.prop else { return None };
+        names.push(name.sym.to_string());
+        expr = &member.obj;
+    }
+    let Expr::Ident(first) = expr else { return prop_name(key) };
+    names.push(first.sym.to_string());
+    names.reverse();
+    Some(format!("[{}]", names.join(".")))
 }
 
 /// The annotation of the parameter of the setter of a getter's name, if it has one.
@@ -1706,10 +1688,7 @@ fn setter_annotation<'a>(
     let name = prop_name(&getter.key);
     members.iter().find_map(|m| match m {
         ClassMember::Method(o) if o.kind == MethodKind::Setter && prop_name(&o.key) == name => {
-            match &o.function.params.first()?.pat {
-                rtc_swc::ast::Pat::Ident(binding) => binding.type_ann.as_deref(),
-                _ => None,
-            }
+            taken_annotation(&o.function)
         }
         _ => None,
     })

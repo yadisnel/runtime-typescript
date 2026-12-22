@@ -4,14 +4,19 @@
 
 use std::collections::HashMap;
 
-use rtc_swc::ast::{BinaryOp, Expr, Lit, UnaryOp};
+use rtc_swc::ast::{BinaryOp, Decl, ExportSpecifier, Expr, Lit, ModuleDecl, ModuleExportName, ModuleItem, UnaryOp};
+use rtc_swc::common::{BytePos, Spanned as _};
 
 use crate::binder::{BodyRuns, Checker, ReturnContext, Symbol, SymbolKind};
 use crate::intern::{Type, TypeId, well_known};
 use crate::optional_chains::{is_chain, property_read};
+use crate::walk::{Visit, walk_stmt};
 
 /// What a condition tells about one name: its symbol and its type where the condition has the value it was asked for.
 pub(crate) type Fact = (usize, TypeId);
+
+/// The symbol of a name and the path of the properties read from it, joined by dots.
+pub(crate) type Place = (usize, String);
 
 impl Checker {
     /// Opens a frame of narrowed types holding `facts`.
@@ -97,15 +102,22 @@ impl Checker {
                 if truthy {
                     facts.extend(self.chain_facts(test));
                 }
-                let Some((symbol, ty)) = self.reference(test) else { return facts };
-                let ty = if truthy { self.spelled_out(ty) } else { ty };
-                let kept = self.filter(ty, |types, member| truthiness(types, member) != Some(!truthy));
-                let kept = if truthy { self.present(kept) } else { kept };
-                facts.push((symbol, kept));
+                facts.extend(self.truth_of_property(test, truthy));
+                facts.extend(self.truth_of_reference(test, truthy));
                 facts
             }
+            Expr::Assign(_) => self.truth_of_reference(test, truthy).into_iter().collect(),
+            Expr::Seq(seq) => seq.exprs.last().map(|last| self.facts(last, truthy)).unwrap_or_default(),
             _ => Vec::new(),
         }
+    }
+
+    /// What the truth of `test` leaves of the variable or the property it reads or assigns.
+    fn truth_of_reference(&mut self, test: &Expr, truthy: bool) -> Option<Fact> {
+        let (symbol, ty) = self.reference(test)?;
+        let ty = if truthy { self.spelled_out(ty) } else { ty };
+        let kept = self.filter(ty, |types, member| truthiness(types, member) != Some(!truthy));
+        Some((symbol, if truthy { self.present(kept) } else { kept }))
     }
 
     fn both(&mut self, left: &Expr, right: &Expr, truthy: bool) -> Vec<Fact> {
@@ -158,6 +170,7 @@ impl Checker {
         // narrows as well.
         let mut facts = Vec::new();
         for (member, other) in [(left, right), (right, left)] {
+            facts.extend(if equal { self.constructor_test(member, other) } else { None });
             let aliased = self.alias_of(member, false).filter(|init| property_read(init).is_some());
             let read = aliased.as_ref().unwrap_or(member);
             if property_read(read).is_some()
@@ -303,16 +316,40 @@ impl Checker {
             if equal { tags.iter().any(|t| *t == tag) } else { tags.iter().any(|t| *t != tag) }
         });
         let kept = if equal { self.tagged(kept, &tag) } else { kept };
-        // A value only known to be there has the type its tag says.
-        let named = self.typeof_type(&tag);
-        if equal && kept == self.empty_object() && named != well_known::ERROR {
-            return Some((symbol, self.without(named, &[well_known::NULL])));
+        Some((symbol, if equal { self.with_boxed(kept, ty, &tag) } else { kept }))
+    }
+
+    /// `kept`, what a value of type `ty` whose `typeof` is `tag` may be, with the primitive the tag says where a member
+    /// of `ty` takes it: `{ length: number }` takes a `string`, and `{}` any value.
+    fn with_boxed(&mut self, kept: TypeId, ty: TypeId, tag: &str) -> TypeId {
+        let named = self.typeof_type(tag);
+        let empty = self.empty_object();
+        if named == well_known::ERROR || named == well_known::UNDEFINED {
+            // Nothing is known of the function that `{}` may be.
+            let is_unknown = tag == "function" && self.types.members(ty).contains(&empty);
+            return if is_unknown { well_known::ERROR } else { kept };
         }
-        Some((symbol, kept))
+        let named = self.without(named, &[well_known::NULL]);
+        let mut found = self.types.members(kept);
+        for member in self.types.members(ty) {
+            let is_object = matches!(self.types.get(member), Type::Object { .. } | Type::Instance { .. });
+            let is_boxed = named != well_known::NON_PRIMITIVE && is_object && self.assignable(named, member);
+            if member == empty || is_boxed {
+                found.retain(|kept| *kept != member);
+                found.push(named);
+            }
+        }
+        self.types.union(&found)
+    }
+
+    /// `ty` without `null` and `undefined`, also those a type parameter in it may be by its constraint.
+    pub(crate) fn defined_part(&mut self, ty: TypeId) -> TypeId {
+        let defined = self.non_null(ty);
+        self.filter(defined, |_, member| member != well_known::NULL && member != well_known::UNDEFINED)
     }
 
     /// `ty` with each type parameter in it known not to be `null` or `undefined`: `T & {}` where it might be.
-    fn present(&mut self, ty: TypeId) -> TypeId {
+    pub(crate) fn present(&mut self, ty: TypeId) -> TypeId {
         let object = self.empty_object();
         self.meet_params(ty, object)
     }
@@ -437,6 +474,7 @@ impl Checker {
             readonly: false,
             access: crate::intern::Access::Public,
             on_prototype: false,
+            setter: None,
         });
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         Some((symbol, self.types.intern(Type::Object { properties, calls })))
@@ -484,6 +522,9 @@ impl Checker {
             Expr::Ident(ident) => self.lookup(&ident.sym)?,
             Expr::Member(_) | Expr::OptChain(_) => self.path_symbol(expr)?,
             Expr::This(_) => self.this_symbol()?,
+            // An assignment gives what its target holds after it, and a comma what its last operand gives.
+            Expr::Assign(assign) if is_plain_or_logical(assign.op) => self.target_symbol(&assign.left)?,
+            Expr::Seq(seq) => return self.reference(seq.exprs.last()?),
             _ => return None,
         };
         // An alias that names itself stands for what it is, and so do the members that are one.
@@ -498,7 +539,7 @@ impl Checker {
     }
 
     /// [`Self::property_path`] of a property read.
-    fn member_path(&self, member: &rtc_swc::ast::MemberExpr) -> Option<(String, String)> {
+    pub(crate) fn member_path(&self, member: &rtc_swc::ast::MemberExpr) -> Option<(String, String)> {
         let name = match &member.prop {
             rtc_swc::ast::MemberProp::Ident(name) => name.sym.to_string(),
             rtc_swc::ast::MemberProp::Computed(computed) => self.steady_key(&computed.expr)?,
@@ -588,7 +629,7 @@ impl Checker {
         let name = path.rsplit('.').next().filter(|name| !name.starts_with('['))?;
         let object = self.ir.type_of(self.file, &member.obj)?;
         let ty = self.property(object, name)?;
-        if !matches!(self.types.get(ty), Type::Union(_)) {
+        if !matches!(self.types.get(ty), Type::Union(_) | Type::Boolean) {
             return None;
         }
         self.symbol_at(&root, path.clone(), ty)
@@ -603,7 +644,7 @@ impl Checker {
     }
 
     /// The symbol of the property at `path` from the name `root`: the one it has, or a new one of type `ty`.
-    fn symbol_at(&mut self, root: &str, path: String, ty: TypeId) -> Option<usize> {
+    pub(crate) fn symbol_at(&mut self, root: &str, path: String, ty: TypeId) -> Option<usize> {
         let root = if root == THIS { self.this_symbol()? } else { self.lookup(root)? };
         if let Some(symbol) = self.path_symbols.get(&(root, path.clone())) {
             return Some(*symbol);
@@ -617,6 +658,29 @@ impl Checker {
         self.symbols.push(symbol);
         self.path_symbols.insert((root, path), index);
         Some(index)
+    }
+
+    /// The place `expr` is, the symbol of a name and the path of the properties read from it; none for any other
+    /// expression.
+    pub(crate) fn place_of(&mut self, expr: &Expr) -> Option<Place> {
+        match unparenthesized(expr) {
+            Expr::Ident(name) => Some((self.lookup(&name.sym)?, String::new())),
+            Expr::This(_) => Some((self.this_symbol()?, String::new())),
+            read @ (Expr::Member(_) | Expr::OptChain(_)) => {
+                let (root, path) = self.property_path(read)?;
+                let root = if root == THIS { self.this_symbol()? } else { self.lookup(&root)? };
+                Some((root, path))
+            }
+            _ => None,
+        }
+    }
+
+    /// The place of the property `name` of what is at `place`, and the type a condition or an assignment left it with.
+    pub(crate) fn property_at(&self, (root, path): &Place, name: &str) -> (Place, Option<TypeId>) {
+        let path = if path.is_empty() { name.to_owned() } else { format!("{path}.{name}") };
+        let place = (*root, path);
+        let narrowed = self.path_symbols.get(&place).and_then(|symbol| self.narrowed(*symbol));
+        (place, narrowed)
     }
 
     /// The symbol `this` stands for in the function being checked, made the first time a path needs it; none where
@@ -757,7 +821,7 @@ pub(crate) fn is_undefined(expr: &Expr) -> bool {
 }
 
 /// Whether every value of `ty` is truthy (`Some(true)`), falsy (`Some(false)`), or either (`None`).
-fn truthiness(types: &crate::intern::Interner, id: TypeId) -> Option<bool> {
+pub(crate) fn truthiness(types: &crate::intern::Interner, id: TypeId) -> Option<bool> {
     match types.get(id) {
         Type::Intersection(members) => members.iter().find_map(|m| truthiness(types, *m)),
         Type::Undefined | Type::Null | Type::Void => Some(false),
@@ -999,6 +1063,12 @@ pub(crate) fn without_assertions(expr: &Expr) -> &Expr {
     }
 }
 
+/// Whether an assignment with `op` leaves its target with the value of one of its operands: `=` and the logical ones.
+fn is_plain_or_logical(op: rtc_swc::ast::AssignOp) -> bool {
+    use rtc_swc::ast::AssignOp;
+    matches!(op, AssignOp::Assign | AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign)
+}
+
 /// An expression without the parentheses around it.
 pub(crate) fn unparenthesized(expr: &Expr) -> &Expr {
     match expr {
@@ -1030,29 +1100,116 @@ fn written_path(member: &rtc_swc::ast::MemberExpr) -> Option<(String, String)> {
     }
 }
 
-/// Where each name the statements assign is assigned last, nested functions included.
-pub(crate) fn last_assignments(stmts: &[rtc_swc::ast::Stmt]) -> HashMap<String, rtc_swc::common::BytePos> {
-    let mut found = LastAssignments(HashMap::new());
+/// Where each name the statements assign is assigned last, as the functions made after it see it: an assignment inside
+/// another statement counts at its end, and one inside a function at no known point.
+pub(crate) fn last_assignments(stmts: &[rtc_swc::ast::Stmt]) -> HashMap<String, BytePos> {
+    let mut found = LastAssignments::default();
     for stmt in stmts {
-        crate::walk::Visit::stmt(&mut found, stmt);
+        found.stmt(stmt);
     }
-    found.0
+    found.last
 }
 
-/// Where each name the module assigns is assigned last.
-pub(crate) fn last_assignments_of_module(module: &rtc_swc::ast::Module) -> HashMap<String, rtc_swc::common::BytePos> {
-    let mut found = LastAssignments(HashMap::new());
+/// The same for the names a module assigns; what it exports by name another module may read at any time.
+pub(crate) fn last_assignments_of_module(module: &rtc_swc::ast::Module) -> HashMap<String, BytePos> {
+    let mut found = LastAssignments::default();
     crate::walk::walk_module(&mut found, module);
-    found.0
+    for item in &module.body {
+        let ModuleItem::ModuleDecl(ModuleDecl::ExportNamed(export)) = item else { continue };
+        for specifier in export.specifiers.iter().filter(|_| export.src.is_none()) {
+            if let ExportSpecifier::Named(named) = specifier
+                && let ModuleExportName::Ident(name) = &named.orig
+            {
+                found.last.insert(name.sym.to_string(), BytePos(u32::MAX));
+            }
+        }
+    }
+    found.last
+}
+
+/// The same for the names the test, the update and the body of a `for` assign.
+pub(crate) fn last_assignments_of_loop(looping: &rtc_swc::ast::ForStmt) -> HashMap<String, BytePos> {
+    let mut found = LastAssignments::default();
+    looping.test.iter().chain(&looping.update).for_each(|expr| found.expr(expr));
+    found.stmt(&looping.body);
+    found.last
 }
 
 /// The walk of [`last_assignments`].
-struct LastAssignments(HashMap<String, rtc_swc::common::BytePos>);
+#[derive(Default)]
+struct LastAssignments {
+    last: HashMap<String, BytePos>,
+    /// Where the outermost statement being walked ends, or the end of time in a function.
+    end: Option<BytePos>,
+}
 
-impl<'a> crate::walk::Visit<'a> for LastAssignments {
+impl LastAssignments {
+    /// Walks with every assignment at `end`, unless something around already counts further on.
+    fn until(&mut self, end: BytePos, walk: impl FnOnce(&mut Self)) {
+        let around = self.end;
+        self.end = Some(around.map_or(end, |around| around.max(end)));
+        walk(self);
+        self.end = around;
+    }
+
+    /// Walks a function, where what is assigned to its own variables, `own`, is not of the code around it.
+    fn inside(&mut self, own: &OwnNames, walk: impl FnOnce(&mut Self)) {
+        let mut inner = Self { last: HashMap::new(), end: Some(BytePos(u32::MAX)) };
+        walk(&mut inner);
+        self.last.extend(inner.last.into_iter().filter(|(name, _)| !own.0.contains(name)));
+    }
+}
+
+/// The names of the parameters and the variables of a function, those of the functions in it apart.
+#[derive(Default)]
+struct OwnNames(Vec<String>);
+
+impl OwnNames {
+    fn add(&mut self, pat: &rtc_swc::ast::Pat) {
+        let mut names = Vec::new();
+        crate::patterns::pattern_names(pat, &mut names);
+        self.0.extend(names.into_iter().map(|(name, _)| name));
+    }
+}
+
+impl<'a> Visit<'a> for OwnNames {
+    fn decl(&mut self, decl: &'a Decl) {
+        if let Decl::Var(var) = decl {
+            var.decls.iter().for_each(|declarator| self.add(&declarator.name));
+        }
+    }
+
+    fn expr(&mut self, _: &'a Expr) {}
+}
+
+impl<'a> Visit<'a> for LastAssignments {
+    fn stmt(&mut self, stmt: &'a rtc_swc::ast::Stmt) {
+        use rtc_swc::ast::Stmt;
+        match stmt {
+            Stmt::Block(_) | Stmt::Labeled(_) | Stmt::Return(_) | Stmt::Throw(_) => walk_stmt(self, stmt),
+            _ => self.until(stmt.span().hi, |found| walk_stmt(found, stmt)),
+        }
+    }
+
+    fn function(&mut self, function: &'a rtc_swc::ast::Function) {
+        let mut own = OwnNames::default();
+        function.params.iter().for_each(|param| own.add(&param.pat));
+        function.body.iter().flat_map(|body| &body.stmts).for_each(|stmt| own.stmt(stmt));
+        self.inside(&own, |found| crate::walk::walk_function(found, function));
+    }
+
     fn expr(&mut self, expr: &'a Expr) {
         use rtc_swc::ast::{AssignTarget, SimpleAssignTarget};
         let assigned = match expr {
+            Expr::Arrow(arrow) => {
+                let mut own = OwnNames::default();
+                arrow.params.iter().for_each(|param| own.add(param));
+                if let rtc_swc::ast::ArrowFunctionBody::FunctionBody(body) = &*arrow.body {
+                    body.stmts.iter().for_each(|stmt| own.stmt(stmt));
+                }
+                self.inside(&own, |found| crate::walk::walk_expr(found, expr));
+                return;
+            }
             Expr::Assign(assign) => match &assign.left {
                 AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => Some((&binding.id.sym, assign.span.lo)),
                 _ => None,
@@ -1064,7 +1221,8 @@ impl<'a> crate::walk::Visit<'a> for LastAssignments {
             _ => None,
         };
         if let Some((name, at)) = assigned {
-            let last = self.0.entry(name.to_string()).or_insert(at);
+            let at = self.end.unwrap_or(at);
+            let last = self.last.entry(name.to_string()).or_insert(at);
             *last = (*last).max(at);
         }
         crate::walk::walk_expr(self, expr);

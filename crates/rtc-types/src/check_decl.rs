@@ -759,7 +759,7 @@ impl Checker {
             Stmt::Expr(expr) => {
                 // A `yield` whose value is dropped needs no type for it.
                 if let rtc_swc::ast::Expr::Yield(value) = expr.expr.as_ref() {
-                    self.yield_expr(value, true);
+                    self.yield_expr(value, Some(well_known::ERROR));
                     self.ir.expression(self.file, &expr.expr, well_known::ERROR);
                 } else {
                     self.check_expr(&expr.expr, None);
@@ -1097,7 +1097,12 @@ impl Checker {
                 self.check_against(init, target, declarator.name.span(), false);
                 target
             }
-            (Some(init), None) => self.destructured_init(&declarator.name, init),
+            (Some(init), None) => {
+                let ty = self.destructured_init(&declarator.name, init);
+                let is_object = matches!(declarator.name, Pat::Object(_));
+                self.declared.pattern_place = if is_object { self.place_of(init) } else { None };
+                ty
+            }
             (None, Some(target)) => target,
             (None, None) => well_known::ERROR,
         };
@@ -1109,6 +1114,20 @@ impl Checker {
         self.record_destructured_aliases(kind, declarator);
         if let (VarDeclKind::Const, Pat::Object(pattern)) = (kind, &declarator.name) {
             self.record_destructured_group(pattern, ty);
+        }
+    }
+
+    /// Whether the variable `name` of `var` is read where its assignments are not followed: exported, or ambient.
+    fn is_seen_outside(&self, var: &VarDecl, name: &rtc_swc::ast::Ident) -> bool {
+        let is_exported = self.declared.exported_names.contains(&(self.file, name.span.lo));
+        var.declare || self.ambient || (is_exported && var.kind != VarDeclKind::Const)
+    }
+
+    /// TS7005 at such a variable when it has neither a type nor a value.
+    fn report_untyped(&mut self, declarator: &rtc_swc::ast::VarDeclarator, name: &rtc_swc::ast::Ident) {
+        if declarator.init.is_none() {
+            let message = format!("Variable '{}' implicitly has an 'any' type.", name.sym);
+            self.report_numbered(codes::IMPLICIT_ANY, 7005, name.span, message);
         }
     }
 
@@ -1161,25 +1180,7 @@ impl Checker {
                 continue;
             };
             let declared = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann));
-            let mut given = None;
-            let ty = match (declared, &declarator.init) {
-                (Some(target), Some(init)) => {
-                    let symbol = self.lookup(&binding.id.sym);
-                    let at = binding.id.span;
-                    if !symbol.is_some_and(|symbol| self.check_annotated_expando(symbol, init, target, at)) {
-                        given = Some(self.check_against(init, target, at, false));
-                    }
-                    target
-                }
-                (Some(target), None) => target,
-                (None, Some(init)) => {
-                    self.name_class_value(&binding.id.sym, init);
-                    self.name_function(&binding.id.sym, binding.id.span, init);
-                    let ty = self.check_expr(init, None);
-                    if var.kind == VarDeclKind::Const { ty } else { self.widen_value(init, ty) }
-                }
-                (None, None) => well_known::ERROR,
-            };
+            let (ty, given) = self.variable_type(var.kind, declarator, &binding.id, declared);
             self.report_own_reads(names);
             if let Some(index) = self.lookup(&binding.id.sym) {
                 let body = declarator.init.as_deref().map_or(&[][..], crate::late_returns::body_of);
@@ -1187,7 +1188,9 @@ impl Checker {
                 let ty = self.settled(&crate::late_returns::Inferred::Function(index), ty, true);
                 let empty = declared.is_none() && self.begins_empty(&binding.id, declarator.init.as_deref());
                 let ty = if empty { self.follow_elements(index) } else { ty };
-                if var.kind == VarDeclKind::Let && declared.is_none() {
+                if declared.is_none() && self.is_seen_outside(var, &binding.id) {
+                    self.report_untyped(declarator, &binding.id);
+                } else if var.kind == VarDeclKind::Let && declared.is_none() {
                     self.record_auto_let(declarator, &binding.id.sym, index);
                 }
                 self.record_reassigned(var.kind, &binding.id.sym, index);
@@ -1197,17 +1200,47 @@ impl Checker {
                 symbol.ty = ty;
                 symbol.reached = true;
                 // A definite assignment assertion (`let x!: T`) counts as an assignment, and so does `declare let`.
-                if declarator.init.is_some() || declared.is_none() || declarator.definite || var.declare {
+                let is_untyped = declared.is_none() && !self.declared.auto_lets.typed.contains_key(&index);
+                if declarator.init.is_some() || is_untyped || declarator.definite || var.declare {
                     self.mark_assigned(index);
+                }
+                if let Some(init) = &declarator.init {
+                    self.note_freshness(index, init);
                 }
                 self.narrow_initialized(given, index);
             }
         }
     }
 
+    /// The type of the variable `name`, `declared` or taken from its value, and what it starts with when that says more.
+    fn variable_type(
+        &mut self,
+        kind: VarDeclKind,
+        declarator: &rtc_swc::ast::VarDeclarator,
+        name: &rtc_swc::ast::Ident,
+        declared: Option<TypeId>,
+    ) -> (TypeId, Option<TypeId>) {
+        let Some(init) = &declarator.init else { return (declared.unwrap_or(well_known::ERROR), None) };
+        if let Some(target) = declared {
+            let symbol = self.lookup(&name.sym);
+            let is_expando = symbol.is_some_and(|symbol| self.check_annotated_expando(symbol, init, target, name.span));
+            let given = if is_expando { None } else { Some(self.check_against(init, target, name.span, false)) };
+            return (target, given);
+        }
+        self.name_class_value(&name.sym, init);
+        self.name_function(&name.sym, name.span, init);
+        let ty = self.check_expr(init, None);
+        if kind == VarDeclKind::Const {
+            return (ty, None);
+        }
+        let widened = self.widen_value(init, ty);
+        // `let done = false` is a `boolean` that starts as `false`.
+        (widened, (widened == well_known::BOOLEAN).then_some(ty))
+    }
+
     /// A variable declared with a union type starts as the members of it that `value`, its initializer's, fits.
     fn narrow_initialized(&mut self, value: Option<TypeId>, index: usize) {
-        let is_union = matches!(self.types.get(self.symbols[index].ty), Type::Union(_));
+        let is_union = matches!(self.types.get(self.symbols[index].ty), Type::Union(_) | Type::Boolean);
         if let Some(value) = value.filter(|v| *v != well_known::ERROR && is_union) {
             self.narrow_assigned(index, value);
         }
@@ -1344,12 +1377,14 @@ impl Checker {
     /// A value a constructor returns must fit the instance type of its class: TS2322 and TS2409 at the `return`
     /// otherwise.
     fn check_constructor_return(&mut self, arg: &rtc_swc::ast::Expr, instance: TypeId, at: Span) {
-        let ty = self.check_expr(arg, Some(instance));
-        if self.assignable(ty, instance) {
+        let reported = self.diagnostics.len();
+        let ty = self.check_against(arg, instance, at, false);
+        // A literal has the type expected of it: its errors say whether it fits.
+        let is_misfit =
+            |error: &crate::Diagnostic| [codes::NOT_ASSIGNABLE, codes::EXCESS_PROPERTY].contains(&error.code);
+        if self.assignable(ty, instance) && !self.diagnostics[reported..].iter().any(is_misfit) {
             return;
         }
-        let message = self.not_assignable(ty, instance, false);
-        self.report(codes::NOT_ASSIGNABLE, at, message);
         let message = "Return type of constructor signature must be assignable to the instance type of the class.";
         self.report_official(2409, at, message.to_owned());
     }
@@ -1502,12 +1537,11 @@ impl Checker {
             self.check_result_annotation(kind, annotation, target, body.is_some());
         }
         let expected_yield = contextual.filter(|_| declared.is_none()).and_then(|c| self.expected_yield(kind, c.ret));
+        let expected = contextual.and_then(|c| self.expected_return(kind, c.ret));
         let context = ReturnContext {
             declared,
             expected_yield,
-            expected: contextual
-                .map(|c| self.return_target(kind, c.ret))
-                .filter(|ty| !matches!(*ty, well_known::ERROR | well_known::VOID)),
+            expected,
             scope: self.scopes.len(),
             kind,
             runs,

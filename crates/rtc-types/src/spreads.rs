@@ -1,12 +1,12 @@
 //! Spread arguments and elements: a tuple gives its elements one by one, and any other iterable an unknown number of
-//! values, which only a rest parameter takes.
+//! values, which only a rest parameter takes. A spread in an object literal copies the properties of its value.
 
-use rtc_swc::ast::{Expr, ExprOrSpread};
+use rtc_swc::ast::{Expr, ExprOrSpread, ObjectLit, PropOrSpread};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::codes;
-use crate::intern::{Parameter, Signature, Type, TypeId};
+use crate::intern::{Access, Parameter, Property, Signature, Type, TypeId, well_known};
 
 /// What an argument of a call passes.
 enum Passed<'a> {
@@ -28,6 +28,79 @@ impl Passed<'_> {
 }
 
 impl Checker {
+    /// The properties a spread of a value of type `ty` copies into an object literal: its own public ones, since methods
+    /// and accessors stay on the prototype of a class, or `whole` all it has. Those some member of a union does not have
+    /// are optional, and `null`, `undefined` and the primitives give none. Nothing for a type rt knows no shape of.
+    pub(crate) fn copied_properties(&mut self, ty: TypeId, whole: bool) -> Option<Vec<Property>> {
+        let mut copied: Vec<Vec<Property>> = Vec::new();
+        for member in self.types.members(ty) {
+            let member = self.receiver(member);
+            let member = self.opened(member);
+            if self.is_primitive(member) {
+                copied.push(Vec::new());
+                continue;
+            }
+            if !matches!(self.types.get(member), Type::Object { .. }) {
+                return None;
+            }
+            let is_copied = |p: &Property| {
+                let is_own = p.access == Access::Public && !p.on_prototype;
+                p.name != crate::inferred_members::CLASS && (whole || is_own)
+            };
+            let mut properties = self.types.declared_properties(member);
+            // What a literal took from the ones beside it is not in its value.
+            if self.declared.joined_literals.contains(&member) {
+                properties.retain(|p| !p.optional || p.ty != well_known::UNDEFINED);
+            }
+            copied.push(properties.into_iter().filter(is_copied).collect());
+        }
+        let mut all: Vec<Property> = Vec::new();
+        for property in copied.iter().flatten() {
+            if all.iter().any(|known| known.name == property.name) {
+                continue;
+            }
+            let found: Vec<&Property> = copied.iter().flatten().filter(|p| p.name == property.name).collect();
+            let types: Vec<TypeId> = found.iter().map(|p| p.ty).collect();
+            let optional = found.len() < copied.len() || found.iter().any(|p| p.optional);
+            let ty = self.types.union(&types);
+            all.push(Property { ty, optional, readonly: false, setter: None, ..property.clone() });
+        }
+        Some(all)
+    }
+
+    /// `property`, copied by a spread, over the one of its name written `before` it: an optional one leaves what was
+    /// there when it is missing.
+    pub(crate) fn over_earlier(&mut self, before: &[Property], property: Property) -> Property {
+        match before.iter().find(|p| p.name == property.name) {
+            Some(earlier) if property.optional => {
+                let ty = self.types.union(&[earlier.ty, property.ty]);
+                Property { ty, optional: earlier.optional, ..property }
+            }
+            _ => property,
+        }
+    }
+
+    /// An object literal whose written properties fit `target`, held whole against it when it spreads other values: what
+    /// they copy must fit too.
+    pub(crate) fn check_spreads(
+        &mut self,
+        (expr, object): (&Expr, &ObjectLit),
+        target: TypeId,
+        at: Span,
+        argument: bool,
+    ) {
+        if !object.props.iter().any(|prop| matches!(prop, PropOrSpread::Spread(_))) {
+            return;
+        }
+        let reported = self.diagnostics.len();
+        let ty = self.check_expr(expr, Some(target));
+        // Its parts were checked before: what they report again is left out.
+        drop(self.diagnostics.split_off(reported));
+        if !self.has_error(ty) && !self.assignable(ty, target) {
+            self.report_misfit(expr, ty, target, at, argument);
+        }
+    }
+
     /// The types of the elements of a tuple whose length is known; none for any other type.
     pub(crate) fn tuple_elements(&mut self, ty: TypeId) -> Option<Vec<TypeId>> {
         let ty = self.types.expand(ty);

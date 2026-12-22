@@ -7,6 +7,7 @@ use rtc_swc::common::Spanned;
 
 use crate::binder::{Checker, SymbolKind};
 use crate::codes;
+use crate::flow::Place;
 use crate::intern::{Property, Type, TypeId, well_known};
 
 /// The names `pat` binds, with their spans, in order.
@@ -257,16 +258,23 @@ impl Checker {
 
     fn bind_object(&mut self, object: &rtc_swc::ast::ObjectPat, ty: TypeId, binding: Binding, origin: Origin) {
         self.ir.context(self.file, object.span, ty);
+        let place = self.declared.pattern_place.take();
         let mut taken: Vec<String> = Vec::new();
         for prop in &object.props {
             match prop {
                 ObjectPatProp::KeyValue(kv) => {
                     let (piece, name) = self.destructured_key(ty, &kv.key);
+                    let has_default = matches!(kv.value.as_ref(), Pat::Assign(_));
+                    let known = place.as_ref().filter(|_| !has_default);
+                    let (inner, piece) = self.piece_at(known, name.as_deref(), piece);
+                    self.declared.pattern_place = inner.filter(|_| matches!(kv.value.as_ref(), Pat::Object(_)));
                     self.bind_pattern_in(&kv.value, piece, binding, origin);
                     taken.extend(name);
                 }
                 ObjectPatProp::Assign(assign) => {
                     let piece = self.destructured(ty, &assign.key.id.sym, assign.key.id.span);
+                    let known = place.as_ref().filter(|_| assign.value.is_none());
+                    let (_, piece) = self.piece_at(known, Some(&assign.key.id.sym), piece);
                     let name = Pat::Ident(assign.key.clone());
                     match &assign.value {
                         Some(value) => {
@@ -289,6 +297,14 @@ impl Checker {
                 }
             }
         }
+    }
+
+    /// The place of the property `name` of what is at `place`, and its type there: `piece` unless something narrowed it.
+    /// A name with a default takes the declared type, so it gives no place.
+    fn piece_at(&self, place: Option<&Place>, name: Option<&str>, piece: TypeId) -> (Option<Place>, TypeId) {
+        let (Some(place), Some(name)) = (place, name) else { return (None, piece) };
+        let (inner, narrowed) = self.property_at(place, name);
+        (Some(inner), narrowed.unwrap_or(piece))
     }
 
     /// What `...rest` of an object pattern holds: the own public data properties of the value the pattern does not

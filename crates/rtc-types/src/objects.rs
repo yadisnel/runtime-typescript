@@ -46,12 +46,18 @@ impl Checker {
             let part = context.at(elements.len());
             let ty = self.check_expr(&element.expr, part);
             let kept = part.is_some_and(|part| self.context_keeps(part, ty));
-            elements.push(if kept { ty } else { self.types.widen(ty) });
+            elements.push(if kept { ty } else { self.widen_value(&element.expr, ty) });
         }
         if context.tuple.is_some() && counted {
             return self.types.tuple(elements, false, TupleShape::default());
         }
         self.type_empty_elements(&written, &mut elements);
+        if expected.is_none() {
+            let values: Vec<(&Expr, TypeId)> = written.iter().map(|(place, expr)| (*expr, elements[*place])).collect();
+            for ((place, _), ty) in written.iter().zip(self.join_literals(&values)) {
+                elements[*place] = ty;
+            }
+        }
         let element = if elements.is_empty() { well_known::NEVER } else { self.types.union(&elements) };
         self.types.intern(Type::Array { element, readonly: false })
     }
@@ -88,7 +94,11 @@ impl Checker {
         for prop in &object.props {
             match prop {
                 PropOrSpread::Spread(spread) => {
-                    let ty = self.check_expr(&spread.expr, None);
+                    // What is spread is typed by the context of the whole literal, though it need not have all of it.
+                    let ty = self.check_expr(&spread.expr, expected);
+                    if let Expr::Object(inner) = crate::flow::unparenthesized(&spread.expr) {
+                        self.ir.context(self.file, inner.span, ty);
+                    }
                     let ty = self.receiver(ty);
                     // Only an object spreads into an object literal (TS2698); `null` and `undefined` spread nothing.
                     let nullish = |t: &TypeId| *t == well_known::NULL || *t == well_known::UNDEFINED;
@@ -98,18 +108,11 @@ impl Checker {
                         let at = Span { lo: spread.dot3_token.lo, hi: spread.expr.span().hi };
                         self.report_official(2698, at, message);
                     }
-                    // A spread copies own properties: an instance's methods and accessors stay on its prototype.
-                    if matches!(self.types.get(ty), Type::Object { .. }) {
-                        // Private and protected members are not copied either; `this`, whose type is the class's
-                        // own polymorphic one, keeps them all.
-                        let whole = matches!(spread.expr.as_ref(), Expr::This(_));
-                        for property in self.types.declared_properties(ty) {
-                            let public = property.access == crate::intern::Access::Public;
-                            let copied = whole || (public && !property.on_prototype);
-                            if copied && property.name != crate::inferred_members::CLASS {
-                                put(&mut properties, property);
-                            }
-                        }
+                    // `this`, whose type is the class's own polymorphic one, keeps the members no spread copies.
+                    let whole = matches!(spread.expr.as_ref(), Expr::This(_));
+                    for property in self.copied_properties(ty, whole).unwrap_or_default() {
+                        let property = self.over_earlier(&properties, property);
+                        put(&mut properties, property);
                     }
                 }
                 PropOrSpread::Prop(prop) => {
@@ -122,13 +125,43 @@ impl Checker {
             }
         }
         let ty = self.types.object(properties, Vec::new());
+        let ty = self.with_setters(object, ty);
         let this = expected.map(|e| self.non_null(e)).filter(|e| self.is_object_context(*e)).unwrap_or(ty);
         let found = self.check_methods(object, this, expected);
-        self.with_found_members(ty, &found)
+        let ty = self.with_found_members(ty, &found);
+        self.with_setters(object, ty)
     }
 
-    /// A property of an object literal; a method or getter takes its declared signature here and is checked once the
-    /// literal's type is known.
+    /// An object literal's type with what its annotated setters take, which is also what a getter of the name without an
+    /// annotation gives.
+    fn with_setters(&mut self, object: &ObjectLit, ty: TypeId) -> TypeId {
+        let mut properties = self.types.declared_properties(ty);
+        let before = properties.clone();
+        for prop in &object.props {
+            let PropOrSpread::Prop(prop) = prop else { continue };
+            let Prop::Setter(setter) = prop.as_ref() else { continue };
+            let Some(param) = setter.function.params.first().filter(|p| !crate::generics::untyped(&p.pat)) else {
+                continue;
+            };
+            let Some(name) = prop_name(&setter.key) else { continue };
+            let taken = self.parameter(&param.pat, None).ty;
+            let is_typed = |prop: &PropOrSpread| {
+                matches!(prop, PropOrSpread::Prop(prop) if matches!(prop.as_ref(), Prop::Getter(getter)
+                    if getter.function.return_type.is_some() && prop_name(&getter.key).as_ref() == Some(&name)))
+            };
+            let is_typed = object.props.iter().any(is_typed);
+            match properties.iter_mut().find(|p| p.name == name) {
+                Some(property) => {
+                    let own = if is_typed { property.ty } else { taken };
+                    *property = Property { ty: own, ..property.clone() }.with_setter(taken, property.access);
+                }
+                // Read, a property with a setter alone has the type the setter takes.
+                None => properties.push(Property::new(name, taken)),
+            }
+        }
+        if properties == before { ty } else { self.types.object(properties, Vec::new()) }
+    }
+
     /// An object literal's type once its methods and getters are checked: each has the type its body gives it.
     fn with_found_members(&mut self, ty: TypeId, found: &[FoundMember]) -> TypeId {
         let mut properties = self.types.declared_properties(ty);
@@ -148,7 +181,7 @@ impl Checker {
 
     /// TS1117 at a key that an earlier property of the literal has; a getter and a setter of one name are one
     /// property.
-    fn duplicate_key(&mut self, prop: &Prop, keys: &mut Vec<String>) {
+    pub(crate) fn duplicate_key(&mut self, prop: &Prop, keys: &mut Vec<String>) {
         let (name, span) = match prop {
             Prop::KeyValue(kv) => (self.written_key(&kv.key), kv.key.span()),
             Prop::Shorthand(ident) => (Some(ident.sym.to_string()), ident.span),
@@ -194,17 +227,12 @@ impl Checker {
 
     /// Whether a member of the expected type gives the property `name` literal types. Each is asked apart: `true` in one
     /// and `false` in another join in `boolean`.
-    fn expects_literals(&mut self, expected: TypeId, name: &str) -> bool {
+    fn expects_literals(&mut self, expected: TypeId, name: &str, value: TypeId) -> bool {
         let expected = self.types.expand(expected);
-        let is_literal = |c: &Self, ty: TypeId| match c.types.get(ty) {
-            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) => true,
-            Type::Param(param) => c.types.constraint(*param).is_some_and(|bound| c.keeps_literals(bound)),
-            _ => false,
-        };
-        self.types.members(expected).into_iter().any(|member| {
-            let found = self.property(member, name);
-            found.is_some_and(|ty| self.types.members(ty).iter().any(|m| is_literal(self, *m)))
-        })
+        self.types
+            .members(expected)
+            .into_iter()
+            .any(|member| self.property(member, name).is_some_and(|context| self.context_keeps(context, value)))
     }
 
     /// The name a key of an object literal gives its property: as written, or for a computed key the symbol it holds or
@@ -221,6 +249,8 @@ impl Checker {
         self.literal_name(ty).or_else(|| self.symbol_key_name(&computed.expr))
     }
 
+    /// A property of an object literal; a method or getter takes its declared signature here and is checked once the
+    /// literal's type is known.
     fn literal_property(&mut self, prop: &Prop, expected: Option<TypeId>) -> Option<Property> {
         let (name, ty) = match prop {
             Prop::KeyValue(kv) => {
@@ -233,7 +263,7 @@ impl Checker {
                 // A literal stays literal where the context expects literal types of its kind.
                 let contextual = expected.and_then(|e| self.contextual_property(e, &name));
                 let ty = self.check_expr(&kv.value, contextual);
-                let keep = expected.is_some_and(|e| self.expects_literals(e, &name));
+                let keep = expected.is_some_and(|e| self.expects_literals(e, &name, ty));
                 (name, if keep { ty } else { self.widen_value(&kv.value, ty) })
             }
             Prop::Shorthand(ident) => {
@@ -257,6 +287,7 @@ impl Checker {
             readonly: false,
             access: crate::intern::Access::Public,
             on_prototype: false,
+            setter: None,
         })
     }
 
@@ -354,6 +385,7 @@ impl Checker {
     fn check_literal_setter(&mut self, setter: &rtc_swc::ast::SetterProp, this: Option<TypeId>) {
         let function = &setter.function;
         self.check_accessor_this(function);
+        self.check_setter_returns(function);
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
         let property = this.zip(prop_name(&setter.key)).and_then(|(this, name)| self.own_property(this, &name));
         let contextual = property.map(|ty| {

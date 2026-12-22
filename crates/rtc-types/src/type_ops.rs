@@ -293,20 +293,26 @@ impl Checker {
         let Type::Object { properties, .. } = self.types.get(ty).clone() else { return well_known::ERROR };
         // An index signature, an array an interface extends or members left out give keys rt does not list.
         let written = |p: &Property| !crate::intern::is_signature_key(&p.name);
+        // Outside its class nothing names a private or a protected member.
+        let public = |p: &Property| written(p) && p.access == crate::intern::Access::Public;
         if properties.iter().any(|p| !written(p) && p.name != crate::inferred_members::CLASS) {
             return well_known::ERROR;
         }
         let names: Vec<TypeId> =
-            properties.into_iter().filter(written).map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();
+            properties.into_iter().filter(public).map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();
         self.types.union(&names)
     }
 
     /// `typeof name` in a type: the type of the value, or of its property for `typeof name.key`; the error type for
     /// a value not declared yet.
     pub(crate) fn type_query(&mut self, query: &TsTypeQuery) -> TypeId {
-        match &query.expr_name {
+        let ty = match &query.expr_name {
             TsTypeQueryExpr::TsEntityName(name) => self.entity_value(name),
             TsTypeQueryExpr::Import(import) => self.import_value(import),
+        };
+        match &query.type_args {
+            Some(written) => self.instantiated_query(ty, written),
+            None => ty,
         }
     }
 
@@ -403,6 +409,7 @@ impl Checker {
             return self.mapped_over_parameter(mapped, keys);
         }
         if keys == well_known::ERROR || self.types.mentions_param(keys) {
+            self.check_mapped_template(mapped, keys);
             return well_known::ERROR;
         }
         let mut properties = Vec::new();
