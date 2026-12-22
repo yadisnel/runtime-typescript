@@ -476,7 +476,8 @@ impl Interner {
             }
             Type::Object { properties, calls } => {
                 pending.extend(properties.iter().map(|p| p.ty));
-                pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret])));
+                let told = |c: &Signature| c.predicate.as_ref().and_then(|p| p.ty);
+                pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret]).chain(told(c))));
             }
             Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
             _ => {}
@@ -942,7 +943,7 @@ impl Interner {
                 first.sort_by(|(a, _), (b, _)| a.cmp(b));
                 let last = nullish.iter().filter(|n| members.contains(n));
                 let ordered = first.iter().map(|(_, m)| m).chain(last);
-                let inner: Vec<String> = ordered.map(|m| self.display_at(*m, next)).collect();
+                let inner: Vec<String> = ordered.map(|m| self.display_member(*m, next)).collect();
                 inner.join(" | ")
             }
             Type::Intersection(members) => {
@@ -986,14 +987,24 @@ impl Interner {
         }
     }
 
+    /// The element of an array, in parentheses when `[]` would read only its end.
     fn display_operand(&self, id: TypeId, depth: usize) -> String {
-        let next = depth;
-        match self.get(id) {
-            Type::Union(_) | Type::Intersection(_) if !self.names.contains_key(&id) => {
-                format!("({})", self.display_at(id, next))
-            }
-            _ => self.display_at(id, next),
-        }
+        let shown = self.display_member(id, depth);
+        let open = match self.get(id) {
+            Type::Union(_) | Type::Intersection(_) => !self.names.contains_key(&id),
+            Type::Class(_) => true,
+            _ => false,
+        };
+        if open { format!("({shown})") } else { shown }
+    }
+
+    /// A member of a union: a function type is written in parentheses.
+    fn display_member(&self, id: TypeId, depth: usize) -> String {
+        let shown = self.display_at(id, depth);
+        let is_function = matches!(self.get(id), Type::Object { properties, calls }
+            if !self.names.contains_key(&id) && properties.len() + calls.len() == 1
+                && properties.iter().all(|p| is_construct_key(&p.name)));
+        if is_function { format!("({shown})") } else { shown }
     }
 
     fn display_object(&self, properties: &[Property], calls: &[Signature], depth: usize) -> String {
@@ -1097,10 +1108,10 @@ fn ordered_bits(bits: u64) -> u64 {
     if bits >> 63 == 1 { !bits } else { bits | (1 << 63) }
 }
 
-/// How a type named by a keyword is written: `string`, `void`, the error type as `error`.
+/// How a type named by a keyword is written: `string`, `void`; the error type as `any`, as the official compiler does.
 fn keyword_name(ty: &Type) -> Option<&'static str> {
     Some(match ty {
-        Type::Error => "error",
+        Type::Error => "any",
         Type::Unknown => "unknown",
         Type::Never => "never",
         Type::Void => "void",
