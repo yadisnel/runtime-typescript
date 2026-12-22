@@ -1,0 +1,17 @@
+error[syntax::other]: The 'with' statement is not supported. All symbols in a 'with' block will have type 'any'.
+ --> src/main.ts:1:1
+  |
+1 | with (Math) {
+  | ^^^^
+  |
+  = help: Follow the message.
+
+error[strict::with]: 'with' hides which object a name comes from
+ --> src/main.ts:1:1
+  |
+1 | with (Math) {
+  | ^^^^^^^^^^^ 'with' statement
+  |
+  = help: Name the object in each read.
+
+2 errors

@@ -1,0 +1,9 @@
+error[syntax::duplicate-declaration]: A class can only have one constructor
+ --> src/main.ts:3:3
+  |
+3 |   constructor() {}
+  |   ^^^^^^^^^^^^^^^^
+  |
+  = help: Keep one constructor, and give it optional parameters.
+
+1 error

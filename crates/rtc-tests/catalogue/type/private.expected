@@ -1,0 +1,9 @@
+error[type::private]: Property 'balance' is private and only accessible within class 'Account'.
+ --> src/main.ts:4:36
+  |
+4 | export const total = new Account().balance;
+  |                                    ^^^^^^^
+  |
+  = help: Use a public member of the class, or add one.
+
+1 error

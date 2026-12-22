@@ -1,0 +1,10 @@
+error[strict::var]: 'var' is scoped to the function, not to the block
+ --> src/main.ts:1:1
+  |
+1 | var count = 0;
+  | ^^^ 'var' declaration
+  |
+  = help: Use `let`, or `const` when it is not assigned again.
+  |   let count = 0;
+
+1 error

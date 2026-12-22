@@ -18,7 +18,7 @@ impl Checker {
             return;
         }
         let keeps_literal = prop.readonly || context.is_some_and(|c| self.assignable(ty, c));
-        let ty = if keeps_literal { ty } else { self.widened_value(value, ty) };
+        let ty = if keeps_literal { ty } else { self.widen_value(value, ty) };
         self.declared.inferred_members.insert((id, prop.is_static, name), ty);
         if prop.is_static {
             self.record_class_shape(id);

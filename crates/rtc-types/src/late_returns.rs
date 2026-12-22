@@ -56,8 +56,7 @@ pub(crate) struct LateClass {
 pub(crate) struct LateLiteral {
     pub this: TypeId,
     pub object: Rc<ObjectLit>,
-    pub expected: Option<TypeId>,
-    pub compared: bool,
+    pub context: Option<TypeId>,
     pub module: usize,
     pub depth: usize,
 }
@@ -225,10 +224,10 @@ impl Checker {
         let mut found = None;
         self.out_of_turn(late.module, late.depth, |c| {
             c.push_this(crate::binder::ThisContext::Typed(this));
-            found = c.check_method_property(prop, this, late.expected, late.compared);
+            found = c.check_method_property(&late.object, prop, this, late.context);
             c.pop_this();
         });
-        let found = found.map(|(_, ty)| ty).filter(|ty| !self.has_error(*ty));
+        let found = found.map(|member| member.ty).filter(|ty| !self.has_error(*ty));
         self.end(found.is_some());
         self.declared.late_returns.properties.extend(found.map(|ty| (what, ty)));
         found
@@ -421,7 +420,7 @@ impl Checker {
     pub(crate) fn with_late_members(&mut self, ty: TypeId) -> TypeId {
         let object = self.types.expand(ty);
         let Type::Object { properties, calls } = self.types.get(object) else { return ty };
-        if self.own_property(object, crate::library::CLASS).is_none() {
+        if self.own_property(object, crate::inferred_members::CLASS).is_none() {
             return ty;
         }
         let (mut properties, calls) = (properties.clone(), calls.clone());

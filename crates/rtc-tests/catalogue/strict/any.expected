@@ -1,0 +1,10 @@
+error[strict::any]: the type 'any' turns off type checking
+ --> src/main.ts:1:31
+  |
+1 | function parse(text: string): any {
+  |                               ^^^ 'any' is not allowed
+  |
+  = help: Name the concrete type, or use `unknown` and narrow it before you read the value.
+  |   function parse(text: string): unknown {
+
+1 error
