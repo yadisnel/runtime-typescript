@@ -103,6 +103,18 @@ pub(crate) struct DeclaredState {
     pub exported_names: HashSet<(usize, BytePos)>,
     /// The values exported with `export type * as name from`: types only to an importer.
     pub type_only_exports: HashSet<usize>,
+    /// The type parameter that stands for `this` in each class and interface, by its generic.
+    pub this_params: HashMap<u32, u32>,
+    /// The classes and the interfaces whose members name their `this` type, by the type the program reads.
+    pub open_types: HashMap<TypeId, crate::this_types::OpenType>,
+    /// The classes with members, their own or inherited, whose type their bodies gave.
+    pub inferred_classes: HashSet<u32>,
+    /// The intersections of types whose members name their `this` type, by their members.
+    pub open_intersections: HashMap<Vec<TypeId>, TypeId>,
+    /// The `this` type of the class or the interface being read or checked.
+    pub this_type: Option<TypeId>,
+    /// The constants that hold the `this` of the method that declares them.
+    pub this_constants: HashSet<usize>,
     /// What each method without a return type was found to return, by its file and place.
     pub inferred_returns: HashMap<(usize, Span), TypeId>,
     /// The type assignments gave each field declared without one, by its file and the place of its name.
@@ -739,6 +751,7 @@ impl Checker {
             TsType::TsIndexedAccessType(access) => self.indexed_access(access),
             TsType::TsMappedType(mapped) => self.mapped(mapped),
             TsType::TsConditionalType(conditional) => self.conditional_type(conditional),
+            TsType::TsThisType(_) => self.declared.this_type.unwrap_or(well_known::ERROR),
             _ => well_known::ERROR,
         }
     }
@@ -794,7 +807,7 @@ impl Checker {
             self.report_official(2302, name.span, message);
         }
         match self.lookup_generic(&name.sym) {
-            Some((params, generic)) if !params.is_empty() => {
+            Some((params, generic)) if !params.is_empty() || args.is_empty() => {
                 self.instantiate_named(&name.sym, generic, &params, &args, &spans, reference.span)
             }
             _ => {
@@ -910,6 +923,7 @@ impl Checker {
 
     /// The readonly form of an array or tuple type.
     fn readonly(&mut self, ty: TypeId) -> TypeId {
+        let ty = self.opened(ty);
         match self.types.get(ty).clone() {
             Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: true }),
             Type::Tuple { elements, .. } => self.types.intern(Type::Tuple { elements, readonly: true }),
@@ -1288,6 +1302,7 @@ fn keyword_type(kind: TsKeywordTypeKind) -> TypeId {
         TsKeywordTypeKind::TsNullKeyword => well_known::NULL,
         TsKeywordTypeKind::TsNeverKeyword => well_known::NEVER,
         TsKeywordTypeKind::TsUnknownKeyword => well_known::UNKNOWN,
+        TsKeywordTypeKind::TsObjectKeyword => well_known::NON_PRIMITIVE,
         // `any` relates to everything as the error type does; 003 rejects it after checking.
         _ => well_known::ERROR,
     }

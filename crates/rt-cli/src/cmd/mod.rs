@@ -10,4 +10,5 @@ pub mod fix;
 pub mod help;
 pub mod info;
 pub mod new;
+pub mod rtx;
 pub mod version;

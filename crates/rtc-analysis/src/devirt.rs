@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use rtc_swc::ast::Expr;
-use rtc_types::intern::{Property, TypeId};
+use rtc_types::intern::{Property, Type, TypeId};
 
 use crate::compat::{Admits, admits, may_be_library};
 use crate::model::{
@@ -187,12 +187,39 @@ impl Resolver<'_, '_> {
             };
         }
         let ty = self.model.program.type_of(file, &member.obj);
+        if let Some(decision) = ty.and_then(|ty| self.static_member(ty, &name)) {
+            return decision;
+        }
         let own = matches!(peel(&member.obj), Expr::This(_)).then(|| self.class_around(id)).flatten();
         let found = self.implementations(ty, own, &name);
         let held = own.is_none() && self.is_held(ty, &name);
         let types = &self.model.program.types;
         let library = own.is_none() && ty.is_none_or(|ty| may_be_library(types, ty));
         self.choose(&name, found, held, library)
+    }
+
+    /// The decision for the static `name` of a value that is a class: `this` in a static member, or a class a variable
+    /// holds. The class is the one of the type or one that extends it; none when `ty` is not a class.
+    fn static_member(&self, ty: TypeId, name: &str) -> Option<Decision> {
+        let Type::Class(of) = self.model.program.types.get(ty) else { return None };
+        let extending = self.reach.classes.iter().filter(|c| self.model.ancestry(**c).contains(&(*of as ClassId)));
+        let methods = extending.map(|c| (*c, self.model.method(*c, name, FunctionKind::Method, true)));
+        let mut held = false;
+        let mut found = Vec::new();
+        for (class, method) in methods {
+            match method.and_then(|m| m.function) {
+                Some(function) => found.push((class, function)),
+                None => held = true,
+            }
+        }
+        let functions: BTreeSet<FunctionId> = found.iter().map(|(_, f)| *f).collect();
+        let first = functions.first().copied();
+        Some(match first {
+            None => Decision { target: Target::Value, why: Why::Held },
+            Some(_) if held => Decision { target: Target::Mixed(functions.into_iter().collect()), why: Why::Held },
+            Some(one) if functions.len() == 1 => Decision { target: Target::Direct(one), why: Why::OneImplementation },
+            Some(_) => Decision { target: Target::ByClass(found), why: Why::Overridden },
+        })
     }
 
     /// The class of an object made by a `new` here, or held for ever by a variable made with one.
@@ -222,7 +249,9 @@ impl Resolver<'_, '_> {
             } else {
                 let types = &self.model.program.types;
                 let instance = types.declared_properties(self.model.program.classes[*class].instance);
-                ty.is_none_or(|ty| self.admitted.entry(ty).or_insert_with(|| admits(types, ty)).object(&instance))
+                ty.is_none_or(|ty| {
+                    self.admitted.entry(ty).or_insert_with(|| admits(types, ty)).object(types, &instance)
+                })
             };
             if fits {
                 out.push((*class, function));
@@ -235,7 +264,7 @@ impl Resolver<'_, '_> {
     fn is_held(&mut self, ty: Option<TypeId>, name: &str) -> bool {
         let types = &self.model.program.types;
         let mut admitted = |object: &[Property]| {
-            ty.is_none_or(|ty| self.admitted.entry(ty).or_insert_with(|| admits(types, ty)).object(object))
+            ty.is_none_or(|ty| self.admitted.entry(ty).or_insert_with(|| admits(types, ty)).object(types, object))
         };
         let has = |object: &[Property]| object.iter().any(|p| p.name == name);
         if self.literals.iter().any(|literal| has(literal) && admitted(literal)) {

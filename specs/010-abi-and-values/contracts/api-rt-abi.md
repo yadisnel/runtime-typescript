@@ -356,6 +356,30 @@ extern "C" fn rt_string_to_number(s: *mut u8) -> f64;
 
 ECMAScript number parsing.
 
+### `rt_number_remainder`
+
+```rust
+extern "C" fn rt_number_remainder(a: f64, b: f64) -> f64;
+```
+
+`a % b`, with the sign of `a`.
+
+### `rt_number_power`
+
+```rust
+extern "C" fn rt_number_power(a: f64, b: f64) -> f64;
+```
+
+`a ** b`. A base of 1 or −1 with an exponent that is an infinity, and any base with a NaN, give `NaN`.
+
+### `rt_number_to_int32`
+
+```rust
+extern "C" fn rt_number_to_int32(value: f64) -> i32;
+```
+
+`value | 0`. Compiled code converts by itself the values an `i64` holds and calls this function for the rest.
+
 ### `rt_bigint_binary`
 
 ```rust
@@ -466,7 +490,8 @@ registered. A promise that is settled stays as it is.
 extern "C" fn rt_promise_reject(promise: *mut u8, error: *mut u8);
 ```
 
-Rejects the promise and queues its continuations in the same way.
+Rejects the promise and queues its continuations in the same way. When the microtasks of the core are done, a rejection
+without a handler goes once to the function that the runtime gives to `rejection::set_report` (005 FR-015).
 
 ### `rt_await`
 
@@ -508,6 +533,14 @@ extern "C-unwind" fn rt_overflow_fail() -> !;
 ```
 
 Throws `RangeError` `ERR_INT_OVERFLOW`.
+
+### `rt_div_zero_fail`
+
+```rust
+extern "C-unwind" fn rt_div_zero_fail() -> !;
+```
+
+Throws `RangeError` `ERR_DIV_ZERO`, for an integer division or remainder by zero.
 
 ### `rt_index_gap_fail`
 

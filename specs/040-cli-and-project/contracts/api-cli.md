@@ -50,6 +50,8 @@ Runs parsing, type checking, strict rules and analysis without code generation (
 
 It checks the modules that the entry points of 006 reach. With paths, it checks those files and the TypeScript files of those folders, also when no entry point reaches them, and reports only their diagnostics. `--graph` prints the modules in the order they initialize, each with its imports, then those that only give types. A project without `rt.toml`, a manifest with diagnostics or a path that cannot be checked ends with exit code 78.
 
+With `--watch` it checks again after each change of a TypeScript, TOML or JSON file of the project or of a dependency given by its path, and says `waiting for changes` after each check. A manifest with diagnostics is one more check that fails; without `rt.toml` the command ends with exit code 78.
+
 ### `rt build`
 
 ```ts

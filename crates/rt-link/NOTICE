@@ -1,0 +1,11 @@
+rt-link
+
+The relocations, their relaxations, the way their values are written and the
+entries of the procedure linkage table, with their tests, come from the crates
+linker-utils and libwild of wild 0.11.0
+(https://github.com/wild-linker/wild at commit
+e856d81f6683cad80b9fe0ebf1a0c3c403c6fe11), licensed under the MIT license or
+the Apache License, Version 2.0 (see LICENSE-MIT and LICENSE-APACHE).
+
+The rt project changed them and wrote the rest: every file and every change is
+listed in the inventory of docs/origin.md, under crates/rt-link.

@@ -1,7 +1,8 @@
 # Contract: runtime error codes
 
 The registry of `code` values. Each specification that throws a new code adds its row here in the same change; the
-test `crates/rtc-tests/error_codes.rs` checks that every code thrown by `std/` and `rt-std-*` is in this table and
+test `crates/rtc-tests/tests/error_codes.rs` checks that every code thrown by `std/`, `rt-std-*`, the runtime and
+compiled code is in this table with its class and
 that no code is listed twice.
 
 | Code | Class | Thrown by | Meaning |

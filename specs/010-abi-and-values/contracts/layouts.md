@@ -6,9 +6,11 @@
 | `i32`, `u32`, `f32` | native | 4, 4 |
 | `i64`, `u64`, `f64`, `number` | native | 8, 8 |
 | `u8` | native | 1, 1 |
+| 16-bit integer of the IR | native | 2, 2 |
 | Pointer types (objects, strings, arrays, closures' environment) | address; 0 `null`, 8 `undefined` | 8, 8 |
 | `T \| null \| undefined` of a type that is not a pointer type | tag u8 (0 value, 1 null, 2 undefined), then the value at the alignment of T | size of T + alignment of T, align of T |
-| General union | tag u8 (the number of the member in the type's order), payload at byte 8 as large as the largest member; a member over 16 bytes is a pointer to a box; a `decimal` payload is only 8-aligned | 16 or 24, 8 |
+| Union of pointer types, with or without `null` and `undefined` | address, as a pointer type; the header of the object tells the member | 8, 8 |
+| General union | tag u8 (see below), payload at byte 8 as large as the largest member; a member over 16 bytes is a pointer to a box; a `decimal` payload is only 8-aligned | 16 or 24, 8 |
 | Object and class | header (8), vtable pointer if needed (8), then for each class of the chain, superclass first: the presence bits of its fields and the fields | a multiple of its alignment, 8 (16 with a `decimal` field) |
 | Array | header (8), length i64, capacity i64, pointer to the first element (null while the capacity is 0) | 32, 8 |
 | Element buffer | header (8), element type id u32, element size u32, elements from byte 16 | 16 + capacity × element size, 16 |
@@ -22,6 +24,12 @@
 | Continuation | header (8), resume function, state struct, continuation registered before it or null | 32, 8 |
 | String | the fields of `contracts/string-representation.md` of 004, bytes from byte 32 | 32 + byte length, 8 |
 | `decimal` | from the least significant bit: coefficient 96 bits, sign 1 bit, scale 5 bits, 26 bits zero; zero has no sign | 16, 16 |
+
+The tag of a general union numbers the ways its members are held, without repeats, in this order: `boolean`, `u8`, 16-bit
+integer, `i32`, `u32`, `f32`, `i64`, `u64`, `f64`, pointer types, `bigint`, `decimal`, closures. `null` and `undefined` are
+held as a pointer type. Two members held as pointers have the same tag, and the header of the object tells them apart. So
+`string | number` and `string | Point | number` are the same bytes, and 008 can give one shape to objects with fields of
+both types.
 
 ## Fields
 

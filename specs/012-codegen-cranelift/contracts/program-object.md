@@ -1,0 +1,23 @@
+# Contract: the program object
+
+A module compiles without knowing the others (FR-005), so it cannot number its types. The last object of
+`Backend::compile_program` holds what needs the whole program. It is made from the type fragments of the modules and the
+order of their initializers, and changes only when one of those does.
+
+| Symbol | Contents |
+| --- | --- |
+| `rt.type.<key>` | Two u32 in read-only memory: the id of the type, and how many ids it and its subclasses take from that one on |
+| `rt.vtable.<key>` | The vtable of the class (010 `contracts/layouts.md`) |
+| `rt_program_types` | The table of `TypeInfo::register_table` (011), in the section `.rt_types` |
+| `rt_program_init` | `extern "C-unwind" fn()`: runs the initializers of the modules in order; the runtime calls it once per core |
+| `rt_program_roots` | `extern "C" fn(visit: extern "C" fn(*mut u8, *mut u8, u8), context: *mut u8)`: calls `visit(context, address, ambiguous)` for each pointer among the module bindings of the core; `ambiguous` is 1 for the payload of a union |
+
+- A module binding is a thread-local symbol of the module that declares it, with its name in the IR; each core has its own.
+- Functions have their name in the IR as their symbol. A module names the functions of others, the runtime functions of
+  010 and the symbols of this table as undefined symbols.
+- The key of a type is the name of its shape and how each field is held: `cell{f64}` and `cell{ptr}` are two types. A promise
+  is `promise{…}` with how its value is held.
+- Ids start at 256 and follow the keys in alphabetical order, each class right before its subclasses. `instance_of` compares
+  the id in the header with the range of the class.
+- `.rt_types` holds 32-bit words: the number of types and, for each one, its id, its size, the number of its pointers and
+  their offsets, with the bit 0 set where the slot may hold something else.

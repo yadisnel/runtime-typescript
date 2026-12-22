@@ -31,8 +31,17 @@ undocumented_unsafe_blocks = "deny"
 [dev-dependencies]
 xtask = { path = "../xtask" }
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rt-engine = { path = "../rt-engine" }
+rt-runtime = { path = "../rt-runtime" }
+
 # Each case ends its process, so the test runs itself once per case (`harness = false`).
 [[test]]
 name = "ends"
 path = "tests/ends.rs"
+harness = false
+
+[[test]]
+name = "uncaught"
+path = "tests/uncaught.rs"
 harness = false

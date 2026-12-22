@@ -1,6 +1,6 @@
 [package]
 name = "rt-dwarf"
-description = "The call frame information writer of `gimli` 0.34.0 (86df12a6) and the DWARF constants (012, D-063)."
+description = "The call frame information writer and readers of `gimli` 0.34.0 (86df12a6) and the DWARF constants (012, 013, D-063)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

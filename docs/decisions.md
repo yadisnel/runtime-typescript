@@ -3,6 +3,18 @@
 Each decision has a number, a date, who took it, the problem, what was decided and the specifications it changes. A
 decision is replaced by a later one that names it; it is never deleted.
 
+The decision that makes an experimental module stable (040 FR-014) has this form:
+
+```text
+## D-NNN. Stabilization of `rtx:<m>`
+
+- Date and author: <day>, <who>
+- Module and version: `rtx:<m>` is `rt:<m>` in <release>, and the old name works until <release>
+- Evidence: the release since which its API has not changed; the specification with the contract of every symbol; its
+  coverage of lines, functions and branches; the examples that use it
+- Affects: <specifications>
+```
+
 ## D-001. Product and CLI name
 
 - Date and author: 11-12-2026, session, on the open question of section 15.2 of the design document
@@ -460,6 +472,7 @@ decision is replaced by a later one that names it; it is never deleted.
   incremental relinking. The C runtime objects, `libc.a` and `libunwind.a` of musl come from the self-contained
   directory of the pinned Rust toolchain's musl targets, so no C library is copied.
 - Replaces: the linker part of D-009
+- Partly replaced by: D-064 for what is imported and for incremental linking
 - Affects: 005, 013, 058
 
 ## D-049. TLS, cryptography and certificates from TeselaDB
@@ -653,3 +666,35 @@ decision is replaced by a later one that names it; it is never deleted.
   few `unsafe` blocks of the originals are written in safe Rust, so the four crates forbid `unsafe`. Each crate keeps
   the lint configuration of its source (D-056).
 - Affects: 012, 013, 017, 052
+
+## D-064. Compiled code is tested by loading its objects in memory
+
+- Date and author: 22-12-2026, session, on 012 T002
+- Context: the tests of a back end have to run what it generates, before the linker of 013 exists and also on a Mac,
+  whose system does not run ELF files. Reading a relocatable object, copying its sections to executable memory and
+  calling them needs `unsafe`, which the constitution allows in `rt-engine`, `rt-gc`, `rt-abi` and where a decision says.
+- Decision: `crates/rtc-codegen-harness` does it, for the tests of 012 and 052 only: no crate depends on it outside
+  `[dev-dependencies]`, and `check-deps` lets it hold `unsafe`. It applies the relocations of the same ELF objects that
+  the linker takes, gives the runtime functions of `rt-abi` as symbols, registers the unwind tables and resolves the
+  thread-local symbols of one thread. It runs the code of the architecture of the machine: x86_64 and aarch64 on Linux,
+  aarch64 on a Mac.
+- Affects: 012, 052
+
+## D-065. What `rt-link` takes from `wild`
+
+- Date and author: 22-12-2026, session, on 013 T001
+- Context: D-048 says that `rt-link` is `wild` reduced, with incremental relinking. The library of `wild` 0.11.0
+  (`e856d81f`) is about 30 000 lines that write a memory-mapped output from many threads: it depends on `rayon`,
+  `crossbeam`, `bumpalo-herd`, `zerocopy`, `memmap2` and `winnow`, and takes mutable views of the output as structures.
+  The crates of rt forbid third-party code (D-046) and `rt-link` forbids `unsafe`. `wild` does not link incrementally.
+- Decision: `rt-link` imports what `wild` knows about the two machines, with its tests: the relocations, how each value
+  is written and in which range, the relaxations and the entries of the PLT. The phases around it are written in safe
+  Rust in the order `wild` has them (resolve the symbols, collect the used sections, scan the relocations, lay out,
+  write), over the readers of `rt-object` and `rt-dwarf`, in one thread and without input or output. It writes only
+  position-independent executables with the options of `link-command.md`. There is no incremental link: 013 FR-009 skips
+  the link when nothing changed.
+  The linker refuses with an error what the compilers of rt do not write: indirect functions defined in
+  the program, compressed debugging information, relocations without addends, `.ctors` and `.dtors`, thin archives, the
+  relocations of the large code model and of APX. On AArch64 it writes no range extension, so the code of an executable
+  has a limit of 128 MiB.
+- Affects: 013, 052, 058

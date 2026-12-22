@@ -405,6 +405,8 @@ pub enum CallFrameInstruction {
     ValOffset(Register, i32),
     /// The previous value of the register is stored in another register.
     Register(Register, Register),
+    /// The previous value of the register is the result of a DWARF expression, given in its encoded form.
+    ValExpression(Register, Vec<u8>),
 
     /// Push all register rules onto a stack.
     RememberState,
@@ -490,6 +492,12 @@ impl CallFrameInstruction {
                     w.write_uleb128(register.0.into())?;
                     w.write_uleb128(offset as u64)?;
                 }
+            }
+            CallFrameInstruction::ValExpression(register, ref expression) => {
+                w.write_u8(constants::DW_CFA_val_expression.0)?;
+                w.write_uleb128(register.0.into())?;
+                w.write_uleb128(expression.len() as u64)?;
+                w.write(expression)?;
             }
             CallFrameInstruction::Register(register1, register2) => {
                 w.write_u8(constants::DW_CFA_register.0)?;
@@ -640,7 +648,7 @@ mod tests {
     #[test]
     fn every_instruction_has_its_encoding() {
         let far = Register(70);
-        let cases: [(CallFrameInstruction, &[u8]); 17] = [
+        let cases: [(CallFrameInstruction, &[u8]); 18] = [
             (CallFrameInstruction::Cfa(AArch64::X29, 16), &[0x0c, 29, 16]),
             (CallFrameInstruction::Cfa(AArch64::X29, -16), &[0x12, 29, 2]),
             (CallFrameInstruction::CfaRegister(AArch64::X29), &[0x0d, 29]),
@@ -663,6 +671,10 @@ mod tests {
             (
                 CallFrameInstruction::Register(AArch64::X29, AArch64::X30),
                 &[0x09, 29, 30],
+            ),
+            (
+                CallFrameInstruction::ValExpression(AArch64::X29, vec![constants::DW_OP_lit1.0]),
+                &[0x16, 29, 1, 0x31],
             ),
             (CallFrameInstruction::RememberState, &[0x0a]),
             (CallFrameInstruction::RestoreState, &[0x0b]),

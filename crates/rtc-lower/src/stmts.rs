@@ -1,8 +1,11 @@
 //! Statements: declarations, loops, `switch`, and the jumps out of them.
 
-use rtc_ir::{BlockId, Op, Type};
-use rtc_swc::ast::{ClassDecl, Decl, Expr, FnDecl, ForStmt, Ident, IfStmt, Stmt, SwitchStmt, VarDecl, VarDeclOrExpr};
+use rtc_ir::{BlockId, Op, Type, Value};
+use rtc_swc::ast::{
+    ClassDecl, ClassExpr, Decl, Expr, FnDecl, ForStmt, Ident, IfStmt, Pat, Stmt, SwitchStmt, VarDecl, VarDeclOrExpr,
+};
 use rtc_swc::common::{Span, Spanned};
+use rtc_types::ir::SymbolId;
 
 use crate::captures::names;
 use crate::context::{FunctionCx, Lower, Target};
@@ -37,10 +40,21 @@ impl FunctionCx<'_, '_> {
 
     fn class_declaration(&mut self, class: &ClassDecl) -> Lower<()> {
         let symbol = self.cx.declared(&class.ident)?;
-        match self.cx.shared.classes.get(&symbol) {
-            Some(id) => self.define_class(*id, symbol),
-            None => self.fail(class.ident.span, "a class declared in a function"),
-        }
+        let Some(id) = self.cx.shared.model.class_of(symbol) else {
+            return self.fail(class.ident.span, "a class declared in a function");
+        };
+        self.define_class(id, Some(symbol), class.class.span).map(|_| ())
+    }
+
+    /// A class expression, held by the binding `symbol` when it is what declares it.
+    pub fn class_expr(&mut self, class: &ClassExpr, symbol: Option<SymbolId>) -> Lower<Value> {
+        let span = class.class.span;
+        let node = class.ident.as_ref().map_or(span, |ident| ident.span);
+        let Some(id) = self.cx.shared.class_at.get(&(self.cx.file, node)).copied() else {
+            return self.fail(span, "this class");
+        };
+        let of = self.define_class(id, symbol, span)?;
+        if symbol.is_some() { Ok(self.undefined()) } else { self.constructor_value(of, span) }
     }
 
     pub fn stmt(&mut self, stmt: &Stmt) -> Lower<()> {
@@ -241,6 +255,17 @@ impl FunctionCx<'_, '_> {
 
     fn variables(&mut self, vars: &VarDecl) -> Lower<()> {
         for declarator in &vars.decls {
+            if self.cx.is_unused(&declarator.name) {
+                continue;
+            }
+            if let (Some(Expr::Class(class)), Pat::Ident(name)) =
+                (declarator.init.as_deref().map(bare), &declarator.name)
+                && let Some(symbol) =
+                    Some(self.cx.declared(&name.id)?).filter(|s| self.cx.shared.model.class_of(*s).is_some())
+            {
+                self.class_expr(class, Some(symbol))?;
+                continue;
+            }
             if let Some(init) = &declarator.init {
                 let value = self.at(declarator.span, |f| f.expr(init))?;
                 let types = [self.checked(init)?];

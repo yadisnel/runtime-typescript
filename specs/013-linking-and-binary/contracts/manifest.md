@@ -1,6 +1,6 @@
 # Contract: build manifest
 
-Embedded as JSON in `.rt_manifest` and written to `dist/build.json`; printed by `<app> --rt-info`.
+Embedded as JSON in `.rt_manifest` (`sections.md`) and written to `dist/build.json`; printed by `<app> --rt-info`.
 
 | Field | Meaning |
 | --- | --- |
