@@ -1,0 +1,1002 @@
+// The declarations of the standard library that rt's checker reads (007 FR-008): the signatures of the lib.*.d.ts files of
+// TypeScript 7.0.2 for the lib option of an rt project, under the Apache-2.0 license in typescript-lib.LICENSE, for the
+// names listed here. The other names of lib-names.txt read as the error type. What the checker models itself
+// (strings, numbers, arrays, `Symbol`, `console`) is not here.
+
+interface Date {
+  toString(): string;
+  toDateString(): string;
+  toTimeString(): string;
+  toLocaleString(locales?: any, options?: any): string;
+  toLocaleDateString(locales?: any, options?: any): string;
+  toLocaleTimeString(locales?: any, options?: any): string;
+  valueOf(): number;
+  getTime(): number;
+  getFullYear(): number;
+  getUTCFullYear(): number;
+  getMonth(): number;
+  getUTCMonth(): number;
+  getDate(): number;
+  getUTCDate(): number;
+  getDay(): number;
+  getUTCDay(): number;
+  getHours(): number;
+  getUTCHours(): number;
+  getMinutes(): number;
+  getUTCMinutes(): number;
+  getSeconds(): number;
+  getUTCSeconds(): number;
+  getMilliseconds(): number;
+  getUTCMilliseconds(): number;
+  getTimezoneOffset(): number;
+  setTime(time: number): number;
+  setMilliseconds(ms: number): number;
+  setUTCMilliseconds(ms: number): number;
+  setSeconds(sec: number, ms?: number): number;
+  setUTCSeconds(sec: number, ms?: number): number;
+  setMinutes(min: number, sec?: number, ms?: number): number;
+  setUTCMinutes(min: number, sec?: number, ms?: number): number;
+  setHours(hours: number, min?: number, sec?: number, ms?: number): number;
+  setUTCHours(hours: number, min?: number, sec?: number, ms?: number): number;
+  setDate(date: number): number;
+  setUTCDate(date: number): number;
+  setMonth(month: number, date?: number): number;
+  setUTCMonth(month: number, date?: number): number;
+  setFullYear(year: number, month?: number, date?: number): number;
+  setUTCFullYear(year: number, month?: number, date?: number): number;
+  toUTCString(): string;
+  toISOString(): string;
+  toJSON(key?: any): string;
+}
+interface DateConstructor {
+  new (value: number | string | Date): Date;
+  new (): Date;
+  new (year: number, monthIndex: number, date?: number, hours?: number, minutes?: number, seconds?: number, ms?: number): Date;
+  (): string;
+  readonly prototype: Date;
+  parse(s: string): number;
+  UTC(year: number, monthIndex?: number, date?: number, hours?: number, minutes?: number, seconds?: number, ms?: number): number;
+  now(): number;
+}
+declare var Date: DateConstructor;
+
+interface RegExpMatchArray extends Array<string> {
+  index?: number;
+  input?: string;
+  0: string;
+  groups?: { [key: string]: string };
+}
+interface RegExpExecArray extends Array<string> {
+  index: number;
+  input: string;
+  0: string;
+  groups?: { [key: string]: string };
+}
+interface RegExp {
+  exec(string: string): RegExpExecArray | null;
+  test(string: string): boolean;
+  toString(): string;
+  readonly source: string;
+  readonly global: boolean;
+  readonly ignoreCase: boolean;
+  readonly multiline: boolean;
+  readonly flags: string;
+  readonly sticky: boolean;
+  readonly unicode: boolean;
+  readonly dotAll: boolean;
+  readonly hasIndices: boolean;
+  readonly unicodeSets: boolean;
+  lastIndex: number;
+  compile(pattern: string, flags?: string): any;
+  [Symbol.match](string: string): RegExpMatchArray | null;
+  [Symbol.matchAll](str: string): IterableIterator<RegExpMatchArray>;
+  [Symbol.replace](string: string, replaceValue: string): string;
+  [Symbol.replace](string: string, replacer: (substring: string, ...args: any[]) => string): string;
+  [Symbol.search](string: string): number;
+  [Symbol.split](string: string, limit?: number): string[];
+}
+interface RegExpConstructor {
+  new (pattern: RegExp | string, flags?: string): RegExp;
+  (pattern: RegExp | string, flags?: string): RegExp;
+  readonly prototype: RegExp;
+}
+declare var RegExp: RegExpConstructor;
+
+interface Error {
+  name: string;
+  message: string;
+  stack?: string;
+  cause?: unknown;
+}
+interface ErrorOptions {
+  cause?: unknown;
+}
+interface ErrorConstructor {
+  new (message?: string, options?: ErrorOptions): Error;
+  (message?: string, options?: ErrorOptions): Error;
+  readonly prototype: Error;
+}
+declare var Error: ErrorConstructor;
+
+interface Map<K, V> {
+  clear(): void;
+  delete(key: K): boolean;
+  forEach(callbackfn: (value: V, key: K, map: Map<K, V>) => void, thisArg?: any): void;
+  get(key: K): V | undefined;
+  has(key: K): boolean;
+  set(key: K, value: V): Map<K, V>;
+  readonly size: number;
+  entries(): MapIterator<[K, V]>;
+  keys(): MapIterator<K>;
+  values(): MapIterator<V>;
+  [Symbol.iterator](): MapIterator<[K, V]>;
+}
+interface MapConstructor {
+  new (): Map<any, any>;
+  new <K, V>(entries?: Iterable<readonly [K, V]> | null): Map<K, V>;
+  readonly prototype: Map<any, any>;
+  groupBy<K, T>(items: Iterable<T>, keySelector: (item: T, index: number) => K): Map<K, T[]>;
+}
+declare var Map: MapConstructor;
+
+interface ReadonlyMap<K, V> {
+  forEach(callbackfn: (value: V, key: K, map: ReadonlyMap<K, V>) => void, thisArg?: any): void;
+  get(key: K): V | undefined;
+  has(key: K): boolean;
+  readonly size: number;
+  entries(): MapIterator<[K, V]>;
+  keys(): MapIterator<K>;
+  values(): MapIterator<V>;
+  [Symbol.iterator](): MapIterator<[K, V]>;
+}
+interface Set<T> {
+  add(value: T): Set<T>;
+  clear(): void;
+  delete(value: T): boolean;
+  forEach(callbackfn: (value: T, value2: T, set: Set<T>) => void, thisArg?: any): void;
+  has(value: T): boolean;
+  readonly size: number;
+  entries(): SetIterator<[T, T]>;
+  keys(): SetIterator<T>;
+  values(): SetIterator<T>;
+  [Symbol.iterator](): SetIterator<T>;
+}
+interface ReadonlySet<T> {
+  forEach(callbackfn: (value: T, value2: T, set: ReadonlySet<T>) => void, thisArg?: any): void;
+  has(value: T): boolean;
+  readonly size: number;
+  entries(): SetIterator<[T, T]>;
+  keys(): SetIterator<T>;
+  values(): SetIterator<T>;
+  [Symbol.iterator](): SetIterator<T>;
+}
+interface SetConstructor {
+  new <T = any>(values?: Iterable<T> | null): Set<T>;
+  readonly prototype: Set<any>;
+}
+declare var Set: SetConstructor;
+interface WeakMap<K, V> {
+  delete(key: K): boolean;
+  get(key: K): V | undefined;
+  has(key: K): boolean;
+  set(key: K, value: V): WeakMap<K, V>;
+}
+interface WeakMapConstructor {
+  new <K = any, V = any>(entries?: Iterable<readonly [K, V]> | null): WeakMap<K, V>;
+  readonly prototype: WeakMap<any, any>;
+}
+declare var WeakMap: WeakMapConstructor;
+interface WeakSet<T> {
+  add(value: T): WeakSet<T>;
+  delete(value: T): boolean;
+  has(value: T): boolean;
+}
+interface WeakSetConstructor {
+  new <T = any>(values?: Iterable<T> | null): WeakSet<T>;
+  readonly prototype: WeakSet<any>;
+}
+declare var WeakSet: WeakSetConstructor;
+
+interface IteratorObject<T, TReturn = unknown, TNext = unknown> {
+  next(value?: TNext): IteratorResult<T, TReturn>;
+  return?(value?: TReturn): IteratorResult<T, TReturn>;
+  throw?(e?: any): IteratorResult<T, TReturn>;
+  [Symbol.iterator](): IteratorObject<T, TReturn, TNext>;
+}
+interface ArrayIterator<T> {
+  next(): IteratorResult<T, any>;
+  [Symbol.iterator](): ArrayIterator<T>;
+}
+interface MapIterator<T> {
+  next(): IteratorResult<T, any>;
+  [Symbol.iterator](): MapIterator<T>;
+}
+interface SetIterator<T> {
+  next(): IteratorResult<T, any>;
+  [Symbol.iterator](): SetIterator<T>;
+}
+interface IteratorYieldResult<TYield> {
+  done?: false;
+  value: TYield;
+}
+interface IteratorReturnResult<TReturn> {
+  done: true;
+  value: TReturn;
+}
+type IteratorResult<T, TReturn = any> = IteratorYieldResult<T> | IteratorReturnResult<TReturn>;
+interface Iterator<T, TReturn = any, TNext = any> {
+  next(value?: TNext): IteratorResult<T, TReturn>;
+  return?(value?: TReturn): IteratorResult<T, TReturn>;
+  throw?(e?: any): IteratorResult<T, TReturn>;
+}
+interface Iterable<T, TReturn = any, TNext = any> {
+  [Symbol.iterator](): Iterator<T, TReturn, TNext>;
+}
+interface IterableIterator<T, TReturn = any, TNext = any> extends Iterator<T, TReturn, TNext> {
+  [Symbol.iterator](): IterableIterator<T, TReturn, TNext>;
+}
+interface Generator<T = unknown, TReturn = any, TNext = any> {
+  next(value?: TNext): IteratorResult<T, TReturn>;
+  return(value: TReturn): IteratorResult<T, TReturn>;
+  throw(e: any): IteratorResult<T, TReturn>;
+  [Symbol.iterator](): Generator<T, TReturn, TNext>;
+}
+interface AsyncIterator<T, TReturn = any, TNext = any> {
+  next(value?: TNext): Promise<IteratorResult<T, TReturn>>;
+  return?(value?: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
+  throw?(e?: any): Promise<IteratorResult<T, TReturn>>;
+}
+interface AsyncIterable<T, TReturn = any, TNext = any> {
+  [Symbol.asyncIterator](): AsyncIterator<T, TReturn, TNext>;
+}
+interface AsyncIterableIterator<T, TReturn = any, TNext = any> extends AsyncIterator<T, TReturn, TNext> {
+  [Symbol.asyncIterator](): AsyncIterableIterator<T, TReturn, TNext>;
+}
+interface AsyncGenerator<T = unknown, TReturn = any, TNext = any> {
+  next(value?: TNext): Promise<IteratorResult<T, TReturn>>;
+  return(value: TReturn | PromiseLike<TReturn>): Promise<IteratorResult<T, TReturn>>;
+  throw(e: any): Promise<IteratorResult<T, TReturn>>;
+  [Symbol.asyncIterator](): AsyncGenerator<T, TReturn, TNext>;
+}
+
+interface PromiseLike<T> {
+  then<TResult1 = T, TResult2 = never>(
+    onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | null,
+    onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null,
+  ): PromiseLike<TResult1 | TResult2>;
+}
+interface Promise<T> {
+  then<TResult1 = T, TResult2 = never>(
+    onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | null,
+    onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | null,
+  ): Promise<TResult1 | TResult2>;
+  catch<TResult = never>(
+    onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | null,
+  ): Promise<T | TResult>;
+  finally(onfinally?: (() => void) | null): Promise<T>;
+}
+interface PromiseFulfilledResult<T> {
+  status: "fulfilled";
+  value: T;
+}
+interface PromiseRejectedResult {
+  status: "rejected";
+  reason: any;
+}
+type PromiseSettledResult<T> = PromiseFulfilledResult<T> | PromiseRejectedResult;
+
+interface Math {
+  readonly E: number;
+  readonly LN10: number;
+  readonly LN2: number;
+  readonly LOG2E: number;
+  readonly LOG10E: number;
+  readonly PI: number;
+  readonly SQRT1_2: number;
+  readonly SQRT2: number;
+  abs(x: number): number;
+  acos(x: number): number;
+  acosh(x: number): number;
+  asin(x: number): number;
+  asinh(x: number): number;
+  atan(x: number): number;
+  atanh(x: number): number;
+  atan2(y: number, x: number): number;
+  cbrt(x: number): number;
+  ceil(x: number): number;
+  clz32(x: number): number;
+  cos(x: number): number;
+  cosh(x: number): number;
+  exp(x: number): number;
+  expm1(x: number): number;
+  floor(x: number): number;
+  fround(x: number): number;
+  hypot(...values: number[]): number;
+  imul(x: number, y: number): number;
+  log(x: number): number;
+  log10(x: number): number;
+  log1p(x: number): number;
+  log2(x: number): number;
+  max(...values: number[]): number;
+  min(...values: number[]): number;
+  pow(x: number, y: number): number;
+  random(): number;
+  round(x: number): number;
+  sign(x: number): number;
+  sin(x: number): number;
+  sinh(x: number): number;
+  sqrt(x: number): number;
+  tan(x: number): number;
+  tanh(x: number): number;
+  trunc(x: number): number;
+}
+declare var Math: Math;
+
+interface ArrayBuffer {
+  readonly byteLength: number;
+  readonly maxByteLength: number;
+  readonly resizable: boolean;
+  readonly detached: boolean;
+  slice(begin?: number, end?: number): ArrayBuffer;
+  resize(newByteLength?: number): void;
+  transfer(newByteLength?: number): ArrayBuffer;
+  transferToFixedLength(newByteLength?: number): ArrayBuffer;
+}
+interface ArrayBufferConstructor {
+  readonly prototype: ArrayBuffer;
+  new (byteLength: number, options?: { maxByteLength?: number }): ArrayBuffer;
+  isView(arg: any): boolean;
+}
+declare var ArrayBuffer: ArrayBufferConstructor;
+interface DataView {
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  getFloat32(byteOffset: number, littleEndian?: boolean): number;
+  getFloat64(byteOffset: number, littleEndian?: boolean): number;
+  getInt8(byteOffset: number): number;
+  getInt16(byteOffset: number, littleEndian?: boolean): number;
+  getInt32(byteOffset: number, littleEndian?: boolean): number;
+  getUint8(byteOffset: number): number;
+  getUint16(byteOffset: number, littleEndian?: boolean): number;
+  getUint32(byteOffset: number, littleEndian?: boolean): number;
+  getBigInt64(byteOffset: number, littleEndian?: boolean): bigint;
+  getBigUint64(byteOffset: number, littleEndian?: boolean): bigint;
+  setFloat32(byteOffset: number, value: number, littleEndian?: boolean): void;
+  setFloat64(byteOffset: number, value: number, littleEndian?: boolean): void;
+  setInt8(byteOffset: number, value: number): void;
+  setInt16(byteOffset: number, value: number, littleEndian?: boolean): void;
+  setInt32(byteOffset: number, value: number, littleEndian?: boolean): void;
+  setUint8(byteOffset: number, value: number): void;
+  setUint16(byteOffset: number, value: number, littleEndian?: boolean): void;
+  setUint32(byteOffset: number, value: number, littleEndian?: boolean): void;
+  setBigInt64(byteOffset: number, value: bigint, littleEndian?: boolean): void;
+  setBigUint64(byteOffset: number, value: bigint, littleEndian?: boolean): void;
+}
+interface DataViewConstructor {
+  readonly prototype: DataView;
+  new (buffer: any, byteOffset?: number, byteLength?: number): DataView;
+}
+declare var DataView: DataViewConstructor;
+
+interface Int8Array {
+  readonly BYTES_PER_ELEMENT: number;
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  readonly length: number;
+  at(index: number): number | undefined;
+  copyWithin(target: number, start: number, end?: number): Int8Array;
+  entries(): ArrayIterator<[number, number]>;
+  every(predicate: (value: number, index: number, array: Int8Array) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Int8Array;
+  filter(predicate: (value: number, index: number, array: Int8Array) => any, thisArg?: any): Int8Array;
+  find(predicate: (value: number, index: number, obj: Int8Array) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Int8Array) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Int8Array) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Int8Array) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Int8Array) => void, thisArg?: any): void;
+  includes(searchElement: number, fromIndex?: number): boolean;
+  indexOf(searchElement: number, fromIndex?: number): number;
+  join(separator?: string): string;
+  keys(): ArrayIterator<number>;
+  lastIndexOf(searchElement: number, fromIndex?: number): number;
+  map(callbackfn: (value: number, index: number, array: Int8Array) => number, thisArg?: any): Int8Array;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int8Array) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int8Array) => any, initialValue?: any): any;
+  reverse(): Int8Array;
+  set(array: any, offset?: number): void;
+  slice(start?: number, end?: number): Int8Array;
+  some(predicate: (value: number, index: number, array: Int8Array) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Int8Array;
+  subarray(begin?: number, end?: number): Int8Array;
+  toLocaleString(locales?: any, options?: any): string;
+  toReversed(): Int8Array;
+  toSorted(compareFn?: (a: number, b: number) => number): Int8Array;
+  toString(): string;
+  values(): ArrayIterator<number>;
+  with(index: number, value: number): Int8Array;
+  [Symbol.iterator](): ArrayIterator<number>;
+  [index: number]: number;
+}
+interface Int8ArrayConstructor {
+  readonly prototype: Int8Array;
+  new (length?: number): Int8Array;
+  new (array: Iterable<number>): Int8Array;
+  new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Int8Array;
+  readonly BYTES_PER_ELEMENT: number;
+  of(...items: number[]): Int8Array;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Int8Array;
+}
+declare var Int8Array: Int8ArrayConstructor;
+
+interface Uint8Array {
+  readonly BYTES_PER_ELEMENT: number;
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  readonly length: number;
+  at(index: number): number | undefined;
+  copyWithin(target: number, start: number, end?: number): Uint8Array;
+  entries(): ArrayIterator<[number, number]>;
+  every(predicate: (value: number, index: number, array: Uint8Array) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Uint8Array;
+  filter(predicate: (value: number, index: number, array: Uint8Array) => any, thisArg?: any): Uint8Array;
+  find(predicate: (value: number, index: number, obj: Uint8Array) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Uint8Array) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Uint8Array) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Uint8Array) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Uint8Array) => void, thisArg?: any): void;
+  includes(searchElement: number, fromIndex?: number): boolean;
+  indexOf(searchElement: number, fromIndex?: number): number;
+  join(separator?: string): string;
+  keys(): ArrayIterator<number>;
+  lastIndexOf(searchElement: number, fromIndex?: number): number;
+  map(callbackfn: (value: number, index: number, array: Uint8Array) => number, thisArg?: any): Uint8Array;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint8Array) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint8Array) => any, initialValue?: any): any;
+  reverse(): Uint8Array;
+  set(array: any, offset?: number): void;
+  slice(start?: number, end?: number): Uint8Array;
+  some(predicate: (value: number, index: number, array: Uint8Array) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Uint8Array;
+  subarray(begin?: number, end?: number): Uint8Array;
+  toLocaleString(locales?: any, options?: any): string;
+  toReversed(): Uint8Array;
+  toSorted(compareFn?: (a: number, b: number) => number): Uint8Array;
+  toString(): string;
+  values(): ArrayIterator<number>;
+  with(index: number, value: number): Uint8Array;
+  [Symbol.iterator](): ArrayIterator<number>;
+  [index: number]: number;
+}
+interface Uint8ArrayConstructor {
+  readonly prototype: Uint8Array;
+  new (length?: number): Uint8Array;
+  new (array: Iterable<number>): Uint8Array;
+  new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Uint8Array;
+  readonly BYTES_PER_ELEMENT: number;
+  of(...items: number[]): Uint8Array;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint8Array;
+}
+declare var Uint8Array: Uint8ArrayConstructor;
+
+interface Uint8ClampedArray {
+  readonly BYTES_PER_ELEMENT: number;
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  readonly length: number;
+  at(index: number): number | undefined;
+  copyWithin(target: number, start: number, end?: number): Uint8ClampedArray;
+  entries(): ArrayIterator<[number, number]>;
+  every(predicate: (value: number, index: number, array: Uint8ClampedArray) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Uint8ClampedArray;
+  filter(predicate: (value: number, index: number, array: Uint8ClampedArray) => any, thisArg?: any): Uint8ClampedArray;
+  find(predicate: (value: number, index: number, obj: Uint8ClampedArray) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Uint8ClampedArray) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Uint8ClampedArray) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Uint8ClampedArray) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Uint8ClampedArray) => void, thisArg?: any): void;
+  includes(searchElement: number, fromIndex?: number): boolean;
+  indexOf(searchElement: number, fromIndex?: number): number;
+  join(separator?: string): string;
+  keys(): ArrayIterator<number>;
+  lastIndexOf(searchElement: number, fromIndex?: number): number;
+  map(callbackfn: (value: number, index: number, array: Uint8ClampedArray) => number, thisArg?: any): Uint8ClampedArray;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint8ClampedArray) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint8ClampedArray) => any, initialValue?: any): any;
+  reverse(): Uint8ClampedArray;
+  set(array: any, offset?: number): void;
+  slice(start?: number, end?: number): Uint8ClampedArray;
+  some(predicate: (value: number, index: number, array: Uint8ClampedArray) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Uint8ClampedArray;
+  subarray(begin?: number, end?: number): Uint8ClampedArray;
+  toLocaleString(locales?: any, options?: any): string;
+  toReversed(): Uint8ClampedArray;
+  toSorted(compareFn?: (a: number, b: number) => number): Uint8ClampedArray;
+  toString(): string;
+  values(): ArrayIterator<number>;
+  with(index: number, value: number): Uint8ClampedArray;
+  [Symbol.iterator](): ArrayIterator<number>;
+  [index: number]: number;
+}
+interface Uint8ClampedArrayConstructor {
+  readonly prototype: Uint8ClampedArray;
+  new (length?: number): Uint8ClampedArray;
+  new (array: Iterable<number>): Uint8ClampedArray;
+  new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Uint8ClampedArray;
+  readonly BYTES_PER_ELEMENT: number;
+  of(...items: number[]): Uint8ClampedArray;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint8ClampedArray;
+}
+declare var Uint8ClampedArray: Uint8ClampedArrayConstructor;
+
+interface Int16Array {
+  readonly BYTES_PER_ELEMENT: number;
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  readonly length: number;
+  at(index: number): number | undefined;
+  copyWithin(target: number, start: number, end?: number): Int16Array;
+  entries(): ArrayIterator<[number, number]>;
+  every(predicate: (value: number, index: number, array: Int16Array) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Int16Array;
+  filter(predicate: (value: number, index: number, array: Int16Array) => any, thisArg?: any): Int16Array;
+  find(predicate: (value: number, index: number, obj: Int16Array) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Int16Array) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Int16Array) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Int16Array) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Int16Array) => void, thisArg?: any): void;
+  includes(searchElement: number, fromIndex?: number): boolean;
+  indexOf(searchElement: number, fromIndex?: number): number;
+  join(separator?: string): string;
+  keys(): ArrayIterator<number>;
+  lastIndexOf(searchElement: number, fromIndex?: number): number;
+  map(callbackfn: (value: number, index: number, array: Int16Array) => number, thisArg?: any): Int16Array;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int16Array) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int16Array) => any, initialValue?: any): any;
+  reverse(): Int16Array;
+  set(array: any, offset?: number): void;
+  slice(start?: number, end?: number): Int16Array;
+  some(predicate: (value: number, index: number, array: Int16Array) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Int16Array;
+  subarray(begin?: number, end?: number): Int16Array;
+  toLocaleString(locales?: any, options?: any): string;
+  toReversed(): Int16Array;
+  toSorted(compareFn?: (a: number, b: number) => number): Int16Array;
+  toString(): string;
+  values(): ArrayIterator<number>;
+  with(index: number, value: number): Int16Array;
+  [Symbol.iterator](): ArrayIterator<number>;
+  [index: number]: number;
+}
+interface Int16ArrayConstructor {
+  readonly prototype: Int16Array;
+  new (length?: number): Int16Array;
+  new (array: Iterable<number>): Int16Array;
+  new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Int16Array;
+  readonly BYTES_PER_ELEMENT: number;
+  of(...items: number[]): Int16Array;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Int16Array;
+}
+declare var Int16Array: Int16ArrayConstructor;
+
+interface Uint16Array {
+  readonly BYTES_PER_ELEMENT: number;
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  readonly length: number;
+  at(index: number): number | undefined;
+  copyWithin(target: number, start: number, end?: number): Uint16Array;
+  entries(): ArrayIterator<[number, number]>;
+  every(predicate: (value: number, index: number, array: Uint16Array) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Uint16Array;
+  filter(predicate: (value: number, index: number, array: Uint16Array) => any, thisArg?: any): Uint16Array;
+  find(predicate: (value: number, index: number, obj: Uint16Array) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Uint16Array) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Uint16Array) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Uint16Array) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Uint16Array) => void, thisArg?: any): void;
+  includes(searchElement: number, fromIndex?: number): boolean;
+  indexOf(searchElement: number, fromIndex?: number): number;
+  join(separator?: string): string;
+  keys(): ArrayIterator<number>;
+  lastIndexOf(searchElement: number, fromIndex?: number): number;
+  map(callbackfn: (value: number, index: number, array: Uint16Array) => number, thisArg?: any): Uint16Array;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint16Array) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint16Array) => any, initialValue?: any): any;
+  reverse(): Uint16Array;
+  set(array: any, offset?: number): void;
+  slice(start?: number, end?: number): Uint16Array;
+  some(predicate: (value: number, index: number, array: Uint16Array) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Uint16Array;
+  subarray(begin?: number, end?: number): Uint16Array;
+  toLocaleString(locales?: any, options?: any): string;
+  toReversed(): Uint16Array;
+  toSorted(compareFn?: (a: number, b: number) => number): Uint16Array;
+  toString(): string;
+  values(): ArrayIterator<number>;
+  with(index: number, value: number): Uint16Array;
+  [Symbol.iterator](): ArrayIterator<number>;
+  [index: number]: number;
+}
+interface Uint16ArrayConstructor {
+  readonly prototype: Uint16Array;
+  new (length?: number): Uint16Array;
+  new (array: Iterable<number>): Uint16Array;
+  new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Uint16Array;
+  readonly BYTES_PER_ELEMENT: number;
+  of(...items: number[]): Uint16Array;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint16Array;
+}
+declare var Uint16Array: Uint16ArrayConstructor;
+
+interface Int32Array {
+  readonly BYTES_PER_ELEMENT: number;
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  readonly length: number;
+  at(index: number): number | undefined;
+  copyWithin(target: number, start: number, end?: number): Int32Array;
+  entries(): ArrayIterator<[number, number]>;
+  every(predicate: (value: number, index: number, array: Int32Array) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Int32Array;
+  filter(predicate: (value: number, index: number, array: Int32Array) => any, thisArg?: any): Int32Array;
+  find(predicate: (value: number, index: number, obj: Int32Array) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Int32Array) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Int32Array) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Int32Array) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Int32Array) => void, thisArg?: any): void;
+  includes(searchElement: number, fromIndex?: number): boolean;
+  indexOf(searchElement: number, fromIndex?: number): number;
+  join(separator?: string): string;
+  keys(): ArrayIterator<number>;
+  lastIndexOf(searchElement: number, fromIndex?: number): number;
+  map(callbackfn: (value: number, index: number, array: Int32Array) => number, thisArg?: any): Int32Array;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int32Array) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int32Array) => any, initialValue?: any): any;
+  reverse(): Int32Array;
+  set(array: any, offset?: number): void;
+  slice(start?: number, end?: number): Int32Array;
+  some(predicate: (value: number, index: number, array: Int32Array) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Int32Array;
+  subarray(begin?: number, end?: number): Int32Array;
+  toLocaleString(locales?: any, options?: any): string;
+  toReversed(): Int32Array;
+  toSorted(compareFn?: (a: number, b: number) => number): Int32Array;
+  toString(): string;
+  values(): ArrayIterator<number>;
+  with(index: number, value: number): Int32Array;
+  [Symbol.iterator](): ArrayIterator<number>;
+  [index: number]: number;
+}
+interface Int32ArrayConstructor {
+  readonly prototype: Int32Array;
+  new (length?: number): Int32Array;
+  new (array: Iterable<number>): Int32Array;
+  new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Int32Array;
+  readonly BYTES_PER_ELEMENT: number;
+  of(...items: number[]): Int32Array;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Int32Array;
+}
+declare var Int32Array: Int32ArrayConstructor;
+
+interface Uint32Array {
+  readonly BYTES_PER_ELEMENT: number;
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  readonly length: number;
+  at(index: number): number | undefined;
+  copyWithin(target: number, start: number, end?: number): Uint32Array;
+  entries(): ArrayIterator<[number, number]>;
+  every(predicate: (value: number, index: number, array: Uint32Array) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Uint32Array;
+  filter(predicate: (value: number, index: number, array: Uint32Array) => any, thisArg?: any): Uint32Array;
+  find(predicate: (value: number, index: number, obj: Uint32Array) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Uint32Array) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Uint32Array) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Uint32Array) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Uint32Array) => void, thisArg?: any): void;
+  includes(searchElement: number, fromIndex?: number): boolean;
+  indexOf(searchElement: number, fromIndex?: number): number;
+  join(separator?: string): string;
+  keys(): ArrayIterator<number>;
+  lastIndexOf(searchElement: number, fromIndex?: number): number;
+  map(callbackfn: (value: number, index: number, array: Uint32Array) => number, thisArg?: any): Uint32Array;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint32Array) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint32Array) => any, initialValue?: any): any;
+  reverse(): Uint32Array;
+  set(array: any, offset?: number): void;
+  slice(start?: number, end?: number): Uint32Array;
+  some(predicate: (value: number, index: number, array: Uint32Array) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Uint32Array;
+  subarray(begin?: number, end?: number): Uint32Array;
+  toLocaleString(locales?: any, options?: any): string;
+  toReversed(): Uint32Array;
+  toSorted(compareFn?: (a: number, b: number) => number): Uint32Array;
+  toString(): string;
+  values(): ArrayIterator<number>;
+  with(index: number, value: number): Uint32Array;
+  [Symbol.iterator](): ArrayIterator<number>;
+  [index: number]: number;
+}
+interface Uint32ArrayConstructor {
+  readonly prototype: Uint32Array;
+  new (length?: number): Uint32Array;
+  new (array: Iterable<number>): Uint32Array;
+  new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Uint32Array;
+  readonly BYTES_PER_ELEMENT: number;
+  of(...items: number[]): Uint32Array;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint32Array;
+}
+declare var Uint32Array: Uint32ArrayConstructor;
+
+interface Float32Array {
+  readonly BYTES_PER_ELEMENT: number;
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  readonly length: number;
+  at(index: number): number | undefined;
+  copyWithin(target: number, start: number, end?: number): Float32Array;
+  entries(): ArrayIterator<[number, number]>;
+  every(predicate: (value: number, index: number, array: Float32Array) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Float32Array;
+  filter(predicate: (value: number, index: number, array: Float32Array) => any, thisArg?: any): Float32Array;
+  find(predicate: (value: number, index: number, obj: Float32Array) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Float32Array) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Float32Array) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Float32Array) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Float32Array) => void, thisArg?: any): void;
+  includes(searchElement: number, fromIndex?: number): boolean;
+  indexOf(searchElement: number, fromIndex?: number): number;
+  join(separator?: string): string;
+  keys(): ArrayIterator<number>;
+  lastIndexOf(searchElement: number, fromIndex?: number): number;
+  map(callbackfn: (value: number, index: number, array: Float32Array) => number, thisArg?: any): Float32Array;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float32Array) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float32Array) => any, initialValue?: any): any;
+  reverse(): Float32Array;
+  set(array: any, offset?: number): void;
+  slice(start?: number, end?: number): Float32Array;
+  some(predicate: (value: number, index: number, array: Float32Array) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Float32Array;
+  subarray(begin?: number, end?: number): Float32Array;
+  toLocaleString(locales?: any, options?: any): string;
+  toReversed(): Float32Array;
+  toSorted(compareFn?: (a: number, b: number) => number): Float32Array;
+  toString(): string;
+  values(): ArrayIterator<number>;
+  with(index: number, value: number): Float32Array;
+  [Symbol.iterator](): ArrayIterator<number>;
+  [index: number]: number;
+}
+interface Float32ArrayConstructor {
+  readonly prototype: Float32Array;
+  new (length?: number): Float32Array;
+  new (array: Iterable<number>): Float32Array;
+  new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Float32Array;
+  readonly BYTES_PER_ELEMENT: number;
+  of(...items: number[]): Float32Array;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Float32Array;
+}
+declare var Float32Array: Float32ArrayConstructor;
+
+interface Float64Array {
+  readonly BYTES_PER_ELEMENT: number;
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  readonly length: number;
+  at(index: number): number | undefined;
+  copyWithin(target: number, start: number, end?: number): Float64Array;
+  entries(): ArrayIterator<[number, number]>;
+  every(predicate: (value: number, index: number, array: Float64Array) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Float64Array;
+  filter(predicate: (value: number, index: number, array: Float64Array) => any, thisArg?: any): Float64Array;
+  find(predicate: (value: number, index: number, obj: Float64Array) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Float64Array) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Float64Array) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Float64Array) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Float64Array) => void, thisArg?: any): void;
+  includes(searchElement: number, fromIndex?: number): boolean;
+  indexOf(searchElement: number, fromIndex?: number): number;
+  join(separator?: string): string;
+  keys(): ArrayIterator<number>;
+  lastIndexOf(searchElement: number, fromIndex?: number): number;
+  map(callbackfn: (value: number, index: number, array: Float64Array) => number, thisArg?: any): Float64Array;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float64Array) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float64Array) => any, initialValue?: any): any;
+  reverse(): Float64Array;
+  set(array: any, offset?: number): void;
+  slice(start?: number, end?: number): Float64Array;
+  some(predicate: (value: number, index: number, array: Float64Array) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Float64Array;
+  subarray(begin?: number, end?: number): Float64Array;
+  toLocaleString(locales?: any, options?: any): string;
+  toReversed(): Float64Array;
+  toSorted(compareFn?: (a: number, b: number) => number): Float64Array;
+  toString(): string;
+  values(): ArrayIterator<number>;
+  with(index: number, value: number): Float64Array;
+  [Symbol.iterator](): ArrayIterator<number>;
+  [index: number]: number;
+}
+interface Float64ArrayConstructor {
+  readonly prototype: Float64Array;
+  new (length?: number): Float64Array;
+  new (array: Iterable<number>): Float64Array;
+  new (buffer: ArrayBuffer, byteOffset?: number, length?: number): Float64Array;
+  readonly BYTES_PER_ELEMENT: number;
+  of(...items: number[]): Float64Array;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Float64Array;
+}
+declare var Float64Array: Float64ArrayConstructor;
+
+interface BigInt64Array {
+  readonly BYTES_PER_ELEMENT: number;
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  readonly length: number;
+  at(index: number): bigint | undefined;
+  copyWithin(target: number, start: number, end?: number): BigInt64Array;
+  entries(): ArrayIterator<[number, bigint]>;
+  every(predicate: (value: bigint, index: number, array: BigInt64Array) => unknown, thisArg?: any): boolean;
+  fill(value: bigint, start?: number, end?: number): BigInt64Array;
+  filter(predicate: (value: bigint, index: number, array: BigInt64Array) => any, thisArg?: any): BigInt64Array;
+  find(predicate: (value: bigint, index: number, obj: BigInt64Array) => boolean, thisArg?: any): bigint | undefined;
+  findIndex(predicate: (value: bigint, index: number, obj: BigInt64Array) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: bigint, index: number, array: BigInt64Array) => unknown, thisArg?: any): bigint | undefined;
+  findLastIndex(predicate: (value: bigint, index: number, array: BigInt64Array) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: bigint, index: number, array: BigInt64Array) => void, thisArg?: any): void;
+  includes(searchElement: bigint, fromIndex?: number): boolean;
+  indexOf(searchElement: bigint, fromIndex?: number): number;
+  join(separator?: string): string;
+  keys(): ArrayIterator<number>;
+  lastIndexOf(searchElement: bigint, fromIndex?: number): number;
+  map(callbackfn: (value: bigint, index: number, array: BigInt64Array) => bigint, thisArg?: any): BigInt64Array;
+  reduce(callbackfn: (previousValue: any, currentValue: bigint, currentIndex: number, array: BigInt64Array) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: bigint, currentIndex: number, array: BigInt64Array) => any, initialValue?: any): any;
+  reverse(): BigInt64Array;
+  set(array: any, offset?: number): void;
+  slice(start?: number, end?: number): BigInt64Array;
+  some(predicate: (value: bigint, index: number, array: BigInt64Array) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: bigint, b: bigint) => number | bigint): BigInt64Array;
+  subarray(begin?: number, end?: number): BigInt64Array;
+  toLocaleString(locales?: any, options?: any): string;
+  toReversed(): BigInt64Array;
+  toSorted(compareFn?: (a: bigint, b: bigint) => number): BigInt64Array;
+  toString(): string;
+  values(): ArrayIterator<bigint>;
+  with(index: number, value: bigint): BigInt64Array;
+  [Symbol.iterator](): ArrayIterator<bigint>;
+  [index: number]: bigint;
+}
+interface BigInt64ArrayConstructor {
+  readonly prototype: BigInt64Array;
+  new (length?: number): BigInt64Array;
+  new (array: Iterable<bigint>): BigInt64Array;
+  new (buffer: ArrayBuffer, byteOffset?: number, length?: number): BigInt64Array;
+  readonly BYTES_PER_ELEMENT: number;
+  of(...items: bigint[]): BigInt64Array;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => bigint, thisArg?: any): BigInt64Array;
+}
+declare var BigInt64Array: BigInt64ArrayConstructor;
+
+interface BigUint64Array {
+  readonly BYTES_PER_ELEMENT: number;
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  readonly length: number;
+  at(index: number): bigint | undefined;
+  copyWithin(target: number, start: number, end?: number): BigUint64Array;
+  entries(): ArrayIterator<[number, bigint]>;
+  every(predicate: (value: bigint, index: number, array: BigUint64Array) => unknown, thisArg?: any): boolean;
+  fill(value: bigint, start?: number, end?: number): BigUint64Array;
+  filter(predicate: (value: bigint, index: number, array: BigUint64Array) => any, thisArg?: any): BigUint64Array;
+  find(predicate: (value: bigint, index: number, obj: BigUint64Array) => boolean, thisArg?: any): bigint | undefined;
+  findIndex(predicate: (value: bigint, index: number, obj: BigUint64Array) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: bigint, index: number, array: BigUint64Array) => unknown, thisArg?: any): bigint | undefined;
+  findLastIndex(predicate: (value: bigint, index: number, array: BigUint64Array) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: bigint, index: number, array: BigUint64Array) => void, thisArg?: any): void;
+  includes(searchElement: bigint, fromIndex?: number): boolean;
+  indexOf(searchElement: bigint, fromIndex?: number): number;
+  join(separator?: string): string;
+  keys(): ArrayIterator<number>;
+  lastIndexOf(searchElement: bigint, fromIndex?: number): number;
+  map(callbackfn: (value: bigint, index: number, array: BigUint64Array) => bigint, thisArg?: any): BigUint64Array;
+  reduce(callbackfn: (previousValue: any, currentValue: bigint, currentIndex: number, array: BigUint64Array) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: bigint, currentIndex: number, array: BigUint64Array) => any, initialValue?: any): any;
+  reverse(): BigUint64Array;
+  set(array: any, offset?: number): void;
+  slice(start?: number, end?: number): BigUint64Array;
+  some(predicate: (value: bigint, index: number, array: BigUint64Array) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: bigint, b: bigint) => number | bigint): BigUint64Array;
+  subarray(begin?: number, end?: number): BigUint64Array;
+  toLocaleString(locales?: any, options?: any): string;
+  toReversed(): BigUint64Array;
+  toSorted(compareFn?: (a: bigint, b: bigint) => number): BigUint64Array;
+  toString(): string;
+  values(): ArrayIterator<bigint>;
+  with(index: number, value: bigint): BigUint64Array;
+  [Symbol.iterator](): ArrayIterator<bigint>;
+  [index: number]: bigint;
+}
+interface BigUint64ArrayConstructor {
+  readonly prototype: BigUint64Array;
+  new (length?: number): BigUint64Array;
+  new (array: Iterable<bigint>): BigUint64Array;
+  new (buffer: ArrayBuffer, byteOffset?: number, length?: number): BigUint64Array;
+  readonly BYTES_PER_ELEMENT: number;
+  of(...items: bigint[]): BigUint64Array;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => bigint, thisArg?: any): BigUint64Array;
+}
+declare var BigUint64Array: BigUint64ArrayConstructor;
+
+interface PromiseConstructor {
+  readonly prototype: Promise<any>;
+  new <T>(
+    executor: (resolve: (value: T | PromiseLike<T>) => void, reject: (reason?: any) => void) => void,
+  ): Promise<T>;
+  all(values: any): Promise<any>;
+  race(values: any): Promise<any>;
+  any(values: any): Promise<any>;
+  allSettled<T>(values: Iterable<T | PromiseLike<T>>): Promise<PromiseSettledResult<T>[]>;
+  resolve(): Promise<void>;
+  resolve<T>(value: T | PromiseLike<T>): Promise<T>;
+  reject<T = never>(reason?: any): Promise<T>;
+  withResolvers<T>(): {
+    promise: Promise<T>;
+    resolve: (value: T | PromiseLike<T>) => void;
+    reject: (reason?: any) => void;
+  };
+}
+declare var Promise: PromiseConstructor;
+
+interface String {
+  toString(): string;
+  charAt(pos: number): string;
+  charCodeAt(index: number): number;
+  codePointAt(pos: number): number | undefined;
+  concat(...strings: string[]): string;
+  indexOf(searchString: string, position?: number): number;
+  lastIndexOf(searchString: string, position?: number): number;
+  localeCompare(that: string, locales?: any, options?: any): number;
+  match(regexp: string | RegExp): RegExpMatchArray | null;
+  matchAll(regexp: RegExp): IterableIterator<RegExpExecArray>;
+  normalize(form?: string): string;
+  replace(searchValue: string | RegExp, replaceValue: string): string;
+  replace(searchValue: string | RegExp, replacer: (substring: string, ...args: any[]) => string): string;
+  replaceAll(searchValue: string | RegExp, replaceValue: string): string;
+  replaceAll(searchValue: string | RegExp, replacer: (substring: string, ...args: any[]) => string): string;
+  search(regexp: string | RegExp): number;
+  slice(start?: number, end?: number): string;
+  split(separator: string | RegExp, limit?: number): string[];
+  substring(start: number, end?: number): string;
+  substr(from: number, length?: number): string;
+  toLowerCase(): string;
+  toLocaleLowerCase(locales?: any): string;
+  toUpperCase(): string;
+  toLocaleUpperCase(locales?: any): string;
+  trim(): string;
+  trimStart(): string;
+  trimEnd(): string;
+  at(index: number): string | undefined;
+  includes(searchString: string, position?: number): boolean;
+  startsWith(searchString: string, position?: number): boolean;
+  endsWith(searchString: string, endPosition?: number): boolean;
+  padStart(maxLength: number, fillString?: string): string;
+  padEnd(maxLength: number, fillString?: string): string;
+  repeat(count: number): string;
+  isWellFormed(): boolean;
+  toWellFormed(): string;
+  readonly length: number;
+  valueOf(): string;
+}

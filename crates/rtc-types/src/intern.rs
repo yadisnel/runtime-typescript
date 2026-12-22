@@ -66,6 +66,23 @@ pub const CONSTRUCT_KEY: &str = "\u{1}new";
 /// constructed directly.
 pub const ABSTRACT_CONSTRUCT_KEY: &str = "\u{1}abstract new";
 
+/// The member that holds the type of an index signature by number (`[index: number]: T`).
+pub const NUMBER_INDEX_KEY: &str = "\u{1}[number]";
+
+/// The member that holds the type of an index signature by string (`[key: string]: T`).
+pub const STRING_INDEX_KEY: &str = "\u{1}[string]";
+
+/// Whether a member is one no program can write: construct or index signatures.
+#[must_use]
+pub fn is_signature_key(name: &str) -> bool {
+    name.starts_with('\u{1}')
+}
+
+/// Whether a member stands for an index signature.
+pub(crate) fn is_index_key(name: &str) -> bool {
+    name == NUMBER_INDEX_KEY || name == STRING_INDEX_KEY
+}
+
 /// A call signature.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Signature {
@@ -226,6 +243,8 @@ pub struct Interner {
     instances: HashMap<(TypeId, Vec<(u32, TypeId)>), TypeId>,
     /// The generic types, by index.
     generics: Vec<GenericDef>,
+    /// The library's `Iterable`, once its declarations are read: an array, a tuple or a string is one.
+    iterable: Option<u32>,
     /// The static side of each class, by the class's index: an object with its statics and its construct signature.
     class_shapes: HashMap<u32, TypeId>,
     /// The order in which each object type first declared its properties (`order.rs`).
@@ -273,6 +292,7 @@ impl Default for Interner {
             constraints: HashMap::new(),
             instances: HashMap::new(),
             generics: Vec::new(),
+            iterable: None,
             class_shapes: HashMap::new(),
             orders: HashMap::new(),
         };
@@ -388,6 +408,26 @@ impl Interner {
         self.union(&kept)
     }
 
+    /// The body of a generic type with its parameters replaced.
+    pub(crate) fn instance_body(&mut self, generic: u32, map: &[(u32, TypeId)]) -> TypeId {
+        let body = self.generic_body(generic);
+        self.substitute(body, map)
+    }
+
+    /// Adds the types `id` is made of to `pending`, those of its signatures included.
+    pub(crate) fn push_parts(&self, id: TypeId, pending: &mut Vec<TypeId>) {
+        match self.get(id) {
+            Type::Array { element, .. } => pending.push(*element),
+            Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
+            Type::Object { properties, calls } => {
+                pending.extend(properties.iter().map(|p| p.ty));
+                pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret])));
+            }
+            Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
+            _ => {}
+        }
+    }
+
     /// Whether `id` holds a type parameter somewhere: in itself, an element, a member, a property or a type
     /// argument. Each type is visited once, so a recursive type is walked in linear time.
     #[must_use]
@@ -406,6 +446,23 @@ impl Interner {
                 Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
                 _ => {}
             }
+        }
+        false
+    }
+
+    /// Whether `id` names one of `params` anywhere, in the signatures it holds too.
+    #[must_use]
+    pub fn mentions_any(&self, id: TypeId, params: &[u32]) -> bool {
+        let mut seen = std::collections::HashSet::new();
+        let mut pending = vec![id];
+        while let Some(current) = pending.pop() {
+            if !seen.insert(current) {
+                continue;
+            }
+            if matches!(self.get(current), Type::Param(param) if params.contains(param)) {
+                return true;
+            }
+            self.push_parts(current, &mut pending);
         }
         false
     }
@@ -505,6 +562,17 @@ impl Interner {
         let def = self.generics[generic as usize].clone();
         let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args).collect();
         self.substitute(def.body, &map)
+    }
+
+    /// Records which generic is the library's `Iterable`.
+    pub fn set_iterable(&mut self, generic: u32) {
+        self.iterable = Some(generic);
+    }
+
+    /// Whether a generic is the library's `Iterable`.
+    #[must_use]
+    pub fn is_iterable(&self, generic: u32) -> bool {
+        self.iterable == Some(generic)
     }
 
     /// Records the static side of class `class` as an object type, for relations.
@@ -728,7 +796,12 @@ impl Interner {
         }
         let mut parts: Vec<String> = calls.iter().map(|c| self.display_signature(c, ": ", next)).collect();
         parts.extend(constructs.iter().map(|c| format!("new {}", self.display_signature(c, ": ", next))));
-        for p in properties.iter().filter(|p| p.name != CONSTRUCT_KEY) {
+        for (key, shown) in [(STRING_INDEX_KEY, "string"), (NUMBER_INDEX_KEY, "number")] {
+            for p in properties.iter().filter(|p| p.name == key) {
+                parts.push(format!("[key: {shown}]: {}", self.display_at(p.ty, next)));
+            }
+        }
+        for p in properties.iter().filter(|p| !is_signature_key(&p.name)) {
             let readonly = if p.readonly { "readonly " } else { "" };
             let optional = if p.optional { "?" } else { "" };
             parts.push(format!("{readonly}{}{optional}: {}", p.name, self.display_at(p.ty, next)));

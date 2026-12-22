@@ -1,42 +1,48 @@
-//! The generic types of the library that the checker models (007 T017, FR-001): `Promise`, `PromiseLike`,
-//! `Generator`, `Iterator`, `Iterable`, `IterableIterator` and their async forms. Each is a generic of the interner
-//! whose body holds the members a program uses, typed loosely until the library's declarations are checked; what
-//! matters is its type arguments, which `await`, `async` functions, generators and `for…of` read.
+//! The generic types of the library that `await`, `async` functions, generators and `for…of` read (007 T017, FR-001):
+//! `Promise`, `PromiseLike`, `Generator`, `Iterator`, `Iterable`, `IterableIterator` and their async forms, which
+//! `library.rs` declares. Each stays an instance of its generic, so its type arguments can be read.
 
 use crate::binder::Checker;
-use crate::generics::TypeParamInfo;
-use crate::intern::{Property, Type, TypeId, well_known};
+use crate::intern::{Type, TypeId, well_known};
 
-/// The modelled generics of the library, with their type parameters and the members of their bodies.
-const LIBRARY: &[(&str, &[&str], &[&str])] = &[
-    ("Promise", &["T"], &["then", "catch", "finally"]),
-    ("PromiseLike", &["T"], &["then"]),
-    ("Generator", &["T", "TReturn", "TNext"], &["next", "return", "throw"]),
-    ("AsyncGenerator", &["T", "TReturn", "TNext"], &["next", "return", "throw"]),
-    ("Iterator", &["T", "TReturn", "TNext"], &["next"]),
-    ("AsyncIterator", &["T", "TReturn", "TNext"], &["next"]),
-    ("Iterable", &["T"], &[]),
-    ("AsyncIterable", &["T"], &[]),
-    ("IterableIterator", &["T"], &["next"]),
-    ("AsyncIterableIterator", &["T"], &["next"]),
+/// The generics of the library whose type arguments the checker reads.
+const LIBRARY: [&str; 13] = [
+    "Promise",
+    "PromiseLike",
+    "Generator",
+    "AsyncGenerator",
+    "Iterator",
+    "AsyncIterator",
+    "Iterable",
+    "AsyncIterable",
+    "IterableIterator",
+    "AsyncIterableIterator",
+    "ArrayIterator",
+    "MapIterator",
+    "SetIterator",
 ];
 
-/// How many aliases of aliases [`Checker::unaliased`] opens.
-const MAX_ALIASES: usize = 8;
+/// The names of the members that give an iterator.
+const ITERATOR: &str = "[Symbol.iterator]";
+const ASYNC_ITERATOR: &str = "[Symbol.asyncIterator]";
 
-/// The library types a `for…of` iterates or an iteration method returns, whose first type argument is the element.
-const ITERATED: &[&str] = &[
+/// The generics whose first type argument is what they yield.
+const ITERABLES: [&str; 11] = [
     "Generator",
     "Iterator",
     "Iterable",
     "IterableIterator",
     "AsyncGenerator",
+    "AsyncIterator",
     "AsyncIterable",
     "AsyncIterableIterator",
+    "ArrayIterator",
+    "MapIterator",
+    "SetIterator",
 ];
 
-/// The methods that make an object iterable.
-const ITERATION_METHODS: [&str; 2] = ["[Symbol.iterator]", "[Symbol.asyncIterator]"];
+/// How many aliases of aliases [`Checker::unaliased`] opens.
+const MAX_ALIASES: usize = 8;
 
 /// What a function is, for its returns and its `yield`s.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -52,67 +58,42 @@ pub(crate) struct FunctionKind {
 impl Checker {
     /// The interner's index of the library generic `name`, when the program does not declare a type of that name.
     pub(crate) fn library_generic(&mut self, name: &str) -> Option<u32> {
-        let (_, params, members) = LIBRARY.iter().find(|(n, _, _)| *n == name)?;
-        if self.lookup_type_name(name).is_some() {
+        if !LIBRARY.contains(&name) || self.lookup_type_name(name).is_some() {
             return None;
         }
-        if let Some(id) = self.library_generics.get(name) {
-            return Some(*id);
+        // Naming it opens the library, which records them all.
+        self.library_generic_type(name).map(|(_, generic)| generic)
+    }
+
+    /// Records the interner's index of each generic whose type arguments are read, once the library is open.
+    pub(crate) fn record_library_generics(&mut self) {
+        for name in LIBRARY {
+            if let Some((_, generic)) = self.declared.library.as_ref().and_then(|scope| scope.generic_of(name)) {
+                self.library_generics.insert(name.to_owned(), generic);
+                if name == "Iterable" {
+                    self.types.set_iterable(generic);
+                }
+            }
         }
-        let ids: Vec<u32> = params
-            .iter()
-            .enumerate()
-            .map(|(i, param)| {
-                let id = u32::try_from(self.type_params.len()).expect("fewer type parameters than u32::MAX");
-                let ty = self.types.intern(Type::Param(id));
-                self.types.set_name(ty, param);
-                // A generator's return and next types default to `any`, read as the error type.
-                let default = (i > 0).then_some(well_known::ERROR);
-                self.type_params.push(TypeParamInfo { name: (*param).to_owned(), default, is_const: false });
-                id
-            })
-            .collect();
-        let anything = self.types.intern(Type::Array { element: well_known::ERROR, readonly: false });
-        let loose = self.types.intern(Type::Object {
-            properties: Vec::new(),
-            calls: vec![crate::intern::Signature {
-                params: vec![crate::intern::Parameter {
-                    name: "args".to_owned(),
-                    ty: anything,
-                    optional: false,
-                    rest: true,
-                }],
-                ret: well_known::ERROR,
-                type_params: Vec::new(),
-                predicate: None,
-                method: false,
-            }],
-        });
-        let mut properties: Vec<Property> = members.iter().map(|m| Property::new(*m, loose)).collect();
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
-        let body = self.types.intern(Type::Object { properties, calls: Vec::new() });
-        let generic = self.types.new_generic(name, ids);
-        self.types.set_generic_body(generic, body);
-        self.library_generics.insert(name.to_owned(), generic);
-        Some(generic)
     }
 
     /// An instance of the library generic `name` with `args`.
     pub(crate) fn library_instance(&mut self, name: &str, args: Vec<TypeId>) -> TypeId {
         match self.library_generic(name) {
-            Some(generic) => self.types.intern(Type::Instance { generic, args }),
+            Some(generic) => {
+                // The parameters left out take their defaults.
+                let params = self.types.generic_params(generic);
+                let missing = params.iter().skip(args.len());
+                let defaults: Vec<TypeId> =
+                    missing.map(|p| self.type_params[*p as usize].default.unwrap_or(well_known::UNKNOWN)).collect();
+                let args = args.into_iter().chain(defaults).collect();
+                self.types.intern(Type::Instance { generic, args })
+            }
             None => well_known::ERROR,
         }
     }
 
-    /// The type argument `index` of an instance of one of the library generics `names`.
-    fn library_argument(&self, ty: TypeId, names: &[&str], index: usize) -> Option<TypeId> {
-        let Type::Instance { generic, args } = self.types.get(ty) else { return None };
-        let is_one = names.iter().any(|n| self.library_generics.get(*n) == Some(generic));
-        if is_one { args.get(index).copied() } else { None }
-    }
-
-    /// The library type an alias names (`type P<T> = Promise<T>`), or `ty` itself.
+    /// `ty` with the aliases of a library generic around it opened: `type Later<T> = Promise<T>` is a `Promise`.
     pub(crate) fn unaliased(&mut self, ty: TypeId) -> TypeId {
         let mut current = ty;
         for _ in 0..MAX_ALIASES {
@@ -123,6 +104,24 @@ impl Checker {
             current = self.types.expand_once(current);
         }
         ty
+    }
+
+    /// Whether a generic is the library's `PromiseLike`.
+    pub(crate) fn is_thenable_generic(&self, generic: u32) -> bool {
+        self.library_generics.get("PromiseLike") == Some(&generic)
+    }
+
+    /// What a promise of the library is resolved with.
+    pub(crate) fn promised(&mut self, ty: TypeId) -> Option<TypeId> {
+        self.library_argument(ty, &["Promise", "PromiseLike"], 0)
+    }
+
+    /// The type argument `index` of an instance of one of the library generics `names`.
+    fn library_argument(&mut self, ty: TypeId, names: &[&str], index: usize) -> Option<TypeId> {
+        let ty = self.unaliased(ty);
+        let Type::Instance { generic, args } = self.types.get(ty) else { return None };
+        let is_one = names.iter().any(|n| self.library_generics.get(*n) == Some(generic));
+        if is_one { args.get(index).copied() } else { None }
     }
 
     /// TS1064 for the return type of an `async` function that is not the library's `Promise`.
@@ -156,11 +155,6 @@ impl Checker {
         self.types.union(&members)
     }
 
-    /// The element a generator, an iterator or an iterable yields, for `for…of`.
-    pub(crate) fn iterated(&self, ty: TypeId) -> Option<TypeId> {
-        self.library_argument(ty, ITERATED, 0).or_else(|| self.iterated_by_method(ty))
-    }
-
     /// The member of `object` that a read by a well-known symbol gives (`object[Symbol.iterator]`): the one the object
     /// declares, or the iteration method of an array, a tuple or a string.
     pub(crate) fn symbol_keyed_member(&mut self, object: TypeId, key: &rtc_swc::ast::Expr) -> Option<TypeId> {
@@ -184,31 +178,38 @@ impl Checker {
         self.own_property(object, &format!("[Symbol.{}]", name.sym))
     }
 
-    /// The element an object with a `[Symbol.iterator]` or `[Symbol.asyncIterator]` method yields: the type
-    /// argument of the library type the method returns; for an iterator of the program's own, the error type, as
-    /// the members of its results are not followed.
-    fn iterated_by_method(&self, ty: TypeId) -> Option<TypeId> {
-        let object = match self.types.get(ty) {
-            Type::Instance { generic, .. } => self.types.generic_body(*generic),
-            _ => ty,
-        };
-        let Type::Object { properties, .. } = self.types.get(object) else { return None };
-        let method = properties.iter().find(|p| ITERATION_METHODS.contains(&p.name.as_str()))?;
-        let Type::Object { calls, .. } = self.types.get(method.ty) else { return Some(well_known::ERROR) };
-        let element =
-            |ret| self.library_argument(ret, ITERATED, 0).or_else(|| self.library_argument(ret, &["AsyncIterator"], 0));
-        let returned = calls.first().and_then(|call| element(call.ret));
-        // Inside a generic type the element may name its type parameters, which this instance replaces.
-        Some(
-            returned
-                .filter(|element| object == ty || !self.types.mentions_param(*element))
-                .unwrap_or(well_known::ERROR),
-        )
+    /// The element an iterable yields, for `for…of`, spreads and patterns: the type argument of one of the library, or
+    /// what the iterator its `[Symbol.iterator]()` returns gives as `value`.
+    pub(crate) fn iterated(&mut self, ty: TypeId) -> Option<TypeId> {
+        if let Some(element) = self.library_argument(ty, &ITERABLES, 0) {
+            return Some(element);
+        }
+        let expanded = self.types.expand(ty);
+        if !matches!(self.types.get(expanded), Type::Object { .. }) {
+            return None;
+        }
+        let method = [ITERATOR, ASYNC_ITERATOR].iter().find_map(|name| self.own_property(expanded, name))?;
+        let iterator = self.first_signature(method).map_or(well_known::ERROR, |s| s.ret);
+        if iterator == well_known::ERROR {
+            return Some(iterator);
+        }
+        if let Some(element) = self.library_argument(iterator, &ITERABLES, 0) {
+            return Some(element);
+        }
+        let next = self.property(iterator, "next")?;
+        let result = self.first_signature(next).map_or(well_known::ERROR, |s| s.ret);
+        let result = self.awaited(result);
+        Some(self.property(result, "value").unwrap_or(well_known::ERROR))
+    }
+
+    /// Whether a generic of the interner is the library's `Iterable`.
+    pub(crate) fn is_iterable_generic(&self, generic: u32) -> bool {
+        self.library_generics.get("Iterable") == Some(&generic)
     }
 
     /// The type a `return` of a function of `kind` declared to return `declared` must fit: what the promise of an
     /// `async` function holds, the return type of a generator.
-    pub(crate) fn return_target(&self, kind: FunctionKind, declared: TypeId) -> TypeId {
+    pub(crate) fn return_target(&mut self, kind: FunctionKind, declared: TypeId) -> TypeId {
         if kind.is_generator {
             let names = if kind.is_async { ["AsyncGenerator", "AsyncIterator"] } else { ["Generator", "Iterator"] };
             return self.library_argument(declared, &names, 1).unwrap_or(well_known::ERROR);
@@ -237,7 +238,7 @@ impl Checker {
             return;
         }
         let name = if kind.is_async { "AsyncGenerator" } else { "Generator" };
-        let generator = self.library_instance(name, vec![well_known::NEVER, well_known::VOID, well_known::UNKNOWN]);
+        let generator = self.library_instance(name, vec![well_known::ERROR, well_known::ERROR, well_known::UNKNOWN]);
         if !self.assignable(generator, declared) {
             let message = self.not_assignable(generator, declared, false);
             self.report(crate::codes::NOT_ASSIGNABLE, at, message);
@@ -245,7 +246,7 @@ impl Checker {
     }
 
     /// The type a `yield` of a generator declared to return `declared` must fit.
-    pub(crate) fn yield_target(&self, kind: FunctionKind, declared: Option<TypeId>) -> Option<TypeId> {
+    pub(crate) fn yield_target(&mut self, kind: FunctionKind, declared: Option<TypeId>) -> Option<TypeId> {
         let names = if kind.is_async { ["AsyncGenerator", "AsyncIterator"] } else { ["Generator", "Iterator"] };
         declared.and_then(|d| {
             self.library_argument(d, &names, 0)

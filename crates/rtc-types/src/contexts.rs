@@ -31,7 +31,71 @@ fn is_free_of_effects(expr: &Expr) -> bool {
     }
 }
 
+/// What a context expects of an array literal.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ArrayContext {
+    /// The elements of a tuple, when it expects one.
+    pub tuple: Option<Vec<TypeId>>,
+    /// The type of any element, when it expects an array or an iterable.
+    element: Option<TypeId>,
+}
+
+impl ArrayContext {
+    /// What it expects of the element at `index`.
+    pub fn at(&self, index: usize) -> Option<TypeId> {
+        self.tuple.as_ref().and_then(|elements| elements.get(index).copied()).or(self.element)
+    }
+}
+
 impl Checker {
+    /// What a context of type `expected` expects of an array literal: the first tuple among its members, or else the
+    /// element of the first array or iterable.
+    pub(crate) fn array_context(&mut self, expected: TypeId) -> ArrayContext {
+        let mut context = ArrayContext::default();
+        for member in self.context_members(expected) {
+            match self.types.get(member).clone() {
+                Type::Tuple { elements, .. } if context.tuple.is_none() => context.tuple = Some(elements),
+                Type::Array { element, .. } => context.element = context.element.or(Some(element)),
+                _ if context.element.is_none() && member != well_known::ERROR => {
+                    context.element = self.iterated(member);
+                }
+                _ => {}
+            }
+        }
+        context
+    }
+
+    /// The members of a type a context gives, aliases opened and a type parameter read as its constraint.
+    fn context_members(&mut self, expected: TypeId) -> Vec<TypeId> {
+        let mut members = Vec::new();
+        for member in self.types.members(expected) {
+            let opened = self.unaliased(member);
+            let opened = match self.types.get(opened) {
+                Type::Instance { generic, .. } if !self.library_generics.values().any(|g| g == generic) => {
+                    self.types.expand(opened)
+                }
+                Type::Param(param) => self.types.constraint(*param).filter(|c| *c != opened).unwrap_or(opened),
+                _ => opened,
+            };
+            members.extend(self.types.members(opened));
+        }
+        members
+    }
+
+    /// The type a parameter of a generic signature gives its argument as a context before anything is inferred: a type
+    /// parameter stands for its constraint, or for nothing. None when nothing of it is known.
+    pub(crate) fn open_context(&mut self, param: TypeId, type_params: &[u32]) -> Option<TypeId> {
+        let map: Vec<(u32, TypeId)> = type_params
+            .iter()
+            .map(|p| {
+                let known = self.types.constraint(*p).filter(|c| !self.types.mentions_param(*c));
+                (*p, known.unwrap_or(well_known::ERROR))
+            })
+            .collect();
+        let context = self.types.substitute(param, &map);
+        (context != well_known::ERROR).then_some(context)
+    }
+
     /// `a, b, c`: the value of the last part, which the context types; TS2695 at the first when evaluating it does
     /// nothing, except in `(0, object.method)` and `(0, eval)`, which call without a receiver.
     pub(crate) fn sequence(&mut self, seq: &SeqExpr, expected: Option<TypeId>) -> TypeId {

@@ -14,7 +14,12 @@ fn a_literal_shows_as_its_primitive_unless_the_target_holds_literals() {
         ("export const e: 1 | 2 = 3;\n", "Type '3' is not assignable to type '1 | 2'."),
         ("export const x: boolean = 1;\n", "Type 'number' is not assignable to type 'boolean'."),
         ("export const z: boolean | \"a\" = 2;\n", "Type '2' is not assignable to type '\"a\" | boolean'."),
-        ("export const n: string | undefined = 4;\n", "Type '4' is not assignable to type 'string | undefined'."),
+        // `null` and `undefined` are left out of the target when one type is left and the source is neither.
+        ("export const n: string | undefined = 4;\n", "Type 'number' is not assignable to type 'string'."),
+        ("export const m: string | null | undefined = 4;\n", "Type 'number' is not assignable to type 'string'."),
+        ("export const o: 1 | undefined = 4;\n", "Type '4' is not assignable to type '1'."),
+        ("export const i: string | undefined = null;\n", "Type 'null' is not assignable to type 'string | undefined'."),
+        ("export const l: boolean | undefined = 4;\n", "Type '4' is not assignable to type 'boolean | undefined'."),
         (
             "export function f(x: number): void {}\nf(\"z\");\n",
             "Argument of type 'string' is not assignable to parameter of type 'number'.",

@@ -283,7 +283,10 @@ impl Checker {
         for item in &module.body {
             match item {
                 ModuleItem::Stmt(stmt) => self.check_stmt(stmt),
-                ModuleItem::ModuleDecl(decl) => self.check_module_decl(decl),
+                ModuleItem::ModuleDecl(decl) => {
+                    let earlier = self.earlier_stars(module, decl.span());
+                    self.check_module_decl(decl, &earlier);
+                }
             }
         }
         self.declared.auto_lets.assigned_names.pop();
@@ -315,18 +318,39 @@ impl Checker {
         }
     }
 
-    fn check_module_decl(&mut self, decl: &ModuleDecl) {
+    /// `export default expr`: a name exports all it means, a type alone too; another expression, its value.
+    fn check_default_expression(&mut self, expr: &rtc_swc::ast::Expr) {
+        if let rtc_swc::ast::Expr::Ident(name) = expr
+            && self.lookup(&name.sym).is_none_or(|s| self.symbols[s].kind == SymbolKind::TypeImport)
+            && self.lookup_type_name(&name.sym).is_some()
+        {
+            return;
+        }
+        let ty = self.check_expr(expr, None);
+        if !matches!(expr, rtc_swc::ast::Expr::Ident(name) if self.lookup(&name.sym).is_some()) {
+            self.set_default_type(ty);
+        }
+    }
+
+    /// The modules the `export *`s of a module name before the declaration at `at`.
+    fn earlier_stars(&mut self, module: &Module, at: Span) -> Vec<usize> {
+        let names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
+        let from = names[self.file].clone();
+        let sources = module.body.iter().filter_map(|item| match item {
+            ModuleItem::ModuleDecl(ModuleDecl::ExportAll(all)) if all.span.lo < at.lo => Some(&all.src),
+            _ => None,
+        });
+        sources
+            .filter_map(|src| crate::modules::resolve_specifier(&names, &from, &src.value.to_string_lossy()))
+            .collect()
+    }
+
+    fn check_module_decl(&mut self, decl: &ModuleDecl, earlier: &[usize]) {
         match decl {
             ModuleDecl::ExportDecl(export) => self.check_decl(&export.decl),
-            ModuleDecl::ExportDefaultExpr(export) => {
-                let ty = self.check_expr(&export.expr, None);
-                self.set_default_type(ty);
-            }
+            ModuleDecl::ExportDefaultExpr(export) => self.check_default_expression(&export.expr),
             ModuleDecl::ExportDefaultDecl(export) => self.check_default(&export.decl),
-            ModuleDecl::TsExportAssignment(export) => {
-                let ty = self.check_expr(&export.expr, None);
-                self.set_default_type(ty);
-            }
+            ModuleDecl::TsExportAssignment(export) => self.check_default_expression(&export.expr),
             ModuleDecl::ExportNamed(named) if named.src.is_none() => self.check_local_exports(named),
             // A module another one re-exports from must be in the program (TS2307), and a name it re-exports
             // must be one it exports (TS2305) and must not come back to itself (TS2303).
@@ -347,10 +371,11 @@ impl Checker {
                     }
                 }
             }
-            ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, type_only, with, .. }) => {
+            ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, type_only, with, span }) => {
                 self.check_type_only_attributes(*type_only, with.as_deref(), src.span);
                 if let Some(target) = self.resolve_source(src) {
                     self.check_star_source(target, src);
+                    self.check_star_conflicts(earlier, target, *span);
                 }
             }
             _ => {}
@@ -992,7 +1017,7 @@ impl Checker {
     /// The head of a loop that declares nothing: a name, a member or a pattern of them takes each element.
     fn assign_loop_head(&mut self, head: &Pat, element: TypeId) {
         match head {
-            Pat::Ident(binding) => self.assign_loop_target(&binding.id),
+            Pat::Ident(binding) => self.assign_loop_target(&binding.id, element),
             Pat::Expr(expr) => {
                 self.check_expr(expr, None);
             }
