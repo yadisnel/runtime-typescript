@@ -1,0 +1,9 @@
+error[strict::global-write]: writing to 'globalThis' shares state through a global
+ --> src/main.ts:1:37
+  |
+1 | (globalThis as { counter?: number }).counter = 1;
+  |                                     ^^^^^^^^^^^^ write to 'globalThis'
+  |
+  = help: Declare a variable at the top of a module and export it.
+
+1 error

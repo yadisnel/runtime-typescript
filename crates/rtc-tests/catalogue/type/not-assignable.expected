@@ -1,0 +1,9 @@
+error[type::not-assignable]: Type 'string' is not assignable to type 'number'.
+ --> src/main.ts:1:7
+  |
+1 | const port: number = "8080";
+  |       ^^^^
+  |
+  = help: Change the value, or the declared type if the value is right.
+
+1 error

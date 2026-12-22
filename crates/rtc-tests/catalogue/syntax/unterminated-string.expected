@@ -1,0 +1,9 @@
+error[syntax::unterminated-string]: Unterminated string constant
+ --> src/main.ts:1:14
+  |
+1 | const name = "ada;
+  |              ^^^^^
+  |
+  = help: Close the string on its line, or use a template with backticks for several lines.
+
+1 error

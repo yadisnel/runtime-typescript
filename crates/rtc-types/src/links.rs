@@ -46,7 +46,8 @@ fn by_name(index: &HashMap<String, usize>, from: &str, specifier: &str) -> Optio
     if specifier.starts_with('/') {
         return None;
     }
-    if !(specifier.starts_with("./") || specifier.starts_with("../")) {
+    let relative = [".", ".."].contains(&specifier) || specifier.starts_with("./") || specifier.starts_with("../");
+    if !relative {
         // A module of the standard library (`rt:ui/jsx-runtime`) is the program's file of that name; any other bare
         // name is a package, which the official compiler looks for in `node_modules` and never in the program.
         if !specifier.starts_with("rt:") {
@@ -68,6 +69,11 @@ fn by_name(index: &HashMap<String, usize>, from: &str, specifier: &str) -> Optio
     }
     let joined = parts.join("/");
     let joined = joined.trim_start_matches('/');
+    // `.`, `..` and a path that ends in `/` name a folder: its `index.ts`.
+    if specifier.ends_with('/') || specifier.rsplit('/').next().is_some_and(|last| last == "." || last == "..") {
+        let name = if joined.is_empty() { "index.ts".to_owned() } else { format!("{joined}/index.ts") };
+        return index.get(&name).copied();
+    }
     let stem = joined.strip_suffix(".js").map_or_else(|| joined.to_owned(), |s| format!("{s}.ts"));
     [stem.as_str(), joined]
         .iter()

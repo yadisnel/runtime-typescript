@@ -1,0 +1,9 @@
+error[syntax::invalid-escape]: Bad character escape sequence, expected 2 hex characters
+ --> src/main.ts:1:15
+  |
+1 | const text = "\x4";
+  |               ^^^
+  |
+  = help: Write `\xHH`, `\uHHHH` or `\u{H…}`, or `\\` for a backslash.
+
+1 error

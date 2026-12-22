@@ -1,0 +1,9 @@
+error[syntax::jsx-unclosed]: Unterminated JSX contents
+ --> src/routes/index.tsx:1:22
+  |
+1 | export default () => <main>hello;
+  |                      ^^^^^^
+  |
+  = help: Add the closing tag, or end the tag with `/>` when it has nothing inside.
+
+1 error

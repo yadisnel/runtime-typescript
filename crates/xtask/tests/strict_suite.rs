@@ -313,9 +313,12 @@ fn options_are_read_from_the_command_line() {
             release: true,
             row: Some("accepted-good".to_owned()),
             code: Some("strict::eval".to_owned()),
-            record: false
+            ..Options::default()
         })
     );
+    let lang = Options { suite: Some("lang".to_owned()), ..Options::default() };
+    assert_eq!(options(&args(&["--suite", "lang"])), Ok(lang));
+    assert_eq!(options(&args(&["--suite", "other"])), Err("strict-suite has no suite `other`".to_owned()));
     assert_eq!(options(&args(&["--record"])), Ok(Options { record: true, ..Options::default() }));
     assert!(options(&args(&["--row"])).is_err());
     assert!(options(&args(&["--code"])).is_err());

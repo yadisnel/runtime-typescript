@@ -183,3 +183,15 @@ fn the_diagnostics_of_the_project_get_their_rewrites() {
     let edit = |start, end, text: &str| vec![Edit { span: Span { file: 1, start, end }, text: text.to_owned() }];
     assert_eq!(edits, [vec![], edit(0, 3, "let"), own.edits, edit(17, 19, "==="), vec![], vec![], vec![]]);
 }
+
+#[test]
+fn a_member_with_an_old_name_takes_the_new_one() {
+    let edits = |text: &str| -> Vec<(u32, String)> {
+        let found = rewrites(text, FileKind::Ts, 0);
+        assert!(found.iter().all(|rewrite| rewrite.code == Code::StrictAnnexB), "{found:?}");
+        found.into_iter().flat_map(|rewrite| rewrite.edits).map(|edit| (edit.span.start, edit.text)).collect()
+    };
+    assert_eq!(edits("a.trimLeft();"), [(2, "trimStart".to_owned())]);
+    assert_eq!(edits("a.trimRight().b; d.toGMTString();"), [(2, "trimEnd".to_owned()), (19, "toUTCString".to_owned())]);
+    assert_eq!(edits("a.substr(1); a.trim(); a[trimLeft]; trimLeft();"), []);
+}

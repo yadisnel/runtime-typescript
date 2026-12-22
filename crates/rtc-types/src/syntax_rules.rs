@@ -1,19 +1,21 @@
 //! Errors the shape of the tree alone decides (007 FR-001), found in one walk of a module: a mapped type without the
 //! type of its properties (TS7039), a type declared as the whole body of an `if` or a loop (TS1156), a decorator on a
 //! static block (TS1206), a modifier `static` written twice (TS1434), a module named with a string outside a
-//! declaration file (TS1035), a property read of `f<T>` (TS1477) and `import type defer * as ns` (TS1005 and TS1434).
+//! declaration file (TS1035), a property read of `f<T>` (TS1477), a type parameter named `in` (TS1359) and
+//! `import type defer * as ns` (TS1005 and TS1434).
 
 use rtc_swc::ast::{
     Class, ClassMember, Decl, Expr, ImportDecl, ImportPhase, ImportSpecifier, Lit, Module, Stmt, TsModuleName, TsType,
+    TsTypeParamDecl,
 };
 use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::binder::{Checker, offset};
 use crate::codes;
-use crate::walk::{Visit, walk_class, walk_decl, walk_expr, walk_module, walk_stmt, walk_type};
+use crate::walk::{Visit, walk_class, walk_decl, walk_expr, walk_module, walk_stmt, walk_type, walk_type_params};
 
 /// The errors the official compiler gives while it reads the text: with one of them it gives no others.
-const PARSE_ERRORS: [u32; 3] = [1005, 1434, 1477];
+const PARSE_ERRORS: [u32; 4] = [1005, 1359, 1434, 1477];
 
 /// An error of the walk: its official number, its place and its message.
 type Found = (u32, Span, String);
@@ -93,6 +95,14 @@ impl<'a> Visit<'a> for Rules<'_> {
     fn class(&mut self, class: &'a Class) {
         self.class_members(class);
         walk_class(self, class);
+    }
+
+    fn type_params(&mut self, params: &'a TsTypeParamDecl) {
+        for param in params.params.iter().filter(|param| &*param.name.sym == "in") {
+            let message = "Identifier expected. 'in' is a reserved word that cannot be used here.";
+            self.report(1359, param.name.span, message);
+        }
+        walk_type_params(self, params);
     }
 
     fn ts_type(&mut self, ty: &'a TsType) {

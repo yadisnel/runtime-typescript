@@ -1,0 +1,10 @@
+const d = { m() { return 1; }, n() { return 2; } };
+const e: string = d.m();
+const d2 = { m() { return 1; }, n() { return this.m(); } };
+const e2: string = d2.m();
+const e3: string = d2.n();
+const d4 = { n() { return this.m(); }, m() { return 1; }, get g() { return this.n(); } };
+const e4: string = d4.n();
+const e5: string = d4.g;
+const d6 = { a() { return this.b(); }, b() { return this.a(); }, get c() { return this.c; } };
+export { e, e2, e3, e4, e5, d6 };

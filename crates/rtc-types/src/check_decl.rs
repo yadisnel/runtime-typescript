@@ -75,13 +75,14 @@ impl Checker {
         self.pair_class_interfaces(items);
         self.group_enums(items);
         self.check_circular_bases(items);
+        self.record_recursive_aliases(items);
         self.check_type_declarations(items);
         // A later declaration of an interface names the type and the generic its first one declares.
         let firsts: Vec<&Hoisted<'_>> = items.iter().filter(|item| !self.is_later_hoisted(item)).collect();
         for item in firsts {
             if let Some(name) = item.type_name() {
                 self.declare_type(name, well_known::ERROR);
-                if let Some((params, span)) = item.generic() {
+                if let Some((params, span)) = self.generic_of(item) {
                     let ids = self.type_param_list(params);
                     let generic = self.generic_id(span, name, ids.clone());
                     self.declare_generic(name, ids, generic);
@@ -106,7 +107,9 @@ impl Checker {
                 break;
             }
         }
+        let settled = first..self.diagnostics.len();
         self.building_types = building;
+        self.check_circular_aliases(items);
         for item in items {
             match item {
                 Hoisted::Decl(decl) => self.hoist_decl(decl),
@@ -114,13 +117,14 @@ impl Checker {
             }
         }
         if self.declared.early_queries != early_queries {
-            self.read_queries_again(items);
+            self.read_queries_again(items, settled);
         }
     }
 
     /// Builds again the types and the signatures of a list of declarations, whose `typeof`s read values declared
-    /// further down.
-    fn read_queries_again(&mut self, items: &[Hoisted<'_>]) {
+    /// further down. What building the types reported, at `reported`, is reported again.
+    fn read_queries_again(&mut self, items: &[Hoisted<'_>], reported: std::ops::Range<usize>) {
+        self.diagnostics.drain(reported);
         let file = self.file;
         self.deferred_reads_done.retain(|(module, ..), _| *module != file);
         for item in items {
@@ -171,10 +175,10 @@ impl Checker {
 
     /// Records the body of a generic type declaration in the interner.
     fn set_body(&mut self, item: &Hoisted<'_>, body: TypeId) {
-        if let (Some(name), Some((params, span))) = (item.type_name(), item.generic()) {
+        if let (Some(name), Some((params, span))) = (item.type_name(), self.generic_of(item)) {
             let ids = self.type_param_list(params);
             let generic = self.generic_id(span, name, ids);
-            self.types.set_generic_body(generic, body);
+            self.set_generic_body(generic, body);
         }
     }
 
@@ -215,6 +219,18 @@ impl Checker {
         build(self);
         self.diagnostics.truncate(reported);
         self.building_types = building;
+    }
+
+    /// The type parameters and the span of the name of a declaration whose references stay instances until something
+    /// reads them: a generic type, a class, an interface, or an alias that names itself.
+    fn generic_of<'a>(&self, item: &Hoisted<'a>) -> Option<(Option<&'a rtc_swc::ast::TsTypeParamDecl>, Span)> {
+        match item {
+            Hoisted::Decl(Decl::TsTypeAlias(alias)) if alias.type_params.is_none() => {
+                let recursive = self.declared.recursive_aliases.contains(&(self.file, alias.id.span.lo));
+                recursive.then_some((None, alias.id.span))
+            }
+            _ => item.generic(),
+        }
     }
 
     /// Declares the type an alias or an interface names, and gives it.
@@ -265,7 +281,10 @@ impl Checker {
         // The union a template literal type makes keeps no alias name: messages write its members.
         let template = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
             if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsLitType(l) if matches!(l.lit, rtc_swc::ast::TsLit::Tpl(_))));
-        if ty != well_known::ERROR && !template {
+        // Another name for a type that has one, `type B = A`, changes no message either.
+        let renamed = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
+            if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeRef(_)) && self.types.name(ty).is_some());
+        if !template && !renamed && self.types.takes_name(ty) {
             self.types.set_name(ty, name);
         }
         Some(ty)
@@ -288,6 +307,8 @@ impl Checker {
     fn hoist_default(&mut self, decl: &DefaultDecl) {
         match decl {
             DefaultDecl::Class(class) => {
+                let id = self.class_expr_id(class);
+                self.record_late_class(id, &class.class);
                 if let Some(ident) = &class.ident {
                     let id = self.class_id(ident.span, &ident.sym);
                     let value = self.classes[id as usize].value;
@@ -300,7 +321,13 @@ impl Checker {
                     && self.lookup_local(&ident.sym).is_none()
                 {
                     let ty = self.declared_signature(&function.function);
-                    self.declare(&ident.sym, ty, SymbolKind::Function, ident.span);
+                    let index = self.declare(&ident.sym, ty, SymbolKind::Function, ident.span);
+                    let named = rtc_swc::ast::FnDecl {
+                        ident: ident.clone(),
+                        declare: false,
+                        function: function.function.clone(),
+                    };
+                    self.record_late_function(index, &named);
                 }
             }
             DefaultDecl::TsInterfaceDecl(_) => {}
@@ -338,10 +365,14 @@ impl Checker {
         for item in &module.body {
             match item {
                 ModuleItem::Stmt(stmt) => self.check_stmt(stmt),
-                ModuleItem::ModuleDecl(decl) => self.check_module_decl(decl),
+                ModuleItem::ModuleDecl(decl) => {
+                    let earlier = self.earlier_stars(module, decl.span());
+                    self.check_module_decl(decl, &earlier);
+                }
             }
         }
         self.declared.auto_lets.assigned_names.pop();
+        self.check_ambient_values(module);
     }
 
     /// `export =` in a module with other exports (TS2309).
@@ -370,18 +401,35 @@ impl Checker {
         }
     }
 
-    fn check_module_decl(&mut self, decl: &ModuleDecl) {
+    /// `export default expr`: a name exports all it means, a type alone too; another expression, its value.
+    fn check_default_expression(&mut self, expr: &rtc_swc::ast::Expr) {
+        if let rtc_swc::ast::Expr::Ident(name) = expr
+            && self.lookup(&name.sym).is_none_or(|s| self.symbols[s].kind == SymbolKind::TypeImport)
+            && self.lookup_type_name(&name.sym).is_some()
+        {
+            return;
+        }
+        let ty = self.check_expr(expr, None);
+        if !matches!(expr, rtc_swc::ast::Expr::Ident(name) if self.lookup(&name.sym).is_some()) {
+            self.set_default_type(ty);
+        }
+    }
+
+    /// The modules the `export *`s of a module name before the declaration at `at`.
+    fn earlier_stars(&self, module: &Module, at: Span) -> Vec<usize> {
+        let sources = module.body.iter().filter_map(|item| match item {
+            ModuleItem::ModuleDecl(ModuleDecl::ExportAll(all)) if all.span.lo < at.lo => Some(&all.src),
+            _ => None,
+        });
+        sources.filter_map(|src| self.links.target(self.file, &src.value.to_string_lossy())).collect()
+    }
+
+    fn check_module_decl(&mut self, decl: &ModuleDecl, earlier: &[usize]) {
         match decl {
             ModuleDecl::ExportDecl(export) => self.check_decl(&export.decl),
-            ModuleDecl::ExportDefaultExpr(export) => {
-                let ty = self.check_expr(&export.expr, None);
-                self.set_default_type(ty);
-            }
+            ModuleDecl::ExportDefaultExpr(export) => self.check_default_expression(&export.expr),
             ModuleDecl::ExportDefaultDecl(export) => self.check_default(&export.decl),
-            ModuleDecl::TsExportAssignment(export) => {
-                let ty = self.check_expr(&export.expr, None);
-                self.set_default_type(ty);
-            }
+            ModuleDecl::TsExportAssignment(export) => self.check_default_expression(&export.expr),
             ModuleDecl::ExportNamed(named) if named.src.is_none() => self.check_local_exports(named),
             // A module another one re-exports from must be in the program (TS2307), and a name it re-exports
             // must be one it exports (TS2305) and must not come back to itself (TS2303).
@@ -402,10 +450,11 @@ impl Checker {
                     }
                 }
             }
-            ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, type_only, with, .. }) => {
+            ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, type_only, with, span }) => {
                 self.check_type_only_attributes(*type_only, with.as_deref(), src.span);
                 if let Some(target) = self.resolve_source(src) {
                     self.check_star_source(target, src);
+                    self.check_star_conflicts(earlier, target, *span);
                 }
             }
             _ => {}
@@ -496,6 +545,7 @@ impl Checker {
                     for (name, span) in names {
                         let index = self.declare(&name, well_known::ERROR, kind, span);
                         self.record_late(index, &alone);
+                        self.record_late_value(index, &alone);
                         self.record_const_value(kind, declarator, index);
                     }
                 }
@@ -504,6 +554,7 @@ impl Checker {
                 let id = self.class_id(class.ident.span, &class.ident.sym);
                 let value = self.classes[id as usize].value;
                 self.declare(&class.ident.sym, value, SymbolKind::Class, class.ident.span);
+                self.record_late_class(id, &class.class);
             }
             Decl::TsEnum(decl) if self.is_later_enum(decl) => {}
             Decl::TsEnum(decl) => {
@@ -530,6 +581,7 @@ impl Checker {
         let Some(index) = previous else {
             let ty = self.declared_signature(&function.function);
             let index = self.declare(name, ty, SymbolKind::Function, function.ident.span);
+            self.record_late_function(index, function);
             if function.function.body.is_none() {
                 self.overloaded.insert(index);
             }
@@ -617,7 +669,8 @@ impl Checker {
                 None => c.declared.inferred_returns.get(&(c.file, function.span)).copied().unwrap_or(well_known::ERROR),
             };
             let predicate = c.predicate(function.return_type.as_deref(), &params);
-            Signature { params, ret, type_params, predicate, method: false, this: c.declared_this(function) }
+            let this = c.declared_this(function);
+            Signature { type_params, predicate, this, ..Signature::new(params, ret) }
         })
     }
 
@@ -1031,6 +1084,7 @@ impl Checker {
             other => other.clone(),
         };
         let iterated = self.check_loop_source(&head, &looping.right);
+        let iterated = self.known(&looping.right, iterated);
         self.widen_loop_assignments(&looping.body);
         self.check_iterated(iterated, looping.right.span(), looping.is_await);
         let element = self.element_of(iterated);
@@ -1156,9 +1210,6 @@ impl Checker {
         if let Some(element) = self.iterated(iterated) {
             return element;
         }
-        if let Some(element) = self.iterator_element(iterated) {
-            return element;
-        }
         let iterated = self.types.expand(iterated);
         match self.types.get(iterated).clone() {
             Type::Array { element, .. } => element,
@@ -1264,21 +1315,26 @@ impl Checker {
         }
     }
 
+    /// Checks a function and gives its name the type its body tells.
+    pub(crate) fn check_function_declaration(&mut self, function: &rtc_swc::ast::FnDecl) {
+        let f = &function.function;
+        let ty = self.check_function_value(f, None, false);
+        let ids = self.type_param_list(f.type_params.as_deref());
+        let ty = self.generic_signature(ty, ids);
+        if let Some(index) = self.lookup(&function.ident.sym)
+            && !self.overloaded.contains(&index)
+        {
+            let ty = self.settled(&crate::late_returns::Inferred::Function(index), ty, true);
+            self.symbols[index].ty = self.with_expandos(index, ty);
+            self.check_function_cycle(index, &function.ident, crate::late_returns::block(f.body.as_ref()));
+        }
+    }
+
     fn check_decl(&mut self, decl: &Decl) {
         match decl {
             Decl::Var(var) => self.check_var(var),
             Decl::Using(using) => self.check_using(using),
-            Decl::Fn(function) => {
-                let f = &function.function;
-                let ty = self.check_function_value(f, None, false);
-                let ids = self.type_param_list(f.type_params.as_deref());
-                let ty = self.generic_signature(ty, ids);
-                if let Some(index) = self.lookup(&function.ident.sym)
-                    && !self.overloaded.contains(&index)
-                {
-                    self.symbols[index].ty = self.with_expandos(index, ty);
-                }
-            }
+            Decl::Fn(function) => self.check_function_declaration(function),
             // The enum's own initializers may read the members declared before them.
             Decl::TsEnum(decl) => {
                 self.check_enum_name(decl);
@@ -1457,13 +1513,17 @@ impl Checker {
                 (Some(target), None) => target,
                 (None, Some(init)) => {
                     self.name_class_value(&binding.id.sym, init);
+                    self.name_function(&binding.id.sym, binding.id.span, init);
                     let ty = self.check_expr(init, None);
-                    if var.kind == VarDeclKind::Const { ty } else { self.widened_value(init, ty) }
+                    if var.kind == VarDeclKind::Const { ty } else { self.widen_value(init, ty) }
                 }
                 (None, None) => well_known::ERROR,
             };
             self.report_own_reads(names);
             if let Some(index) = self.lookup(&binding.id.sym) {
+                let body = declarator.init.as_deref().map_or(&[][..], crate::late_returns::body_of);
+                self.check_function_cycle(index, &binding.id, body);
+                let ty = self.settled(&crate::late_returns::Inferred::Function(index), ty, true);
                 let empty = declared.is_none() && self.begins_empty(&binding.id, declarator.init.as_deref());
                 let ty = if empty { self.follow_elements(index) } else { ty };
                 if var.kind == VarDeclKind::Let && declared.is_none() {
@@ -1571,7 +1631,7 @@ impl Checker {
         }
         let ty = self.check_returning(|c| c.check_expr(expr, contextual.map(|c| c.ret)));
         let ty = if kind.is_async { self.awaited(ty) } else { ty };
-        self.widened_value(expr, ty)
+        self.widen_value(expr, ty)
     }
 
     /// A returned value against what the function must return: in an `async` function, a promise of it fits too. Each
@@ -1596,7 +1656,7 @@ impl Checker {
             return self.check_against(arg, target, at, false);
         }
         let ty = self.check_expr(arg, Some(target));
-        let awaited = self.awaited(ty);
+        let awaited = self.awaited_at(ty, at, crate::thenables::Awaiting::Returned);
         if !self.assignable(awaited, target) {
             let message = self.not_assignable(awaited, target, false);
             self.report(codes::NOT_ASSIGNABLE, at, message);
@@ -1658,7 +1718,7 @@ impl Checker {
         } else {
             let ty = self.check_returning(|c| c.check_expr(arg, None));
             let ty = if kind.is_async { self.awaited(ty) } else { ty };
-            self.widened_value(arg, ty)
+            self.widen_value(arg, ty)
         };
         if let Some(context) = self.returns.last_mut() {
             context.returned.push(ty);
@@ -1775,8 +1835,8 @@ impl Checker {
             (None, Some(ty)) => self.inferred_return(kind, ty, well_known::NEVER),
             (None, None) => self.block_return(body, &context),
         };
-        let (params, type_params) = (signature_params, Vec::new());
-        self.callable(Signature { params, ret, type_params, predicate, method: false, this: None })
+        let ret = if declared.is_none() { self.declared.recursive_returns.named_result(ret) } else { ret };
+        self.callable(Signature { predicate, ..Signature::new(signature_params, ret) })
     }
 
     /// The return type a block body without an annotation gives its function: the union of what it returns, `void`
@@ -2015,11 +2075,11 @@ pub(crate) enum Hoisted<'a> {
     Default(&'a DefaultDecl),
 }
 
-impl Hoisted<'_> {
+impl<'a> Hoisted<'a> {
     /// The type name it declares: a class's instance type (its members come with classes, T013), an interface or an
     /// alias.
     /// The type parameters and the span of the name of a generic type declaration.
-    fn generic(&self) -> Option<(Option<&rtc_swc::ast::TsTypeParamDecl>, Span)> {
+    fn generic(&self) -> Option<(Option<&'a rtc_swc::ast::TsTypeParamDecl>, Span)> {
         match self {
             Hoisted::Decl(Decl::Class(c)) => Some((c.class.type_params.as_deref(), c.ident.span)),
             Hoisted::Decl(Decl::TsInterface(i)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(i)) => {

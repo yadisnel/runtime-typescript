@@ -1,0 +1,10 @@
+error[strict::require]: 'export =' is a CommonJS export
+ --> src/main.ts:2:1
+  |
+2 | export = config;
+  | ^^^^^^^^^^^^^^^^ CommonJS export
+  |
+  = help: Use `import` and `export`.
+  |   export default config;
+
+1 error

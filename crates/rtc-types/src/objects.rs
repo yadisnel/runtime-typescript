@@ -10,18 +10,18 @@ use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
 
+/// A method or a getter of an object literal without a return type, with what its body gives it.
+pub(crate) struct FoundMember {
+    name: String,
+    key: Span,
+    pub ty: TypeId,
+}
+
 impl Checker {
     /// An array literal: a tuple where the context expects one, otherwise an array of the widened element types;
     /// a spread adds the elements of what it spreads.
     pub fn array_literal(&mut self, array: &ArrayLit, expected: Option<TypeId>) -> TypeId {
-        let tuple_context = expected.and_then(|e| match self.types.get(e) {
-            Type::Tuple { elements, .. } => Some(elements.clone()),
-            _ => None,
-        });
-        let element_context = expected.and_then(|e| match self.types.get(e) {
-            Type::Array { element, .. } => Some(*element),
-            _ => None,
-        });
+        let context = expected.map(|e| self.array_context(e)).unwrap_or_default();
         let mut elements = Vec::new();
         let mut spread = false;
         for (i, element) in array.elems.iter().enumerate() {
@@ -33,10 +33,10 @@ impl Checker {
                 elements.push(self.element_of(iterated));
                 continue;
             }
-            let context = tuple_context.as_ref().and_then(|t| t.get(i).copied()).or(element_context);
-            elements.push(self.check_expr(&element.expr, context));
+            let part = context.at(i);
+            elements.push(self.check_expr(&element.expr, part));
         }
-        if tuple_context.is_some() && !spread {
+        if context.tuple.is_some() && !spread {
             return self.types.intern(Type::Tuple { elements, readonly: false });
         }
         let widened: Vec<TypeId> = elements.iter().map(|e| self.types.widen(*e)).collect();
@@ -75,7 +75,7 @@ impl Checker {
                         for property in self.types.declared_properties(ty) {
                             let public = property.access == crate::intern::Access::Public;
                             let copied = whole || (public && !property.on_prototype);
-                            if copied && property.name != crate::library::CLASS {
+                            if copied && property.name != crate::inferred_members::CLASS {
                                 put(&mut properties, property);
                             }
                         }
@@ -91,22 +91,30 @@ impl Checker {
             }
         }
         let ty = self.types.object(properties, Vec::new());
-        let inferred = self.check_methods(object, ty, expected, false);
-        if inferred.is_empty() {
-            return ty;
-        }
-        // The methods without a return type give what their bodies return.
+        let this = expected.map(|e| self.non_null(e)).filter(|e| self.is_object_context(*e)).unwrap_or(ty);
+        let found = self.check_methods(object, this, expected);
+        self.with_found_members(ty, &found)
+    }
+
+    /// A property of an object literal; a method or getter takes its declared signature here and is checked once the
+    /// literal's type is known.
+    /// An object literal's type once its methods and getters are checked: each has the type its body gives it.
+    fn with_found_members(&mut self, ty: TypeId, found: &[FoundMember]) -> TypeId {
         let mut properties = self.types.declared_properties(ty);
-        for (name, method) in inferred {
-            if let Some(property) = properties.iter_mut().find(|p| p.name == name) {
-                property.ty = method;
+        for member in found {
+            for property in properties.iter_mut().filter(|p| p.name == member.name) {
+                property.ty = member.ty;
             }
         }
         self.types.object(properties, Vec::new())
     }
 
-    /// A property of an object literal; a method or getter takes its declared signature here and is checked once the
-    /// literal's type is known.
+    /// Whether a context is an object type, whose members `this` has inside the literal.
+    fn is_object_context(&mut self, context: TypeId) -> bool {
+        let expanded = self.types.expand(context);
+        matches!(self.types.get(expanded), Type::Object { .. })
+    }
+
     /// TS1117 at a key that an earlier property of the literal has; a getter and a setter of one name are one
     /// property.
     fn duplicate_key(&mut self, prop: &Prop, keys: &mut Vec<String>) {
@@ -147,14 +155,22 @@ impl Checker {
     /// The type the context gives property `name` of an object literal: the union of that property in the members
     /// of the expected type that have it.
     pub(crate) fn contextual_property(&mut self, expected: TypeId, name: &str) -> Option<TypeId> {
-        let members = self.types.members(expected);
-        // A string among them has a say too, unknown when rt does not declare the member.
-        let string = members.iter().any(|m| matches!(self.types.get(*m), Type::String | Type::StringLiteral(_)));
-        if string && crate::builtins::is_undeclared_string_member(name) {
-            return None;
-        }
-        let found: Vec<TypeId> = members.into_iter().filter_map(|m| self.property(m, name)).collect();
+        let expected = self.types.expand(expected);
+        let found: Vec<TypeId> =
+            self.types.members(expected).into_iter().filter_map(|m| self.property(m, name)).collect();
         if found.is_empty() { None } else { Some(self.types.union(&found)) }
+    }
+
+    /// Whether a member of the expected type gives the property `name` literal types. Each is asked apart: `true` in one
+    /// and `false` in another join in `boolean`.
+    fn expects_literals(&mut self, expected: TypeId, name: &str) -> bool {
+        let expected = self.types.expand(expected);
+        let is_literal =
+            |ty: &Type| matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_));
+        self.types.members(expected).into_iter().any(|member| {
+            let found = self.property(member, name);
+            found.is_some_and(|ty| self.types.members(ty).iter().any(|m| is_literal(self.types.get(*m))))
+        })
     }
 
     /// The name a key of an object literal gives its property: as written, or for a computed key the symbol it holds or
@@ -179,22 +195,16 @@ impl Checker {
                     self.check_expr(&kv.value, None);
                     return None;
                 };
+                self.name_function(&name, kv.key.span(), &kv.value);
                 // A literal stays literal where the context expects literal types of its kind.
                 let contextual = expected.and_then(|e| self.contextual_property(e, &name));
                 let ty = self.check_expr(&kv.value, contextual);
-                let keep = contextual.is_some_and(|c| {
-                    self.types.members(c).iter().any(|m| {
-                        matches!(
-                            self.types.get(*m),
-                            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_)
-                        )
-                    })
-                });
-                (name, if keep { ty } else { self.widened_value(&kv.value, ty) })
+                let keep = expected.is_some_and(|e| self.expects_literals(e, &name));
+                (name, if keep { ty } else { self.widen_value(&kv.value, ty) })
             }
             Prop::Shorthand(ident) => {
                 let ty = self.read_name(ident);
-                (ident.sym.to_string(), self.widened_value(&Expr::Ident(ident.clone()), ty))
+                (ident.sym.to_string(), self.widen_value(&Expr::Ident(ident.clone()), ty))
             }
             Prop::Method(method) => {
                 let name = self.literal_key_name(&method.key, !method.function.is_generator)?;
@@ -216,92 +226,126 @@ impl Checker {
         })
     }
 
-    /// Checks the bodies of the methods and accessors of a literal, where `this` has type `this` and the context
-    /// expects `expected`; with `compared`, each must give what the property of its name takes. The types the bodies
-    /// of the methods without a return type give them.
+    /// The methods and accessors of an object literal, checked with `this` as its type; what `context` expects of each
+    /// gives the parameters of a method their types. What each member without a return type was found to be.
     pub(crate) fn check_methods(
         &mut self,
         object: &ObjectLit,
         this: TypeId,
-        expected: Option<TypeId>,
-        compared: bool,
-    ) -> Vec<(String, TypeId)> {
-        let mut inferred = Vec::new();
-        self.push_this(crate::binder::ThisContext::Typed(this));
-        for prop in &object.props {
-            let PropOrSpread::Prop(prop) = prop else { continue };
-            let wanted = |checker: &mut Self, key: &rtc_swc::ast::PropName| {
-                let name = prop_name(key)?;
-                expected.and_then(|expected| checker.contextual_property(expected, &name))
-            };
-            match prop.as_ref() {
-                Prop::Method(method) => {
-                    let wanted = wanted(self, &method.key);
-                    let ty = self.check_method_body(&method.function, wanted);
-                    // What its declaration already says, a return type included, was compared with the key.
-                    if method.function.return_type.is_none() {
-                        let declared = self.declared_signature(&method.function);
-                        if let Some(wanted) = wanted.filter(|wanted| compared && self.assignable(declared, *wanted)) {
-                            self.check_given(ty, wanted, method.key.span());
-                        }
-                        let name = prop_name(&method.key).filter(|_| method.function.type_params.is_none());
-                        inferred.extend(name.map(|name| (name, ty)));
-                    }
-                }
-                Prop::Getter(getter) => {
-                    self.check_accessor_this(&getter.function);
-                    let body = getter.function.body.as_ref().map(|b| Body::Block(&b.stmts));
-                    let ty = self.check_callable(&[], body, getter.function.return_type.as_deref(), None);
-                    let wanted =
-                        wanted(self, &getter.key).filter(|_| compared && getter.function.return_type.is_none());
-                    if let (Some(wanted), Some(signature)) = (wanted, self.first_signature(ty)) {
-                        self.check_given(signature.ret, wanted, getter.key.span());
-                    }
-                }
-                Prop::Setter(setter) => self.check_setter_body(setter, this),
-                _ => {}
-            }
+        context: Option<TypeId>,
+    ) -> Vec<FoundMember> {
+        let methods = |prop: &PropOrSpread| matches!(prop, PropOrSpread::Prop(p) if matches!(p.as_ref(), Prop::Method(_) | Prop::Getter(_) | Prop::Setter(_)));
+        if !object.props.iter().any(methods) {
+            return Vec::new();
         }
-        self.pop_this();
-        inferred
+        let literal = crate::late_returns::LateLiteral {
+            this,
+            object: std::rc::Rc::new(object.clone()),
+            context,
+            module: self.file,
+            depth: self.scopes.len(),
+        };
+        self.among_properties(literal, |c| {
+            c.push_this(crate::binder::ThisContext::Typed(this));
+            let props = object.props.iter().filter_map(|prop| match prop {
+                PropOrSpread::Prop(prop) => Some(prop),
+                PropOrSpread::Spread(_) => None,
+            });
+            let found = props.filter_map(|prop| c.check_method_property(object, prop, this, context)).collect();
+            c.pop_this();
+            found
+        })
     }
 
-    /// Checks a method of an object literal where the context expects `wanted`, and returns its type.
-    fn check_method_body(&mut self, function: &rtc_swc::ast::Function, wanted: Option<TypeId>) -> TypeId {
+    /// Checks a method or an accessor of a literal, as [`Self::check_methods`] does, and gives what one without a
+    /// return type was found to be.
+    pub(crate) fn check_method_property(
+        &mut self,
+        object: &ObjectLit,
+        prop: &Prop,
+        this: TypeId,
+        context: Option<TypeId>,
+    ) -> Option<FoundMember> {
+        match prop {
+            Prop::Method(method) => {
+                let ty = self.check_literal_method(method, context);
+                let name = prop_name(&method.key).filter(|_| method.function.return_type.is_none())?;
+                Some(FoundMember { name, key: method.key.span(), ty })
+            }
+            Prop::Getter(getter) => {
+                self.check_accessor_this(&getter.function);
+                let body = getter.function.body.as_ref().map(|b| Body::Block(&b.stmts));
+                let ty = self.check_callable(&[], body, getter.function.return_type.as_deref(), None);
+                let name = prop_name(&getter.key).filter(|_| getter.function.return_type.is_none())?;
+                let ty = self.first_signature(ty)?.ret;
+                Some(FoundMember { name, key: getter.key.span(), ty })
+            }
+            Prop::Setter(setter) => {
+                let has_getter = object.props.iter().any(|p| is_getter_of(p, &setter.key));
+                self.check_literal_setter(setter, has_getter.then_some(this));
+                None
+            }
+            _ => None,
+        }
+    }
+
+    /// The body of a method of an object literal, with the parameters its context gives; its type.
+    fn check_literal_method(&mut self, method: &rtc_swc::ast::MethodProp, context: Option<TypeId>) -> TypeId {
+        let function = &method.function;
+        let expected = prop_name(&method.key).and_then(|name| self.contextual_property(context?, &name));
+        let required = crate::check_expr::required_parameters(function.params.iter().map(|p| &p.pat));
+        let contextual = expected.and_then(|e| self.contextual_signature(e, required));
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
-        let contextual = wanted.and_then(|ty| self.contextual_signature(ty, function.params.len()));
-        self.with_type_params(function.type_params.as_deref(), |c| {
+        let ty = self.with_type_params(function.type_params.as_deref(), |c| {
             c.function_kind = crate::lib_types::FunctionKind {
                 is_async: function.is_async,
                 is_generator: function.is_generator,
                 is_expression: true,
             };
-            c.check_function(&function.params, body, function.return_type.as_deref(), contextual.as_ref())
-        })
+            let ty = c.check_function(&function.params, body, function.return_type.as_deref(), contextual.as_ref());
+            let this = c.declared_this(function);
+            c.with_receiver(ty, this)
+        });
+        let ids = self.type_param_list(function.type_params.as_deref());
+        self.generic_signature(ty, ids)
     }
 
-    /// A setter's parameter has the type of the property, which a getter of the same name gives.
-    fn check_setter_body(&mut self, setter: &rtc_swc::ast::SetterProp, this: TypeId) {
+    /// A setter of an object literal: its parameter has the type of the property of `this`, which a getter of the same
+    /// name gives; without one it needs a type of its own (TS7032).
+    fn check_literal_setter(&mut self, setter: &rtc_swc::ast::SetterProp, this: Option<TypeId>) {
         let function = &setter.function;
         self.check_accessor_this(function);
         let body = function.body.as_ref().map(|b| b.stmts.as_slice());
-        let property = prop_name(&setter.key).and_then(|name| self.own_property(this, &name));
-        let contextual = property.map(|ty| Signature {
-            params: vec![Parameter { name: "value".to_owned(), ty, optional: false, rest: false }],
-            ret: well_known::VOID,
-            type_params: Vec::new(),
-            predicate: None,
-            method: false,
-            this: None,
+        let property = this.zip(prop_name(&setter.key)).and_then(|(this, name)| self.own_property(this, &name));
+        let contextual = property.map(|ty| {
+            Signature::new(
+                vec![Parameter { name: "value".to_owned(), ty, optional: false, rest: false }],
+                well_known::VOID,
+            )
         });
         self.check_function(&function.params, body, None, contextual.as_ref());
+        if this.is_none()
+            && let Some(name) = self.key_text(&setter.key)
+        {
+            self.check_setter_type(function.params.first().map(|p| &p.pat), &name, setter.key.span());
+        }
     }
 
-    /// TS2322 at the key of a method or a getter whose body gives a type its property does not take.
-    fn check_given(&mut self, ty: TypeId, wanted: TypeId, at: Span) {
-        if !self.assignable(ty, wanted) {
-            let message = self.not_assignable(ty, wanted, false);
-            self.report(codes::NOT_ASSIGNABLE, at, message);
+    /// The members of an object literal whose bodies return what the target does not take, at their names.
+    pub(crate) fn check_method_returns(&mut self, found: &[FoundMember], properties: &[Property]) {
+        for member in found {
+            let Some(wanted) = properties.iter().find(|p| p.name == member.name) else { continue };
+            let returns = |ty: TypeId, checker: &Self| match checker.types.get(ty) {
+                Type::Object { calls, .. } => calls.first().map(|call| call.ret),
+                _ => None,
+            };
+            // What the parameters break was reported from the declaration.
+            let known = returns(member.ty, self).is_none_or(|ret| ret != well_known::ERROR);
+            let at_key = |d: &crate::Diagnostic| d.start == crate::binder::offset(member.key.lo);
+            if known && !self.assignable(member.ty, wanted.ty) && !self.diagnostics.iter().any(at_key) {
+                let message = self.not_assignable(member.ty, wanted.ty, false);
+                self.report(codes::NOT_ASSIGNABLE, member.key, message);
+            }
         }
     }
 
@@ -381,4 +425,10 @@ fn literal_key(key: &rtc_swc::ast::PropName) -> Option<String> {
         },
         _ => prop_name(key),
     }
+}
+
+/// Whether a member of an object literal is the getter of the property `key` names.
+fn is_getter_of(member: &PropOrSpread, key: &rtc_swc::ast::PropName) -> bool {
+    let PropOrSpread::Prop(member) = member else { return false };
+    matches!(member.as_ref(), Prop::Getter(getter) if prop_name(&getter.key).is_some_and(|name| prop_name(key) == Some(name)))
 }

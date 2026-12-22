@@ -13,7 +13,11 @@ pub use library::ERRORS;
 use links::Links;
 pub use rtc_syntax::walk;
 
+mod accessor_signatures;
+mod alias_cycles;
 mod aliases;
+mod ambient;
+mod annex_b;
 mod arithmetic;
 mod assign_patterns;
 mod binder;
@@ -24,6 +28,7 @@ mod circular;
 mod class_check;
 mod classes;
 pub mod codes;
+mod constraint_cycles;
 mod contexts;
 pub mod declarations;
 mod decorators;
@@ -32,6 +37,7 @@ mod elaborate;
 mod enum_constants;
 mod enum_merges;
 mod enums;
+mod environment;
 mod evolving_arrays;
 mod expando;
 mod field_cycles;
@@ -44,11 +50,13 @@ mod heritage;
 mod import_types;
 mod imports;
 mod infer;
+mod inferred_members;
 pub mod intern;
 pub mod ir;
 mod jsx;
 mod keys;
 mod late;
+mod late_returns;
 mod lib_types;
 mod library;
 mod links;
@@ -58,10 +66,13 @@ mod module_aliases;
 mod modules;
 mod namespaces;
 mod objects;
+mod optional_chains;
 mod order;
+mod overloads;
 mod patterns;
 mod predicates;
 mod receivers;
+mod recursive_returns;
 mod regex_class;
 mod regex_grammar;
 pub mod relate;
@@ -71,12 +82,16 @@ pub mod summary;
 mod symbol_uses;
 mod syntax_rules;
 mod tagged;
+mod thenables;
 mod this_types;
 mod truthiness;
+mod type_env;
 mod type_names;
 mod type_ops;
 mod unions;
+mod unknown_use;
 mod using;
+mod variance;
 
 /// One module of the program: its name, as imports name it, and its text.
 #[derive(Clone, Copy, Debug)]
@@ -135,12 +150,17 @@ pub struct Linked<'a> {
     pub imports: HashMap<String, usize>,
 }
 
-/// Checks a program the module graph has parsed and resolved.
+/// Checks a program the module graph has parsed and resolved. Its modules see the names that `environment`, the text of
+/// a declaration file, declares, unless they declare them.
+///
+/// # Panics
+///
+/// When `environment` does not parse.
 #[must_use]
-pub fn check_linked(program: Vec<Linked<'_>>) -> Checked {
+pub fn check_linked(program: Vec<Linked<'_>>, environment: &str) -> Checked {
     let files: Vec<File<'_>> = program.iter().map(|linked| linked.file).collect();
     let (modules, imports) = program.into_iter().map(|linked| (linked.module, linked.imports)).unzip();
-    check_with_links(&files, modules, Links::Resolved(imports))
+    check_with_links(&files, modules, Links::Resolved(imports), Some(environment))
 }
 
 /// The module of a file: a declaration file for a name ending in `.d.ts`, TSX for `.tsx`; `None` with a syntax error.
@@ -159,7 +179,7 @@ pub(crate) fn parse(file: &File<'_>) -> Option<rtc_swc::ast::Module> {
 /// Checks the modules of a program already parsed, one per file.
 pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module>>) -> Checked {
     let links = Links::of_names(files.iter().map(|file| file.name.replace('\\', "/")).collect());
-    check_with_links(files, modules, links)
+    check_with_links(files, modules, links, None)
 }
 
 /// Hoists and checks the modules; each comes after those it imports.
@@ -174,6 +194,7 @@ fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::
     for index in order.iter().copied() {
         checker.enter_module(index);
         if let Some(module) = &modules[index] {
+            checker.check_constraint_cycles(module);
             checker.bind_early_imports(module, &hoisted);
             checker.hoist_module(module);
             checker.collect_exports(index, module);
@@ -195,7 +216,12 @@ fn check_modules(checker: &mut binder::Checker, modules: &[Option<rtc_swc::ast::
 
 /// Checks the modules of a program whose imports lead where `links` says. The module of the error classes joins those
 /// that may name one.
-fn check_with_links(files: &[File<'_>], mut modules: Vec<Option<rtc_swc::ast::Module>>, links: Links) -> Checked {
+fn check_with_links(
+    files: &[File<'_>],
+    mut modules: Vec<Option<rtc_swc::ast::Module>>,
+    links: Links,
+    environment: Option<&str>,
+) -> Checked {
     let mut checker = binder::Checker::new(0);
     checker.links = links;
     let mut files = files.to_vec();
@@ -212,6 +238,9 @@ fn check_with_links(files: &[File<'_>], mut modules: Vec<Option<rtc_swc::ast::Mo
             ..Default::default()
         })
         .collect();
+    if let Some(text) = environment {
+        checker.declare_environment(text);
+    }
     check_modules(&mut checker, &modules);
     checker.report_deferred_reads();
     let errors = checker.declared.errors;
@@ -292,6 +321,7 @@ fn symbol_table(checker: &mut binder::Checker) -> Vec<ir::SymbolInfo> {
             checker.without_this(opened)
         })
         .collect();
+    let late: std::collections::HashSet<usize> = checker.declared.late_symbols.iter().cloned().flatten().collect();
     checker
         .symbols
         .iter()
@@ -308,8 +338,13 @@ fn symbol_table(checker: &mut binder::Checker) -> Vec<ir::SymbolInfo> {
                 name: symbol.name.clone(),
                 kind,
                 file: symbol.file,
-                // The symbol of a property read that is narrowed (`a.b`) is declared nowhere.
-                decl: if symbol.name.contains('.') { rtc_swc::common::DUMMY_SP } else { symbol.decl },
+                // The symbol of a property read that is narrowed (`a.b`) is declared nowhere. One declared by checking a
+                // declaration before its turn has another in its place.
+                decl: if symbol.name.contains('.') || late.contains(&index) {
+                    rtc_swc::common::DUMMY_SP
+                } else {
+                    symbol.decl
+                },
                 ty,
                 declaring_type: None,
                 target: symbol.alias,

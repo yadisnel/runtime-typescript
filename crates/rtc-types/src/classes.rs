@@ -94,14 +94,7 @@ impl Checker {
             instance: well_known::ERROR,
             value,
             statics: Vec::new(),
-            construct: Signature {
-                params: Vec::new(),
-                ret: well_known::ERROR,
-                type_params: Vec::new(),
-                predicate: None,
-                method: false,
-                this: None,
-            },
+            construct: Signature::new(Vec::new(), well_known::ERROR),
             is_abstract: false,
             abstract_members: Vec::new(),
             base: None,
@@ -142,7 +135,7 @@ impl Checker {
         let generic = self.class_generic(id, class);
         let this = self.this_type(generic);
         let instance = self.with_this_type(Some(this), |c| c.build_members(id, class, generic));
-        self.types.set_generic_body(generic, instance);
+        self.set_generic_body(generic, instance);
         instance
     }
 
@@ -165,7 +158,7 @@ impl Checker {
         let library = class.super_class.as_deref().filter(|_| base.is_none());
         let construct = construct.or_else(|| library.map(|_| self.any_arguments()));
         if base.is_some_and(|base| self.is_library_class(base)) {
-            inherited.instance.retain(|p| !crate::library::is_hidden(&p.name));
+            inherited.instance.retain(|p| !crate::intern::is_signature_key(&p.name));
         }
         let Inherited { instance, statics, mut abstracts, base_arguments, .. } = inherited;
         abstracts.retain(|name| !members.implemented.contains(name));
@@ -179,7 +172,7 @@ impl Checker {
         }
         // The classes of the library with the same members (`TypeError`, `RangeError`) keep their names apart.
         if self.is_library_class(id) || class.body.iter().any(crate::class_check::infers_its_type) {
-            instance.retain(|p| !crate::library::is_hidden(&p.name));
+            instance.retain(|p| !crate::intern::is_signature_key(&p.name));
             instance.push(self.class_tag(id));
         }
         statics.sort_by(|a, b| a.name.cmp(&b.name));
@@ -189,8 +182,7 @@ impl Checker {
         self.types.set_name(instance_type, &name);
         let type_params = self.type_param_list(class.type_params.as_deref());
         let params = construct.unwrap_or_default();
-        let construct =
-            Signature { params, ret: instance_type, type_params, predicate: None, method: false, this: None };
+        let construct = Signature { type_params, ..Signature::new(params, instance_type) };
         let info = &mut self.classes[id as usize];
         info.instance = instance_type;
         info.statics = statics;
@@ -463,7 +455,7 @@ impl Checker {
                     out.instance.push(Property {
                         name: parameter.name.clone(),
                         ty: parameter.ty,
-                        optional: false,
+                        optional: matches!(&pat, Pat::Ident(binding) if binding.id.optional),
                         readonly: prop.readonly,
                         access,
                         on_prototype: false,
@@ -564,7 +556,7 @@ impl Checker {
                 let ret = arrow.return_type.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
                 let type_params = c.type_param_list(arrow.type_params.as_deref());
                 let predicate = c.predicate(arrow.return_type.as_deref(), &params);
-                let call = Signature { params, ret, type_params, predicate, method: false, this: None };
+                let call = Signature { type_params, predicate, ..Signature::new(params, ret) };
                 c.types.intern(Type::Object { properties: Vec::new(), calls: vec![call] })
             }),
             Expr::Fn(function) => self.declared_signature(&function.function),

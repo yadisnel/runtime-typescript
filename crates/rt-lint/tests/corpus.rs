@@ -1,6 +1,7 @@
 //! The corpus of the rules (063 SC-002): each rule has a folder with a program where it finds something, marked on each
 //! line with `// finds lint::<name>`, and one where no rule does. `fixed` is the first file of the wrong program with
-//! its rewrites made. The examples of the pages of the catalogue run the same way.
+//! its rewrites made. The examples of the pages of the catalogue run the same way, and what the terminal prints for the
+//! wrong one is in `crates/rtc-tests/catalogue/lint` (016 SC-001); `RT_CATALOGUE_BLESS=1` writes it again.
 
 use std::collections::HashMap;
 use std::fs;
@@ -8,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use rt_lint::{SourceFile, lint};
 use rtc_diag::examples::{examples, files};
-use rtc_diag::{Code, Diagnostic, Edit, fix};
+use rtc_diag::{Code, Diagnostic, Edit, Report, Source, fix, terminal};
 use rtc_syntax::parse::{FileKind, PARSER_STACK, parse_file};
 use rtc_syntax::source_map::LineIndex;
 use rtc_types::{Checked, File, Linked, check_linked};
@@ -213,6 +214,20 @@ fn every_rule_of_the_catalogue_has_its_programs() {
     assert_eq!(rules().iter().map(|rule| name(rule)).collect::<Vec<_>>(), in_catalogue);
 }
 
+/// What is wrong with the output of the example of a page.
+fn printed(code: Code, files: &Files, found: Vec<Diagnostic>) -> Option<String> {
+    let sources: Vec<Source> = files.iter().map(|(path, text)| Source::project(path, text)).collect();
+    let output = terminal::render(&Report::new(found), &sources, false);
+    let name = code.name().strip_prefix("lint::").expect("a rule");
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rtc-tests/catalogue/lint");
+    let path = folder.join(format!("{name}.expected"));
+    if std::env::var_os("RT_CATALOGUE_BLESS").is_some() {
+        fs::create_dir_all(&folder).expect("the folder");
+        fs::write(&path, &output).expect("the output");
+    }
+    (fs::read_to_string(&path).ok().as_ref() != Some(&output)).then(|| format!("{}\n{output}", path.display()))
+}
+
 #[test]
 fn the_examples_of_each_page_do_what_the_page_states() {
     deep(|| {
@@ -222,10 +237,13 @@ fn the_examples_of_each_page_do_what_the_page_states() {
             assert_eq!(pair.iter().map(|e| e.wrong).collect::<Vec<_>>(), [true, false], "{}", code.name());
             for mut example in pair {
                 example.files.extend(stubs());
-                let codes = found(&example.files).map(|found| found.iter().map(|d| d.code).collect());
+                let found = found(&example.files);
+                let codes = found.as_ref().map(|found| found.iter().map(|d| d.code).collect());
                 let want: Vec<&str> = if example.wrong { vec![code.name()] } else { Vec::new() };
-                if codes.as_ref() != Ok(&want) {
-                    failures.push(format!("{}: want {want:?}, got {codes:?}", code.name()));
+                if codes != Ok(want) {
+                    failures.push(format!("{}: {codes:?}", code.name()));
+                } else if example.wrong {
+                    failures.extend(printed(code, &example.files, found.unwrap_or_default()));
                 }
             }
         }

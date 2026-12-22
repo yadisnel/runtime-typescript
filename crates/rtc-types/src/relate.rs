@@ -3,15 +3,18 @@
 
 use std::collections::HashMap;
 
-use crate::intern::{Access, Interner, Property, Signature, Type, TypeId, well_known};
-use crate::library::ARRAY_BASE;
+use crate::intern::{
+    Access, Interner, NUMBER_INDEX_KEY, Predicate, Property, STRING_INDEX_KEY, Signature, Type, TypeId, well_known,
+};
 
 /// Assignability with its cache.
 #[derive(Debug, Default)]
 pub struct Relations {
-    cache: HashMap<(TypeId, TypeId), bool>,
+    pub(crate) cache: HashMap<(TypeId, TypeId), bool>,
     /// The generics whose instances are being expanded on the way to the current comparison, outermost first.
-    expanding: Vec<u32>,
+    pub(crate) expanding: Vec<u32>,
+    /// How each generic compared so far uses its parameters, with the body it was measured on.
+    pub(crate) variances: HashMap<u32, (TypeId, crate::variance::Measured)>,
 }
 
 /// How many times one generic may be expanded on one comparison path before its instances are taken as related,
@@ -74,10 +77,28 @@ impl Relations {
                 self.object_to_object(types, sp, sc, tp, tc)
             }
             // An interface that extends an array type is one.
-            (Type::Object { properties, .. }, Type::Array { .. }) => {
-                let base = properties.iter().find(|p| p.name == ARRAY_BASE).map(|p| p.ty);
-                base.is_some_and(|array| self.assignable(types, array, target))
+            (Type::Object { properties, .. }, Type::Array { element, readonly }) => {
+                let own = |name: &str| properties.iter().find(|p| p.name == name).map(|p| p.ty);
+                let held = own(NUMBER_INDEX_KEY).filter(|_| own("concat").is_some());
+                (*readonly || own("push").is_some()) && held.is_some_and(|held| self.assignable(types, held, *element))
             }
+            (Type::Array { .. } | Type::Tuple { .. }, Type::Array { .. } | Type::Tuple { .. }) => {
+                self.arrays(types, &from, &to)
+            }
+            // A class value is related by its static side: its statics and its construct signature.
+            (Type::Class(class), Type::Class(_) | Type::Object { .. }) => {
+                types.class_shape(*class).is_some_and(|shape| self.assignable(types, shape, target))
+            }
+            (_, Type::Class(class)) => {
+                types.class_shape(*class).is_some_and(|shape| self.assignable(types, source, shape))
+            }
+            _ => false,
+        }
+    }
+
+    /// An array or a tuple where another is expected: a mutable one takes no `readonly` one, and the elements must fit.
+    fn arrays(&mut self, types: &mut Interner, from: &Type, to: &Type) -> bool {
+        match (from, to) {
             (Type::Array { element: se, readonly: sr }, Type::Array { element: te, readonly: tr }) => {
                 (*tr || !*sr) && self.assignable(types, *se, *te)
             }
@@ -87,11 +108,6 @@ impl Relations {
             (Type::Tuple { elements: se, readonly: sr }, Type::Tuple { elements: te, readonly: tr }) => {
                 (*tr || !*sr) && se.len() == te.len() && se.iter().zip(te).all(|(a, b)| self.assignable(types, *a, *b))
             }
-            // A class value is related by its static side: its statics and its construct signature.
-            (Type::Class(class), Type::Class(_) | Type::Object { .. }) => {
-                types.class_shape(*class).is_some_and(|shape| self.assignable(types, shape, target))
-            }
-            (_, Type::Class(class)) => types.class_shape(*class).is_some_and(|s| self.assignable(types, source, s)),
             _ => false,
         }
     }
@@ -111,7 +127,9 @@ impl Relations {
     /// Whether the apparent members of `source` fit `properties`.
     fn apparent_fit(&mut self, types: &mut Interner, source: TypeId, properties: &[Property]) -> bool {
         properties.iter().all(|wanted| {
+            let element = (wanted.name == NUMBER_INDEX_KEY).then(|| element_type(types, source)).flatten();
             wanted.optional
+                || element.is_some_and(|element| self.assignable(types, element, wanted.ty))
                 || apparent_member(types, source, &wanted.name)
                     .is_some_and(|found| self.assignable(types, found, wanted.ty))
         })
@@ -129,9 +147,28 @@ impl Relations {
         if let (Type::Instance { generic: g, args: a }, Type::Instance { generic: h, args: b }) = (from, to)
             && g == h
             && a.len() == b.len()
-            && a.iter().zip(b).all(|(x, y)| self.assignable(types, *x, *y))
         {
-            return Some(true);
+            if a.iter().zip(b).all(|(x, y)| self.assignable(types, *x, *y)) {
+                return Some(true);
+            }
+            if let Some(related) = self.by_variance(types, *g, a, b) {
+                return Some(related);
+            }
+        }
+        // An array, a tuple or a string is an iterable of its elements.
+        if let Type::Instance { generic, args } = to
+            && types.is_iterable(*generic)
+            && let Some(wanted) = args.first()
+        {
+            let elements = match from {
+                Type::Array { element, .. } => Some(vec![*element]),
+                Type::Tuple { elements, .. } => Some(elements.clone()),
+                Type::String | Type::StringLiteral(_) => Some(vec![well_known::STRING]),
+                _ => None,
+            };
+            if let Some(elements) = elements {
+                return Some(elements.iter().all(|e| self.assignable(types, *e, *wanted)));
+            }
         }
         for (ty, id) in [(from, source), (to, target)] {
             let Type::Instance { generic, .. } = ty else { continue };
@@ -196,7 +233,7 @@ impl Relations {
         target_calls: &[Signature],
     ) -> bool {
         // The member that names a class takes no part in the relation of its instances.
-        for wanted in target.iter().filter(|p| p.name != crate::library::CLASS) {
+        for wanted in target.iter().filter(|p| p.name != crate::inferred_members::CLASS) {
             if crate::intern::is_construct_key(&wanted.name) {
                 let found = source.iter().find(|p| crate::intern::is_construct_key(&p.name));
                 if !found.is_some_and(|found| self.constructs(types, found, wanted)) {
@@ -215,8 +252,13 @@ impl Relations {
                         return false;
                     }
                 }
-                None if wanted.optional && wanted.name != ARRAY_BASE => {}
                 None if self.function_has(types, source, source_calls, wanted) => {}
+                None if wanted.optional => {}
+                None if crate::intern::is_index_key(&wanted.name) => {
+                    if !self.fits_index(types, source, wanted) {
+                        return false;
+                    }
+                }
                 // A member every object has (`toString`) is there without being declared.
                 None => {
                     let inherited = crate::builtins::object_member(types, &wanted.name);
@@ -244,6 +286,19 @@ impl Relations {
                     .is_some_and(|found| self.assignable(types, found, wanted.ty)))
     }
 
+    /// Whether the properties of an object without the index signature `wanted` fit it: a string one takes every
+    /// property, a numeric one those a number names, or what a string signature of the object gives.
+    fn fits_index(&mut self, types: &mut Interner, source: &[Property], wanted: &Property) -> bool {
+        if let Some(own) = source.iter().find(|p| p.name == STRING_INDEX_KEY) {
+            return self.assignable(types, own.ty, wanted.ty);
+        }
+        let taken = |p: &&Property| {
+            !crate::intern::is_signature_key(&p.name)
+                && (wanted.name == STRING_INDEX_KEY || p.name.parse::<f64>().is_ok())
+        };
+        source.iter().filter(taken).all(|p| self.assignable(types, p.ty, wanted.ty))
+    }
+
     /// The construct signatures of `found` where those of `wanted` are expected: an abstract class cannot stand for one
     /// `new` constructs, nor a private or protected constructor for a more visible one.
     fn constructs(&mut self, types: &mut Interner, found: &Property, wanted: &Property) -> bool {
@@ -259,19 +314,25 @@ impl Relations {
         visible && self.assignable(types, found.ty, wanted.ty)
     }
 
-    /// Forgets every relation decided so far: the static sides of the classes changed.
+    /// Forgets every relation decided so far: the static side of a class or the body of a generic type changed.
     pub fn forget(&mut self) {
         self.cache.clear();
+        self.variances.clear();
     }
 
     /// A function of `source` where one of `target` is expected: no more required parameters than the target passes,
     /// each target parameter assignable to the source one (`strictFunctionTypes`), and the return assignable unless
     /// the target returns `void`.
     fn signature(&mut self, types: &mut Interner, source: &Signature, target: &Signature) -> bool {
-        // A generic source is first instantiated by what the target's parameters give its type parameters.
-        if !source.type_params.is_empty() && target.type_params.is_empty() {
+        self.compare(types, source, target, Position::Value)
+    }
+
+    fn compare(&mut self, types: &mut Interner, source: &Signature, target: &Signature, position: Position) -> bool {
+        // A generic source is first instantiated by what the target gives its type parameters; the target's own stand
+        // for themselves.
+        if !source.type_params.is_empty() && source.type_params != target.type_params {
             let instantiated = instantiate_for(types, source, target);
-            return self.signature(types, &instantiated, target);
+            return self.compare(types, &instantiated, target, position);
         }
         if target.max_args().is_some_and(|max| source.min_args() > max) {
             return false;
@@ -281,20 +342,106 @@ impl Relations {
             if s.rest {
                 return target.params.get(i).filter(|t| t.rest).is_none_or(|t| self.assignable(types, t.ty, s.ty));
             }
-            param_at(types, target, i)
-                .is_none_or(|t| self.assignable(types, t, s.ty) || (target.method && self.assignable(types, s.ty, t)))
+            param_at(types, target, i).is_none_or(|t| self.parameter(types, s.ty, t, (target.method, position)))
         });
-        // The receiver is one more parameter, of a function that asks for one.
-        let this_fits = match (source.this.filter(|ty| *ty != well_known::VOID), target.this) {
-            (Some(s), Some(t)) => self.assignable(types, t, s) || (target.method && self.assignable(types, s, t)),
-            _ => true,
-        };
-        params_fit && this_fits && (target.ret == well_known::VOID || self.assignable(types, source.ret, target.ret))
+        let params_fit = params_fit && self.receivers(types, source, target, position);
+        if !params_fit || target.ret == well_known::VOID {
+            return params_fit;
+        }
+        if let Some(asked) = target.predicate {
+            match source.predicate {
+                Some(told) => return self.predicates(types, told, asked),
+                // A function that only returns a boolean tells nothing of its argument.
+                None if !asked.asserts => return false,
+                None => {}
+            }
+        }
+        (position == Position::MethodCallback && self.assignable(types, target.ret, source.ret))
+            || self.assignable(types, source.ret, target.ret)
+    }
+
+    /// A type predicate where another is expected: about the same thing, and telling at least as much.
+    fn predicates(&mut self, types: &mut Interner, told: Predicate, asked: Predicate) -> bool {
+        let is_same = told.target == asked.target && told.asserts == asked.asserts;
+        is_same
+            && match (told.ty, asked.ty) {
+                (Some(told), Some(asked)) => self.assignable(types, told, asked),
+                (told, asked) => told.is_none() && asked.is_none(),
+            }
+    }
+
+    /// The `this` parameters of two signatures, when both have one, relate as one more parameter: one way, or either way
+    /// for a method and for a function given to another.
+    fn receivers(&mut self, types: &mut Interner, source: &Signature, target: &Signature, position: Position) -> bool {
+        let (Some(from), Some(to)) = (source.this, target.this) else { return true };
+        let loose = target.method || position != Position::Value;
+        from == well_known::VOID || self.assignable(types, to, from) || (loose && self.assignable(types, from, to))
+    }
+
+    /// A parameter of type `source` where one of type `target` is expected. The parameters of a method fit either way,
+    /// but a function given to one is compared as a function: its own parameters fit one way only.
+    fn parameter(
+        &mut self,
+        types: &mut Interner,
+        source: TypeId,
+        target: TypeId,
+        (method, position): (bool, Position),
+    ) -> bool {
+        if source == target {
+            return true;
+        }
+        let loose = method && position == Position::Value;
+        if let (Some(given), Some(taken)) = (callback(types, source), callback(types, target))
+            && is_nullish(types, source) == is_nullish(types, target)
+        {
+            let position =
+                if method || position != Position::Value { Position::MethodCallback } else { Position::Callback };
+            return self.compare(types, &taken, &given, position);
+        }
+        self.assignable(types, target, source) || (loose && self.assignable(types, source, target))
     }
 }
 
-/// A generic `source` instantiated for a call through `target`: each of its type parameters takes what the
-/// target's parameter at the same place gives it (`T` from `number`, `T[]` from `number[]`), `unknown` otherwise.
+/// Where the signatures being compared stand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Position {
+    /// The value itself, or a member of it.
+    Value,
+    /// A parameter of a function.
+    Callback,
+    /// A parameter of a method.
+    MethodCallback,
+}
+
+/// The signature of a type that is one function and nothing else, `null` and `undefined` aside.
+fn callback(types: &mut Interner, ty: TypeId) -> Option<Signature> {
+    let core = types.members(ty).into_iter().filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED);
+    let [only] = core.collect::<Vec<_>>()[..] else { return None };
+    let expanded = types.expand(only);
+    match types.get(expanded) {
+        Type::Object { properties, calls } if properties.is_empty() && calls.len() == 1 => calls.first().cloned(),
+        _ => None,
+    }
+}
+
+/// Whether `null` or `undefined` is in a type.
+fn is_nullish(types: &Interner, ty: TypeId) -> bool {
+    types.members(ty).iter().any(|m| *m == well_known::NULL || *m == well_known::UNDEFINED)
+}
+
+/// What a number gives when it indexes an array, a tuple or a string.
+fn element_type(types: &mut Interner, source: TypeId) -> Option<TypeId> {
+    match types.get(source).clone() {
+        Type::Array { element, .. } => Some(element),
+        Type::Tuple { elements, .. } => Some(types.union(&elements)),
+        Type::String | Type::StringLiteral(_) => Some(well_known::STRING),
+        _ => None,
+    }
+}
+
+/// A generic `source` instantiated for a call through `target`: each of its type parameters takes what the target's
+/// parameters give it (`T` from `number`, `T[]` from `number[]`), what its return gives it otherwise, and its
+/// constraint, or `unknown`, when neither does.
 fn instantiate_for(types: &mut Interner, source: &Signature, target: &Signature) -> Signature {
     let mut map: Vec<(u32, TypeId)> = Vec::new();
     for (i, param) in source.params.iter().enumerate() {
@@ -302,9 +449,16 @@ fn instantiate_for(types: &mut Interner, source: &Signature, target: &Signature)
             infer_from(types, param.ty, given, &source.type_params, &mut map);
         }
     }
+    let mut from_return = Vec::new();
+    infer_from(types, source.ret, target.ret, &source.type_params, &mut from_return);
+    for (param, ty) in from_return {
+        if map.iter().all(|(p, _)| *p != param) {
+            map.push((param, ty));
+        }
+    }
     for param in &source.type_params {
         if map.iter().all(|(p, _)| p != param) {
-            map.push((*param, well_known::UNKNOWN));
+            map.push((*param, types.constraint(*param).unwrap_or(well_known::UNKNOWN)));
         }
     }
     let mut instantiated = types.substitute_signature(&Signature { type_params: Vec::new(), ..source.clone() }, &map);
@@ -313,16 +467,33 @@ fn instantiate_for(types: &mut Interner, source: &Signature, target: &Signature)
 }
 
 /// What `given` says of the type parameters of `params` that `written` names, by structure.
-fn infer_from(types: &Interner, written: TypeId, given: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
-    match (types.get(written), types.get(given)) {
-        (Type::Param(param), _) if params.contains(param) => {
-            if map.iter().all(|(p, _)| p != param) {
-                map.push((*param, given));
+fn infer_from(types: &mut Interner, written: TypeId, given: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+    match (types.get(written).clone(), types.get(given).clone()) {
+        (Type::Param(param), _) if params.contains(&param) => {
+            if map.iter().all(|(p, _)| *p != param) {
+                map.push((param, given));
             }
         }
-        (Type::Array { element: w, .. }, Type::Array { element: g, .. }) => infer_from(types, *w, *g, params, map),
-        (Type::Object { calls: wc, .. }, Type::Object { calls: gc, .. }) => {
+        (Type::Array { element: w, .. }, Type::Array { element: g, .. }) => infer_from(types, w, g, params, map),
+        (Type::Instance { generic: w, args: wa }, Type::Instance { generic: g, args: ga }) if w == g => {
+            for (w, g) in wa.into_iter().zip(ga) {
+                infer_from(types, w, g, params, map);
+            }
+        }
+        (Type::Union(members), _) => infer_from_union(types, &members, given, params, map),
+        (_, Type::Union(parts)) => {
+            for part in parts {
+                infer_from(types, written, part, params, map);
+            }
+        }
+        (Type::Object { calls: wc, properties: wp }, Type::Object { calls: gc, properties: gp }) => {
+            for wanted in wp {
+                if let Some(found) = gp.iter().find(|p| p.name == wanted.name) {
+                    infer_from(types, wanted.ty, found.ty, params, map);
+                }
+            }
             if let (Some(w), Some(g)) = (wc.first(), gc.first()) {
+                let params = &params.iter().copied().filter(|p| !w.type_params.contains(p)).collect::<Vec<_>>();
                 for (wp, gp) in w.params.iter().zip(&g.params) {
                     infer_from(types, wp.ty, gp.ty, params, map);
                 }
@@ -330,6 +501,40 @@ fn infer_from(types: &Interner, written: TypeId, given: TypeId, params: &[u32], 
             }
         }
         _ => {}
+    }
+}
+
+/// Inference into a union: its members that name the parameters inside infer from the members of `given` of their
+/// kind, and a bare parameter takes the rest.
+fn infer_from_union(
+    types: &mut Interner,
+    members: &[TypeId],
+    given: TypeId,
+    params: &[u32],
+    map: &mut Vec<(u32, TypeId)>,
+) {
+    let mut rest = types.members(given);
+    rest.retain(|m| !members.contains(m));
+    let bare = |types: &Interner, m: TypeId| matches!(types.get(m), Type::Param(p) if params.contains(p));
+    let (open, shapes): (Vec<TypeId>, Vec<TypeId>) = members.iter().copied().partition(|m| bare(types, *m));
+    for member in shapes {
+        let kind = std::mem::discriminant(types.get(member));
+        for part in rest.clone() {
+            let same = match (types.get(member), types.get(part)) {
+                (Type::Instance { generic: a, .. }, Type::Instance { generic: b, .. }) => a == b,
+                (_, other) => std::mem::discriminant(other) == kind,
+            };
+            if same {
+                infer_from(types, member, part, params, map);
+                rest.retain(|m| *m != part);
+            }
+        }
+    }
+    let rest = types.union(&rest);
+    if rest != well_known::NEVER {
+        for member in open {
+            infer_from(types, member, rest, params, map);
+        }
     }
 }
 
@@ -349,7 +554,7 @@ fn param_at(types: &mut Interner, signature: &Signature, index: usize) -> Option
 }
 
 /// The type of member `name` of a primitive, an array or a tuple, as far as relations need it: `length` is a
-/// number; the other members the library declares read as the error type, which fits any target.
+/// number, and that of a tuple the number of its elements; the other members the library declares read as the error type, which fits any target.
 fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
     let names: &[&str] = match types.get(source) {
         Type::String | Type::StringLiteral(_) => crate::builtins::STRING_MEMBERS,
@@ -357,6 +562,12 @@ fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<T
         _ => crate::builtins::READONLY_ARRAY_MEMBERS,
     };
     let array = matches!(types.get(source), Type::Array { .. } | Type::Tuple { .. });
+    if name == "length"
+        && let Type::Tuple { elements, .. } = types.get(source)
+        && let Ok(length) = u32::try_from(elements.len())
+    {
+        return Some(types.intern(Type::NumberLiteral(f64::from(length).to_bits())));
+    }
     if name == "length" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
         return Some(well_known::NUMBER);
     }

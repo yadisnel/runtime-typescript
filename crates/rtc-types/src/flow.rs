@@ -8,6 +8,7 @@ use rtc_swc::ast::{BinaryOp, Expr, Lit, UnaryOp};
 
 use crate::binder::{Checker, SymbolKind};
 use crate::intern::{Type, TypeId, well_known};
+use crate::optional_chains::{is_chain, property_read};
 
 /// What a condition tells about one name: its symbol and its type where the condition has the value it was asked for.
 pub(crate) type Fact = (usize, TypeId);
@@ -43,6 +44,7 @@ impl Checker {
     pub fn facts(&mut self, test: &Expr, truthy: bool) -> Vec<Fact> {
         match test {
             Expr::Paren(paren) => self.facts(&paren.expr, truthy),
+            Expr::TsNonNull(asserted) => self.facts(&asserted.expr, truthy),
             Expr::Unary(unary) if unary.op == UnaryOp::Bang => self.facts(&unary.arg, !truthy),
             Expr::Bin(binary) => match binary.op {
                 BinaryOp::LogicalAnd if truthy => self.both(&binary.left, &binary.right, true),
@@ -51,7 +53,11 @@ impl Checker {
                 BinaryOp::LogicalAnd => self.either(&binary.left, &binary.right, false),
                 BinaryOp::EqEqEq | BinaryOp::EqEq => self.equality(&binary.left, &binary.right, truthy, binary.op),
                 BinaryOp::NotEqEq | BinaryOp::NotEq => self.equality(&binary.left, &binary.right, !truthy, binary.op),
-                BinaryOp::InstanceOf => self.instance_test(&binary.left, &binary.right, truthy).into_iter().collect(),
+                BinaryOp::InstanceOf => {
+                    let mut facts = if truthy { self.chain_facts(&binary.left) } else { Vec::new() };
+                    facts.extend(self.instance_test(&binary.left, &binary.right, truthy));
+                    facts
+                }
                 BinaryOp::In => self.in_test(&binary.left, &binary.right, truthy).into_iter().collect(),
                 _ => Vec::new(),
             },
@@ -60,11 +66,15 @@ impl Checker {
                 facts.extend(self.predicate_facts(call, truthy));
                 facts
             }
-            Expr::Ident(_) | Expr::Member(_) => {
+            Expr::Ident(_) | Expr::Member(_) | Expr::OptChain(_) => {
                 // A `const` that holds a condition tells what the condition tells, and its own truthiness.
                 let mut facts =
                     self.alias_of(test, true).map(|init| self.alias_facts(&init, truthy)).unwrap_or_default();
+                if truthy {
+                    facts.extend(self.chain_facts(test));
+                }
                 let Some((symbol, ty)) = self.reference(test) else { return facts };
+                let ty = if truthy { self.spelled_out(ty) } else { ty };
                 let kept = self.filter(ty, |types, member| truthiness(types.get(member)) != Some(!truthy));
                 facts.push((symbol, kept));
                 facts
@@ -105,27 +115,34 @@ impl Checker {
     /// `left == right` when `equal`, `left != right` otherwise, `loose` for `==` and `!=`.
     fn equality(&mut self, left: &Expr, right: &Expr, equal: bool, op: BinaryOp) -> Vec<Fact> {
         let loose = matches!(op, BinaryOp::EqEq | BinaryOp::NotEq);
+        let mut facts = self.compared_chains(left, right, equal, loose);
+        self.push_facts(facts.clone());
+        facts.extend(self.compared(left, right, equal, loose));
+        self.pop_facts();
+        facts
+    }
+
+    /// What a comparison tells of the values compared, once its chains did not stop.
+    fn compared(&mut self, left: &Expr, right: &Expr, equal: bool, loose: bool) -> Vec<Fact> {
         if let Some(fact) = self.typeof_test(left, right, equal).or_else(|| self.typeof_test(right, left, equal)) {
-            return vec![fact];
+            let mut facts = self.typed_chains(left, right, equal);
+            facts.push(fact);
+            return facts;
         }
         // `name.key === literal`: a discriminant of the name's union, read directly or through a `const`, which
         // narrows as well.
-        let mut aliased_facts = Vec::new();
+        let mut facts = Vec::new();
         for (member, other) in [(left, right), (right, left)] {
-            let aliased = self.alias_of(member, false).filter(|init| matches!(init, Expr::Member(_)));
+            let aliased = self.alias_of(member, false).filter(|init| property_read(init).is_some());
             let read = aliased.as_ref().unwrap_or(member);
-            if let Expr::Member(_) = read
+            if property_read(read).is_some()
                 && let Some(value) = self.unit_value(other)
             {
-                match self.discriminant_fact(read, value, equal) {
-                    Some(fact) if aliased.is_none() => return vec![fact],
-                    Some(fact) => aliased_facts.push(fact),
-                    None => {}
-                }
+                facts.extend(self.discriminant_fact(read, value, equal));
             }
         }
-        aliased_facts.extend(self.value_equality(left, right, equal, loose));
-        aliased_facts
+        facts.extend(self.value_equality(left, right, equal, loose));
+        facts
     }
 
     /// `name === value` for a literal, `null` or `undefined`: what `name` may hold.
@@ -144,6 +161,11 @@ impl Checker {
             self.unit_value(other)
         };
         let value = matched?;
+        // The chain may be what stopped: nothing is known of the property.
+        let read = if self.reference(left).is_some() { left } else { right };
+        if equal && value == well_known::UNDEFINED && is_chain(read) && !self.types.members(ty).contains(&value) {
+            return None;
+        }
         let nullish = value == well_known::NULL || value == well_known::UNDEFINED;
         let kept = if equal {
             if loose && nullish {
@@ -154,11 +176,21 @@ impl Checker {
                 ty
             }
         } else if nullish {
+            let ty = self.spelled_out(ty);
             self.filter(ty, |_, m| m != value && !(loose && (m == well_known::NULL || m == well_known::UNDEFINED)))
         } else {
             self.filter(ty, |_, m| m != value)
         };
         Some((symbol, kept))
+    }
+
+    /// `unknown` as the union a test for `null` or `undefined` narrows: `{} | null | undefined`.
+    fn spelled_out(&mut self, ty: TypeId) -> TypeId {
+        if ty != well_known::UNKNOWN {
+            return ty;
+        }
+        let object = self.empty_object();
+        self.types.union(&[object, well_known::NULL, well_known::UNDEFINED])
     }
 
     /// The type of an operand with a single value: a literal, or anything whose type is one (`Mode.On`, a `const`
@@ -202,6 +234,11 @@ impl Checker {
             let tags = possible_tags(types, member);
             if equal { tags.iter().any(|t| *t == tag) } else { tags.iter().any(|t| *t != tag) }
         });
+        // A value only known to be there has the type its tag says.
+        let named = self.typeof_type(&tag);
+        if equal && kept == self.empty_object() && named != well_known::ERROR {
+            return Some((symbol, self.without(named, &[well_known::NULL])));
+        }
         Some((symbol, kept))
     }
 
@@ -221,42 +258,61 @@ impl Checker {
         }
     }
 
-    /// `name instanceof C`: where it holds, a value of a class, whose type comes with classes (T013) and reads as
-    /// the error type; the members of a union that are objects otherwise.
+    /// `name instanceof C`: where it holds, the members that are instances of `C`, or `C` itself for a member it is a
+    /// kind of; the other members where it does not.
     fn instance_test(&mut self, operand: &Expr, class: &Expr, truthy: bool) -> Option<Fact> {
         let (symbol, ty) = self.reference(operand)?;
-        if self.is_library_object(class) && ty != well_known::ERROR && ty != well_known::UNKNOWN {
-            // Every value that is no primitive is an instance of `Object`.
-            let kept: Vec<TypeId> =
-                self.types.members(ty).into_iter().filter(|m| self.is_primitive(*m) != truthy).collect();
-            // One without a known type is an object of some kind.
-            if truthy && kept.iter().any(|m| matches!(self.types.get(*m), Type::Param(_))) {
-                return Some((symbol, well_known::ERROR));
-            }
-            // A primitive alone keeps its type.
-            return (!kept.is_empty()).then(|| (symbol, self.types.union(&kept)));
+        if ty == well_known::ERROR {
+            return truthy.then(|| (symbol, self.instance_of_class(class).unwrap_or(ty)));
         }
-        let class_instance = self.instance_of_class(class);
+        if let Some(kind) = self.library_kind(class) {
+            let kept = self.filter(ty, |types, member| kind.holds(types.get(member)) == truthy);
+            // A type parameter that may be anything, or a value only known to be there, is some object there.
+            let empty = self.empty_object();
+            let kept = match self.types.get(kept) {
+                Type::Param(param) if truthy && self.types.constraint(*param).is_none() => well_known::NON_PRIMITIVE,
+                _ if truthy && kept == empty => well_known::NON_PRIMITIVE,
+                _ => kept,
+            };
+            // A primitive keeps its type, and nothing is known of another value that was of none of those kinds.
+            if truthy && kept == well_known::NEVER && self.types.members(ty).iter().all(|m| self.is_primitive(*m)) {
+                return None;
+            }
+            let kept = if truthy && kept == well_known::NEVER { well_known::ERROR } else { kept };
+            return Some((symbol, kept));
+        }
+        let Some(instance) = self.instance_of_class(class) else {
+            return truthy.then_some((symbol, well_known::ERROR));
+        };
+        let members = self.types.members(ty);
         if !truthy {
             // Where it does not hold, the members that are instances of the class are gone.
-            let instance = class_instance?;
-            let members = self.types.members(ty);
             let kept: Vec<TypeId> = members.into_iter().filter(|m| !self.assignable(*m, instance)).collect();
             return Some((symbol, self.types.union(&kept)));
         }
-        if let Some(instance) = class_instance {
-            return Some((symbol, instance));
+        let mut kept = Vec::new();
+        for member in members {
+            if self.assignable(member, instance) {
+                kept.push(member);
+            } else if self.assignable(instance, member) {
+                kept.push(instance);
+            }
         }
-        let objects =
-            self.filter(ty, |types, member| matches!(types.get(member), Type::Object { .. } | Type::NonPrimitive));
-        // `unknown` has no object members either: nothing is known on the true side.
-        let kept = if objects == well_known::NEVER { well_known::ERROR } else { objects };
-        Some((symbol, kept))
+        let kept = self.types.union(&kept);
+        Some((symbol, if kept == well_known::NEVER { instance } else { kept }))
     }
 
-    /// Whether `class` is `Object` of the library.
-    fn is_library_object(&self, class: &Expr) -> bool {
-        matches!(class, Expr::Ident(name) if &*name.sym == "Object") && self.lookup("Object").is_none()
+    /// The kind of value one of the library's constructors `Object`, `Function` and `Array` makes, when `class` names
+    /// it.
+    fn library_kind(&self, class: &Expr) -> Option<LibraryKind> {
+        let Expr::Ident(name) = class else { return None };
+        let kind = match &*name.sym {
+            "Object" => LibraryKind::Object,
+            "Function" => LibraryKind::Function,
+            "Array" => LibraryKind::Array,
+            _ => return None,
+        };
+        self.lookup(&name.sym).is_none().then_some(kind)
     }
 
     /// `"key" in name`, as the official compiler narrows it: the members of a union that have the key (or that do
@@ -317,41 +373,67 @@ impl Checker {
 
     /// The symbol a name refers to and its type at this point.
     pub(crate) fn reference(&mut self, expr: &Expr) -> Option<(usize, TypeId)> {
-        let symbol = match unparenthesized(expr) {
+        let expr = without_assertions(expr);
+        let symbol = match expr {
             Expr::Ident(ident) => self.lookup(&ident.sym)?,
-            Expr::Member(_) => self.path_symbol(expr)?,
+            Expr::Member(_) | Expr::OptChain(_) => self.path_symbol(expr)?,
             Expr::This(_) => self.this_symbol()?,
             _ => return None,
         };
         Some((symbol, self.type_here(symbol)))
     }
 
-    /// Whether every name between brackets in a chain of reads (`a[k].b`) is a constant, or a parameter nothing assigns.
-    fn keys_are_fixed(&self, member: &rtc_swc::ast::MemberExpr) -> bool {
-        if let rtc_swc::ast::MemberProp::Computed(computed) = &member.prop
-            && let Expr::Ident(key) = computed.expr.as_ref()
-        {
-            let fixed = self.lookup(&key.sym).is_some_and(|symbol| match self.symbols[symbol].kind {
-                SymbolKind::Const => true,
-                SymbolKind::Parameter => !self.declared.reassigned.contains(&symbol),
-                _ => false,
-            });
-            if !fixed {
-                return false;
+    /// The root name and the path of a chain of property reads, `a.b.c` as `("a", "b.c")`.
+    fn property_path(&self, expr: &Expr) -> Option<(String, String)> {
+        self.member_path(property_read(expr)?)
+    }
+
+    /// [`Self::property_path`] of a property read.
+    fn member_path(&self, member: &rtc_swc::ast::MemberExpr) -> Option<(String, String)> {
+        let name = match &member.prop {
+            rtc_swc::ast::MemberProp::Ident(name) => name.sym.to_string(),
+            rtc_swc::ast::MemberProp::Computed(computed) => self.steady_key(&computed.expr)?,
+            rtc_swc::ast::MemberProp::PrivateName(name) => format!("#{}", name.name),
+        };
+        let root = match without_assertions(&member.obj) {
+            Expr::Ident(root) => root.sym.to_string(),
+            Expr::This(_) => THIS.to_owned(),
+            inner => {
+                let (root, path) = self.property_path(inner)?;
+                return Some((root, format!("{path}.{name}")));
             }
+        };
+        Some((root, name))
+    }
+
+    /// A computed key that names the same property at each read: a literal (`a["x"]` reads what `a.x` reads, `a[0]` an
+    /// element, written `[0]`), a `const` that holds one, or a name that is never assigned again.
+    fn steady_key(&self, key: &Expr) -> Option<String> {
+        match key {
+            Expr::Lit(Lit::Str(key)) => Some(key.value.to_string_lossy().into_owned()),
+            Expr::Lit(Lit::Num(index)) => Some(format!("[{}]", index.value)),
+            Expr::Ident(name) => self.steady_name(&name.sym),
+            _ => None,
         }
-        match unparenthesized(member.obj.as_ref()) {
-            Expr::Member(inner) => self.keys_are_fixed(inner),
-            _ => true,
+    }
+
+    /// [`Self::steady_key`] of the name `name`.
+    fn steady_name(&self, name: &str) -> Option<String> {
+        let symbol = self.lookup(name)?;
+        if let Some(value @ Expr::Lit(_)) = self.declared.const_values.get(&symbol) {
+            return self.steady_key(value);
         }
+        let steady = match self.symbols[symbol].kind {
+            SymbolKind::Const => true,
+            SymbolKind::Parameter | SymbolKind::Let => !self.declared.reassigned.contains(&symbol),
+            _ => false,
+        };
+        steady.then(|| format!("[{symbol}: {name}]"))
     }
 
     /// The symbol a condition gave the property read `root.a.b`, if any.
     pub(crate) fn narrowed_path(&self, member: &rtc_swc::ast::MemberExpr) -> Option<usize> {
-        let (root, path) = member_path(member)?;
-        if !self.keys_are_fixed(member) {
-            return None;
-        }
+        let (root, path) = self.member_path(member)?;
         let root =
             if root == THIS { self.declared.this_symbols.last().copied().flatten()? } else { self.lookup(&root)? };
         self.path_symbols.get(&(root, path)).copied()
@@ -370,9 +452,18 @@ impl Checker {
             };
             let root =
                 if root == THIS { self.declared.this_symbols.last().copied().flatten() } else { self.lookup(root) };
-            out.extend(root.and_then(|root| self.path_symbols.get(&(root, path.to_owned()))));
+            let path: Vec<String> = path.split('.').filter_map(|part| self.steady_part(part)).collect();
+            out.extend(root.and_then(|root| self.path_symbols.get(&(root, path.join(".")))));
         }
         out
+    }
+
+    /// A part of the path [`written_path`] gives, with the name that is its key as [`Self::steady_name`] gives it.
+    fn steady_part(&self, part: &str) -> Option<String> {
+        match part.strip_prefix('[').and_then(|part| part.strip_suffix(']')) {
+            Some(key) if !key.starts_with(|c: char| c.is_ascii_digit() || c == '-') => self.steady_name(key),
+            _ => Some(part.to_owned()),
+        }
     }
 
     /// The symbol of the property `member` once it is assigned: the one a condition gave it, or one of its own when
@@ -381,7 +472,7 @@ impl Checker {
         if let Some(symbol) = self.narrowed_path(member) {
             return Some(symbol);
         }
-        let (root, path) = member_path(member).filter(|_| self.keys_are_fixed(member))?;
+        let (root, path) = self.member_path(member)?;
         let name = path.rsplit('.').next().filter(|name| !name.starts_with('['))?;
         let object = self.ir.type_of(self.file, &member.obj)?;
         let ty = self.property(object, name)?;
@@ -394,11 +485,8 @@ impl Checker {
     /// The symbol of a property read `root.a.b` whose root is a name: found, or made with the read's type as its
     /// declared type.
     fn path_symbol(&mut self, expr: &Expr) -> Option<usize> {
-        let (root, path) = property_path(expr)?;
-        if !matches!(unparenthesized(expr), Expr::Member(member) if self.keys_are_fixed(member)) {
-            return None;
-        }
-        let ty = self.ir.type_of(self.file, expr);
+        let (root, path) = self.property_path(expr)?;
+        let ty = self.property_read_type(expr);
         self.symbol_at(&root, path, ty?)
     }
 
@@ -493,13 +581,48 @@ impl Checker {
             Lit::Bool(b) => self.types.intern(Type::BooleanLiteral(b.value)),
             Lit::Null(_) => well_known::NULL,
             Lit::BigInt(_) => well_known::BIGINT,
-            Lit::Regex(_) => self.library_type("RegExp").map_or(well_known::ERROR, |(ty, _)| ty),
+            Lit::Regex(_) => self.library_type("RegExp").unwrap_or(well_known::ERROR),
             Lit::JSXText(_) => well_known::ERROR,
         }
     }
 }
 
-fn is_undefined(expr: &Expr) -> bool {
+/// The values the library's own constructors make.
+#[derive(Clone, Copy)]
+enum LibraryKind {
+    /// Any object.
+    Object,
+    /// Functions and classes.
+    Function,
+    /// Arrays and tuples, `readonly` ones too.
+    Array,
+}
+
+impl LibraryKind {
+    /// Whether a value of type `ty` is of this kind.
+    fn holds(self, ty: &Type) -> bool {
+        match (self, ty) {
+            (_, Type::Error) | (LibraryKind::Function, Type::Class(_)) => true,
+            (LibraryKind::Function, Type::Object { calls, .. }) => !calls.is_empty(),
+            (LibraryKind::Array, _) => matches!(ty, Type::Array { .. } | Type::Tuple { .. }),
+            (LibraryKind::Object, _) => {
+                matches!(
+                    ty,
+                    Type::Object { .. }
+                        | Type::Array { .. }
+                        | Type::Tuple { .. }
+                        | Type::Class(_)
+                        | Type::Instance { .. }
+                        | Type::Param(_)
+                        | Type::NonPrimitive
+                )
+            }
+            _ => false,
+        }
+    }
+}
+
+pub(crate) fn is_undefined(expr: &Expr) -> bool {
     matches!(expr, Expr::Ident(ident) if &*ident.sym == "undefined")
 }
 
@@ -621,7 +744,7 @@ fn assigned_target(target: &rtc_swc::ast::AssignTarget) -> Option<String> {
     match target {
         AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => Some(binding.id.sym.to_string()),
         AssignTarget::Simple(SimpleAssignTarget::Member(member)) => {
-            member_path(member).map(|(root, path)| format!("{root}{PATH}{path}"))
+            written_path(member).map(|(root, path)| format!("{root}{PATH}{path}"))
         }
         _ => None,
     }
@@ -720,23 +843,17 @@ impl Checker {
     }
 }
 
-/// The root name and the path of a chain of property reads, `a.b.c` as `("a", "b.c")`.
-fn property_path(expr: &Expr) -> Option<(String, String)> {
-    let Expr::Member(member) = unparenthesized(expr) else { return None };
-    member_path(member)
-}
+/// The root of a property path that reads `this`, which no name can spell.
+const THIS: &str = "this";
 
-/// The name or the property an expression reads, without the parentheses and the `!` around it.
-pub(crate) fn referenced(expr: &Expr) -> &Expr {
+/// An expression without the parentheses and the `!` around it.
+pub(crate) fn without_assertions(expr: &Expr) -> &Expr {
     match expr {
-        Expr::Paren(paren) => referenced(&paren.expr),
-        Expr::TsNonNull(asserted) => referenced(&asserted.expr),
+        Expr::Paren(paren) => without_assertions(&paren.expr),
+        Expr::TsNonNull(non_null) => without_assertions(&non_null.expr),
         other => other,
     }
 }
-
-/// The root of a property path that reads `this`, which no name can spell.
-const THIS: &str = "this";
 
 /// An expression without the parentheses around it.
 pub(crate) fn unparenthesized(expr: &Expr) -> &Expr {
@@ -746,25 +863,24 @@ pub(crate) fn unparenthesized(expr: &Expr) -> &Expr {
     }
 }
 
-/// [`property_path`] of a property read.
-pub(crate) fn member_path(member: &rtc_swc::ast::MemberExpr) -> Option<(String, String)> {
-    // `a["x"]` reads what `a.x` reads; `a[0]` an element, written `[0]` in the path.
+/// The root and the path of the property `member` reads, as [`Checker::member_path`] gives them, with a name that is a
+/// key left as it is written.
+fn written_path(member: &rtc_swc::ast::MemberExpr) -> Option<(String, String)> {
     let name = match &member.prop {
         rtc_swc::ast::MemberProp::Ident(name) => name.sym.to_string(),
         rtc_swc::ast::MemberProp::Computed(computed) => match computed.expr.as_ref() {
             Expr::Lit(Lit::Str(key)) => key.value.to_string_lossy().into_owned(),
             Expr::Lit(Lit::Num(index)) => format!("[{}]", index.value),
-            // `a[k]` is one place while `k` keeps its value, which `Checker::keys_are_fixed` asks.
             Expr::Ident(key) => format!("[{}]", key.sym),
             _ => return None,
         },
         rtc_swc::ast::MemberProp::PrivateName(name) => format!("#{}", name.name),
     };
-    match referenced(member.obj.as_ref()) {
+    match without_assertions(&member.obj) {
         Expr::Ident(root) => Some((root.sym.to_string(), name)),
         Expr::This(_) => Some((THIS.to_owned(), name)),
         inner => {
-            let (root, path) = property_path(inner)?;
+            let (root, path) = written_path(property_read(inner)?)?;
             Some((root, format!("{path}.{name}")))
         }
     }

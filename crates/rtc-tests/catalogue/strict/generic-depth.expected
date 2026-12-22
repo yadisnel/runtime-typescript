@@ -1,0 +1,9 @@
+error[strict::generic-depth]: 'wrap' instantiates itself more than 64 levels deep
+ --> src/main.ts:2:32
+  |
+2 |   return depth === 0 ? value : wrap([value], depth - 1);
+  |                                ^^^^^^^^^^^^^^^^^^^^^^^^ instantiates 'wrap' with 'T[]' inside 'wrap<T>'
+  |
+  = help: Give the recursion a type that does not grow.
+
+1 error

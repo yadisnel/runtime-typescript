@@ -1,0 +1,9 @@
+error[type::await-non-promise]: This condition will always return true since this 'Promise<boolean>' is always defined.
+ --> src/main.ts:5:7
+  |
+5 |   if (ready()) {
+  |       ^^^^^^^
+  |
+  = help: Mark the function `async`, or wait for the promise before you test it.
+
+1 error
