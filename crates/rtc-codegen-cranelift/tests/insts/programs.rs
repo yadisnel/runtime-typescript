@@ -61,7 +61,7 @@ fn check_native(file: File<'_>) -> Checked {
 pub fn read(text: &str, path: &Path, release: bool) -> Test {
     let parts = files(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
-    let checked = if has_two_builds(path) { check_native(inputs[0]) } else { check(&inputs) };
+    let checked = if has_two_builds(path) { check_native(inputs[0]) } else { check(&inputs) }.link();
     assert_eq!(checked.diagnostics, []);
     let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];

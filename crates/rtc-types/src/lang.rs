@@ -129,24 +129,22 @@ struct Members {
     constants: HashMap<(&'static str, String), f64>,
 }
 
-/// Makes each call of a member of the core a call of its function when `is_sound`, the program having no errors, and
-/// takes out the modules that nothing imports.
-pub(crate) fn link(program: &mut Program, is_sound: bool) {
-    let mut modules = std::mem::take(&mut program.modules);
-    if is_sound {
-        crate::enum_objects::change(program, &mut modules);
-        let members = Members::of(program, &modules);
-        for module in &mut modules {
-            let mut calls = Calls { program, members: &members, file: module.file, used: Vec::new() };
-            change_expressions(&mut module.ast, &mut |expr| calls.change(expr));
-            // What is still a member of a global is a value, not what a call calls.
-            change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
-            let used = calls.used.into_iter().filter(|file| *file != module.file);
-            let new: Vec<usize> = used.filter(|file| !module.imports.contains(file)).collect();
-            module.imports.extend(new);
-            module.imports.sort_unstable();
-            module.imports.dedup();
-        }
+/// Makes each call of a member of the core a call of its function, in a program without errors, and takes out the
+/// modules that nothing imports.
+pub(crate) fn link(program: &mut Program) {
+    let mut modules = program.take_modules();
+    crate::enum_objects::change(program, &mut modules);
+    let members = Members::of(program, &modules);
+    for module in &mut modules {
+        let mut calls = Calls { program, members: &members, file: module.file, used: Vec::new() };
+        change_expressions(&mut module.ast, &mut |expr| calls.change(expr));
+        // What is still a member of a global is a value, not what a call calls.
+        change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
+        let used = calls.used.into_iter().filter(|file| *file != module.file);
+        let new: Vec<usize> = used.filter(|file| !module.imports.contains(file)).collect();
+        module.imports.extend(new);
+        module.imports.sort_unstable();
+        module.imports.dedup();
     }
     program.set_modules(modules);
 }

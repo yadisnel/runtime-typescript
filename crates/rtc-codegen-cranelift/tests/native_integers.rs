@@ -25,7 +25,7 @@ export function run(): string {
 fn a_sum_of_native_integers_has_no_float() {
     let file = File { name: "main.ts", text: SUM };
     let module = parse_file(SUM.as_bytes(), FileKind::Ts).program;
-    let checked = check_linked(vec![Linked { file, module, imports: HashMap::new() }], ENVIRONMENT);
+    let checked = check_linked(vec![Linked { file, module, imports: HashMap::new() }], ENVIRONMENT).link();
     assert_eq!(checked.diagnostics, []);
     let handlers = vec![(0, "run".to_owned())];
     let builds = [(false, BuildMode::Development, "sadd_overflow"), (true, BuildMode::Release, "iadd")];

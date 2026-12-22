@@ -346,7 +346,7 @@ fn a_large_program_is_analysed_in_any_number_of_threads_alike() {
     }
     files.sort();
     let files: Vec<File<'_>> = files.iter().map(|(name, text)| File { name, text }).collect();
-    let program = check(&files).program;
+    let program = check(&files).link().program;
     let model = Model::new(&program);
     let found = reach(&model, &[], Receivers::Types);
     let one = analyze(&model, &found, &[], BTreeSet::new(), &Here);
