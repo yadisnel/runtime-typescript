@@ -10,6 +10,7 @@ The size and the alignment of each representation and the order of the fields ar
 | Shape of a class | one level of fields per class, from the root down; a field declared again keeps the place of its superclass |
 | Shape of a generic class | one per list of type arguments |
 | Class written in a function | its first own field, `@class.N`, points to what the class captures and to its statics |
+| Error class and its subclasses | always a vtable pointer, also when no method is overridden, and the hidden field `@trace` as the last own field of `Error`: the layout the runtime gives its own errors |
 | Rest of an object pattern | the shape of an object literal with the properties the pattern does not name |
 | Shared shape id | literals and tuples with the same fields, held the same way, in the same order; a class has a shape of its own |
 | Numbering of a union's members | by representation, in the order of `Repr` |

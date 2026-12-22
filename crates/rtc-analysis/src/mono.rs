@@ -235,7 +235,7 @@ impl Maker<'_, '_> {
                 let to = extended(outer(self.model, info.parent, env), &info.type_params, &arguments);
                 Some(self.instance(function, to))
             }
-            Some(Named::Class(class)) if call.is_new() => self.new_class(class, &arguments, env),
+            Some(Named::Class(class)) => self.new_class(class, &arguments, env),
             _ => {
                 if let (Some(name), false) = (called_member(callee), arguments.is_empty()) {
                     let method = (name, arguments);

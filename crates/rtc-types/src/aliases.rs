@@ -91,15 +91,15 @@ impl Checker {
     /// The expression a tested `const` stands for, when the names it reads still hold what they held: for a
     /// condition (`const isFoo = obj.kind === "foo"`), also the properties it reads; for a discriminant
     /// (`const kind = obj.kind`), whose test compares the property itself, they need not.
-    pub(crate) fn alias_of(&self, expr: &Expr, condition: bool) -> Option<Expr> {
+    pub(crate) fn alias_of(&mut self, expr: &Expr, condition: bool) -> Option<Expr> {
         let Expr::Ident(ident) = crate::flow::unparenthesized(expr) else { return None };
         if self.declared.alias_depth >= ALIAS_DEPTH {
             return None;
         }
         let symbol = self.lookup(&ident.sym)?;
-        let init = self.declared.aliases.get(&symbol)?;
+        let init = self.declared.aliases.get(&symbol)?.clone();
         let mut names = Vec::new();
-        roots(init, &mut names);
+        roots(&init, &mut names);
         // A name the program does not declare (`undefined`) is not assigned by it either.
         let steady = names.iter().all(|name| {
             self.lookup(name).is_none_or(|root| match self.symbols[root].kind {
@@ -108,12 +108,12 @@ impl Checker {
                 SymbolKind::TypeImport | SymbolKind::TypeExport => false,
             })
         });
-        (steady && (!condition || self.readonly_reads(init))).then(|| init.clone())
+        (steady && (!condition || self.readonly_reads(&init))).then_some(init)
     }
 
     /// Whether the property reads of an alias's value hold still: each property on the way to what is narrowed is
     /// `readonly`; the last one of a read of a union, its discriminant, need not be.
-    fn readonly_reads(&self, init: &Expr) -> bool {
+    fn readonly_reads(&mut self, init: &Expr) -> bool {
         match init {
             Expr::Paren(paren) => self.readonly_reads(&paren.expr),
             Expr::Unary(unary) => self.readonly_reads(&unary.arg),
@@ -126,7 +126,7 @@ impl Checker {
 
     /// A chain of reads `a.b.c`: `c` must be `readonly` unless `last` may be a discriminant, and so must every
     /// property before it.
-    fn readonly_chain(&self, member: &MemberExpr, last: bool) -> bool {
+    fn readonly_chain(&mut self, member: &MemberExpr, last: bool) -> bool {
         let Some(object) = self.ir.type_of(self.file, &member.obj) else { return false };
         let discriminant = last && matches!(self.types.get(object), Type::Union(_));
         let held = discriminant
@@ -153,7 +153,8 @@ impl Checker {
     }
 
     /// Whether property `name` of a value of type `object` is `readonly` in every member of it.
-    fn readonly_property(&self, object: TypeId, name: &str) -> bool {
+    fn readonly_property(&mut self, object: TypeId, name: &str) -> bool {
+        let object = self.receiver(object);
         let members = match self.types.get(object) {
             Type::Union(members) => members.clone(),
             _ => vec![object],

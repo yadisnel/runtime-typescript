@@ -101,7 +101,14 @@ impl Checker {
             })
             .collect();
         // What it must return is a value of both return types, which each overload checks.
-        Some(Signature { params, ret: well_known::ERROR, type_params: Vec::new(), predicate: None, method: false })
+        Some(Signature {
+            params,
+            ret: well_known::ERROR,
+            type_params: Vec::new(),
+            predicate: None,
+            method: false,
+            this: None,
+        })
     }
 
     /// The signature the arguments of a function called where it is written give it (`(x => x)(1)`): each parameter
@@ -123,7 +130,14 @@ impl Checker {
             let ty = if pattern { self.empty_object() } else { well_known::ERROR };
             params.push(parameter(ty, true));
         }
-        Some(Signature { params, ret: well_known::ERROR, type_params: Vec::new(), predicate: None, method: false })
+        Some(Signature {
+            params,
+            ret: well_known::ERROR,
+            type_params: Vec::new(),
+            predicate: None,
+            method: false,
+            this: None,
+        })
     }
 
     /// The type of the callee of a call: a function called where it is written takes its parameters' types from the

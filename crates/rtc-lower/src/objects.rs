@@ -7,7 +7,7 @@
 use rtc_analysis::layout::{Absence, Field as Placed};
 use rtc_analysis::model::Node;
 use rtc_analysis::repr::Repr;
-use rtc_analysis::shapes::{CLASS_FIELD, ShapeId, Shapes, literal_properties, rest_type};
+use rtc_analysis::shapes::{CLASS_FIELD, ShapeId, Shapes, TRACE_FIELD, literal_properties, rest_type};
 use rtc_ir::inst::ConvertOp;
 use rtc_ir::{Field, Op, Type, Value};
 use rtc_swc::ast::{Expr, ObjectLit, Prop, PropName, PropOrSpread, RestPat};
@@ -91,7 +91,7 @@ impl<'a> ModuleCx<'a> {
         let found = &self.shapes().shapes[shape];
         let mut fields = Vec::new();
         for placed in &found.layout.fields {
-            if placed.name.starts_with(CLASS_FIELD) {
+            if placed.name.starts_with(CLASS_FIELD) || placed.name == TRACE_FIELD {
                 fields.push(Field { name: placed.name.clone(), ty: Type::Ptr, optional: false });
                 continue;
             }
@@ -109,6 +109,14 @@ impl<'a> ModuleCx<'a> {
             fields.push(Field { name: placed.name.clone(), ty, optional: placed.presence.is_some() });
         }
         Ok(fields)
+    }
+}
+
+impl ModuleCx<'_> {
+    /// Whether one of `views` is a superclass of the class of `shape`.
+    fn is_seen(&self, shape: u32, views: &[(Type, Placed)]) -> bool {
+        let above = |shape: &u32| self.out.shapes[*shape as usize].extends;
+        std::iter::successors(above(&shape), above).any(|s| views.iter().any(|view| view.0 == Type::Struct(s)))
     }
 }
 
@@ -168,8 +176,12 @@ impl FunctionCx<'_, '_> {
             return Ok(value.unwrap_or_else(|| self.never(result.clone())));
         }
         let (join, out) = self.join(result.clone());
-        for view in &views {
+        for (at, view) in views.iter().enumerate() {
             let Type::Struct(shape) = view.0 else { continue };
+            // The objects of a class are those of its superclass too, which has the field at the same place.
+            if self.cx.is_seen(shape, &views[..at]) {
+                continue;
+            }
             let (yes, next) = (self.body.block(), self.body.block());
             let held = self.body.emit(Op::InstanceOf { value: object, shape }, Type::I1);
             self.body.branch(held, yes, next);

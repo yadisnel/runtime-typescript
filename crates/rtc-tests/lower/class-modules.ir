@@ -48,7 +48,6 @@ vtable 0 { area(struct<0>) -> f64 = abstract, scaled(struct<0>, f64) -> f64 = @s
 vtable 1 extends 0 { area(struct<1>) -> f64 = @shapes.ts#Square.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
 vtable 2 extends 0 { area(struct<2>) -> f64 = @main.ts#Circle.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
 vtable 3 extends 1 { area(struct<3>) -> f64 = @main.ts#Unit.area, scaled(struct<0>, f64) -> f64 = @shapes.ts#Shape.scaled }
-declare @""(struct<0>) -> f64
 declare @shapes.ts#Shape.scaled(struct<0>, f64) -> f64
 declare @shapes.ts#Square.area(struct<1>) -> f64
 declare @shapes.ts#Square.@constructor(struct<1>, f64) -> void

@@ -25,12 +25,17 @@ impl FunctionCx<'_, '_> {
             Callee::Import(_) => return self.fail(call.span, "this kind of call"),
         };
         let callee = bare(callee);
+        if let Some(class) = self.class_value(callee)? {
+            return self.object_of(class, &arguments);
+        }
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
             let given = self.cx.given(call.span);
             let (function, ty) = self.function_named(symbol, &given, callee.span())?;
             let signature = self.cx.signature_of(ty, callee.span())?;
             let args = self.args(&arguments, self.cx.has_rest(ty), &signature.params)?;
             self.call_op(Op::Call { function, args }, signature.ret)
+        } else if let Some(name) = self.cx.runtime_name(callee) {
+            self.call_of_runtime(&name, &arguments)?
         } else if let Expr::SuperProp(prop) = callee {
             self.call_super(prop, &arguments)?
         } else if let (Expr::Member(member), None) = (callee, self.cx.named(callee)) {
@@ -43,6 +48,15 @@ impl FunctionCx<'_, '_> {
             return Ok(self.never(Type::Undefined));
         }
         Ok(value)
+    }
+
+    /// The call of `name`, a function that the module of the error classes declares and the runtime has.
+    fn call_of_runtime(&mut self, name: &str, arguments: &Arguments<'_>) -> Lower<Value> {
+        if name != "captureStack" {
+            return self.fail(arguments.span, "the stack of an error");
+        }
+        let args = self.args(arguments, false, &[Type::Ptr])?;
+        Ok(self.call_runtime("rt_error_capture", args))
     }
 
     /// The call of `member`, a static method of a class or a member of a value.
