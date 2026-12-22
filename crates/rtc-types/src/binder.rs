@@ -456,9 +456,10 @@ impl Checker {
         });
     }
 
-    /// Reports a `type::other` error with the number the official compiler gives it.
+    /// Reports an error by the number the official compiler gives it, with the code that lists the number;
+    /// `type::other` when none does.
     pub fn report_official(&mut self, official: u32, span: Span, message: String) {
-        self.report_numbered(codes::OTHER, official, span, message);
+        self.report_numbered(codes::for_official(official), official, span, message);
     }
 
     /// Whether `source` is assignable to `target`.
