@@ -5,9 +5,12 @@
 //! long it holds: its transitions up to the last one the data lists, and its POSIX rule after that.
 #![forbid(unsafe_code)]
 
+mod packed;
 mod posix;
 pub mod tzdata;
 
+use packed::PackedZone;
+pub use packed::{Database, pack};
 pub use posix::Rule;
 
 /// One local time type of a zone.
@@ -38,7 +41,50 @@ pub struct ZoneData {
 #[derive(Clone, Copy, Debug)]
 pub struct Zone {
     name: &'static str,
-    data: &'static ZoneData,
+    data: Data,
+}
+
+/// Where the data of a zone is.
+#[derive(Clone, Copy, Debug)]
+enum Data {
+    Table(&'static ZoneData),
+    Packed(PackedZone),
+}
+
+impl Data {
+    /// How many transitions happen at `secs` or before.
+    fn passed(&self, secs: i64) -> usize {
+        match self {
+            Data::Table(d) => d.transitions.partition_point(|t| *t <= secs),
+            Data::Packed(d) => d.transitions.partition_point(|t| i64::from_le_bytes(*t) <= secs),
+        }
+    }
+
+    /// The instant of the transition `index`.
+    fn transition(&self, index: usize) -> Option<i64> {
+        match self {
+            Data::Table(d) => d.transitions.get(index).copied(),
+            Data::Packed(d) => d.transitions.get(index).map(|t| i64::from_le_bytes(*t)),
+        }
+    }
+
+    /// The local type after `passed` transitions.
+    fn local_type(&self, passed: usize) -> LocalType {
+        let of = |indices: &[u8]| passed.checked_sub(1).map_or(0, |last| indices[last]);
+        match self {
+            Data::Table(d) => d.types[usize::from(of(d.indices))],
+            Data::Packed(d) => {
+                d.local_type(of(d.indices)).expect("a zone is checked when it is read")
+            }
+        }
+    }
+
+    fn footer(&self) -> &'static str {
+        match self {
+            Data::Table(d) => d.footer,
+            Data::Packed(d) => d.footer,
+        }
+    }
 }
 
 /// The type of an instant in a zone, and the instant's offset in seconds.
@@ -72,13 +118,17 @@ impl Zone {
     pub fn named(name: &str) -> Option<Zone> {
         let i = tzdata::NAMES.binary_search_by(|(n, _)| (*n).cmp(name)).ok()?;
         let (name, index) = tzdata::NAMES[i];
-        Some(Zone { name, data: &tzdata::ZONES[usize::from(index)] })
+        Some(Zone { name, data: Data::Table(&tzdata::ZONES[usize::from(index)]) })
     }
 
     /// A zone of data that is not in the database (generated elsewhere, or for a test).
     #[must_use]
     pub fn from_data(name: &'static str, data: &'static ZoneData) -> Zone {
-        Zone { name, data }
+        Zone { name, data: Data::Table(data) }
+    }
+
+    fn packed(name: &'static str, data: PackedZone) -> Zone {
+        Zone { name, data: Data::Packed(data) }
     }
 
     /// Its name.
@@ -90,30 +140,26 @@ impl Zone {
     /// The local type at `secs` seconds since the epoch.
     #[must_use]
     pub fn at(&self, secs: i64) -> Local {
-        let d = self.data;
+        let passed = self.data.passed(secs);
         // After the last transition (or with none) the POSIX rule decides, when there is one.
-        let past_last = d.transitions.last().is_none_or(|l| secs >= *l);
-        if past_last && let Some(rule) = Rule::parse(d.footer) {
+        let past_last = self.data.transition(passed).is_none();
+        if past_last && let Some(rule) = Rule::parse(self.data.footer()) {
             return rule.at(secs);
         }
-        let t = match d.transitions.partition_point(|t| *t <= secs) {
-            0 => d.types[0],
-            n => d.types[usize::from(d.indices[n - 1])],
-        };
+        let t = self.data.local_type(passed);
         Local { offset: t.offset, dst: t.dst, abbr: t.abbr }
     }
 
     /// The local type at `secs` seconds since the epoch, with the changes of the clock around it.
     #[must_use]
     pub fn span(&self, secs: i64) -> Span {
-        let transitions = self.data.transitions;
-        let next = transitions.partition_point(|t| *t <= secs);
-        let start = next.checked_sub(1).map(|i| transitions[i]);
+        let next = self.data.passed(secs);
+        let start = next.checked_sub(1).and_then(|last| self.data.transition(last));
         let local = self.at(secs);
-        if let Some(end) = transitions.get(next) {
-            return Span { start, end: Some(*end), local };
+        if let Some(end) = self.data.transition(next) {
+            return Span { start, end: Some(end), local };
         }
-        let Some(rule) = Rule::parse(self.data.footer) else {
+        let Some(rule) = Rule::parse(self.data.footer()) else {
             return Span { start, end: None, local };
         };
         let (before, end) = rule.changes_around(secs);
