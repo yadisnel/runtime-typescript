@@ -8115,6 +8115,30 @@ const UC_RIP_OFFSET: usize = 40 + 16 * 8; // offsetof(ucontext_t, uc_mcontext.gr
 #[cfg(not(engine_asan_enabled))]
 const UC_PC_OFFSET: usize = 176 + 8 * 32 + 8; // offsetof(ucontext_t, uc_mcontext.pc)
 
+#[cfg(target_arch = "x86_64")]
+#[cfg(not(engine_asan_enabled))]
+const UC_FP_OFFSET: usize = 40 + 10 * 8; // offsetof(ucontext_t, uc_mcontext.gregs[REG_RBP])
+#[cfg(target_arch = "aarch64")]
+#[cfg(not(engine_asan_enabled))]
+const UC_FP_OFFSET: usize = 176 + 8 + 8 * 29; // offsetof(ucontext_t, uc_mcontext.regs[29])
+
+/// Says what the fault is when the program knows, before the report.
+#[cfg(not(engine_asan_enabled))]
+fn explain_fault(fault: &SiginfoFault, ip: u64, uc: *mut std::ffi::c_void) {
+    if uc.is_null() || !matches!(fault.si_code, SEGV_MAPERR | SEGV_ACCERR) {
+        return;
+    }
+    // SAFETY: `uc` is the ucontext_t the kernel passed to the handler.
+    let frame = unsafe { *((uc as *const u8).add(UC_FP_OFFSET) as *const u64) };
+    let mut write = |text: &str| crate::engine::util::print_safe::print_safe(text.as_bytes());
+    crate::engine::util::backtrace::fault_note(
+        fault.si_addr_or_pid as usize,
+        ip as usize,
+        frame as usize,
+        &mut write,
+    );
+}
+
 #[cfg(not(engine_asan_enabled))]
 fn sigsegv_action(info: *mut SiginfoT, uc: *mut std::ffi::c_void) {
     use crate::engine::util::print_safe::{
@@ -8122,20 +8146,6 @@ fn sigsegv_action(info: *mut SiginfoT, uc: *mut std::ffi::c_void) {
     };
     // SAFETY: the kernel passes a valid siginfo_t to the handler.
     let fi = unsafe { &*(info as *const SiginfoFault) };
-    print_safe(b"Segmentation fault: si_code: ");
-    let code = fi.si_code;
-    print_decimal_safe(fi.si_code as u32 as u64);
-
-    if code == SI_USER {
-        print_safe(b", si_pid: ");
-        // print the pid in the case the signal was sent by someone else
-        print_decimal_safe(fi.si_addr_or_pid as u32 as u64);
-    } else if code == SEGV_MAPERR || code == SEGV_ACCERR || code == SEGV_BNDERR {
-        // print the address of the data access
-        print_safe(b", si_addr: ");
-        print_zero_padded_hex_safe(fi.si_addr_or_pid);
-    }
-
     let ip: u64 = if !uc.is_null() {
         #[cfg(target_arch = "x86_64")]
         {
@@ -8154,6 +8164,21 @@ fn sigsegv_action(info: *mut SiginfoT, uc: *mut std::ffi::c_void) {
     } else {
         0xBAD2
     };
+    explain_fault(fi, ip, uc);
+    print_safe(b"Segmentation fault: si_code: ");
+    let code = fi.si_code;
+    print_decimal_safe(fi.si_code as u32 as u64);
+
+    if code == SI_USER {
+        print_safe(b", si_pid: ");
+        // print the pid in the case the signal was sent by someone else
+        print_decimal_safe(fi.si_addr_or_pid as u32 as u64);
+    } else if code == SEGV_MAPERR || code == SEGV_ACCERR || code == SEGV_BNDERR {
+        // print the address of the data access
+        print_safe(b", si_addr: ");
+        print_zero_padded_hex_safe(fi.si_addr_or_pid);
+    }
+
     print_safe(b", ip: ");
     print_zero_padded_hex_safe(ip);
     print_safe(b"\n");
