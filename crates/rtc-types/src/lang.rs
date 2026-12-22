@@ -36,6 +36,13 @@ const MODULES: [(&str, &str, Option<&str>); 7] = [
 /// The type parameter of a function of `std/lang/` that takes the type of the elements of what a call gives.
 const MADE: &str = "Made";
 
+/// The one that takes the second type of the pairs a call gives a list of, or the type of its elements when they are no
+/// pairs.
+const HELD: &str = "Held";
+
+/// The one that takes the type of the argument written with it, whatever the declaration of the member infers.
+const GIVEN: &str = "Self";
+
 /// The parameter of a function of `std/lang/` that takes the receiver of its member.
 const RECEIVER: &str = "self";
 
@@ -336,7 +343,8 @@ impl Calls<'_> {
     /// Gives the generic functions among `args`, those of the call of `callee` at `span`, the type arguments that its
     /// parameters ask for: `xs.map(String)` over numbers takes the `String` of a number.
     fn instantiate_values(&mut self, callee: &Expr, args: &mut [ExprOrSpread], span: Span) {
-        let is_named = |arg: &ExprOrSpread| arg.spread.is_none() && matches!(&*arg.expr, Expr::Ident(_));
+        let is_named =
+            |arg: &ExprOrSpread| arg.spread.is_none() && matches!(&*arg.expr, Expr::Ident(_) | Expr::Member(_));
         if !args.iter().any(is_named) {
             return;
         }
@@ -348,31 +356,40 @@ impl Calls<'_> {
             if arg.spread.is_some() || param.rest {
                 break;
             }
-            let Expr::Ident(name) = &mut *arg.expr else { continue };
+            let (global, name) = match &*arg.expr {
+                Expr::Ident(name) => (GLOBAL, name.clone()),
+                Expr::Member(MemberExpr { obj, prop: MemberProp::Ident(name), .. }) => {
+                    let Some(global) = self.global(obj).and_then(known_global) else { continue };
+                    (global, Ident::from(name.clone()))
+                }
+                _ => continue,
+            };
             let expected = self.program.types.substitute(param.ty, &given);
-            if let Some(expected) = self.signature(expected) {
-                self.instantiate_value(name, &expected);
+            let Some(expected) = self.signature(expected) else { continue };
+            if self.instantiate_value((global, &name), &expected).is_some() {
+                *arg.expr = Expr::Ident(name);
             }
         }
     }
 
-    /// Gives `name`, when it is a generic function, the type arguments with which it takes the parameters of `expected`.
-    fn instantiate_value(&mut self, name: &Ident, expected: &Signature) {
-        let own = self.program.symbol_of(self.file, name);
+    /// Gives `name`, when it is a generic function or a generic member of `global`, the type arguments with which it
+    /// takes the parameters of `expected`. None when it is not one.
+    fn instantiate_value(&mut self, (global, name): (&'static str, &Ident), expected: &Signature) -> Option<()> {
+        let own = if global == GLOBAL { self.program.symbol_of(self.file, name) } else { None };
         let (symbol, ty, file) = if let Some(own) = own {
             let target = self.program.target_of(own);
             (target, self.program.symbols[target].ty, self.program.symbols[target].file)
         } else {
-            let Some(found) = self.members.of_global.get(&(GLOBAL, name.sym.to_string())) else { return };
+            let found = self.members.of_global.get(&(global, name.sym.to_string()))?;
             (found.symbol, found.ty, found.file)
         };
-        let Some(signature) = self.signature(ty).filter(|signature| !signature.type_params.is_empty()) else { return };
+        let signature = self.signature(ty).filter(|signature| !signature.type_params.is_empty())?;
         let arguments = signature.type_params.iter().map(|param| {
             let is_its = |ty: TypeId| matches!(self.program.types.get(ty), Type::Param(of) if of == param);
             let at = signature.params.iter().position(|own| is_its(own.ty))?;
             Some(expected.params.get(at).filter(|given| !given.rest)?.ty)
         });
-        let Some(arguments) = arguments.collect::<Option<Vec<TypeId>>>() else { return };
+        let arguments = arguments.collect::<Option<Vec<TypeId>>>()?;
         let map: Vec<(u32, TypeId)> = signature.type_params.iter().copied().zip(arguments.iter().copied()).collect();
         let concrete = Signature { type_params: Vec::new(), predicate: None, ..signature };
         let concrete = self.program.types.substitute_signature(&concrete, &map);
@@ -382,6 +399,7 @@ impl Calls<'_> {
         }
         self.program.set_reference(self.file, name, (own.unwrap_or(symbol), ty));
         self.program.set_value_arguments(self.file, name, arguments);
+        Some(())
     }
 
     /// The signature of a value of type `ty` that has only one.
@@ -453,9 +471,7 @@ impl Calls<'_> {
         let given: Vec<TypeId> = elements.into_iter().chain(given.into_iter().flatten()).collect();
         let arguments = found.parameters.iter().enumerate().fold(Vec::new(), |mut all: Vec<TypeId>, (i, param)| {
             let default = param.default.and_then(|default| all.get(default).copied());
-            let made = result.filter(|_| param.name == MADE).and_then(|ty| receiver(&mut self.program.types, ty));
-            let made = made.and_then(|(_, elements)| elements.first().copied());
-            let told = made.or(given.get(i).copied()).or(default);
+            let told = self.told(param, args, result).or(given.get(i).copied()).or(default);
             all.push(told.or_else(|| self.type_of_arguments(args, param)).unwrap_or(well_known::UNKNOWN));
             all
         });
@@ -470,6 +486,23 @@ impl Calls<'_> {
         self.program.set_call((self.file, span), &name, (symbol, ty), (names, arguments));
         self.used.push(file);
         name
+    }
+
+    /// What the type parameter `param` takes because of its name, in a call with `args` that gives a `result`.
+    fn told(&mut self, param: &Parameter, args: &[ExprOrSpread], result: Option<TypeId>) -> Option<TypeId> {
+        if param.name == GIVEN {
+            return self.type_of_arguments(args, param);
+        }
+        if param.name != MADE && param.name != HELD {
+            return None;
+        }
+        let (_, elements) = receiver(&mut self.program.types, result?)?;
+        let element = *elements.first()?;
+        let element_type = self.program.types.expand(element);
+        match self.program.types.get(element_type) {
+            Type::Tuple { elements, .. } if param.name == HELD => elements.get(1).copied(),
+            _ => Some(element),
+        }
     }
 
     /// What the arguments that have the type parameter `param` as their type make it.

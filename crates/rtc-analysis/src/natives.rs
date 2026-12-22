@@ -194,11 +194,15 @@ fn core_function(name: &str) -> Native {
     if name == "mathRandom" {
         return REPORTS;
     }
+    if name == "valuesOf" {
+        return native(Arguments::ResultHolds, Returned::Fresh);
+    }
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
         _ if name.starts_with("numberTo") => Returned::String,
-        "integer" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf"
-        | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith" => Returned::Scalar,
+        "integer" | "isArrayValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt"
+        | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength"
+        | "stringStartsWith" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"
@@ -214,7 +218,7 @@ fn core_function(name: &str) -> Native {
         | "stringTrim"
         | "stringUriDecode"
         | "stringUriEncode" => Returned::String,
-        "stringSplit" => Returned::Fresh,
+        "stringSplit" | "keysOf" => Returned::Fresh,
         "elementAt" => Returned::ArgumentElement,
         "retyped" => Returned::Argument,
         _ => return OPAQUE,

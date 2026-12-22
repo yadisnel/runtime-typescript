@@ -234,6 +234,18 @@ pub unsafe extern "C" fn rt_bigint_compare(a: u64, b: u64) -> i32 {
     unsafe { bigint::compare(a, b) as i32 }
 }
 
+/// Whether the object `value` is an array or a tuple.
+///
+/// # Safety
+///
+/// `value` is a live object.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_value_is_array(value: *mut u8) -> u8 {
+    // SAFETY: the contract of this function.
+    let id = unsafe { rt_gc::object::header(object(value)) }.type_id();
+    u8::from(id == rt_gc::object::kind::ARRAY || rt_gc::TypeInfo::is_tuple(id))
+}
+
 extern "C" fn throw_error(error: *mut u8) -> *mut u8 {
     throw(error);
     std::ptr::null_mut()
@@ -276,6 +288,17 @@ unsafe extern "C" fn tdz_fail(name: *mut u8) -> *mut u8 {
     thrown(error(ErrorClass::Reference, "ERR_TDZ", &message))
 }
 
+unsafe extern "C" fn property_type_fail(name: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_property_type_fail`.
+    let name = String::from_utf8_lossy(unsafe { bytes(object(name)) });
+    let message = if name.is_empty() {
+        "The properties of this object are not known".to_owned()
+    } else {
+        format!("The property '{name}' holds a value that its type does not admit")
+    };
+    thrown(error(ErrorClass::Type, "ERR_BAD_CAST", &message))
+}
+
 throwing! {
     /// Throws an error.
     fn rt_throw(error: *mut u8) -> ! = throw_error;
@@ -307,6 +330,11 @@ throwing! {
 throwing! {
     /// Throws the `ReferenceError` of a binding read before its initialization; `name` is a string.
     fn rt_tdz_fail(name: *mut u8) -> ! = tdz_fail;
+}
+throwing! {
+    /// Throws the `TypeError` of a property whose value is not of its type, or of an object without a known one when
+    /// `name`, a string, is empty.
+    fn rt_property_type_fail(name: *mut u8) -> ! = property_type_fail;
 }
 
 /// The error of the exception a landing pad got.
@@ -468,6 +496,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_bigint_binary,
         rt_bigint_unary,
         rt_bigint_compare,
+        rt_value_is_array,
         rt_bigint_to_string,
         rt_throw,
         rt_catch,
@@ -489,6 +518,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_div_zero_fail,
         rt_index_gap_fail,
         rt_tdz_fail,
+        rt_property_type_fail,
         rt_arena_violation
     ];
     own.into_iter()

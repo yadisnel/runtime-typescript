@@ -15,6 +15,7 @@ use rtc_types::ir::SymbolId;
 mod arrays;
 mod assign;
 mod body;
+mod builtins_object;
 mod calls;
 mod captures;
 mod chains;

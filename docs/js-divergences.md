@@ -17,7 +17,7 @@ which checks rt's behaviour and documents the engine's.
 | JD-008 | `==` and `!=` between values that are not `null` or `undefined` | Type coercion | Does not compile (`strict::loose-equality`) | Coercion depends on run-time types | 003 |
 | JD-009 | `arguments` | Array-like object of the call | Does not compile (`strict::arguments`); rest parameters | Fixed shapes | 003 |
 | JD-010 | Unhandled promise rejection | Process warning or exit, depending on the engine | Logged with its stack trace; inside a request it becomes a 500 | One request never brings a core down | 016 |
-| JD-011 | `Object.keys` and `JSON.stringify` order on an object of a class | Insertion order | Declaration order of the fields | Fixed shapes; both orders match when fields are assigned in the constructor in declaration order | 003 |
+| JD-011 | `Object.keys` and `JSON.stringify` order on an object of a class or of a declared object type | Insertion order | Declaration order of the fields, the array indices first | Fixed shapes; both orders match when the fields are written in declaration order | 003 |
 | JD-012 | `Date` without a time zone in `rt build` executables | The host's zone | UTC unless `TZ` is set, read once at startup | Reproducible output across machines | 019 |
 | JD-013 | `Math.random` | Engine-specific generator | xoshiro256** seeded per core from the OS; `rt test --seed` makes it deterministic | Reproducible tests | 019 |
 | JD-014 | Property access on a value whose type has no such field | `undefined` | Does not compile | Fixed shapes | 003 |
