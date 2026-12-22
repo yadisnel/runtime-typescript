@@ -10,7 +10,7 @@ use rtc_syntax::source_map::LineIndex;
 use rtc_types::numeric::{Literal, Misfit, Native, Outcome, operate};
 use rtc_types::{File, Linked, check_linked};
 
-const ENVIRONMENT: &str = include_str!("../../rt-cli/templates/new/rt-env.d.ts");
+const ENVIRONMENT: &str = include_str!("../../rt-project/templates/new/rt-env.d.ts");
 
 /// The diagnostics of a program, each with its code, line and column.
 fn found(text: &str) -> Vec<(String, u32, u32, String)> {

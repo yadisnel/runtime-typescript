@@ -272,14 +272,6 @@ fn pure_io(root: &Path, dir: &Path) -> std::io::Result<Vec<Finding>> {
     Ok(findings)
 }
 
-/// Whether a script calls the `require` of `CommonJS`: a method with that name, as `ctx.auth.require()`, is another thing,
-/// and so is its declaration without parameters.
-fn calls_require(text: &str) -> bool {
-    const CALL: &str = "require(";
-    let in_name = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$' | '.');
-    text.match_indices(CALL).any(|(at, _)| !text[..at].ends_with(in_name) && !text[at + CALL.len()..].starts_with(')'))
-}
-
 /// Whether a file of the extension of VS Code, by its path in it, needs npm: its manifest names packages or scripts, or
 /// a script loads something other than the editor, Node and the files beside it.
 pub fn needs_npm(name: &str, text: &str) -> bool {
