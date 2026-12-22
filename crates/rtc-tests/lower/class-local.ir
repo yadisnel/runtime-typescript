@@ -47,8 +47,8 @@ block0:
     store_field.barrier v3, 0, v1
     store_field.barrier v3, 1, v0
     v4 = cast.ptr v3
-    v5 = alloc_heap struct<2> span(19:10)
-    store_field.barrier v5, 0, v4
+    v5 = alloc_arena struct<2> span(19:10)
+    store_field v5, 0, v4
     v6 = make_closure @main.ts#maker.@arrow, v5
     return v6 span(19:3)
 }
@@ -76,7 +76,7 @@ block0:
     v2 = cast.ptr v1
     v3 = cast.struct<4> v2
     store_field v3, 1, v0
-    v4 = alloc_heap struct<5> span(37:17)
+    v4 = alloc_stack struct<5> span(37:17)
     call @main.ts#counters.Counter.@constructor(v4, v2)
     v5 = cast.ptr v4
     v6 = cast.struct<5> v5 span(38:18)
@@ -150,15 +150,15 @@ block0:
     store_field v7, 1, v6
     v8 = cast.ptr v7
     v9 = iconst.i64 2 span(62:26)
-    v10 = alloc_heap array<ptr>, v9
-    v11 = alloc_heap struct<8> span(62:27)
+    v10 = alloc_arena array<ptr>, v9
+    v11 = alloc_arena struct<8> span(62:27)
     call @main.ts#inherited.Base.@constructor(v11, v2)
     v12 = cast.ptr v11
-    array_push.barrier v10, v12 span(62:26)
-    v13 = alloc_heap struct<9> span(62:39)
+    array_push v10, v12 span(62:26)
+    v13 = alloc_arena struct<9> span(62:39)
     call @main.ts#inherited.Derived.@constructor(v13, v8)
     v14 = cast.ptr v13
-    array_push.barrier v10, v14 span(62:26)
+    array_push v10, v14 span(62:26)
     v15 = strconst "" span(63:14)
     v16 = iconst.i64 0 span(64:3)
     jump block1(v15, v16)
@@ -171,10 +171,10 @@ block2:
     v22 = cast.struct<8> v21 span(65:16)
     v23 = call_virtual v22, 0()
     v24 = iconst.i32 10 span(65:13)
-    v25 = iconst.i8 0
+    v25 = iconst.i8 1
     v26 = call_runtime rt_number_to_string(v23, v24, v25)
     v27 = strconst ","
-    v28 = iconst.i8 0
+    v28 = iconst.i8 1
     v29 = call_runtime rt_string_concat(v26, v27, v28)
     v30 = instance_of v21, struct<9> span(65:32)
     branch v30, block6, block7
@@ -184,7 +184,7 @@ block3:
     jump block1(v51, v32)
 block4:
     v33 = call @main.ts#inherited.Derived.@static.both(v8) span(67:17)
-    v34 = iconst.i8 0 span(67:10)
+    v34 = iconst.i8 1 span(67:10)
     v35 = call_runtime rt_string_concat(v17, v33, v34)
     v36 = call @main.ts#inherited.Base.@static.of.@of.main.ts#inherited.Derived(v8) span(67:34)
     v37 = iconst.i8 0 span(67:10)
@@ -201,12 +201,12 @@ block7:
     v43 = iconst.i1 0
     jump block5(v43)
 block8(v44: str):
-    v45 = iconst.i8 0 span(65:13)
+    v45 = iconst.i8 1 span(65:13)
     v46 = call_runtime rt_string_concat(v29, v44, v45)
     v47 = strconst " "
-    v48 = iconst.i8 0
+    v48 = iconst.i8 1
     v49 = call_runtime rt_string_concat(v46, v47, v48)
-    v50 = iconst.i8 0 span(65:5)
+    v50 = iconst.i8 1 span(65:5)
     v51 = call_runtime rt_string_concat(v17, v49, v50)
     jump block3 span(64:3)
 block9:
@@ -227,8 +227,8 @@ block0:
     v1 = alloc_heap struct<11>
     store_field.barrier v1, 0, v0
     v2 = make_closure @main.ts#hoisted.other, v1
-    v3 = alloc_heap struct<13> span(71:17)
-    store_field.barrier v3, 0, v0
+    v3 = alloc_stack struct<13> span(71:17)
+    store_field v3, 0, v0
     v4 = make_closure @main.ts#hoisted.@arrow, v3
     v5 = alloc_heap struct<14> span(72:3)
     store_field.barrier v5, 0, v2
@@ -252,7 +252,7 @@ block1:
     unreachable
 block2:
     v4 = load_field v1, 0
-    v5 = alloc_heap struct<12>
+    v5 = alloc_stack struct<12>
     v6 = strconst "!" span(79:21)
     call @main.ts#hoisted.Late.@constructor(v5, v4, v6) span(79:12)
     v7 = cast.ptr v5
@@ -273,7 +273,7 @@ block1:
     unreachable
 block2:
     v4 = load_field v1, 0
-    v5 = alloc_heap struct<12>
+    v5 = alloc_stack struct<12>
     v6 = strconst "x" span(71:32)
     call @main.ts#hoisted.Late.@constructor(v5, v4, v6) span(71:23)
     v7 = cast.ptr v5
@@ -295,7 +295,7 @@ fn @main.ts#eachStep() -> str span(main.ts:84:1) {
     local Step v7
 block0:
     v0 = iconst.i64 0 span(85:24)
-    v1 = alloc_heap array<ptr>, v0
+    v1 = alloc_arena array<ptr>, v0
     v2 = fconst.f64 0.0 span(86:16)
     jump block1(v2) span(86:3)
 block1(v3: f64):
@@ -370,9 +370,9 @@ fn @main.ts#sameClass() -> str span(main.ts:101:1) {
     local Own v9
 block0:
     v0 = iconst.i64 0 span(102:49)
-    v1 = alloc_heap array<closure<(ptr) -> i1>>, v0
+    v1 = alloc_arena array<closure<(ptr) -> i1>>, v0
     v2 = iconst.i64 0 span(103:29)
-    v3 = alloc_heap array<ptr>, v2
+    v3 = alloc_arena array<ptr>, v2
     v4 = fconst.f64 0.0 span(104:16)
     jump block1(v4) span(104:3)
 block1(v5: f64):
@@ -383,13 +383,13 @@ block2:
     v8 = alloc_heap struct<17> span(105:5)
     store_field v8, 0, v5
     v9 = cast.ptr v8
-    v10 = alloc_heap struct<18> span(108:16)
-    store_field.barrier v10, 0, v9
+    v10 = alloc_arena struct<18> span(108:16)
+    store_field v10, 0, v9
     v11 = make_closure @main.ts#sameClass.@arrow, v10
     array_push.barrier v1, v11 span(108:5)
     v12 = array_len v1
     v13 = sitof.f64 v12
-    v14 = alloc_heap struct<19> span(109:18)
+    v14 = alloc_arena struct<19> span(109:18)
     call @main.ts#sameClass.Own.@constructor(v14, v9)
     v15 = cast.ptr v14
     array_push.barrier v3, v15 span(109:5)
@@ -469,7 +469,7 @@ fn @main.ts#nested() -> str span(main.ts:120:1) {
 block0:
     v0 = alloc_heap struct<20> span(121:3)
     v1 = cast.ptr v0
-    v2 = alloc_heap struct<21> span(133:10)
+    v2 = alloc_stack struct<21> span(133:10)
     v3 = fconst.f64 1.0 span(133:20)
     call @main.ts#nested.Outer.@constructor(v2, v1, v3) span(133:10)
     v4 = cast.ptr v2
@@ -497,11 +497,11 @@ block0:
     v6 = fconst.f64 2.0 span(159:19)
     v7 = call_indirect v1(v6) span(159:17)
     v8 = iconst.i64 7 span(160:17)
-    v9 = alloc_heap array<str>, v8
+    v9 = alloc_arena array<str>, v8
     v10 = instance_of v7, struct<3> span(160:18)
     branch v10, block2, block3
 block1(v11: str):
-    array_push.barrier v9, v11 span(160:17)
+    array_push v9, v11 span(160:17)
     v12 = fconst.f64 3.0 span(160:34)
     v13 = call_indirect v3(v12) span(160:32)
     v14 = instance_of v13, struct<3>
@@ -520,20 +520,20 @@ block4:
 block5:
     unreachable
 block6(v20: str):
-    array_push.barrier v9, v20 span(160:17)
+    array_push v9, v20 span(160:17)
     v21 = fconst.f64 10.0 span(160:54)
     v22 = call @main.ts#counters(v21) span(160:45)
-    array_push.barrier v9, v22 span(160:17)
+    array_push v9, v22 span(160:17)
     v23 = fconst.f64 20.0 span(160:68)
     v24 = call @main.ts#counters(v23) span(160:59)
-    array_push.barrier v9, v24 span(160:17)
+    array_push v9, v24 span(160:17)
     v25 = fconst.f64 2.0 span(160:83)
     v26 = call @main.ts#inherited(v25) span(160:73)
-    array_push.barrier v9, v26 span(160:17)
+    array_push v9, v26 span(160:17)
     v27 = call @main.ts#hoisted() span(160:87)
-    array_push.barrier v9, v27 span(160:17)
+    array_push v9, v27 span(160:17)
     v28 = call @main.ts#eachStep() span(160:98)
-    array_push.barrier v9, v28 span(160:17)
+    array_push v9, v28 span(160:17)
     v29 = call @main.ts#sameClass() span(161:14)
     v30 = call @main.ts#nested() span(161:27)
     v31 = load_global 0 span(161:37)
@@ -565,9 +565,9 @@ block11(v41: str, v42: i64):
 block12:
     v45 = load_elem v9, v42
     v46 = strconst "\n" span(164:12)
-    v47 = iconst.i8 0
+    v47 = iconst.i8 1
     v48 = call_runtime rt_string_concat(v45, v46, v47)
-    v49 = iconst.i8 0 span(164:5)
+    v49 = iconst.i8 1 span(164:5)
     v50 = call_runtime rt_string_concat(v41, v48, v49)
     jump block13 span(163:3)
 block13:
@@ -660,7 +660,7 @@ block0:
     v1 = load_field v0, 0
     v2 = cast.struct<4> v1
     v3 = cast.ptr v2 span(31:14)
-    v4 = alloc_heap struct<5>
+    v4 = alloc_arena struct<5>
     call @main.ts#counters.Counter.@constructor(v4, v3)
     v5 = cast.ptr v4
     return v5 span(31:7)
@@ -696,7 +696,7 @@ block0:
     v2 = strconst "of " span(50:14)
     v3 = cast.struct<6> v0 span(50:20)
     v4 = load_field v3, 1
-    v5 = iconst.i8 0 span(50:14)
+    v5 = iconst.i8 1 span(50:14)
     v6 = call_runtime rt_string_concat(v2, v4, v5)
     return v6 span(50:7)
 }
@@ -713,7 +713,7 @@ block0:
     v6 = load_field v5, 0
     v7 = cast.struct<6> v6
     v8 = load_field v7, 1
-    v9 = iconst.i8 0 span(50:14)
+    v9 = iconst.i8 1 span(50:14)
     v10 = call_runtime rt_string_concat(v4, v8, v9)
     return v10 span(50:7)
 }
@@ -755,7 +755,7 @@ block0:
     v7 = load_field v6, 0
     v8 = cast.struct<6> v7
     v9 = load_field v8, 1
-    v10 = iconst.i8 0 span(59:14)
+    v10 = iconst.i8 1 span(59:14)
     v11 = call_runtime rt_string_concat(v4, v9, v10)
     return v11 span(59:7)
 }
@@ -877,7 +877,7 @@ block0:
     store_field.barrier v4, 0, v5
     store_field v4, 1, v3
     v6 = cast.ptr v4
-    v7 = alloc_heap struct<23> span(130:17)
+    v7 = alloc_stack struct<23> span(130:17)
     call @main.ts#nested.Outer.down.Inner.@constructor(v7, v6)
     v8 = cast.ptr v7
     v9 = cast.struct<23> v8
@@ -908,7 +908,7 @@ block0:
     v1 = load_field v0, 0
     v2 = cast.struct<22> v1
     v3 = load_field v2, 0 span(127:18)
-    v4 = alloc_heap struct<21>
+    v4 = alloc_arena struct<21>
     v5 = load_field v2, 1 span(127:28)
     v6 = fconst.f64 1.0 span(127:36)
     v7 = fadd v5, v6 span(127:28)
@@ -969,7 +969,7 @@ block0:
     v11 = fadd v9, v10 span(146:7)
     v12 = cast.struct<25> v3
     store_field v12, 1, v11
-    v13 = alloc_heap struct<24> span(152:12)
+    v13 = alloc_stack struct<24> span(152:12)
     call @main.ts#InBlock.@constructor(v13, v3)
     v14 = cast.ptr v13
     v15 = cast.struct<24> v14

@@ -1,7 +1,8 @@
 //! What compiled code does (012 SC-001): the functions of each `.ir` file of this folder, whose first lines say what
 //! some calls give, and the programs of `crates/rtc-tests/lower` and `crates/rtc-tests/std`, which give what they give
-//! in Node. Each file runs in a process of its own, this same executable with its path, on the architecture of the machine; both architectures
-//! compile it.
+//! in Node. Each file runs in a process of its own, this same executable with its path, on the architecture of the
+//! machine; both architectures compile it. The programs of `aborts` end the process, with the message their first line
+//! says.
 
 mod cases;
 mod programs;
@@ -73,18 +74,24 @@ fn main() {
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let all = files(&root.join("tests/insts"), "ir").into_iter();
-    let programs = ["../rtc-tests/lower", "../rtc-tests/std"].map(|folder| files(&root.join(folder), "ts"));
+    let programs =
+        ["../rtc-tests/lower", "../rtc-tests/std", "tests/insts/aborts"].map(|folder| files(&root.join(folder), "ts"));
     let all = all.chain(programs.into_iter().flatten());
     let this = std::env::current_exe().expect("this executable");
     let mut failed = 0;
     for path in all.filter(|path| path.to_string_lossy().contains(&*argument)) {
         let output = Command::new(&this).arg(&path).output().expect("the test runs");
         let name = path.file_name().unwrap_or_default().to_string_lossy();
-        if output.status.success() {
+        let source = std::fs::read_to_string(&path).expect("a test");
+        let errors = String::from_utf8_lossy(&output.stderr);
+        let aborted = programs::abort(&source).map(|end| !output.status.success() && errors.contains(end));
+        if aborted == Some(true) {
+            println!("test {name} ... ok (ends the process)");
+        } else if aborted.is_none() && output.status.success() {
             println!("test {name} ... ok ({})", String::from_utf8_lossy(&output.stdout).trim());
         } else {
             failed += 1;
-            println!("test {name} ... FAILED: {}\n{}", output.status, String::from_utf8_lossy(&output.stderr));
+            println!("test {name} ... FAILED: {}\n{}", output.status, errors);
         }
     }
     assert_eq!(failed, 0, "{failed} files failed");

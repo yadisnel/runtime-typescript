@@ -4,11 +4,11 @@
 //! written, through a cast. When the shapes a type admits hold the field at different places, the code asks the object
 //! which shape it has.
 
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::layout::{Absence, Field as Placed};
 use rtc_analysis::model::Node;
 use rtc_analysis::repr::Repr;
 use rtc_analysis::shapes::{CLASS_FIELD, ShapeId, Shapes, TRACE_FIELD, literal_properties, rest_type};
-use rtc_ir::inst::ConvertOp;
 use rtc_ir::{Field, Op, Type, Value};
 use rtc_swc::ast::{Expr, ObjectLit, Prop, PropName, PropOrSpread, RestPat};
 use rtc_swc::common::{Span, Spanned};
@@ -224,14 +224,6 @@ impl FunctionCx<'_, '_> {
         Slot { object, field, ty: self.type_of_field(view, name), absence: view.1.absence }
     }
 
-    /// `value`, an object, seen as a `ty`.
-    pub fn cast(&mut self, value: Value, ty: &Type) -> Value {
-        if self.ty(value) == *ty {
-            return value;
-        }
-        self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: ty.clone(), arg: value }, ty.clone())
-    }
-
     /// The value of the property `name` of `object`.
     pub fn read_property(&mut self, object: Value, receivers: &[TypeId], name: &str, span: Span) -> Lower<Value> {
         let Some(ty) = self.property_type(receivers, name, span)? else {
@@ -404,7 +396,8 @@ impl FunctionCx<'_, '_> {
     fn build(&mut self, made: Option<Made>, span: Span) -> Lower<Building> {
         let Some(made) = made else { return self.fail(span, "an object without a shape") };
         let ty = self.cx.shape_type(made.shape, &made.properties, span)?;
-        let object = self.alloc(ty.clone());
+        let region = self.cx.region_of(AllocationKind::Object, span)?;
+        let object = self.alloc(ty.clone(), region);
         let Type::Struct(shape) = ty else { return self.fail(span, "an object without a shape") };
         let absences = self.cx.absences(made.shape);
         self.start_fields(object, &absences, |_| false, span)?;

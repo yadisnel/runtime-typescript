@@ -96,10 +96,11 @@ fn linked_string_methods() -> [EntryPoint; 29] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 39] {
+fn linked_functions() -> [EntryPoint; 40] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
+        rt_alloc_beside,
         rt_alloc_array,
         rt_array_grow,
         rt_write_barrier,

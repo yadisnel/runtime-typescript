@@ -28,6 +28,9 @@ response. The same goes for `Promise.all`, which rejects while other tasks still
 without the arena of the request from its first suspension on, so what it allocates then is on the heap; the runtime
 clears the current arena when it resumes one (011).
 
+The array of a rest parameter is made by the caller, so its allocation is at the call. When the value of a call is not
+known, the array goes where the functions the value may be need it.
+
 A function value is resolved where it is made: the caller that gives it knows its code. When its value is stored, returned
 or given to a function that is not known, any code may call it: what it returns and what is stored in its arguments is
 on the heap. A native function not listed in `crates/rtc-analysis/src/natives.rs` has the `nocapture` annotation only
@@ -35,4 +38,4 @@ when its declaration says so.
 
 Cost rule of FR-005: when a function runs both inside and outside requests and allocates in the arena, it is compiled
 twice if it is under 200 instructions, counted as `inlining.md` counts them, and with a branch on the current arena
-otherwise.
+otherwise. The branch is in the runtime: `rt_alloc_arena` takes the heap when there is no arena (010).

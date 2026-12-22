@@ -93,41 +93,41 @@ fn @main.ts#run() -> str span(main.ts:34:8) {
     local shapes v1
 block0:
     v0 = iconst.i64 3 span(35:18)
-    v1 = alloc_heap array<ptr>, v0
-    v2 = alloc_heap struct<1> span(35:19)
+    v1 = alloc_arena array<ptr>, v0
+    v2 = alloc_arena struct<1> span(35:19)
     v3 = fconst.f64 3.0 span(35:30)
     call @shapes.ts#Square.@constructor(v2, v3) span(35:19)
     v4 = cast.ptr v2
-    array_push.barrier v1, v4 span(35:18)
-    v5 = alloc_heap struct<2> span(35:34)
+    array_push v1, v4 span(35:18)
+    v5 = alloc_arena struct<2> span(35:34)
     v6 = fconst.f64 2.0 span(35:45)
     call @main.ts#Circle.@constructor(v5, v6) span(35:34)
     v7 = cast.ptr v5
-    array_push.barrier v1, v7 span(35:18)
-    v8 = alloc_heap struct<3> span(35:49)
+    array_push v1, v7 span(35:18)
+    v8 = alloc_arena struct<3> span(35:49)
     call @main.ts#Unit.@constructor(v8)
     v9 = cast.ptr v8
-    array_push.barrier v1, v9 span(35:18)
+    array_push v1, v9 span(35:18)
     v10 = call @main.ts#total(v1) span(36:13)
     v11 = iconst.i32 10 span(36:10)
-    v12 = iconst.i8 0
+    v12 = iconst.i8 1
     v13 = call_runtime rt_number_to_string(v10, v11, v12)
     v14 = strconst " "
-    v15 = iconst.i8 0
+    v15 = iconst.i8 1
     v16 = call_runtime rt_string_concat(v13, v14, v15)
-    v17 = alloc_heap struct<3> span(36:30)
+    v17 = alloc_stack struct<3> span(36:30)
     call @main.ts#Unit.@constructor(v17)
     v18 = cast.ptr v17
     v19 = fconst.f64 2.0 span(36:48)
     v20 = cast.struct<0> v18 span(36:30)
     v21 = call @shapes.ts#Shape.scaled(v20, v19)
     v22 = iconst.i32 10 span(36:10)
-    v23 = iconst.i8 0
+    v23 = iconst.i8 1
     v24 = call_runtime rt_number_to_string(v21, v22, v23)
-    v25 = iconst.i8 0
+    v25 = iconst.i8 1
     v26 = call_runtime rt_string_concat(v16, v24, v25)
     v27 = strconst " "
-    v28 = iconst.i8 0
+    v28 = iconst.i8 1
     v29 = call_runtime rt_string_concat(v26, v27, v28)
     v30 = fconst.f64 2.0 span(36:61)
     v31 = array_len v1 span(36:54)
@@ -159,10 +159,10 @@ block6:
 block7(v45: i1):
     branch v45, block9, block10 span(36:10)
 block8(v46: str):
-    v47 = iconst.i8 0
+    v47 = iconst.i8 1
     v48 = call_runtime rt_string_concat(v29, v46, v47)
     v49 = strconst " "
-    v50 = iconst.i8 0
+    v50 = iconst.i8 1
     v51 = call_runtime rt_string_concat(v48, v49, v50)
     v52 = fconst.f64 1.0 span(36:92)
     v53 = array_len v1 span(36:85)
@@ -200,7 +200,7 @@ block16:
 block17(v69: i1):
     branch v69, block19, block20 span(36:10)
 block18(v70: str):
-    v71 = iconst.i8 0
+    v71 = iconst.i8 1
     v72 = call_runtime rt_string_concat(v51, v70, v71)
     return v72 span(36:3)
 block19:

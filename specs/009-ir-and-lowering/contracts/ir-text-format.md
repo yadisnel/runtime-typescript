@@ -59,7 +59,7 @@ block4(v12: ptr):
 | `iadd.checked.unsigned v1, v2` | Two values |
 | `icmp.slt v1, v2`, `fcmp.lt v1, v2` | Two values; `eq`, `ne`, `slt`, `sle`, `sgt`, `sge`, `ult`, `ule`, `ugt` or `uge`, and `eq`, `ne`, `lt`, `le`, `gt` or `ge` |
 | `sext.i64 v1`, `cast.struct<2> v1` | The type of the result, then the value |
-| `alloc_heap struct<0>`, `alloc_heap array<i32>, v1` | The type; the capacity of an array |
+| `alloc_heap struct<0>`, `alloc_heap array<i32>, v1`, `alloc_beside struct<0>, v1` | The type; the capacity of an array, or the value the object will hold |
 | `load_field v1, 0`, `store_field.barrier v1, 0, v2`, `has_field v1, 1` | The object, the index of the field, the value |
 | `load_elem v1, v2`, `store_elem v1, v2, v3`, `array_push v1, v2` | The array, the index, the value |
 | `array_truncate v1, v2` | The array, the new length |

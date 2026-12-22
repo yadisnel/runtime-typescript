@@ -15,6 +15,7 @@ pub mod summary;
 use std::collections::{BTreeMap, BTreeSet};
 
 use rtc_swc::ast::{Expr, ModuleDecl, ModuleItem, Prop, PropOrSpread};
+use rtc_types::ir::SymbolId;
 
 use crate::escape::build::{Built, build};
 use crate::escape::facts::Facts;
@@ -84,6 +85,12 @@ pub struct Runs {
 pub struct Escape {
     /// Every allocation of the functions that run, by its node and what it makes.
     pub allocations: BTreeMap<(Node, AllocationKind), Allocation>,
+    /// Where the cell of each captured variable goes, when it has one: a variable that is assigned has it, and one that
+    /// a closure reads before its declaration runs.
+    pub captured: BTreeMap<SymbolId, Region>,
+    /// The functions that capture nothing but others of them and local classes, which live as long as the core. If the
+    /// value of one has an environment, it goes in the heap, and so does the cell of a variable that is one of them.
+    pub constant: BTreeSet<Node>,
     /// Where each function runs.
     pub functions: BTreeMap<FunctionId, Runs>,
 }
@@ -123,7 +130,16 @@ pub fn analyze(
         }
     }
     let contexts = std::mem::take(&mut down.contexts);
-    decide(model, &flows, &built, &contexts)
+    let mut escape = decide(model, &flows, &built, &contexts);
+    for id in reach.functions.iter().filter(|id| !facts.has_environment(**id)) {
+        escape.constant.insert(model.functions[*id].node);
+    }
+    for (symbol, id) in &model.by_symbol {
+        if escape.constant.contains(&model.functions[*id].node) {
+            escape.captured.entry(*symbol).or_insert(Region::Heap);
+        }
+    }
+    escape
 }
 
 /// The graphs of every function, built until no summary changes. The summaries only grow, so the result is the same
@@ -324,6 +340,16 @@ fn decide(model: &Model<'_>, flows: &[Flow], built: &[Built], contexts: &BTreeMa
                 }
             };
             escape.allocations.insert((site.node, site.kind), Allocation { function: *id, region, reason });
+        }
+        for symbol in &flows[*id].captured {
+            // A closure holds it, so it is never in the frame.
+            let (level, _) = levels[graph.find(flows[*id].variables[symbol])];
+            let region = match (level, context.inside, context.outside) {
+                (Level::Core, ..) | (_, false, _) => Region::Heap,
+                (_, true, false) => Region::Arena,
+                (_, true, true) => Region::Both,
+            };
+            escape.captured.insert(*symbol, region);
         }
         let versions = match (depends, model.functions[*id].size < MAX_SIZE_COMPILED_TWICE) {
             (false, _) => Versions::One,

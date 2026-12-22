@@ -1,7 +1,8 @@
 //! Arrays and tuples: literals, elements, `length` and `push`. An array has no holes (003), so an element is read only
 //! below the length and written up to it.
 
-use rtc_ir::inst::{ConvertOp, FloatCond, IntCond, IntOp, Overflow, Region, UnaryOp};
+use rtc_analysis::escape::ops::AllocationKind;
+use rtc_ir::inst::{ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
 use rtc_ir::{Field, Op, Type, Value};
 use rtc_swc::ast::{ArrayLit, Expr};
 use rtc_swc::common::{Span, Spanned};
@@ -28,17 +29,6 @@ impl ModuleCx<'_> {
 }
 
 impl FunctionCx<'_, '_> {
-    /// An empty array of `element` with room for `capacity`.
-    pub fn new_array(&mut self, element: &Type, capacity: Value) -> Value {
-        let ty = Type::array(element.clone());
-        self.body.emit(Op::Alloc { region: Region::Heap, ty: ty.clone(), capacity: Some(capacity) }, ty)
-    }
-
-    pub fn push(&mut self, array: Value, value: Value) {
-        let barrier = self.cx.out.is_collected(self.body.type_of(value));
-        self.body.effect(Op::ArrayPush { array, value, barrier });
-    }
-
     /// The length of an array, as an integer.
     pub fn length(&mut self, array: Value) -> Value {
         self.body.emit(Op::Unary { op: UnaryOp::ArrayLen, arg: array }, Type::I64)
@@ -110,7 +100,8 @@ impl FunctionCx<'_, '_> {
             other => return self.fail(literal.span, format!("an array literal of type {other}")),
         };
         let capacity = self.int(Type::I64, i64::from(index(literal.elems.len())));
-        let array = self.new_array(&element, capacity);
+        let region = self.cx.region_of(AllocationKind::Array, literal.span)?;
+        let array = self.new_array(&element, capacity, region);
         for item in literal.elems.iter().flatten() {
             let value = self.expr(&item.expr)?;
             if item.spread.is_some() {
@@ -125,7 +116,8 @@ impl FunctionCx<'_, '_> {
 
     fn tuple_literal(&mut self, shape: u32, literal: &ArrayLit) -> Lower<Value> {
         let types: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
-        let object = self.alloc(Type::Struct(shape));
+        let region = self.cx.region_of(AllocationKind::Object, literal.span)?;
+        let object = self.alloc(Type::Struct(shape), region);
         for (position, (item, ty)) in literal.elems.iter().flatten().zip(types).enumerate() {
             if item.spread.is_some() {
                 return self.fail(literal.span, "a spread in a tuple");
@@ -214,8 +206,7 @@ impl FunctionCx<'_, '_> {
         let below = self.compare(IntCond::Ult, int, length);
         self.body.branch(below, held, outside);
         self.body.go_to(held);
-        let barrier = self.cx.out.is_collected(self.body.type_of(value));
-        self.body.effect(Op::StoreElem { array, index: int, value, barrier });
+        self.store_element(array, int, value);
         self.body.jump(next);
         self.body.go_to(outside);
         let end = self.compare(IntCond::Eq, int, length);

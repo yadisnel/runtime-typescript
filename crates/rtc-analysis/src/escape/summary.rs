@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::escape::build::Built;
+use crate::escape::build::{Built, Given};
 use crate::escape::graph::{Graph, Holder, Label, Level, Place, Reason, Target, Var};
 
 /// The summary of a function.
@@ -19,8 +19,8 @@ pub struct Summary {
     holds: Vec<(usize, usize)>,
     /// The places whose values may be functions made here, which only the callee's code knows.
     unknown: Vec<bool>,
-    /// The function values of its places it calls, with the most arguments.
-    callbacks: Vec<(Holder, usize)>,
+    /// The function values of its places it calls, with what it gives them.
+    callbacks: Vec<(Holder, Given)>,
 }
 
 impl Summary {
@@ -60,7 +60,7 @@ impl Summary {
     }
 
     /// The function values of its places it calls, with the most arguments.
-    pub fn callbacks(&self) -> Vec<(Holder, usize)> {
+    pub fn callbacks(&self) -> Vec<(Holder, Given)> {
         self.callbacks.clone()
     }
 

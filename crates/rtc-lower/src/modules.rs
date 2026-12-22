@@ -51,6 +51,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         late,
         instances,
         recursive: RefCell::new(Vec::new()),
+        held: RefCell::default(),
     };
     let mut out = Lowered::default();
     for module in modules {
@@ -60,6 +61,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         out.program.modules.push(cx.out);
         out.unsupported.extend(cx.unsupported);
     }
+    crate::alloc::settle(&mut out.program, &shared.held.borrow());
     out
 }
 

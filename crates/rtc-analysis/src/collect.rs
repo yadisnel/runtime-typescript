@@ -240,7 +240,7 @@ impl<'p> Collector<'p> {
                 )?;
                 if let Some(symbol) = own.and_then(|i| self.model.declared(self.file, i)) {
                     self.model.by_symbol.insert(symbol, id);
-                    self.model.owners.insert(symbol, id);
+                    self.model.owners.insert(symbol, self.function);
                 }
                 self.uses().functions.push(id);
                 Some(Literal::Function(id))

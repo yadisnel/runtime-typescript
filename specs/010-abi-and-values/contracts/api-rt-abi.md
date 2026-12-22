@@ -30,6 +30,15 @@ extern "C-unwind" fn rt_alloc_arena(type_id: u32, size: u32) -> *mut u8;
 
 Allocates in the current request arena, or in the heap when no arena is active.
 
+### `rt_alloc_beside`
+
+```rust
+extern "C-unwind" fn rt_alloc_beside(type_id: u32, size: u32, held: *mut u8) -> *mut u8;
+```
+
+Allocates an object that will hold `held`: in the current arena when `held` is in an arena, and else in the heap. `held`
+can be any word: `null`, `undefined` and a small `bigint` are in no arena.
+
 ### `rt_alloc_array`
 
 ```rust

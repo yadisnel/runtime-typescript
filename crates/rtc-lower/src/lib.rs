@@ -12,6 +12,8 @@ use rtc_swc::common::Span;
 use rtc_types::File;
 use rtc_types::ir::SymbolId;
 
+mod alloc;
+mod arena_check;
 mod arrays;
 mod assign;
 mod body;

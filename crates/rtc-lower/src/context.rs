@@ -13,6 +13,7 @@ use rtc_syntax::source_map::LineIndex;
 use rtc_types::intern::{Interner, TypeId};
 use rtc_types::ir::{Program, SymbolId, SymbolKind};
 
+use crate::alloc::Held;
 use crate::assign::written_name;
 use crate::body::Body;
 use crate::captures::Captures;
@@ -48,6 +49,8 @@ pub(crate) struct Shared<'a> {
     pub late: HashSet<SymbolId>,
     /// The types that name themselves, by the number of their shape.
     pub recursive: RefCell<Vec<TypeId>>,
+    /// What the objects the lowering adds hold.
+    pub held: RefCell<Held>,
 }
 
 /// The state of a module.
@@ -123,6 +126,8 @@ pub(crate) struct FunctionCx<'m, 'a> {
     /// The instance the function runs on.
     pub this: Option<Receiver>,
     pub scope: Option<Scope>,
+    /// The values that surely point to an object made here in the frame or in the arena.
+    pub local: HashSet<Value>,
 }
 
 /// The symbol that `symbol` stands for, with its imports followed.
@@ -250,6 +255,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
             ret,
             targets: Vec::new(),
             cleanups: Vec::new(),
+            local: HashSet::new(),
             labels: Vec::new(),
             env: None,
             this: None,

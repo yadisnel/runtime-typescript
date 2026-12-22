@@ -204,6 +204,14 @@ the class, so two classes with the same members were one, and `instanceof TypeEr
 hold; `strict::throw-non-error` looked only at literals and primitives, so a variable that holds an object went through;
 003 FR-014 and 005 FR-002 gave the variable of `catch` the type `Error`, and the checker gives it `unknown`, like tsc.
 
+009 T011 and 008 T009: each allocation goes where the escape analysis says. A function that runs in requests and outside
+them has one version, since `rt_alloc_arena` takes the heap when there is no arena. The objects that the lowering adds
+use `alloc_beside`, which puts them where the value they hold is. A program whose analysis is made wrong on purpose ends
+with `rt: arena pointer stored in heap`. Defects fixed on the way: the caller makes the array of a rest parameter, and
+the analysis placed it in the function that is called; the analysis did not see that a function expression that names
+itself is held by its own closure; and the checker let what is known of a name outside a function declaration, a method
+of a class or a field hold inside it, which refused correct programs and accepted wrong ones.
+
 Types that name themselves, fixed with the merge of lane1. `function f() { return () => f(); }` got TS7023; what `f`
 returns now has a type that names itself, as in tsc; members of classes and of literals do too. A function inside
 the body that needs its own result gets TS7024, or TS7023 at the name of its variable or property

@@ -3,6 +3,7 @@
 //! object with a function in a field; the code asks the object then.
 
 use rtc_analysis::compat::admits;
+use rtc_analysis::escape::Region;
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::ast::{Expr, SuperProp, SuperPropExpr};
 use rtc_swc::common::{Span, Spanned};
@@ -344,7 +345,7 @@ impl FunctionCx<'_, '_> {
                 return Ok(());
             }
             // The method reads nothing of its object but the environment of its class.
-            let this = f.alloc(own.params[0].clone());
+            let this = f.alloc(own.params[0].clone(), Region::Heap);
             if let Some(environment) = f.env.filter(|_| is_local) {
                 f.keep_environment(this, class, environment);
             }
