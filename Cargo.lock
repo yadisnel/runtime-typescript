@@ -22,12 +22,20 @@ dependencies = [
 name = "rt-cli"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
+ "rt-json-core",
+ "rt-names",
+ "rt-runtime",
  "rt-toml",
  "rtc-diag",
  "rtc-resolve",
  "rtc-syntax",
  "rtc-types",
 ]
+
+[[package]]
+name = "rt-dwarf"
+version = "0.1.0"
 
 [[package]]
 name = "rt-engine"
@@ -53,6 +61,10 @@ dependencies = [
 
 [[package]]
 name = "rt-names"
+version = "0.1.0"
+
+[[package]]
+name = "rt-object"
 version = "0.1.0"
 
 [[package]]

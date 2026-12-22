@@ -145,6 +145,33 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("publishing.github", Kind::Any),
 ];
 
+/// The values that the contract gives to the keys a manifest leaves out, as TOML writes them.
+pub const DEFAULTS: &[(&str, &str)] = &[
+    ("server.port", "3000"),
+    ("server.hostname", "\"0.0.0.0\""),
+    ("build.inline_max", "\"100 KiB\""),
+    ("build.embed", "\"auto\""),
+    ("build.cpu", "\"baseline\""),
+    ("build.deny_warnings", "false"),
+    ("i18n.locales", "[\"en\"]"),
+    ("i18n.default", "\"en\""),
+    ("features.rtx", "false"),
+    ("tls.mode", "\"files\""),
+    ("cache.backend", "\"core\""),
+    ("cache.max_bytes", "\"256MiB\""),
+    ("jobs.leader", "\"local\""),
+    ("jobs.catch_up", "\"none\""),
+    ("security.native", "\"allow\""),
+    ("content.allow_html", "false"),
+];
+
+/// Whether the value of a key may hold a password or a key, which `rt` does not print.
+#[must_use]
+pub fn is_secret(path: &str) -> bool {
+    let is_database = path.starts_with("database.") && path.ends_with("url");
+    is_database || path == "tls.storage_key" || path.starts_with("telemetry.")
+}
+
 impl Kind {
     /// What the key takes, for a message: `` `server.port` is a number from 0 to 65535 ``.
     #[must_use]
@@ -177,9 +204,7 @@ impl Kind {
             | (Self::Text, Value::String(_))
             | (Self::Switch, Value::Boolean(_))
             | (Self::PathOrOff, Value::Boolean(false)) => Ok(()),
-            (Self::Name, Value::String(text)) => reason(is_name(text), || {
-                format!("is \"{text}\"; a name has lowercase letters, digits and hyphens, and starts with a letter")
-            }),
+            (Self::Name, Value::String(text)) => reason(is_name(text), || format!("is \"{text}\"; {NAME_RULE}")),
             (Self::Version, Value::String(text)) => {
                 reason(is_version(text), || format!("is \"{text}\"; a version has three numbers, as in \"1.0.0\""))
             }
@@ -222,12 +247,17 @@ fn quoted(words: &[&str]) -> String {
     words.iter().map(|word| format!("\"{word}\"")).collect::<Vec<_>>().join(", ")
 }
 
-fn is_name(text: &str) -> bool {
+/// What the name of a package is made of.
+pub(crate) const NAME_RULE: &str = "a name has lowercase letters, digits and hyphens, and starts with a letter";
+
+/// Whether a text can be the name of a package.
+pub(crate) fn is_name(text: &str) -> bool {
     text.starts_with(|c: char| c.is_ascii_lowercase())
         && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-fn is_version(text: &str) -> bool {
+/// Whether a text is a version.
+pub(crate) fn is_version(text: &str) -> bool {
     let (rest, build) = text.split_once('+').map_or((text, None), |(rest, build)| (rest, Some(build)));
     let (core, pre) = rest.split_once('-').map_or((rest, None), |(core, pre)| (core, Some(pre)));
     let number = |part: &str| {

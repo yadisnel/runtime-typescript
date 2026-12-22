@@ -1,6 +1,8 @@
 //! The arguments of `rt` (040 FR-002): the options every command takes, and those of each command, read against the
 //! table of [`crate::commands`].
 
+use std::path::Path;
+
 use rtc_diag::explain::nearest;
 
 use crate::commands::{COMMANDS, CommandSpec, OptionSpec};
@@ -64,6 +66,12 @@ impl Invocation {
     #[must_use]
     pub fn value(&self, name: &str) -> Option<&str> {
         self.options.iter().rev().find(|(given, _)| *given == name).map(|(_, value)| value.as_str())
+    }
+
+    /// The folder the command runs in: that of `-C`, or the current one.
+    #[must_use]
+    pub fn folder(&self) -> &Path {
+        Path::new(self.value("-C").unwrap_or("."))
     }
 
     /// When the output has colours.

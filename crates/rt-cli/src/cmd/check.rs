@@ -1,6 +1,8 @@
 //! `rt check`: parsing, the module graph, the types and the strict rules, without generating code.
 
 use std::io::IsTerminal as _;
+use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use rtc_diag::{Report, Severity, Source, json, sarif, terminal};
 
@@ -9,22 +11,45 @@ use crate::args::{Color, Invocation};
 use crate::commands::{Output, exit};
 use crate::pool::{Threads, deep};
 use crate::project::{Project, ProjectError};
+use crate::templates::{RT_ENV, RT_ENV_FILE};
 
 /// Checks the project and prints what it finds.
 pub fn run(invocation: &Invocation) -> Output {
     let found = Project::find(invocation).and_then(|project| {
         let threads = Threads::of(invocation.value("--jobs"));
-        let analysis = deep(|| analyse(&project, &invocation.arguments, threads))?;
-        Ok((project.manifest.on("build.deny_warnings"), analysis))
+        // A path is written from the folder the command runs in.
+        let paths: Vec<PathBuf> = invocation.arguments.iter().map(|path| in_folder(invocation, path)).collect();
+        let analysis = deep(|| analyse(&project, &paths, threads))?;
+        let written = declarations(&project.folder);
+        Ok((project.manifest.on("build.deny_warnings"), analysis, written))
     });
     match found {
-        Ok((deny, analysis)) => checked(invocation, deny || invocation.has("--deny-warnings"), analysis),
+        Ok((deny, analysis, written)) => {
+            let mut output = checked(invocation, deny || invocation.has("--deny-warnings"), analysis);
+            output.err.extend(written.err().map(|error| format!("warning: cannot write `{RT_ENV_FILE}`: {error}\n")));
+            output
+        }
         Err(error) => without_project(invocation, error),
     }
 }
 
+/// A path of the command line, with the shortest form when the command runs in the current folder.
+fn in_folder(invocation: &Invocation, path: &str) -> PathBuf {
+    invocation.value("-C").map_or(PathBuf::from(path), |folder| Path::new(folder).join(path))
+}
+
+/// Writes again the global declarations that another version of rt left (003 `contracts/api-rt-env.md`).
+fn declarations(folder: &Path) -> io::Result<()> {
+    let path = folder.join(RT_ENV_FILE);
+    match fs::read(&path) {
+        Ok(given) if given != RT_ENV.as_bytes() => fs::write(path, RT_ENV),
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
 /// What a project that cannot be read prints: its configuration is wrong.
-fn without_project(invocation: &Invocation, error: ProjectError) -> Output {
+pub(super) fn without_project(invocation: &Invocation, error: ProjectError) -> Output {
     match error {
         ProjectError::Missing(message) => {
             Output { err: format!("error: {message}\n"), code: exit::CONFIGURATION, ..Output::default() }
@@ -40,6 +65,7 @@ fn checked(invocation: &Invocation, deny_warnings: bool, analysis: Analysis) -> 
         return Output::text(analysis.graph_text());
     }
     let quiet = invocation.has("--quiet");
+    let modules = analysis.graph.modules.len();
     let Analysis { mut found, sources, .. } = analysis;
     found.retain(|d| !quiet || deny_warnings || d.severity == Severity::Error);
     let report = Report::new(found);
@@ -47,8 +73,8 @@ fn checked(invocation: &Invocation, deny_warnings: bool, analysis: Analysis) -> 
     if report.fails(deny_warnings) {
         output.code = exit::FAILURE;
     } else if report.warnings == 0 && !quiet {
-        let noun = if sources.len() == 1 { "module" } else { "modules" };
-        output.err = format!("checked {} {noun}: no errors\n", sources.len());
+        let noun = if modules == 1 { "module" } else { "modules" };
+        output.err = format!("checked {modules} {noun}: no errors\n");
     }
     output
 }
@@ -69,6 +95,6 @@ fn colour(asked: Color) -> bool {
     match asked {
         Color::Always => true,
         Color::Never => false,
-        Color::Auto => terminal::colours(std::io::stderr().is_terminal(), std::env::var("NO_COLOR").ok().as_deref()),
+        Color::Auto => terminal::colours(io::stderr().is_terminal(), std::env::var("NO_COLOR").ok().as_deref()),
     }
 }
