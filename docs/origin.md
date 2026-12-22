@@ -8537,3 +8537,4 @@ made to a copied file.
 | `crates/rt-tls/src/server.rs`, `crates/rt-tls/src/server12.rs` | `e4728e48` | A server with several certificates stapled the same OCSP response with all of them, so its clients refused every certificate but one. The response goes with its certificate. | yes |
 | `crates/rt-x509/src/ocsp.rs` | `e4728e48` | An OCSP response without `nextUpdate` was valid for ever. It is current for ten days. | yes |
 | `crates/rt-x509/src/chain.rs` | `e4728e48` | The TLS features that a CA asks of the certificates it signs (RFC 7633, section 4.2.2) were ignored. | yes |
+| `crates/rt-x509/src/pem.rs` | `c7ecdbe1` | Writing a PEM block left copies of the base64 of a private key in freed memory. The base64 is overwritten. The text has its whole length from the start. | yes |
