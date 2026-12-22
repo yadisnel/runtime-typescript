@@ -327,6 +327,25 @@ impl<'p> Lower<'_, 'p> {
         into
     }
 
+    /// The own values of `object`, as a copy reads them: those it holds, and what its getters give.
+    pub fn own_values(&mut self, object: Var) -> Var {
+        let into = self.load(object);
+        if self.facts.has_held_accessors() {
+            let (this, thrown, join) = (Some(object), self.thrown, Join::Floating);
+            let callees = vec![CalleeOp::Value(into)];
+            self.push(Op::Call(CallOp {
+                callees,
+                this,
+                arguments: Vec::new(),
+                rest: None,
+                result: into,
+                thrown,
+                join,
+            }));
+        }
+        into
+    }
+
     /// `object.name = value`.
     pub fn store_member(&mut self, object: Var, ty: Option<TypeId>, names: &[String], value: Option<Var>) {
         if self.may_hold(names) {

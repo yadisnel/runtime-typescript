@@ -21,16 +21,36 @@ pub struct Property {
     pub readonly: bool,
     /// Who may read it: anyone, or the members of the class that declares it (and of its subclasses, if protected).
     pub access: Access,
-    /// Whether it is a method or an accessor of a class: it lives on the prototype, so copies leave it out.
-    pub on_prototype: bool,
+    /// Where it lives, which says what a copy of its object gets.
+    pub place: Place,
 }
 
 impl Property {
     /// A public property, neither optional nor readonly.
     #[must_use]
     pub fn new(name: impl Into<String>, ty: TypeId) -> Self {
-        Self { name: name.into(), ty, optional: false, readonly: false, access: Access::Public, on_prototype: false }
+        Self { name: name.into(), ty, optional: false, readonly: false, access: Access::Public, place: Place::Own }
     }
+
+    /// The property that `{ ...object }` and the rest of a pattern make of this one: a writable value. One with only a
+    /// setter gives `undefined`.
+    #[must_use]
+    pub fn copied(self) -> Self {
+        let ty = if self.place == Place::SetOnly { well_known::UNDEFINED } else { self.ty };
+        Self { ty, readonly: false, place: Place::Own, ..self }
+    }
+}
+
+/// Where a property lives.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Place {
+    /// In the object itself.
+    #[default]
+    Own,
+    /// In the object itself, with a setter and no getter.
+    SetOnly,
+    /// On the prototype, as the methods and the accessors of a class: copies leave it out.
+    Prototype,
 }
 
 /// Who may read a property.

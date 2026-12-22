@@ -147,8 +147,9 @@ impl FunctionCx<'_, '_> {
                 }
                 Ok(())
             }
-            Type::Struct(_) | Type::Ptr => self.each_property(value, types, span, |f, name, held| {
+            Type::Struct(_) | Type::Ptr => self.each_property(value, types, span, |f, name, slot| {
                 if part == Part::Value {
+                    let held = f.present_in(slot, span)?;
                     return f.push_held(out, (name, held), span);
                 }
                 let key = f.string(name);
