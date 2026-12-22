@@ -205,7 +205,7 @@ function emptyReduce(): TypeError {
   return error;
 }
 
-export function reduce<T, U>(
+export function reduce<T, U = T>(
   self: readonly T[],
   callback: (accumulated: U, value: T, index: number, array: readonly T[]) => U,
   initial: U,
@@ -233,7 +233,7 @@ export function reduce$1<T>(
   return accumulated;
 }
 
-export function reduceRight<T, U>(
+export function reduceRight<T, U = T>(
   self: readonly T[],
   callback: (accumulated: U, value: T, index: number, array: readonly T[]) => U,
   initial: U,

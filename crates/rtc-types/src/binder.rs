@@ -12,7 +12,7 @@ use rtc_syntax::parse::FIRST;
 
 use crate::Diagnostic;
 use crate::codes;
-use crate::intern::{Interner, Parameter, Property, Signature, Type, TypeId, well_known};
+use crate::intern::{Interner, Parameter, Predicate, Property, Signature, Type, TypeId, well_known};
 use crate::relate::Relations;
 
 /// The name of the value of an export without one, which no program can write.
@@ -129,6 +129,8 @@ pub(crate) struct DeclaredState {
     pub this_type: Option<TypeId>,
     /// What each method without a return type was found to return, by its file and place.
     pub inferred_returns: HashMap<(usize, Span), TypeId>,
+    /// The predicate the body of a method gives it, by the same place.
+    pub inferred_predicates: HashMap<(usize, Span), Predicate>,
     /// The type assignments gave each field declared without one, by its file and the place of its name.
     pub inferred_fields: HashMap<(usize, Span), TypeId>,
     /// The assignments to the fields of `this` in the constructor or the static block being checked.
@@ -317,6 +319,10 @@ pub(crate) struct ReturnContext {
     pub frames: usize,
     /// For a constructor, the instance type a value it returns must fit (TS2409).
     pub instance: Option<TypeId>,
+    /// The symbol of each parameter with a name of its own, by position.
+    pub parameters: Vec<Option<usize>>,
+    /// What its only returned value tells of a parameter, when it writes no return type.
+    pub refined: Option<Predicate>,
 }
 
 /// The checker of one program.
@@ -834,7 +840,9 @@ impl Checker {
     /// `Array<T>` and `ReadonlyArray<T>` of the library, when the program does not declare those names: TS2314
     /// without their one type argument.
     fn library_array(&mut self, name: &rtc_swc::ast::Ident, args: &[TypeId], at: Span) -> Option<TypeId> {
-        if !(&*name.sym == "Array" || &*name.sym == "ReadonlyArray") || self.lookup_type(&name.sym).is_some() {
+        // The library declares the members of both; a reference to one is the array in its declarations too.
+        let declared = self.file != crate::library::LIBRARY_FILE && self.lookup_type(&name.sym).is_some();
+        if !(&*name.sym == "Array" || &*name.sym == "ReadonlyArray") || declared {
             return None;
         }
         let readonly = &*name.sym == "ReadonlyArray";
@@ -1308,7 +1316,7 @@ impl Checker {
                             self.report_numbered(codes::IMPLICIT_ANY, 7031, span, message);
                         }
                     }
-                    Parameter { name: "args".to_owned(), ty: well_known::ERROR, optional: false, rest: true }
+                    Parameter { rest: true, ..patterned(&rest.arg) }
                 }
                 TsFnParam::Ident(binding) => Parameter {
                     name: binding.id.sym.to_string(),
@@ -1317,14 +1325,13 @@ impl Checker {
                     rest: false,
                 },
                 TsFnParam::Rest(rest) => Parameter {
-                    name: "args".to_owned(),
+                    name: crate::patterns::written_name(&rest.arg),
                     ty: rest.type_ann.as_ref().map_or(well_known::ERROR, |t| self.resolve(&t.type_ann)),
                     optional: false,
                     rest: true,
                 },
-                TsFnParam::Array(_) | TsFnParam::Object(_) => {
-                    Parameter { name: "__0".to_owned(), ty: well_known::ERROR, optional: false, rest: false }
-                }
+                TsFnParam::Array(pattern) => patterned(&Pat::Array(pattern.clone())),
+                TsFnParam::Object(pattern) => patterned(&Pat::Object(pattern.clone())),
             })
             .collect()
     }
@@ -1439,4 +1446,9 @@ fn distance_within(a: &str, b: &str, max: usize) -> Option<usize> {
     }
     let distance = previous[b.len()];
     (distance <= max).then_some(distance)
+}
+
+/// A parameter without a type, called as its pattern is written.
+fn patterned(pat: &Pat) -> Parameter {
+    Parameter { name: crate::patterns::written_name(pat), ty: well_known::ERROR, optional: false, rest: false }
 }

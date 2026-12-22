@@ -49,7 +49,7 @@ impl ArrayContext {
 
 impl Checker {
     /// What a context of type `expected` expects of an array literal: the first tuple among its members, or else the
-    /// element of the first array or iterable.
+    /// element of the first array, iterable or type with an index signature of numbers.
     pub(crate) fn array_context(&mut self, expected: TypeId) -> ArrayContext {
         let mut context = ArrayContext::default();
         for member in self.context_members(expected) {
@@ -57,7 +57,8 @@ impl Checker {
                 Type::Tuple { elements, .. } if context.tuple.is_none() => context.tuple = Some(elements),
                 Type::Array { element, .. } => context.element = context.element.or(Some(element)),
                 _ if context.element.is_none() && member != well_known::ERROR => {
-                    context.element = self.iterated(member);
+                    let indexed = self.own_property(member, crate::intern::NUMBER_INDEX_KEY);
+                    context.element = self.iterated(member).or(indexed);
                 }
                 _ => {}
             }

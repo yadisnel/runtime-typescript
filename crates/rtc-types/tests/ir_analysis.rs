@@ -5,7 +5,7 @@
 use rtc_swc::ast::Expr;
 use rtc_swc::common::Spanned;
 use rtc_types::intern::{TypeId, well_known};
-use rtc_types::ir::Program;
+use rtc_types::ir::{Callee, Program};
 use rtc_types::walk::{Visit, walk_expr, walk_module};
 use rtc_types::{File, check};
 
@@ -120,6 +120,46 @@ fn calls_of_generic_methods_and_overloads_keep_their_type_arguments() {
     }
     found.sort();
     assert_eq!(found, ["A,B=boolean,string", "T=U", "T=number", "T=string", "U=string"]);
+}
+
+#[test]
+fn calls_of_array_methods_give_the_functions_of_std_lang_their_type_arguments() {
+    let program = one(concat!(
+        "const n = [1, 2];\nconst r: readonly string[] = [\"a\"];\nconst nested = [[1]];\n",
+        "const isOne = (v: number): v is 1 => v === 1;\n",
+        "export const all = [n.map((v) => `${v}`), r.flatMap((v) => [v.length]), n.reduce((a, b) => a + b),\n",
+        "  n.reduce((a, b) => a + b, 0), n.reduce((a, b) => a + b, \"\"), n.concat(3),\n",
+        "  n.filter(isOne), n.filter((v) => v > 1),\n",
+        "  nested.flat(), nested.map((row) => row.map((v) => v > 1))];\n",
+    ));
+    let mut found = Vec::new();
+    for expr in exprs(&program, 0) {
+        let Expr::Call(call) = expr else { continue };
+        let overload = match program.callee_of(0, call) {
+            Some(Callee::Overload(index)) => format!("#{index}"),
+            _ => String::new(),
+        };
+        let given = program.type_arguments_at(0, call.span).map_or(String::new(), |given| {
+            let shown: Vec<String> = given.arguments.iter().map(|a| program.types.display(*a)).collect();
+            format!("{}={}", given.parameters.join(","), shown.join(","))
+        });
+        found.push(format!("{overload}{given}"));
+    }
+    found.sort();
+    let expected = [
+        "#1",
+        "A,D=number[][],1",
+        "T,S=number,1",
+        "T,S=number,number",
+        "T,U=number,boolean",
+        "T,U=number,number",
+        "T,U=number,string",
+        "T,U=number,string",
+        "T,U=number[],boolean[]",
+        "T=number",
+        "U,This=number,undefined",
+    ];
+    assert_eq!(found, expected);
 }
 
 #[test]

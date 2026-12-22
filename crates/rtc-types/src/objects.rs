@@ -268,9 +268,13 @@ impl Checker {
     ) -> Option<FoundMember> {
         match prop {
             Prop::Method(method) => {
+                let reported = self.diagnostics.len();
                 let ty = self.check_literal_method(method, context);
                 let name = prop_name(&method.key).filter(|_| method.function.return_type.is_none())?;
-                Some(FoundMember { name, key: method.key.span(), ty })
+                let key = method.key.span();
+                self.name_place(&name, key, key);
+                self.check_own_result(key, ty, reported);
+                Some(FoundMember { name, key, ty })
             }
             Prop::Getter(getter) => {
                 self.check_accessor_this(&getter.function);
