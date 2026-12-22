@@ -1201,7 +1201,7 @@ impl Checker {
     }
 
     /// The error of a value that does not fit `target`: at each part that explains it, or at `at`.
-    fn report_misfit(&mut self, expr: &Expr, ty: TypeId, target: TypeId, at: Span, argument: bool) {
+    pub(crate) fn report_misfit(&mut self, expr: &Expr, ty: TypeId, target: TypeId, at: Span, argument: bool) {
         let parts = self.misfits(expr, ty, target);
         if parts.is_empty() {
             self.report_not_fitting(ty, target, at, argument);

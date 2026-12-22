@@ -38,6 +38,7 @@ mod enum_merges;
 mod enums;
 mod environment;
 mod evolving_arrays;
+mod exits;
 mod expando;
 mod field_cycles;
 mod field_types;
