@@ -13,7 +13,7 @@
 ## Phase 2: line table and dumps
 
 - [x] T006 `crates/rtc-codegen-common/src/rt_lines.rs` and `crates/rt-abi/src/symbolize.rs` with round-trip tests (FR-004)
-- [ ] T007 wiring of errors, panics, stall detector and `RT_BACKTRACE` to the symbolizer (FR-005)
+- [ ] T007 `crates/rt-abi/tests/program_frames.rs`: a panic and a stall show the calls of the program; then the wiring of errors, panics, stall detector and `RT_BACKTRACE` to the symbolizer (FR-005)
 - [ ] T008 `crates/rt-runtime/tests/sigquit.rs`: the dump lists every core and every in-flight request with its age and the process keeps serving; fail first; then `crates/rt-runtime/src/sigquit.rs` (FR-007)
 
 ## Phase 3: story 2, profiles (P1)
