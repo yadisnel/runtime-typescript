@@ -7,13 +7,15 @@ use rt_json_core::{Object, Value};
 use crate::inputs::Libc;
 use crate::manifest::{integer, json};
 
-/// A crate of the runtime, from its `Cargo.toml` and `docs/origin.md`.
-struct RuntimeCrate {
-    name: &'static str,
+/// A crate of the runtime, from its folder and `docs/origin.md`.
+pub(crate) struct RuntimeCrate {
+    pub(crate) name: &'static str,
     license: &'static str,
     uses: &'static [&'static str],
     /// The name and the commit of the code it was copied from.
     original: Option<(&'static str, &'static str)>,
+    /// The text of its files `LICENSE*` and `NOTICE*`; without them its license is the one of the repository.
+    pub(crate) notices: &'static [&'static str],
 }
 
 include!(concat!(env!("OUT_DIR"), "/runtime.rs"));
@@ -164,7 +166,7 @@ fn rust_crate(found: &Crate) -> Value {
 }
 
 /// The crates of the runtime that a program links: the ones every program does and `std_crates`, with what they use.
-fn linked(std_crates: &[String]) -> Vec<&'static RuntimeCrate> {
+pub(crate) fn linked(std_crates: &[String]) -> Vec<&'static RuntimeCrate> {
     let mut names = BTreeSet::new();
     let mut open: Vec<&str> = std_crates.iter().map(String::as_str).chain([RUNTIME_ROOT]).collect();
     while let Some(name) = open.pop() {

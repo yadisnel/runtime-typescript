@@ -4,6 +4,7 @@ use rt_json_core::{Number, Object, Value};
 use rt_names::Target;
 
 use crate::inputs::Libc;
+use crate::link::BuildId;
 
 /// The kind of build.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -42,8 +43,6 @@ pub struct Manifest {
     pub mode: Mode,
     /// The code generator.
     pub backend: Backend,
-    /// The build id of the ELF note ([`crate::link::build_id`]).
-    pub build_id: [u8; crate::link::BUILD_ID_LEN],
     /// `SOURCE_DATE_EPOCH`, when it was set.
     pub source_date: Option<u64>,
     /// The bytes of `rt.lock`, when the project has one.
@@ -55,9 +54,9 @@ pub struct Manifest {
 }
 
 impl Manifest {
-    /// The manifest as JSON, the same in `.rt_manifest` and in `dist/build.json`.
+    /// The manifest as JSON, the same in `.rt_manifest` and in `dist/build.json`, with the build id of the ELF note.
     #[must_use]
-    pub fn json(&self) -> String {
+    pub fn json(&self, build_id: BuildId) -> String {
         let mode = match self.mode {
             Mode::Development => "development",
             Mode::Release => "release",
@@ -78,7 +77,7 @@ impl Manifest {
             ("libc", text(self.libc.name())),
             ("mode", text(mode)),
             ("backend", text(backend)),
-            ("build_id", text(&crate::hex(&self.build_id))),
+            ("build_id", text(&crate::hex(&build_id))),
             ("source_date", self.source_date.map_or(Value::Null, integer)),
             ("lock_hash", lock.map_or(Value::Null, Value::String)),
             ("features", list(&self.features)),
