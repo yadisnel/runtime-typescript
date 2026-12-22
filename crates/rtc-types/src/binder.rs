@@ -77,6 +77,8 @@ pub(crate) struct DeclaredState {
     pub getter_return: Option<TypeId>,
     /// Whether the next function checked is called where it is written.
     pub immediate: bool,
+    /// The type of the receiver of the generic call being checked, when its function declares one.
+    pub call_receiver: Option<TypeId>,
     /// Whether the target of the assignment being checked is also read (`x += 1`).
     pub compound_target: bool,
     /// Whether a computed name of a class member is being checked: `this` and `super` there are TS2465 and TS2466.
@@ -93,6 +95,8 @@ pub(crate) struct DeclaredState {
     pub evolving: HashMap<usize, Vec<TypeId>>,
     /// The module of the library's declarations, once a program names one (`library.rs`).
     pub library: Option<usize>,
+    /// The module of the error classes, in a program that names one.
+    pub errors: Option<usize>,
     /// Where the first statement of the module being checked starts.
     pub module_start: BytePos,
     /// The arrays the body of each loop being checked adds elements to, innermost last.
@@ -113,8 +117,6 @@ pub(crate) struct DeclaredState {
     pub open_intersections: HashMap<Vec<TypeId>, TypeId>,
     /// The `this` type of the class or the interface being read or checked.
     pub this_type: Option<TypeId>,
-    /// The constants that hold the `this` of the method that declares them.
-    pub this_constants: HashSet<usize>,
     /// What each method without a return type was found to return, by its file and place.
     pub inferred_returns: HashMap<(usize, Span), TypeId>,
     /// The type assignments gave each field declared without one, by its file and the place of its name.
@@ -962,10 +964,11 @@ impl Checker {
     fn method_signature_type(&mut self, m: &rtc_swc::ast::TsMethodSignature) -> TypeId {
         let type_params = self.type_param_list(m.type_params.as_deref());
         self.with_type_params(m.type_params.as_deref(), |c| {
-            let params = c.fn_params(&m.params);
+            let (this, params) = c.split_this(&m.params);
+            let params = c.fn_params(params);
             let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
             let predicate = c.predicate(m.type_ann.as_deref(), &params);
-            let calls = vec![Signature { params, ret, type_params, predicate, method: true }];
+            let calls = vec![Signature { params, ret, type_params, predicate, method: true, this }];
             c.types.intern(Type::Object { properties: Vec::new(), calls })
         })
     }
@@ -979,10 +982,11 @@ impl Checker {
     ) -> Signature {
         let ids = self.type_param_list(type_params);
         self.with_type_params(type_params, |checker| {
+            let (this, params) = checker.split_this(params);
             let params = checker.fn_params(params);
             let ret = annotation.map_or(well_known::ERROR, |t| checker.resolve(&t.type_ann));
             let predicate = checker.predicate(annotation, &params);
-            Signature { params, ret, type_params: ids, predicate, method: false }
+            Signature { params, ret, type_params: ids, predicate, method: false, this }
         })
     }
 
@@ -992,7 +996,7 @@ impl Checker {
         let signature = self.with_type_params(constructor.type_params.as_deref(), |c| {
             let params = c.fn_params(&constructor.params);
             let ret = c.resolve(&constructor.type_ann.type_ann);
-            Signature { params, ret, type_params, predicate: None, method: false }
+            Signature { params, ret, type_params, predicate: None, method: false, this: None }
         });
         self.construct_object(vec![signature], constructor.is_abstract)
     }
@@ -1009,12 +1013,13 @@ impl Checker {
     fn function_type(&mut self, function: &rtc_swc::ast::TsFnType) -> TypeId {
         let type_params = self.type_param_list(function.type_params.as_deref());
         self.with_type_params(function.type_params.as_deref(), |c| {
-            let params = c.fn_params(&function.params);
+            let (this, params) = c.split_this(&function.params);
+            let params = c.fn_params(params);
             let ret = c.resolve(&function.type_ann.type_ann);
             let predicate = c.predicate(Some(&function.type_ann), &params);
             c.types.intern(Type::Object {
                 properties: Vec::new(),
-                calls: vec![Signature { params, ret, type_params, predicate, method: false }],
+                calls: vec![Signature { params, ret, type_params, predicate, method: false, this }],
             })
         })
     }

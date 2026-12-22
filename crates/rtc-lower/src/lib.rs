@@ -83,8 +83,7 @@ pub struct Lowered {
 #[must_use]
 pub fn lower(analysis: Analysis<'_>, files: &[File<'_>], options: Options) -> Lowered {
     let program = analysis.model.program;
-    // The checker also keeps a symbol for each property read a condition narrows (`a.b`), at the declaration of `a`.
-    let declared = program.symbols.iter().enumerate().filter(|(_, s)| !s.name.contains('.'));
+    let declared = program.symbols.iter().enumerate();
     let symbols: HashMap<(usize, Span), SymbolId> = declared.map(|(id, s)| ((s.file, s.decl), id)).collect();
     modules::lower(analysis, files, options, &symbols)
 }

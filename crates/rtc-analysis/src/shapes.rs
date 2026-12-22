@@ -21,6 +21,8 @@ pub type ShapeId = usize;
 /// The start of the name of the field that points to the environment of a class written in a function, which ends in
 /// the id of the class.
 pub const CLASS_FIELD: &str = "@class.";
+/// The field of an error that holds its stack trace, or null: the runtime writes it (010 `contracts/layouts.md`).
+pub const TRACE_FIELD: &str = "@trace";
 /// The prefix of the field that holds the getter of an accessor of an object literal.
 const GETTER: &str = "get ";
 /// The prefix of the field that holds its setter.
@@ -169,6 +171,9 @@ impl Shapes {
                 let ty = found.map(|p| p.ty).or(own.value).unwrap_or(well_known::ERROR);
                 let ty = apply(types, ty, env);
                 level.push(field(types, &own.name, ty, own.optional));
+            }
+            if is_error(model, ancestor) {
+                level.push(FieldSpec { name: TRACE_FIELD.to_owned(), repr: Repr::Pointer, absence: Absence::Never });
             }
             levels.push(level);
         }
@@ -351,9 +356,19 @@ fn own_fields(model: &Model<'_>, class: ClassId) -> Vec<OwnField> {
     out
 }
 
+/// Whether `class` is `Error`, the root of the error classes.
+fn is_error(model: &Model<'_>, class: ClassId) -> bool {
+    let info = &model.program.classes[class];
+    info.base.is_none() && model.program.declares_errors(info.file)
+}
+
 /// Whether the objects of `class` have a vtable pointer: some class of its inheritance tree has an overridden
-/// method, and every class of the tree has the pointer then, so that a field keeps its offset in the subclasses.
+/// method, and every class of the tree has the pointer then, so that a field keeps its offset in the subclasses. Errors
+/// always have it, since the runtime makes them too.
 fn needs_vtable(model: &Model<'_>, class: ClassId) -> bool {
+    if model.ancestry(class).last().is_some_and(|root| is_error(model, *root)) {
+        return true;
+    }
     let root = |c: ClassId| model.ancestry(c).last().copied();
     let tree = (0..model.classes.len()).filter(|c| root(*c) == root(class));
     tree.filter_map(|c| model.classes[c].as_ref()).any(|info| {

@@ -237,7 +237,9 @@ impl Reader<'_, '_> {
         if how == NameUse::Written {
             return self.at_least(Purity::Impure);
         }
-        let is_code = self.model.function_of(symbol).is_some() || self.model.class_symbols.contains_key(&symbol);
+        let is_code = self.model.function_of(symbol).is_some()
+            || self.model.class_symbols.contains_key(&symbol)
+            || self.model.program.declares_errors(info.file);
         // A binding never assigned that holds no object has the same value whenever it is read.
         let constant =
             !self.model.assigned.contains(&symbol) && !crate::repr::is_mutable(&self.model.program.types, info.ty);
@@ -381,8 +383,9 @@ impl Reader<'_, '_> {
         if (library.as_deref(), &*member) == (Some("Object"), "freeze") {
             call.arguments().into_iter().for_each(|a| self.writes_to(a));
         }
-        let reads_text =
-            native.result == Returned::String || receiver.is_none() || matches!(&*member, "sort" | "toSorted");
+        let reads_text = native.result == Returned::String
+            || (receiver.is_none() && name != "captureStack")
+            || matches!(&*member, "sort" | "toSorted");
         let given: Vec<&Expr> = call.arguments().into_iter().chain(receiver.filter(|_| library.is_none())).collect();
         if reads_text && !call.is_new() {
             for expr in given {
