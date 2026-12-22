@@ -1,7 +1,8 @@
 //! `.rt_lines` round trip (017 T006): the places that the back end gives to the code of a program are the ones that the
 //! runtime finds at its addresses.
 
-use rt_abi::symbolize::locate;
+use rt_abi::backtrace::note;
+use rt_abi::symbolize::{locate, locate_in_signal};
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, Target};
 use rtc_codegen_common::names::frame;
 use rtc_codegen_cranelift::Cranelift;
@@ -64,6 +65,7 @@ fn an_address_has_the_place_the_back_end_gave_it() {
             for offset in 0..function.size {
                 let row = function.rows.iter().rev().find(|row| row.offset <= offset).expect("a row");
                 let found = locate(start + offset as usize).expect("a place");
+                assert_eq!(locate_in_signal(start + offset as usize), Some(found));
                 assert_eq!((found.function, found.hidden), (&*frame.text, frame.hidden));
                 let file = &*fragment.files[row.file as usize];
                 assert_eq!((found.file, found.line, found.column), (file, row.line, row.column));
@@ -78,5 +80,10 @@ fn an_address_has_the_place_the_back_end_gave_it() {
     for place in [(11, 20), (300, 7), (9, 1), (12, 9), (2, 12)] {
         assert!(places.contains(&place), "{place:?}");
     }
+    let mut text = String::new();
+    note(program.function("src/a.ts::Job.run").addr(), &mut |piece| text.push_str(piece));
+    note(0, &mut |piece| text.push_str(piece));
+    assert_eq!(text, " (Job.run src/a.ts:10:3)");
+    assert_eq!(locate_in_signal(0), None);
     assert_eq!(locate(an_address_has_the_place_the_back_end_gave_it as *const () as usize), None);
 }

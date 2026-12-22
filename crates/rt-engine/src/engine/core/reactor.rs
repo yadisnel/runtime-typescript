@@ -2662,6 +2662,7 @@ impl BacktraceBuffer {
 
                 self.append("0x");
                 self.append_hex(f.addr as u64);
+                crate::engine::util::backtrace::frame_note(f, &mut |s| self.append(s));
                 self.append("\n");
             },
             immediate,
@@ -2676,6 +2677,7 @@ impl BacktraceBuffer {
                 self.reserve(3 + std::mem::size_of::<usize>() * 2);
                 self.append(" 0x");
                 self.append_hex(f.addr as u64);
+                crate::engine::util::backtrace::frame_note(f, &mut |s| self.append(s));
             },
             immediate,
         );
