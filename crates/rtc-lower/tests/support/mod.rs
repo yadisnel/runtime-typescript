@@ -24,9 +24,10 @@ pub enum Data {
     Failure(Box<Thrown>),
 }
 
-/// A promise: what it is settled with, and the functions that wait for it with their state.
+/// A promise: the type of its value, what it is settled with, and the functions that wait for it with their state.
 #[derive(Debug, Default)]
 pub struct Promise {
+    of: String,
     settled: Option<Result<Data, Data>>,
     waiting: Vec<(String, Data)>,
 }
@@ -383,11 +384,12 @@ impl Frame<'_, '_> {
         }
     }
 
-    /// The identity of an object or an array.
+    /// The identity of an object, an array or a promise.
     fn address(&self, value: Value) -> usize {
         match self.get(value) {
             Data::Object(object) => Rc::as_ptr(&object).addr(),
             Data::Array(items) => Rc::as_ptr(&items).addr(),
+            Data::Promise(promise) => Rc::as_ptr(&promise).addr(),
             other => panic!("{other:?} has no identity"),
         }
     }
@@ -527,6 +529,7 @@ impl Frame<'_, '_> {
             }
             Op::CallRuntime { function, args } => return self.runtime(function, args),
             op @ (Op::PromiseNew { .. }
+            | Op::PromiseOf { .. }
             | Op::PromiseResolve { .. }
             | Op::PromiseReject { .. }
             | Op::PromiseWait { .. }) => self.promises(op),
@@ -541,7 +544,14 @@ impl Frame<'_, '_> {
 
     fn promises(&self, op: &Op) -> Data {
         match op {
-            Op::PromiseNew { .. } => return Data::Promise(Rc::default()),
+            Op::PromiseNew { ty, .. } => {
+                let promise =
+                    Promise { of: self.machine.program.modules[self.module].identity(ty), ..Promise::default() };
+                return Data::Promise(Rc::new(RefCell::new(promise)));
+            }
+            Op::PromiseOf { promise, value } => {
+                return Data::Int(i64::from(self.promise(*promise).borrow().of == *value));
+            }
             Op::PromiseResolve { promise, value } => {
                 let value = value.map_or(Data::Unit, |value| self.get(value));
                 self.machine.settle(&self.promise(*promise), Ok(value));

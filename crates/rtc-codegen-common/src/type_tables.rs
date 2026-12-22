@@ -17,6 +17,11 @@ fn is_list(key: &str) -> bool {
     key.starts_with("@tuple.") || (key.starts_with("array<") && key.ends_with('>'))
 }
 
+/// Whether `key` is that of a promise.
+fn is_promise(key: &str) -> bool {
+    key.starts_with("promise<") && key.ends_with('>')
+}
+
 /// The types and the module bindings of a module.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TypeFragment {
@@ -138,10 +143,10 @@ impl TypeTable {
             children.entry(entry.extends.as_deref()).or_default().push(entry);
         }
         let mut table = Self::default();
-        // The lists go last, so that their ids follow one another.
-        let roots = children.get(&None).into_iter().flatten();
-        let (lists, others): (Vec<&TypeEntry>, Vec<&TypeEntry>) = roots.partition(|root| is_list(&root.key));
-        for root in others.into_iter().chain(lists) {
+        // The promises and then the lists go last, so that the ids of each kind follow one another.
+        let mut roots: Vec<&TypeEntry> = children.get(&None).into_iter().flatten().copied().collect();
+        roots.sort_by_key(|root| (is_list(&root.key), is_promise(&root.key)));
+        for root in roots {
             table.number(root, &children);
         }
         Ok(table)
@@ -159,6 +164,13 @@ impl TypeTable {
         if let Some(own) = self.types.get_mut(&entry.key) {
             own.span = span;
         }
+    }
+
+    /// The first id of the promises and how many there are.
+    #[must_use]
+    pub fn promises(&self) -> (u32, u32) {
+        let ids = self.types.values().filter(|ty| is_promise(&ty.entry.key)).map(|ty| ty.id);
+        ids.clone().min().map_or((0, 0), |first| (first, u32::try_from(ids.count()).unwrap_or(u32::MAX)))
     }
 
     /// The types, in the order of their keys.
@@ -254,6 +266,7 @@ mod tests {
         let mut ids: Vec<(u32, &str)> = table.types().map(|t| (t.id, &*t.entry.key)).collect();
         ids.sort_unstable();
         let expected = ["@object.1{f64}", "array<f64>{f64}", "promise<f64>", "@tuple.f64{f64}", "array<f64>"];
+        assert_eq!((table.promises(), TypeTable::default().promises()), ((258, 1), (0, 0)));
         assert_eq!(ids, (256..).zip(expected).collect::<Vec<_>>());
         let bytes = table.encode();
         let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();

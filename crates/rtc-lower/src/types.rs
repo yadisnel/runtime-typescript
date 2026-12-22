@@ -244,10 +244,17 @@ impl ModuleCx<'_> {
         closures.next().filter(|_| closures.next().is_none()).cloned()
     }
 
-    /// Whether a value of type `member` can be a `target`: as it is, or a function through an adapter.
+    /// The member of `ty` that is a promise; a union has one at most.
+    pub fn promise_in(&self, ty: &Type) -> Option<Type> {
+        self.members(ty).into_iter().find(|member| matches!(member, Type::Promise(_)))
+    }
+
+    /// Whether a value of type `member` can be a `target`: as it is, a function through an adapter, or a promise shown
+    /// as another.
     pub fn fits(&self, member: &Type, target: &Type) -> bool {
         self.members(target).contains(member)
             || (matches!(member, Type::Closure(_)) && self.closure_in(target).is_some())
+            || (matches!(member, Type::Promise(_)) && self.promise_in(target).is_some())
             || self.fits_held(member, target)
             || (member.is_object() && self.is_unknown(target))
     }
@@ -271,11 +278,20 @@ impl ModuleCx<'_> {
     }
 
     /// The type of a value of one of `members`: the only one, or the union of all, the same one whatever their
-    /// order and in every module. `null` and `undefined` come last.
+    /// order and in every module. `null` and `undefined` come last. The promises are one, of any of their values.
     pub fn union(&mut self, members: &[Type]) -> Type {
         let mut flat: Vec<Type> = members.iter().flat_map(|m| self.members(m)).collect();
-        flat.sort_by_cached_key(|ty| (is_unit(ty), self.identity(ty)));
-        flat.dedup();
+        let by_text = |cx: &Self, flat: &mut Vec<Type>| {
+            flat.sort_by_cached_key(|ty| (is_unit(ty), cx.identity(ty)));
+            flat.dedup();
+        };
+        by_text(self, &mut flat);
+        let values = promised_values(&flat);
+        if values.len() > 1 {
+            flat.retain(|ty| !matches!(ty, Type::Promise(_)));
+            flat.push(Type::promise(self.settled_with(&values)));
+            by_text(self, &mut flat);
+        }
         if let [only] = flat.as_slice() {
             return only.clone();
         }
@@ -291,6 +307,11 @@ impl ModuleCx<'_> {
 /// The type of a function in a value whose type is not known.
 pub(crate) fn any_closure() -> Type {
     Type::closure(vec![Type::RawPtr], Type::Void)
+}
+
+/// The values of the promises among `types`.
+fn promised_values(types: &[Type]) -> Vec<Type> {
+    types.iter().filter_map(|ty| if let Type::Promise(value) = ty { Some((**value).clone()) } else { None }).collect()
 }
 
 /// Whether the type has a single value.

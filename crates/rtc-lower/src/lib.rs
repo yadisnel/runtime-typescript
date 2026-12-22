@@ -48,6 +48,7 @@ mod objects;
 mod operators;
 mod places;
 pub mod preempt;
+mod promise_reads;
 mod recursive;
 mod runtime;
 mod ssa;

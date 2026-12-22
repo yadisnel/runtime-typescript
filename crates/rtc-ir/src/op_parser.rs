@@ -173,6 +173,11 @@ impl Parser {
                 self.comma()?;
                 Op::PromiseWait { promise, state, resume: self.symbol()? }
             }
+            "promise_of" => {
+                let promise = self.value()?;
+                self.comma()?;
+                Op::PromiseOf { promise, value: self.name()? }
+            }
             "promise_resolve" => Op::PromiseResolve { promise: self.value()?, value: self.tail_value()? },
             "promise_reject" => Op::PromiseReject { promise: self.value()?, error: self.next_value()? },
             _ => return Ok(None),

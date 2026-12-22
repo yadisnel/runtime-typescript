@@ -524,6 +524,13 @@ pub enum Op {
         /// The type of its value.
         ty: Type,
     },
+    /// Whether a promise was made as a `promise <value>`: a place may show it as one of a wider value.
+    PromiseOf {
+        /// The promise.
+        promise: Value,
+        /// The text of the type of its value, the one of [`Module::identity`](crate::Module::identity).
+        value: String,
+    },
     /// Resolves a promise, without a value for `void`.
     PromiseResolve {
         /// The promise.
@@ -644,6 +651,7 @@ impl Op {
             | Op::Branch { cond: value, .. }
             | Op::Switch { value, .. }
             | Op::Throw(value)
+            | Op::PromiseOf { promise: value, .. }
             | Op::Suspend { promise: value, .. } => vec![*value],
             _ => Vec::new(),
         }
@@ -690,6 +698,7 @@ impl Op {
             | Op::Branch { cond: value, .. }
             | Op::Switch { value, .. }
             | Op::Throw(value)
+            | Op::PromiseOf { promise: value, .. }
             | Op::Suspend { promise: value, .. } => each(&mut [value]),
             _ => {}
         }

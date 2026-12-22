@@ -331,6 +331,7 @@ impl<'a> Typing<'a> {
     fn promise(&self, op: &Op) -> Typed<Type> {
         match op {
             Op::PromiseNew { ty, .. } => return Ok(Type::promise(ty.clone())),
+            Op::PromiseOf { promise, .. } => return self.promised(*promise).map(|_| Type::I1),
             Op::PromiseResolve { promise, value } => {
                 let expected = self.promised(*promise)?;
                 self.optional(*value, expected)?;

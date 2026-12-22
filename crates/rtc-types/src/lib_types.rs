@@ -79,7 +79,7 @@ impl Checker {
                 self.library_generics.insert(name.to_owned(), generic);
                 match name {
                     "Iterable" => self.types.set_iterable(generic),
-                    "Promise" => self.types.set_promise(generic),
+                    "Promise" | "PromiseLike" => self.types.set_promise(generic),
                     _ => {}
                 }
             }
