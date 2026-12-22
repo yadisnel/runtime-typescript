@@ -1,0 +1,57 @@
+[package]
+name = "rtc-cranelift"
+description = "Cranelift at Wasmtime v52.0.0 (78604e5c) with regalloc2 and target-lexicon, for x86_64 and aarch64, without third-party dependencies (012, D-051, D-063)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "Apache-2.0 WITH LLVM-exception AND (Apache-2.0 OR MIT)"
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+# The import keeps the lint configuration of its source, the workspace table of Wasmtime at 78604e5c (D-056, D-063).
+# `non_snake_case` is off for the generated builders, named after the operands of each instruction,
+# `non_camel_case_types` for the generated x86-64 instructions, and `dead_code` because the original allows it when it
+# is built without all of its back ends. The generated instruction selection binds every operand of a rule and ends each
+# group of rules with a general one, which are the lints about unused variables, unreachable patterns and irrefutable
+# patterns; it also clones the fields of an instruction, `Copy` or not.
+[lints.rust]
+unsafe_code = "forbid"
+unused_extern_crates = "warn"
+trivial_numeric_casts = "warn"
+unstable_features = "warn"
+unused_import_braces = "warn"
+unused_lifetimes = "warn"
+unused_macro_rules = "warn"
+dead_code = "allow"
+non_snake_case = "allow"
+non_camel_case_types = "allow"
+unused_variables = "allow"
+unreachable_patterns = "allow"
+irrefutable_let_patterns = "allow"
+
+[lints.clippy]
+all = { level = "allow", priority = -1 }
+clone_on_copy = "allow"
+map_clone = "warn"
+uninlined_format_args = "warn"
+unnecessary_to_owned = "warn"
+manual_strip = "warn"
+useless_conversion = "warn"
+unnecessary_mut_passed = "warn"
+unnecessary_fallible_conversions = "warn"
+unnecessary_cast = "warn"
+allow_attributes_without_reason = "warn"
+from_over_into = "warn"
+redundant_field_names = "warn"
+multiple_bound_locations = "warn"
+extra_unused_type_parameters = "warn"
+
+[dependencies]
+rt-dwarf = { path = "../rt-dwarf" }
+rt-object = { path = "../rt-object" }
+
+[build-dependencies]
+rtc-cranelift-gen = { path = "../rtc-cranelift-gen" }

@@ -1,0 +1,43 @@
+[package]
+name = "rtc-cranelift-gen"
+description = "The code generators of Cranelift at Wasmtime v52.0.0 (78604e5c): ISLE and the descriptions of instructions and settings (012, D-063)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "Apache-2.0 WITH LLVM-exception"
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+# The import keeps the lint configuration of its source, the workspace table of Wasmtime at 78604e5c (D-056, D-063).
+# `non_camel_case_types` and `non_snake_case` are off because the instruction descriptions use the names of the
+# manuals, which the original says with attributes on each item.
+[lints.rust]
+unsafe_code = "forbid"
+unused_extern_crates = "warn"
+trivial_numeric_casts = "warn"
+unstable_features = "warn"
+unused_import_braces = "warn"
+unused_lifetimes = "warn"
+unused_macro_rules = "warn"
+non_camel_case_types = "allow"
+non_snake_case = "allow"
+
+[lints.clippy]
+all = { level = "allow", priority = -1 }
+clone_on_copy = "warn"
+map_clone = "warn"
+uninlined_format_args = "warn"
+unnecessary_to_owned = "warn"
+manual_strip = "warn"
+useless_conversion = "warn"
+unnecessary_mut_passed = "warn"
+unnecessary_fallible_conversions = "warn"
+unnecessary_cast = "warn"
+allow_attributes_without_reason = "warn"
+from_over_into = "warn"
+redundant_field_names = "warn"
+multiple_bound_locations = "warn"
+extra_unused_type_parameters = "warn"
