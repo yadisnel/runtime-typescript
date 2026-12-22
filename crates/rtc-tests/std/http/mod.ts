@@ -1,0 +1,172 @@
+// The exports of `rt:http` as its contracts declare them, for the programs of the suites until `std/http` exists.
+
+import type { HashMap } from "rt:collections";
+import type { Bytes } from "rt:bytes";
+import type { Logger, LogLevel } from "rt:log";
+import type { Duration, Timestamp } from "rt:time";
+
+export declare function serve(app: FetchApp | Router, options?: ServeOptions): Server;
+
+export interface FetchApp { fetch(req: Request, ctx: Ctx): Response | Promise<Response> }
+
+export declare function route<P extends object>(pattern: string, handlers: MethodHandlers<P>): RouteDef<P>;
+
+export declare function router(routes: RouteDef<object>[], options?: { middleware?: Middleware[]; notFound?: Handler; onError?: ErrorHandler }): Router;
+
+export declare function middleware<In extends object, Out extends object>(f: (ctx: Ctx<object, In>, next: () => Promise<Response>) => Promise<Response>): Middleware<In, Out>;
+
+export declare function parseCookie(header: string): [string, string][];
+
+export declare function serializeCookie(name: string, value: string, options?: CookieOptions): string;
+
+export declare function cors(options?: { origin?: string | string[] | ((o: string) => boolean); methods?: string[]; headers?: string[]; exposeHeaders?: string[]; credentials?: boolean; maxAge?: Duration }): Middleware;
+
+export declare function compress(options?: { encodings?: ("br" | "gzip" | "zstd")[]; minSize?: i64; level?: i32 }): Middleware;
+
+export declare function securityHeaders(options?: SecurityHeaderOptions): Middleware;
+
+export declare function rateLimit(options: { limit: i32; window: Duration; key?: (ctx: Ctx) => string; backend?: "core" | RedisBackend }): Middleware;
+
+export declare function bodyLimit(bytes: i64): Middleware;
+
+export declare function requestTimeout(d: Duration): Middleware;
+
+export declare function serveDir(dir: string, options?: { index?: string; immutable?: boolean; listing?: boolean }): Handler;
+
+export declare function requestLog(options?: { level?: LogLevel; skip?: (ctx: Ctx) => boolean }): Middleware;
+
+export declare class HttpError extends Error { constructor(status: i32, message?: string, options?: { expose?: boolean; headers?: HeadersInit; cause?: Error }); status: i32; expose: boolean; }
+
+export declare function httpClient(options?: ClientOptions): HttpClient;
+
+export declare class HttpClientError extends Error { status: i32; url: string; body: string; code: "ERR_HTTP_STATUS" }
+
+export interface ClientRequestInit extends RequestInit { query?: HashMap<string, string | i64 | boolean> | URLSearchParams; json?: unknown; timeout?: Duration; signal?: AbortSignal }
+
+export declare function strictPolicy(): OutboundPolicy;
+
+export declare function query<I, O>(f: (ctx: Ctx, input: I) => O | Promise<O>, options?: { cache?: Duration | "no-store"; invalidatedBy?: Action<unknown, unknown>[] }): Query<I, O>;
+
+export declare function action<I, O>(f: (ctx: Ctx, input: I) => O | Promise<O>, options?: { invalidates?: Query<unknown, unknown>[] | "page"; csrf?: boolean; bodyLimit?: i64; rateLimit?: { limit: i32; window: Duration } }): Action<I, O>;
+
+export declare function stream<I, O>(f: (ctx: Ctx, input: I) => AsyncIterable<O>, options?: { transport?: "sse" | "ws" }): Stream<I, O>;
+
+export declare function task<I extends Sendable>(f: (input: I) => Promise<void>, options?: { retries?: i32; backoff?: Duration; concurrency?: i32; queue?: "core" | RedisBackend | NatsBackend }): Task<I>;
+
+export declare function redirect(url: string, status?: 303 | 307 | 308): never;
+
+export declare function invalidate(...queries: Query<unknown, unknown>[]): void;
+
+export declare class FnError extends HttpError { code: string; fields?: HashMap<string, string[]> }
+
+export declare function schedule(name: string, cron: string, f: (ctx: JobContext) => Promise<void>, options?: { timezone?: string; overlap?: "skip" | "queue" | "allow"; timeout?: Duration; retries?: i32 }): void;
+
+export interface JobContext { scheduledAt: Timestamp; attempt: i32; signal: AbortSignal; log: Logger }
+
+export declare function onStart(f: (core: CoreId) => void | Promise<void>): void;
+
+export declare function onStop(f: (core: CoreId) => void | Promise<void>): void;
+
+export declare function onReload(f: () => void | Promise<void>): void;
+
+export declare class Server {
+  readonly port: i32;
+  stop(options?: { drain?: Duration }): Promise<void>;
+}
+
+export declare class Ctx<P extends object = object, S extends object = object> {
+  private constructor();
+  readonly req: Request;
+  readonly url: URL;
+  readonly method: string;
+  readonly params: P;
+  query<Q>(): Q;
+  body<B>(): Promise<B>;
+  readonly headers: Headers;
+  readonly cookies: Cookies;
+  readonly ip: string;
+  readonly traceId: string;
+  readonly signal: AbortSignal;
+  set<K extends string, V>(key: K, value: V): void;
+  get<K extends keyof S>(key: K): S[K];
+  readonly state: S;
+  json<T>(value: T, init?: ResponseInit): Response;
+  text(body: string, init?: ResponseInit): Response;
+  html(body: string, init?: ResponseInit): Response;
+  redirect(url: string | URL, status?: 301 | 302 | 303 | 307 | 308): Response;
+  notFound(): Response;
+  status(code: i32, body?: string): Response;
+  stream(source: ReadableStream<Uint8Array> | AsyncIterable<string | Bytes>, init?: ResponseInit): Response;
+  file(path: string, options?: { contentType?: string; download?: string }): Promise<Response>;
+  header(name: string, value: string): void;
+  waitUntil(p: Promise<unknown>): void;
+}
+
+export declare class Cookies {
+  private constructor();
+  get(name: string): string | undefined;
+  getAll(): [string, string][];
+  set(name: string, value: string, options?: CookieOptions): void;
+  delete(name: string, options?: { path?: string; domain?: string }): void;
+}
+
+export declare class HttpClient {
+  private constructor();
+  request(method: string, url: string | URL, init?: ClientRequestInit): Promise<Response>;
+  get(url: string | URL, init?: ClientRequestInit): Promise<Response>;
+  post(url: string | URL, init?: ClientRequestInit): Promise<Response>;
+  put(url: string | URL, init?: ClientRequestInit): Promise<Response>;
+  patch(url: string | URL, init?: ClientRequestInit): Promise<Response>;
+  delete(url: string | URL, init?: ClientRequestInit): Promise<Response>;
+  head(url: string | URL, init?: ClientRequestInit): Promise<Response>;
+  getJson<T>(url: string | URL, init?: ClientRequestInit): Promise<T>;
+  postJson<B, T>(url: string | URL, body: B, init?: ClientRequestInit): Promise<T>;
+  stats(): { open: i32; idle: i32; requests: i64; reused: i64 };
+  close(): Promise<void>;
+}
+
+export declare class CookieJar {
+  constructor();
+  get(url: string | URL): Cookie[];
+  set(url: string | URL, setCookie: string): void;
+  clear(): void;
+  toJSON(): object;
+  static fromJSON(data: object): CookieJar;
+}
+
+export declare class Task<I> {
+  enqueue(input: I, options?: { delay?: Duration; key?: string }): Promise<void>;
+}
+
+export declare class Query<I, O> {
+  call(ctx: Ctx, input: I): Promise<O>;
+}
+
+export declare class Action<I, O> {
+  call(ctx: Ctx, input: I): Promise<O>;
+}
+
+export declare function formAction<I, O>(f: (ctx: Ctx, input: I) => Promise<O>, options?: ActionOptions): Action<I | FormData, ActionResult<O>>;
+
+export type ActionResult<O> = { ok: true; value: O } | { ok: false; fieldErrors: HashMap<string, string[]>; formError?: string; values: HashMap<string, string> };
+
+// What the contracts name and do not declare.
+
+export interface ServeOptions { port?: i32; hostname?: string; http2?: boolean | "h2c"; trustProxy?: string[] }
+export type Handler<P extends object = object, S extends object = object> = (ctx: Ctx<P, S>) => Response | Promise<Response>;
+export type ErrorHandler = (error: Error, ctx: Ctx) => Response | Promise<Response>;
+export interface MethodHandlers<P extends object> { GET?: Handler<P>; POST?: Handler<P>; PUT?: Handler<P>; PATCH?: Handler<P>; DELETE?: Handler<P> }
+export interface RouteDef<P extends object> { readonly pattern: string; readonly params?: P }
+export interface Router { readonly routes: RouteDef<object>[] }
+export interface Middleware<In extends object = object, Out extends object = object> { readonly takes?: In; readonly adds?: Out }
+export interface Stream<I, O> { readonly takes?: I; readonly gives?: O }
+export interface Cookie { name: string; value: string }
+export interface CookieOptions { maxAge?: Duration; expires?: Timestamp; path?: string; domain?: string; secure?: boolean; httpOnly?: boolean; sameSite?: "Strict" | "Lax" | "None" }
+export interface SecurityHeaderOptions { contentSecurityPolicy?: string; referrerPolicy?: string }
+export interface ClientOptions { baseUrl?: string; headers?: HeadersInit; timeout?: Duration; connectTimeout?: Duration; retries?: i32; allowPrivate?: boolean }
+export interface OutboundPolicy { readonly allowPrivate: boolean }
+export interface ActionOptions { invalidates?: Query<unknown, unknown>[] | "page"; csrf?: boolean; bodyLimit?: i64 }
+export interface RedisBackend { readonly kind: "redis" }
+export interface NatsBackend { readonly kind: "nats" }
+type Sendable = unknown;
+type CoreId = i32;

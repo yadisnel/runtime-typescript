@@ -1,0 +1,17 @@
+error[habit::node-buffer]: `Buffer` does not exist in rt; use `Bytes`
+ --> src/habit.ts:1:1
+  |
+1 | import { Buffer as Bytes } from "node:buffer";
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Use `Bytes` of `rt:bytes`: `Bytes.from(text)`, `toHex()`, `toBase64()`, `toText()`.
+
+error[habit::node-buffer]: `Buffer` does not exist in rt; use `Bytes`
+ --> src/habit.ts:4:30
+  |
+4 | export const other: string = Buffer.from("hello").toString("hex");
+  |                              ^^^^^^
+  |
+  = help: Use `Bytes` of `rt:bytes`: `Bytes.from(text)`, `toHex()`, `toBase64()`, `toText()`.
+
+2 errors

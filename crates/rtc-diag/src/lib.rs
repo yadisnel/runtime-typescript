@@ -5,6 +5,7 @@
 
 pub mod catalogue;
 pub mod diagnostic;
+pub mod equivalents;
 pub mod examples;
 pub mod explain;
 pub mod fix;

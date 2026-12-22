@@ -1,0 +1,9 @@
+error[habit::prisma-client]: Prisma does not exist in rt; use `sql`
+ --> src/main.ts:2:23
+  |
+2 | export const prisma = new PrismaClient();
+  |                       ^^^^^^^^^^^^^^^^^^
+  |
+  = help: Write the query with `sql` of `rt:sql` and give it the type of its rows.
+
+1 error

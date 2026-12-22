@@ -1,11 +1,12 @@
 //! What the compiler finds in a project before it generates code: the problems of its entry points, of its modules
 //! and of its types, each at its place.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
 use rtc_diag::{Code, Diagnostic, Origin, Source, Span};
+use rtc_hints::habits::{Habits, habits};
 use rtc_hints::rewrites::complete;
 use rtc_resolve::entries::{Entries, Entry, EntryKind};
 use rtc_resolve::graph::{Graph, GraphModule, build_with};
@@ -70,8 +71,10 @@ pub(crate) fn built(
     let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
     let mut found = of_entries(roots, &graph);
     found.extend(graph.diagnostics.iter().map(|d| place(d.code, &d.message, (d.index, d.start, d.end), "")));
+    let habits = of_project(&graph);
     let (checked, typed) = check(&mut graph, &sources);
     found.extend(of_types(&checked, &typed));
+    found = with_habits(found, &habits);
     found.extend(rtx::warnings(&graph, Path::new(&context.toolchain)));
     if let Some((drift, file)) = tsconfig::drift(&project.folder, sources.len()) {
         found.extend(drift);
@@ -171,6 +174,29 @@ fn of_entries(roots: &Entries, graph: &Graph) -> Vec<Diagnostic> {
 fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
     let found = checked.diagnostics.iter();
     found.map(|d| place(d.code, &message(d), (typed[d.file], d.start, d.end), &d.label)).collect()
+}
+
+/// The habits of each source module of the project, with the module they are in.
+fn of_project(graph: &Graph) -> Vec<(usize, Habits)> {
+    let modules = graph.modules.iter().enumerate();
+    let own = modules.filter(|(_, module)| module.root == Root::Project && module.kind == TargetKind::Source);
+    own.filter_map(|(id, module)| Some((id, habits(module.program.as_ref()?)))).collect()
+}
+
+/// The diagnostics with those of the habits, which take the place of the ones they explain.
+fn with_habits(found: Vec<Diagnostic>, habits: &[(usize, Habits)]) -> Vec<Diagnostic> {
+    let explained: HashSet<Span> = habits
+        .iter()
+        .flat_map(|(file, habits)| habits.explained.iter().map(|at| Span { file: *file, start: at.start, end: at.end }))
+        .collect();
+    let own = habits.iter().flat_map(|(file, habits)| {
+        habits.found.iter().map(|habit| {
+            let at = Span { file: *file, start: habit.at.start, end: habit.at.end };
+            habit.code.diagnostic(habit.message()).at(at, "")
+        })
+    });
+    let others = found.into_iter().filter(|d| d.primary.as_ref().is_none_or(|p| !explained.contains(&p.span)));
+    others.chain(own).collect()
 }
 
 /// Checks the modules the graph has parsed: the program, and the module that each of its files is.
