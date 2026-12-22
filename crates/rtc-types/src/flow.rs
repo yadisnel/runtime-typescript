@@ -620,14 +620,20 @@ impl Checker {
     }
 
     /// The symbol of the property `member` once it is assigned: the one a condition gave it, or one of its own when
-    /// its type is a union, the only ones an assignment narrows.
+    /// its type is a union, the only ones an assignment narrows. An element of a list may be missing until then.
     pub(crate) fn assigned_path(&mut self, member: &rtc_swc::ast::MemberExpr) -> Option<usize> {
         if let Some(symbol) = self.narrowed_path(member) {
             return Some(symbol);
         }
         let (root, path) = self.member_path(member)?;
-        let name = path.rsplit('.').next().filter(|name| !name.starts_with('['))?;
+        let name = path.rsplit('.').next()?;
         let object = self.ir.type_of(self.file, &member.obj)?;
+        if name.starts_with('[') {
+            let list = self.types.expand(object);
+            let Type::Array { element, .. } = *self.types.get(list) else { return None };
+            let read = self.types.union(&[element, well_known::UNDEFINED]);
+            return self.symbol_at(&root, path, read);
+        }
         let ty = self.property(object, name)?;
         if !matches!(self.types.get(ty), Type::Union(_) | Type::Boolean) {
             return None;

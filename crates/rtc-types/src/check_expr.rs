@@ -2072,15 +2072,35 @@ impl Checker {
             return Err(well_known::STRING);
         }
         // Its value may not be null or undefined either, unless `+=` joins strings.
-        let joins = assign.op == AssignOp::AddAssign && (self.is_string_like(read) || self.is_string_like(value));
+        let member = if arithmetic { self.member_read(&assign.left, target) } else { None };
+        let left = member.as_ref().map_or(read, |(_, held)| *held);
+        let joins = assign.op == AssignOp::AddAssign && (self.is_string_like(left) || self.is_string_like(value));
+        let present = member.filter(|_| !joins).map(|(member, held)| self.defined(&member, held));
         let value = if arithmetic && !joins { self.defined(&assign.right, value) } else { value };
         // A logical one reads what the target holds there and takes all its type does.
-        let held = if arithmetic { None } else { self.target_symbol(&assign.left).and_then(|s| self.narrowed(s)) };
+        let held = if arithmetic { present } else { self.target_symbol(&assign.left).and_then(|s| self.narrowed(s)) };
         // An accessor takes what its setter does, whatever its getter gives.
         let taken = if accessor.is_some() || target == well_known::ERROR { target } else { read };
         let written = if arithmetic { self.written_symbol(&assign.left) } else { None };
         let taken = written.and_then(|symbol| self.narrowed(symbol)).map_or(taken, |last| self.types.widen(last));
         Ok(self.compound(assign, (held.unwrap_or(read), taken), value))
+    }
+
+    /// What the property or the element `left` holds when an arithmetic assignment reads it, which its target of type
+    /// `target` does not say: it may be missing.
+    fn member_read(&mut self, left: &AssignTarget, target: TypeId) -> Option<(Expr, TypeId)> {
+        let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = left else { return None };
+        if target == well_known::ERROR || matches!(member.prop, MemberProp::PrivateName(_)) {
+            return None;
+        }
+        let read = Expr::Member(member.clone());
+        let recorded = self.ir.type_of(self.file, &read);
+        // The object and the key were checked as part of the target.
+        let reported = self.diagnostics.len();
+        let held = self.check_expr(&read, None);
+        self.diagnostics.truncate(reported);
+        self.ir.expression(self.file, &read, recorded.unwrap_or(target));
+        Some((read, held))
     }
 
     /// What a `let` without a type or a value holds where a compound assignment reads it.
@@ -2252,6 +2272,10 @@ impl Checker {
             self.report(codes::READONLY, name.span, message);
             return well_known::ERROR;
         }
+        let key = self.types.intern(Type::StringLiteral(name.sym.to_string()));
+        if self.writes_readonly_signature(object, key, member.span) {
+            return well_known::ERROR;
+        }
         // An optional property is written with its own type: `exactOptionalPropertyTypes` keeps
         // `undefined` out (TS2412).
         let seen = if itself == object { object } else { self.seen_from(object, itself) };
@@ -2335,6 +2359,9 @@ impl Checker {
             MemberProp::Computed(computed) => {
                 let index = self.check_expr(&computed.expr, None);
                 let index = self.as_index(index);
+                if self.writes_readonly_signature(object, index, member.span) {
+                    return well_known::ERROR;
+                }
                 if let Some(ty) = self.keyed(object, index, &computed.expr, member.span) {
                     // A constructor may write the readonly fields of its object.
                     if !matches!(member.obj.as_ref(), Expr::This(_)) {
