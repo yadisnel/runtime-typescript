@@ -15,7 +15,7 @@ fn @main.ts#growing() -> str span(main.ts:2:1) {
     local item v11
 block0:
     v0 = iconst.i64 3 span(3:17)
-    v1 = alloc_heap array<f64>, v0
+    v1 = alloc_arena array<f64>, v0
     v2 = fconst.f64 1.0 span(3:18)
     array_push v1, v2 span(3:17)
     v3 = fconst.f64 2.0 span(3:21)
@@ -51,12 +51,12 @@ block6:
     jump block7
 block7:
     v20 = iconst.i32 10 span(9:12)
-    v21 = iconst.i8 0
+    v21 = iconst.i8 1
     v22 = call_runtime rt_number_to_string(v11, v20, v21)
     v23 = strconst " "
-    v24 = iconst.i8 0
+    v24 = iconst.i8 1
     v25 = call_runtime rt_string_concat(v22, v23, v24)
-    v26 = iconst.i8 0 span(9:5)
+    v26 = iconst.i8 1 span(9:5)
     v27 = call_runtime rt_string_concat(v7, v25, v26)
     jump block3 span(5:3)
 }
@@ -93,9 +93,9 @@ fn @main.ts#run() -> str span(main.ts:14:8) {
 block0:
     v0 = call @main.ts#growing() span(15:13)
     v1 = iconst.i64 0 span(16:37)
-    v2 = alloc_heap array<closure<() -> f64>>, v1
+    v2 = alloc_arena array<closure<() -> f64>>, v1
     v3 = iconst.i64 3 span(17:19)
-    v4 = alloc_heap array<f64>, v3
+    v4 = alloc_arena array<f64>, v3
     v5 = fconst.f64 1.0 span(17:20)
     array_push v4, v5 span(17:19)
     v6 = fconst.f64 2.0 span(17:23)
@@ -110,7 +110,7 @@ block1(v9: i64):
     branch v11, block2, block4
 block2:
     v12 = load_elem v4, v9
-    v13 = alloc_heap struct<1> span(18:18)
+    v13 = alloc_arena struct<1> span(18:18)
     store_field v13, 0, v12
     v14 = make_closure @main.ts#run.@arrow, v13
     array_push.barrier v2, v14 span(18:5)
@@ -132,9 +132,9 @@ block6:
     v24 = load_elem v2, v21
     v25 = call_indirect v24() span(21:12)
     v26 = iconst.i32 10 span(21:5)
-    v27 = iconst.i8 0
+    v27 = iconst.i8 1
     v28 = call_runtime rt_number_to_string(v25, v26, v27)
-    v29 = iconst.i8 0
+    v29 = iconst.i8 1
     v30 = call_runtime rt_string_concat(v20, v28, v29)
     jump block7 span(20:3)
 block7:
@@ -143,28 +143,28 @@ block7:
     jump block5(v30, v32)
 block8:
     v33 = iconst.i64 3 span(23:28)
-    v34 = alloc_heap array<array<f64>>, v33
+    v34 = alloc_arena array<array<f64>>, v33
     v35 = iconst.i64 2 span(23:29)
-    v36 = alloc_heap array<f64>, v35
+    v36 = alloc_arena array<f64>, v35
     v37 = fconst.f64 1.0 span(23:30)
     array_push v36, v37 span(23:29)
     v38 = fconst.f64 2.0 span(23:33)
     array_push v36, v38 span(23:29)
-    array_push.barrier v34, v36 span(23:28)
+    array_push v34, v36 span(23:28)
     v39 = iconst.i64 2 span(23:37)
-    v40 = alloc_heap array<f64>, v39
+    v40 = alloc_arena array<f64>, v39
     v41 = fconst.f64 3.0 span(23:38)
     array_push v40, v41 span(23:37)
     v42 = fconst.f64 4.0 span(23:41)
     array_push v40, v42 span(23:37)
-    array_push.barrier v34, v40 span(23:28)
+    array_push v34, v40 span(23:28)
     v43 = iconst.i64 2 span(23:45)
-    v44 = alloc_heap array<f64>, v43
+    v44 = alloc_arena array<f64>, v43
     v45 = fconst.f64 5.0 span(23:46)
     array_push v44, v45 span(23:45)
     v46 = fconst.f64 6.0 span(23:49)
     array_push v44, v46 span(23:45)
-    array_push.barrier v34, v44 span(23:28)
+    array_push v34, v44 span(23:28)
     v47 = iconst.i64 0 span(23:10)
     jump block9(v20, v47)
 block9(v48: str, v49: i64):
@@ -182,7 +182,7 @@ block11:
 block12(v56: str):
     v57 = fconst.f64 0.0 span(34:14)
     v58 = iconst.i64 2 span(35:16)
-    v59 = alloc_heap array<f64>, v58
+    v59 = alloc_arena array<f64>, v58
     v60 = fconst.f64 7.0 span(35:17)
     array_push v59, v60 span(35:16)
     v61 = fconst.f64 8.0 span(35:20)
@@ -219,11 +219,11 @@ block21:
 block22:
     v74 = strconst ";" span(31:14)
     v75 = iconst.i32 10
-    v76 = iconst.i8 0
+    v76 = iconst.i8 1
     v77 = call_runtime rt_number_to_string(v67, v75, v76)
-    v78 = iconst.i8 0
+    v78 = iconst.i8 1
     v79 = call_runtime rt_string_concat(v74, v77, v78)
-    v80 = iconst.i8 0 span(31:7)
+    v80 = iconst.i8 1 span(31:7)
     v81 = call_runtime rt_string_concat(v63, v79, v80)
     jump block15 span(24:5)
 block23(v82: str, v83: f64, v84: i64):
@@ -234,11 +234,11 @@ block24:
     v87 = load_elem v59, v84
     v88 = strconst ";" span(36:12)
     v89 = iconst.i32 10
-    v90 = iconst.i8 0
+    v90 = iconst.i8 1
     v91 = call_runtime rt_number_to_string(v87, v89, v90)
-    v92 = iconst.i8 0
+    v92 = iconst.i8 1
     v93 = call_runtime rt_string_concat(v88, v91, v92)
-    v94 = iconst.i8 0 span(36:5)
+    v94 = iconst.i8 1 span(36:5)
     v95 = call_runtime rt_string_concat(v82, v93, v94)
     jump block25 span(35:3)
 block25:
@@ -247,19 +247,19 @@ block25:
     jump block23(v95, v87, v97)
 block26:
     v98 = iconst.i64 2 span(38:52)
-    v99 = alloc_heap array<ptr>, v98
-    v100 = alloc_heap struct<2> span(38:53)
+    v99 = alloc_arena array<ptr>, v98
+    v100 = alloc_arena struct<2> span(38:53)
     v101 = strconst "a" span(38:61)
-    store_field.barrier v100, 0, v101 span(38:53)
+    store_field v100, 0, v101 span(38:53)
     v102 = fconst.f64 4.0 span(38:72)
     store_field v100, 1, v102 span(38:53)
     v103 = cast.ptr v100
-    array_push.barrier v99, v103 span(38:52)
-    v104 = alloc_heap struct<2> span(38:77)
+    array_push v99, v103 span(38:52)
+    v104 = alloc_arena struct<2> span(38:77)
     v105 = strconst "b" span(38:85)
-    store_field.barrier v104, 0, v105 span(38:77)
+    store_field v104, 0, v105 span(38:77)
     v106 = cast.ptr v104
-    array_push.barrier v99, v106 span(38:52)
+    array_push v99, v106 span(38:52)
     v107 = iconst.i64 0 span(39:3)
     jump block27(v82, v107)
 block27(v108: str, v109: i64):
@@ -279,19 +279,19 @@ block29:
     jump block27(v146, v118)
 block30:
     v119 = iconst.i64 2 span(42:39)
-    v120 = alloc_heap array<struct<0>>, v119
-    v121 = alloc_heap struct<0> span(42:40)
+    v120 = alloc_arena array<struct<0>>, v119
+    v121 = alloc_arena struct<0> span(42:40)
     v122 = strconst "k" span(42:41)
-    store_field.barrier v121, 0, v122 span(42:40)
+    store_field v121, 0, v122 span(42:40)
     v123 = fconst.f64 1.0 span(42:46)
     store_field v121, 1, v123 span(42:40)
-    array_push.barrier v120, v121 span(42:39)
-    v124 = alloc_heap struct<0> span(42:50)
+    array_push v120, v121 span(42:39)
+    v124 = alloc_arena struct<0> span(42:50)
     v125 = strconst "l" span(42:51)
-    store_field.barrier v124, 0, v125 span(42:50)
+    store_field v124, 0, v125 span(42:50)
     v126 = fconst.f64 2.0 span(42:56)
     store_field v124, 1, v126 span(42:50)
-    array_push.barrier v120, v124 span(42:39)
+    array_push v120, v124 span(42:39)
     v127 = iconst.i64 0 span(43:3)
     jump block37(v108, v127)
 block31(v128: union<0>):
@@ -309,14 +309,14 @@ block33:
     jump block31(v135)
 block34(v136: f64):
     v137 = strconst ";" span(40:12)
-    v138 = iconst.i8 0
+    v138 = iconst.i8 1
     v139 = call_runtime rt_string_concat(v137, v114, v138)
     v140 = iconst.i32 10
-    v141 = iconst.i8 0
+    v141 = iconst.i8 1
     v142 = call_runtime rt_number_to_string(v136, v140, v141)
-    v143 = iconst.i8 0
+    v143 = iconst.i8 1
     v144 = call_runtime rt_string_concat(v139, v142, v143)
-    v145 = iconst.i8 0 span(40:5)
+    v145 = iconst.i8 1 span(40:5)
     v146 = call_runtime rt_string_concat(v108, v144, v145)
     jump block29 span(39:3)
 block35:
@@ -336,14 +336,14 @@ block38:
     v156 = fconst.f64 1.0 span(44:14)
     v157 = fadd v155, v156 span(44:5)
     v158 = strconst ";" span(45:12)
-    v159 = iconst.i8 0
+    v159 = iconst.i8 1
     v160 = call_runtime rt_string_concat(v158, v154, v159)
     v161 = iconst.i32 10
-    v162 = iconst.i8 0
+    v162 = iconst.i8 1
     v163 = call_runtime rt_number_to_string(v157, v161, v162)
-    v164 = iconst.i8 0
+    v164 = iconst.i8 1
     v165 = call_runtime rt_string_concat(v160, v163, v164)
-    v166 = iconst.i8 0 span(45:5)
+    v166 = iconst.i8 1 span(45:5)
     v167 = call_runtime rt_string_concat(v149, v165, v166)
     jump block39 span(43:3)
 block39:
@@ -352,12 +352,12 @@ block39:
     jump block37(v167, v169)
 block40:
     v170 = strconst ";" span(47:10)
-    v171 = iconst.i8 0
+    v171 = iconst.i8 1
     v172 = call_runtime rt_string_concat(v149, v170, v171)
     v173 = iconst.i32 10
-    v174 = iconst.i8 0
+    v174 = iconst.i8 1
     v175 = call_runtime rt_number_to_string(v83, v173, v174)
-    v176 = iconst.i8 0
+    v176 = iconst.i8 1
     v177 = call_runtime rt_string_concat(v172, v175, v176)
     return v177 span(47:3)
 }

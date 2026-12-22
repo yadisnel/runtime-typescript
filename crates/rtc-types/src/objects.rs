@@ -310,6 +310,7 @@ impl Checker {
             Prop::Getter(getter) => {
                 self.check_accessor_this(&getter.function);
                 let body = getter.function.body.as_ref().map(|b| Body::Block(&b.stmts));
+                self.declared.members.of_value = true;
                 let ty = self.check_callable(&[], body, getter.function.return_type.as_deref(), None);
                 let name = prop_name(&getter.key).filter(|_| getter.function.return_type.is_none())?;
                 let ty = self.first_signature(ty)?.ret;
@@ -358,6 +359,7 @@ impl Checker {
                 well_known::VOID,
             )
         });
+        self.declared.members.of_value = true;
         self.check_function(&function.params, body, None, contextual.as_ref());
         if this.is_none()
             && let Some(name) = self.key_text(&setter.key)

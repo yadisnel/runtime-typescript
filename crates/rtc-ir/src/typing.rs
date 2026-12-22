@@ -180,8 +180,14 @@ impl<'a> Typing<'a> {
 
     fn alloc(&self, region: Region, ty: &Type, capacity: Option<Value>) -> Typed<Type> {
         match (ty, capacity) {
+            (Type::Struct(_), Some(held)) if region == Region::Beside => {
+                self.of(held)?;
+            }
+            (Type::Struct(_), None) if region == Region::Beside => {
+                return Err("`alloc_beside` needs the value the object will hold".to_owned());
+            }
             (Type::Struct(_), None) => {}
-            (Type::Array(_), Some(capacity)) if region != Region::Stack => {
+            (Type::Array(_), Some(capacity)) if !matches!(region, Region::Stack | Region::Beside) => {
                 same(self.of(capacity)?, &Type::I64, "the capacity")?;
             }
             (Type::Struct(_), Some(_)) => return Err("only an array has a capacity".to_owned()),

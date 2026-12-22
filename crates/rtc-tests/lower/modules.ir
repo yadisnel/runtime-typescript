@@ -54,13 +54,13 @@ block0:
     v4 = call_indirect v2(v3) span(16:3)
     v5 = load_global 0 span(17:13)
     v6 = strconst " " span(17:10)
-    v7 = iconst.i8 0
+    v7 = iconst.i8 1
     v8 = call_runtime rt_string_concat(v5, v6, v7)
     v9 = load_global 1 span(17:20)
     v10 = iconst.i32 10 span(17:10)
-    v11 = iconst.i8 0
+    v11 = iconst.i8 1
     v12 = call_runtime rt_number_to_string(v9, v10, v11)
-    v13 = iconst.i8 0
+    v13 = iconst.i8 1
     v14 = call_runtime rt_string_concat(v8, v12, v13)
     return v14 span(17:3)
 }

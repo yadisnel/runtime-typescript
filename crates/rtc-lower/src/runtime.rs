@@ -2,9 +2,6 @@
 
 use rtc_ir::{Module, Op, RuntimeFunction, Signature, Type};
 
-/// The region argument of a runtime function that allocates in the heap.
-pub(crate) const REGION_HEAP: i64 = 0;
-
 /// What a runtime function takes and gives.
 struct Entry {
     name: &'static str,

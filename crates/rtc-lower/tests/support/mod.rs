@@ -161,8 +161,7 @@ impl Frame<'_, '_> {
     }
 
     fn text(&self, value: Value) -> String {
-        let Data::Text(text) = self.get(value) else { panic!("{value} is not a string") };
-        text
+        text_in(&self.get(value))
     }
 
     fn all(&self, values: &[Value]) -> Vec<Data> {
@@ -478,6 +477,11 @@ impl Frame<'_, '_> {
     fn runtime(&self, function: &str, args: &[Value]) -> Result<Data, Stop> {
         Ok(match function {
             "rt_string_concat" => Data::Text(self.text(args[0]) + &self.text(args[1])),
+            "rt_string_join" => {
+                let Data::Array(parts) = self.get(args[0]) else { panic!("{} is not an array", args[0]) };
+                let parts: Vec<String> = parts.borrow().iter().map(text_in).collect();
+                Data::Text(parts.join(&self.text(args[1])))
+            }
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
             "rt_string_to_number" => Data::Float(self.text(args[0]).parse().unwrap_or(f64::NAN)),
             // The texts of these programs have one unit per code point.
@@ -505,13 +509,18 @@ impl Frame<'_, '_> {
     }
 }
 
-/// The code point of `text` at the byte `offset`.
-fn symbol_at(text: &str, offset: i64) -> Option<char> {
-    text[usize::try_from(offset).expect("an offset")..].chars().next()
+fn text_in(data: &Data) -> String {
+    let Data::Text(text) = data else { panic!("{data:?} is not a string") };
+    text.clone()
 }
 
 fn failure(function: &str, given: String) -> Stop {
     Stop::Failure((function.to_owned(), given))
+}
+
+/// The code point of `text` at the byte `offset`.
+fn symbol_at(text: &str, offset: i64) -> Option<char> {
+    text[usize::try_from(offset).expect("an offset")..].chars().next()
 }
 
 fn i32_of(value: i64) -> i32 {
