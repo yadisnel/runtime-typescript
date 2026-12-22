@@ -5,8 +5,8 @@
 //! error type, which relates to everything.
 
 use rtc_swc::ast::{
-    TruePlusMinus, TsConditionalType, TsEntityName, TsIndexedAccessType, TsKeywordTypeKind, TsMappedType, TsTplLitType,
-    TsType, TsTypeOperatorOp, TsTypeParam, TsTypeQuery, TsTypeQueryExpr,
+    TruePlusMinus, TsConditionalType, TsEntityName, TsIndexedAccessType, TsKeywordTypeKind, TsLit, TsLitType,
+    TsMappedType, TsTplLitType, TsType, TsTypeOperatorOp, TsTypeParam, TsTypeQuery, TsTypeQueryExpr,
 };
 
 use crate::binder::{Checker, Settling};
@@ -613,7 +613,7 @@ fn modifier(modifier: Option<TruePlusMinus>, had: bool) -> bool {
 }
 
 /// Whether a type uses a type operator that needs its operands known: `typeof`, `keyof`, an indexed access, a
-/// mapped or a conditional type.
+/// mapped or a conditional type, or a template literal type with holes.
 pub(crate) fn uses_operators(ty: &TsType) -> bool {
     struct Finder(bool);
     impl<'a> crate::walk::Visit<'a> for Finder {
@@ -625,6 +625,7 @@ pub(crate) fn uses_operators(ty: &TsType) -> bool {
                     | TsType::TsMappedType(_)
                     | TsType::TsConditionalType(_)
             ) || matches!(ty, TsType::TsTypeOperator(op) if op.op == TsTypeOperatorOp::KeyOf)
+                || matches!(ty, TsType::TsLitType(TsLitType { lit: TsLit::Tpl(template), .. }) if !template.types.is_empty())
             {
                 self.0 = true;
             }
