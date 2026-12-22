@@ -304,6 +304,14 @@ code of an iterator; after `x = value` with a value of a union type the checker 
 assignment; one caller that kept what a function makes sent it to the heap, where the function stored the arena objects
 of the other callers; and the rest of an array pattern over an iterator had no type.
 
+009 T009 and T006, collections written as generic classes and computed keys. A program with a map, its entries and a
+`map` over an iterable stopped the process in code the lowering held for impossible. Objects whose fields have the same
+layout share a shape, and the shape had the types of the first one only: the step `{ done: false, value }` was not found
+where the first literal was `{ done: true, value: undefined }`. The shape has now the types of all its objects. A read
+of an optional field that no object of the program has was impossible code too, so a loop over an iterator without
+`return` stopped when it closed it. The analysis read only the first of the names a computed key may be, and did not
+read the key of a call at all.
+
 Types that name themselves, fixed with the merge of lane1. `function f() { return () => f(); }` got TS7023; what `f`
 returns now has a type that names itself, as in tsc; members of classes and of literals do too. A function inside
 the body that needs its own result gets TS7024, or TS7023 at the name of its variable or property
