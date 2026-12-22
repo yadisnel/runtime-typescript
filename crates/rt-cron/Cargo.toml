@@ -1,0 +1,18 @@
+[package]
+name = "rt-cron"
+description = "Cron schedules of five fields with lists, ranges, steps, names and the @ shortcuts, and the next run after an instant on the local clock of a time zone."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[dependencies]
+rt-tz = { path = "../rt-tz" }
+
+[lints]
+workspace = true

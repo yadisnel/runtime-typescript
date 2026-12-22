@@ -1,0 +1,9 @@
+warning[lint::a11y-heading-order]: `<h3>` comes after `<h1>`
+ --> src/main.tsx:4:6
+  |
+4 |     <h3>Today</h3>
+  |      ^^ write `<h2>`
+  |
+  = help: Write the next level, and give the size with CSS.
+
+1 warning

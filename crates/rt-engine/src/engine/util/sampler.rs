@@ -13,8 +13,10 @@
 //! - sampling can be paused temporarily with [`DisableSamplingTemporarily`] without
 //!   redrawing the next interval.
 //!
-//! The pseudo-random source is a 64-bit Mersenne Twister ([`Mt19937_64`]) seeded from
-//! `/dev/urandom` ([`RandomDevice`]).
+//! The pseudo-random source is a 64-bit Mersenne Twister ([`Mt19937_64`]) seeded by the kernel
+//! ([`RandomDevice`]).
+
+use crate::engine::util::os_random;
 
 /// The 64-bit Mersenne Twister (MT19937-64) pseudo-random generator.
 #[derive(Clone)]
@@ -91,30 +93,25 @@ impl Mt19937_64 {
     }
 }
 
-/// A source of non-deterministic random numbers: reads `/dev/urandom`.
+/// A source of non-deterministic random numbers: the kernel.
 pub struct RandomDevice;
 
 impl RandomDevice {
-    /// Creates the device (nothing is opened until [`call`](Self::call)).
+    /// Creates the device (nothing is asked for until [`call`](Self::call)).
     pub fn new() -> Self {
         RandomDevice
     }
 
-    /// Returns a 32-bit random value read from `/dev/urandom`.
+    /// Returns a 32-bit random value from the kernel.
     ///
     /// # Panics
     ///
-    /// Panics if `/dev/urandom` cannot be opened or read.
+    /// Panics if the kernel gives none.
     pub fn call(&mut self) -> u32 {
-        use std::io::Read;
         let mut b = [0u8; 4];
-        if let Ok(mut f) = std::fs::File::open("/dev/urandom")
-            && f.read_exact(&mut b).is_ok()
-        {
-            return u32::from_ne_bytes(b);
-        }
         // There is no fallback source of entropy.
-        panic!("random_device could not be read");
+        os_random::fill(&mut b).expect("the kernel gives random bytes");
+        u32::from_ne_bytes(b)
     }
 }
 
@@ -165,7 +162,7 @@ impl Sampler {
     ///
     /// # Panics
     ///
-    /// Panics if `/dev/urandom` cannot be read.
+    /// Panics if the kernel gives no random bytes.
     pub fn new() -> Self {
         let mut rd_device = RandomDevice::new();
         // The generator is seeded with one 32-bit value.

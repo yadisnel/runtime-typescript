@@ -7,6 +7,7 @@ use rtc_swc::common::{Span, Spanned};
 use crate::binder::Checker;
 use crate::codes;
 use crate::intern::{Property, Type, TypeId, well_known};
+use crate::tuples::TupleShape;
 
 impl Checker {
     /// `expr as T`: the expression is checked with `T` as its context, and TS2352 when neither type converts to the
@@ -90,7 +91,7 @@ impl Checker {
             }
         }
         if counted {
-            return self.types.intern(Type::Tuple { elements, readonly: true });
+            return self.types.tuple(elements, true, TupleShape::default());
         }
         let element = self.types.union(&elements);
         self.types.intern(Type::Array { element, readonly: true })

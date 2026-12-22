@@ -1,6 +1,7 @@
 //! Interned types (007 T004): each distinct type is stored once and named by a [`TypeId`], so equal types compare by
 //! their ids and the relation cache can key on them.
 
+use crate::tuples::TupleShape;
 use std::collections::HashMap;
 
 /// An interned type.
@@ -205,6 +206,8 @@ pub enum Type {
         elements: Vec<TypeId>,
         /// Whether it is readonly.
         readonly: bool,
+        /// Which elements a value may leave out.
+        shape: TupleShape,
     },
     /// A union of two or more members, sorted by id, none of them a union.
     Union(Vec<TypeId>),
@@ -231,6 +234,9 @@ pub enum Type {
     /// The value of a class, its static side: the class's index in the checker's table of classes, which holds its
     /// construct signature, its statics and its instance type.
     Class(u32),
+    /// The types a value is of at once, when they do not make one type: a part is a type parameter (`T & object`), or a
+    /// primitive has members (`string & { tag: 1 }`).
+    Intersection(Vec<TypeId>),
     /// A utility type of the library applied to arguments that name type parameters (`NonNullable<T>`): the
     /// checker works it out once an instantiation gives them types; until then it relates as the error type.
     Utility {
@@ -266,6 +272,8 @@ pub struct Interner {
     names: HashMap<TypeId, String>,
     /// The constraint of each type parameter that has one.
     constraints: HashMap<u32, TypeId>,
+    /// What is known of each indexed access type that waits for a type parameter.
+    bounds: HashMap<TypeId, crate::indexed_types::Bounds>,
     /// The type parameters renamed so that a substitution does not capture them: what each was declared as.
     renamed: Vec<u32>,
     /// The new name of each type parameter in the substitution that would have captured it.
@@ -325,6 +333,7 @@ impl Default for Interner {
             ids: HashMap::new(),
             names: HashMap::new(),
             constraints: HashMap::new(),
+            bounds: HashMap::new(),
             renamed: Vec::new(),
             renamings: HashMap::new(),
             instances: HashMap::new(),
@@ -410,6 +419,11 @@ impl Interner {
                 _ => true,
             })
             .collect();
+        // `T & object` says nothing `T` does not.
+        let whole = kept.clone();
+        kept.retain(
+            |id| !matches!(self.get(*id), Type::Intersection(parts) if parts.iter().any(|p| whole.contains(p))),
+        );
         kept.sort_unstable();
         kept.dedup();
         match kept.len() {
@@ -460,7 +474,9 @@ impl Interner {
     pub(crate) fn push_parts(&self, id: TypeId, pending: &mut Vec<TypeId>) {
         match self.get(id) {
             Type::Array { element, .. } => pending.push(*element),
-            Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
+            Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
+                pending.extend(elements);
+            }
             Type::Object { properties, calls } => {
                 pending.extend(properties.iter().map(|p| p.ty));
                 let told = |c: &Signature| c.predicate.as_ref().and_then(|p| p.ty);
@@ -484,7 +500,9 @@ impl Interner {
             match self.get(current) {
                 Type::Param(_) => return true,
                 Type::Array { element, .. } => pending.push(*element),
-                Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
+                Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
+                    pending.extend(elements);
+                }
                 Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
                 Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
                 _ => {}
@@ -523,7 +541,9 @@ impl Interner {
             match self.get(current) {
                 Type::Param(param) if !params.contains(param) => params.push(*param),
                 Type::Array { element, .. } => pending.push(*element),
-                Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
+                Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
+                    pending.extend(elements);
+                }
                 Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
                 Type::Utility { args, .. } => pending.extend(args),
                 _ => {}
@@ -544,8 +564,13 @@ impl Interner {
             match self.get(current) {
                 Type::Utility { .. } => return true,
                 Type::Array { element, .. } => pending.push(*element),
-                Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
-                Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
+                Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
+                    pending.extend(elements);
+                }
+                Type::Object { properties, calls } => {
+                    pending.extend(properties.iter().map(|p| p.ty));
+                    pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret])));
+                }
                 _ => {}
             }
         }
@@ -572,6 +597,12 @@ impl Interner {
     #[must_use]
     pub fn generic_params(&self, generic: u32) -> Vec<u32> {
         self.generics[generic as usize].params.clone()
+    }
+
+    /// The name of a generic type.
+    #[must_use]
+    pub fn generic_name(&self, generic: u32) -> &str {
+        &self.generics[generic as usize].name
     }
 
     /// The body of a generic type, its type parameters in place.
@@ -671,6 +702,17 @@ impl Interner {
         self.class_shapes.get(&class).copied()
     }
 
+    /// What is known of the indexed access type `id`, if it waits for a type parameter.
+    #[must_use]
+    pub fn bounds(&self, id: TypeId) -> Option<crate::indexed_types::Bounds> {
+        self.bounds.get(&id).copied()
+    }
+
+    /// Records what is known of the indexed access type `id`.
+    pub fn set_bounds(&mut self, id: TypeId, bounds: crate::indexed_types::Bounds) {
+        self.bounds.insert(id, bounds);
+    }
+
     /// The constraint of type parameter `param`, if it has one.
     #[must_use]
     pub fn constraint(&self, param: u32) -> Option<TypeId> {
@@ -707,13 +749,17 @@ impl Interner {
                 let element = self.substitute(element, map);
                 self.intern(Type::Array { element, readonly })
             }
-            Type::Tuple { elements, readonly } => {
+            Type::Tuple { elements, readonly, shape } => {
                 let elements = elements.into_iter().map(|e| self.substitute(e, map)).collect();
-                self.intern(Type::Tuple { elements, readonly })
+                self.intern(Type::Tuple { elements, readonly, shape })
             }
             Type::Union(members) => {
                 let members: Vec<TypeId> = members.into_iter().map(|m| self.substitute(m, map)).collect();
                 self.union(&members)
+            }
+            Type::Intersection(members) => {
+                let members: Vec<TypeId> = members.into_iter().map(|m| self.substitute(m, map)).collect();
+                self.intersect(&members)
             }
             Type::Instance { generic, args } => {
                 let args = args.into_iter().map(|a| self.substitute(a, map)).collect();
@@ -759,18 +805,15 @@ impl Interner {
     }
 
     /// The new names of the type parameters of `signature` that a type of `map` names, since under its own name such a
-    /// type would be read as the signature's parameter, and of those whose constraint names a parameter of `map`: the
-    /// `S extends T` of a method of `Array<string>` is one that extends `string`.
+    /// type would be read as the signature's parameter, and of those whose constraint `map` changes.
     fn renamings(&mut self, signature: &Signature, map: &[(u32, TypeId)]) -> Substitution {
         let replaced: Vec<u32> = map.iter().map(|(param, _)| *param).collect();
+        let changes = |p: u32| self.constraint(p).is_some_and(|c| self.mentions_any(c, &replaced));
         let captured: Vec<u32> = signature
             .type_params
             .iter()
             .copied()
-            .filter(|p| {
-                map.iter().any(|(_, ty)| self.mentions_any(*ty, &[*p]))
-                    || self.constraint(*p).is_some_and(|constraint| self.mentions_any(constraint, &replaced))
-            })
+            .filter(|p| changes(*p) || map.iter().any(|(_, ty)| self.mentions_any(*ty, &[*p])))
             .collect();
         let mut renamings = Vec::new();
         for param in captured {
@@ -854,6 +897,9 @@ impl Interner {
     /// compiler cuts a recursive type it writes out.
     /// A utility type waiting for its arguments, as written: `keyof T`, `NonNullable<T>`.
     fn display_utility(&self, name: &str, args: &[TypeId], depth: usize) -> String {
+        if let (crate::indexed_types::INDEXED, [object, index]) = (name, args) {
+            return format!("{}[{}]", self.display_operand(*object, depth), self.display_at(*index, depth));
+        }
         if name == "keyof" {
             let shown: Vec<String> = args.iter().map(|a| self.display_operand(*a, depth)).collect();
             return format!("keyof {}", shown.join(", "));
@@ -888,12 +934,13 @@ impl Interner {
                 let prefix = if *readonly { "readonly " } else { "" };
                 format!("{prefix}{}[]", self.display_operand(*element, next))
             }
-            Type::Tuple { elements, readonly } => {
+            Type::Tuple { elements, readonly, shape } => {
                 let prefix = if *readonly { "readonly " } else { "" };
-                let inner: Vec<String> = elements.iter().map(|e| self.display_at(*e, next)).collect();
+                let inner: Vec<String> =
+                    (0..elements.len()).map(|i| self.display_element(elements, *shape, i, next)).collect();
                 format!("{prefix}[{}]", inner.join(", "))
             }
-            Type::Union(_) if self.names.contains_key(&id) => self.names[&id].clone(),
+            Type::Union(_) | Type::Intersection(_) if self.names.contains_key(&id) => self.names[&id].clone(),
             Type::Union(members) => {
                 // The official compiler writes the members in the order of `display_key`, with `null` and
                 // `undefined` last: `string | number | boolean | null | undefined`.
@@ -905,6 +952,10 @@ impl Interner {
                 let ordered = first.iter().map(|(_, m)| m).chain(last);
                 let inner: Vec<String> = ordered.map(|m| self.display_member(*m, next)).collect();
                 inner.join(" | ")
+            }
+            Type::Intersection(members) => {
+                let inner: Vec<String> = members.iter().map(|m| self.display_operand(*m, next)).collect();
+                inner.join(" & ")
             }
             // The rest are named by their keyword.
             other => keyword_name(other).unwrap_or_default().to_owned(),
@@ -929,7 +980,7 @@ impl Interner {
             Type::BooleanLiteral(true) => DisplayKey { rank: 7, value: 1, name: String::new(), id },
             Type::EnumMember { .. } => named(8, self.display_at(id, 1)),
             Type::Never => named(9, String::new()),
-            Type::Param(_) | Type::Utility { .. } => named(10, self.display_at(id, 1)),
+            Type::Param(_) | Type::Utility { .. } | Type::Intersection(_) => named(10, self.display_at(id, 1)),
             Type::Array { readonly, .. } => named(11, if *readonly { "ReadonlyArray" } else { "Array" }.to_owned()),
             Type::Instance { .. } | Type::Class(_) | Type::Object { .. } | Type::Tuple { .. } | Type::Union(_) => {
                 match self.names.get(&id) {
@@ -947,7 +998,7 @@ impl Interner {
     fn display_operand(&self, id: TypeId, depth: usize) -> String {
         let shown = self.display_member(id, depth);
         let open = match self.get(id) {
-            Type::Union(_) => !self.names.contains_key(&id),
+            Type::Union(_) | Type::Intersection(_) => !self.names.contains_key(&id),
             Type::Class(_) => true,
             _ => false,
         };
@@ -994,6 +1045,31 @@ impl Interner {
             parts.push(format!("{readonly}{}{optional}: {}", p.name, self.display_at(p.ty, next)));
         }
         if parts.is_empty() { "{}".to_owned() } else { format!("{{ {}; }}", parts.join("; ")) }
+    }
+
+    /// An element of a tuple: `T`, `T?` without the `undefined` that says that it may be left out, or `...T[]`.
+    fn display_element(&self, elements: &[TypeId], shape: TupleShape, index: usize, depth: usize) -> String {
+        let (least, most) = shape.lengths(elements.len());
+        let ty = elements[index];
+        if most.is_none() && index + 1 == elements.len() {
+            return format!("...{}[]", self.display_operand(ty, depth));
+        }
+        if index < least {
+            return self.display_at(ty, depth);
+        }
+        let members: Vec<TypeId> = self.members(ty).into_iter().filter(|m| *m != well_known::UNDEFINED).collect();
+        match members.as_slice() {
+            [] => format!("{}?", self.display_at(ty, depth)),
+            [only] => format!("{}?", self.display_operand(*only, depth)),
+            [well_known::FALSE, well_known::TRUE] | [well_known::TRUE, well_known::FALSE] => "boolean?".to_owned(),
+            _ => {
+                let mut shown: Vec<(DisplayKey, String)> =
+                    members.iter().map(|m| (self.display_key(*m), self.display_at(*m, depth))).collect();
+                shown.sort_by(|(a, _), (b, _)| a.cmp(b));
+                let shown: Vec<String> = shown.into_iter().map(|(_, text)| text).collect();
+                format!("({})?", shown.join(" | "))
+            }
+        }
     }
 
     fn display_signature(&self, sig: &Signature, arrow: &str, depth: usize) -> String {

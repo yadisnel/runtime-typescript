@@ -6,8 +6,7 @@
 //! one, run a function with it and always remove it afterwards. The default location is
 //! `$TMPDIR` or `/tmp`, overridable with [`set_default_tmpdir`].
 //!
-//! Names are drawn from a per-thread minimal-standard generator seeded from
-//! `/dev/urandom`.
+//! Names are drawn from a per-thread minimal-standard generator seeded by the kernel.
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};

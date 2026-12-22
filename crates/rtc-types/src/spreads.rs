@@ -28,13 +28,21 @@ impl Passed<'_> {
 }
 
 impl Checker {
-    /// The types of the elements of a tuple; none for any other type.
+    /// The types of the elements of a tuple whose length is known; none for any other type.
     pub(crate) fn tuple_elements(&mut self, ty: TypeId) -> Option<Vec<TypeId>> {
         let ty = self.types.expand(ty);
         match self.types.get(ty) {
-            Type::Tuple { elements, .. } => Some(elements.clone()),
+            Type::Tuple { elements, shape, .. } if shape.is_fixed() => Some(elements.clone()),
             _ => None,
         }
+    }
+
+    /// The types an argument of type `ty` passes: its own, or when it is spread those of its elements.
+    pub(crate) fn passed_types(&mut self, arg: &ExprOrSpread, ty: TypeId) -> Vec<TypeId> {
+        if arg.spread.is_none() {
+            return vec![ty];
+        }
+        self.tuple_elements(ty).unwrap_or_else(|| vec![self.element_of(ty)])
     }
 
     /// The result of a call that spreads arguments, reported at `called` when it passes too few.

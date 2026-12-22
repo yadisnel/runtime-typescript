@@ -191,11 +191,12 @@ impl<'a> ModuleCx<'a> {
         self.shared.functions.contains_key(&symbol)
     }
 
-    /// The name of the function `callee` reads when the module of the error classes declares it without a body.
+    /// The name of the function `callee` reads when a module of the toolchain declares it without a body.
     pub fn runtime_name(&self, callee: &Expr) -> Option<String> {
         let symbol = self.named(callee).filter(|symbol| self.shared.model.class_of(*symbol).is_none())?;
         let info = &self.program().symbols[symbol];
-        self.program().declares_errors(info.file).then(|| info.name.clone())
+        let is_native = info.kind == SymbolKind::ModuleBinding && self.program().declares_natives(info.file);
+        is_native.then(|| info.name.clone())
     }
 
     /// Whether `pat` declares a binding of the module that nothing uses and whose value runs no code: the analysis

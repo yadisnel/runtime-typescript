@@ -1,0 +1,9 @@
+error[lint::blocking-call]: `sleep` stops the core and every request on it
+ --> src/main.ts:2:1
+  |
+2 | sleep(1);
+  | ^^^^^ it waits on the thread
+  |
+  = help: Write `@blocking` in the comment of the function in its declaration, and wait for its promise.
+
+1 error

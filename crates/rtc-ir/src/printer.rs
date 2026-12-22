@@ -231,6 +231,7 @@ fn print_memory(op: &Op) -> Option<String> {
             format!("store_elem{} {array}, {index}, {value}", mark(*barrier))
         }
         Op::ArrayPush { array, value, barrier } => format!("array_push{} {array}, {value}", mark(*barrier)),
+        Op::ArrayTruncate { array, length } => format!("array_truncate {array}, {length}"),
         Op::LoadGlobal(global) => format!("load_global {global}"),
         Op::StoreGlobal { global, value } => format!("store_global {global}, {value}"),
         _ => return None,

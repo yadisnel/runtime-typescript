@@ -10,7 +10,8 @@ use rtc_swc::ast::{
 };
 
 use crate::binder::Checker;
-use crate::intern::{Property, Type, TypeId, well_known};
+use crate::indexed_types::INDEXED;
+use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
 
 /// The utility types of the library this module evaluates.
 const UTILITIES: &[&str] = &[
@@ -67,21 +68,31 @@ impl Checker {
                 let members: Vec<TypeId> = members.into_iter().map(|m| self.settle_at(m, next)).collect();
                 self.types.union(&members)
             }
+            Type::Intersection(members) => {
+                let members: Vec<TypeId> = members.into_iter().map(|m| self.settle_at(m, next)).collect();
+                self.types.intersect(&members)
+            }
             Type::Array { element, readonly } => {
                 let element = self.settle_at(element, next);
                 self.types.intern(Type::Array { element, readonly })
             }
-            Type::Tuple { elements, readonly } => {
+            Type::Tuple { elements, readonly, shape } => {
                 let elements = elements.into_iter().map(|e| self.settle_at(e, next)).collect();
-                self.types.intern(Type::Tuple { elements, readonly })
+                self.types.intern(Type::Tuple { elements, readonly, shape })
             }
             Type::Object { properties, calls } => {
                 let properties =
                     properties.into_iter().map(|p| Property { ty: self.settle_at(p.ty, next), ..p }).collect();
+                let calls = calls.into_iter().map(|c| self.settle_signature(c, next)).collect();
                 self.types.intern(Type::Object { properties, calls })
             }
             _ => ty,
         }
+    }
+
+    fn settle_signature(&mut self, signature: Signature, depth: usize) -> Signature {
+        let params = signature.params.into_iter().map(|p| Parameter { ty: self.settle_at(p.ty, depth), ..p }).collect();
+        Signature { params, ret: self.settle_at(signature.ret, depth), ..signature }
     }
 
     /// A utility type over type parameters with each parameter replaced by its constraint (`unknown` without one),
@@ -97,11 +108,14 @@ impl Checker {
         self.settle(substituted)
     }
 
-    /// A utility type that cannot be worked out yet: the error type for an argument that is one, and the utility
+    /// A type operator, which waits only for the parts it reads, or a utility type that cannot be worked out yet: the error type for an argument that is one, and the utility
     /// itself, waiting for the instantiation, over a type parameter. `FlatArray` waits only for what it looks into.
     fn pending_utility(&mut self, name: &str, args: &[TypeId]) -> Option<TypeId> {
-        if let (FLAT_ARRAY, [array, depth]) = (name, args) {
-            return Some(self.flat_array(*array, *depth));
+        match (name, args) {
+            (INDEXED, [object, index]) => return Some(self.indexed_type(*object, *index)),
+            (KEYOF, [object]) => return Some(self.keyof(*object)),
+            (FLAT_ARRAY, [array, depth]) => return Some(self.flat_array(*array, *depth)),
+            _ => {}
         }
         if args.contains(&well_known::ERROR) {
             return Some(well_known::ERROR);
@@ -118,7 +132,6 @@ impl Checker {
         }
         let args: Vec<TypeId> = args.iter().map(|a| self.opened(*a)).collect();
         match (name, args.as_slice()) {
-            (KEYOF, [object]) => self.keyof(*object),
             ("Partial" | "Required" | "Readonly", [object]) => self.modify(*object, name),
             ("Pick" | "Omit", [object, keys]) => {
                 let keys = self.literal_keys(*keys);
@@ -151,8 +164,8 @@ impl Checker {
             ("ReturnType", [function]) => self.signature_of(*function).map_or(well_known::ERROR, |s| s.ret),
             ("Parameters", [function]) => match self.signature_of(*function) {
                 Some(signature) => {
-                    let elements = signature.params.iter().map(|p| p.ty).collect();
-                    self.types.intern(Type::Tuple { elements, readonly: false })
+                    let signature = self.types.spread_params(&signature);
+                    self.types.tuple_of_params(&signature.params)
                 }
                 None => well_known::ERROR,
             },
@@ -211,7 +224,7 @@ impl Checker {
         }
     }
 
-    fn signature_of(&self, function: TypeId) -> Option<crate::intern::Signature> {
+    fn signature_of(&self, function: TypeId) -> Option<Signature> {
         match self.types.get(function) {
             Type::Object { calls, .. } => calls.first().cloned(),
             _ => None,
@@ -251,7 +264,7 @@ impl Checker {
     fn readonly_of(&mut self, ty: TypeId) -> TypeId {
         match self.types.get(ty).clone() {
             Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: true }),
-            Type::Tuple { elements, .. } => self.types.intern(Type::Tuple { elements, readonly: true }),
+            Type::Tuple { elements, shape, .. } => self.types.intern(Type::Tuple { elements, readonly: true, shape }),
             _ => well_known::ERROR,
         }
     }
@@ -287,10 +300,17 @@ impl Checker {
     /// `keyof T`: the union of the names of an object type's properties.
     pub(crate) fn keyof(&mut self, ty: TypeId) -> TypeId {
         // `keyof T` waits for the instantiation that gives `T` a type.
-        if self.types.mentions_param(ty) {
-            return self.types.intern(Type::Utility { name: KEYOF.to_owned(), args: vec![ty] });
+        let expanded = self.types.expand(ty);
+        if self.types.waits(expanded) {
+            return self.deferred_keys(ty);
         }
+        self.keys_of(ty)
+    }
+
+    /// The names of the properties of an object type, whose own types may wait for a type parameter.
+    pub(crate) fn keys_of(&mut self, ty: TypeId) -> TypeId {
         let ty = self.types.expand(ty);
+        let ty = self.put_together(ty);
         let Type::Object { properties, .. } = self.types.get(ty).clone() else { return well_known::ERROR };
         // An index signature, an array an interface extends or members left out give keys rt does not list.
         let written = |p: &Property| !crate::intern::is_signature_key(&p.name);
@@ -338,14 +358,8 @@ impl Checker {
         let object = self.resolve(&access.obj_type);
         let object = self.opened(object);
         let index = self.resolve(&access.index_type);
-        if self.types.mentions_param(object) || self.types.mentions_param(index) {
-            return well_known::ERROR;
-        }
-        if index == well_known::NUMBER && matches!(self.types.get(object), Type::Array { .. } | Type::Tuple { .. }) {
-            return self.element_of(object);
-        }
-        let found: Vec<TypeId> = self.literal_keys(index).iter().filter_map(|k| self.property(object, k)).collect();
-        if found.is_empty() { well_known::ERROR } else { self.types.union(&found) }
+        self.check_index_type(object, index, access.span);
+        self.indexed_type(object, index)
     }
 
     /// `{ [K in U]: X }`: an object with a property for each literal of `U`, `X` read with `K` that literal; over
@@ -381,7 +395,9 @@ impl Checker {
             let readonly = modifier(mapped.readonly, original.as_ref().is_some_and(|p| p.readonly));
             properties.push(Property { optional, readonly, ..Property::new(name, ty) });
         }
-        self.object_of(properties)
+        let object = self.object_of(properties);
+        self.declared.mapped_objects.insert(object);
+        object
     }
 
     /// `A extends B ? X : Y` over concrete types.
