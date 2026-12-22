@@ -8,7 +8,24 @@ use rtc_types::intern::TypeId;
 
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
+use crate::runtime::REGION_HEAP;
+use crate::ssa::index;
 use crate::types::is_unit;
+
+/// The operators of `rt_bigint_binary`, by its number for each (010 `contracts/api-rt-abi.md`).
+const BIGINT_OPERATORS: [BinaryOp; 11] = [
+    BinaryOp::Add,
+    BinaryOp::Sub,
+    BinaryOp::Mul,
+    BinaryOp::Div,
+    BinaryOp::Mod,
+    BinaryOp::Exp,
+    BinaryOp::BitAnd,
+    BinaryOp::BitOr,
+    BinaryOp::BitXor,
+    BinaryOp::LShift,
+    BinaryOp::RShift,
+];
 
 /// What `typeof` gives for a value of type `ty`.
 fn type_name(ty: &Type) -> &'static str {
@@ -41,6 +58,11 @@ impl FunctionCx<'_, '_> {
             UnaryOp::Minus if self.ty(value) == Type::F64 => {
                 Ok(self.body.emit(Op::Unary { op: Un::Fneg, arg: value }, Type::F64))
             }
+            UnaryOp::Minus | UnaryOp::Tilde if self.ty(value) == Type::BigInt => {
+                let op = self.int(Type::I32, i64::from(unary.op == UnaryOp::Tilde));
+                let (bits, region) = (self.int(Type::I64, 0), self.int(Type::I8, REGION_HEAP));
+                Ok(self.call_runtime("rt_bigint_unary", vec![op, bits, value, region]))
+            }
             UnaryOp::Tilde if self.ty(value) == Type::F64 => {
                 let int = self.int32_of(value);
                 let not = self.body.emit(Op::Unary { op: Un::Bnot, arg: int }, Type::I32);
@@ -59,6 +81,7 @@ impl FunctionCx<'_, '_> {
                 let int = self.body.emit(Op::Convert { op: ConvertOp::Uext, ty: Type::I32, arg: value }, Type::I32);
                 Ok(self.body.emit(Op::Convert { op: ConvertOp::Sitof, ty: Type::F64, arg: int }, Type::F64))
             }
+            Type::BigInt => Ok(self.call_runtime("rt_bigint_to_number", vec![value])),
             Type::Null => Ok(self.number(0.0)),
             Type::Undefined => Ok(self.number(f64::NAN)),
             Type::Union(_) => self.per_member(value, &Type::F64, |f, inner, _| f.number_of(inner, span).map(Some)),
@@ -100,8 +123,31 @@ impl FunctionCx<'_, '_> {
                 let zero = self.int(Type::I32, 0);
                 Ok(self.body.emit(Op::Icmp { cond, args: [sign, zero] }, Type::I1))
             }
+            (Type::BigInt, Type::BigInt) => self.of_bigints(op, left, right, span),
+            (Type::BigInt, Type::F64) | (Type::F64, Type::BigInt) => {
+                // Their mathematical values are compared, and a NaN is in no order.
+                let Some((cond, _)) = order(op) else { return self.no_operator(op, span) };
+                let is_first = self.ty(left) == Type::BigInt;
+                let (big, number) = if is_first { (left, right) } else { (right, left) };
+                let sign = self.call_runtime("rt_bigint_compare_number", vec![big, number]);
+                let zero = self.number(0.0);
+                Ok(if is_first { self.float(cond, sign, zero) } else { self.float(cond, zero, sign) })
+            }
             _ => self.no_operator(op, span),
         }
+    }
+
+    /// A binary operator on two `bigint` values.
+    fn of_bigints(&mut self, op: BinaryOp, left: Value, right: Value, span: Span) -> Lower<Value> {
+        if let Some((_, cond)) = order(op) {
+            let (order, zero) = (self.call_runtime("rt_bigint_compare", vec![left, right]), self.int(Type::I32, 0));
+            return Ok(self.compare(cond, order, zero));
+        }
+        let Some(number) = BIGINT_OPERATORS.iter().position(|own| *own == op) else {
+            return self.no_operator(op, span);
+        };
+        let (number, region) = (self.int(Type::I32, i64::from(index(number))), self.int(Type::I8, REGION_HEAP));
+        Ok(self.call_runtime("rt_bigint_binary", vec![number, left, right, region]))
     }
 
     fn no_operator<T>(&self, op: BinaryOp, span: Span) -> Lower<T> {

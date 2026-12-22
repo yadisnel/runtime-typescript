@@ -1,6 +1,7 @@
 //! Calls (012 FR-002): of functions, closures, methods and the runtime, with the C calling convention of each target.
 
 use rtc_codegen_common::layout::{Scalar, ValueLayout};
+use rtc_cranelift::ir::condcodes::IntCC;
 use rtc_cranelift::ir::{self, FuncRef, InstBuilder, MemFlagsData, SigRef, types};
 use rtc_cranelift::isa::CallConv;
 use rtc_cranelift::module::Linkage;
@@ -152,6 +153,11 @@ impl FunctionCx<'_, '_> {
                 let env = env.map(|env| self.one(env));
                 let env = env.unwrap_or_else(|| self.int(types::I64, 0));
                 Ok(vec![code, env])
+            }
+            Op::BindClosure { closure, object } => {
+                let (closure, object) = (self.parts(*closure), self.one(*object));
+                let has_none = self.b.ins().icmp_imm_u(IntCC::Equal, closure[1], 0);
+                Ok(vec![closure[0], self.b.ins().select(has_none, object, closure[1])])
             }
             Op::PreemptCheck => {
                 let asked = self.runtime_value(Runtime::NeedPreempt, &[])?;

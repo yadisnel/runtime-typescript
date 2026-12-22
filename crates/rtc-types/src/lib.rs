@@ -46,6 +46,7 @@ mod field_cycles;
 mod field_types;
 mod field_values;
 mod flow;
+mod function_members;
 mod generics;
 mod grammar;
 mod heritage;

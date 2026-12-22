@@ -203,6 +203,7 @@ fn print_op(op: &Op) -> String {
         Op::InstanceOf { value, shape } => format!("instance_of {value}, struct<{shape}>"),
         Op::CheckedCast { value, shape } => format!("checked_cast {value}, struct<{shape}>"),
         Op::MakeClosure { function, env } => format!("make_closure @{}{}", name(function), tail(*env)),
+        Op::BindClosure { closure, object } => format!("bind_closure {closure}, {object}"),
         Op::Call { function, args } => format!("call @{}({})", name(function), values(args)),
         Op::CallIndirect { closure, args } => format!("call_indirect {closure}({})", values(args)),
         Op::CallVirtual { object, slot, args } => format!("call_virtual {object}, {slot}({})", values(args)),

@@ -416,6 +416,13 @@ pub enum Op {
         /// The environment, when it captures.
         env: Option<Value>,
     },
+    /// A closure with an object as its environment when it has none, and else the closure itself.
+    BindClosure {
+        /// The closure.
+        closure: Value,
+        /// The object, a `ptr`.
+        object: Value,
+    },
     /// A call of a function.
     Call {
         /// The name of the function.
@@ -577,7 +584,9 @@ impl Op {
             Op::Alloc { capacity: value, .. } | Op::MakeClosure { env: value, .. } | Op::Return(value) => {
                 value.iter().copied().collect()
             }
-            Op::StoreField { object, value, .. } => vec![*object, *value],
+            Op::StoreField { object, value, .. } | Op::BindClosure { closure: object, object: value } => {
+                vec![*object, *value]
+            }
             Op::LoadElem { array, index } => vec![*array, *index],
             Op::StoreElem { array, index, value, .. } => vec![*array, *index, *value],
             Op::ArrayPush { array, value, .. } => vec![*array, *value],
@@ -616,6 +625,7 @@ impl Op {
                 each(&mut value.iter_mut().collect::<Vec<_>>());
             }
             Op::StoreField { object: a, value: b, .. }
+            | Op::BindClosure { closure: a, object: b }
             | Op::LoadElem { array: a, index: b }
             | Op::ArrayPush { array: a, value: b, .. }
             | Op::ArrayTruncate { array: a, length: b }

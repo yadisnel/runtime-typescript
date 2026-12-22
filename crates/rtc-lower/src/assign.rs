@@ -298,8 +298,11 @@ impl FunctionCx<'_, '_> {
         };
         let reference = self.reference(arg)?;
         let old = self.operand(&reference, asserted, arg.span())?;
-        let old = self.convert(old, &Type::F64, arg.span())?;
-        let one = self.number(1.0);
+        let (old, one) = if self.ty(old) == Type::BigInt {
+            (old, self.body.emit(Op::Bigconst("1".to_owned()), Type::BigInt))
+        } else {
+            (self.convert(old, &Type::F64, arg.span())?, self.number(1.0))
+        };
         let op = if update.op == UpdateOp::PlusPlus { BinaryOp::Add } else { BinaryOp::Sub };
         let new = self.operator(op, [old, one], [well_known::NUMBER; 2], update.span)?;
         self.store(&reference, new, arg.span())?;

@@ -96,7 +96,9 @@ block0:
     v6 = make_closure @counter, v5
     v7 = call_indirect v6() unwind block1(v1)
     v8 = make_closure @lambda
-    v9 = call_indirect v8(v3)
+    v16 = cast.ptr v2
+    v17 = bind_closure v8, v16
+    v9 = call_indirect v17(v3)
     v10 = call_virtual v2, 0(v3)
     v11 = iconst.i8 0
     v12 = call_runtime rt_string_concat(v10, v1, v11)

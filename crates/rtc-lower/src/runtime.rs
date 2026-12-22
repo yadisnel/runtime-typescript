@@ -221,6 +221,42 @@ const ENTRIES: &[Entry] = &[
         nothrow: false,
     },
     Entry {
+        name: "rt_bigint_binary",
+        params: &[Type::I32, Type::BigInt, Type::BigInt, Type::I8],
+        ret: Type::BigInt,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_bigint_unary",
+        params: &[Type::I32, Type::I64, Type::BigInt, Type::I8],
+        ret: Type::BigInt,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_bigint_from_number",
+        params: &[Type::F64, Type::I8],
+        ret: Type::BigInt,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_bigint_from_string",
+        params: &[Type::Str, Type::I8],
+        ret: Type::BigInt,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_bigint_compare_number",
+        params: &[Type::BigInt, Type::F64],
+        ret: Type::F64,
+        safepoint: false,
+        nothrow: true,
+    },
+    Entry { name: "rt_bigint_to_number", params: &[Type::BigInt], ret: Type::F64, safepoint: false, nothrow: true },
+    Entry {
         name: "rt_bigint_compare",
         params: &[Type::BigInt, Type::BigInt],
         ret: Type::I32,
@@ -299,10 +335,10 @@ mod tests {
             declared.lines().filter_map(|line| line.strip_prefix("export declare function ")?.split('(').next());
         let is_runtime = |name: &&str| {
             let of_ir = crate::math::OPERATIONS.contains(name);
-            ["string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
+            ["bigint", "string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
         };
         let functions: Vec<&str> = names.filter(is_runtime).collect();
-        assert_eq!(functions.len(), 53);
+        assert_eq!(functions.len(), 58);
         let unknown: Vec<&&str> = functions.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }

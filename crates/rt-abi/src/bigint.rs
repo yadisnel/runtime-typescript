@@ -31,8 +31,8 @@ pub struct Limbs {
     pub count: u32,
 }
 
-/// Why an operation has no result; each one is a `RangeError`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Why an operation has no result: a `RangeError`, except [`BigIntError::NotDigits`], which is a `SyntaxError`.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum BigIntError {
     /// A division or remainder by `0n`.
     DivisionByZero,
@@ -42,6 +42,12 @@ pub enum BigIntError {
     NegativeExponent,
     /// `toString` with a radix outside 2 to 36.
     Radix(u32),
+    /// `asIntN` or `asUintN` with a count of bits that is no index.
+    Width,
+    /// `BigInt` of a number that is no integer.
+    NotInteger(f64),
+    /// `BigInt` of a text that is no integer.
+    NotDigits,
     /// No memory for the limbs of the result.
     OutOfMemory,
 }
@@ -52,7 +58,9 @@ impl BigIntError {
     pub const fn code(self) -> &'static str {
         match self {
             Self::DivisionByZero => "ERR_DIV_ZERO",
-            Self::TooLarge | Self::NegativeExponent => "ERR_BIGINT_RANGE",
+            Self::TooLarge | Self::NegativeExponent | Self::Width => "ERR_BIGINT_RANGE",
+            Self::NotInteger(_) => "ERR_NOT_INTEGER",
+            Self::NotDigits => "ERR_BIGINT_SYNTAX",
             Self::Radix(_) => "ERR_RADIX",
             Self::OutOfMemory => "ERR_OUT_OF_MEMORY",
         }
@@ -66,12 +74,20 @@ impl fmt::Display for BigIntError {
             Self::TooLarge => write!(f, "A bigint has at most {MAX_BITS} bits"),
             Self::NegativeExponent => f.write_str("The exponent of a bigint must not be negative"),
             Self::Radix(radix) => write!(f, "toString() radix must be between 2 and 36, not {radix}"),
+            Self::Width => f.write_str("The bits of asIntN() and asUintN() must be between 0 and 2^53 - 1"),
+            Self::NotInteger(number) => {
+                write!(f, "The number {} is not an integer", rt_jsnum::number::to_string(*number))
+            }
+            Self::NotDigits => f.write_str("The text is not an integer"),
             Self::OutOfMemory => f.write_str("No memory for a bigint"),
         }
     }
 }
 
 impl std::error::Error for BigIntError {}
+
+/// The largest index, 2^53 − 1.
+const MAX_INDEX: u64 = (1 << 53) - 1;
 
 /// The operators of two operands, numbered as generated code passes them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -303,6 +319,7 @@ pub unsafe fn unary(op: UnaryOp, a: u64, alloc: impl FnOnce(usize) -> Option<Non
     let result = match op {
         UnaryOp::Neg => value.neg(),
         UnaryOp::Not => value.not(),
+        UnaryOp::AsIntN(bits) | UnaryOp::AsUintN(bits) if bits > MAX_INDEX => return Err(BigIntError::Width),
         // Two's complement in more bits than the value has leaves it as it is, except a negative one read unsigned,
         // whose result has `bits` bits.
         UnaryOp::AsIntN(bits) if bits > value.bit_len() => value,
@@ -326,6 +343,69 @@ pub unsafe fn compare(a: u64, b: u64) -> Ordering {
         // SAFETY: the caller's contract.
         _ => unsafe { read(a).cmp(&read(b)) },
     }
+}
+
+/// The order of a value and a number, by their mathematical values; `None` when the number is a `NaN`.
+///
+/// # Safety
+///
+/// As for [`read`].
+#[must_use]
+pub unsafe fn compare_number(a: u64, number: f64) -> Option<Ordering> {
+    // SAFETY: the caller's contract.
+    unsafe { read(a) }.cmp_f64(number)
+}
+
+/// `Number(a)`: the nearest number, and of two as near the even one.
+///
+/// # Safety
+///
+/// As for [`read`].
+#[must_use]
+pub unsafe fn to_number(a: u64) -> f64 {
+    // SAFETY: the caller's contract.
+    unsafe { read(a) }.to_f64()
+}
+
+/// `BigInt(number)`.
+///
+/// # Errors
+///
+/// [`BigIntError::NotInteger`] for a number with decimals, a `NaN` and the infinities.
+///
+/// # Safety
+///
+/// `alloc` allocates as [`write()`] asks.
+pub unsafe fn from_number(number: f64, alloc: impl FnOnce(usize) -> Option<NonNull<u8>>) -> Result<u64, BigIntError> {
+    let value = BigInt::from_f64(number).ok_or(BigIntError::NotInteger(number))?;
+    // SAFETY: the caller's contract on `alloc`.
+    unsafe { write(&value, alloc) }
+}
+
+/// `BigInt(text)`.
+///
+/// # Errors
+///
+/// [`BigIntError::NotDigits`] for a text that is no integer, and [`BigIntError::TooLarge`].
+///
+/// # Safety
+///
+/// `alloc` allocates as [`write()`] asks.
+pub unsafe fn from_text(text: &str, alloc: impl FnOnce(usize) -> Option<NonNull<u8>>) -> Result<u64, BigIntError> {
+    if is_too_long(text) {
+        return Err(BigIntError::TooLarge);
+    }
+    let value = BigInt::parse(text).ok_or(BigIntError::NotDigits)?;
+    // SAFETY: the caller's contract on `alloc`.
+    unsafe { write(&value, alloc) }
+}
+
+/// Whether `text` is a decimal integer of more than [`MAX_BITS`] bits by its count of digits alone, each of which takes
+/// more than 3: reading them to find out takes the square of their count.
+fn is_too_long(text: &str) -> bool {
+    let text = text.trim();
+    let digits = text.strip_prefix(['-', '+']).unwrap_or(text).trim_start_matches('0');
+    digits.len() as u64 > MAX_BITS / 3 + 1 && digits.bytes().all(|digit| digit.is_ascii_digit())
 }
 
 /// `a.toString(radix)`.
