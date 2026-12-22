@@ -96,6 +96,7 @@ pinned commit, its license files kept in the crate, its tests brought first, and
 | The test cases of TypeScript (`tests/cases` of `microsoft/TypeScript` at v7.0.2, `1e4744d6`, pinned as `fetch:typescript-tests`): the 176 files that reach code of `rtc-swc` that the other fixtures do not, chosen by libFuzzer's merge | `crates/rtc-swc/tests/found/typescript/` (fixtures of the reference test, with `tests/data/typescript.LICENSE`) | Apache-2.0 | 006 |
 | The JavaScript and TypeScript inputs of the other crates' tests of the pinned SWC (`da79677`): the 97 files that reach code of `rtc-swc` that the other fixtures do not, chosen by libFuzzer's merge | `crates/rtc-swc/tests/found/swc/` (fixtures of the reference test, under the crate's `LICENSE`) | Apache-2.0 | 006 |
 | The 500 most downloaded npm packages (`wooorm/npm-high-impact` commit `caacc114`, the first 500 names of `lib/top-download.js`) | `crates/rtc-resolve/data/npm-top.txt` (data, with `npm-top.LICENSE`) | MIT | 006 |
+| The JSON schemas of CycloneDX 1.6 (`CycloneDX/specification` at 1.6.1, `8a27bfd1`): `bom-1.6`, `spdx` and `jsf-0.82` | `crates/rtc-link/tests/data/` (data of the test that validates the bill of materials) | Apache-2.0 | 013 |
 | Docker's default seccomp profile (`moby/profiles` commit `9ee3204f`, `seccomp/default.json`) | `docker/seccomp-io-uring.json` (data, with the io_uring rule added) | Apache-2.0 | 001 |
 
 ## External component
