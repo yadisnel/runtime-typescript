@@ -1,15 +1,14 @@
 //! Aliases between modules and names (007 FR-001): an import or an export list whose names come back to themselves
-//! (TS2303), or the type aliases of several modules that do (TS2456), `import A = B.C` over an enum or a namespace
-//! (TS2503, TS2694, TS2702, TS1392) or a name that is a type only (TS1379, TS1380) with its conflicts (TS2440,
-//! TS2395), and `export *` from a module that exports with `export =` (TS2498).
+//! (TS2303), `import A = B.C` over an enum or a namespace (TS2503, TS2694, TS2702, TS1392) with its conflicts
+//! (TS2440, TS2395), and `export *` from a module that exports with `export =` (TS2498).
 
 use std::collections::HashMap;
 
 use rtc_swc::ast::{
-    Decl, ExportSpecifier, ImportSpecifier, Module, ModuleDecl, ModuleExportName, ModuleItem, Stmt, Str, TsEntityName,
-    TsImportEqualsDecl, TsModuleRef, TsType, TsTypeAliasDecl,
+    ExportSpecifier, ImportSpecifier, Module, ModuleDecl, ModuleExportName, ModuleItem, Str, TsEntityName,
+    TsImportEqualsDecl, TsModuleRef,
 };
-use rtc_swc::common::{BytePos, Span, Spanned};
+use rtc_swc::common::{BytePos, Span};
 
 use crate::binder::{Checker, SymbolKind};
 use crate::intern::{Type, TypeId, well_known};
@@ -27,20 +26,6 @@ struct AliasName {
 struct Aliases {
     targets: HashMap<AliasName, AliasName>,
     written: Vec<(AliasName, Span)>,
-    /// The type aliases that only name another type (`type A = B`), with where their names are.
-    types: HashMap<AliasName, Span>,
-}
-
-/// The name a type is written as, when it is nothing else.
-fn named_type(ty: &TsType) -> Option<&str> {
-    match ty {
-        TsType::TsParenthesizedType(paren) => named_type(&paren.type_ann),
-        TsType::TsTypeRef(reference) => match &reference.type_name {
-            TsEntityName::Ident(name) => Some(&name.sym),
-            TsEntityName::TsQualifiedName(_) => None,
-        },
-        _ => None,
-    }
 }
 
 fn text(name: &ModuleExportName) -> String {
@@ -56,32 +41,17 @@ impl Aliases {
         self.targets.insert(alias, target);
     }
 
-    /// The names between `alias` and itself, when following it comes back to it.
-    fn cycle<'a>(&'a self, alias: &'a AliasName) -> Option<Vec<&'a AliasName>> {
-        let mut path = Vec::new();
+    /// Whether following `alias` comes back to it.
+    fn circular(&self, alias: &AliasName) -> bool {
         let mut current = alias;
-        while path.len() <= self.targets.len() {
-            current = self.targets.get(current)?;
-            path.push(current);
-            if current == alias {
-                return Some(path);
+        for _ in 0..=self.targets.len() {
+            match self.targets.get(current) {
+                Some(next) if next == alias => return true,
+                Some(next) => current = next,
+                None => return false,
             }
         }
-        None
-    }
-
-    /// Records `type A = B`, exported or not.
-    fn collect_type(&mut self, module: usize, alias: &TsTypeAliasDecl, exported: bool) {
-        let own = |name: &str, exported| AliasName { module, name: name.to_owned(), exported };
-        let name = own(&alias.id.sym, false);
-        if exported {
-            self.targets.insert(own(&alias.id.sym, true), name.clone());
-        }
-        // An alias of its own name is the module's own cycle.
-        if let Some(target) = named_type(&alias.type_ann).filter(|_| !self.targets.contains_key(&name)) {
-            self.targets.insert(name.clone(), own(target, false));
-            self.types.insert(name, alias.id.span);
-        }
+        false
     }
 
     /// Records the aliases of a module; `resolve` finds the module a specifier names.
@@ -112,12 +82,6 @@ impl Aliases {
                         self.add(alias, target, named.span);
                     }
                 }
-                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => {
-                    if let Decl::TsTypeAlias(alias) = &export.decl {
-                        self.collect_type(module, alias, true);
-                    }
-                }
-                ModuleItem::Stmt(Stmt::Decl(Decl::TsTypeAlias(alias))) => self.collect_type(module, alias, false),
                 _ => {}
             }
         }
@@ -125,8 +89,7 @@ impl Aliases {
 }
 
 impl Checker {
-    /// TS2303 at each import and each listed export whose name comes back to itself through the program's modules, or
-    /// TS2456 at the type aliases of such a cycle when it has any.
+    /// TS2303 at each import and each listed export whose name comes back to itself through the program's modules.
     pub(crate) fn check_alias_cycles(&mut self, modules: &[Option<Module>]) {
         let mut aliases = Aliases::default();
         for (index, ast) in modules.iter().enumerate() {
@@ -135,22 +98,65 @@ impl Checker {
         }
         let file = self.file;
         for (alias, at) in &aliases.written {
-            if aliases.cycle(alias).is_some_and(|cycle| !cycle.iter().any(|name| aliases.types.contains_key(name))) {
+            if aliases.circular(alias) {
                 self.file = alias.module;
                 let message = format!("Circular definition of import alias '{}'.", alias.name);
                 self.report_official(2303, *at, message);
                 self.declared.circular_aliases.insert((alias.module, at.lo));
             }
         }
-        for (alias, at) in &aliases.types {
-            // A cycle inside one module is found with its declarations.
-            if aliases.cycle(alias).is_some_and(|cycle| cycle.iter().any(|name| name.module != alias.module)) {
-                self.file = alias.module;
-                let message = format!("Type alias '{}' circularly references itself.", alias.name);
-                self.report_numbered(crate::codes::CIRCULAR, 2456, *at, message);
+        self.check_alias_types(modules, &aliases);
+        self.file = file;
+    }
+
+    /// TS2456 at each type alias made of itself through the aliases of other modules.
+    fn check_alias_types(&mut self, modules: &[Option<Module>], aliases: &Aliases) {
+        let mut parts: HashMap<AliasName, (Span, Vec<AliasName>)> = HashMap::new();
+        for (module, ast) in modules.iter().enumerate() {
+            for alias in ast.iter().flat_map(|ast| &ast.body).filter_map(type_alias) {
+                let mut names = Vec::new();
+                crate::circular::made_of(&alias.type_ann, &mut names);
+                let local = |name: &str| AliasName { module, name: name.to_owned(), exported: false };
+                let made_of = names.into_iter().map(local).collect();
+                parts.insert(local(&alias.id.sym), (alias.id.span, made_of));
             }
         }
-        self.file = file;
+        // A name an import binds, or a module exports, is the declaration at the end of its aliases.
+        let declaration = |name: &AliasName| {
+            let mut current = name.clone();
+            for _ in 0..=aliases.targets.len() {
+                let own = AliasName { exported: false, ..current.clone() };
+                // An import of the name comes first: the two conflict (TS2440).
+                if parts.contains_key(&own) && !aliases.targets.contains_key(&own) {
+                    return Some(own);
+                }
+                current = aliases.targets.get(&current)?.clone();
+            }
+            None
+        };
+        let circular = |start: &AliasName| {
+            let mut seen: Vec<AliasName> = Vec::new();
+            let mut pending = vec![start.clone()];
+            while let Some((_, made_of)) = pending.pop().and_then(|name| parts.get(&name)) {
+                for part in made_of.iter().filter_map(declaration) {
+                    if part == *start {
+                        return true;
+                    }
+                    if !seen.contains(&part) {
+                        seen.push(part.clone());
+                        pending.push(part);
+                    }
+                }
+            }
+            false
+        };
+        let found: Vec<(AliasName, Span)> =
+            parts.iter().filter(|(name, _)| circular(name)).map(|(name, (at, _))| (name.clone(), *at)).collect();
+        for (alias, at) in found {
+            self.file = alias.module;
+            let message = format!("Type alias '{}' circularly references itself.", alias.name);
+            self.report_numbered(crate::codes::CIRCULAR, 2456, at, message);
+        }
     }
 
     /// Whether the import or the listed export written at `at` in the module being checked is part of a cycle.
@@ -164,6 +170,15 @@ impl Checker {
             let name = src.value.to_string_lossy();
             let message = format!("Module '\"{name}\"' uses 'export =' and cannot be used with 'export *'.");
             self.report_official(2498, src.span, message);
+        }
+    }
+
+    /// Binds each `import A = ns.B` whose path goes through the object of a module already hoisted, for the
+    /// declarations of this module to read.
+    pub(crate) fn bind_early_aliases(&mut self, module: &Module) {
+        for alias in module.body.iter().filter_map(entity_alias) {
+            let TsModuleRef::TsEntityName(target) = &alias.module_ref else { continue };
+            self.bind_module_alias(alias, target);
         }
     }
 
@@ -190,7 +205,10 @@ impl Checker {
         match target {
             TsEntityName::Ident(name) => (read(self, &name.sym), self.lookup_type_name(&name.sym)),
             TsEntityName::TsQualifiedName(qualified) => {
-                let TsEntityName::Ident(root) = &qualified.left else { return (well_known::ERROR, None) };
+                // A path through a module is bound with the module's imports.
+                let TsEntityName::Ident(root) = &qualified.left else {
+                    return (well_known::ERROR, Some(well_known::ERROR));
+                };
                 let object = read(self, &root.sym);
                 let member = self.own_property(object, &qualified.right.sym).unwrap_or(well_known::ERROR);
                 (member, Some(member))
@@ -206,50 +224,106 @@ impl Checker {
                 let message = "An import alias cannot use 'import type'".to_owned();
                 self.report_official(1392, alias.span, message);
             }
-            self.check_type_only_target(alias, target);
+            self.bind_module_alias(alias, target);
+            self.check_type_only_path(alias, target);
             self.check_alias_target(target, alias.is_export);
             self.check_alias_conflict(alias, module);
         }
     }
 
-    /// TS1380 for a path that passes through a name imported with `import type`, and TS1379 for one exported with
-    /// `export type`.
-    fn check_type_only_target(&mut self, alias: &TsImportEqualsDecl, target: &TsEntityName) {
-        let Some(kind) = self.type_only_step(target).and_then(|(_, kind)| kind) else { return };
-        let (code, how) = if kind == SymbolKind::TypeImport {
-            (1380, "imported using 'import type'")
-        } else {
-            // The alias names the type alone: reading it as a value is TS1362.
-            if let Some(symbol) = self.lookup_local(&alias.id.sym) {
-                self.symbols[symbol].kind = SymbolKind::TypeExport;
-            }
-            (1379, "exported using 'export type'")
-        };
-        let message = format!("An import alias cannot reference a declaration that was {how}.");
-        self.report_official(code, target.span(), message);
-    }
-
-    /// The value a path names, and the kind of the first name of it that is a type only.
-    fn type_only_step(&self, path: &TsEntityName) -> Option<(Option<usize>, Option<SymbolKind>)> {
-        let kind = |symbol: usize| {
-            let kind = self.symbols[symbol].kind;
-            matches!(kind, SymbolKind::TypeImport | SymbolKind::TypeExport).then_some(kind)
-        };
+    /// The module whose object a path names: `import * as ns`, and a name it exports that is one (`ns.inner`).
+    pub(crate) fn module_named(&self, path: &TsEntityName) -> Option<usize> {
         match path {
-            TsEntityName::Ident(name) => self.lookup(&name.sym).map(|symbol| (Some(symbol), kind(symbol))),
+            TsEntityName::Ident(name) => {
+                let namespace = self.lookup_namespace(&name.sym)?;
+                self.declared.namespace_modules.get(&namespace).copied()
+            }
             TsEntityName::TsQualifiedName(qualified) => {
-                let (left, found) = self.type_only_step(&qualified.left)?;
-                if found.is_some() {
-                    return Some((left, found));
-                }
-                let module = *self.declared.namespace_exports.get(&left?)?;
-                let member = self.exported(module, &qualified.right.sym, 0)?;
-                match member.value {
-                    Some(symbol) => Some((Some(symbol), kind(symbol))),
-                    None => member.type_only_value.then_some((None, Some(SymbolKind::TypeExport))),
-                }
+                let outer = self.module_named(&qualified.left)?;
+                let value = self.exported(outer, &qualified.right.sym, 0)?.value?;
+                self.declared.namespace_exports.get(&value).copied()
             }
         }
+    }
+
+    /// The namespace a path names that a module declares: one of this module, or one another module exports.
+    fn namespace_named(&self, path: &TsEntityName) -> Option<usize> {
+        match path {
+            TsEntityName::Ident(name) => self.lookup_namespace(&name.sym),
+            TsEntityName::TsQualifiedName(qualified) => {
+                let outer = self.module_named(&qualified.left)?;
+                self.modules[outer].namespaces.get(&*qualified.right.sym).copied()
+            }
+        }
+    }
+
+    /// Gives `import A = ns.B` the value and the type `B` has in its module, once the imports of this one are bound:
+    /// hoisting declared it without them.
+    fn bind_module_alias(&mut self, alias: &TsImportEqualsDecl, target: &TsEntityName) {
+        if let Some(module) = self.module_named(target) {
+            self.undeclare_type(&alias.id.sym);
+            self.bind_namespace_import(&alias.id, Some(module), SymbolKind::Const);
+            return;
+        }
+        if let Some(index) = self.namespace_named(target) {
+            self.undeclare_type(&alias.id.sym);
+            self.declare_namespace(&alias.id.sym, index);
+            return;
+        }
+        let TsEntityName::TsQualifiedName(qualified) = target else { return };
+        if let Some(index) = self.namespace_named(&qualified.left) {
+            // The values of a declared namespace are not modelled: only its types are known.
+            if let Some(ty) = self.namespaces[index].get(&*qualified.right.sym).copied() {
+                self.declare_type(&alias.id.sym, ty);
+            }
+            return;
+        }
+        let Some(module) = self.module_named(&qualified.left) else { return };
+        let Some(found) = self.exported(module, &qualified.right.sym, 0) else { return };
+        if let (Some(value), Some(local)) = (found.value, self.lookup_local(&alias.id.sym)) {
+            self.symbols[local].ty = self.symbols[value].ty;
+        }
+        let Some(ty) = found.ty else {
+            self.undeclare_type(&alias.id.sym);
+            return;
+        };
+        self.declare_type(&alias.id.sym, ty);
+        if let Some(generic) = self.exported_generic(module, &qualified.right.sym) {
+            self.declare_imported_generic(&alias.id.sym, generic);
+        }
+    }
+
+    /// Reports an alias of what only a type is known of, any name of its path included: TS1380 for a name `import
+    /// type` brought, here or in the module it is read from, and TS1379 for one `export type` passed on.
+    fn check_type_only_path(&mut self, alias: &TsImportEqualsDecl, target: &TsEntityName) {
+        let mut path = target;
+        while let TsEntityName::TsQualifiedName(qualified) = path {
+            if let Some(module) = self.module_named(&qualified.left)
+                && let Some(found) = self.exported(module, &qualified.right.sym, 0)
+            {
+                self.check_type_only_name(found.value, found.type_only_value, target);
+                // The alias names the type alone: reading it as a value is TS1362.
+                if let Some(symbol) = self.lookup_local(&alias.id.sym).filter(|_| found.type_only_value) {
+                    self.symbols[symbol].kind = SymbolKind::TypeExport;
+                }
+            }
+            path = &qualified.left;
+        }
+        if let TsEntityName::Ident(root) = path {
+            self.check_type_only_name(self.lookup(&root.sym), false, target);
+        }
+    }
+
+    /// Reports at `target` one name of its path, whose value is `value`.
+    fn check_type_only_name(&mut self, value: Option<usize>, exported_as_type: bool, target: &TsEntityName) {
+        let imported = value.is_some_and(|value| self.symbols[value].kind == SymbolKind::TypeImport);
+        let (official, how) = match (exported_as_type, imported) {
+            (true, _) => (1379, "exported using 'export type'"),
+            (false, true) => (1380, "imported using 'import type'"),
+            (false, false) => return,
+        };
+        let message = format!("An import alias cannot reference a declaration that was {how}.");
+        self.report_official(official, rtc_swc::common::Spanned::span(target), message);
     }
 
     /// The first name must be an enum or a namespace, and an enum must have the member after it.
@@ -302,12 +376,12 @@ impl Checker {
         let mut found = false;
         for item in &module.body {
             let (decl, is_exported) = match item {
-                ModuleItem::Stmt(Stmt::Decl(decl)) => (decl, false),
+                ModuleItem::Stmt(rtc_swc::ast::Stmt::Decl(decl)) => (decl, false),
                 ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => (&export.decl, true),
                 _ => continue,
             };
             let mut names = Vec::new();
-            if let Decl::Var(var) = decl {
+            if let rtc_swc::ast::Decl::Var(var) = decl {
                 var.decls.iter().for_each(|d| crate::patterns::pattern_names(&d.name, &mut names));
             }
             let hoisted = crate::check_decl::Hoisted::Decl(decl);
@@ -331,6 +405,19 @@ impl Checker {
                 format!("Individual declarations in merged declaration '{name}' must be all exported or all local.");
             self.report_official(2395, span, message);
         }
+    }
+}
+
+/// The type alias an item declares, if it is one.
+fn type_alias(item: &ModuleItem) -> Option<&rtc_swc::ast::TsTypeAliasDecl> {
+    use rtc_swc::ast::{Decl, Stmt};
+    match item {
+        ModuleItem::Stmt(Stmt::Decl(Decl::TsTypeAlias(alias))) => Some(alias),
+        ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => match &export.decl {
+            Decl::TsTypeAlias(alias) => Some(alias),
+            _ => None,
+        },
+        _ => None,
     }
 }
 

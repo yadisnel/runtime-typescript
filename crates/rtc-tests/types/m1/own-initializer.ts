@@ -1,0 +1,14 @@
+let x = x + 1;
+let [x1] = x1 + 1;
+const y = typeof y;
+const z = [z];
+let { a } = a;
+let [b = b] = [];
+let [c = c] = [1];
+let { d = d } = {};
+const e: number = e;
+let g = { m() { return g; } };
+let h = () => h;
+const i = i as number;
+const j = !j;
+export {};

@@ -142,6 +142,22 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::clean::run,
     },
     CommandSpec {
+        name: "doctor",
+        usage: "",
+        summary: "Look for what this machine lacks to build and run programs.",
+        options: &[],
+        max_arguments: 0,
+        run: cmd::doctor::run,
+    },
+    CommandSpec {
+        name: "info",
+        usage: "",
+        summary: "Print the toolchain, its caches and the configuration of the project.",
+        options: &[OptionSpec { name: "--json", value: None, help: "print it as one JSON value" }],
+        max_arguments: 0,
+        run: cmd::info::run,
+    },
+    CommandSpec {
         name: "agents",
         usage: "update",
         summary: "Write again the instructions of rt for coding agents.",

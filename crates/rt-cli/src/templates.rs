@@ -1,5 +1,7 @@
 //! The files of `rt new` and `rt init` (040 `contracts/templates.md`), by the path they take in the new project.
 
+use rt_names::MANIFEST_FILE;
+
 /// `tsconfig.json` (003 `contracts/project-config.md`).
 pub const TSCONFIG: &str = include_str!("../templates/new/tsconfig.json");
 /// `rt-env.d.ts` (003 `contracts/api-rt-env.md`).
@@ -34,7 +36,7 @@ pub struct Template {
 pub const DEFAULT: Template = Template {
     name: "minimal",
     files: &[
-        ("rt.toml", include_str!("../templates/minimal/rt.toml")),
+        (MANIFEST_FILE, include_str!("../templates/minimal/rt.toml")),
         (".gitignore", include_str!("../templates/minimal/gitignore")),
         ("README.md", include_str!("../templates/minimal/README.md")),
     ],

@@ -1,0 +1,15 @@
+const o: { b(x: number): void } = { b(x) { const s: string = x; } };
+const p: { b(x: number): number } = { b(x) { return "a"; } };
+const g: { readonly v: number } = { get v() { return "a"; } };
+const q: { b(x: number): number } = { b(x: string) { return 1; } };
+const r: { b: () => void } = { b() { return "a"; } };
+const t = 1n + 1;
+const u = 1n * 2n;
+const v: number = u;
+const w = "a" * 2;
+const x = 2 - {};
+const y = true + 1;
+const z = {} + 1;
+let n = 1; n -= "a"; n += true; n *= 2n;
+const k = -1n; const l: number = k;
+export {};

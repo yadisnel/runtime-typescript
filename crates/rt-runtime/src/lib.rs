@@ -51,7 +51,7 @@ pub use memory::use_collector;
 #[cfg(target_os = "linux")]
 pub use rt_engine::engine::core::preempt::need_preempt;
 #[cfg(target_os = "linux")]
-pub use run::{CoreId, core_count, core_id};
+pub use run::{CoreId, core_count, core_id, probe};
 #[cfg(target_os = "linux")]
 pub use sendfile::sendfile;
 #[cfg(target_os = "linux")]

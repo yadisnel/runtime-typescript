@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use crate::intern::{Access, Interner, Property, Signature, Type, TypeId, well_known};
+use crate::library::ARRAY_BASE;
 
 /// Assignability with its cache.
 #[derive(Debug, Default)]
@@ -70,6 +71,11 @@ impl Relations {
             }
             (Type::Object { properties: sp, calls: sc }, Type::Object { properties: tp, calls: tc }) => {
                 self.object_to_object(types, sp, sc, tp, tc)
+            }
+            // An interface that extends an array type is one.
+            (Type::Object { properties, .. }, Type::Array { .. }) => {
+                let base = properties.iter().find(|p| p.name == ARRAY_BASE).map(|p| p.ty);
+                base.is_some_and(|array| self.assignable(types, array, target))
             }
             (Type::Array { element: se, readonly: sr }, Type::Array { element: te, readonly: tr }) => {
                 (*tr || !*sr) && self.assignable(types, *se, *te)
@@ -190,9 +196,10 @@ impl Relations {
         target: &[Property],
         target_calls: &[Signature],
     ) -> bool {
-        for wanted in target {
-            if is_construct(&wanted.name) {
-                let found = source.iter().find(|p| is_construct(&p.name));
+        // The member that names a class takes no part in the relation of its instances.
+        for wanted in target.iter().filter(|p| p.name != crate::library::CLASS) {
+            if crate::intern::is_construct_key(&wanted.name) {
+                let found = source.iter().find(|p| crate::intern::is_construct_key(&p.name));
                 if !found.is_some_and(|found| self.constructs(types, found, wanted)) {
                     return false;
                 }
@@ -209,7 +216,8 @@ impl Relations {
                         return false;
                     }
                 }
-                None if wanted.optional => {}
+                None if wanted.optional && wanted.name != ARRAY_BASE => {}
+                None if self.function_has(types, source, source_calls, wanted) => {}
                 // A member every object has (`toString`) is there without being declared.
                 None => {
                     let inherited = crate::builtins::object_member(types, &wanted.name);
@@ -220,6 +228,21 @@ impl Relations {
             }
         }
         target_calls.iter().all(|t| source_calls.iter().any(|s| self.signature(types, s, t)))
+    }
+
+    /// Whether a function or a constructor has the member `wanted` every one has.
+    fn function_has(
+        &mut self,
+        types: &mut Interner,
+        source: &[Property],
+        source_calls: &[Signature],
+        wanted: &Property,
+    ) -> bool {
+        let constructs = source.iter().any(|p| crate::intern::is_construct_key(&p.name));
+        (constructs && wanted.name == "prototype")
+            || ((constructs || !source_calls.is_empty())
+                && crate::builtins::function_member(&wanted.name)
+                    .is_some_and(|found| self.assignable(types, found, wanted.ty)))
     }
 
     /// The construct signatures of `found` where those of `wanted` are expected: an abstract class cannot stand for one
@@ -333,6 +356,9 @@ fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<T
     if name == "length" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
         return Some(well_known::NUMBER);
     }
+    if name == "[Symbol.iterator]" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
+        return Some(well_known::ERROR);
+    }
     // A readonly array or tuple has none of the members that change it.
     let mutable =
         matches!(types.get(source), Type::Array { readonly: false, .. } | Type::Tuple { readonly: false, .. });
@@ -346,11 +372,6 @@ const DISCRIMINANT_LIMIT: usize = 25;
 /// Whether a type has one value: a literal or an enum member.
 fn is_unit(ty: &Type) -> bool {
     matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) | Type::EnumMember { .. })
-}
-
-/// Whether a member holds construct signatures (`new (s: string) => T`).
-fn is_construct(name: &str) -> bool {
-    name == crate::intern::CONSTRUCT_KEY || name == crate::intern::ABSTRACT_CONSTRUCT_KEY
 }
 
 /// Whether a type fits an object type through the members its values have: a primitive, an array or a tuple.
