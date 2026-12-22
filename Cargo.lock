@@ -52,6 +52,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-toml"
+version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+]
+
+[[package]]
 name = "rt-types"
 version = "0.1.0"
 
