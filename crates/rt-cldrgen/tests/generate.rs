@@ -12,10 +12,17 @@ use support::repo;
 
 #[test]
 fn the_pinned_files_give_the_committed_ones() {
-    let files =
-        generate(&pinned(&repo(), "ucd").unwrap(), &pinned(&repo(), "cldr").unwrap()).unwrap();
+    let [ucd, icu, cldr] =
+        ["ucd", "cldr", "cldr-common"].map(|name| pinned(&repo(), name).unwrap());
+    let files = generate(&ucd, &icu, &cldr).unwrap();
     let said = write(&repo().join(OUTPUT), &files, true).unwrap();
-    assert_eq!(said, ["collation-root.bin is up to date", "collation-locales.bin is up to date"]);
+    let names = [
+        "data/collation-root.bin",
+        "data/collation-locales.bin",
+        "data/bundles.bin",
+        "src/tables.rs",
+    ];
+    assert_eq!(said, names.map(|name| format!("{name} is up to date")));
 }
 
 #[test]
@@ -42,7 +49,7 @@ fn files_are_written_and_compared() {
 fn data_that_does_not_read_is_an_error() {
     let mut ucd: BTreeMap<String, String> = BTreeMap::new();
     let mut icu: BTreeMap<String, String> = BTreeMap::new();
-    assert_eq!(generate(&ucd, &icu).unwrap_err(), "no file UnicodeData.txt");
+    assert_eq!(generate(&ucd, &icu, &BTreeMap::new()).unwrap_err(), "no file UnicodeData.txt");
     ucd.insert("UnicodeData.txt".into(), String::new());
     icu.insert("data/unidata/FractionalUCA.txt".into(), "0041; [29, 05, 05\n".into());
     assert!(collation::root(&ucd, &icu).unwrap_err().contains("FractionalUCA.txt:1"));
@@ -60,7 +67,7 @@ fn a_tailoring_that_does_not_build_is_an_error() {
         icu.insert(uca.into(), all.read(uca).unwrap());
         let bundle = format!("aa{{ collations{{ standard{{ Sequence{{\"{rules}\"}} }} }} }}");
         icu.insert("data/coll/aa.txt".into(), bundle);
-        let e = generate(&ucd, &icu).unwrap_err();
+        let e = generate(&ucd, &icu, &BTreeMap::new()).unwrap_err();
         assert!(e.starts_with(error), "{e}");
     }
 }
