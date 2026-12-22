@@ -13,6 +13,7 @@ pub use lang::text_of;
 use library::ERRORS;
 use links::Links;
 pub use rtc_syntax::walk;
+use tagged::TEMPLATE_TEXTS;
 
 mod accessor_signatures;
 mod alias_cycles;
@@ -337,7 +338,10 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
         .collect();
     let types = std::mem::take(&mut checker.types);
     let instantiations = tables.take_instantiations();
-    ir::Program::new(parsed, symbols, types, instantiations, classes, tables)
+    let template_texts = checker.library_scope_of(TEMPLATE_TEXTS).and_then(|scope| scope.type_of(TEMPLATE_TEXTS));
+    let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);
+    program.template_texts = template_texts;
+    program
 }
 
 /// The symbols of a checked program.

@@ -57,7 +57,7 @@ impl FunctionCx<'_, '_> {
         if !inherits && static_owner.is_some_and(|c| self.cx.uses_static_this(c, Member::method(&name))) {
             return self.fail(receiver.expr.span(), "a class without this static method as its receiver");
         }
-        let rest = Arguments { args: &method.arguments(rest), span: arguments.span, by_native: true };
+        let rest = Arguments { args: &method.arguments(rest), span: arguments.span, by_native: true, texts: None };
         if method != Method::Bind {
             return self.call_static(of, owner.class, &name, &rest);
         }
@@ -78,7 +78,7 @@ impl FunctionCx<'_, '_> {
         };
         let given = self.expr(&receiver.expr)?;
         let closure = self.with_receiver(closure, given)?;
-        let rest = Arguments { args: &method.arguments(rest), span: arguments.span, by_native: true };
+        let rest = Arguments { args: &method.arguments(rest), span: arguments.span, by_native: true, texts: None };
         if method == Method::Bind {
             return self.bound(closure, &member.obj, &rest).map(Some);
         }
@@ -183,11 +183,11 @@ impl FunctionCx<'_, '_> {
         let count = arguments.args.len().min(signature.params.len() - usize::from(rest));
         let (given, more) = arguments.args.split_at(count);
         // The values for a rest parameter go in an array of their own, before those of each call.
-        let more = Arguments { args: more, span, by_native: true };
+        let more = Arguments { args: more, span, by_native: true, texts: None };
         let kept = !more.args.is_empty();
         let mut values = vec![closure];
         values.extend(self.args(
-            &Arguments { args: given, span, by_native: true },
+            &Arguments { args: given, span, by_native: true, texts: None },
             false,
             &signature.params[..count],
         )?);
