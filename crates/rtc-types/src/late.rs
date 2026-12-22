@@ -90,6 +90,7 @@ impl Checker {
 
         check(self);
 
+        self.declared.recursive_returns.explained = !self.diagnostics.is_empty();
         self.ir.end_out_of_turn(recorded);
         self.declared.late_symbols.push(first_symbol..self.symbols.len());
         self.declared.late_depth = outer_depth;

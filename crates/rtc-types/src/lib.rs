@@ -70,6 +70,7 @@ mod overloads;
 mod patterns;
 mod predicates;
 mod receivers;
+mod recursive_returns;
 mod regex_class;
 mod regex_grammar;
 pub mod relate;

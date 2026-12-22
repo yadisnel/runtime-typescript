@@ -75,13 +75,14 @@ impl Checker {
         self.pair_class_interfaces(items);
         self.group_enums(items);
         self.check_circular_bases(items);
+        self.record_recursive_aliases(items);
         self.check_type_declarations(items);
         // A later declaration of an interface names the type and the generic its first one declares.
         let firsts: Vec<&Hoisted<'_>> = items.iter().filter(|item| !self.is_later_hoisted(item)).collect();
         for item in firsts {
             if let Some(name) = item.type_name() {
                 self.declare_type(name, well_known::ERROR);
-                if let Some((params, span)) = item.generic() {
+                if let Some((params, span)) = self.generic_of(item) {
                     let ids = self.type_param_list(params);
                     let generic = self.generic_id(span, name, ids.clone());
                     self.declare_generic(name, ids, generic);
@@ -174,10 +175,10 @@ impl Checker {
 
     /// Records the body of a generic type declaration in the interner.
     fn set_body(&mut self, item: &Hoisted<'_>, body: TypeId) {
-        if let (Some(name), Some((params, span))) = (item.type_name(), item.generic()) {
+        if let (Some(name), Some((params, span))) = (item.type_name(), self.generic_of(item)) {
             let ids = self.type_param_list(params);
             let generic = self.generic_id(span, name, ids);
-            self.types.set_generic_body(generic, body);
+            self.set_generic_body(generic, body);
         }
     }
 
@@ -218,6 +219,18 @@ impl Checker {
         build(self);
         self.diagnostics.truncate(reported);
         self.building_types = building;
+    }
+
+    /// The type parameters and the span of the name of a declaration whose references stay instances until something
+    /// reads them: a generic type, a class, an interface, or an alias that names itself.
+    fn generic_of<'a>(&self, item: &Hoisted<'a>) -> Option<(Option<&'a rtc_swc::ast::TsTypeParamDecl>, Span)> {
+        match item {
+            Hoisted::Decl(Decl::TsTypeAlias(alias)) if alias.type_params.is_none() => {
+                let recursive = self.declared.recursive_aliases.contains(&(self.file, alias.id.span.lo));
+                recursive.then_some((None, alias.id.span))
+            }
+            _ => item.generic(),
+        }
     }
 
     /// Declares the type an alias or an interface names, and gives it.
@@ -1310,6 +1323,7 @@ impl Checker {
         if let Some(index) = self.lookup(&function.ident.sym)
             && !self.overloaded.contains(&index)
         {
+            let ty = self.settled(&crate::late_returns::Inferred::Function(index), ty, true);
             self.symbols[index].ty = self.with_expandos(index, ty);
             self.check_function_cycle(index, &function.ident, crate::late_returns::block(f.body.as_ref()));
         }
@@ -1498,6 +1512,7 @@ impl Checker {
                 (Some(target), None) => target,
                 (None, Some(init)) => {
                     self.name_class_value(&binding.id.sym, init);
+                    self.name_function(&binding.id.sym, binding.id.span, init);
                     let ty = self.check_expr(init, None);
                     if var.kind == VarDeclKind::Const { ty } else { self.widen_value(init, ty) }
                 }
@@ -1507,6 +1522,7 @@ impl Checker {
             if let Some(index) = self.lookup(&binding.id.sym) {
                 let body = declarator.init.as_deref().map_or(&[][..], crate::late_returns::body_of);
                 self.check_function_cycle(index, &binding.id, body);
+                let ty = self.settled(&crate::late_returns::Inferred::Function(index), ty, true);
                 let empty = declared.is_none() && self.begins_empty(&binding.id, declarator.init.as_deref());
                 let ty = if empty { self.follow_elements(index) } else { ty };
                 if var.kind == VarDeclKind::Let && declared.is_none() {
@@ -1818,6 +1834,7 @@ impl Checker {
             (None, Some(ty)) => self.inferred_return(kind, ty, well_known::NEVER),
             (None, None) => self.block_return(body, &context),
         };
+        let ret = if declared.is_none() { self.declared.recursive_returns.named_result(ret) } else { ret };
         self.callable(Signature { predicate, ..Signature::new(signature_params, ret) })
     }
 
@@ -2057,11 +2074,11 @@ pub(crate) enum Hoisted<'a> {
     Default(&'a DefaultDecl),
 }
 
-impl Hoisted<'_> {
+impl<'a> Hoisted<'a> {
     /// The type name it declares: a class's instance type (its members come with classes, T013), an interface or an
     /// alias.
     /// The type parameters and the span of the name of a generic type declaration.
-    fn generic(&self) -> Option<(Option<&rtc_swc::ast::TsTypeParamDecl>, Span)> {
+    fn generic(&self) -> Option<(Option<&'a rtc_swc::ast::TsTypeParamDecl>, Span)> {
         match self {
             Hoisted::Decl(Decl::Class(c)) => Some((c.class.type_params.as_deref(), c.ident.span)),
             Hoisted::Decl(Decl::TsInterface(i)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(i)) => {

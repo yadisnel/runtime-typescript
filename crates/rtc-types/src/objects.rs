@@ -195,6 +195,7 @@ impl Checker {
                     self.check_expr(&kv.value, None);
                     return None;
                 };
+                self.name_function(&name, kv.key.span(), &kv.value);
                 // A literal stays literal where the context expects literal types of its kind.
                 let contextual = expected.and_then(|e| self.contextual_property(e, &name));
                 let ty = self.check_expr(&kv.value, contextual);

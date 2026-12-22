@@ -171,6 +171,10 @@ pub(crate) struct DeclaredState {
     pub late_marks: Option<Vec<usize>>,
     /// The symbols declared by checking a declaration before its turn, which declares them again.
     pub late_symbols: Vec<std::ops::Range<usize>>,
+    /// The types of the bodies that give functions which call them again.
+    pub recursive_returns: crate::recursive_returns::RecursiveReturns,
+    /// The aliases without type parameters that name themselves inside another type, by file and place.
+    pub recursive_aliases: HashSet<(usize, BytePos)>,
     /// The scopes open where that declaration is written: what is declared inside it is read in its order.
     pub late_depth: usize,
 }
@@ -234,6 +238,11 @@ pub(crate) struct Scope {
 }
 
 impl Scope {
+    /// The types declared in the scope.
+    pub(crate) fn declared_types(&self) -> impl Iterator<Item = TypeId> + '_ {
+        self.types.values().copied()
+    }
+
     /// The names of the types the scope declares, in no order.
     pub fn type_names(&self) -> Vec<&str> {
         self.types.keys().map(String::as_str).collect()
@@ -497,6 +506,14 @@ impl Checker {
         // A member without a type written fits as the type its body gives says.
         let source = self.with_late_members(source);
         self.relations.assignable(&mut self.types, source, target)
+    }
+
+    /// Gives a generic type its body; what was related with another body is found again.
+    pub fn set_generic_body(&mut self, generic: u32, body: TypeId) {
+        if self.types.generic_body(generic) != body {
+            self.types.set_generic_body(generic, body);
+            self.relations.forget();
+        }
     }
 
     /// Opens a scope.
