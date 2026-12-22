@@ -4,6 +4,23 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: the protocols of PostgreSQL and MySQL (036)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 036 T011. The Rust part of T006, T007 and T010 is done; `std/postgres/`, `std/mysql/` and the fields that the compiler writes are not |
+| Tests | `rt-std-sql`, 70, green on macOS |
+| Not checked | Coverage, Miri, Linux and any real server (036 T003) |
+
+The exchange of SCRAM-SHA-256 is that of RFC 7677, and the proofs of MySQL are those of the tests of
+`go-sql-driver/mysql`. The bytes of `numeric` come from a second program, written in Python from the layout of
+`numeric_send`. The tests detect 101 changes made on purpose, 13 of them after a new case. One more, which only frees
+memory, has no effect that a test sees. The targets `pg_backend_messages` and `mysql_packets` ran for 46 seconds each.
+
+Two defects of the new code came out before its first commit. A list of PostgreSQL with no dimensions and bytes after them
+was read as its first element. The fuzzer found that a row that came before `BindComplete` was given before the columns of
+its query, with the input that is now in `fuzz/regressions/pg_backend_messages/`.
+
 ## 22-12-2026: messages, SMTP and S3 (050, 051)
 
 | Item | Result |

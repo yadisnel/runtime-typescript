@@ -20,9 +20,14 @@ Tests of each story come first and are seen to fail.
 - [ ] T008 [US3] `std/sqlite/` and `crates/rt-std-sql/src/sqlite.rs`: `sqlite.open`, `sqlite.backup` (FR-001, FR-009)
 - [ ] T009 `crates/rtc-types/src/sql_check.rs`: the compile-time rules of `sql` (FR-002)
 - [ ] T010 `crates/rt-std-sql/src/decode.rs`: row decoding generated per row type (FR-003)
-- [ ] T011 `crates/rt-std-sql/src/pool.rs`: per-core pools and signal-aware waits (FR-004)
+- [x] T011 `crates/rt-std-sql/src/pool.rs`: per-core pools and signal-aware waits (FR-004)
 - [ ] T012 `std/sql/migrate.ts`: migrations with checksums and advisory locks, run before readiness (FR-006)
 - [ ] T013 `std/sql/telemetry.ts`: spans and metrics per statement fingerprint (FR-010)
+
+The Rust part of T006, T007 and T010 is in `crates/rt-std-sql`, without sockets: `postgres/` and `mysql/` give the bytes to
+write and the events of a connection, and `decode.rs` puts a row in the fields of a row type. T006 and T007 still need
+`std/postgres/`, `std/mysql/` and a run against the servers of T003. T010 needs the compiler to write the fields of each row
+type. The targets of T020 exist with their corpora, and their 24 hours are still to run.
 
 ## SQL checked against the schema
 
