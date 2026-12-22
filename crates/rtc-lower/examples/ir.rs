@@ -20,7 +20,7 @@ fn main() -> ExitCode {
         }
     };
     let files = [File { name: "main.ts", text: &text }];
-    let checked = check(&files);
+    let checked = check(&files).link();
     let exports = checked.program.module(0).map_or(&[][..], |m| &m.export_symbols);
     let handlers = exports.iter().map(|(name, _)| (0, name.clone())).collect();
     let options = rtc_analysis::Options { handlers, ..rtc_analysis::Options::default() };

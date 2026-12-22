@@ -63,7 +63,7 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    fn join_text(&mut self, left: Value, right: Value, region: i64) -> Value {
+    pub fn join_text(&mut self, left: Value, right: Value, region: i64) -> Value {
         let region = self.int(Type::I8, region);
         self.call_runtime("rt_string_concat", vec![left, right, region])
     }

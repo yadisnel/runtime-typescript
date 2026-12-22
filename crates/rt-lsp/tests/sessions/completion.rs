@@ -132,7 +132,7 @@ fn labels(marked: &str) -> Vec<String> {
 
 #[test]
 fn a_manifest_gives_the_keys_that_its_table_lacks() {
-    let tls = ["domains", "email", "mode", "storage", "storage_key"];
+    let tls = ["ca_account", "ca_account_key", "domains", "email", "mode", "storage", "storage_key"];
     assert_eq!(labels("[tls]\n|\nca = \"a\"\n"), tls);
     assert_eq!(labels("[tls]\nca = \"a\"\nmo|\n[server]\n"), tls);
     assert_eq!(labels("[database.main]\n|"), ["url"]);

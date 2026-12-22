@@ -1,13 +1,13 @@
 //! The native numeric types in a program (004 FR-002 to FR-007): the literals written where one is expected, the
 //! conversions rt makes on its own, and the operators.
 
-use rtc_swc::ast::{BinExpr, BinaryOp, Expr, Lit, UnaryExpr, UnaryOp};
+use rtc_swc::ast::{BinExpr, BinaryOp, Expr, UnaryOp};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::arithmetic::{Operand, Operation};
 use crate::binder::Checker;
 use crate::intern::{Type, TypeId, well_known};
-use crate::numeric::{Literal, Misfit, Native, Outcome, operate};
+use crate::numeric::{Literal, Misfit, Native, Outcome, literal_of, operate};
 
 /// `num::literal-range`: a literal out of the range of its type.
 pub const LITERAL_RANGE: &str = "num::literal-range";
@@ -34,20 +34,6 @@ impl Numeric {
             Self::Native(native) => Some(native),
         }
     }
-}
-
-/// The numeric literal `expr` writes, with its sign.
-fn literal_of(expr: &Expr) -> Option<Literal> {
-    let (number, negative) = match crate::flow::unparenthesized(expr) {
-        Expr::Lit(Lit::Num(number)) => (number, false),
-        Expr::Unary(UnaryExpr { op: op @ (UnaryOp::Minus | UnaryOp::Plus), arg, .. }) => match arg.as_ref() {
-            Expr::Lit(Lit::Num(number)) => (number, *op == UnaryOp::Minus),
-            _ => return None,
-        },
-        _ => return None,
-    };
-    let raw = number.raw.as_ref().map_or("", |raw| raw.as_ref());
-    Some(Literal::read(raw, number.value, negative))
 }
 
 impl Checker {
@@ -200,6 +186,11 @@ impl Checker {
                 well_known::ERROR
             }
         })
+    }
+
+    /// Whether every value of type `ty` has one native type.
+    pub(crate) fn is_native_number(&self, ty: TypeId) -> bool {
+        self.numeric_operand(ty).and_then(Numeric::native).is_some()
     }
 
     /// Which number a value of type `ty` is, if it is one.

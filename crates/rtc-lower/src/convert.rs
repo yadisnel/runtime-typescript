@@ -41,6 +41,9 @@ impl FunctionCx<'_, '_> {
             let shown = self.shown_promise(value, &promise, span)?;
             return self.convert(shown, target, span);
         }
+        if let Some(value) = self.converted_number(value, target, span)? {
+            return Ok(value);
+        }
         if self.cx.is_unknown(target) && (source.is_object() || matches!(source, Type::Closure(_))) {
             let held = if source.is_object() { Type::Ptr } else { any_closure() };
             // Code that asks for a function may adapt it.
@@ -73,7 +76,11 @@ impl FunctionCx<'_, '_> {
             member => {
                 let union = self.ty(value);
                 let index = self.member_index(&union, member).unwrap_or_default();
-                self.body.emit(Op::UnionPayload { value, member: index }, member.clone())
+                let held = self.body.emit(Op::UnionPayload { value, member: index }, member.clone());
+                if let Some(natives) = self.natives.get(&value).cloned() {
+                    self.natives.insert(held, natives);
+                }
+                held
             }
         }
     }
@@ -134,6 +141,7 @@ impl FunctionCx<'_, '_> {
         let ty = self.ty(value);
         match &ty {
             Type::I1 => Ok(value),
+            Type::I8 | Type::I32 | Type::I64 | Type::F32 => self.native_truth(value, span),
             Type::F64 => {
                 // Neither zero nor NaN: both comparisons are false with a NaN.
                 let zero = self.number(0.0);

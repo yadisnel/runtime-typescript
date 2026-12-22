@@ -36,7 +36,7 @@ fn files(text: &str) -> Vec<(String, String)> {
 fn lowered(text: &str, options: Options) -> Lowered {
     let parts = files(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
-    let checked = check(&inputs);
+    let checked = check(&inputs).link();
     let errors: Vec<_> = checked.diagnostics.iter().map(|d| (d.code, &d.message)).collect();
     assert!(errors.is_empty(), "{errors:?}");
     let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");

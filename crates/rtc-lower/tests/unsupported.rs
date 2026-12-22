@@ -9,7 +9,7 @@ use rtc_types::{File, check};
 
 fn lowered(text: &str, options: Options) -> Lowered {
     let files = [File { name: "main.ts", text }];
-    let program = check(&files).program;
+    let program = check(&files).link().program;
     let handlers = ["f", "bad", "good"].map(|name| (0, name.to_owned())).to_vec();
     let analysis = analyze(&program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
     lower(analysis, &files, options)
@@ -49,7 +49,7 @@ fn a_construct_without_a_rule_is_named() {
             "class A { static n = 1; static m(): number { return this.n; } } class B {} A.m.call(B);",
             "a class without this static method as its receiver",
         ),
-        ("", "enum E { A }", "this kind of declaration"),
+        ("n: number", "enum E { A = 0 / 0 } E[n];", "the names of an enum with a `NaN`"),
         ("s: string", "s.localeCompare(s);", "this member of a string"),
         ("", "/a/;", "this kind of literal"),
         ("a: string", "a & a;", "`&` on these values"),

@@ -103,7 +103,7 @@ pub fn exports(project: &Checked) -> Vec<Export> {
         }
         let ModuleKind::Source(kind) = classify(&shown) else { continue };
         // A file that cannot be read or does not parse exports nothing that an import can bring.
-        let module = std::fs::read(&path).ok().and_then(|text| parse_file(&text, kind).program);
+        let module = project.read(&shown).and_then(|text| parse_file(&text, kind).program);
         if let Some(module) = module {
             add(&module, &shown);
         }

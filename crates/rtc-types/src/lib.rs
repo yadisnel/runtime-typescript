@@ -39,6 +39,7 @@ pub mod describe;
 mod elaborate;
 mod enum_constants;
 mod enum_merges;
+mod enum_objects;
 mod enums;
 mod environment;
 mod evolving_arrays;
@@ -150,6 +151,19 @@ pub struct Checked {
     pub diagnostics: Vec<Diagnostic>,
     /// The typed IR of the program (`contracts/typed-ir.md`).
     pub program: ir::Program,
+}
+
+impl Checked {
+    /// The program as the passes of the compiler read it: each call of a member of the language core is a call of its
+    /// function in `std/lang/`, and each enum a constant. What shows the program to a person reads it as it was
+    /// written, without this. A program with errors stays as it is.
+    #[must_use]
+    pub fn link(mut self) -> Self {
+        if self.diagnostics.is_empty() {
+            lang::link(&mut self.program);
+        }
+        self
+    }
 }
 
 /// Checks the modules of a program. A file with a syntax error has no module to check; its syntax errors are
@@ -293,7 +307,8 @@ fn check_with_links(
     let strict = strict_rules::check(&program, &texts, &diagnostics);
     diagnostics.extend(strict);
     diagnostics.retain(|d| d.file < written);
-    lang::link(&mut program, diagnostics.is_empty());
+    let modules = program.take_modules();
+    program.set_modules(modules);
     Checked { diagnostics, program }
 }
 
@@ -342,6 +357,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let template_texts = checker.library_scope_of(TEMPLATE_TEXTS).and_then(|scope| scope.type_of(TEMPLATE_TEXTS));
     let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);
     program.template_texts = template_texts;
+    program.enums = checker.enums();
     program
 }
 
