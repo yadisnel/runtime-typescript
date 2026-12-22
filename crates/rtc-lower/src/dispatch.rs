@@ -5,7 +5,7 @@
 use rtc_analysis::compat::admits;
 use rtc_analysis::escape::Region;
 use rtc_ir::{Op, Signature, Type, Value};
-use rtc_swc::ast::{Expr, SuperProp, SuperPropExpr};
+use rtc_swc::ast::{Expr, SuperPropExpr};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::TypeId;
 
@@ -247,11 +247,7 @@ impl FunctionCx<'_, '_> {
 
     /// The name `super.name` writes.
     fn super_name(&self, prop: &SuperPropExpr) -> Lower<String> {
-        let name = match &prop.prop {
-            SuperProp::Ident(name) => Some(name.sym.to_string()),
-            SuperProp::Computed(_) => rtc_analysis::model::super_name(&prop.prop),
-        };
-        name.map_or_else(|| self.fail(prop.span, "a computed member"), Ok)
+        rtc_analysis::model::super_name(&prop.prop).map_or_else(|| self.fail(prop.span, "a computed member"), Ok)
     }
 
     /// `super.name(…)`: the method of the superclass, whatever the class of the object is.

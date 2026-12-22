@@ -291,6 +291,27 @@ fn an_iterator_runs_the_code_of_its_object() {
 }
 
 #[test]
+fn a_computed_key_runs_every_member_it_may_name() {
+    let global = "let g: unknown; const list: unknown[] = []; list.push(g); type Way = \"free\" | \"kept\"; let way: Way = \"kept\"; \
+                  const o = { free(x: number[]) { return x.length; }, kept(x: number[]) { g = x; return 1; } }; \
+                  class C { static free(x: number[]) { return x.length; } static kept(x: number[]) { g = x; return 1; } \
+                  get part(): number[] { return [1]; } get held(): number[] { g = this; return [2]; } }";
+    check_lines(
+        global,
+        &[
+            ("return o[way]([1]);", vec!["2 array heap"]),
+            ("return C[way]([1]);", vec!["2 array heap"]),
+            ("return C[\"free\"]([1]);", vec!["2 array arena"]),
+            ("const k = \"part\" as \"part\" | \"held\"; return new C()[k].length;", vec!["2 instance heap"]),
+            (
+                "const k = \"part\" as \"part\" | \"held\"; const { [k]: x } = new C(); return x.length;",
+                vec!["2 instance heap"],
+            ),
+        ],
+    );
+}
+
+#[test]
 fn what_one_caller_keeps_decides_for_the_arguments_of_all() {
     let global = "let g: unknown; const list: unknown[] = []; list.push(g); type Box = { x: number[] }; \
                   function box(x: number[]): Box { return { x }; } function deep(x: number[]): Box { return box(x); } \

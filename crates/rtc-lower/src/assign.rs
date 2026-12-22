@@ -13,6 +13,7 @@ use crate::class_env::ClassRef;
 use crate::context::{FunctionCx, Lower};
 use crate::destructure::Mode;
 use crate::exprs::bare;
+use crate::keys::{Key, Named};
 use crate::ssa::index;
 use crate::types::is_unit;
 
@@ -47,6 +48,12 @@ pub(crate) enum Reference {
         text: Value,
         at: Value,
     },
+    /// One of several members, which the value of a key tells.
+    Keyed {
+        key: Value,
+        keys: Vec<Key>,
+        places: Vec<Reference>,
+    },
     /// The length of an array.
     Length(Value),
     /// The length of a string.
@@ -75,10 +82,7 @@ impl FunctionCx<'_, '_> {
             Expr::Paren(inner) => self.reference(&inner.expr),
             Expr::Member(member) => {
                 if let Some(class) = self.class_value(&member.obj)? {
-                    let Some(name) = written_name(&member.prop) else {
-                        return self.fail(member.span, "a computed member");
-                    };
-                    return Ok(Reference::Static { class, name });
+                    return self.keyed(member, |_, name| Ok(Reference::Static { class, name }));
                 }
                 let object = self.receiver(&member.obj)?;
                 self.member_reference(member, object)
@@ -102,9 +106,9 @@ impl FunctionCx<'_, '_> {
         let written = written_name(&member.prop);
         let ty = self.ty(object);
         if let Some(class) = self.cx.class_of(&ty) {
-            let Some(name) = written else { return self.fail(span, "a computed member") };
             let receivers = vec![self.cx.instance_type(class)];
-            return Ok(Reference::Property { object, receivers, name });
+            return self
+                .keyed(member, |_, name| Ok(Reference::Property { object, receivers: receivers.clone(), name }));
         }
         match ty {
             Type::Array(_) if written.as_deref() == Some("length") => Ok(Reference::Length(object)),
@@ -134,15 +138,30 @@ impl FunctionCx<'_, '_> {
                 if written.as_deref() == Some("length") {
                     return Ok(Reference::Size(fields.len()));
                 }
-                let found = fields.iter().position(|f| Some(f.name.as_str()) == written.as_deref());
-                let Some(field) = found else { return self.fail(span, "this member of a tuple") };
-                Ok(Reference::Position { tuple: object, field: index(field), ty: fields[field].ty.clone() })
+                let fields = fields.clone();
+                self.keyed(member, |f, name| {
+                    let found = fields.iter().position(|field| field.name == name);
+                    let Some(field) = found else { return f.fail(span, "this member of a tuple") };
+                    Ok(Reference::Position { tuple: object, field: index(field), ty: fields[field].ty.clone() })
+                })
             }
             Type::Ptr => {
-                let Some(name) = written else { return self.fail(span, "a computed member") };
-                Ok(Reference::Property { object, receivers: vec![self.checked(&member.obj)?], name })
+                let receivers = vec![self.checked(&member.obj)?];
+                self.keyed(member, |_, name| Ok(Reference::Property { object, receivers: receivers.clone(), name }))
             }
             ty => self.fail(span, format!("a member of a value of type {ty}")),
+        }
+    }
+
+    /// The place `place` gives for the name of `member`, or the ones for each name its key may be.
+    fn keyed(&mut self, member: &MemberExpr, place: impl Fn(&Self, String) -> Lower<Reference>) -> Lower<Reference> {
+        match self.named_member(&member.prop)? {
+            Some(Named::One(name)) => place(self, name),
+            Some(Named::OneOf(key, keys)) => {
+                let places = keys.iter().map(|key| place(self, key.name())).collect::<Lower<_>>()?;
+                Ok(Reference::Keyed { key, keys, places })
+            }
+            None => self.fail(member.span, "a member whose name is not known"),
         }
     }
 
@@ -163,6 +182,9 @@ impl FunctionCx<'_, '_> {
                 Ok(self.as_number(length))
             }
             Reference::Unit { text, at } => self.read_unit(*text, *at, span),
+            Reference::Keyed { key, keys, places } => {
+                self.choose((*key, keys), span, |f, position| f.load(&places[position], span))
+            }
             Reference::Size(size) => Ok(self.number(f64::from(index(*size)))),
         }
     }
@@ -187,6 +209,13 @@ impl FunctionCx<'_, '_> {
             Reference::Length(array) => {
                 let value = self.fitted(value, &Type::F64, span)?;
                 self.write_length(*array, value);
+                Ok(())
+            }
+            Reference::Keyed { key, keys, places } => {
+                self.choose((*key, keys), span, |f, position| {
+                    f.store(&places[position], value, span)?;
+                    Ok(f.undefined())
+                })?;
                 Ok(())
             }
             Reference::Size(_) => self.fail(span, "a write of the `length` of a tuple"),

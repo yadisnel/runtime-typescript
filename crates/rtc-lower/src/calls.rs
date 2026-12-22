@@ -167,13 +167,14 @@ impl FunctionCx<'_, '_> {
     /// The call of `member`, a static method of a class or a member of a value.
     fn call_of_member(&mut self, member: &MemberExpr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
         if let Some(class) = self.class_value(&member.obj)? {
-            let Some(name) = written_name(&member.prop) else { return self.fail(member.span, "a computed member") };
-            if let Some(value) = self.call_static(class, class.class, &name, arguments)? {
-                return Ok(value);
-            }
-            let closure = self.read_static(class, &name, member.span)?;
-            let closure = self.present(closure, member.span)?;
-            return self.call_value(closure, callee, arguments);
+            return self.per_name(member, |f, name| {
+                if let Some(value) = f.call_static(class, class.class, name, arguments)? {
+                    return Ok(value);
+                }
+                let closure = f.read_static(class, name, member.span)?;
+                let closure = f.present(closure, member.span)?;
+                f.call_value(closure, callee, arguments)
+            });
         }
         let object = self.receiver(&member.obj)?;
         self.call_member(member, object, callee, arguments, |_, callee| Ok(callee))
@@ -187,7 +188,7 @@ impl FunctionCx<'_, '_> {
         object: Value,
         callee: &Expr,
         arguments: &Arguments<'_>,
-        ready: impl FnOnce(&mut Self, Value) -> Lower<Value>,
+        ready: impl Fn(&mut Self, Value) -> Lower<Value>,
     ) -> Lower<Value> {
         let name = written_name(&member.prop);
         if let (Type::Array(element), Some(name)) = (self.ty(object), &name)
@@ -195,16 +196,32 @@ impl FunctionCx<'_, '_> {
         {
             return self.array_method(object, &element, name, arguments);
         }
-        let reference = self.member_reference(member, object)?;
-        if let Reference::Property { receivers, name, .. } = &reference {
-            let holders = self.holders(object, receivers, Member::method(name));
+        match self.member_reference(member, object)? {
+            Reference::Keyed { key, keys, places } => self.choose((key, &keys), member.span, |f, position| {
+                f.call_place(&places[position], member.span, callee, arguments, &ready)
+            }),
+            place => self.call_place(&place, member.span, callee, arguments, ready),
+        }
+    }
+
+    /// The call of the function in `place`, a member.
+    fn call_place(
+        &mut self,
+        place: &Reference,
+        span: Span,
+        callee: &Expr,
+        arguments: &Arguments<'_>,
+        ready: impl Fn(&mut Self, Value) -> Lower<Value>,
+    ) -> Lower<Value> {
+        if let Reference::Property { object, receivers, name } = place {
+            let holders = self.holders(*object, receivers, Member::method(name));
             if !holders.classes.is_empty() {
-                return self.call_method((object, receivers, name), &holders, callee, arguments);
+                return self.call_method((*object, receivers, name), &holders, callee, arguments);
             }
         }
-        let value = self.load(&reference, member.span)?;
+        let value = self.load(place, span)?;
         let value = ready(self, value)?;
-        let value = self.present(value, member.span)?;
+        let value = self.present(value, span)?;
         self.call_value(value, callee, arguments)
     }
 

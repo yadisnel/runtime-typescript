@@ -15,7 +15,7 @@ use rtc_types::walk::{Visit, walk_decl, walk_expr, walk_item, walk_jsx, walk_pat
 
 use crate::model::{
     Body, ClassId, ClassInfo, FunctionId, FunctionInfo, FunctionKind, MethodInfo, Model, Named, Node, Param, key_name,
-    peel, super_name,
+    pattern_names, peel, super_name,
 };
 use crate::uses::{CallForm, CallSite, LoopSite, MemberUse, MemberUseKind, NameUse, Uses};
 
@@ -271,15 +271,15 @@ impl<'p> Collector<'p> {
 
     fn pattern_names(&mut self, pattern: &'p ObjectPat, node: Node) {
         for prop in &pattern.props {
-            let name = match prop {
+            let names = match prop {
                 ObjectPatProp::Assign(assign) => {
                     self.binding(&assign.key.id);
-                    Some(assign.key.id.sym.to_string())
+                    vec![assign.key.id.sym.to_string()]
                 }
-                ObjectPatProp::KeyValue(kv) => key_name(&self.model, self.file, &kv.key),
-                ObjectPatProp::Rest(_) => None,
+                ObjectPatProp::KeyValue(kv) => pattern_names(&self.model, self.file, &kv.key),
+                ObjectPatProp::Rest(_) => Vec::new(),
             };
-            if let Some(name) = name {
+            for name in names {
                 let read =
                     MemberUse { node, name, receiver: None, kind: MemberUseKind::Read, on_super: false, export: None };
                 self.uses().members.push(read);
