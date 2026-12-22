@@ -1,0 +1,9 @@
+error[lint::unsafe-html]: `unsafeHTML` puts in the page a text that is not constant
+ --> src/main.ts:2:58
+  |
+2 | export const show = (name: string): string => unsafeHTML(`<b>${name}</b>`);
+  |                                                          ^^^^^^^^^^^^^^^^ nothing escapes it
+  |
+  = help: Give the text as a child of an element, which escapes it, or a literal.
+
+1 error

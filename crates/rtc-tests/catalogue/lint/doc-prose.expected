@@ -1,0 +1,9 @@
+warning[lint::doc-prose]: `seamless` says nothing about the declaration
+ --> src/main.ts:1:7
+  |
+1 | /** A seamless way to add numbers. */
+  |       ^^^^^^^^ say what it does
+  |
+  = help: Say what the declaration does and what it gives, with plain words.
+
+1 warning

@@ -1,0 +1,10 @@
+warning[lint::eq-null]: the value may be `undefined` and never the other one
+ --> src/main.ts:1:61
+  |
+1 | export const known = (name: string | undefined): boolean => name != null;
+  |                                                             ^^^^^^^^^^^^ write `!== undefined`
+  |
+  = help: Write `=== null` or `=== undefined`; `rt fix` writes the one the type has.
+  |   export const known = (name: string | undefined): boolean => name !== undefined;
+
+1 warning

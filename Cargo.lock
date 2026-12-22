@@ -47,7 +47,9 @@ name = "rt-cli"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-fmt",
  "rt-json-core",
+ "rt-lint",
  "rt-names",
  "rt-object",
  "rt-runtime",
@@ -109,6 +111,14 @@ name = "rt-engine"
 version = "0.1.0"
 
 [[package]]
+name = "rt-fmt"
+version = "0.1.0"
+dependencies = [
+ "rtc-swc",
+ "rtc-syntax",
+]
+
+[[package]]
 name = "rt-gc"
 version = "0.1.0"
 
@@ -149,6 +159,16 @@ version = "0.1.0"
 dependencies = [
  "rt-dwarf",
  "rt-object",
+]
+
+[[package]]
+name = "rt-lint"
+version = "0.1.0"
+dependencies = [
+ "rtc-diag",
+ "rtc-swc",
+ "rtc-syntax",
+ "rtc-types",
 ]
 
 [[package]]

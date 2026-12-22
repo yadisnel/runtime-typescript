@@ -1,0 +1,9 @@
+error[lint::a11y-click-events]: `<div>` has `onClick` without a role or a `tabIndex` or a key handler
+ --> src/main.tsx:1:26
+  |
+1 | export const card = <div onClick={() => open()}>Open</div>;
+  |                          ^^^^^^^^^^^^^^^^^^^^^^ the keyboard does not reach it
+  |
+  = help: Use a `<button>`, or give the element a role, a `tabIndex` and a key handler.
+
+1 error

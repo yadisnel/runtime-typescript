@@ -1,17 +1,21 @@
 import { score006, type Item006 } from "./m006";
-import { score173, type Item173 } from "./m173";
+import { score173, type Item173, Store173, defaults173 } from "./m173";
 
 /** The records of module 174. */
-export interface Item174 {
+interface Item174 {
   readonly id: number;
   name: string;
   tags: string[];
   weight?: number;
 }
 
-export type Kind174 = "small" | "medium" | "large";
+type Kind174 = "small" | "medium" | "large";
 
-export enum Level174 { Low = 1, Mid = 2, High = 3 }
+enum Level174 {
+  Low = 1,
+  Mid = 2,
+  High = 3,
+}
 
 export function score174(item: Item174): number {
   let total = item.id * 31 + item.name.length;
@@ -23,7 +27,7 @@ export function score174(item: Item174): number {
   return item.weight === undefined ? total : total * item.weight;
 }
 
-export function kindOf174(value: number): Kind174 {
+function kindOf174(value: number): Kind174 {
   if (value < 10) return "small";
   return value < 100 ? "medium" : "large";
 }
@@ -48,11 +52,10 @@ export class Store174<T extends Item174 = Item174> {
   describe(id: number): string {
     const item = this.find(id);
     if (!item) {
-      return `module 174: no item ${id}`;
+      return `module 174: no item ${id}; ${new Store173().describe(defaults173.id)}`;
     }
     return `${item.name} (${kindOf174(score174(item))}) [${item.tags.join(", ")}]`;
   }
 }
 
 export const defaults174: Readonly<Item174> = { id: 174, name: "m174", tags: ["a", "b"] };
-

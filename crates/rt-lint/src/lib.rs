@@ -1,0 +1,52 @@
+//! `rt lint` (063): the rules, over the typed IR (007), with the diagnostics of the compiler (016). A rule has its page
+//! in the catalogue, a severity that nothing changes, and no comment turns it off (FR-004).
+
+#![forbid(unsafe_code)]
+
+mod module;
+mod names;
+mod nodes;
+mod rules;
+mod words;
+
+use std::collections::HashMap;
+
+use rtc_diag::Diagnostic;
+use rtc_types::ir::Program;
+
+use module::Module;
+
+/// A file of the project.
+#[derive(Clone, Debug)]
+pub struct SourceFile<'a> {
+    /// Its index in the checked program.
+    pub file: usize,
+    /// Its index in the list of sources the diagnostics point into.
+    pub source: usize,
+    /// Its path from the folder of the project.
+    pub path: &'a str,
+    /// Its text.
+    pub text: &'a str,
+    /// Whether something outside the program reads its exports: an entry point.
+    pub entry: bool,
+    /// The file of the checked program each of its imports leads to, by the specifier.
+    pub imports: HashMap<&'a str, usize>,
+}
+
+/// What the rules find in the files of a project, in no order.
+#[must_use]
+pub fn lint(program: &Program, files: &[SourceFile<'_>]) -> Vec<Diagnostic> {
+    let texts: HashMap<usize, &str> = files.iter().map(|file| (file.file, file.text)).collect();
+    let modules: Vec<Module<'_>> = files.iter().filter_map(|file| Module::of(program, file, &texts)).collect();
+    let mut found = Vec::new();
+    for module in &modules {
+        for rule in rules::OF_A_MODULE {
+            rule(module, &mut found);
+        }
+    }
+    // What a module that does not parse imports is not known.
+    if modules.len() == files.len() {
+        rules::exports::check(&modules, &mut found);
+    }
+    found
+}
