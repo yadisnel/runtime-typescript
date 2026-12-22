@@ -18,6 +18,7 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 
 use rtc_codegen_common::backend::{Backend, CodegenError, CodegenOptions, ObjectFile};
+use rtc_codegen_common::type_tables::TypeFragment;
 use rtc_ir::{Module, Program};
 
 pub use crate::clif::{Clif, clif, write_clif};
@@ -34,11 +35,20 @@ impl Backend for Cranelift {
         cx.finish(lines)
     }
 
+    fn compile_program_object(
+        &self,
+        types: &[&TypeFragment],
+        initializers: &[String],
+        options: &CodegenOptions,
+    ) -> Result<ObjectFile, CodegenError> {
+        program::compile(types, initializers, options)
+    }
+
     fn compile_program(&self, program: &Program, options: &CodegenOptions) -> Result<Vec<ObjectFile>, CodegenError> {
         let compiled = in_parallel(&program.modules, options.workers.get(), |m| self.compile_module(m, options));
         let mut objects = compiled.into_iter().collect::<Result<Vec<_>, _>>()?;
         let fragments: Vec<_> = objects.iter().map(|object| &object.types).collect();
-        let last = program::compile(&fragments, &program.initializers, options)?;
+        let last = self.compile_program_object(&fragments, &program.initializers, options)?;
         objects.push(last);
         Ok(objects)
     }
