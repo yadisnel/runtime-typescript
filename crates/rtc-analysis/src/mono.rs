@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use rtc_swc::common::Spanned;
+use rtc_swc::common::{BytePos, Span, Spanned};
 use rtc_types::intern::{Interner, TypeId, well_known};
 
 use crate::inspect::inspected;
@@ -74,8 +74,44 @@ pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
     maker.mono
 }
 
+/// The type arguments that code written inside `parent` sees of those in force in `env`, a function inside it.
+#[must_use]
+pub fn outer(model: &Model<'_>, parent: Option<FunctionId>, env: &Env) -> Env {
+    let length = parent.map_or(0, |p| scope(model, p).len());
+    env.iter().take(length).cloned().collect()
+}
+
+/// The type arguments `outer` with those of the type parameters `names`: `arguments`, and `unknown` for each one that
+/// has none.
+#[must_use]
+pub fn extended(outer: Env, names: &[String], arguments: &[TypeId]) -> Env {
+    let given = arguments.iter().copied().chain(std::iter::repeat(well_known::UNKNOWN));
+    outer.into_iter().chain(names.iter().cloned().zip(given)).collect()
+}
+
+/// The type arguments given at `span` of `file`, in code where those of `env` are in force.
+pub fn given(model: &Model<'_>, types: &mut Interner, (file, span): (usize, Span), env: &Env) -> Vec<TypeId> {
+    let given = model.program.type_arguments_at(file, span).map(|a| a.arguments.clone()).unwrap_or_default();
+    // `Box<string>` written and the type `new Box("")` makes are one type.
+    let concrete = given.into_iter().map(|ty| {
+        let ty = apply(types, ty, env);
+        types.expand(ty)
+    });
+    concrete.collect()
+}
+
+/// The class that `class` with the type arguments `env` extends, with its own type arguments.
+pub fn base(model: &Model<'_>, types: &mut Interner, class: ClassId, env: &Env) -> Option<(ClassId, Env)> {
+    let info = model.classes[class].as_ref()?;
+    let (base, parent) = (info.base?, info.ast.super_class.as_deref()?);
+    let base_info = model.classes[base].as_ref()?;
+    let arguments = given(model, types, (info.file, parent.span()), env);
+    Some((base, extended(outer(model, Some(base_info.parent), env), &base_info.type_params, &arguments)))
+}
+
 /// The names of the type parameters in force in function `id`, outer ones first.
-fn scope(model: &Model<'_>, id: FunctionId) -> Vec<String> {
+#[must_use]
+pub fn scope(model: &Model<'_>, id: FunctionId) -> Vec<String> {
     let info = &model.functions[id];
     let class = info.class.filter(|_| !info.is_static).and_then(|c| model.classes[c].as_ref());
     let mut names = info.parent.map_or_else(Vec::new, |parent| scope(model, parent));
@@ -164,20 +200,13 @@ impl Maker<'_, '_> {
         !self.model.functions[function].type_params.is_empty()
     }
 
-    /// The type arguments that code written inside `parent` sees of those in force in `env`, a function inside it.
-    fn outer(&self, parent: Option<FunctionId>, env: &Env) -> Env {
-        let length = parent.map_or(0, |p| scope(self.model, p).len());
-        env.iter().take(length).cloned().collect()
-    }
-
     /// A function used as a value: its own type parameters, which no call gives, take any value.
     fn value(&mut self, from: InstanceId, function: FunctionId, env: &Env) {
         if !self.reach.functions.contains(&function) {
             return;
         }
         let info = &self.model.functions[function];
-        let mut to = self.outer(info.parent, env);
-        to.extend(info.type_params.iter().map(|name| (name.clone(), well_known::UNKNOWN)));
+        let to = extended(outer(self.model, info.parent, env), &info.type_params, &[]);
         let target = self.instance(function, to);
         self.edges[from].push(target);
     }
@@ -185,28 +214,25 @@ impl Maker<'_, '_> {
     /// A class made where it is declared without type arguments: one a value holds, or one that is not generic.
     fn class_value(&mut self, class: ClassId, env: &Env) {
         let Some(info) = &self.model.classes[class] else { return };
-        let mut to = self.outer(Some(info.parent), env);
+        let to = outer(self.model, Some(info.parent), env);
         if info.type_params.is_empty() {
             self.class(class, &to);
         } else if !self.model.class_symbols.values().any(|c| *c == class) {
-            to.extend(info.type_params.iter().map(|name| (name.clone(), well_known::UNKNOWN)));
-            self.class(class, &to);
+            self.class(class, &extended(to, &info.type_params, &[]));
         }
     }
 
     fn call(&mut self, from: InstanceId, file: usize, call: &CallSite<'_>, env: &Env) {
         let Some(callee) = call.callee() else { return };
-        let span = rtc_swc::common::Span {
-            lo: rtc_swc::common::BytePos(call.node.lo),
-            hi: rtc_swc::common::BytePos(call.node.hi),
-        };
-        let given = self.model.program.type_arguments_at(file, span).map(|a| a.arguments.clone()).unwrap_or_default();
-        let Some(arguments) = self.arguments(call.node, &given, env) else { return };
+        let span = Span { lo: BytePos(call.node.lo), hi: BytePos(call.node.hi) };
+        let arguments = given(self.model, &mut self.mono.types, (file, span), env);
+        if !self.is_shallow(call.node, &arguments) {
+            return;
+        }
         let target = match self.model.named(file, callee) {
             Some(Named::Function(function)) if self.is_generic(function) => {
                 let info = &self.model.functions[function];
-                let mut to = self.outer(info.parent, env);
-                to.extend(info.type_params.iter().cloned().zip(complete(&arguments, info.type_params.len())));
+                let to = extended(outer(self.model, info.parent, env), &info.type_params, &arguments);
                 Some(self.instance(function, to))
             }
             Some(Named::Class(class)) if call.is_new() => self.new_class(class, &arguments, env),
@@ -226,20 +252,13 @@ impl Maker<'_, '_> {
         }
     }
 
-    /// The type arguments of the call at `node` in the instantiation of `env`; none when one is too deep.
-    fn arguments(&mut self, node: Node, given: &[TypeId], env: &Env) -> Option<Vec<TypeId>> {
-        let mut out = Vec::new();
-        for ty in given {
-            let ty = apply(&mut self.mono.types, *ty, env);
-            // `Box<string>` written and the type `new Box("")` makes are one type.
-            let ty = self.mono.types.expand(ty);
-            if self.depth(ty, &mut Vec::new()) > MAX_DEPTH {
-                self.mono.too_deep.insert(node);
-                return None;
-            }
-            out.push(ty);
+    /// Whether no type argument of `arguments`, those of the call at `node`, is too deep.
+    fn is_shallow(&mut self, node: Node, arguments: &[TypeId]) -> bool {
+        let shallow = arguments.iter().all(|ty| self.depth(*ty, &mut Vec::new()) <= MAX_DEPTH);
+        if !shallow {
+            self.mono.too_deep.insert(node);
         }
-        Some(out)
+        shallow
     }
 
     /// How deep `ty` nests; a type met inside itself adds nothing.
@@ -264,8 +283,7 @@ impl Maker<'_, '_> {
 
     fn new_class(&mut self, class: ClassId, arguments: &[TypeId], env: &Env) -> Option<InstanceId> {
         let info = self.model.classes[class].as_ref()?;
-        let mut to = self.outer(Some(info.parent), env);
-        to.extend(info.type_params.iter().cloned().zip(complete(arguments, info.type_params.len())));
+        let to = extended(outer(self.model, Some(info.parent), env), &info.type_params, arguments);
         self.class(class, &to);
         Some(self.instance(info.constructor, to))
     }
@@ -278,15 +296,12 @@ impl Maker<'_, '_> {
         }
         self.mono.classes.push((class, env.clone()));
         self.instance(info.constructor, env.clone());
-        let (Some(base), Some(parent)) = (info.base, info.ast.super_class.as_deref()) else { return };
-        let Some(base_info) = &self.model.classes[base] else { return };
-        let given = self.model.program.type_arguments_at(info.file, parent.span());
-        let given = given.map(|a| a.arguments.clone()).unwrap_or_default();
-        let node = Node::new(info.file, parent.span());
-        let Some(arguments) = self.arguments(node, &given, env) else { return };
-        let mut to = self.outer(Some(base_info.parent), env);
-        to.extend(base_info.type_params.iter().cloned().zip(complete(&arguments, base_info.type_params.len())));
-        self.class(base, &to);
+        let Some((base, to)) = base(self.model, &mut self.mono.types, class, env) else { return };
+        let Some(parent) = info.ast.super_class.as_deref() else { return };
+        let arguments: Vec<TypeId> = to.iter().map(|(_, ty)| *ty).collect();
+        if self.is_shallow(Node::new(info.file, parent.span()), &arguments) {
+            self.class(base, &to);
+        }
     }
 
     /// Instantiates the reached methods of every class, those with type parameters for each list given to a method
@@ -296,7 +311,7 @@ impl Maker<'_, '_> {
         for (class, env) in self.mono.classes.clone() {
             let Some(info) = &model.classes[class] else { continue };
             for method in &info.methods {
-                self.method(method, if method.is_static { self.outer(Some(info.parent), &env) } else { env.clone() });
+                self.method(method, if method.is_static { outer(model, Some(info.parent), &env) } else { env.clone() });
             }
         }
         for class in &self.reach.classes {
@@ -321,11 +336,6 @@ impl Maker<'_, '_> {
             self.instance(function, env.iter().cloned().chain(own).collect());
         }
     }
-}
-
-/// `arguments` with `unknown` for each parameter that has none.
-fn complete(arguments: &[TypeId], length: usize) -> impl Iterator<Item = TypeId> + '_ {
-    arguments.iter().copied().chain(std::iter::repeat(well_known::UNKNOWN)).take(length)
 }
 
 /// The name of the member a call calls.

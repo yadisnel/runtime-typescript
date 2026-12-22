@@ -15,7 +15,7 @@ use rtc_types::{File, Linked, check_linked};
 
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
-use crate::tsconfig;
+use crate::{rtx, tsconfig};
 
 /// A project read and checked.
 #[derive(Debug)]
@@ -50,6 +50,7 @@ pub fn analyse(
     let mut found = of_entries(&roots, &graph);
     found.extend(graph.diagnostics.iter().map(|d| diagnostic(d.code, &d.message, (d.index, d.start, d.end), "")));
     found.extend(of_types(&mut graph, &sources));
+    found.extend(rtx::warnings(&graph, Path::new(&context.toolchain)));
     if let Some((drift, file)) = tsconfig::drift(&project.folder, sources.len()) {
         found.extend(drift);
         sources.push(file);

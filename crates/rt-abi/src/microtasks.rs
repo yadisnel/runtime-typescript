@@ -60,7 +60,8 @@ pub unsafe fn enqueue(f: extern "C-unwind" fn(*mut u8), env: *mut u8) {
     with_queue(|queue| queue.push_back((f, env)));
 }
 
-/// Runs the queued microtasks and those they queue, until there are none. Gives how many there were.
+/// Runs the queued microtasks and those they queue, until there are none, and then reports the rejections that nothing
+/// handles. Gives how many microtasks there were.
 ///
 /// # Panics
 ///
@@ -71,5 +72,6 @@ pub fn run() -> usize {
         f(env);
         count += 1;
     }
+    crate::rejection::check();
     count
 }

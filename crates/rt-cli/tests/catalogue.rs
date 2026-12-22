@@ -18,7 +18,13 @@ use rtc_resolve::provider::MemoryProvider;
 const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
 
 /// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
-const ELSEWHERE: [(Code, &str, &str); 8] = [
+const ELSEWHERE: [(Code, &str, &str); 14] = [
+    (Code::BuildAssetsTooLarge, "crates/rtc-link/tests/sections.rs", "Code::BuildAssetsTooLarge.name()"),
+    (Code::BuildDynamicLib, "crates/rtc-link/tests/inputs.rs", "Code::BuildDynamicLib.name()"),
+    (Code::BuildLink, "crates/rtc-link/tests/link.rs", "Code::BuildLink.name()"),
+    (Code::BuildTargetMissing, "crates/rtc-link/tests/inputs.rs", "Code::BuildTargetMissing.name()"),
+    (Code::ModuleRtxExperimental, "crates/rt-cli/tests/rtx.rs", "module::rtx-experimental"),
+    (Code::ModuleRtxStable, "crates/rt-cli/tests/rtx.rs", "module::rtx-stable"),
     (Code::ModuleNoExport, "crates/rtc-resolve/tests/rules.rs", "codes::NO_EXPORT"),
     (Code::ModuleServerInClient, "crates/rtc-resolve/tests/graph.rs", "codes::SERVER_IN_CLIENT"),
     (Code::ProjectLock, "crates/rt-cli/tests/lock.rs", "project::lock"),

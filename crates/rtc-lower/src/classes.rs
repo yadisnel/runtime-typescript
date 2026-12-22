@@ -1,138 +1,221 @@
-//! Classes (009 FR-009): the struct and the vtable of their instances, their constructors, methods and accessors as
-//! functions whose first parameter is `this`, and their statics as globals of the module.
+//! Classes (009 FR-009): the struct and the vtable of their objects, and the signatures of their constructors, methods
+//! and accessors, functions whose first parameter is `this`.
 
-use rtc_analysis::collect::{constructor_param, field_name, instance_initializer};
-use rtc_analysis::layout::Absence;
-use rtc_analysis::model::{ClassId, FunctionKind, Param, key_name};
-use rtc_ir::{Op, Shape, Signature, Slot, Type, Value, Vtable};
-use rtc_swc::ast::{Class, ClassMember, Constructor, Expr, NewExpr, Pat};
-use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Type as Checked, TypeId};
-use rtc_types::ir::SymbolId;
+use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, MethodInfo, key_name};
+use rtc_analysis::mono::{extended, given, outer};
+use rtc_analysis::subst::Env;
+use rtc_ir::{Shape, Signature, Slot, Type, Vtable};
+use rtc_swc::ast::Class;
+use rtc_swc::common::Span;
+use rtc_types::intern::{Property, TypeId};
 
-use crate::calls::Arguments;
-use crate::context::{FunctionCx, Lower, ModuleCx, Receiver, Scope};
-use crate::functions::{Source, emit};
+use crate::context::{Lower, ModuleCx};
+use crate::instances::{ClassInstance, ClassKey};
 use crate::ssa::index;
 
-/// A method or an accessor: its name and its kind.
-pub(crate) type Member<'n> = (&'n str, FunctionKind);
+/// A method or an accessor: its name, its kind and, for a generic method, the type arguments of the call.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Member<'n> {
+    pub name: &'n str,
+    pub kind: FunctionKind,
+    pub args: &'n [TypeId],
+}
+
+impl<'n> Member<'n> {
+    pub fn method(name: &'n str) -> Self {
+        Self { name, kind: FunctionKind::Method, args: &[] }
+    }
+
+    pub fn getter(name: &'n str) -> Self {
+        Self { name, kind: FunctionKind::Getter, args: &[] }
+    }
+
+    pub fn setter(name: &'n str) -> Self {
+        Self { name, kind: FunctionKind::Setter, args: &[] }
+    }
+
+    fn is(&self, method: &MethodInfo) -> bool {
+        method.name == self.name && method.kind == self.kind
+    }
+}
 
 /// A function of a class.
+#[derive(Clone, Debug)]
 pub(crate) struct Callable {
     pub name: String,
-    /// Its signature, with `this` first unless it is static.
+    /// Its signature, with `this` first unless it is static, and then the environment of a class declared in a function
+    /// for a constructor or a static member.
     pub signature: Signature,
     /// The checker's types of its parameters.
-    types: Vec<TypeId>,
+    pub types: Vec<TypeId>,
     /// Whether the last one is a rest parameter.
     pub rest: bool,
+    /// Whether its code runs: nothing calls it otherwise.
+    pub is_live: bool,
 }
 
-/// The constructor `class` writes.
-fn written_constructor(class: &Class) -> Option<&Constructor> {
-    class.body.iter().find_map(|m| match m {
-        ClassMember::Constructor(c) if c.body.is_some() => Some(c),
-        _ => None,
-    })
+impl Callable {
+    /// The types of its own parameters, without `this` and the environment of its class.
+    pub fn own_params(&self) -> &[Type] {
+        &self.signature.params[self.signature.params.len() - self.types.len()..]
+    }
 }
 
-impl ModuleCx<'_> {
-    /// The class that gives the instances of `class`, or `class` itself, the member `name`: the class or its nearest
+/// A member in a vtable, with the class that declares it first.
+pub(crate) type SlotMember = (ClassKey, String, FunctionKind);
+
+/// The name of the field of the objects of `class`, declared in a function, that holds the environment of the class.
+pub(crate) fn environment_field(class: ClassId) -> String {
+    format!("{}{class}", rtc_analysis::shapes::CLASS_FIELD)
+}
+
+impl<'a> ModuleCx<'a> {
+    pub fn instance(&self, key: ClassKey) -> &'a ClassInstance {
+        &self.shared.instances.classes[key]
+    }
+
+    /// The declaration of `class`; every class that runs has one.
+    pub fn class_ast(&self, class: ClassId) -> Option<&'a Class> {
+        self.shared.model.classes[class].as_ref().map(|info| info.ast)
+    }
+
+    /// Whether `class` is declared in a function or a block, which makes another class each time it runs.
+    pub fn is_local_class(&self, class: ClassId) -> bool {
+        self.shared.model.classes[class].as_ref().is_some_and(|info| info.is_local)
+    }
+
+    fn own_member(&self, class: ClassId, member: Member<'_>, is_static: bool) -> Option<&'a MethodInfo> {
+        let methods = self.shared.model.classes[class].iter().flat_map(|info| &info.methods);
+        methods.filter(|m| m.is_static == is_static).find(|m| member.is(m))
+    }
+
+    /// The class that gives the objects of `key`, or `key` itself, the member `member`: the class or its nearest
     /// ancestor.
-    pub fn owner(&self, class: ClassId, (name, kind): Member<'_>, is_static: bool) -> Option<ClassId> {
-        let own = |c: &ClassId| {
-            let methods = self.shared.model.classes[*c].iter().flat_map(|info| &info.methods);
-            methods.filter(|m| m.is_static == is_static).any(|m| m.name == name && m.kind == kind)
-        };
-        self.shared.model.ancestry(class).into_iter().find(own)
+    pub fn owner(&self, key: ClassKey, member: Member<'_>) -> Option<ClassKey> {
+        let ancestry = self.shared.instances.ancestry(key);
+        ancestry.into_iter().find(|k| self.own_member(self.instance(*k).class, member, false).is_some())
     }
 
-    fn class_name(&self, class: ClassId) -> String {
-        let info = &self.program().classes[class];
-        let module = self.program().module(info.file).map_or("", |m| m.name.as_str());
-        format!("{module}#{}", info.name)
-    }
-
-    fn member_name(&self, class: ClassId, (name, kind): Member<'_>, is_static: bool) -> String {
-        let kind = match kind {
-            FunctionKind::Getter => "@get.",
-            FunctionKind::Setter => "@set.",
-            _ => "",
-        };
-        let place = if is_static { "@static." } else { "" };
-        format!("{}.{place}{kind}{name}", self.class_name(class))
+    /// The class that gives `class` the static member `member`.
+    pub fn static_owner(&self, class: ClassId, member: Member<'_>) -> Option<ClassId> {
+        let ancestry = self.shared.model.ancestry(class);
+        ancestry.into_iter().find(|c| self.own_member(*c, member, true).is_some())
     }
 
     /// Declares a function of `class` when another module has it.
-    fn callable(&mut self, class: ClassId, callable: Callable) -> Callable {
+    pub fn outside(&mut self, class: ClassId, callable: Callable) -> Callable {
         if self.program().classes[class].file != self.file {
             self.declare(&callable.name, callable.signature.clone());
         }
         callable
     }
 
-    /// The member `member` that `class` declares itself.
-    pub fn member(&mut self, class: ClassId, member: Member<'_>, is_static: bool, span: Span) -> Lower<Callable> {
-        let shared = self.shared;
-        let info = &self.program().classes[class];
-        let statics = info.statics.iter().find(|p| p.name == member.0).cloned();
-        let of_instance = || shared.objects.properties(&[info.instance], member.0).into_iter().next();
-        let Some(property) = (if is_static { statics } else { of_instance() }) else {
-            return self.fail(span, format!("the member `{}`", member.0));
-        };
-        let (mut signature, types, rest) = match member.1 {
+    /// The member `member` that the class `key` declares itself.
+    pub fn member(&mut self, key: ClassKey, member: Member<'_>, span: Span) -> Lower<Callable> {
+        let ClassInstance { class, env, .. } = self.instance(key);
+        let property = self.properties(&[self.instance_type(key)], member.name).into_iter().next();
+        let this = self.class_type(key, span)?;
+        let mut callable = self.member_of(*class, member, (false, env), property, span)?;
+        callable.signature.params.insert(0, this);
+        Ok(self.outside(*class, callable))
+    }
+
+    /// The static member `member` that `class` declares itself.
+    pub fn static_member(&mut self, class: ClassId, member: Member<'_>, span: Span) -> Lower<Callable> {
+        let property = self.program().classes[class].statics.iter().find(|p| p.name == member.name).cloned();
+        let env = self.class_scope(class);
+        let mut callable = self.member_of(class, member, (true, &env), property, span)?;
+        if self.is_local_class(class) {
+            callable.signature.params.insert(0, Type::Ptr);
+        }
+        Ok(self.outside(class, callable))
+    }
+
+    /// The type arguments given at `span`, with those in force.
+    pub fn given(&self, span: Span) -> Vec<TypeId> {
+        given(self.shared.model, &mut self.shared.types.borrow_mut(), (self.file, span), &self.env)
+    }
+
+    /// The class `class` with the type arguments given at `span`; none when the program makes no object of it.
+    pub fn key_at(&self, class: ClassId, span: Span) -> Option<ClassKey> {
+        let names = self.shared.model.classes[class].as_ref().map_or(&[][..], |info| info.type_params.as_slice());
+        let env = extended(self.class_scope(class), names, &self.given(span));
+        self.shared.instances.key(class, &env)
+    }
+
+    /// The type arguments in force around the declaration of `class`, seen from the code being lowered.
+    pub fn class_scope(&self, class: ClassId) -> Env {
+        let parent = self.shared.model.classes[class].as_ref().map(|info| info.parent);
+        outer(self.shared.model, parent, &self.env)
+    }
+
+    /// The member `member` of `class` with the type arguments `env`, whose type `property` has.
+    fn member_of(
+        &mut self,
+        class: ClassId,
+        member: Member<'_>,
+        (is_static, env): (bool, &Env),
+        property: Option<Property>,
+        span: Span,
+    ) -> Lower<Callable> {
+        let Some(property) = property else { return self.fail(span, format!("the member `{}`", member.name)) };
+        let function = self.own_member(class, member, is_static).and_then(|method| method.function);
+        let names = function.map_or(&[][..], |id| self.shared.model.functions[id].type_params.as_slice());
+        let env = extended(env.clone(), names, member.args);
+        let ty = self.instantiated(property.ty, &env);
+        let (signature, types, rest) = match member.kind {
             FunctionKind::Getter => {
-                (Signature { params: Vec::new(), ret: self.value_type(property.ty, span)? }, Vec::new(), false)
+                (Signature { params: Vec::new(), ret: self.value_type(ty, span)? }, Vec::new(), false)
             }
             FunctionKind::Setter => {
-                let params = vec![self.value_type(property.ty, span)?];
-                (Signature { params, ret: Type::Void }, vec![property.ty], false)
+                (Signature { params: vec![self.value_type(ty, span)?], ret: Type::Void }, vec![ty], false)
             }
-            _ => {
-                let signature = self.signature_of(property.ty, span)?;
-                (signature, self.parameter_types(property.ty), self.has_rest(property.ty))
-            }
+            _ => (self.signature_of(ty, span)?, self.parameter_types(ty), self.has_rest(ty)),
         };
-        if !is_static {
-            signature.params.insert(0, self.class_type(class, span)?);
-        }
-        let name = self.member_name(class, member, is_static);
-        Ok(self.callable(class, Callable { name, signature, types, rest }))
+        let name = function.and_then(|id| self.shared.instances.name_of(id, &env));
+        let is_live = name.is_some();
+        let name = name.unwrap_or_default().to_owned();
+        Ok(Callable { name, signature, types, rest, is_live })
     }
 
-    /// The function that gives its fields to a new instance of `class`.
-    fn constructor(&mut self, class: ClassId, span: Span) -> Lower<Callable> {
-        let construct = &self.program().classes[class].construct;
-        let mut signature = self.signature(construct, span)?;
-        signature.params.insert(0, self.class_type(class, span)?);
-        signature.ret = Type::Void;
+    /// The function that gives its fields to a new object of the class `key`.
+    pub fn constructor(&mut self, key: ClassKey, span: Span) -> Lower<Callable> {
+        let ClassInstance { class, env, .. } = self.instance(key);
+        let function: Option<FunctionId> = self.shared.model.classes[*class].as_ref().map(|info| info.constructor);
+        let mut construct = self.program().classes[*class].construct.clone();
+        construct.type_params.clear();
+        construct.params.iter_mut().for_each(|p| p.ty = self.concrete_in(p.ty, env));
+        construct.ret = rtc_types::intern::well_known::VOID;
+        let mut signature = self.signature(&construct, span)?;
+        if self.is_local_class(*class) {
+            signature.params.insert(0, Type::Ptr);
+        }
+        signature.params.insert(0, self.class_type(key, span)?);
         let types = construct.params.iter().map(|p| p.ty).collect();
         let rest = construct.params.last().is_some_and(|p| p.rest);
-        let name = format!("{}.@constructor", self.class_name(class));
-        Ok(self.callable(class, Callable { name, signature, types, rest }))
+        let name = function.and_then(|id| self.shared.instances.name_of(id, env));
+        let is_live = name.is_some();
+        let name = name.unwrap_or_default().to_owned();
+        Ok(self.outside(*class, Callable { name, signature, types, rest, is_live }))
     }
 
-    /// The struct of the instances of `class`, with its superclass and its vtable.
-    pub fn class_type(&mut self, class: ClassId, span: Span) -> Lower<Type> {
-        if let Some(shape) = self.class_shapes.get(&class) {
+    /// The struct of the objects of the class `key`, with its superclass and its vtable.
+    pub fn class_type(&mut self, key: ClassKey, span: Span) -> Lower<Type> {
+        if let Some(shape) = self.class_shapes.get(&key) {
             return Ok(Type::Struct(*shape));
         }
-        let shared = self.shared;
-        let Some(shape) = shared.objects.class_shape(class) else { return self.fail(span, "a generic class") };
-        let base = self.program().classes[class].base;
-        let ast = shared.model.classes[class].as_ref().map(|info| info.ast);
-        if base.is_none() && ast.is_some_and(|ast| ast.super_class.is_some()) {
+        let ClassInstance { class, base, shape, .. } = self.instance(key);
+        if base.is_none() && self.class_ast(*class).is_some_and(|ast| ast.super_class.is_some()) {
             return self.fail(span, "a class that extends this value");
         }
         let extends = match base {
             Some(base) => {
-                self.class_type(base, span)?;
-                Some(self.class_shapes[&base])
+                self.class_type(*base, span)?;
+                Some(self.class_shapes[base])
             }
             None => None,
         };
-        let mut fields = self.fields(shape, &[], span)?;
+        let mut fields = self.fields(*shape, &[], span)?;
         if let Some(base) = extends {
             // A field declared again with a narrower type is the field of the superclass.
             let inherited = self.out.shapes[base as usize].fields.clone();
@@ -143,11 +226,11 @@ impl ModuleCx<'_> {
         }
         let id = index(self.out.shapes.len());
         self.out.shapes.push(Shape { name: format!("@object.{shape}"), extends, vtable: None, fields });
-        self.class_shapes.insert(class, id);
-        if shared.objects.has_vtable(shape) {
+        self.class_shapes.insert(key, id);
+        if self.shapes().shapes[*shape].layout.vtable {
             let vtable = Vtable {
                 extends: extends.and_then(|base| self.out.shapes[base as usize].vtable),
-                slots: self.slots(class, span)?,
+                slots: self.slots(key, span)?,
             };
             self.out.vtables.push(vtable);
             self.out.shapes[id as usize].vtable = Some(index(self.out.vtables.len() - 1));
@@ -155,18 +238,26 @@ impl ModuleCx<'_> {
         Ok(Type::Struct(id))
     }
 
-    /// The class whose instances have the type `ty`.
-    pub fn class_of(&self, ty: &Type) -> Option<ClassId> {
-        let Type::Struct(shape) = ty else { return None };
-        self.class_shapes.iter().find(|(_, s)| *s == shape).map(|(class, _)| *class)
+    /// The checker's type of the objects of the class `key`.
+    pub fn instance_type(&self, key: ClassKey) -> TypeId {
+        let ClassInstance { class, env, .. } = self.instance(key);
+        self.concrete_in(self.program().classes[*class].instance, env)
     }
 
-    /// The members in the vtable of `class`, those of its ancestors first, each with the class that declares it first.
-    pub fn slot_members(&self, class: ClassId) -> Vec<(ClassId, String, FunctionKind)> {
-        let mut out: Vec<(ClassId, String, FunctionKind)> = Vec::new();
-        for ancestor in self.shared.model.ancestry(class).into_iter().rev() {
-            let methods = self.shared.model.classes[ancestor].iter().flat_map(|info| &info.methods);
-            for method in methods.filter(|m| !m.is_static && !m.name.starts_with('#')) {
+    /// The class whose objects have the type `ty`.
+    pub fn class_of(&self, ty: &Type) -> Option<ClassKey> {
+        let Type::Struct(shape) = ty else { return None };
+        self.class_shapes.iter().find(|(_, s)| *s == shape).map(|(key, _)| *key)
+    }
+
+    /// The members in the vtable of the class `key`, those of its ancestors first. A generic method has none: the code
+    /// asks the object for its class.
+    pub fn slot_members(&self, key: ClassKey) -> Vec<SlotMember> {
+        let mut out: Vec<SlotMember> = Vec::new();
+        for ancestor in self.shared.instances.ancestry(key).into_iter().rev() {
+            let info = self.shared.model.classes[self.instance(ancestor).class].as_ref();
+            let methods = info.into_iter().flat_map(|info| &info.methods);
+            for method in methods.filter(|m| !m.is_static && !m.name.starts_with('#') && !self.is_generic(m)) {
                 if !out.iter().any(|(_, name, kind)| *name == method.name && *kind == method.kind) {
                     out.push((ancestor, method.name.clone(), method.kind));
                 }
@@ -175,389 +266,48 @@ impl ModuleCx<'_> {
         out
     }
 
-    fn slots(&mut self, class: ClassId, span: Span) -> Lower<Vec<Slot>> {
-        let members = self.slot_members(class);
-        members.iter().map(|(first, name, kind)| self.slot(class, *first, (name, *kind), span)).collect()
+    fn is_generic(&self, method: &MethodInfo) -> bool {
+        method.function.is_some_and(|id| !self.shared.model.functions[id].type_params.is_empty())
     }
 
-    /// The slot of `member`, which `first` is the first to declare, in the vtable of `class`. Its signature is the one
-    /// `first` gives it, which a call through that class uses.
-    fn slot(&mut self, class: ClassId, first: ClassId, member: Member<'_>, span: Span) -> Lower<Slot> {
-        let owner = self.owner(class, member, false).unwrap_or(first);
-        let mut signature = self.member(first, member, false, span)?.signature;
+    fn slots(&mut self, key: ClassKey, span: Span) -> Lower<Vec<Slot>> {
+        let members = self.slot_members(key);
+        let member = |name, kind| Member { name, kind, args: &[] };
+        members.iter().map(|(first, name, kind)| self.slot(key, *first, member(name, *kind), span)).collect()
+    }
+
+    /// The slot of `member`, which `first` is the first to declare, in the vtable of the class `key`. Its signature is
+    /// the one `first` gives it, which a call through that class uses.
+    pub fn slot(&mut self, key: ClassKey, first: ClassKey, member: Member<'_>, span: Span) -> Lower<Slot> {
+        let owner = self.owner(key, member).unwrap_or(first);
+        let mut signature = self.member(first, member, span)?.signature;
         signature.params[0] = self.class_type(owner, span)?;
-        let has_code = {
-            let methods = self.shared.model.classes[owner].iter().flat_map(|info| &info.methods);
-            methods.filter(|m| !m.is_static).any(|m| (m.name.as_str(), m.kind) == member && m.function.is_some())
-        };
-        let function = if has_code {
-            let own = self.member(owner, member, false, span)?;
-            Some(if own.signature == signature {
-                own.name
-            } else {
-                let name = self.bridge_name(owner, first, member);
-                self.callable(owner, Callable { name, signature: signature.clone(), types: Vec::new(), rest: false })
-                    .name
-            })
-        } else {
+        let own = self.member(owner, member, span)?;
+        let function = if !own.is_live {
             None
+        } else if own.signature == signature {
+            Some(own.name)
+        } else {
+            let name = self.bridge_name(&own.name, first);
+            let bridge = Callable { name, signature: signature.clone(), types: Vec::new(), rest: false, is_live: true };
+            Some(self.outside(self.instance(owner).class, bridge).name)
         };
-        let kind = match member.1 {
+        let kind = match member.kind {
             FunctionKind::Getter => "@get.",
             FunctionKind::Setter => "@set.",
             _ => "",
         };
-        Ok(Slot { name: format!("{kind}{}", member.0), signature, function })
+        Ok(Slot { name: format!("{kind}{}", member.name), signature, function })
     }
 
-    fn bridge_name(&self, owner: ClassId, first: ClassId, member: Member<'_>) -> String {
-        format!("{}.@as.{}", self.member_name(owner, member, false), self.program().classes[first].name)
+    /// The name of the function that gives the method `method` the signature of the class `first`.
+    pub fn bridge_name(&self, method: &str, first: ClassKey) -> String {
+        let name = &self.instance(first).name;
+        format!("{method}.@as.{}", name.rsplit_once('#').map_or(name.as_str(), |(_, name)| name))
     }
 
-    /// Lowers the functions of `class`, a class of the module.
-    pub fn class_functions(&mut self, class: ClassId) {
-        let Some(info) = &self.shared.model.classes[class] else { return };
-        let span = info.ast.span;
-        let constructor = self.constructor_function(class, info.ast);
-        self.unsupported.extend(constructor.err());
-        for member in &info.ast.body {
-            let (name, function, kind, is_static) = match member {
-                ClassMember::Method(m) => {
-                    (key_name(self.shared.model, info.file, &m.key), &m.function, m.kind, m.is_static)
-                }
-                ClassMember::PrivateMethod(m) => (Some(format!("#{}", m.key.name)), &m.function, m.kind, m.is_static),
-                _ => continue,
-            };
-            let Some(source) = Source::function(function) else { continue };
-            let done = match name {
-                Some(name) => self.method((class, is_static), (&name, kind_of(kind)), &source),
-                None => self.fail(member.span(), "a computed key"),
-            };
-            self.unsupported.extend(done.err());
-        }
-        if self.shared.objects.class_shape(class).is_some_and(|shape| self.shared.objects.has_vtable(shape)) {
-            for (first, name, kind) in self.slot_members(class) {
-                let done = self.bridge(class, first, (&name, kind), span);
-                self.unsupported.extend(done.err());
-            }
-        }
+    /// The name a member of `class` is declared with; none for a key computed when the program runs.
+    pub fn key_name(&self, class: ClassId, key: &rtc_swc::ast::PropName) -> Option<String> {
+        key_name(self.shared.model, self.program().classes[class].file, key)
     }
-
-    fn method(&mut self, (class, is_static): (ClassId, bool), member: Member<'_>, source: &Source<'_>) -> Lower<()> {
-        self.runs_through(source)?;
-        let callable = self.member(class, member, is_static, source.span)?;
-        let types = callable.types;
-        let own = usize::from(!is_static);
-        emit(self, callable.name, source.span, &callable.signature, None, |f, params| {
-            f.scope = Some(Scope { class, is_static });
-            f.this = params[..own].first().map(|this| Receiver::Value(*this));
-            f.code(source, &params[own..], &types)
-        })
-    }
-
-    /// The function that fills the slot of a method of `class` whose signature is not the one of the slot: it converts
-    /// the arguments and the result.
-    fn bridge(&mut self, class: ClassId, first: ClassId, member: Member<'_>, span: Span) -> Lower<()> {
-        if self.owner(class, member, false) != Some(class) {
-            return Ok(());
-        }
-        let slot = self.slot(class, first, member, span)?;
-        let name = self.bridge_name(class, first, member);
-        if slot.function.as_ref() != Some(&name) {
-            return Ok(());
-        }
-        let own = self.member(class, member, false, span)?;
-        emit(self, name, span, &slot.signature, None, |f, params| {
-            let args = f.passed(params, &own.signature.params, span)?;
-            let value = f.call_op(Op::Call { function: own.name, args }, own.signature.ret);
-            f.return_value(value, span)
-        })
-    }
-
-    fn constructor_function(&mut self, class: ClassId, ast: &Class) -> Lower<()> {
-        let callable = self.constructor(class, ast.span)?;
-        let types = callable.types;
-        let base = self.program().classes[class].base;
-        emit(self, callable.name, ast.span, &callable.signature, None, |f, params| {
-            f.scope = Some(Scope { class, is_static: false });
-            f.this = Some(Receiver::Value(params[0]));
-            let Some(written) = written_constructor(ast) else {
-                if let Some(base) = base {
-                    let parent = f.cx.constructor(base, ast.span)?;
-                    let args = f.passed(&params[1..], &parent.signature.params[1..], ast.span)?;
-                    f.construct(params[0], parent, args);
-                }
-                f.initialize(class)?;
-                return f.end_of_code(ast.span);
-            };
-            for ((param, value), ty) in written.params.iter().map(constructor_param).zip(&params[1..]).zip(&types) {
-                let pat = match param {
-                    Param::Pattern(pat) => pat.clone(),
-                    Param::Field(binding) => Pat::Ident(binding.clone()),
-                    Param::FieldDefault(assign) => Pat::Assign(assign.clone()),
-                };
-                f.parameter(&pat, *value, *ty)?;
-            }
-            if base.is_none() {
-                f.initialize(class)?;
-            }
-            f.block(written.body.as_ref().map_or(&[], |body| &body.stmts))?;
-            f.end_of_code(ast.span)
-        })
-    }
-}
-
-fn kind_of(kind: rtc_swc::ast::MethodKind) -> FunctionKind {
-    match kind {
-        rtc_swc::ast::MethodKind::Method => FunctionKind::Method,
-        rtc_swc::ast::MethodKind::Getter => FunctionKind::Getter,
-        rtc_swc::ast::MethodKind::Setter => FunctionKind::Setter,
-    }
-}
-
-impl FunctionCx<'_, '_> {
-    /// The instance the function runs on, seen as one of its class.
-    pub fn this_object(&mut self) -> Option<Value> {
-        match self.this? {
-            Receiver::Value(value) => Some(value),
-            Receiver::Captured(field) => Some(self.captured(field)),
-        }
-    }
-
-    /// The class `expr` stands for: its name, or `this` in a static member.
-    pub fn class_value(&mut self, expr: &Expr) -> Option<ClassId> {
-        match crate::exprs::bare(expr) {
-            Expr::This(_) => self.scope.filter(|s| s.is_static).map(|s| s.class),
-            expr => {
-                let symbol = self.cx.named(expr)?;
-                let class = self.cx.shared.classes.get(&symbol).copied()?;
-                self.check_class(class, symbol);
-                Some(class)
-            }
-        }
-    }
-
-    /// Throws `ERR_TDZ` when the declaration of `class` did not run. The code of the class sees its own binding, which
-    /// has a value before the statics run.
-    fn check_class(&mut self, class: ClassId, symbol: SymbolId) {
-        if !self.cx.shared.late.contains(&symbol) || self.scope.is_some_and(|s| s.class == class) {
-            return;
-        }
-        let ready = self.class_flag(symbol);
-        let ready = self.body.emit(Op::LoadGlobal(ready), Type::I1);
-        self.check_ready(ready, symbol);
-    }
-
-    fn class_flag(&mut self, symbol: SymbolId) -> u32 {
-        let external = self.cx.program().symbols[symbol].file != self.cx.file;
-        let name = format!("{}.@ready", self.cx.global_name(symbol));
-        self.cx.global(name, Type::I1, external)
-    }
-
-    /// Runs the declaration of `class`: its static fields and blocks, in order.
-    pub fn define_class(&mut self, class: ClassId, symbol: SymbolId) -> Lower<()> {
-        let Some(info) = &self.cx.shared.model.classes[class] else { return Ok(()) };
-        let outer = self.scope.replace(Scope { class, is_static: true });
-        for member in &info.ast.body {
-            let (name, value) = match member {
-                ClassMember::ClassProp(p) if p.is_static && !p.declare => {
-                    (key_name(self.cx.shared.model, info.file, &p.key), &p.value)
-                }
-                ClassMember::PrivateProp(p) if p.is_static => (Some(format!("#{}", p.key.name)), &p.value),
-                ClassMember::StaticBlock(block) => {
-                    self.block(&block.body.stmts)?;
-                    continue;
-                }
-                _ => continue,
-            };
-            let Some(name) = name else { return self.fail(member.span(), "a computed key") };
-            let (global, ty) = self.static_field(class, &name, member.span())?;
-            let value = match value {
-                Some(value) => self.expr(value)?,
-                None if self.cx.members(&ty).contains(&Type::Undefined) => self.undefined(),
-                None => continue,
-            };
-            let value = self.fitted(value, &ty, member.span())?;
-            self.body.effect(Op::StoreGlobal { global, value });
-        }
-        self.scope = outer;
-        if self.cx.shared.late.contains(&symbol) {
-            let (global, value) = (self.class_flag(symbol), self.boolean(true));
-            self.body.effect(Op::StoreGlobal { global, value });
-        }
-        Ok(())
-    }
-
-    /// The class that declares the static field `name` of `class`, itself or an ancestor.
-    fn static_owner(&self, class: ClassId, name: &str) -> Option<ClassId> {
-        let model = self.cx.shared.model;
-        model.ancestry(class).into_iter().find(|c| {
-            let info = model.classes[*c].as_ref();
-            info.is_some_and(|info| {
-                info.ast.body.iter().any(|m| match m {
-                    ClassMember::ClassProp(p) if p.is_static => {
-                        key_name(model, info.file, &p.key).as_deref() == Some(name)
-                    }
-                    ClassMember::PrivateProp(p) => p.is_static && name.strip_prefix('#') == Some(&*p.key.name),
-                    _ => false,
-                })
-            })
-        })
-    }
-
-    /// The global of the static field `name` that `class` declares, and its type.
-    fn static_field(&mut self, class: ClassId, name: &str, span: Span) -> Lower<(u32, Type)> {
-        let info = &self.cx.program().classes[class];
-        let Some(property) = info.statics.iter().find(|p| p.name == name) else {
-            return self.fail(span, format!("the static member `{name}`"));
-        };
-        let mut ty = self.cx.value_type(property.ty, span)?;
-        if property.optional {
-            ty = self.cx.union(&[ty, Type::Undefined]);
-        }
-        let external = info.file != self.cx.file;
-        let name = format!("{}.@static.{name}", self.cx.class_name(class));
-        Ok((self.cx.global(name, ty.clone(), external), ty))
-    }
-
-    pub fn read_static(&mut self, class: ClassId, name: &str, span: Span) -> Lower<Value> {
-        if let Some(owner) = self.static_owner(class, name) {
-            let (global, ty) = self.static_field(owner, name, span)?;
-            return Ok(self.body.emit(Op::LoadGlobal(global), ty));
-        }
-        let member = (name, FunctionKind::Getter);
-        let Some(owner) = self.cx.owner(class, member, true) else {
-            return self.fail(span, "a method as a value");
-        };
-        let getter = self.cx.member(owner, member, true, span)?;
-        Ok(self.call_op(Op::Call { function: getter.name, args: Vec::new() }, getter.signature.ret))
-    }
-
-    pub fn write_static(&mut self, class: ClassId, name: &str, value: Value, span: Span) -> Lower<()> {
-        if let Some(owner) = self.static_owner(class, name) {
-            if owner != class {
-                // JavaScript gives the subclass a property of its own.
-                return self.fail(span, "a write of a static field through a subclass");
-            }
-            let (global, ty) = self.static_field(owner, name, span)?;
-            let value = self.fitted(value, &ty, span)?;
-            self.body.effect(Op::StoreGlobal { global, value });
-            return Ok(());
-        }
-        let member = (name, FunctionKind::Setter);
-        let Some(owner) = self.cx.owner(class, member, true) else {
-            return self.fail(span, format!("the static member `{name}`"));
-        };
-        let setter = self.cx.member(owner, member, true, span)?;
-        let args = self.passed(&[value], &setter.signature.params, span)?;
-        self.call_op(Op::Call { function: setter.name, args }, Type::Void);
-        Ok(())
-    }
-
-    /// The call of the static method `name` of `class`; none when it is not a method.
-    pub fn call_static(&mut self, class: ClassId, name: &str, arguments: &Arguments<'_>) -> Lower<Option<Value>> {
-        let member = (name, FunctionKind::Method);
-        let Some(owner) = self.cx.owner(class, member, true) else { return Ok(None) };
-        let method = self.cx.member(owner, member, true, arguments.span)?;
-        let args = self.args(arguments, method.rest, &method.signature.params)?;
-        Ok(Some(self.call_op(Op::Call { function: method.name, args }, method.signature.ret)))
-    }
-
-    /// `new C(…)`.
-    pub fn new_object(&mut self, new: &NewExpr) -> Lower<Value> {
-        let Some(class) = self.class_value(&new.callee) else {
-            return self.fail(new.span, "a `new` of this value");
-        };
-        let ty = self.cx.class_type(class, new.span)?;
-        let object = self.alloc(ty);
-        let shared = self.cx.shared;
-        let absences = shared.objects.class_shape(class).map_or_else(Vec::new, |shape| shared.objects.absences(shape));
-        self.start_fields(object, &absences, |absence| absence != Absence::Bit, new.span)?;
-        let constructor = self.cx.constructor(class, new.span)?;
-        let arguments = Arguments { args: new.args.as_deref().unwrap_or_default(), span: new.span };
-        let args = self.args(&arguments, constructor.rest, &constructor.signature.params[1..])?;
-        self.construct(object, constructor, args);
-        Ok(self.cast(object, &Type::Ptr))
-    }
-
-    /// Runs `constructor` on `object`.
-    fn construct(&mut self, object: Value, constructor: Callable, args: Vec<Value>) {
-        let this = self.cast(object, &constructor.signature.params[0]);
-        let args = [this].into_iter().chain(args).collect();
-        self.call_op(Op::Call { function: constructor.name, args }, Type::Void);
-    }
-
-    /// `super(…)`, after which the fields of the class get their values.
-    pub fn super_constructor(&mut self, arguments: &Arguments<'_>) -> Lower<Value> {
-        let class = self.scope.map(|s| s.class);
-        let base = class.and_then(|class| self.cx.program().classes[class].base);
-        let (Some(class), Some(base)) = (class, base) else {
-            return self.fail(arguments.span, "`super` of this class");
-        };
-        let parent = self.cx.constructor(base, arguments.span)?;
-        let args = self.args(arguments, parent.rest, &parent.signature.params[1..])?;
-        let Some(this) = self.this_object() else { return self.fail(arguments.span, "`super` here") };
-        self.construct(this, parent, args);
-        self.initialize(class)?;
-        Ok(self.undefined())
-    }
-
-    /// Gives the fields of `class` the values of their initializers, and of the parameters that declare them.
-    fn initialize(&mut self, class: ClassId) -> Lower<()> {
-        let Some(info) = &self.cx.shared.model.classes[class] else { return Ok(()) };
-        let instance = [self.cx.program().classes[class].instance];
-        for member in &info.ast.body {
-            let Some(initializer) = instance_initializer(member) else { continue };
-            let name = match member {
-                ClassMember::ClassProp(p) => key_name(self.cx.shared.model, info.file, &p.key),
-                ClassMember::PrivateProp(p) => Some(format!("#{}", p.key.name)),
-                _ => None,
-            };
-            let Some(name) = name else { return self.fail(member.span(), "this field of a class") };
-            let value = self.expr(initializer)?;
-            let Some(this) = self.this_object() else { return self.fail(member.span(), "`this` here") };
-            self.write_property(this, &instance, &name, value, member.span())?;
-        }
-        let params = written_constructor(info.ast).into_iter().flat_map(|c| &c.params).map(constructor_param);
-        for param in params {
-            let Some(binding) = field_name(&param) else { continue };
-            let symbol = self.cx.declared(&binding.id)?;
-            let value = self.read(symbol, binding.id.span)?;
-            let Some(this) = self.this_object() else { return self.fail(binding.id.span, "`this` here") };
-            self.write_property(this, &instance, &binding.id.sym, value, binding.id.span)?;
-        }
-        Ok(())
-    }
-
-    /// `value instanceof C`.
-    pub fn instance_of(&mut self, value: Value, class: &Expr) -> Lower<Value> {
-        let Some(id) = self.class_value(class) else {
-            return self.fail(class.span(), "an `instanceof` of this value");
-        };
-        let Type::Struct(shape) = self.cx.class_type(id, class.span())? else { return Ok(value) };
-        let ty = self.ty(value);
-        if let Type::Union(_) = ty {
-            return self.per_member(value, &Type::I1, |f, inner, member| Ok(Some(f.is_instance(inner, member, shape))));
-        }
-        Ok(self.is_instance(value, &ty, shape))
-    }
-
-    fn is_instance(&mut self, value: Value, ty: &Type, shape: u32) -> Value {
-        match ty {
-            Type::Ptr => self.body.emit(Op::InstanceOf { value, shape }, Type::I1),
-            _ => self.boolean(false),
-        }
-    }
-
-    /// The class whose members `super` names here, and the instance.
-    pub fn super_class(&self, span: Span) -> Lower<(ClassId, bool)> {
-        let scope = self.scope.and_then(|s| Some((self.cx.program().classes[s.class].base?, s.is_static)));
-        scope.map_or_else(|| self.fail(span, "`super` here"), Ok)
-    }
-}
-
-/// Whether the checker's type `ty` has a signature to call.
-pub(crate) fn callable(types: &rtc_types::intern::Interner, ty: TypeId) -> Option<TypeId> {
-    let calls = |id: &TypeId| matches!(types.get(*id), Checked::Object { calls, .. } if !calls.is_empty());
-    types.members(ty).into_iter().find(calls)
 }

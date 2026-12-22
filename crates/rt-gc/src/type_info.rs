@@ -68,6 +68,22 @@ impl TypeInfo {
         VERSION.fetch_add(1, Ordering::Release);
     }
 
+    /// Registers every type of a table of the compiler (the section `.rt_types`): the number of types and, for each one,
+    /// its id, its size, the number of its pointers and their offsets, all of them 32-bit words.
+    ///
+    /// # Panics
+    ///
+    /// As [`TypeInfo::register`], and when the table ends before its last type does.
+    pub fn register_table(table: &'static [u32]) {
+        let (count, mut rest) = table.split_first().expect("a table of types starts with their number");
+        for _ in 0..*count {
+            let ([id, size, pointers], after) = rest.split_first_chunk().expect("the table of types is cut");
+            let (offsets, after) = after.split_at(*pointers as usize);
+            Self::register(*id, *size, offsets);
+            rest = after;
+        }
+    }
+
     /// The entry of a type, from the copy of the current core.
     ///
     /// # Panics

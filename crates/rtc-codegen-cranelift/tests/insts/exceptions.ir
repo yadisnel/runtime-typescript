@@ -1,0 +1,211 @@
+; @risky(0) throws ERR_DIV_ZERO
+; @through(0) throws ERR_DIV_ZERO
+; @rethrown(0) throws ERR_DIV_ZERO
+; @caught(0) = -1
+; @caught(5) = 5
+; @caught_code("x") = ERR_TDZ
+; @kept(0, 7) = 7007
+; @nested(0) = 3
+; @finally(0) = 11
+; @finally(100) = 2
+; @indirect(0) = -5
+; @indirect(4) = 25
+; @virtual(0) = -6
+; @virtual(4) = 25
+; @same_function(0) = 1
+; @same_function(1) = 0
+; @many_throws(20000) = 20000
+; @wide_result(1) = 9
+module "exceptions.ts"
+file "exceptions.ts"
+shape 0 Thrown { vtable: i64, name: str, message: str, cause: ptr, code: str }
+shape 1 Animal vtable 0 { age: i32 }
+union 0 = closure<() -> f64> | f64
+vtable 0 { risky(struct<1>, i32) -> i32 = @risky_method }
+global 0 @finished: i32
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+
+fn @risky(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = iconst.i32 100
+    v2 = idiv.checked v1, v0
+    return v2
+}
+
+fn @risky_closure(v0: ptr, v1: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v2 = call @risky(v1)
+    return v2
+}
+
+fn @risky_method(v0: struct<1>, v1: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v2 = call @risky(v1)
+    return v2
+}
+
+fn @through(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = call @risky(v0)
+    v2 = call @risky(v1)
+    return v2
+}
+
+fn @rethrown(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = call @risky(v0) unwind block1
+    return v1
+block1(v2: ptr):
+    throw v2
+}
+
+fn @caught(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = call @through(v0) unwind block1
+    return v1
+block1(v2: ptr):
+    v3 = iconst.i32 -1
+    return v3
+}
+
+fn @caught_code(v0: str) -> str span(exceptions.ts:1:1) {
+block0:
+    call_runtime rt_tdz_fail(v0) unwind block1
+    unreachable
+block1(v1: ptr):
+    v2 = cast.struct<0> v1
+    v3 = load_field v2, 4
+    return v3
+}
+
+fn @kept(v0: i32, v1: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v2 = iconst.i32 1000
+    v3 = imul.checked v1, v2
+    v4 = sitof.f64 v1
+    v5 = call @risky(v0) unwind block1(v3, v4)
+    return v5
+block1(v6: ptr, v7: i32, v8: f64):
+    v9 = ftosi.i32 v8
+    v10 = iadd.checked v7, v9
+    return v10
+}
+
+fn @nested(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = iconst.i32 1
+    v2 = call @risky(v0) unwind block1(v1)
+    return v2
+block1(v3: ptr, v4: i32):
+    v5 = iconst.i32 2
+    v6 = iadd.checked v4, v5
+    v7 = call @risky(v0) unwind block2(v6)
+    return v7
+block2(v8: ptr, v9: i32):
+    return v9
+}
+
+fn @finally(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = call @with_finally(v0) unwind block1
+    v2 = load_global 0
+    v3 = iadd.checked v1, v2
+    return v3
+block1(v4: ptr):
+    v5 = load_global 0
+    v6 = iconst.i32 10
+    v7 = iadd.checked v5, v6
+    return v7
+}
+
+fn @with_finally(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = iconst.i32 1
+    v2 = iconst.i32 0
+    store_global 0, v2
+    v3 = call @risky(v0) unwind block1
+    store_global 0, v1
+    return v3
+block1(v4: ptr):
+    store_global 0, v1
+    throw v4
+}
+
+fn @indirect(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = make_closure @risky_closure
+    v2 = call_indirect v1(v0) unwind block1
+    return v2
+block1(v3: ptr):
+    v4 = iconst.i32 -5
+    return v4
+}
+
+fn @virtual(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = alloc_heap struct<1>
+    v2 = call_virtual v1, 0(v0) unwind block1
+    return v2
+block1(v3: ptr):
+    v4 = iconst.i32 -6
+    return v4
+}
+
+fn @same_function(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = iconst.i32 7
+    v2 = irem.checked v1, v0 unwind block1
+    return v2
+block1(v3: ptr):
+    throw v3 unwind block2
+block2(v4: ptr):
+    v5 = icmp.eq v3, v4
+    v6 = uext.i32 v5
+    return v6
+}
+
+fn @many_throws(v0: i32) -> i32 span(exceptions.ts:1:1) {
+block0:
+    v1 = iconst.i32 0
+    jump block1(v1)
+block1(v2: i32):
+    preempt_check
+    v3 = icmp.slt v2, v0
+    branch v3, block2, block4
+block2:
+    v4 = call @risky(v1) unwind block3(v2)
+    return v4
+block3(v5: ptr, v6: i32):
+    v7 = iconst.i32 1
+    v8 = iadd.checked v6, v7
+    jump block1(v8)
+block4:
+    return v2
+}
+
+fn @wide(v0: i1) -> union<0> span(exceptions.ts:1:1) {
+block0:
+    branch v0, block1, block2
+block1:
+    v1 = iconst.i32 0
+    v2 = call @risky(v1)
+    jump block2
+block2:
+    v3 = fconst.f64 9.0
+    v4 = make_union 0, 1, v3
+    return v4
+}
+
+fn @wide_result(v0: i1) -> f64 span(exceptions.ts:1:1) {
+block0:
+    v1 = iconst.i1 0
+    v2 = call @wide(v1)
+    v3 = call @wide(v0) unwind block1(v2)
+    v4 = fconst.f64 1.0
+    return v4
+block1(v5: ptr, v6: union<0>):
+    v7 = union_payload v6, 1
+    return v7
+}
