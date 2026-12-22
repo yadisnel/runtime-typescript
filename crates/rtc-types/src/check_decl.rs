@@ -1839,19 +1839,14 @@ impl Checker {
             expected: contextual
                 .map(|c| self.return_target(kind, c.ret))
                 .filter(|ty| !matches!(*ty, well_known::ERROR | well_known::VOID)),
-            returned: Vec::new(),
             scope: self.scopes.len(),
             kind,
-            yielded: Vec::new(),
             immediate,
             literals,
             start: body_start(body),
-            has_return: false,
-            returning: false,
             frames: self.narrowing.len(),
-            instance: None,
             parameters: params.iter().map(|pat| self.named_parameter(pat)).collect(),
-            refined: None,
+            ..ReturnContext::default()
         };
         let mut expression_type = None;
         let context = self.in_function(context, |c| match body {

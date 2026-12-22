@@ -37,6 +37,19 @@ fn a_warning_fails_only_when_asked() {
 }
 
 #[test]
+fn what_a_package_exports_is_read_from_outside() {
+    let shape = ("src/shape.ts", "export const one = 1;\nexport const two = 2;\n");
+    let project = Project::app(&[("src/mod.ts", "export const zero = 0;\n"), shape]);
+    assert_eq!(project.rt("lint --deny-warnings").err, "linted 1 module: nothing found\n");
+    let exports = "[package.exports]\n\".\" = \"./src/mod.ts\"\n\"./shape\" = \"src/shape.ts\"\n";
+    project.write("rt.toml", format!("{}\n{exports}", support::MANIFEST).as_bytes());
+    assert_eq!(project.rt("lint --deny-warnings").err, "linted 2 modules: nothing found\n");
+    project.write("rt.toml", format!("{}\n{}", support::MANIFEST, exports.replace("shape.ts", "gone.ts")).as_bytes());
+    let ran = project.rt("lint");
+    assert!(ran.code != 0 && ran.err.contains("src/gone.ts"), "{}", ran.err);
+}
+
+#[test]
 fn an_error_of_the_types_is_shown_too() {
     let project = Project::app(&[("src/main.ts", "const n: number = \"1\";\nexport { n };\n// TODO\n")]);
     let ran = project.rt("lint");

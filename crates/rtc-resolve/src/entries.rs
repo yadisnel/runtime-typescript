@@ -1,9 +1,10 @@
 //! The entry points of a project (006 FR-010, FR-011): `src/main.ts`, the files under `src/routes/`, the middleware,
-//! `src/config.ts`, the `*.server.ts` files of server functions (044) and the tests.
+//! `src/config.ts`, the `*.server.ts` files of server functions (044), the tests and the exports of a package (059).
 
 use rtc_syntax::ext::{ModuleKind, classify as classify_file};
 use rtc_syntax::parse::FileKind;
 
+use crate::codes::NOT_FOUND;
 use crate::provider::SourceProvider;
 use crate::routes::{Route, folder_pattern, order, patterns};
 
@@ -26,6 +27,8 @@ pub enum EntryKind {
     Test,
     /// A `*.server.ts` file under `src/` (044).
     ServerFunctions,
+    /// A file of `package.exports`, or `src/mod.ts` of a package that declares none.
+    Export,
 }
 
 /// An entry point.
@@ -83,6 +86,29 @@ pub fn entries(provider: &dyn SourceProvider, project: &str) -> Entries {
     order(&mut found.routes, &mut found.diagnostics);
     found
 }
+
+impl Entries {
+    /// Adds the files a package exports, `exports` of its manifest: `src/mod.ts`, if it is there, when it has none.
+    /// One that is an entry point already stays as it is.
+    pub fn add_exports(&mut self, provider: &dyn SourceProvider, project: &str, exports: &[String]) {
+        let default = || files(provider, project, "src").into_iter().filter(|path| path == DEFAULT_EXPORT).collect();
+        let exported: Vec<String> = if exports.is_empty() { default() } else { exports.to_vec() };
+        for path in exported {
+            let path = path.strip_prefix("./").unwrap_or(&path).to_owned();
+            if self.entries.iter().any(|entry| entry.path == path) {
+                continue;
+            }
+            if provider.read(&format!("{project}/{path}")).is_none() {
+                let message = format!("`package.exports` names `{path}`, which does not exist");
+                self.diagnostics.push(Diagnostic { code: NOT_FOUND, message, file: path.clone() });
+            }
+            self.entries.push(Entry { path, kind: EntryKind::Export, patterns: Vec::new() });
+        }
+    }
+}
+
+/// The file a package without `exports` exports.
+const DEFAULT_EXPORT: &str = "src/mod.ts";
 
 /// Whether a path is TypeScript source that can run, not a declaration file.
 fn is_source(path: &str) -> bool {

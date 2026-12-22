@@ -291,7 +291,7 @@ impl Checker {
     }
 
     /// Whether the literals inferred for `param` widen: it is what an argument is, not a part of it, the result is not
-    /// the parameter itself, and nothing in its declaration keeps them.
+    /// the parameter itself unless a callback takes it, and nothing in its declaration keeps them.
     fn widens_inferred(&self, signature: &Signature, param: u32) -> bool {
         if self.declares_literals(param) {
             return false;
@@ -301,7 +301,12 @@ impl Checker {
             Type::Array { element, .. } if p.rest => is_param(*element),
             _ => is_param(p.ty),
         });
-        given && !is_param(signature.ret)
+        // A callback that takes it settles it before the result is looked at: `reduce((text, n) => text + n, "")`.
+        let taken = signature.params.iter().any(|p| match self.types.get(p.ty) {
+            Type::Object { calls, .. } => calls.iter().any(|call| call.params.iter().any(|p| is_param(p.ty))),
+            _ => false,
+        });
+        given && (taken || !is_param(signature.ret))
     }
 
     /// Whether `ty` is one of the type parameters being inferred.

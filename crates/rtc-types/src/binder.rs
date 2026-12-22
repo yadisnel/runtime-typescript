@@ -308,7 +308,7 @@ pub(crate) enum ResultLiterals {
 }
 
 /// What the function being checked returns.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(crate) struct ReturnContext {
     /// The annotation, if the function has one.
     pub declared: Option<TypeId>,

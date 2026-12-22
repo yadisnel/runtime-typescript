@@ -886,21 +886,11 @@ impl Checker {
         self.constructors.push(id);
         if let Some(body) = &constructor.body {
             let context = crate::binder::ReturnContext {
-                immediate: false,
-                declared: None,
-                expected: None,
-                returned: Vec::new(),
                 scope: self.scopes.len(),
-                kind: crate::lib_types::FunctionKind::default(),
-                yielded: Vec::new(),
                 start: body.span.lo,
-                literals: crate::binder::ResultLiterals::default(),
-                has_return: false,
-                returning: false,
                 frames: self.narrowing.len(),
                 instance: Some(info.instance),
-                parameters: Vec::new(),
-                refined: None,
+                ..crate::binder::ReturnContext::default()
             };
             self.in_function(context, |c| c.check_body(&body.stmts));
             if derived && !body.stmts.iter().any(calls_super) {
