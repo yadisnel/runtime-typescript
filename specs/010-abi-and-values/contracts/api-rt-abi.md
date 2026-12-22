@@ -646,7 +646,8 @@ Dividing by zero throws `RangeError` `ERR_DIV_ZERO`; a result over 2^20 bits or 
 extern "C-unwind" fn rt_bigint_unary(op: u32, bits: u64, a: u64, region: u8) -> u64;
 ```
 
-`-a` (0), `~a` (1), `BigInt.asIntN(bits, a)` (2) and `BigInt.asUintN(bits, a)` (3).
+`-a` (0), `~a` (1), `BigInt.asIntN(bits, a)` (2) and `BigInt.asUintN(bits, a)` (3). More bits than 2^53 − 1 throw
+`RangeError` `ERR_BIGINT_RANGE`.
 
 ### `rt_bigint_compare`
 
@@ -655,6 +656,39 @@ extern "C" fn rt_bigint_compare(a: u64, b: u64) -> i32;
 ```
 
 The order of two `bigint` values: −1, 0 or 1.
+
+### `rt_bigint_compare_number`
+
+```rust
+extern "C" fn rt_bigint_compare_number(a: u64, number: f64) -> f64;
+```
+
+The order of a `bigint` and a number by their mathematical values: −1, 0 or 1, and a `NaN` when the number is one.
+
+### `rt_bigint_from_number`
+
+```rust
+extern "C-unwind" fn rt_bigint_from_number(number: f64, region: u8) -> u64;
+```
+
+`BigInt(number)`. A number with decimals, a `NaN` or an infinity throws `RangeError` `ERR_NOT_INTEGER`.
+
+### `rt_bigint_from_string`
+
+```rust
+extern "C-unwind" fn rt_bigint_from_string(text: *mut u8, region: u8) -> u64;
+```
+
+`BigInt(text)`. A text that is no integer throws `SyntaxError` `ERR_BIGINT_SYNTAX`; one of more than 2^20 bits,
+`RangeError` `ERR_BIGINT_RANGE`.
+
+### `rt_bigint_to_number`
+
+```rust
+extern "C" fn rt_bigint_to_number(a: u64) -> f64;
+```
+
+`Number(a)`, rounded to the nearest number and to the even one of two as near.
 
 ### `rt_value_is_array`
 

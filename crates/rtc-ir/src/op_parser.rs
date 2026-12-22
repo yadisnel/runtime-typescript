@@ -160,6 +160,7 @@ impl Parser {
     fn call(&mut self, head: &str) -> Parsed<Option<Op>> {
         Ok(Some(match head {
             "make_closure" => Op::MakeClosure { function: self.symbol()?, env: self.tail_value()? },
+            "bind_closure" => Op::BindClosure { closure: self.value()?, object: self.next_value()? },
             "call" => Op::Call { function: self.symbol()?, args: self.args()? },
             "call_indirect" => Op::CallIndirect { closure: self.value()?, args: self.args()? },
             "call_virtual" => Op::CallVirtual { object: self.value()?, slot: self.tail_index()?, args: self.args()? },

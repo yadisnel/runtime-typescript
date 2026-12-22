@@ -11,9 +11,10 @@ use rt_abi::array::Array;
 use rt_abi::bigint::{as_inline, inline};
 use rt_abi::entry::{
     rt_alloc_arena, rt_alloc_array, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary, rt_bigint_compare,
-    rt_bigint_to_string, rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string, rt_preempt_yield, rt_promise_new,
-    rt_promise_reject, rt_promise_resolve, rt_string_compare, rt_string_concat, rt_string_from_utf8,
-    rt_string_to_number, rt_string_utf16_index, rt_value_is_array, rt_write_barrier,
+    rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string, rt_bigint_to_number, rt_bigint_to_string,
+    rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string, rt_preempt_yield, rt_promise_new, rt_promise_reject,
+    rt_promise_resolve, rt_string_compare, rt_string_concat, rt_string_from_utf8, rt_string_to_number,
+    rt_string_utf16_index, rt_value_is_array, rt_write_barrier,
 };
 use rt_abi::error::ErrorObject;
 use rt_abi::header::{Flags, Region};
@@ -444,6 +445,36 @@ fn the_functions_of_math_that_are_not_of_libm() {
     assert!((0.4..0.6).contains(&mean), "{mean}");
     let other = std::thread::spawn(|| rt_math_random()).join().expect("a number");
     assert!(numbers.iter().all(|x| x.to_bits() != other.to_bits()));
+}
+
+#[test]
+fn a_bigint_comes_from_a_number_or_a_text_and_gives_a_number() {
+    let _core = start();
+    // SAFETY: values and texts the runtime made.
+    unsafe {
+        assert_eq!(as_inline(rt_bigint_from_number(-0.0, HEAP)), Some(0));
+        assert_eq!(text(unsafe_digits(rt_bigint_from_number(2f64.powi(70), HEAP), 10)), b"1180591620717411303424");
+        for wrong in [1.5, f64::NAN, f64::NEG_INFINITY] {
+            assert_eq!(code(|| rt_bigint_from_number(wrong, HEAP)), "ERR_NOT_INTEGER");
+        }
+        let read = |text: &str| rt_bigint_from_string(string(text, HEAP), HEAP);
+        assert_eq!([" -12 ", "", "0xff", "+7"].map(|text| as_inline(read(text))), [-12, 0, 255, 7].map(Some));
+        for wrong in ["1.5", "1n", "-0x1", "1_0", "x"] {
+            assert_eq!(code(|| read(wrong)), "ERR_BIGINT_SYNTAX", "{wrong}");
+        }
+        assert_eq!(code(|| read(&"9".repeat(400_000))), "ERR_BIGINT_RANGE");
+        assert_eq!(code(|| read(&("9".repeat(400_000) + "x"))), "ERR_BIGINT_SYNTAX");
+        assert_eq!(as_inline(read(&("0".repeat(400_000) + "5"))), Some(5));
+        let large = read("9007199254740993");
+        assert_eq!(rt_bigint_to_number(large).to_bits(), 9_007_199_254_740_992f64.to_bits());
+        let order = |number| rt_bigint_compare_number(large, number);
+        assert_eq!([order(9_007_199_254_740_992.0), order(f64::INFINITY)], [1.0, -1.0]);
+        assert_eq!(rt_bigint_compare_number(read("3"), 3.0).to_bits(), 0f64.to_bits());
+        assert!(order(f64::NAN).is_nan());
+        for op in [2, 3] {
+            assert_eq!(code(|| rt_bigint_unary(op, 1 << 53, large, HEAP)), "ERR_BIGINT_RANGE");
+        }
+    }
 }
 
 #[test]

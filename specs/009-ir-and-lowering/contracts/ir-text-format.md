@@ -67,6 +67,7 @@ block4(v12: ptr):
 | `make_union 0, 1, v1`, `union_tag v1`, `union_payload v1, 1` | The union, the index of the member, the value |
 | `instance_of v1, struct<2>`, `checked_cast v1, struct<2>` | The object and the shape of the class |
 | `make_closure @f, v1` | The function and its environment, if it captures |
+| `bind_closure v1, v2` | The closure and the object |
 | `call @f(v1)`, `call_indirect v1(v2)`, `call_virtual v1, 0(v2)`, `call_runtime rt_x(v1)` | The callee and the arguments; for `call_virtual`, the receiver and the slot |
 | `jump block1(v1)`, `branch v1, block1, block2(v2)` | The edges with their arguments |
 | `switch v1, block9 [0: block1, 1: block2(v2)]` | The value, the default edge and the edge of each case |

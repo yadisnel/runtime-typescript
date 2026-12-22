@@ -84,7 +84,7 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 | Comparison | `icmp`, `fcmp`, `strcmp`, `streq`; `icmp.eq` and `icmp.ne` also compare the identity of two objects |
 | Memory | `alloc_stack`, `alloc_arena`, `alloc_heap`, `load_field`, `store_field`, `has_field`, `load_elem`, `store_elem`, `array_len`, `array_push`, `array_truncate`, `load_global`, `store_global` |
 | Unions and classes | `make_union`, `union_tag`, `union_payload`, `instance_of`, `checked_cast` |
-| Closures | `make_closure` |
+| Closures | `make_closure`, `bind_closure` |
 | Calls | `call`, `call_indirect`, `call_virtual`, `call_runtime`, each with an optional unwind edge |
 | Control | `jump`, `branch`, `switch`, `return`, `throw`, `unreachable` |
 | Async | `suspend`, `resume_point`, `promise_new`, `promise_resolve`, `promise_reject` |
@@ -104,6 +104,9 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
   `alloc_stack` or `alloc_arena`.
 - The function of `make_closure` takes its environment as its first parameter: the shape of the captures, or `ptr`
   when it captures nothing. `call_indirect` passes the environment itself.
+- `bind_closure` gives the closure with a `ptr` as its environment when it captures nothing, and the same closure when
+  it has an environment. The code of a method read as a value takes the object from there; that of the other functions
+  that capture nothing does not read it.
 - `suspend p, blockN` ends a block of an `async` function. The function continues at `blockN`, whose first parameter is
   the value of the promise, or at its unwind edge with the reason of the rejection.
 - `js(number)` or `js(bigint)` on an instruction with 64-bit integers says how the island emitter computes it (FR-017).

@@ -119,3 +119,11 @@ block0:
     array_push v0, v2
     return
 }
+fn @bound(v0: closure<() -> i64>) -> closure<() -> i64> span(m.ts:1:1) {
+block0:
+    v1 = alloc_stack struct<0>
+    v2 = cast.ptr v1
+    v3 = bind_closure v0, v2
+    return v3
+}
+

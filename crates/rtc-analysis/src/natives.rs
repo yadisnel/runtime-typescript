@@ -199,7 +199,9 @@ fn core_function(name: &str) -> Native {
     }
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
-        _ if name.starts_with("numberTo") => Returned::String,
+        _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
+        "bigintToNumber" => Returned::Scalar,
+        _ if name.starts_with("bigint") => Returned::Fresh,
         "integer" | "isArrayValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt"
         | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength"
         | "stringStartsWith" => Returned::Scalar,

@@ -234,6 +234,13 @@ impl<'a> Typing<'a> {
             Op::InstanceOf { value, shape } => self.of_class(*value, *shape).map(|_| Type::I1),
             Op::CheckedCast { value, shape } => self.of_class(*value, *shape),
             Op::MakeClosure { function, env } => self.closure(function, *env),
+            Op::BindClosure { closure, object } => {
+                same(self.of(*object)?, &Type::Ptr, "the object")?;
+                match self.of(*closure)? {
+                    ty @ Type::Closure(_) => Ok(ty.clone()),
+                    ty => Err(format!("{closure} is {ty}, not a closure")),
+                }
+            }
             Op::Call { function, args } => {
                 let signature = self.signature_of(function)?;
                 self.args(args, &signature.params)?;

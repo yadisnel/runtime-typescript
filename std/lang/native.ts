@@ -107,3 +107,12 @@ export declare function numberToExponential(value: number, digits: number): stri
 export declare function numberToFixed(value: number, digits: number): string;
 export declare function numberToPrecision(value: number, precision: number): string;
 export declare function numberToString(value: number, radix: number): string;
+
+// The functions of the runtime over a `bigint`.
+
+export declare function bigintFromNumber(value: number): bigint;
+export declare function bigintFromString(text: string): bigint;
+export declare function bigintToNumber(value: bigint): number;
+export declare function bigintToString(value: bigint, radix: number): string;
+/** `operator` is 2 for `asIntN` and 3 for `asUintN`. */
+export declare function bigintUnary(operator: number, bits: number, value: bigint): bigint;

@@ -171,7 +171,8 @@ fn bigint_error(failure: BigIntError, size: usize) -> NonNull<u8> {
     if failure == BigIntError::OutOfMemory {
         return memory_error(rt_gc::OutOfMemory { size });
     }
-    error(ErrorClass::Range, failure.code(), &failure.to_string())
+    let class = if failure == BigIntError::NotDigits { ErrorClass::Syntax } else { ErrorClass::Range };
+    error(class, failure.code(), &failure.to_string())
 }
 
 /// Runs an operation with memory of the region `to`; the result, or 0 with its error left to be thrown.
@@ -202,6 +203,20 @@ unsafe extern "C" fn bigint_unary(op: u32, bits: u64, a: u64, to: u8) -> u64 {
     bigint_result(to, |alloc| unsafe { bigint::unary(op, a, alloc) })
 }
 
+extern "C" fn bigint_from_number(number: f64, to: u8) -> u64 {
+    // SAFETY: `allocate` gives memory of its own.
+    bigint_result(to, |alloc| unsafe { bigint::from_number(number, alloc) })
+}
+
+unsafe extern "C" fn bigint_from_string(text: *mut u8, to: u8) -> u64 {
+    // SAFETY: the contract of `rt_bigint_from_string`; the text is read before the result is allocated.
+    bigint_result(to, |alloc| unsafe {
+        // A lone surrogate is no digit.
+        std::str::from_utf8(bytes(object(text)))
+            .map_or(Err(BigIntError::NotDigits), |text| bigint::from_text(text, alloc))
+    })
+}
+
 unsafe extern "C" fn bigint_to_string(a: u64, radix: u32, to: u8) -> *mut u8 {
     // SAFETY: the contract of `rt_bigint_to_string`.
     match unsafe { bigint::to_string(a, radix) } {
@@ -219,6 +234,14 @@ throwing! {
     fn rt_bigint_unary(op: u32, bits: u64, a: u64, region: u8) -> u64 = bigint_unary;
 }
 throwing! {
+    /// `BigInt(number)`.
+    fn rt_bigint_from_number(number: f64, region: u8) -> u64 = bigint_from_number;
+}
+throwing! {
+    /// `BigInt(text)`.
+    fn rt_bigint_from_string(text: *mut u8, region: u8) -> u64 = bigint_from_string;
+}
+throwing! {
     /// `a.toString(radix)`.
     fn rt_bigint_to_string(a: u64, radix: u32, region: u8) -> *mut u8 = bigint_to_string;
 }
@@ -232,6 +255,28 @@ throwing! {
 pub unsafe extern "C" fn rt_bigint_compare(a: u64, b: u64) -> i32 {
     // SAFETY: the contract of this function.
     unsafe { bigint::compare(a, b) as i32 }
+}
+
+/// The order of a `bigint` and a number: −1, 0 or 1, and a `NaN` when the number is one.
+///
+/// # Safety
+///
+/// See the module.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_bigint_compare_number(a: u64, number: f64) -> f64 {
+    // SAFETY: the contract of this function.
+    unsafe { bigint::compare_number(a, number) }.map_or(f64::NAN, |order| f64::from(order as i8))
+}
+
+/// `Number(a)`.
+///
+/// # Safety
+///
+/// See the module.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_bigint_to_number(a: u64) -> f64 {
+    // SAFETY: the contract of this function.
+    unsafe { bigint::to_number(a) }
 }
 
 /// Whether the object `value` is an array or a tuple.
@@ -496,6 +541,10 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_bigint_binary,
         rt_bigint_unary,
         rt_bigint_compare,
+        rt_bigint_compare_number,
+        rt_bigint_from_number,
+        rt_bigint_from_string,
+        rt_bigint_to_number,
         rt_value_is_array,
         rt_bigint_to_string,
         rt_throw,

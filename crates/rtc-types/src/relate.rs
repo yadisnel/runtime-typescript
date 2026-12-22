@@ -367,7 +367,8 @@ impl Relations {
         let constructs = source.iter().any(|p| crate::intern::is_construct_key(&p.name));
         (constructs && wanted.name == "prototype")
             || ((constructs || !source_calls.is_empty())
-                && crate::builtins::function_member(&wanted.name)
+                && types
+                    .function_member(source_calls, &wanted.name)
                     .is_some_and(|found| self.assignable(types, found, wanted.ty)))
     }
 

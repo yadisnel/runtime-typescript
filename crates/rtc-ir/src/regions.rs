@@ -62,6 +62,10 @@ impl Regions {
             Op::MakeUnion { value, .. } | Op::UnionPayload { value, .. } | Op::MakeClosure { env: Some(value), .. } => {
                 self.follow(*value, result);
             }
+            Op::BindClosure { closure, object } => {
+                self.follow(*closure, result);
+                self.follow(*object, result);
+            }
             _ => {}
         }
     }

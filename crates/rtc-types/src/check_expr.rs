@@ -843,7 +843,7 @@ impl Checker {
                     .find(|p| p.name == name)
                     .map(|p| if p.optional { self.types.union(&[p.ty, well_known::UNDEFINED]) } else { p.ty });
                 own.or_else(|| self.string_index(&properties, name))
-                    .or_else(|| if calls.is_empty() { None } else { builtins::function_member(name) })
+                    .or_else(|| if calls.is_empty() { None } else { self.types.function_member(&calls, name) })
                     .or_else(|| builtins::object_member(&mut self.types, name))
             }
             Type::String | Type::StringLiteral(_) => {
@@ -862,7 +862,7 @@ impl Checker {
             Type::Class(id) => self
                 .static_member(id, name)
                 .or_else(|| if name == "prototype" { Some(self.classes[id as usize].instance) } else { None })
-                .or_else(|| builtins::function_member(name))
+                .or_else(|| self.types.function_member(&[], name))
                 .or_else(|| builtins::object_member(&mut self.types, name)),
             Type::Intersection(members) => self.intersection_property(object, &members, name),
             // A member of a type parameter is a member of its constraint.
