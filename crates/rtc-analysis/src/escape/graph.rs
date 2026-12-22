@@ -29,6 +29,8 @@ pub enum Reason {
     /// Nothing outside its function holds it.
     #[default]
     Local,
+    /// An object or a closure of its function holds it, or its function throws it.
+    Stored,
     /// The caller of its function may hold it.
     Caller,
     /// Its size is known only when it is made, or a loop makes it more than once.
@@ -288,6 +290,14 @@ impl Graph {
         let node = &self.nodes[var];
         let other = node.held_by.iter().chain(&node.holders).filter(|_| held);
         node.flows.iter().chain(other).map(|v| self.find(*v)).collect()
+    }
+
+    /// Whether an object or a closure may hold the values of `var`.
+    pub fn is_held(&self, var: Var) -> bool {
+        let start = self.find(var);
+        let holds =
+            |v: &Var| self.nodes[*v].content.map(|c| self.find(c)) == Some(*v) || !self.nodes[*v].held_by.is_empty();
+        holds(&start) || self.reached(start, false).iter().any(holds)
     }
 
     /// The nodes reached from `var` along flows, and with `held` along every way a value is held, `var` left out.

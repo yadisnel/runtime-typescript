@@ -302,7 +302,10 @@ fn decide(model: &Model<'_>, flows: &[Flow], built: &[Built], contexts: &BTreeMa
         let mut depends = false;
         for site in &flows[*id].sites {
             let (level, reason) = levels[graph.find(site.var)];
-            let in_frame = level == Level::Frame && site.kind.has_fixed_size() && !site.in_loop;
+            let fits = level == Level::Frame && site.kind.has_fixed_size() && !site.in_loop;
+            // The frame is for what only variables and arguments hold (009: a store of a pointer to it is an error).
+            let held = fits && graph.is_held(site.var);
+            let in_frame = fits && !held;
             let (region, reason) = match level {
                 _ if in_frame => (Region::Stack, Reason::Local),
                 Level::Core => (Region::Heap, reason),
@@ -310,7 +313,14 @@ fn decide(model: &Model<'_>, flows: &[Flow], built: &[Built], contexts: &BTreeMa
                 _ => {
                     depends |= context.outside;
                     let region = if context.outside { Region::Both } else { Region::Arena };
-                    (region, if level == Level::Frame { Reason::Size } else { reason })
+                    (
+                        region,
+                        match level {
+                            Level::Frame if held => Reason::Stored,
+                            Level::Frame => Reason::Size,
+                            _ => reason,
+                        },
+                    )
                 }
             };
             escape.allocations.insert((site.node, site.kind), Allocation { function: *id, region, reason });

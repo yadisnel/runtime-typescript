@@ -132,6 +132,8 @@ pub struct Uses<'p> {
     pub members: Vec<MemberUse>,
     /// Its calls.
     pub calls: Vec<CallSite<'p>>,
+    /// The components its JSX elements name, which the element calls.
+    pub components: Vec<SymbolId>,
     /// The functions written in it as values: arrows, function expressions, members of object literals.
     pub functions: Vec<FunctionId>,
     /// The classes declared in it.

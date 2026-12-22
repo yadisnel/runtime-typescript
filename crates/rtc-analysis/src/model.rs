@@ -181,6 +181,8 @@ pub struct Model<'p> {
     pub(crate) by_node: HashMap<Node, FunctionId>,
     pub(crate) by_symbol: HashMap<SymbolId, FunctionId>,
     pub(crate) class_symbols: HashMap<SymbolId, ClassId>,
+    /// The class of the object a variable nothing assigns again is declared with.
+    pub(crate) made: HashMap<SymbolId, ClassId>,
     pub(crate) by_decl: HashMap<Node, SymbolId>,
     /// The function each binding is declared in.
     pub(crate) owners: HashMap<SymbolId, FunctionId>,
@@ -205,6 +207,12 @@ impl<'p> Model<'p> {
     #[must_use]
     pub fn function_of(&self, symbol: SymbolId) -> Option<FunctionId> {
         self.by_symbol.get(&symbol).copied()
+    }
+
+    /// The class of the object `symbol` always holds: it is declared with a `new` of the class, and never assigned.
+    #[must_use]
+    pub fn made_with(&self, symbol: SymbolId) -> Option<ClassId> {
+        self.made.get(&symbol).copied()
     }
 
     /// The binding the name at `ident`, a declaration of `file`, declares.

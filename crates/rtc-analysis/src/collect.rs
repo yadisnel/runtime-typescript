@@ -42,6 +42,8 @@ struct Collector<'p> {
 enum Literal {
     Function(FunctionId),
     Class(ClassId),
+    /// An object made by `new` of what this symbol names.
+    Instance(SymbolId),
 }
 
 /// The model of `program`.
@@ -58,6 +60,7 @@ pub(crate) fn collect(program: &Program) -> Model<'_> {
         by_node: HashMap::new(),
         by_symbol: HashMap::new(),
         class_symbols: HashMap::new(),
+        made: HashMap::new(),
         by_decl,
         owners: HashMap::new(),
         assigned: HashSet::new(),
@@ -132,6 +135,7 @@ impl<'p> Collector<'p> {
 
     /// The bindings that hold one function or one class for ever stand for it.
     fn bind_literals(&mut self) {
+        let mut made = Vec::new();
         for (symbol, literal) in std::mem::take(&mut self.literals) {
             if self.model.assigned.contains(&symbol) {
                 continue;
@@ -139,6 +143,13 @@ impl<'p> Collector<'p> {
             match literal {
                 Literal::Function(id) => drop(self.model.by_symbol.insert(symbol, id)),
                 Literal::Class(id) => drop(self.model.class_symbols.insert(symbol, id)),
+                Literal::Instance(class) => made.push((symbol, class)),
+            }
+        }
+        // A class may be declared after what makes its objects.
+        for (symbol, class) in made {
+            if let Some(class) = self.model.class_symbols.get(&class) {
+                self.model.made.insert(symbol, *class);
             }
         }
     }
@@ -395,6 +406,12 @@ impl<'p> Collector<'p> {
         }
         let literal = self.value(init, &name.id.sym);
         self.unit = outer;
+        if let Expr::New(new) = peel(init)
+            && let Expr::Ident(class) = peel(&new.callee)
+            && let Some(class) = self.model.symbol(self.file, class)
+        {
+            self.literals.push((symbol, Literal::Instance(class)));
+        }
         self.literals.extend(literal.map(|l| (symbol, l)));
     }
 
@@ -529,6 +546,7 @@ impl<'p> Collector<'p> {
             AssignTarget::Simple(SimpleAssignTarget::SuperProp(p)) => self.super_member(p, MemberUseKind::Written),
             AssignTarget::Simple(SimpleAssignTarget::Paren(e)) => self.written(&e.expr),
             AssignTarget::Simple(SimpleAssignTarget::TsAs(e)) => self.written(&e.expr),
+            AssignTarget::Simple(SimpleAssignTarget::TsTypeAssertion(e)) => self.written(&e.expr),
             AssignTarget::Simple(SimpleAssignTarget::TsNonNull(e)) => self.written(&e.expr),
             AssignTarget::Simple(SimpleAssignTarget::TsSatisfies(e)) => self.written(&e.expr),
             AssignTarget::Pat(AssignTargetPat::Array(array)) => {
@@ -628,7 +646,11 @@ impl<'p> Visit<'p> for Collector<'p> {
     fn jsx(&mut self, element: &'p JSXElement) {
         self.size(1);
         match &element.opening.name {
-            JSXElementName::Ident(name) => self.name(name, NameUse::Called),
+            JSXElementName::Ident(name) => {
+                self.name(name, NameUse::Called);
+                let component = self.model.symbol(self.file, name);
+                self.uses().components.extend(component);
+            }
             JSXElementName::JSXMemberExpr(member) => {
                 let mut object = &member.obj;
                 while let JSXObject::JSXMemberExpr(inner) = object {

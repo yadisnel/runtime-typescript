@@ -164,9 +164,7 @@ impl<'p> Lower<'_, 'p> {
             out.push(CalleeOp::Value(held));
         }
         // An object of the library, whose type the checker leaves open or that no class of the program fits.
-        let open = ty.is_none_or(|ty| {
-            matches!(crate::compat::admits(&self.model.program.types, ty), crate::compat::Admits::Anything)
-        });
+        let open = ty.is_none_or(|ty| crate::compat::may_be_library(&self.model.program.types, ty));
         if out.is_empty() || open {
             out.push(CalleeOp::Native(native));
         }

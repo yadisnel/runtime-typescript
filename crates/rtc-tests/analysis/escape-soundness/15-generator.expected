@@ -6,4 +6,4 @@
 12 object arena
 14 object heap
 16 object heap
-18 object stack
+18 object arena

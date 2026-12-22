@@ -110,6 +110,44 @@ impl Repr {
     }
 }
 
+/// Whether a value of type `ty` may be an object that can change: strings, numbers and functions cannot.
+#[must_use]
+pub fn is_mutable(types: &Interner, ty: TypeId) -> bool {
+    types.members(ty).iter().any(|m| match types.get(*m) {
+        Type::Object { properties, calls } => calls.is_empty() || !properties.is_empty(),
+        Type::Error
+        | Type::Unknown
+        | Type::Param(_)
+        | Type::Utility { .. }
+        | Type::Array { .. }
+        | Type::Tuple { .. }
+        | Type::Instance { .. }
+        | Type::Class(_) => true,
+        _ => false,
+    })
+}
+
+/// Whether an object of type `ty` may hold another object that can change.
+#[must_use]
+pub fn holds_mutable(types: &Interner, ty: TypeId) -> bool {
+    types.members(ty).into_iter().any(|member| match types.get(member) {
+        Type::Array { element, .. } => is_mutable(types, *element),
+        Type::Tuple { elements, .. } => elements.iter().any(|e| is_mutable(types, *e)),
+        Type::Object { properties, .. } => properties.iter().any(|p| is_mutable(types, p.ty)),
+        _ => is_mutable(types, member),
+    })
+}
+
+/// Whether a value of type `ty` may be a function.
+#[must_use]
+pub fn may_be_called(types: &Interner, ty: TypeId) -> bool {
+    types.members(ty).iter().any(|m| match types.get(*m) {
+        Type::Object { calls, .. } => !calls.is_empty(),
+        Type::Error | Type::Unknown | Type::Param(_) | Type::Utility { .. } | Type::Instance { .. } => true,
+        _ => false,
+    })
+}
+
 /// `value` rounded up to a multiple of `align`.
 #[must_use]
 pub(crate) fn align_up(value: u32, align: u32) -> u32 {

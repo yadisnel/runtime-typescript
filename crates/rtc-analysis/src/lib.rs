@@ -6,15 +6,120 @@
 
 mod collect;
 pub mod compat;
+pub mod concat;
+pub mod dce;
+pub mod devirt;
 pub mod escape;
+pub mod explain;
+pub mod inline;
 pub mod inspect;
+pub mod int_infer;
 pub mod layout;
 pub mod model;
 pub mod mono;
 pub mod natives;
 pub mod parallel;
+pub mod purity;
 pub mod reach;
 pub mod repr;
 pub mod shapes;
 pub mod subst;
 pub mod uses;
+
+use std::collections::BTreeSet;
+
+use rtc_types::ir::Program;
+
+use crate::model::{FunctionId, Model};
+use crate::parallel::Workers;
+use crate::reach::{Reach, Receivers};
+use crate::shapes::Shapes;
+use crate::uses::MemberUseKind;
+
+/// What the driver tells the analysis besides the program.
+#[derive(Clone, Debug, Default)]
+pub struct Options {
+    /// The exports the server calls with a request (040), each a file and a name, besides the `fetch` of the default
+    /// export of an entry module.
+    pub handlers: Vec<(usize, String)>,
+    /// The native functions whose declarations have the `nocapture` annotation.
+    pub nocapture: BTreeSet<String>,
+}
+
+/// The tables of a program (`data-model.md`).
+#[derive(Debug)]
+pub struct Analysis<'p> {
+    /// Its functions and classes.
+    pub model: Model<'p>,
+    /// What runs, before the calls are resolved.
+    pub reach: Reach,
+    /// What each call calls.
+    pub targets: devirt::Targets,
+    /// What goes into the executable.
+    pub live: dce::Live,
+    /// The instantiations of generic code, with the types they make.
+    pub mono: mono::Mono,
+    /// The layouts of classes and object literals.
+    pub shapes: Shapes,
+    /// Which calls are inlined.
+    pub inlining: inline::Inlining,
+    /// The `number` variables held as `i64`.
+    pub integers: int_infer::Integers,
+    /// Where each allocation lives.
+    pub escape: escape::Escape,
+    /// The purity of each function.
+    pub purity: purity::Purities,
+    /// The strings loops build in a buffer.
+    pub buffers: concat::Buffers,
+}
+
+/// Analyses a program without errors. The result does not depend on `workers`.
+#[must_use]
+pub fn analyze<'p>(program: &'p Program, options: &Options, workers: &dyn Workers) -> Analysis<'p> {
+    let model = Model::new(program);
+    let handlers = &options.handlers;
+    let reach = reach::reach(&model, handlers, Receivers::Types);
+    let targets = devirt::devirtualize(&model, &reach);
+    let live = dce::live(&model, handlers, &targets);
+    let live_reach = Reach {
+        functions: live.functions.clone(),
+        classes: live.classes.clone(),
+        instantiated: live.instantiated.clone(),
+        bindings: reach.bindings.clone(),
+    };
+    let mut mono = mono::monomorphize(&model, &live_reach);
+    let shapes = shapes_of(&model, &mut mono);
+    let exports: BTreeSet<FunctionId> =
+        handlers.iter().filter_map(|(file, name)| model.function_of(model.export(*file, name)?)).collect();
+    let inlining = inline::decide(&model, &live_reach, &targets, &exports);
+    let integers = int_infer::infer(&model, workers);
+    let escape = escape::analyze(&model, &live_reach, handlers, options.nocapture.clone(), workers);
+    let purity = purity::purity(&model, &live_reach, &targets);
+    let buffers = concat::buffers(&model, &live_reach);
+    Analysis { model, reach, targets, live, mono, shapes, inlining, integers, escape, purity, buffers }
+}
+
+/// The shapes of the classes and the object literals of every instantiation, with a place for each optional field
+/// the program assigns.
+fn shapes_of(model: &Model<'_>, mono: &mut mono::Mono) -> Shapes {
+    let mut shapes = Shapes::default();
+    for (class, env) in mono.classes.clone() {
+        shapes.of_class(model, &mut mono.types, class, &env);
+    }
+    for instance in mono.instances.clone() {
+        for (file, literal, object) in &model.uses[instance.function].objects {
+            shapes.of_literal(model, &mut mono.types, (*file, literal, object), &instance.env);
+        }
+    }
+    for (file, literal, object) in model.binding_uses.values().flat_map(|u| &u.objects) {
+        shapes.of_literal(model, &mut mono.types, (*file, literal, object), &Vec::new());
+    }
+    for instance in mono.instances.clone() {
+        for member in &model.uses[instance.function].members {
+            let Some(receiver) = member.receiver.filter(|_| member.kind == MemberUseKind::Written) else { continue };
+            let receiver = subst::apply(&mut mono.types, receiver, &instance.env);
+            shapes.add_written(&mut mono.types, receiver, &member.name);
+        }
+    }
+    shapes
+}

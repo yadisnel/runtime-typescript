@@ -128,6 +128,38 @@ fn scalar_method(name: &str) -> Option<Native> {
     })
 }
 
+/// The members of the objects of the library that have no rule of their own in [`method`].
+const OTHER_MEMBERS: &str = "\
+abort aborted arrayBuffer body bodyUsed buffer byteLength byteOffset bytes cancel cause clone close decode \
+description encode encodeInto encoding enqueue errors flags getAll getReader getSetCookie getTimezoneOffset \
+getWriter global hash headers host hostname href isWellFormed lastIndex locked matchAll message method name ok \
+origin password pathname port protocol read readable reason redirect releaseLock return search searchParams \
+setTime signal source stack status statusText sticky stream subarray tee throw throwIfAborted toSpliced type \
+union url username writable write";
+
+/// Whether an object of the library may have the member `name`.
+#[must_use]
+pub fn is_library_member(name: &str) -> bool {
+    method(name).is_some() || OTHER_MEMBERS.split_whitespace().any(|n| n == name)
+}
+
+/// Whether the global `name` always has the same value: a constant, or a function or class with a rule here.
+#[must_use]
+pub fn is_constant(name: &str) -> bool {
+    let is_name = matches!(name, "undefined" | "NaN" | "Infinity" | "Math" | "JSON" | "Date" | "performance");
+    is_name || function(name) != OPAQUE || constructor(name) != OPAQUE
+}
+
+/// Whether the member `name` of an object of the library, with the rule `rule`, changes the object.
+#[must_use]
+pub fn changes_receiver(name: &str, rule: Native) -> bool {
+    let by_name = matches!(
+        name,
+        "pop" | "shift" | "delete" | "clear" | "next" | "exec" | "test" | "json" | "text" | "arrayBuffer" | "formData"
+    );
+    by_name || rule.arguments == Arguments::Receiver || rule.result == Returned::Receiver
+}
+
 /// The global function `name`, called without `new`.
 #[must_use]
 pub fn function(name: &str) -> Native {

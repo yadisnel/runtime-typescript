@@ -257,6 +257,7 @@ impl<'p> Lower<'_, 'p> {
             Stmt::Throw(throw) => {
                 if let Some(value) = self.expr(&throw.arg) {
                     self.push(Op::Flow(value, self.thrown));
+                    self.push(Op::Raise(value, Level::Request, Reason::Stored, false));
                 }
             }
             Stmt::If(branch) => {
