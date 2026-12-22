@@ -2,7 +2,6 @@
 //! asks the value for at least one of the properties (TS2559).
 
 use crate::binder::Checker;
-use crate::builtins::function_member;
 use crate::intern::{Interner, Property, Type, TypeId, is_construct_key, is_index_key, is_signature_key};
 use crate::relate::{Relations, apparent_member};
 
@@ -18,10 +17,11 @@ impl Relations {
         match types.get(source).clone() {
             Type::Object { properties, calls } => {
                 let is_function = !calls.is_empty() || properties.iter().any(|p| is_construct_key(&p.name));
-                let has = |name: &String| {
-                    properties.iter().any(|p| p.name == *name) || is_function && function_member(name).is_some()
+                let mut has = |name: &String| {
+                    properties.iter().any(|p| p.name == *name)
+                        || is_function && types.function_member(&calls, name).is_some()
                 };
-                (is_function || named(&properties).next().is_some()) && !wanted.iter().any(has)
+                (is_function || named(&properties).next().is_some()) && !wanted.iter().any(&mut has)
             }
             Type::String
             | Type::StringLiteral(_)

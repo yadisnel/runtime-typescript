@@ -166,6 +166,11 @@ impl ModuleCx<'_> {
         }
     }
 
+    /// Whether the values of the type `id` are functions.
+    pub fn is_callable(&self, id: TypeId) -> bool {
+        matches!(self.structure(self.concrete(id)), Checked::Object { calls, .. } if !calls.is_empty())
+    }
+
     /// The types of the parameters of a function whose checker's type is `id`.
     pub fn parameter_types(&self, id: TypeId) -> Vec<TypeId> {
         match self.structure(self.concrete(id)) {

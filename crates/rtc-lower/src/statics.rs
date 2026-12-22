@@ -3,6 +3,7 @@
 //! program writes one through it, which gives it a field of its own.
 
 use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, Model, key_name};
+use rtc_analysis::uses::NameUse;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{ClassMember, Expr, Key};
 use rtc_swc::common::{Span, Spanned};
@@ -106,6 +107,13 @@ impl ModuleCx<'_> {
         Ok(out)
     }
 
+    /// Whether `class`, or an ancestor, declares a static member `name`.
+    pub fn has_static(&self, class: ClassId, name: &str) -> bool {
+        let declares = |member| self.static_owner(class, member).is_some();
+        self.field_owner(class, name).is_some()
+            || [Member::method(name), Member::getter(name), Member::setter(name)].into_iter().any(declares)
+    }
+
     /// Whether the static method `member` of `class`, which declares it, uses `this`, itself or in an arrow.
     pub fn uses_static_this(&self, class: ClassId, member: Member<'_>) -> bool {
         let info = self.shared.model.classes[class].as_ref();
@@ -138,7 +146,8 @@ impl ModuleCx<'_> {
     }
 
     /// The classes, besides `class`, that a copy of its static function `member` is for: those that inherit it and
-    /// that the program names to reach a static of theirs or of an ancestor with this name.
+    /// that the program names to reach a static of theirs or of an ancestor with this name, or as a value, which may be
+    /// the receiver of `call`, `apply` or `bind`.
     pub fn copies(&self, class: ClassId, member: Member<'_>) -> Vec<ClassId> {
         if !self.uses_static_this(class, member) {
             return Vec::new();
@@ -149,9 +158,14 @@ impl ModuleCx<'_> {
             let uses = model.uses.iter().chain(model.binding_uses.values()).flat_map(|u| &u.members);
             uses.into_iter().any(|m| m.receiver == Some(value) && name.is_none_or(|name| m.name == name))
         };
+        let given = |c: ClassId| {
+            let mut names = model.uses.iter().chain(model.binding_uses.values()).flat_map(|u| &u.names);
+            names.any(|(symbol, how)| *how == NameUse::Value && model.class_of(*symbol) == Some(c))
+        };
         let inherits = |c: &ClassId| *c != class && model.ancestry(*c).contains(&class);
-        let wanted =
-            |c: &ClassId| used(*c, None) && model.ancestry(*c).into_iter().any(|above| used(above, Some(member.name)));
+        let wanted = |c: &ClassId| {
+            (used(*c, None) || given(*c)) && model.ancestry(*c).into_iter().any(|above| used(above, Some(member.name)))
+        };
         (0..model.classes.len()).filter(inherits).filter(wanted).collect()
     }
 }
@@ -327,7 +341,7 @@ impl FunctionCx<'_, '_> {
             return self.call_static_function(of, &getter, Vec::new(), span);
         }
         if self.cx.static_owner(of.class, Member::method(name)).is_some() {
-            return self.static_method_value(of, name, span);
+            return self.static_method_value((of, of.class), name, false, span);
         }
         // Only a setter: a read gives `undefined`.
         Ok(self.undefined())
@@ -383,18 +397,26 @@ impl FunctionCx<'_, '_> {
         self.call_static_function(of, &method, args, arguments.span).map(Some)
     }
 
-    /// A static method as a value: a closure whose code calls it, with the environment of its class.
-    fn static_method_value(&mut self, of: ClassRef, name: &str, span: Span) -> Lower<Value> {
-        let Some(method) = self.cx.static_function((of.class, of.class), Member::method(name), span)? else {
+    /// A static method of the class `from` as a value: a closure whose code calls it, with the environment of its class.
+    /// One that is not `bound` to the class `of` has no receiver, so it throws if it uses `this`.
+    pub fn static_method_value(
+        &mut self,
+        (of, from): (ClassRef, ClassId),
+        name: &str,
+        bound: bool,
+        span: Span,
+    ) -> Lower<Value> {
+        let Some(method) = self.cx.static_function((of.class, from), Member::method(name), span)? else {
             return self.fail(span, format!("the static member `{name}`"));
         };
         let member = Member::method(name);
-        let throws = self.cx.static_owner(of.class, member).is_some_and(|c| self.cx.uses_static_this(c, member));
+        let throws = !bound && self.cx.static_owner(from, member).is_some_and(|c| self.cx.uses_static_this(c, member));
         let environment = self.ancestor(of, method.takes, span)?.environment;
         let Callable { name, signature, types, .. } = method.callable;
         let params = signature.params[signature.params.len() - types.len()..].to_vec();
         let signature = rtc_ir::Signature { params, ret: signature.ret };
-        self.closure_of(format!("{name}.@value"), (signature.clone(), environment), span, |f, params| {
+        let suffix = if bound { "@bound" } else { "@value" };
+        self.closure_of(format!("{name}.{suffix}"), (signature.clone(), environment), span, |f, params| {
             if throws {
                 f.no_receiver();
                 return Ok(());

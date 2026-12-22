@@ -6,6 +6,7 @@ pub mod alloc;
 pub mod array;
 pub mod backtrace;
 pub mod bigint;
+pub mod bigint_entry;
 pub mod decimal;
 pub mod entry;
 pub mod error;

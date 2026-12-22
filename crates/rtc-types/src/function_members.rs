@@ -1,6 +1,9 @@
 //! The members every function has (019 FR-007): `length` and `name`, and `call`, `apply` and `bind`, whose types come
 //! from the parameters and the result of the function.
 
+use rtc_swc::ast::MemberExpr;
+
+use crate::binder::Checker;
 use crate::intern::{Interner, Parameter, Signature, Type, TypeId, well_known};
 
 impl Interner {
@@ -35,12 +38,11 @@ impl Interner {
     }
 
     /// The signatures of `bind`: one for each number of arguments that a call can give before the function has them
-    /// all. Without any the function keeps its type parameters.
+    /// all.
     fn bound(&mut self, signature: &Signature) -> Vec<Signature> {
         let this = receiver(signature);
-        let whole = Signature { this: None, ..signature.clone() };
-        let whole = self.method(vec![whole]);
         let own = self.without_type_params(signature);
+        let whole = self.method(vec![Signature { this: None, ..own.clone() }]);
         let mut out = vec![called(this.clone(), Vec::new(), whole)];
         for count in 1..=own.params.len() {
             let (given, left) = own.params.split_at(count);
@@ -66,6 +68,21 @@ impl Interner {
             .collect();
         let plain = Signature { type_params: Vec::new(), ..signature.clone() };
         self.substitute_signature(&plain, &known)
+    }
+}
+
+impl Checker {
+    /// Records the type arguments of the generic function `object` whose member `name` is `call`, `apply` or `bind`:
+    /// what the call of the member passes to it tells nothing about them.
+    pub(crate) fn record_method_receiver(&mut self, member: &MemberExpr, object: TypeId, name: &str) {
+        if !matches!(name, "call" | "apply" | "bind") {
+            return;
+        }
+        let Type::Object { calls, .. } = self.types.get(object).clone() else { return };
+        let Some(generic) = calls.last().filter(|call| !call.type_params.is_empty()) else { return };
+        let plain = self.types.without_type_params(generic);
+        let plain = self.types.method(vec![plain]);
+        self.record_function_value(&member.obj, object, plain);
     }
 }
 
