@@ -1,6 +1,6 @@
 [package]
 name = "rt-link"
-description = "The linker of rt, from `wild` 0.11.0 (e856d81f): position-independent ELF executables for x86-64 and AArch64 (013, D-048, D-064)."
+description = "The linker of rt, from `wild` 0.11.0 (e856d81f): position-independent ELF executables for x86-64 and AArch64 (013, D-048, D-065)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,7 +12,7 @@ publish.workspace = true
 io = false
 
 # The import keeps the lint configuration of its source, the part of the table of its Cargo.toml that this code needs
-# (D-056, D-064).
+# (D-056, D-065).
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"

@@ -15,6 +15,7 @@ use crate::alloc::{self, allocate, region};
 use crate::bigint::{self, BigIntError, BinaryOp, UnaryOp};
 use crate::error::{ErrorClass, ErrorObject};
 use crate::fail::{arena_store, error, memory_error, string_error};
+use crate::number_entry::number_entry_points;
 use crate::promise::{self, PromiseError};
 use crate::string_entry::string_entry_points;
 pub use crate::string_entry::{
@@ -249,6 +250,10 @@ extern "C" fn overflow_fail() -> *mut u8 {
     thrown(error(ErrorClass::Range, "ERR_INT_OVERFLOW", "The result does not fit in its integer type"))
 }
 
+extern "C" fn div_zero_fail() -> *mut u8 {
+    thrown(error(ErrorClass::Range, "ERR_DIV_ZERO", "Division by zero"))
+}
+
 extern "C" fn index_gap_fail(index: i64, length: i64) -> *mut u8 {
     let message = format!("The index {index} is past the end of an array of length {length}");
     thrown(error(ErrorClass::Range, "ERR_INDEX_GAP", &message))
@@ -276,6 +281,10 @@ throwing! {
 throwing! {
     /// Throws the `RangeError` of an integer overflow.
     fn rt_overflow_fail() -> ! = overflow_fail;
+}
+throwing! {
+    /// Throws the `RangeError` of an integer division by zero.
+    fn rt_div_zero_fail() -> ! = div_zero_fail;
 }
 throwing! {
     /// Throws the `RangeError` of a write past the end of an array.
@@ -443,9 +452,10 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_checked_cast_fail,
         rt_null_assertion_fail,
         rt_overflow_fail,
+        rt_div_zero_fail,
         rt_index_gap_fail,
         rt_tdz_fail,
         rt_arena_violation
     ];
-    own.into_iter().chain(string_entry_points()).collect()
+    own.into_iter().chain(string_entry_points()).chain(number_entry_points()).collect()
 }

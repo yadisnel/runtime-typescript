@@ -4,7 +4,7 @@
 
 ## Phase 1: copied and imported code (D-046)
 
-- [x] T001 `crates/rt-link`: import the relocations of `wild` from a pinned commit, their tests first, and write around them the link of static and dynamic PIE for x86_64 and aarch64 (D-064); the readers of `object` and `gimli` added to `crates/rt-object` and `crates/rt-dwarf`, which 012 T001 creates with the writers (D-063) (FR-001, SC-001)
+- [x] T001 `crates/rt-link`: import the relocations of `wild` from a pinned commit, their tests first, and write around them the link of static and dynamic PIE for x86_64 and aarch64 (D-065); the readers of `object` and `gimli` added to `crates/rt-object` and `crates/rt-dwarf`, which 012 T001 creates with the writers (D-063) (FR-001, SC-001)
 
 ## Phase 2: story 1, static executables (P1)
 

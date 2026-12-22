@@ -12,7 +12,9 @@ data objects for read-only values and tables, and writes objects with `cranelift
 
 - Language: Rust; Cranelift imported as `rtc-cranelift` with `regalloc2` and `target-lexicon`, its code generators as
   `rtc-cranelift-gen`, and the writers of `object` and `gimli` as `rt-object` and `rt-dwarf` (D-051, D-063).
-- Testing: one IR test per instruction executed through a small harness that links with `rt-abi`, plus the suites.
+- Testing: one IR file per instruction family, with the calls it makes and what they give, executed by
+  `rtc-codegen-harness` with `rt-abi` (D-064); the programs of 009 executed the same way; tests that read the objects of
+  both targets; plus the suites.
 
 ## Constitution check
 
@@ -32,9 +34,11 @@ data objects for read-only values and tables, and writes objects with `cranelift
 ## Structure
 
 ```text
-crates/rtc-codegen-common/src/{lsda.rs, rt_lines.rs, type_tables.rs, data.rs}
-crates/rtc-codegen-cranelift/src/{lib.rs, func.rs, insts.rs, calls.rs, exceptions.rs, data.rs, object.rs}
-crates/rtc-codegen-cranelift/tests/insts/
+crates/rtc-codegen-common/src/{backend.rs, layout.rs, data.rs, lsda.rs, rt_lines.rs, type_tables.rs}
+crates/rtc-codegen-cranelift/src/{lib.rs, isa.rs, func.rs, insts.rs, memory.rs, unions.rs, calls.rs, exceptions.rs}
+crates/rtc-codegen-cranelift/src/{object.rs, program.rs, clif.rs}
+crates/rtc-codegen-cranelift/tests/{insts/, object.rs}
+crates/rtc-codegen-harness/    (loads the objects in the process of a test, D-064)
 crates/rtc-cranelift/          (the compiler library)
 crates/rtc-cranelift-gen/      (its code generators, a build dependency)
 crates/rt-object/, crates/rt-dwarf/

@@ -41,7 +41,7 @@ Acceptance scenarios:
 
 ### Functional requirements
 
-- **FR-001**: The linker is `rt-link`, with the relocations of `wild` (D-048, D-064), called in process by `rtc-link` with an explicit
+- **FR-001**: The linker is `rt-link`, with the relocations of `wild` (D-048, D-065), called in process by `rtc-link` with an explicit
   input list; no system linker or compiler driver is used for musl targets.
 - **FR-002**: Inputs are the application objects (012 or 052), the prebuilt static libraries of the target
   (`librt_runtime.a` with `rt-engine`, `rt-runtime`, `rt-gc`, `rt-abi`, and the `rt-std-*` crates the program uses),

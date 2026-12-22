@@ -10,5 +10,5 @@
 ## R2. Own linker
 
 - Decision: `rt-link`, with the relocations and the relaxations of `wild` and its own phases in safe Rust, reduced to
-  what rt emits (D-048, D-064).
+  what rt emits (D-048, D-065).
 - Reason: one linker for both targets and every host; no system compiler needed.

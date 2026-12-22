@@ -15,6 +15,8 @@ pub enum Repr {
     Bool,
     /// `u8`.
     U8,
+    /// A 16-bit integer.
+    I16,
     /// `i32`.
     I32,
     /// `u32`.
@@ -49,6 +51,7 @@ impl Repr {
     pub fn layout(&self) -> (u32, u32) {
         match self {
             Repr::Bool | Repr::U8 => (1, 1),
+            Repr::I16 => (2, 2),
             Repr::I32 | Repr::U32 | Repr::F32 => (4, 4),
             Repr::I64 | Repr::U64 | Repr::F64 | Repr::Pointer | Repr::BigInt => (8, 8),
             Repr::Decimal => (16, 16),
@@ -77,6 +80,13 @@ impl Repr {
                 _ => members.push(Self::of_member(types, member)),
             }
         }
+        Self::of_members(members, nullish)
+    }
+
+    /// The representation of a union of values held as `members`; `nullish` says whether `null` or `undefined` is one
+    /// more member. 012 calls it with the unions of the IR, so that both agree on every field.
+    #[must_use]
+    pub fn of_members(mut members: Vec<Repr>, nullish: bool) -> Self {
         members.sort();
         members.dedup();
         if members.contains(&Repr::Any) {

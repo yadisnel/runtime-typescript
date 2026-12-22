@@ -667,7 +667,20 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   the lint configuration of its source (D-056).
 - Affects: 012, 013, 017, 052
 
-## D-064. What `rt-link` takes from `wild`
+## D-064. Compiled code is tested by loading its objects in memory
+
+- Date and author: 22-12-2026, session, on 012 T002
+- Context: the tests of a back end have to run what it generates, before the linker of 013 exists and also on a Mac,
+  whose system does not run ELF files. Reading a relocatable object, copying its sections to executable memory and
+  calling them needs `unsafe`, which the constitution allows in `rt-engine`, `rt-gc`, `rt-abi` and where a decision says.
+- Decision: `crates/rtc-codegen-harness` does it, for the tests of 012 and 052 only: no crate depends on it outside
+  `[dev-dependencies]`, and `check-deps` lets it hold `unsafe`. It applies the relocations of the same ELF objects that
+  the linker takes, gives the runtime functions of `rt-abi` as symbols, registers the unwind tables and resolves the
+  thread-local symbols of one thread. It runs the code of the architecture of the machine: x86_64 and aarch64 on Linux,
+  aarch64 on a Mac.
+- Affects: 012, 052
+
+## D-065. What `rt-link` takes from `wild`
 
 - Date and author: 22-12-2026, session, on 013 T001
 - Context: D-048 says that `rt-link` is `wild` reduced, with incremental relinking. The library of `wild` 0.11.0

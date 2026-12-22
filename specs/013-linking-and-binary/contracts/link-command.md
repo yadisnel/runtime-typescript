@@ -48,7 +48,7 @@ The files of glibc come from the system: `usr/lib/<architecture>-linux-gnu`, `us
 Each problem is a `build::link`. The message names the file and, for a relocation, the section, the place and the symbol. All the symbols without
 definition are reported together. The linker refuses an indirect function (`STT_GNU_IFUNC`) defined in the program, code
 that is not position-independent, compressed debugging information, relocations without addends, `.ctors` and `.dtors`,
-thin archives and archives without a table of symbols (D-064).
+thin archives and archives without a table of symbols (D-065).
 
 ## Identical code
 

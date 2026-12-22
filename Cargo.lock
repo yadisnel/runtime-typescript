@@ -30,6 +30,7 @@ dependencies = [
  "rt-runtime",
  "rt-toml",
  "rtc-diag",
+ "rtc-hints",
  "rtc-resolve",
  "rtc-syntax",
  "rtc-types",
@@ -109,6 +110,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-cache"
+version = "0.1.0"
+dependencies = [
+ "rt-blake3",
+]
+
+[[package]]
+name = "rtc-codegen-common"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rtc-analysis",
+ "rtc-ir",
+]
+
+[[package]]
+name = "rtc-codegen-cranelift"
+version = "0.1.0"
+dependencies = [
+ "rtc-analysis",
+ "rtc-codegen-common",
+ "rtc-codegen-harness",
+ "rtc-cranelift",
+ "rtc-ir",
+ "rtc-lower",
+ "rtc-types",
+]
+
+[[package]]
+name = "rtc-codegen-harness"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-gc",
+]
+
+[[package]]
 name = "rtc-cranelift"
 version = "0.1.0"
 dependencies = [
@@ -126,6 +164,15 @@ name = "rtc-diag"
 version = "0.1.0"
 dependencies = [
  "rt-json-core",
+]
+
+[[package]]
+name = "rtc-hints"
+version = "0.1.0"
+dependencies = [
+ "rtc-diag",
+ "rtc-swc",
+ "rtc-syntax",
 ]
 
 [[package]]
@@ -189,6 +236,7 @@ name = "rtc-tests"
 version = "0.1.0"
 dependencies = [
  "rtc-diag",
+ "rtc-hints",
  "rtc-resolve",
  "rtc-syntax",
  "rtc-types",
