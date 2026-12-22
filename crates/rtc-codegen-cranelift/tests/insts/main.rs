@@ -68,13 +68,14 @@ fn run(path: &Path, release: bool) -> usize {
     test.expected.len()
 }
 
-/// The programs of the modules that `std/` has, each in the folder of its module.
+/// The programs of the modules that `std/` has, each in the folder of its module, without the declarations of one that is
+/// not whole.
 fn of_modules(folder: &Path) -> Vec<PathBuf> {
     let entries = std::fs::read_dir(folder).expect("the modules").map(|entry| entry.expect("an entry").path());
     let is_there = |path: &PathBuf| path.file_name().is_some_and(|name| programs::has_module(&name.to_string_lossy()));
     let mut folders: Vec<PathBuf> = entries.filter(|path| path.is_dir()).filter(is_there).collect();
     folders.sort();
-    folders.iter().flat_map(|folder| files(folder, "ts")).collect()
+    folders.iter().flat_map(|folder| files(folder, "ts")).filter(|path| !path.ends_with("mod.ts")).collect()
 }
 
 /// The files with an extension in a folder, in the order of their names.

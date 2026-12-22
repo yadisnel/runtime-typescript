@@ -227,7 +227,7 @@ impl Checker {
                 (name, if keep { ty } else { self.widen_value(&kv.value, ty) })
             }
             Prop::Shorthand(ident) => {
-                let ty = self.read_name(ident);
+                let ty = self.shorthand_type(ident);
                 (ident.sym.to_string(), self.widen_value(&Expr::Ident(ident.clone()), ty))
             }
             Prop::Method(method) => {

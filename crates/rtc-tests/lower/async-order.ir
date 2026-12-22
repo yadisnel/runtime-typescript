@@ -141,9 +141,9 @@ block4:
     branch v15, block9, block10
 block5:
     v16 = strconst "" span(216:56)
-    jump block7(v16) span(216:16)
+    unreachable
 block6:
-    jump block7(v8)
+    jump block7(v8) span(216:16)
 block7(v17: str):
     array_push.barrier v3, v17 span(216:5)
     v18 = array_len v3

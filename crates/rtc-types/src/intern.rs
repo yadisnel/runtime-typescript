@@ -731,6 +731,15 @@ impl Interner {
         self.opened.get(&ty)?.as_ref().map(|(generic, args)| (*generic, args.as_slice()))
     }
 
+    /// The generic type that `ty` is an instance of, with its type arguments, also once it was expanded.
+    pub(crate) fn reference_of(&self, ty: TypeId) -> Option<(u32, Vec<TypeId>)> {
+        match self.get(ty) {
+            Type::Instance { generic, args } => Some((*generic, args.clone())),
+            Type::Object { .. } => self.opened_from(ty).map(|(generic, args)| (generic, args.to_vec())),
+            _ => None,
+        }
+    }
+
     /// Keeps the type arguments that gave `ty`; two lists that give one type leave it without any.
     fn record_origin(&mut self, ty: TypeId, arguments: Option<Vec<(u32, TypeId)>>) {
         self.origins
@@ -768,6 +777,17 @@ impl Interner {
         let Some(arguments) = self.origins.get(&from).cloned() else { return };
         let given = arguments.map(|own| own.into_iter().map(|(p, ty)| (p, self.substitute(ty, map))).collect());
         self.record_origin(to, given);
+    }
+
+    /// Notes that `to`, what `from` is with the types of `map`, comes from the instance `from` does, with its type
+    /// arguments given those types.
+    fn carry_opened(&mut self, from: TypeId, to: TypeId, map: &[(u32, TypeId)]) {
+        if from == to {
+            return;
+        }
+        let Some((generic, arguments)) = self.opened.get(&from).cloned().flatten() else { return };
+        let given = arguments.into_iter().map(|ty| self.substitute(ty, map)).collect();
+        self.record_opened(to, generic, given);
     }
 
     /// What the alias or the generic type `id` instantiates stands for, one step down.
@@ -896,6 +916,7 @@ impl Interner {
         };
         self.name_instance(id, result, map);
         self.carry_origin(id, result, map);
+        self.carry_opened(id, result, map);
         self.instances.insert(key, result);
         result
     }
