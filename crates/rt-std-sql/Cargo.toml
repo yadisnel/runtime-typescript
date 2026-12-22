@@ -1,0 +1,25 @@
+[package]
+name = "rt-std-sql"
+description = "The native part of rt:sql (036): the protocols of PostgreSQL and MySQL, without sockets."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[dependencies]
+rt-cldr = { path = "../rt-cldr" }
+rt-crypto = { path = "../rt-crypto" }
+rt-std-encoding = { path = "../rt-std-encoding" }
+rt-x509 = { path = "../rt-x509" }
+
+[[test]]
+name = "sql"
+path = "tests/sql/main.rs"
+
+[lints]
+workspace = true

@@ -192,6 +192,14 @@ impl Tables {
         self.keep(before.map(|callee| Replaced::Call((file, span), callee)));
     }
 
+    /// The overload that the call at `span` in `file` calls, if it is one of several.
+    pub fn overload_at(&self, file: usize, span: Span) -> Option<usize> {
+        match self.calls.get(&(file, span))? {
+            Callee::Overload(index) => Some(*index),
+            _ => None,
+        }
+    }
+
     /// Records the type of what the array pattern at `span` in `file` takes apart.
     pub fn array_pattern(&mut self, file: usize, span: Span, ty: TypeId) {
         let before = self.array_patterns.insert((file, span), ty);
