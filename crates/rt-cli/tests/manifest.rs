@@ -1,0 +1,245 @@
+//! `rt.toml` (040 story 3, FR-006): what a right manifest gives, and the diagnostic of each thing wrong, at its place.
+
+use rt_cli::manifest::{Manifest, read};
+use rt_cli::schema::{SCHEMA, duration, size};
+use rtc_diag::{Report, Source, terminal};
+
+const PACKAGE: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
+
+fn manifest(text: &str) -> Manifest {
+    read(text, 0).unwrap_or_else(|found| panic!("{found:?}"))
+}
+
+/// Each diagnostic of a manifest after the package: its message with its help, and the text it marks.
+fn wrong(rest: &str) -> Vec<(String, String)> {
+    let text = format!("{PACKAGE}{rest}");
+    let found = read(&text, 0).expect_err("a wrong manifest");
+    found
+        .into_iter()
+        .map(|d| {
+            assert_eq!(d.code, "project::manifest");
+            let span = d.primary.expect("a place").span;
+            let help = d.help.map(|h| format!("; {h}")).unwrap_or_default();
+            (d.message + &help, text[span.start as usize..span.end as usize].to_owned())
+        })
+        .collect()
+}
+
+fn only(rest: &str) -> (String, String) {
+    let mut found = wrong(rest);
+    assert_eq!(found.len(), 1, "{found:?}");
+    found.remove(0)
+}
+
+#[test]
+fn a_misspelled_key_is_reported_with_the_right_one() {
+    let text = format!("{PACKAGE}\n[server]\nprot = 8080\n");
+    let found = read(&text, 0).expect_err("a wrong key");
+    let shown = terminal::render(&Report::new(found), &[Source::project("rt.toml", text)], false);
+    let expected = "\
+error[project::manifest]: `[server]` has no key `prot`
+ --> rt.toml:6:1
+  |
+6 | prot = 8080
+  | ^^^^
+  |
+  = help: did you mean \"port\"?
+
+1 error
+";
+    assert_eq!(shown, expected);
+}
+
+#[test]
+fn a_right_manifest_gives_its_values() {
+    let text = r#"
+[package]
+name = "my-app"
+version = "1.2.3-beta.1+7"
+exports = { "." = "src/mod.ts" }
+[server]
+port = 80
+steer = "cpu"
+[build]
+deny_warnings = true
+[limits]
+body = "8MiB"
+headers = 100
+request_timeout = "30s"
+h2 = { resets_per_second = 100 }
+[features]
+rtx = false
+[database.main]
+url = "postgres://x"
+[dependencies]
+acme = "1"
+other = { path = "../other" }
+[observability]
+health = false
+live = "/live"
+allow = ["10.0.0.0/8", "::1/128"]
+[tls]
+mode = "auto"
+[[redirects]]
+from = "/a"
+"#;
+    let manifest = manifest(text);
+    assert_eq!(manifest.text("package.name"), "my-app");
+    assert_eq!(manifest.text("database.main.url"), "postgres://x");
+    assert!(manifest.on("build.deny_warnings"));
+    assert!(!manifest.on("features.rtx"));
+    assert!(!manifest.on("features.none"));
+    assert_eq!(manifest.names("dependencies"), ["acme", "other"]);
+    assert_eq!(manifest.names("crates"), Vec::<&str>::new());
+    assert_eq!((manifest.text("package.license"), manifest.text("server.port.x")), ("", ""));
+    assert!(manifest.get("").is_none());
+}
+
+#[test]
+fn an_unknown_section_or_key_is_refused() {
+    let found = |message: &str, place: &str| (message.to_owned(), place.to_owned());
+    assert_eq!(only("[sever]\nport = 1\n"), found("`rt.toml` has no key `sever`; did you mean \"server\"?", "sever"));
+    assert_eq!(only("[server]\nabcdef = 1\n"), found("`[server]` has no key `abcdef`", "abcdef"));
+    assert_eq!(
+        only("[database.main]\nuri = \"x\"\n"),
+        found("`[database.main]` has no key `uri`; did you mean \"url\"?", "uri")
+    );
+}
+
+#[test]
+fn the_policy_of_the_dependencies_is_not_a_dependency() {
+    let rest = |line: &str| format!("[dependencies.policy]\n{line}\n");
+    assert!(read(&format!("{PACKAGE}{}", rest("require_provenance = true")), 0).is_ok());
+    let kind = "`dependencies.policy.require_provenance` is true or false, and this is an integer";
+    assert_eq!(only(&rest("require_provenance = 1")).0, kind);
+    assert_eq!(only(&rest("path = \"../x\"")).0, "`[dependencies.policy]` has no key `path`");
+}
+
+#[test]
+fn a_value_of_another_kind_says_what_the_key_takes() {
+    let cases = [
+        ("server", "port = \"80\"", "`server.port` is a number from 0 to 65535, and this is a string"),
+        ("server", "port = 70000", "`server.port` is 70000; it goes from 0 to 65535"),
+        ("server", "pin = 1", "`server.pin` is true or false, and this is an integer"),
+        ("server", "hostname = true", "`server.hostname` is a text, and this is a boolean"),
+        ("server", "steer = \"x\"", "`server.steer` is \"x\"; it is one of \"hash\", \"cpu\""),
+        ("server", "steer = 1", "`server.steer` is one of \"hash\", \"cpu\", and this is an integer"),
+        ("limits", "body = \"8 MB\"", "`limits.body` is \"8 MB\"; a size is a number with B, KiB, MiB or GiB"),
+        ("limits", "body = -1", "`limits.body` is -1; a size is not negative"),
+        (
+            "limits",
+            "body = 1.5",
+            "`limits.body` is a size such as \"64KiB\", or a number of bytes, and this is a float",
+        ),
+        (
+            "limits",
+            "idle_timeout = \"1d\"",
+            "`limits.idle_timeout` is \"1d\"; a duration is a number with us, ms, s, m or h",
+        ),
+        ("limits", "idle_timeout = 5", "`limits.idle_timeout` is a duration such as \"30s\", and this is an integer"),
+        ("observability", "live = \"live\"", "`observability.live` is \"live\"; a path starts with /"),
+        (
+            "observability",
+            "live = true",
+            "`observability.live` is a path, or false to turn it off, and this is a boolean",
+        ),
+        (
+            "observability",
+            "allow = 1",
+            "`observability.allow` is a list of address blocks such as \"10.0.0.0/8\", and this is an integer",
+        ),
+        ("i18n", "locales = [1]", "`i18n.locales` is a list of texts, and this is an array"),
+        ("dependencies", "a = 1", "`dependencies.a` is a version or a table, and this is an integer"),
+    ];
+    for (section, line, expected) in cases {
+        assert_eq!(only(&format!("[{section}]\n{line}\n")).0, expected);
+    }
+}
+
+#[test]
+fn an_address_block_has_an_address_and_a_prefix_it_can_have() {
+    for block in ["10.0.0.0", "10.0.0.0/33", "::1/129", "10.0.0.0/x", "x/8"] {
+        let expected = format!("`observability.allow` has \"{block}\"; a block is an address and its prefix");
+        assert_eq!(only(&format!("[observability]\nallow = [\"{block}\"]\n")).0, expected);
+    }
+}
+
+#[test]
+fn a_value_where_a_table_goes_is_refused() {
+    let found = read(&format!("redirects = 1\nserver = 2\n{PACKAGE}"), 0).expect_err("two wrong kinds");
+    let messages: Vec<&str> = found.iter().map(|d| d.message.as_str()).collect();
+    let tables = "`redirects` is a list of tables, and this is an integer";
+    assert_eq!(messages, [tables, "`server` is a table, and this is an integer"]);
+}
+
+#[test]
+fn the_name_and_the_version_of_a_package_have_their_form() {
+    let package = |name: &str, version: &str| {
+        let found = read(&format!("[package]\nname = \"{name}\"\nversion = \"{version}\"\n"), 0);
+        found.err().map(|found| found.into_iter().map(|d| d.message).collect::<Vec<String>>())
+    };
+    for version in ["0.0.0", "10.2.3", "1.0.0-rc.1", "1.0.0+build.5"] {
+        assert_eq!(package("a1-b", version), None, "{version}");
+    }
+    for version in ["1.0", "1.0.0.0", "01.0.0", "1.x.0", "1.0.0-", "1.0.0-a..b", "1.0.0+a_b", ""] {
+        let expected = format!("`package.version` is \"{version}\"; a version has three numbers, as in \"1.0.0\"");
+        assert_eq!(package("a", version), Some(vec![expected]));
+    }
+    for name in ["App", "1app", "my_app", ""] {
+        let expected = format!(
+            "`package.name` is \"{name}\"; a name has lowercase letters, digits and hyphens, and starts with a letter"
+        );
+        assert_eq!(package(name, "1.0.0"), Some(vec![expected]));
+    }
+}
+
+#[test]
+fn a_package_has_a_name_and_a_version_unless_it_is_only_a_workspace() {
+    let messages = |text: &str| -> Vec<String> {
+        read(text, 0).expect_err("a wrong manifest").into_iter().map(|d| d.message).collect()
+    };
+    assert_eq!(messages(""), ["`rt.toml` has no `[package]`"]);
+    assert_eq!(messages("[package]\n"), ["`[package]` has no `name`", "`[package]` has no `version`"]);
+    assert_eq!(messages("package = 1\n"), ["`package` is a table, and this is an integer"]);
+    assert!(read("[workspace]\nmembers = [\"a\"]\n", 0).is_ok());
+}
+
+#[test]
+fn a_syntax_error_is_reported_before_the_keys() {
+    let found = wrong("[server\nprot = 1\n");
+    assert!(!found.is_empty());
+    assert!(found.iter().all(|(message, _)| !message.contains("prot")), "{found:?}");
+}
+
+#[test]
+fn sizes_and_durations_have_their_units() {
+    let sizes = [size("1B"), size("64KiB"), size("2 MiB"), size("1GiB")];
+    assert_eq!(sizes, [1, 65_536, 2_097_152, 1_073_741_824].map(Some));
+    assert_eq!([size("64"), size("KiB"), size("1.5MiB"), size("99999999999999GiB")], [None; 4]);
+    let durations = [duration("5us"), duration("2ms"), duration("30s"), duration("1m"), duration("1h")];
+    assert_eq!(durations, [5, 2_000, 30_000_000, 60_000_000, 3_600_000_000].map(Some));
+    assert_eq!([duration("30"), duration("1d"), duration("")], [None; 3]);
+}
+
+#[test]
+fn the_schema_has_the_keys_of_the_contract() {
+    let contract = include_str!("../../../specs/040-cli-and-project/contracts/manifest-schema.md");
+    let first_cells = contract.lines().filter_map(|line| line.strip_prefix("| ")?.split(" | ").next());
+    let named = first_cells.flat_map(|cell| cell.split('`').skip(1).step_by(2)).map(|key| key.trim_matches(['[', ']']));
+    let mut section = String::new();
+    let mut seen = 0;
+    let mut missing: Vec<String> = Vec::new();
+    for key in named {
+        seen += 1;
+        // After `package.description`, `license` is short for `package.license`.
+        let whole = key.contains('.') || SCHEMA.iter().any(|(rule, _)| rule.split('.').next() == Some(key));
+        let full = if whole { key.to_owned() } else { format!("{section}.{key}") }.replace("<name>", "*");
+        section = full.split('.').next().unwrap_or_default().to_owned();
+        let start = format!("{}.", full.trim_end_matches(".*"));
+        if !SCHEMA.iter().any(|(rule, _)| *rule == full || rule.starts_with(&start)) {
+            missing.push(full);
+        }
+    }
+    assert!(seen > 0, "the contract has no table of keys");
+    assert!(missing.is_empty(), "the schema lacks {missing:?}");
+}
