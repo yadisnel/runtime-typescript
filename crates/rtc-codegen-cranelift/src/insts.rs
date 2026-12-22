@@ -52,6 +52,8 @@ impl FunctionCx<'_, '_> {
             Op::Binary { op, args } => self.binary(*op, *args)?,
             Op::Unary { op: UnaryOp::UnionTag, arg } => self.union_tag(*arg)?,
             Op::Unary { op, arg } => self.unary(*op, *arg)?,
+            // A cast of a closure, the only conversion to one, keeps its two words.
+            Op::Convert { ty: Type::Closure(_), arg, .. } => return Ok(self.parts(*arg)),
             Op::Convert { op, ty, arg } => self.convert(*op, ty, *arg)?,
             Op::Icmp { cond, args } => {
                 let (a, b) = (self.one(args[0]), self.one(args[1]));

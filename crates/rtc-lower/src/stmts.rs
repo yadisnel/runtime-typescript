@@ -10,6 +10,7 @@ use rtc_types::ir::SymbolId;
 use crate::captures::names;
 use crate::context::{FunctionCx, Lower, Target};
 use crate::destructure::Mode;
+use crate::exceptions::Exit;
 use crate::exprs::bare;
 use crate::functions::Source;
 
@@ -88,6 +89,8 @@ impl FunctionCx<'_, '_> {
             Stmt::For(stmt) => self.for_loop(labels, stmt),
             Stmt::ForOf(stmt) => self.for_of(labels, stmt),
             Stmt::Switch(stmt) => self.switch(labels, stmt),
+            Stmt::Throw(stmt) => self.throw(&stmt.arg),
+            Stmt::Try(stmt) if labels.is_empty() => self.try_statement(stmt),
             Stmt::Debugger(_) => {
                 if !self.cx.shared.options.release {
                     self.body.effect(Op::Breakpoint);
@@ -136,10 +139,13 @@ impl FunctionCx<'_, '_> {
             None if continues => target.continue_to.is_some(),
             None => target.plain,
         };
-        let target = self.targets.iter().rev().find(named);
-        let block = target.and_then(|t| if continues { t.continue_to } else { Some(t.break_to) });
-        let Some(block) = block else { return self.fail(span, "a jump without its target") };
-        self.body.jump(block);
+        let position = self.targets.iter().rposition(|target| named(&target));
+        let block =
+            position.map(|at| &self.targets[at]).and_then(|t| if continues { t.continue_to } else { Some(t.break_to) });
+        let (Some(target), Some(block)) = (position, block) else {
+            return self.fail(span, "a jump without its target");
+        };
+        self.leave_by(Exit::Jump { block, target }, None);
         Ok(())
     }
 
