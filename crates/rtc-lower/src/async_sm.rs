@@ -195,12 +195,14 @@ impl<'m> Source<'m> {
             name: local.name.clone(),
             origin: origin(local.value),
             path: local.path.clone(),
+            call: local.call,
         });
         let named: Vec<Named> = named.collect();
         // Every value the code reads is defined on each path to it: the function was in SSA form, and a wait keeps
         // what is live after it.
         let (params, locals, blocks) = copy.body.finish(&named).expect("a value that every path to its use defines");
-        Function { name, params, ret, suspends: None, span: self.function.span, locals, blocks }
+        let (span, inlined) = (self.function.span, self.function.inlined.clone());
+        Function { name, params, ret, suspends: None, span, inlined, locals, blocks }
     }
 }
 

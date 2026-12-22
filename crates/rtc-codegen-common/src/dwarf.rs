@@ -212,7 +212,7 @@ impl<'a> Unit<'a> {
         let entry = self.named(root, dw::DW_TAG_subprogram, &symbol(&function.lines.symbol), function.ret);
         let mut frame_base = Expression::new();
         frame_base.op(dw::DW_OP_call_frame_cfa);
-        let Span { file, line, column } = function.span;
+        let Span { file, line, column, .. } = function.span;
         let file = self.files.get(file as usize).copied();
         self.set(
             entry,

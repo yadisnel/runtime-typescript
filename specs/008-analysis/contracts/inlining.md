@@ -7,7 +7,7 @@ name, `this` or an assertion of its type, and one for each statement that branch
 | --- | --- |
 | Small function | 40 IR instructions |
 | Called once | always, unless recursive |
-| Closure argument of a known higher-order function | always, when the closure is a literal at the call site and the function calls it before it returns (`then` does not) |
+| Closure argument of a known higher-order function | always, when the closure is a literal at the call site and the function calls it before it returns (`then` does not); the function is inlined with it |
 | Total growth per function | 4 × its original size, counted over the small functions; one called once leaves no copy behind |
 | Recursion | a function that reaches itself through calls is never inlined |
 | `async` functions and generators | never: they have a state of their own |

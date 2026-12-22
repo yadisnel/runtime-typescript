@@ -190,17 +190,22 @@ fn leaving(function: &Function, held: &Held, is_held: impl Fn(&str) -> bool) -> 
     objects.filter(|(_, object)| leaves(object)).collect()
 }
 
-/// The values of `function` that may point to `object`.
-fn aliases(function: &Function, object: Value) -> HashSet<Value> {
+/// The values of `function` that may point to `object`, or that are a closure whose environment does.
+pub(crate) fn aliases(function: &Function, object: Value) -> HashSet<Value> {
     let mut out = HashSet::from([object]);
     loop {
         let before = out.len();
         for inst in function.blocks.iter().flat_map(|b| &b.insts) {
             let from = match &inst.op {
-                Op::Convert { arg: value, .. } | Op::MakeUnion { value, .. } | Op::UnionPayload { value, .. } => value,
-                _ => &object,
+                Op::Convert { arg: value, .. }
+                | Op::MakeUnion { value, .. }
+                | Op::UnionPayload { value, .. }
+                | Op::CheckedCast { value, .. }
+                | Op::MakeClosure { env: Some(value), .. } => vec![*value],
+                Op::BindClosure { closure, object } => vec![*closure, *object],
+                _ => Vec::new(),
             };
-            out.extend(inst.result.filter(|_| *from != object && out.contains(from)));
+            out.extend(inst.result.filter(|_| from.iter().any(|value| out.contains(value))));
             for edge in inst.all_edges() {
                 let params = &function.blocks[edge.block.0 as usize].params;
                 let given = params.iter().rev().zip(edge.args.iter().rev());

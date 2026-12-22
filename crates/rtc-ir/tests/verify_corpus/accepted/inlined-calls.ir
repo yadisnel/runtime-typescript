@@ -1,0 +1,12 @@
+module m
+file m.ts
+file g.ts
+fn @f(v0: f64) -> f64 span(m.ts:1:1) {
+    inlined @g span(g.ts:2:1) at(m.ts:3:1)
+    inlined @h span(g.ts:5:1) at(g.ts:3:1 in 1)
+    local x v0
+    local y v0 in 1
+block0:
+    v1 = fadd v0, v0 span(g.ts:6:1 in 2)
+    return v1 span(4:1)
+}
