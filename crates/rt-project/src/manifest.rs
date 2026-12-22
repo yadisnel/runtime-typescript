@@ -6,7 +6,7 @@ use std::ops::Range;
 use rt_toml::tree::{self, Item, Key, Table, Value};
 use rtc_diag::{Code, Diagnostic, Span};
 
-use crate::schema::{Kind, SCHEMA};
+use crate::schema::{Kind, SCHEMA, after, rules_of};
 
 /// The manifest of a project.
 #[derive(Clone, Debug, Default)]
@@ -90,31 +90,6 @@ fn shown(path: &[&str]) -> String {
     let plain = |key: &str| !key.is_empty() && key.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b));
     let key = |key: &&str| if plain(key) { (*key).to_owned() } else { format!("\"{key}\"") };
     path.iter().map(key).collect::<Vec<_>>().join(".")
-}
-
-/// Whether a path of the schema, whose parts may be `*`, starts with `path`; gives what follows.
-fn after<'s>(rule: &'s str, path: &[&str]) -> Option<&'s str> {
-    let mut rest = rule;
-    for part in path {
-        let (first, next) = rest.split_once('.').unwrap_or((rest, ""));
-        if first != "*" && first != *part {
-            return None;
-        }
-        rest = next;
-    }
-    Some(rest)
-}
-
-/// The rules of the schema for the key at `path`: what follows it in each one, and what the whole rule takes. A rule
-/// that names the key leaves out those that take any name, so `dependencies.policy` is not a dependency.
-fn rules_of(path: &[&str]) -> Vec<(&'static str, Kind)> {
-    let depth = path.len() - 1;
-    let taken: Vec<(bool, &'static str, Kind)> = SCHEMA
-        .iter()
-        .filter_map(|(rule, kind)| Some((rule.split('.').nth(depth) == Some(path[depth]), after(rule, path)?, *kind)))
-        .collect();
-    let named = taken.iter().any(|(named, ..)| *named);
-    taken.into_iter().filter(|(by_name, ..)| *by_name == named).map(|(_, rest, kind)| (rest, kind)).collect()
 }
 
 impl Checker {
