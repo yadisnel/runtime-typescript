@@ -81,6 +81,8 @@ pub(crate) struct DeclaredState {
     pub getter_return: Option<TypeId>,
     /// Whether the next function checked is called where it is written.
     pub immediate: bool,
+    /// The type of the receiver of the generic call being checked, when its function declares one.
+    pub call_receiver: Option<TypeId>,
     /// Whether the target of the assignment being checked is also read (`x += 1`).
     pub compound_target: bool,
     /// Whether a computed name of a class member is being checked: `this` and `super` there are TS2465 and TS2466.
@@ -95,6 +97,8 @@ pub(crate) struct DeclaredState {
     pub class_context: Option<TypeId>,
     /// The elements put so far in each array that began empty and without a type.
     pub evolving: HashMap<usize, Vec<TypeId>>,
+    /// The module of the error classes, in a program that names one.
+    pub errors: Option<usize>,
     /// Where the first statement of the module being checked starts.
     pub module_start: BytePos,
     /// The arrays the body of each loop being checked adds elements to, innermost last.
@@ -105,6 +109,12 @@ pub(crate) struct DeclaredState {
     pub exported_names: HashSet<(usize, BytePos)>,
     /// The values exported with `export type * as name from`: types only to an importer.
     pub type_only_exports: HashSet<usize>,
+    /// The pairs of target and source inference has read in the call being resolved.
+    pub inferred_pairs: HashSet<(TypeId, TypeId)>,
+    /// How many object types inference is inside of.
+    pub inference_depth: usize,
+    /// The union an object literal is checked against by its one object type: the context of its functions.
+    pub union_context: Option<TypeId>,
     /// The type parameter that stands for `this` in each class and interface, by its generic.
     pub this_params: HashMap<u32, u32>,
     /// The classes and the interfaces whose members name their `this` type, by the type the program reads.
@@ -115,14 +125,6 @@ pub(crate) struct DeclaredState {
     pub open_intersections: HashMap<Vec<TypeId>, TypeId>,
     /// The `this` type of the class or the interface being read or checked.
     pub this_type: Option<TypeId>,
-    /// The constants that hold the `this` of the method that declares them.
-    pub this_constants: HashSet<usize>,
-    /// The pairs of target and source inference has read in the call being resolved.
-    pub inferred_pairs: HashSet<(TypeId, TypeId)>,
-    /// How many object types inference is inside of.
-    pub inference_depth: usize,
-    /// The union an object literal is checked against by its one object type: the context of its functions.
-    pub union_context: Option<TypeId>,
     /// What each method without a return type was found to return, by its file and place.
     pub inferred_returns: HashMap<(usize, Span), TypeId>,
     /// The type assignments gave each field declared without one, by its file and the place of its name.
@@ -836,8 +838,10 @@ impl Checker {
             let message = "Static members cannot reference class type parameters.".to_owned();
             self.report_official(2302, name.span, message);
         }
-        match self.lookup_generic(&name.sym).or_else(|| self.undeclared_generic(&name.sym)) {
-            Some((params, generic)) if !params.is_empty() || args.is_empty() => {
+        let own = self.lookup_generic(&name.sym);
+        let library = own.is_none();
+        match own.or_else(|| self.undeclared_generic(&name.sym)) {
+            Some((params, generic)) if !params.is_empty() || (args.is_empty() && !library) => {
                 self.instantiate_named(&name.sym, generic, &params, &args, &spans, reference.span)
             }
             _ => {
@@ -973,17 +977,17 @@ impl Checker {
     fn method_signature_type(&mut self, m: &rtc_swc::ast::TsMethodSignature) -> TypeId {
         let type_params = self.type_param_list(m.type_params.as_deref());
         self.with_type_params(m.type_params.as_deref(), |c| {
-            let params = c.fn_params(&m.params);
+            let (this, params) = c.split_this(&m.params);
+            let params = c.fn_params(params);
             let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
             let predicate = c.predicate(m.type_ann.as_deref(), &params);
-            let this = c.this_of(&m.params);
             let calls = vec![Signature { type_params, predicate, method: true, this, ..Signature::new(params, ret) }];
             c.types.intern(Type::Object { properties: Vec::new(), calls })
         })
     }
 
     /// A call or construct signature of a type literal or an interface.
-    fn signature_decl(
+    pub(crate) fn signature_decl(
         &mut self,
         params: &[TsFnParam],
         annotation: Option<&rtc_swc::ast::TsTypeAnn>,
@@ -991,7 +995,7 @@ impl Checker {
     ) -> Signature {
         let ids = self.type_param_list(type_params);
         self.with_type_params(type_params, |checker| {
-            let this = checker.this_of(params);
+            let (this, params) = checker.split_this(params);
             let params = checker.fn_params(params);
             let ret = annotation.map_or(well_known::ERROR, |t| checker.resolve(&t.type_ann));
             let predicate = checker.predicate(annotation, &params);
@@ -1022,10 +1026,10 @@ impl Checker {
     fn function_type(&mut self, function: &rtc_swc::ast::TsFnType) -> TypeId {
         let type_params = self.type_param_list(function.type_params.as_deref());
         self.with_type_params(function.type_params.as_deref(), |c| {
-            let params = c.fn_params(&function.params);
+            let (this, params) = c.split_this(&function.params);
+            let params = c.fn_params(params);
             let ret = c.resolve(&function.type_ann.type_ann);
             let predicate = c.predicate(Some(&function.type_ann), &params);
-            let this = c.this_of(&function.params);
             c.types.intern(Type::Object {
                 properties: Vec::new(),
                 calls: vec![Signature { type_params, predicate, this, ..Signature::new(params, ret) }],
@@ -1062,13 +1066,8 @@ impl Checker {
         self.types.object(properties, calls)
     }
 
-    /// The properties, in declaration order, and the call signatures of the members of a type literal or an interface.
-    pub(crate) fn object_members(
-        &mut self,
-        members: &[TsTypeElement],
-        interface: bool,
-    ) -> (Vec<Property>, Vec<Signature>) {
-        let mut properties = Vec::new();
+    /// Checks the computed keys of the members of a type literal or an interface.
+    fn computed_member_keys(&mut self, members: &[TsTypeElement], interface: bool) {
         for member in members {
             let key = match member {
                 TsTypeElement::TsPropertySignature(p) if p.computed => &p.key,
@@ -1077,6 +1076,16 @@ impl Checker {
             };
             self.computed_member_key(key, interface);
         }
+    }
+
+    /// The properties, in declaration order, and the call signatures of the members of a type literal or an interface.
+    pub(crate) fn object_members(
+        &mut self,
+        members: &[TsTypeElement],
+        interface: bool,
+    ) -> (Vec<Property>, Vec<Signature>) {
+        self.computed_member_keys(members, interface);
+        let mut properties = Vec::new();
         // The property signatures met so far, with the spans of their names, for duplicates.
         let mut signatures: Vec<(Property, Span)> = Vec::new();
         // The methods met so far: a method declared again is an overload of it.
@@ -1114,8 +1123,13 @@ impl Checker {
                     let ty = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] });
                     self.add_method(&mut properties, &mut methods, crate::intern::CONSTRUCT_KEY.to_owned(), ty, false);
                 }
+                TsTypeElement::TsGetterSignature(getter) => {
+                    properties.extend(self.getter_signature(getter, members));
+                }
+                TsTypeElement::TsSetterSignature(setter) => {
+                    properties.extend(self.setter_signature(setter, members));
+                }
                 TsTypeElement::TsIndexSignature(index) => properties.extend(self.index_signature(index)),
-                _ => {}
             }
         }
         (properties, calls)
@@ -1287,7 +1301,7 @@ pub(crate) fn offset(pos: BytePos) -> u32 {
 impl Checker {
     /// The name of a member of a type literal or an interface: its written name, or for a computed key the
     /// well-known symbol (`[Symbol.iterator]`) or the literal its type is (`[k]` with `const k = "a"`).
-    fn member_key_name(&self, key: &Expr, computed: bool) -> Option<String> {
+    pub(crate) fn member_key_name(&self, key: &Expr, computed: bool) -> Option<String> {
         if !computed {
             return match key {
                 Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),

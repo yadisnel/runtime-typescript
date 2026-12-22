@@ -89,7 +89,7 @@ impl Checker {
                 let params = self.types.generic_params(generic);
                 let missing = params.iter().skip(args.len());
                 let defaults: Vec<TypeId> =
-                    missing.map(|p| self.type_params[*p as usize].default.unwrap_or(well_known::UNKNOWN)).collect();
+                    missing.map(|p| self.type_param(*p).default.unwrap_or(well_known::UNKNOWN)).collect();
                 let args = args.into_iter().chain(defaults).collect();
                 self.types.intern(Type::Instance { generic, args })
             }
@@ -108,6 +108,24 @@ impl Checker {
             current = self.types.expand_once(current);
         }
         ty
+    }
+
+    /// Whether a generic is the library's `PromiseLike`.
+    pub(crate) fn is_thenable_generic(&self, generic: u32) -> bool {
+        self.library_generics.get("PromiseLike") == Some(&generic)
+    }
+
+    /// What a promise of the library is resolved with.
+    pub(crate) fn promised(&mut self, ty: TypeId) -> Option<TypeId> {
+        self.library_argument(ty, &["Promise", "PromiseLike"], 0)
+    }
+
+    /// The type argument `index` of an instance of one of the library generics `names`.
+    fn library_argument(&mut self, ty: TypeId, names: &[&str], index: usize) -> Option<TypeId> {
+        let ty = self.unaliased(ty);
+        let Type::Instance { generic, args } = self.types.get(ty) else { return None };
+        let is_one = names.iter().any(|n| self.library_generics.get(*n) == Some(generic));
+        if is_one { args.get(index).copied() } else { None }
     }
 
     /// `ty` with the generic types of the program it names, alone or in a union, replaced by what they stand for. Those
@@ -139,24 +157,6 @@ impl Checker {
             }
             _ => self.types.expand(ty),
         }
-    }
-
-    /// Whether a generic is the library's `PromiseLike`.
-    pub(crate) fn is_thenable_generic(&self, generic: u32) -> bool {
-        self.library_generics.get("PromiseLike") == Some(&generic)
-    }
-
-    /// What a promise of the library is resolved with.
-    pub(crate) fn promised(&mut self, ty: TypeId) -> Option<TypeId> {
-        self.library_argument(ty, &["Promise", "PromiseLike"], 0)
-    }
-
-    /// The type argument `index` of an instance of one of the library generics `names`.
-    fn library_argument(&mut self, ty: TypeId, names: &[&str], index: usize) -> Option<TypeId> {
-        let ty = self.unaliased(ty);
-        let Type::Instance { generic, args } = self.types.get(ty) else { return None };
-        let is_one = names.iter().any(|n| self.library_generics.get(*n) == Some(generic));
-        if is_one { args.get(index).copied() } else { None }
     }
 
     /// TS1064 for the return type of an `async` function that is not the library's `Promise`.

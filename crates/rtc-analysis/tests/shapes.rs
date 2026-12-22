@@ -194,6 +194,15 @@ fn a_class_lays_its_fields_after_those_of_its_base() {
 }
 
 #[test]
+fn an_error_has_the_fields_the_runtime_gives_it() {
+    let text = "class Status extends Error { status = 1 }\nexport const s = [new Status(), new SuppressedError(Error(), Error())];\n";
+    let common = "vtable name@16 message@24 cause@32? code@40? @trace@48";
+    assert_eq!(class_fields(text, "Error"), format!("{common} size 56"));
+    assert_eq!(class_fields(text, "Status"), format!("{common} status@56 size 64"));
+    assert_eq!(class_fields(text, "SuppressedError"), format!("{common} error@56 suppressed@64 size 72"));
+}
+
+#[test]
 fn a_tree_with_an_overridden_method_has_vtable_pointers_in_every_class() {
     let text = concat!(
         "class A { x = 1 }\nclass B extends A { m(): number { return 1; } }\n",

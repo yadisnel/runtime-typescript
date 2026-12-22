@@ -187,7 +187,8 @@ fn an_error_keeps_the_return_addresses_of_its_calls() {
     unsafe { Heap::set_stack(std::ptr::null()) };
     assert_eq!((longer.len(), full.len()), (short.len() + 2, DEFAULT_LIMIT));
     assert_eq!(short[short.len() - 2], longer[longer.len() - 2], "the outermost call of the recursion");
-    assert!(full[4..].windows(2).all(|w| w[0] == w[1]), "the same call of the recursion");
+    // The first ones are the calls of the runtime to the capture.
+    assert!(full[8..].windows(2).all(|w| w[0] == w[1]), "the same call of the recursion");
     Heap::collect(CollectKind::Major);
     assert_eq!(trace_of(error.object()), full, "the error keeps its trace");
 }

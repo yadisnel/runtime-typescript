@@ -165,7 +165,10 @@ impl Checker {
         let ty = if method.kind == MethodKind::Getter {
             self.first_signature(ty).map_or(well_known::ERROR, |s| s.ret)
         } else {
-            let ty = self.with_type_params(function.type_params.as_deref(), |c| c.with_receiver(ty, function));
+            let ty = self.with_type_params(function.type_params.as_deref(), |c| {
+                let this = c.declared_this(function);
+                c.with_receiver(ty, this)
+            });
             let ids = self.type_param_list(function.type_params.as_deref());
             self.generic_signature(ty, ids)
         };
@@ -372,6 +375,7 @@ impl Checker {
             ClassMember::Method(method) => self.check_class_method(id, method, body),
             ClassMember::PrivateMethod(method) => {
                 self.check_method(&method.function, if method.is_static { info.value } else { info.instance });
+                self.check_private_setter(method, body);
             }
             ClassMember::Constructor(constructor) => self.check_constructor(id, constructor),
             ClassMember::StaticBlock(block) => {
@@ -388,6 +392,15 @@ impl Checker {
                 self.uninitialized_fields.clear();
             }
             _ => {}
+        }
+    }
+
+    /// TS7032 for a `#name` setter whose property has no type.
+    fn check_private_setter(&mut self, method: &rtc_swc::ast::PrivateMethod, body: &[ClassMember]) {
+        let getter = |m: &ClassMember| matches!(m, ClassMember::PrivateMethod(o) if o.kind == MethodKind::Getter && o.key.name == method.key.name);
+        if method.kind == MethodKind::Setter && !body.iter().any(getter) {
+            let name = format!("#{}", method.key.name);
+            self.check_setter_type(method.function.params.first().map(|p| &p.pat), &name, method.key.span);
         }
     }
 
@@ -437,17 +450,22 @@ impl Checker {
             }
         }
         if method.kind == MethodKind::Setter
-            && let Some(param) = method.function.params.first().map(|p| &p.pat)
-            && matches!(param, rtc_swc::ast::Pat::Ident(_) | rtc_swc::ast::Pat::Assign(_))
-            && !annotated_param(param)
             && !has_getter(method, all)
             && let Some(name) = name.or_else(|| self.key_text(&method.key))
         {
-            let message = format!(
-                "Property '{name}' implicitly has type 'any', because its set accessor lacks a parameter type annotation."
-            );
-            self.report_numbered(codes::IMPLICIT_ANY, 7032, method.key.span(), message);
+            self.check_setter_type(method.function.params.first().map(|p| &p.pat), &name, method.key.span());
         }
+    }
+
+    /// TS7032 at `at`, the name of a setter without a getter, when its parameter has no type to give the property.
+    pub(crate) fn check_setter_type(&mut self, param: Option<&rtc_swc::ast::Pat>, name: &str, at: Span) {
+        if param.is_none_or(annotated_param) {
+            return;
+        }
+        let message = format!(
+            "Property '{name}' implicitly has type 'any', because its set accessor lacks a parameter type annotation."
+        );
+        self.report_numbered(codes::IMPLICIT_ANY, 7032, at, message);
     }
 
     /// An overload whose implementation does not follow it, reported as the official compiler does by the member
@@ -745,7 +763,7 @@ impl Checker {
         let Some(ret) = calls.first().map(|call| call.ret).filter(|ret| *ret != well_known::ERROR) else { return };
         let ret = match self.this_types.last().copied() {
             Some(ThisContext::Typed(this)) if matches!(self.types.get(this), Type::Object { .. }) => {
-                self.returned_this(function, ret, this)
+                self.returned_instance(ret, this)
             }
             _ => ret,
         };
@@ -846,7 +864,7 @@ impl Checker {
         self.check_parameter_overrides(id, constructor);
         self.constructors.push(id);
         if let Some(body) = &constructor.body {
-            self.returns.push(crate::binder::ReturnContext {
+            let context = crate::binder::ReturnContext {
                 immediate: false,
                 declared: None,
                 returned: Vec::new(),
@@ -858,9 +876,8 @@ impl Checker {
                 returning: false,
                 frames: self.narrowing.len(),
                 instance: Some(info.instance),
-            });
-            self.check_body(&body.stmts);
-            self.returns.pop();
+            };
+            self.in_function(context, |c| c.check_body(&body.stmts));
             if derived && !body.stmts.iter().any(calls_super) {
                 let message = "Constructors for derived classes must contain a 'super' call.".to_owned();
                 self.report_official(2377, constructor.span, message);
@@ -1124,6 +1141,7 @@ impl Checker {
     /// `new` on a value that is not a class: a function, which has call signatures but no construct one, is
     /// TS7009 (its instance implicitly `any`); a primitive is TS2351.
     fn check_not_constructable(&mut self, new: &rtc_swc::ast::NewExpr, callee: TypeId) {
+        let callee = self.known(&new.callee, callee);
         if callee == well_known::ERROR {
             return;
         }
@@ -1247,9 +1265,15 @@ impl Checker {
         }
         // `this` in a plain function is `strict::free-this`, the official TS2683, reported by the strict rules.
         match self.this_types.last() {
-            Some(ThisContext::Typed(ty)) => *ty,
+            Some(ThisContext::Typed(ty)) => self.own_this(*ty),
             Some(ThisContext::Implicit) | None => well_known::ERROR,
         }
+    }
+
+    /// The `this` type when `ty` is the type of the objects of the class being checked; otherwise `ty`.
+    pub(crate) fn own_this(&self, ty: TypeId) -> TypeId {
+        let own = self.class_stack.last().is_some_and(|id| self.classes[*id as usize].instance == ty);
+        self.declared.this_type.filter(|_| own).unwrap_or(ty)
     }
 
     /// `super.name`: a member of the base class's instance.
@@ -1316,7 +1340,12 @@ impl Checker {
             );
             self.report_official(2855, name.span, message);
         }
-        let found = self.property(base_type, &name.sym);
+        // What the base's members say of `this` is said of the object of the class being checked.
+        let seen = match self.declared.this_type.filter(|_| !is_static) {
+            Some(this) => self.seen_from(base_type, this),
+            None => base_type,
+        };
+        let found = self.property(seen, &name.sym);
         if found.is_none() {
             self.missing_property(base_type, &name.sym, name.span);
         }
@@ -1326,6 +1355,8 @@ impl Checker {
     /// `object.#name`: the private member, readable only in its class's body (TS18013 elsewhere).
     pub(crate) fn private_member(&mut self, object: TypeId, name: &str, span: Span) -> TypeId {
         let key = format!("#{name}");
+        let itself = object;
+        let object = self.receiver(object);
         let Some(property) = self.property_info(object, &key) else {
             // An object or a class without it: a copy of an instance, or the instance read for a static (TS2339).
             if matches!(self.types.get(object), Type::Object { .. } | Type::Class(_)) {
@@ -1354,7 +1385,7 @@ impl Checker {
             );
             self.report(codes::PRIVATE, span, message);
         }
-        property.ty
+        if itself == object { property.ty } else { self.property(itself, &key).unwrap_or(property.ty) }
     }
 
     /// Whether class `id` declares the private member `key` itself, on its instances or its statics.
@@ -1374,6 +1405,7 @@ impl Checker {
     /// TS2341 for a private member read outside its class, TS2445 for a protected one outside its class and its
     /// subclasses.
     pub(crate) fn check_access(&mut self, object: TypeId, name: &rtc_swc::ast::IdentName) {
+        let object = self.receiver(object);
         let object = self.opened(object);
         let Some(property) = self.property_info(object, &name.sym) else { return };
         let within = |checker: &Self, owner: u32, protected: bool| {
@@ -1756,6 +1788,8 @@ fn annotated_param(pat: &rtc_swc::ast::Pat) -> bool {
     match pat {
         rtc_swc::ast::Pat::Ident(binding) => binding.type_ann.is_some(),
         rtc_swc::ast::Pat::Assign(assign) => annotated_param(&assign.left),
+        rtc_swc::ast::Pat::Array(array) => array.type_ann.is_some(),
+        rtc_swc::ast::Pat::Object(object) => object.type_ann.is_some(),
         _ => true,
     }
 }

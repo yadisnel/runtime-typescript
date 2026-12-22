@@ -1,0 +1,457 @@
+/// Test that \p pattern fails to parse with default flags.
+pub fn test_parse_fails(pattern: &str) {
+    let res = rt_regex::Regex::new(pattern);
+    assert!(res.is_err(), "Pattern should not have parsed: {}", pattern);
+}
+
+/// Test that \p pattern fails to parse with flags.
+pub fn test_parse_fails_flags(pattern: &str, flags: &str) {
+    let res = rt_regex::Regex::with_flags(pattern, flags);
+    assert!(res.is_err(), "Pattern should not have parsed: {}", pattern);
+}
+
+/// Format a Match by inserting commas between all capture groups.
+fn format_match(r: &rt_regex::Match, input: &str) -> String {
+    let mut result = input[r.range()].to_string();
+    for cg in r.captures.iter() {
+        result.push(',');
+        if let Some(cg) = cg {
+            result.push_str(&input[cg.clone()])
+        }
+    }
+    result
+}
+
+/// Encode a string as UTF16.
+pub fn to_utf16(input: &str) -> Vec<u16> {
+    input.encode_utf16().collect()
+}
+
+/// Given a range of a string encoded as UTF16, return the corresponding
+/// range in the original string (UTF-8).
+pub fn range_from_utf16(utf16: &[u16], r: rt_regex::Range) -> rt_regex::Range {
+    use std::char::decode_utf16;
+    // Figure out start.
+    let start_utf8: usize = decode_utf16(utf16[0..r.start].iter().copied())
+        .map(|r| r.expect("Invalid UTF16").len_utf8())
+        .sum();
+    let len_utf8: usize = decode_utf16(utf16[r].iter().copied())
+        .map(|r| r.expect("Invalid UTF16").len_utf8())
+        .sum();
+    start_utf8..(start_utf8 + len_utf8)
+}
+
+pub trait StringTestHelpers {
+    /// "Fluent" style helper for testing that a String is equal to a str.
+    fn test_eq(&self, s: &str);
+}
+
+impl StringTestHelpers for String {
+    fn test_eq(&self, rhs: &str) {
+        assert_eq!(self.as_str(), rhs)
+    }
+}
+
+pub trait VecTestHelpers {
+    /// "Fluent" style helper for testing that a Vec<&str> is equal to a
+    /// Vec<&str>.
+    fn test_eq(&self, rhs: Vec<&str>);
+}
+
+impl VecTestHelpers for Vec<&str> {
+    fn test_eq(&self, rhs: Vec<&str>) {
+        assert_eq!(*self, rhs)
+    }
+}
+
+/// A compiled regex which remembers a TestConfig.
+#[derive(Debug, Clone)]
+pub struct TestCompiledRegex {
+    re: rt_regex::Regex,
+    tc: TestConfig,
+}
+
+impl TestCompiledRegex {
+    /// Search for self in \p input, returning a list of all matches.
+    #[track_caller]
+    pub fn matches(&'_ self, input: &'_ str, start: usize) -> Vec<rt_regex::Match> {
+        use rt_regex::backends as rbe;
+        {
+            if self.tc.encoding == Encoding::Utf16 {
+                return self.match_utf16(input, start);
+            } else if self.tc.encoding == Encoding::Ucs2 {
+                // Don't test with UCS-2 if the input contains a surrogate pair,
+                // as the tests expect these to pass. UCS-2 is tested separately
+                // in other places.
+                if input.chars().any(|c| c > '\u{FFFF}') {
+                    return self.match_utf16(input, start);
+                }
+                return self.match_ucs2(input, start);
+            }
+        }
+        match (self.tc.use_ascii(input), self.tc.backend) {
+            (true, Backend::Backtracking) => {
+                rbe::find_ascii::<rbe::BacktrackExecutor>(&self.re, input, start).collect()
+            }
+
+            (false, Backend::Backtracking) => {
+                rbe::find::<rbe::BacktrackExecutor>(&self.re, input, start).collect()
+            }
+        }
+    }
+
+    /// Return all matches in UTF-16 `input`, using the backend of the config.
+    fn search_utf16(&self, input: &[u16], start: usize) -> Vec<rt_regex::Match> {
+        match self.tc.backend {
+            Backend::Backtracking => self.re.find_from_utf16(input, start).collect(),
+        }
+    }
+
+    /// Return all matches in UCS-2 `input`, using the backend of the config.
+    fn search_ucs2(&self, input: &[u16], start: usize) -> Vec<rt_regex::Match> {
+        match self.tc.backend {
+            Backend::Backtracking => self.re.find_from_ucs2(input, start).collect(),
+        }
+    }
+
+    /// Encode a string as UTF16, and match against it as UTF16.
+    /// 'start' is given as the byte offset into the UTF8 string.
+    #[track_caller]
+    pub fn match_utf16(&self, input: &str, start: usize) -> Vec<rt_regex::Match> {
+        // convert the input and start to UTF16.
+        let u16_start = input[..start].chars().map(char::len_utf16).sum();
+        let u16_input = to_utf16(input);
+        let mut matches: Vec<_> = self.search_utf16(&u16_input, u16_start);
+        // Convert any ranges back to UTF8.
+        for matc in matches.iter_mut() {
+            matc.range = range_from_utf16(&u16_input, matc.range());
+            for r in matc.captures.iter_mut().flatten() {
+                *r = range_from_utf16(&u16_input, r.clone());
+            }
+        }
+        matches
+    }
+
+    /// Encode a string as UTF16, and match against it as UCS2.
+    #[track_caller]
+    pub fn match_ucs2(&self, input: &str, start: usize) -> Vec<rt_regex::Match> {
+        let u16_start = input[..start].chars().map(char::len_utf16).sum();
+        let u16_input = to_utf16(input);
+        let mut matches: Vec<_> = self.search_ucs2(&u16_input, u16_start);
+        // Convert any ranges back to UTF8.
+        for matc in matches.iter_mut() {
+            matc.range = range_from_utf16(&u16_input, matc.range());
+            for r in matc.captures.iter_mut().flatten() {
+                *r = range_from_utf16(&u16_input, r.clone());
+            }
+        }
+        matches
+    }
+
+    /// Search for self in \p input, returning the first Match, or None if
+    /// none.
+    pub fn find(&self, input: &str) -> Option<rt_regex::Match> {
+        self.matches(input, 0).into_iter().next()
+    }
+
+    /// Like find(), but for UTF-16.
+    pub fn find_utf16(&self, input: &str) -> Option<rt_regex::Match> {
+        self.match_utf16(input, 0).into_iter().next()
+    }
+
+    /// Like find(), but for UCS2.
+    pub fn find_ucs2(&self, input: &str) -> Option<rt_regex::Match> {
+        self.match_ucs2(input, 0).into_iter().next()
+    }
+
+    /// Return the first match in `input`, if any, with ranges in u16 units.
+    /// `input` may contain lone surrogates. The regex must be from `compile_u16`.
+    #[track_caller]
+    pub fn find_u16(&self, input: &[u16]) -> Option<rt_regex::Match> {
+        match self.tc.encoding {
+            Encoding::Utf16 => self.search_utf16(input, 0).into_iter().next(),
+            Encoding::Ucs2 => self.search_ucs2(input, 0).into_iter().next(),
+            Encoding::Utf8 => panic!("find_u16 requires a regex from compile_u16"),
+        }
+    }
+
+    /// Match against a string, returning the first formatted match.
+    #[track_caller]
+    pub fn match1f(&self, input: &str) -> String {
+        match self.find(input) {
+            Some(m) => format_match(&m, input),
+            None => panic!("Failed to match {}", input),
+        }
+    }
+
+    /// Match against a string, returning the string of the named capture group given.
+    pub fn match1_named_group(&self, input: &str, group: &str) -> String {
+        match self.find(input) {
+            Some(m) => match m.named_group(group) {
+                Some(r) => match input.get(r.clone()) {
+                    Some(str) => str.to_string(),
+                    None => panic!("Cannot get range from string input {:?}", r),
+                },
+                None => panic!("Named capture group does not exist {}", group),
+            },
+            None => panic!("Failed to match {}", input),
+        }
+    }
+
+    /// Match against a string, returning the match as a Vec containing None
+    /// for unmatched groups, or the matched strings.
+    pub fn match1_vec<'b>(&self, input: &'b str) -> Vec<Option<&'b str>> {
+        let mut result = Vec::new();
+        let m: rt_regex::Match = self.find(input).expect("Failed to match");
+        result.push(Some(&input[m.range()]));
+        for cr in m.captures {
+            result.push(cr.map(|r| &input[r]));
+        }
+        result
+    }
+
+    /// Test that matching against \p input fails.
+    #[track_caller]
+    pub fn test_fails(&self, input: &str) {
+        assert!(self.find(input).is_none(), "Should not have matched")
+    }
+
+    /// Test that matching against \p input succeeds.
+    #[track_caller]
+    pub fn test_succeeds(&self, input: &str) {
+        assert!(self.find(input).is_some(), "Should have matched")
+    }
+
+    /// Return a list of all non-overlapping total match ranges from a given
+    /// start.
+    pub fn match_all_from(&'_ self, input: &'_ str, start: usize) -> Vec<rt_regex::Range> {
+        self.matches(input, start)
+            .into_iter()
+            .map(move |m| m.range())
+            .collect()
+    }
+
+    /// Return a list of all non-overlapping matches.
+    pub fn match_all<'b>(&self, input: &'b str) -> Vec<&'b str> {
+        self.matches(input, 0)
+            .into_iter()
+            .map(move |m| &input[m.range()])
+            .collect()
+    }
+
+    /// Collect all matches into a String, separated by commas.
+    pub fn run_global_match(&self, input: &str) -> String {
+        self.matches(input, 0)
+            .into_iter()
+            .map(move |m| format_match(&m, input))
+            .collect::<Vec<String>>()
+            .join(",")
+    }
+}
+
+/// Our backend types.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+enum Backend {
+    Backtracking,
+}
+
+/// Our encoding types.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+enum Encoding {
+    Utf8,
+    // Only constructed if utf16 is enabled.
+    Utf16,
+    Ucs2,
+}
+
+/// Description of how to test a regex.
+#[derive(Debug, Copy, Clone)]
+pub struct TestConfig {
+    // Whether to prefer ASCII forms if the input is ASCII.
+    ascii: bool,
+
+    // Whether to optimize.
+    optimize: bool,
+
+    // Which backend to use.
+    backend: Backend,
+
+    // Which encoding to use. Only used if utf16 is enabled.
+    encoding: Encoding,
+}
+
+impl TestConfig {
+    /// Whether to use ASCII for this input.
+    pub fn use_ascii(&self, s: &str) -> bool {
+        self.ascii && s.is_ascii()
+    }
+
+    /// Compile a pattern to a regex, with default flags.
+    pub fn compile(&self, pattern: &str) -> TestCompiledRegex {
+        self.compilef(pattern, "")
+    }
+
+    /// Compile a pattern to a regex, with given flags.
+    #[track_caller]
+    pub fn compilef(&self, pattern: &str, flags_str: &str) -> TestCompiledRegex {
+        let mut flags = rt_regex::Flags::from(flags_str);
+        flags.no_opt = !self.optimize;
+
+        let re = rt_regex::Regex::with_flags(pattern, flags);
+        assert!(
+            re.is_ok(),
+            "Failed to parse! flags: {} pattern: {}, error: {}",
+            flags_str,
+            pattern,
+            re.unwrap_err()
+        );
+        TestCompiledRegex {
+            re: re.unwrap(),
+            tc: *self,
+        }
+    }
+
+    /// Compile a pattern given as u16 units, which may contain lone surrogates.
+    /// As in JavaScript, the flags choose the encoding to search: UTF-16 with `u`
+    /// or `v`, otherwise UCS-2. This overrides the encoding of the config.
+    #[track_caller]
+    pub fn compile_u16(&self, pattern: &[u16], flags_str: &str) -> TestCompiledRegex {
+        let mut flags = rt_regex::Flags::from(flags_str);
+        flags.no_opt = !self.optimize;
+        let encoding = if flags.unicode || flags.unicode_sets {
+            Encoding::Utf16
+        } else {
+            Encoding::Ucs2
+        };
+        let re = rt_regex::Regex::from_unicode(pattern.iter().copied().map(u32::from), flags)
+            .unwrap_or_else(|e| panic!("Failed to parse! /{pattern:x?}/{flags_str}: {e}"));
+        TestCompiledRegex {
+            re,
+            tc: TestConfig { encoding, ..*self },
+        }
+    }
+
+    /// Test that \p pattern and \p flags successfully parses, and matches
+    /// \p input.
+    #[track_caller]
+    pub fn test_match_succeeds(&self, pattern: &str, flags_str: &str, input: &str) {
+        let cr = self.compilef(pattern, flags_str);
+        cr.test_succeeds(input)
+    }
+
+    /// Test that \p pattern and \p flags successfully parses, and does not
+    /// match \p input.
+    pub fn test_match_fails(&self, pattern: &str, flags_str: &str, input: &str) {
+        let cr = self.compilef(pattern, flags_str);
+        cr.test_fails(input)
+    }
+}
+
+/// Invoke \p F with each test config, in turn.
+pub fn test_with_configs<F>(func: F)
+where
+    F: Fn(TestConfig),
+{
+    let encoding = Encoding::Utf8;
+    func(TestConfig {
+        ascii: true,
+        optimize: false,
+        backend: Backend::Backtracking,
+        encoding,
+    });
+    func(TestConfig {
+        ascii: false,
+        optimize: false,
+        backend: Backend::Backtracking,
+        encoding,
+    });
+    func(TestConfig {
+        ascii: true,
+        optimize: true,
+        backend: Backend::Backtracking,
+        encoding,
+    });
+    func(TestConfig {
+        ascii: false,
+        optimize: true,
+        backend: Backend::Backtracking,
+        encoding,
+    });
+
+    test_with_utf16_and_ucs2(&func);
+}
+
+/// Invoke `F` with each test config.
+/// Exclude ASCII tests.
+pub fn test_with_configs_no_ascii<F>(func: F)
+where
+    F: Fn(TestConfig),
+{
+    func(TestConfig {
+        ascii: false,
+        optimize: false,
+        backend: Backend::Backtracking,
+        encoding: Encoding::Utf8,
+    });
+    func(TestConfig {
+        ascii: false,
+        optimize: true,
+        backend: Backend::Backtracking,
+        encoding: Encoding::Utf8,
+    });
+
+    test_with_utf16_and_ucs2(&func);
+}
+
+/// Invoke `func` with each UTF-16 and UCS-2 config.
+fn test_with_utf16_and_ucs2<F>(func: &F)
+where
+    F: Fn(TestConfig),
+{
+    func(TestConfig {
+        ascii: false,
+        optimize: false,
+        backend: Backend::Backtracking,
+        encoding: Encoding::Utf16,
+    });
+    func(TestConfig {
+        ascii: false,
+        optimize: true,
+        backend: Backend::Backtracking,
+        encoding: Encoding::Utf16,
+    });
+    func(TestConfig {
+        ascii: false,
+        optimize: false,
+        backend: Backend::Backtracking,
+        encoding: Encoding::Ucs2,
+    });
+    func(TestConfig {
+        ascii: false,
+        optimize: true,
+        backend: Backend::Backtracking,
+        encoding: Encoding::Ucs2,
+    });
+}
+
+/// Invoke `func` with each config which can search u16 units, for use with
+/// `compile_u16`.
+pub fn test_with_u16_configs<F>(func: F)
+where
+    F: Fn(TestConfig),
+{
+    // compile_u16 replaces this according to the flags.
+    let encoding = Encoding::Utf16;
+    func(TestConfig {
+        ascii: false,
+        optimize: false,
+        backend: Backend::Backtracking,
+        encoding,
+    });
+    func(TestConfig {
+        ascii: false,
+        optimize: true,
+        backend: Backend::Backtracking,
+        encoding,
+    });
+}

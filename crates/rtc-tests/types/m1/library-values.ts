@@ -13,8 +13,8 @@ if (found) {
 pattern.exe("1");
 const words = "a b".match(/\w/);
 console.log(words?.index?.toFixed(), words?.input);
-const error = new Error("no", { cause: 1 });
-console.log(error.message.length, error.code);
+const error = new Error("no", { cause: new TypeError() });
+console.log(error.message.length, error.missing);
 const bytes = new Uint8Array(4);
 bytes[0] = 1;
 bytes[1] = "x";

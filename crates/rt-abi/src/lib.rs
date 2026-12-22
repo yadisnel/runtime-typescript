@@ -4,6 +4,7 @@
 
 pub mod alloc;
 pub mod array;
+pub mod backtrace;
 pub mod bigint;
 pub mod decimal;
 pub mod entry;
@@ -25,6 +26,7 @@ pub mod string;
 mod string_entry;
 mod string_methods;
 pub mod string_object;
+pub mod symbolize;
 mod text;
 pub mod trace;
 mod unwind;

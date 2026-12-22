@@ -4,7 +4,8 @@
 
 use std::collections::HashSet;
 
-use crate::intern::{Access, Interner, Property, Type, TypeId, is_construct_key, is_signature_key};
+use crate::intern::is_signature_key;
+use crate::intern::{Access, Interner, Property, Type, TypeId, is_construct_key};
 use crate::ir::Program;
 
 /// A named type with what it is made of.
@@ -63,7 +64,7 @@ fn parts(types: &Interner, id: TypeId) -> Vec<TypeId> {
     match types.get(id) {
         Type::Object { properties, calls } => {
             let of_calls = calls.iter().flat_map(|call| {
-                let params = call.params.iter().map(|p| p.ty);
+                let params = call.params.iter().map(|p| p.ty).chain(call.this);
                 let constraints = call.type_params.iter().filter_map(|p| types.constraint(*p));
                 params.chain(constraints).chain([call.ret]).chain(call.predicate.and_then(|p| p.ty))
             });

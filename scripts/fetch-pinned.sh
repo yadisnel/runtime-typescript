@@ -28,6 +28,14 @@ PINNED=(
   "typescript-tests|1e4744d68260a7cb91b62b12edc3f6a2187faaf1|aarch64|be1332d444bf5fcd8ed78f36ceefa2885ef0fba104af0bfe083e15336830b07b|https://codeload.github.com/microsoft/TypeScript/tar.gz/1e4744d68260a7cb91b62b12edc3f6a2187faaf1"
   "swc|da796772031ea404ba32940a8e03e7b8d12aa43c|x86_64|27f911edbe5f52569bb0d6c8d5ed0b82d90d6f3d9bac224872b70b51292f1e88|https://codeload.github.com/swc-project/swc/tar.gz/da796772031ea404ba32940a8e03e7b8d12aa43c"
   "swc|da796772031ea404ba32940a8e03e7b8d12aa43c|aarch64|27f911edbe5f52569bb0d6c8d5ed0b82d90d6f3d9bac224872b70b51292f1e88|https://codeload.github.com/swc-project/swc/tar.gz/da796772031ea404ba32940a8e03e7b8d12aa43c"
+  "ucd|17.0.0|x86_64|2066d1909b2ea93916ce092da1c0ee4808ea3ef8407c94b4f14f5b7eb263d28e|https://www.unicode.org/Public/17.0.0/ucd/UCD.zip"
+  "ucd|17.0.0|aarch64|2066d1909b2ea93916ce092da1c0ee4808ea3ef8407c94b4f14f5b7eb263d28e|https://www.unicode.org/Public/17.0.0/ucd/UCD.zip"
+  "cldr|48-icu-78.2|x86_64|582968cf174c9498b2046b4f4e7f786def5f18222bd8d98432d7a29399c38c70|https://github.com/unicode-org/icu/releases/download/release-78.2/icu4c-78.2-data.zip"
+  "cldr|48-icu-78.2|aarch64|582968cf174c9498b2046b4f4e7f786def5f18222bd8d98432d7a29399c38c70|https://github.com/unicode-org/icu/releases/download/release-78.2/icu4c-78.2-data.zip"
+  "cldr-common|48|x86_64|06c7c698d6fd8d67cefac15a0206b0109b00e0ef1636f86f84449fa959561f74|https://www.unicode.org/Public/cldr/48/cldr-common-48.zip"
+  "cldr-common|48|aarch64|06c7c698d6fd8d67cefac15a0206b0109b00e0ef1636f86f84449fa959561f74|https://www.unicode.org/Public/cldr/48/cldr-common-48.zip"
+  "icu-collationtest|78.2|x86_64|5bb56ba843a54ed559008cc9254009bc0b61261ee183edc1af994626794458d6|https://raw.githubusercontent.com/unicode-org/icu/release-78.2/icu4c/source/test/testdata/collationtest.txt"
+  "icu-collationtest|78.2|aarch64|5bb56ba843a54ed559008cc9254009bc0b61261ee183edc1af994626794458d6|https://raw.githubusercontent.com/unicode-org/icu/release-78.2/icu4c/source/test/testdata/collationtest.txt"
 )
 
 usage() {

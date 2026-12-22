@@ -183,15 +183,24 @@ fn an_inherited_constructor_takes_the_arguments_of_the_extends_clause() {
 
 #[test]
 fn a_class_of_the_library_gives_its_constructor_to_the_class_that_extends_it() {
-    let text = "class Broken extends Error {}\nexport const e = new Broken(\"text\", { cause: 1 });\n";
+    let text = "class Broken extends Error {}\nexport const e = new Broken(\"text\", { cause: new TypeError() });\n";
     assert_eq!(check(&[File { name: "main.ts", text }]).diagnostics, []);
+}
+
+#[test]
+fn the_module_of_the_error_classes_has_no_errors_and_joins_the_programs_that_use_one() {
+    assert_eq!(check(&[File { name: "errors.ts", text: rtc_types::ERRORS }]).diagnostics, []);
+    let modules = |text| check(&[File { name: "main.ts", text }]).program.modules.len();
+    assert_eq!(modules("export const e = Error(\"called\");\n"), 2);
+    assert_eq!(modules("export function f(e: Error): string { return e.message; }\n"), 1);
+    assert_eq!(modules("export class Error {}\nexport const e = new Error();\n"), 1);
 }
 
 #[test]
 fn a_class_that_extends_an_error_of_the_library_has_its_members() {
     let text = concat!(
-        "class Broken extends TypeError { constructor(readonly code: number) { super(\"text\"); this.name = \"Broken\"; } }\n",
-        "const e = new Broken(1);\nexport const all: [string, string, number] = [e.name, e.message, e.code];\n",
+        "class Broken extends TypeError { constructor(readonly status: number) { super(\"text\"); this.name = \"Broken\"; } }\n",
+        "const e = new Broken(1);\nexport const all: [string, string, number] = [e.name, e.message, e.status];\n",
         "export const stack: string | undefined = e.stack;\nexport const wrong: number = e.message;\ne.other;\n",
     );
     let checked = check(&[File { name: "main.ts", text }]);

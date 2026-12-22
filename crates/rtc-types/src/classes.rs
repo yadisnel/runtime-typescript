@@ -155,10 +155,11 @@ impl Checker {
         }
         let mut inherited = base.map(|base| self.inherited(class, base)).unwrap_or_default();
         let construct = members.construct.take().or(inherited.construct.take());
-        // A class of the library that no declaration describes takes any arguments.
         let library = class.super_class.as_deref().filter(|_| base.is_none());
         let construct = construct.or_else(|| library.map(|_| self.any_arguments()));
-        inherited.instance.extend(library.map(|parent| self.library_members(parent)).unwrap_or_default());
+        if base.is_some_and(|base| self.is_library_class(base)) {
+            inherited.instance.retain(|p| !crate::intern::is_signature_key(&p.name));
+        }
         let Inherited { instance, statics, mut abstracts, base_arguments, .. } = inherited;
         abstracts.retain(|name| !members.implemented.contains(name));
         abstracts.extend(members.abstracts);
@@ -169,7 +170,8 @@ impl Checker {
                 instance.push(added);
             }
         }
-        if class.body.iter().any(crate::class_check::infers_its_type) {
+        // The classes of the library with the same members (`TypeError`, `RangeError`) keep their names apart.
+        if self.is_library_class(id) || class.body.iter().any(crate::class_check::infers_its_type) {
             instance.retain(|p| !crate::intern::is_signature_key(&p.name));
             instance.push(self.class_tag(id));
         }
@@ -197,40 +199,10 @@ impl Checker {
         instance_type
     }
 
-    /// Whether `expr` names an error class of the library, which no declaration of the program hides.
-    fn is_library_error(&self, expr: &Expr) -> bool {
-        const ERRORS: [&str; 8] = [
-            "Error",
-            "AggregateError",
-            "EvalError",
-            "RangeError",
-            "ReferenceError",
-            "SyntaxError",
-            "TypeError",
-            "URIError",
-        ];
-        matches!(expr, Expr::Ident(name) if ERRORS.contains(&&*name.sym) && self.lookup(&name.sym).is_none())
-    }
-
-    /// The parameters of the constructor of a class of the library (`extends Error`), which come with its
-    /// declarations: it takes any arguments until then.
+    /// The parameters of the constructor of a class of the library that no declaration describes: any arguments.
     fn any_arguments(&mut self) -> Vec<Parameter> {
         let ty = self.types.intern(Type::Array { element: well_known::ERROR, readonly: false });
         vec![Parameter { name: "args".to_owned(), ty, optional: false, rest: true }]
-    }
-
-    /// What a class inherits from `parent`, a class the program does not declare: what every error has, or nothing.
-    fn library_members(&mut self, parent: &Expr) -> Vec<Property> {
-        if !self.is_library_error(parent) {
-            return Vec::new();
-        }
-        let stack = self.types.union(&[well_known::STRING, well_known::UNDEFINED]);
-        vec![
-            Property::new("name", well_known::STRING),
-            Property::new("message", well_known::STRING),
-            Property { optional: true, ..Property::new("stack", stack) },
-            Property { optional: true, ..Property::new("cause", well_known::UNKNOWN) },
-        ]
     }
 
     /// Gives relations the static side of class `id`: its statics, its `prototype` and its construct signature.
@@ -325,7 +297,7 @@ impl Checker {
             Expr::Class(class) => Some(self.class_expr_id(class)),
             // Classes of one shape share their instance type: the one of this name is the base.
             Expr::Ident(ident) => {
-                let instance = self.lookup_type_name(&ident.sym)?;
+                let Some(instance) = self.lookup_type_name(&ident.sym) else { return self.library_class(&ident.sym) };
                 let named = self.classes.iter().position(|c| c.instance == instance && *c.name == *ident.sym);
                 // Under another name (an import's alias) it is the class of that shape, when only one has it.
                 let shaped: Vec<usize> =
@@ -483,7 +455,7 @@ impl Checker {
                     out.instance.push(Property {
                         name: parameter.name.clone(),
                         ty: parameter.ty,
-                        optional: false,
+                        optional: matches!(&pat, Pat::Ident(binding) if binding.id.optional),
                         readonly: prop.readonly,
                         access,
                         on_prototype: false,

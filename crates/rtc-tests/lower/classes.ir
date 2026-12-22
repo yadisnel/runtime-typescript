@@ -34,7 +34,7 @@ block1(v3: str):
     v7 = iconst.i8 0
     v8 = call_runtime rt_string_concat(v5, v6, v7)
     v9 = instance_of v0, struct<0> span(105:29)
-    branch v9, block11, block12
+    branch v9, block9, block10
 block2:
     v10 = cast.struct<1> v0 span(105:14)
     v11 = load_field v10, 3
@@ -47,55 +47,48 @@ block4:
     v14 = load_field v13, 3
     jump block1(v14)
 block5:
-    v15 = instance_of v0, struct<2>
+    v15 = instance_of v0, struct<3>
     branch v15, block6, block7
 block6:
-    v16 = cast.struct<2> v0
-    v17 = load_field v16, 3
+    v16 = cast.struct<3> v0
+    v17 = load_field v16, 0
     jump block1(v17)
 block7:
-    v18 = instance_of v0, struct<3>
-    branch v18, block8, block9
-block8:
-    v19 = cast.struct<3> v0
-    v20 = load_field v19, 0
-    jump block1(v20)
+    unreachable
+block8(v18: union<1>):
+    v19 = instance_of v0, struct<0> span(105:29)
+    branch v19, block15, block16
 block9:
-    unreachable
-block10(v21: union<1>):
-    v22 = instance_of v0, struct<0> span(105:29)
-    branch v22, block17, block18
-block11:
-    v23 = undefined
-    v24 = make_union 1, 1, v23
-    jump block10(v24)
+    v20 = undefined
+    v21 = make_union 1, 1, v20
+    jump block8(v21)
+block10:
+    v22 = instance_of v0, struct<3>
+    branch v22, block12, block13
+block11(v23: closure<() -> str>):
+    v24 = make_union 1, 0, v23
+    jump block8(v24)
 block12:
-    v25 = instance_of v0, struct<3>
-    branch v25, block14, block15
-block13(v26: closure<() -> str>):
-    v27 = make_union 1, 0, v26
-    jump block10(v27)
-block14:
-    v28 = cast.struct<3> v0
-    v29 = load_field v28, 1
-    jump block13(v29)
-block15:
+    v25 = cast.struct<3> v0
+    v26 = load_field v25, 1
+    jump block11(v26)
+block13:
     unreachable
-block16(v30: str):
-    v31 = iconst.i8 0 span(105:10)
-    v32 = call_runtime rt_string_concat(v8, v30, v31)
-    v33 = strconst ">"
-    v34 = iconst.i8 0
-    v35 = call_runtime rt_string_concat(v32, v33, v34)
-    return v35 span(105:3)
-block17:
-    v36 = cast.struct<0> v0 span(105:29)
-    v37 = call_virtual v36, 2()
-    jump block16(v37)
-block18:
-    v38 = union_payload v21, 0
-    v39 = call_indirect v38()
-    jump block16(v39)
+block14(v27: str):
+    v28 = iconst.i8 0 span(105:10)
+    v29 = call_runtime rt_string_concat(v8, v27, v28)
+    v30 = strconst ">"
+    v31 = iconst.i8 0
+    v32 = call_runtime rt_string_concat(v29, v30, v31)
+    return v32 span(105:3)
+block15:
+    v33 = cast.struct<0> v0 span(105:29)
+    v34 = call_virtual v33, 2()
+    jump block14(v34)
+block16:
+    v35 = union_payload v18, 0
+    v36 = call_indirect v35()
+    jump block14(v36)
 }
 
 fn @main.ts#kind(v0: union<2>) -> str span(main.ts:108:1) {

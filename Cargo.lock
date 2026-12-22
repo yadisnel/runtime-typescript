@@ -21,6 +21,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-cldr"
+version = "0.1.0"
+
+[[package]]
+name = "rt-cldrgen"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-collation",
+ "rt-deflate",
+ "xtask",
+]
+
+[[package]]
 name = "rt-cli"
 version = "0.1.0"
 dependencies = [
@@ -45,6 +59,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-collation"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+]
+
+[[package]]
+name = "rt-deflate"
+version = "0.1.0"
+dependencies = [
+ "rt-hash",
+ "rt-types",
+]
+
+[[package]]
 name = "rt-dwarf"
 version = "0.1.0"
 
@@ -55,6 +84,13 @@ version = "0.1.0"
 [[package]]
 name = "rt-gc"
 version = "0.1.0"
+
+[[package]]
+name = "rt-hash"
+version = "0.1.0"
+dependencies = [
+ "rt-types",
+]
 
 [[package]]
 name = "rt-jsnum"
@@ -87,6 +123,10 @@ name = "rt-object"
 version = "0.1.0"
 
 [[package]]
+name = "rt-regex"
+version = "0.1.0"
+
+[[package]]
 name = "rt-runtime"
 version = "0.1.0"
 dependencies = [
@@ -94,6 +134,14 @@ dependencies = [
  "rt-engine",
  "rt-gc",
  "rt-names",
+]
+
+[[package]]
+name = "rt-start"
+version = "0.1.0"
+dependencies = [
+ "rt-gc",
+ "rt-runtime",
 ]
 
 [[package]]
@@ -129,6 +177,8 @@ name = "rtc-codegen-common"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-dwarf",
+ "rt-object",
  "rtc-analysis",
  "rtc-ir",
 ]
@@ -151,7 +201,16 @@ name = "rtc-codegen-harness"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-dwarf",
  "rt-gc",
+ "rt-link",
+ "rt-object",
+ "rtc-analysis",
+ "rtc-codegen-common",
+ "rtc-codegen-cranelift",
+ "rtc-ir",
+ "rtc-lower",
+ "rtc-types",
 ]
 
 [[package]]
