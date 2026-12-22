@@ -17,7 +17,7 @@
 - [x] T008 [US1] `closures.rs`: capture by value and by cell, capture-free closures as function pointers (FR-008)
 - [ ] T009 [US1] `iter.rs`: index loops for arrays, strings, maps, sets, collections; iterator protocol otherwise (FR-007)
 - [ ] T010 [US1] M1, once 005 exists: `exceptions.rs` with 005 (FR-011)
-- [ ] T011 [US1] `alloc.rs` with regions from 008 and `arena_check.rs` (FR-014)
+- [x] T011 [US1] `alloc.rs` with regions from 008 and `arena_check.rs` (FR-014)
 - [x] T012 [US1] `modules.rs`: per-module init functions in post-order, TDZ flags (FR-015)
 
 ## Phase 3: story 2, async (P1)

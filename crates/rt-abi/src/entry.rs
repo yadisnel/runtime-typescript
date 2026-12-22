@@ -8,6 +8,7 @@
 
 use std::ptr::NonNull;
 
+use rt_gc::arena::Arena;
 use rt_gc::generations::write_barrier;
 use rt_gc::header::{Flags, Region};
 
@@ -63,6 +64,11 @@ extern "C" fn alloc_arena(type_id: u32, size: u32) -> *mut u8 {
     or_throw(allocate(type_id, size as usize, Region::Arena), memory_error)
 }
 
+extern "C" fn alloc_beside(type_id: u32, size: u32, held: *mut u8) -> *mut u8 {
+    let region = if Arena::contains(held) { Region::Arena } else { Region::Heap };
+    or_throw(allocate(type_id, size as usize, region), memory_error)
+}
+
 extern "C" fn alloc_array(elem_type: u32, elem_size: u32, capacity: i64, to: u8) -> *mut u8 {
     or_throw(alloc::new_array((elem_type, elem_size), capacity, region(to)), memory_error)
 }
@@ -82,6 +88,10 @@ throwing! {
 throwing! {
     /// Allocates in the current arena, or in the heap when there is none.
     fn rt_alloc_arena(type_id: u32, size: u32) -> *mut u8 = alloc_arena;
+}
+throwing! {
+    /// Allocates in the current arena when `held`, which the object will hold, is in an arena; and else in the heap.
+    fn rt_alloc_beside(type_id: u32, size: u32, held: *mut u8) -> *mut u8 = alloc_beside;
 }
 throwing! {
     /// Allocates an array and its buffer.
@@ -449,6 +459,7 @@ pub fn entry_points() -> Vec<EntryPoint> {
     let own = named![
         rt_alloc_heap,
         rt_alloc_arena,
+        rt_alloc_beside,
         rt_alloc_array,
         rt_array_grow,
         rt_write_barrier,

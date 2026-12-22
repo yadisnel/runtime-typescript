@@ -141,6 +141,7 @@ pub(crate) struct Tables {
     expr_types: HashMap<NodeKey, TypeId>,
     references: HashMap<(usize, Span), SymbolId>,
     calls: HashMap<(usize, Span), Callee>,
+    array_patterns: HashMap<(usize, Span), TypeId>,
     instantiations: Vec<Instantiation>,
     type_arguments: HashMap<(usize, Span), TypeArguments>,
     /// What the declarations being checked before their turn have replaced, oldest first.
@@ -155,6 +156,7 @@ enum Replaced {
     Expression(NodeKey, TypeId),
     Reference((usize, Span), SymbolId),
     Call((usize, Span), Callee),
+    ArrayPattern((usize, Span), TypeId),
     TypeArguments((usize, Span), TypeArguments),
 }
 
@@ -186,6 +188,12 @@ impl Tables {
     pub fn call(&mut self, file: usize, span: Span, callee: Callee) {
         let before = self.calls.insert((file, span), callee);
         self.keep(before.map(|callee| Replaced::Call((file, span), callee)));
+    }
+
+    /// Records the type of what the array pattern at `span` in `file` takes apart.
+    pub fn array_pattern(&mut self, file: usize, span: Span, ty: TypeId) {
+        let before = self.array_patterns.insert((file, span), ty);
+        self.keep(before.map(|ty| Replaced::ArrayPattern((file, span), ty)));
     }
 
     /// Records an instantiation.
@@ -227,6 +235,9 @@ impl Tables {
                 Replaced::Call(key, callee) => {
                     self.calls.insert(key, callee);
                 }
+                Replaced::ArrayPattern(key, ty) => {
+                    self.array_patterns.insert(key, ty);
+                }
                 Replaced::TypeArguments(key, arguments) => {
                     self.type_arguments.insert(key, arguments);
                 }
@@ -236,7 +247,7 @@ impl Tables {
 
     /// Gives each type recorded what `f` makes of it.
     pub fn map_types(&mut self, f: &mut impl FnMut(TypeId) -> TypeId) {
-        self.expr_types.values_mut().for_each(|ty| *ty = f(*ty));
+        self.expr_types.values_mut().chain(self.array_patterns.values_mut()).for_each(|ty| *ty = f(*ty));
         let instantiated = self.instantiations.iter_mut().flat_map(|i| &mut i.arguments);
         let given = self.type_arguments.values_mut().flat_map(|given| &mut given.arguments);
         instantiated.chain(given).for_each(|ty| *ty = f(*ty));
@@ -361,6 +372,12 @@ impl Program {
     #[must_use]
     pub fn type_of(&self, file: usize, expr: &Expr) -> Option<TypeId> {
         self.tables.type_of(file, expr)
+    }
+
+    /// The type of what the array pattern at `span` in the module of `file` takes apart.
+    #[must_use]
+    pub fn array_pattern_at(&self, file: usize, span: Span) -> Option<TypeId> {
+        self.tables.array_patterns.get(&(file, span)).copied()
     }
 
     /// The symbol the name reference `ident` of the module of `file` resolves to.

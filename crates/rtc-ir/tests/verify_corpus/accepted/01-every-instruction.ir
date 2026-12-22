@@ -77,6 +77,8 @@ block0:
     v13 = alloc_arena struct<1>
     v14 = cast.struct<0> v13
     store_field v14, 1, v0
+    v19 = alloc_beside struct<0>, v0
+    v20 = checked_cast v10, struct<1>
     v15 = load_global 1
     store_global 0, v1
     v16 = make_union 0, 0, v0

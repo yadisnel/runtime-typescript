@@ -32,7 +32,7 @@ block1:
 block2:
     v2 = load_global 2
     v3 = iconst.i32 10 span(10:10)
-    v4 = iconst.i8 0
+    v4 = iconst.i8 1
     v5 = call_runtime rt_number_to_string(v2, v3, v4)
     v6 = load_global 1 span(10:21)
     branch v6, block4, block3
@@ -43,9 +43,9 @@ block3:
 block4:
     v8 = load_global 0
     v9 = iconst.i32 10 span(10:10)
-    v10 = iconst.i8 0
+    v10 = iconst.i8 1
     v11 = call_runtime rt_number_to_string(v8, v9, v10)
-    v12 = iconst.i8 0
+    v12 = iconst.i8 1
     v13 = call_runtime rt_string_concat(v5, v11, v12)
     return v13 span(10:3)
 }

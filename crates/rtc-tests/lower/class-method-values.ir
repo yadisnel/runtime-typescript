@@ -27,7 +27,7 @@ block0:
     v1 = alloc_heap struct<0> span(28:3)
     store_field.barrier v1, 0, v0
     v2 = cast.ptr v1
-    v3 = alloc_heap struct<1> span(36:19)
+    v3 = alloc_stack struct<1> span(36:19)
     call @main.ts#local.Prefixed.@constructor(v3, v2)
     v4 = cast.ptr v3
     v5 = cast.struct<1> v4 span(36:3)
@@ -38,7 +38,7 @@ block0:
     v10 = call_indirect v7(v9) span(38:10)
     v11 = strconst "y" span(38:26)
     v12 = call_indirect v8(v11) span(38:21)
-    v13 = iconst.i8 0 span(38:10)
+    v13 = iconst.i8 1 span(38:10)
     v14 = call_runtime rt_string_concat(v10, v12, v13)
     return v14 span(38:3)
 }
@@ -66,17 +66,17 @@ fn @main.ts#run() -> str span(main.ts:41:8) {
     local greeter v14
 block0:
     v0 = iconst.i64 2 span(42:31)
-    v1 = alloc_heap array<ptr>, v0
-    v2 = alloc_heap struct<2> span(42:32)
+    v1 = alloc_arena array<ptr>, v0
+    v2 = alloc_arena struct<2> span(42:32)
     v3 = strconst "a" span(42:44)
     call @main.ts#Greeter.@constructor(v2, v3) span(42:32)
     v4 = cast.ptr v2
-    array_push.barrier v1, v4 span(42:31)
-    v5 = alloc_heap struct<3> span(42:50)
+    array_push v1, v4 span(42:31)
+    v5 = alloc_arena struct<3> span(42:50)
     v6 = strconst "b" span(42:59)
     call @main.ts#Loud.@constructor(v5, v6) span(42:50)
     v7 = cast.ptr v5
-    array_push.barrier v1, v7 span(42:31)
+    array_push v1, v7 span(42:31)
     v8 = strconst "" span(43:13)
     v9 = iconst.i64 0 span(44:3)
     jump block1(v8, v9)
@@ -97,31 +97,31 @@ block4:
     v19 = fconst.f64 4.0 span(48:25)
     v20 = call_indirect v18(v19) span(48:19)
     v21 = iconst.i32 10 span(48:10)
-    v22 = iconst.i8 0
+    v22 = iconst.i8 1
     v23 = call_runtime rt_number_to_string(v20, v21, v22)
-    v24 = iconst.i8 0
+    v24 = iconst.i8 1
     v25 = call_runtime rt_string_concat(v10, v23, v24)
     v26 = strconst " "
-    v27 = iconst.i8 0
+    v27 = iconst.i8 1
     v28 = call_runtime rt_string_concat(v25, v26, v27)
-    v29 = alloc_heap struct<3> span(48:31)
+    v29 = alloc_stack struct<3> span(48:31)
     v30 = strconst "c" span(48:40)
     call @main.ts#Loud.@constructor(v29, v30) span(48:31)
     v31 = cast.ptr v29
     v32 = cast.struct<3> v31
     v33 = call @main.ts#Loud.usual(v32)
-    v34 = iconst.i8 0 span(48:10)
+    v34 = iconst.i8 1 span(48:10)
     v35 = call_runtime rt_string_concat(v28, v33, v34)
     v36 = strconst " "
-    v37 = iconst.i8 0
+    v37 = iconst.i8 1
     v38 = call_runtime rt_string_concat(v35, v36, v37)
     v39 = strconst "<" span(48:62)
     v40 = call @main.ts#local(v39) span(48:56)
-    v41 = iconst.i8 0 span(48:10)
+    v41 = iconst.i8 1 span(48:10)
     v42 = call_runtime rt_string_concat(v38, v40, v41)
     v43 = strconst ">" span(48:75)
     v44 = call @main.ts#local(v43) span(48:69)
-    v45 = iconst.i8 0 span(48:10)
+    v45 = iconst.i8 1 span(48:10)
     v46 = call_runtime rt_string_concat(v42, v44, v45)
     return v46 span(48:3)
 block5(v47: closure<(str) -> str>):
@@ -129,9 +129,9 @@ block5(v47: closure<(str) -> str>):
     v49 = load_field v48, 0
     v50 = call @main.ts#apply(v47, v49) span(45:15)
     v51 = strconst "\n" span(45:12)
-    v52 = iconst.i8 0
+    v52 = iconst.i8 1
     v53 = call_runtime rt_string_concat(v50, v51, v52)
-    v54 = iconst.i8 0 span(45:5)
+    v54 = iconst.i8 1 span(45:5)
     v55 = call_runtime rt_string_concat(v10, v53, v54)
     jump block3 span(44:3)
 block6:
@@ -183,7 +183,7 @@ fn @main.ts#Greeter.hello(v0: struct<2>, v1: str) -> str span(main.ts:5:3) {
     local this v0
 block0:
     v2 = strconst "hello " span(6:12)
-    v3 = iconst.i8 0
+    v3 = iconst.i8 1
     v4 = call_runtime rt_string_concat(v2, v1, v3)
     return v4 span(6:5)
 }
@@ -201,7 +201,7 @@ fn @main.ts#Loud.hello(v0: struct<3>, v1: str) -> str span(main.ts:14:3) {
     local this v0
 block0:
     v2 = strconst "HELLO " span(15:12)
-    v3 = iconst.i8 0
+    v3 = iconst.i8 1
     v4 = call_runtime rt_string_concat(v2, v1, v3)
     return v4 span(15:5)
 }
@@ -245,7 +245,7 @@ block0:
     v2 = load_field v0, 0
     v3 = cast.struct<0> v2
     v4 = load_field v3, 0 span(30:14)
-    v5 = iconst.i8 0
+    v5 = iconst.i8 1
     v6 = call_runtime rt_string_concat(v4, v1, v5)
     return v6 span(30:7)
 }

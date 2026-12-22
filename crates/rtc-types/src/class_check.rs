@@ -14,8 +14,21 @@ use crate::codes;
 use crate::intern::{Access, Property, Type, TypeId, well_known};
 
 impl Checker {
-    /// Checks the body of class `id`.
+    /// Checks the body of class `id`, an expression.
+    fn check_class_value(&mut self, id: u32, class: &Class, name_span: Span) {
+        let outer = std::mem::replace(&mut self.declared.members.in_class_value, true);
+        self.check_class_members(id, class, name_span);
+        self.declared.members.in_class_value = outer;
+    }
+
+    /// Checks the body of class `id`, a declaration.
     pub(crate) fn check_class(&mut self, id: u32, class: &Class, name_span: Span) {
+        let outer = std::mem::replace(&mut self.declared.members.in_class_value, false);
+        self.check_class_members(id, class, name_span);
+        self.declared.members.in_class_value = outer;
+    }
+
+    fn check_class_members(&mut self, id: u32, class: &Class, name_span: Span) {
         let generic = self.class_generic(id, class);
         let this = self.this_type(generic);
         self.with_type_params(class.type_params.as_deref(), |c| {
@@ -582,7 +595,9 @@ impl Checker {
         if !is_static {
             self.declared.field_scopes.push(self.scopes.len() + 1);
         }
+        self.declared.members.field_frames.push((self.scopes.len(), self.narrowing.len()));
         check(self);
+        self.declared.members.field_frames.pop();
         if !is_static {
             self.declared.field_scopes.pop();
         }
@@ -764,6 +779,7 @@ impl Checker {
                 is_generator: function.is_generator,
                 is_expression: false,
             };
+            c.declared.members.of_value = c.declared.members.in_class_value;
             let ty = c.check_function(&function.params, body, function.return_type.as_deref(), contextual);
             if body.is_some() && function.return_type.is_none() {
                 c.record_inferred_return(function, ty);
@@ -1024,7 +1040,7 @@ impl Checker {
             let id = self.class_expr_id(class);
             self.record_late_class(id, &class.class);
             let value = self.classes[id as usize].value;
-            self.check_class(id, &class.class, class.class.span);
+            self.check_class_value(id, &class.class, class.class.span);
             if self.has_inferred_members(&class.class) {
                 self.with_type_params(class.class.type_params.as_deref(), |c| c.build_class(id, &class.class));
             }
@@ -1047,7 +1063,7 @@ impl Checker {
         self.set_generic_body(generic, instance);
         self.declare_type(&name.sym, instance);
         self.record_late_class(id, &class.class);
-        self.check_class(id, &class.class, name.span);
+        self.check_class_value(id, &class.class, name.span);
         if self.has_inferred_members(&class.class) {
             self.with_type_params(class.class.type_params.as_deref(), |c| c.build_class(id, &class.class));
         }

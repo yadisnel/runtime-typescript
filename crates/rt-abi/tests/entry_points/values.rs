@@ -10,7 +10,7 @@ use crate::frames::caught;
 use rt_abi::array::Array;
 use rt_abi::bigint::{as_inline, inline};
 use rt_abi::entry::{
-    rt_alloc_arena, rt_alloc_array, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary, rt_bigint_compare,
+    rt_alloc_arena, rt_alloc_array, rt_alloc_beside, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary, rt_bigint_compare,
     rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string, rt_bigint_to_number, rt_bigint_to_string,
     rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string, rt_object_freeze, rt_object_is_frozen,
     rt_preempt_yield, rt_promise_new, rt_promise_reject, rt_promise_resolve, rt_string_compare, rt_string_concat,
@@ -110,6 +110,9 @@ fn objects_go_where_they_are_asked_to() {
         assert_eq!(region(rt_alloc_arena(NODE, 16)), Region::Heap, "without an arena");
         let _arena = Arena::enter();
         assert_eq!(region(rt_alloc_arena(NODE, 16)), Region::Arena);
+        assert_eq!(region(rt_alloc_beside(NODE, 16, rt_alloc_arena(NODE, 16))), Region::Arena);
+        assert_eq!(region(rt_alloc_beside(NODE, 16, rt_alloc_heap(NODE, 16))), Region::Heap);
+        assert_eq!(region(rt_alloc_beside(NODE, 16, std::ptr::null_mut())), Region::Heap);
         assert_eq!(region(rt_alloc_heap(NODE, 16)), Region::Heap);
     }
 }

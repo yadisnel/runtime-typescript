@@ -27,13 +27,16 @@ impl ModuleCx<'_> {
     /// The same, with the type arguments `env`.
     pub fn concrete_in(&self, id: TypeId, env: &Env) -> TypeId {
         let types = &mut *self.shared.types.borrow_mut();
-        let id = apply(types, id, env);
-        let members = types.members(id);
-        if !members.iter().any(|m| matches!(types.get(*m), Checked::Instance { .. })) {
-            return id;
+        let mut id = apply(types, id, env);
+        // What a generic alias expands to may be a union of instances of other generics.
+        loop {
+            let members = types.members(id);
+            if !members.iter().any(|m| matches!(types.get(*m), Checked::Instance { .. })) {
+                return id;
+            }
+            let members: Vec<TypeId> = members.into_iter().map(|m| types.expand(m)).collect();
+            id = types.union(&members);
         }
-        let members: Vec<TypeId> = members.into_iter().map(|m| types.expand(m)).collect();
-        types.union(&members)
     }
 
     /// The type of a function whose checker's type is `id` when its own type parameters are those of `env`.
@@ -95,7 +98,8 @@ impl ModuleCx<'_> {
             Checked::Number | Checked::NumberLiteral(_) => Type::F64,
             Checked::String | Checked::StringLiteral(_) => Type::Str,
             Checked::BigInt => Type::BigInt,
-            Checked::Unknown => self.unknown(),
+            // Only the library writes `any`: what an iterator gives with `done: true`, for one.
+            Checked::Unknown | Checked::Error => self.unknown(),
             Checked::EnumMember { value, .. } => self.value_type(value, span)?,
             Checked::Union(members) => {
                 let members = members.iter().map(|m| self.value_type(*m, span)).collect::<Lower<Vec<_>>>()?;
@@ -178,6 +182,14 @@ impl ModuleCx<'_> {
                 calls.iter().take(1).flat_map(|c| &c.params).map(|p| self.concrete(p.ty)).collect()
             }
             _ => Vec::new(),
+        }
+    }
+
+    /// The checker's type of the result of a function whose checker's type is `id`.
+    pub fn result_of(&self, id: TypeId) -> Option<TypeId> {
+        match self.structure(self.concrete(id)) {
+            Checked::Object { calls, .. } => calls.first().map(|call| self.concrete(call.ret)),
+            _ => None,
         }
     }
 

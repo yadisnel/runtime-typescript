@@ -19,6 +19,7 @@ the ticket of a resumed session had no test at first and has one now.
 
 - The fix log of `docs/origin.md` has the defects of `rt-tls` and `rt-x509`.
 - The specification did not say what a client does with a certificate whose revocation nobody checked (D-071).
+
 ## 22-12-2026: habits and equivalents of other frameworks (016)
 
 | Item | Result |
@@ -237,6 +238,22 @@ runtime makes, which have type ids of their own (010 `contracts/layouts.md`); `i
 the class, so two classes with the same members were one, and `instanceof TypeError` removed `Error` where it did not
 hold; `strict::throw-non-error` looked only at literals and primitives, so a variable that holds an object went through;
 003 FR-014 and 005 FR-002 gave the variable of `catch` the type `Error`, and the checker gives it `unknown`, like tsc.
+
+009 T011 and 008 T009: each allocation goes where the escape analysis says. A function that runs in requests and outside
+them has one version, since `rt_alloc_arena` takes the heap when there is no arena. The objects that the lowering adds
+use `alloc_beside`, which puts them where the value they hold is. A program whose analysis is made wrong on purpose ends
+with `rt: arena pointer stored in heap`. Defects fixed on the way: the caller makes the array of a rest parameter, and
+the analysis placed it in the function that is called; the analysis did not see that a function expression that names
+itself is held by its own closure; and the checker let what is known of a name outside a function declaration, a method
+of a class or a field hold inside it, which refused correct programs and accepted wrong ones.
+
+009 T009, the iterator protocol: `for…of`, spreads and array patterns over an object with `[Symbol.iterator]` call its
+iterator. Whatever stops before the end closes it. The task stays open until the maps and the sets of 019 exist. Defects
+fixed on the way: two object literals with functions of different types in a field had one shape, and a function was
+called with the signature of the type that read it; the analysis did not see that a spread or an array pattern runs the
+code of an iterator; after `x = value` with a value of a union type the checker kept what it knew of `x` before the
+assignment; one caller that kept what a function makes sent it to the heap, where the function stored the arena objects
+of the other callers; and the rest of an array pattern over an iterator had no type.
 
 Types that name themselves, fixed with the merge of lane1. `function f() { return () => f(); }` got TS7023; what `f`
 returns now has a type that names itself, as in tsc; members of classes and of literals do too. A function inside

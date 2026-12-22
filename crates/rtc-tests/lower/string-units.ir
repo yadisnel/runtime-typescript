@@ -45,12 +45,12 @@ block6:
     jump block7 span(5:5)
 block7:
     v14 = strconst "[" span(8:12)
-    v15 = iconst.i8 0
+    v15 = iconst.i8 1
     v16 = call_runtime rt_string_concat(v14, v9, v15)
     v17 = strconst "]"
-    v18 = iconst.i8 0
+    v18 = iconst.i8 1
     v19 = call_runtime rt_string_concat(v16, v17, v18)
-    v20 = iconst.i8 0 span(8:5)
+    v20 = iconst.i8 1 span(8:5)
     v21 = call_runtime rt_string_concat(v3, v19, v20)
     jump block3(v21) span(4:3)
 block8:
@@ -61,22 +61,22 @@ block8:
 block9:
     v25 = iconst.i8 0
     v26 = call_runtime rt_string_symbol(v0, v13, v25)
-    v27 = iconst.i8 0 span(11:5)
+    v27 = iconst.i8 1 span(11:5)
     v28 = call_runtime rt_string_concat(v3, v26, v27)
     jump block10(v28) span(12:5)
 block10(v29: str):
     v30 = strconst " " span(14:10)
-    v31 = iconst.i8 0
+    v31 = iconst.i8 1
     v32 = call_runtime rt_string_concat(v29, v30, v31)
     v33 = call_runtime rt_string_length(v0) span(14:20)
     v34 = sitof.f64 v33
     v35 = iconst.i32 10 span(14:10)
-    v36 = iconst.i8 0
+    v36 = iconst.i8 1
     v37 = call_runtime rt_number_to_string(v34, v35, v36)
-    v38 = iconst.i8 0
+    v38 = iconst.i8 1
     v39 = call_runtime rt_string_concat(v32, v37, v38)
     v40 = strconst " "
-    v41 = iconst.i8 0
+    v41 = iconst.i8 1
     v42 = call_runtime rt_string_concat(v39, v40, v41)
     v43 = fconst.f64 1.0 span(14:40)
     v44 = call_runtime rt_string_length(v0) span(14:35)
@@ -106,10 +106,10 @@ block16:
     v57 = strconst "undefined"
     jump block17(v57)
 block17(v58: str):
-    v59 = iconst.i8 0
+    v59 = iconst.i8 1
     v60 = call_runtime rt_string_concat(v42, v58, v59)
     v61 = strconst " "
-    v62 = iconst.i8 0
+    v62 = iconst.i8 1
     v63 = call_runtime rt_string_concat(v60, v61, v62)
     v64 = fconst.f64 3.0 span(14:51)
     v65 = call_runtime rt_string_length(v0) span(14:46)
@@ -139,10 +139,10 @@ block23:
     v78 = strconst "undefined"
     jump block24(v78)
 block24(v79: str):
-    v80 = iconst.i8 0
+    v80 = iconst.i8 1
     v81 = call_runtime rt_string_concat(v63, v79, v80)
     v82 = strconst " "
-    v83 = iconst.i8 0
+    v83 = iconst.i8 1
     v84 = call_runtime rt_string_concat(v81, v82, v83)
     v85 = fconst.f64 0.5 span(14:62)
     v86 = call_runtime rt_string_length(v0) span(14:57)
@@ -172,7 +172,7 @@ block30:
     v99 = strconst "undefined"
     jump block31(v99)
 block31(v100: str):
-    v101 = iconst.i8 0
+    v101 = iconst.i8 1
     v102 = call_runtime rt_string_concat(v84, v100, v101)
     return v102 span(14:3)
 }

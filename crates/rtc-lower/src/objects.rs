@@ -4,13 +4,13 @@
 //! written, through a cast. When the shapes a type admits hold the field at different places, the code asks the object
 //! which shape it has.
 
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::layout::{Absence, Field as Placed};
 use rtc_analysis::model::Node;
 use rtc_analysis::repr::Repr;
 use rtc_analysis::shapes::{CLASS_FIELD, ShapeId, Shapes, TRACE_FIELD, literal_properties, rest_type};
-use rtc_ir::inst::ConvertOp;
 use rtc_ir::{Field, Op, Type, Value};
-use rtc_swc::ast::{Expr, ObjectLit, Prop, PropName, PropOrSpread, RestPat};
+use rtc_swc::ast::{Expr, ObjectLit, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Property, TypeId};
 
@@ -39,16 +39,6 @@ struct Building {
     object: Value,
     fields: Vec<(String, Type)>,
     properties: Vec<Property>,
-}
-
-/// The name of a key, when the program writes it.
-pub(crate) fn key_text(key: &PropName) -> Option<String> {
-    match key {
-        PropName::Ident(name) => Some(name.sym.to_string()),
-        PropName::Str(text) => text.value.as_str().map(ToOwned::to_owned),
-        PropName::Num(number) => Some(number.value.to_string()),
-        PropName::Computed(_) | PropName::BigInt(_) => None,
-    }
 }
 
 impl<'a> ModuleCx<'a> {
@@ -98,6 +88,10 @@ impl<'a> ModuleCx<'a> {
             let named = |p: &&Property| p.name == placed.name;
             let fits = |p: &&Property| named(p) && Repr::of(&self.shared.types.borrow(), p.ty) == placed.repr;
             let mut of: Vec<TypeId> = properties.iter().filter(fits).map(|p| p.ty).collect();
+            if placed.repr.has_closure() {
+                // The function has the signature it was made with, and the type that reads it may ask for another.
+                of.clear();
+            }
             if of.is_empty() {
                 of.extend(found.properties.iter().find(named).map(|p| p.ty));
             }
@@ -246,14 +240,6 @@ impl FunctionCx<'_, '_> {
         Slot { object, field, ty: self.type_of_field(view, name), absence: view.1.absence }
     }
 
-    /// `value`, an object, seen as a `ty`.
-    pub fn cast(&mut self, value: Value, ty: &Type) -> Value {
-        if self.ty(value) == *ty {
-            return value;
-        }
-        self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: ty.clone(), arg: value }, ty.clone())
-    }
-
     /// The value of the property `name` of `object`.
     pub fn read_property(&mut self, object: Value, receivers: &[TypeId], name: &str, span: Span) -> Lower<Value> {
         let Some(ty) = self.property_type(receivers, name, span)? else {
@@ -282,34 +268,56 @@ impl FunctionCx<'_, '_> {
         name: &str,
         (ty, span): (&Type, Span),
     ) -> Lower<Value> {
-        self.per_slot(object, (receivers, name, span), &ty.clone(), |f, slot| {
-            let Some(slot) = slot else {
-                if !f.cx.members(ty).contains(&Type::Undefined) {
-                    // Only the instances of a class with a getter have no field, and they do not get here.
-                    return Ok(None);
-                }
-                let undefined = f.undefined();
-                return f.convert(undefined, ty, span).map(Some);
-            };
+        self.with_field(object, (receivers, name, span), ty, |f, value| {
+            let Some(value) = value else { return f.absent(ty, span) };
+            let held = f.ty(value);
+            if f.cx.members(&held).iter().any(|member| f.cx.fits(member, ty)) {
+                f.convert(value, ty, span).map(Some)
+            } else {
+                // An object of another member of a union, which the test before this read leaves out.
+                Ok(None)
+            }
+        })
+    }
+
+    /// What `each` makes, of type `result`, of the value in the field `name` of `object`, which it gets with the type the
+    /// field has, or of its absence. It gives none for what cannot be.
+    pub fn with_field(
+        &mut self,
+        object: Value,
+        (receivers, name, span): (&[TypeId], &str, Span),
+        result: &Type,
+        each: impl Fn(&mut Self, Option<Value>) -> Lower<Option<Value>>,
+    ) -> Lower<Value> {
+        self.per_slot(object, (receivers, name, span), result, |f, slot| {
+            let Some(slot) = slot else { return each(f, None) };
             if slot.absence != Absence::Bit {
                 let value = f.load_field(slot.object, slot.field, slot.ty.clone());
-                return f.convert(value, ty, span).map(Some);
+                return each(f, Some(value));
             }
-            let (join, out) = f.join(ty.clone());
+            let (join, out) = f.join(result.clone());
             let (held, missing) = (f.body.block(), f.body.block());
             let has = f.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1);
             f.body.branch(has, held, missing);
             f.body.go_to(held);
             let value = f.load_field(slot.object, slot.field, slot.ty.clone());
-            let value = f.convert(value, ty, span)?;
-            f.body.jump_with(join, value);
+            let value = each(f, Some(value))?;
+            f.finish_path(join, value);
             f.body.go_to(missing);
-            let undefined = f.undefined();
-            let undefined = f.convert(undefined, ty, span)?;
-            f.body.jump_with(join, undefined);
+            let value = each(f, None)?;
+            f.finish_path(join, value);
             f.body.go_to(join);
             Ok(Some(out))
         })
+    }
+
+    /// `undefined` as a `result`, or none if it cannot be one.
+    pub fn absent(&mut self, result: &Type, span: Span) -> Lower<Option<Value>> {
+        if !self.cx.members(result).contains(&Type::Undefined) {
+            return Ok(None);
+        }
+        let undefined = self.undefined();
+        self.convert(undefined, result, span).map(Some)
     }
 
     /// Stores `value` in the property `name` of `object`.
@@ -472,7 +480,8 @@ impl FunctionCx<'_, '_> {
     fn build(&mut self, made: Option<Made>, span: Span) -> Lower<Building> {
         let Some(made) = made else { return self.fail(span, "an object without a shape") };
         let ty = self.cx.shape_type(made.shape, &made.properties, span)?;
-        let object = self.alloc(ty.clone());
+        let region = self.cx.region_of(AllocationKind::Object, span)?;
+        let object = self.alloc(ty.clone(), region);
         let Type::Struct(shape) = ty else { return self.fail(span, "an object without a shape") };
         let absences = self.cx.absences(made.shape);
         self.start_fields(object, &absences, |_| false, span)?;
@@ -536,11 +545,11 @@ impl FunctionCx<'_, '_> {
                 (ident.sym.to_string(), self.expr(&expr)?)
             }
             Prop::KeyValue(pair) => {
-                let Some(name) = key_text(&pair.key) else { return self.fail(pair.key.span(), "a computed key") };
+                let name = self.key_of(&pair.key)?;
                 (name, self.expr(&pair.value)?)
             }
             Prop::Method(method) => {
-                let Some(name) = key_text(&method.key) else { return self.fail(method.key.span(), "a computed key") };
+                let name = self.key_of(&method.key)?;
                 let Some(source) = Source::function(&method.function) else {
                     return self.fail(span, "a method without a body");
                 };

@@ -3,6 +3,8 @@
 use std::path::Path;
 
 use rtc_analysis::analyze;
+use rtc_analysis::escape::Region;
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::parallel::Here;
 use rtc_lower::{Options, lower, preempt, stack_check};
 use rtc_types::{File, check};
@@ -29,6 +31,12 @@ fn files(text: &str) -> Vec<(String, String)> {
     if files.is_empty() { vec![("main.ts".to_owned(), text.to_owned())] } else { files }
 }
 
+/// What a program that ends the process writes, from its first line. The test gives it a wrong annotation: every object
+/// literal goes to the arena.
+pub fn abort(text: &str) -> Option<&str> {
+    text.lines().next().and_then(|line| line.strip_prefix("// @aborts: "))
+}
+
 pub fn read(text: &str, out: &Path) -> Test {
     let parts = files(text);
     let inputs: Vec<File<'_>> = parts.iter().map(|(name, text)| File { name, text }).collect();
@@ -36,13 +44,23 @@ pub fn read(text: &str, out: &Path) -> Test {
     assert_eq!(checked.diagnostics, []);
     let main = parts.iter().position(|(name, _)| name == "main.ts").expect("a main.ts");
     let handlers = vec![(main, "run".to_owned())];
-    let analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
+    let mut analysis = analyze(&checked.program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
+    if abort(text).is_some() {
+        for ((_, kind), allocation) in &mut analysis.escape.allocations {
+            if *kind == AllocationKind::Object {
+                allocation.region = Region::Arena;
+            }
+        }
+    }
     let lowered = lower(analysis, &inputs, Options::default());
     assert!(lowered.unsupported.is_empty(), "{:?}", lowered.unsupported);
     let mut program = lowered.program;
     preempt::add(&mut program);
     stack_check::add(&mut program);
     program.modules.push(cases::runner());
+    if abort(text).is_some() {
+        return Test { program, expected: vec![("the program".to_owned(), "the end of the process".to_owned())] };
+    }
     let expected = match text.lines().next().and_then(|line| line.strip_prefix("// @throws: ")) {
         Some(thrown) => message(thrown),
         None => std::fs::read_to_string(out).expect("what the program gives"),

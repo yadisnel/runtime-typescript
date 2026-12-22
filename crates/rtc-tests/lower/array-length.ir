@@ -11,7 +11,7 @@ fn @main.ts#run() -> str span(main.ts:1:8) {
     local out v114
 block0:
     v0 = iconst.i64 4 span(2:18)
-    v1 = alloc_heap array<f64>, v0
+    v1 = alloc_arena array<f64>, v0
     v2 = fconst.f64 1.0 span(2:19)
     array_push v1, v2 span(2:18)
     v3 = fconst.f64 2.0 span(2:22)
@@ -38,10 +38,10 @@ block2:
     v15 = array_len v1 span(5:16)
     v16 = sitof.f64 v15
     v17 = iconst.i32 10 span(5:13)
-    v18 = iconst.i8 0
+    v18 = iconst.i8 1
     v19 = call_runtime rt_number_to_string(v16, v17, v18)
     v20 = strconst " "
-    v21 = iconst.i8 0
+    v21 = iconst.i8 1
     v22 = call_runtime rt_string_concat(v19, v20, v21)
     v23 = fconst.f64 2.0 span(5:40)
     v24 = array_len v1 span(5:33)
@@ -69,17 +69,17 @@ block7:
 block8:
     v35 = union_payload v28, 0 span(5:13)
     v36 = iconst.i32 10
-    v37 = iconst.i8 0
+    v37 = iconst.i8 1
     v38 = call_runtime rt_number_to_string(v35, v36, v37)
     jump block10(v38)
 block9:
     v39 = strconst "undefined"
     jump block10(v39)
 block10(v40: str):
-    v41 = iconst.i8 0
+    v41 = iconst.i8 1
     v42 = call_runtime rt_string_concat(v22, v40, v41)
     v43 = strconst " "
-    v44 = iconst.i8 0
+    v44 = iconst.i8 1
     v45 = call_runtime rt_string_concat(v42, v43, v44)
     v46 = fconst.f64 3.0 span(5:53)
     v47 = array_len v1 span(5:46)
@@ -104,14 +104,14 @@ block14:
 block15:
     v58 = union_payload v51, 0 span(5:13)
     v59 = iconst.i32 10
-    v60 = iconst.i8 0
+    v60 = iconst.i8 1
     v61 = call_runtime rt_number_to_string(v58, v59, v60)
     jump block17(v61)
 block16:
     v62 = strconst "undefined"
     jump block17(v62)
 block17(v63: str):
-    v64 = iconst.i8 0
+    v64 = iconst.i8 1
     v65 = call_runtime rt_string_concat(v45, v63, v64)
     v66 = array_len v1 span(6:19)
     v67 = sitof.f64 v66
@@ -146,12 +146,12 @@ block22:
     v83 = array_len v1 span(8:14)
     v84 = sitof.f64 v83
     v85 = iconst.i32 10 span(8:10)
-    v86 = iconst.i8 0
+    v86 = iconst.i8 1
     v87 = call_runtime rt_number_to_string(v84, v85, v86)
-    v88 = iconst.i8 0
+    v88 = iconst.i8 1
     v89 = call_runtime rt_string_concat(v82, v87, v88)
     v90 = strconst " "
-    v91 = iconst.i8 0
+    v91 = iconst.i8 1
     v92 = call_runtime rt_string_concat(v89, v90, v91)
     v93 = fconst.f64 0.0 span(8:38)
     v94 = array_len v1 span(8:31)
@@ -179,16 +179,16 @@ block27:
 block28:
     v105 = union_payload v98, 0 span(8:10)
     v106 = iconst.i32 10
-    v107 = iconst.i8 0
+    v107 = iconst.i8 1
     v108 = call_runtime rt_number_to_string(v105, v106, v107)
     jump block30(v108)
 block29:
     v109 = strconst "undefined"
     jump block30(v109)
 block30(v110: str):
-    v111 = iconst.i8 0
+    v111 = iconst.i8 1
     v112 = call_runtime rt_string_concat(v92, v110, v111)
-    v113 = iconst.i8 0 span(8:3)
+    v113 = iconst.i8 1 span(8:3)
     v114 = call_runtime rt_string_concat(v65, v112, v113)
     return v114 span(9:3)
 }

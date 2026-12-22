@@ -75,7 +75,7 @@ block2:
     v8 = union_payload v2, 0 span(95:13)
     v9 = cast.struct<1> v8
     v10 = load_field v9, 1
-    v11 = iconst.i8 0 span(95:5)
+    v11 = iconst.i8 1 span(95:5)
     v12 = call_runtime rt_string_concat(v3, v10, v11)
     v13 = union_payload v2, 0 span(96:12)
     v14 = cast.struct<1> v13
@@ -115,11 +115,11 @@ block0:
     v11 = make_closure @main.ts#run.@arrow@2 span(104:44)
     v12 = cast.struct<4> v10 span(104:16)
     v13 = call @"main.ts#Box<string>.map<{ s: string; size: number; }>"(v12, v11)
-    v14 = alloc_heap struct<0> span(105:16)
+    v14 = alloc_stack struct<0> span(105:16)
     call @"main.ts#List<number>.@constructor"(v14)
     v15 = cast.ptr v14
     v16 = iconst.i64 3 span(106:3)
-    v17 = alloc_heap array<f64>, v16
+    v17 = alloc_arena array<f64>, v16
     v18 = fconst.f64 1.0 span(106:13)
     array_push v17, v18 span(106:3)
     v19 = fconst.f64 2.0 span(106:16)
@@ -129,12 +129,12 @@ block0:
     v21 = cast.struct<0> v15
     v22 = call @"main.ts#List<number>.push"(v21, v17)
     v23 = iconst.i64 1
-    v24 = alloc_heap array<f64>, v23
+    v24 = alloc_arena array<f64>, v23
     v25 = fconst.f64 4.0 span(106:27)
     array_push v24, v25 span(106:3)
     v26 = cast.struct<0> v22
     v27 = call @"main.ts#List<number>.push"(v26, v24)
-    v28 = alloc_heap struct<5> span(107:16)
+    v28 = alloc_stack struct<5> span(107:16)
     v29 = strconst "a" span(107:25)
     v30 = fconst.f64 7.0 span(107:30)
     call @"main.ts#Pair<string, number>.@constructor"(v28, v29, v30) span(107:16)
@@ -149,77 +149,77 @@ block0:
     v38 = cast.struct<2> v2 span(109:16)
     v39 = load_field v38, 0
     v40 = iconst.i32 10 span(109:13)
-    v41 = iconst.i8 0
+    v41 = iconst.i8 1
     v42 = call_runtime rt_number_to_string(v39, v40, v41)
     v43 = strconst " "
-    v44 = iconst.i8 0
+    v44 = iconst.i8 1
     v45 = call_runtime rt_string_concat(v42, v43, v44)
     v46 = cast.struct<8> v13 span(109:29)
     v47 = call @"main.ts#Box<{ s: string; size: number; }>.get"(v46)
     v48 = cast.struct<3> v47
     v49 = load_field v48, 0
-    v50 = iconst.i8 0 span(109:13)
+    v50 = iconst.i8 1 span(109:13)
     v51 = call_runtime rt_string_concat(v45, v49, v50)
     v52 = strconst " "
-    v53 = iconst.i8 0
+    v53 = iconst.i8 1
     v54 = call_runtime rt_string_concat(v51, v52, v53)
     v55 = strconst "of" span(109:52)
     v56 = call @"main.ts#Box.@static.of<string>"(v55) span(109:45)
     v57 = cast.struct<4> v56
     v58 = call @"main.ts#Box<string>.get"(v57)
-    v59 = iconst.i8 0 span(109:13)
+    v59 = iconst.i8 1 span(109:13)
     v60 = call_runtime rt_string_concat(v54, v58, v59)
     v61 = strconst " "
-    v62 = iconst.i8 0
+    v62 = iconst.i8 1
     v63 = call_runtime rt_string_concat(v60, v61, v62)
     v64 = cast.struct<9> v33 span(109:67)
     v65 = load_field v64, 0
     v66 = fconst.f64 1.0 span(109:80)
     v67 = fadd v65, v66 span(109:67)
     v68 = iconst.i32 10 span(109:13)
-    v69 = iconst.i8 0
+    v69 = iconst.i8 1
     v70 = call_runtime rt_number_to_string(v67, v68, v69)
-    v71 = iconst.i8 0
+    v71 = iconst.i8 1
     v72 = call_runtime rt_string_concat(v63, v70, v71)
     v73 = strconst " "
-    v74 = iconst.i8 0
+    v74 = iconst.i8 1
     v75 = call_runtime rt_string_concat(v72, v73, v74)
     v76 = cast.struct<9> v33 span(109:85)
     v77 = load_field v76, 1
-    v78 = iconst.i8 0 span(109:13)
+    v78 = iconst.i8 1 span(109:13)
     v79 = call_runtime rt_string_concat(v75, v77, v78)
     v80 = strconst "\n"
-    v81 = iconst.i8 0
+    v81 = iconst.i8 1
     v82 = call_runtime rt_string_concat(v79, v80, v81)
     v83 = cast.struct<7> v37 span(110:13)
     v84 = call @"main.ts#Same<boolean>.both"(v83)
     v85 = array_len v84
     v86 = sitof.f64 v85
     v87 = iconst.i32 10 span(110:10)
-    v88 = iconst.i8 0
+    v88 = iconst.i8 1
     v89 = call_runtime rt_number_to_string(v86, v87, v88)
     v90 = strconst " "
-    v91 = iconst.i8 0
+    v91 = iconst.i8 1
     v92 = call_runtime rt_string_concat(v89, v90, v91)
     v93 = cast.struct<7> v37 span(110:35)
     v94 = load_field v93, 1
     branch v94, block2, block3 span(110:10)
 block1(v95: str):
-    v96 = iconst.i8 0
+    v96 = iconst.i8 1
     v97 = call_runtime rt_string_concat(v92, v95, v96)
     v98 = strconst " "
-    v99 = iconst.i8 0
+    v99 = iconst.i8 1
     v100 = call_runtime rt_string_concat(v97, v98, v99)
     v101 = call @main.ts#drain(v15) span(110:50)
     v102 = iconst.i32 10 span(110:10)
-    v103 = iconst.i8 0
+    v103 = iconst.i8 1
     v104 = call_runtime rt_number_to_string(v101, v102, v103)
-    v105 = iconst.i8 0
+    v105 = iconst.i8 1
     v106 = call_runtime rt_string_concat(v100, v104, v105)
     v107 = strconst " "
-    v108 = iconst.i8 0
+    v108 = iconst.i8 1
     v109 = call_runtime rt_string_concat(v106, v107, v108)
-    v110 = alloc_heap struct<1> span(110:71)
+    v110 = alloc_arena struct<1> span(110:71)
     v111 = strconst "a" span(110:80)
     call @"main.ts#Link<string>.@constructor"(v110, v111) span(110:71)
     v112 = cast.ptr v110
@@ -231,14 +231,14 @@ block1(v95: str):
     v118 = call @"main.ts#Link<string>.append"(v117, v116)
     v119 = make_union 1, 0, v118 span(110:65)
     v120 = call @main.ts#chain(v119)
-    v121 = iconst.i8 0 span(110:10)
+    v121 = iconst.i8 1 span(110:10)
     v122 = call_runtime rt_string_concat(v109, v120, v121)
     v123 = strconst "\n"
-    v124 = iconst.i8 0
+    v124 = iconst.i8 1
     v125 = call_runtime rt_string_concat(v122, v123, v124)
-    v126 = iconst.i8 0 span(110:3)
+    v126 = iconst.i8 1 span(110:3)
     v127 = call_runtime rt_string_concat(v82, v125, v126)
-    v128 = alloc_heap struct<11> span(111:13)
+    v128 = alloc_stack struct<11> span(111:13)
     call @main.ts#LengthReader.@constructor(v128)
     v129 = cast.ptr v128
     v130 = strconst "ab" span(111:38)
@@ -273,7 +273,7 @@ block7:
 block8:
     v147 = union_payload v140, 0 span(111:10)
     v148 = iconst.i32 10
-    v149 = iconst.i8 0
+    v149 = iconst.i8 1
     v150 = call_runtime rt_number_to_string(v147, v148, v149)
     jump block10(v150)
 block9:
@@ -281,9 +281,9 @@ block9:
     jump block10(v151)
 block10(v152: str):
     v153 = strconst " "
-    v154 = iconst.i8 0
+    v154 = iconst.i8 1
     v155 = call_runtime rt_string_concat(v152, v153, v154)
-    v156 = alloc_heap struct<13> span(111:50)
+    v156 = alloc_stack struct<13> span(111:50)
     call @main.ts#TextReader.@constructor(v156)
     v157 = cast.ptr v156
     v158 = strconst "ab" span(111:73)
@@ -316,19 +316,19 @@ block16:
     v174 = strconst "undefined"
     jump block17(v174)
 block17(v175: str):
-    v176 = iconst.i8 0
+    v176 = iconst.i8 1
     v177 = call_runtime rt_string_concat(v155, v175, v176)
     v178 = strconst "\n"
-    v179 = iconst.i8 0
+    v179 = iconst.i8 1
     v180 = call_runtime rt_string_concat(v177, v178, v179)
-    v181 = iconst.i8 0 span(111:3)
+    v181 = iconst.i8 1 span(111:3)
     v182 = call_runtime rt_string_concat(v127, v180, v181)
     v183 = iconst.i64 4 span(112:26)
-    v184 = alloc_heap array<ptr>, v183
-    array_push.barrier v184, v2
-    array_push.barrier v184, v13
-    array_push.barrier v184, v33
-    array_push.barrier v184, v37
+    v184 = alloc_arena array<ptr>, v183
+    array_push v184, v2
+    array_push v184, v13
+    array_push v184, v33
+    array_push v184, v37
     v185 = iconst.i64 0 span(113:3)
     jump block18(v182, v185)
 block18(v186: str, v187: i64):
@@ -395,7 +395,7 @@ block38:
     v211 = iconst.i1 0
     jump block32(v211)
 block39(v212: str):
-    v213 = iconst.i8 0 span(114:12)
+    v213 = iconst.i8 1 span(114:12)
     v214 = call_runtime rt_string_concat(v201, v212, v213)
     v215 = instance_of v190, struct<7> span(114:58)
     branch v215, block43, block44 span(114:12)
@@ -406,12 +406,12 @@ block41:
     v217 = strconst "false"
     jump block39(v217)
 block42(v218: str):
-    v219 = iconst.i8 0
+    v219 = iconst.i8 1
     v220 = call_runtime rt_string_concat(v214, v218, v219)
     v221 = strconst " "
-    v222 = iconst.i8 0
+    v222 = iconst.i8 1
     v223 = call_runtime rt_string_concat(v220, v221, v222)
-    v224 = iconst.i8 0 span(114:5)
+    v224 = iconst.i8 1 span(114:5)
     v225 = call_runtime rt_string_concat(v186, v223, v224)
     jump block20 span(113:3)
 block43:
@@ -448,7 +448,7 @@ block0:
 fn @"main.ts#Box.@static.of<string>"(v0: str) -> ptr span(main.ts:14:3) {
     local value v0
 block0:
-    v1 = alloc_heap struct<4> span(15:12)
+    v1 = alloc_arena struct<4> span(15:12)
     call @"main.ts#Box<string>.@constructor"(v1, v0)
     v2 = cast.ptr v1
     return v2 span(15:5)
@@ -670,7 +670,7 @@ fn @"main.ts#Same<boolean>.both"(v0: struct<7>) -> array<i1> span(main.ts:30:3) 
     local this v0
 block0:
     v1 = iconst.i64 2 span(31:12)
-    v2 = alloc_heap array<i1>, v1
+    v2 = alloc_arena array<i1>, v1
     v3 = load_field v0, 0 span(31:13)
     array_push v2, v3 span(31:12)
     v4 = load_field v0, 1 span(31:25)
@@ -757,10 +757,10 @@ fn @"main.ts#Reader<number>.twice"(v0: struct<10>, v1: str) -> array<f64> span(m
     local this v0
 block0:
     v2 = iconst.i64 2 span(58:12)
-    v3 = alloc_heap array<f64>, v2
+    v3 = alloc_arena array<f64>, v2
     v4 = call_virtual v0, 0(v1) span(58:13)
     array_push v3, v4 span(58:12)
-    v5 = iconst.i8 0 span(58:42)
+    v5 = iconst.i8 1 span(58:42)
     v6 = call_runtime rt_string_concat(v1, v1, v5)
     v7 = call_virtual v0, 0(v6) span(58:31)
     array_push v3, v7 span(58:12)
@@ -778,13 +778,13 @@ fn @"main.ts#Reader<string>.twice"(v0: struct<12>, v1: str) -> array<str> span(m
     local this v0
 block0:
     v2 = iconst.i64 2 span(58:12)
-    v3 = alloc_heap array<str>, v2
+    v3 = alloc_arena array<str>, v2
     v4 = call_virtual v0, 0(v1) span(58:13)
-    array_push.barrier v3, v4 span(58:12)
-    v5 = iconst.i8 0 span(58:42)
+    array_push v3, v4 span(58:12)
+    v5 = iconst.i8 1 span(58:42)
     v6 = call_runtime rt_string_concat(v1, v1, v5)
     v7 = call_virtual v0, 0(v6) span(58:31)
-    array_push.barrier v3, v7 span(58:12)
+    array_push v3, v7 span(58:12)
     return v3 span(58:5)
 }
 
@@ -826,10 +826,10 @@ fn @main.ts#TextReader.parse(v0: struct<13>, v1: str) -> str span(main.ts:69:3) 
     local this v0
 block0:
     v2 = strconst "<" span(70:12)
-    v3 = iconst.i8 0
+    v3 = iconst.i8 1
     v4 = call_runtime rt_string_concat(v2, v1, v3)
     v5 = strconst ">"
-    v6 = iconst.i8 0
+    v6 = iconst.i8 1
     v7 = call_runtime rt_string_concat(v4, v5, v6)
     return v7 span(70:5)
 }
@@ -850,7 +850,7 @@ fn @"main.ts#Link<string>.append"(v0: struct<1>, v1: str) -> ptr span(main.ts:77
     local link v3
     local this v0
 block0:
-    v2 = alloc_heap struct<1> span(78:18)
+    v2 = alloc_arena struct<1> span(78:18)
     call @"main.ts#Link<string>.@constructor"(v2, v1)
     v3 = cast.ptr v2
     v4 = cast.ptr v0 span(79:17)

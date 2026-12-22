@@ -2,6 +2,7 @@
 //! `this` is of no known type in the other functions, so the checker refuses it there. The receiver goes in the
 //! environment of its closure, which has none.
 
+use rtc_analysis::escape::Region;
 use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, Node, Param};
 use rtc_ir::{Field, Op, Signature, Type, Value};
 use rtc_swc::ast::{Expr, ExprOrSpread, MemberExpr, Pat};
@@ -56,7 +57,7 @@ impl FunctionCx<'_, '_> {
         if !inherits && static_owner.is_some_and(|c| self.cx.uses_static_this(c, Member::method(&name))) {
             return self.fail(receiver.expr.span(), "a class without this static method as its receiver");
         }
-        let rest = Arguments { args: &method.arguments(rest), span: arguments.span };
+        let rest = Arguments { args: &method.arguments(rest), span: arguments.span, by_native: true };
         if method != Method::Bind {
             return self.call_static(of, owner.class, &name, &rest);
         }
@@ -77,7 +78,7 @@ impl FunctionCx<'_, '_> {
         };
         let given = self.expr(&receiver.expr)?;
         let closure = self.with_receiver(closure, given)?;
-        let rest = Arguments { args: &method.arguments(rest), span: arguments.span };
+        let rest = Arguments { args: &method.arguments(rest), span: arguments.span, by_native: true };
         if method == Method::Bind {
             return self.bound(closure, &member.obj, &rest).map(Some);
         }
@@ -154,7 +155,23 @@ impl FunctionCx<'_, '_> {
         Ok(self.body.emit(Op::BindClosure { closure, object }, result))
     }
 
-    /// The closure that calls `closure`, the value of `function`, with `arguments` before its own.
+    /// A new array with the elements of `first` and then those of `second`.
+    fn concatenated(&mut self, first: Value, second: Value, span: Span) -> Lower<Value> {
+        let Type::Array(element) = self.ty(first) else { return self.fail(span, "a list that is not an array") };
+        let capacity = self.length(first);
+        let out = self.new_array(&element, capacity, Region::Heap);
+        for list in [first, second] {
+            self.each_index(list, 0, |f, at, _, _| {
+                let value = f.element(list, at, &element);
+                f.push(out, value);
+                Ok(())
+            })?;
+        }
+        Ok(out)
+    }
+
+    /// The closure that calls `closure`, the value of `function`, with `arguments` before its own. The analysis takes
+    /// `bind` for a native function that keeps what it gets, so all of it is on the heap.
     fn bound(&mut self, closure: Value, function: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
         if arguments.args.is_empty() {
             return Ok(closure);
@@ -166,17 +183,17 @@ impl FunctionCx<'_, '_> {
         let count = arguments.args.len().min(signature.params.len() - usize::from(rest));
         let (given, more) = arguments.args.split_at(count);
         // The values for a rest parameter go in an array of their own, before those of each call.
-        let more = Arguments { args: more, span };
+        let more = Arguments { args: more, span, by_native: true };
         let kept = !more.args.is_empty();
         let mut values = vec![closure];
-        values.extend(self.args(&Arguments { args: given, span }, false, &signature.params[..count])?);
+        values.extend(self.args(&Arguments { args: given, span, by_native: true }, false, &signature.params[..count])?);
         if kept {
             values.extend(self.args(&more, true, &signature.params[count..])?);
         }
         let types: Vec<Type> = values.iter().map(|value| self.ty(*value)).collect();
         let field = |(at, ty): (usize, &Type)| Field { name: at.to_string(), ty: ty.clone(), optional: false };
         let shape = self.cx.shape("bound", types.iter().enumerate().map(field).collect());
-        let environment = self.alloc(shape);
+        let environment = self.alloc(shape, Region::Heap);
         for (at, value) in (0..).zip(values) {
             self.store_field(environment, at, value);
         }

@@ -50,20 +50,20 @@ block1:
 block2:
     v2 = load_global 0
     v3 = iconst.i32 10 span(37:10)
-    v4 = iconst.i8 0
+    v4 = iconst.i8 1
     v5 = call_runtime rt_number_to_string(v2, v3, v4)
     v6 = strconst " "
-    v7 = iconst.i8 0
+    v7 = iconst.i8 1
     v8 = call_runtime rt_string_concat(v5, v6, v7)
     v9 = fconst.f64 5.0 span(37:26)
     v10 = call @main.ts#sum(v9) span(37:22)
     v11 = iconst.i32 10 span(37:10)
-    v12 = iconst.i8 0
+    v12 = iconst.i8 1
     v13 = call_runtime rt_number_to_string(v10, v11, v12)
-    v14 = iconst.i8 0
+    v14 = iconst.i8 1
     v15 = call_runtime rt_string_concat(v8, v13, v14)
     v16 = strconst " "
-    v17 = iconst.i8 0
+    v17 = iconst.i8 1
     v18 = call_runtime rt_string_concat(v15, v16, v17)
     v19 = load_global 3 span(37:32)
     branch v19, block4, block3
@@ -76,12 +76,12 @@ block4:
     v22 = fconst.f64 9.0 span(37:38)
     v23 = call_indirect v21(v22) span(37:32)
     v24 = iconst.i32 10 span(37:10)
-    v25 = iconst.i8 0
+    v25 = iconst.i8 1
     v26 = call_runtime rt_number_to_string(v23, v24, v25)
-    v27 = iconst.i8 0
+    v27 = iconst.i8 1
     v28 = call_runtime rt_string_concat(v18, v26, v27)
     v29 = strconst " "
-    v30 = iconst.i8 0
+    v30 = iconst.i8 1
     v31 = call_runtime rt_string_concat(v28, v29, v30)
     v32 = load_global 5 span(37:44)
     branch v32, block6, block5
@@ -94,12 +94,12 @@ block6:
     v35 = cast.struct<0> v34
     v36 = call @"main.ts#Box<number>.again"(v35)
     v37 = iconst.i32 10 span(37:10)
-    v38 = iconst.i8 0
+    v38 = iconst.i8 1
     v39 = call_runtime rt_number_to_string(v36, v37, v38)
-    v40 = iconst.i8 0
+    v40 = iconst.i8 1
     v41 = call_runtime rt_string_concat(v31, v39, v40)
     v42 = strconst " "
-    v43 = iconst.i8 0
+    v43 = iconst.i8 1
     v44 = call_runtime rt_string_concat(v41, v42, v43)
     v45 = load_global 5 span(37:59)
     branch v45, block8, block7
@@ -112,9 +112,9 @@ block8:
     v48 = cast.struct<0> v47
     v49 = call @"main.ts#Box<number>.shown"(v48)
     v50 = iconst.i32 10 span(37:10)
-    v51 = iconst.i8 0
+    v51 = iconst.i8 1
     v52 = call_runtime rt_number_to_string(v49, v50, v51)
-    v53 = iconst.i8 0
+    v53 = iconst.i8 1
     v54 = call_runtime rt_string_concat(v44, v52, v53)
     return v54 span(37:3)
 }

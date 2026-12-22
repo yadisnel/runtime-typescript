@@ -233,6 +233,23 @@ fn structurally_identical_types_share_a_shape() {
 }
 
 #[test]
+fn objects_with_functions_of_different_types_have_different_shapes() {
+    let text = concat!(
+        "const a = { f: (x: number) => x };\nconst b = { f: (x: number) => x + 1 };\n",
+        "const c = { f: (x: string) => x };\nconst d: { f?: () => number } = {};\nconst e: { f?: () => string } = {};\n",
+        "export { a, b, c, d, e };\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (_, _, shapes) = shapes(&program);
+    let ids: Vec<ShapeId> = shapes.literals.values().copied().collect();
+    assert_eq!(ids.len(), 5);
+    assert_eq!(ids[0], ids[1], "one signature");
+    assert_ne!(ids[0], ids[2], "another parameter");
+    assert_ne!(ids[3], ids[4], "another result");
+    assert_eq!(fields(&shapes, ids[0]), fields(&shapes, ids[2]));
+}
+
+#[test]
 fn a_literal_holds_its_accessors_as_functions() {
     let text = concat!(
         "function make(): { n: number } {\n  let kept = \"\";\n  const c: { n: number; label: string; twice: number } = {\n  n: 1,\n",

@@ -28,7 +28,7 @@ block0:
     store_field.barrier v1, 0, v0
     v2 = cast.ptr v1
     v3 = make_closure @main.ts#local.@arrow span(54:16)
-    v4 = alloc_heap struct<1> span(55:10)
+    v4 = alloc_stack struct<1> span(55:10)
     v5 = strconst "tag" span(55:18)
     call @main.ts#local.Tag.@constructor(v4, v2, v5) span(55:10)
     v6 = cast.ptr v4
@@ -36,7 +36,7 @@ block0:
     v8 = call @main.ts#local.Tag.full(v7)
     v9 = make_closure @main.ts#local.Tag.@new, v2 span(55:39)
     v10 = call_indirect v3(v9) span(55:34)
-    v11 = iconst.i8 0 span(55:10)
+    v11 = iconst.i8 1 span(55:10)
     v12 = call_runtime rt_string_concat(v8, v10, v11)
     return v12 span(55:3)
 }
@@ -82,12 +82,12 @@ block0:
     v10 = cast.struct<2> v2 span(61:3)
     v11 = call @main.ts#Node.add(v10, v9)
     v12 = iconst.i64 2 span(62:51)
-    v13 = alloc_heap array<closure<(str) -> ptr>>, v12
+    v13 = alloc_arena array<closure<(str) -> ptr>>, v12
     v14 = make_closure @main.ts#Animal.@new span(62:52)
-    array_push.barrier v13, v14 span(62:51)
+    array_push v13, v14 span(62:51)
     v15 = make_closure @main.ts#Dog.@new span(62:60)
-    array_push.barrier v13, v15 span(62:51)
-    v16 = alloc_heap struct<5> span(63:16)
+    array_push v13, v15 span(62:51)
+    v16 = alloc_stack struct<5> span(63:16)
     v17 = fconst.f64 1.0 span(63:26)
     v18 = fconst.f64 2.0 span(63:29)
     call @main.ts#Point.@constructor(v16, v17, v18) span(63:16)
@@ -95,31 +95,31 @@ block0:
     v20 = cast.struct<5> v19
     v21 = call @main.ts#Point.sum(v20)
     v22 = iconst.i32 10 span(63:13)
-    v23 = iconst.i8 0
+    v23 = iconst.i8 1
     v24 = call_runtime rt_number_to_string(v21, v22, v23)
     v25 = strconst " "
-    v26 = iconst.i8 0
+    v26 = iconst.i8 1
     v27 = call_runtime rt_string_concat(v24, v25, v26)
     v28 = cast.struct<2> v2 span(63:41)
     v29 = call @main.ts#Node.text(v28)
-    v30 = iconst.i8 0 span(63:13)
+    v30 = iconst.i8 1 span(63:13)
     v31 = call_runtime rt_string_concat(v27, v29, v30)
     v32 = strconst " "
-    v33 = iconst.i8 0
+    v33 = iconst.i8 1
     v34 = call_runtime rt_string_concat(v31, v32, v33)
     v35 = strconst "!" span(63:62)
     v36 = call @main.ts#local(v35) span(63:56)
-    v37 = iconst.i8 0 span(63:13)
+    v37 = iconst.i8 1 span(63:13)
     v38 = call_runtime rt_string_concat(v34, v36, v37)
     v39 = strconst " "
-    v40 = iconst.i8 0
+    v40 = iconst.i8 1
     v41 = call_runtime rt_string_concat(v38, v39, v40)
     v42 = strconst "?" span(63:76)
     v43 = call @main.ts#local(v42) span(63:70)
-    v44 = iconst.i8 0 span(63:13)
+    v44 = iconst.i8 1 span(63:13)
     v45 = call_runtime rt_string_concat(v41, v43, v44)
     v46 = strconst "\n"
-    v47 = iconst.i8 0
+    v47 = iconst.i8 1
     v48 = call_runtime rt_string_concat(v45, v46, v47)
     v49 = iconst.i64 0 span(64:3)
     jump block1(v48, v49)
@@ -134,7 +134,7 @@ block2:
     v57 = cast.struct<3> v56 span(66:15)
     v58 = call_virtual v57, 0()
     v59 = strconst " " span(66:12)
-    v60 = iconst.i8 0
+    v60 = iconst.i8 1
     v61 = call_runtime rt_string_concat(v58, v59, v60)
     v62 = instance_of v56, struct<4> span(66:31)
     branch v62, block6, block7 span(66:12)
@@ -145,12 +145,12 @@ block3:
 block4:
     return v50 span(68:3)
 block5(v65: str):
-    v66 = iconst.i8 0 span(66:12)
+    v66 = iconst.i8 1 span(66:12)
     v67 = call_runtime rt_string_concat(v61, v65, v66)
     v68 = strconst "\n"
-    v69 = iconst.i8 0
+    v69 = iconst.i8 1
     v70 = call_runtime rt_string_concat(v67, v68, v69)
-    v71 = iconst.i8 0 span(66:5)
+    v71 = iconst.i8 1 span(66:5)
     v72 = call_runtime rt_string_concat(v50, v70, v71)
     jump block3 span(64:3)
 block6:
@@ -190,7 +190,7 @@ fn @main.ts#Animal.speak(v0: struct<3>) -> str span(main.ts:32:3) {
 block0:
     v1 = load_field v0, 0 span(33:15)
     v2 = strconst " speaks" span(33:12)
-    v3 = iconst.i8 0
+    v3 = iconst.i8 1
     v4 = call_runtime rt_string_concat(v1, v2, v3)
     return v4 span(33:5)
 }
@@ -209,7 +209,7 @@ block0:
     v1 = cast.struct<3> v0 span(39:15)
     v2 = call @main.ts#Animal.speak(v1)
     v3 = strconst " woof" span(39:12)
-    v4 = iconst.i8 0
+    v4 = iconst.i8 1
     v5 = call_runtime rt_string_concat(v2, v3, v4)
     return v5 span(39:5)
 }
@@ -279,12 +279,12 @@ block2:
     v9 = strconst "(" span(24:14)
     v10 = cast.struct<2> v8 span(24:18)
     v11 = call @main.ts#Node.text(v10)
-    v12 = iconst.i8 0 span(24:14)
+    v12 = iconst.i8 1 span(24:14)
     v13 = call_runtime rt_string_concat(v9, v11, v12)
     v14 = strconst ")"
-    v15 = iconst.i8 0
+    v15 = iconst.i8 1
     v16 = call_runtime rt_string_concat(v13, v14, v15)
-    v17 = iconst.i8 0 span(24:7)
+    v17 = iconst.i8 1 span(24:7)
     v18 = call_runtime rt_string_concat(v4, v16, v17)
     jump block3 span(23:5)
 block3:
@@ -314,7 +314,7 @@ block0:
     v2 = cast.struct<0> v1
     v3 = load_field v0, 1 span(51:14)
     v4 = load_field v2, 0 span(51:26)
-    v5 = iconst.i8 0 span(51:14)
+    v5 = iconst.i8 1 span(51:14)
     v6 = call_runtime rt_string_concat(v3, v4, v5)
     return v6 span(51:7)
 }

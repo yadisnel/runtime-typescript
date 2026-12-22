@@ -189,16 +189,22 @@ impl Checker {
         }
     }
 
-    /// `target op= value`: the result's type, and TS2322 at the target when it does not fit the target's type.
-    pub fn compound(&mut self, assign: &rtc_swc::ast::AssignExpr, target: TypeId, value: TypeId) -> TypeId {
+    /// `target op= value`, which reads a `read` from the target: the result's type, and TS2322 at the target when it does
+    /// not fit `target`.
+    pub fn compound(
+        &mut self,
+        assign: &rtc_swc::ast::AssignExpr,
+        (read, target): (TypeId, TypeId),
+        value: TypeId,
+    ) -> TypeId {
         use crate::arithmetic::{Operand, Operation};
         let at = assign.left.span();
         let Some(op) = crate::arithmetic::of_assignment(assign.op) else { return value };
         let result = match op {
-            BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => self.logical(op, target, value),
+            BinaryOp::LogicalAnd | BinaryOp::LogicalOr | BinaryOp::NullishCoalescing => self.logical(op, read, value),
             _ => {
                 let operation = Operation { op, assigns: true, at: assign.span };
-                self.operate(operation, Operand { ty: target, at }, Operand { ty: value, at: assign.right.span() })
+                self.operate(operation, Operand { ty: read, at }, Operand { ty: value, at: assign.right.span() })
             }
         };
         if !self.assignable(result, target) {
