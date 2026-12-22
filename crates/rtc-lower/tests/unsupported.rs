@@ -9,7 +9,7 @@ use rtc_types::{File, check};
 
 fn lowered(text: &str, options: Options) -> Lowered {
     let files = [File { name: "main.ts", text }];
-    let program = check(&files).program;
+    let program = check(&files).link().program;
     let handlers = ["f", "bad", "good"].map(|name| (0, name.to_owned())).to_vec();
     let analysis = analyze(&program, &rtc_analysis::Options { handlers, ..Default::default() }, &Here);
     lower(analysis, &files, options)

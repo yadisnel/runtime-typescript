@@ -54,7 +54,7 @@ fn modules_200() -> Vec<(String, String)> {
 
 fn checked(files: &[(String, String)]) -> Program {
     let files: Vec<File<'_>> = files.iter().map(|(name, text)| File { name, text }).collect();
-    check(&files).program
+    check(&files).link().program
 }
 
 #[test]
