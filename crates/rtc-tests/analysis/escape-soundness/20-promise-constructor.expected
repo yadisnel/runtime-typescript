@@ -1,0 +1,7 @@
+6 native heap
+7 closure heap
+7 object heap
+11 native arena
+11 object arena
+13 object heap
+14 state arena

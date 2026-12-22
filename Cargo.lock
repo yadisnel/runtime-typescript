@@ -81,6 +81,7 @@ name = "rtc-analysis"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rtc-diag",
  "rtc-swc",
  "rtc-types",
 ]

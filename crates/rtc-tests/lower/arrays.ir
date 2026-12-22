@@ -7,7 +7,7 @@ union 1 = f64 | null
 union 2 = array<union<1>> | undefined
 union 3 = f64 | null | undefined
 union 4 = ptr | undefined
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_index_gap_fail(i64, i64) -> void safepoint
 runtime rt_null_assertion_fail() -> void safepoint

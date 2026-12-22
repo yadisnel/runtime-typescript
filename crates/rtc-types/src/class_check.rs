@@ -898,8 +898,9 @@ impl Checker {
                 self.call_type_args.clear();
                 return ty;
             }
+            let context = self.promise_executor(new);
             for arg in args {
-                self.check_expr(&arg.expr, None);
+                self.check_expr(&arg.expr, context);
             }
             self.check_not_constructable(new, callee);
             return well_known::ERROR;

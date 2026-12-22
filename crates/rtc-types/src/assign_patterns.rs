@@ -25,13 +25,14 @@ impl Checker {
         }
     }
 
-    /// The type that `target`, a name, a member or either with a `!`, is written with; none for any other expression.
+    /// The type that `target`, a name, a member or either with a `!` or an assertion, is written with; none for any other expression.
     pub(crate) fn assign_through(&mut self, target: &Expr) -> Option<TypeId> {
         match unparenthesized(target) {
             Expr::Ident(ident) => Some(self.assign_name(ident)),
             Expr::Member(member) => Some(self.assign_member(member)),
             Expr::TsNonNull(inner) => self.assign_through(&inner.expr),
             Expr::TsSatisfies(satisfies) => Some(self.assign_satisfies(satisfies)),
+            asserted @ (Expr::TsAs(_) | Expr::TsTypeAssertion(_)) => Some(self.assign_asserted(asserted)),
             _ => None,
         }
     }

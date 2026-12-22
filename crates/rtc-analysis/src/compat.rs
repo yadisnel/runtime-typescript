@@ -7,6 +7,8 @@ use std::collections::BTreeSet;
 
 use rtc_types::intern::{Access, Interner, Property, Type, TypeId};
 
+use crate::natives;
+
 /// What values a type admits.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Admits {
@@ -22,7 +24,32 @@ const MAX_STEPS: usize = 64;
 /// What `ty` admits.
 #[must_use]
 pub fn admits(types: &Interner, ty: TypeId) -> Admits {
-    let mut objects = Vec::new();
+    let Some(parts) = parts(types, ty) else { return Admits::Anything };
+    let objects = parts.into_iter().filter_map(|part| match types.get(part) {
+        Type::Object { properties, .. } => Some(properties.clone()),
+        _ => None,
+    });
+    Admits::Objects(objects.collect())
+}
+
+/// Whether a value of type `ty` may be one of the library or of the language core: an array, a string, a number, or
+/// an object whose class the program does not declare. An object type without a member the library never has admits
+/// them, since types are structural.
+#[must_use]
+pub fn may_be_library(types: &Interner, ty: TypeId) -> bool {
+    let Some(parts) = parts(types, ty) else { return true };
+    parts.into_iter().any(|part| match types.get(part) {
+        Type::Object { properties, .. } => {
+            properties.iter().filter(|p| !p.optional).all(|p| natives::is_library_member(&p.name))
+        }
+        Type::Undefined | Type::Null | Type::Void | Type::Never | Type::Class(_) => false,
+        _ => true,
+    })
+}
+
+/// The types `ty` is made of, with unions, instantiations and constraints followed; none when it may be anything.
+fn parts(types: &Interner, ty: TypeId) -> Option<Vec<TypeId>> {
+    let mut out = Vec::new();
     let mut seen = BTreeSet::new();
     let mut pending = vec![ty];
     while let Some(current) = pending.pop() {
@@ -30,21 +57,17 @@ pub fn admits(types: &Interner, ty: TypeId) -> Admits {
             continue;
         }
         if seen.len() > MAX_STEPS {
-            return Admits::Anything;
+            return None;
         }
         match types.get(current) {
             Type::Union(members) => pending.extend(members),
-            Type::Object { properties, .. } => objects.push(properties.clone()),
             Type::Instance { generic, .. } => pending.push(types.generic_body(*generic)),
-            Type::Param(param) => match types.constraint(*param) {
-                Some(constraint) => pending.push(constraint),
-                None => return Admits::Anything,
-            },
-            Type::Error | Type::Unknown | Type::Utility { .. } => return Admits::Anything,
-            _ => {}
+            Type::Param(param) => pending.push(types.constraint(*param)?),
+            Type::Error | Type::Unknown | Type::Utility { .. } => return None,
+            _ => out.push(current),
         }
     }
-    Admits::Objects(objects)
+    Some(out)
 }
 
 impl Admits {

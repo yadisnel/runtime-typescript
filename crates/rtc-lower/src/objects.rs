@@ -6,11 +6,11 @@
 
 use std::collections::HashMap;
 
-use rtc_analysis::collect::{MemberUseKind, Uses};
 use rtc_analysis::layout::{Absence, Field as Placed};
 use rtc_analysis::model::{ClassId, FunctionKind, Model};
 use rtc_analysis::repr::Repr;
 use rtc_analysis::shapes::{Shape as ObjectShape, ShapeId, Shapes, literal_properties};
+use rtc_analysis::uses::{MemberUseKind, Uses};
 use rtc_ir::inst::ConvertOp;
 use rtc_ir::{Field, Op, Type, Value};
 use rtc_swc::ast::{Expr, ObjectLit, ObjectPatProp, Pat, Prop, PropName, PropOrSpread, RestPat};
@@ -51,8 +51,8 @@ impl Objects {
         let of_bindings = model.binding_uses.iter().map(|(symbol, uses)| (program.symbols[*symbol].file, uses));
         let uses: Vec<(usize, &Uses<'_>)> = of_functions.chain(of_bindings).collect();
         for (file, uses) in &uses {
-            for (expr, object) in &uses.objects {
-                let site = (*file, *expr, *object);
+            for site in uses.objects.iter().copied() {
+                let object = site.2;
                 let shape = out.shapes.of_literal(model, &mut out.types, site, &Vec::new());
                 let properties = literal_properties(model, &mut out.types, site, &Vec::new());
                 out.made.insert((*file, object.span), Made { shape, properties });

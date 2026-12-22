@@ -4,7 +4,7 @@ shape 0 "@tuple.str.f64" { 0: str, 1: f64 }
 shape 1 main.ts#run.@arrow.@env { n: f64 }
 shape 2 "@object.0" { name: str, size?: f64 }
 union 0 = f64 | undefined
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#growing() -> str span(main.ts:2:1) {

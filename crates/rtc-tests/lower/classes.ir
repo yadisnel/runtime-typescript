@@ -20,7 +20,7 @@ global 2 @main.ts#Counter.@static.limit: f64
 global 3 @main.ts#Counter.@static.#made: f64
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_tdz_fail(str) -> void safepoint
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#show(v0: ptr) -> str span(main.ts:104:1) {
 block0:
