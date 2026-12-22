@@ -27,6 +27,7 @@ mod context;
 mod convert;
 mod destructure;
 mod dispatch;
+mod exceptions;
 mod exprs;
 mod functions;
 mod instances;

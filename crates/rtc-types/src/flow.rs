@@ -294,19 +294,37 @@ impl Checker {
         let members = self.types.members(ty);
         if !truthy {
             // Where it does not hold, the members that are instances of the class are gone.
-            let kept: Vec<TypeId> = members.into_iter().filter(|m| !self.assignable(*m, instance)).collect();
+            let kept: Vec<TypeId> = members.into_iter().filter(|m| !self.derived_from(*m, instance)).collect();
             return Some((symbol, self.types.union(&kept)));
         }
         let mut kept = Vec::new();
         for member in members {
-            if self.assignable(member, instance) {
+            if self.derived_from(member, instance) {
                 kept.push(member);
             } else if self.assignable(instance, member) {
                 kept.push(instance);
+            } else if self.assignable(member, instance) {
+                kept.push(member);
             }
         }
         let kept = self.types.union(&kept);
         Some((symbol, if kept == well_known::NEVER { instance } else { kept }))
+    }
+
+    /// Whether every value of type `member` is an object of the class whose objects have the type `instance`: two classes
+    /// with the same members are not the same class, and an object type says nothing of the class of its objects.
+    fn derived_from(&mut self, member: TypeId, instance: TypeId) -> bool {
+        if let Type::Param(param) = self.types.get(member) {
+            return self.types.constraint(*param).is_some_and(|bound| self.derived_from(bound, instance));
+        }
+        let class_of = |ty: TypeId| self.classes.iter().position(|c| c.instance == ty);
+        let (class, ancestor) = (class_of(member), class_of(instance));
+        let (Some(class), Some(ancestor)) = (class, ancestor) else {
+            let is_open = matches!(self.types.get(member), Type::Instance { .. }) || ancestor.is_none();
+            return is_open && self.assignable(member, instance);
+        };
+        std::iter::successors(Some(class), |class| self.classes[*class].base.map(|base| base as usize))
+            .any(|class| class == ancestor)
     }
 
     /// The kind of value one of the library's constructors `Object`, `Function` and `Array` makes, when `class` names

@@ -5,3 +5,4 @@
 @f04 block0: the union 0 has no member 9 in `v1 = union_payload v0, 9`
 @f05 block0: v0 is str, not an object in `v1 = instance_of v0, struct<0>`
 @f06 block0: there is no shape 9 in `v1 = instance_of v0, struct<9>`
+@f07 block0: v0 is f64, not an object in `v1 = checked_cast v0, struct<0>`
