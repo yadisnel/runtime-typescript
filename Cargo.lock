@@ -96,6 +96,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-cranelift"
+version = "0.1.0"
+dependencies = [
+ "rt-dwarf",
+ "rt-object",
+ "rtc-cranelift-gen",
+]
+
+[[package]]
+name = "rtc-cranelift-gen"
+version = "0.1.0"
+
+[[package]]
 name = "rtc-diag"
 version = "0.1.0"
 dependencies = [
