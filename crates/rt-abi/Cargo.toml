@@ -16,6 +16,7 @@ rt-gc = { path = "../rt-gc" }
 rt-jsnum = { path = "../rt-jsnum" }
 rt-libm = { path = "../rt-libm" }
 rt-std-lang = { path = "../rt-std-lang" }
+rt-tz = { path = "../rt-tz" }
 
 # The lints of the workspace, with `unsafe` allowed (constitution, technical constraints) and its comment required.
 [lints.rust]

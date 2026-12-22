@@ -40,6 +40,16 @@ const ENTRIES: &[Entry] = &[
     text_of_number("rt_number_to_fixed"),
     text_of_number("rt_number_to_precision"),
     text_of_number("rt_number_to_string"),
+    of_numbers("rt_date_now", &[], Type::I64),
+    of_numbers("rt_date_offset", &[Type::I64, Type::I8], Type::I64),
+    of_numbers("rt_date_parse", &[Type::Str], Type::F64),
+    Entry {
+        name: "rt_date_zone_name",
+        params: &[Type::I64, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
     of_numbers("rt_math_acos", &[Type::F64], Type::F64),
     of_numbers("rt_math_acosh", &[Type::F64], Type::F64),
     of_numbers("rt_math_asin", &[Type::F64], Type::F64),
@@ -357,10 +367,10 @@ mod tests {
             declared.lines().filter_map(|line| line.strip_prefix("export declare function ")?.split('(').next());
         let is_runtime = |name: &&str| {
             let of_ir = crate::math::OPERATIONS.contains(name);
-            ["bigint", "string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
+            ["bigint", "date", "string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
         };
         let functions: Vec<&str> = names.filter(is_runtime).collect();
-        assert_eq!(functions.len(), 60);
+        assert_eq!(functions.len(), 64);
         let unknown: Vec<&&str> = functions.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }
