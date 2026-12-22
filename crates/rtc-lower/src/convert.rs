@@ -43,7 +43,7 @@ impl FunctionCx<'_, '_> {
             if !source.is_object() {
                 self.cx.hold(&source);
             }
-            let value = if source.is_object() { self.whole_object(value) } else { self.cast(value, &held) };
+            let value = if source.is_object() { self.seen_through(value) } else { self.cast(value, &held) };
             return self.convert(value, target, span);
         }
         if let (Type::Closure(from), Some(to)) = (&source, self.cx.closure_in(target)) {
@@ -96,6 +96,10 @@ impl FunctionCx<'_, '_> {
         let takes_array = self.cx.members(target).iter().any(|m| matches!(m, Type::Array(_)));
         if takes_array && others.iter().any(|m| self.cx.is_tuple(m)) {
             return self.fail(span, "a tuple as an array");
+        }
+        let is_empty_list = |m: &Type| *m == Type::array(Type::Undefined);
+        if takes_array && others.iter().any(is_empty_list) {
+            return self.fail(span, "an array of `undefined` as another array");
         }
         if self.cx.is_unknown(&source) && !self.cx.is_unknown(target) {
             self.refuse_raw_list(value, target);
@@ -210,6 +214,10 @@ impl FunctionCx<'_, '_> {
             }
             Type::Union(_) => self.per_member(value, &Type::I1, |f, inner, _| f.truthy(inner, span).map(Some)),
             Type::Closure(_) => Ok(self.boolean(true)),
+            ty if self.cx.is_view(ty) => {
+                let whole = self.seen_through(value);
+                self.truthy(whole, span)
+            }
             ty if ty.is_object() => Ok(self.boolean(true)),
             ty if is_unit(ty) => Ok(self.boolean(false)),
             ty => self.fail(span, format!("the truth of a value of type {ty}")),

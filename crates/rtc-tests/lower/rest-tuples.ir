@@ -342,10 +342,10 @@ fn @main.ts#all(v0: array<f64>) -> f64 span(main.ts:23:1) {
 block0:
     v1 = make_closure @main.ts#all.@arrow span(24:24)
     v2 = fconst.f64 0.0 span(24:53)
-    v3 = alloc_beside struct<3>, v1 span(24:10)
-    v4 = cast.closure<(rawptr) -> void> v1
-    store_field.barrier v3, 0, v4
-    v5 = make_closure @main.ts#@adapter.0, v3
+    v3 = cast.closure<(rawptr) -> void> v1 span(24:10)
+    v4 = alloc_beside struct<3>, v1
+    store_field.barrier v4, 0, v3
+    v5 = make_closure @main.ts#@adapter.0, v4
     v6 = call @"rt:lang/array.ts#reduce<number, number>"(v0, v5, v2)
     return v6 span(24:3)
 }

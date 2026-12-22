@@ -1,0 +1,160 @@
+//! Members of a value whose type is a union held in several ways, such as `number[] | string[]` (009 FR-010): the code
+//! asks which one the value is, and each has its own place for the member.
+
+use rtc_ir::inst::IntCond;
+use rtc_ir::{Op, Type, Value};
+use rtc_swc::ast::MemberExpr;
+use rtc_swc::common::Span;
+use rtc_types::intern::TypeId;
+
+use crate::assign::Reference;
+use crate::context::{FunctionCx, Lower};
+use crate::operators::type_name;
+use crate::ssa::index;
+
+/// The name of the length of a list.
+const LENGTH: &str = "length";
+
+/// What a member access asks for, once its key has run.
+#[derive(Clone, Debug)]
+pub(crate) enum Part {
+    Named(String),
+    /// The element at an index, a `number`.
+    At(Value),
+}
+
+impl FunctionCx<'_, '_> {
+    /// The place `member` names in `value`, whose type is a union.
+    pub fn member_of_union(&mut self, member: &MemberExpr, value: Value) -> Lower<Reference> {
+        let of = self.checked(&member.obj)?;
+        let receivers = self.cx.type_members(of);
+        let place = |part| Reference::OfUnion { value, receivers: receivers.clone(), part };
+        if self.cx.is_position(member) {
+            let at = self.position(member, "this member of a union")?;
+            return Ok(place(Part::At(at)));
+        }
+        self.keyed(member, |_, name| Ok(place(Part::Named(name))))
+    }
+
+    /// The place of `part` in `object`, one of the ways to hold a value of the types `receivers`.
+    fn place_in(&mut self, object: Value, receivers: &[TypeId], part: &Part, span: Span) -> Lower<Reference> {
+        let ty = self.ty(object);
+        if ty == Type::Ptr {
+            let Part::Named(name) = part else { return self.fail(span, "a member whose name is not known") };
+            let mut objects = Vec::new();
+            for receiver in receivers {
+                if self.cx.value_type(*receiver, span)? == Type::Ptr {
+                    objects.push(*receiver);
+                }
+            }
+            return Ok(Reference::Property { object, receivers: objects, name: name.clone() });
+        }
+        let size = self.cx.tuple_size(&ty);
+        let at = match (part, &ty, size) {
+            (Part::Named(name), Type::Array(_), _) if name == LENGTH => return Ok(Reference::Length(object)),
+            (Part::Named(name), Type::Str, _) if name == LENGTH => return Ok(Reference::TextLength(object)),
+            (Part::Named(name), _, Some(size)) if name == LENGTH => return Ok(Reference::Size(size)),
+            (Part::Named(name), _, Some(size)) => {
+                let Some(position) = (0..size).find(|at| at.to_string() == *name) else {
+                    return self.fail(span, "this member of a tuple");
+                };
+                let ty = self.cx.field_of(&ty, position);
+                return Ok(Reference::Position { tuple: object, field: index(position), ty });
+            }
+            (Part::Named(name), ..) => match name.parse() {
+                Ok(number) => self.number(number),
+                Err(_) => return self.fail(span, format!("the member `{name}` of a value of type {ty}")),
+            },
+            (Part::At(at), ..) => *at,
+        };
+        match (ty, size) {
+            (Type::Array(element), _) => Ok(Reference::Element { array: object, at, element: *element }),
+            (Type::Str, _) => Ok(Reference::Unit { text: object, at }),
+            (_, Some(_)) => Ok(Reference::PositionAt { tuple: object, at }),
+            (ty, None) => self.fail(span, format!("a member of a value of type {ty}")),
+        }
+    }
+
+    /// The value of `part` in `value`, as a value of any of the types it has there.
+    pub fn load_of_union(&mut self, value: Value, receivers: &[TypeId], part: &Part, span: Span) -> Lower<Value> {
+        self.each_way(value, span, |f, object| {
+            let place = f.place_in(object, receivers, part, span)?;
+            f.load(&place, span)
+        })
+    }
+
+    /// Writes `value` at the place of the member.
+    pub fn store_of_union(
+        &mut self,
+        (object, receivers, part): (Value, &[TypeId], &Part),
+        value: Value,
+        span: Span,
+    ) -> Lower<()> {
+        self.each_way(object, span, |f, object| {
+            let place = f.place_in(object, receivers, part, span)?;
+            f.store_if_fits(&place, value, span)
+        })?;
+        Ok(())
+    }
+
+    /// Writes `value` at `place`. TypeScript accepts a value that fits the element of any member of the union, and a list
+    /// that has no room for it throws.
+    fn store_if_fits(&mut self, place: &Reference, value: Value, span: Span) -> Lower<Value> {
+        let (Reference::Element { element: kept, .. } | Reference::Position { ty: kept, .. }) = place else {
+            self.store(place, value, span)?;
+            return Ok(self.undefined());
+        };
+        let from = self.ty(value);
+        if !matches!(from, Type::Union(_)) && self.cx.fits(&from, kept) {
+            self.store(place, value, span)?;
+            return Ok(self.undefined());
+        }
+        let shown = self.cx.members(kept).iter().map(type_name).collect::<Vec<_>>().join(" | ");
+        if !matches!(from, Type::Union(_)) {
+            self.never_fits(&shown);
+            return Ok(self.undefined());
+        }
+        self.per_member(value, &Type::Undefined, |f, inner, member| {
+            if f.cx.fits(member, kept) {
+                f.store(place, inner, span)?;
+            } else {
+                f.never_fits(&shown);
+            }
+            Ok(Some(f.undefined()))
+        })
+    }
+
+    /// Throws: the list keeps values of the type `kept` alone.
+    fn never_fits(&mut self, kept: &str) {
+        let shown = self.string(kept);
+        self.call_runtime("rt_cast_fail", vec![shown]);
+        self.body.end(Op::Unreachable);
+    }
+
+    /// What `each` gives for `value`, whose type is a union, as the member it holds.
+    fn each_way(
+        &mut self,
+        value: Value,
+        span: Span,
+        mut each: impl FnMut(&mut Self, Value) -> Lower<Value>,
+    ) -> Lower<Value> {
+        let union = self.ty(value);
+        let mut ways = Vec::new();
+        for (position, member) in self.cx.members(&union).iter().enumerate() {
+            let (chosen, next) = (self.body.block(), self.body.block());
+            let tag = self.tag(value);
+            let wanted = self.int(Type::I32, i64::from(index(position)));
+            let is_member = self.compare(IntCond::Eq, tag, wanted);
+            self.body.branch(is_member, chosen, next);
+            self.body.go_to(chosen);
+            let object = self.payload(value, member);
+            let made = each(self, object)?;
+            let done = self.body.block();
+            self.body.jump(done);
+            ways.push((done, made));
+            self.body.go_to(next);
+        }
+        self.body.end(Op::Unreachable);
+        self.join_ways(ways, span)
+    }
+}

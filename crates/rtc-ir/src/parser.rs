@@ -1,8 +1,8 @@
 //! The parser of the text format (009 FR-002, `contracts/ir-text-format.md`).
 
 use crate::func::{
-    Block, Declaration, Field, Function, Global, Local, Module, Param, RuntimeFunction, Shape, Slot, Span, Suspends,
-    Vtable,
+    Block, Declaration, Field, Function, Global, InlinedCall, Local, Module, Param, RuntimeFunction, Shape, Slot, Span,
+    Suspends, Vtable,
 };
 use crate::inst::{BlockId, Edge, Inst, JsNumber, Region, Value};
 pub use crate::lexer::ParseError;
@@ -337,6 +337,14 @@ impl Parser {
         self.keyword("span")?;
         let span = self.span(None)?;
         self.punct('{')?;
+        let mut inlined = Vec::new();
+        while self.eat_word("inlined") {
+            let function = self.symbol()?;
+            self.keyword("span")?;
+            let span = self.span(None)?;
+            self.keyword("at")?;
+            inlined.push(InlinedCall { function, span, at: self.span(None)? });
+        }
         let mut locals = Vec::new();
         while self.eat_word("local") {
             locals.push(self.local()?);
@@ -347,7 +355,7 @@ impl Parser {
             let block = self.block(blocks.len(), span.file, &mut last)?;
             blocks.push(block);
         }
-        Ok(Function { name, params, ret, suspends, span, locals, blocks })
+        Ok(Function { name, params, ret, suspends, span, inlined, locals, blocks })
     }
 
     /// A variable after `local`: its name, its value and the fields that lead to it.
@@ -357,7 +365,12 @@ impl Parser {
         while self.eat_punct(',') {
             path.push(self.number()?);
         }
-        Ok(Local { name, value, path })
+        Ok(Local { name, value, path, call: self.inside()? })
+    }
+
+    /// The number of the inlined call after `in`; 0 without one.
+    fn inside(&mut self) -> Parsed<u32> {
+        self.optional_index("in").map(Option::unwrap_or_default)
     }
 
     /// The span between brackets after `span`; without a file it is in `file`.
@@ -366,16 +379,17 @@ impl Parser {
         let first = self.name()?;
         self.punct(':')?;
         let second = self.number()?;
-        let span = match file {
-            Some(file) if *self.peek() == Token::Punct(')') => {
+        let mut span = match file {
+            Some(file) if *self.peek() != Token::Punct(':') => {
                 let line = first.parse().or_else(|_| self.error(format!("`{first}` is not a line")))?;
-                Span { file, line, column: second }
+                Span { file, line, column: second, call: 0 }
             }
             _ => {
                 self.punct(':')?;
-                Span { file: self.file(&first)?, line: second, column: self.number()? }
+                Span { file: self.file(&first)?, line: second, column: self.number()?, call: 0 }
             }
         };
+        span.call = self.inside()?;
         self.punct(')')?;
         Ok(span)
     }

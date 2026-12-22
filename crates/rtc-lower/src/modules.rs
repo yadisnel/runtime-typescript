@@ -55,6 +55,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
+        marks: RefCell::default(),
     };
     let mut out = Lowered::default();
     let mut initializers = Vec::new();
@@ -68,6 +69,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
     out.unsupported.extend(shared.views.take().unsupported());
     crate::shared_values::share(&mut out.program.modules);
     crate::alloc::settle(&mut out.program, &shared.held.borrow());
+    out.inlined = shared.marks.take();
     out.program.initializers = if initializers.iter().any(|(_, waits)| *waits) {
         out.program.modules.push(start(&initializers));
         Initializers::Waiting(START.to_owned())
@@ -82,7 +84,7 @@ const START: &str = "rt:start#@init";
 
 /// The module of [`START`], which runs `initializers`, each with whether it waits, one after another.
 fn start(initializers: &[(String, bool)]) -> IrModule {
-    let (name, span) = ("rt:start".to_owned(), rtc_ir::Span { file: 0, line: 1, column: 1 });
+    let (name, span) = ("rt:start".to_owned(), rtc_ir::Span { file: 0, line: 1, column: 1, call: 0 });
     let mut body = Body::new(span);
     let mut declarations = Vec::new();
     for (function, waits) in initializers {
@@ -106,7 +108,8 @@ fn start(initializers: &[(String, bool)]) -> IrModule {
     // The modules are initialized outside requests, where there is no arena.
     let suspends = Some(Suspends { promise: Region::Heap, state: Region::Heap });
     let ret = Type::promise(Type::Void);
-    let function = rtc_ir::Function { name: START.to_owned(), params, ret, suspends, span, locals, blocks };
+    let function =
+        rtc_ir::Function { name: START.to_owned(), params, ret, suspends, span, inlined: Vec::new(), locals, blocks };
     IrModule { name: name.clone(), files: vec![name], declarations, functions: vec![function], ..IrModule::default() }
 }
 

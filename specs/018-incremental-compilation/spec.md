@@ -22,7 +22,8 @@ and the cycle from save to listening is under 300 ms.
 
 Acceptance scenarios:
 
-1. Given a change inside a function body, when rebuilt, then the importers are not rechecked or recompiled.
+1. Given a change inside a function body, when rebuilt, then the importers are not rechecked or recompiled,
+   except those with the code of that function inlined, which are recompiled.
 2. Given a change of an exported signature, when rebuilt, then the direct importers are rechecked, and only those whose
    typed IR changed are recompiled.
 

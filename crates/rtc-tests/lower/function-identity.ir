@@ -334,23 +334,23 @@ block0:
     v21 = load_global 1 span(13:5)
     v22 = load_global 3 span(13:10)
     v23 = load_global 3 span(13:16)
-    v24 = alloc_beside struct<1>, v22 span(13:5)
-    v25 = cast.closure<(rawptr) -> void> v22
-    store_field.barrier v24, 0, v25
-    v26 = make_closure @main.ts#@adapter.0, v24
-    v27 = alloc_beside struct<1>, v23
-    v28 = cast.closure<(rawptr) -> void> v23
-    store_field.barrier v27, 0, v28
-    v29 = make_closure @main.ts#@adapter.0, v27
+    v24 = cast.closure<(rawptr) -> void> v22 span(13:5)
+    v25 = alloc_beside struct<1>, v22
+    store_field.barrier v25, 0, v24
+    v26 = make_closure @main.ts#@adapter.0, v25
+    v27 = cast.closure<(rawptr) -> void> v23
+    v28 = alloc_beside struct<1>, v23
+    store_field.barrier v28, 0, v27
+    v29 = make_closure @main.ts#@adapter.0, v28
     v30 = call_indirect v21(v26, v29)
     array_push v16, v30 span(11:10)
     v31 = load_global 1 span(14:5)
     v32 = load_global 3 span(14:10)
     v33 = make_closure @shared.ts#named.@value span(14:16)
-    v34 = alloc_beside struct<1>, v32 span(14:5)
-    v35 = cast.closure<(rawptr) -> void> v32
-    store_field.barrier v34, 0, v35
-    v36 = make_closure @main.ts#@adapter.0, v34
+    v34 = cast.closure<(rawptr) -> void> v32 span(14:5)
+    v35 = alloc_beside struct<1>, v32
+    store_field.barrier v35, 0, v34
+    v36 = make_closure @main.ts#@adapter.0, v35
     v37 = call_indirect v31(v36, v33)
     array_push v16, v37 span(11:10)
     v38 = cast.closure<(rawptr) -> void> v7 span(15:5)

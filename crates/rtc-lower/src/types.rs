@@ -3,7 +3,7 @@
 use rtc_analysis::subst::{Env, apply, open};
 use rtc_ir::Type;
 use rtc_swc::common::Span;
-use rtc_types::intern::{CONSTRUCT_KEY, Parameter, Property, Signature, Type as Checked, TypeId};
+use rtc_types::intern::{CONSTRUCT_KEY, Parameter, Property, Signature, Type as Checked, TypeId, well_known};
 
 use crate::context::{Lower, ModuleCx};
 use crate::integers::{ir_type, may_widen};
@@ -108,7 +108,8 @@ impl ModuleCx<'_> {
             Checked::Unknown | Checked::Error => self.unknown(),
             Checked::EnumMember { value, .. } => self.value_type(value, span)?,
             Checked::Union(members) => {
-                let members = members.iter().map(|m| self.value_type(*m, span)).collect::<Lower<Vec<_>>>()?;
+                let members = self.without_empty_lists(&members).into_iter();
+                let members = members.map(|m| self.value_type(m, span)).collect::<Lower<Vec<_>>>()?;
                 self.union(&members)
             }
             Checked::Object { properties, calls } if properties.is_empty() && calls.len() == 1 => {
@@ -303,6 +304,16 @@ impl ModuleCx<'_> {
     /// The text of `ty`, the same one in every module: the number of a shape or of a union is of this module only.
     pub fn identity(&self, ty: &Type) -> String {
         self.out.identity(ty)
+    }
+
+    /// `members` without the type of the literal `[]` when another one is an array, which that literal becomes.
+    fn without_empty_lists(&self, members: &[TypeId]) -> Vec<TypeId> {
+        let element = |ty: &TypeId| match self.structure(*ty) {
+            Checked::Array { element, .. } => Some(element),
+            _ => None,
+        };
+        let has_list = members.iter().any(|ty| element(ty).is_some_and(|of| of != well_known::NEVER));
+        members.iter().copied().filter(|ty| !has_list || element(ty) != Some(well_known::NEVER)).collect()
     }
 
     /// The type of a value of one of `members`: the only one, or the union of all, the same one whatever their

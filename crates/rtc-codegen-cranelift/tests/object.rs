@@ -141,7 +141,7 @@ fn the_lines_follow_the_code() {
             assert!(function.rows.iter().all(|row| row.offset < function.size));
         }
         let catches = file.lines.functions.iter().find(|f| f.symbol == "catches").expect("its lines");
-        assert_eq!(catches.rows.first(), Some(&Row { offset: 0, file: 0, line: 9, column: 1 }));
+        assert_eq!(catches.rows.first(), Some(&Row { offset: 0, file: 0, line: 9, column: 1, call: 0 }));
         for line in [10, 11, 13] {
             assert!(catches.rows.iter().any(|row| row.line == line), "the line {line} on {target:?}");
         }

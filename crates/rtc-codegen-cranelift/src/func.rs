@@ -371,7 +371,8 @@ pub(crate) fn compile<'m>(cx: &mut ModuleCx<'m>, function: &'m Function) -> Code
     if !sites.is_empty() {
         cx.exception_table(id, lsda::encode(&sites))?;
     }
-    let row = |offset, span: Span| Row { offset, file: span.file, line: span.line, column: span.column };
+    let row =
+        |offset, span: Span| Row { offset, file: span.file, line: span.line, column: span.column, call: span.call };
     // The code Cranelift adds has no place of its own, and keeps the one before it.
     let placed = compiled.buffer.get_srclocs_sorted().iter().filter_map(|range| {
         let span = cx.spans.get(range.loc.as_abs().bits() as usize)?;
@@ -379,7 +380,7 @@ pub(crate) fn compile<'m>(cx: &mut ModuleCx<'m>, function: &'m Function) -> Code
     });
     let rows = [row(0, function.span)].into_iter().chain(placed);
     let size = compiled.buffer.total_size();
-    let lines = FunctionLines::new(function.name.clone(), size, rows);
+    let lines = FunctionLines::new(function.name.clone(), size, function.inlined.clone(), rows);
     let variables = variables::of(cx, function, &named, &compiled.value_labels_ranges);
     Ok(Compiled { id, function, lines, variables })
 }

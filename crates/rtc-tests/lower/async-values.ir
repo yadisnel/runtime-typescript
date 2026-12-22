@@ -547,10 +547,10 @@ block12:
     unreachable
 block13:
     v40 = make_closure @main.ts#gathered.@arrow span(73:22)
-    v41 = alloc_beside struct<6>, v40 span(73:13)
-    v42 = cast.closure<(rawptr) -> void> v40
-    store_field.barrier v41, 0, v42
-    v43 = make_closure @main.ts#@adapter.0, v41
+    v41 = cast.closure<(rawptr) -> void> v40 span(73:13)
+    v42 = alloc_beside struct<6>, v40
+    store_field.barrier v42, 0, v41
+    v43 = make_closure @main.ts#@adapter.0, v42
     v44 = call @"rt:lang/array.ts#map<{ name: string; x: number; y?: number; }, string>"(v1, v43)
     v45 = undefined
     v46 = make_union 3, 1, v45

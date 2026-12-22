@@ -57,8 +57,11 @@ impl FunctionCx<'_, '_> {
                 f.set_frozen(inner)?;
                 Ok(Some(f.undefined()))
             })?;
+        } else if self.cx.is_view(&ty) {
+            let whole = self.seen_through(value);
+            self.set_frozen(whole)?;
         } else if is_object(&ty) {
-            let object = self.whole_object(value);
+            let object = self.cast(value, &Type::Ptr);
             self.call_runtime("rt_object_freeze", vec![object]);
         }
         Ok(())
@@ -73,7 +76,11 @@ impl FunctionCx<'_, '_> {
         if !is_object(&ty) {
             return Ok(self.boolean(true));
         }
-        let object = self.whole_object(value);
+        if self.cx.is_view(&ty) {
+            let whole = self.seen_through(value);
+            return self.is_frozen(whole);
+        }
+        let object = self.cast(value, &Type::Ptr);
         let (frozen, zero) = (self.call_runtime("rt_object_is_frozen", vec![object]), self.int(Type::I8, 0));
         Ok(self.compare(IntCond::Ne, frozen, zero))
     }

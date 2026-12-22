@@ -128,10 +128,10 @@ block0:
 fn @main.ts#adapt(v0: closure<(f64) -> str>) -> closure<(f64, str) -> str> span(main.ts:32:1) {
     local text v0
 block0:
-    v1 = alloc_beside struct<2>, v0 span(33:3)
-    v2 = cast.closure<(rawptr) -> void> v0
-    store_field.barrier v1, 0, v2
-    v3 = make_closure @main.ts#@adapter.0, v1
+    v1 = cast.closure<(rawptr) -> void> v0 span(33:3)
+    v2 = alloc_beside struct<2>, v0
+    store_field.barrier v2, 0, v1
+    v3 = make_closure @main.ts#@adapter.0, v2
     return v3
 }
 
@@ -228,10 +228,10 @@ block0:
     v1 = alloc_arena struct<6> span(49:16)
     store_field.barrier v1, 0, v0
     v2 = make_closure @main.ts#adaptedHere.@arrow, v1
-    v3 = alloc_beside struct<2>, v2 span(50:3)
-    v4 = cast.closure<(rawptr) -> void> v2
-    store_field.barrier v3, 0, v4
-    v5 = make_closure @main.ts#@adapter.0, v3
+    v3 = cast.closure<(rawptr) -> void> v2 span(50:3)
+    v4 = alloc_beside struct<2>, v2
+    store_field.barrier v4, 0, v3
+    v5 = make_closure @main.ts#@adapter.0, v4
     v6 = fconst.f64 1.0 span(51:15)
     v7 = strconst "" span(51:18)
     v8 = call_indirect v5(v6, v7) span(51:10)

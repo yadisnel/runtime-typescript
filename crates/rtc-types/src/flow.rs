@@ -649,13 +649,33 @@ impl Checker {
             return Some(symbol);
         }
         let (root, path) = self.member_path(member)?;
-        let name = path.rsplit('.').next().filter(|name| !name.starts_with('['))?;
         let object = self.ir.type_of(self.file, &member.obj)?;
-        let ty = self.property(object, name)?;
+        let ty = match (path.rsplit('.').next()?, &member.prop) {
+            (name, rtc_swc::ast::MemberProp::Computed(computed)) if name.starts_with('[') => {
+                let index = self.ir.type_of(self.file, &computed.expr)?;
+                self.indexed(object, index, member.span)
+            }
+            (name, _) => self.property(object, name)?,
+        };
         if !matches!(self.types.get(ty), Type::Union(_) | Type::Boolean) {
             return None;
         }
         self.symbol_at(&root, path.clone(), ty)
+    }
+
+    /// What is known here of the elements of `value`, a name or a chain of reads, by the part of their path: `[0]`.
+    pub(crate) fn narrowed_parts(&self, value: &Expr) -> HashMap<String, TypeId> {
+        let value = without_assertions(value);
+        let (root, prefix) = match (value, self.property_path(value)) {
+            (Expr::Ident(name), _) => (name.sym.to_string(), String::new()),
+            (_, Some((root, path))) => (root, format!("{path}.")),
+            _ => return HashMap::new(),
+        };
+        let root = if root == THIS { self.declared.this_symbols.last().copied().flatten() } else { self.lookup(&root) };
+        let of_value = self.path_symbols.iter().filter(|((of, _), _)| Some(*of) == root);
+        let parts = of_value.filter_map(|((_, path), symbol)| Some((path.strip_prefix(&prefix)?, *symbol)));
+        let parts = parts.filter(|(part, _)| part.starts_with('[') && !part.contains('.'));
+        parts.filter_map(|(part, symbol)| Some((part.to_owned(), self.narrowed(symbol)?))).collect()
     }
 
     /// The symbol of a property read `root.a.b` whose root is a name: found, or made with the read's type as its
