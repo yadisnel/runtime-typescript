@@ -45,6 +45,8 @@ pub(crate) struct Shared<'a> {
     pub written_statics: HashSet<String>,
     /// The module bindings that something may read before their declaration runs.
     pub late: HashSet<SymbolId>,
+    /// The types that name themselves, by the number of their shape.
+    pub recursive: RefCell<Vec<TypeId>>,
 }
 
 /// The state of a module.
@@ -65,6 +67,10 @@ pub(crate) struct ModuleCx<'a> {
     pub made: HashSet<String>,
     /// The functions that call one of a signature through another, by both.
     pub adapters: HashMap<String, String>,
+    /// The types whose IR type is being found, outermost first.
+    pub open_types: Vec<TypeId>,
+    /// The shape that holds a value of each type that names itself.
+    pub holders: HashMap<TypeId, u32>,
 }
 
 /// What `this` is in a function: a value, or a field of the environment of an arrow.
@@ -313,12 +319,13 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
     /// The function in SSA form.
     pub fn finish(self, span: Span) -> Lower<Function> {
         let at = self.cx.span(span);
+        let named = self.named();
         let (name, ret) = (self.name, self.ret);
-        let (params, blocks) = match self.body.finish() {
+        let (params, locals, blocks) = match self.body.finish(&named) {
             Ok(done) => done,
             Err(var) => return self.cx.fail(span, format!("variable {} read before it has a value", var.0)),
         };
-        Ok(Function { name, params, ret, is_async: false, span: at, locals: Vec::new(), blocks })
+        Ok(Function { name, params, ret, is_async: false, span: at, locals, blocks })
     }
 
     /// Whether the symbol is a binding of a function, and not of a module.

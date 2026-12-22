@@ -730,3 +730,17 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   detection of the instructions it uses. The rest of both crates denies it, and `cargo xtask check-deps` fails when
   another file lifts the lint. Every accelerated function has a portable one that the tests compare it with.
 - Affects: 001, 011, 018, 021, 032, 046
+
+## D-068. What is imported from `brotli`
+
+- Date and author: 22-12-2026, session, on 021 T001
+- Context: `brotli` 9.1.6 is three crates: the encoder, `brotli-decompressor` 6.4.2 and the allocator traits of
+  `alloc-no-stdlib`. They carry a C interface, threads, `Read` and `Write` adapters, dictionaries given by the caller,
+  windows over 16 MiB and a log of blocks for other tools. HTTP and the compression streams use none of that. The
+  encoder has two tables of logarithms, one with the logarithms of the platform and one of constants.
+- Decision: `rt-brotli` is one crate without `unsafe`, with the decoder, the encoder of qualities 0 to 11 and a small
+  copy of the traits. What the context lists is left out with its options. The font mode stays for the WOFF2 of 045. The encoder uses the table of
+  constants, so a text gives the same bytes on both processors. `Decompressor` takes the largest output it may give and
+  stops with an error when a stream passes it. The names of the C code stay, with their lints off in the `Cargo.toml`
+  of the crate (D-056).
+- Affects: 021, 033, 045

@@ -89,8 +89,7 @@ impl ModuleCx<'_> {
                 self.union(&members)
             }
             Checked::Object { properties, calls } if properties.is_empty() && calls.len() == 1 => {
-                let signature = self.signature(&calls[0], span)?;
-                Type::Closure(Box::new(signature))
+                self.naming_itself(id, span, |cx| Ok(Type::Closure(Box::new(cx.signature(&calls[0], span)?))))?
             }
             Checked::NonPrimitive => Type::Ptr,
             Checked::Object { properties, calls } if calls.is_empty() => {
@@ -106,8 +105,10 @@ impl ModuleCx<'_> {
                 let construct = class.construct.clone();
                 Type::Closure(Box::new(self.signature(&construct, span)?))
             }
-            Checked::Array { element, .. } => Type::array(self.value_type(element, span)?),
-            Checked::Tuple { elements, .. } => self.tuple(&elements, span)?,
+            Checked::Array { element, .. } => {
+                self.naming_itself(id, span, |cx| Ok(Type::array(cx.value_type(element, span)?)))?
+            }
+            Checked::Tuple { elements, .. } => self.naming_itself(id, span, |cx| cx.tuple(&elements, span))?,
             _ => {
                 let shown = self.shared.types.borrow().display(id);
                 return self.fail(span, format!("a value of type `{shown}`"));
@@ -206,6 +207,7 @@ impl ModuleCx<'_> {
     pub fn fits(&self, member: &Type, target: &Type) -> bool {
         self.members(target).contains(member)
             || (matches!(member, Type::Closure(_)) && self.closure_in(target).is_some())
+            || self.fits_held(member, target)
     }
 
     /// The text of `ty`, the same one in every module: the number of a shape or of a union is of this module only.

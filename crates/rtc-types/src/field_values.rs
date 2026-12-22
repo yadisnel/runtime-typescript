@@ -14,8 +14,7 @@ impl Checker {
         let context = context.zip(name.as_ref()).and_then(|(expected, name)| self.contextual_property(expected, name));
         let ty = self.check_expr(value, context);
         let Some(name) = name else { return };
-        // One of a generic class names its type parameters, which each instance replaces.
-        if ty == well_known::ERROR || !self.classes[id as usize].construct.type_params.is_empty() {
+        if ty == well_known::ERROR {
             return;
         }
         let keeps_literal = prop.readonly || context.is_some_and(|c| self.assignable(ty, c));

@@ -79,33 +79,44 @@ fn frame_pointer() -> usize {
     0
 }
 
-/// The return addresses of the calls under way that `keep` accepts, up to `limit`. Without the bounds of the stack there
-/// are none.
-fn return_addresses(limit: usize, keep: impl Fn(usize) -> bool) -> Vec<usize> {
+/// Gives `visit` the return address of each call under way from the one with the frame at `frame` on, until it is false.
+/// Without the bounds of the stack there are none. A signal handler may call it.
+///
+/// # Safety
+///
+/// `frame` is a frame pointer of this thread, or any address above the lowest one of its stack in use.
+pub(crate) unsafe fn walk(mut frame: usize, mut visit: impl FnMut(usize) -> bool) {
     let base = core_ctx::with(core_ctx::CoreContext::stack_base);
-    let mut frame = frame_pointer();
-    let mut addresses = Vec::new();
     // Both targets keep at the frame pointer that of the caller, and the return address in the next word. Each frame is
     // above the one it calls and under the base of the stack.
-    while addresses.len() < limit && frame != 0 && frame.is_multiple_of(8) && frame + 16 <= base.addr() {
-        // SAFETY: two words of the stack in use: from the frame of this function up to the base.
+    while frame != 0 && frame.is_multiple_of(8) && frame + 16 <= base.addr() {
+        // SAFETY: two words of the stack in use: from the frame of the caller's contract up to the base.
         let [caller, address] = unsafe { base.with_addr(frame).cast::<std::ffi::c_void>().cast::<[usize; 2]>().read() };
-        if keep(address) {
-            addresses.push(address);
-        }
-        if caller <= frame {
+        if !visit(address) || caller <= frame {
             break;
         }
         frame = caller;
     }
-    addresses
 }
 
 /// The return addresses of the calls under way, up to `limit`: those of compiled code, or all of them in a full stack.
 #[must_use]
 pub fn calls(limit: usize) -> Vec<usize> {
     let full = is_full();
-    return_addresses(limit, |address| full || symbolize::is_compiled(address))
+    let mut addresses = Vec::new();
+    if limit == 0 {
+        return addresses;
+    }
+    // SAFETY: the frame of this function.
+    unsafe {
+        walk(frame_pointer(), |address| {
+            if full || symbolize::is_compiled(address) {
+                addresses.push(address);
+            }
+            addresses.len() < limit
+        });
+    }
+    addresses
 }
 
 /// The trace of the calls under way, or null when there is no frame or no memory: an error without its stack is better

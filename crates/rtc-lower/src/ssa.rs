@@ -7,9 +7,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rtc_ir::{Block, BlockId, Inst, Op, Param, Value};
+use rtc_ir::{Block, BlockId, Inst, Local, Op, Param, Value};
 
 use crate::body::{Body, Draft, Item, Var};
+use crate::locals::{Named, Origin};
 
 /// The variables with their values.
 type Env = BTreeMap<usize, Value>;
@@ -37,8 +38,11 @@ struct Construction {
     order: Vec<usize>,
 }
 
-/// The parameters and the blocks of `body` in SSA form.
-pub(crate) fn construct(mut body: Body) -> Result<(Vec<Param>, Vec<Block>), Var> {
+/// The parameters, the variables and the blocks of a function.
+pub(crate) type Finished = (Vec<Param>, Vec<Local>, Vec<Block>);
+
+/// The parameters of `body`, the values that hold the variables `named`, and its blocks in SSA form.
+pub(crate) fn construct(mut body: Body, named: &[Named]) -> Result<Finished, Var> {
     let order = prune(&mut body);
     let live = live_at_start(&body);
     if let Some(var) = live[0].first() {
@@ -61,7 +65,7 @@ pub(crate) fn construct(mut body: Body) -> Result<(Vec<Param>, Vec<Block>), Var>
     let mut construction = Construction { body, replaced, phis, incoming, order };
     construction.rename(&live);
     construction.remove_trivial();
-    Ok(construction.finish())
+    Ok(construction.finish(named))
 }
 
 /// The blocks a draft goes to, one per edge.
@@ -197,8 +201,31 @@ impl Construction {
         }
     }
 
+    /// The values that each variable of `named` takes, by the numbers they have before the last ones.
+    fn holders(&self, named: &[Named]) -> Vec<Local> {
+        let mut values: BTreeMap<usize, BTreeSet<Value>> = BTreeMap::new();
+        for item in self.body.blocks.iter().flat_map(|block| &block.items) {
+            if let Item::Set { var, value } = item {
+                values.entry(var.0).or_default().insert(self.resolve(*value));
+            }
+        }
+        for phi in self.phis.iter().flatten() {
+            values.entry(phi.var).or_default().insert(phi.value);
+        }
+        let mut out = Vec::new();
+        for Named { name, origin, path } in named {
+            let holders = match origin {
+                Origin::Var(var) => values.get(&var.0).cloned().unwrap_or_default(),
+                Origin::Value(value) => BTreeSet::from([self.resolve(*value)]),
+            };
+            out.extend(holders.into_iter().map(|value| Local { name: name.clone(), value, path: path.clone() }));
+        }
+        out
+    }
+
     /// The final blocks, with the values numbered in the order of the text.
-    fn finish(mut self) -> (Vec<Param>, Vec<Block>) {
+    fn finish(mut self, named: &[Named]) -> Finished {
+        let mut locals = self.holders(named);
         let drafts = std::mem::take(&mut self.body.blocks);
         // The edges into each block were given their arguments in the order of the walk; follow it again.
         let mut taken: BTreeMap<Value, usize> = BTreeMap::new();
@@ -226,8 +253,8 @@ impl Construction {
         }
         remove_unused_units(&mut blocks);
         let mut params = std::mem::take(&mut self.body.params);
-        renumber(&mut params, &mut blocks, self.body.types.len());
-        (params, blocks)
+        renumber(&mut params, &mut locals, &mut blocks, self.body.types.len());
+        (params, locals, blocks)
     }
 }
 
@@ -242,12 +269,12 @@ fn remove_unused_units(blocks: &mut [Block]) {
     }
 }
 
-/// Numbers the values in the order their definitions are written.
-fn renumber(params: &mut [Param], blocks: &mut [Block], count: usize) {
-    let mut numbers = vec![Value(0); count];
+/// Numbers the values in the order their definitions are written, and drops the variables of those without one.
+fn renumber(params: &mut [Param], locals: &mut Vec<Local>, blocks: &mut [Block], count: usize) {
+    let mut numbers = vec![None; count];
     let mut next = 0;
     let mut define = |value: &mut Value| {
-        numbers[value.0 as usize] = Value(next);
+        numbers[value.0 as usize] = Some(Value(next));
         *value = Value(next);
         next += 1;
     };
@@ -259,6 +286,11 @@ fn renumber(params: &mut [Param], blocks: &mut [Block], count: usize) {
         block.insts.iter_mut().filter_map(|i| i.result.as_mut()).for_each(&mut define);
     }
     for inst in blocks.iter_mut().flat_map(|b| &mut b.insts) {
-        inst.map_uses(&|v| numbers[v.0 as usize]);
+        inst.map_uses(&|v| numbers[v.0 as usize].unwrap_or(v));
     }
+    locals.retain_mut(|local| {
+        let number = numbers[local.value.0 as usize];
+        local.value = number.unwrap_or(local.value);
+        number.is_some()
+    });
 }

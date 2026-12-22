@@ -6,7 +6,7 @@ Tests of each story come first and are seen to fail.
 
 ## Phase 1: copied and imported code (D-046)
 
-- [ ] T001 `crates/rt-http-proto` copied from `teseladb-http` for HTTP/1.1 parsing, HTTP/2, HPACK and SSE, `crates/rt-compress` copied from `teseladb-compress` for zstd; `compress` also uses `rt-deflate` and `rt-brotli` of 021 (FR-003, FR-004, FR-010)
+- [x] T001 `crates/rt-http-proto` copied from `teseladb-http` for HTTP/1.1 parsing, HTTP/2, HPACK and SSE, `crates/rt-compress` copied from `teseladb-compress` for zstd; `compress` also uses `rt-deflate` and `rt-brotli` of 021 (FR-003, FR-004, FR-010)
 
 ## Phase 2: tests first
 - [ ] T002 [US1] `examples/rest-api` routes and `e2e/tests/routes.rs`: methods, 404, 405, typed params; fail first (FR-005, FR-006, FR-008)

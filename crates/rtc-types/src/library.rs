@@ -36,12 +36,7 @@ const ERROR_CLASSES: [&str; 9] = [
 const LIBRARY_FILE: usize = usize::MAX;
 
 /// The members of the library's objects that a later version of the language adds, with that version (TS2550).
-const LATER: &[(&str, &str, &str)] = &[
-    ("Intl", "DurationFormat", "es2025"),
-    ("MapConstructor", "getOrInsert", "esnext"),
-    ("Math", "f16round", "es2025"),
-    ("RegExpConstructor", "escape", "es2025"),
-];
+const LATER: &[(&str, &str, &str)] = &[("MapConstructor", "getOrInsert", "esnext")];
 
 thread_local! {
     /// The parsed declarations, shared by the checkers of a thread.
