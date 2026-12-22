@@ -16,5 +16,7 @@ workspace = true
 
 [dependencies]
 rt-abi = { path = "../rt-abi" }
+rt-dwarf = { path = "../rt-dwarf" }
+rt-object = { path = "../rt-object" }
 rtc-analysis = { path = "../rtc-analysis" }
 rtc-ir = { path = "../rtc-ir" }

@@ -18,6 +18,7 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 
 use rtc_codegen_common::backend::{Backend, CodegenError, CodegenOptions, ObjectFile};
+use rtc_codegen_common::rt_lines;
 use rtc_codegen_common::type_tables::TypeFragment;
 use rtc_ir::{Module, Program};
 
@@ -48,8 +49,12 @@ impl Backend for Cranelift {
         let compiled = in_parallel(&program.modules, options.workers.get(), |m| self.compile_module(m, options));
         let mut objects = compiled.into_iter().collect::<Result<Vec<_>, _>>()?;
         let fragments: Vec<_> = objects.iter().map(|object| &object.types).collect();
-        let last = self.compile_program_object(&fragments, &program.initializers, options)?;
-        objects.push(last);
+        let lines: Vec<_> = objects.iter().map(|object| &object.lines).collect();
+        let last = [
+            self.compile_program_object(&fragments, &program.initializers, options)?,
+            rt_lines::object(&lines, options.target)?,
+        ];
+        objects.extend(last);
         Ok(objects)
     }
 

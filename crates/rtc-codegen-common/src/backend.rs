@@ -131,7 +131,8 @@ pub trait Backend {
         options: &CodegenOptions,
     ) -> Result<ObjectFile, CodegenError>;
 
-    /// Compiles every module and the program object.
+    /// Compiles every module, the program object and the object with the table of lines
+    /// ([`rt_lines::object`](crate::rt_lines::object)).
     ///
     /// # Errors
     ///

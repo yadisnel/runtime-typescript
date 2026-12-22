@@ -28,3 +28,12 @@ module_name_repetitions = "allow"
 must_use_candidate = "allow"
 undocumented_unsafe_blocks = "deny"
 
+[dev-dependencies]
+rt-link = { path = "../rt-link" }
+rt-object = { path = "../rt-object" }
+rtc-analysis = { path = "../rtc-analysis" }
+rtc-codegen-common = { path = "../rtc-codegen-common" }
+rtc-codegen-cranelift = { path = "../rtc-codegen-cranelift" }
+rtc-ir = { path = "../rtc-ir" }
+rtc-lower = { path = "../rtc-lower" }
+rtc-types = { path = "../rtc-types" }

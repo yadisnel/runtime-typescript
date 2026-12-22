@@ -14,7 +14,7 @@
 use std::ffi::{CStr, c_char};
 use std::ffi::{c_int, c_void};
 use std::fmt;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
 
 use crate::engine::core::future::ExceptionPtr;
 use crate::engine::core::scheduling::{SchedulingGroup, current_scheduling_group};
@@ -108,6 +108,24 @@ fn walk_stack(visit: &mut dyn FnMut(usize) -> bool) {
     let mut walk = Walk { visit: &mut skip_self, seen: 0 };
     // SAFETY: `step` matches the unwinder's callback type and `walk` outlives the call.
     unsafe { _Unwind_Backtrace(step, (&raw mut walk).cast()) };
+}
+
+/// Writes what the code at an address is, in pieces, when it knows. It runs in signal handlers, so it neither allocates
+/// nor waits for a lock.
+pub type FrameNote = fn(usize, &mut dyn FnMut(&str));
+
+static FRAME_NOTE: OnceLock<FrameNote> = OnceLock::new();
+
+/// Sets what the backtraces that the engine prints say of each frame after its address. Only the first call counts.
+pub fn set_frame_note(note: FrameNote) {
+    let _ = FRAME_NOTE.set(note);
+}
+
+/// Writes the note of a frame, if there is one.
+pub(crate) fn frame_note(frame: Frame, write: &mut dyn FnMut(&str)) {
+    if let Some(note) = FRAME_NOTE.get() {
+        note(frame.so.begin + frame.addr, write);
+    }
 }
 
 /// Invokes `func` for each frame of the current call stack (at most 100), innermost first.
