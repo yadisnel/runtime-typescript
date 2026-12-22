@@ -23,13 +23,44 @@ pub struct Property {
     pub access: Access,
     /// Where it lives, which says what a copy of its object gets.
     pub place: Place,
+    /// What writing it takes, when it is an accessor whose setter differs from its getter.
+    pub setter: Option<Setter>,
+}
+
+/// The setter of a pair of accessors that differs from its getter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Setter {
+    /// The type of the values it takes.
+    pub ty: TypeId,
+    /// Who may write it.
+    pub access: Access,
 }
 
 impl Property {
     /// A public property, neither optional nor readonly.
     #[must_use]
     pub fn new(name: impl Into<String>, ty: TypeId) -> Self {
-        Self { name: name.into(), ty, optional: false, readonly: false, access: Access::Public, place: Place::Own }
+        Self {
+            name: name.into(),
+            ty,
+            optional: false,
+            readonly: false,
+            access: Access::Public,
+            place: Place::Own,
+            setter: None,
+        }
+    }
+
+    /// The same property written through a setter that takes a `ty` and that `access` may use.
+    #[must_use]
+    pub fn with_setter(self, ty: TypeId, access: Access) -> Self {
+        let setter = Some(Setter { ty, access }).filter(|setter| (setter.ty, setter.access) != (self.ty, self.access));
+        Self { setter, ..self }
+    }
+
+    /// The types it names: what reading it gives and what writing it takes, if that is another.
+    fn types(&self) -> impl Iterator<Item = TypeId> + '_ {
+        [self.ty].into_iter().chain(self.setter.map(|setter| setter.ty))
     }
 
     /// The property that `{ ...object }` and the rest of a pattern make of this one: a writable value. One with only a
@@ -37,7 +68,7 @@ impl Property {
     #[must_use]
     pub fn copied(self) -> Self {
         let ty = if self.place == Place::SetOnly { well_known::UNDEFINED } else { self.ty };
-        Self { ty, readonly: false, place: Place::Own, ..self }
+        Self { ty, readonly: false, place: Place::Own, setter: None, ..self }
     }
 }
 
@@ -498,6 +529,13 @@ impl Interner {
         self.union(&kept)
     }
 
+    /// A property with the type parameters of its types replaced.
+    fn substitute_property(&mut self, property: Property, map: &[(u32, TypeId)]) -> Property {
+        let ty = self.substitute(property.ty, map);
+        let setter = property.setter.map(|setter| Setter { ty: self.substitute(setter.ty, map), ..setter });
+        Property { ty, setter, ..property }
+    }
+
     /// The body of a generic type with its parameters replaced.
     pub(crate) fn instance_body(&mut self, generic: u32, map: &[(u32, TypeId)]) -> TypeId {
         let body = self.generic_body(generic);
@@ -512,7 +550,7 @@ impl Interner {
                 pending.extend(elements);
             }
             Type::Object { properties, calls } => {
-                pending.extend(properties.iter().map(|p| p.ty));
+                pending.extend(properties.iter().flat_map(Property::types));
                 let told = |c: &Signature| c.predicate.as_ref().and_then(|p| p.ty);
                 pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret]).chain(told(c))));
             }
@@ -537,7 +575,7 @@ impl Interner {
                 Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
                     pending.extend(elements);
                 }
-                Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
+                Type::Object { properties, .. } => pending.extend(properties.iter().flat_map(Property::types)),
                 Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
                 _ => {}
             }
@@ -578,7 +616,7 @@ impl Interner {
                 Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
                     pending.extend(elements);
                 }
-                Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
+                Type::Object { properties, .. } => pending.extend(properties.iter().flat_map(Property::types)),
                 Type::Utility { args, .. } => pending.extend(args),
                 _ => {}
             }
@@ -612,7 +650,7 @@ impl Interner {
                     pending.extend(elements);
                 }
                 Type::Object { properties, calls } => {
-                    pending.extend(properties.iter().map(|p| p.ty));
+                    pending.extend(properties.iter().flat_map(Property::types));
                     pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret])));
                 }
                 Type::Instance { args, .. } => pending.extend(args),
@@ -856,8 +894,7 @@ impl Interner {
             // A class made inside a generic function has members of the types the call gives.
             Type::Class(class) => self.substituted_class(id, class, map),
             Type::Object { properties, calls } => {
-                let properties =
-                    properties.into_iter().map(|p| Property { ty: self.substitute(p.ty, map), ..p }).collect();
+                let properties = properties.into_iter().map(|p| self.substitute_property(p, map)).collect();
                 let calls = calls.into_iter().map(|c| self.substitute_signature(&c, map)).collect();
                 self.object_like(id, Type::Object { properties, calls })
             }

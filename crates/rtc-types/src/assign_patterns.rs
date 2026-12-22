@@ -54,6 +54,15 @@ impl Checker {
         }
     }
 
+    /// Assigns each part of `value` to the names and the members of `pattern`: a property the conditions around narrow
+    /// gives what they leave of it.
+    pub(crate) fn assign_parts(&mut self, pattern: &Pat, value: &Expr) -> TypeId {
+        let ty = self.destructured_init(pattern, value);
+        self.declared.pattern_place = if matches!(pattern, Pat::Object(_)) { self.place_of(value) } else { None };
+        self.assign_pattern(pattern, ty);
+        ty
+    }
+
     /// Assigns each part of `ty` to the names and the members of `pat`.
     pub(crate) fn assign_pattern(&mut self, pat: &Pat, ty: TypeId) {
         self.bind_pattern(pat, ty, crate::patterns::Binding::Assigned);
