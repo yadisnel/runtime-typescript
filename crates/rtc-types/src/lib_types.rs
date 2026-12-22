@@ -6,7 +6,7 @@ use crate::binder::Checker;
 use crate::intern::{Type, TypeId, well_known};
 
 /// The generics of the library whose type arguments the checker reads.
-const LIBRARY: [&str; 14] = [
+const LIBRARY: [&str; 15] = [
     "Promise",
     "PromiseLike",
     "Generator",
@@ -21,6 +21,7 @@ const LIBRARY: [&str; 14] = [
     "MapIterator",
     "SetIterator",
     "IteratorObject",
+    "IteratorResult",
 ];
 
 /// The names of the members that give an iterator.
@@ -74,7 +75,7 @@ impl Checker {
     /// Records the interner's index of each generic whose type arguments are read, once the library is open.
     pub(crate) fn record_library_generics(&mut self) {
         for name in LIBRARY {
-            if let Some((_, generic)) = self.declared.library.as_ref().and_then(|scope| scope.generic_of(name)) {
+            if let Some((_, generic)) = self.library_scope_of(name).and_then(|scope| scope.generic_of(name)) {
                 self.library_generics.insert(name.to_owned(), generic);
                 if name == "Iterable" {
                     self.types.set_iterable(generic);
@@ -156,6 +157,7 @@ impl Checker {
             Type::Instance { generic, args } => {
                 let (generic, args) = (*generic, args.clone());
                 let opened = self.types.expand(ty);
+                let opened = self.settle_opened(opened);
                 self.keep_this(generic, &args, opened);
                 opened
             }
@@ -240,6 +242,10 @@ impl Checker {
         let result = next.map_or(well_known::ERROR, |next| self.awaited(next.ret));
         if result == well_known::ERROR {
             return Some(well_known::ERROR);
+        }
+        // What the iterator returns at its end is no element.
+        if let Some(element) = self.library_argument(result, &["IteratorResult"], 0) {
+            return Some(element);
         }
         // The object of the last step, the one with `done: true`, has no element.
         let results = self.types.members(result);

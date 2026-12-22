@@ -10,9 +10,9 @@ use rt_x509::generate::{self, CertificateParams};
 use rt_x509::{Name, PrivateKey, oid};
 
 use crate::config::{CertifiedKey, ClientAuth, ClientConfig, ServerConfig, Trust, Version};
-use crate::conn::Connection;
+use crate::conn::{Connection, RECONNECT_MARGIN};
 use crate::msgs::{self, Extensions, ServerHello, hs};
-use crate::record::ContentType;
+use crate::record::{ContentType, MAX_PLAINTEXT, MAX_RECORDS_PER_KEY};
 use crate::suites::NamedGroup;
 use crate::tls12::{self, DOWNGRADE_SENTINEL, ServerKeyExchange, Tls12Suite, ext};
 use crate::{Alert, Error};
@@ -42,14 +42,14 @@ fn configs(server_key: PrivateKey) -> (ClientConfig, ServerConfig) {
         generate::issue(&lp, &key.public_key(), &ca, &ca_key).expect("issue succeeds")
     };
     let leaf = issue(&server_key, HOST);
-    let mut sc = ServerConfig::new(CertifiedKey { chain: vec![leaf], key: server_key });
+    let mut sc = ServerConfig::new(CertifiedKey::new(vec![leaf], server_key));
     sc.min_version = Version::Tls12;
     sc.client_auth = ClientAuth::Optional;
     sc.trust = Trust::anchors(vec![ca.clone()]);
     let client_key =
         PrivateKey::generate_ec(NamedCurve::P256, &[3; 40]).expect("generate_ec succeeds");
     let mut cc = ClientConfig::new(Trust::anchors(vec![ca.clone()]));
-    cc.identity = Some(CertifiedKey { chain: vec![issue(&client_key, "client")], key: client_key });
+    cc.identity = Some(CertifiedKey::new(vec![issue(&client_key, "client")], client_key));
     cc.min_version = Version::Tls12;
     cc.max_version = Version::Tls12;
     (cc, sc)
@@ -295,6 +295,81 @@ fn the_server_checks_the_client_flight() {
     let mut b = records(&m);
     b.extend_from_slice(&rest);
     assert_eq!(s.feed(&b), Err(Error::Local(Alert::DecryptError)));
+}
+
+/// A connected pair that agreed on `suite`.
+fn connected_with(suite: Tls12Suite) -> (Connection, Connection) {
+    let (mut cc, sc) = ec_configs();
+    cc.tls12_suites = vec![suite];
+    let mut c = Connection::client(Arc::new(cc), Some(HOST), NOW_MS, &[5; 48], None)
+        .expect("client succeeds");
+    let mut s = Connection::server(Arc::new(sc), NOW_MS, &[6; 48]);
+    for _ in 0..3 {
+        s.feed(&c.take_output()).expect("feed succeeds");
+        c.feed(&s.take_output()).expect("feed succeeds");
+    }
+    (c, s)
+}
+
+/// Leaves `left` records to the key with which `from` writes to `to`.
+fn leave(from: &mut Connection, to: &mut Connection, left: u64) {
+    let seq = MAX_RECORDS_PER_KEY - left;
+    from.records.write.as_mut().expect("keys").seq = seq;
+    to.records.read.as_mut().expect("keys").seq = seq;
+}
+
+#[test]
+fn an_aes_gcm_key_closes_the_connection_before_its_limit() {
+    for suite in [Tls12Suite::EcdheEcdsaAes128GcmSha256, Tls12Suite::EcdheEcdsaAes256GcmSha384] {
+        let (mut c, mut s) = connected_with(suite);
+        assert!(!c.should_reconnect());
+        leave(&mut c, &mut s, RECONNECT_MARGIN + 1);
+        assert!(!c.should_reconnect());
+        c.write(b"x").expect("a write");
+        assert!(c.should_reconnect());
+        s.feed(&c.take_output()).expect("feed succeeds");
+        s.read();
+        // Two records fit. Three do not, and nothing of them goes.
+        leave(&mut c, &mut s, 2);
+        let fits = vec![5; 2 * MAX_PLAINTEXT];
+        c.write(&fits).expect("a write");
+        s.feed(&c.take_output()).expect("feed succeeds");
+        assert_eq!(s.read(), fits);
+        leave(&mut c, &mut s, 2);
+        assert_eq!(c.write(&vec![5; 2 * MAX_PLAINTEXT + 1]), Err(Error::KeyLimit));
+        assert_eq!(c.write(b"x"), Err(Error::Closed));
+        s.feed(&c.take_output()).expect("feed succeeds");
+        assert!(s.read().is_empty() && s.peer_closed());
+        // What the peer still sends arrives.
+        s.write(b"last").expect("a write");
+        c.feed(&s.take_output()).expect("feed succeeds");
+        assert_eq!(c.read(), b"last");
+    }
+}
+
+#[test]
+fn a_refused_renegotiation_does_not_pass_the_limit_of_the_key() {
+    let (mut c, mut s) = connected_with(Tls12Suite::EcdheEcdsaAes128GcmSha256);
+    leave(&mut c, &mut s, 0);
+    let hello = msgs::frame(tls12::hs::HELLO_REQUEST, &[]);
+    for _ in 0..2 {
+        let mut record = Vec::new();
+        s.records.write(ContentType::Handshake, &hello, &mut record).expect("a record");
+        c.feed(&record).expect("feed succeeds");
+    }
+    s.feed(&c.take_output()).expect("feed succeeds");
+    assert!(s.peer_closed());
+    assert_eq!(c.records.write.as_ref().expect("keys").seq, MAX_RECORDS_PER_KEY + 1);
+}
+
+#[test]
+fn a_chacha20_key_has_no_record_limit() {
+    let (mut c, mut s) = connected_with(Tls12Suite::EcdheEcdsaChaCha20Poly1305Sha256);
+    leave(&mut c, &mut s, 0);
+    assert!(!c.should_reconnect());
+    c.write(b"on").expect("a write");
+    s.feed(&c.take_output()).expect("feed succeeds");
+    assert_eq!(s.read(), b"on");
 }
 
 #[test]

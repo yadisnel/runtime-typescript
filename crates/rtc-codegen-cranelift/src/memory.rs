@@ -33,6 +33,13 @@ struct Place {
 }
 
 impl FunctionCx<'_, '_> {
+    fn store_elem(&mut self, (array, index): (Value, Value), value: Value, barrier: bool) -> Codegen<()> {
+        let layout = self.layout(&self.ty(value)?);
+        let address = self.element(array, index, layout.size);
+        let place = Place { object: self.one(array), address, offset: 0 };
+        self.store(place, &layout, value, barrier)
+    }
+
     /// The instructions on memory, and those on unions and calls after them.
     pub fn memory(&mut self, op: &Op, ty: &Type) -> Codegen<Parts> {
         match op {
@@ -52,10 +59,7 @@ impl FunctionCx<'_, '_> {
                 Ok(self.load_value(&layout, address, 0))
             }
             Op::StoreElem { array, index, value, barrier } => {
-                let layout = self.layout(&self.ty(*value)?);
-                let address = self.element(*array, *index, layout.size);
-                let place = Place { object: self.one(*array), address, offset: 0 };
-                self.store(place, &layout, *value, *barrier)?;
+                self.store_elem((*array, *index), *value, *barrier)?;
                 Ok(Vec::new())
             }
             Op::ArrayPush { array, value, barrier } => {

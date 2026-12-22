@@ -277,6 +277,11 @@ impl Frame<'_, '_> {
     fn unary(&self, op: UnaryOp, arg: Value) -> Data {
         match (op, self.get(arg)) {
             (UnaryOp::Fneg, Data::Float(value)) => Data::Float(-value),
+            (UnaryOp::Fabs, Data::Float(value)) => Data::Float(value.abs()),
+            (UnaryOp::Fsqrt, Data::Float(value)) => Data::Float(value.sqrt()),
+            (UnaryOp::Ffloor, Data::Float(value)) => Data::Float(value.floor()),
+            (UnaryOp::Fceil, Data::Float(value)) => Data::Float(value.ceil()),
+            (UnaryOp::Fwhole, Data::Float(value)) => Data::Float(value.trunc()),
             // A boolean is 0 or 1, and `~x` of a wider integer is the only other use.
             (UnaryOp::Bnot, Data::Int(value @ (0 | 1))) if self.is_boolean(arg) => Data::Int(1 - value),
             (UnaryOp::Bnot, Data::Int(value)) => Data::Int(!value),
@@ -475,7 +480,6 @@ impl Frame<'_, '_> {
             }
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
             "rt_string_to_number" => Data::Float(self.text(args[0]).parse().unwrap_or(f64::NAN)),
-            "rt_bigint_compare" => Data::Int(self.int(args[0]).cmp(&self.int(args[1])) as i64),
             // The texts of these programs have one unit per code point.
             "rt_string_length" => Data::Int(int_of(self.text(args[0]).chars().count())),
             "rt_string_char_at" => {
@@ -489,6 +493,7 @@ impl Frame<'_, '_> {
             "rt_string_symbol" => {
                 Data::Text(symbol_at(&self.text(args[0]), self.int(args[1])).expect("a code point").to_string())
             }
+            "rt_bigint_compare" => Data::Int(self.int(args[0]).cmp(&self.int(args[1])) as i64),
             "rt_tdz_fail" => return Err(failure(function, self.text(args[0]))),
             "rt_index_gap_fail" => {
                 return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));

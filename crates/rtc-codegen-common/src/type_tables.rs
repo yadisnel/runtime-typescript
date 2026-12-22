@@ -4,11 +4,15 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+use rt_abi::TUPLE;
 use rt_abi::error::ErrorClass;
 use rt_abi::object::kind::FIRST_PROGRAM;
 use rtc_ir::{Module, Op, Type};
 
 use crate::layout::{PromiseLayout, ShapeLayout, ValueLayout};
+
+/// The start of the key of a tuple, so that the ids of the tuples follow one another.
+const TUPLE_KEY: &str = "@tuple.";
 
 /// The types and the module bindings of a module.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -154,7 +158,10 @@ impl TypeTable {
         types.sort_by_key(|ty| ty.id);
         let words = types.iter().flat_map(|ty| {
             let pointers = &ty.entry.pointers;
-            [ty.id, ty.entry.size, count(pointers.len())].into_iter().chain(pointers.iter().copied())
+            let is_tuple = ty.entry.key.starts_with(TUPLE_KEY);
+            [ty.id, ty.entry.size | if is_tuple { TUPLE } else { 0 }, count(pointers.len())]
+                .into_iter()
+                .chain(pointers.iter().copied())
         });
         [count(types.len())].into_iter().chain(words).flat_map(u32::to_le_bytes).collect()
     }
@@ -175,7 +182,7 @@ pub fn runtime_errors(key: &str) -> Option<Range<u32>> {
 mod tests {
     use rtc_ir::parser::parse;
 
-    use super::{TypeFragment, TypeTable, runtime_errors};
+    use super::{TUPLE, TypeFragment, TypeTable, runtime_errors};
 
     fn fragment(text: &str) -> TypeFragment {
         TypeFragment::of(&parse(&format!("module \"m.ts\"\nfile \"m.ts\"\n{text}")).expect("a module"))
@@ -203,6 +210,15 @@ mod tests {
         let bytes = table.expect("a table").encode();
         let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
         assert_eq!(words, [2, 256, 16, 0, 257, 16, 1, 8]);
+    }
+
+    #[test]
+    fn the_size_of_a_tuple_says_that_it_is_one() {
+        let table =
+            TypeTable::join([&fragment("shape 0 \"@tuple.f64\" { 0: f64 }\nshape 1 \"@object.1\" { n: f64 }\n")]);
+        let bytes = table.expect("a table").encode();
+        let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
+        assert_eq!(words, [2, 256, 16, 0, 257, 16 | TUPLE, 0]);
     }
 
     #[test]

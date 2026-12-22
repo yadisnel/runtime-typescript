@@ -132,7 +132,8 @@ impl Connection {
         let scheme = tls12::choose_scheme(key, &peer_schemes).ok_or(failure())?;
         self.alpn = crate::server::choose_alpn(cfg, ch.extensions.get(msgs::ext::ALPN))?;
         let staple = cfg
-            .ocsp_staple
+            .identity_for(self.server_name.as_deref())
+            .ocsp
             .as_ref()
             .filter(|_| ch.extensions.get(msgs::ext::STATUS_REQUEST).is_some());
         self.transcript.extend_from_slice(msg);

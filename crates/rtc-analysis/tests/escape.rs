@@ -195,7 +195,7 @@ fn every_kind_of_expression_carries_its_values() {
             ("const a = [1]; g = a as unknown; return 0;", vec!["2 array heap"]),
             ("const a = [1]; g = (a!)!; return 0;", vec!["2 array heap"]),
             ("const a = [1]; g = a satisfies unknown; return 0;", vec!["2 array heap"]),
-            ("let s = \"\"; s += \"x\" + String(1); return s.length;", vec!["2 string arena"; 3]),
+            ("let s = \"\"; s += \"x\" + `${list.length}`; return s.length;", vec!["2 string arena"; 3]),
             ("const r = /a/; return r.test(\"a\");", vec!["2 native arena"]),
             ("const b = -(2n * 3n); return b > 1n;", vec!["2 native arena"; 2]),
             (

@@ -114,9 +114,7 @@ impl Checker {
     /// What `class` inherits from class `base`: `extends Base<A>` inherits the base instantiated by its type arguments.
     fn inherited(&mut self, class: &Class, base: u32) -> Inherited {
         let info = self.classes[base as usize].clone();
-        let args: Vec<TypeId> =
-            class.super_type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
-        let map: Vec<(u32, TypeId)> = info.construct.type_params.iter().copied().zip(args).collect();
+        let map = self.base_argument_map(class, &info.construct.type_params);
         self.record_heritage_arguments(class, &map);
         let base_instance = self.inherit_this(info.instance, &map);
         // The clause gives the class's parameters their types, so none is the signature's own any more.
@@ -128,6 +126,20 @@ impl Checker {
             construct: Some(self.types.substitute_signature(&construct, &map).params),
             base_arguments: map,
         }
+    }
+
+    /// What the `extends` clause of `class` gives the type parameters `params` of the base: a parameter it leaves out
+    /// takes its default, and the error type when it has none (TS2314).
+    pub(crate) fn base_argument_map(&mut self, class: &Class, params: &[u32]) -> Vec<(u32, TypeId)> {
+        let args: Vec<TypeId> =
+            class.super_type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+        let mut map: Vec<(u32, TypeId)> = Vec::new();
+        for (i, param) in params.iter().enumerate() {
+            let default = self.type_param(*param).default;
+            let ty = args.get(i).copied().or_else(|| default.map(|ty| self.types.substitute(ty, &map)));
+            map.push((*param, ty.unwrap_or(well_known::ERROR)));
+        }
+        map
     }
 
     /// Builds the entry of class `id` from its declaration and gives its instance type.
@@ -170,7 +182,7 @@ impl Checker {
                 instance.push(added);
             }
         }
-        // Two classes with the same members (`TypeError`, `RangeError`) are not the same one.
+        // Two classes with the same members (`TypeError`, `RangeError`) stay apart for `instanceof`.
         instance.retain(|p| p.name != crate::inferred_members::CLASS);
         instance.push(self.class_tag(id));
         statics.sort_by(|a, b| a.name.cmp(&b.name));

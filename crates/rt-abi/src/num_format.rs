@@ -143,7 +143,7 @@ fn double_to_radix(value: f64, radix: u32) -> String {
 ///
 /// More than 100 digits.
 pub fn to_fixed(x: f64, digits: u32) -> Result<String, RangeError> {
-    check_digits(digits, 0)?;
+    check_digits("toFixed", digits, 0)?;
     Ok(rt_jsnum::number::to_fixed(x, digits as usize))
 }
 
@@ -171,12 +171,12 @@ pub fn to_uint32(x: f64) -> u32 {
     rt_jsnum::number::to_uint32(x)
 }
 
-/// Checks a count of digits against `min..=100`.
-fn check_digits(digits: u32, min: u32) -> Result<(), RangeError> {
+/// Checks the count of digits given to `method` against `min..=100`.
+fn check_digits(method: &str, digits: u32, min: u32) -> Result<(), RangeError> {
     if (min..=MAX_DIGITS).contains(&digits) {
         Ok(())
     } else {
-        Err(RangeError(format!("{digits} digits are out of range {min} to {MAX_DIGITS}")))
+        Err(RangeError(format!("{method}() digits must be between {min} and {MAX_DIGITS}")))
     }
 }
 
@@ -235,11 +235,11 @@ fn exponent_part(e: i32) -> String {
 ///
 /// More than 100 digits.
 pub fn to_exponential(x: f64, digits: Option<u32>) -> Result<String, RangeError> {
-    if let Some(d) = digits {
-        check_digits(d, 0)?;
-    }
     if !x.is_finite() {
         return Ok(to_string(x));
+    }
+    if let Some(d) = digits {
+        check_digits("toExponential", d, 0)?;
     }
     let sign = if x < 0.0 { "-" } else { "" };
     let x = x.abs();
@@ -264,10 +264,10 @@ pub fn to_precision(x: f64, precision: Option<u32>) -> Result<String, RangeError
     let Some(p) = precision else {
         return Ok(to_string(x));
     };
-    check_digits(p, 1)?;
     if !x.is_finite() {
         return Ok(to_string(x));
     }
+    check_digits("toPrecision", p, 1)?;
     let sign = if x < 0.0 { "-" } else { "" };
     let x = x.abs();
     let p = p as usize;

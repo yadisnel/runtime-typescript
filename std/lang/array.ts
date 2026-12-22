@@ -5,7 +5,15 @@
 // The length is read once, before the first call of a callback. An array that a callback makes shorter has no holes to
 // visit, so the walk ends with it.
 
-import { elementAt, flatInto, integer, retyped, stringJoin, textOf } from "./native.ts";
+import {
+  elementAt,
+  flatInto,
+  integer,
+  isArrayValue,
+  retyped,
+  stringJoin,
+  textOf,
+} from "./native.ts";
 
 /** The position that `index` names in a list of `length` elements, a negative one counted from the end. */
 function position(index: number, length: number): number {
@@ -14,6 +22,10 @@ function position(index: number, length: number): number {
     return length + whole > 0 ? length + whole : 0;
   }
   return whole < length ? whole : length;
+}
+
+export function isArray<Self>(value: Self): boolean {
+  return isArrayValue(value);
 }
 
 export function of<T>(...items: T[]): T[] {

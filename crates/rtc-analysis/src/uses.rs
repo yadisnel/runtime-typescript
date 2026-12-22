@@ -2,6 +2,7 @@
 //! its literals and its loops.
 
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, NewExpr, ObjectLit, OptCall, RestPat, Stmt, TaggedTpl};
+use rtc_swc::common::Span;
 use rtc_types::intern::TypeId;
 use rtc_types::ir::SymbolId;
 
@@ -128,6 +129,8 @@ pub struct LoopSite<'p> {
 pub struct Uses<'p> {
     /// The bindings it names; the names of the standard library are left out.
     pub names: Vec<(SymbolId, NameUse)>,
+    /// The bindings it reads as values, each with where, for the type arguments that the place gives a generic function.
+    pub values: Vec<(SymbolId, Span)>,
     /// The members it uses.
     pub members: Vec<MemberUse>,
     /// Its calls.

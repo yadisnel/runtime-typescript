@@ -12,16 +12,22 @@ use rt_abi::bigint::{as_inline, inline};
 use rt_abi::entry::{
     rt_alloc_arena, rt_alloc_array, rt_alloc_beside, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary,
     rt_bigint_compare, rt_bigint_to_string, rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string,
-    rt_preempt_yield, rt_promise_new, rt_promise_reject, rt_promise_resolve, rt_string_compare, rt_string_concat,
-    rt_string_from_utf8, rt_string_to_number, rt_string_utf16_index, rt_write_barrier,
+    rt_object_freeze, rt_object_is_frozen, rt_preempt_yield, rt_promise_new, rt_promise_reject, rt_promise_resolve,
+    rt_string_compare, rt_string_concat, rt_string_from_utf8, rt_string_to_number, rt_string_utf16_index,
+    rt_value_is_array, rt_write_barrier,
 };
 use rt_abi::error::ErrorObject;
 use rt_abi::header::{Flags, Region};
+use rt_abi::math_entry::{rt_math_clz32, rt_math_f16round, rt_math_random};
 use rt_abi::microtasks;
+use rt_abi::number_entry::{
+    rt_number_parse_float, rt_number_parse_int, rt_number_to_exponential, rt_number_to_fixed, rt_number_to_precision,
+};
 use rt_abi::object::{header, kind};
 use rt_abi::promise::{FLAG_HANDLED, Promise, PromiseState, VALUE_OFFSET};
 use rt_abi::string::{FLAG_ASCII, FLAG_INDEX_BUILT, FLAG_LONE_SURROGATES, JsString};
 use rt_abi::string_object::{Literal, StringObject, bytes};
+use rt_abi::uri_entry::{rt_string_uri_decode, rt_string_uri_encode};
 use rt_gc::{Arena, CollectKind, GcParams, Heap, TaskKind, TypeInfo};
 
 const HEAP: u8 = 0;
@@ -112,6 +118,28 @@ fn objects_go_where_they_are_asked_to() {
 }
 
 #[test]
+fn a_frozen_object_stays_so_after_a_collection() {
+    static NONE: Literal<0> = Literal::ascii(b"");
+    let _core = start();
+    // SAFETY: registered types, and an object in read-only memory that nothing writes.
+    unsafe {
+        let _arena = Arena::enter();
+        for made in [rt_alloc_heap(NODE, 16), rt_alloc_arena(NODE, 16)] {
+            assert_eq!(rt_object_is_frozen(made), 0);
+            rt_object_freeze(made);
+            assert_eq!(rt_object_is_frozen(made), 1);
+        }
+        let kept = rt_alloc_heap(NODE, 16);
+        let _kept = Heap::root(live(kept));
+        rt_object_freeze(kept);
+        Heap::collect(CollectKind::Major);
+        assert_eq!((rt_object_is_frozen(kept), header(live(kept)).type_id()), (1, NODE));
+        rt_object_freeze(NONE.object());
+        assert_eq!(rt_object_is_frozen(NONE.object()), 1);
+    }
+}
+
+#[test]
 fn arrays_grow_and_keep_their_elements() {
     let _core = start();
     for to in [HEAP, ARENA] {
@@ -121,6 +149,7 @@ fn arrays_grow_and_keep_their_elements() {
             let object = rt_alloc_array(kind::RAW, 4, 0, to);
             let _kept = (to == HEAP).then(|| Heap::root(live(object)));
             assert!(array(object).elements.is_null() && array(object).buffer().is_none());
+            assert_eq!((rt_value_is_array(object), rt_value_is_array(string("text", to))), (1, 0));
             let mut capacities = Vec::new();
             for i in 0..100_i32 {
                 let list = array(object);
@@ -366,6 +395,81 @@ fn numbers_and_strings_convert() {
         assert_eq!(string_fields(lone).flags & (FLAG_ASCII | FLAG_LONE_SURROGATES), FLAG_LONE_SURROGATES);
         assert!(rt_string_to_number(lone).is_nan());
     }
+}
+
+#[test]
+fn numbers_have_their_formats_and_are_read_from_a_text() {
+    let _core = start();
+    // SAFETY: live strings; the failures throw inside a `catch`.
+    unsafe {
+        let formats = [
+            (rt_number_to_exponential(12345.0, 2, HEAP), "1.23e+4"),
+            (rt_number_to_exponential(12345.0, -1, HEAP), "1.2345e+4"),
+            (rt_number_to_exponential(f64::INFINITY, 101, HEAP), "Infinity"),
+            (rt_number_to_fixed(2.5, 0, HEAP), "3"),
+            (rt_number_to_precision(0.00015, 3, HEAP), "0.000150"),
+            (rt_number_to_precision(f64::NAN, 0, HEAP), "NaN"),
+        ];
+        for (made, expected) in formats {
+            assert_eq!(text(made), expected.as_bytes());
+        }
+        assert_eq!(code(|| rt_number_to_exponential(1.0, 101, HEAP)), "ERR_DIGITS");
+        assert_eq!([-1, 101].map(|digits| code(|| rt_number_to_fixed(1.0, digits, HEAP))), ["ERR_DIGITS"; 2]);
+        assert_eq!([-1, 0, 101].map(|digits| code(|| rt_number_to_precision(1.0, digits, HEAP))), ["ERR_DIGITS"; 3]);
+        assert_eq!(rt_number_parse_float(string("  -.5e1x", HEAP)).to_bits(), f64::to_bits(-5.0));
+        assert_eq!(rt_number_parse_int(string("0x1Fz", HEAP), 0).to_bits(), f64::to_bits(31.0));
+        assert!(rt_number_parse_int(string("9", HEAP), 8).is_nan());
+        // What follows a lone surrogate is no part of the number.
+        let lone = object_of(&JsString::from_utf16(&[0x31, 0xD800, 0x32]).expect("a string"), HEAP);
+        assert_eq!(rt_number_parse_float(lone).to_bits(), f64::to_bits(1.0));
+    }
+}
+
+#[test]
+fn uris_have_the_escapes_of_their_bytes() {
+    let _core = start();
+    // SAFETY: live strings; a failure throws inside a `catch`.
+    let encode = |s: *mut u8, component| unsafe { rt_string_uri_encode(s, component, HEAP) };
+    // SAFETY: as above.
+    let decode = |s: *mut u8, component| unsafe { rt_string_uri_decode(s, component, HEAP) };
+    let new = |s: &str| string(s, HEAP);
+    assert_eq!(text(encode(new("a/ñ 😀~"), 1)), b"a%2F%C3%B1%20%F0%9F%98%80~");
+    assert_eq!(text(encode(new("a/ñ#"), 0)), b"a/%C3%B1#");
+    assert_eq!(text(decode(new("a%2f%C3%B1%20%f0%9F%98%80"), 1)), "a/ñ 😀".as_bytes());
+    assert_eq!(text(decode(new("%2f%23%41"), 0)), b"%2f%23A");
+    // Without its digits, with a byte that starts nothing, cut short, too long, a surrogate and past the last character.
+    for malformed in ["%", "%4", "%zz", "%80", "%C3", "%C3x", "%C3%41", "%C0%80", "%ED%A0%80", "%F4%90%80%80", "%FF"] {
+        assert_eq!(code(|| decode(new(malformed), 1)), "ERR_URI", "{malformed}");
+    }
+    let lone = object_of(&JsString::from_utf16(&[0x61, 0xD800]).expect("a string"), HEAP);
+    assert_eq!(code(|| encode(lone, 1)), "ERR_URI");
+    assert_eq!(text(decode(lone, 1)), text(lone));
+}
+
+#[test]
+fn the_functions_of_math_that_are_not_of_libm() {
+    // Past the largest number of 16 bits, ties between two of them, and below the least one.
+    let near = 1.0 + f64::EPSILON;
+    for (x, expected) in [
+        (65_519.99, 65_504.0),
+        (65_520.0, f64::INFINITY),
+        (-1e300, f64::NEG_INFINITY),
+        (2_049.0, 2_048.0),
+        (2_051.0, 2_052.0),
+        (2.0_f64.powi(-25), 0.0),
+        (2.0_f64.powi(-25) * near, 2.0_f64.powi(-24)),
+        (-0.0, -0.0),
+    ] {
+        assert_eq!(rt_math_f16round(x).to_bits(), f64::to_bits(expected), "{x}");
+    }
+    assert!(rt_math_f16round(f64::NAN).is_nan());
+    assert_eq!([0.0, 1.0, -1.0, 0.5, 4_294_967_296.0].map(|x| rt_math_clz32(x)), [32, 31, 0, 32, 32]);
+    let numbers: Vec<f64> = (0..1000).map(|_| rt_math_random()).collect();
+    assert!(numbers.iter().all(|x| (0.0..1.0).contains(x)));
+    let mean = numbers.iter().sum::<f64>() / 1000.0;
+    assert!((0.4..0.6).contains(&mean), "{mean}");
+    let other = std::thread::spawn(|| rt_math_random()).join().expect("a number");
+    assert!(numbers.iter().all(|x| x.to_bits() != other.to_bits()));
 }
 
 #[test]
