@@ -275,3 +275,50 @@ fn a_long_text_does_not_spend_the_budget() {
         .find_from_budgeted(&line, 0, 1_000_000);
     assert!(matches!(found, BudgetedMatch::Match(_)));
 }
+
+/// The budgeted attempt at one place agrees with `match_at` in the three encodings, and gives up.
+#[test]
+fn an_attempt_at_one_place_has_a_budget() {
+    let re = Regex::new(r"(?<=x)(a+)+!").unwrap();
+    let at = |text: &str, start, budget| {
+        let units: Vec<u16> = text.encode_utf16().collect();
+        [
+            re.match_at_budgeted(text, start, budget),
+            re.match_at_utf16_budgeted(&units, start, budget),
+            re.match_at_ucs2_budgeted(&units, start, budget),
+        ]
+    };
+    for found in at("xaa!", 1, 1_000) {
+        assert!(matches!(found, BudgetedMatch::Match(m) if m.range() == (1..4)));
+    }
+    for start in [0, 2, 9] {
+        let none = at("xaa!", start, 1_000);
+        assert!(
+            none.iter()
+                .all(|found| matches!(found, BudgetedMatch::NoMatch))
+        );
+    }
+    let spent = at(&format!("x{}", "a".repeat(40)), 1, 1_000);
+    assert!(
+        spent
+            .iter()
+            .all(|found| matches!(found, BudgetedMatch::BudgetExhausted))
+    );
+}
+
+/// A regex says how many groups it has and their names before any search.
+#[test]
+fn the_groups_are_known_without_a_match() {
+    let named = Regex::new(r"(?<year>\d+)-(\d+)").unwrap();
+    assert_eq!(named.group_count(), 2);
+    assert_eq!(
+        named
+            .group_names()
+            .iter()
+            .map(|name| &**name)
+            .collect::<Vec<_>>(),
+        ["year", ""]
+    );
+    let unnamed = Regex::new(r"(a)(b)").unwrap();
+    assert_eq!((unnamed.group_count(), unnamed.group_names().len()), (2, 0));
+}
