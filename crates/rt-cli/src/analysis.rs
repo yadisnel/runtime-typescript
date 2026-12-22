@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rtc_diag::{Code, Diagnostic, Origin, Source, Span};
 use rtc_resolve::entries::{Entries, Entry, EntryKind, entries};
@@ -14,13 +14,14 @@ use rtc_types::{File, Linked, check_linked};
 use crate::disk::Disk;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
+use crate::{rtx, tsconfig};
 
 /// A project read and checked.
 #[derive(Debug)]
 pub struct Analysis {
     /// The diagnostics, in no order.
     pub found: Vec<Diagnostic>,
-    /// The files they point into: one per module, in the order of the graph.
+    /// The files they point into: one per module, in the order of the graph, and `tsconfig.json` if there is one.
     pub sources: Vec<Source>,
     /// The modules and their imports.
     pub graph: Graph,
@@ -32,17 +33,22 @@ pub struct Analysis {
 /// # Errors
 ///
 /// When the manifest of a dependency is wrong, or one of the paths does not exist.
-pub fn analyse(project: &Project, paths: &[String], threads: Threads) -> Result<Analysis, ProjectError> {
+pub fn analyse(project: &Project, paths: &[PathBuf], threads: Threads) -> Result<Analysis, ProjectError> {
     let context = project.context()?;
     let mut roots = entries(&Disk, &context.project);
     if !paths.is_empty() {
         roots = chosen(project, roots, paths)?;
     }
     let mut graph = build_with(&Disk, &context, &roots, &threads);
-    let sources: Vec<Source> = graph.modules.iter().map(source).collect();
+    let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
     let mut found = of_entries(&roots, &graph);
     found.extend(graph.diagnostics.iter().map(|d| diagnostic(d.code, &d.message, (d.index, d.start, d.end), "")));
     found.extend(of_types(&mut graph, &sources));
+    found.extend(rtx::warnings(&graph, Path::new(&context.toolchain)));
+    if let Some((drift, file)) = tsconfig::drift(&project.folder, sources.len()) {
+        found.extend(drift);
+        sources.push(file);
+    }
     if !paths.is_empty() {
         let chosen: Vec<usize> = graph.entries.clone();
         found.retain(|d| d.primary.as_ref().is_none_or(|p| chosen.contains(&p.span.file)));
@@ -51,11 +57,11 @@ pub fn analyse(project: &Project, paths: &[String], threads: Threads) -> Result<
 }
 
 /// The entry points the paths of the command leave: the files they name and the source files of the folders.
-fn chosen(project: &Project, all: Entries, paths: &[String]) -> Result<Entries, ProjectError> {
+fn chosen(project: &Project, all: Entries, paths: &[PathBuf]) -> Result<Entries, ProjectError> {
     let mut chosen: Vec<Entry> = Vec::new();
     for path in paths {
-        let missing = |why: String| ProjectError::Missing(format!("cannot check `{path}`: {why}"));
-        let real = Path::new(path).canonicalize().map_err(|error| missing(error.to_string()))?;
+        let missing = |why: String| ProjectError::Missing(format!("cannot check `{}`: {why}", path.display()));
+        let real = path.canonicalize().map_err(|error| missing(error.to_string()))?;
         let inside = real.strip_prefix(&project.folder).map_err(|_| missing("it is outside the project".to_owned()))?;
         let mut files = Vec::new();
         source_files(&real, inside, &mut files);

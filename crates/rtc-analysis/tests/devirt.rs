@@ -164,7 +164,7 @@ fn an_object_that_may_be_of_the_library_has_no_direct_call() {
     assert_eq!(decision(text, "list.at(0)"), ("mixed Own.at Bag.at".to_owned(), Why::MaybeLibrary));
     assert_eq!(decision(text, "bag.at(0)"), ("direct Bag.at".to_owned(), Why::OneImplementation));
     assert_eq!(decision(text, "open.at("), ("mixed Bag.at".to_owned(), Why::MaybeLibrary));
-    assert_eq!(decision(text, "map.get(").0, "mixed Own.get");
+    assert_eq!(decision(text, "map.get("), ("native".to_owned(), Why::Library));
     assert_eq!(decision(text, "[1].at(0)"), ("native".to_owned(), Why::Library));
     assert_eq!(decision(text, "new Own().toString()"), ("native".to_owned(), Why::Library));
     assert_eq!(decision(text, "held.get("), ("mixed Own.get".to_owned(), Why::Held));

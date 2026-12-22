@@ -1,0 +1,36 @@
+[package]
+name = "rt-object"
+description = "The ELF writer of `object` 0.40.0 (400e64fb), for relocatable files (012, D-063)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT OR Apache-2.0"
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+# The import keeps the lint configuration of its source, the table of its Cargo.toml (D-056, D-063).
+[lints.rust]
+unsafe_code = "forbid"
+non_upper_case_globals = "allow"
+non_camel_case_types = "allow"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+collapsible_else_if = "allow"
+collapsible_if = "allow"
+collapsible_match = "allow"
+comparison_chain = "allow"
+field_reassign_with_default = "allow"
+manual_flatten = "allow"
+match_like_matches_macro = "allow"
+needless_lifetimes = "allow"
+result_unit_err = "allow"
+should_implement_trait = "allow"
+single_match = "allow"
+type_complexity = "allow"
+uninlined_format_args = "allow"
+len_without_is_empty = "allow"
+identity_op = "allow"

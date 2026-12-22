@@ -13,6 +13,7 @@ use links::Links;
 pub use rtc_syntax::walk;
 
 mod aliases;
+mod arithmetic;
 mod assign_patterns;
 mod binder;
 mod builtins;
@@ -29,9 +30,11 @@ mod elaborate;
 mod enum_constants;
 mod enum_merges;
 mod enums;
+mod evolving_arrays;
 mod expando;
 mod field_cycles;
 mod field_types;
+mod field_values;
 mod flow;
 mod generics;
 mod grammar;
@@ -45,7 +48,9 @@ mod jsx;
 mod keys;
 mod late;
 mod lib_types;
+mod library;
 mod links;
+mod literal_freshness;
 mod merging;
 mod module_aliases;
 mod modules;
@@ -54,11 +59,15 @@ mod objects;
 mod order;
 mod patterns;
 mod predicates;
+mod regex_class;
+mod regex_grammar;
 pub mod relate;
 mod strict_calls;
 mod strict_rules;
 pub mod summary;
+mod symbol_uses;
 mod syntax_rules;
+mod tagged;
 mod this_types;
 mod truthiness;
 mod type_names;
@@ -195,9 +204,10 @@ fn check_with_links(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module
     // as the official compiler does; the order of the errors at one place stays that of the checks.
     let mut seen = std::collections::HashSet::new();
     diagnostics.retain(|d| seen.insert((d.file, d.start, d.end, d.code, d.message.clone())));
-    let of_the_text = |d: &Diagnostic| syntax_rules::PARSE_ERRORS.contains(&d.official);
-    if diagnostics.iter().any(of_the_text) {
-        diagnostics.retain(of_the_text);
+    // An error of the text of a module hides every other one, as in the official compiler.
+    let of_the_text = std::mem::take(&mut checker.declared.parse_errors);
+    if !of_the_text.is_empty() {
+        diagnostics.retain(|d| of_the_text.contains(&(d.file, d.start, d.official)));
     }
     // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use rt_abi::entry::entry_points;
+use rt_abi::entry::{EntryPoint, entry_points};
 
 const ENGINE: &str = "rt_need_preempt";
 
@@ -60,9 +60,44 @@ macro_rules! linked {
     }};
 }
 
-#[test]
-fn compiled_code_links_with_each_name() {
-    let linked = linked!(
+/// The string methods, as compiled code names them.
+fn linked_string_methods() -> [EntryPoint; 29] {
+    linked!(
+        rt_string_length,
+        rt_string_equals,
+        rt_string_next,
+        rt_string_symbol,
+        rt_string_char_at,
+        rt_string_char_code_at,
+        rt_string_code_point_at,
+        rt_string_from_code_point,
+        rt_string_slice,
+        rt_string_substring,
+        rt_string_index_of,
+        rt_string_last_index_of,
+        rt_string_starts_with,
+        rt_string_ends_with,
+        rt_string_repeat,
+        rt_string_pad,
+        rt_string_trim,
+        rt_string_replace,
+        rt_string_split,
+        rt_string_join,
+        rt_string_to_lower_case,
+        rt_string_to_upper_case,
+        rt_string_is_well_formed,
+        rt_string_to_well_formed,
+        rt_string_buffer_new,
+        rt_string_buffer_append,
+        rt_string_buffer_finish,
+        rt_integer_to_string,
+        rt_unsigned_to_string
+    )
+}
+
+/// The other functions.
+fn linked_functions() -> [EntryPoint; 31] {
+    linked!(
         rt_alloc_heap,
         rt_alloc_arena,
         rt_alloc_array,
@@ -94,6 +129,14 @@ fn compiled_code_links_with_each_name() {
         rt_index_gap_fail,
         rt_tdz_fail,
         rt_arena_violation
-    );
-    assert_eq!(linked, entry_points());
+    )
+}
+
+#[test]
+fn compiled_code_links_with_each_name() {
+    let mut linked = [&linked_functions()[..], &linked_string_methods()].concat();
+    let mut defined = entry_points();
+    linked.sort_unstable();
+    defined.sort_unstable();
+    assert_eq!(defined, linked);
 }

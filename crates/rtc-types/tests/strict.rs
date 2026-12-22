@@ -266,7 +266,7 @@ const FORMS: &[(&str, &str, u32, u32)] = &[
     ),
     ("class Plain {\n  a = 1;\n}\nexport const text = String(new Plain());\n", "strict::object-coercion", 4, 28),
     ("declare const fn: () => number;\nexport const product = fn * 2;\n", "", 0, 0),
-    ("declare const point: { x: number };\nexport const product = point * 2;\n", "strict::object-coercion", 2, 24),
+    ("declare const point: { x: number };\nexport const product = point * 2;\n", "", 0, 0),
     ("declare const u: unknown;\nexport const has = \"k\" in u ? u : u;\n", "strict::unknown-use", 2, 27),
     ("declare const n: number;\nexport const has = \"k\" in n ? n : n;\n", "", 0, 0),
     ("declare const v: string | null;\nexport const empty = null == v;\n", "", 0, 0),

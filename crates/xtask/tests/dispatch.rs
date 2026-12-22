@@ -185,6 +185,7 @@ fn check_deps_passes_on_this_repository_and_counts_findings() {
     let lockless = temp("lockless");
     std::fs::remove_file(lockless.join("Cargo.lock")).expect("remove lock");
     assert!(xtask::run_check_deps(&lockless).is_err(), "a repository without Cargo.lock cannot be checked");
+    std::fs::remove_dir_all(lockless).expect("cleanup");
     assert_eq!(xtask::run_check_deps(&root), Err(Error::Failed("check-deps: 1 findings".to_owned())));
     let mut shell = Recorder::default();
     assert!(run(&root, &mut shell, &["check-deps"]).is_err());

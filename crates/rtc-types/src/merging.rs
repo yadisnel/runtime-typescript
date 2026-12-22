@@ -65,6 +65,16 @@ fn signature_name(signature: &rtc_swc::ast::TsPropertySignature) -> Option<Strin
     }
 }
 
+/// Whether one of `members` declares property `name` as a `unique symbol`.
+fn declares_unique(members: &[TsTypeElement], name: &str) -> bool {
+    members.iter().any(|member| match member {
+        TsTypeElement::TsPropertySignature(signature) if signature_name(signature).as_deref() == Some(name) => {
+            signature.type_ann.as_deref().is_some_and(crate::enum_constants::is_unique_symbol)
+        }
+        _ => false,
+    })
+}
+
 /// The names of the methods a declaration declares itself.
 fn method_names(declaration: &TsInterfaceDecl) -> Vec<String> {
     declaration
@@ -92,6 +102,50 @@ impl Checker {
         };
         let calls = first.into_iter().chain(second).collect();
         self.types.intern(Type::Object { properties, calls })
+    }
+
+    /// Records the interfaces of a list that share their name with one of its classes.
+    pub(crate) fn pair_class_interfaces(&mut self, items: &[Hoisted<'_>]) {
+        for item in items {
+            let Hoisted::Decl(Decl::Class(class)) = *item else { continue };
+            let same: Vec<TsInterfaceDecl> =
+                items.iter().filter_map(interface_of).filter(|i| i.id.sym == class.ident.sym).cloned().collect();
+            if !same.is_empty() && class.class.type_params.is_none() {
+                let id = self.class_id(class.ident.span, &class.ident.sym);
+                self.declared.class_interfaces.insert(id, same);
+            }
+        }
+    }
+
+    /// The members the interfaces of class `id`'s name add to its instances.
+    pub(crate) fn class_interface_members(&mut self, id: u32) -> Vec<Property> {
+        let interfaces = self.declared.class_interfaces.get(&id).cloned().unwrap_or_default();
+        let mut members = Vec::new();
+        for interface in &interfaces {
+            let ty = self.interface_type(interface);
+            if let Type::Object { properties, .. } = self.types.get(ty).clone() {
+                members.extend(properties);
+            }
+        }
+        members
+    }
+
+    /// The names of the methods the interfaces of class `id`'s name add to its instances.
+    pub(crate) fn class_interface_methods(&self, id: u32) -> Vec<String> {
+        self.declared.class_interfaces.get(&id).into_iter().flatten().flat_map(method_names).collect()
+    }
+
+    /// Whether an interface adds its members to a class of its list.
+    pub(crate) fn joins_class(&self, interface: &TsInterfaceDecl) -> bool {
+        let lo = interface.id.span.lo;
+        self.declared.class_interfaces.iter().any(|(id, interfaces)| {
+            interfaces.iter().any(|i| i.id.span.lo == lo) && self.class_file(*id) == Some(self.file)
+        })
+    }
+
+    /// The module that declares class `id`.
+    fn class_file(&self, id: u32) -> Option<usize> {
+        self.class_ids.iter().find(|(_, own)| **own == id).map(|((file, _), _)| *file)
     }
 
     fn interface_key(&self, interface: &TsInterfaceDecl) -> DeclKey {
@@ -310,7 +364,11 @@ impl Checker {
             let Some(name) = signature_name(signature) else { continue };
             let Some(first) = declared.iter().find(|p| p.name == name).map(|p| p.ty) else { continue };
             let Some(here) = mine.iter().find(|p| p.name == name).map(|p| p.ty) else { continue };
-            if self.relations.assignable(&mut self.types, first, here)
+            // `unique symbol`, which reads as `symbol`, is a type of its own at each declaration.
+            let earlier_unique = earlier.iter().any(|d| declares_unique(&d.body.body, &name));
+            let unique = earlier_unique || declares_unique(&interface.body.body, &name);
+            if !unique
+                && self.relations.assignable(&mut self.types, first, here)
                 && self.relations.assignable(&mut self.types, here, first)
             {
                 continue;

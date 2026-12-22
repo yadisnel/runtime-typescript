@@ -114,9 +114,9 @@ fn increment(d: &mut Vec<u8>) {
     d.insert(0, b'1');
 }
 
-/// Whether `c` is white space or a line terminator for StringToNumber.
+/// Whether `c` is white space or a line terminator of ECMAScript: Unicode's white space without U+0085, and U+FEFF.
 pub fn is_space(c: char) -> bool {
-    c.is_whitespace() || c == '\u{feff}'
+    (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
 }
 
 /// `ToNumber` of a string.
