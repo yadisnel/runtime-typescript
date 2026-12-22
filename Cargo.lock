@@ -227,6 +227,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-fs"
+version = "0.1.0"
+dependencies = [
+ "rt-engine",
+ "rt-random",
+ "rt-runtime",
+]
+
+[[package]]
 name = "rt-std-json"
 version = "0.1.0"
 dependencies = [

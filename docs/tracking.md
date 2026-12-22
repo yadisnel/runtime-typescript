@@ -4,6 +4,19 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: the native part of `rt:fs` (031)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | None: T007 and T008 are written and wait for their run on Linux |
+| Tests | `rt-std-fs`, green on macOS; its test program `linux` only passes Clippy for x86-64 and arm64 |
+| Not checked | Coverage, Miri and Linux, with `CachedFile` of the engine and the inotify of the machine |
+
+A model of a file system with late events compared the paths that the watcher tells with the tree, over 1,999 generated
+histories. It found three defects before the first commit. A folder renamed before its watch started was lost. A rename
+into a folder that had just been listed gave its path twice. A folder that moved lost its content when its watch started
+before the event of the move was read; the program now gets `overflow` in that case.
+
 ## 22-12-2026: base64, base32 and hexadecimal (027)
 
 | Item | Result |
