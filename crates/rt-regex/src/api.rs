@@ -749,6 +749,61 @@ impl Regex {
         run_budgeted(exec, start, budget)
     }
 
+    /// [`Regex::match_at`] that gives up after `budget` backtracks; see
+    /// [`Regex::find_from_budgeted`] for how the budget behaves.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `start` is not on a UTF-8 character boundary of `text`.
+    pub fn match_at_budgeted(&self, text: &str, start: usize, budget: u64) -> BudgetedMatch {
+        use crate::exec::Executor;
+        assert!(
+            start >= text.len() || text.is_char_boundary(start),
+            "start index is not on a char boundary"
+        );
+        let exec = <backends::DefaultExecutor as Executor>::new(&self.cr, text);
+        attempt_budgeted(exec, start, budget)
+    }
+
+    /// [`Regex::match_at_utf16`] that gives up after `budget` backtracks.
+    pub fn match_at_utf16_budgeted(
+        &self,
+        text: &[u16],
+        start: usize,
+        budget: u64,
+    ) -> BudgetedMatch {
+        if start > text.len() {
+            return BudgetedMatch::NoMatch;
+        }
+        let input = Utf16Input::new(text, self.cr.flags.unicode_or_unicode_sets());
+        let exec = classicalbacktrack::BacktrackExecutor::new(
+            input,
+            MatchAttempter::new(&self.cr, input.left_end()),
+        );
+        attempt_budgeted(exec, input.match_start(start), budget)
+    }
+
+    /// [`Regex::match_at_ucs2`] that gives up after `budget` backtracks.
+    pub fn match_at_ucs2_budgeted(&self, text: &[u16], start: usize, budget: u64) -> BudgetedMatch {
+        let input = Ucs2Input::new(text, self.cr.flags.unicode_or_unicode_sets());
+        let exec = classicalbacktrack::BacktrackExecutor::new(
+            input,
+            MatchAttempter::new(&self.cr, input.left_end()),
+        );
+        attempt_budgeted(exec, start, budget)
+    }
+
+    /// How many capture groups the regex has, without the whole match.
+    pub fn group_count(&self) -> usize {
+        self.cr.groups as usize
+    }
+
+    /// The name of each capture group in order, empty for one without a name;
+    /// no names at all when no group has one.
+    pub fn group_names(&self) -> &[Box<str>] {
+        &self.cr.group_names
+    }
+
     /// Replaces the first match of the regex in `text` with the replacement string.
     ///
     /// The replacement string may contain capture group references in the form `$1`, `$2`, etc.,
@@ -980,7 +1035,30 @@ fn run_budgeted<Input: indexing::InputIndexer>(
         return BudgetedMatch::NoMatch;
     };
     let mut next_start = None;
-    match exec.next_match(pos, &mut next_start) {
+    let found = exec.next_match(pos, &mut next_start);
+    outcome(found, &exec)
+}
+
+/// As [`run_budgeted`], for a match that begins at `start` and nowhere else.
+fn attempt_budgeted<Input: indexing::InputIndexer>(
+    mut exec: classicalbacktrack::BacktrackExecutor<'_, Input>,
+    start: usize,
+    budget: u64,
+) -> BudgetedMatch {
+    exec.set_backtrack_budget(budget);
+    let Some(pos) = exec.initial_position(start) else {
+        return BudgetedMatch::NoMatch;
+    };
+    let found = exec.match_at(pos);
+    outcome(found, &exec)
+}
+
+/// What a budgeted search of `exec` that gave `found` answers.
+fn outcome<Input: indexing::InputIndexer>(
+    found: Option<Match>,
+    exec: &classicalbacktrack::BacktrackExecutor<'_, Input>,
+) -> BudgetedMatch {
+    match found {
         Some(m) => BudgetedMatch::Match(m),
         None if exec.budget_exhausted() => BudgetedMatch::BudgetExhausted,
         None => BudgetedMatch::NoMatch,
