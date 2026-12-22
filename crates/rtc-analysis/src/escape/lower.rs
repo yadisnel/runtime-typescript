@@ -15,7 +15,7 @@ use rtc_types::ir::SymbolId;
 use crate::escape::facts::Facts;
 use crate::escape::graph::{Label, Level, Reason, Var};
 use crate::escape::ops::{AllocationKind, Flow, Join, Op, SiteOp};
-use crate::model::{Body, FunctionId, FunctionKind, Model, Node, Param, member_name, peel, super_name};
+use crate::model::{Body, FunctionId, FunctionKind, Model, Node, Param, peel, super_name};
 use crate::repr::Repr;
 use crate::uses::CallForm;
 
@@ -547,8 +547,8 @@ impl<'p> Lower<'_, 'p> {
             Expr::Yield(e) => Some(self.yielded(e)),
             Expr::Member(member) => self.member(member),
             Expr::SuperProp(property) => {
-                let name = super_name(&property.prop);
-                Some(self.read_member(self.this, None, name.as_deref()))
+                let names: Vec<String> = super_name(&property.prop).into_iter().collect();
+                Some(self.read_member(self.this, None, &names))
             }
             Expr::JSXElement(element) => Some(self.element(element)),
             Expr::JSXFragment(fragment) => {
@@ -720,7 +720,7 @@ impl<'p> Lower<'_, 'p> {
             Some(crate::model::Named::Class(_)) => self.global,
             _ => self.expr(&member.obj)?,
         };
-        Some(self.read_member(object, ty, member_name(&member.prop).as_deref()))
+        Some(self.read_member(object, ty, &self.model.member_names(self.file, &member.prop)))
     }
 
     fn named_member(&mut self, named: &crate::model::Named) -> Option<Var> {

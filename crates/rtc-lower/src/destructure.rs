@@ -9,7 +9,7 @@ use rtc_types::intern::TypeId;
 
 use crate::assign::Reference;
 use crate::context::{FunctionCx, Lower};
-use crate::objects::key_text;
+use crate::keys::{Key, Named};
 use crate::ssa::index;
 
 /// What a pattern does with its names.
@@ -101,8 +101,8 @@ impl FunctionCx<'_, '_> {
         for prop in &pat.props {
             match prop {
                 ObjectPatProp::KeyValue(pair) => {
-                    let Some(name) = key_text(&pair.key) else { return self.fail(pair.key.span(), "a computed key") };
-                    self.part(&pair.value, mode, |f| f.property_part(value, types, &name, pat.span))?;
+                    let named = self.names_of(&pair.key)?;
+                    self.part(&pair.value, mode, |f| f.named_part(value, types, &named, pat.span))?;
                 }
                 ObjectPatProp::Assign(assign) => {
                     let (mut piece, _) = self.property_part(value, types, &assign.key.id.sym, assign.span)?;
@@ -118,6 +118,19 @@ impl FunctionCx<'_, '_> {
             }
         }
         Ok(())
+    }
+
+    /// The property of `object` that a key of a pattern names.
+    fn named_part(&mut self, object: Value, types: &[TypeId], named: &Named, span: Span) -> Lower<Part> {
+        match named {
+            Named::One(name) => self.property_part(object, types, name, span),
+            Named::OneOf(key, keys) => {
+                let names: Vec<String> = keys.iter().map(Key::name).collect();
+                let of = names.iter().flat_map(|name| self.cx.properties(types, name)).map(|p| p.ty).collect();
+                let read = |f: &mut Self, position: usize| f.read_property(object, types, &names[position], span);
+                Ok((self.choose((*key, keys), span, read)?, of))
+            }
+        }
     }
 
     fn property_part(&mut self, object: Value, types: &[TypeId], name: &str, span: Span) -> Lower<Part> {

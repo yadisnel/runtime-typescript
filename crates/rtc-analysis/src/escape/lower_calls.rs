@@ -1,7 +1,7 @@
 //! Reads the calls of a function: what each one calls, by name, by the type of its receiver or by value, and the
 //! accesses to members that run an accessor.
 
-use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, SuperProp};
+use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, MemberProp, SuperProp};
 use rtc_types::intern::{Type, TypeId};
 
 use crate::escape::facts::is_core_value;
@@ -187,9 +187,13 @@ impl<'p> Lower<'_, 'p> {
         callee: &'p Expr,
         member: &'p rtc_swc::ast::MemberExpr,
     ) -> (Vec<CalleeOp>, Option<Var>) {
-        let name = member_name(&member.prop)
-            .or_else(|| self.model.member_names(self.file, &member.prop).into_iter().next())
-            .unwrap_or_default();
+        if let MemberProp::Computed(computed) = &member.prop {
+            self.expr(&computed.expr);
+        }
+        let mut names = self.model.member_names(self.file, &member.prop);
+        if names.is_empty() {
+            names.push(String::new());
+        }
         match self.model.named(self.file, callee) {
             Some(Named::Function(id)) => return (vec![CalleeOp::Functions(vec![id])], None),
             Some(Named::Native(name)) => return (vec![CalleeOp::Native(self.native_function(&name))], None),
@@ -197,18 +201,27 @@ impl<'p> Lower<'_, 'p> {
         }
         match self.model.named(self.file, &member.obj) {
             Some(Named::Native(object)) if self.is_library_name(&member.obj) => {
+                let name = member_name(&member.prop).unwrap_or_default();
                 return (vec![CalleeOp::Native(natives::static_member(&object, &name))], None);
             }
             Some(Named::Class(class)) => {
-                let method = self.model.method(class, &name, FunctionKind::Method, true).and_then(|m| m.function);
-                let callee = method.map_or(CalleeOp::Value(self.global), |f| CalleeOp::Functions(vec![f]));
-                return (vec![callee], Some(self.global));
+                let method = |name: &String| self.model.method(class, name, FunctionKind::Method, true)?.function;
+                let functions: Vec<FunctionId> = names.iter().filter_map(method).collect();
+                let mut callees = Vec::new();
+                if functions.is_empty() || functions.len() < names.len() {
+                    callees.push(CalleeOp::Value(self.global));
+                }
+                if !functions.is_empty() {
+                    callees.push(CalleeOp::Functions(functions));
+                }
+                return (callees, Some(self.global));
             }
             _ => {}
         }
         let ty = self.type_of(&member.obj);
         let this = self.expr(&member.obj).unwrap_or_else(|| self.var());
-        (self.methods(this, ty, &name), Some(this))
+        let callees = names.iter().flat_map(|name| self.methods(this, ty, name)).collect();
+        (callees, Some(this))
     }
 
     /// Whether `object` is a name of the standard library, not one a declaration of the program gives.
@@ -229,7 +242,7 @@ impl<'p> Lower<'_, 'p> {
             out.push(CalleeOp::Functions(methods));
         }
         if self.facts.is_stored(name) || self.facts.is_accessor(name) {
-            let held = self.read_member(this, ty, Some(name));
+            let held = self.read_member(this, ty, &[name.to_owned()]);
             out.push(CalleeOp::Value(held));
         }
         // An object of the library, whose type the checker leaves open or that no class of the program fits.
@@ -300,33 +313,36 @@ impl<'p> Lower<'_, 'p> {
     }
 
     /// The value of the member `name` of `object`, which may be an accessor.
-    pub fn read_member(&mut self, object: Var, ty: Option<TypeId>, name: Option<&str>) -> Var {
+    pub fn read_member(&mut self, object: Var, ty: Option<TypeId>, names: &[String]) -> Var {
         let into = self.var();
-        // An accessor no object holds a value under is only the calls of its functions.
-        let accessor = name.filter(|n| self.facts.is_accessor(n));
-        if accessor.is_none_or(|n| self.facts.is_stored(n)) {
+        if self.may_hold(names) {
             self.push(Op::Load { object, into });
         }
-        if let Some(name) = accessor {
+        for name in names.iter().filter(|n| self.facts.is_accessor(n)) {
             self.access(object, ty, name, FunctionKind::Getter, Vec::new(), into);
         }
-        for method in name.iter().flat_map(|n| self.facts.methods(self.model, ty, n, FunctionKind::Method)) {
+        for method in names.iter().flat_map(|n| self.facts.methods(self.model, ty, n, FunctionKind::Method)) {
             self.push(Op::Function(into, method));
         }
         into
     }
 
     /// `object.name = value`.
-    pub fn store_member(&mut self, object: Var, ty: Option<TypeId>, name: Option<&str>, value: Option<Var>) {
-        let accessor = name.filter(|n| self.facts.is_accessor(n));
-        if accessor.is_none_or(|n| self.facts.is_stored(n)) {
+    pub fn store_member(&mut self, object: Var, ty: Option<TypeId>, names: &[String], value: Option<Var>) {
+        if self.may_hold(names) {
             self.push_store(value, object);
         }
-        if let Some(name) = accessor {
+        for name in names.iter().filter(|n| self.facts.is_accessor(n)) {
             let value = value.unwrap_or_else(|| self.var());
             let (arguments, result) = (vec![Argument { value, spread: false, ty: None }], self.var());
             self.access(object, ty, name, FunctionKind::Setter, arguments, result);
         }
+    }
+
+    /// Whether an object may hold a value under one of `names`, or under any name when there is none: an accessor no
+    /// object holds a value under is only the calls of its functions.
+    fn may_hold(&self, names: &[String]) -> bool {
+        names.is_empty() || names.iter().any(|n| !self.facts.is_accessor(n) || self.facts.is_stored(n))
     }
 
     /// The call of the accessors `name` may be on `object`.

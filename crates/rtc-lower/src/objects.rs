@@ -10,7 +10,7 @@ use rtc_analysis::model::Node;
 use rtc_analysis::repr::Repr;
 use rtc_analysis::shapes::{CLASS_FIELD, ShapeId, Shapes, TRACE_FIELD, literal_properties, rest_type};
 use rtc_ir::{Field, Op, Type, Value};
-use rtc_swc::ast::{Expr, ObjectLit, Prop, PropName, PropOrSpread, RestPat};
+use rtc_swc::ast::{Expr, ObjectLit, Prop, PropOrSpread, RestPat};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::{Property, TypeId};
 
@@ -39,16 +39,6 @@ struct Building {
     object: Value,
     fields: Vec<(String, Type)>,
     properties: Vec<Property>,
-}
-
-/// The name of a key, when the program writes it.
-pub(crate) fn key_text(key: &PropName) -> Option<String> {
-    match key {
-        PropName::Ident(name) => Some(name.sym.to_string()),
-        PropName::Str(text) => text.value.as_str().map(ToOwned::to_owned),
-        PropName::Num(number) => Some(number.value.to_string()),
-        PropName::Computed(_) | PropName::BigInt(_) => None,
-    }
 }
 
 impl<'a> ModuleCx<'a> {
@@ -487,11 +477,11 @@ impl FunctionCx<'_, '_> {
                 (ident.sym.to_string(), self.expr(&expr)?)
             }
             Prop::KeyValue(pair) => {
-                let Some(name) = key_text(&pair.key) else { return self.fail(pair.key.span(), "a computed key") };
+                let name = self.key_of(&pair.key)?;
                 (name, self.expr(&pair.value)?)
             }
             Prop::Method(method) => {
-                let Some(name) = key_text(&method.key) else { return self.fail(method.key.span(), "a computed key") };
+                let name = self.key_of(&method.key)?;
                 let Some(source) = Source::function(&method.function) else {
                     return self.fail(span, "a method without a body");
                 };

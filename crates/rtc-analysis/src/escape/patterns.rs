@@ -5,7 +5,7 @@ use rtc_swc::ast::{AssignTarget, AssignTargetPat, Expr, ObjectPatProp, Pat, Simp
 use crate::escape::graph::Var;
 use crate::escape::lower::Lower;
 use crate::escape::ops::{AllocationKind, Op};
-use crate::model::{key_name, member_name, peel, super_name};
+use crate::model::{pattern_names, peel, super_name};
 
 impl<'p> Lower<'_, 'p> {
     /// Gives `value` to the variable `ident` declares or names. A name with no variable is one of the library, or an
@@ -64,14 +64,13 @@ impl<'p> Lower<'_, 'p> {
         for prop in &object.props {
             match prop {
                 ObjectPatProp::KeyValue(kv) => {
-                    let name = key_name(self.model, self.file, &kv.key);
-                    let member = value.map(|v| self.read_member(v, None, name.as_deref()));
+                    let names = pattern_names(self.model, self.file, &kv.key);
+                    let member = value.map(|v| self.read_member(v, None, &names));
                     self.pattern(&kv.value, member);
                 }
                 ObjectPatProp::Assign(assign) => {
-                    let name = assign.key.id.sym.to_string();
-                    let mut parts: Vec<Var> =
-                        value.map(|v| self.read_member(v, None, Some(&name))).into_iter().collect();
+                    let names = [assign.key.id.sym.to_string()];
+                    let mut parts: Vec<Var> = value.map(|v| self.read_member(v, None, &names)).into_iter().collect();
                     parts.extend(assign.value.as_deref().and_then(|e| self.expr(e)));
                     self.give(&assign.key.id, None);
                     for part in parts {
@@ -104,8 +103,8 @@ impl<'p> Lower<'_, 'p> {
             AssignTarget::Simple(SimpleAssignTarget::Ident(name)) => self.give(&name.id, value),
             AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.write_member(member, value),
             AssignTarget::Simple(SimpleAssignTarget::SuperProp(property)) => {
-                let name = super_name(&property.prop);
-                self.store_member(self.this, None, name.as_deref(), value);
+                let names: Vec<String> = super_name(&property.prop).into_iter().collect();
+                self.store_member(self.this, None, &names, value);
             }
             AssignTarget::Simple(SimpleAssignTarget::Paren(e)) => self.assign_expr(&e.expr, value),
             AssignTarget::Simple(SimpleAssignTarget::TsAs(e)) => self.assign_expr(&e.expr, value),
@@ -125,6 +124,6 @@ impl<'p> Lower<'_, 'p> {
         }
         let ty = self.type_of(&member.obj);
         let Some(object) = self.expr(&member.obj) else { return };
-        self.store_member(object, ty, member_name(&member.prop).as_deref(), value);
+        self.store_member(object, ty, &self.model.member_names(self.file, &member.prop), value);
     }
 }

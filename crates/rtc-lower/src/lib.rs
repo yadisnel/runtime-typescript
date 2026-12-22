@@ -35,6 +35,7 @@ mod functions;
 mod instances;
 mod iter;
 mod iterators;
+mod keys;
 mod locals;
 mod modules;
 mod objects;

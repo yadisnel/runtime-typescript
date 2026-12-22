@@ -112,6 +112,7 @@ fn target(model: &Model<'_>, target: &Target, why: CallWhy) -> String {
         CallWhy::Overridden => "the classes of the type implement it differently",
         CallWhy::Held => "an object or a variable holds the function",
         CallWhy::Library => "the program does not declare it",
+        CallWhy::Keyed => "the key of the call tells which member",
         CallWhy::MaybeLibrary => "the object may be one of the library",
     };
     format!("{called}: {why}")
