@@ -144,10 +144,10 @@ block4:
 block5:
     v9 = load_field v0, 0 span(29:49)
     v10 = strconst ": " span(29:46)
-    v11 = iconst.i8 1
+    v11 = iconst.i8 0
     v12 = call_runtime rt_string_concat(v9, v10, v11)
     v13 = load_field v0, 1 span(29:63)
-    v14 = iconst.i8 1 span(29:46)
+    v14 = iconst.i8 0 span(29:46)
     v15 = call_runtime rt_string_concat(v12, v13, v14)
     jump block6(v15) span(29:12)
 block6(v16: str):

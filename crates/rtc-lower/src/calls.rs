@@ -114,7 +114,14 @@ impl FunctionCx<'_, '_> {
                 let value = self.expr(value)?;
                 let target = self.cx.given(arguments.span).get(1).copied();
                 let target = target.map(|ty| self.cx.value_type(ty, arguments.span)).transpose()?;
-                self.convert(value, &target.unwrap_or_else(|| self.ty(value)), arguments.span)?
+                let from = self.ty(value);
+                let target = target.unwrap_or_else(|| from.clone());
+                if self.cx.members(&from).iter().any(|member| self.cx.fits(member, &target)) {
+                    self.convert(value, &target, arguments.span)?
+                } else {
+                    // The caller has proved that it does not get here with these types.
+                    self.never(target)
+                }
             }
             ("textOf", [value]) => {
                 let types = self.cx.given(arguments.span);
@@ -138,7 +145,10 @@ impl FunctionCx<'_, '_> {
                 self.undefined()
             }
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
-            _ => return self.native_function(name, &args, arguments.span),
+            _ => match self.over_bytes(name, &args, arguments.span)? {
+                Some(value) => value,
+                None => return self.native_function(name, &args, arguments.span),
+            },
         };
         Ok(Some(value))
     }
