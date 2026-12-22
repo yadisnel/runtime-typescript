@@ -1,0 +1,22 @@
+@f00 block0: only an array has a capacity in `v1 = alloc_heap struct<0>, v0`
+@f01 block0: an array needs a capacity in `v1 = alloc_heap array<i32>`
+@f02 block0: the capacity is i32, expected i64 in `v1 = alloc_heap array<i32>, v0`
+@f03 block0: `alloc_stack` does not allocate array<i32> in `v1 = alloc_stack array<i32>, v0`
+@f04 block0: `alloc_arena` does not allocate str in `v1 = alloc_arena str`
+@f05 block0: v0 is ptr, not an object with a shape in `v1 = load_field v0, 0`
+@f06 block0: the shape Point has no field 9 in `v1 = load_field v0, 9`
+@f07 block0: the field 0 is always present in `v1 = has_field v0, 0`
+@f08 block0: v0 is str, not an object with a shape in `v1 = has_field v0, 0`
+@f09 block0: the value is i32, expected f64 in `store_field v0, 0, v1`
+@f10 block0: v0 is str, not an object with a shape in `store_field v0, 0, v1`
+@f11 block0: the index is i32, expected i64 in `v2 = load_elem v0, v1`
+@f12 block0: v0 is str, not an array in `v2 = load_elem v0, v1`
+@f13 block0: the index is i32, expected i64 in `store_elem v0, v1, v1`
+@f14 block0: the value is i64, expected i32 in `store_elem v0, v1, v1`
+@f15 block0: v0 is str, not an array in `store_elem v0, v1, v1`
+@f16 block0: the value is i64, expected i32 in `array_push v0, v1`
+@f17 block0: v0 is str, not an array in `array_push v0, v1`
+@f18 block0: there is no global 9 in `v1 = load_global 9`
+@f19 block0: there is no global 9 in `store_global 9, v0`
+@f20 block0: the value is str, expected f64 in `store_global 0, v0`
+@f21 block0: it gives no value, but it defines one in `v2 = store_field v0, 0, v1`

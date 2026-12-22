@@ -15,6 +15,9 @@ use crate::codes;
 use crate::intern::{Interner, Parameter, Property, Signature, Type, TypeId, well_known};
 use crate::relate::Relations;
 
+/// The name of the value of an export without one, which no program can write.
+pub(crate) const UNNAMED: &str = "*default*";
+
 /// What a name binds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum SymbolKind {
@@ -70,6 +73,8 @@ pub(crate) struct DeclaredState {
     pub namespace_exports: HashMap<usize, usize>,
     /// The type a getter without an annotation is checked to return: its setter's annotated parameter type.
     pub getter_return: Option<TypeId>,
+    /// Whether the next function checked is called where it is written.
+    pub immediate: bool,
     /// Whether the target of the assignment being checked is also read (`x += 1`).
     pub compound_target: bool,
     /// Whether a computed name of a class member is being checked: `this` and `super` there are TS2465 and TS2466.
@@ -82,6 +87,12 @@ pub(crate) struct DeclaredState {
     pub exported_names: HashSet<(usize, BytePos)>,
     /// The values exported with `export type * as name from`: types only to an importer.
     pub type_only_exports: HashSet<usize>,
+    /// The values a module's own `export type { name }` lists, by module and exported name.
+    pub type_only_names: HashSet<(usize, String)>,
+    /// The imports and listed exports that come back to themselves, by module and where they start.
+    pub circular_aliases: HashSet<(usize, BytePos)>,
+    /// The module each namespace of `import * as` holds the types of.
+    pub namespace_modules: HashMap<usize, usize>,
     /// Where each `let`, parameter and `catch` binding its scope assigns is assigned last.
     pub last_assigned: HashMap<usize, BytePos>,
     /// For each block being checked, innermost last, where each name it assigns is assigned last.
@@ -143,7 +154,32 @@ pub(crate) struct Scope {
     /// The namespaces declared in the scope, by name, with their index in the table of namespaces.
     namespaces: HashMap<String, usize>,
     /// The aliases read again at each use, with their type parameters and body: those built with type operators.
-    deferred: HashMap<String, (Option<rtc_swc::ast::TsTypeParamDecl>, TsType)>,
+    deferred: HashMap<String, DeferredAlias>,
+}
+
+impl Scope {
+    /// The type parameters of the type `name` the scope declares, when it has them or is read again at each use.
+    pub fn generic(&self, name: &str) -> Option<Generic> {
+        let deferred = self.deferred.get(name).cloned().map(Generic::Deferred);
+        deferred.or_else(|| self.generics.get(name).cloned().map(|(params, id)| Generic::Instance(params, id)))
+    }
+}
+
+/// An alias read again at each use: its type parameters, its body and the module whose names the body reads.
+#[derive(Clone, Debug)]
+pub(crate) struct DeferredAlias {
+    pub params: Option<rtc_swc::ast::TsTypeParamDecl>,
+    pub body: TsType,
+    pub module: usize,
+}
+
+/// How a generic type takes its type arguments.
+#[derive(Clone, Debug)]
+pub(crate) enum Generic {
+    /// By its type parameters and its index in the interner.
+    Instance(Vec<u32>, u32),
+    /// By reading its body again.
+    Deferred(DeferredAlias),
 }
 
 /// What the function being checked returns.
@@ -159,6 +195,8 @@ pub(crate) struct ReturnContext {
     pub kind: crate::lib_types::FunctionKind,
     /// The types of its `yield` expressions, for an inferred generator type.
     pub yielded: Vec<TypeId>,
+    /// Whether the function is called where it is written, so its body runs there.
+    pub immediate: bool,
     /// Where its body starts: a name assigned after it holds no narrowing inside it.
     pub start: BytePos,
     /// Whether a `return` statement of its own was met: a function expression without one whose end is never
@@ -233,8 +271,8 @@ pub(crate) struct Checker {
     pub deferred_params: Vec<Vec<String>>,
     /// How many deferred aliases are being read, one inside another.
     pub deferred_depth: usize,
-    /// The deferred aliases read so far, by file, name and arguments.
-    pub deferred_reads_done: HashMap<(usize, String, Vec<TypeId>), TypeId>,
+    /// The deferred aliases read so far, by module, where their body starts and arguments.
+    pub deferred_reads_done: HashMap<(usize, BytePos, Vec<TypeId>), TypeId>,
     /// The type parameters of the class whose static member is being read: out of its reach.
     pub static_params: Vec<u32>,
     /// The type arguments of the last generic call instantiated.
@@ -420,6 +458,10 @@ impl Checker {
             file,
             depth,
         });
+        // The value of an unnamed export has no name to repeat.
+        if name == UNNAMED {
+            return index;
+        }
         let previous = self.scopes.last().expect("a scope").values.get(name).copied();
         // A declaration of a name the module imports replaces the import, whose conflict is TS2440.
         if previous.is_some_and(|p| self.is_imported_symbol(p)) {
@@ -428,18 +470,28 @@ impl Checker {
         }
         let scope = self.scopes.last_mut().expect("a scope");
         if let Some(previous) = scope.values.get(name).copied() {
-            let message = format!("Cannot redeclare block-scoped variable '{name}'.");
+            let (official, message) = if self.is_enum(previous) || self.is_enum(index) {
+                (2567, crate::merging::ENUM_CLASH.to_owned())
+            } else {
+                (2451, format!("Cannot redeclare block-scoped variable '{name}'."))
+            };
             if !self.symbols[previous].duplicate_reported {
                 self.symbols[previous].duplicate_reported = true;
                 let span = self.symbols[previous].decl;
-                self.report_numbered(codes::DUPLICATE, 2451, span, message.clone());
+                self.report_numbered(codes::DUPLICATE, official, span, message.clone());
             }
             self.symbols[index].duplicate_reported = true;
-            self.report_numbered(codes::DUPLICATE, 2451, decl, message);
+            self.report_numbered(codes::DUPLICATE, official, decl, message);
             return previous;
         }
         scope.values.insert(name.to_owned(), index);
         index
+    }
+
+    /// Whether a symbol is an enum, `const` or not.
+    fn is_enum(&self, index: usize) -> bool {
+        let symbol = &self.symbols[index];
+        symbol.kind == SymbolKind::Enum || self.const_enum_names.contains(&(symbol.file, symbol.decl))
     }
 
     /// Marks `index` as assigned at this point, and assigned somewhere in the program.
@@ -521,13 +573,32 @@ impl Checker {
 
     /// Records an alias to read again at each use.
     pub fn declare_deferred(&mut self, name: &str, params: Option<rtc_swc::ast::TsTypeParamDecl>, body: TsType) {
-        self.scopes.last_mut().expect("a scope").deferred.insert(name.to_owned(), (params, body));
+        let alias = DeferredAlias { params, body, module: self.file };
+        self.scopes.last_mut().expect("a scope").deferred.insert(name.to_owned(), alias);
+    }
+
+    /// Declares in the innermost scope the type parameters of a type another module declares.
+    pub fn declare_imported_generic(&mut self, name: &str, generic: Generic) {
+        let scope = self.scopes.last_mut().expect("a scope");
+        match generic {
+            Generic::Instance(params, id) => {
+                scope.generics.insert(name.to_owned(), (params, id));
+            }
+            Generic::Deferred(alias) => {
+                scope.deferred.insert(name.to_owned(), alias);
+            }
+        }
     }
 
     /// The alias `name` reads again at each use, from the scope that declares it.
-    fn lookup_deferred(&self, name: &str) -> Option<(Option<rtc_swc::ast::TsTypeParamDecl>, TsType)> {
+    fn lookup_deferred(&self, name: &str) -> Option<DeferredAlias> {
         let scope = self.scopes.iter().rev().find(|scope| scope.types.contains_key(name))?;
         scope.deferred.get(name).cloned()
+    }
+
+    /// How the type `name` takes type arguments, from the scope that declares it.
+    pub fn lookup_named_generic(&self, name: &str) -> Option<Generic> {
+        self.scopes.iter().rev().find(|scope| scope.types.contains_key(name))?.generic(name)
     }
 
     /// The type parameters of the type `name`, from the scope that declares it.
@@ -590,12 +661,11 @@ impl Checker {
             TsType::TsTypeRef(reference) => match &reference.type_name {
                 TsEntityName::Ident(name) => self.type_reference(name, reference),
                 TsEntityName::TsQualifiedName(qualified) => match &qualified.left {
-                    TsEntityName::Ident(namespace) => {
-                        self.qualified_type(namespace, &qualified.right.sym, qualified.right.span)
-                    }
+                    TsEntityName::Ident(namespace) => self.qualified_reference(namespace, qualified, reference),
                     TsEntityName::TsQualifiedName(_) => well_known::ERROR,
                 },
             },
+            TsType::TsImportType(import) => self.import_type(import),
             _ => self.resolve_operator(ty),
         }
     }
@@ -659,16 +729,8 @@ impl Checker {
             self.building_types = building;
             return ty;
         }
-        if let Some((params, body)) = self.lookup_deferred(&name.sym) {
-            let key = (self.file, name.sym.to_string(), args.clone());
-            if let Some(done) = self.deferred_reads_done.get(&key) {
-                return *done;
-            }
-            // A read of the same alias with the same arguments inside itself is a cycle: the error type stops it.
-            self.deferred_reads_done.insert(key.clone(), well_known::ERROR);
-            let ty = self.read_deferred(params.as_ref(), &body, &args, reference.span);
-            self.deferred_reads_done.insert(key, ty);
-            return ty;
+        if let Some(alias) = self.lookup_deferred(&name.sym) {
+            return self.read_alias(&alias, &args, reference.span);
         }
         let body = self.named_type(name);
         if let Type::Param(param) = *self.types.get(body)
@@ -689,6 +751,51 @@ impl Checker {
                 body
             }
         }
+    }
+
+    /// A generic type of another module with its type arguments.
+    pub(crate) fn instantiate_generic(
+        &mut self,
+        name: &str,
+        generic: &Generic,
+        args: &[TypeId],
+        spans: &[Span],
+        at: Span,
+    ) -> TypeId {
+        match generic {
+            Generic::Instance(params, id) => self.instantiate_named(name, *id, params, args, spans, at),
+            Generic::Deferred(alias) => self.read_alias(alias, args, at),
+        }
+    }
+
+    /// An alias read again with its type arguments, in the scope of the module that declares it.
+    fn read_alias(&mut self, alias: &DeferredAlias, args: &[TypeId], at: Span) -> TypeId {
+        let key = (alias.module, alias.body.span().lo, args.to_vec());
+        if let Some(done) = self.deferred_reads_done.get(&key) {
+            return *done;
+        }
+        // A read of the same alias with the same arguments inside itself is a cycle: the error type stops it.
+        self.deferred_reads_done.insert(key.clone(), well_known::ERROR);
+        let ty = if alias.module == self.file {
+            self.read_deferred(alias.params.as_ref(), &alias.body, args, at)
+        } else {
+            self.read_abroad(alias, args, at)
+        };
+        self.deferred_reads_done.insert(key, ty);
+        ty
+    }
+
+    /// An alias of another module, read among that module's names; its own errors are reported there.
+    fn read_abroad(&mut self, alias: &DeferredAlias, args: &[TypeId], at: Span) -> TypeId {
+        let Some(scope) = self.modules[alias.module].scope.take() else { return well_known::ERROR };
+        let scopes = std::mem::replace(&mut self.scopes, vec![scope]);
+        let file = std::mem::replace(&mut self.file, alias.module);
+        let found = std::mem::take(&mut self.diagnostics);
+        let ty = self.read_deferred(alias.params.as_ref(), &alias.body, args, at);
+        self.diagnostics = found;
+        self.file = file;
+        self.modules[alias.module].scope = std::mem::replace(&mut self.scopes, scopes).into_iter().next();
+        ty
     }
 
     /// An alias read again at a use: its type parameters bound to the arguments (or their defaults) in a scope of
@@ -725,19 +832,10 @@ impl Checker {
         ty
     }
 
-    /// The type a type name refers to: TS2304 when neither the program nor the library declares it.
+    /// The type a type name refers to; the error type for a name neither the program nor the library declares, which
+    /// `type_names.rs` reports.
     pub(crate) fn named_type(&mut self, name: &rtc_swc::ast::Ident) -> TypeId {
-        self.lookup_type(&name.sym).unwrap_or_else(|| {
-            // A namespace (`import * as ns`) holds types but is none.
-            if self.lookup_namespace(&name.sym).is_some() {
-                let message = format!("Cannot use namespace '{}' as a type.", name.sym);
-                self.report_official(2709, name.span, message);
-            } else if !crate::builtins::lib_type(&name.sym) {
-                let message = format!("Cannot find name '{}'.", name.sym);
-                self.report(codes::UNKNOWN_NAME, name.span, message);
-            }
-            well_known::ERROR
-        })
+        self.lookup_type(&name.sym).unwrap_or(well_known::ERROR)
     }
 
     /// The readonly form of an array or tuple type.
@@ -862,10 +960,10 @@ impl Checker {
     /// The object type of the members of a type literal or an interface.
     pub fn object_type(&mut self, members: &[TsTypeElement], interface: bool) -> TypeId {
         let (properties, calls) = self.object_members(members, interface);
-        self.types.intern(Type::Object { properties, calls })
+        self.types.object(properties, calls)
     }
 
-    /// The properties, sorted by name, and the call signatures of the members of a type literal or an interface.
+    /// The properties, in declaration order, and the call signatures of the members of a type literal or an interface.
     pub(crate) fn object_members(
         &mut self,
         members: &[TsTypeElement],
@@ -920,7 +1018,6 @@ impl Checker {
                 _ => {}
             }
         }
-        properties.sort_by(|a: &Property, b: &Property| a.name.cmp(&b.name));
         (properties, calls)
     }
 
@@ -990,7 +1087,12 @@ impl Checker {
         if entity(key) {
             return;
         }
+        let reported = self.diagnostics.len();
         let ty = self.check_expr(key, None);
+        // While a list of declarations is hoisted its values are not declared yet: their names mean nothing here.
+        if self.building_types {
+            self.diagnostics.drain(reported..);
+        }
         let fits = matches!(
             self.types.get(ty),
             Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::EnumMember { .. } | Type::Error
@@ -1081,11 +1183,10 @@ impl Checker {
         match key {
             Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
             Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
-            _ => match self.types.get(self.ir.type_of(self.file, key)?) {
-                Type::StringLiteral(text) => Some(text.clone()),
-                Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
-                _ => None,
-            },
+            _ => self
+                .constant_key_name(key)
+                .or_else(|| self.enum_key_name(key))
+                .or_else(|| self.literal_name(self.ir.type_of(self.file, key)?)),
         }
     }
 }
@@ -1094,6 +1195,7 @@ pub(crate) fn key_name(key: &Expr) -> Option<String> {
     match key {
         Expr::Ident(ident) => Some(ident.sym.to_string()),
         Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
+        Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
         _ => None,
     }
 }

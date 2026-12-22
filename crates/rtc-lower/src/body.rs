@@ -1,0 +1,157 @@
+//! The body of a function while it is lowered: blocks whose instructions read and write variables, turned into SSA form
+//! when the function is complete (009 FR-001, research R3).
+
+use rtc_ir::{Block, BlockId, Edge, Inst, Op, Param, Span, Type, Value};
+
+use crate::ssa;
+
+/// A variable of the source that a function keeps in values: a local or a parameter.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Var(pub usize);
+
+/// One step of a block.
+#[derive(Debug)]
+pub(crate) enum Item {
+    /// An instruction.
+    Inst(Inst),
+    /// Gives the value the variable has here.
+    Get { var: Var, value: Value },
+    /// Gives the variable a value.
+    Set { var: Var, value: Value },
+}
+
+/// A block of the body.
+#[derive(Debug, Default)]
+pub(crate) struct Draft {
+    pub params: Vec<Param>,
+    pub items: Vec<Item>,
+}
+
+/// The body.
+#[derive(Debug)]
+pub(crate) struct Body {
+    pub params: Vec<Param>,
+    pub blocks: Vec<Draft>,
+    /// The types of the variables.
+    pub vars: Vec<Type>,
+    /// The types of the values.
+    pub types: Vec<Type>,
+    current: usize,
+    /// The place in the source of the next instructions.
+    pub span: Span,
+}
+
+/// An edge without arguments.
+pub(crate) fn to(block: BlockId) -> Edge {
+    Edge { block, args: Vec::new() }
+}
+
+impl Body {
+    /// An empty body whose place is `span`.
+    pub fn new(span: Span) -> Self {
+        let blocks = vec![Draft::default()];
+        Self { params: Vec::new(), blocks, vars: Vec::new(), types: Vec::new(), current: 0, span }
+    }
+
+    fn new_value(&mut self, ty: Type) -> Value {
+        self.types.push(ty);
+        Value(ssa::index(self.types.len() - 1))
+    }
+
+    /// Adds a parameter to the function.
+    pub fn param(&mut self, ty: Type) -> Value {
+        let value = self.new_value(ty.clone());
+        self.params.push(Param { value, ty });
+        value
+    }
+
+    /// The type of `value`.
+    pub fn type_of(&self, value: Value) -> &Type {
+        &self.types[value.0 as usize]
+    }
+
+    /// A new block, empty.
+    pub fn block(&mut self) -> BlockId {
+        self.blocks.push(Draft::default());
+        BlockId(ssa::index(self.blocks.len() - 1))
+    }
+
+    /// Adds a parameter to `block`.
+    pub fn block_param(&mut self, block: BlockId, ty: Type) -> Value {
+        let value = self.new_value(ty.clone());
+        self.blocks[block.0 as usize].params.push(Param { value, ty });
+        value
+    }
+
+    /// The next instructions go to the end of `block`.
+    pub fn go_to(&mut self, block: BlockId) {
+        self.current = block.0 as usize;
+    }
+
+    fn push(&mut self, item: Item) {
+        self.blocks[self.current].items.push(item);
+    }
+
+    fn inst(&mut self, result: Option<Value>, op: Op) {
+        let span = self.span;
+        self.push(Item::Inst(Inst { result, op, unwind: None, js: None, span }));
+    }
+
+    /// Adds an instruction that gives a value of type `ty`.
+    pub fn emit(&mut self, op: Op, ty: Type) -> Value {
+        let value = self.new_value(ty);
+        self.inst(Some(value), op);
+        value
+    }
+
+    /// Adds an instruction that gives no value.
+    pub fn effect(&mut self, op: Op) {
+        self.inst(None, op);
+    }
+
+    /// Ends the current block. What is lowered after it goes to a block no path reaches, which the SSA form drops.
+    pub fn end(&mut self, op: Op) {
+        self.inst(None, op);
+        let dead = self.block();
+        self.go_to(dead);
+    }
+
+    /// Ends the current block with a jump to `block`.
+    pub fn jump(&mut self, block: BlockId) {
+        self.end(Op::Jump(to(block)));
+    }
+
+    /// Ends the current block with a jump to `block`, whose parameter takes `value`.
+    pub fn jump_with(&mut self, block: BlockId, value: Value) {
+        self.end(Op::Jump(Edge { block, args: vec![value] }));
+    }
+
+    /// Ends the current block with a branch on `cond`.
+    pub fn branch(&mut self, cond: Value, then: BlockId, otherwise: BlockId) {
+        self.end(Op::Branch { cond, then: to(then), otherwise: to(otherwise) });
+    }
+
+    /// A new variable of type `ty`, without a value.
+    pub fn var(&mut self, ty: Type) -> Var {
+        self.vars.push(ty);
+        Var(self.vars.len() - 1)
+    }
+
+    /// The value of `var` here.
+    pub fn get(&mut self, var: Var) -> Value {
+        let value = self.new_value(self.vars[var.0].clone());
+        self.push(Item::Get { var, value });
+        value
+    }
+
+    /// Gives `var` a value.
+    pub fn set(&mut self, var: Var, value: Value) {
+        self.push(Item::Set { var, value });
+    }
+
+    /// The parameters and the blocks of the function in SSA form, or a variable read on a path that gives it no
+    /// value.
+    pub fn finish(self) -> Result<(Vec<Param>, Vec<Block>), Var> {
+        ssa::construct(self)
+    }
+}

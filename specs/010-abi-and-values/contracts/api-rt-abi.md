@@ -268,7 +268,7 @@ Throws `RangeError` `ERR_INDEX_GAP`.
 ### `rt_tdz_fail`
 
 ```rust
-extern "C-unwind" fn rt_tdz_fail(name: *const u8) -> !;
+extern "C-unwind" fn rt_tdz_fail(name: *mut u8) -> !;
 ```
 
 Throws `ReferenceError` `ERR_TDZ`; `name` is a string with the name of the binding.

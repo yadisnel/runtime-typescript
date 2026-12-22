@@ -4,10 +4,10 @@
 
 ## Phase 1: shapes and monomorphization (story 2, P1, M0)
 
-- [ ] T001 [US2] `crates/rtc-analysis/tests/shapes.rs`: field order, inheritance, presence bitmaps, shared shape ids; fail first (FR-001)
-- [ ] T002 [US2] `crates/rtc-analysis/src/reach.rs` and `shapes.rs` (FR-001, FR-010)
-- [ ] T003 [US2] `crates/rtc-analysis/tests/mono.rs`: instantiation sets, depth limit, merging of identical instantiations (FR-007)
-- [ ] T004 [US2] `crates/rtc-analysis/src/mono.rs` (FR-007)
+- [x] T001 [US2] `crates/rtc-analysis/tests/shapes.rs`: field order, inheritance, presence bitmaps, shared shape ids; fail first (FR-001)
+- [x] T002 [US2] `crates/rtc-analysis/src/reach.rs` and `shapes.rs` (FR-001, FR-010)
+- [x] T003 [US2] `crates/rtc-analysis/tests/mono.rs`: instantiation sets, depth limit, merging of identical instantiations (FR-007)
+- [x] T004 [US2] `crates/rtc-analysis/src/mono.rs` and `inspect.rs` (FR-007)
 - [ ] T005 [US2] `bench/micro/hashmap-specialized`: generic map against a hand-specialized one (SC-002)
 
 ## Phase 2: escape analysis (story 1, P1, M0)

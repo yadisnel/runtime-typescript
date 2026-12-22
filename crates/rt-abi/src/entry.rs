@@ -245,9 +245,9 @@ extern "C" fn index_gap_fail(index: i64, length: i64) -> *mut u8 {
     thrown(error(ErrorClass::Range, "ERR_INDEX_GAP", &message))
 }
 
-unsafe extern "C" fn tdz_fail(name: *const u8) -> *mut u8 {
+unsafe extern "C" fn tdz_fail(name: *mut u8) -> *mut u8 {
     // SAFETY: the contract of `rt_tdz_fail`.
-    let name = String::from_utf8_lossy(unsafe { bytes(object(name.cast_mut())) });
+    let name = String::from_utf8_lossy(unsafe { bytes(object(name)) });
     let message = format!("Cannot access '{name}' before initialization");
     thrown(error(ErrorClass::Reference, "ERR_TDZ", &message))
 }
@@ -274,7 +274,7 @@ throwing! {
 }
 throwing! {
     /// Throws the `ReferenceError` of a binding read before its initialization; `name` is a string.
-    fn rt_tdz_fail(name: *const u8) -> ! = tdz_fail;
+    fn rt_tdz_fail(name: *mut u8) -> ! = tdz_fail;
 }
 
 /// The error of the exception a landing pad got.

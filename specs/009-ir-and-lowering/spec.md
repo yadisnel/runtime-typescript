@@ -75,6 +75,8 @@ Acceptance scenarios:
   without iterator objects; over other iterables it uses the iterator protocol.
 - **FR-008**: Closures lower to a struct of captured values (by reference cell when a captured variable is assigned
   after capture, by value otherwise) and a code pointer; a closure that captures nothing is a plain function pointer.
+  The declaration of a variable counts as an assignment. When a closure exists before it runs, the cell records whether
+  it ran and a read through the closure checks it (`ERR_TDZ`). Each iteration of a `for` has its own cell.
 - **FR-009**: Classes lower to a struct, a constructor function and, for overridden methods, a vtable per class with
   slots in declaration order; `super` calls are direct.
 - **FR-010**: Destructuring, spread, rest, default parameters, optional chaining, `??`, logical assignment, template
@@ -88,8 +90,9 @@ Acceptance scenarios:
   between safepoints, generated code holds heap pointers in registers freely (the collector scans stacks
   conservatively, 011).
 - **FR-014**: Allocation sites lower to `alloc_stack`, `alloc_arena` or `alloc_heap` according to 008, with the arena check of 008 FR-006 on heap stores in every build.
-- **FR-015**: Module initialization lowers to one function per module run once per core in post-order, with the
-  temporal dead zone flag only for bindings read before initialization in a cycle.
+- **FR-015**: Module initialization lowers to one function per module run once per core in post-order. A binding has a
+  temporal dead zone flag only when something may read it before its declaration runs: a function or another module reads
+  it, and the module is in an import cycle or runs a call before the end of the declaration.
 - **FR-016**: The IR keeps the source span of every instruction for `.rt_lines` and DWARF (017).
 - **FR-017**: The island JavaScript emitter (043) reads the same IR for client functions; operations with no JavaScript
   equivalent (native integers) carry their JavaScript lowering in the IR (`i64` as `number` within ±2^53 checked, or

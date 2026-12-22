@@ -1,0 +1,15 @@
+@returned block0: v1 points to the frame of the function, and it leaves it in `return v1`
+@thrown block0: v2 points to the frame of the function, and it leaves it in `throw v2`
+@stored block0: v1 points to the frame of the function, and it leaves it in `store_field.barrier v0, 0, v1`
+@pushed block0: v1 points to the frame of the function, and it leaves it in `array_push.barrier v0, v1`
+@in_a_global block0: v1 points to the frame of the function, and it leaves it in `store_global 2, v1`
+@in_a_union block0: v2 points to the frame of the function, and it leaves it in `store_field.barrier v0, 2, v2`
+@in_a_union block0: v3 points to the frame of the function, and it leaves it in `store_field.barrier v0, 0, v3`
+@closure block0: v2 points to the frame of the function, and it leaves it in `return v2`
+@through_a_block block2: v3 points to the frame of the function, and it leaves it in `return v3`
+@resolved block0: v1 points to the frame of the function, and it leaves it in `promise_resolve v0, v1`
+@rejected block0: v1 points to the frame of the function, and it leaves it in `promise_reject v0, v1`
+@field block0: the store of v1 needs a barrier in `store_field v0, 1, v1`
+@heap_field block0: the store of v1 needs a barrier in `store_field v0, 1, v1`
+@element block0: the store of v2 needs a barrier in `store_elem v0, v1, v2`
+@push block0: the store of v2 needs a barrier in `array_push v0, v2`

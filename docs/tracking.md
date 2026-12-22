@@ -8,8 +8,8 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 010 T002, T004 to T010 and T012 to T016; 011 T001 to T005, T007 to T009, T011, T013, T014, T017 and T018 |
-| Open in 010 | T001 and T019 need generated programs (the layouts are tested with hand-written cases); T003 needs the rule of `rtc-analysis`; T011 needs 019 and T018 needs 018; T017 needs the stack switch of 009 T019 for `rt_preempt_yield`; T020 |
+| Closed tasks | 010 T002 to T010 and T012 to T016; 011 T001 to T005, T007 to T009, T011, T013, T014, T017 and T018 |
+| Open in 010 | T001 and T019 need generated programs (the layouts are tested with hand-written cases); T011 needs 019 and T018 needs 018; T017 needs the stack switch of 009 T019 for `rt_preempt_yield`; T020 |
 | Open in 011 | the benchmarks and measurements of T006, T015, T016 and T019 and the cost of the arena check in T020; T010, whose test runs only on Linux; the 503 answer of T012, which needs 033; T021 |
 | Tests | on macOS, natively: layouts, `bigint` against a reference engine, the 31 entry points with exceptions through hand-written frames, the ends of the process; the collector against a reference model under random sequences |
 | Not verified | nothing of the cycle has run on Linux, where the tests only build, for musl on both architectures; the x86-64 assembly has run nowhere |
@@ -23,6 +23,9 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 - 011 said that the collector never reads arenas, which would free a heap object held only by a request (D-062).
 - 011 released an arena in `on_task_end`, which does not know the arena of the task; `Arena::run` releases it.
 - `rt_arena_violation` asked for allocation sites that the barrier does not have; its message names the two types.
+- `rtc-analysis` gave 16 bytes to a union with a boxed member and one of 16 bytes, which takes 24.
+- `rtc-lower` declared `rt_number_to_string` as a function that never throws; it throws `ERR_RADIX` and
+  `ERR_OUT_OF_MEMORY`.
 - The declarations of a crate in the resolver corpus were ignored by git, so its test failed in a new checkout.
 
 ## 13-12-2026: the type checker (007), agreement gate

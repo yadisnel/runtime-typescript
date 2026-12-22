@@ -300,7 +300,9 @@ fn agreement(root: &Path, tsc: &tsc_agree::Tsc, only: &Wanted<'_>) -> Result<(),
     let known_text = std::fs::read_to_string(conformance_dir.join("known-differences.md")).unwrap_or_default();
     let known = tsc_agree::known_differences(&known_text);
     let work = std::env::temp_dir().join(format!("rt-tsc-agree-{}", std::process::id()));
-    let workers = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
+    let limit = std::env::var("RT_WORKERS").ok();
+    let workers =
+        tsc_agree::workers(limit.as_deref(), std::thread::available_parallelism().map_or(4, std::num::NonZero::get));
     let mut failed = Vec::new();
     let mut report_file = String::new();
     for (corpus, cases) in [(tsc_agree::Corpus::Rt, rt), (tsc_agree::Corpus::Conformance, conformance)] {

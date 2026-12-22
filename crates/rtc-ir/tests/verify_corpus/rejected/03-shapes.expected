@@ -1,0 +1,6 @@
+shape 0: its superclass, the shape 1, is not before it
+shape 2: it does not start with the fields of the shape 1
+shape 3: there is no vtable 4
+shape 4: its superclass, the shape 4, is not before it
+union 1: a member is a union or `void`
+union 2: a member is a union or `void`

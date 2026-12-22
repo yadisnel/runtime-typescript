@@ -48,6 +48,8 @@ pub struct SymbolInfo {
     pub declaring_type: Option<TypeId>,
     /// For an import, the symbol it binds to, when the module exports one.
     pub target: Option<SymbolId>,
+    /// For the object of a module (`import * as ns`, `export * as ns`), the file of that module.
+    pub namespace: Option<usize>,
 }
 
 /// The function a call resolves to.
@@ -94,6 +96,10 @@ pub struct ClassIr {
     pub value: TypeId,
     /// Its base class, by index in [`Program::classes`].
     pub base: Option<usize>,
+    /// The index of its module's file.
+    pub file: usize,
+    /// The span of its name at the declaration, or of the class when it has none.
+    pub decl: Span,
 }
 
 /// One module of the program.
@@ -109,6 +115,8 @@ pub struct ModuleIr {
     pub imports: Vec<usize>,
     /// Its exported names, each with the type of its value, or the type it names.
     pub exports: Vec<(String, TypeId)>,
+    /// The exported names that have a value, each with its symbol.
+    pub export_symbols: Vec<(String, SymbolId)>,
 }
 
 /// The key of an expression node: its file, its span and its kind, since a node and its only child may share a span.
@@ -126,6 +134,16 @@ pub(crate) struct Tables {
     references: HashMap<(usize, Span), SymbolId>,
     calls: HashMap<(usize, Span), Callee>,
     instantiations: Vec<Instantiation>,
+    type_arguments: HashMap<(usize, Span), TypeArguments>,
+}
+
+/// The type arguments of a call or a `new` of generic code, written or inferred.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TypeArguments {
+    /// The names of the type parameters, in order.
+    pub parameters: Vec<String>,
+    /// The type each one takes.
+    pub arguments: Vec<TypeId>,
 }
 
 impl Tables {
@@ -148,6 +166,11 @@ impl Tables {
     /// Records an instantiation.
     pub fn instantiation(&mut self, instantiation: Instantiation) {
         self.instantiations.push(instantiation);
+    }
+
+    /// Records the type arguments of the call or the `new` at `span` in `file`.
+    pub fn type_arguments(&mut self, file: usize, span: Span, arguments: TypeArguments) {
+        self.type_arguments.insert((file, span), arguments);
     }
 
     /// The instantiations recorded.
@@ -213,6 +236,12 @@ impl Program {
     #[must_use]
     pub fn callee_of(&self, file: usize, call: &CallExpr) -> Option<Callee> {
         self.tables.calls.get(&(file, call.span)).copied()
+    }
+
+    /// The type arguments of the call or the `new` at `span` in the module of `file`, methods included.
+    #[must_use]
+    pub fn type_arguments_at(&self, file: usize, span: Span) -> Option<&TypeArguments> {
+        self.tables.type_arguments.get(&(file, span))
     }
 
     /// The class whose instances have type `instance`.

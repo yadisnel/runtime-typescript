@@ -1,20 +1,71 @@
 # Contract: IR text format
 
+A module is its header, its files, its declarations and its functions, in that order. Printing a module and parsing the
+text gives the same module.
+
 ```text
+module "src/sum.ts"
+file "src/sum.ts"
+shape 0 Point { x: f64, "a b"?: str }
+union 0 = str | undefined
+vtable 0 { area(struct<0>) -> f64 = @Point.area, name(struct<0>) -> str = abstract }
+global 0 @count: f64
+global 1 extern @other.limit: f64
+declare @other.scale(f64) -> f64
+runtime rt_string_concat(str, str, i8) -> str safepoint nothrow
+
 fn @sum(v0: array<i32>) -> i64 span(src/sum.ts:3:1) {
-block0(v0):
+block0:
     v1 = iconst.i64 0
     v2 = iconst.i64 0
     jump block1(v1, v2)
 block1(v3: i64, v4: i64):
     v5 = array_len v0
-    v6 = icmp.slt v4, v5
+    v6 = icmp.slt v4, v5 span(4:9)
     branch v6, block2, block3
 block2:
-    preempt_check
     v7 = load_elem v0, v4
     v8 = sext.i64 v7
-    v9 = iadd.checked v3, v8 unwind block4
-    ...
+    v9 = iadd.checked v3, v8 unwind block4 span(5:5)
+    v10 = iconst.i64 1
+    v11 = iadd.wrapping v4, v10
+    preempt_check
+    jump block1(v9, v11)
+block3:
+    return v3
+block4(v12: ptr):
+    throw v12
 }
 ```
+
+- The parameters of the function are the values of its entry block, `block0`, which has no parameters of its own.
+  Blocks are numbered in the order they are written.
+- The attribute `async` of a function goes before its span.
+- An instruction is written `[value =] name operands [unwind block] [js(number)] [span(line:column)]`. Its span is
+  written when it differs from the one of the instruction before it, starting from the span of the function. It names
+  the file, `span(src/other.ts:4:9)`, when the file is not the one of the function.
+- A name with characters other than letters, digits and `_ $ . / - + @ #` is written between double quotes. Inside
+  quotes, `\"`, `\\`, `\n`, `\r`, `\t` and `\u{…}` are escapes; a lone surrogate is written `\u{d800}`.
+- `fconst` writes the shortest decimal that reads back the same value, `inf`, `-inf` or `nan`; a NaN with other bits is
+  `nan_` with its bits in hexadecimal.
+- A `;` starts a comment that ends with the line.
+
+| Instruction | Operands |
+| --- | --- |
+| `iconst.i64 5`, `fconst.f64 0.5`, `strconst "a"`, `bigconst 12` | The value |
+| `iadd.checked.unsigned v1, v2` | Two values |
+| `icmp.slt v1, v2`, `fcmp.lt v1, v2` | Two values; `eq`, `ne`, `slt`, `sle`, `sgt`, `sge`, `ult`, `ule`, `ugt` or `uge`, and `eq`, `ne`, `lt`, `le`, `gt` or `ge` |
+| `sext.i64 v1`, `cast.struct<2> v1` | The type of the result, then the value |
+| `alloc_heap struct<0>`, `alloc_heap array<i32>, v1` | The type; the capacity of an array |
+| `load_field v1, 0`, `store_field.barrier v1, 0, v2`, `has_field v1, 1` | The object, the index of the field, the value |
+| `load_elem v1, v2`, `store_elem v1, v2, v3`, `array_push v1, v2` | The array, the index, the value |
+| `load_global 0`, `store_global 0, v1` | The index of the global, the value |
+| `make_union 0, 1, v1`, `union_tag v1`, `union_payload v1, 1` | The union, the index of the member, the value |
+| `instance_of v1, struct<2>` | The object and the shape of the class |
+| `make_closure @f, v1` | The function and its environment, if it captures |
+| `call @f(v1)`, `call_indirect v1(v2)`, `call_virtual v1, 0(v2)`, `call_runtime rt_x(v1)` | The callee and the arguments; for `call_virtual`, the receiver and the slot |
+| `jump block1(v1)`, `branch v1, block1, block2(v2)` | The edges with their arguments |
+| `switch v1, block9 [0: block1, 1: block2(v2)]` | The value, the default edge and the edge of each case |
+| `return v1`, `throw v1`, `unreachable` | The value, if any |
+| `suspend v1, block2(v3)`, `resume_point 1` | The promise and the block to continue at; the number of the state |
+| `promise_new i64`, `promise_resolve v1, v2`, `promise_reject v1, v2` | The type of the value; the promise and the value, absent for `void` |

@@ -1,6 +1,6 @@
 //! The layouts of `contracts/layouts.md`: the size and alignment of each kind of value and the rule that places the
 //! fields of an object (FR-002 to FR-004, FR-007, FR-008). The compiler applies the same rule in
-//! `rtc-analysis/src/shapes.rs`; the types here are what the runtime reads and writes.
+//! `rtc-analysis/src/layout.rs`; the types here are what the runtime reads and writes.
 
 use std::mem::MaybeUninit;
 

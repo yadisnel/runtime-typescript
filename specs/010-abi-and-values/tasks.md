@@ -6,7 +6,7 @@
 
 - [ ] T001 [US1] `crates/rt-abi/tests/layouts.rs`: one generated program per row of `contracts/layouts.md`, written from TypeScript, read from Rust; fail first (FR-001 to FR-009, FR-012, FR-013)
 - [x] T002 [US1] `crates/rt-gc/src/header.rs`, re-exported by `rt-abi` (D-061): object header bits (FR-001)
-- [ ] T003 [US1] `crates/rt-abi/src/layouts.rs` and the shared rule in `crates/rtc-analysis/src/shapes.rs`: field order and alignment (FR-002)
+- [x] T003 [US1] `crates/rt-abi/src/layouts.rs` and the shared rule in `crates/rtc-analysis/src/layout.rs`, compared in `crates/rtc-analysis/tests/layout.rs`: field order and alignment (FR-002)
 - [x] T004 [US1] nullable pointers with `null` and `undefined` sentinels; tagged small optionals (FR-003)
 - [x] T005 [US1] `crates/rt-abi/src/layouts.rs`: discriminated and general unions (FR-004)
 - [x] T006 [US1] `crates/rt-abi/src/array.rs`: header, buffer, growth (FR-005)

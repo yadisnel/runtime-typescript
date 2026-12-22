@@ -1,0 +1,5 @@
+@value block0: the value is i32, expected void in `return v0`
+@nothing block0: the value is void, expected i32 in `return`
+@other block0: the value is i32, expected i64 in `return v0`
+@async_value block0: the value is i32, expected str in `return v0`
+@text block0: the error is str, not an object in `throw v0`

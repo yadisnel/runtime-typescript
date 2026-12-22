@@ -37,8 +37,8 @@ for anonymous object types the shape keeps declaration order as well, so `JSON.s
   the fields of a class have the same offsets in its subclasses.
 - Every object starts at a multiple of 16.
 
-The implementation is `ObjectLayout` in `crates/rt-abi/src/layouts.rs`; `crates/rt-abi/tests/layouts.rs` has the cases
-that `crates/rtc-analysis/src/shapes.rs` must give too.
+The implementations are `ObjectLayout` in `crates/rt-abi/src/layouts.rs` and `Layout` in
+`crates/rtc-analysis/src/layout.rs`; `crates/rtc-analysis/tests/layout.rs` compares them.
 
 ## Built-in type ids
 

@@ -6,7 +6,7 @@
 
 `rt-abi` holds the layouts as Rust types with `#[repr(C)]`, the runtime functions and their tests. The object header and
 the core context are in `rt-gc`, which `rt-abi` stands on (D-061). The compiler reads the
-same layout rules from `rtc-analysis/src/shapes.rs`, and a test generates a program per layout row that writes values
+same layout rules from `rtc-analysis/src/layout.rs`, and a test generates a program per layout row that writes values
 from TypeScript and reads them from Rust.
 
 ## Technical context

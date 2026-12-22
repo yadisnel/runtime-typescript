@@ -9,3 +9,10 @@
 
 - Decision: SARIF 2.1.0 output.
 - Reason: GitHub code scanning reads it, so CI can annotate pull requests.
+
+## R3. One page per code
+
+- Decision: one Markdown file holds everything about a code, and the messages stay beside the checks.
+- Reason: a message names types and variables that only the check knows, and most `type::` messages are those of the
+  official compiler. A template in the catalogue would repeat them and could drift. The examples live in the page a
+  developer reads, and a test compiles them.

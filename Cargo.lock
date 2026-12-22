@@ -21,6 +21,10 @@ dependencies = [
 [[package]]
 name = "rt-cli"
 version = "0.1.0"
+dependencies = [
+ "rt-toml",
+ "rtc-diag",
+]
 
 [[package]]
 name = "rt-engine"
@@ -59,8 +63,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-toml"
+version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+]
+
+[[package]]
 name = "rt-types"
 version = "0.1.0"
+
+[[package]]
+name = "rtc-analysis"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rtc-swc",
+ "rtc-types",
+]
+
+[[package]]
+name = "rtc-diag"
+version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+]
+
+[[package]]
+name = "rtc-ir"
+version = "0.1.0"
+dependencies = [
+ "rt-types",
+]
+
+[[package]]
+name = "rtc-lower"
+version = "0.1.0"
+dependencies = [
+ "rtc-ir",
+ "rtc-swc",
+ "rtc-syntax",
+ "rtc-types",
+]
 
 [[package]]
 name = "rtc-resolve"
@@ -84,12 +128,19 @@ name = "rtc-syntax"
 version = "0.1.0"
 dependencies = [
  "rt-json-core",
+ "rtc-diag",
  "rtc-swc",
 ]
 
 [[package]]
 name = "rtc-tests"
 version = "0.1.0"
+dependencies = [
+ "rtc-diag",
+ "rtc-resolve",
+ "rtc-syntax",
+ "rtc-types",
+]
 
 [[package]]
 name = "rtc-types"

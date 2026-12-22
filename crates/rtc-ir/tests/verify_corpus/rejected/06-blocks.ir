@@ -1,0 +1,55 @@
+module m
+file m.ts
+fn @empty() -> void span(m.ts:1:1) {
+}
+
+fn @no_instructions() -> void span(m.ts:1:1) {
+block0:
+}
+
+fn @entry() -> void span(m.ts:1:1) {
+block0(v0: i1):
+    return
+}
+
+fn @open() -> void span(m.ts:1:1) {
+block0:
+    safepoint
+}
+
+fn @middle() -> void span(m.ts:1:1) {
+block0:
+    return
+    return
+}
+
+fn @missing() -> void span(m.ts:1:1) {
+block0:
+    jump block4
+}
+
+fn @to_entry() -> void span(m.ts:1:1) {
+block0:
+    jump block0
+}
+
+fn @unreachable() -> void span(m.ts:1:1) {
+block0:
+    return
+block1:
+    jump block2
+block2:
+    jump block1
+}
+
+fn @resume() -> promise<void> async span(m.ts:1:1) {
+block0:
+    safepoint
+    resume_point 1
+    return
+}
+
+fn @not_a_promise() -> i32 async span(m.ts:1:1) {
+block0:
+    return
+}

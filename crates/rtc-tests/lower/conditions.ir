@@ -1,0 +1,352 @@
+module "main.ts"
+file "main.ts"
+union 0 = f64 | i1 | str | null | undefined
+union 1 = str | undefined
+union 2 = str | null
+union 3 = i1 | str | undefined
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+
+fn @main.ts#truth(v0: union<0>) -> str span(main.ts:1:1) {
+block0:
+    v1 = union_tag v0 span(2:10)
+    switch v1, block8 [0: block4, 1: block5, 2: block6, 3: block7]
+block1:
+    v2 = strconst "yes" span(2:18)
+    jump block3(v2) span(2:10)
+block2:
+    v3 = strconst "no" span(2:26)
+    jump block3(v3) span(2:10)
+block3(v4: str):
+    return v4 span(2:3)
+block4:
+    v5 = union_payload v0, 0 span(2:10)
+    v6 = fconst.f64 0.0
+    v7 = fcmp.lt v5, v6
+    v8 = fcmp.gt v5, v6
+    v9 = bor v7, v8
+    jump block9(v9)
+block5:
+    v10 = union_payload v0, 1
+    jump block9(v10)
+block6:
+    v11 = union_payload v0, 2
+    v12 = strconst ""
+    v13 = streq v11, v12
+    v14 = bnot v13
+    jump block9(v14)
+block7:
+    v15 = iconst.i1 0
+    jump block9(v15)
+block8:
+    v16 = iconst.i1 0
+    jump block9(v16)
+block9(v17: i1):
+    branch v17, block1, block2
+}
+
+fn @main.ts#pick(v0: f64, v1: union<1>, v2: union<2>) -> str span(main.ts:5:1) {
+block0:
+    v3 = fconst.f64 1.0 span(6:22)
+    v4 = fcmp.gt v0, v3 span(6:18)
+    branch v4, block1, block2
+block1:
+    v5 = union_tag v1
+    switch v5, block5 [0: block4]
+block2:
+    v6 = make_union 3, 0, v4
+    jump block3(v6)
+block3(v7: union<3>):
+    v8 = union_tag v7 span(6:17)
+    switch v8, block12 [0: block10, 1: block11]
+block4:
+    v9 = union_payload v1, 0 span(6:18)
+    v10 = make_union 3, 1, v9
+    jump block6(v10)
+block5:
+    v11 = undefined
+    v12 = make_union 3, 2, v11
+    jump block6(v12)
+block6(v13: union<3>):
+    jump block3(v13)
+block7:
+    jump block9(v2) span(6:17)
+block8:
+    v14 = union_payload v7, 1
+    v15 = make_union 2, 0, v14
+    jump block9(v15)
+block9(v16: union<2>):
+    v17 = union_tag v1 span(7:18)
+    v18 = iconst.i32 1
+    v19 = icmp.eq v17, v18
+    branch v19, block14, block15
+block10:
+    v20 = union_payload v7, 0 span(6:17)
+    jump block13(v20)
+block11:
+    v21 = union_payload v7, 1
+    v22 = strconst ""
+    v23 = streq v21, v22
+    v24 = bnot v23
+    jump block13(v24)
+block12:
+    v25 = iconst.i1 0
+    jump block13(v25)
+block13(v26: i1):
+    branch v26, block8, block7
+block14:
+    jump block16(v2) span(7:18)
+block15:
+    v27 = union_payload v1, 0
+    v28 = make_union 2, 0, v27
+    jump block16(v28)
+block16(v29: union<2>):
+    v30 = union_tag v29
+    v31 = iconst.i32 1
+    v32 = icmp.eq v30, v31
+    branch v32, block17, block18
+block17:
+    v33 = strconst "none" span(7:28)
+    jump block19(v33) span(7:18)
+block18:
+    v34 = union_payload v29, 0
+    jump block19(v34)
+block19(v35: str):
+    v36 = union_tag v16 span(8:10)
+    switch v36, block21 [0: block20]
+block20:
+    v37 = union_payload v16, 0
+    jump block22(v37)
+block21:
+    v38 = strconst "null"
+    jump block22(v38)
+block22(v39: str):
+    v40 = strconst " "
+    v41 = iconst.i8 0
+    v42 = call_runtime rt_string_concat(v39, v40, v41)
+    v43 = iconst.i8 0
+    v44 = call_runtime rt_string_concat(v42, v35, v43)
+    v45 = strconst " "
+    v46 = iconst.i8 0
+    v47 = call_runtime rt_string_concat(v44, v45, v46)
+    v48 = fconst.f64 1.0 span(8:38)
+    v49 = fcmp.gt v0, v48 span(8:34)
+    v50 = bnot v49 span(8:32)
+    branch v50, block24, block23
+block23:
+    v51 = union_tag v1 span(8:44)
+    switch v51, block27 [0: block26]
+block24:
+    jump block25(v50) span(8:32)
+block25(v52: i1):
+    branch v52, block30, block31 span(8:10)
+block26:
+    v53 = union_payload v1, 0 span(8:44)
+    v54 = strconst ""
+    v55 = streq v53, v54
+    v56 = bnot v55
+    jump block28(v56)
+block27:
+    v57 = iconst.i1 0
+    jump block28(v57)
+block28(v58: i1):
+    v59 = bnot v58
+    jump block25(v59) span(8:32)
+block29(v60: str):
+    v61 = iconst.i8 0 span(8:10)
+    v62 = call_runtime rt_string_concat(v47, v60, v61)
+    return v62 span(8:3)
+block30:
+    v63 = strconst "true" span(8:10)
+    jump block29(v63)
+block31:
+    v64 = strconst "false"
+    jump block29(v64)
+}
+
+fn @main.ts#assign(v0: union<2>, v1: f64) -> str span(main.ts:11:1) {
+block0:
+    v2 = union_tag v0 span(13:3)
+    v3 = iconst.i32 1
+    v4 = icmp.eq v2, v3
+    branch v4, block1, block2
+block1:
+    v5 = strconst "filled" span(13:9)
+    v6 = make_union 2, 0, v5 span(13:3)
+    jump block3(v6, v6)
+block2:
+    jump block3(v0, v0)
+block3(v7: union<2>, v8: union<2>):
+    v9 = fconst.f64 0.0 span(15:3)
+    v10 = fcmp.lt v1, v9
+    v11 = fcmp.gt v1, v9
+    v12 = bor v10, v11
+    branch v12, block5, block4
+block4:
+    v13 = fconst.f64 5.0 span(15:9)
+    jump block6(v13, v13) span(15:3)
+block5:
+    jump block6(v1, v1)
+block6(v14: f64, v15: f64):
+    v16 = fconst.f64 0.0 span(17:3)
+    v17 = fcmp.lt v1, v16
+    v18 = fcmp.gt v1, v16
+    v19 = bor v17, v18
+    branch v19, block7, block8
+block7:
+    v20 = fconst.f64 9.0 span(17:9)
+    jump block9(v20, v20) span(17:3)
+block8:
+    jump block9(v1, v1)
+block9(v21: f64, v22: f64):
+    v23 = union_payload v8, 0 span(18:13)
+    v24 = strconst " " span(18:10)
+    v25 = iconst.i8 0
+    v26 = call_runtime rt_string_concat(v23, v24, v25)
+    v27 = iconst.i32 10
+    v28 = iconst.i8 0
+    v29 = call_runtime rt_number_to_string(v15, v27, v28)
+    v30 = iconst.i8 0
+    v31 = call_runtime rt_string_concat(v26, v29, v30)
+    v32 = strconst " "
+    v33 = iconst.i8 0
+    v34 = call_runtime rt_string_concat(v31, v32, v33)
+    v35 = iconst.i32 10
+    v36 = iconst.i8 0
+    v37 = call_runtime rt_number_to_string(v22, v35, v36)
+    v38 = iconst.i8 0
+    v39 = call_runtime rt_string_concat(v34, v37, v38)
+    return v39 span(18:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:21:8) {
+block0:
+    v0 = strconst "" span(22:19)
+    v1 = make_union 0, 2, v0 span(22:13)
+    v2 = call @main.ts#truth(v1)
+    v3 = strconst "a" span(22:31)
+    v4 = make_union 0, 2, v3 span(22:25)
+    v5 = call @main.ts#truth(v4)
+    v6 = iconst.i8 0 span(22:13)
+    v7 = call_runtime rt_string_concat(v2, v5, v6)
+    v8 = fconst.f64 0.0 span(22:44)
+    v9 = make_union 0, 0, v8 span(22:38)
+    v10 = call @main.ts#truth(v9)
+    v11 = iconst.i8 0 span(22:13)
+    v12 = call_runtime rt_string_concat(v7, v10, v11)
+    v13 = fconst.f64 0.0 span(22:55)
+    v14 = fconst.f64 0.0 span(22:59)
+    v15 = fdiv v13, v14 span(22:55)
+    v16 = make_union 0, 0, v15 span(22:49)
+    v17 = call @main.ts#truth(v16)
+    v18 = iconst.i8 0 span(22:13)
+    v19 = call_runtime rt_string_concat(v12, v17, v18)
+    v20 = fconst.f64 1.0 span(22:71)
+    v21 = fneg v20 span(22:70)
+    v22 = make_union 0, 0, v21 span(22:64)
+    v23 = call @main.ts#truth(v22)
+    v24 = iconst.i8 0 span(22:13)
+    v25 = call_runtime rt_string_concat(v19, v23, v24)
+    v26 = iconst.i1 0 span(22:82)
+    v27 = make_union 0, 1, v26 span(22:76)
+    v28 = call @main.ts#truth(v27)
+    v29 = iconst.i8 0 span(22:13)
+    v30 = call_runtime rt_string_concat(v25, v28, v29)
+    v31 = null span(22:97)
+    v32 = make_union 0, 3, v31 span(22:91)
+    v33 = call @main.ts#truth(v32)
+    v34 = iconst.i8 0 span(22:13)
+    v35 = call_runtime rt_string_concat(v30, v33, v34)
+    v36 = undefined span(22:111)
+    v37 = make_union 0, 4, v36 span(22:105)
+    v38 = call @main.ts#truth(v37)
+    v39 = iconst.i8 0 span(22:13)
+    v40 = call_runtime rt_string_concat(v35, v38, v39)
+    v41 = strconst "|" span(23:10)
+    v42 = fconst.f64 2.0 span(23:21)
+    v43 = strconst "b" span(23:24)
+    v44 = null span(23:29)
+    v45 = make_union 1, 0, v43 span(23:16)
+    v46 = make_union 2, 1, v44
+    v47 = call @main.ts#pick(v42, v45, v46)
+    v48 = iconst.i8 0 span(23:10)
+    v49 = call_runtime rt_string_concat(v41, v47, v48)
+    v50 = strconst "|" span(23:37)
+    v51 = iconst.i8 0 span(23:10)
+    v52 = call_runtime rt_string_concat(v49, v50, v51)
+    v53 = fconst.f64 0.0 span(23:48)
+    v54 = undefined span(23:51)
+    v55 = strconst "c" span(23:62)
+    v56 = make_union 1, 1, v54 span(23:43)
+    v57 = make_union 2, 0, v55
+    v58 = call @main.ts#pick(v53, v56, v57)
+    v59 = iconst.i8 0 span(23:10)
+    v60 = call_runtime rt_string_concat(v52, v58, v59)
+    v61 = strconst "|" span(23:69)
+    v62 = iconst.i8 0 span(23:10)
+    v63 = call_runtime rt_string_concat(v60, v61, v62)
+    v64 = fconst.f64 2.0 span(23:80)
+    v65 = strconst "" span(23:83)
+    v66 = null span(23:87)
+    v67 = make_union 1, 0, v65 span(23:75)
+    v68 = make_union 2, 1, v66
+    v69 = call @main.ts#pick(v64, v67, v68)
+    v70 = iconst.i8 0 span(23:10)
+    v71 = call_runtime rt_string_concat(v63, v69, v70)
+    v72 = strconst "|" span(23:95)
+    v73 = iconst.i8 0 span(23:10)
+    v74 = call_runtime rt_string_concat(v71, v72, v73)
+    v75 = fconst.f64 2.0 span(23:106)
+    v76 = undefined span(23:109)
+    v77 = null span(23:120)
+    v78 = make_union 1, 1, v76 span(23:101)
+    v79 = make_union 2, 1, v77
+    v80 = call @main.ts#pick(v75, v78, v79)
+    v81 = iconst.i8 0 span(23:10)
+    v82 = call_runtime rt_string_concat(v74, v80, v81)
+    v83 = iconst.i8 0 span(23:3)
+    v84 = call_runtime rt_string_concat(v40, v82, v83)
+    v85 = strconst "|" span(24:10)
+    v86 = null span(24:23)
+    v87 = fconst.f64 0.0 span(24:29)
+    v88 = make_union 2, 1, v86 span(24:16)
+    v89 = call @main.ts#assign(v88, v87)
+    v90 = iconst.i8 0 span(24:10)
+    v91 = call_runtime rt_string_concat(v85, v89, v90)
+    v92 = strconst "|" span(24:34)
+    v93 = iconst.i8 0 span(24:10)
+    v94 = call_runtime rt_string_concat(v91, v92, v93)
+    v95 = strconst "set" span(24:47)
+    v96 = fconst.f64 2.0 span(24:54)
+    v97 = make_union 2, 0, v95 span(24:40)
+    v98 = call @main.ts#assign(v97, v96)
+    v99 = iconst.i8 0 span(24:10)
+    v100 = call_runtime rt_string_concat(v94, v98, v99)
+    v101 = iconst.i8 0 span(24:3)
+    v102 = call_runtime rt_string_concat(v84, v100, v101)
+    v103 = strconst "" span(25:15)
+    v104 = streq v102, v103 span(25:7)
+    branch v104, block1, block2 span(25:3)
+block1:
+    v105 = strconst "empty" span(26:12)
+    return v105 span(26:5)
+block2:
+    v106 = strconst "x" span(27:22)
+    v107 = streq v102, v106 span(27:14)
+    v108 = bnot v107
+    branch v108, block4, block5 span(27:10)
+block3:
+    v109 = strconst "never" span(30:10)
+    return v109 span(30:3)
+block4:
+    return v102 span(28:5)
+block5:
+    jump block6 span(27:10)
+block6:
+    jump block3 span(25:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:1:1) {
+block0:
+    return
+}
