@@ -4,7 +4,7 @@
 
 #![forbid(unsafe_code)]
 
-mod cfg;
+pub mod cfg;
 pub mod func;
 pub mod inst;
 mod lexer;
@@ -14,7 +14,7 @@ pub mod printer;
 mod regions;
 pub mod text;
 pub mod types;
-mod typing;
+pub mod typing;
 pub mod verify;
 
 pub use func::{

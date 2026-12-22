@@ -208,11 +208,26 @@ impl ModuleCx<'_> {
             || (matches!(member, Type::Closure(_)) && self.closure_in(target).is_some())
     }
 
+    /// The text of `ty`, the same one in every module: the number of a shape or of a union is of this module only.
+    pub fn identity(&self, ty: &Type) -> String {
+        let all = |types: &[Type], between| types.iter().map(|ty| self.identity(ty)).collect::<Vec<_>>().join(between);
+        match ty {
+            Type::Struct(shape) => self.out.shapes[*shape as usize].name.clone(),
+            Type::Union(id) => format!("({})", all(&self.out.unions[*id as usize], "|")),
+            Type::Array(element) => format!("array<{}>", self.identity(element)),
+            Type::Promise(value) => format!("promise<{}>", self.identity(value)),
+            Type::Closure(signature) => {
+                format!("closure<({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
+            }
+            ty => ty.to_string(),
+        }
+    }
+
     /// The type of a value of one of `members`: the only one, or the union of all, the same one whatever their
-    /// order. `null` and `undefined` come last.
+    /// order and in every module. `null` and `undefined` come last.
     pub fn union(&mut self, members: &[Type]) -> Type {
         let mut flat: Vec<Type> = members.iter().flat_map(|m| self.members(m)).collect();
-        flat.sort_by_cached_key(|ty| (is_unit(ty), ty.to_string()));
+        flat.sort_by_cached_key(|ty| (is_unit(ty), self.identity(ty)));
         flat.dedup();
         if let [only] = flat.as_slice() {
             return only.clone();

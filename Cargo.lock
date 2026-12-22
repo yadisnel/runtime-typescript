@@ -101,6 +101,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-codegen-common"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rtc-analysis",
+ "rtc-ir",
+]
+
+[[package]]
+name = "rtc-codegen-cranelift"
+version = "0.1.0"
+dependencies = [
+ "rtc-analysis",
+ "rtc-codegen-common",
+ "rtc-codegen-harness",
+ "rtc-cranelift",
+ "rtc-ir",
+ "rtc-lower",
+ "rtc-types",
+]
+
+[[package]]
+name = "rtc-codegen-harness"
+version = "0.1.0"
+dependencies = [
+ "rt-abi",
+ "rt-gc",
+]
+
+[[package]]
 name = "rtc-cranelift"
 version = "0.1.0"
 dependencies = [

@@ -31,6 +31,7 @@ pub struct ObjectBuilder {
     per_function_section: bool,
     per_data_object_section: bool,
     unwind_info: bool,
+    personality: Option<String>,
 }
 
 impl ObjectBuilder {
@@ -74,6 +75,7 @@ impl ObjectBuilder {
             per_function_section: false,
             per_data_object_section: false,
             unwind_info: false,
+            personality: None,
         })
     }
 
@@ -107,6 +109,13 @@ impl ObjectBuilder {
         self.unwind_info = unwind_info;
         self
     }
+
+    /// The symbol of the personality function of the functions that get
+    /// language-specific data with [`ObjectModule::set_function_lsda`].
+    pub fn personality(&mut self, name: &str) -> &mut Self {
+        self.personality = Some(name.to_owned());
+        self
+    }
 }
 
 /// An `ObjectModule` implements `Module` and emits ".o" files using the `object` library.
@@ -126,6 +135,9 @@ pub struct ObjectModule {
     per_function_section: bool,
     per_data_object_section: bool,
     unwind: Option<crate::object::unwind::UnwindBuilder>,
+    personality: Option<String>,
+    /// Whether some function has language-specific data.
+    has_lsda: bool,
 }
 
 impl ObjectModule {
@@ -150,6 +162,19 @@ impl ObjectModule {
             per_function_section: builder.per_function_section,
             per_data_object_section: builder.per_data_object_section,
             unwind,
+            personality: builder.personality,
+            has_lsda: false,
+        }
+    }
+
+    /// Give a defined function its language-specific data, which the
+    /// personality function of the object reads.
+    pub fn set_function_lsda(&mut self, function: FuncId, lsda: DataId) {
+        let function = self.functions[function].unwrap().0;
+        let lsda = self.data_objects[lsda].unwrap().0;
+        if let Some(unwind) = &mut self.unwind {
+            unwind.set_lsda(function, lsda);
+            self.has_lsda = true;
         }
     }
 }
@@ -338,7 +363,7 @@ impl Module for ObjectModule {
         self.define_function_inner(func_id, alignment, buffer.data(), relocs)?;
         if let (Some(builder), Some(info)) = (self.unwind.as_mut(), unwind_info) {
             let symbol = self.functions[func_id].unwrap().0;
-            builder.add_function(&*self.isa, symbol, info);
+            builder.add_function(symbol, info);
         }
         Ok(())
     }
@@ -574,8 +599,16 @@ impl ObjectModule {
         );
 
         if let Some(unwind) = self.unwind.take() {
+            let personality = self
+                .has_lsda
+                .then(|| {
+                    self.personality
+                        .take()
+                        .map(|name| self.runtime_symbol(&name))
+                })
+                .flatten();
             unwind
-                .finish(&mut self.object, &*self.isa)
+                .finish(&mut self.object, &*self.isa, personality)
                 .expect("failed to emit .eh_frame section");
         }
 
@@ -584,6 +617,23 @@ impl ObjectModule {
             functions: self.functions,
             data_objects: self.data_objects,
         }
+    }
+
+    /// The symbol of a function that nobody has declared, or else its own.
+    fn runtime_symbol(&mut self, name: &str) -> SymbolId {
+        if let Some(symbol) = self.object.symbol_id(name.as_bytes()) {
+            return symbol;
+        }
+        self.object.add_symbol(Symbol {
+            name: name.as_bytes().to_vec(),
+            value: 0,
+            size: 0,
+            kind: SymbolKind::Text,
+            scope: SymbolScope::Unknown,
+            weak: false,
+            section: SymbolSection::Undefined,
+            flags: SymbolFlags::None,
+        })
     }
 
     /// This should only be called during finish because it creates
