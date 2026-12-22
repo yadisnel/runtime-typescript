@@ -1,0 +1,535 @@
+//! The entry points of allocation, strings, numbers, `bigint`, promises and microtasks (010 T014, T015, T017), called as
+//! compiled code calls them.
+
+use std::cell::RefCell;
+use std::ptr::NonNull;
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use crate::common::Core;
+use crate::frames::caught;
+use rt_abi::array::Array;
+use rt_abi::bigint::{as_inline, inline};
+use rt_abi::entry::{
+    rt_alloc_arena, rt_alloc_array, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary, rt_bigint_compare,
+    rt_bigint_to_string, rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string, rt_preempt_yield, rt_promise_new,
+    rt_promise_reject, rt_promise_resolve, rt_string_compare, rt_string_concat, rt_string_from_utf8,
+    rt_string_to_number, rt_string_utf16_index, rt_write_barrier,
+};
+use rt_abi::error::ErrorObject;
+use rt_abi::header::{Flags, Region};
+use rt_abi::microtasks;
+use rt_abi::object::{header, kind};
+use rt_abi::promise::{FLAG_HANDLED, Promise, PromiseState, VALUE_OFFSET};
+use rt_abi::string::{FLAG_ASCII, FLAG_INDEX_BUILT, FLAG_LONE_SURROGATES, JsString};
+use rt_abi::string_object::{Literal, StringObject, bytes};
+use rt_gc::{Arena, CollectKind, GcParams, Heap, TaskKind, TypeInfo};
+
+const HEAP: u8 = 0;
+const ARENA: u8 = 1;
+const NODE: u32 = 260;
+/// `promise <i64>`, `promise <string>`, `promise <string | f64>` and `promise <void>`.
+const PROMISE_I64: u32 = 261;
+const PROMISE_STRING: u32 = 262;
+const PROMISE_UNION: u32 = 263;
+const PROMISE_VOID: u32 = 264;
+
+fn start() -> Core {
+    let core = Core::start();
+    TypeInfo::register(NODE, 16, &[8]);
+    TypeInfo::register(PROMISE_I64, 40, &[16, 24]);
+    TypeInfo::register(PROMISE_STRING, 40, &[16, 24, 32]);
+    TypeInfo::register(PROMISE_UNION, 48, &[16, 24, 0x28 | rt_gc::type_info::AMBIGUOUS]);
+    TypeInfo::register(PROMISE_VOID, 32, &[16, 24]);
+    core
+}
+
+fn live(pointer: *mut u8) -> NonNull<u8> {
+    NonNull::new(pointer).expect("an object")
+}
+
+fn region(pointer: *mut u8) -> Region {
+    // SAFETY: the tests ask about live objects.
+    unsafe { header(live(pointer)) }.region()
+}
+
+fn string(text: &str, to: u8) -> *mut u8 {
+    // SAFETY: the bytes of a text.
+    unsafe { rt_string_from_utf8(text.as_ptr(), text.len(), to) }
+}
+
+fn string_fields(string: *mut u8) -> &'static StringObject {
+    // SAFETY: a live string.
+    unsafe { live(string).cast().as_ref() }
+}
+
+fn text(string: *mut u8) -> Vec<u8> {
+    // SAFETY: a live string.
+    unsafe { bytes(live(string)) }.to_vec()
+}
+
+fn array(pointer: *mut u8) -> &'static mut Array {
+    // SAFETY: a live array, which one test at a time reads and writes.
+    unsafe { live(pointer).cast().as_mut() }
+}
+
+fn promise(pointer: *mut u8) -> &'static Promise {
+    // SAFETY: a live promise.
+    unsafe { live(pointer).cast().as_ref() }
+}
+
+/// Fulfills a promise with `value`, which is of its type.
+fn resolve<T: Copy>(promise: *mut u8, value: T) {
+    // SAFETY: a live promise and a value of its type.
+    unsafe { rt_promise_resolve(promise, (&raw const value).cast()) };
+}
+
+/// The `code` of the error `f` throws.
+fn code<T>(mut f: impl FnMut() -> T) -> String {
+    let error = caught(|| {
+        f();
+    })
+    .expect("it throws")
+    .cast::<ErrorObject>();
+    // SAFETY: an error that was just thrown.
+    String::from_utf8(text(unsafe { error.as_ref() }.code)).expect("UTF-8")
+}
+
+#[test]
+fn objects_go_where_they_are_asked_to() {
+    let _core = start();
+    // SAFETY: registered types.
+    unsafe {
+        let in_heap = rt_alloc_heap(NODE, 16);
+        assert_eq!((region(in_heap), header(live(in_heap)).type_id()), (Region::Heap, NODE));
+        assert_eq!(region(rt_alloc_arena(NODE, 16)), Region::Heap, "without an arena");
+        let _arena = Arena::enter();
+        assert_eq!(region(rt_alloc_arena(NODE, 16)), Region::Arena);
+        assert_eq!(region(rt_alloc_heap(NODE, 16)), Region::Heap);
+    }
+}
+
+#[test]
+fn arrays_grow_and_keep_their_elements() {
+    let _core = start();
+    for to in [HEAP, ARENA] {
+        let _arena = Arena::enter();
+        // SAFETY: an array of `i32`, read and written inside its capacity.
+        unsafe {
+            let object = rt_alloc_array(kind::RAW, 4, 0, to);
+            let _kept = (to == HEAP).then(|| Heap::root(live(object)));
+            assert!(array(object).elements.is_null() && array(object).buffer().is_none());
+            let mut capacities = Vec::new();
+            for i in 0..100_i32 {
+                let list = array(object);
+                if list.length == list.capacity {
+                    rt_array_grow(object, kind::RAW, 4, list.length + 1);
+                    capacities.push(array(object).capacity);
+                }
+                let list = array(object);
+                list.elements.cast::<std::ffi::c_void>().cast::<i32>().add(usize::try_from(i).expect("i")).write(i);
+                list.length += 1;
+            }
+            assert_eq!(capacities, [4, 8, 16, 32, 64, 128]);
+            Heap::collect(CollectKind::Major);
+            let list = array(object);
+            let elements = std::slice::from_raw_parts(list.elements.cast::<std::ffi::c_void>().cast::<i32>(), 100);
+            assert!(elements.iter().copied().eq(0..100));
+            let buffer = list.buffer().expect("a buffer").as_ptr();
+            assert_eq!(((*buffer).header.region(), (*buffer).elem_type, (*buffer).elem_size), (region(object), 1, 4));
+            rt_array_grow(object, kind::RAW, 4, 10);
+            assert_eq!(array(object).capacity, 128, "it never shrinks");
+        }
+    }
+}
+
+#[test]
+fn an_array_keeps_its_objects_alive_as_it_grows() {
+    let _core = Core::with(64 << 20, GcParams { stress: true, ..GcParams::default() });
+    // SAFETY: an array of strings, written inside its capacity with the barrier.
+    unsafe {
+        let object = rt_alloc_array(kind::POINTER, 8, 1, HEAP);
+        let _kept = Heap::root(live(object));
+        for i in 0..40 {
+            let element = Heap::root(live(string(&format!("element {i}"), HEAP)));
+            if array(object).length == array(object).capacity {
+                rt_array_grow(object, kind::POINTER, 8, i + 1);
+            }
+            let slot = array(object).elements.cast::<std::ffi::c_void>().cast::<*mut u8>();
+            let slot = slot.add(usize::try_from(i).expect("i"));
+            rt_write_barrier(object, slot, element.object().as_ptr());
+            slot.write(element.object().as_ptr());
+            array(object).length += 1;
+        }
+        let slots = array(object).elements.cast::<std::ffi::c_void>().cast::<*mut u8>();
+        for i in 0..40 {
+            assert_eq!(text(slots.add(i).read()), format!("element {i}").as_bytes());
+        }
+    }
+}
+
+#[test]
+fn an_array_of_an_outer_arena_does_not_grow_into_the_inner_one() {
+    let _core = start();
+    let _request = Arena::enter();
+    // SAFETY: arrays of `i64`.
+    unsafe {
+        let outer = rt_alloc_array(kind::RAW, 8, 1, ARENA);
+        let message = Arena::enter();
+        rt_array_grow(outer, kind::RAW, 8, 2);
+        let buffer = array(outer).buffer().expect("a buffer").cast::<u8>().as_ptr();
+        assert_eq!(region(buffer), Region::Heap, "the arena of the message ends before the array");
+        drop(message);
+        Heap::collect(CollectKind::Major);
+        assert_eq!(Heap::stats().live_bytes, 48);
+    }
+}
+
+#[test]
+fn memory_that_runs_out_in_a_request_is_an_error() {
+    let _core = Core::with(2 << 20, GcParams::default());
+    let mut request = std::pin::pin!(Arena::run(TaskKind::Request, async {
+        // SAFETY: each one throws inside a `catch`.
+        unsafe {
+            let array = rt_alloc_array(kind::RAW, 8, 0, HEAP);
+            let word = inline(1).expect("inline");
+            let empty = string("", HEAP);
+            for failure in [
+                code(|| rt_alloc_heap(kind::RAW, 4 << 20)),
+                code(|| rt_alloc_arena(kind::RAW, 4 << 20)),
+                code(|| rt_alloc_array(kind::RAW, 8, i64::MAX, HEAP)),
+                code(|| rt_alloc_array(kind::RAW, 8, -1, ARENA)),
+                code(|| rt_array_grow(array, kind::RAW, 8, 1 << 20)),
+                code(|| rt_string_concat(string(&"a".repeat(1 << 20), ARENA), empty, HEAP)),
+            ] {
+                assert_eq!(failure, "ERR_OUT_OF_MEMORY");
+            }
+            assert_eq!(rt_bigint_compare(word, word), 0);
+        }
+    }));
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    assert!(request.as_mut().poll(&mut context).is_ready());
+}
+
+#[test]
+fn a_store_marks_the_card_of_an_old_object() {
+    let _core = start();
+    // SAFETY: nodes with one pointer at byte 8.
+    unsafe {
+        let old = Heap::root(live(rt_alloc_heap(NODE, 16)));
+        Heap::collect(CollectKind::Minor);
+        let young = rt_alloc_heap(NODE, 16);
+        let field = old.object().cast::<*mut u8>().add(1).as_ptr();
+        rt_write_barrier(old.object().as_ptr(), field, young);
+        field.write(young);
+        rt_write_barrier(std::ptr::null_mut(), field, young);
+        Heap::collect(CollectKind::Minor);
+        assert!(header(live(young)).has(Flags::OLD | Flags::MARK));
+    }
+}
+
+/// Texts of every width, with pairs at the marks of the index, and a lone surrogate.
+fn samples() -> Vec<JsString> {
+    let mut samples: Vec<JsString> = ["", "a", "ascii only", "é", "日本語", "a😀b", "\u{FFFF}"]
+        .iter()
+        .map(|text| text.parse().expect("a string"))
+        .collect();
+    samples.push("x😀é".repeat(50).parse().expect("a string"));
+    samples.push(format!("{}😀{}", "y".repeat(63), "z".repeat(200)).parse().expect("a string"));
+    samples.push(JsString::from_utf16(&[0x61, 0xD83D]).expect("a string"));
+    samples.push(JsString::from_utf16(&[0xDE00, 0x62]).expect("a string"));
+    samples
+}
+
+/// The string object of a [`JsString`].
+fn object_of(sample: &JsString, to: u8) -> *mut u8 {
+    let made = rt_abi::string_object::from_units(&sample.utf16_units().collect::<Vec<_>>(), rt_abi::alloc::region(to));
+    made.expect("a string").as_ptr()
+}
+
+#[test]
+fn strings_have_the_fields_of_their_text() {
+    let _core = start();
+    for sample in samples() {
+        let object = object_of(&sample, HEAP);
+        let fields = string_fields(object);
+        assert_eq!((fields.byte_length, fields.utf16_length), (sample.byte_len(), sample.len()));
+        assert_eq!((fields.flags, fields.hash, fields.index.is_null()), (sample.flags(), 0, true));
+        assert_eq!(text(object), sample.as_wtf8());
+    }
+    // SAFETY: an empty text at no address, and bytes that are not UTF-8.
+    unsafe {
+        assert_eq!(text(rt_string_from_utf8(std::ptr::null(), 0, HEAP)), b"");
+        let wrong = b"ab\xFFcd";
+        assert_eq!(code(|| rt_string_from_utf8(wrong.as_ptr(), 5, HEAP)), "ERR_ENCODING_INVALID_DATA");
+    }
+}
+
+#[test]
+fn concatenation_and_order_are_those_of_the_text() {
+    let _core = start();
+    let samples = samples();
+    for a in &samples {
+        for b in &samples {
+            let (x, y) = (object_of(a, HEAP), object_of(b, HEAP));
+            // SAFETY: live strings.
+            unsafe {
+                let joined = rt_string_concat(x, y, HEAP);
+                let expected = a.concat(b).expect("a string");
+                assert_eq!(text(joined), expected.as_wtf8());
+                let fields = string_fields(joined);
+                assert_eq!((fields.utf16_length, fields.flags), (expected.len(), expected.flags()));
+                assert_eq!(rt_string_compare(x, y), a.compare(b) as i32);
+            }
+        }
+    }
+}
+
+#[test]
+fn an_empty_operand_gives_the_other_string_when_it_lives_long_enough() {
+    static LITERAL: Literal<3> = Literal::ascii(b"abc");
+    let _core = start();
+    let _arena = Arena::enter();
+    let (empty, in_arena, in_heap) = (string("", ARENA), string("abc", ARENA), string("abc", HEAP));
+    // SAFETY: live strings.
+    unsafe {
+        for (a, b, to, same) in [
+            (in_arena, empty, ARENA, in_arena),
+            (empty, in_arena, ARENA, in_arena),
+            (in_heap, empty, HEAP, in_heap),
+            (in_heap, empty, ARENA, in_heap),
+            (LITERAL.object(), empty, HEAP, LITERAL.object()),
+        ] {
+            assert_eq!(rt_string_concat(a, b, to), same);
+        }
+        let copy = rt_string_concat(in_arena, empty, HEAP);
+        assert_eq!((region(copy), text(copy)), (Region::Heap, b"abc".to_vec()));
+    }
+    assert_eq!(string_fields(LITERAL.object()).hash, "abc".parse::<JsString>().expect("a string").hash());
+}
+
+#[test]
+fn a_utf16_index_finds_the_byte_of_each_unit() {
+    let _core = start();
+    for sample in samples() {
+        let arena = Arena::enter();
+        for to in [HEAP, ARENA] {
+            let object = object_of(&sample, to);
+            for unit in -1..=i64::from(sample.len()) + 1 {
+                let expected = u32::try_from(unit).ok().and_then(|unit| sample.byte_offset(unit));
+                // SAFETY: a live string.
+                assert_eq!(unsafe { rt_string_utf16_index(object, unit) }, expected.map_or(-1, i64::from), "{unit}");
+            }
+            let fields = string_fields(object);
+            let indexed = !sample.is_ascii() && sample.len() > 64;
+            assert_eq!((!fields.index.is_null(), fields.flags & FLAG_INDEX_BUILT != 0), (indexed, indexed));
+            if indexed {
+                assert_eq!(region(fields.index), Region::Heap);
+                let _kept = (to == HEAP).then(|| Heap::root(live(object)));
+                Heap::collect(CollectKind::Major);
+                // SAFETY: a live string, whose index the string or its arena keeps.
+                let found = unsafe { rt_string_utf16_index(object, 64) };
+                assert_eq!(found, i64::from(sample.byte_offset(64).expect("64")));
+            }
+        }
+        drop(arena);
+    }
+}
+
+#[test]
+fn a_string_without_room_for_its_index_is_walked() {
+    let _core = Core::with(1 << 20, GcParams::default());
+    let sample: JsString = "é".repeat(100).parse().expect("a string");
+    let _arena = Arena::enter();
+    let object = object_of(&sample, ARENA);
+    // SAFETY: a live string.
+    assert_eq!(unsafe { rt_string_utf16_index(object, 70) }, 140);
+    assert!(string_fields(object).index.is_null());
+}
+
+#[test]
+fn numbers_and_strings_convert() {
+    let _core = start();
+    // SAFETY: live strings; the last one throws inside a `catch`.
+    unsafe {
+        for (value, radix, expected) in [(0.1, 10, "0.1"), (255.0, 16, "ff"), (f64::NAN, 2, "NaN"), (-0.0, 10, "0")] {
+            assert_eq!(text(rt_number_to_string(value, radix, HEAP)), expected.as_bytes());
+        }
+        assert_eq!(code(|| rt_number_to_string(1.0, 37, HEAP)), "ERR_RADIX");
+        for (source, expected) in [(" 12.5 ", 12.5), ("", 0.0), ("0x1F", 31.0), ("-Infinity", f64::NEG_INFINITY)] {
+            assert_eq!(rt_string_to_number(string(source, HEAP)).to_bits(), f64::to_bits(expected));
+        }
+        assert!(rt_string_to_number(string("12n", HEAP)).is_nan());
+        let lone = object_of(&JsString::from_utf16(&[0x31, 0xD800]).expect("a string"), HEAP);
+        assert_eq!(string_fields(lone).flags & (FLAG_ASCII | FLAG_LONE_SURROGATES), FLAG_LONE_SURROGATES);
+        assert!(rt_string_to_number(lone).is_nan());
+    }
+}
+
+#[test]
+fn bigint_operations_allocate_their_limbs() {
+    let _core = start();
+    let small = |v| inline(v).expect("inline");
+    let digits = |word| text(unsafe_digits(word, 10));
+    // SAFETY: words made here; the failures throw inside a `catch`.
+    unsafe {
+        let large = rt_bigint_binary(5, small(2), small(100), HEAP);
+        assert_eq!(digits(large), b"1267650600228229401496703205376");
+        let kept = Heap::root(live(std::ptr::with_exposed_provenance_mut(usize::try_from(large).expect("64 bits"))));
+        Heap::collect(CollectKind::Major);
+        assert_eq!(
+            digits(rt_bigint_binary(4, large, small(1_000_007), HEAP)),
+            (2_i128.pow(100) % 1_000_007).to_string().as_bytes()
+        );
+        assert_eq!(as_inline(rt_bigint_binary(1, large, large, HEAP)), Some(0));
+        assert_eq!((rt_bigint_compare(large, small(1)), rt_bigint_compare(small(1), large)), (1, -1));
+        assert_eq!([0, 1].map(|op| as_inline(rt_bigint_unary(op, 0, small(5), HEAP))), [Some(-5), Some(-6)]);
+        assert_eq!([2, 3].map(|op| as_inline(rt_bigint_unary(op, 8, small(-1), HEAP))), [Some(-1), Some(255)]);
+        assert_eq!(text(unsafe_digits(large, 16)), b"10000000000000000000000000");
+        assert_eq!(code(|| rt_bigint_binary(3, large, small(0), HEAP)), "ERR_DIV_ZERO");
+        assert_eq!(code(|| rt_bigint_binary(9, large, large, HEAP)), "ERR_BIGINT_RANGE");
+        assert_eq!(code(|| rt_bigint_to_string(large, 1, HEAP)), "ERR_RADIX");
+        drop(kept);
+    }
+}
+
+fn unsafe_digits(word: u64, radix: u32) -> *mut u8 {
+    // SAFETY: a word of the test that calls it.
+    unsafe { rt_bigint_to_string(word, radix, HEAP) }
+}
+
+thread_local! {
+    static LOG: RefCell<Vec<u64>> = const { RefCell::new(Vec::new()) };
+}
+
+fn log() -> Vec<u64> {
+    LOG.with_borrow_mut(std::mem::take)
+}
+
+/// A state struct with its number at byte 8, without pointers.
+fn state(number: u64, to: u8) -> *mut u8 {
+    // SAFETY: a new object of 16 bytes.
+    unsafe {
+        let object = if to == ARENA { rt_alloc_arena(kind::RAW, 16) } else { rt_alloc_heap(kind::RAW, 16) };
+        live(object).cast::<u64>().add(1).write(number);
+        object
+    }
+}
+
+extern "C-unwind" fn resume(state: *mut u8) {
+    // SAFETY: a state of `state`.
+    LOG.with_borrow_mut(|log| log.push(unsafe { live(state).cast::<u64>().add(1).read() }));
+}
+
+/// Logs, and queues another one.
+extern "C-unwind" fn resume_twice(first: *mut u8) {
+    resume(first);
+    // SAFETY: a new state.
+    unsafe { rt_microtask_enqueue(resume, state(100, HEAP)) };
+}
+
+#[test]
+fn microtasks_run_in_order_with_those_they_queue() {
+    let _core = start();
+    // SAFETY: states that `resume` takes, or null for a function that takes nothing.
+    unsafe {
+        rt_microtask_enqueue(resume_twice, state(1, HEAP));
+        rt_microtask_enqueue(resume, state(2, HEAP));
+    }
+    Heap::collect(CollectKind::Major);
+    assert_eq!(Heap::stats().live_bytes, 32, "the queue keeps its states");
+    assert_eq!((microtasks::run(), log()), (3, vec![1, 2, 100]));
+    assert_eq!((microtasks::run(), log()), (0, vec![]));
+}
+
+#[test]
+fn a_promise_resumes_what_waits_in_order() {
+    let _core = start();
+    // SAFETY: promises of `i64` and their states.
+    unsafe {
+        let object = rt_promise_new(PROMISE_I64, HEAP);
+        let _kept = Heap::root(live(object));
+        assert_eq!((promise(object).state, promise(object).flags), (PromiseState::Pending, 0));
+        for number in 1..=3 {
+            rt_await(state(number, HEAP), object, resume);
+        }
+        assert_eq!(promise(object).flags, FLAG_HANDLED);
+        Heap::collect(CollectKind::Major);
+        assert_eq!((microtasks::run(), log()), (0, vec![]));
+        resolve(object, 42_i64);
+        resolve(object, 43_i64);
+        rt_promise_reject(object, state(0, HEAP));
+        assert_eq!((promise(object).state, promise(object).reason.is_null()), (PromiseState::Fulfilled, true));
+        assert_eq!(live(object).byte_add(VALUE_OFFSET).cast::<i64>().read(), 42, "it settles once");
+        assert_eq!(log(), [], "never before the microtasks run");
+        assert_eq!((microtasks::run(), log()), (3, vec![1, 2, 3]));
+        rt_await(state(4, HEAP), object, resume);
+        assert_eq!((microtasks::run(), log()), (1, vec![4]), "also when it was settled before");
+    }
+}
+
+#[test]
+fn a_rejected_promise_keeps_its_error() {
+    let _core = start();
+    // SAFETY: a promise without value, its state and an error.
+    unsafe {
+        let object = rt_promise_new(PROMISE_VOID, HEAP);
+        let _kept = Heap::root(live(object));
+        rt_await(state(5, HEAP), object, resume);
+        let error = rt_abi::error::new_error(rt_abi::error::ErrorClass::Type, "ERR_TEST", "no").expect("memory");
+        rt_promise_reject(object, error.as_ptr());
+        rt_promise_resolve(object, std::ptr::null());
+        Heap::collect(CollectKind::Major);
+        assert_eq!((promise(object).state, promise(object).reason), (PromiseState::Rejected, error.as_ptr()));
+        assert_eq!((microtasks::run(), log()), (1, vec![5]));
+        let nothing = rt_promise_new(PROMISE_VOID, HEAP);
+        rt_promise_resolve(nothing, std::ptr::null());
+        assert_eq!(promise(nothing).state, PromiseState::Fulfilled);
+    }
+}
+
+#[test]
+fn a_promise_keeps_its_value_alive() {
+    let _core = start();
+    // SAFETY: promises of a string and of a union, with values of their types.
+    unsafe {
+        let of_string = Heap::root(live(rt_promise_new(PROMISE_STRING, HEAP)));
+        let of_union = Heap::root(live(rt_promise_new(PROMISE_UNION, HEAP)));
+        Heap::collect(CollectKind::Minor);
+        let (first, second) = (string("first", HEAP), string("second", HEAP));
+        rt_promise_resolve(of_string.object().as_ptr(), (&raw const first).cast());
+        resolve(of_union.object().as_ptr(), (0_u64, second));
+        Heap::collect(CollectKind::Minor);
+        assert!([first, second].iter().all(|s| header(live(*s)).has(Flags::OLD | Flags::MARK)));
+        let number = Heap::root(live(rt_promise_new(PROMISE_UNION, HEAP)));
+        resolve(number.object().as_ptr(), (1_u64, 0.5_f64));
+        assert_eq!(number.object().byte_add(40).cast::<f64>().read().to_bits(), 0.5_f64.to_bits());
+    }
+}
+
+#[test]
+fn a_promise_of_a_request_lives_in_its_arena() {
+    let _core = start();
+    let _arena = Arena::enter();
+    // SAFETY: a promise and a state of the arena.
+    unsafe {
+        let object = rt_promise_new(PROMISE_I64, ARENA);
+        rt_await(state(6, ARENA), object, resume);
+        assert_eq!((region(object), Heap::stats().heap_bytes), (Region::Arena, 0));
+        resolve(object, 1_i64);
+    }
+    assert_eq!((microtasks::run(), log()), (1, vec![6]));
+}
+
+#[test]
+fn a_yield_goes_through_the_function_of_the_runtime() {
+    static YIELDS: AtomicU32 = AtomicU32::new(0);
+    fn count() {
+        YIELDS.fetch_add(1, Ordering::Relaxed);
+    }
+    rt_preempt_yield();
+    assert_eq!(YIELDS.load(Ordering::Relaxed), 0);
+    rt_abi::preempt::set_yield(count);
+    rt_preempt_yield();
+    assert_eq!(YIELDS.load(Ordering::Relaxed), 1);
+    assert!(std::panic::catch_unwind(|| rt_abi::preempt::set_yield(count)).is_err());
+}

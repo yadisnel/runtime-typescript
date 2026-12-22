@@ -33,9 +33,10 @@ benchmarks of 057. Everything lives in `crates/rt-gc`, on top of the engine's pe
 ## Structure
 
 ```text
-crates/rt-gc/src/{lib.rs, segment.rs, size_class.rs, large.rs, mark.rs, sweep.rs, roots.rs, conservative.rs,
-                  generations.rs, cards.rs, arena.rs, finalize.rs, verify.rs, stats.rs, type_info.rs}
-crates/rt-gc/tests/{model.rs, arena.rs, collect.rs, finalize.rs, generations.rs}
+crates/rt-gc/src/{lib.rs, header.rs, object.rs, core_ctx.rs, core_tls.rs, params.rs, memory.rs, chunk_map.rs,
+                  size_class.rs, run.rs, space.rs, large.rs, type_info.rs, heap.rs, collect.rs, mark.rs, roots.rs,
+                  conservative.rs, cards.rs, generations.rs, arena.rs, pool.rs, finalize.rs, verify.rs, oom.rs, stats.rs}
+crates/rt-gc/tests/{model.rs, arena.rs, allocator.rs, collect.rs, finalize.rs, generations.rs}
 ```
 
 ## Performance budget

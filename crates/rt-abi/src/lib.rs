@@ -1,9 +1,43 @@
-//! The values of compiled programs and the entry points the code generator calls (010). For now it holds the number
-//! conversions of 004: the formatting of FR-009 and the parsing of FR-010, over the copy of `teseladb-js` in
-//! `rt-jsnum` (D-058).
+//! The values of compiled programs and the entry points the code generator calls (010): the layout of every kind of
+//! value (`contracts/layouts.md`), the strings and number conversions of 004, `bigint` and the bits of `decimal`.
+//! The object header and the core context are those of `rt-gc`, which stands below this crate (D-061).
 
-#![forbid(unsafe_code)]
-
+pub mod alloc;
+pub mod array;
+pub mod bigint;
+pub mod decimal;
+pub mod entry;
+pub mod error;
+pub mod fail;
+pub mod layouts;
+mod lsda;
+pub mod microtasks;
 pub mod num_format;
 pub mod num_parse;
+pub mod preempt;
+pub mod promise;
+#[cfg(not(miri))]
+pub mod stack;
 pub mod string;
+pub mod string_object;
+pub mod trace;
+mod unwind;
+
+pub use rt_gc::{core_ctx, header, object};
+
+/// Prepares the current core, whose heap is made, to run compiled code: the types of the errors, the queue of
+/// microtasks, and the roots both hold.
+///
+/// # Panics
+///
+/// When the core has no heap.
+pub fn start_core() {
+    error::register_types();
+    microtasks::start();
+    unwind::start();
+}
+
+/// Undoes [`start_core`], before the heap of the core ends.
+pub fn stop_core() {
+    microtasks::stop();
+}

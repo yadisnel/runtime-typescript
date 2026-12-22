@@ -153,6 +153,16 @@ pub fn lint(root: &Path) -> std::io::Result<Vec<Step>> {
     Ok(steps)
 }
 
+/// The tests Miri runs in a crate of [`MIRI_CRATES`]. The unit tests always; of `rt-gc` and `rt-abi`, written for rt,
+/// also the integration tests, except those that start processes or need assembly.
+fn miri_targets(name: &str) -> &'static [&'static str] {
+    match name {
+        "rt-gc" => &["--lib", "--tests"],
+        "rt-abi" => &["--lib", "--test", "layouts", "--test", "bigint", "--test", "entry_points"],
+        _ => &["--lib"],
+    }
+}
+
 /// `cargo xtask miri` (FR-012): Miri on each crate of [`MIRI_CRATES`] that exists.
 #[must_use]
 pub fn miri(root: &Path) -> Vec<Step> {
@@ -160,7 +170,10 @@ pub fn miri(root: &Path) -> Vec<Step> {
     MIRI_CRATES
         .iter()
         .filter(|name| root.join("crates").join(name).join("Cargo.toml").is_file())
-        .map(|name| Step::new("cargo", &[&toolchain, "miri", "test", "--package", name, "--lib"], root))
+        .map(|name| {
+            let args = [&[toolchain.as_str(), "miri", "test", "--package", name], miri_targets(name)].concat();
+            Step::new("cargo", &args, root)
+        })
         .collect()
 }
 

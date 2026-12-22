@@ -4,6 +4,27 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: values and the ABI (010), memory and the collector (011)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 010 T002, T004 to T010 and T012 to T016; 011 T001 to T005, T007 to T009, T011, T013, T014, T017 and T018 |
+| Open in 010 | T001 and T019 need generated programs (the layouts are tested with hand-written cases); T003 needs the rule of `rtc-analysis`; T011 needs 019 and T018 needs 018; T017 needs the stack switch of 009 T019 for `rt_preempt_yield`; T020 |
+| Open in 011 | the benchmarks and measurements of T006, T015, T016 and T019 and the cost of the arena check in T020; T010, whose test runs only on Linux; the 503 answer of T012, which needs 033; T021 |
+| Tests | on macOS, natively: layouts, `bigint` against a reference engine, the 31 entry points with exceptions through hand-written frames, the ends of the process; the collector against a reference model under random sequences |
+| Not verified | nothing of the cycle has run on Linux, where the tests only build, for musl on both architectures; the x86-64 assembly has run nowhere |
+
+### Defects found and fixed in the cycle
+
+- 010 did not say where the presence bits of optional fields go. It had no entry points for `bigint`, nor one to catch
+  an error.
+- 010 gave the vtable pointer only to the classes that needed it, which moved the fields of their superclass; now every
+  class of the inheritance tree has it.
+- 011 said that the collector never reads arenas, which would free a heap object held only by a request (D-062).
+- 011 released an arena in `on_task_end`, which does not know the arena of the task; `Arena::run` releases it.
+- `rt_arena_violation` asked for allocation sites that the barrier does not have; its message names the two types.
+- The declarations of a crate in the resolver corpus were ignored by git, so its test failed in a new checkout.
+
 ## 13-12-2026: the type checker (007), agreement gate
 
 | Item | Result |

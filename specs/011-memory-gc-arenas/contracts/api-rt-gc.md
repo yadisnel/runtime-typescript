@@ -1,22 +1,52 @@
 # Contract: the `rt-gc` crate
 
-The Rust API the runtime and the native standard library use.
+The Rust API the runtime and the native standard library use. Every function works on the heap of the current core.
 
 ### `Heap::init_core`
 
 ```rust
-pub fn init_core(core: CoreId, limit_bytes: u64);
+pub fn init_core(core: u32, limit_bytes: usize);
 ```
 
-Creates the heap of the current core; called from `on_core_start`.
+Creates the heap of the current core; called from `on_core_start`. It reads `RT_GC_VERIFY` and `RT_GC_STRESS`;
+`init_core_with` takes the parameters instead.
+
+### `Heap::drop_core`
+
+```rust
+pub fn drop_core();
+```
+
+Ends the heap of the current core and gives its memory back. A program that ends does not call it: its tasks may still
+hold arenas.
+
+### `Heap::set_stack`
+
+```rust
+pub unsafe fn set_stack(base: *const u8) -> *const u8;
+```
+
+Says where the stack of the running code starts and gives the previous one; called when the core starts and at each change
+of stack. Until the first call only the handles and the root sources keep objects alive.
+
+### `Heap::add_root_source`
+
+```rust
+pub fn add_root_source(source: fn(&mut Roots<'_>));
+```
+
+Adds a function that reports roots at each collection: parked stacks (`Roots::words`), module bindings and queues
+(`Roots::value`, `Roots::object`). It must not call the heap.
 
 ### `Heap::alloc`
 
 ```rust
-pub fn alloc(type_id: u32, size: u32) -> NonNull<u8>;
+pub fn alloc(type_id: u32, size: usize) -> NonNull<u8>;
+pub fn try_alloc(type_id: u32, size: usize) -> Result<NonNull<u8>, OutOfMemory>;
 ```
 
-Allocates a heap object; may collect.
+Allocates a zeroed heap object of `size` bytes, header included; may collect. Without memory after a full collection
+`try_alloc` gives an error, which `rt-abi` turns into a `RangeError` or the end of the process, and `alloc` panics.
 
 ### `Heap::collect`
 
@@ -24,7 +54,8 @@ Allocates a heap object; may collect.
 pub fn collect(kind: CollectKind);
 ```
 
-Runs a minor or major collection now.
+Runs a minor or major collection now, then the finalizers of what it found dead. A mark under way ends as the major
+collection it is.
 
 ### `Heap::idle_work`
 
@@ -32,7 +63,7 @@ Runs a minor or major collection now.
 pub fn idle_work(budget: Duration) -> bool;
 ```
 
-Does incremental work; true when work remains.
+Does incremental work: marking, sweeping and finalizers; true when work remains.
 
 ### `Heap::register_finalizer`
 
@@ -40,7 +71,15 @@ Does incremental work; true when work remains.
 pub fn register_finalizer(object: NonNull<u8>, finalizer: fn(NonNull<u8>));
 ```
 
-Runs `finalizer` after the object is found dead.
+Runs `finalizer` once after the object is found dead.
+
+### `Heap::run_finalizers`
+
+```rust
+pub fn run_finalizers() -> usize;
+```
+
+Runs the finalizers of the objects found dead by the collections that allocations started; called from `on_task_end`.
 
 ### `Heap::root`
 
@@ -58,21 +97,41 @@ pub fn stats() -> HeapStats;
 
 Per-core statistics for metrics.
 
+### `use_collector`
+
+```rust
+pub fn use_collector();
+```
+
+In `rt-runtime`. Gives every core of the next `Runtime::run` its heap within `memory_per_core`, its stack, the state of
+`rt-abi`, collection work while it is idle and finalizers at the end of each task; it also says how the process ends when
+memory runs out. It registers hooks, so it is called before `Runtime::run`.
+
 ### `Arena::enter`
 
 ```rust
 pub fn enter() -> ArenaGuard;
 ```
 
-Starts an arena for the current task; the guard releases it.
+Starts an arena for the running code; the guard releases it. Arenas nest.
+
+### `Arena::run`
+
+```rust
+pub fn run<F: Future>(kind: TaskKind, task: F) -> ArenaTask<F>;
+```
+
+Runs a task with an arena of its own, current only while the task runs and released when it ends or is dropped.
+`TaskKind::Request` says that the task may fail alone when memory runs out (FR-012).
 
 ### `Arena::alloc`
 
 ```rust
-pub fn alloc(type_id: u32, size: u32) -> NonNull<u8>;
+pub fn alloc(type_id: u32, size: usize) -> NonNull<u8>;
+pub fn try_alloc(type_id: u32, size: usize) -> Result<NonNull<u8>, OutOfMemory>;
 ```
 
-Allocates in the current arena, or in the heap without one.
+Allocates a zeroed object in the current arena, or in the heap without one.
 
 ### `Arena::contains`
 
@@ -80,7 +139,7 @@ Allocates in the current arena, or in the heap without one.
 pub fn contains(ptr: *const u8) -> bool;
 ```
 
-True when the pointer is inside an arena block of the core.
+True when the pointer is inside an arena block of the core. `Arena::current_holds` asks about the current arena only.
 
 ### `TypeInfo::register`
 
@@ -88,12 +147,13 @@ True when the pointer is inside an arena block of the core.
 pub fn register(type_id: u32, size: u32, pointer_offsets: &'static [u32]);
 ```
 
-Registers the pointer map of a type, emitted by the compiler as a static table and registered at startup.
+Registers the pointer map of a type, emitted by the compiler as a static table and registered at startup. An offset with
+bit 0 set is a slot that may hold something other than a pointer (the payload of a general union).
 
 ### `arena check in release`
 
 ```ts
-rt_write_barrier: if (value - arena_lo) < arena_span { rt_arena_violation(…) }
+rt_write_barrier: if (value - arena_lo) < arena_span && region(value) == arena { rt_arena_violation(…) }
 ```
 
 The address-range test of every heap pointer store, in development and release builds.

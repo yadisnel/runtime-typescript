@@ -200,6 +200,16 @@ impl BigInt {
         BigInt { neg: neg && !mag.is_empty(), mag }
     }
 
+    /// The value with these limbs, least significant first, below zero when `neg`.
+    pub fn from_limbs(neg: bool, limbs: Vec<u32>) -> BigInt {
+        BigInt::make(neg, limbs)
+    }
+
+    /// The limbs of the magnitude, least significant first, without high zero limbs.
+    pub fn limbs(&self) -> &[u32] {
+        &self.mag
+    }
+
     /// The value of `v`.
     pub fn from_i64(v: i64) -> BigInt {
         BigInt::make(v < 0, BigInt::from_u64(v.unsigned_abs()).mag)

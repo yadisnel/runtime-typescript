@@ -8,7 +8,9 @@
 | Minimum collection threshold | 8 MiB | `gc.min_threshold` |
 | Incremental slice | 1 ms | `gc.slice` |
 | Card size | 512 bytes | fixed |
-| Arena block size | 64 KiB | `gc.arena_block` |
+| Arena block size | 64 KiB | `gc.arena_block`, a power of two from 32 KiB to 1 MiB |
 | Dedicated arena block threshold | 16 KiB | fixed |
+| Generations | on | fixed; off only to compare (T019) |
+| Page size | 16 KiB | fixed |
 | Pause budget, minor | 1 ms at 4 GiB live | SC-001 |
 | Pause budget, major slice | 5 ms | SC-001 |

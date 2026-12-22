@@ -75,7 +75,7 @@ Acceptance scenarios:
   request (module initialization, timers, tasks); the analysis emits both versions or a runtime branch on the current
   arena, chosen by a cost rule in `contracts/escape-rules.md`.
 - **FR-006**: In every build (011 keeps it in release builds) every store of a pointer into a heap object checks that the stored value does not
-  point into an arena; a violation aborts with `rt: arena pointer stored in heap` and both allocation sites, so a defect of the analysis
+  point into an arena; a violation aborts with `rt: arena pointer stored in heap` and the types of both objects (D-062), so a defect of the analysis
   becomes a crash with its cause and never a use-after-free.
 - **FR-007**: Monomorphization creates one instantiation per distinct list of concrete type arguments reachable from the
   entry points, up to depth 64 (003); instantiations that produce identical machine-level layouts and code (for
