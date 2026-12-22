@@ -6,7 +6,7 @@ Tests of each story come first and are seen to fail.
 
 ## Phase 0: copied and imported code (D-046)
 
-- [ ] T001 `crates/rt-deflate` copied from `teseladb-deflate` and `crates/rt-brotli` imported from `brotli` at a pinned commit, each with its tests first and its rows in `docs/origin.md` (FR-011)
+- [x] T001 `crates/rt-deflate` copied from `teseladb-deflate` and `crates/rt-brotli` imported from `brotli` at a pinned commit, each with its tests first and its rows in `docs/origin.md` (FR-011)
 
 ## Phase 1: conformance first
 - [ ] T002 `crates/xtask/src/wpt.rs`: WPT runner with an rt `testharness` and `--select`; WPT fetched at a pinned commit; selection committed (FR-001)
