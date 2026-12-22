@@ -19,7 +19,7 @@ Tests of each story come first and are seen to fail.
 - [ ] T009 [US1] `std/time/`: `PlainDateTime.prototype.time`, `PlainDateTime.prototype.add`, `PlainDateTime.prototype.compare`, `PlainDateTime.prototype.toZoned`, `PlainDateTime.prototype.toString`, `PlainDateTime.prototype.format`, `ZonedDateTime`, `ZonedDateTime.now`, `ZonedDateTime.parse`, `ZonedDateTime.prototype.zone`, `ZonedDateTime.prototype.offsetSeconds`, `ZonedDateTime.prototype.timestamp`, `ZonedDateTime.prototype.dateTime`, `ZonedDateTime.prototype.add` (FR-001, FR-002, FR-005)
 - [ ] T010 [US1] `std/time/`: `ZonedDateTime.prototype.withZone`, `ZonedDateTime.prototype.startOfDay`, `ZonedDateTime.prototype.compare`, `ZonedDateTime.prototype.toString`, `ZonedDateTime.prototype.toJSON`, `ZonedDateTime.prototype.format`, `ZonedDateTime.prototype.toHttpDate`, `TimeZone`, `TimeZone.of`, `TimeZone.UTC`, `TimeZone.system`, `TimeZone.ids`, `TimeZone.prototype.id`, `TimeZone.prototype.offsetAt` (FR-001, FR-002, FR-005)
 - [ ] T011 [US1] `std/time/`: `TimeZone.prototype.transitions`, `parseHttpDate`, `formatHttpDate`, `parseRfc2822`, `clock` (FR-001, FR-005, FR-008)
-- [ ] T012 `crates/rt-tzgen/`: zone pruning when every zone argument is a literal (FR-003)
+- [ ] T012 `crates/rt-tz/src/packed.rs`: zone pruning when every zone argument is a literal (FR-003). `pack` and `Database` are done and tested; the compiler has yet to collect the names and put the bytes in the executable
 - [ ] T013 [US2] compile-time `Duration.parse` of literals and the `time::bad-duration` diagnostic (FR-006)
 - [ ] T014 `std/time/tests/json_sql.test.ts` round trips first, then the JSON and SQL mappings used by 026 and 036 (FR-007)
 - [ ] T015 `clock` replacement hook for 055 (FR-008)

@@ -30,7 +30,7 @@ TypeScript calendar logic over zone tables generated in Rust.
 
 ```text
 std/time/{mod.ts, duration.ts, instant.ts, timestamp.ts, plain.ts, zoned.ts, zone.ts, format.ts, http.ts, tests/}
-crates/rt-tz/  crates/rt-tzgen/
+crates/rt-tz/src/{lib.rs, posix.rs, packed.rs, tzdata.rs}  crates/rt-tzgen/
 ```
 
 ## Performance budget
