@@ -270,15 +270,14 @@ impl<'a> Types<'a> {
         if let Some(entry) = self.plain.get(&plain) {
             return *entry;
         }
-        let entry = match plain {
-            Plain::U32 => base_type(out, "u32", dw::DW_ATE_unsigned, 4),
-            _ => {
-                let byte = base_type(out, "byte", dw::DW_ATE_UTF, 1);
-                let bytes = new(out, dw::DW_TAG_array_type);
-                set(out, bytes, dw::DW_AT_type, AttributeValue::UnitRef(byte));
-                out.unit.add(bytes, dw::DW_TAG_subrange_type);
-                bytes
-            }
+        let entry = if plain == Plain::Bytes {
+            let byte = base_type(out, "byte", dw::DW_ATE_UTF, 1);
+            let bytes = new(out, dw::DW_TAG_array_type);
+            set(out, bytes, dw::DW_AT_type, AttributeValue::UnitRef(byte));
+            out.unit.add(bytes, dw::DW_TAG_subrange_type);
+            bytes
+        } else {
+            base_type(out, "u32", dw::DW_ATE_unsigned, 4)
         };
         self.plain.insert(plain, entry);
         entry
