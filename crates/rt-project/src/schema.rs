@@ -115,6 +115,8 @@ pub const SCHEMA: &[(&str, Kind)] = &[
     ("tls.ca", Kind::Text),
     ("tls.storage", Kind::Text),
     ("tls.storage_key", Kind::Text),
+    ("tls.ca_account", Kind::Text),
+    ("tls.ca_account_key", Kind::Text),
     ("routing.trailing_slash", Kind::Word(&["never", "always"])),
     ("routing.base_path", Kind::Text),
     ("routing.hosts", Kind::Any),
@@ -169,7 +171,7 @@ pub const DEFAULTS: &[(&str, &str)] = &[
 #[must_use]
 pub fn is_secret(path: &str) -> bool {
     let is_database = path.starts_with("database.") && path.ends_with("url");
-    is_database || path == "tls.storage_key" || path.starts_with("telemetry.")
+    is_database || matches!(path, "tls.storage_key" | "tls.ca_account_key") || path.starts_with("telemetry.")
 }
 
 impl Kind {

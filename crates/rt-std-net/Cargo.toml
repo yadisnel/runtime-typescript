@@ -1,6 +1,6 @@
 [package]
 name = "rt-std-net"
-description = "The native part of rt:net (032): the DNS resolver."
+description = "The native part of rt:net (032): the DNS resolver, the order of the attempts to connect and the client of ACME."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,7 +12,17 @@ publish.workspace = true
 io = true
 
 [dependencies]
+rt-crypto = { path = "../rt-crypto" }
+rt-json-core = { path = "../rt-json-core" }
 rt-random = { path = "../rt-random" }
+rt-std-crypto = { path = "../rt-std-crypto" }
+rt-std-encoding = { path = "../rt-std-encoding" }
+rt-std-fs = { path = "../rt-std-fs" }
+rt-x509 = { path = "../rt-x509" }
+
+[[test]]
+name = "acme"
+path = "tests/acme/main.rs"
 
 [[test]]
 name = "dns"
