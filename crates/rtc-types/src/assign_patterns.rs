@@ -59,6 +59,7 @@ impl Checker {
     pub(crate) fn assign_parts(&mut self, pattern: &Pat, value: &Expr) -> TypeId {
         let ty = self.destructured_init(pattern, value);
         self.declared.pattern_place = if matches!(pattern, Pat::Object(_)) { self.place_of(value) } else { None };
+        self.check_abstract_parts(pattern, value);
         self.assign_pattern(pattern, ty);
         ty
     }

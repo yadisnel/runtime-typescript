@@ -539,7 +539,8 @@ impl<'a> Visit<'a> for Rules<'a> {
         for param in &function.params {
             self.parameter_decorators(&param.decorators);
         }
-        let typed = function.this_param.as_ref().is_some_and(|this| this.type_ann.is_some());
+        let typed = function.this_param.as_ref().is_some_and(|this| this.type_ann.is_some())
+            || self.program.has_contextual_this(self.file, function.span);
         self.this.push(match (method, typed) {
             (true, _) => ThisContext::Class,
             (false, true) => ThisContext::TypedFunction,

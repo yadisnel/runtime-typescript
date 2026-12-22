@@ -3,7 +3,7 @@
 //! expression its type after narrowing, each name reference its symbol and each call its resolved callee. The nodes
 //! keep their spans, which key the tables.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::mem::Discriminant;
 
 use rtc_swc::ast::{CallExpr, Expr, Ident, Module};
@@ -145,6 +145,8 @@ pub(crate) struct Tables {
     references: HashMap<(usize, Span), SymbolId>,
     calls: HashMap<(usize, Span), Callee>,
     array_patterns: HashMap<(usize, Span), TypeId>,
+    /// The function expressions whose `this` has the type that the function type expected there declares.
+    pub contextual_this: HashSet<(usize, Span)>,
     instantiations: Vec<Instantiation>,
     type_arguments: HashMap<(usize, Span), TypeArguments>,
     contexts: HashMap<(usize, Span), TypeId>,
@@ -422,6 +424,13 @@ impl Program {
     #[must_use]
     pub fn type_of(&self, file: usize, expr: &Expr) -> Option<TypeId> {
         self.tables.type_of(file, expr)
+    }
+
+    /// Whether the function expression at `span` in the module of `file` takes the type of its `this` from the function
+    /// type expected there.
+    #[must_use]
+    pub fn has_contextual_this(&self, file: usize, span: Span) -> bool {
+        self.tables.contextual_this.contains(&(file, span))
     }
 
     /// The type of what the array pattern at `span` in the module of `file` takes apart.

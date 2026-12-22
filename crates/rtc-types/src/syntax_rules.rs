@@ -3,11 +3,11 @@
 //! static block (TS1206), a modifier `static` written twice (TS1434), a module named with a string outside a
 //! declaration file (TS1035), a property read of `f<T>` (TS1477), a type parameter named `in` (TS1359) or as a type of
 //! the language (TS2368), a type declared in a function under the name of one of its type parameters (TS2300 and TS2567),
-//! a label on a declaration (TS1344) and `import type defer * as ns` (TS1005 and TS1434).
+//! the class's type parameters in the expression it extends (TS2562), a label on a declaration (TS1344) and `import type defer * as ns` (TS1005 and TS1434).
 
 use rtc_swc::ast::{
     ArrowFunctionBody, Class, ClassMember, Decl, Expr, Function, ImportDecl, ImportPhase, ImportSpecifier, Lit, Module,
-    Stmt, TsModuleName, TsType, TsTypeParamDecl,
+    Stmt, TsEntityName, TsModuleName, TsType, TsTypeParamDecl,
 };
 use rtc_swc::common::{BytePos, Span, Spanned};
 
@@ -23,6 +23,24 @@ const PARSE_ERRORS: [u32; 4] = [1005, 1359, 1434, 1477];
 /// The types of the language, whose names no type parameter takes.
 const LANGUAGE_TYPES: [&str; 11] =
     ["any", "unknown", "never", "number", "bigint", "boolean", "string", "symbol", "void", "object", "undefined"];
+
+/// The places that name one of the type parameters `names`.
+struct ParameterUses<'a> {
+    names: Vec<&'a str>,
+    found: Vec<Span>,
+}
+
+impl<'a> Visit<'a> for ParameterUses<'a> {
+    fn ts_type(&mut self, ty: &'a TsType) {
+        if let TsType::TsTypeRef(reference) = ty
+            && let TsEntityName::Ident(name) = &reference.type_name
+            && self.names.contains(&&*name.sym)
+        {
+            self.found.push(name.span);
+        }
+        walk_type(self, ty);
+    }
+}
 
 /// An error of the walk: its official number, its place and its message.
 type Found = (u32, Span, String);
@@ -115,6 +133,7 @@ impl<'a> Visit<'a> for Rules<'_> {
 
     fn class(&mut self, class: &'a Class) {
         self.class_members(class);
+        self.base_parameters(class);
         walk_class(self, class);
     }
 
@@ -196,6 +215,17 @@ impl<'t> Rules<'t> {
                 self.repeated_static(end.max(span.lo), key.lo);
             }
             end = span.hi;
+        }
+    }
+
+    /// TS2562 for the class's own type parameters in the expression it extends, which is evaluated once for all of them.
+    fn base_parameters(&mut self, class: &Class) {
+        let (Some(base), Some(params)) = (&class.super_class, &class.type_params) else { return };
+        let names = params.params.iter().map(|param| &*param.name.sym).collect();
+        let mut uses = ParameterUses { names, found: Vec::new() };
+        uses.expr(base);
+        for at in uses.found {
+            self.report(2562, at, "Base class expressions cannot reference class type parameters.");
         }
     }
 
