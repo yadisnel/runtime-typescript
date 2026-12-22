@@ -81,7 +81,8 @@ fn a_class_keeps_the_order_of_its_fields_after_its_base() {
         "export { Derived };\n",
     ));
     let derived = program.classes.iter().find(|c| c.name == "Derived").expect("the class");
-    let names: Vec<String> = program.types.declared_properties(derived.instance).into_iter().map(|p| p.name).collect();
+    let written = program.types.declared_properties(derived.instance).into_iter().map(|p| p.name);
+    let names: Vec<String> = written.filter(|name| !rtc_types::intern::is_signature_key(name)).collect();
     assert_eq!(names, ["z", "b", "y", "a"]);
     assert_eq!((derived.file, derived.decl.hi.0 - derived.decl.lo.0), (0, 7));
 }
@@ -119,7 +120,7 @@ fn calls_of_generic_methods_and_overloads_keep_their_type_arguments() {
         }
     }
     found.sort();
-    assert_eq!(found, ["A,B=boolean,string", "T=U", "T=number", "T=string", "U=string"]);
+    assert_eq!(found, ["A,B=boolean,string", "T=U", "T=number", "T=number", "T=string", "U=string"]);
 }
 
 #[test]

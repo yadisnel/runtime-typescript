@@ -16,7 +16,7 @@ use crate::ssa::index;
 /// The radix numbers are written in.
 const DECIMAL: i64 = 10;
 /// The name every shape of a tuple starts with.
-const TUPLE: &str = "@tuple.";
+pub(crate) const TUPLE: &str = "@tuple.";
 
 impl FunctionCx<'_, '_> {
     /// The text of `value`, of one of the types `types` when it is an object.
@@ -39,6 +39,10 @@ impl FunctionCx<'_, '_> {
                 self.body.go_to(join);
                 Ok(out)
             }
+            Type::BigInt => {
+                let args = vec![value, self.int(Type::I32, DECIMAL), self.int(Type::I8, REGION_HEAP)];
+                Ok(self.call_runtime("rt_bigint_to_string", args))
+            }
             Type::Null => Ok(self.string("null")),
             Type::Undefined => Ok(self.string("undefined")),
             Type::Union(_) => self.per_member(value, &Type::Str, |f, inner, _| f.text_of(inner, types, span).map(Some)),
@@ -49,7 +53,7 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    fn is_tuple(&self, shape: u32) -> bool {
+    pub fn is_tuple(&self, shape: u32) -> bool {
         self.cx.out.shapes[shape as usize].name.starts_with(TUPLE)
     }
 
@@ -197,7 +201,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Appends `value`, which cannot come here when it is no element of `target`.
-    fn push_fitting(&mut self, target: Value, value: Value, span: Span) -> Lower<()> {
+    pub fn push_fitting(&mut self, target: Value, value: Value, span: Span) -> Lower<()> {
         let Type::Array(element) = self.ty(target) else { return self.fail(span, "a list that is not an array") };
         let ty = self.ty(value);
         let is_list = |ty: &Type| matches!(ty, Type::Array(_));

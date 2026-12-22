@@ -109,6 +109,12 @@ impl FunctionCx<'_, '_> {
                 let inner = f.captured(0);
                 let args = f.passed(params, &from.params, span)?;
                 let value = f.call_op(Op::CallIndirect { closure: inner, args }, from.ret.clone());
+                let ret = f.ret.clone();
+                if from.ret == Type::Void && ret != Type::Void && !f.cx.fits(&Type::Undefined, &ret) {
+                    // Only a function that never returns goes where a value is asked for.
+                    f.body.end(Op::Unreachable);
+                    return Ok(());
+                }
                 f.return_value(value, span)
             })?;
             name
@@ -139,9 +145,10 @@ impl FunctionCx<'_, '_> {
     }
 
     /// A function declared at the top level of a module as a value: a closure without an environment, whose code calls
-    /// the function.
+    /// the function. A generic one has the type arguments of the place at `span` that takes it.
     pub fn function_value(&mut self, symbol: SymbolId, span: Span) -> Lower<Value> {
-        let (function, ty) = self.function_named(symbol, &[], span)?;
+        let given = self.cx.given(span);
+        let (function, ty) = self.function_named(symbol, &given, span)?;
         let signature = self.cx.signature_of(ty, span)?;
         let own = self.cx.program().symbols[symbol].file == self.cx.file;
         let module = self.cx.out.name.clone();

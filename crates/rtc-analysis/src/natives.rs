@@ -164,6 +164,12 @@ pub fn changes_receiver(name: &str, rule: Native) -> bool {
     by_name || rule.arguments == Arguments::Receiver || rule.result == Returned::Receiver
 }
 
+/// Whether a function of the runtime with the rule `rule`, called without a receiver, changes its first argument.
+#[must_use]
+pub fn changes_first(rule: Native) -> bool {
+    matches!(rule.arguments, Arguments::Receiver | Arguments::FirstHolds)
+}
+
 /// The global function `name`, called without `new`.
 #[must_use]
 pub fn function(name: &str) -> Native {
@@ -191,9 +197,21 @@ fn core_function(name: &str) -> Native {
     if name == "flatInto" {
         return FLAT_INTO;
     }
+    if name == "setFrozen" {
+        return native(Arguments::Receiver, Returned::Scalar);
+    }
+    if name == "mathRandom" {
+        return REPORTS;
+    }
+    if name == "valuesOf" {
+        return native(Arguments::ResultHolds, Returned::Fresh);
+    }
     let result = match name {
-        "integer" | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf"
-        | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength" | "stringStartsWith" => Returned::Scalar,
+        _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
+        _ if name.starts_with("numberTo") => Returned::String,
+        "integer" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
+        | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
+        | "stringLength" | "stringStartsWith" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"
@@ -206,8 +224,10 @@ fn core_function(name: &str) -> Native {
         | "stringToLowerCase"
         | "stringToUpperCase"
         | "stringToWellFormed"
-        | "stringTrim" => Returned::String,
-        "stringSplit" => Returned::Fresh,
+        | "stringTrim"
+        | "stringUriDecode"
+        | "stringUriEncode" => Returned::String,
+        "stringSplit" | "keysOf" => Returned::Fresh,
         "elementAt" => Returned::ArgumentElement,
         "retyped" => Returned::Argument,
         _ => return OPAQUE,

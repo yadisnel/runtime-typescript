@@ -2,11 +2,17 @@
 //! fragments numbers the types.
 
 use std::collections::BTreeMap;
+use std::ops::Range;
 
+use rt_abi::TUPLE;
+use rt_abi::error::ErrorClass;
 use rt_abi::object::kind::FIRST_PROGRAM;
 use rtc_ir::{Module, Op, Type};
 
 use crate::layout::{PromiseLayout, ShapeLayout, ValueLayout};
+
+/// The start of the key of a tuple, so that the ids of the tuples follow one another.
+const TUPLE_KEY: &str = "@tuple.";
 
 /// The types and the module bindings of a module.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -152,17 +158,31 @@ impl TypeTable {
         types.sort_by_key(|ty| ty.id);
         let words = types.iter().flat_map(|ty| {
             let pointers = &ty.entry.pointers;
-            [ty.id, ty.entry.size, count(pointers.len())].into_iter().chain(pointers.iter().copied())
+            let is_tuple = ty.entry.key.starts_with(TUPLE_KEY);
+            [ty.id, ty.entry.size | if is_tuple { TUPLE } else { 0 }, count(pointers.len())]
+                .into_iter()
+                .chain(pointers.iter().copied())
         });
         [count(types.len())].into_iter().chain(words).flat_map(u32::to_le_bytes).collect()
     }
+}
+
+/// The ids of the errors that the runtime makes of the class `key`, one of the error classes, or of a subclass: the
+/// runtime has ids of its own for them (010 `contracts/layouts.md`).
+#[must_use]
+pub fn runtime_errors(key: &str) -> Option<Range<u32>> {
+    let name = key.strip_prefix("@error.")?.split('{').next()?;
+    let class = ErrorClass::ALL.into_iter().find(|class| class.name() == name)?;
+    let first = class.type_id();
+    let last = if class == ErrorClass::Error { ErrorClass::Suppressed.type_id() } else { first };
+    Some(first..last + 1)
 }
 
 #[cfg(test)]
 mod tests {
     use rtc_ir::parser::parse;
 
-    use super::{TypeFragment, TypeTable};
+    use super::{TUPLE, TypeFragment, TypeTable, runtime_errors};
 
     fn fragment(text: &str) -> TypeFragment {
         TypeFragment::of(&parse(&format!("module \"m.ts\"\nfile \"m.ts\"\n{text}")).expect("a module"))
@@ -190,6 +210,23 @@ mod tests {
         let bytes = table.expect("a table").encode();
         let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
         assert_eq!(words, [2, 256, 16, 0, 257, 16, 1, 8]);
+    }
+
+    #[test]
+    fn the_size_of_a_tuple_says_that_it_is_one() {
+        let table =
+            TypeTable::join([&fragment("shape 0 \"@tuple.f64\" { 0: f64 }\nshape 1 \"@object.1\" { n: f64 }\n")]);
+        let bytes = table.expect("a table").encode();
+        let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
+        assert_eq!(words, [2, 256, 16, 0, 257, 16 | TUPLE, 0]);
+    }
+
+    #[test]
+    fn an_error_class_has_the_ids_of_the_runtime_too() {
+        assert_eq!(runtime_errors("@error.Error{ptr}"), Some(16..25));
+        assert_eq!(runtime_errors("@error.RangeError{ptr}"), Some(18..19));
+        assert_eq!(runtime_errors("@error.Other{ptr}"), None);
+        assert_eq!(runtime_errors("RangeError{ptr}"), None);
     }
 
     #[test]

@@ -616,19 +616,27 @@ impl Solver<'_, '_> {
         let finds = |name: &str| matches!(name, "indexOf" | "lastIndexOf" | "findIndex" | "findLastIndex");
         let found = || Value::between(-1, MAX_LENGTH);
         if let Expr::Ident(name) = peel(callee) {
-            let Named::Function(function) = self.model.named_ident(file, name) else { return None };
-            return self.model.core_member(function).is_some_and(finds).then(found);
+            let member = match self.model.named_ident(file, name) {
+                Named::Function(function) => self.model.core_member(function)?.to_owned(),
+                // An operation of `Math` that the language core only passes on.
+                Named::Native(native) => native.strip_prefix("math")?.to_ascii_lowercase(),
+                _ => return None,
+            };
+            return if finds(&member) { Some(found()) } else { self.math(&member, file, arguments) };
         }
         let Expr::Member(member) = peel(callee) else { return None };
         let name = member_name(&member.prop)?;
-        self.is_math(file, &member.obj).then(|| self.math(file, &name, arguments)).flatten()
+        self.is_math(file, &member.obj).then(|| self.math(&name, file, arguments)).flatten()
     }
 
     fn is_math(&self, file: usize, object: &Expr) -> bool {
         matches!(peel(object), Expr::Ident(i) if &*i.sym == "Math" && self.model.program.symbol_of(file, i).is_none())
     }
 
-    fn math(&self, file: usize, name: &str, arguments: &[rtc_swc::ast::ExprOrSpread]) -> Option<Value> {
+    fn math(&self, name: &str, file: usize, arguments: &[rtc_swc::ast::ExprOrSpread]) -> Option<Value> {
+        if !matches!(name, "min" | "max" | "floor" | "ceil" | "round" | "trunc" | "abs" | "sign") {
+            return None;
+        }
         if arguments.is_empty() || arguments.iter().any(|a| a.spread.is_some()) {
             return Some(Value::Other);
         }

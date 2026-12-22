@@ -39,11 +39,19 @@ pub(crate) enum SymbolKind {
     Enum,
 }
 
+/// Whether the type a generic stands for is being settled, which settles the ones inside it only once.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Settling {
+    #[default]
+    Idle,
+    Running,
+}
+
 /// What declarations being checked give the names they declare.
 #[derive(Debug, Default)]
 pub(crate) struct DeclaredState {
-    /// The scope of the library's declarations, once a program names one of them (`library.rs`).
-    pub library: Option<Scope>,
+    /// The scope of the declarations of each file of the library, once a program names one of them (`library.rs`).
+    pub library: [Option<Scope>; crate::library::FILES],
     /// While the types of a list of declarations are built, the type arguments that do not fit a constraint yet, with
     /// it and the place: a type that names itself in its heritage has no members until it is built.
     pub unfit_arguments: Option<Vec<(TypeId, TypeId, Span)>>,
@@ -77,6 +85,8 @@ pub(crate) struct DeclaredState {
     /// The key names the `const`s of the scope being hoisted give, before their symbols are declared: its classes
     /// are built first.
     pub pending_keys: HashMap<String, String>,
+    /// Whether the type a generic stands for is being settled.
+    pub settling: Settling,
     /// How many type literals the type being resolved is inside.
     pub type_literal_depth: usize,
     /// The names the imports of the program bind.
@@ -863,7 +873,7 @@ impl Checker {
     /// without their one type argument.
     fn library_array(&mut self, name: &rtc_swc::ast::Ident, args: &[TypeId], at: Span) -> Option<TypeId> {
         // The library declares the members of both; a reference to one is the array in its declarations too.
-        let declared = self.file != crate::library::LIBRARY_FILE && self.lookup_type(&name.sym).is_some();
+        let declared = !crate::library::is_library_file(self.file) && self.lookup_type(&name.sym).is_some();
         if !(&*name.sym == "Array" || &*name.sym == "ReadonlyArray") || declared {
             return None;
         }
@@ -886,7 +896,7 @@ impl Checker {
             return array;
         }
         if self.is_utility(&name.sym) {
-            return self.utility(&name.sym, &args);
+            return self.written_utility(&name.sym, &args, &spans, reference.span);
         }
         if let Some(generic) = self.library_generic(&name.sym) {
             // A generic of the library stays an instance: `await`, generators and `for…of` read its arguments.

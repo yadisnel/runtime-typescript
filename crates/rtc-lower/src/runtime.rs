@@ -1,6 +1,6 @@
 //! The runtime functions the lowering calls, with the signatures of 010 (`contracts/api-rt-abi.md`).
 
-use rtc_ir::{Module, RuntimeFunction, Signature, Type};
+use rtc_ir::{Module, Op, RuntimeFunction, Signature, Type};
 
 /// The region argument of a runtime function that allocates in the heap.
 pub(crate) const REGION_HEAP: i64 = 0;
@@ -14,6 +14,16 @@ struct Entry {
     nothrow: bool,
 }
 
+/// A function of numbers that throws nothing.
+const fn of_numbers(name: &'static str, params: &'static [Type], ret: Type) -> Entry {
+    Entry { name, params, ret, safepoint: false, nothrow: true }
+}
+
+/// A function that gives the text of a number.
+const fn text_of_number(name: &'static str) -> Entry {
+    Entry { name, params: &[Type::F64, Type::I32, Type::I8], ret: Type::Str, safepoint: true, nothrow: false }
+}
+
 const ENTRIES: &[Entry] = &[
     Entry {
         name: "rt_string_concat",
@@ -22,13 +32,36 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
-    Entry {
-        name: "rt_number_to_string",
-        params: &[Type::F64, Type::I32, Type::I8],
-        ret: Type::Str,
-        safepoint: true,
-        nothrow: false,
-    },
+    text_of_number("rt_number_to_exponential"),
+    text_of_number("rt_number_to_fixed"),
+    text_of_number("rt_number_to_precision"),
+    text_of_number("rt_number_to_string"),
+    of_numbers("rt_math_acos", &[Type::F64], Type::F64),
+    of_numbers("rt_math_acosh", &[Type::F64], Type::F64),
+    of_numbers("rt_math_asin", &[Type::F64], Type::F64),
+    of_numbers("rt_math_asinh", &[Type::F64], Type::F64),
+    of_numbers("rt_math_atan", &[Type::F64], Type::F64),
+    of_numbers("rt_math_atan2", &[Type::F64, Type::F64], Type::F64),
+    of_numbers("rt_math_atanh", &[Type::F64], Type::F64),
+    of_numbers("rt_math_cbrt", &[Type::F64], Type::F64),
+    of_numbers("rt_math_clz32", &[Type::F64], Type::I32),
+    of_numbers("rt_math_cos", &[Type::F64], Type::F64),
+    of_numbers("rt_math_cosh", &[Type::F64], Type::F64),
+    of_numbers("rt_math_exp", &[Type::F64], Type::F64),
+    of_numbers("rt_math_expm1", &[Type::F64], Type::F64),
+    of_numbers("rt_math_f16round", &[Type::F64], Type::F64),
+    of_numbers("rt_math_hypot", &[Type::F64, Type::F64], Type::F64),
+    of_numbers("rt_math_log", &[Type::F64], Type::F64),
+    of_numbers("rt_math_log10", &[Type::F64], Type::F64),
+    of_numbers("rt_math_log1p", &[Type::F64], Type::F64),
+    of_numbers("rt_math_log2", &[Type::F64], Type::F64),
+    of_numbers("rt_math_random", &[], Type::F64),
+    of_numbers("rt_math_sin", &[Type::F64], Type::F64),
+    of_numbers("rt_math_sinh", &[Type::F64], Type::F64),
+    of_numbers("rt_math_tan", &[Type::F64], Type::F64),
+    of_numbers("rt_math_tanh", &[Type::F64], Type::F64),
+    of_numbers("rt_number_parse_float", &[Type::Str], Type::F64),
+    of_numbers("rt_number_parse_int", &[Type::Str, Type::I32], Type::F64),
     Entry { name: "rt_string_to_number", params: &[Type::Str], ret: Type::F64, safepoint: false, nothrow: true },
     Entry {
         name: "rt_string_char_at",
@@ -145,6 +178,20 @@ const ENTRIES: &[Entry] = &[
         nothrow: false,
     },
     Entry {
+        name: "rt_string_uri_decode",
+        params: &[Type::Str, Type::I8, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_string_uri_encode",
+        params: &[Type::Str, Type::I8, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
         name: "rt_string_to_well_formed",
         params: &[Type::Str, Type::I8],
         ret: Type::Str,
@@ -173,6 +220,24 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry {
+        name: "rt_bigint_compare",
+        params: &[Type::BigInt, Type::BigInt],
+        ret: Type::I32,
+        safepoint: false,
+        nothrow: true,
+    },
+    Entry {
+        name: "rt_bigint_to_string",
+        params: &[Type::BigInt, Type::I32, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_value_is_array", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
+    Entry { name: "rt_object_freeze", params: &[Type::Ptr], ret: Type::Void, safepoint: false, nothrow: true },
+    Entry { name: "rt_object_is_frozen", params: &[Type::Ptr], ret: Type::I8, safepoint: false, nothrow: true },
+    Entry { name: "rt_property_type_fail", params: &[Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
     Entry { name: "rt_tdz_fail", params: &[Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
     Entry {
         name: "rt_index_gap_fail",
@@ -185,6 +250,14 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "rt_stack_check", params: &[], ret: Type::Void, safepoint: true, nothrow: false },
     Entry { name: "rt_error_capture", params: &[Type::Ptr], ret: Type::Void, safepoint: true, nothrow: true },
 ];
+
+/// Whether `op` can throw.
+pub(crate) fn can_throw(op: &Op) -> bool {
+    match op {
+        Op::CallRuntime { function, .. } => ENTRIES.iter().any(|e| e.name == function && !e.nothrow),
+        op => op.may_throw(),
+    }
+}
 
 /// Declares the runtime function `name` in `module`, once, and gives the type of its result.
 ///
@@ -222,13 +295,17 @@ mod tests {
     use super::ENTRIES;
 
     #[test]
-    fn the_functions_of_the_core_over_strings_are_functions_of_the_runtime() {
+    fn the_functions_of_the_core_over_strings_and_numbers_are_functions_of_the_runtime() {
         let declared = include_str!("../../../std/lang/native.ts");
         let names =
             declared.lines().filter_map(|line| line.strip_prefix("export declare function ")?.split('(').next());
-        let strings: Vec<&str> = names.filter(|name| name.starts_with("string")).collect();
-        assert_eq!(strings.len(), 21);
-        let unknown: Vec<&&str> = strings.iter().filter(|name| super::native(name).is_none()).collect();
+        let is_runtime = |name: &&str| {
+            let of_ir = crate::math::OPERATIONS.contains(name);
+            ["string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
+        };
+        let functions: Vec<&str> = names.filter(is_runtime).collect();
+        assert_eq!(functions.len(), 53);
+        let unknown: Vec<&&str> = functions.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }
 
