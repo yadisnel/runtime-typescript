@@ -42,6 +42,8 @@ pub(crate) enum SymbolKind {
 /// What declarations being checked give the names they declare.
 #[derive(Debug, Default)]
 pub(crate) struct DeclaredState {
+    /// The scope of the library's declarations, once a program names one of them (`library.rs`).
+    pub library: Option<Scope>,
     /// The `let`s without a type or a value, and what types them.
     pub auto_lets: AutoLets,
     /// The enum whose initializers are being checked: its name, its members and the one initialized.
@@ -91,8 +93,6 @@ pub(crate) struct DeclaredState {
     pub class_context: Option<TypeId>,
     /// The elements put so far in each array that began empty and without a type.
     pub evolving: HashMap<usize, Vec<TypeId>>,
-    /// The module of the library's declarations, once a program names one (`library.rs`).
-    pub library: Option<usize>,
     /// Where the first statement of the module being checked starts.
     pub module_start: BytePos,
     /// The arrays the body of each loop being checked adds elements to, innermost last.
@@ -115,6 +115,12 @@ pub(crate) struct DeclaredState {
     pub this_type: Option<TypeId>,
     /// The constants that hold the `this` of the method that declares them.
     pub this_constants: HashSet<usize>,
+    /// The pairs of target and source inference has read in the call being resolved.
+    pub inferred_pairs: HashSet<(TypeId, TypeId)>,
+    /// How many object types inference is inside of.
+    pub inference_depth: usize,
+    /// The union an object literal is checked against by its one object type: the context of its functions.
+    pub union_context: Option<TypeId>,
     /// What each method without a return type was found to return, by its file and place.
     pub inferred_returns: HashMap<(usize, Span), TypeId>,
     /// The type assignments gave each field declared without one, by its file and the place of its name.
@@ -133,6 +139,8 @@ pub(crate) struct DeclaredState {
     pub parse_errors: HashSet<(usize, u32, u32)>,
     /// The imports and listed exports that come back to themselves, by module and where they start.
     pub circular_aliases: HashSet<(usize, BytePos)>,
+    /// The constraints of type parameters that need their own parameter, which count as none.
+    pub circular_constraints: HashSet<(usize, BytePos)>,
     /// The types the bodies of a class's members without a return type give them, by the class, whether they
     /// are static, and the member's name.
     pub inferred_members: HashMap<(u32, bool, String), TypeId>,
@@ -216,16 +224,6 @@ pub(crate) struct Scope {
 }
 
 impl Scope {
-    /// The value `name` the scope declares.
-    pub fn value(&self, name: &str) -> Option<usize> {
-        self.values.get(name).copied()
-    }
-
-    /// The type `name` the scope declares.
-    pub fn ty(&self, name: &str) -> Option<TypeId> {
-        self.types.get(name).copied()
-    }
-
     /// The type parameters of the type `name` the scope declares, when it has them or is read again at each use.
     pub fn generic(&self, name: &str) -> Option<Generic> {
         let deferred = self.deferred.get(name).cloned().map(Generic::Deferred);
@@ -248,6 +246,23 @@ pub(crate) enum Generic {
     Instance(Vec<u32>, u32),
     /// By reading its body again.
     Deferred(DeferredAlias),
+}
+
+impl Scope {
+    /// The type declared under `name`.
+    pub fn type_of(&self, name: &str) -> Option<TypeId> {
+        self.types.get(name).copied()
+    }
+
+    /// The type parameters and the interner's index of the generic type declared under `name`.
+    pub fn generic_of(&self, name: &str) -> Option<(Vec<u32>, u32)> {
+        self.generics.get(name).cloned()
+    }
+
+    /// The symbol of the value declared under `name`.
+    pub fn value_of(&self, name: &str) -> Option<usize> {
+        self.values.get(name).copied()
+    }
 }
 
 /// What the function being checked returns.
@@ -320,7 +335,7 @@ pub(crate) struct Checker {
     pub ambient: bool,
     /// The namespaces of the program (`namespaces.rs`).
     pub namespaces: crate::namespaces::Namespaces,
-    /// The modelled generics of the library, by name (`lib_types.rs`).
+    /// The generics of the library whose arguments `await`, generators and `for…of` read, by name (`lib_types.rs`).
     pub library_generics: HashMap<String, u32>,
     /// The kind of the next function to check, set by the caller that knows its declaration.
     pub function_kind: crate::lib_types::FunctionKind,
@@ -473,8 +488,14 @@ impl Checker {
     }
 
     /// The types the innermost scope declares.
-    pub fn scope_types(&self) -> HashMap<String, TypeId> {
-        self.scopes.last().map(|s| s.types.clone()).unwrap_or_default()
+    pub fn scope_types(&self) -> HashMap<String, crate::namespaces::NamedType> {
+        let Some(scope) = self.scopes.last() else { return HashMap::new() };
+        let named = |(name, ty): (&String, &TypeId)| {
+            let generic = scope.generic(name);
+            let namespace = scope.namespaces.get(name).copied();
+            (name.clone(), crate::namespaces::NamedType { ty: Some(*ty), generic, value: false, namespace })
+        };
+        scope.types.iter().map(named).collect()
     }
 
     /// Declares a namespace in the innermost scope.
@@ -668,6 +689,11 @@ impl Checker {
         scope.generics.get(name).cloned()
     }
 
+    /// The generic type `name` of the library, when the program declares no type of that name.
+    pub fn undeclared_generic(&mut self, name: &str) -> Option<(Vec<u32>, u32)> {
+        if self.lookup_type(name).is_some() { None } else { self.library_generic_type(name) }
+    }
+
     /// The type alias or interface `name` resolves to.
     pub fn lookup_type_name(&self, name: &str) -> Option<TypeId> {
         self.lookup_type(name)
@@ -681,13 +707,8 @@ impl Checker {
     pub fn resolve(&mut self, ty: &TsType) -> TypeId {
         match ty {
             // A function that returns `x is T` returns a `boolean`; one that asserts it returns nothing.
-            TsType::TsTypePredicate(predicate) => {
-                if predicate.asserts {
-                    well_known::VOID
-                } else {
-                    well_known::BOOLEAN
-                }
-            }
+            TsType::TsTypePredicate(predicate) if predicate.asserts => well_known::VOID,
+            TsType::TsTypePredicate(_) => well_known::BOOLEAN,
             TsType::TsKeywordType(keyword) => keyword_type(keyword.kind),
             TsType::TsTypeLit(literal) => self.type_literal(literal),
             TsType::TsArrayType(array) => {
@@ -721,10 +742,13 @@ impl Checker {
             }
             TsType::TsTypeRef(reference) => match &reference.type_name {
                 TsEntityName::Ident(name) => self.type_reference(name, reference),
-                TsEntityName::TsQualifiedName(qualified) => match &qualified.left {
-                    TsEntityName::Ident(namespace) => self.qualified_reference(namespace, qualified, reference),
-                    TsEntityName::TsQualifiedName(_) => self.nested_reference(qualified, reference),
-                },
+                TsEntityName::TsQualifiedName(qualified) => {
+                    let named = self.qualified_type(&qualified.left, &qualified.right);
+                    let name = qualified.right.sym.to_string();
+                    let arguments: Vec<&TsType> =
+                        reference.type_params.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
+                    self.named_reference(&name, named, &arguments, reference.span)
+                }
             },
             TsType::TsImportType(import) => self.import_type(import),
             _ => self.resolve_operator(ty),
@@ -794,11 +818,6 @@ impl Checker {
         if let Some(alias) = self.lookup_deferred(&name.sym) {
             return self.read_alias(&alias, &args, reference.span);
         }
-        if self.lookup_type(&name.sym).is_none()
-            && let Some((ty, generic)) = self.library_type(&name.sym)
-        {
-            return self.library_reference((name, ty, generic), &args, &spans, reference.span);
-        }
         let body = self.named_type(name);
         if let Type::Param(param) = *self.types.get(body)
             && self.static_params.contains(&param)
@@ -806,7 +825,7 @@ impl Checker {
             let message = "Static members cannot reference class type parameters.".to_owned();
             self.report_official(2302, name.span, message);
         }
-        match self.lookup_generic(&name.sym) {
+        match self.lookup_generic(&name.sym).or_else(|| self.undeclared_generic(&name.sym)) {
             Some((params, generic)) if !params.is_empty() || args.is_empty() => {
                 self.instantiate_named(&name.sym, generic, &params, &args, &spans, reference.span)
             }
@@ -818,26 +837,6 @@ impl Checker {
                 body
             }
         }
-    }
-
-    /// A type of the library's declarations with its type arguments, kept as an instance when it is generic.
-    fn library_reference(
-        &mut self,
-        (name, ty, generic): (&rtc_swc::ast::Ident, TypeId, Option<Generic>),
-        args: &[TypeId],
-        spans: &[Span],
-        at: Span,
-    ) -> TypeId {
-        let Some(generic) = generic else {
-            if !args.is_empty() {
-                self.report_official(2315, at, format!("Type '{}' is not generic.", name.sym));
-            }
-            return ty;
-        };
-        let building = std::mem::replace(&mut self.building_types, true);
-        let instance = self.instantiate_generic(&name.sym, &generic, args, spans, at);
-        self.building_types = building;
-        instance
     }
 
     /// A generic type of another module with its type arguments.
@@ -918,7 +917,8 @@ impl Checker {
     /// The type a type name refers to; the error type for a name neither the program nor the library declares, which
     /// `type_names.rs` reports.
     pub(crate) fn named_type(&mut self, name: &rtc_swc::ast::Ident) -> TypeId {
-        self.lookup_type(&name.sym).unwrap_or(well_known::ERROR)
+        let found = self.lookup_type(&name.sym).or_else(|| self.library_type(&name.sym));
+        found.unwrap_or(well_known::ERROR)
     }
 
     /// The readonly form of an array or tuple type.
@@ -965,7 +965,8 @@ impl Checker {
             let params = c.fn_params(&m.params);
             let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
             let predicate = c.predicate(m.type_ann.as_deref(), &params);
-            let calls = vec![Signature { params, ret, type_params, predicate, method: true }];
+            let this = c.this_of(&m.params);
+            let calls = vec![Signature { type_params, predicate, method: true, this, ..Signature::new(params, ret) }];
             c.types.intern(Type::Object { properties: Vec::new(), calls })
         })
     }
@@ -979,10 +980,11 @@ impl Checker {
     ) -> Signature {
         let ids = self.type_param_list(type_params);
         self.with_type_params(type_params, |checker| {
+            let this = checker.this_of(params);
             let params = checker.fn_params(params);
             let ret = annotation.map_or(well_known::ERROR, |t| checker.resolve(&t.type_ann));
             let predicate = checker.predicate(annotation, &params);
-            Signature { params, ret, type_params: ids, predicate, method: false }
+            Signature { type_params: ids, predicate, this, ..Signature::new(params, ret) }
         })
     }
 
@@ -992,7 +994,7 @@ impl Checker {
         let signature = self.with_type_params(constructor.type_params.as_deref(), |c| {
             let params = c.fn_params(&constructor.params);
             let ret = c.resolve(&constructor.type_ann.type_ann);
-            Signature { params, ret, type_params, predicate: None, method: false }
+            Signature { type_params, ..Signature::new(params, ret) }
         });
         self.construct_object(vec![signature], constructor.is_abstract)
     }
@@ -1012,9 +1014,10 @@ impl Checker {
             let params = c.fn_params(&function.params);
             let ret = c.resolve(&function.type_ann.type_ann);
             let predicate = c.predicate(Some(&function.type_ann), &params);
+            let this = c.this_of(&function.params);
             c.types.intern(Type::Object {
                 properties: Vec::new(),
-                calls: vec![Signature { params, ret, type_params, predicate, method: false }],
+                calls: vec![Signature { type_params, predicate, this, ..Signature::new(params, ret) }],
             })
         })
     }
@@ -1100,11 +1103,24 @@ impl Checker {
                     let ty = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] });
                     self.add_method(&mut properties, &mut methods, crate::intern::CONSTRUCT_KEY.to_owned(), ty, false);
                 }
-                TsTypeElement::TsIndexSignature(signature) => properties.extend(self.index_member(signature)),
+                TsTypeElement::TsIndexSignature(index) => properties.extend(self.index_signature(index)),
                 _ => {}
             }
         }
         (properties, calls)
+    }
+
+    /// An index signature, kept as a member no program can name.
+    fn index_signature(&mut self, index: &rtc_swc::ast::TsIndexSignature) -> Option<Property> {
+        let Some(TsFnParam::Ident(binding)) = index.params.first() else { return None };
+        let key = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
+        let ty = index.type_ann.as_ref().map(|t| self.resolve(&t.type_ann))?;
+        let name = match key {
+            well_known::NUMBER => crate::intern::NUMBER_INDEX_KEY,
+            well_known::STRING => crate::intern::STRING_INDEX_KEY,
+            _ => return None,
+        };
+        Some(Property { readonly: index.readonly, ..Property::new(name, ty) })
     }
 
     /// A call (TS7020) or construct (TS7013) signature without a return type returns `any` implicitly.
@@ -1199,8 +1215,11 @@ impl Checker {
     }
 
     fn fn_params(&mut self, params: &[TsFnParam]) -> Vec<Parameter> {
+        // `this` says what a call needs before the dot; it is no argument.
+        let is_this = |param: &&TsFnParam| matches!(param, TsFnParam::Ident(binding) if &*binding.id.sym == "this");
         params
             .iter()
+            .filter(|param| !is_this(param))
             .map(|param| match param {
                 TsFnParam::Ident(binding) if binding.type_ann.is_none() => {
                     let message = format!("Parameter '{}' implicitly has an 'any' type.", binding.id.sym);
@@ -1285,7 +1304,7 @@ pub(crate) fn key_name(key: &Expr) -> Option<String> {
     match key {
         Expr::Ident(ident) => Some(ident.sym.to_string()),
         Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
-        Expr::Lit(Lit::Num(n)) => Some(n.value.to_string()),
+        Expr::Lit(Lit::Num(n)) => Some(crate::enum_constants::number_text(n.value)),
         _ => None,
     }
 }

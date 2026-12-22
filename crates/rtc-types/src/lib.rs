@@ -12,6 +12,7 @@ use rtc_syntax::parse::{FileKind, parse_file};
 use links::Links;
 pub use rtc_syntax::walk;
 
+mod alias_cycles;
 mod aliases;
 mod arithmetic;
 mod assign_patterns;
@@ -23,6 +24,7 @@ mod circular;
 mod class_check;
 mod classes;
 pub mod codes;
+mod constraint_cycles;
 mod contexts;
 pub mod declarations;
 mod decorators;
@@ -43,6 +45,7 @@ mod heritage;
 mod import_types;
 mod imports;
 mod infer;
+mod inferred_members;
 pub mod intern;
 pub mod ir;
 mod jsx;
@@ -57,9 +60,12 @@ mod module_aliases;
 mod modules;
 mod namespaces;
 mod objects;
+mod optional_chains;
 mod order;
+mod overloads;
 mod patterns;
 mod predicates;
+mod receivers;
 mod regex_class;
 mod regex_grammar;
 pub mod relate;
@@ -71,10 +77,12 @@ mod syntax_rules;
 mod tagged;
 mod this_types;
 mod truthiness;
+mod type_env;
 mod type_names;
 mod type_ops;
 mod unions;
 mod using;
+mod variance;
 
 /// One module of the program: its name, as imports name it, and its text.
 #[derive(Clone, Copy, Debug)]
@@ -180,6 +188,7 @@ fn check_with_links(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module
     for index in order.iter().copied() {
         checker.enter_module(index);
         if let Some(module) = &modules[index] {
+            checker.check_constraint_cycles(module);
             checker.bind_early_imports(module, &hoisted);
             checker.hoist_module(module);
             checker.collect_exports(index, module);
