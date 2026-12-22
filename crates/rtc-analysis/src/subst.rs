@@ -45,7 +45,7 @@ pub fn parts(types: &Interner, ty: TypeId) -> Vec<TypeId> {
         Type::Tuple { elements, .. } | Type::Union(elements) => elements.clone(),
         Type::Instance { args, .. } | Type::Utility { args, .. } => args.clone(),
         Type::Object { properties, calls } => {
-            let signatures = calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret]));
+            let signatures = calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain(c.this).chain([c.ret]));
             properties.iter().map(|p| p.ty).chain(signatures).collect()
         }
         _ => Vec::new(),

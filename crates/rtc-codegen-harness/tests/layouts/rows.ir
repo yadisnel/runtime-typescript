@@ -1,0 +1,130 @@
+module "rows"
+file "rows"
+shape 0 Scalars { a: i8, b: i16, c: i8, d: i32, e: i8, f: i64, g: f32, h: i1 }
+shape 1 Extra extends 0 { a: i8, b: i16, c: i8, d: i32, e: i8, f: i64, g: f32, h: i1, i: i8, j: i32 }
+shape 2 Unions { a: union<0>, b: union<0>, c: union<0>, d: union<1>, e: union<2> }
+shape 3 Thrown { vtable: i64, name: str, message: str, cause: ptr, code: str }
+shape 4 Empty { }
+shape 5 Texts { name: str, message: str, code: str }
+shape 6 Big { small: bigint, large: bigint }
+union 0 = i8 | i16 | i32 | f32 | i64 | f64 | str | bigint
+union 1 = i32 | null | undefined
+union 2 = i8 | undefined
+runtime rt_tdz_fail(str) -> void safepoint
+
+fn @scalars() -> ptr span(rows:1:1) {
+block0:
+    v0 = alloc_heap struct<1>
+    v1 = iconst.i8 -1
+    v2 = iconst.i16 -2
+    v3 = iconst.i8 3
+    v4 = iconst.i32 -4
+    v5 = iconst.i64 -5
+    v6 = fconst.f32 1.5
+    v7 = iconst.i1 1
+    store_field v0, 0, v1
+    store_field v0, 1, v2
+    store_field v0, 2, v3
+    store_field v0, 3, v4
+    store_field v0, 4, v1
+    store_field v0, 5, v5
+    store_field v0, 6, v6
+    store_field v0, 7, v7
+    store_field v0, 8, v3
+    store_field v0, 9, v4
+    v8 = cast.ptr v0
+    return v8
+}
+
+fn @narrow_unions() -> ptr span(rows:2:1) {
+block0:
+    v0 = alloc_heap struct<2>
+    v1 = iconst.i16 -2
+    v2 = make_union 0, 1, v1
+    store_field.barrier v0, 0, v2
+    v3 = fconst.f32 1.5
+    v4 = make_union 0, 3, v3
+    store_field.barrier v0, 1, v4
+    v5 = bigconst 3
+    v6 = make_union 0, 7, v5
+    store_field.barrier v0, 2, v6
+    v7 = iconst.i32 -9
+    v8 = make_union 1, 0, v7
+    store_field v0, 3, v8
+    v9 = undefined
+    v10 = make_union 2, 1, v9
+    store_field v0, 4, v10
+    v11 = cast.ptr v0
+    return v11
+}
+
+fn @empty_object() -> ptr span(rows:3:1) {
+block0:
+    v0 = alloc_heap struct<4>
+    v1 = cast.ptr v0
+    return v1
+}
+
+fn @fulfilled() -> promise<f64> span(rows:4:1) {
+block0:
+    v0 = promise_new f64
+    v1 = fconst.f64 2.5
+    promise_resolve v0, v1
+    return v0
+}
+
+fn @rejected(v0: ptr) -> promise<i32> span(rows:5:1) {
+block0:
+    v1 = promise_new i32
+    promise_reject v1, v0
+    return v1
+}
+
+fn @pending() -> promise<i8> span(rows:6:1) {
+block0:
+    v0 = promise_new i8
+    return v0
+}
+
+fn @error() -> ptr span(rows:7:1) {
+block0:
+    v0 = strconst "x"
+    call_runtime rt_tdz_fail(v0) unwind block1
+    unreachable
+block1(v1: ptr):
+    return v1
+}
+
+fn @error_texts(v0: ptr) -> ptr span(rows:8:1) {
+block0:
+    v1 = cast.struct<3> v0
+    v2 = alloc_heap struct<5>
+    v3 = load_field v1, 1
+    store_field.barrier v2, 0, v3
+    v4 = load_field v1, 2
+    store_field.barrier v2, 1, v4
+    v5 = load_field v1, 4
+    store_field.barrier v2, 2, v5
+    v6 = cast.ptr v2
+    return v6
+}
+
+fn @words() -> array<i32> span(rows:9:1) {
+block0:
+    v0 = iconst.i64 3
+    v1 = alloc_heap array<i32>, v0
+    v2 = iconst.i32 -1
+    array_push v1, v2
+    return v1
+}
+
+fn @negative_bigints() -> ptr span(rows:10:1) {
+block0:
+    v0 = alloc_heap struct<6>
+    v1 = bigconst -5
+    store_field.barrier v0, 0, v1
+    v2 = bigconst -36893488147419103235
+    store_field.barrier v0, 1, v2
+    v3 = cast.ptr v0
+    return v3
+}

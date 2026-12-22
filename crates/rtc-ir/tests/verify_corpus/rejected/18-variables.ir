@@ -1,0 +1,12 @@
+module m
+file m.ts
+shape 0 cell { value: f64 }
+
+fn @f(v0: struct<0>, v1: f64) -> f64 span(m.ts:1:1) {
+    local right v0, 0
+    local x v7
+    local y v1, 0
+    local z v0, 1
+block0:
+    return v1
+}

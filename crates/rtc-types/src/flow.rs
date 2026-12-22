@@ -34,7 +34,10 @@ impl Checker {
 
     /// The type `symbol` is narrowed to at this point, innermost frame first.
     pub fn narrowed(&self, symbol: usize) -> Option<TypeId> {
-        self.narrowing.iter().rev().find_map(|frame: &HashMap<usize, TypeId>| frame.get(&symbol).copied())
+        // What a function reads through a property may have changed since the code around it told something of it.
+        let is_path = self.symbols[symbol].name.contains('.');
+        let start = self.returns.last().filter(|_| is_path).map_or(0, |function| function.frames);
+        self.narrowing.iter().skip(start).rev().find_map(|frame: &HashMap<usize, TypeId>| frame.get(&symbol).copied())
     }
 
     /// What `test` tells when it is `truthy` (or falsy).
@@ -71,6 +74,7 @@ impl Checker {
                     facts.extend(self.chain_facts(test));
                 }
                 let Some((symbol, ty)) = self.reference(test) else { return facts };
+                let ty = if truthy { self.spelled_out(ty) } else { ty };
                 let kept = self.filter(ty, |types, member| truthiness(types.get(member)) != Some(!truthy));
                 facts.push((symbol, kept));
                 facts
@@ -172,11 +176,21 @@ impl Checker {
                 ty
             }
         } else if nullish {
+            let ty = self.spelled_out(ty);
             self.filter(ty, |_, m| m != value && !(loose && (m == well_known::NULL || m == well_known::UNDEFINED)))
         } else {
             self.filter(ty, |_, m| m != value)
         };
         Some((symbol, kept))
+    }
+
+    /// `unknown` as the union a test for `null` or `undefined` narrows: `{} | null | undefined`.
+    fn spelled_out(&mut self, ty: TypeId) -> TypeId {
+        if ty != well_known::UNKNOWN {
+            return ty;
+        }
+        let object = self.empty_object();
+        self.types.union(&[object, well_known::NULL, well_known::UNDEFINED])
     }
 
     /// The type of an operand with a single value: a literal, or anything whose type is one (`Mode.On`, a `const`
@@ -220,6 +234,11 @@ impl Checker {
             let tags = possible_tags(types, member);
             if equal { tags.iter().any(|t| *t == tag) } else { tags.iter().any(|t| *t != tag) }
         });
+        // A value only known to be there has the type its tag says.
+        let named = self.typeof_type(&tag);
+        if equal && kept == self.empty_object() && named != well_known::ERROR {
+            return Some((symbol, self.without(named, &[well_known::NULL])));
+        }
         Some((symbol, kept))
     }
 
@@ -248,9 +267,11 @@ impl Checker {
         }
         if let Some(kind) = self.library_kind(class) {
             let kept = self.filter(ty, |types, member| kind.holds(types.get(member)) == truthy);
-            // A type parameter that may be anything is some object there.
+            // A type parameter that may be anything, or a value only known to be there, is some object there.
+            let empty = self.empty_object();
             let kept = match self.types.get(kept) {
-                Type::Param(param) if truthy && self.types.constraint(*param).is_none() => self.empty_object(),
+                Type::Param(param) if truthy && self.types.constraint(*param).is_none() => well_known::NON_PRIMITIVE,
+                _ if truthy && kept == empty => well_known::NON_PRIMITIVE,
                 _ => kept,
             };
             // A primitive keeps its type, and nothing is known of another value that was of none of those kinds.
@@ -391,20 +412,23 @@ impl Checker {
         match key {
             Expr::Lit(Lit::Str(key)) => Some(key.value.to_string_lossy().into_owned()),
             Expr::Lit(Lit::Num(index)) => Some(format!("[{}]", index.value)),
-            Expr::Ident(name) => {
-                let symbol = self.lookup(&name.sym)?;
-                if let Some(value @ Expr::Lit(_)) = self.declared.const_values.get(&symbol) {
-                    return self.steady_key(value);
-                }
-                let steady = match self.symbols[symbol].kind {
-                    SymbolKind::Const => true,
-                    SymbolKind::Parameter | SymbolKind::Let => !self.declared.reassigned.contains(&symbol),
-                    _ => false,
-                };
-                steady.then(|| format!("[{symbol}: {}]", name.sym))
-            }
+            Expr::Ident(name) => self.steady_name(&name.sym),
             _ => None,
         }
+    }
+
+    /// [`Self::steady_key`] of the name `name`.
+    fn steady_name(&self, name: &str) -> Option<String> {
+        let symbol = self.lookup(name)?;
+        if let Some(value @ Expr::Lit(_)) = self.declared.const_values.get(&symbol) {
+            return self.steady_key(value);
+        }
+        let steady = match self.symbols[symbol].kind {
+            SymbolKind::Const => true,
+            SymbolKind::Parameter | SymbolKind::Let => !self.declared.reassigned.contains(&symbol),
+            _ => false,
+        };
+        steady.then(|| format!("[{symbol}: {name}]"))
     }
 
     /// The symbol a condition gave the property read `root.a.b`, if any.
@@ -415,15 +439,63 @@ impl Checker {
         self.path_symbols.get(&(root, path)).copied()
     }
 
+    /// The symbols of what `names`, given by [`assigned_in`], name here: names, with the properties read through them,
+    /// and properties.
+    pub(crate) fn assigned_symbols(&self, names: &[String]) -> Vec<usize> {
+        let mut out = Vec::new();
+        for name in names {
+            let Some((root, path)) = name.split_once(PATH) else {
+                let Some(symbol) = self.lookup(name) else { continue };
+                out.push(symbol);
+                out.extend(self.path_symbols.iter().filter(|((root, _), _)| *root == symbol).map(|(_, path)| *path));
+                continue;
+            };
+            let root =
+                if root == THIS { self.declared.this_symbols.last().copied().flatten() } else { self.lookup(root) };
+            let path: Vec<String> = path.split('.').filter_map(|part| self.steady_part(part)).collect();
+            out.extend(root.and_then(|root| self.path_symbols.get(&(root, path.join(".")))));
+        }
+        out
+    }
+
+    /// A part of the path [`written_path`] gives, with the name that is its key as [`Self::steady_name`] gives it.
+    fn steady_part(&self, part: &str) -> Option<String> {
+        match part.strip_prefix('[').and_then(|part| part.strip_suffix(']')) {
+            Some(key) if !key.starts_with(|c: char| c.is_ascii_digit() || c == '-') => self.steady_name(key),
+            _ => Some(part.to_owned()),
+        }
+    }
+
+    /// The symbol of the property `member` once it is assigned: the one a condition gave it, or one of its own when
+    /// its type is a union, the only ones an assignment narrows.
+    pub(crate) fn assigned_path(&mut self, member: &rtc_swc::ast::MemberExpr) -> Option<usize> {
+        if let Some(symbol) = self.narrowed_path(member) {
+            return Some(symbol);
+        }
+        let (root, path) = self.member_path(member)?;
+        let name = path.rsplit('.').next().filter(|name| !name.starts_with('['))?;
+        let object = self.ir.type_of(self.file, &member.obj)?;
+        let ty = self.property(object, name)?;
+        if !matches!(self.types.get(ty), Type::Union(_)) {
+            return None;
+        }
+        self.symbol_at(&root, path.clone(), ty)
+    }
+
     /// The symbol of a property read `root.a.b` whose root is a name: found, or made with the read's type as its
     /// declared type.
     fn path_symbol(&mut self, expr: &Expr) -> Option<usize> {
         let (root, path) = self.property_path(expr)?;
-        let root = if root == THIS { self.this_symbol()? } else { self.lookup(&root)? };
+        let ty = self.property_read_type(expr);
+        self.symbol_at(&root, path, ty?)
+    }
+
+    /// The symbol of the property at `path` from the name `root`: the one it has, or a new one of type `ty`.
+    fn symbol_at(&mut self, root: &str, path: String, ty: TypeId) -> Option<usize> {
+        let root = if root == THIS { self.this_symbol()? } else { self.lookup(root)? };
         if let Some(symbol) = self.path_symbols.get(&(root, path.clone())) {
             return Some(*symbol);
         }
-        let ty = self.property_read_type(expr)?;
         let index = self.symbols.len();
         let mut symbol = self.symbols[root].clone();
         symbol.ty = ty;
@@ -442,6 +514,7 @@ impl Checker {
         if let Some(Some(symbol)) = self.declared.this_symbols.last() {
             return Some(*symbol);
         }
+        let ty = self.own_this(ty);
         let index = self.symbols.len();
         self.symbols.push(crate::binder::Symbol {
             ty,
@@ -594,7 +667,10 @@ fn typeof_tag(ty: &Type) -> &'static str {
     }
 }
 
-/// The names assigned in `stmt`, outside nested functions.
+/// What separates the root of a property from its path among the names of [`assigned_in`].
+const PATH: char = '\0';
+
+/// The names assigned in `stmt`, outside nested functions, and the properties, as their root, [`PATH`] and their path.
 pub(crate) fn assigned_in(stmt: &rtc_swc::ast::Stmt, out: &mut Vec<String>) {
     use rtc_swc::ast::{Decl, Stmt};
     match stmt {
@@ -662,13 +738,23 @@ fn assigned_in_loop(stmt: &rtc_swc::ast::Stmt, out: &mut Vec<String>) {
     }
 }
 
+/// The name or the property an assignment gives a value.
+fn assigned_target(target: &rtc_swc::ast::AssignTarget) -> Option<String> {
+    use rtc_swc::ast::{AssignTarget, SimpleAssignTarget};
+    match target {
+        AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => Some(binding.id.sym.to_string()),
+        AssignTarget::Simple(SimpleAssignTarget::Member(member)) => {
+            written_path(member).map(|(root, path)| format!("{root}{PATH}{path}"))
+        }
+        _ => None,
+    }
+}
+
 fn assigned_in_expr(expr: &Expr, out: &mut Vec<String>) {
-    use rtc_swc::ast::{AssignTarget, MemberProp, PropOrSpread, SimpleAssignTarget};
+    use rtc_swc::ast::{MemberProp, PropOrSpread};
     match expr {
         Expr::Assign(assign) => {
-            if let AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) = &assign.left {
-                out.push(binding.id.sym.to_string());
-            }
+            out.extend(assigned_target(&assign.left));
             assigned_in_expr(&assign.right, out);
         }
         Expr::Update(update) => {
@@ -721,9 +807,9 @@ impl Checker {
     pub fn widen_loop_assignments(&mut self, body: &rtc_swc::ast::Stmt) {
         let mut names = Vec::new();
         assigned_in(body, &mut names);
-        let entries: Vec<Fact> = names
-            .iter()
-            .filter_map(|name| self.lookup(name))
+        let entries: Vec<Fact> = self
+            .assigned_symbols(&names)
+            .into_iter()
             .filter_map(|index| self.narrowed(index).map(|ty| (index, ty)))
             .collect();
         let facts: Vec<Fact> = entries
@@ -774,6 +860,29 @@ pub(crate) fn unparenthesized(expr: &Expr) -> &Expr {
     match expr {
         Expr::Paren(paren) => unparenthesized(&paren.expr),
         other => other,
+    }
+}
+
+/// The root and the path of the property `member` reads, as [`Checker::member_path`] gives them, with a name that is a
+/// key left as it is written.
+fn written_path(member: &rtc_swc::ast::MemberExpr) -> Option<(String, String)> {
+    let name = match &member.prop {
+        rtc_swc::ast::MemberProp::Ident(name) => name.sym.to_string(),
+        rtc_swc::ast::MemberProp::Computed(computed) => match computed.expr.as_ref() {
+            Expr::Lit(Lit::Str(key)) => key.value.to_string_lossy().into_owned(),
+            Expr::Lit(Lit::Num(index)) => format!("[{}]", index.value),
+            Expr::Ident(key) => format!("[{}]", key.sym),
+            _ => return None,
+        },
+        rtc_swc::ast::MemberProp::PrivateName(name) => format!("#{}", name.name),
+    };
+    match without_assertions(&member.obj) {
+        Expr::Ident(root) => Some((root.sym.to_string(), name)),
+        Expr::This(_) => Some((THIS.to_owned(), name)),
+        inner => {
+            let (root, path) = written_path(property_read(inner)?)?;
+            Some((root, format!("{path}.{name}")))
+        }
     }
 }
 

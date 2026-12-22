@@ -44,10 +44,6 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
             }
         }
         Expr::Member(member) => member_rules(rules, member),
-        // `key in value` reads the value as an object.
-        Expr::Bin(binary) if binary.op == rtc_swc::ast::BinaryOp::In => {
-            unknown_use(rules, &binary.right, binary.right.span());
-        }
         Expr::Object(object) => spread_rules(rules, object),
         Expr::Tpl(_) | Expr::Bin(_) => coercion_rules(rules, expr),
         Expr::TsAs(cast) => cast_rule(rules, expr, &cast.expr, cast.span),
@@ -231,24 +227,10 @@ fn assign_rules(rules: &mut Rules<'_>, member: &MemberExpr, assign: Span) {
     }
 }
 
-/// A read of `__proto__`, or a use of an `unknown` value that no guard narrowed.
+/// A read of `__proto__`.
 fn member_rules(rules: &mut Rules<'_>, member: &MemberExpr) {
     if matches!(&member.prop, MemberProp::Ident(p) if &*p.sym == "__proto__") {
         prototype(rules, member.span);
-        return;
-    }
-    unknown_use(rules, &member.obj, member.span);
-}
-
-/// A use of `value` as an object when its type is `unknown` and no guard narrowed it (`strict::unknown-use`, the
-/// official TS18046), over `at`: the read for a member, the value for `in`.
-fn unknown_use(rules: &mut Rules<'_>, value: &Expr, at: Span) {
-    if rules.type_of(value).is_some_and(|ty| ty == crate::intern::well_known::UNKNOWN) {
-        let message = match strip(value) {
-            Expr::Ident(ident) => format!("'{}' is 'unknown' and no guard narrows it before this use", ident.sym),
-            _ => "the value is 'unknown' and no guard narrows it before this use".to_owned(),
-        };
-        rules.emit_at("strict::unknown-use", at, message, "use of an unknown value".to_owned());
     }
 }
 

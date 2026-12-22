@@ -1,19 +1,16 @@
-declare const later: Promise<number>;
-const bad: Promise<number> = later.then((n) => n.toFixed());
-const bad2: Promise<number> = later.then(() => "a");
-const bad3: number = later.then((n) => n.toFixed());
-declare const s: Promise<string>;
-const bad4: Promise<number> = s;
-const g = later.then((n) => n.toFixed());
-const bad5: Promise<number> = g;
-declare const strs: string[];
-const a1: number[] = [1, ...strs];
-const a2: number[] = [...strs, 1];
-const a3: number[] = ["x", ...strs];
-const a4: number[] = ["x", ...[1]];
-declare const it: Set<string>;
-const a5: number[] = [...it];
-const a6: number[] = [1, ...it, "z"];
-function f(x: number[]): void {}
-f([1, ...strs]);
-f([...strs]);
+// A spread in an array literal gives its elements, each of which must fit the element of the expected type.
+declare const list: number[];
+declare const set: Set<number>;
+declare const each: Iterable<string>;
+const all: number[] = [...list, 1, ...set];
+const wrong: string[] = [...list];
+const mixed: (string | number)[] = [...each, ...set];
+const bad: number[] = [1, ...each];
+type Kind = "a" | "b";
+declare const kinds: Kind[];
+const kept: Kind[] = ["a", ...kinds];
+const handlers: ((n: number) => number)[] = [(n) => n, ...[(n: number) => n]];
+function gather(errors: Iterable<{ id: number }>): { id: number }[] {
+  return [...errors, { id: 1 }];
+}
+export { all, wrong, mixed, bad, kept, handlers, gather };

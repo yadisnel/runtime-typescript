@@ -41,6 +41,11 @@ impl Checker {
         id
     }
 
+    /// What the declaration of a type parameter says of it.
+    pub(crate) fn type_param(&self, param: u32) -> &TypeParamInfo {
+        &self.type_params[self.types.declared_param(param) as usize]
+    }
+
     /// The indices of the type parameters of a declaration.
     pub(crate) fn type_param_list(&mut self, decl: Option<&TsTypeParamDecl>) -> Vec<u32> {
         decl.map(|d| d.params.iter().map(|p| self.type_param_id(p)).collect()).unwrap_or_default()
@@ -93,7 +98,7 @@ impl Checker {
     }
 
     fn required_type_arguments(&self, params: &[u32]) -> usize {
-        params.iter().take_while(|p| self.type_params[**p as usize].default.is_none()).count()
+        params.iter().take_while(|p| self.type_param(**p).default.is_none()).count()
     }
 
     /// Type arguments no overload takes: TS2743 when some take fewer and others more, TS2558 with the closest count
@@ -120,7 +125,7 @@ impl Checker {
     /// Whether `given` explicit type arguments fit `params`: at least the ones without a default and at most all of
     /// them; TS2558 at `at` otherwise.
     pub(crate) fn type_argument_count_fits(&mut self, params: &[u32], given: usize, at: Span) -> bool {
-        let required = params.iter().take_while(|p| self.type_params[**p as usize].default.is_none()).count();
+        let required = params.iter().take_while(|p| self.type_param(**p).default.is_none()).count();
         if given >= required && given <= params.len() {
             return true;
         }
@@ -143,9 +148,9 @@ impl Checker {
         spans: &[Span],
         at: Span,
     ) -> TypeId {
-        let required = params.iter().take_while(|p| self.type_params[**p as usize].default.is_none()).count();
+        let required = params.iter().take_while(|p| self.type_param(**p).default.is_none()).count();
         if args.len() < required || args.len() > params.len() {
-            let names: Vec<String> = params.iter().map(|p| self.type_params[*p as usize].name.clone()).collect();
+            let names: Vec<String> = params.iter().map(|p| self.type_param(*p).name.clone()).collect();
             let count = if required == params.len() {
                 required.to_string()
             } else {
@@ -165,7 +170,7 @@ impl Checker {
             let ty = if let Some(arg) = args.get(i) {
                 *arg
             } else {
-                let default = self.type_params[*param as usize].default.unwrap_or(well_known::UNKNOWN);
+                let default = self.type_param(*param).default.unwrap_or(well_known::UNKNOWN);
                 self.types.substitute(default, &map)
             };
             if let (Some(constraint), Some(span)) = (self.types.constraint(*param), spans.get(i)) {
@@ -186,6 +191,37 @@ impl Checker {
         self.open_instance(instance)
     }
 
+    /// What the types of the first arguments `args` and what the context expects of the result tell of the type
+    /// parameters of `signature`.
+    fn inferred(
+        &mut self,
+        signature: &Signature,
+        args: &[TypeId],
+        return_context: Option<TypeId>,
+    ) -> Vec<(u32, TypeId)> {
+        let mut map: Vec<(u32, TypeId)> = Vec::new();
+        if let (Some(wanted), Some(receiver)) = (signature.this, self.declared.call_receiver) {
+            self.infer(wanted, receiver, &signature.type_params, &mut map);
+        }
+        for (i, arg) in args.iter().enumerate() {
+            let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
+            let Some(param) = param else { continue };
+            let target = if param.rest { self.element_of(param.ty) } else { param.ty };
+            self.infer(target, *arg, &signature.type_params, &mut map);
+        }
+        // What the context expects of the result infers the parameters the arguments leave open.
+        if let Some(expected) = return_context {
+            let mut from_return = Vec::new();
+            self.infer(signature.ret, expected, &signature.type_params, &mut from_return);
+            for (param, ty) in from_return {
+                if map.iter().all(|(p, _)| *p != param) {
+                    map.push((param, ty));
+                }
+            }
+        }
+        map
+    }
+
     /// The signature a generic signature takes at a call: its type parameters replaced by the type arguments given,
     /// or by those inferred from the types of the arguments; one inferred from nothing is its constraint or
     /// `unknown`.
@@ -196,25 +232,7 @@ impl Checker {
         args: &[TypeId],
         return_context: Option<TypeId>,
     ) -> Signature {
-        let mut map: Vec<(u32, TypeId)> = Vec::new();
-        if given.is_empty() {
-            for (i, arg) in args.iter().enumerate() {
-                let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
-                let Some(param) = param else { continue };
-                let target = if param.rest { self.element_of(param.ty) } else { param.ty };
-                self.infer(target, *arg, &signature.type_params, &mut map);
-            }
-            // What the context expects of the result infers the parameters the arguments leave open.
-            if let Some(expected) = return_context {
-                let mut from_return = Vec::new();
-                self.infer(signature.ret, expected, &signature.type_params, &mut from_return);
-                for (param, ty) in from_return {
-                    if map.iter().all(|(p, _)| *p != param) {
-                        map.push((param, ty));
-                    }
-                }
-            }
-        }
+        let map = if given.is_empty() { self.inferred(signature, args, return_context) } else { Vec::new() };
         let mut full = Vec::new();
         for (i, param) in signature.type_params.iter().enumerate() {
             if let Some(given) = given.get(i) {
@@ -224,13 +242,12 @@ impl Checker {
             let constraint = self.types.constraint(*param);
             // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
             let inferred = inferred.filter(|ty| constraint.is_none_or(|c| given.len() > i || self.assignable(*ty, c)));
-            let ty = inferred.unwrap_or_else(|| {
-                self.type_params[*param as usize].default.or(constraint).unwrap_or(well_known::UNKNOWN)
-            });
+            let ty = inferred
+                .unwrap_or_else(|| self.type_param(*param).default.or(constraint).unwrap_or(well_known::UNKNOWN));
             full.push((*param, ty));
         }
         self.last_type_arguments = full.iter().map(|(_, ty)| *ty).collect();
-        self.last_type_parameters = full.iter().map(|(p, _)| self.type_params[*p as usize].name.clone()).collect();
+        self.last_type_parameters = full.iter().map(|(p, _)| self.type_param(*p).name.clone()).collect();
         let mut instantiated =
             self.types.substitute_signature(&Signature { type_params: Vec::new(), ..signature.clone() }, &full);
         instantiated.type_params = Vec::new();
@@ -239,6 +256,7 @@ impl Checker {
             param.ty = self.settle(param.ty);
         }
         instantiated.ret = self.settle(instantiated.ret);
+        instantiated.this = instantiated.this.map(|ty| self.settle(ty));
         if let Some(predicate) = &mut instantiated.predicate {
             predicate.ty = predicate.ty.map(|ty| self.settle(ty));
         }
@@ -271,6 +289,7 @@ impl Checker {
         // the official compiler checks it.
         let is_function = crate::overloads::needs_context;
         let return_context = self.call_expected.take();
+        let receiver = self.declared.call_receiver.take();
         let mut types: Vec<TypeId> = Vec::new();
         for (i, arg) in args.iter().enumerate() {
             if is_function(&arg.expr) {
@@ -278,23 +297,37 @@ impl Checker {
                 continue;
             }
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
+            // The call of a generic function takes from the context what the arguments before it told.
+            let known =
+                if given.is_empty() && matches!(crate::flow::unparenthesized(&arg.expr), rtc_swc::ast::Expr::Call(_)) {
+                    self.inferred(signature, &types, return_context)
+                } else {
+                    Vec::new()
+                };
             let context = param.cloned().and_then(|p| {
                 let ty = if p.rest { self.element_of(p.ty) } else { p.ty };
+                let ty = self.types.substitute(ty, &known);
                 self.open_context(ty, &signature.type_params)
             });
             let ty = self.check_expr(&arg.expr, context);
             types.push(if arg.spread.is_some() { self.element_of(ty) } else { ty });
         }
+        self.declared.call_receiver = receiver;
         if !given.is_empty() || !args.iter().any(|a| is_function(&a.expr)) {
             return self.instantiate_call(signature, given, &types, return_context);
         }
-        let partial = self.instantiate_call(signature, given, &types, return_context);
+        let mut partial = self.instantiate_call(signature, given, &types, return_context);
         for (i, arg) in args.iter().enumerate() {
             if is_function(&arg.expr) {
                 let expected = partial.params.get(i).map(|p| p.ty);
                 types[i] = self.check_expr(&arg.expr, expected);
+                // What one function returns tells the next ones what they take.
+                if given.is_empty() {
+                    partial = self.instantiate_call(signature, given, &types, return_context);
+                }
             }
         }
+        self.declared.call_receiver = receiver;
         self.instantiate_call(signature, given, &types, return_context)
     }
 
@@ -323,7 +356,7 @@ impl Checker {
     /// Records the type arguments the `extends` clause of `class` gives its base, at the span of the base.
     pub(crate) fn record_heritage_arguments(&mut self, class: &rtc_swc::ast::Class, map: &[(u32, TypeId)]) {
         let Some(base) = class.super_class.as_deref().filter(|_| !map.is_empty()) else { return };
-        let parameters = map.iter().map(|(p, _)| self.type_params[*p as usize].name.clone()).collect();
+        let parameters = map.iter().map(|(p, _)| self.type_param(*p).name.clone()).collect();
         let arguments = map.iter().map(|(_, ty)| *ty).collect();
         let span = base.span();
         self.ir.type_arguments(self.file, span, crate::ir::TypeArguments { parameters, arguments });
@@ -343,8 +376,16 @@ impl Checker {
         }
         // A class value given for an object type infers from its static side.
         let source = match (self.types.get(source), self.types.get(target)) {
-            (Type::Class(class), Type::Object { .. }) => self.types.class_shape(*class).unwrap_or(source),
+            (Type::Class(class), Type::Object { .. } | Type::Class(_)) => {
+                self.types.class_shape(*class).unwrap_or(source)
+            }
+            // A reference to a generic read as its members, as a class reads its own, gives them.
+            (Type::Instance { .. }, Type::Object { .. }) => self.types.expand(source),
             _ => source,
+        };
+        let target = match self.types.get(target) {
+            Type::Class(class) => self.types.class_shape(*class).unwrap_or(target),
+            _ => target,
         };
         // Each member of a union gives what it tells of a structure.
         if let Type::Union(members) = self.types.get(source).clone()
@@ -404,6 +445,8 @@ impl Checker {
             }
         }
         if let (Some(call), Some(from_call)) = (calls.first(), from_calls.first()) {
+            // The function's own type parameters are not the ones to infer, though one has the name of another.
+            let params = &params.iter().copied().filter(|p| !call.type_params.contains(p)).collect::<Vec<_>>();
             for (param, from_param) in call.params.iter().zip(&from_call.params) {
                 self.infer(param.ty, from_param.ty, params, map);
             }
@@ -440,8 +483,8 @@ impl Checker {
                 }
             }
         }
-        // What the fixed members do not take goes to the open one; when they take it all, it still does, as the
-        // official compiler infers. With several open members, each takes it.
+        // What the fixed members do not take goes to the open one; when they take it all, it still does when
+        // nothing else told of it, as the official compiler infers. With several open members, each takes it.
         let rest: Vec<TypeId> =
             self.types.members(source).into_iter().filter(|m| !fixed.contains(m) && !taken.contains(m)).collect();
         let rest = self.types.union(&rest);
@@ -449,6 +492,9 @@ impl Checker {
             return;
         }
         let given = if rest == well_known::NEVER { source } else { rest };
+        let told =
+            |param: &TypeId, checker: &Self| map.iter().any(|(p, _)| *checker.types.get(*param) == Type::Param(*p));
+        let open: Vec<TypeId> = open.into_iter().filter(|o| rest != well_known::NEVER || !told(o, self)).collect();
         for open in open {
             self.infer(open, given, params, map);
         }
@@ -511,7 +557,7 @@ impl Checker {
     /// A candidate for type parameter `param`: widened unless the parameter is `const` or its constraint keeps
     /// literals; a later candidate that the first fits is wider and replaces it, one that fits neither way is left.
     fn add_candidate(&mut self, param: u32, source: TypeId, map: &mut Vec<(u32, TypeId)>) {
-        let is_const = self.type_params[param as usize].is_const;
+        let is_const = self.type_param(param).is_const;
         let candidate = if is_const || self.types.constraint(param).is_some_and(|c| self.keeps_literals(c)) {
             source
         } else {
@@ -559,7 +605,7 @@ impl Checker {
     }
 
     /// `ty` without the members `left_out`.
-    fn without(&mut self, ty: TypeId, left_out: &[TypeId]) -> TypeId {
+    pub(crate) fn without(&mut self, ty: TypeId, left_out: &[TypeId]) -> TypeId {
         let kept: Vec<TypeId> = self.types.members(ty).into_iter().filter(|m| !left_out.contains(m)).collect();
         self.types.union(&kept)
     }

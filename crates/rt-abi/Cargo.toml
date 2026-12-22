@@ -45,3 +45,8 @@ harness = false
 name = "uncaught"
 path = "tests/uncaught.rs"
 harness = false
+
+[[test]]
+name = "program_frames"
+path = "tests/program_frames.rs"
+harness = false

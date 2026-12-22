@@ -4,6 +4,30 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: linking and the executable (013)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 013 T001, T003, T004, T005, T007 and T008 |
+| Written and not run | the tests of `crates/rtc-link/tests/linux.rs`, which start executables for musl and for glibc, print their manifest and compare two builds from different folders. They run only on Linux |
+| Open in 013 | T002 needs `examples/hello` and the suite of `e2e/` (065); T006 lacks the configuration (039, 054), the end of a program whose initialization throws (005 T010) and its run on Linux; T009 and T014 lack their run on Linux; T011 needs two containers; T010, T012 and T013 |
+| Tests | on macOS, natively: 25 unit tests of `rt-link` and 52 link tests for both machines, which make their own inputs and also change their bytes at random; the readers of `rt-object` and `rt-dwarf`; `rtc-link`; the part of `rt-runtime` before the cores start |
+| Against `rust-lld` | a Rust program that uses threads and panics, for musl on both machines: the same functions and equivalent references, dynamic relocations and unwind tables |
+| Whole executable | `rt build` links a small TypeScript program with `rt-start` and musl for both machines, with no needed library. A minimal program takes 1.8 MB on x86-64 and 1.7 MB on arm64 with `--strip` |
+| Coverage | not measured |
+
+### Defects found and fixed in the cycle
+
+- 013 asked for an executable without dynamic section, but a static PIE needs one: `rcrt1.o` finds there the relocations
+  it applies.
+- The build id did not cover the manifest, so two builds that differed only in the version of the application had the
+  same one.
+- D-015 named only the notices of the engine; the executable also carries musl and the Rust library, whose licenses ask
+  for their text. `--rt-licenses` has them.
+- With the `main` of 013, which is not the one Rust writes, `SIGPIPE` ended the process and `std::env::args()` was empty
+  with musl (D-066).
+- `wild` 0.11.0 swaps the sizes of `R_AARCH64_GOTREL64` and `R_AARCH64_GOTREL32`, which `rt-link` does not copy.
+
 ## 22-12-2026: values and the ABI (010), memory and the collector (011)
 
 | Item | Result |
@@ -34,12 +58,13 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 009 T001 to T004, T008, T012 and T020 |
-| Open in 009 | T005, T006, T007 and T009 (in progress), T010, T011, T013 to T019, T021 to T023 |
-| Tests | 30 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
+| Closed tasks | 009 T001 to T004, T007, T008, T012 and T020 |
+| Open in 009 | T005, T006 and T009 (in progress), T010, T011, T013 to T019, T021 to T023 |
+| Tests | 32 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
 | Coverage | not measured |
 
-What still has no rule: a class that extends one of the library; a generic function used where a value goes; computed keys and accessors
+What still has no rule: `error.stack`, which has no function in the ABI of 010; `new AggregateError(errors)`, which
+iterates its argument; a generic function used where a value goes; computed keys and accessors
 of object literals; `for…of` over anything but an array; the methods of strings and of arrays other than `push`. The
 lowering names each one with its place. The function that holds it has no IR.
 
@@ -60,6 +85,15 @@ Defects of the checker (007) found by the lowering and fixed with a corpus case 
 - A returned conditional was reported as a whole and not at the branch that does not fit.
 - `T | { data: T }` gave `T` the whole of the union it was given, its member with `data` included.
 - A member an abstract generic superclass declares was compared without its type arguments (TS2416).
+
+- `extends Error` and `new Error` had the types of a built-in list that left out `code`, `stack` and
+  `Error.stackTraceLimit`. The nine classes are now written in a TypeScript module that is checked with the program.
+- `[...values]` was checked as an element and not as what it spreads.
+- `this` had the type of the class and not its `this` type, so a method that returns `this` accepted another object of
+  the class.
+- An assignment to a property of a union type did not narrow the reads after it.
+- The `this` parameter of a function type counted as an argument. The receiver of a call was not checked (TS2684).
+- A property read through `!` was not taken for the property a condition narrowed.
 
 Defect of the analysis (008) found and fixed: a static called through `this` was taken for one of the library, so the
 function it calls was removed.

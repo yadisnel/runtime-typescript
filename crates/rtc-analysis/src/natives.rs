@@ -163,14 +163,16 @@ pub fn changes_receiver(name: &str, rule: Native) -> bool {
 /// The global function `name`, called without `new`.
 #[must_use]
 pub fn function(name: &str) -> Native {
-    use Arguments::Read;
+    use Arguments::{Read, Receiver};
     match name {
+        // Of the module of the error classes: the runtime writes a stack trace in the error, calls none of its
+        // methods and keeps nothing of it.
+        "captureStack" => native(Receiver, Returned::Scalar),
         "Number" | "Boolean" | "parseInt" | "parseFloat" | "isNaN" | "isFinite" | "BigInt" | "Symbol" => {
             native(Read, Returned::Scalar)
         }
-        "String" | "encodeURIComponent" | "decodeURIComponent" | "encodeURI" | "decodeURI" | "btoa" | "atob" => {
-            native(Read, Returned::String)
-        }
+        "String" | "encodeURIComponent" | "decodeURIComponent" | "encodeURI" | "decodeURI" | "btoa" | "atob"
+        | "stackOf" => native(Read, Returned::String),
         "structuredClone" => native(Read, Returned::Fresh),
         "clearTimeout" | "clearInterval" => REPORTS,
         _ => OPAQUE,

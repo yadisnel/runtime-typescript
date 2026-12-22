@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use rtc_swc::ast::{Decl, Expr, Module, ModuleItem, Pat, Stmt};
+use rtc_swc::ast::{Decl, Expr, Ident, Module, ModuleItem, Pat, Stmt};
 use rtc_syntax::parse::{FileKind, parse_file};
 
 use crate::binder::{Checker, Scope};
@@ -12,6 +12,25 @@ use crate::intern::{Property, Type, TypeId};
 
 /// The declarations the checker reads.
 const TEXT: &str = include_str!("../data/lib.d.ts");
+
+/// The error classes, a module of the programs that name one of them.
+pub const ERRORS: &str = include_str!("../data/errors.ts");
+
+/// The name of that module.
+pub(crate) const ERRORS_NAME: &str = "rt:errors.ts";
+
+/// The classes it declares.
+const ERROR_CLASSES: [&str; 9] = [
+    "Error",
+    "TypeError",
+    "RangeError",
+    "SyntaxError",
+    "ReferenceError",
+    "URIError",
+    "EvalError",
+    "AggregateError",
+    "SuppressedError",
+];
 
 /// The index the library's file has in the tables keyed by file, which no file of a program has.
 const LIBRARY_FILE: usize = usize::MAX;
@@ -53,6 +72,23 @@ pub(crate) fn added_later(owner: &str, name: &str) -> Option<&'static str> {
 }
 
 impl Checker {
+    /// The class of the error module `ident` reads: the module that reads it imports that one.
+    pub(crate) fn error_class(&mut self, ident: &Ident) -> Option<TypeId> {
+        let module = self.error_module(&ident.sym)?;
+        let symbol = self.modules[module].scope.as_ref()?.value_of(&ident.sym)?;
+        self.ir.reference(self.file, ident, symbol);
+        let imports = &mut self.modules[self.file].imports;
+        if !imports.contains(&module) {
+            imports.push(module);
+        }
+        Some(self.symbols[symbol].ty)
+    }
+
+    /// The module of the error classes, when `name` is one of them.
+    fn error_module(&self, name: &str) -> Option<usize> {
+        self.declared.errors.filter(|_| ERROR_CLASSES.contains(&name))
+    }
+
     /// Hoists the library's declarations the first time one of them is named; whether `name` is one.
     fn open_library(&mut self, name: &str) -> bool {
         if declared_names().binary_search(&name).is_err() {
@@ -100,10 +136,25 @@ impl Checker {
         library.pop().unwrap_or_default()
     }
 
-    /// The type the library declares under `name`: an instance of its own for a type without parameters, whose members
-    /// are read when they are needed.
+    /// The type the library declares under `name`: an error class, or an instance of its own for a type without
+    /// parameters, whose members are read when they are needed.
     pub(crate) fn library_type(&mut self, name: &str) -> Option<TypeId> {
+        if let Some(module) = self.error_module(name) {
+            return self.modules[module].scope.as_ref()?.type_of(name);
+        }
         self.open_library(name).then(|| self.declared.library.as_ref().and_then(|scope| scope.type_of(name))).flatten()
+    }
+
+    /// Whether class `id` is one of the library.
+    pub(crate) fn is_library_class(&self, id: u32) -> bool {
+        self.declared.errors == Some(self.classes[id as usize].file)
+    }
+
+    /// The class `name` of the library.
+    pub(crate) fn library_class(&mut self, name: &str) -> Option<u32> {
+        let instance = self.library_type(name)?;
+        let ids = (0..self.classes.len()).filter_map(|id| u32::try_from(id).ok());
+        ids.filter(|id| self.is_library_class(*id)).find(|id| self.classes[*id as usize].instance == instance)
     }
 
     /// The type parameters and the interner's index of the generic type the library declares under `name`.

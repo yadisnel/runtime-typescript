@@ -1,13 +1,49 @@
 //! The stack of an error (005 FR-007): the return addresses of the calls that made it, found by walking the frame
 //! pointers, with which every rt executable is built.
 
+use std::cell::Cell;
 use std::ptr::NonNull;
+use std::sync::atomic::{AtomicBool, Ordering};
 
+use rt_gc::generations::write_barrier;
 use rt_gc::object::kind;
 use rt_gc::{Heap, core_ctx};
 
+use crate::error::ErrorObject;
+use crate::symbolize;
+
 /// The frames an error keeps while `Error.stackTraceLimit` is not set.
 pub const DEFAULT_LIMIT: usize = 32;
+
+thread_local! {
+    /// `Error.stackTraceLimit` of the core.
+    static LIMIT: Cell<usize> = const { Cell::new(DEFAULT_LIMIT) };
+}
+
+/// Whether the stacks have every frame.
+static FULL: AtomicBool = AtomicBool::new(false);
+
+/// Makes the stacks have the frames of the runtime and of the standard library too (`RT_BACKTRACE=full`).
+pub fn set_full(full: bool) {
+    FULL.store(full, Ordering::Relaxed);
+}
+
+/// Whether [`set_full`] asked for every frame.
+#[must_use]
+pub fn is_full() -> bool {
+    FULL.load(Ordering::Relaxed)
+}
+
+/// How many frames the errors made from now on in this core keep.
+#[must_use]
+pub fn limit() -> usize {
+    LIMIT.get()
+}
+
+/// Sets [`limit`].
+pub fn set_limit(limit: usize) {
+    LIMIT.set(limit);
+}
 
 /// The start of the object with the return addresses, which follow it, the innermost first.
 #[derive(Debug)]
@@ -43,8 +79,9 @@ fn frame_pointer() -> usize {
     0
 }
 
-/// The return addresses of the calls under way, up to `limit`. Without the bounds of the stack there are none.
-fn return_addresses(limit: usize) -> Vec<usize> {
+/// The return addresses of the calls under way that `keep` accepts, up to `limit`. Without the bounds of the stack there
+/// are none.
+fn return_addresses(limit: usize, keep: impl Fn(usize) -> bool) -> Vec<usize> {
     let base = core_ctx::with(core_ctx::CoreContext::stack_base);
     let mut frame = frame_pointer();
     let mut addresses = Vec::new();
@@ -53,7 +90,9 @@ fn return_addresses(limit: usize) -> Vec<usize> {
     while addresses.len() < limit && frame != 0 && frame.is_multiple_of(8) && frame + 16 <= base.addr() {
         // SAFETY: two words of the stack in use: from the frame of this function up to the base.
         let [caller, address] = unsafe { base.with_addr(frame).cast::<std::ffi::c_void>().cast::<[usize; 2]>().read() };
-        addresses.push(address);
+        if keep(address) {
+            addresses.push(address);
+        }
         if caller <= frame {
             break;
         }
@@ -62,10 +101,17 @@ fn return_addresses(limit: usize) -> Vec<usize> {
     addresses
 }
 
+/// The return addresses of the calls under way, up to `limit`: those of compiled code, or all of them in a full stack.
+#[must_use]
+pub fn calls(limit: usize) -> Vec<usize> {
+    let full = is_full();
+    return_addresses(limit, |address| full || symbolize::is_compiled(address))
+}
+
 /// The trace of the calls under way, or null when there is no frame or no memory: an error without its stack is better
 /// than none.
-pub(crate) fn capture() -> *mut u8 {
-    let addresses = return_addresses(DEFAULT_LIMIT);
+fn capture() -> *mut u8 {
+    let addresses = calls(limit());
     if addresses.is_empty() {
         return std::ptr::null_mut();
     }
@@ -79,4 +125,36 @@ pub(crate) fn capture() -> *mut u8 {
         start.add(1).cast::<usize>().copy_from_nonoverlapping(NonNull::from(&*addresses).cast(), addresses.len());
     }
     trace.as_ptr()
+}
+
+/// Gives a new error its trace.
+///
+/// # Safety
+///
+/// `error` is a live error of the heap that a handle or the stack keeps alive.
+pub(crate) unsafe fn record(error: NonNull<u8>) {
+    let trace = capture();
+    let field = error.cast::<ErrorObject>().as_ptr();
+    // SAFETY: the caller's contract; the trace is in the heap, so the barrier finds no arena pointer.
+    unsafe {
+        let _ = write_barrier(error, (&raw const (*field).trace).cast(), trace);
+        (*field).trace = trace;
+    }
+}
+
+/// The addresses of the trace of an error, or `None` when it has its text already or never had a trace.
+///
+/// # Safety
+///
+/// `trace` is the field of a live error.
+pub(crate) unsafe fn addresses<'t>(trace: *mut u8) -> Option<&'t [usize]> {
+    let trace = NonNull::new(trace)?;
+    // SAFETY: the caller's contract; an object of kind `RAW` in that field is a trace, with its addresses after it.
+    unsafe {
+        if rt_gc::object::header(trace).type_id() != kind::RAW {
+            return None;
+        }
+        let trace = trace.cast::<Trace>();
+        Some(std::slice::from_raw_parts(trace.add(1).cast().as_ptr(), trace.as_ref().count))
+    }
 }

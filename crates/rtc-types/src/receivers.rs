@@ -1,114 +1,87 @@
-//! The `this` parameter of a signature (007 FR-001): what it asks of the value a call has before the dot (TS2684).
-
-use rtc_swc::ast::{Expr, Function, TsFnParam, TsType};
+//! The `this` parameter of a function: the type its receiver must have at each call.
+use rtc_swc::ast::{Expr, Function, TsFnParam};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
 use crate::codes;
-use crate::intern::{Receiver, Signature, Type, TypeId, well_known};
-use crate::optional_chains::property_read;
+use crate::intern::{Signature, Type, TypeId, well_known};
 
 impl Checker {
-    /// The type of the `this` parameter a signature lists first, if it does.
-    pub(crate) fn this_of(&mut self, params: &[TsFnParam]) -> Option<Receiver> {
-        let TsFnParam::Ident(binding) = params.first()? else { return None };
-        let annotation = binding.type_ann.as_ref().filter(|_| &*binding.id.sym == "this")?;
-        Some(self.receiver(&annotation.type_ann))
-    }
-
-    /// The type of the `this` parameter of a function, if it has one.
-    pub(crate) fn this_parameter(&mut self, function: &Function) -> Option<Receiver> {
+    /// The type the `this` parameter of a function declares, if it has one.
+    pub(crate) fn declared_this(&mut self, function: &Function) -> Option<TypeId> {
         let annotation = function.this_param.as_ref()?.type_ann.as_ref()?;
-        Some(self.receiver(&annotation.type_ann))
+        Some(self.resolve(&annotation.type_ann))
     }
 
-    fn receiver(&mut self, annotation: &TsType) -> Receiver {
-        if matches!(annotation, TsType::TsThisType(_)) {
-            Receiver::Own
-        } else {
-            Receiver::Type(self.resolve(annotation))
-        }
-    }
-
-    /// The type `ty` of a function expression, with the `this` parameter it declares.
-    pub(crate) fn with_receiver(&mut self, ty: TypeId, function: &Function) -> TypeId {
-        let this = self.this_parameter(function);
-        match self.types.get(ty).clone() {
-            Type::Object { properties, mut calls } if this.is_some() && calls.len() == 1 => {
-                calls[0].this = this;
-                self.types.intern(Type::Object { properties, calls })
-            }
-            _ => ty,
-        }
-    }
-
-    /// Whether what the call at `span` has before the dot fits the `this` parameter of what it calls, `void` for a
-    /// call that has nothing there; TS2684 when it does not.
-    pub(crate) fn check_receiver(&mut self, span: Span, callee: &Expr, signature: &Signature) -> bool {
-        let object = property_read(callee).map(|member| member.obj.as_ref());
-        // The current instance is what `super.method()` is called on.
-        if matches!(crate::flow::unparenthesized(callee), Expr::SuperProp(_)) {
-            return true;
-        }
-        let (given, at) = match object {
-            Some(object) => {
-                let ty = self.ir.type_of(self.file, object).unwrap_or(well_known::ERROR);
-                (self.non_null(ty), object.span())
-            }
-            None => (well_known::VOID, span),
+    /// The type the `this` parameter of a function type declares, with the parameters that are arguments.
+    pub(crate) fn split_this<'p>(&mut self, params: &'p [TsFnParam]) -> (Option<TypeId>, &'p [TsFnParam]) {
+        let Some((TsFnParam::Ident(first), others)) = params.split_first().filter(|(p, _)| is_this(p)) else {
+            return (None, params);
         };
-        for wanted in self.wanted_receivers(callee, given, signature) {
-            if wanted != well_known::VOID && !self.assignable(given, wanted) {
-                if self.lacks_property(given, wanted) {
-                    let message = self.not_assignable(given, wanted, false);
-                    self.report(codes::NOT_ASSIGNABLE, at, message);
-                    return false;
-                }
-                let (shown, asked) = (self.types.display(given), self.types.display(wanted));
-                let message = format!(
-                    "The 'this' context of type '{shown}' is not assignable to method's 'this' of type '{asked}'."
-                );
-                self.report_official(2684, at, message);
-                return false;
-            }
-        }
-        true
+        (first.type_ann.as_ref().map(|annotation| self.resolve(&annotation.type_ann)), others)
     }
 
-    /// Whether an object of type `given` has no property that `wanted` asks for.
+    /// The type of a function whose receiver must have the type `this`.
+    pub(crate) fn with_receiver(&mut self, function: TypeId, this: Option<TypeId>) -> TypeId {
+        let Type::Object { properties, calls } = self.types.get(function).clone() else { return function };
+        if this.is_none() {
+            return function;
+        }
+        let calls = calls.into_iter().map(|call| Signature { this, ..call }).collect();
+        self.types.intern(Type::Object { properties, calls })
+    }
+
+    /// The type of the receiver a call of `callee` gives: `void` for a call of a plain name.
+    pub(crate) fn given_receiver(&mut self, callee: &Expr) -> TypeId {
+        let object = match crate::flow::without_assertions(callee) {
+            Expr::Member(member) => &member.obj,
+            Expr::OptChain(chain) => match chain.base.as_ref() {
+                rtc_swc::ast::OptChainBase::Member(member) => &member.obj,
+                rtc_swc::ast::OptChainBase::Call(_) => return well_known::VOID,
+            },
+            _ => return well_known::VOID,
+        };
+        // A chain calls nothing when what is before the `?.` is `null` or `undefined`, which is an error elsewhere.
+        let given = self.ir.type_of(self.file, object).unwrap_or(well_known::ERROR);
+        self.non_null(given)
+    }
+
+    /// TS2684 for a call whose receiver does not have the type the function declares for `this`.
+    pub(crate) fn check_receiver(&mut self, signature: &Signature, callee: &Expr, call: Span) {
+        let Some(wanted) = signature.this.filter(|ty| *ty != well_known::VOID) else { return };
+        let callee = crate::flow::without_assertions(callee);
+        if matches!(callee, Expr::SuperProp(_)) {
+            return;
+        }
+        let given = self.given_receiver(callee);
+        if self.assignable(given, wanted) {
+            return;
+        }
+        let at = match callee {
+            Expr::Member(member) => member.obj.span(),
+            _ => call,
+        };
+        // The official compiler names the properties an object lacks, as in an assignment (TS2741).
+        if self.lacks_property(given, wanted) {
+            return self.report_not_fitting(given, wanted, at, false);
+        }
+        let (given, wanted) = (self.types.display(given), self.types.display(wanted));
+        let message =
+            format!("The 'this' context of type '{given}' is not assignable to method's 'this' of type '{wanted}'.");
+        self.report_numbered(codes::NOT_ASSIGNABLE, 2684, at, message);
+    }
+
     fn lacks_property(&mut self, given: TypeId, wanted: TypeId) -> bool {
-        let (given, wanted) = (self.types.expand(given), self.types.expand(wanted));
-        let (Type::Object { .. }, Type::Object { properties, .. }) = (self.types.get(given), self.types.get(wanted))
+        let (given, wanted) = (self.receiver(given), self.receiver(wanted));
+        let (Type::Object { properties: has, .. }, Type::Object { properties: asks, .. }) =
+            (self.types.get(given), self.types.get(wanted))
         else {
             return false;
         };
-        let asked = properties.iter().filter(|p| !p.optional && !crate::intern::is_signature_key(&p.name));
-        asked.map(|p| p.name.clone()).collect::<Vec<_>>().iter().any(|name| self.property(given, name).is_none())
+        asks.iter().any(|asked| !asked.optional && has.iter().all(|p| p.name != asked.name))
     }
+}
 
-    /// What the function called needs before the dot: of a method of a union, what the method of each member needs.
-    fn wanted_receivers(&mut self, callee: &Expr, given: TypeId, signature: &Signature) -> Vec<TypeId> {
-        let Some(rtc_swc::ast::MemberProp::Ident(name)) = property_read(callee).map(|member| &member.prop) else {
-            return self.wanted_receiver(signature, given).into_iter().collect();
-        };
-        let object = self.types.expand(given);
-        let Type::Union(members) = self.types.get(object).clone() else {
-            return self.wanted_receiver(signature, given).into_iter().collect();
-        };
-        let mut wanted = Vec::new();
-        for member in members {
-            let method = self.property(member, &name.sym).and_then(|ty| self.first_signature(ty));
-            wanted.extend(method.and_then(|method| self.wanted_receiver(&method, member)));
-        }
-        wanted
-    }
-
-    /// What `signature`, read from a value of type `own`, needs before the dot; nothing when its own type parameters
-    /// say it, since the call infers them.
-    fn wanted_receiver(&self, signature: &Signature, own: TypeId) -> Option<TypeId> {
-        match signature.this? {
-            Receiver::Own => Some(own),
-            Receiver::Type(ty) => (!self.types.mentions_any(ty, &signature.type_params)).then_some(ty),
-        }
-    }
+fn is_this(param: &TsFnParam) -> bool {
+    matches!(param, TsFnParam::Ident(binding) if &*binding.id.sym == "this")
 }

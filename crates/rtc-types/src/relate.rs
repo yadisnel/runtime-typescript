@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use crate::intern::{
-    Access, Interner, NUMBER_INDEX_KEY, Property, Receiver, STRING_INDEX_KEY, Signature, Type, TypeId, well_known,
+    Access, Interner, NUMBER_INDEX_KEY, Property, STRING_INDEX_KEY, Signature, Type, TypeId, well_known,
 };
 
 /// Assignability with its cache.
@@ -344,7 +344,7 @@ impl Relations {
             }
             param_at(types, target, i).is_none_or(|t| self.parameter(types, s.ty, t, (target.method, position)))
         });
-        let params_fit = params_fit && self.receivers(types, source, target);
+        let params_fit = params_fit && self.receivers(types, source, target, position);
         if !params_fit || target.ret == well_known::VOID {
             return params_fit;
         }
@@ -352,10 +352,12 @@ impl Relations {
             || self.assignable(types, source.ret, target.ret)
     }
 
-    /// The `this` parameters of two signatures, when both have one, relate in either direction.
-    fn receivers(&mut self, types: &mut Interner, source: &Signature, target: &Signature) -> bool {
-        let (Some(Receiver::Type(from)), Some(Receiver::Type(to))) = (source.this, target.this) else { return true };
-        from == well_known::VOID || self.assignable(types, from, to) || self.assignable(types, to, from)
+    /// The `this` parameters of two signatures, when both have one, relate as one more parameter: one way, or either way
+    /// for a method and for a function given to another.
+    fn receivers(&mut self, types: &mut Interner, source: &Signature, target: &Signature, position: Position) -> bool {
+        let (Some(from), Some(to)) = (source.this, target.this) else { return true };
+        let loose = target.method || position != Position::Value;
+        from == well_known::VOID || self.assignable(types, to, from) || (loose && self.assignable(types, from, to))
     }
 
     /// A parameter of type `source` where one of type `target` is expected. The parameters of a method fit either way,
@@ -473,6 +475,7 @@ fn infer_from(types: &mut Interner, written: TypeId, given: TypeId, params: &[u3
                 }
             }
             if let (Some(w), Some(g)) = (wc.first(), gc.first()) {
+                let params = &params.iter().copied().filter(|p| !w.type_params.contains(p)).collect::<Vec<_>>();
                 for (wp, gp) in w.params.iter().zip(&g.params) {
                     infer_from(types, wp.ty, gp.ty, params, map);
                 }

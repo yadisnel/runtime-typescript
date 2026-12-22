@@ -21,9 +21,9 @@ fn main() -> ExitCode {
     };
     let files = [File { name: "main.ts", text: &text }];
     let checked = check(&files);
-    let exports =
-        checked.program.modules.iter().flat_map(|m| m.export_symbols.iter().map(|(name, _)| (m.file, name.clone())));
-    let options = rtc_analysis::Options { handlers: exports.collect(), ..rtc_analysis::Options::default() };
+    let exports = checked.program.module(0).map_or(&[][..], |m| &m.export_symbols);
+    let handlers = exports.iter().map(|(name, _)| (0, name.clone())).collect();
+    let options = rtc_analysis::Options { handlers, ..rtc_analysis::Options::default() };
     let lowered = lower(analyze(&checked.program, &options, &Here), &files, Options::default());
     lowered.program.modules.iter().for_each(|module| print!("{}", rtc_ir::printer::print(module)));
     checked.diagnostics.iter().for_each(|d| eprintln!("{}: {}", d.code, d.message));

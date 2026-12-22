@@ -1,0 +1,248 @@
+//! The DWARF of an executable (017 T002, T003) on both architectures, read with an independent reader: the lines are the
+//! ones of the back end, and the functions, the variables and the types have their names of TypeScript and the layouts
+//! of 010.
+
+#[path = "dwarf/reader.rs"]
+mod reader;
+
+use reader::{Dwarf, Entry, Row};
+use rt_dwarf::constants as dw;
+use rt_link::{Debug, Input, Options, link};
+use rt_object::LittleEndian as LE;
+use rt_object::elf::SHT_SYMTAB;
+use rt_object::read::elf::ElfFile;
+use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, ObjectFile, Target};
+use rtc_codegen_common::names::symbol;
+use rtc_codegen_cranelift::Cranelift;
+
+const TARGETS: [Target; 2] = [Target::X64, Target::Arm64];
+const MODULE: &str = r#"module "src/app.ts"
+file "src/app.ts"
+file "rt:array/map.ts"
+shape 0 "src/app.ts#User" { name: str, age?: i32, next: union<0>, tags: array<str> }
+shape 1 cell { value: f64 }
+shape 2 "@env" { total: struct<1>, user: struct<0> }
+union 0 = struct<0> | undefined
+union 1 = f64 | str | struct<0>
+union 2 = i32 | null
+global 0 @src/app.ts#count: i64
+global 1 @src/app.ts#count.@ready: i1
+declare @src/db.ts#save(struct<0>) -> i64
+
+fn @_start(v0: struct<0>, v1: struct<2>) -> void span(src/app.ts:1:1) {
+block0:
+    v2 = call @src/app.ts#GET(v0)
+    store_global 0, v2
+    v3 = iconst.i1 1
+    store_global 1, v3
+    v4 = call @src/app.ts#GET.@arrow(v1)
+    v5 = make_union 1, 0, v4
+    call @src/app.ts#show(v5, v1)
+    return
+}
+
+fn @src/app.ts#GET(v0: struct<0>) -> i64 span(src/app.ts:8:1) {
+    local user v0
+    local id v1
+    local id v3
+block0:
+    v1 = call @src/db.ts#save(v0) span(src/app.ts:9:10)
+    v2 = load_field v0, 0 span("rt:array/map.ts":300:7)
+    v3 = call @src/db.ts#save(v0) span(src/app.ts:7:5)
+    v4 = iadd.wrapping v1, v3
+    return v4
+}
+
+fn @src/app.ts#GET.@arrow(v0: struct<2>) -> f64 span(src/app.ts:12:14) {
+    local total v0, 0, 0
+    local user v0, 1
+block0:
+    v1 = load_field v0, 0
+    v2 = load_field v1, 0
+    return v2
+}
+
+fn @src/app.ts#show(v0: union<1>, v1: struct<2>) -> void span(src/app.ts:20:1) {
+    local value v0
+block0:
+    v2 = union_payload v0, 0
+    v3 = load_field v1, 1
+    v4 = call @src/db.ts#save(v3)
+    v5 = call @src/app.ts#keep(v0)
+    return
+}
+
+fn @src/app.ts#keep(v0: union<1>) -> union<2> span(src/app.ts:30:1) {
+block0:
+    v1 = null
+    v2 = make_union 2, 1, v1
+    return v2
+}
+"#;
+const DATABASE: &str = r#"module "src/db.ts"
+file "src/db.ts"
+shape 0 "src/app.ts#User" { name: str, age?: i32, next: union<0>, tags: array<str> }
+union 0 = struct<0> | undefined
+
+fn @src/db.ts#save(v0: struct<0>) -> i64 span(src/db.ts:100:3) {
+block0:
+    v1 = iconst.i64 1 span(src/db.ts:101:7)
+    return v1
+}
+"#;
+
+fn objects(target: Target) -> Vec<ObjectFile> {
+    let modules = [MODULE, DATABASE].map(|text| rtc_ir::parser::parse(text).expect("the IR"));
+    let options = CodegenOptions::new(target, BuildMode::Development);
+    modules
+        .iter()
+        .map(|module| {
+            rtc_ir::verify::verify(module).expect("a right module");
+            Cranelift.compile_module(module, &options).unwrap_or_else(|error| panic!("{error}"))
+        })
+        .collect()
+}
+
+fn linked(objects: &[ObjectFile]) -> Vec<u8> {
+    let inputs: Vec<_> = objects.iter().map(|object| Input { name: &object.name, data: &object.bytes }).collect();
+    let options = Options { debug: Debug::Keep, ..Options::default() };
+    link(&options, &inputs).unwrap_or_else(|error| panic!("{error}")).executable
+}
+
+/// Runs `check` with the objects, the reader and the units of the executable of each architecture.
+fn on_both(check: impl Fn(&[ObjectFile], &ElfFile<'_>, &Dwarf<'_>, &[Entry])) {
+    for target in TARGETS {
+        let objects = objects(target);
+        let bytes = linked(&objects);
+        let file = ElfFile::parse(&bytes).expect("an executable");
+        let dwarf = Dwarf::new(&file);
+        let units = dwarf.units();
+        check(&objects, &file, &dwarf, &units);
+    }
+}
+
+fn address_of(file: &ElfFile<'_>, name: &str) -> u64 {
+    let symbols = file.sections().symbols(file.data(), SHT_SYMTAB).expect("the symbols");
+    let mut named = symbols.enumerate().map(|(_, one)| one);
+    let found = named.find(|one| symbols.symbol_name(one).expect("a name") == name.as_bytes());
+    found.unwrap_or_else(|| panic!("the symbol {name}")).st_value.get(LE)
+}
+
+#[test]
+fn the_lines_and_the_functions_are_those_of_the_back_end() {
+    on_both(|objects, file, dwarf, units| {
+        assert_eq!(units.iter().map(Entry::name).collect::<Vec<_>>(), ["src/app.ts", "src/db.ts"]);
+        for (object, unit) in objects.iter().zip(units) {
+            let mut expected = Vec::new();
+            let mut ranges = Vec::new();
+            for function in &object.lines.functions {
+                let name = symbol(&function.symbol);
+                let start = address_of(file, &name);
+                let end = start + u64::from(function.size);
+                let entry = unit.child(&name);
+                assert_eq!(entry.tag, dw::DW_TAG_subprogram);
+                let code = [dw::DW_AT_low_pc, dw::DW_AT_high_pc].map(|at| entry.number(at));
+                assert_eq!(code, [start, function.size.into()]);
+                assert_eq!(entry.bytes(dw::DW_AT_frame_base), [dw::DW_OP_call_frame_cfa.0]);
+                expected.extend(function.rows.iter().map(|row| Row {
+                    address: start + u64::from(row.offset),
+                    file: object.lines.files[row.file as usize].clone(),
+                    line: row.line.into(),
+                    column: row.column.into(),
+                }));
+                expected.push(Row { address: end, file: String::new(), line: 0, column: 0 });
+                ranges.push((start, end, Vec::new()));
+            }
+            assert_eq!(dwarf.rows(unit.number(dw::DW_AT_stmt_list)), expected);
+            assert_eq!(dwarf.list(".debug_rnglists", unit.number(dw::DW_AT_ranges)), ranges);
+        }
+        let get = units[0].child("src/app.ts::GET");
+        let place = [dw::DW_AT_decl_file, dw::DW_AT_decl_line, dw::DW_AT_decl_column].map(|at| get.number(at));
+        assert_eq!(place, [0, 8, 1]);
+        assert!(units[0].children.iter().any(|child| child.name() == "src/app.ts::GET::{closure#0}"));
+    });
+}
+
+#[test]
+fn a_variable_is_where_the_code_has_it() {
+    on_both(|_, _, dwarf, units| {
+        let unit = &units[0];
+        let get = unit.child("src/app.ts::GET");
+        assert_eq!(get.children.iter().map(Entry::name).collect::<Vec<_>>(), ["user", "id"]);
+        let (user, id) = (get.child("user"), get.child("id"));
+        assert_eq!((user.tag, id.tag), (dw::DW_TAG_formal_parameter, dw::DW_TAG_variable));
+        assert_eq!(unit.type_of(id).name(), "i64");
+        for variable in [user, id] {
+            let places = dwarf.list(".debug_loclists", variable.number(dw::DW_AT_location));
+            assert!(!places.is_empty(), "{}", variable.name());
+            let start = get.number(dw::DW_AT_low_pc);
+            for (place, next) in places.iter().zip(places.iter().skip(1)) {
+                assert!(place.1 <= next.0, "one place at a time");
+            }
+            assert!(places.iter().all(|(from, to, _)| *from >= start && *to <= start + get.number(dw::DW_AT_high_pc)));
+        }
+        // A cell of the environment: the address in the register, its first field, and the field of the cell.
+        let arrow = unit.child("src/app.ts::GET::{closure#0}");
+        let total = dwarf.list(".debug_loclists", arrow.child("total").number(dw::DW_AT_location));
+        let (_, _, expression) = &total[0];
+        assert!((dw::DW_OP_breg0.0..=dw::DW_OP_breg31.0).contains(&expression[0]), "{expression:?}");
+        assert_eq!(expression[1..], [8, dw::DW_OP_deref.0, dw::DW_OP_plus_uconst.0, 8]);
+        // A union in two registers has a piece for the tag, one for the hole and one for the payload.
+        let value = unit.child("src/app.ts::show").child("value");
+        let value = dwarf.list(".debug_loclists", value.number(dw::DW_AT_location));
+        let sizes: Vec<u8> =
+            value[0].2.windows(2).filter(|two| two[0] == dw::DW_OP_piece.0).map(|two| two[1]).collect();
+        assert_eq!(sizes, [1, 7, 8], "{:?}", value[0]);
+        let count = unit.child("count");
+        assert_eq!((unit.type_of(count).name(), count.bytes(dw::DW_AT_location)[0]), ("i64", dw::DW_OP_addr.0));
+        assert!(!unit.children.iter().any(|child| child.name().contains("@ready")));
+    });
+}
+
+/// The members of a structure: name, offset and the name of the type, `*` before the one of a pointer.
+fn members(unit: &Entry, of: &Entry) -> Vec<(String, u64, String)> {
+    let fields = of.children.iter().filter(|child| child.get(dw::DW_AT_data_member_location).is_some());
+    let fields = fields.map(|field| {
+        let ty = unit.type_of(field);
+        let pointed = (ty.tag == dw::DW_TAG_pointer_type).then(|| format!("*{}", unit.type_of(ty).name()));
+        let ty = pointed.unwrap_or_else(|| ty.name().to_owned());
+        (field.name().to_owned(), field.number(dw::DW_AT_data_member_location), ty)
+    });
+    fields.collect()
+}
+
+fn member(name: &str, offset: u64, ty: &str) -> (String, u64, String) {
+    (name.to_owned(), offset, ty.to_owned())
+}
+
+#[test]
+fn the_types_have_the_layouts_of_the_runtime() {
+    on_both(|_, _, _, units| {
+        let unit = &units[0];
+        let user = unit.type_of(unit.type_of(unit.child("src/app.ts::GET").child("user")));
+        assert_eq!((user.name(), user.tag), ("src/app.ts::User", dw::DW_TAG_structure_type));
+        let expected = [
+            member("name", 16, "*string"),
+            member("age", 24, "i32"),
+            member("next", 32, "src/app.ts::User | undefined"),
+            member("tags", 40, "*string[]"),
+        ];
+        assert_eq!(members(unit, user), expected);
+        assert_eq!(user.number(dw::DW_AT_byte_size), 48);
+        assert_eq!(user.child("age?").number(dw::DW_AT_data_bit_offset), 64);
+        let next = unit.type_of(user.child("next"));
+        assert_eq!((next.tag, unit.type_of(unit.type_of(next)).at), (dw::DW_TAG_typedef, user.at));
+        let tags = unit.type_of(unit.type_of(user.child("tags")));
+        let array = [member("length", 8, "i64"), member("capacity", 16, "i64"), member("elements", 24, "*")];
+        assert_eq!(members(unit, tags), array);
+
+        let union = unit.type_of(unit.child("src/app.ts::show").child("value"));
+        assert_eq!((union.name(), union.number(dw::DW_AT_byte_size)), ("number | string | src/app.ts::User", 16));
+        let tag = unit.type_of(union.child("tag"));
+        let names: Vec<_> = tag.children.iter().map(|one| (one.name(), one.number(dw::DW_AT_const_value))).collect();
+        assert_eq!(names, [("number", 0), ("string | src/app.ts::User", 1)]);
+        let optional = unit.type_of(unit.child("src/app.ts::keep"));
+        assert_eq!((optional.name(), optional.number(dw::DW_AT_byte_size)), ("i32 | null", 8));
+        assert_eq!(members(unit, optional)[1], member("value", 4, "i32"));
+    });
+}

@@ -48,7 +48,7 @@ a SHA-256 for both architectures; `toolchain:<name>` a `rustup toolchain install
 | JSONTestSuite | 026 | git commit, SHA-256 | `fetch:jsontestsuite` |
 | General Decimal Arithmetic test cases | 022 | release archive, SHA-256 | `fetch:dectest` |
 | RFC 4648 vectors, msgpack test suite, protobuf conformance | 027 | git commits, SHA-256 | `fetch:msgpack-test-suite`, `fetch:protobuf-conformance` |
-| Unicode conformance files and UCD, CLDR | 019, 025 | release archives, SHA-256 (`rt-cldrgen`) | `fetch:ucd`, `fetch:cldr` |
+| Unicode conformance files and UCD, CLDR | 019, 025 | release archives, SHA-256 (`rt-cldrgen`) | `fetch:ucd`, `fetch:cldr`, `fetch:cldr-common`, `fetch:icu-collationtest` |
 | IANA tzdata | 028 | release archive, SHA-256 (`rt-tzgen`) | `fetch:tzdata` |
 | CCADB root list | 032 | CSV, SHA-256 (`cargo xtask roots`) | `fetch:ccadb` |
 | CommonMark spec tests | 069 | release, SHA-256 | `fetch:commonmark-spec` |

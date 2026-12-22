@@ -119,22 +119,6 @@ interface RegExpConstructor {
 }
 declare var RegExp: RegExpConstructor;
 
-interface Error {
-  name: string;
-  message: string;
-  stack?: string;
-  cause?: unknown;
-}
-interface ErrorOptions {
-  cause?: unknown;
-}
-interface ErrorConstructor {
-  new (message?: string, options?: ErrorOptions): Error;
-  (message?: string, options?: ErrorOptions): Error;
-  readonly prototype: Error;
-}
-declare var Error: ErrorConstructor;
-
 interface Map<K, V> {
   readonly [Symbol.toStringTag]: string;
   clear(): void;

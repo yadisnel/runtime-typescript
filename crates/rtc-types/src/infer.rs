@@ -105,8 +105,11 @@ impl Checker {
         self.types.intern(Type::Object { properties, calls })
     }
 
-    /// `expr!`: the type without `null` and `undefined`.
+    /// `expr!`: the type without `null` and `undefined`, which leave the empty object type of `unknown`.
     pub fn non_null(&mut self, ty: TypeId) -> TypeId {
+        if ty == well_known::UNKNOWN {
+            return self.empty_object();
+        }
         let kept: Vec<TypeId> = self
             .types
             .members(ty)
@@ -121,6 +124,7 @@ impl Checker {
         let mut kept = vec![right];
         for member in self.types.members(left) {
             kept.extend(match op {
+                BinaryOp::NullishCoalescing if member == well_known::UNKNOWN => Some(self.empty_object()),
                 BinaryOp::NullishCoalescing => {
                     Some(member).filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED)
                 }
@@ -137,7 +141,7 @@ impl Checker {
             Type::Boolean => return Some(well_known::FALSE),
             Type::Number => Type::NumberLiteral(0.0_f64.to_bits()),
             Type::String => Type::StringLiteral(String::new()),
-            Type::BigInt | Type::Error => return Some(member),
+            Type::BigInt | Type::Error | Type::Unknown => return Some(member),
             _ => return Some(member).filter(|m| self.is_falsy(*m)),
         };
         Some(self.types.intern(part))
@@ -145,11 +149,12 @@ impl Checker {
 
     /// The type of the truthy values of a type that is not a union, if it has any; a falsy part without a type of its
     /// own, such as the empty string of `string`, stays.
-    fn truthy_part(&self, member: TypeId) -> Option<TypeId> {
-        if member == well_known::BOOLEAN {
-            return Some(well_known::TRUE);
+    fn truthy_part(&mut self, member: TypeId) -> Option<TypeId> {
+        match member {
+            well_known::BOOLEAN => Some(well_known::TRUE),
+            well_known::UNKNOWN => Some(self.empty_object()),
+            _ => Some(member).filter(|m| !self.is_falsy(*m)),
         }
-        Some(member).filter(|m| !self.is_falsy(*m))
     }
 
     /// Whether every value of the type is falsy.

@@ -13,7 +13,7 @@ use rt_gc::header::Region;
 
 use crate::alloc::{self, allocate, region};
 use crate::bigint::{self, BigIntError, BinaryOp, UnaryOp};
-use crate::error::{ErrorClass, ErrorObject};
+use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
 use crate::number_entry::number_entry_points;
 use crate::promise::{self, PromiseError};
@@ -28,7 +28,7 @@ pub use crate::string_entry::{
 };
 use crate::string_object::{self, bytes};
 use crate::unwind::{self, throw, throwing};
-use crate::{microtasks, num_format, num_parse, preempt, trace};
+use crate::{backtrace, microtasks, num_format, num_parse, preempt, trace};
 
 /// What a function that cannot give an object returns when all went well: it only has to differ from 0.
 pub(crate) const DONE: usize = 1;
@@ -330,14 +330,30 @@ pub unsafe extern "C" fn rt_personality(
 /// See the module.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn rt_error_capture(error: *mut u8) {
-    let error = object(error);
-    let trace = trace::capture();
-    let field = error.cast::<ErrorObject>().as_ptr();
-    // SAFETY: the contract of this function; the trace is in the heap, so the barrier finds no arena pointer.
-    unsafe {
-        let _ = write_barrier(error, (&raw const (*field).trace).cast(), trace);
-        (*field).trace = trace;
-    }
+    // SAFETY: the contract of this function.
+    unsafe { trace::record(object(error)) };
+}
+
+unsafe extern "C" fn error_stack(error: *mut u8) -> *mut u8 {
+    // SAFETY: the contract of `rt_error_stack`.
+    or_throw(unsafe { backtrace::stack_string(object(error)) }, string_error)
+}
+
+throwing! {
+    /// `error.stack`.
+    fn rt_error_stack(error: *mut u8) -> *mut u8 = error_stack;
+}
+
+/// `Error.stackTraceLimit`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_error_stack_limit() -> i32 {
+    i32::try_from(trace::limit()).unwrap_or(i32::MAX)
+}
+
+/// `Error.stackTraceLimit = limit`; a negative limit is 0.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_error_set_stack_limit(limit: i32) {
+    trace::set_limit(usize::try_from(limit).unwrap_or_default());
 }
 
 /// Ends the process: the escape analysis let an arena pointer into the heap.
@@ -443,6 +459,9 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_catch,
         rt_personality,
         rt_error_capture,
+        rt_error_stack,
+        rt_error_stack_limit,
+        rt_error_set_stack_limit,
         rt_preempt_yield,
         rt_promise_new,
         rt_promise_resolve,
