@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+mod functions;
 mod module;
 mod names;
 mod nodes;
@@ -44,6 +45,7 @@ pub fn lint(program: &Program, files: &[SourceFile<'_>]) -> Vec<Diagnostic> {
             rule(module, &mut found);
         }
     }
+    rules::access::check(&modules, &mut found);
     // What a module that does not parse imports is not known.
     if modules.len() == files.len() {
         rules::exports::check(&modules, &mut found);

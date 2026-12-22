@@ -54,7 +54,7 @@ runtime! {
     AllocHeap = "rt_alloc_heap"(I32, I32) -> I64,
     AllocArena = "rt_alloc_arena"(I32, I32) -> I64,
     AllocBeside = "rt_alloc_beside"(I32, I32, I64) -> I64,
-    AllocArray = "rt_alloc_array"(I32, I32, I64, I8) -> I64,
+    AllocArray = "rt_alloc_array"(I32, I32, I32, I64, I8) -> I64,
     ArrayGrow = "rt_array_grow"(I64, I32, I32, I64),
     WriteBarrier = "rt_write_barrier"(I64, I64, I64),
     StringCompare = "rt_string_compare"(I64, I64) -> I32,
@@ -197,7 +197,7 @@ impl FunctionCx<'_, '_> {
     fn promise(&mut self, op: &Op) -> Codegen<Parts> {
         match op {
             Op::PromiseNew(ty) => {
-                let key = rtc_codegen_common::layout::PromiseLayout::of(self.cx.ir, ty).key;
+                let key = rtc_codegen_common::layout::BuiltInLayout::promise(self.cx.ir, ty).key;
                 let id = self.type_id(&key)?;
                 let heap = self.int(types::I8, crate::memory::HEAP);
                 self.runtime(Runtime::PromiseNew, &[id, heap])

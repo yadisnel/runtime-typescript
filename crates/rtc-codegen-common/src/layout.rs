@@ -1,6 +1,7 @@
 //! How the values and the objects of the IR are held (010 `contracts/layouts.md`): the scalars of each value, which are
 //! also its registers, and the places of the fields of a shape.
 
+use rt_abi::AMBIGUOUS;
 use rt_abi::object::kind;
 use rtc_analysis::layout::{Absence, FieldSpec, Layout};
 use rtc_analysis::repr::Repr;
@@ -10,6 +11,11 @@ use rtc_ir::{Module, Type};
 pub const PAYLOAD_OFFSET: u32 = 8;
 /// The bytes of a word of the payload.
 pub const WORD: u32 = 8;
+/// The type id of the arrays of strings, which the runtime makes too.
+pub const ARRAY_OF_STRINGS: u32 = kind::ARRAY;
+/// The bytes of an array, and where it points to its elements, which start inside their buffer.
+const ARRAY_SIZE: u32 = 32;
+const ARRAY_ELEMENTS: u32 = 24;
 /// The bytes of a promise before its value, and the offsets of its continuations and of its reason.
 const PROMISE_SIZE: u32 = 32;
 const PROMISE_POINTERS: [u32; 2] = [16, 24];
@@ -153,7 +159,7 @@ impl ValueLayout {
         self.parts.iter().filter_map(move |part| match part.pointer {
             Pointer::No => None,
             Pointer::Exact => Some(base + part.offset),
-            Pointer::Ambiguous => Some((base + part.offset) | rt_abi::AMBIGUOUS),
+            Pointer::Ambiguous => Some((base + part.offset) | AMBIGUOUS),
         })
     }
 
@@ -271,9 +277,9 @@ pub fn repr_text(repr: &Repr) -> String {
     word.to_owned()
 }
 
-/// A promise of a value of type `ty`.
+/// An object of a type without a shape: an array or a promise.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PromiseLayout {
+pub struct BuiltInLayout {
     /// The name of the type in the whole program.
     pub key: String,
     /// The bytes of the object.
@@ -282,24 +288,39 @@ pub struct PromiseLayout {
     pub pointers: Vec<u32>,
 }
 
-impl PromiseLayout {
+impl BuiltInLayout {
+    /// The layout of `array<element>`; none for the arrays of strings, which the runtime makes too: their type is
+    /// [`ARRAY_OF_STRINGS`].
+    #[must_use]
+    pub fn array(module: &Module, element: &Type) -> Option<Self> {
+        let key = format!("array<{}>", module.identity(element));
+        let pointers = vec![ARRAY_ELEMENTS | AMBIGUOUS];
+        (*element != Type::Str).then_some(Self { key, size: ARRAY_SIZE, pointers })
+    }
+
     /// The layout of `promise<ty>`.
     #[must_use]
-    pub fn of(module: &Module, ty: &Type) -> Self {
+    pub fn promise(module: &Module, ty: &Type) -> Self {
         let value = ValueLayout::of(module, ty);
-        let text = value.repr.as_ref().map_or_else(String::new, repr_text);
         let pointers = PROMISE_POINTERS.into_iter().chain(value.pointers(PROMISE_SIZE)).collect();
-        Self { key: format!("promise{{{text}}}"), size: PROMISE_SIZE + value.size.next_multiple_of(WORD), pointers }
+        Self {
+            key: format!("promise<{}>", module.identity(ty)),
+            size: PROMISE_SIZE + value.size.next_multiple_of(WORD),
+            pointers,
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use rt_abi::layouts;
+    use std::mem::offset_of;
+
+    use rt_abi::array::Array;
+    use rt_abi::{AMBIGUOUS, layouts};
     use rtc_ir::parser::parse;
     use rtc_ir::{Module, Type};
 
-    use super::{PromiseLayout, ShapeLayout, ValueLayout};
+    use super::{ARRAY_ELEMENTS, BuiltInLayout, ShapeLayout, ValueLayout};
 
     fn module(text: &str) -> Module {
         parse(&format!("module \"m.ts\"\nfile \"m.ts\"\n{text}")).expect("a module")
@@ -349,12 +370,22 @@ mod tests {
     }
 
     #[test]
+    fn an_array_points_to_its_elements() {
+        let module = module("shape 0 Point { x: f64 }\n");
+        let points = BuiltInLayout::array(&module, &Type::Struct(0)).expect("a type of the program");
+        assert_eq!((&*points.key, points.size as usize), ("array<Point>", size_of::<Array>()));
+        assert_eq!(points.pointers, [ARRAY_ELEMENTS | AMBIGUOUS]);
+        assert_eq!(ARRAY_ELEMENTS as usize, offset_of!(Array, elements));
+        assert_eq!(BuiltInLayout::array(&module, &Type::Str), None);
+    }
+
+    #[test]
     fn a_promise_holds_its_value_after_its_state() {
         let module = module("union 0 = f64 | str\n");
-        let number = PromiseLayout::of(&module, &Type::F64);
-        assert_eq!((&*number.key, number.size, &*number.pointers), ("promise{f64}", 40, &[16, 24][..]));
-        let union = PromiseLayout::of(&module, &Type::Union(0));
-        assert_eq!((&*union.key, union.size, &*union.pointers), ("promise{union<f64|ptr>}", 48, &[16, 24, 41][..]));
-        assert_eq!(PromiseLayout::of(&module, &Type::Void).size, 32);
+        let number = BuiltInLayout::promise(&module, &Type::F64);
+        assert_eq!((&*number.key, number.size, &*number.pointers), ("promise<f64>", 40, &[16, 24][..]));
+        let union = BuiltInLayout::promise(&module, &Type::Union(0));
+        assert_eq!((&*union.key, union.size, &*union.pointers), ("promise<(f64|str)>", 48, &[16, 24, 41][..]));
+        assert_eq!(BuiltInLayout::promise(&module, &Type::Void).size, 32);
     }
 }

@@ -35,7 +35,7 @@ pub trait Compiler {
 /// The manifest of each program's project (040 `rt.toml`).
 const PROJECT_MANIFEST: &str = "[package]\nname = \"strict\"\nversion = \"0.0.0\"\n";
 
-/// Makes in `dir` a project whose `src/main.ts` is `source`, with the files of `rt new` (`rt_cli::templates`); for a
+/// Makes in `dir` a project whose `src/main.ts` is `source`, with the files of `rt new` (`rt_project::templates`); for a
 /// row of several modules (`source` is `<row>/main.ts`) every module of the row goes to `src/`.
 ///
 /// # Errors
@@ -44,7 +44,7 @@ const PROJECT_MANIFEST: &str = "[package]\nname = \"strict\"\nversion = \"0.0.0\
 pub fn make_project(dir: &Path, source: &Path) -> Result<PathBuf, String> {
     let project = dir.join("project");
     std::fs::create_dir_all(project.join("src")).map_err(at(&project))?;
-    for (name, text) in rt_cli::templates::NEW {
+    for (name, text) in rt_project::templates::NEW {
         std::fs::write(project.join(name), text).map_err(at(&project.join(name)))?;
     }
     std::fs::write(project.join("rt.toml"), PROJECT_MANIFEST).map_err(at(&project))?;

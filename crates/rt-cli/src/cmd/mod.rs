@@ -16,3 +16,16 @@ pub mod lint;
 pub mod new;
 pub mod rtx;
 pub mod version;
+
+use rt_project::project::{Project, ProjectError};
+
+use crate::args::Invocation;
+
+/// The project of a command: the one of `--manifest-path`, or the nearest from the folder it runs in up.
+///
+/// # Errors
+///
+/// When there is no manifest or it is wrong.
+pub fn project(invocation: &Invocation) -> Result<Project, ProjectError> {
+    Project::find(invocation.folder(), invocation.value("--manifest-path"))
+}

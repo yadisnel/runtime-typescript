@@ -54,6 +54,7 @@ dependencies = [
  "rt-lint",
  "rt-names",
  "rt-object",
+ "rt-project",
  "rt-runtime",
  "rt-toml",
  "rtc-analysis",
@@ -179,10 +180,19 @@ dependencies = [
 name = "rt-lint"
 version = "0.1.0"
 dependencies = [
+ "rt-regex",
  "rtc-diag",
  "rtc-swc",
  "rtc-syntax",
  "rtc-types",
+]
+
+[[package]]
+name = "rt-lsp"
+version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+ "rtc-diag",
 ]
 
 [[package]]
@@ -192,6 +202,21 @@ version = "0.1.0"
 [[package]]
 name = "rt-object"
 version = "0.1.0"
+
+[[package]]
+name = "rt-project"
+version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+ "rt-lint",
+ "rt-names",
+ "rt-toml",
+ "rtc-diag",
+ "rtc-hints",
+ "rtc-resolve",
+ "rtc-syntax",
+ "rtc-types",
+]
 
 [[package]]
 name = "rt-random"
@@ -485,7 +510,9 @@ name = "xtask"
 version = "0.1.0"
 dependencies = [
  "rt-cli",
+ "rt-hash",
  "rt-names",
+ "rt-project",
  "rt-x509",
  "rtc-syntax",
  "rtc-types",

@@ -196,6 +196,22 @@ impl Module {
         })
     }
 
+    /// The text of `ty`, the same one in every module: the number of a shape or of a union is of this module only.
+    #[must_use]
+    pub fn identity(&self, ty: &Type) -> String {
+        let all = |types: &[Type], between| types.iter().map(|ty| self.identity(ty)).collect::<Vec<_>>().join(between);
+        match ty {
+            Type::Struct(shape) => self.shapes[*shape as usize].name.clone(),
+            Type::Union(id) => format!("({})", all(&self.unions[*id as usize], "|")),
+            Type::Array(element) => format!("array<{}>", self.identity(element)),
+            Type::Promise(value) => format!("promise<{}>", self.identity(value)),
+            Type::Closure(signature) => {
+                format!("closure<({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
+            }
+            ty => ty.to_string(),
+        }
+    }
+
     /// The signature of the function `name`, of this module or declared in it.
     #[must_use]
     pub fn signature_of(&self, name: &str) -> Option<Signature> {

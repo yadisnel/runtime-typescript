@@ -68,15 +68,15 @@ unsafe fn set_buffer(array: NonNull<Array>, buffer: NonNull<Elements>, capacity:
     }
 }
 
-/// An empty array with room for `capacity` elements of `elem_size` bytes, whose pointers are those of the type
-/// `elem_type`.
+/// An empty array of the type `type_id`, with room for `capacity` elements of `elem_size` bytes, whose pointers are those
+/// of the type `elem_type`.
 ///
 /// # Errors
 ///
 /// [`OutOfMemory`] when the core has no room or no memory could hold the capacity.
-pub fn new_array(elem: (u32, u32), capacity: i64, region: Region) -> Result<NonNull<u8>, OutOfMemory> {
+pub fn new_array(type_id: u32, elem: (u32, u32), capacity: i64, region: Region) -> Result<NonNull<u8>, OutOfMemory> {
     // First the array, so that a collection between the two never makes the buffer older than what points to it.
-    let array = allocate(kind::ARRAY, size_of::<Array>(), region)?;
+    let array = allocate(type_id, size_of::<Array>(), region)?;
     if capacity != 0 {
         let _alive = Heap::root(array);
         let buffer = new_buffer(elem, capacity, region)?;

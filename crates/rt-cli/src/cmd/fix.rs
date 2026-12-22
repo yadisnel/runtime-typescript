@@ -4,17 +4,18 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 
+use rt_project::analysis::Analysis;
+use rt_project::disk::Changed;
+use rt_project::linted::{Linted, linted};
+use rt_project::pool::{Threads, deep};
+use rt_project::project::{Project, ProjectError};
 use rtc_diag::fix::apply;
 use rtc_diag::{Diagnostic, Edit, Report, Severity};
 
-use crate::analysis::Analysis;
 use crate::args::Invocation;
 use crate::cmd::check::{paths, printed, without_project};
+use crate::cmd::project;
 use crate::commands::{Output, exit};
-use crate::disk::Changed;
-use crate::linted::{Linted, linted};
-use crate::pool::{Threads, deep};
-use crate::project::{Project, ProjectError};
 
 /// How the codes of the rules start.
 const RULES: &str = "lint::";
@@ -22,7 +23,7 @@ const BOM: &[u8] = b"\xef\xbb\xbf";
 
 /// Makes the rewrites of the project and prints what is left.
 pub fn run(invocation: &Invocation) -> Output {
-    match Project::find(invocation) {
+    match project(invocation) {
         Ok(project) => made(invocation, project, &Shown { rules: false, deny_warnings: false }),
         Err(error) => without_project(invocation, error),
     }

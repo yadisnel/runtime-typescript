@@ -62,6 +62,8 @@ PINNED=(
   "protobuf-conformance|cd9ea386b0feb3983d4e9ea59bd5c07bd36f8183|aarch64|9c1e23ecba0762c0226a44896d4ea30ceb65c38863d62a475e91c90afc9f6733|https://codeload.github.com/protocolbuffers/protobuf/tar.gz/cd9ea386b0feb3983d4e9ea59bd5c07bd36f8183"
   "wpt|cd9b3c1510654277cd27fa5ed8ee9637ee0f61a2|x86_64|3eb789169d4b05241cce784a3fc417a832b83e4d869c58c4dab39ba909a35e32|https://codeload.github.com/web-platform-tests/wpt/tar.gz/cd9b3c1510654277cd27fa5ed8ee9637ee0f61a2"
   "wpt|cd9b3c1510654277cd27fa5ed8ee9637ee0f61a2|aarch64|3eb789169d4b05241cce784a3fc417a832b83e4d869c58c4dab39ba909a35e32|https://codeload.github.com/web-platform-tests/wpt/tar.gz/cd9b3c1510654277cd27fa5ed8ee9637ee0f61a2"
+  "vscode|1.151.1|x86_64|c1deb877948ed2fc6245ed022871e965c75111387ca7a379006008d5386e8255|https://vscode.download.prss.microsoft.com/dbazure/download/stable/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/code-stable-x64-1797643138.tar.gz"
+  "vscode|1.151.1|aarch64|29b3a13fb1e730602330c96406a97a3afb57f95c9ec5d20e9fb59acd4b639404|https://vscode.download.prss.microsoft.com/dbazure/download/stable/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/code-stable-arm64-1797642897.tar.gz"
   "h2spec|2.6.0|x86_64|157ee0de702e01ad40e752dbf074b366027e550c8e7504f9450da2809e279318|https://github.com/summerwind/h2spec/releases/download/v2.6.0/h2spec_linux_amd64.tar.gz"
   "h2spec|2.6.0|aarch64|157ee0de702e01ad40e752dbf074b366027e550c8e7504f9450da2809e279318|https://github.com/summerwind/h2spec/releases/download/v2.6.0/h2spec_linux_amd64.tar.gz"
   "chromium|159.0.8154.112|x86_64|6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb|https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-linux64.zip"

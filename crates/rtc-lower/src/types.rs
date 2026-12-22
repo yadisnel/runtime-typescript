@@ -264,17 +264,7 @@ impl ModuleCx<'_> {
 
     /// The text of `ty`, the same one in every module: the number of a shape or of a union is of this module only.
     pub fn identity(&self, ty: &Type) -> String {
-        let all = |types: &[Type], between| types.iter().map(|ty| self.identity(ty)).collect::<Vec<_>>().join(between);
-        match ty {
-            Type::Struct(shape) => self.out.shapes[*shape as usize].name.clone(),
-            Type::Union(id) => format!("({})", all(&self.out.unions[*id as usize], "|")),
-            Type::Array(element) => format!("array<{}>", self.identity(element)),
-            Type::Promise(value) => format!("promise<{}>", self.identity(value)),
-            Type::Closure(signature) => {
-                format!("closure<({})->{}>", all(&signature.params, ","), self.identity(&signature.ret))
-            }
-            ty => ty.to_string(),
-        }
+        self.out.identity(ty)
     }
 
     /// The type of a value of one of `members`: the only one, or the union of all, the same one whatever their

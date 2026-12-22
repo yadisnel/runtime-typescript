@@ -1,7 +1,7 @@
 //! Every example of the table of equivalents compiles (016 FR-012, SC-004). They are checked together, each one as a
 //! module of one project, `src/example_<row>.tsx`.
 
-use rt_cli::pool::deep;
+use rt_project::pool::deep;
 use rtc_diag::equivalents::all;
 
 #[path = "support/library.rs"]

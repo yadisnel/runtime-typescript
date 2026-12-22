@@ -10,7 +10,6 @@ use rtc_resolve::entries::{Entries, entries};
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Dependency};
 
-use crate::args::Invocation;
 use crate::disk;
 use crate::manifest::{self, Manifest};
 
@@ -33,31 +32,40 @@ pub enum ProjectError {
 }
 
 impl Project {
-    /// The project of a command: the one of `--manifest-path`, or the nearest `rt.toml` from the folder it runs in up.
+    /// The project around a folder: the one of the nearest `rt.toml` from it up, or of the manifest at `manifest`, a path
+    /// from that folder.
     ///
     /// # Errors
     ///
     /// When there is no manifest or it is wrong.
-    pub fn find(invocation: &Invocation) -> Result<Self, ProjectError> {
-        let path = Self::path(invocation)?;
+    pub fn find(folder: &Path, manifest: Option<&str>) -> Result<Self, ProjectError> {
+        let path = Self::path(folder, manifest)?;
         let text = std::fs::read_to_string(&path).map_err(|error| unreadable(&path, &error))?;
-        let manifest = manifest::read(&text, 0).map_err(|found| {
-            ProjectError::Wrong(Report::new(found), vec![Source::project(MANIFEST_FILE, text.clone())])
+        Self::of(&path, &text)
+    }
+
+    /// The project of a manifest with this text, whose path is after links.
+    ///
+    /// # Errors
+    ///
+    /// When the manifest is wrong.
+    pub fn of(path: &Path, text: &str) -> Result<Self, ProjectError> {
+        let manifest = manifest::read(text, 0).map_err(|found| {
+            ProjectError::Wrong(Report::new(found), vec![Source::project(MANIFEST_FILE, text.to_owned())])
         })?;
         let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
         Ok(Self { folder, manifest })
     }
 
-    /// The manifest of a command, after links.
+    /// The manifest that [`find`](Self::find) reads, after links.
     ///
     /// # Errors
     ///
     /// When there is none.
-    pub fn path(invocation: &Invocation) -> Result<PathBuf, ProjectError> {
-        let start = invocation.folder();
-        let path = match invocation.value("--manifest-path") {
-            Some(path) => start.join(path),
-            None => nearest(start)?,
+    pub fn path(folder: &Path, manifest: Option<&str>) -> Result<PathBuf, ProjectError> {
+        let path = match manifest {
+            Some(path) => folder.join(path),
+            None => nearest(folder)?,
         };
         path.canonicalize().map_err(|error| unreadable(&path, &error))
     }
@@ -158,7 +166,7 @@ fn nearest(start: &Path) -> Result<PathBuf, ProjectError> {
 }
 
 /// The folder of the toolchain, which holds `bin/rt` and `std/`.
-pub(crate) fn toolchain() -> PathBuf {
+pub fn toolchain() -> PathBuf {
     let program = std::env::current_exe().and_then(std::fs::canonicalize).unwrap_or_default();
     program.ancestors().nth(2).map(Path::to_path_buf).unwrap_or_default()
 }

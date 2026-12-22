@@ -2,7 +2,7 @@
 
 use rtc_analysis::repr::Repr;
 use rtc_codegen_common::data::immortal_header;
-use rtc_codegen_common::layout::{Part, Pointer, ValueLayout, WORD, holds_pointer};
+use rtc_codegen_common::layout::{ARRAY_OF_STRINGS, BuiltInLayout, Part, Pointer, ValueLayout, WORD, holds_pointer};
 use rtc_codegen_common::type_tables::runtime_errors;
 use rtc_cranelift::ir::condcodes::IntCC;
 use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
@@ -176,10 +176,11 @@ impl FunctionCx<'_, '_> {
         let shape = match (ty, capacity) {
             (Type::Struct(shape), _) => *shape as usize,
             (Type::Array(element), Some(capacity)) => {
+                let id = self.array_type(element)?;
                 let (kind, size) = self.element_type(element);
                 let region = self.int(types::I8, if region == Region::Arena { ARENA } else { HEAP });
                 let capacity = self.one(capacity);
-                return self.runtime_value(Runtime::AllocArray, &[kind, size, capacity, region]);
+                return self.runtime_value(Runtime::AllocArray, &[id, kind, size, capacity, region]);
             }
             _ => return Err(self.error(format!("there are no objects of type {ty}"))),
         };
@@ -271,6 +272,14 @@ impl FunctionCx<'_, '_> {
         let symbol = self.data(id);
         let address = self.b.ins().tls_value(types::I64, symbol);
         Ok((address, self.layout(&self.cx.ir.globals[global as usize].ty)))
+    }
+
+    /// The id of the type of the arrays of `element`.
+    pub fn array_type(&mut self, element: &Type) -> Codegen<ir::Value> {
+        match BuiltInLayout::array(self.cx.ir, element) {
+            Some(layout) => self.type_id(&layout.key),
+            None => Ok(self.int(types::I32, i64::from(ARRAY_OF_STRINGS))),
+        }
     }
 
     /// The id of the type `key`, which the program object has.

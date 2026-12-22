@@ -11,7 +11,9 @@ publish.workspace = true
 [dependencies]
 rt-x509 = { path = "../rt-x509" }
 rt-cli = { path = "../rt-cli" }
+rt-hash = { path = "../rt-hash" }
 rt-names = { path = "../rt-names" }
+rt-project = { path = "../rt-project" }
 rtc-syntax = { path = "../rtc-syntax" }
 rtc-types = { path = "../rtc-types" }
 

@@ -10,3 +10,6 @@ export function Link(props: { href: string; children?: unknown }): unknown {
 export function Show(props: { when: boolean; children?: unknown }): unknown {
   return props;
 }
+export function Title(props: { children: unknown }): unknown {
+  return props;
+}
