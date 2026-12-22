@@ -14,8 +14,8 @@ pub const MAX_PLAINTEXT: usize = 1 << 14;
 pub const MAX_CIPHERTEXT: usize = MAX_PLAINTEXT + 256;
 /// Record header length.
 pub const HEADER_LEN: usize = 5;
-/// Records written with one TLS 1.3 key before it changes: under the 2^24.5 full records that AES-GCM takes (RFC
-/// 8446, 5.5).
+/// Records written with one key: under the 2^24.5 full records that AES-GCM takes (RFC 8446, 5.5, and RFC 9325, 4.4,
+/// for TLS 1.2). TLS 1.3 changes the key. TLS 1.2 closes the connection.
 pub const MAX_RECORDS_PER_KEY: u64 = 1 << 24;
 /// Largest handshake message accepted (certificate chains included).
 pub const MAX_HANDSHAKE_MESSAGE: usize = 1 << 17;
@@ -113,6 +113,14 @@ impl Protection {
             Framing::Tls12Explicit
         };
         Ok(Protection { aead: suite.aead(&keys.key.0)?, iv, seq: 0, framing })
+    }
+
+    /// The records left for a TLS 1.2 key, or `None` when the key has no such limit: in TLS 1.3 it changes, and
+    /// the sequence number of ChaCha20-Poly1305 ends before its limit.
+    #[must_use]
+    pub fn records_left12(&self) -> Option<u64> {
+        (self.framing == Framing::Tls12Explicit)
+            .then(|| MAX_RECORDS_PER_KEY.saturating_sub(self.seq))
     }
 
     /// Whether this is TLS 1.2 protection.

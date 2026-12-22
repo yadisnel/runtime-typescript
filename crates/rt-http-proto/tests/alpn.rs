@@ -39,7 +39,7 @@ fn configs() -> (ServerConfig, ClientConfig) {
     );
     p.alt_names = vec![GeneralName::Dns(HOST.into())];
     let cert = generate::issue(&p, &node.public_key(), &ca, &ca_key).expect("issue succeeds");
-    let mut sc = ServerConfig::new(CertifiedKey { chain: vec![cert], key: node });
+    let mut sc = ServerConfig::new(CertifiedKey::new(vec![cert], node));
     sc.alpn = http2::server_alpn();
     (sc, ClientConfig::new(Trust::anchors(vec![ca])))
 }
