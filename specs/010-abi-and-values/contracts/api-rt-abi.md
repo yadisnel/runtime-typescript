@@ -527,6 +527,71 @@ extern "C-unwind" fn rt_json_object(keys: *mut u8, values: *mut u8, made: *mut u
 Adds to `made`, an array of `unknown` in the heap, a dynamic object with the strings of the array `keys` as its keys and
 the elements of `values`, an array of `unknown`, as their values. The keys that are array indices go first, by number.
 
+### `rt_json_string`
+
+```rust
+extern "C-unwind" fn rt_json_string(buffer: *mut u8, s: *mut u8);
+```
+
+Adds to an append buffer the JSON of a string: with its quotes, its escapes and its lone surrogates escaped.
+
+### `rt_json_number`
+
+```rust
+extern "C-unwind" fn rt_json_number(buffer: *mut u8, value: f64);
+```
+
+Adds the JSON of a number: `null` for an infinity and a NaN.
+
+### `rt_json_integer`
+
+```rust
+extern "C-unwind" fn rt_json_integer(buffer: *mut u8, value: i64, is_unsigned: u8);
+```
+
+Adds the digits of an integer: those of a `u64` when `is_unsigned` is not 0.
+
+### `rt_json_key`
+
+```rust
+extern "C-unwind" fn rt_json_key(buffer: *mut u8, key: *mut u8);
+```
+
+Adds the key of the next value and its colon, after a comma unless the last thing the buffer has is the `{` of the object.
+
+### `rt_json_enter`
+
+```rust
+extern "C-unwind" fn rt_json_enter(open: *mut u8, value: *mut u8);
+```
+
+Adds an object to `open`, the array of those whose text has not ended. When it is one of them the value holds itself, and
+it throws `TypeError` `ERR_JSON_CYCLE`.
+
+### `rt_json_leave`
+
+```rust
+extern "C" fn rt_json_leave(open: *mut u8);
+```
+
+Takes the last object out of `open`.
+
+### `rt_json_bigint_fail`
+
+```rust
+extern "C-unwind" fn rt_json_bigint_fail();
+```
+
+Throws the `TypeError` `ERR_JSON_BIGINT` of a `bigint` that `JSON.stringify` meets.
+
+### `rt_json_indent`
+
+```rust
+extern "C-unwind" fn rt_json_indent(text: *mut u8, indent: *mut u8, region: u8) -> *mut u8;
+```
+
+The JSON `text`, which is in one line, with a line for each entry, `indent` once for each level and a space after each key.
+
 ### `rt_dynamic_keys`
 
 ```rust

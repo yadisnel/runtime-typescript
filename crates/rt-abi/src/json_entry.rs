@@ -15,6 +15,7 @@ use crate::entry::{DONE, EntryPoint, named, object, thrown};
 use crate::error::ErrorClass;
 use crate::fail::{error, memory_error, string_error};
 use crate::header::Region;
+use crate::json_write::json_write_entry_points;
 use crate::string_object::{MakeError, bytes, from_wtf8};
 use crate::unwind::throwing;
 
@@ -207,7 +208,9 @@ throwing! {
     fn rt_unknown_list(value: *mut u8) -> *mut u8 = unknown_list;
 }
 
-/// The functions of this module.
-pub(crate) fn json_entry_points() -> [EntryPoint; 6] {
-    named![rt_dynamic_find, rt_dynamic_keys, rt_dynamic_values, rt_json_object, rt_json_parse, rt_unknown_list]
+/// The functions of this module and of [`crate::json_write`].
+pub(crate) fn json_entry_points() -> impl Iterator<Item = EntryPoint> {
+    let own =
+        named![rt_dynamic_find, rt_dynamic_keys, rt_dynamic_values, rt_json_object, rt_json_parse, rt_unknown_list];
+    own.into_iter().chain(json_write_entry_points())
 }

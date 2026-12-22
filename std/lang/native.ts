@@ -22,6 +22,12 @@ export declare function isFrozenValue<Self>(value: Self): boolean;
 export declare function isList<Self>(value: Self): boolean;
 /** The text of a value, as a template gives it. */
 export declare function textOf<T>(value: T): string;
+/** The JSON of a value in one line; `undefined` when JSON has none for it. */
+export declare function toJsonText<Of>(value: Of): string | undefined;
+/** What the `toJSON` of a value gives for the property `key`, or the value when it has none. */
+export declare function toJsonValue<Of>(value: Of, key: string): unknown;
+/** The property `name` of an object that is no array, also one that its class has a getter for. */
+export declare function propertyOf(object: object, name: string): unknown;
 /** The number of a value, as `+value` gives it. */
 export declare function toNumber<T>(value: T): number;
 
@@ -134,6 +140,8 @@ export declare function jsonObject(
   values: readonly unknown[],
   made: unknown[],
 ): void;
+/** `text`, the JSON of a value in one line, with a line for each entry and `indent` for each level. */
+export declare function jsonIndent(text: string, indent: string): string;
 /** The value of a text. */
 export declare function jsonParse(text: string, made: unknown[]): void;
 

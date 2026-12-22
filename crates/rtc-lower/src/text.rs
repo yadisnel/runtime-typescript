@@ -5,6 +5,7 @@
 use rtc_analysis::escape::Region;
 use rtc_ir::inst::{ConvertOp, IntCond, IntOp, Overflow};
 use rtc_ir::{Op, Signature, Type, Value};
+use rtc_swc::ast::Expr;
 use rtc_swc::common::Span;
 use rtc_types::intern::TypeId;
 
@@ -19,6 +20,14 @@ const DECIMAL: i64 = 10;
 pub(crate) const TUPLE: &str = "@tuple.";
 
 impl FunctionCx<'_, '_> {
+    /// The text of `expr`, the argument of the call of `textOf` at `span`.
+    pub fn text_of_expr(&mut self, expr: &Expr, span: Span) -> Lower<Value> {
+        let types = self.cx.given(span);
+        let value = self.expr(expr)?;
+        let region = self.string_region(span)?;
+        self.text_of(value, &types, region, span)
+    }
+
     /// The text of `value`, of one of the types `types` when it is an object. A string made for it goes in `region`.
     pub fn text_of(&mut self, value: Value, types: &[TypeId], region: i64, span: Span) -> Lower<Value> {
         match self.ty(value) {

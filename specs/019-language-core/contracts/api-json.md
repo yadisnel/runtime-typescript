@@ -16,4 +16,4 @@ Returns a tagged JSON value (003 FR-015); `SyntaxError` with the position on mal
 static stringify(value: unknown, replacer?: ((key: string, value: unknown) => unknown) | (string | i64)[] | null, space?: string | i32): string | undefined;
 ```
 
-Generated per static type of `value` when no function replacer is given; output identical to ECMAScript, including key order (JD-011) and `toJSON`. An invalid `Date` is written `null`, without a call of its `toJSON`, which throws (JD-034).
+Generated per static type of `value` when no function replacer is given; output identical to ECMAScript, including key order (JD-011) and `toJSON`. A value that holds itself throws `TypeError` with code `ERR_JSON_CYCLE`, and a `bigint` one with code `ERR_JSON_BIGINT`. An invalid `Date` is written `null`, without a call of its `toJSON`, which throws (JD-034).

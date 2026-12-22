@@ -47,6 +47,8 @@ that no code is listed twice.
 | `ERR_INDEX_RANGE` | `RangeError` | 019, 023, 024 | Index outside an array, a collection or a buffer |
 | `ERR_INT_RANGE` | `RangeError` | 022 | Value outside the range of an integer type |
 | `ERR_INVALID_PATH` | `TypeError` | 031 | Path that is empty or has a NUL byte |
+| `ERR_JSON_BIGINT` | `TypeError` | 019 | `JSON.stringify` of a value with a `bigint` |
+| `ERR_JSON_CYCLE` | `TypeError` | 019 | `JSON.stringify` of a value that holds itself |
 | `ERR_JSON_DEPTH` | `SyntaxError` | 026 | JSON nested deeper than 512 levels |
 | `ERR_JSON_SYNTAX` | `SyntaxError` | 026 | Text that is not JSON |
 | `ERR_JSON_UTF8` | `SyntaxError` | 026 | Invalid UTF-8 in JSON bytes |

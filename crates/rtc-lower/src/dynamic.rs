@@ -89,13 +89,13 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The place of the property `key` in `object`, or below 0 as `rt_dynamic_find` says.
-    fn dynamic_place(&mut self, object: Value, key: Value) -> Value {
+    pub fn dynamic_place(&mut self, object: Value, key: Value) -> Value {
         let object = self.cast(object, &Type::Ptr);
         self.call_runtime("rt_dynamic_find", vec![object, key])
     }
 
     /// The array of the values of `object`, which `JSON.parse` made.
-    fn dynamic_values(&mut self, object: Value) -> Value {
+    pub fn dynamic_values(&mut self, object: Value) -> Value {
         let ty = Type::array(self.cx.unknown());
         let object = self.cast(object, &Type::Ptr);
         let values = self.call_runtime("rt_dynamic_values", vec![object]);
@@ -196,6 +196,28 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
+    /// Returns the property `key` of `object` when `JSON.parse` made it, as an `unknown`. The code goes on for any other.
+    pub fn return_dynamic(&mut self, object: Value, key: Value, span: Span) -> Lower<()> {
+        let (made, other) = (self.body.block(), self.body.block());
+        let (held, missing) = (self.body.block(), self.body.block());
+        let at = self.dynamic_place(object, key);
+        let not_dynamic = self.int(Type::I64, NOT_DYNAMIC);
+        let is_other = self.compare(IntCond::Eq, at, not_dynamic);
+        self.body.branch(is_other, other, made);
+        self.body.go_to(made);
+        let zero = self.int(Type::I64, 0);
+        let is_held = self.compare(IntCond::Sge, at, zero);
+        self.body.branch(is_held, held, missing);
+        self.body.go_to(held);
+        let (values, unknown) = (self.dynamic_values(object), self.cx.unknown());
+        let value = self.element(values, at, &unknown);
+        self.body.end(Op::Return(Some(value)));
+        self.body.go_to(missing);
+        self.return_undefined(span)?;
+        self.body.go_to(other);
+        Ok(())
+    }
+
     /// The elements of `object`, which the program found to be an array: itself when they are `unknown`, and else a copy.
     pub fn unknown_list(&mut self, object: Value) -> Value {
         self.cx.hold(&Type::Ptr);
@@ -205,7 +227,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Whether `object` is an array or a tuple.
-    fn is_list_object(&mut self, object: Value) -> Value {
+    pub fn is_list_object(&mut self, object: Value) -> Value {
         let object = self.cast(object, &Type::Ptr);
         let (array, zero) = (self.call_runtime("rt_value_is_array", vec![object]), self.int(Type::I8, 0));
         self.compare(IntCond::Ne, array, zero)
