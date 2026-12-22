@@ -26,6 +26,7 @@ pub mod codes;
 mod contexts;
 pub mod declarations;
 mod decorators;
+pub mod describe;
 mod elaborate;
 mod enum_constants;
 mod enum_merges;
@@ -223,6 +224,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
         .filter_map(|(file, ast)| {
             let exports = checker.export_types(file);
             let export_symbols = checker.export_symbols(file);
+            let exported_types = checker.types_of_exported_values(file);
             let info = &checker.modules[file];
             ast.map(|ast| ir::ModuleIr {
                 file,
@@ -230,6 +232,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
                 ast,
                 imports: info.imports.clone(),
                 exports,
+                exported_types,
                 export_symbols,
             })
         })
