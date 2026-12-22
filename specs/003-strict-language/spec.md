@@ -141,7 +141,8 @@ Acceptance scenarios:
   source path of the module.
 - **FR-025**: Every `rt new` project has the `tsconfig.json` and `rt-env.d.ts` of `contracts/project-config.md` and
   `contracts/api-rt-env.md`; `rt check` warns with `project::tsconfig-drift` when the project's `tsconfig.json` changes
-  a required option.
+  a required option. Every module sees the names of `rt-env.d.ts` without an import, unless it declares them; `rt
+  check` and `rt build` read them from the toolchain, so an older file in the project changes nothing.
 - **FR-026**: JSX is accepted with `jsx: "react-jsx"` and `jsxImportSource: "rt:ui"`; its semantics belong to 042.
 - **FR-027**: The suite `cargo xtask strict-suite` runs every accepted program (compile, run, compare with the reference
   output) and every rejected program (compare the diagnostic with its `.expected` file).

@@ -268,7 +268,10 @@ impl Checker {
         // The union a template literal type makes keeps no alias name: messages write its members.
         let template = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
             if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsLitType(l) if matches!(l.lit, rtc_swc::ast::TsLit::Tpl(_))));
-        if ty != well_known::ERROR && !template {
+        // Another name for a type that has one, `type B = A`, changes no message either.
+        let renamed = matches!(item, Hoisted::Decl(Decl::TsTypeAlias(alias))
+            if matches!(alias.type_ann.as_ref(), rtc_swc::ast::TsType::TsTypeRef(_)) && self.types.name(ty).is_some());
+        if !template && !renamed && self.types.takes_name(ty) {
             self.types.set_name(ty, name);
         }
         Some(ty)

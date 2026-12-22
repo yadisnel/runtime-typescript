@@ -15,6 +15,7 @@ use rtc_types::{Checked, File, Linked, check_linked};
 
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
+use crate::templates::RT_ENV;
 use crate::{rtx, tsconfig};
 
 /// A project read and checked.
@@ -167,7 +168,7 @@ fn check(graph: &mut Graph, sources: &[Source]) -> (Checked, Vec<usize>) {
             Linked { file: File { name, text: &sources[*id].text }, module: module.program.take(), imports }
         })
         .collect();
-    let mut checked = check_linked(program);
+    let mut checked = check_linked(program, RT_ENV);
     // What comes after the checker says where a module is in the project.
     for module in &mut checked.program.modules {
         module.name = name(&graph.modules[ids[module.file]]);

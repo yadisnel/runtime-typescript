@@ -70,6 +70,36 @@ fn only_the_main_module_and_the_tests_wait_at_their_top() {
 }
 
 #[test]
+fn the_declarations_of_the_environment_have_no_error() {
+    let file = rtc_types::File { name: "rt-env.d.ts", text: rt_cli::templates::RT_ENV };
+    assert_eq!(rtc_types::check(&[file]).diagnostics, []);
+}
+
+#[test]
+fn a_new_project_knows_the_numeric_types_and_the_context() {
+    let folder = Project::new(&[("README.md", "")]);
+    assert_eq!(folder.rt("new demo --no-git").code, 0);
+    let main = "export const total: i64 = 1;\nexport const byte: u8 = 2;\n\
+        export function same(ctx: Ctx): Ctx {\n  return ctx;\n}\n";
+    folder.write("demo/src/main.ts", main.as_bytes());
+    let ran = folder.rt("-C demo check src");
+    assert_eq!((ran.code, ran.err.as_str()), (0, "checked 1 module: no errors\n"));
+}
+
+#[test]
+fn every_module_knows_the_declarations_of_the_environment() {
+    let project = Project::app(&[
+        (
+            "src/main.ts",
+            "import { path } from \"./path\";\nconst port: i64 = 80;\nconst wrong: u8 = \"1\";\nconst mode: string = rt.mode;\nexport { mode, path, port, wrong };\nexport const size: i32 = comptime(() => 1);\n",
+        ),
+        ("src/path.ts", "export function path(ctx: Ctx<{ id: i64 }>): Ctx<{ id: i64 }> {\n  return ctx;\n}\n"),
+    ]);
+    let ran = project.rt("check");
+    assert_eq!(ran.found().iter().map(|(_, place)| *place).collect::<Vec<_>>(), ["src/main.ts:3:7"], "{}", ran.err);
+}
+
+#[test]
 fn an_import_that_leads_nowhere_is_reported_once() {
     let project = Project::app(&[(
         "src/main.ts",

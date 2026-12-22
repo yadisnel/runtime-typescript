@@ -33,6 +33,7 @@ mod elaborate;
 mod enum_constants;
 mod enum_merges;
 mod enums;
+mod environment;
 mod evolving_arrays;
 mod expando;
 mod field_cycles;
@@ -141,12 +142,17 @@ pub struct Linked<'a> {
     pub imports: HashMap<String, usize>,
 }
 
-/// Checks a program the module graph has parsed and resolved.
+/// Checks a program the module graph has parsed and resolved. Its modules see the names that `environment`, the text of
+/// a declaration file, declares, unless they declare them.
+///
+/// # Panics
+///
+/// When `environment` does not parse.
 #[must_use]
-pub fn check_linked(program: Vec<Linked<'_>>) -> Checked {
+pub fn check_linked(program: Vec<Linked<'_>>, environment: &str) -> Checked {
     let files: Vec<File<'_>> = program.iter().map(|linked| linked.file).collect();
     let (modules, imports) = program.into_iter().map(|linked| (linked.module, linked.imports)).unzip();
-    check_with_links(&files, modules, Links::Resolved(imports))
+    check_with_links(&files, modules, Links::Resolved(imports), Some(environment))
 }
 
 /// The module of a file: a declaration file for a name ending in `.d.ts`, TSX for `.tsx`; `None` with a syntax error.
@@ -165,11 +171,16 @@ pub(crate) fn parse(file: &File<'_>) -> Option<rtc_swc::ast::Module> {
 /// Checks the modules of a program already parsed, one per file.
 pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module>>) -> Checked {
     let links = Links::of_names(files.iter().map(|file| file.name.replace('\\', "/")).collect());
-    check_with_links(files, modules, links)
+    check_with_links(files, modules, links, None)
 }
 
 /// Checks the modules of a program whose imports lead where `links` says.
-fn check_with_links(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module>>, links: Links) -> Checked {
+fn check_with_links(
+    files: &[File<'_>],
+    modules: Vec<Option<rtc_swc::ast::Module>>,
+    links: Links,
+    environment: Option<&str>,
+) -> Checked {
     let mut checker = binder::Checker::new(0);
     checker.links = links;
     checker.modules = files
@@ -180,6 +191,9 @@ fn check_with_links(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast::Module
             ..Default::default()
         })
         .collect();
+    if let Some(text) = environment {
+        checker.declare_environment(text);
+    }
     // Hoisting first, dependencies before the modules that import them, so a module's imports are bound before
     // its signatures name what they import; an import in a cycle is bound when the module is checked.
     checker.check_alias_cycles(&modules);

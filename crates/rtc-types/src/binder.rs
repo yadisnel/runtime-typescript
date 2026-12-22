@@ -44,6 +44,8 @@ pub(crate) enum SymbolKind {
 pub(crate) struct DeclaredState {
     /// The scope of the library's declarations, once a program names one of them (`library.rs`).
     pub library: Option<Scope>,
+    /// The module of the declarations of the environment, when the program has them (`environment.rs`).
+    pub environment: Option<usize>,
     /// The `let`s without a type or a value, and what types them.
     pub auto_lets: AutoLets,
     /// The enum whose initializers are being checked: its name, its members and the one initialized.
@@ -505,7 +507,7 @@ impl Checker {
 
     /// The namespace `name` resolves to, innermost scope first.
     pub fn lookup_namespace(&self, name: &str) -> Option<usize> {
-        self.scopes.iter().rev().find_map(|scope| scope.namespaces.get(name).copied())
+        self.visible_scopes().find_map(|scope| scope.namespaces.get(name).copied())
     }
 
     /// Closes the innermost scope.
@@ -595,7 +597,7 @@ impl Checker {
 
     /// The symbol `name` resolves to, innermost scope first.
     pub fn lookup(&self, name: &str) -> Option<usize> {
-        self.scopes.iter().rev().find_map(|scope| scope.values.get(name).copied())
+        self.visible_scopes().find_map(|scope| scope.values.get(name).copied())
     }
 
     /// The symbol `name` resolves to in the innermost scope only.
@@ -605,12 +607,12 @@ impl Checker {
 
     /// The value names in scope, for spelling suggestions.
     pub fn names_in_scope(&self) -> Vec<String> {
-        self.scopes.iter().flat_map(|scope| scope.values.keys().cloned()).collect()
+        self.visible_scopes().flat_map(|scope| scope.values.keys().cloned()).collect()
     }
 
     /// The type names every scope declares.
     pub fn type_names_in_scope(&self) -> Vec<String> {
-        self.scopes.iter().flat_map(|scope| scope.types.keys().cloned()).collect()
+        self.visible_scopes().flat_map(|scope| scope.types.keys().cloned()).collect()
     }
 
     /// Declares a type alias or an interface in the innermost scope.
@@ -674,18 +676,18 @@ impl Checker {
 
     /// The alias `name` reads again at each use, from the scope that declares it.
     fn lookup_deferred(&self, name: &str) -> Option<DeferredAlias> {
-        let scope = self.scopes.iter().rev().find(|scope| scope.types.contains_key(name))?;
+        let scope = self.visible_scopes().find(|scope| scope.types.contains_key(name))?;
         scope.deferred.get(name).cloned()
     }
 
     /// How the type `name` takes type arguments, from the scope that declares it.
     pub fn lookup_named_generic(&self, name: &str) -> Option<Generic> {
-        self.scopes.iter().rev().find(|scope| scope.types.contains_key(name))?.generic(name)
+        self.visible_scopes().find(|scope| scope.types.contains_key(name))?.generic(name)
     }
 
     /// The type parameters of the type `name`, from the scope that declares it.
     pub fn lookup_generic(&self, name: &str) -> Option<(Vec<u32>, u32)> {
-        let scope = self.scopes.iter().rev().find(|scope| scope.types.contains_key(name))?;
+        let scope = self.visible_scopes().find(|scope| scope.types.contains_key(name))?;
         scope.generics.get(name).cloned()
     }
 
@@ -700,7 +702,7 @@ impl Checker {
     }
 
     fn lookup_type(&self, name: &str) -> Option<TypeId> {
-        self.scopes.iter().rev().find_map(|scope| scope.types.get(name).copied())
+        self.visible_scopes().find_map(|scope| scope.types.get(name).copied())
     }
 
     /// The type an annotation denotes.
