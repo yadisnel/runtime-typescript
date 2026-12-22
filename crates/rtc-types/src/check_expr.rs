@@ -830,8 +830,6 @@ impl Checker {
             let param = signature.params.get(i).or_else(|| signature.params.last());
             let target = match param {
                 Some(p) if p.rest => self.element_of(p.ty),
-                // An argument may be `undefined` where the parameter may be left out.
-                Some(p) if p.optional => self.types.union(&[p.ty, well_known::UNDEFINED]),
                 Some(p) => p.ty,
                 None => well_known::ERROR,
             };
