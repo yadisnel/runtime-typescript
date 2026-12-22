@@ -96,7 +96,7 @@ fn linked_string_methods() -> [EntryPoint; 29] {
 }
 
 /// The other functions.
-fn linked_functions() -> [EntryPoint; 35] {
+fn linked_functions() -> [EntryPoint; 38] {
     linked!(
         rt_alloc_heap,
         rt_alloc_arena,
@@ -117,6 +117,9 @@ fn linked_functions() -> [EntryPoint; 35] {
         rt_catch,
         rt_personality,
         rt_error_capture,
+        rt_error_stack,
+        rt_error_stack_limit,
+        rt_error_set_stack_limit,
         rt_preempt_yield,
         rt_promise_new,
         rt_promise_resolve,

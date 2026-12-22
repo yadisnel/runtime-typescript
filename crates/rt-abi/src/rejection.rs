@@ -14,11 +14,11 @@ use crate::promise::{FLAG_HANDLED, Promise};
 pub struct Rejection(RootHandle);
 
 impl Rejection {
-    /// Its error, as `toString` writes it.
+    /// The stack of its error.
     #[must_use]
     pub fn text(&self) -> String {
         // SAFETY: the handle keeps the error alive.
-        unsafe { crate::error::text(self.0.object()) }
+        unsafe { crate::backtrace::stack(self.0.object()) }
     }
 }
 
