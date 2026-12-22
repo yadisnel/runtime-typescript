@@ -200,10 +200,10 @@ block0:
     v3 = fadd v2, v1
     store_global 0, v3
     v4 = make_closure @main.ts#ping.@value span(46:12)
-    v5 = alloc_heap struct<9>
+    v5 = alloc_heap struct<9> span(46:5)
     store_field.barrier v5, 0, v4
     v6 = make_closure @main.ts#@adapter.2, v5
-    return v6 span(46:5)
+    return v6
 }
 
 fn @main.ts#ping.@value(v0: ptr, v1: f64) -> closure<(f64) -> closure<(f64) -> struct<7>>> span(main.ts:46:12) {
@@ -212,7 +212,7 @@ block0:
     return v2
 }
 
-fn @main.ts#@adapter.2(v0: struct<9>, v1: f64) -> closure<(f64) -> struct<8>> span(main.ts:46:12) {
+fn @main.ts#@adapter.2(v0: struct<9>, v1: f64) -> closure<(f64) -> struct<8>> span(main.ts:46:5) {
 block0:
     v2 = load_field v0, 0
     v3 = call_indirect v2(v1)
@@ -222,7 +222,7 @@ block0:
     return v5
 }
 
-fn @main.ts#@adapter.3(v0: struct<10>, v1: f64) -> struct<8> span(main.ts:46:12) {
+fn @main.ts#@adapter.3(v0: struct<10>, v1: f64) -> struct<8> span(main.ts:46:5) {
 block0:
     v2 = load_field v0, 0
     v3 = call_indirect v2(v1)
@@ -234,7 +234,7 @@ block0:
     return v6
 }
 
-fn @main.ts#@adapter.4(v0: struct<11>, v1: f64) -> closure<(f64) -> struct<8>> span(main.ts:46:12) {
+fn @main.ts#@adapter.4(v0: struct<11>, v1: f64) -> closure<(f64) -> struct<8>> span(main.ts:46:5) {
 block0:
     v2 = load_field v0, 0
     v3 = call_indirect v2(v1)

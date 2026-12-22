@@ -195,6 +195,7 @@ impl Checker {
             return Err(misfit);
         }
         if !given.args.iter().any(|a| needs_context(&a.expr)) {
+            self.record_function_values(given.args, &types, &first);
             return Ok(first.ret);
         }
         for (i, arg) in given.args.iter().enumerate().filter(|(_, a)| needs_context(&a.expr)) {
@@ -203,10 +204,22 @@ impl Checker {
         }
         let whole = instantiate(self, &types);
         match self.first_misfit(&whole, &types) {
-            None => Ok(whole.ret),
+            None => {
+                self.record_function_values(given.args, &types, &whole);
+                Ok(whole.ret)
+            }
             Some(misfit) => {
                 self.diagnostics.truncate(reported);
                 Err(misfit)
+            }
+        }
+    }
+
+    /// Records the type arguments of the generic functions among `args`, of types `types`, given to `signature`.
+    fn record_function_values(&mut self, args: &[ExprOrSpread], types: &[TypeId], signature: &Signature) {
+        for (i, (arg, ty)) in args.iter().zip(types).enumerate() {
+            if let Some(expected) = self.overload_parameter(signature, i) {
+                self.record_function_value(&arg.expr, *ty, expected);
             }
         }
     }

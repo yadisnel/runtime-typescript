@@ -214,7 +214,8 @@ mod tests {
 
     #[test]
     fn the_size_of_a_tuple_says_that_it_is_one() {
-        let table = TypeTable::join([&fragment("shape 0 @tuple.f64 { 0: f64 }\nshape 1 @object.1 { n: f64 }\n")]);
+        let table =
+            TypeTable::join([&fragment("shape 0 \"@tuple.f64\" { 0: f64 }\nshape 1 \"@object.1\" { n: f64 }\n")]);
         let bytes = table.expect("a table").encode();
         let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
         assert_eq!(words, [2, 256, 16, 0, 257, 16 | TUPLE, 0]);

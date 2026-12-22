@@ -1,6 +1,6 @@
 // The members of `Object` (019 `contracts/api-object-function-symbol.md`).
 
-import { elementAt, isList, keysOf, textOf, valuesOf } from "./native.ts";
+import { elementAt, isFrozenValue, isList, keysOf, setFrozen, textOf, valuesOf } from "./native.ts";
 
 export function entries<Self, Held>(object: Self): [string, Held][] {
   const names = keysOf(object);
@@ -12,8 +12,9 @@ export function entries<Self, Held>(object: Self): [string, Held][] {
   return made;
 }
 
-/** The types already refuse a write, so the object stays as it is. */
+/** The types already refuse a write, so only `isFrozen` sees the difference. */
 export function freeze<Self>(object: Self): Self {
+  setFrozen(object);
   return object;
 }
 
@@ -35,6 +36,10 @@ export function is<T>(first: T, second: T): boolean {
       : first !== first && second !== second;
   }
   return first === second;
+}
+
+export function isFrozen<Self>(object: Self): boolean {
+  return isFrozenValue(object);
 }
 
 export function keys<Self>(object: Self): string[] {
