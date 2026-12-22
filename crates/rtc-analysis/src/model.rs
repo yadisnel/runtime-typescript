@@ -294,7 +294,12 @@ impl<'p> Model<'p> {
             return Named::Namespace(module);
         }
         let symbol = self.resolve(symbol);
-        if let Some(function) = self.function_of(symbol) {
+        let info = &self.program.symbols[symbol];
+        let is_class = self.class_symbols.contains_key(&symbol);
+        if !is_class && self.is_global(symbol) && self.program.declares_errors(info.file) {
+            // The module of the error classes binds nothing else but the functions the runtime has.
+            Named::Native(info.name.clone())
+        } else if let Some(function) = self.function_of(symbol) {
             Named::Function(function)
         } else if let Some(class) = self.class_symbols.get(&symbol) {
             Named::Class(*class)

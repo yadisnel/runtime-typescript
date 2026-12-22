@@ -25,6 +25,20 @@ name = "rt-brotli"
 version = "0.1.0"
 
 [[package]]
+name = "rt-cldr"
+version = "0.1.0"
+
+[[package]]
+name = "rt-cldrgen"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
+ "rt-collation",
+ "rt-deflate",
+ "xtask",
+]
+
+[[package]]
 name = "rt-cli"
 version = "0.1.0"
 dependencies = [
@@ -46,6 +60,13 @@ dependencies = [
  "rtc-resolve",
  "rtc-syntax",
  "rtc-types",
+]
+
+[[package]]
+name = "rt-collation"
+version = "0.1.0"
+dependencies = [
+ "rt-cldr",
 ]
 
 [[package]]
@@ -184,6 +205,7 @@ name = "rtc-codegen-harness"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-dwarf",
  "rt-gc",
  "rt-link",
  "rt-object",

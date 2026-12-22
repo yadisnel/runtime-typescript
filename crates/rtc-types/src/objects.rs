@@ -58,6 +58,7 @@ impl Checker {
             match prop {
                 PropOrSpread::Spread(spread) => {
                     let ty = self.check_expr(&spread.expr, None);
+                    let ty = self.receiver(ty);
                     // Only an object spreads into an object literal (TS2698); `null` and `undefined` spread nothing.
                     let nullish = |t: &TypeId| *t == well_known::NULL || *t == well_known::UNDEFINED;
                     let members = self.types.members(ty);
@@ -291,6 +292,7 @@ impl Checker {
             type_params: Vec::new(),
             predicate: None,
             method: false,
+            this: None,
         });
         self.check_function(&function.params, body, None, contextual.as_ref());
     }

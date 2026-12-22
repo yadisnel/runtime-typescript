@@ -1,5 +1,6 @@
 //! DWARF data for the unwinder and the debugger: the constants, writers and readers of `gimli` 0.34.0.
 //! [`write::FrameTable`] builds the call frame information of `.eh_frame` and [`read::EhFrame`] reads it.
+//! [`write::DwarfUnit`] builds the debugging information of a module.
 #![forbid(unsafe_code)]
 #![warn(
     missing_debug_implementations,

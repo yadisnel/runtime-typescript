@@ -284,7 +284,12 @@ impl Relations {
             param_at(types, target, i)
                 .is_none_or(|t| self.assignable(types, t, s.ty) || (target.method && self.assignable(types, s.ty, t)))
         });
-        params_fit && (target.ret == well_known::VOID || self.assignable(types, source.ret, target.ret))
+        // The receiver is one more parameter, of a function that asks for one.
+        let this_fits = match (source.this.filter(|ty| *ty != well_known::VOID), target.this) {
+            (Some(s), Some(t)) => self.assignable(types, t, s) || (target.method && self.assignable(types, s, t)),
+            _ => true,
+        };
+        params_fit && this_fits && (target.ret == well_known::VOID || self.assignable(types, source.ret, target.ret))
     }
 }
 
