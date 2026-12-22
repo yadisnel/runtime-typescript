@@ -64,7 +64,7 @@ pub fn note(address: usize, write: &mut dyn FnMut(&str)) {
 }
 
 /// Writes a number without memory of its own.
-fn write_number(number: u32, write: &mut dyn FnMut(&str)) {
+pub(crate) fn write_number(number: u32, write: &mut dyn FnMut(&str)) {
     let mut digits = [0; 10];
     let mut start = digits.len();
     let mut rest = number;

@@ -13,6 +13,13 @@ runtime rt_index_gap_fail(i64, i64) -> void safepoint
 runtime rt_null_assertion_fail() -> void safepoint
 
 fn @main.ts#join(v0: array<f64>) -> str span(main.ts:2:1) {
+    local items v0
+    local out v1
+    local out v31
+    local out v3
+    local i v2
+    local i v12
+    local i v4
 block0:
     v1 = strconst "" span(3:13)
     v2 = fconst.f64 0.0 span(4:16)
@@ -67,6 +74,12 @@ block11(v26: str):
 }
 
 fn @main.ts#total(v0: f64, v1: array<f64>) -> f64 span(main.ts:10:1) {
+    local first v0
+    local rest v1
+    local sum v0
+    local sum v8
+    local sum v3
+    local item v7
 block0:
     v2 = iconst.i64 0 span(12:3)
     jump block1(v0, v2)
@@ -97,6 +110,20 @@ block0:
 }
 
 fn @main.ts#run() -> str span(main.ts:22:8) {
+    local items v1
+    local empty v6
+    local size v26
+    local out v138
+    local out v175
+    local out v229
+    local out v275
+    local out v301
+    local out v451
+    local out v519
+    local more v140
+    local tuple v276
+    local table v303
+    local objects v453
 block0:
     v0 = iconst.i64 3 span(23:17)
     v1 = alloc_heap array<f64>, v0

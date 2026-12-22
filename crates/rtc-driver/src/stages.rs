@@ -15,7 +15,7 @@ use rtc_analysis::parallel::in_parallel;
 use rtc_cache::{Found, Inputs, Key, Kind, Store};
 use rtc_codegen_common::backend::{Backend, BuildMode, CodegenError, CodegenOptions, ObjectFile};
 use rtc_ir::printer::print;
-use rtc_lower::{Unsupported, lower, preempt};
+use rtc_lower::{Unsupported, lower, preempt, stack_check};
 use rtc_types::File;
 use rtc_types::ir::Program;
 
@@ -51,7 +51,7 @@ pub struct Built {
 /// The IR of a program.
 #[derive(Clone, Debug)]
 pub struct Lowered {
-    /// The program, with its preemption points.
+    /// The program, with its preemption points and the checks of its stack.
     pub program: rtc_ir::Program,
     /// How long it took.
     pub timings: Timings,
@@ -111,6 +111,7 @@ impl Driver<'_> {
             return Err(BuildError::Unsupported(lowered.unsupported));
         }
         preempt::add(&mut lowered.program);
+        stack_check::add(&mut lowered.program);
         Ok(Lowered { program: lowered.program, timings })
     }
 

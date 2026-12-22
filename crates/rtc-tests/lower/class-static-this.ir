@@ -16,6 +16,12 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#local(v0: f64) -> str span(main.ts:33:1) {
+    local start v0
+    local Base v2
+    local Sub v5
+    local first v6
+    local Base v2
+    local Sub v5
 block0:
     v1 = alloc_heap struct<0> span(34:3)
     store_field v1, 0, v0
@@ -83,6 +89,8 @@ block3(v49: f64):
 }
 
 fn @main.ts#run() -> str span(main.ts:46:8) {
+    local out v27
+    local out v66
 block0:
     v0 = call @main.ts#Model.@static.add() span(47:16)
     v1 = strconst " " span(47:13)
@@ -420,18 +428,21 @@ block3(v4: str):
 }
 
 fn @main.ts#Model.@static.@set.label(v0: str) -> void span(main.ts:18:3) {
+    local value v0
 block0:
     store_global 5, v0 span(19:5)
     return span(18:3)
 }
 
 fn @main.ts#Model.@static.@set.label.@of.main.ts#User(v0: str) -> void span(main.ts:18:3) {
+    local value v0
 block0:
     store_global 6, v0 span(19:5)
     return span(18:3)
 }
 
 fn @main.ts#Model.@static.@set.label.@of.main.ts#Admin(v0: str) -> void span(main.ts:18:3) {
+    local value v0
 block0:
     store_global 7, v0 span(19:5)
     v1 = iconst.i1 1
@@ -449,6 +460,8 @@ block0:
 }
 
 fn @main.ts#local.Base.@static.grow(v0: ptr) -> f64 span(main.ts:36:5) {
+    local start v1, 0
+    local this v0
 block0:
     v1 = cast.struct<0> v0
     v2 = cast.struct<0> v0 span(37:7)
@@ -463,6 +476,8 @@ block0:
 }
 
 fn @main.ts#local.Base.@static.grow.@of.main.ts#local.Sub(v0: ptr) -> f64 span(main.ts:36:5) {
+    local start v3, 0
+    local this v0
 block0:
     v1 = cast.struct<1> v0
     v2 = load_field v1, 0

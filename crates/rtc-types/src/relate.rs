@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use crate::intern::{
-    Access, Interner, NUMBER_INDEX_KEY, Property, STRING_INDEX_KEY, Signature, Type, TypeId, well_known,
+    Access, Interner, NUMBER_INDEX_KEY, Predicate, Property, STRING_INDEX_KEY, Signature, Type, TypeId, well_known,
 };
 
 /// Assignability with its cache.
@@ -314,7 +314,7 @@ impl Relations {
         visible && self.assignable(types, found.ty, wanted.ty)
     }
 
-    /// Forgets every relation decided so far: the static sides of the classes changed.
+    /// Forgets every relation decided so far: the static side of a class or the body of a generic type changed.
     pub fn forget(&mut self) {
         self.cache.clear();
         self.variances.clear();
@@ -348,8 +348,26 @@ impl Relations {
         if !params_fit || target.ret == well_known::VOID {
             return params_fit;
         }
+        if let Some(asked) = target.predicate {
+            match source.predicate {
+                Some(told) => return self.predicates(types, told, asked),
+                // A function that only returns a boolean tells nothing of its argument.
+                None if !asked.asserts => return false,
+                None => {}
+            }
+        }
         (position == Position::MethodCallback && self.assignable(types, target.ret, source.ret))
             || self.assignable(types, source.ret, target.ret)
+    }
+
+    /// A type predicate where another is expected: about the same thing, and telling at least as much.
+    fn predicates(&mut self, types: &mut Interner, told: Predicate, asked: Predicate) -> bool {
+        let is_same = told.target == asked.target && told.asserts == asked.asserts;
+        is_same
+            && match (told.ty, asked.ty) {
+                (Some(told), Some(asked)) => self.assignable(types, told, asked),
+                (told, asked) => told.is_none() && asked.is_none(),
+            }
     }
 
     /// The `this` parameters of two signatures, when both have one, relate as one more parameter: one way, or either way
@@ -536,7 +554,7 @@ fn param_at(types: &mut Interner, signature: &Signature, index: usize) -> Option
 }
 
 /// The type of member `name` of a primitive, an array or a tuple, as far as relations need it: `length` is a
-/// number; the other members the library declares read as the error type, which fits any target.
+/// number, and that of a tuple the number of its elements; the other members the library declares read as the error type, which fits any target.
 fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
     let names: &[&str] = match types.get(source) {
         Type::String | Type::StringLiteral(_) => crate::builtins::STRING_MEMBERS,
@@ -544,6 +562,12 @@ fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<T
         _ => crate::builtins::READONLY_ARRAY_MEMBERS,
     };
     let array = matches!(types.get(source), Type::Array { .. } | Type::Tuple { .. });
+    if name == "length"
+        && let Type::Tuple { elements, .. } = types.get(source)
+        && let Ok(length) = u32::try_from(elements.len())
+    {
+        return Some(types.intern(Type::NumberLiteral(f64::from(length).to_bits())));
+    }
     if name == "length" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
         return Some(well_known::NUMBER);
     }

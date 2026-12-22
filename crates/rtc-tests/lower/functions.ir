@@ -6,6 +6,9 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#greet(v0: str, v1: union<0>, v2: union<1>) -> str span(main.ts:1:1) {
+    local name v0
+    local greeting v6
+    local times v2
 block0:
     v3 = union_tag v1
     v4 = iconst.i32 1
@@ -41,6 +44,7 @@ block6(v20: str):
 }
 
 fn @main.ts#fact(v0: f64) -> f64 span(main.ts:5:1) {
+    local n v0
 block0:
     v1 = fconst.f64 1.0 span(6:15)
     v2 = fcmp.le v0, v1 span(6:10)
@@ -59,6 +63,7 @@ block3(v8: f64):
 }
 
 fn @main.ts#early(v0: f64) -> union<1> span(main.ts:9:1) {
+    local n v0
 block0:
     v1 = fconst.f64 0.0 span(10:11)
     v2 = fcmp.gt v0, v1 span(10:7)
@@ -80,6 +85,7 @@ block0:
 }
 
 fn @main.ts#run() -> str span(main.ts:19:8) {
+    local comma v0
 block0:
     call @main.ts#nothing() span(20:18)
     v0 = fconst.f64 4.0 span(20:29)

@@ -165,6 +165,36 @@ fn an_accepted_program_gets_no_strict_diagnostic() {
 /// One program per form of a rule the suite's programs do not use: the code and the line and column of a
 /// diagnostic it must give; a line of 0 asks for none.
 const FORMS: &[(&str, &str, u32, u32)] = &[
+    ("export const part = \"abc\".substr(1);\n", "strict::annex-b", 1, 27),
+    ("export const part = \"abc\"[\"substr\"](1);\n", "strict::annex-b", 1, 27),
+    (
+        "declare const s: string | string[];\nexport const f: unknown = typeof s === \"string\" ? s.big() : s;\n",
+        "strict::annex-b",
+        2,
+        53,
+    ),
+    ("export const r: unknown = /a/.compile(\"b\");\n", "strict::annex-b", 1, 31),
+    ("export const text: unknown = escape(\"a b\");\n", "strict::annex-b", 1, 30),
+    ("export const decode: unknown = unescape;\n", "strict::annex-b", 1, 32),
+    ("export const year: unknown = new Date().getYear();\n", "strict::annex-b", 1, 41),
+    ("const o = { a: 1 };\no.__defineGetter__(\"b\", () => 2);\n", "strict::annex-b", 2, 3),
+    (
+        "const o = { substr: 1, getYear: 2, compile: 3 };\nexport const all = [o.substr, o.getYear, o.compile, o[\"substr\"]];\n",
+        "",
+        0,
+        0,
+    ),
+    ("const o = { getYear: 2 };\nexport const year: unknown = o.toGMTString;\n", "", 0, 0),
+    (
+        "export function escape(text: string): string {\n  return text;\n}\nexport const own = escape(\"a\");\n",
+        "",
+        0,
+        0,
+    ),
+    ("export const o: unknown = Object.create(null);\n", "strict::prototype", 1, 27),
+    ("export const o: unknown = Object.getOwnPropertyNames({ a: 1 });\n", "strict::prototype", 1, 27),
+    ("export const o: unknown = Object.fromEntries([[\"a\", 1]]);\n", "strict::index-signature", 1, 27),
+    ("export const o: unknown = Object.keys({ a: 1 });\n", "", 0, 0),
     ("const holes = [1, , 3];\nexport { holes };\n", "strict::array-holes", 1, 15),
     ("const n = 3;\nconst slots: number[] = new Array(n);\nexport { slots };\n", "strict::array-holes", 2, 25),
     ("const value: unknown = 1;\nconst n = <number>value;\nexport { n };\n", "strict::unchecked-cast", 2, 11),

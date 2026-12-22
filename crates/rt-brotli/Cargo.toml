@@ -1,0 +1,29 @@
+[package]
+name = "rt-brotli"
+description = "Brotli (RFC 7932): the `brotli` compressor 9.1.6 and its decoder 6.4.2, on one thread and without third-party crates, with a streaming interface."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "BSD-3-Clause AND MIT"
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+# The import keeps the names of the C code it comes from, which its own crates allowed too (D-056).
+[lints.rust]
+unsafe_code = "forbid"
+non_snake_case = "allow"
+non_camel_case_types = "allow"
+non_upper_case_globals = "allow"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+approx_constant = "allow"
+explicit_counter_loop = "allow"
+multiple_bound_locations = "allow"
+needless_range_loop = "allow"
+never_loop = "allow"
+too_many_arguments = "allow"
+type_complexity = "allow"
