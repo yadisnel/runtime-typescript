@@ -22,7 +22,9 @@ pub(crate) fn of(
     for local in &function.locals {
         let Some((_, held, first)) = named.iter().find(|(value, ..)| *value == local.value) else { continue };
         let Some(ty) = cx.ir.type_at(held, &local.path) else { continue };
-        let is_parameter = local.path.is_empty() && function.params.iter().any(|param| param.value == local.value);
+        // `const copy = parameter` holds the value of the parameter too, and comes after it.
+        let first_of = function.locals.iter().find(|one| one.value == local.value && one.path.is_empty());
+        let is_parameter = first_of == Some(local) && function.params.iter().any(|param| param.value == local.value);
         let count = u32::try_from(ValueLayout::of(cx.ir, held).parts.len()).unwrap_or_default();
         let scalars = (*first..first + count).map(|label| places(cx, ranges, label)).collect();
         let holder = Holder { ty: held.clone(), path: local.path.clone(), scalars };

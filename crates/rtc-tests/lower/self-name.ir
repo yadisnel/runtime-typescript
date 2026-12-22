@@ -10,6 +10,12 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#run() -> str span(main.ts:2:8) {
+    local fact v3
+    local other v3
+    local count v0, 0
+    local walk v7
+    local self v1, 0
+    local down v5, 0
 block0:
     v0 = alloc_heap struct<0>
     v1 = alloc_heap struct<1> span(3:16)
@@ -60,6 +66,8 @@ block0:
 }
 
 fn @main.ts#run.self(v0: struct<2>, v1: f64) -> f64 span(main.ts:3:16) {
+    local self v0, 0, 0
+    local n v1
 block0:
     v2 = fconst.f64 1.0 span(4:17)
     v3 = fcmp.le v1, v2 span(4:12)
@@ -80,6 +88,10 @@ block3(v11: f64):
 }
 
 fn @main.ts#run.down(v0: struct<4>, v1: f64) -> str span(main.ts:8:16) {
+    local count v0, 0, 0
+    local down v0, 1, 0
+    local n v1
+    local again v9
 block0:
     v2 = load_field v0, 0 span(9:5)
     v3 = load_field v2, 0
@@ -97,6 +109,8 @@ block0:
 }
 
 fn @main.ts#run.down.@arrow(v0: struct<5>) -> str span(main.ts:10:19) {
+    local down v0, 1, 0
+    local n v0, 0
 block0:
     v1 = load_field v0, 0 span(10:34)
     v2 = fconst.f64 0.0 span(10:40)

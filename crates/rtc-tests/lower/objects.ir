@@ -18,6 +18,7 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#greet(v0: ptr) -> str span(main.ts:20:1) {
+    local thing v0
 block0:
     v1 = strconst "hi " span(21:10)
     v2 = instance_of v0, struct<0> span(21:16)
@@ -42,6 +43,7 @@ block5:
 }
 
 fn @main.ts#area(v0: ptr) -> f64 span(main.ts:24:1) {
+    local shape v0
 block0:
     v1 = cast.struct<2> v0 span(25:7)
     v2 = load_field v1, 0
@@ -68,6 +70,7 @@ block3:
 }
 
 fn @main.ts#describe(v0: ptr) -> str span(main.ts:31:1) {
+    local point v0
 block0:
     v1 = cast.struct<4> v0 span(32:13)
     v2 = load_field v1, 0
@@ -138,6 +141,13 @@ block9(v45: f64):
 }
 
 fn @main.ts#sum(v0: union<2>) -> f64 span(main.ts:35:1) {
+    local list v0
+    local total v1
+    local total v11
+    local total v2
+    local node v0
+    local node v14
+    local node v3
 block0:
     v1 = fconst.f64 0.0 span(36:15)
     jump block1(v1, v0) span(37:3)
@@ -163,6 +173,7 @@ block4:
 }
 
 fn @main.ts#loose(v0: ptr) -> str span(main.ts:47:1) {
+    local value v0
 block0:
     v1 = instance_of v0, struct<6> span(48:17)
     branch v1, block5, block6
@@ -239,12 +250,32 @@ block18:
 }
 
 fn @main.ts#same(v0: ptr, v1: ptr) -> i1 span(main.ts:51:1) {
+    local a v0
+    local b v1
 block0:
     v2 = icmp.eq v0, v1 span(52:10)
     return v2 span(52:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:55:8) {
+    local user v3
+    local pet v7
+    local point v13
+    local out v26
+    local out v60
+    local out v114
+    local out v189
+    local out v212
+    local out v238
+    local out v257
+    local out v300
+    local before v43
+    local spread v81
+    local plain v120
+    local bare v145
+    local strict v241
+    local size v258
+    local nested v263
 block0:
     v0 = alloc_heap struct<0> span(56:16)
     v1 = fconst.f64 7.0 span(56:22)
@@ -679,6 +710,7 @@ block46(v296: str):
 }
 
 fn @main.ts#run.@arrow(v0: ptr, v1: f64) -> f64 span(main.ts:79:42) {
+    local n v1
 block0:
     v2 = fconst.f64 2.0 span(79:61)
     v3 = fmul v1, v2 span(79:57)
