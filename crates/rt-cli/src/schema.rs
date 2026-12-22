@@ -1,0 +1,274 @@
+//! The keys of `rt.toml` and what each one takes (040 `contracts/manifest-schema.md`).
+
+use rt_toml::tree::Value;
+
+/// What a key takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// Any text.
+    Text,
+    /// The name of a package: `[a-z][a-z0-9-]*`.
+    Name,
+    /// A version: `1.2.3`, with `-pre` or `+build`.
+    Version,
+    /// `true` or `false`.
+    Switch,
+    /// A whole number between two limits.
+    Number(i64, i64),
+    /// A size: `"100KiB"`, or a number of bytes.
+    Size,
+    /// A duration: `"30s"`.
+    Duration,
+    /// One of these words.
+    Word(&'static [&'static str]),
+    /// A path that starts with `/`, or `false` to turn it off.
+    PathOrOff,
+    /// A list of texts.
+    Texts,
+    /// A list of address blocks: `"10.0.0.0/8"`.
+    Blocks,
+    /// A list of tables.
+    Tables,
+    /// A text or a table, as a dependency is written.
+    Source,
+    /// Anything: the specification that owns the key checks it when it reads it.
+    Any,
+}
+
+const EMBED: &[&str] = &["auto", "all", "none"];
+const TLS_MODES: &[&str] = &["auto", "files", "off"];
+const LEVELS: &[&str] = &["trace", "debug", "info", "warn", "error", "off"];
+const PORTS: Kind = Kind::Number(0, 65_535);
+const COUNT: Kind = Kind::Number(1, i32::MAX as i64);
+
+/// Every key by its path; `*` stands for a name the project chooses.
+pub const SCHEMA: &[(&str, Kind)] = &[
+    ("package.name", Kind::Name),
+    ("package.version", Kind::Version),
+    ("package.rt", Kind::Text),
+    ("package.edition", Kind::Text),
+    ("package.description", Kind::Text),
+    ("package.license", Kind::Text),
+    ("package.repository", Kind::Text),
+    ("package.authors", Kind::Texts),
+    ("package.exports.*", Kind::Text),
+    ("server.port", PORTS),
+    ("server.hostname", Kind::Text),
+    ("server.cores", Kind::Any),
+    ("server.pin", Kind::Switch),
+    ("server.steer", Kind::Word(&["hash", "cpu"])),
+    ("server.memory_per_core", Kind::Size),
+    ("server.task_quota", Kind::Duration),
+    ("server.stall_threshold", Kind::Duration),
+    ("limits.body", Kind::Size),
+    ("limits.headers", Kind::Size),
+    ("limits.header_count", COUNT),
+    ("limits.request_timeout", Kind::Duration),
+    ("limits.header_timeout", Kind::Duration),
+    ("limits.idle_timeout", Kind::Duration),
+    ("limits.h2_streams", COUNT),
+    ("limits.h2.*", Kind::Any),
+    ("limits.multipart_parts", COUNT),
+    ("limits.multipart_files", COUNT),
+    ("limits.multipart_part", Kind::Size),
+    ("limits.regex_max_steps", COUNT),
+    ("build.inline_max", Kind::Size),
+    ("build.embed", Kind::Word(EMBED)),
+    ("build.cpu", Kind::Text),
+    ("build.deny_warnings", Kind::Switch),
+    ("build.fonts.keep", Kind::Any),
+    ("build.assets.cdn", Kind::Text),
+    ("database.url", Kind::Text),
+    ("database.*.url", Kind::Text),
+    ("log.level", Kind::Word(LEVELS)),
+    ("log.format", Kind::Text),
+    ("log.output", Kind::Text),
+    ("log.redact", Kind::Texts),
+    ("i18n.locales", Kind::Texts),
+    ("i18n.default", Kind::Text),
+    ("comptime.read", Kind::Texts),
+    ("comptime.timeout", Kind::Duration),
+    ("comptime.memory", Kind::Size),
+    ("observability.health", Kind::PathOrOff),
+    ("observability.live", Kind::PathOrOff),
+    ("observability.metrics", Kind::PathOrOff),
+    ("observability.allow", Kind::Blocks),
+    ("observability.rum", Kind::Any),
+    ("observability.errors", Kind::Any),
+    ("observability.profiling", Kind::Any),
+    ("telemetry.*", Kind::Any),
+    ("gc.heap_growth", Kind::Any),
+    ("gc.min_threshold", Kind::Size),
+    ("gc.slice", Kind::Duration),
+    ("gc.arena_block", Kind::Size),
+    ("blocking.threads", COUNT),
+    ("blocking.queue", COUNT),
+    ("features.rtx", Kind::Switch),
+    ("dependencies.policy.require_provenance", Kind::Switch),
+    ("dependencies.*", Kind::Source),
+    ("dev-dependencies.*", Kind::Source),
+    ("registries.*", Kind::Any),
+    ("crates.*", Kind::Source),
+    ("tls.mode", Kind::Word(TLS_MODES)),
+    ("tls.domains", Kind::Texts),
+    ("tls.email", Kind::Text),
+    ("tls.ca", Kind::Text),
+    ("tls.storage", Kind::Text),
+    ("tls.storage_key", Kind::Text),
+    ("routing.trailing_slash", Kind::Word(&["never", "always"])),
+    ("routing.base_path", Kind::Text),
+    ("routing.hosts", Kind::Any),
+    ("redirects", Kind::Tables),
+    ("rewrites", Kind::Tables),
+    ("http.client.allow", Kind::Blocks),
+    ("http.client.deny", Kind::Blocks),
+    ("cache.backend", Kind::Text),
+    ("cache.max_bytes", Kind::Size),
+    ("cache.cdn_purge", Kind::Any),
+    ("cache.profiles.*", Kind::Any),
+    ("jobs.leader", Kind::Word(&["local", "database", "redis", "nats"])),
+    ("jobs.catch_up", Kind::Word(&["none", "latest", "all"])),
+    ("security.native", Kind::Text),
+    ("security.native_allow", Kind::Texts),
+    ("security.headers", Kind::Any),
+    ("security.csp", Kind::Any),
+    ("security.frame", Kind::Any),
+    ("storage.inline_types", Kind::Texts),
+    ("content.allow_html", Kind::Switch),
+    ("workspace.members", Kind::Texts),
+    ("workspace.exclude", Kind::Texts),
+    ("workspace.default-members", Kind::Texts),
+    ("workspace.allow_cycles", Kind::Switch),
+    ("workspace.dependencies.*", Kind::Source),
+    ("workspace.boundaries", Kind::Any),
+    ("boundaries", Kind::Any),
+    ("publishing.github", Kind::Any),
+];
+
+impl Kind {
+    /// What the key takes, for a message: `` `server.port` is a number from 0 to 65535 ``.
+    #[must_use]
+    pub fn name(self) -> String {
+        match self {
+            Self::Text | Self::Name | Self::Version => "a text".to_owned(),
+            Self::Switch => "true or false".to_owned(),
+            Self::Number(from, to) => format!("a number from {from} to {to}"),
+            Self::Size => "a size such as \"64KiB\", or a number of bytes".to_owned(),
+            Self::Duration => "a duration such as \"30s\"".to_owned(),
+            Self::Word(words) => format!("one of {}", quoted(words)),
+            Self::PathOrOff => "a path, or false to turn it off".to_owned(),
+            Self::Texts => "a list of texts".to_owned(),
+            Self::Blocks => "a list of address blocks such as \"10.0.0.0/8\"".to_owned(),
+            Self::Tables => "a list of tables".to_owned(),
+            Self::Source => "a version or a table".to_owned(),
+            Self::Any => "any value".to_owned(),
+        }
+    }
+
+    /// Checks a value.
+    ///
+    /// # Errors
+    ///
+    /// Nothing more when it is of another kind; what is wrong with it when only its content is.
+    pub fn check(self, value: &Value) -> Result<(), Option<String>> {
+        let ok = |right: bool| if right { Ok(()) } else { Err(None) };
+        match (self, value) {
+            (Self::Any, _)
+            | (Self::Text, Value::String(_))
+            | (Self::Switch, Value::Boolean(_))
+            | (Self::PathOrOff, Value::Boolean(false)) => Ok(()),
+            (Self::Name, Value::String(text)) => reason(is_name(text), || {
+                format!("is \"{text}\"; a name has lowercase letters, digits and hyphens, and starts with a letter")
+            }),
+            (Self::Version, Value::String(text)) => {
+                reason(is_version(text), || format!("is \"{text}\"; a version has three numbers, as in \"1.0.0\""))
+            }
+            (Self::Number(from, to), Value::Integer(n)) => {
+                reason((from..=to).contains(n), || format!("is {n}; it goes from {from} to {to}"))
+            }
+            (Self::Size, Value::Integer(n)) => reason(*n >= 0, || format!("is {n}; a size is not negative")),
+            (Self::Size, Value::String(text)) => {
+                reason(size(text).is_some(), || format!("is \"{text}\"; a size is a number with B, KiB, MiB or GiB"))
+            }
+            (Self::Duration, Value::String(text)) => reason(duration(text).is_some(), || {
+                format!("is \"{text}\"; a duration is a number with us, ms, s, m or h")
+            }),
+            (Self::Word(words), Value::String(text)) => {
+                reason(words.contains(&text.as_str()), || format!("is \"{text}\"; it is one of {}", quoted(words)))
+            }
+            (Self::PathOrOff, Value::String(text)) => {
+                reason(text.starts_with('/'), || format!("is \"{text}\"; a path starts with /"))
+            }
+            (Self::Texts | Self::Blocks, Value::Array(items)) => {
+                ok(items.iter().all(|item| matches!(item.value, Value::String(_))))?;
+                let wrong = items.iter().find_map(|item| match &item.value {
+                    Value::String(text) if self == Self::Blocks && !is_block(text) => Some(text),
+                    _ => None,
+                });
+                wrong.map_or(Ok(()), |text| Err(Some(format!("has \"{text}\"; a block is an address and its prefix"))))
+            }
+            (Self::Tables, Value::Array(items)) => ok(items.iter().all(|i| matches!(i.value, Value::Table(_)))),
+            (Self::Source, value) => ok(matches!(value, Value::String(_) | Value::Table(_))),
+            _ => Err(None),
+        }
+    }
+}
+
+fn reason(right: bool, why: impl FnOnce() -> String) -> Result<(), Option<String>> {
+    if right { Ok(()) } else { Err(Some(why())) }
+}
+
+fn quoted(words: &[&str]) -> String {
+    words.iter().map(|word| format!("\"{word}\"")).collect::<Vec<_>>().join(", ")
+}
+
+fn is_name(text: &str) -> bool {
+    text.starts_with(|c: char| c.is_ascii_lowercase())
+        && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+fn is_version(text: &str) -> bool {
+    let (rest, build) = text.split_once('+').map_or((text, None), |(rest, build)| (rest, Some(build)));
+    let (core, pre) = rest.split_once('-').map_or((rest, None), |(core, pre)| (core, Some(pre)));
+    let number = |part: &str| {
+        !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()) && (part.len() == 1 || !part.starts_with('0'))
+    };
+    let label = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    core.split('.').count() == 3
+        && core.split('.').all(number)
+        && [pre, build].into_iter().flatten().all(|labels| labels.split('.').all(label))
+}
+
+/// A whole number and the unit after it.
+fn with_unit<'u>(text: &str, units: &'u [(&str, u64)]) -> Option<(u64, &'u (&'u str, u64))> {
+    let end = text.find(|c: char| !c.is_ascii_digit())?;
+    let unit = units.iter().find(|(name, _)| *name == text[end..].trim_start())?;
+    Some((text[..end].parse().ok()?, unit))
+}
+
+/// The bytes of a size (`"64KiB"`).
+#[must_use]
+pub fn size(text: &str) -> Option<u64> {
+    const UNITS: &[(&str, u64)] = &[("B", 1), ("KiB", 1 << 10), ("MiB", 1 << 20), ("GiB", 1 << 30)];
+    let (count, (_, unit)) = with_unit(text, UNITS)?;
+    count.checked_mul(*unit)
+}
+
+/// The microseconds of a duration (`"30s"`).
+#[must_use]
+pub fn duration(text: &str) -> Option<u64> {
+    const UNITS: &[(&str, u64)] =
+        &[("us", 1), ("ms", 1_000), ("s", 1_000_000), ("m", 60_000_000), ("h", 3_600_000_000)];
+    let (count, (_, unit)) = with_unit(text, UNITS)?;
+    count.checked_mul(*unit)
+}
+
+fn is_block(text: &str) -> bool {
+    let Some((address, prefix)) = text.split_once('/') else { return false };
+    let longest = match address.parse::<core::net::IpAddr>() {
+        Ok(core::net::IpAddr::V4(_)) => 32,
+        Ok(core::net::IpAddr::V6(_)) => 128,
+        Err(_) => return false,
+    };
+    prefix.parse::<u8>().is_ok_and(|bits| bits <= longest)
+}
