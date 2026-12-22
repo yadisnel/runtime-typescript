@@ -199,10 +199,12 @@ fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Resu
     }
 }
 
-/// `tsc-agree [--select | --case <name>]` (007 FR-010, FR-011): with `--select`, selects the conformance tests of the
+/// `tsc-agree [--select | --case <name> | --match <text>… | --record <program>]` (007 FR-010, FR-011): with `--select`, selects the conformance tests of the
 /// pinned official repository and writes `crates/rtc-types/conformance/selection.tsv`; otherwise runs rt's type
 /// checker and the official compiler of `RT_TSC` (the pinned TypeScript by default) on the rt corpus and on the
-/// selected conformance tests, or on the one case `--case` names, and judges both corpora.
+/// selected conformance tests, or on the one case `--case` names or those whose name has one of the texts of
+/// `--match`, judges both corpora and writes the findings of each disagreement to `target/xtask/tsc-agree.tsv`.
+/// `--record` writes the `.expected` file of a program of the rt corpus (`m1/symbols`) with the official findings.
 fn run_tsc_agree(root: &Path, args: &[String]) -> Result<(), Error> {
     let only = match args {
         [flag] if flag == "--select" => {
@@ -213,9 +215,14 @@ fn run_tsc_agree(root: &Path, args: &[String]) -> Result<(), Error> {
             println!("tsc-agree: {kept} of {} conformance tests kept in {}", cases.len(), out.display());
             return Ok(());
         }
-        [] => None,
-        [flag, name] if flag == "--case" => Some(name.as_str()),
-        _ => return Err(Error::Usage("tsc-agree takes --select, or --case <name>, or nothing".to_owned())),
+        [] => Wanted::All,
+        [flag, name] if flag == "--case" => Wanted::Case(name),
+        [flag, name] if flag == "--record" => Wanted::Record(name),
+        [flag, texts @ ..] if flag == "--match" && !texts.is_empty() => Wanted::Matching(texts),
+        _ => {
+            let usage = "tsc-agree takes --select, --case <name>, --match <text>…, --record <program>, or nothing";
+            return Err(Error::Usage(usage.to_owned()));
+        }
     };
     // The pinned compiler is a Linux program: elsewhere the check runs inside Linux, unless RT_TSC names another.
     let tsc = match std::env::var_os("RT_TSC") {
@@ -227,12 +234,54 @@ fn run_tsc_agree(root: &Path, args: &[String]) -> Result<(), Error> {
             return in_linux(root, &command);
         }
     };
-    agreement(root, &tsc_agree::Tsc { exe: tsc }, only)
+    let tsc = tsc_agree::Tsc { exe: tsc };
+    match only {
+        Wanted::Record(name) => record_expected(root, &tsc, name),
+        only => agreement(root, &tsc, &only),
+    }
 }
 
-/// The agreement of rt's checker with `tsc` on both corpora, or on the one case `only` names.
-fn agreement(root: &Path, tsc: &tsc_agree::Tsc, only: Option<&str>) -> Result<(), Error> {
-    let wanted = |name: &str| only.is_none_or(|only| only == name);
+/// The cases a `tsc-agree` run looks at.
+enum Wanted<'a> {
+    /// Both corpora.
+    All,
+    /// The case of this name.
+    Case(&'a str),
+    /// The cases whose name has one of these texts.
+    Matching(&'a [String]),
+    /// The program of the rt corpus whose expected errors are written.
+    Record(&'a str),
+}
+
+impl Wanted<'_> {
+    fn takes(&self, name: &str) -> bool {
+        match self {
+            Wanted::All => true,
+            Wanted::Case(only) | Wanted::Record(only) => *only == name,
+            Wanted::Matching(texts) => texts.iter().any(|text| name.contains(text.as_str())),
+        }
+    }
+}
+
+/// Writes `crates/rtc-tests/types/<name>.expected` with the official findings on that program.
+fn record_expected(root: &Path, tsc: &tsc_agree::Tsc, name: &str) -> Result<(), Error> {
+    let corpus = root.join("crates/rtc-tests/types");
+    let cases = tsc_agree::rt_cases(&corpus).map_err(Error::Failed)?;
+    let case = cases
+        .iter()
+        .find(|case| case.name == name)
+        .ok_or_else(|| Error::Failed(format!("tsc-agree: no program {name} in {}", corpus.display())))?;
+    let work = std::env::temp_dir().join(format!("rt-tsc-record-{}", std::process::id()));
+    let text = tsc_agree::expected_text(case, &tsc.findings(case, &work).map_err(Error::Failed)?);
+    let out = corpus.join(format!("{name}.expected"));
+    ctx(std::fs::write(&out, &text), out.display().to_string()).map_err(Error::Failed)?;
+    print!("{text}");
+    Ok(())
+}
+
+/// The agreement of rt's checker with `tsc` on the cases of both corpora `only` takes.
+fn agreement(root: &Path, tsc: &tsc_agree::Tsc, only: &Wanted<'_>) -> Result<(), Error> {
+    let wanted = |name: &str| only.takes(name);
     let rt: Vec<tsc_agree::Case> = tsc_agree::rt_cases(&root.join("crates/rtc-tests/types"))
         .map_err(Error::Failed)?
         .into_iter()
@@ -253,14 +302,27 @@ fn agreement(root: &Path, tsc: &tsc_agree::Tsc, only: Option<&str>) -> Result<()
     let work = std::env::temp_dir().join(format!("rt-tsc-agree-{}", std::process::id()));
     let workers = std::thread::available_parallelism().map_or(4, std::num::NonZero::get);
     let mut failed = Vec::new();
+    let mut report_file = String::new();
     for (corpus, cases) in [(tsc_agree::Corpus::Rt, rt), (tsc_agree::Corpus::Conformance, conformance)] {
         let results =
-            tsc_agree::outcomes(&cases, tsc, &work.join(format!("{corpus:?}")), workers).map_err(Error::Failed)?;
+            tsc_agree::comparisons(&cases, tsc, &work.join(format!("{corpus:?}")), workers).map_err(Error::Failed)?;
+        report_file.push_str(&tsc_agree::report_tsv(&results));
+        let results: Vec<(String, tsc_agree::Outcome)> = results.into_iter().map(|(n, c)| (n, c.outcome)).collect();
         match tsc_agree::evaluate(corpus, &results, &known) {
             Ok(report) => print!("{report}"),
             Err(report) => failed.push(report),
         }
     }
+    // A run of a few cases shows their findings; a full one leaves them in the file.
+    if !matches!(only, Wanted::All) {
+        print!("{report_file}");
+    }
+    let out = root.join("target/xtask");
+    ctx(
+        std::fs::create_dir_all(&out).and_then(|()| std::fs::write(out.join("tsc-agree.tsv"), &report_file)),
+        "tsc-agree",
+    )
+    .map_err(Error::Failed)?;
     if failed.is_empty() { Ok(()) } else { Err(Error::Failed(failed.concat())) }
 }
 

@@ -80,7 +80,11 @@ pub(crate) fn resolve_specifier(names: &[String], from: &str, specifier: &str) -
         return None;
     }
     if !(specifier.starts_with("./") || specifier.starts_with("../")) {
-        // A module of the standard library (`rt:ui/jsx-runtime`) is the program's file of that name.
+        // A module of the standard library (`rt:ui/jsx-runtime`) is the program's file of that name; any other bare
+        // name is a package, which the official compiler looks for in `node_modules` and never in the program.
+        if !specifier.starts_with("rt:") {
+            return None;
+        }
         return names.iter().position(|n| [".d.ts", ".ts", ".tsx"].iter().any(|e| *n == format!("{specifier}{e}")));
     }
     let mut parts: Vec<&str> =
@@ -383,10 +387,19 @@ impl Checker {
 
     /// The module of the program a specifier written in the module being checked names; TS2307 when there is none.
     pub(crate) fn resolve_source(&mut self, src: &rtc_swc::ast::Str) -> Option<usize> {
+        self.resolve_module(src, false)
+    }
+
+    /// The module a specifier names; TS2307 when there is none, or TS2882 for an import of its side effects only
+    /// (`import "m"`).
+    fn resolve_module(&mut self, src: &rtc_swc::ast::Str, side_effect: bool) -> Option<usize> {
         let module_names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
         let module_name = src.value.to_string_lossy().into_owned();
         let target = resolve_specifier(&module_names, &module_names[self.file], &module_name);
-        if target.is_none() {
+        if target.is_none() && side_effect {
+            let message = format!("Cannot find module or type declarations for side-effect import of '{module_name}'.");
+            self.report_official(2882, src.span, message);
+        } else if target.is_none() {
             let message = format!("Cannot find module '{module_name}' or its corresponding type declarations.");
             self.report_official(2307, src.span, message);
         }
@@ -397,7 +410,8 @@ impl Checker {
     /// in the program, TS2305 for a name it does not export.
     pub fn bind_import(&mut self, import: &ImportDecl) {
         let module_name = import.src.value.to_string_lossy().into_owned();
-        let target = self.resolve_source(&import.src);
+        self.check_type_only_attributes(import.type_only, import.with.as_deref(), import.src.span);
+        let target = self.resolve_module(&import.src, import.specifiers.is_empty());
         if let Some(module) = target {
             let file = self.file;
             if !self.modules[file].imports.contains(&module) {

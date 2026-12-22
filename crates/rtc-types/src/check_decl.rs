@@ -285,31 +285,13 @@ impl Checker {
                 let ty = self.check_expr(&export.expr, None);
                 self.set_default_type(ty);
             }
-            // `export type { A }` exports a name the module declares, a type or a value (TS2304 or TS2552).
-            ModuleDecl::ExportNamed(named) if named.src.is_none() && named.type_only => {
-                self.check_duplicate_exports(named);
-                for specifier in &named.specifiers {
-                    if let ExportSpecifier::Named(named) = specifier
-                        && let ModuleExportName::Ident(ident) = &named.orig
-                    {
-                        self.export_type_name(ident);
-                    }
-                }
-            }
-            ModuleDecl::ExportNamed(named) if named.src.is_none() && !named.type_only => {
-                self.check_duplicate_exports(named);
-                for specifier in &named.specifiers {
-                    if let ExportSpecifier::Named(named) = specifier
-                        && !named.is_type_only
-                        && let ModuleExportName::Ident(ident) = &named.orig
-                    {
-                        self.export_name(ident);
-                    }
-                }
-            }
+            ModuleDecl::ExportNamed(named) if named.src.is_none() => self.check_local_exports(named),
             // A module another one re-exports from must be in the program (TS2307), and a name it re-exports
             // must be one it exports (TS2305) and must not come back to itself (TS2303).
-            ModuleDecl::ExportNamed(rtc_swc::ast::NamedExport { src: Some(src), specifiers, .. }) => {
+            ModuleDecl::ExportNamed(rtc_swc::ast::NamedExport {
+                src: Some(src), specifiers, type_only, with, ..
+            }) => {
+                self.check_type_only_attributes(*type_only, with.as_deref(), src.span);
                 let Some(target) = self.resolve_source(src) else { return };
                 for specifier in specifiers {
                     if let ExportSpecifier::Named(named) = specifier
@@ -319,10 +301,26 @@ impl Checker {
                     }
                 }
             }
-            ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, .. }) => {
+            ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, type_only, with, .. }) => {
+                self.check_type_only_attributes(*type_only, with.as_deref(), src.span);
                 self.resolve_source(src);
             }
             _ => {}
+        }
+    }
+
+    /// An export list of the module's own names: `export type { A }` takes a type or a value (TS2304 or TS2552), and
+    /// `export { a }` a value, or a type when the name is only one.
+    fn check_local_exports(&mut self, named: &rtc_swc::ast::NamedExport) {
+        self.check_duplicate_exports(named);
+        for specifier in &named.specifiers {
+            let ExportSpecifier::Named(specifier) = specifier else { continue };
+            let ModuleExportName::Ident(ident) = &specifier.orig else { continue };
+            if named.type_only {
+                self.export_type_name(ident);
+            } else if !specifier.is_type_only {
+                self.export_name(ident);
+            }
         }
     }
 

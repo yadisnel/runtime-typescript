@@ -131,6 +131,62 @@ pub fn compare(official: &[Finding], rt: &[Finding]) -> Outcome {
     if places(official) == places(rt) { Outcome::Agree } else { Outcome::Positions }
 }
 
+/// How the checkers disagree on one case: the findings only one of them has, by position.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Comparison {
+    /// The verdict.
+    pub outcome: Outcome,
+    /// The official findings at places where rt has none, sorted.
+    pub missing: Vec<Finding>,
+    /// rt's findings at places where the official compiler has none, sorted.
+    pub extra: Vec<Finding>,
+}
+
+/// [`compare`], with the findings that make the difference.
+#[must_use]
+pub fn differences(official: &[Finding], rt: &[Finding]) -> Comparison {
+    let only = |mine: &[Finding], theirs: &[Finding]| -> Vec<Finding> {
+        let same = |a: &Finding, b: &Finding| (&a.file, a.line, a.column) == (&b.file, b.line, b.column);
+        let kept = mine.iter().filter(|m| !theirs.iter().any(|t| same(m, t))).cloned();
+        kept.collect::<BTreeSet<_>>().into_iter().collect()
+    };
+    Comparison { outcome: compare(official, rt), missing: only(official, rt), extra: only(rt, official) }
+}
+
+/// The report of a run: a line per case the checkers disagree on, with its verdict (`accepted` or `positions`), its
+/// name, the official findings rt lacks and the findings only rt has, separated by tabs.
+#[must_use]
+pub fn report_tsv(results: &[(String, Comparison)]) -> String {
+    let shown = |findings: &[Finding]| -> String {
+        let all: Vec<String> =
+            findings.iter().map(|f| format!("{}:{}:{} TS{}", f.file, f.line, f.column, f.code)).collect();
+        all.join(", ")
+    };
+    let mut out = String::new();
+    for (name, c) in results {
+        let verdict = match c.outcome {
+            Outcome::Agree => continue,
+            Outcome::FalseAcceptance => "accepted",
+            Outcome::Positions => "positions",
+        };
+        let _ = writeln!(out, "{verdict}\t{name}\t{}\t{}", shown(&c.missing), shown(&c.extra));
+    }
+    out
+}
+
+/// The text of a program's `.expected` file: a finding per line, `line:column TS<number>`, with the file's name
+/// before it when the program has several files.
+#[must_use]
+pub fn expected_text(case: &Case, findings: &[Finding]) -> String {
+    let single = case.files.len() == 1;
+    let mut out = String::new();
+    for f in findings.iter().collect::<BTreeSet<_>>() {
+        let file = if single { String::new() } else { format!("{}:", f.file) };
+        let _ = writeln!(out, "{file}{}:{} TS{}", f.line, f.column, f.code);
+    }
+    out
+}
+
 /// Words that name a construct outside the subset (003 `contracts/strict-rules.md`, "Rejected"), and ambient
 /// declarations, which rt projects do not write.
 const REJECTED_WORDS: &[&str] = &[
@@ -502,7 +558,7 @@ pub fn known_differences(text: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// The outcome of each case with `tsc`, its projects made under `work`, on `workers` threads.
+/// The comparison of each case with `tsc`, its projects made under `work`, on `workers` threads.
 ///
 /// # Errors
 ///
@@ -511,7 +567,12 @@ pub fn known_differences(text: &str) -> BTreeSet<String> {
 /// # Panics
 ///
 /// When a worker panicked while it held the results.
-pub fn outcomes(cases: &[Case], tsc: &Tsc, work: &Path, workers: usize) -> Result<Vec<(String, Outcome)>, String> {
+pub fn comparisons(
+    cases: &[Case],
+    tsc: &Tsc,
+    work: &Path,
+    workers: usize,
+) -> Result<Vec<(String, Comparison)>, String> {
     let next = std::sync::atomic::AtomicUsize::new(0);
     let results = std::sync::Mutex::new(Vec::new());
     std::thread::scope(|scope| {
@@ -521,7 +582,7 @@ pub fn outcomes(cases: &[Case], tsc: &Tsc, work: &Path, workers: usize) -> Resul
                     let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     let Some(case) = cases.get(i) else { break };
                     let dir = work.join(format!("case-{i}"));
-                    let outcome = tsc.findings(case, &dir).map(|official| compare(&official, &rt_findings(case)));
+                    let outcome = tsc.findings(case, &dir).map(|official| differences(&official, &rt_findings(case)));
                     results.lock().expect("the results").push((case.name.clone(), outcome));
                 }
             });
