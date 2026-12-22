@@ -47,8 +47,9 @@ Acceptance scenarios:
   (`librt_runtime.a` with `rt-engine`, `rt-runtime`, `rt-gc`, `rt-abi`, and the `rt-std-*` crates the program uses),
   the compiled `std/` modules, the static libraries of FFI crates (060), `libunwind.a`, and the musl `rcrt1.o`, `crti.o`,
   `crtn.o`, `libc.a`.
-- **FR-003**: Default output: static PIE (`-static-pie`), `--gc-sections`, `-z relro -z now`, a
-  non-executable stack, build id; with `--libc gnu`: dynamic PIE against the system sysroot found by `rt doctor`.
+- **FR-003**: Default output: static PIE (`-static -pie`), `--gc-sections`, `-z relro -z now`, a
+  non-executable stack, the table of unwind information (`--eh-frame-hdr`), and a build id that hashes the inputs
+  (`contracts/link-command.md`), so that the manifest can hold it; with `--libc gnu`: dynamic PIE against the system sysroot found by `rt doctor`.
 - **FR-004**: The executable has these extra sections: `.rt_assets` (embedded assets, 045), `.rt_pages` (prerendered
   pages, 043), `.rt_routes` (route table, 033), `.rt_fn` (server function table, 044), `.rt_lines` (017), `.rt_types`
   (collector type info, 011) and `.rt_manifest` (`contracts/manifest.md`).
@@ -56,7 +57,7 @@ Acceptance scenarios:
   configuration (054), installs the engine allocator (002 FR-006), registers the type tables and starts the cores.
 - **FR-006**: `--target linux-x64|linux-arm64` selects the target; the toolchain ships the musl sysroot and prebuilt
   libraries of both (D-009); a target missing from the toolchain fails with `build::target-missing` and the
-  `rt upgrade` line that installs it.
+  `rt upgrade` line that installs it; so does a file of glibc that the system lacks, with the package that has it.
 - **FR-007**: `dist/` layout: `dist/<name>` (the executable), `dist/<name>.assets/` (assets above the inline limit,
   D-012), `dist/<name>.debug` (separate DWARF when `--split-debuginfo`), `dist/<name>.cdx.json` (the SBOM of FR-011), and `dist/build.json` (the manifest as JSON).
 - **FR-008**: `--strip` removes DWARF and symbols but keeps `.rt_lines`; `--split-debuginfo` moves DWARF to
@@ -66,7 +67,7 @@ Acceptance scenarios:
   the speed comes from its full link. The link of `examples/modules-200` takes under 80 ms.
 - **FR-010**: The build is reproducible: the same sources, lock file, toolchain and options produce the same bytes
   (`SOURCE_DATE_EPOCH` respected, no paths of the build machine in the output; paths are relative to the project root).
-- **FR-011**: Every executable carries a software bill of materials in CycloneDX 1.6 JSON: the toolchain version, every rt package with its version, source and checksum, every user crate with its license, and the copied and imported code of the runtime that the program links, from `docs/origin.md`; it is embedded in `.rt_manifest`, written to `dist/<name>.cdx.json`, and printed by `<app> --rt-sbom`.
+- **FR-011**: Every executable carries a software bill of materials in CycloneDX 1.6 JSON: the toolchain version, every rt package with its version, source and checksum, every user crate with its license, the crates of the runtime that the program links with the origin of the copied and imported ones, from `docs/origin.md`, and what it links from the Rust toolchain (the standard library of Rust, and with musl `libc.a` and `libunwind.a`); it is embedded in `.rt_manifest`, written to `dist/<name>.cdx.json`, and printed by `<app> --rt-sbom`.
 
 ### Success criteria
 

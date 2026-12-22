@@ -12,7 +12,10 @@ use rtc_resolve::provider::MemoryProvider;
 use rtc_resolve::rules::Context;
 
 /// The codes whose program is not a text a page can hold, with the test that produces each.
-const ELSEWHERE: [(&str, &str); 8] = [
+const ELSEWHERE: [(&str, &str); 11] = [
+    ("build::assets-too-large", "crates/rtc-link/tests/sections.rs"),
+    ("build::dynamic-lib", "crates/rtc-link/tests/inputs.rs"),
+    ("build::target-missing", "crates/rtc-link/tests/inputs.rs"),
     ("module::no-export", "crates/rtc-resolve/tests/rules.rs"),
     ("module::server-in-client", "crates/rtc-resolve/tests/graph.rs"),
     ("project::manifest", "crates/rt-cli/tests/manifest.rs"),
