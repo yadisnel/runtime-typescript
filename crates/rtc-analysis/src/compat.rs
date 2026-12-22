@@ -1,11 +1,11 @@
 //! Which classes and object literals a type admits. Object types are structural, so a value of a type may be of any
 //! class or literal that has the type's properties; the passes that ask what a receiver can be (reachability,
-//! devirtualization, field access) all ask here. The answer is by the names of the properties and the class of the
-//! private ones: it may admit too much and never too little.
+//! devirtualization, field access) all ask here. The answer is by the names of the properties, what kinds of value they
+//! hold and the class of the private ones: it may admit too much and never too little.
 
 use std::collections::BTreeSet;
 
-use rtc_types::intern::{Access, Interner, Property, Type, TypeId};
+use rtc_types::intern::{Access, Interner, Property, Signature, Type, TypeId};
 
 use crate::natives;
 
@@ -27,6 +27,7 @@ pub fn admits(types: &Interner, ty: TypeId) -> Admits {
     let Some(parts) = parts(types, ty) else { return Admits::Anything };
     let objects = parts.into_iter().filter_map(|part| match types.get(part) {
         Type::Object { properties, .. } => Some(properties.clone()),
+        Type::NonPrimitive => Some(Vec::new()),
         _ => None,
     });
     Admits::Objects(objects.collect())
@@ -73,19 +74,78 @@ fn parts(types: &Interner, ty: TypeId) -> Option<Vec<TypeId>> {
 impl Admits {
     /// Whether an object with `properties` may be of the type.
     #[must_use]
-    pub fn object(&self, properties: &[Property]) -> bool {
+    pub fn object(&self, types: &Interner, properties: &[Property]) -> bool {
         match self {
             Admits::Anything => true,
-            Admits::Objects(objects) => objects.iter().any(|wanted| has_all(properties, wanted)),
+            Admits::Objects(objects) => objects.iter().any(|wanted| has_all(types, properties, wanted)),
         }
     }
 }
 
-/// Whether an object with the properties `has` has the required ones of `wanted`; a private or protected one is the
-/// same only when the same class declares it.
-fn has_all(has: &[Property], wanted: &[Property]) -> bool {
-    wanted.iter().filter(|w| !w.optional).all(|w| {
-        let found = has.iter().find(|p| p.name == w.name);
-        found.is_some_and(|p| w.access == Access::Public || p.access == w.access)
+/// Whether an object with the properties `has` has the required ones of `wanted`, with a value of a kind each takes; a
+/// private or protected one is the same only when the same class declares it.
+fn has_all(types: &Interner, has: &[Property], wanted: &[Property]) -> bool {
+    wanted.iter().all(|w| match has.iter().find(|p| p.name == w.name) {
+        Some(p) => (w.access == Access::Public || p.access == w.access) && may_fit(types, p, w),
+        None => w.optional,
     })
+}
+
+/// A set of kinds of values, a bit each.
+type Kinds = u16;
+
+const EVERY_KIND: Kinds = Kinds::MAX;
+const NOTHING: Kinds = 1;
+const NUMBER: Kinds = 1 << 1;
+const STRING: Kinds = 1 << 2;
+const BOOLEAN: Kinds = 1 << 3;
+const BIGINT: Kinds = 1 << 4;
+const SYMBOL: Kinds = 1 << 5;
+const FUNCTION: Kinds = 1 << 6;
+const OBJECT: Kinds = 1 << 7;
+
+/// How deep the results of functions and the elements of arrays are compared.
+const DEPTH: usize = 3;
+
+/// Whether a value may be of both the types of `has` and `wanted`.
+fn may_fit(types: &Interner, has: &Property, wanted: &Property) -> bool {
+    (has.optional && wanted.optional) || overlap(types, has.ty, wanted.ty, DEPTH)
+}
+
+fn overlap(types: &Interner, one: TypeId, other: TypeId, depth: usize) -> bool {
+    let (Some(ones), Some(others)) = (parts(types, one), parts(types, other)) else { return true };
+    ones.iter().any(|a| others.iter().any(|b| parts_overlap(types, (*a, *b), depth)))
+}
+
+fn parts_overlap(types: &Interner, (one, other): (TypeId, TypeId), depth: usize) -> bool {
+    if kind(types, one) & kind(types, other) == 0 {
+        return false;
+    }
+    match (types.get(one), types.get(other)) {
+        _ if depth == 0 => true,
+        (Type::Array { element: a, .. }, Type::Array { element: b, .. }) => overlap(types, *a, *b, depth - 1),
+        (Type::Object { calls: a, .. }, Type::Object { calls: b, .. }) if !a.is_empty() && !b.is_empty() => {
+            // A function whose result nobody reads may give anything.
+            let is_unread = |call: &Signature| matches!(types.get(call.ret), Type::Void);
+            a.iter().any(|a| b.iter().any(|b| is_unread(a) || is_unread(b) || overlap(types, a.ret, b.ret, depth - 1)))
+        }
+        _ => true,
+    }
+}
+
+fn kind(types: &Interner, part: TypeId) -> Kinds {
+    match types.get(part) {
+        Type::Undefined | Type::Null | Type::Void => NOTHING,
+        Type::Number | Type::NumberLiteral(_) => NUMBER,
+        Type::String | Type::StringLiteral(_) => STRING,
+        Type::Boolean | Type::BooleanLiteral(_) => BOOLEAN,
+        Type::BigInt => BIGINT,
+        Type::Symbol => SYMBOL,
+        Type::EnumMember { value, .. } => kind(types, *value),
+        Type::Object { calls, .. } if !calls.is_empty() => FUNCTION,
+        Type::Object { .. } if !may_be_library(types, part) => OBJECT,
+        // An object type of members that a string or a function has takes them too.
+        Type::Array { .. } | Type::Tuple { .. } => OBJECT,
+        _ => EVERY_KIND,
+    }
 }

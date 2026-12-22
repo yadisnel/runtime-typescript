@@ -4,132 +4,26 @@
 //! written, through a cast. When the shapes a type admits hold the field at different places, the code asks the object
 //! which shape it has.
 
-use std::collections::HashMap;
-
 use rtc_analysis::layout::{Absence, Field as Placed};
-use rtc_analysis::model::{ClassId, FunctionKind, Model};
+use rtc_analysis::model::Node;
 use rtc_analysis::repr::Repr;
-use rtc_analysis::shapes::{Shape as ObjectShape, ShapeId, Shapes, literal_properties};
-use rtc_analysis::uses::{MemberUseKind, Uses};
+use rtc_analysis::shapes::{CLASS_FIELD, ShapeId, Shapes, literal_properties, rest_type};
 use rtc_ir::inst::ConvertOp;
 use rtc_ir::{Field, Op, Type, Value};
-use rtc_swc::ast::{Expr, ObjectLit, ObjectPatProp, Pat, Prop, PropName, PropOrSpread, RestPat};
+use rtc_swc::ast::{Expr, ObjectLit, Prop, PropName, PropOrSpread, RestPat};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Interner, Property, Type as Checked, TypeId};
-use rtc_types::ir::{Program, SymbolId};
-use rtc_types::walk::{Visit, walk_module, walk_pat};
+use rtc_types::intern::{Property, TypeId};
 
+use crate::classes::Member;
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::functions::Source;
 use crate::ssa::index;
 
 /// The shape of the objects a place of the program makes, with the properties of their type.
 #[derive(Clone, Debug)]
-pub(crate) struct Made {
+struct Made {
     shape: ShapeId,
     properties: Vec<Property>,
-}
-
-/// What the analysis of 008 says about the objects of the program.
-pub(crate) struct Objects {
-    /// The types of the program, with those the analysis adds.
-    pub types: Interner,
-    shapes: Shapes,
-    /// What each object literal and each rest of an object pattern makes.
-    made: HashMap<(usize, Span), Made>,
-}
-
-impl Objects {
-    pub fn new(program: &Program, model: &Model<'_>, symbols: &HashMap<(usize, Span), SymbolId>) -> Self {
-        let mut out = Self { types: program.types.clone(), shapes: Shapes::default(), made: HashMap::new() };
-        for (class, info) in model.classes.iter().enumerate() {
-            if info.as_ref().is_some_and(|info| info.type_params.is_empty()) {
-                out.shapes.of_class(model, &mut out.types, class, &Vec::new());
-            }
-        }
-        let of_functions = model.uses.iter().zip(&model.functions).map(|(uses, f)| (f.node.file, uses));
-        let of_bindings = model.binding_uses.iter().map(|(symbol, uses)| (program.symbols[*symbol].file, uses));
-        let uses: Vec<(usize, &Uses<'_>)> = of_functions.chain(of_bindings).collect();
-        for (file, uses) in &uses {
-            for site in uses.objects.iter().copied() {
-                let object = site.2;
-                let shape = out.shapes.of_literal(model, &mut out.types, site, &Vec::new());
-                let properties = literal_properties(model, &mut out.types, site, &Vec::new());
-                out.made.insert((*file, object.span), Made { shape, properties });
-            }
-        }
-        for module in &program.modules {
-            let mut rests = Rests(Vec::new());
-            walk_module(&mut rests, &module.ast);
-            for rest in rests.0 {
-                out.rest(program, symbols, module.file, rest);
-            }
-        }
-        for member in uses.iter().flat_map(|(_, uses)| &uses.members) {
-            if let (MemberUseKind::Written, Some(receiver)) = (member.kind, member.receiver) {
-                let found = out.properties(&[receiver], &member.name).into_iter().find(|p| p.optional);
-                if let Some(property) = found {
-                    out.shapes.add_optional(&mut out.types, receiver, &property.name, property.ty);
-                }
-            }
-        }
-        out
-    }
-
-    /// Records what the rest of an object pattern makes, when it declares a name.
-    fn rest(&mut self, program: &Program, symbols: &HashMap<(usize, Span), SymbolId>, file: usize, rest: &RestPat) {
-        let Pat::Ident(ident) = &*rest.arg else { return };
-        let Some(symbol) = symbols.get(&(file, ident.id.span)) else { return };
-        let ty = program.symbols[*symbol].ty;
-        if let Some(shape) = self.shapes.of_type(&mut self.types, ty) {
-            let properties = self.types.declared_properties(ty);
-            self.made.insert((file, rest.span), Made { shape, properties });
-        }
-    }
-
-    /// The shapes of the program.
-    pub fn all(&self) -> &[ObjectShape] {
-        &self.shapes.shapes
-    }
-
-    /// The shape of the instances of `class`; none for a generic class.
-    pub fn class_shape(&self, class: ClassId) -> Option<ShapeId> {
-        self.shapes.classes.get(&(class, Vec::new())).copied()
-    }
-
-    /// Whether the objects of `shape` have a vtable.
-    pub fn has_vtable(&self, shape: ShapeId) -> bool {
-        self.shapes.shapes[shape].layout.vtable
-    }
-
-    /// How each field of `shape` says that it is absent.
-    pub fn absences(&self, shape: ShapeId) -> Vec<Absence> {
-        self.shapes.shapes[shape].layout.fields.iter().map(|f| f.absence).collect()
-    }
-
-    /// The property `name` of each object type among `receivers`.
-    pub fn properties(&self, receivers: &[TypeId], name: &str) -> Vec<Property> {
-        let members = receivers.iter().flat_map(|r| self.types.members(*r));
-        let named = members.filter_map(|m| match self.types.get(m) {
-            Checked::Object { properties, .. } => properties.iter().find(|p| p.name == name).cloned(),
-            _ => None,
-        });
-        named.collect()
-    }
-}
-
-/// The rests of the object patterns of a module.
-struct Rests<'a>(Vec<&'a RestPat>);
-
-impl<'a> Visit<'a> for Rests<'a> {
-    fn pat(&mut self, pat: &'a Pat) {
-        if let Pat::Object(object) = pat {
-            self.0.extend(
-                object.props.iter().filter_map(|p| if let ObjectPatProp::Rest(r) = p { Some(r) } else { None }),
-            );
-        }
-        walk_pat(self, pat);
-    }
 }
 
 /// A place of a field: the object seen with a shape that holds it.
@@ -144,6 +38,7 @@ pub(crate) struct Slot {
 struct Building {
     object: Value,
     fields: Vec<(String, Type)>,
+    properties: Vec<Property>,
 }
 
 /// The name of a key, when the program writes it.
@@ -156,9 +51,20 @@ pub(crate) fn key_text(key: &PropName) -> Option<String> {
     }
 }
 
-impl ModuleCx<'_> {
-    pub fn types(&self) -> &Interner {
-        &self.shared.objects.types
+impl<'a> ModuleCx<'a> {
+    /// The shapes of the objects of the program.
+    pub fn shapes(&self) -> &'a Shapes {
+        &self.shared.analysis.shapes
+    }
+
+    /// How each field of `shape` says that it is absent.
+    pub fn absences(&self, shape: ShapeId) -> Vec<Absence> {
+        self.shapes().shapes[shape].layout.fields.iter().map(|f| f.absence).collect()
+    }
+
+    /// The type arguments in force, as the analysis keys what they change.
+    fn arguments(&self) -> Vec<TypeId> {
+        self.env.iter().map(|(_, ty)| *ty).collect()
     }
 
     /// The type of the field `placed`, whose property has one of the types `of`: `undefined` marks the absence of a
@@ -173,8 +79,8 @@ impl ModuleCx<'_> {
 
     /// The IR type of `shape`, whose fields have the types that `properties` gives, or else its own.
     fn shape_type(&mut self, shape: ShapeId, properties: &[Property], span: Span) -> Lower<Type> {
-        if let Some(class) = self.shared.objects.shapes.shapes[shape].class {
-            return self.class_type(class, span);
+        if let Some(key) = self.shared.instances.of_shape(shape) {
+            return self.class_type(key, span);
         }
         let fields = self.fields(shape, properties, span)?;
         Ok(self.shape(&format!("@object.{shape}"), fields))
@@ -182,12 +88,15 @@ impl ModuleCx<'_> {
 
     /// The fields of `shape`, with the types that `properties` gives, or else its own.
     pub fn fields(&mut self, shape: ShapeId, properties: &[Property], span: Span) -> Lower<Vec<Field>> {
-        let shared = self.shared;
-        let found = &shared.objects.shapes.shapes[shape];
+        let found = &self.shapes().shapes[shape];
         let mut fields = Vec::new();
         for placed in &found.layout.fields {
+            if placed.name.starts_with(CLASS_FIELD) {
+                fields.push(Field { name: placed.name.clone(), ty: Type::Ptr, optional: false });
+                continue;
+            }
             let named = |p: &&Property| p.name == placed.name;
-            let fits = |p: &&Property| named(p) && Repr::of(&shared.objects.types, p.ty) == placed.repr;
+            let fits = |p: &&Property| named(p) && Repr::of(&self.shared.types.borrow(), p.ty) == placed.repr;
             let mut of: Vec<TypeId> = properties.iter().filter(fits).map(|p| p.ty).collect();
             if of.is_empty() {
                 of.extend(found.properties.iter().find(named).map(|p| p.ty));
@@ -215,7 +124,7 @@ impl FunctionCx<'_, '_> {
     /// The type a read of `name` gives: `undefined` too when it may be absent. None when the types have no such
     /// property.
     pub fn property_type(&mut self, receivers: &[TypeId], name: &str, span: Span) -> Lower<Option<Type>> {
-        let properties = self.cx.shared.objects.properties(receivers, name);
+        let properties = self.cx.properties(receivers, name);
         let mut members = properties.iter().map(|p| self.cx.value_type(p.ty, span)).collect::<Lower<Vec<_>>>()?;
         if properties.iter().any(|p| p.optional) {
             members.push(Type::Undefined);
@@ -233,15 +142,16 @@ impl FunctionCx<'_, '_> {
         result: &Type,
         mut each: impl FnMut(&mut Self, Option<&Slot>) -> Lower<Option<Value>>,
     ) -> Lower<Value> {
-        let objects = &self.cx.shared.objects;
+        let shapes = self.cx.shapes();
         let ty = self.ty(object);
         let mut views = Vec::new();
-        let absent = if let Some(shape) = self.cx.class_of(&ty).and_then(|class| objects.class_shape(class)) {
-            views.extend(objects.shapes.shapes[shape].layout.field(name).map(|placed| (ty, placed.clone())));
+        let absent = if let Some(key) = self.cx.class_of(&ty) {
+            let shape = self.cx.shared.instances.classes[key].shape;
+            views.extend(shapes.shapes[shape].layout.field(name).map(|placed| (ty, placed.clone())));
             false
         } else {
-            let (places, absent) = objects.shapes.places(&objects.types, receivers, name);
-            let properties = objects.properties(receivers, name);
+            let (places, absent) = shapes.places(&self.cx.shared.types.borrow(), receivers, name);
+            let properties = self.cx.properties(receivers, name);
             for (shape, placed) in places {
                 views.push((self.cx.shape_type(shape, &properties, span)?, placed));
             }
@@ -311,10 +221,11 @@ impl FunctionCx<'_, '_> {
         let Some(ty) = self.property_type(receivers, name, span)? else {
             return self.fail(span, format!("the member `{name}`"));
         };
-        if !self.holders(object, receivers, (name, FunctionKind::Method)).classes.is_empty() {
-            return self.fail(span, "a method as a value");
+        let holders = self.holders(object, receivers, Member::method(name));
+        if !holders.classes.is_empty() {
+            return self.method_value((object, receivers, name), &holders, (&ty, span));
         }
-        let member = (name, FunctionKind::Getter);
+        let member = Member::getter(name);
         let holders = self.holders(object, receivers, member);
         self.by_class(
             object,
@@ -372,7 +283,7 @@ impl FunctionCx<'_, '_> {
         value: Value,
         span: Span,
     ) -> Lower<()> {
-        let member = (name, FunctionKind::Setter);
+        let member = Member::setter(name);
         let holders = self.holders(object, receivers, member);
         self.by_class(
             object,
@@ -455,20 +366,34 @@ impl FunctionCx<'_, '_> {
         Ok(())
     }
 
-    /// A new object of the shape the literal or the pattern at `span` makes. A field that marks its absence with
+    /// What the literal `expr` makes.
+    fn made_by_literal(&self, expr: &Expr, literal: &ObjectLit) -> Option<Made> {
+        let (file, arguments) = (self.cx.file, self.cx.arguments());
+        let shape = *self.cx.shapes().literals.get(&(Node::new(file, literal.span), arguments))?;
+        let types = &mut *self.cx.shared.types.borrow_mut();
+        let properties = literal_properties(self.cx.shared.model, types, (file, expr, literal), &self.cx.env);
+        Some(Made { shape, properties })
+    }
+
+    /// What the rest `rest` of an object pattern makes.
+    fn made_by_rest(&self, rest: &RestPat) -> Option<Made> {
+        let (file, arguments) = (self.cx.file, self.cx.arguments());
+        let shape = *self.cx.shapes().rests.get(&(Node::new(file, rest.span), arguments))?;
+        let ty = self.cx.concrete(rest_type(self.cx.shared.model, file, rest)?);
+        Some(Made { shape, properties: self.cx.shared.types.borrow().declared_properties(ty) })
+    }
+
+    /// A new object of the shape `made`, which the literal or the pattern at `span` makes. A field that marks its absence with
     /// `undefined` starts with it, since the zeroed memory of the allocation means `null`.
-    fn build(&mut self, span: Span) -> Lower<Building> {
-        let shared = self.cx.shared;
-        let Some(made) = shared.objects.made.get(&(self.cx.file, span)) else {
-            return self.fail(span, "an object without a shape");
-        };
+    fn build(&mut self, made: Option<Made>, span: Span) -> Lower<Building> {
+        let Some(made) = made else { return self.fail(span, "an object without a shape") };
         let ty = self.cx.shape_type(made.shape, &made.properties, span)?;
         let object = self.alloc(ty.clone());
         let Type::Struct(shape) = ty else { return self.fail(span, "an object without a shape") };
-        let absences = shared.objects.absences(made.shape);
+        let absences = self.cx.absences(made.shape);
         self.start_fields(object, &absences, |_| false, span)?;
         let fields = self.cx.out.shapes[shape as usize].fields.iter().map(|f| (f.name.clone(), f.ty.clone())).collect();
-        Ok(Building { object, fields })
+        Ok(Building { object, fields, properties: made.properties })
     }
 
     fn put(&mut self, building: &Building, name: &str, value: Value, span: Span) -> Lower<()> {
@@ -483,12 +408,10 @@ impl FunctionCx<'_, '_> {
     /// Copies to the object the fields it has in common with `source`.
     fn copy(&mut self, building: &Building, source: Value, receivers: &[TypeId], span: Span) -> Lower<()> {
         for (name, ..) in &building.fields {
-            let objects = &self.cx.shared.objects;
-            if objects.properties(receivers, name).is_empty() {
-                continue;
-            }
             // A method is not a field of its object, so there is nothing to copy.
-            if objects.shapes.places(&objects.types, receivers, name).0.is_empty() {
+            if self.cx.properties(receivers, name).is_empty()
+                || self.cx.shapes().places(&self.cx.shared.types.borrow(), receivers, name).0.is_empty()
+            {
                 continue;
             }
             self.when_present(source, (receivers, name, span), |f, value| f.put(building, name, value, span))?;
@@ -498,13 +421,13 @@ impl FunctionCx<'_, '_> {
 
     /// What the rest of an object pattern gives: a new object with the fields the pattern does not name.
     pub fn object_rest(&mut self, source: Value, receivers: &[TypeId], rest: &RestPat) -> Lower<Value> {
-        let building = self.build(rest.span)?;
+        let building = self.build(self.made_by_rest(rest), rest.span)?;
         self.copy(&building, source, receivers, rest.span)?;
         Ok(self.cast(building.object, &Type::Ptr))
     }
 
-    pub fn object_literal(&mut self, literal: &ObjectLit) -> Lower<Value> {
-        let building = self.build(literal.span)?;
+    pub fn object_literal(&mut self, expr: &Expr, literal: &ObjectLit) -> Lower<Value> {
+        let building = self.build(self.made_by_literal(expr, literal), literal.span)?;
         for prop in &literal.props {
             match prop {
                 PropOrSpread::Spread(spread) => {
@@ -515,13 +438,13 @@ impl FunctionCx<'_, '_> {
                     }
                     self.copy(&building, source, &receivers, spread.expr.span())?;
                 }
-                PropOrSpread::Prop(prop) => self.property(&building, prop, literal.span)?,
+                PropOrSpread::Prop(prop) => self.property(&building, prop)?,
             }
         }
         Ok(self.cast(building.object, &Type::Ptr))
     }
 
-    fn property(&mut self, building: &Building, prop: &Prop, literal: Span) -> Lower<()> {
+    fn property(&mut self, building: &Building, prop: &Prop) -> Lower<()> {
         let span = prop.span();
         let (name, value) = match prop {
             Prop::Shorthand(ident) => {
@@ -537,11 +460,8 @@ impl FunctionCx<'_, '_> {
                 let Some(source) = Source::function(&method.function) else {
                     return self.fail(span, "a method without a body");
                 };
-                let made = &self.cx.shared.objects.made[&(self.cx.file, literal)];
-                let ty = made.properties.iter().find(|p| p.name == name).map(|p| p.ty);
-                let types = self.cx.types();
-                let calls = |id: &TypeId| matches!(types.get(*id), Checked::Object { calls, .. } if !calls.is_empty());
-                let Some(ty) = ty.and_then(|ty| types.members(ty).into_iter().find(calls)) else {
+                let ty = building.properties.iter().find(|p| p.name == name).map(|p| self.cx.concrete(p.ty));
+                let Some(ty) = ty.and_then(|ty| self.cx.callable(ty)) else {
                     return self.fail(span, "a method without a type");
                 };
                 (name.clone(), self.closure(&format!("{}.{name}", self.name), &source, ty)?)

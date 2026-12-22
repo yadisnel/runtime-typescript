@@ -1,7 +1,7 @@
 module "main.ts"
 file "main.ts"
-shape 0 "@object.0" vtable 0 { legs: f64, log: str, #secret: f64, name: str }
-shape 1 "@object.1" extends 0 vtable 1 { legs: f64, log: str, #secret: f64, name: str, tricks: array<str>, owner: union<0> }
+shape 0 "@object.1" vtable 0 { legs: f64, log: str, #secret: f64, name: str }
+shape 1 "@object.0" extends 0 vtable 1 { legs: f64, log: str, #secret: f64, name: str, tricks: array<str>, owner: union<0> }
 shape 2 "@object.2" extends 1 vtable 2 { legs: f64, log: str, #secret: f64, name: str, tricks: array<str>, owner: union<0> }
 shape 3 "@object.4" { name: str, describe: closure<() -> str> }
 shape 4 "@object.3" { value: f64, up: closure<() -> f64> }
@@ -25,7 +25,7 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 fn @main.ts#show(v0: ptr) -> str span(main.ts:104:1) {
 block0:
     v1 = strconst "<" span(105:10)
-    v2 = instance_of v0, struct<0> span(105:14)
+    v2 = instance_of v0, struct<1> span(105:14)
     branch v2, block2, block3
 block1(v3: str):
     v4 = iconst.i8 0 span(105:10)
@@ -36,14 +36,14 @@ block1(v3: str):
     v9 = instance_of v0, struct<0> span(105:29)
     branch v9, block11, block12
 block2:
-    v10 = cast.struct<0> v0 span(105:14)
+    v10 = cast.struct<1> v0 span(105:14)
     v11 = load_field v10, 3
     jump block1(v11)
 block3:
-    v12 = instance_of v0, struct<1>
+    v12 = instance_of v0, struct<0>
     branch v12, block4, block5
 block4:
-    v13 = cast.struct<1> v0
+    v13 = cast.struct<0> v0
     v14 = load_field v13, 3
     jump block1(v14)
 block5:
@@ -123,7 +123,7 @@ block6(v8: i1):
 block7:
     v9 = strconst "animal " span(113:12)
     v10 = union_payload v0, 0 span(113:22)
-    v11 = cast.struct<0> v10
+    v11 = cast.struct<1> v10
     v12 = load_field v11, 3
     v13 = iconst.i8 0 span(113:12)
     v14 = call_runtime rt_string_concat(v9, v12, v13)
@@ -591,29 +591,6 @@ block0:
     return v5 span(68:5)
 }
 
-fn @main.ts#Counter.@constructor(v0: struct<4>) -> void span(main.ts:72:1) {
-block0:
-    v1 = fconst.f64 0.0 span(75:11)
-    store_field v0, 0, v1 span(72:1)
-    v2 = alloc_heap struct<5> span(90:8)
-    store_field.barrier v2, 0, v0
-    v3 = make_closure @main.ts#Counter.@constructor.@arrow, v2
-    store_field.barrier v0, 1, v3 span(72:1)
-    return
-}
-
-fn @main.ts#Counter.@constructor.@arrow(v0: struct<5>) -> f64 span(main.ts:90:8) {
-block0:
-    v1 = load_field v0, 0 span(91:5)
-    v2 = load_field v1, 0
-    v3 = fconst.f64 1.0 span(91:19)
-    v4 = fadd v2, v3 span(91:5)
-    store_field v1, 0, v4
-    v5 = load_field v0, 0 span(92:12)
-    v6 = load_field v5, 0
-    return v6 span(92:5)
-}
-
 fn @main.ts#Counter.@static.scale(v0: f64) -> f64 span(main.ts:77:3) {
 block0:
     v1 = fconst.f64 10.0 span(78:16)
@@ -637,6 +614,29 @@ fn @main.ts#Counter.@static.made() -> f64 span(main.ts:86:3) {
 block0:
     v0 = load_global 3 span(87:12)
     return v0 span(87:5)
+}
+
+fn @main.ts#Counter.@constructor(v0: struct<4>) -> void span(main.ts:72:1) {
+block0:
+    v1 = fconst.f64 0.0 span(75:11)
+    store_field v0, 0, v1 span(72:1)
+    v2 = alloc_heap struct<5> span(90:8)
+    store_field.barrier v2, 0, v0
+    v3 = make_closure @main.ts#Counter.@constructor.@arrow, v2
+    store_field.barrier v0, 1, v3 span(72:1)
+    return
+}
+
+fn @main.ts#Counter.@constructor.@arrow(v0: struct<5>) -> f64 span(main.ts:90:8) {
+block0:
+    v1 = load_field v0, 0 span(91:5)
+    v2 = load_field v1, 0
+    v3 = fconst.f64 1.0 span(91:19)
+    v4 = fadd v2, v3 span(91:5)
+    store_field v1, 0, v4
+    v5 = load_field v0, 0 span(92:12)
+    v6 = load_field v5, 0
+    return v6 span(92:5)
 }
 
 fn @main.ts#Counter.adder(v0: struct<4>, v1: f64) -> closure<() -> f64> span(main.ts:95:3) {

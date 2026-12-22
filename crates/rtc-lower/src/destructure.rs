@@ -120,7 +120,7 @@ impl FunctionCx<'_, '_> {
 
     fn property_part(&mut self, object: Value, types: &[TypeId], name: &str, span: Span) -> Lower<Part> {
         let value = self.read_property(object, types, name, span)?;
-        let of = self.cx.shared.objects.properties(types, name).into_iter().map(|p| p.ty).collect();
+        let of = self.cx.properties(types, name).into_iter().map(|p| p.ty).collect();
         Ok((value, of))
     }
 

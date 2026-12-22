@@ -145,6 +145,8 @@ pub struct ClassInfo<'p> {
     pub methods: Vec<MethodInfo>,
     /// The names of its type parameters.
     pub type_params: Vec<String>,
+    /// Whether it is written in a function or in a block, which makes another class each time it runs.
+    pub is_local: bool,
 }
 
 /// What an expression that is called, or a name, stands for.
@@ -213,6 +215,12 @@ impl<'p> Model<'p> {
     #[must_use]
     pub fn made_with(&self, symbol: SymbolId) -> Option<ClassId> {
         self.made.get(&symbol).copied()
+    }
+
+    /// The class `symbol` always stands for: a declared one, or the literal of a binding nothing assigns again.
+    #[must_use]
+    pub fn class_of(&self, symbol: SymbolId) -> Option<ClassId> {
+        self.class_symbols.get(&symbol).copied()
     }
 
     /// The binding the name at `ident`, a declaration of `file`, declares.

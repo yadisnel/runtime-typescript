@@ -7,9 +7,10 @@
 
 use std::collections::HashMap;
 
+use rtc_analysis::Analysis;
 use rtc_swc::common::Span;
 use rtc_types::File;
-use rtc_types::ir::{Program, SymbolId};
+use rtc_types::ir::SymbolId;
 
 mod arrays;
 mod assign;
@@ -17,14 +18,18 @@ mod body;
 mod calls;
 mod captures;
 mod chains;
+mod class_code;
+mod class_env;
 mod classes;
 mod closures;
+mod construct;
 mod context;
 mod convert;
 mod destructure;
 mod dispatch;
 mod exprs;
 mod functions;
+mod instances;
 mod iter;
 mod modules;
 mod objects;
@@ -33,6 +38,7 @@ mod places;
 pub mod preempt;
 mod runtime;
 mod ssa;
+mod statics;
 mod stmts;
 mod strings;
 mod types;
@@ -64,11 +70,12 @@ pub struct Lowered {
     pub unsupported: Vec<Unsupported>,
 }
 
-/// Lowers `program`, the checked program of `files`, which has no errors.
+/// Lowers the program that `analysis` is of, the checked program of `files`, which has no errors.
 #[must_use]
-pub fn lower(program: &Program, files: &[File<'_>], options: Options) -> Lowered {
+pub fn lower(analysis: Analysis<'_>, files: &[File<'_>], options: Options) -> Lowered {
+    let program = analysis.model.program;
     // The checker also keeps a symbol for each property read a condition narrows (`a.b`), at the declaration of `a`.
     let declared = program.symbols.iter().enumerate().filter(|(_, s)| !s.name.contains('.'));
     let symbols: HashMap<(usize, Span), SymbolId> = declared.map(|(id, s)| ((s.file, s.decl), id)).collect();
-    modules::lower(program, files, options, &symbols)
+    modules::lower(analysis, files, options, &symbols)
 }
