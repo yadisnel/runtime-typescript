@@ -76,7 +76,7 @@ fn check(files: &Files) -> Checked {
         let imports = own.map(|(name, target)| (name.to_owned(), target)).collect();
         Linked { file: File { name: path.strip_prefix("src/").unwrap_or(path), text }, module: parsed.program, imports }
     });
-    check_linked(program.collect())
+    check_linked(program.collect(), "")
 }
 
 /// What the rules find in the project of `files`, whose first one is its entry point; its type errors if it has any.

@@ -45,7 +45,7 @@ pub(super) fn paths(invocation: &Invocation) -> Vec<PathBuf> {
 }
 
 /// A path of the command line, with the shortest form when the command runs in the current folder.
-fn in_folder(invocation: &Invocation, path: &str) -> PathBuf {
+pub(super) fn in_folder(invocation: &Invocation, path: &str) -> PathBuf {
     invocation.value("-C").map_or(PathBuf::from(path), |folder| Path::new(folder).join(path))
 }
 

@@ -10,9 +10,13 @@ export interface Item144 {
   weight?: number;
 }
 
-export type Kind144 = "small" | "medium" | "large";
+type Kind144 = "small" | "medium" | "large";
 
-export enum Level144 { Low = 1, Mid = 2, High = 3 }
+enum Level144 {
+  Low = 1,
+  Mid = 2,
+  High = 3,
+}
 
 export function score144(item: Item144): number {
   let total = item.id * 31 + item.name.length;
@@ -25,7 +29,7 @@ export function score144(item: Item144): number {
   return item.weight === undefined ? total : total * item.weight;
 }
 
-export function kindOf144(value: number): Kind144 {
+function kindOf144(value: number): Kind144 {
   if (value < 10) return "small";
   return value < 100 ? "medium" : "large";
 }
@@ -57,4 +61,3 @@ export class Store144<T extends Item144 = Item144> {
 }
 
 export const defaults144: Readonly<Item144> = { id: 144, name: "m144", tags: ["a", "b"] };
-

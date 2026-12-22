@@ -30,9 +30,9 @@ fn cleanup(root: &Path) {
 #[test]
 fn unformatted_code_fails_and_formatted_code_passes() {
     let bad = fixture("fmt-bad", "pub fn f( )->u8{1}\n");
-    assert!(gate(&gates::fmt(&bad)).is_err());
+    assert!(gate(&gates::fmt(&bad).expect("steps")).is_err());
     let good = fixture("fmt-good", "pub fn f() -> u8 {\n    1\n}\n");
-    assert_eq!(gate(&gates::fmt(&good)), Ok(()));
+    assert_eq!(gate(&gates::fmt(&good).expect("steps")), Ok(()));
     cleanup(&bad);
     cleanup(&good);
 }
@@ -49,4 +49,29 @@ fn a_clippy_warning_and_a_shellcheck_finding_fail() {
     assert!(gate(&gates::lint(&clean).expect("steps")).is_err());
     cleanup(&warn);
     cleanup(&clean);
+}
+
+#[test]
+fn the_programs_of_the_repository_are_formatted_and_linted() {
+    let root = fixture("programs", "pub fn f() {}\n");
+    let app = root.join("examples/app");
+    fs::create_dir_all(app.join("src")).expect("dir");
+    fs::write(app.join("rt.toml"), "[package]\nname = \"app\"\nversion = \"1.0.0\"\n").expect("manifest");
+    let main = |text: &str| fs::write(app.join("src/main.ts"), text).expect("program");
+    main("const a = 1;\nexport { a };\n");
+    assert_eq!(gate(&gates::fmt(&root).expect("steps")), Ok(()));
+    assert_eq!(gate(&gates::lint(&root).expect("steps")), Ok(()));
+    main("const a=1;\nexport { a };\n");
+    assert!(gate(&gates::fmt(&root).expect("steps")).is_err());
+    // A warning fails the gate too.
+    main("export function at(index: number): number {\n  return index;\n}\n");
+    assert_eq!(gate(&gates::fmt(&root).expect("steps")), Ok(()));
+    assert!(gate(&gates::lint(&root).expect("steps")).is_err());
+    main("const a = 1;\nexport { a };\n");
+    // A program that no project has is not left without its rules.
+    fs::create_dir_all(root.join("std")).expect("dir");
+    fs::write(root.join("std/loose.ts"), "export {};\n").expect("program");
+    assert_eq!(gate(&gates::fmt(&root).expect("steps")), Ok(()));
+    assert!(gate(&gates::lint(&root).expect("steps")).is_err());
+    cleanup(&root);
 }

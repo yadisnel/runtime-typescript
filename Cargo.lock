@@ -43,7 +43,9 @@ name = "rt-cli"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-fmt",
  "rt-json-core",
+ "rt-lint",
  "rt-names",
  "rt-object",
  "rt-runtime",
