@@ -68,6 +68,15 @@ fn run(path: &Path, release: bool) -> usize {
     test.expected.len()
 }
 
+/// The programs of the modules that `std/` has, each in the folder of its module.
+fn of_modules(folder: &Path) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(folder).expect("the modules").map(|entry| entry.expect("an entry").path());
+    let is_there = |path: &PathBuf| path.file_name().is_some_and(|name| programs::has_module(&name.to_string_lossy()));
+    let mut folders: Vec<PathBuf> = entries.filter(|path| path.is_dir()).filter(is_there).collect();
+    folders.sort();
+    folders.iter().flat_map(|folder| files(folder, "ts")).collect()
+}
+
 /// The files with an extension in a folder, in the order of their names.
 fn files(dir: &Path, extension: &str) -> Vec<PathBuf> {
     let entries = std::fs::read_dir(dir).expect("a folder of tests").map(|entry| entry.expect("an entry").path());
@@ -90,7 +99,8 @@ fn main() {
         let release = programs::has_two_builds(&path).then(|| (path.clone(), RELEASE));
         std::iter::once((path, "")).chain(release)
     };
-    let all = all.chain(programs.into_iter().flatten()).flat_map(builds);
+    let modules = of_modules(&root.join("../rtc-tests/std"));
+    let all = all.chain(programs.into_iter().flatten()).chain(modules).flat_map(builds);
     let this = std::env::current_exe().expect("this executable");
     let mut failed = 0;
     for (path, build) in all.filter(|(path, _)| path.to_string_lossy().contains(&*argument)) {

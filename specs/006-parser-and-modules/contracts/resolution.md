@@ -15,6 +15,11 @@ every file system: names compare byte for byte, whatever the case rules of the d
 | 6 | Bare `<pkg>` or `<pkg>/<path>`, `@scope/pkg` or `@scope/pkg/<path>` | `rt.toml` dependency: the file its export map gives for `.` or `./<path>` (`package.exports`, by default `"." = "src/mod.ts"`) | `module::not-declared` (with `rt add <pkg>` as the rewrite, and the `rt:*` alternative of `contracts/npm-alternatives.md` for an npm package), `module::no-export` with the list of exports |
 | 7 | Any other specifier with a scheme: `node:*`, `npm:*`, `http(s)://`, `jsr:*` | none | `module::unsupported-scheme` |
 
+A submodule of `rt:<m>` is a file of the folder `std/<m>/`. The module itself, its `native.ts` and what is in the folders
+under it are its own: only the modules of `std/` import them, by a relative path. `std/lang/`, the language core of 019,
+is no module, and a program cannot import it. A `native.ts` of `std/` declares the native functions its module calls, as
+the one of `std/lang/` does (019 FR-017); in any other file a function without a body is an error of 003.
+
 A relative specifier resolves from the folder of the importing module and must stay inside that module's root:
 `../` above the root, or a symbolic link whose target is outside it, is `module::outside-project`. A file name that
 matches the specifier only when case is ignored is `module::case-mismatch` naming the file. Every error carries the
