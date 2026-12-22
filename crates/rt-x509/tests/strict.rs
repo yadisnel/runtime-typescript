@@ -77,6 +77,43 @@ fn excluding(excluded: GeneralName, san: GeneralName) -> Result<(), Error> {
     verify(&leaf, &[ca], &root)
 }
 
+fn features(ids: &[u64]) -> Vec<Extension> {
+    let all: Vec<Vec<u8>> = ids.iter().map(|&i| der::small_integer(i)).collect();
+    let parts: Vec<&[u8]> = all.iter().map(Vec::as_slice).collect();
+    vec![Extension {
+        oid: oid::TLS_FEATURE.to_vec(),
+        critical: false,
+        value: der::sequence(&parts),
+    }]
+}
+
+#[test]
+fn a_certificate_has_the_tls_features_that_its_ca_asks_for() {
+    let (root, ca, k) = ca_with(features(&[5, 17]));
+    for (own, expected) in [
+        (vec![5, 17], Ok(())),
+        (vec![17, 23, 5], Ok(())),
+        (vec![5], Err(Error::TlsFeature)),
+        (vec![], Err(Error::TlsFeature)),
+    ] {
+        let p = CertificateParams { extra: features(&own), ..params(3, "leaf", false) };
+        let leaf = generate::issue(&p, &key(3).public_key(), &ca, &k).expect("a valid leaf");
+        assert_eq!(leaf.tls_features, own);
+        assert_eq!(leaf.must_staple(), own.contains(&5));
+        assert_eq!(verify(&leaf, std::slice::from_ref(&ca), &root), expected, "{own:?}");
+    }
+}
+
+#[test]
+fn a_malformed_tls_feature_extension_is_refused() {
+    let negative = der::sequence(&[&der::tlv(tag::INTEGER, &[0xff])]);
+    let cut = [0x30, 0x03, 0x02, 0x02, 0x05];
+    for bad in [&[][..], &[0x02, 0x01, 0x05], &negative, &cut, &[0x30, 0x02, 0x05, 0x00]] {
+        assert_eq!(ext::parse_tls_features(bad), Err(Error::Der), "{bad:x?}");
+    }
+    assert_eq!(ext::parse_tls_features(&[0x30, 0x00]), Ok(vec![]));
+}
+
 /// The result for a leaf with `san` under a CA that permits only `permitted`.
 fn permitting(permitted: GeneralName, san: GeneralName) -> Result<(), Error> {
     let (root, ca, k) = ca_with(constraint(&subtrees(0, &[permitted])));
