@@ -5,9 +5,10 @@
 use rtc_swc::ast::{TsType, TsTypeParam, TsTypeParamDecl};
 use rtc_swc::common::{Span, Spanned};
 
-use crate::binder::Checker;
+use crate::binder::{Checker, ResultLiterals};
 use crate::codes;
-use crate::intern::{Signature, Type, TypeId, well_known};
+use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
+use crate::tuples::TupleShape;
 
 /// A type parameter of the program.
 #[derive(Clone, Debug)]
@@ -204,20 +205,107 @@ impl Checker {
         for (i, arg) in args.iter().enumerate() {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
             let Some(param) = param else { continue };
+            // `...args: A` takes the tuple of the arguments from there on.
+            if param.rest && self.is_inferred_here(param.ty, &signature.type_params) {
+                let left = self.tuple_of_arguments(param.ty, &args[i..]);
+                self.infer(param.ty, left, &signature.type_params, &mut map);
+                break;
+            }
             let target = if param.rest { self.element_of(param.ty) } else { param.ty };
             self.infer(target, *arg, &signature.type_params, &mut map);
         }
         // What the context expects of the result infers the parameters the arguments leave open.
-        if let Some(expected) = return_context {
-            let mut from_return = Vec::new();
-            self.infer(signature.ret, expected, &signature.type_params, &mut from_return);
-            for (param, ty) in from_return {
-                if map.iter().all(|(p, _)| *p != param) {
-                    map.push((param, ty));
-                }
+        for (param, ty) in self.told_by_return(signature, return_context) {
+            if map.iter().all(|(p, _)| *p != param) {
+                map.push((param, ty));
             }
         }
         map
+    }
+
+    /// What the type a context expects of the result tells of the type parameters of `signature`.
+    fn told_by_return(&mut self, signature: &Signature, return_context: Option<TypeId>) -> Vec<(u32, TypeId)> {
+        let mut told = Vec::new();
+        if let Some(expected) = return_context {
+            self.infer(signature.ret, expected, &signature.type_params, &mut told);
+        }
+        told
+    }
+
+    /// What an argument of type `ty` tells inference: a literal it writes widens when it is given for a type parameter
+    /// that keeps none, unless `told`, what the context expects of the result, has literals of its primitive.
+    pub(crate) fn inferred_argument(
+        &mut self,
+        signature: &Signature,
+        index: usize,
+        (argument, ty): (&rtc_swc::ast::Expr, TypeId),
+        told: &[(u32, TypeId)],
+    ) -> TypeId {
+        let Some(param) = signature.params.get(index).or_else(|| signature.params.last().filter(|p| p.rest)) else {
+            return ty;
+        };
+        let wanted = match self.types.get(param.ty) {
+            Type::Array { element, .. } if param.rest => *element,
+            _ => param.ty,
+        };
+        let open = self.types.members(wanted).into_iter().find_map(|m| match self.types.get(m) {
+            Type::Param(param) if signature.type_params.contains(param) => Some(*param),
+            _ => None,
+        });
+        let Some(open) = open.filter(|open| self.widens_inferred(signature, *open)) else { return ty };
+        let told = told.iter().find(|(param, _)| *param == open).map(|(_, expected)| *expected);
+        let kept = told.is_some_and(|expected| self.context_keeps(expected, ty));
+        if kept { ty } else { self.widen_value(argument, ty) }
+    }
+
+    /// The types of the arguments `args` as inference reads them.
+    pub(crate) fn inferred_arguments(
+        &mut self,
+        signature: &Signature,
+        (args, types): (&[rtc_swc::ast::ExprOrSpread], &[TypeId]),
+        return_context: Option<TypeId>,
+    ) -> Vec<TypeId> {
+        let told = self.told_by_return(signature, return_context);
+        let given = args.iter().zip(types).enumerate();
+        given.map(|(i, (arg, ty))| self.inferred_argument(signature, i, (&arg.expr, *ty), &told)).collect()
+    }
+
+    /// The tuple the arguments from a rest parameter on infer for its type parameter, their literals widened unless its
+    /// constraint keeps them.
+    fn tuple_of_arguments(&mut self, rest: TypeId, args: &[TypeId]) -> TypeId {
+        let constraint = match self.types.get(rest) {
+            Type::Param(param) => self.types.constraint(*param),
+            _ => None,
+        };
+        let element = constraint.map(|c| self.element_of(c));
+        let kept = element.is_some_and(|e| e != well_known::ERROR && self.keeps_literals(e));
+        let elements = args.iter().map(|ty| if kept { *ty } else { self.types.widen(*ty) }).collect();
+        self.types.tuple(elements, false, TupleShape::default())
+    }
+
+    /// Whether the declaration of a type parameter keeps the literals given for it: `const`, or a constraint of
+    /// primitives.
+    fn declares_literals(&self, param: u32) -> bool {
+        self.type_param(param).is_const || self.types.constraint(param).is_some_and(|c| self.keeps_literals(c))
+    }
+
+    /// Whether the literals inferred for `param` widen: it is what an argument is, not a part of it, the result is not
+    /// the parameter itself, and nothing in its declaration keeps them.
+    fn widens_inferred(&self, signature: &Signature, param: u32) -> bool {
+        if self.declares_literals(param) {
+            return false;
+        }
+        let is_param = |ty: TypeId| self.types.members(ty).iter().any(|m| *self.types.get(*m) == Type::Param(param));
+        let given = signature.params.iter().any(|p| match self.types.get(p.ty) {
+            Type::Array { element, .. } if p.rest => is_param(*element),
+            _ => is_param(p.ty),
+        });
+        given && !is_param(signature.ret)
+    }
+
+    /// Whether `ty` is one of the type parameters being inferred.
+    fn is_inferred_here(&self, ty: TypeId, params: &[u32]) -> bool {
+        matches!(self.types.get(ty), Type::Param(param) if params.contains(param))
     }
 
     /// The signature a generic signature takes at a call: its type parameters replaced by the type arguments given,
@@ -244,7 +332,16 @@ impl Checker {
                 .unwrap_or_else(|| self.type_param(*param).default.or(constraint).unwrap_or(well_known::UNKNOWN));
             full.push((*param, ty));
         }
-        self.last_type_arguments = full.iter().map(|(_, ty)| *ty).collect();
+        // An inferred literal needs no code of its own: the instantiation recorded is that of its primitive.
+        self.last_type_arguments = full
+            .iter()
+            .enumerate()
+            .map(
+                |(i, (param, ty))| {
+                    if i < given.len() || self.declares_literals(*param) { *ty } else { self.types.widen(*ty) }
+                },
+            )
+            .collect();
         self.last_type_parameters = full.iter().map(|(p, _)| self.type_param(*p).name.clone()).collect();
         let mut instantiated =
             self.types.substitute_signature(&Signature { type_params: Vec::new(), ..signature.clone() }, &full);
@@ -296,6 +393,8 @@ impl Checker {
         let is_function = crate::overloads::needs_context;
         let return_context = self.call_expected.take();
         let receiver = self.declared.call_receiver.take();
+        // The literals the context expects of the result are expected of the arguments too.
+        let expected = if given.is_empty() { self.told_by_return(signature, return_context) } else { Vec::new() };
         let mut types: Vec<TypeId> = Vec::new();
         for (i, arg) in args.iter().enumerate() {
             if is_function(&arg.expr) {
@@ -313,10 +412,12 @@ impl Checker {
             let context = param.cloned().and_then(|p| {
                 let ty = if p.rest { self.element_of(p.ty) } else { p.ty };
                 let ty = self.types.substitute(ty, &known);
+                let ty = self.types.substitute(ty, &expected);
                 self.open_context(ty, &signature.type_params)
             });
-            let ty = self.check_expr(&arg.expr, context);
-            types.push(if arg.spread.is_some() { self.element_of(ty) } else { ty });
+            let ty = self.check_argument(signature, i, &arg.expr, context);
+            let ty = if arg.spread.is_some() { self.element_of(ty) } else { ty };
+            types.push(self.inferred_argument(signature, i, (&arg.expr, ty), &expected));
         }
         self.declared.call_receiver = receiver;
         if !given.is_empty() || !args.iter().any(|a| is_function(&a.expr)) {
@@ -326,7 +427,7 @@ impl Checker {
         for (i, arg) in args.iter().enumerate() {
             if is_function(&arg.expr) {
                 let expected = partial.params.get(i).map(|p| p.ty);
-                types[i] = self.check_expr(&arg.expr, expected);
+                types[i] = self.check_argument(signature, i, &arg.expr, expected);
                 // What one function returns tells the next ones what they take.
                 if given.is_empty() {
                     partial = self.instantiate_call(signature, given, &types, return_context);
@@ -335,6 +436,33 @@ impl Checker {
         }
         self.declared.call_receiver = receiver;
         self.instantiate_call(signature, given, &types, return_context)
+    }
+
+    /// The type of an argument of a generic call. What the context expects of the result reaches the results of a
+    /// function given for `() => T`, but not the literals an `async` one returns for `() => Promise<T>`, as in the
+    /// official compiler.
+    fn check_argument(
+        &mut self,
+        signature: &Signature,
+        index: usize,
+        argument: &rtc_swc::ast::Expr,
+        context: Option<TypeId>,
+    ) -> TypeId {
+        let is_async = match crate::flow::unparenthesized(argument) {
+            rtc_swc::ast::Expr::Arrow(arrow) => arrow.is_async,
+            rtc_swc::ast::Expr::Fn(function) => function.function.is_async,
+            _ => false,
+        };
+        let wanted = signature.params.get(index).filter(|_| is_async).map(|p| p.ty);
+        let result = wanted.and_then(|ty| self.first_signature(ty)).map(|s| s.ret);
+        let widens = result.is_some_and(|ret| {
+            self.types.mentions_any(ret, &signature.type_params)
+                && !self.types.members(ret).iter().any(|m| self.is_inferred_here(*m, &signature.type_params))
+        });
+        self.declared.result_literals = if widens { ResultLiterals::Widened } else { ResultLiterals::AsExpected };
+        let ty = self.check_expr(argument, context);
+        self.declared.result_literals = ResultLiterals::AsExpected;
+        ty
     }
 
     /// Records the instantiation a call of `callee` at `span` made, with its type arguments.
@@ -453,9 +581,7 @@ impl Checker {
         if let (Some(call), Some(from_call)) = (calls.first(), from_calls.first()) {
             // The function's own type parameters are not the ones to infer, though one has the name of another.
             let params = &params.iter().copied().filter(|p| !call.type_params.contains(p)).collect::<Vec<_>>();
-            for (param, from_param) in call.params.iter().zip(&from_call.params) {
-                self.infer(param.ty, from_param.ty, params, map);
-            }
+            self.infer_params(&call.params, from_call, params, map);
             self.infer(call.ret, from_call.ret, params, map);
             let told = [call, from_call].map(|signature| signature.predicate.and_then(|predicate| predicate.ty));
             if let [Some(asked), Some(told)] = told {
@@ -464,10 +590,31 @@ impl Checker {
         }
     }
 
+    /// Inference into the parameters `wanted` from those of `from`: one by one, and into a rest parameter from all the
+    /// ones left.
+    fn infer_params(&mut self, wanted: &[Parameter], from: &Signature, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+        let from = self.types.spread_params(from).params;
+        for (i, param) in wanted.iter().enumerate() {
+            let left = from.get(i..).unwrap_or_default();
+            if param.rest {
+                let left = match left {
+                    [only] if only.rest => only.ty,
+                    _ => self.types.tuple_of_params(left),
+                };
+                self.infer(param.ty, left, params, map);
+            } else if let Some(own) = left.first().or_else(|| from.last().filter(|p| p.rest)) {
+                let own = if own.rest { self.element_of(own.ty) } else { own.ty };
+                self.infer(param.ty, own, params, map);
+            }
+        }
+    }
+
     /// A tuple infers element by element; an array gives its element to each of them.
     fn infer_tuple(&mut self, elements: &[TypeId], source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
         let from = match self.types.get(source).clone() {
-            Type::Tuple { elements: from, .. } => from,
+            Type::Tuple { elements: from, shape, .. } => {
+                (0..elements.len()).map_while(|i| shape.position(from.len(), i).map(|at| from[at])).collect()
+            }
             Type::Array { element: from, .. } => vec![from; elements.len()],
             _ => return,
         };
@@ -566,12 +713,7 @@ impl Checker {
     /// A candidate for type parameter `param`: widened unless the parameter is `const` or its constraint keeps
     /// literals; a later candidate that the first fits is wider and replaces it, one that fits neither way is left.
     fn add_candidate(&mut self, param: u32, source: TypeId, map: &mut Vec<(u32, TypeId)>) {
-        let is_const = self.type_param(param).is_const;
-        let candidate = if is_const || self.types.constraint(param).is_some_and(|c| self.keeps_literals(c)) {
-            source
-        } else {
-            self.types.widen(source)
-        };
+        let candidate = source;
         match map.iter().position(|(p, _)| *p == param) {
             None => map.push((param, candidate)),
             Some(i) => {
@@ -620,7 +762,7 @@ impl Checker {
     }
 
     /// Whether a constraint asks for literal types to be kept: a primitive or a union of them.
-    fn keeps_literals(&self, constraint: TypeId) -> bool {
+    pub(crate) fn keeps_literals(&self, constraint: TypeId) -> bool {
         // `keyof T` is made of literals, as the official compiler's index types are.
         if matches!(self.types.get(constraint), Type::Utility { name, .. } if name == crate::type_ops::KEYOF) {
             return true;

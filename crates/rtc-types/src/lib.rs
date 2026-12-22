@@ -86,6 +86,7 @@ mod tagged;
 mod thenables;
 mod this_types;
 mod truthiness;
+pub mod tuples;
 mod type_env;
 mod type_names;
 mod type_ops;

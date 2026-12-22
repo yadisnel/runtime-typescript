@@ -10,7 +10,7 @@ use rtc_swc::ast::{
 };
 
 use crate::binder::Checker;
-use crate::intern::{Property, Type, TypeId, well_known};
+use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
 
 /// The utility types of the library this module evaluates.
 const UTILITIES: &[&str] = &[
@@ -64,17 +64,23 @@ impl Checker {
                 let element = self.settle_at(element, next);
                 self.types.intern(Type::Array { element, readonly })
             }
-            Type::Tuple { elements, readonly } => {
+            Type::Tuple { elements, readonly, shape } => {
                 let elements = elements.into_iter().map(|e| self.settle_at(e, next)).collect();
-                self.types.intern(Type::Tuple { elements, readonly })
+                self.types.intern(Type::Tuple { elements, readonly, shape })
             }
             Type::Object { properties, calls } => {
                 let properties =
                     properties.into_iter().map(|p| Property { ty: self.settle_at(p.ty, next), ..p }).collect();
+                let calls = calls.into_iter().map(|c| self.settle_signature(c, next)).collect();
                 self.types.intern(Type::Object { properties, calls })
             }
             _ => ty,
         }
+    }
+
+    fn settle_signature(&mut self, signature: Signature, depth: usize) -> Signature {
+        let params = signature.params.into_iter().map(|p| Parameter { ty: self.settle_at(p.ty, depth), ..p }).collect();
+        Signature { params, ret: self.settle_at(signature.ret, depth), ..signature }
     }
 
     /// A utility type over type parameters with each parameter replaced by its constraint (`unknown` without one),
@@ -141,8 +147,8 @@ impl Checker {
             ("ReturnType", [function]) => self.signature_of(*function).map_or(well_known::ERROR, |s| s.ret),
             ("Parameters", [function]) => match self.signature_of(*function) {
                 Some(signature) => {
-                    let elements = signature.params.iter().map(|p| p.ty).collect();
-                    self.types.intern(Type::Tuple { elements, readonly: false })
+                    let signature = self.types.spread_params(&signature);
+                    self.types.tuple_of_params(&signature.params)
                 }
                 None => well_known::ERROR,
             },
@@ -154,7 +160,7 @@ impl Checker {
         }
     }
 
-    fn signature_of(&self, function: TypeId) -> Option<crate::intern::Signature> {
+    fn signature_of(&self, function: TypeId) -> Option<Signature> {
         match self.types.get(function) {
             Type::Object { calls, .. } => calls.first().cloned(),
             _ => None,
@@ -194,7 +200,7 @@ impl Checker {
     fn readonly_of(&mut self, ty: TypeId) -> TypeId {
         match self.types.get(ty).clone() {
             Type::Array { element, .. } => self.types.intern(Type::Array { element, readonly: true }),
-            Type::Tuple { elements, .. } => self.types.intern(Type::Tuple { elements, readonly: true }),
+            Type::Tuple { elements, shape, .. } => self.types.intern(Type::Tuple { elements, readonly: true, shape }),
             _ => well_known::ERROR,
         }
     }
