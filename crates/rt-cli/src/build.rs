@@ -1,0 +1,252 @@
+//! From a checked project to its executable (040 FR-008): its objects, which the cache keeps (018), the link and the
+//! files of `dist/` (013).
+
+use std::fmt::Write as _;
+use std::path::{Path, PathBuf};
+use std::{fs, io};
+
+use rt_names::{LINUX_X64, LOCK_FILE, Target};
+use rtc_cache::Store;
+use rtc_codegen_common::backend::{self, BuildMode, CodegenOptions};
+use rtc_codegen_cranelift::Cranelift;
+use rtc_diag::{Code, Diagnostic, Span};
+use rtc_driver::{BuildError, Built, Driver, Lowered, Timings};
+use rtc_link::dist::{DebugInfo, Dist};
+use rtc_link::inputs::{Libc, Program, Toolchain, inputs};
+use rtc_link::licenses;
+use rtc_link::link::Link;
+use rtc_link::manifest::{Backend, Manifest, Mode};
+use rtc_link::sbom::{self, Contents};
+use rtc_link::sections::Sections;
+
+use crate::analysis::Analysis;
+use crate::cmd::clean::PROJECT_CACHE;
+use crate::project::{Project, toolchain};
+
+/// What the command line and the manifest say of a build.
+#[derive(Clone, Debug)]
+pub struct Settings {
+    /// Where the program runs.
+    pub target: Target,
+    /// The C library.
+    pub libc: Libc,
+    /// What happens with the debugging information.
+    pub debug: DebugInfo,
+    /// The folder of the results.
+    pub out: PathBuf,
+    /// The options of the code generator.
+    pub code: CodegenOptions,
+}
+
+/// Why a build has no executable.
+#[derive(Debug)]
+pub enum Failure {
+    /// Problems of the program or of the link.
+    Found(Vec<Diagnostic>),
+    /// Something else, in one line.
+    Other(String),
+}
+
+impl Failure {
+    fn io(what: &Path, error: &io::Error) -> Self {
+        Self::Other(format!("cannot write `{}`: {error}", what.display()))
+    }
+}
+
+/// What a build made.
+#[derive(Debug)]
+pub struct Done {
+    /// The executable.
+    pub executable: PathBuf,
+    /// Its bytes.
+    pub size: u64,
+    /// How long each stage took.
+    pub timings: Timings,
+    /// What the person should know, one line for each.
+    pub warnings: Vec<String>,
+}
+
+/// The code generator that takes a target of the command line.
+#[must_use]
+pub fn machine(target: Target) -> backend::Target {
+    if target == LINUX_X64 { backend::Target::X64 } else { backend::Target::Arm64 }
+}
+
+fn driver<'a>(settings: &'a Settings, store: Option<&'a Store>) -> Driver<'a> {
+    Driver { backend: &Cranelift, store, options: &settings.code, toolchain: env!("CARGO_PKG_VERSION") }
+}
+
+/// The IR of the project.
+///
+/// # Errors
+///
+/// What the compiler does not compile.
+pub fn lower(analysis: &Analysis, settings: &Settings) -> Result<Lowered, Failure> {
+    let names = analysis.names();
+    let files = analysis.files(&names);
+    let lowered = driver(settings, None).lower(&analysis.checked.program, &files, Vec::new());
+    lowered.map_err(|error| refused(error, &analysis.typed))
+}
+
+/// What the build refuses, at its place.
+fn refused(error: BuildError, typed: &[usize]) -> Failure {
+    match error {
+        BuildError::Unsupported(all) => Failure::Found(
+            all.into_iter()
+                .map(|one| {
+                    let (start, end) = one.place();
+                    let span = Span { file: typed[one.file], start, end };
+                    Code::BuildUnsupported.diagnostic(format!("rt does not compile {} yet", one.what)).at(span, "")
+                })
+                .collect(),
+        ),
+        BuildError::Codegen(error) => Failure::Other(error.to_string()),
+    }
+}
+
+/// Builds the executable of the project.
+///
+/// # Errors
+///
+/// A problem of the link, or a file that cannot be written.
+pub fn build(project: &Project, lowered: Lowered, settings: &Settings) -> Result<Done, Failure> {
+    let store = Store::new(project.folder.join(PROJECT_CACHE));
+    let built = driver(settings, Some(&store)).compile(lowered).map_err(|error| refused(error, &[]))?;
+    let warnings = warnings(&built);
+    // Two builds of a project write the same files, so the second waits for the first.
+    let _lock = store.lock_link().map_err(|error| Failure::io(store.root(), &error))?;
+    let folder = store.link_folder(settings.target.name, settings.code.mode.name());
+    let program = Program { application: objects(&folder, &built)?, ..Program::default() };
+    let inputs = inputs(&Toolchain::new(toolchain()), settings.target, settings.libc, &program, Path::new("/"))
+        .map_err(Failure::Found)?;
+    let manifest = manifest(project, settings);
+    let bill = sbom::json_of(&Contents {
+        name: &manifest.name,
+        version: &manifest.version,
+        rt: &manifest.rt,
+        source_date: manifest.source_date,
+        packages: &[],
+        crates: &[],
+        std_crates: &program.std_crates,
+        libc: settings.libc,
+    });
+    let licenses = licenses::text(&program.std_crates, settings.libc);
+    let sections = Sections { sbom: &bill, licenses: &licenses, ..Sections::default() };
+    let dist = Dist::new(&settings.out, &manifest.name);
+    let link = Link::read(inputs, &manifest, sections).map_err(|error| Failure::Other(error.to_string()))?;
+    let linked = link.run(settings.debug.option(&dist.debug_name())).map_err(Failure::Found)?;
+    dist.write(&linked, &bill).map_err(|error| Failure::Other(error.to_string()))?;
+    let size = linked.executable.len() as u64;
+    Ok(Done { executable: dist.executable(), size, timings: built.timings, warnings })
+}
+
+/// Writes the objects where the linker reads them, by their place in the program.
+fn objects(folder: &Path, built: &Built) -> Result<Vec<PathBuf>, Failure> {
+    let failed = |error: io::Error| Failure::io(folder, &error);
+    // Those of another program are not of this link.
+    match fs::remove_dir_all(folder) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(failed(error)),
+        _ => fs::create_dir_all(folder).map_err(failed)?,
+    }
+    let mut paths = Vec::with_capacity(built.objects.len());
+    for (place, object) in built.objects.iter().enumerate() {
+        let path = folder.join(format!("{place}.o"));
+        fs::write(&path, &object.bytes).map_err(failed)?;
+        paths.push(path);
+    }
+    Ok(paths)
+}
+
+fn warnings(built: &Built) -> Vec<String> {
+    let damaged = built
+        .damaged
+        .iter()
+        .map(|path| format!("`{}` was damaged in the cache; its module is compiled again", path.display()));
+    let unwritten = built.unwritten.iter().map(|error| format!("the cache cannot be written: {error}"));
+    damaged.chain(unwritten).collect()
+}
+
+fn manifest(project: &Project, settings: &Settings) -> Manifest {
+    Manifest {
+        name: project.manifest.text("package.name").to_owned(),
+        version: project.manifest.text("package.version").to_owned(),
+        rt: env!("CARGO_PKG_VERSION").to_owned(),
+        abi: rt_abi::ABI_VERSION,
+        target: settings.target,
+        libc: settings.libc,
+        mode: if settings.code.mode == BuildMode::Release { Mode::Release } else { Mode::Development },
+        backend: Backend::Cranelift,
+        source_date: std::env::var("SOURCE_DATE_EPOCH").ok().and_then(|seconds| seconds.parse().ok()),
+        lock: fs::read(project.folder.join(LOCK_FILE)).ok(),
+        features: Vec::new(),
+        functions: Vec::new(),
+    }
+}
+
+/// The form of the program that `--emit` writes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Emit {
+    /// The IR of rt.
+    Ir,
+    /// The IR of Cranelift.
+    Clif,
+}
+
+impl Emit {
+    /// The form with a name.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "ir" => Some(Self::Ir),
+            "clif" => Some(Self::Clif),
+            _ => None,
+        }
+    }
+}
+
+/// Writes the modules of a program to `.rt/ir/` or `.rt/clif/`, one file for each, and gives the paths.
+///
+/// # Errors
+///
+/// What the code generator refuses, or a file that cannot be written.
+pub fn emit(form: Emit, folder: &Path, lowered: &Lowered, settings: &Settings) -> Result<Vec<PathBuf>, Failure> {
+    let folder = folder.join(match form {
+        Emit::Ir => ".rt/ir",
+        Emit::Clif => ".rt/clif",
+    });
+    let written = lowered.program.modules.iter().map(|module| match form {
+        Emit::Ir => {
+            let path = folder.join(format!("{}.ir", module.name.replace('%', "%25").replace('/', "%2F")));
+            let text = rtc_ir::printer::print(module);
+            let written = fs::create_dir_all(&folder).and_then(|()| fs::write(&path, text));
+            written.map(|()| path).map_err(|error| Failure::io(&folder, &error))
+        }
+        Emit::Clif => {
+            let functions = rtc_codegen_cranelift::clif(module, &settings.code);
+            let functions = functions.map_err(|error| Failure::Other(error.to_string()))?;
+            rtc_codegen_cranelift::write_clif(&folder, &module.name, &functions)
+                .map_err(|error| Failure::io(&folder, &error))
+        }
+    });
+    written.collect()
+}
+
+/// The table of `--timings`: the stages, the modules and how many came from the cache.
+#[must_use]
+pub fn table(timings: &Timings) -> String {
+    let mut out = String::new();
+    let mut line = |time: std::time::Duration, what: &str| {
+        // Writing to a string cannot fail.
+        let _ = writeln!(out, "{:>9.1} ms  {what}", time.as_secs_f64() * 1000.0);
+    };
+    for (stage, time) in &timings.stages {
+        line(*time, &stage.to_string());
+    }
+    for module in &timings.modules {
+        line(module.time, &format!("  {}{}", module.name, if module.cached { " (cache)" } else { "" }));
+    }
+    let (all, compiled) = (timings.modules.len(), timings.compiled().count());
+    let rate = ((all - compiled) * 100).checked_div(all).unwrap_or(0);
+    let _ = writeln!(out, "{compiled} of {all} objects compiled, {rate} % from the cache");
+    out
+}

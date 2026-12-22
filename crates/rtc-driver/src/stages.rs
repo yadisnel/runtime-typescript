@@ -48,6 +48,15 @@ pub struct Built {
     pub unwritten: Option<io::Error>,
 }
 
+/// The IR of a program.
+#[derive(Clone, Debug)]
+pub struct Lowered {
+    /// The program, with its preemption points.
+    pub program: rtc_ir::Program,
+    /// How long it took.
+    pub timings: Timings,
+}
+
 /// Why a program has no objects.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BuildError {
@@ -80,18 +89,18 @@ struct Made {
 }
 
 impl Driver<'_> {
-    /// Compiles `program`, the checked program of `files`, which has no errors. `handlers` are the exports that the
-    /// server calls.
+    /// Lowers `program`, the checked program of `files`, which has no errors. `handlers` are the exports that the server
+    /// calls.
     ///
     /// # Errors
     ///
     /// Something in the program that is not compiled.
-    pub fn build(
+    pub fn lower(
         &self,
         program: &Program,
         files: &[File<'_>],
         handlers: Vec<(usize, String)>,
-    ) -> Result<Built, BuildError> {
+    ) -> Result<Lowered, BuildError> {
         let workers = Threads(self.options.workers);
         let mut timings = Timings::default();
         let options = rtc_analysis::Options { handlers, ..Default::default() };
@@ -102,7 +111,17 @@ impl Driver<'_> {
             return Err(BuildError::Unsupported(lowered.unsupported));
         }
         preempt::add(&mut lowered.program);
-        let made = timings.stage(Stage::Code, || self.objects(&lowered.program, &workers));
+        Ok(Lowered { program: lowered.program, timings })
+    }
+
+    /// Compiles a program, or takes its objects from the cache.
+    ///
+    /// # Errors
+    ///
+    /// What the code generator refuses.
+    pub fn compile(&self, lowered: Lowered) -> Result<Built, BuildError> {
+        let Lowered { program, mut timings } = lowered;
+        let made = timings.stage(Stage::Code, || self.objects(&program));
         let mut built = Built { objects: Vec::new(), timings, damaged: Vec::new(), unwritten: None };
         for made in made.map_err(BuildError::Codegen)? {
             built.objects.push(made.object);
@@ -114,9 +133,9 @@ impl Driver<'_> {
     }
 
     /// The object of each module and the program object.
-    fn objects(&self, program: &rtc_ir::Program, workers: &Threads) -> Result<Vec<Made>, CodegenError> {
+    fn objects(&self, program: &rtc_ir::Program) -> Result<Vec<Made>, CodegenError> {
         let modules = &program.modules;
-        let made = in_parallel(workers, modules.len(), |index| {
+        let made = in_parallel(&Threads(self.options.workers), modules.len(), |index| {
             let module = &modules[index];
             let compile = || self.backend.compile_module(module, self.options);
             self.object(&module.name, self.key("module", print(module).as_bytes()), compile)

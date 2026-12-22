@@ -7,5 +7,5 @@ pub mod stages;
 pub mod timings;
 mod workers;
 
-pub use stages::{BuildError, Built, Driver};
+pub use stages::{BuildError, Built, Driver, Lowered};
 pub use timings::{ModuleTime, Stage, Timings};

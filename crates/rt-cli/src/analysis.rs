@@ -11,7 +11,7 @@ use rtc_resolve::entries::{Entries, Entry, EntryKind, entries};
 use rtc_resolve::graph::{Graph, GraphModule, build_with};
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Root, TargetKind};
-use rtc_types::{File, Linked, check_linked};
+use rtc_types::{Checked, File, Linked, check_linked};
 
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
@@ -26,6 +26,10 @@ pub struct Analysis {
     pub sources: Vec<Source>,
     /// The modules and their imports.
     pub graph: Graph,
+    /// The checked program of the modules that have types.
+    pub checked: Checked,
+    /// The module of the graph that each file of the checked program is.
+    pub typed: Vec<usize>,
 }
 
 /// Checks the modules the entry points of the project reach; with `paths`, the files of those paths and what they
@@ -49,7 +53,8 @@ pub fn analyse(
     let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
     let mut found = of_entries(&roots, &graph);
     found.extend(graph.diagnostics.iter().map(|d| diagnostic(d.code, &d.message, (d.index, d.start, d.end), "")));
-    found.extend(of_types(&mut graph, &sources));
+    let (checked, typed) = check(&mut graph, &sources);
+    found.extend(of_types(&checked, &typed));
     found.extend(rtx::warnings(&graph, Path::new(&context.toolchain)));
     if let Some((drift, file)) = tsconfig::drift(&project.folder, sources.len()) {
         found.extend(drift);
@@ -59,7 +64,7 @@ pub fn analyse(
         let chosen: Vec<usize> = graph.entries.clone();
         found.retain(|d| d.primary.as_ref().is_none_or(|p| chosen.contains(&p.span.file)));
     }
-    Ok(Analysis { found: complete(found, &sources), sources, graph })
+    Ok(Analysis { found: complete(found, &sources), sources, graph, checked, typed })
 }
 
 /// The entry points the paths of the command leave: the files they name and the source files of the folders.
@@ -140,8 +145,14 @@ fn of_entries(roots: &Entries, graph: &Graph) -> Vec<Diagnostic> {
     roots.diagnostics.iter().filter_map(placed).collect()
 }
 
-/// The type errors and the strict rules, over the modules the graph has parsed.
-fn of_types(graph: &mut Graph, sources: &[Source]) -> Vec<Diagnostic> {
+/// The type errors and the strict rules.
+fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
+    let found = checked.diagnostics.iter();
+    found.map(|d| diagnostic(d.code, &message(d), (typed[d.file], d.start, d.end), &d.label)).collect()
+}
+
+/// Checks the modules the graph has parsed: the program, and the module that each of its files is.
+fn check(graph: &mut Graph, sources: &[Source]) -> (Checked, Vec<usize>) {
     let typed = |module: &GraphModule| matches!(module.kind, TargetKind::Source | TargetKind::Declaration);
     let ids: Vec<usize> = (0..graph.modules.len()).filter(|id| typed(&graph.modules[*id])).collect();
     let place: HashMap<usize, usize> = ids.iter().enumerate().map(|(place, id)| (*id, place)).collect();
@@ -156,12 +167,12 @@ fn of_types(graph: &mut Graph, sources: &[Source]) -> Vec<Diagnostic> {
             Linked { file: File { name, text: &sources[*id].text }, module: module.program.take(), imports }
         })
         .collect();
-    let checked = check_linked(program);
-    checked
-        .diagnostics
-        .iter()
-        .map(|d| diagnostic(d.code, &message(d), (ids[d.file], d.start, d.end), &d.label))
-        .collect()
+    let mut checked = check_linked(program);
+    // What comes after the checker says where a module is in the project.
+    for module in &mut checked.program.modules {
+        module.name = name(&graph.modules[ids[module.file]]);
+    }
+    (checked, ids)
 }
 
 /// The message of a type error, with the number of the official compiler when no code of rt stands for it.
@@ -188,6 +199,18 @@ fn name(module: &GraphModule) -> String {
 }
 
 impl Analysis {
+    /// The names of the files of the checked program.
+    #[must_use]
+    pub fn names(&self) -> Vec<String> {
+        self.typed.iter().map(|id| name(&self.graph.modules[*id])).collect()
+    }
+
+    /// The files of the checked program, with the names of [`names`](Self::names).
+    #[must_use]
+    pub fn files<'a>(&'a self, names: &'a [String]) -> Vec<File<'a>> {
+        names.iter().zip(&self.typed).map(|(name, id)| File { name, text: &self.sources[*id].text }).collect()
+    }
+
     /// The graph as `rt check --graph` prints it: the modules in the order they initialize, each with its imports, then
     /// those that only give types.
     #[must_use]

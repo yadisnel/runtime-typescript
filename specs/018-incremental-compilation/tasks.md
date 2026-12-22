@@ -8,7 +8,7 @@
 - [x] T002 [US1] `crates/rtc-cache/src/key.rs` and `store.rs`: keys, layout, checksums (FR-002, FR-004, FR-009)
 - [ ] T003 [US1] `crates/rtc-driver/src/stages.rs`: cache lookups per stage, whole-program facts in codegen keys (FR-001, FR-003)
 - [x] T004 [US1] `crates/rtc-cache/tests/`: concurrent builds and corruption tests (FR-005, FR-009, SC-003)
-- [ ] T005 [US1] `rt build --timings` (FR-008)
+- [x] T005 [US1] `rt build --timings` (FR-008)
 
 ## Phase 2: story 2, shared artefacts (P2)
 

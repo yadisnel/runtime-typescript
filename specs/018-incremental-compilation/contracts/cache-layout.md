@@ -4,7 +4,7 @@
 .rt/cache/
   v<cache-version>/
     parse/<key>.bin   check/<key>.bin   ir/<key>.bin   obj/<backend>/<target>/<key>.o
-    link/<target>/<mode>/   (incremental link state)
+    link/<target>/<mode>/   (the objects of the last link, by their place in it)
     link.lock               (held by the build that links)
 ~/.cache/rt/
   std/<toolchain>/...   deps/<name>@<version>/<target>/...
