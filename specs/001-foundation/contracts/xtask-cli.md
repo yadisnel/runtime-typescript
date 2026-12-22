@@ -19,7 +19,25 @@ usage or environment error.
 | `cargo xtask origin` | `--write`, `--check`, `--tree-hash <folder>` | Generated tables of `docs/origin.md`; the SHA-256 of a folder row (FR-017) |
 | `cargo xtask check-workflows` | | `actionlint` and SHA pinning (FR-016) |
 | `cargo xtask check-rtx` | | Pages, stabilizations and announced removals of the experimental modules (040 FR-013 to FR-015) |
+| `cargo xtask api-diff` | `[<tag>]` | The exports of `rt:*` against the last release, and the version they ask for (040 FR-016) |
 | `cargo xtask ci` | `--quick` | Every gate in order (FR-011) |
+
+### `cargo xtask api-diff`
+
+```ts
+cargo xtask api-diff [<tag>]
+```
+
+Checks the `std` of the tag, by default the last release, and the one of the working tree, and compares the exports of
+their `rt:*` modules with the members of the types they lead to. The version of `Cargo.toml` must be at least the one
+that the changes ask for:
+
+| Change | From 1.0 | Before 1.0 |
+| --- | --- | --- |
+| A new module or export, an optional member, a member of a class, more optional parameters, a member no longer readonly | minor | patch |
+| Any other difference in a type, and an export that is gone | major | minor |
+
+From 1.0, an export that is gone must have `@deprecated` in the comment of its declaration in the release compared.
 
 ### `cargo xtask fuzz`
 
