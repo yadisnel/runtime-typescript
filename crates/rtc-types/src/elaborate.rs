@@ -318,7 +318,10 @@ impl Checker {
                 self.report(codes::NOT_ASSIGNABLE, at, message);
             }
         }
-        self.ir.expression(self.file, expr, target);
+        // The literal makes an array, whatever object type with elements it is given to.
+        let is_array = self.is_array_like(target);
+        let made = if is_array { target } else { self.types.intern(Type::Array { element, readonly: false }) };
+        self.ir.expression(self.file, expr, made);
         target
     }
 
