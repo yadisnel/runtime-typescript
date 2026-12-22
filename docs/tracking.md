@@ -4,6 +4,17 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: base64, base32 and hexadecimal (027)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 027 T005 |
+| Tests | `rt-std-encoding`, green on macOS, for arm64 and for x86-64 (SSE4.1 and AVX2, through Rosetta) |
+| Not checked | Coverage, Miri and Linux |
+
+Nine changes made on purpose to the vector and the portable code each failed a test. On the owner's Mac, with other work
+on it, NEON encoded base64 at 14 GB/s and decoded it at 8 GB/s. The measurement of SC-002 is that of T009, on x86-64.
+
 ## 22-12-2026: the native part of `rt:json` (026)
 
 | Item | Result |

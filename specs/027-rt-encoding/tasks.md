@@ -14,7 +14,7 @@ Tests of each story come first and are seen to fail.
 ## Phase 3: the module
 - [ ] T003 [US1] `std/encoding/`: `base64.encode`, `base64.decode`, `base32.encode`, `base32.decode`, `hex.encode`, `hex.decode`, `url.encodeComponent`, `url.decodeComponent`, `url.encodeForm`, `url.decodeForm`, `csv.parse`, `csv.stringify`, `csv.reader`, `csv.writer` (FR-001, FR-002, FR-003, FR-006)
 - [ ] T004 [US1] `std/encoding/`: `msgpack.encode`, `msgpack.decode`, `protobuf.schema`, `protobuf.encode`, `protobuf.decode`, `utf16.encode`, `utf16.decode` (FR-001, FR-004, FR-005)
-- [ ] T005 `crates/rt-std-encoding/src/simd.rs`: SIMD base64 and hex (FR-002)
+- [x] T005 `crates/rt-std-encoding/`: SIMD base64, base32 and hex with run-time dispatch in `src/arch/` (FR-002)
 - [ ] T006 `crates/rtc-comptime/src/proto.rs`: proto3 parsing at build time (FR-005)
 - [ ] T007 [US2] `std/encoding/msgpack.ts`: generated MessagePack codecs (FR-004)
 

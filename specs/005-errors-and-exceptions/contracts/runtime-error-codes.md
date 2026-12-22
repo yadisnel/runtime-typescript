@@ -21,6 +21,7 @@ that no code is listed twice.
 | `ERR_CODE_POINT` | `RangeError` | 010 | `String.fromCodePoint` with a value that is no code point |
 | `ERR_REPEAT_COUNT` | `RangeError` | 010 | `repeat` with a negative or infinite count |
 | `ERR_RADIX` | `RangeError` | 010 | `toString` with a radix outside 2 to 36 |
+| `ERR_BASE32` | `SyntaxError` | 027 | Malformed base32 input |
 | `ERR_BASE64` | `SyntaxError` | 027 | Malformed base64 input |
 | `ERR_CORE_STOPPED` | `Error` | 030 | The target core stopped during `submitTo` |
 | `ERR_CRYPTO_AUTH` | `CryptoError` | 046 | Authentication tag or signature did not verify |
