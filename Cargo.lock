@@ -110,6 +110,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rtc-cache"
+version = "0.1.0"
+dependencies = [
+ "rt-blake3",
+]
+
+[[package]]
 name = "rtc-codegen-common"
 version = "0.1.0"
 dependencies = [
