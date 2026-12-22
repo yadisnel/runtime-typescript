@@ -416,6 +416,10 @@ impl Checker {
                 Some(constraint) => constraint != *m && self.iterable(constraint),
                 None => false,
             },
+            Type::Intersection(members) => {
+                let members = members.clone();
+                members.into_iter().any(|member| self.iterable(member))
+            }
             _ => !self.iterates_async_alone(*m) && self.iterated(*m).is_some(),
         })
     }

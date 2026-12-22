@@ -93,6 +93,8 @@ impl Checker {
 
     /// `left + right`: two numbers, two bigints, or a string with anything.
     fn addition(&mut self, operation: Operation, left: Operand, right: Operand) -> TypeId {
+        let read = |operand: Operand| Operand { ty: self.read_as(operand.ty), ..operand };
+        let (left, right) = (read(left), read(right));
         for (kind, sum) in [(Kind::Number, well_known::NUMBER), (Kind::BigInt, well_known::BIGINT)] {
             if self.is_kind(left.ty, kind) && self.is_kind(right.ty, kind) {
                 return sum;
@@ -117,6 +119,7 @@ impl Checker {
 
     /// The operand of `++` or `--`, which gives a number or a bigint: TS2356 for any other.
     pub(crate) fn stepped(&mut self, operand: Operand) -> TypeId {
+        let operand = Operand { ty: self.read_as(operand.ty), ..operand };
         let unchecked = operand.ty == well_known::ERROR;
         if !unchecked && !self.is_arithmetic(operand.ty) {
             let message = "An arithmetic operand must be of type 'any', 'number', 'bigint' or an enum type.".to_owned();
@@ -140,7 +143,11 @@ impl Checker {
             Type::Boolean | Type::BooleanLiteral(_) => kind == Kind::Boolean,
             Type::EnumMember { value, .. } => *value != member && self.is_kind(*value, kind),
             Type::Param(param) => self.types.constraint(*param).is_some_and(|c| c != member && self.is_kind(c, kind)),
+            Type::Intersection(members) => members.iter().any(|part| self.is_kind(*part, kind)),
             Type::Never => true,
+            Type::Utility { .. } => {
+                self.types.bounds(member).is_some_and(|b| b.read != member && self.is_kind(b.read, kind))
+            }
             _ => false,
         })
     }
