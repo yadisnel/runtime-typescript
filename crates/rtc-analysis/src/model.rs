@@ -5,8 +5,8 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use rtc_swc::ast::{
-    AssignPat, BindingIdent, Class, Expr, Ident, MemberExpr, MemberProp, Module, OptChainBase, Pat, PropName, Stmt,
-    SuperProp,
+    AssignPat, BindingIdent, Class, Expr, Ident, Lit, MemberExpr, MemberProp, Module, OptChainBase, Pat, PropName,
+    Stmt, SuperProp,
 };
 use rtc_swc::common::Span;
 use rtc_types::intern::{Type, TypeId};
@@ -199,6 +199,12 @@ impl<'p> Model<'p> {
         crate::collect::collect(program)
     }
 
+    /// Whether the top level of the module of `file` waits (009 FR-015).
+    #[must_use]
+    pub fn waits_at_top(&self, file: usize) -> bool {
+        self.modules.get(&file).is_some_and(|&id| self.functions[id].is_async)
+    }
+
     /// The function declared, or written as an expression, at `node`.
     #[must_use]
     pub fn function_at(&self, node: Node) -> Option<FunctionId> {
@@ -368,12 +374,23 @@ impl<'p> Model<'p> {
         {
             return member_name(&member.prop).map(|name| format!("[Symbol.{name}]")).into_iter().collect();
         }
+        match peel(key) {
+            Expr::Lit(Lit::Str(text)) => return vec![text.value.to_string_lossy().into_owned()],
+            Expr::Lit(Lit::Num(number)) => return vec![number.value.to_string()],
+            _ => {}
+        }
         let Some(ty) = self.program.type_of(file, key) else { return Vec::new() };
-        let literal = |id: TypeId| match self.program.types.get(id) {
+        self.program.types.members(ty).into_iter().filter_map(|member| self.literal_name(member)).collect()
+    }
+
+    /// The name that a value of the literal type `ty` is as a key.
+    fn literal_name(&self, ty: TypeId) -> Option<String> {
+        match self.program.types.get(ty) {
             Type::StringLiteral(text) => Some(text.clone()),
+            Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
+            Type::EnumMember { value, .. } => self.literal_name(*value),
             _ => None,
-        };
-        self.program.types.members(ty).into_iter().filter_map(literal).collect()
+        }
     }
 }
 
@@ -412,7 +429,7 @@ pub fn member_name(prop: &MemberProp) -> Option<String> {
         MemberProp::Ident(name) => Some(name.sym.to_string()),
         MemberProp::PrivateName(name) => Some(format!("#{}", name.name)),
         MemberProp::Computed(computed) => match computed.expr.as_ref() {
-            Expr::Lit(rtc_swc::ast::Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
+            Expr::Lit(Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
             _ => None,
         },
     }
@@ -423,11 +440,23 @@ pub fn member_name(prop: &MemberProp) -> Option<String> {
 pub fn super_name(prop: &SuperProp) -> Option<String> {
     match prop {
         SuperProp::Ident(name) => Some(name.sym.to_string()),
-        SuperProp::Computed(_) => None,
+        SuperProp::Computed(computed) => match peel(&computed.expr) {
+            Expr::Lit(Lit::Str(text)) => Some(text.value.to_string_lossy().into_owned()),
+            _ => None,
+        },
     }
 }
 
-/// The name a key of a class, a pattern or an object literal has, a computed one read through `model`.
+/// The names the key of a pattern may be: one, or for a computed key the ones of its literal type.
+#[must_use]
+pub fn pattern_names(model: &Model<'_>, file: usize, key: &PropName) -> Vec<String> {
+    match key {
+        PropName::Computed(computed) => model.key_names(file, &computed.expr),
+        key => key_name(model, file, key).into_iter().collect(),
+    }
+}
+
+/// The name a key of a class or an object literal has, a computed one read through `model`.
 #[must_use]
 pub fn key_name(model: &Model<'_>, file: usize, key: &PropName) -> Option<String> {
     match key {

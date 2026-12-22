@@ -10,6 +10,11 @@ function connect(url?: string, options?: { tls?: TlsClientOptions; poolSize?: i3
 
 RESP3 client (D-027) with a per-core pool (default 2 connections per core) for commands and one connection per core for subscriptions; `redis://`, `rediss://` and `unix://` URLs; Redis 7 and later, Valkey 8 and later; Sentinel and Cluster with slot routing and `MOVED`/`ASK` handling.
 
+When a connection is lost, the commands that did not leave go to another one, and those that the server may have run fail.
+In a cluster the first key of a command decides its node. A command is sent again at most 16 times: at once after `MOVED`
+and `ASK`, and after 10 ms, doubled each time up to one second, after `TRYAGAIN` and `CLUSTERDOWN`. With Sentinel, the
+server that a Sentinel names must answer `master` to `ROLE`.
+
 ### `Redis.prototype.get`
 
 ```ts

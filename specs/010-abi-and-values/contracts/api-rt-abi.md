@@ -30,6 +30,15 @@ extern "C-unwind" fn rt_alloc_arena(type_id: u32, size: u32) -> *mut u8;
 
 Allocates in the current request arena, or in the heap when no arena is active.
 
+### `rt_alloc_beside`
+
+```rust
+extern "C-unwind" fn rt_alloc_beside(type_id: u32, size: u32, held: *mut u8) -> *mut u8;
+```
+
+Allocates an object that will hold `held`: in the current arena when `held` is in an arena, and else in the heap. `held`
+can be any word: `null`, `undefined` and a small `bigint` are in no arena.
+
 ### `rt_alloc_array`
 
 ```rust
@@ -316,6 +325,31 @@ extern "C-unwind" fn rt_string_to_well_formed(s: *mut u8, region: u8) -> *mut u8
 ```
 
 `s.toWellFormed()`.
+
+### `rt_string_normalize`
+
+```rust
+extern "C-unwind" fn rt_string_normalize(s: *mut u8, form: *mut u8, region: u8) -> *mut u8;
+```
+
+`s.normalize(form)`. A form that is not `NFC`, `NFD`, `NFKC` or `NFKD` throws `RangeError` `ERR_NORMAL_FORM`.
+
+### `rt_string_to_locale_case`
+
+```rust
+extern "C-unwind" fn rt_string_to_locale_case(s: *mut u8, tag: *mut u8, upper: u8, region: u8) -> *mut u8;
+```
+
+`s.toLocaleUpperCase(tag)`, or `s.toLocaleLowerCase(tag)` when `upper` is 0. `tag` passed `rt_locale_checked`, or is empty
+for the rules of no language.
+
+### `rt_locale_checked`
+
+```rust
+extern "C-unwind" fn rt_locale_checked(tag: *mut u8) -> *mut u8;
+```
+
+`tag` itself. One that the grammar of ECMA-402 does not have throws `RangeError` `ERR_LOCALE`.
 
 ### `rt_string_buffer_new`
 
@@ -647,7 +681,8 @@ Dividing by zero throws `RangeError` `ERR_DIV_ZERO`; a result over 2^20 bits or 
 extern "C-unwind" fn rt_bigint_unary(op: u32, bits: u64, a: u64, region: u8) -> u64;
 ```
 
-`-a` (0), `~a` (1), `BigInt.asIntN(bits, a)` (2) and `BigInt.asUintN(bits, a)` (3).
+`-a` (0), `~a` (1), `BigInt.asIntN(bits, a)` (2) and `BigInt.asUintN(bits, a)` (3). More bits than 2^53 − 1 throw
+`RangeError` `ERR_BIGINT_RANGE`.
 
 ### `rt_bigint_compare`
 
@@ -656,6 +691,39 @@ extern "C" fn rt_bigint_compare(a: u64, b: u64) -> i32;
 ```
 
 The order of two `bigint` values: −1, 0 or 1.
+
+### `rt_bigint_compare_number`
+
+```rust
+extern "C" fn rt_bigint_compare_number(a: u64, number: f64) -> f64;
+```
+
+The order of a `bigint` and a number by their mathematical values: −1, 0 or 1, and a `NaN` when the number is one.
+
+### `rt_bigint_from_number`
+
+```rust
+extern "C-unwind" fn rt_bigint_from_number(number: f64, region: u8) -> u64;
+```
+
+`BigInt(number)`. A number with decimals, a `NaN` or an infinity throws `RangeError` `ERR_NOT_INTEGER`.
+
+### `rt_bigint_from_string`
+
+```rust
+extern "C-unwind" fn rt_bigint_from_string(text: *mut u8, region: u8) -> u64;
+```
+
+`BigInt(text)`. A text that is no integer throws `SyntaxError` `ERR_BIGINT_SYNTAX`; one of more than 2^20 bits,
+`RangeError` `ERR_BIGINT_RANGE`.
+
+### `rt_bigint_to_number`
+
+```rust
+extern "C" fn rt_bigint_to_number(a: u64) -> f64;
+```
+
+`Number(a)`, rounded to the nearest number and to the even one of two as near.
 
 ### `rt_value_is_array`
 
@@ -799,8 +867,9 @@ without a handler goes once to the function that the runtime gives to `rejection
 extern "C-unwind" fn rt_await(state: *mut u8, promise: *mut u8, resume: extern "C-unwind" fn(*mut u8));
 ```
 
-Runs `resume(state)` in a microtask once the promise is settled, also when it is already. A state in an arena cannot wait
-on a promise of the heap, which can outlive it.
+Runs `resume(state)` in a microtask once the promise is settled, also when it is already. It runs in
+the arena of the state, or without one when the state is in the heap. When the arena of the
+state ends before, for example because the request was cancelled, nothing runs.
 
 ### `rt_microtask_enqueue`
 
@@ -808,7 +877,8 @@ on a promise of the heap, which can outlive it.
 extern "C" fn rt_microtask_enqueue(f: extern "C-unwind" fn(*mut u8), env: *mut u8);
 ```
 
-Queues `f(env)` on the current core.
+Queues `f(env)` on the current core. It runs in the arena of `env`, or without one when `env` is null or in
+the heap, and it does not run when the arena of `env` ends before.
 
 ### `rt_checked_cast_fail`
 
@@ -865,6 +935,14 @@ extern "C-unwind" fn rt_tdz_fail(name: *mut u8) -> !;
 ```
 
 Throws `ReferenceError` `ERR_TDZ`; `name` is a string with the name of the binding.
+
+### `rt_cast_fail`
+
+```rust
+extern "C-unwind" fn rt_cast_fail(expected: *mut u8) -> !;
+```
+
+Throws `TypeError` `ERR_BAD_CAST`, for a cast to some members of a union; `expected` is a string with the type.
 
 ### `rt_property_type_fail`
 

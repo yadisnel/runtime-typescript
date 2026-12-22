@@ -10,6 +10,11 @@ function connect(servers: string | string[], options?: { name?: string; token?: 
 
 NATS client (D-027): one connection per core, reconnection with jittered backoff, server discovery from `INFO`.
 
+Every server is tried once without a wait. After that the wait of each round doubles from 100 ms to 10 seconds, and each
+client takes between half of it and all of it. The subscriptions and the requests go on in the next connection. What is
+published without a connection waits for one, up to 8 MiB. `nkey` is the seed of a user and `creds` is the text of a
+`.creds` file. A server URL has no user or password: the options have them.
+
 ### `NatsClient.prototype.publish`
 
 ```ts
@@ -183,5 +188,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 ```ts
 watch(key?: string): AsyncIterable<KvEntry>;
 ```
+
+The first entries are the last value of each key. A key has letters, digits and `-/_=.`, and `watch` also takes the
+wildcards `*` and `>` as whole parts.
 
 Behaviour as described; errors carry the stable codes of this specification.

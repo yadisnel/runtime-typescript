@@ -28,7 +28,7 @@ fn exprs(program: &Program, file: usize) -> Vec<&Expr> {
 }
 
 fn one(text: &str) -> Program {
-    let checked = check(&[File { name: "main.ts", text }]);
+    let checked = check(&[File { name: "main.ts", text }]).link();
     assert_eq!(checked.diagnostics, [], "{text}");
     checked.program
 }

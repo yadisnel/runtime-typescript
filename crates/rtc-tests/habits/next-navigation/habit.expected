@@ -1,0 +1,9 @@
+error[habit::next-navigation]: the navigation of Next.js does not exist in rt; use the one of `rt:ui`
+ --> src/habit.ts:1:1
+  |
+1 | import { notFound, useRouter } from "next/navigation";
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Import `useRouter`, `usePathname`, `useSearchParams`, `useParams` and `notFound` from `rt:ui`, and `redirect` from `rt:http`.
+
+1 error

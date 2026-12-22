@@ -12,7 +12,7 @@ use std::ptr::NonNull;
 use rt_gc::{Heap, Roots};
 
 #[cfg(not(miri))]
-use crate::fail::{EXIT_UNCAUGHT, end};
+use crate::fail::end_uncaught;
 use crate::lsda::{Landing, landing};
 
 /// The class of rt's exceptions in the Itanium ABI: vendor `ATBI`, language `RTTS`.
@@ -111,7 +111,7 @@ pub(crate) extern "C" fn uncaught(_reason: i32) -> ! {
             unsafe { crate::backtrace::stack(error) }
         },
     );
-    end(&format!("rt: uncaught error: {message}"), EXIT_UNCAUGHT)
+    end_uncaught(&message)
 }
 
 const SEARCH_PHASE: i32 = 1;

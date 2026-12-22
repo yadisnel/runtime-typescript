@@ -1,0 +1,17 @@
+error[habit::next-use-server]: rt has no `"use server"`; use `action` or `query`
+ --> src/habit.ts:1:1
+  |
+1 | "use server";
+  | ^^^^^^^^^^^^
+  |
+  = help: Remove the directive and wrap the function in `action`, or in `query` when it only reads.
+
+error[habit::next-use-server]: rt has no `"use server"`; use `action` or `query`
+ --> src/habit.ts:8:3
+  |
+8 |   "use server";
+  |   ^^^^^^^^^^^^
+  |
+  = help: Remove the directive and wrap the function in `action`, or in `query` when it only reads.
+
+2 errors

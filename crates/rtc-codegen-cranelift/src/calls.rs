@@ -1,6 +1,7 @@
 //! Calls (012 FR-002): of functions, closures, methods and the runtime, with the C calling convention of each target.
 
 use rtc_codegen_common::layout::{Scalar, ValueLayout};
+use rtc_cranelift::ir::condcodes::IntCC;
 use rtc_cranelift::ir::{self, FuncRef, InstBuilder, MemFlagsData, SigRef, types};
 use rtc_cranelift::isa::CallConv;
 use rtc_cranelift::module::Linkage;
@@ -52,6 +53,7 @@ macro_rules! runtime {
 runtime! {
     AllocHeap = "rt_alloc_heap"(I32, I32) -> I64,
     AllocArena = "rt_alloc_arena"(I32, I32) -> I64,
+    AllocBeside = "rt_alloc_beside"(I32, I32, I64) -> I64,
     AllocArray = "rt_alloc_array"(I32, I32, I32, I64, I8) -> I64,
     ArrayGrow = "rt_array_grow"(I64, I32, I32, I64),
     WriteBarrier = "rt_write_barrier"(I64, I64, I64),
@@ -70,6 +72,7 @@ runtime! {
     PromiseNew = "rt_promise_new"(I32, I8) -> I64,
     PromiseResolve = "rt_promise_resolve"(I64, I64),
     PromiseReject = "rt_promise_reject"(I64, I64),
+    Await = "rt_await"(I64, I64, I64),
 }
 
 impl FunctionCx<'_, '_> {
@@ -153,6 +156,11 @@ impl FunctionCx<'_, '_> {
                 let env = env.unwrap_or_else(|| self.int(types::I64, 0));
                 Ok(vec![code, env])
             }
+            Op::BindClosure { closure, object } => {
+                let (closure, object) = (self.parts(*closure), self.one(*object));
+                let has_none = self.b.ins().icmp_imm_u(IntCC::Equal, closure[1], 0);
+                Ok(vec![closure[0], self.b.ins().select(has_none, object, closure[1])])
+            }
             Op::PreemptCheck => {
                 let asked = self.runtime_value(Runtime::NeedPreempt, &[])?;
                 self.when(asked, |f| f.runtime(Runtime::PreemptYield, &[]).map(drop))?;
@@ -189,11 +197,18 @@ impl FunctionCx<'_, '_> {
 
     fn promise(&mut self, op: &Op) -> Codegen<Parts> {
         match op {
-            Op::PromiseNew(ty) => {
+            Op::PromiseNew { region, ty } => {
                 let key = rtc_codegen_common::layout::BuiltInLayout::promise(self.cx.ir, ty).key;
                 let id = self.type_id(&key)?;
-                let heap = self.int(types::I8, crate::memory::HEAP);
-                self.runtime(Runtime::PromiseNew, &[id, heap])
+                let region = self.int(types::I8, crate::memory::region_argument(*region));
+                self.runtime(Runtime::PromiseNew, &[id, region])
+            }
+            Op::PromiseWait { promise, state, resume } => {
+                let resume = self.cx.function(resume)?;
+                let resume = self.callee(resume);
+                let resume = self.b.ins().func_addr(types::I64, resume);
+                let args = [self.one(*state), self.one(*promise), resume];
+                self.runtime(Runtime::Await, &args)
             }
             Op::PromiseResolve { promise, value } => {
                 let promise = self.one(*promise);
@@ -207,7 +222,7 @@ impl FunctionCx<'_, '_> {
                 let args = [self.one(*promise), self.one(*error)];
                 self.runtime(Runtime::PromiseReject, &args)
             }
-            _ => Err(self.error("the state machines of the `async` functions replace `resume_point`")),
+            _ => Err(self.error("the state machines of the `async` functions replace `suspend`")),
         }
     }
 

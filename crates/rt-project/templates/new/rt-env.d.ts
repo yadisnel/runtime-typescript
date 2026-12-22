@@ -24,7 +24,7 @@ type f32 = number;
 type f64 = number;
 
 /** The request context, generic in the route parameters; `rt:http` declares its members. */
-interface Ctx<P extends object = {}> { /* declared by rt:http, 033 */ }
+interface Ctx<P extends object = object> { /* declared by rt:http, 033 */ }
 
 /** Evaluates `f` during the build. */
 declare function comptime<T>(f: () => T): T;

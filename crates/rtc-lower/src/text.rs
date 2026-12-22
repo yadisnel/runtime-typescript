@@ -2,6 +2,7 @@
 //! follow the type of the value, so each array type has a function of its own for them, made the first time that
 //! something asks for it.
 
+use rtc_analysis::escape::Region;
 use rtc_ir::inst::{ConvertOp, IntCond, IntOp, Overflow};
 use rtc_ir::{Op, Signature, Type, Value};
 use rtc_swc::common::Span;
@@ -10,7 +11,6 @@ use rtc_types::intern::TypeId;
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::functions::emit;
-use crate::runtime::REGION_HEAP;
 use crate::ssa::index;
 
 /// The radix numbers are written in.
@@ -19,12 +19,17 @@ const DECIMAL: i64 = 10;
 pub(crate) const TUPLE: &str = "@tuple.";
 
 impl FunctionCx<'_, '_> {
-    /// The text of `value`, of one of the types `types` when it is an object.
-    pub fn text_of(&mut self, value: Value, types: &[TypeId], span: Span) -> Lower<Value> {
+    /// The text of `value`, of one of the types `types` when it is an object. A string made for it goes in `region`.
+    pub fn text_of(&mut self, value: Value, types: &[TypeId], region: i64, span: Span) -> Lower<Value> {
         match self.ty(value) {
             Type::Str => Ok(value),
+            Type::I8 | Type::I32 | Type::I64 => Ok(self.text_of_native(value, types, region)),
+            Type::F32 => {
+                let number = self.as_float(value);
+                self.text_of(number, types, region, span)
+            }
             Type::F64 => {
-                let (radix, region) = (self.int(Type::I32, DECIMAL), self.int(Type::I8, REGION_HEAP));
+                let (radix, region) = (self.int(Type::I32, DECIMAL), self.int(Type::I8, region));
                 Ok(self.call_runtime("rt_number_to_string", vec![value, radix, region]))
             }
             Type::I1 => {
@@ -40,14 +45,16 @@ impl FunctionCx<'_, '_> {
                 Ok(out)
             }
             Type::BigInt => {
-                let args = vec![value, self.int(Type::I32, DECIMAL), self.int(Type::I8, REGION_HEAP)];
+                let args = vec![value, self.int(Type::I32, DECIMAL), self.int(Type::I8, region)];
                 Ok(self.call_runtime("rt_bigint_to_string", args))
             }
             Type::Null => Ok(self.string("null")),
             Type::Undefined => Ok(self.string("undefined")),
-            Type::Union(_) => self.per_member(value, &Type::Str, |f, inner, _| f.text_of(inner, types, span).map(Some)),
-            Type::Array(element) => self.text_of_array(value, &element, types, span),
-            Type::Struct(shape) if self.is_tuple(shape) => self.text_of_tuple(value, shape, types, span),
+            Type::Union(_) => {
+                self.per_member(value, &Type::Str, |f, inner, _| f.text_of(inner, types, region, span).map(Some))
+            }
+            Type::Array(element) => self.text_of_array(value, &element, (types, region), span),
+            Type::Struct(shape) if self.is_tuple(shape) => self.text_of_tuple(value, shape, (types, region), span),
             Type::Struct(_) | Type::Ptr => self.text_of_object(value, types, span),
             ty => self.fail(span, format!("the text of a value of type {ty}")),
         }
@@ -58,27 +65,33 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The text of an element of a list: `""` for `null` and `undefined`.
-    pub fn text_of_element(&mut self, value: Value, types: &[TypeId], span: Span) -> Lower<Value> {
+    fn text_of_element(&mut self, value: Value, types: &[TypeId], region: i64, span: Span) -> Lower<Value> {
         match self.ty(value) {
             Type::Null | Type::Undefined => Ok(self.string("")),
-            Type::Union(_) => {
-                self.per_member(value, &Type::Str, |f, inner, _| f.text_of_element(inner, types, span).map(Some))
-            }
-            _ => self.text_of(value, types, span),
+            Type::Union(_) => self
+                .per_member(value, &Type::Str, |f, inner, _| f.text_of_element(inner, types, region, span).map(Some)),
+            _ => self.text_of(value, types, region, span),
         }
     }
 
-    fn joined(&mut self, parts: Value) -> Value {
-        let (comma, region) = (self.string(","), self.int(Type::I8, REGION_HEAP));
+    fn joined(&mut self, parts: Value, region: i64) -> Value {
+        let (comma, region) = (self.string(","), self.int(Type::I8, region));
         let parts = self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: Type::Ptr, arg: parts }, Type::Ptr);
         self.call_runtime("rt_string_join", vec![parts, comma, region])
     }
 
-    fn text_of_array(&mut self, array: Value, element: &Type, types: &[TypeId], span: Span) -> Lower<Value> {
+    fn text_of_array(
+        &mut self,
+        array: Value,
+        element: &Type,
+        (types, region): (&[TypeId], i64),
+        span: Span,
+    ) -> Lower<Value> {
         let types = self.cx.element_types(types, 0);
-        let mut name = vec![format!("{}#@text.{}", self.cx.out.name, self.cx.identity(element))];
-        if name[0].contains("ptr") {
-            // The objects of two interfaces have one type here.
+        let mut name = vec![format!("{}#@text.{region}.{}", self.cx.out.name, self.cx.identity(element))];
+        let native = types.iter().any(|ty| !self.cx.natives_in(*ty).is_empty());
+        if name[0].contains("ptr") || native {
+            // The objects of two interfaces have one type here, and so do the integers with a sign and without.
             name.extend(types.iter().map(|ty| format!("{ty:?}")));
         }
         let name = name.join(".");
@@ -86,14 +99,14 @@ impl FunctionCx<'_, '_> {
             let signature = Signature { params: vec![self.ty(array)], ret: Type::Str };
             emit(self.cx, name.clone(), span, &signature, None, |f, params| {
                 let length = f.length(params[0]);
-                let parts = f.new_array(&Type::Str, length);
+                let parts = f.new_array(&Type::Str, length, Region::Both);
                 f.each_index(params[0], 0, |f, at, _, _| {
                     let value = f.element(params[0], at, element);
-                    let text = f.text_of_element(value, &types, span)?;
+                    let text = f.text_of_element(value, &types, region, span)?;
                     f.push(parts, text);
                     Ok(())
                 })?;
-                let text = f.joined(parts);
+                let text = f.joined(parts, region);
                 f.body.end(Op::Return(Some(text)));
                 Ok(())
             })?;
@@ -101,17 +114,23 @@ impl FunctionCx<'_, '_> {
         Ok(self.call_op(Op::Call { function: name, args: vec![array] }, Type::Str))
     }
 
-    fn text_of_tuple(&mut self, tuple: Value, shape: u32, types: &[TypeId], span: Span) -> Lower<Value> {
+    fn text_of_tuple(
+        &mut self,
+        tuple: Value,
+        shape: u32,
+        (types, region): (&[TypeId], i64),
+        span: Span,
+    ) -> Lower<Value> {
         let fields: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
         let size = self.int(Type::I64, i64::from(index(fields.len())));
-        let parts = self.new_array(&Type::Str, size);
+        let parts = self.new_array(&Type::Str, size, Region::Both);
         for (position, ty) in fields.into_iter().enumerate() {
             let value = self.load_field(tuple, index(position), ty);
             let types = self.cx.element_types(types, position);
-            let text = self.text_of_element(value, &types, span)?;
+            let text = self.text_of_element(value, &types, region, span)?;
             self.push(parts, text);
         }
-        Ok(self.joined(parts))
+        Ok(self.joined(parts, region))
     }
 
     /// The text of an object: what its `toString` gives, and `"[object Object]"` for one without it.

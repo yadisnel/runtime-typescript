@@ -324,7 +324,7 @@ pub(crate) struct Translated {
 
 /// The Cranelift IR of `function`, whose symbol is `id`.
 pub(crate) fn translate<'m>(cx: &mut ModuleCx<'m>, function: &'m Function, id: FuncId) -> Codegen<Translated> {
-    if function.is_async {
+    if function.suspends.is_some() {
         return Err(CodegenError::new(&*function.name, "it is still `async`: 009 makes its state machine first"));
     }
     let signature = cx.signature(&function.signature(), false);

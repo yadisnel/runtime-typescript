@@ -30,9 +30,9 @@ Generated per-type encoders and decoders over a SIMD scanner in Rust.
 
 ```text
 std/json/{mod.ts, value.ts, codec.ts, lines.ts, pointer.ts, tests/}
-crates/rt-std-json/src/{scan.rs, number.rs}
+crates/rt-std-json/src/{scan.rs, arch/, read.rs, number.rs, string.rs, write.rs}
 crates/rtc-lower/src/json_codegen.rs
-fuzz/targets/json_typed.rs
+fuzz/targets/{json_reader.rs, json_typed.rs}
 ```
 
 ## Performance budget

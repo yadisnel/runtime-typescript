@@ -9,6 +9,9 @@ use crate::codes;
 use crate::intern::{Signature, Type, TypeId, well_known};
 use crate::overloads::Given;
 
+/// The type of the texts of a tagged template, in the library.
+pub(crate) const TEMPLATE_TEXTS: &str = "TemplateStringsArray";
+
 impl Checker {
     /// The type of a tagged template: what its tag returns.
     pub(crate) fn tagged_template(&mut self, tagged: &TaggedTpl) -> TypeId {
@@ -25,7 +28,7 @@ impl Checker {
             }
             return well_known::ERROR;
         };
-        let texts = self.library_type("TemplateStringsArray").unwrap_or(well_known::ERROR);
+        let texts = self.library_type(TEMPLATE_TEXTS).unwrap_or(well_known::ERROR);
         self.give_type_arguments(given, tagged.type_params.as_deref());
         let apparent = self.apparent_callee(tag);
         if let Type::Object { calls, .. } = self.types.get(apparent).clone()
@@ -62,6 +65,9 @@ impl Checker {
         }
         let signature = self.instantiate_call(signature, given, &types, None);
         self.call_type_arg_spans.clear();
+        self.record_type_arguments(tagged.span);
+        let arguments = std::mem::take(&mut self.last_type_arguments);
+        self.record_instantiation(&tagged.tag, tagged.span, arguments, !given.is_empty());
         self.check_tag_call(tagged, &signature, texts)
     }
 

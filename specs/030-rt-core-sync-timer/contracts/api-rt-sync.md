@@ -229,7 +229,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 ### `select`
 
 ```ts
-function select<T extends Record<string, Promise<unknown>>>(branches: T, signal?: AbortSignal): Promise<SelectResult<T>>;
+function select<T extends { [K in keyof T]: Promise<unknown> }>(branches: T, signal?: AbortSignal): Promise<SelectResult<T>>;
 ```
 
 Resolves with the key and value of the first branch to settle; the others keep running unless they observe the signal.

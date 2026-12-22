@@ -97,7 +97,7 @@ Checks the toolchain installation, the kernel version and io_uring availability,
 rt info [--json]
 ```
 
-Prints the toolchain version, ABI version, targets installed, cache sizes and the project's resolved configuration: each key of `rt.toml` with its value and each absent key whose default is in `contracts/manifest-schema.md`. The values of `database.*url`, `tls.storage_key` and `telemetry.*` print as `(hidden)`, because they may hold a password. Outside a project it prints the toolchain only.
+Prints the toolchain version, ABI version, targets installed, cache sizes and the project's resolved configuration: each key of `rt.toml` with its value and each absent key whose default is in `contracts/manifest-schema.md`. The values of `database.*url`, `tls.storage_key`, `tls.ca_account_key` and `telemetry.*` print as `(hidden)`, because they may hold a password. Outside a project it prints the toolchain only.
 
 ### `rt completions`
 

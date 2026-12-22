@@ -9,34 +9,58 @@ block1(v1: i32):
     return
 }
 
-fn @state() -> void span(m.ts:1:1) {
+fn @wait_for_text(v0: str) -> void span(m.ts:1:1) {
 block0:
-    resume_point 1
+    promise_wait v0, v0, @f
     return
 }
 
-fn @no_value(v0: promise<i32>) -> promise<void> async span(m.ts:1:1) {
+fn @resume_missing(v0: promise<i32>) -> void span(m.ts:1:1) {
+block0:
+    promise_wait v0, v0, @g
+    return
+}
+
+fn @resume_other(v0: promise<i32>) -> void span(m.ts:1:1) {
+block0:
+    promise_wait v0, v0, @f
+    return
+}
+
+fn @value_of_nothing(v0: promise<void>) -> void span(m.ts:1:1) {
+block0:
+    v1 = promise_value v0
+    return
+}
+
+fn @state_of_text(v0: str) -> void span(m.ts:1:1) {
+block0:
+    v1 = promise_state v0
+    return
+}
+
+fn @no_value(v0: promise<i32>) -> promise<void> async.heap.heap span(m.ts:1:1) {
 block0:
     suspend v0, block1
 block1:
     return
 }
 
-fn @other_value(v0: promise<i32>) -> promise<void> async span(m.ts:1:1) {
+fn @other_value(v0: promise<i32>) -> promise<void> async.heap.heap span(m.ts:1:1) {
 block0:
     suspend v0, block1
 block1(v1: str):
     return
 }
 
-fn @void_value(v0: promise<void>) -> promise<void> async span(m.ts:1:1) {
+fn @void_value(v0: promise<void>) -> promise<void> async.heap.heap span(m.ts:1:1) {
 block0:
     suspend v0, block1
 block1(v1: i32):
     return
 }
 
-fn @not_a_promise(v0: i32) -> promise<void> async span(m.ts:1:1) {
+fn @not_a_promise(v0: i32) -> promise<void> async.heap.heap span(m.ts:1:1) {
 block0:
     suspend v0, block1
 block1:

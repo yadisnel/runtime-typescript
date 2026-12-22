@@ -1,0 +1,9 @@
+error[habit::express-handler]: a handler of rt takes `ctx` and returns a `Response`
+ --> src/main.ts:4:22
+  |
+4 | export function show(req: Request, res: Answer): void {
+  |                      ^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Take one parameter, `ctx`, and return a `Response`: `return ctx.json(value)`.
+
+1 error

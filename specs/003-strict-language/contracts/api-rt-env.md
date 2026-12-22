@@ -63,7 +63,7 @@ type f64 = number;
 ### `Ctx`
 
 ```ts
-interface Ctx<P extends object = {}> { /* declared by rt:http, 033 */ }
+interface Ctx<P extends object = object> { /* declared by rt:http, 033 */ }
 ```
 
 The request context, generic in the route parameters.

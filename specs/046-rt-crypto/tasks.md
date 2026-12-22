@@ -13,12 +13,12 @@ Tests of each story come first and are seen to fail.
 - [ ] T003 [US1] `std/crypto/tests/`: seal and open tests with tampering; fail first (FR-001)
 
 ## Phase 3: the module
-- [ ] T004 [US1] `std/crypto/` and `crates/rt-std-crypto`: `hash.sha256`, `hash.sha384`, `hash.sha512`, `hash.blake3`, `hash.stream`, `hmac.sign`, `hmac.verify`, `aead.encrypt`, `aead.decrypt`, `aead.seal`, `aead.open`, `sign.ed25519.generate`, `sign.ed25519.sign`, `sign.ed25519.verify` (FR-001, FR-002, FR-003)
-- [ ] T005 [US1] `std/crypto/` and `crates/rt-std-crypto`: `sign.ecdsa.sign`, `sign.ecdsa.verify`, `sign.rsa.sign`, `sign.rsa.verify`, `kdf.hkdf`, `kdf.pbkdf2`, `kdf.argon2id`, `x25519.generate`, `x25519.agree`, `random.bytes`, `random.int`, `random.token`, `random.uuid`, `constantTimeEqual` (FR-001, FR-002, FR-003, FR-004, FR-005)
-- [ ] T006 [US1] `std/crypto/` and `crates/rt-std-crypto`: `keys.parsePem`, `keys.generateEcdsa`, `keys.generateRsa`, `CryptoError` (FR-001, FR-004, FR-006)
-- [ ] T007 constant-time paths and key zeroing in `crates/rt-std-crypto/src/secret.rs` (FR-003)
+- [ ] T004 [US1] `std/crypto/` and `crates/rt-std-crypto`: `hash.sha256`, `hash.sha384`, `hash.sha512`, `hash.blake3`, `hash.stream`, `hmac.sign`, `hmac.verify`, `aead.encrypt`, `aead.decrypt`, `aead.seal`, `aead.open`, `sign.ed25519.generate`, `sign.ed25519.sign`, `sign.ed25519.verify` (FR-001, FR-002, FR-003). The functions of the crate are done and tested; `std/crypto/` has yet to call them
+- [ ] T005 [US1] `std/crypto/` and `crates/rt-std-crypto`: `sign.ecdsa.sign`, `sign.ecdsa.verify`, `sign.rsa.sign`, `sign.rsa.verify`, `kdf.hkdf`, `kdf.pbkdf2`, `kdf.argon2id`, `x25519.generate`, `x25519.agree`, `random.bytes`, `random.int`, `random.token`, `random.uuid`, `constantTimeEqual` (FR-001, FR-002, FR-003, FR-004, FR-005). The functions of the crate are done and tested; `std/crypto/` has yet to call them
+- [ ] T006 [US1] `std/crypto/` and `crates/rt-std-crypto`: `keys.parsePem`, `keys.generateEcdsa`, `keys.generateRsa`, `CryptoError` (FR-001, FR-004, FR-006). The functions of the crate are done and tested; `std/crypto/` has yet to call them
+- [ ] T007 constant-time paths and key zeroing in `crates/rt-std-crypto/src/secret.rs` (FR-003). The file is done; a `Bytes` with a secret has yet to be zeroed when the collector frees it
 - [ ] T008 `crates/rt-std-crypto/src/lib.rs`: blocking pool for slow operations (FR-004)
-- [ ] T009 `std/crypto/random.ts`: per-core random buffer (FR-005)
+- [ ] T009 `std/crypto/random.ts`: per-core random buffer (FR-005). `rt_std_crypto::random::Pool` is the buffer; each core has yet to keep one
 
 ## Phase 4: closing
 - [ ] T010 `docs/tracking.md`: throughput comparison and constant-time statistics (SC-002, SC-003)

@@ -1,0 +1,9 @@
+error[habit::next-use-client]: rt has no `"use client"`; use `island`
+ --> src/habit.tsx:1:1
+  |
+1 | "use client";
+  | ^^^^^^^^^^^^
+  |
+  = help: Remove the directive and put the component inside `island`.
+
+1 error

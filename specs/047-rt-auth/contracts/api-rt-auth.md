@@ -45,7 +45,7 @@ New id after login (session fixation).
 ### `SessionManager.prototype.middleware`
 
 ```ts
-middleware(): Middleware<{}, { session: S | null }>;
+middleware(): Middleware<object, { session: S | null }>;
 ```
 
 Sets `ctx.state.session`.
@@ -53,7 +53,7 @@ Sets `ctx.state.session`.
 ### `auth`
 
 ```ts
-function auth<U>(options: { session: SessionManager<{ userId: string }>; load: (id: string) => Promise<U | null> }): Middleware<{}, { user: U | null }> & { require(ctx: Ctx): U };
+function auth<U>(options: { session: SessionManager<{ userId: string }>; load: (id: string) => Promise<U | null> }): Middleware<object, { user: U | null }> & { require(ctx: Ctx): U };
 ```
 
 Adds `ctx.auth.require()` of section 9.2 (401 without a session) and `ctx.state.user`.

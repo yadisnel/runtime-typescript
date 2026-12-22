@@ -1,0 +1,3991 @@
+# What to write in rt for an API of another framework (016 FR-012): the names of the API, the framework it is from, the
+# construct of rt, what to know about it and an example. `rt explain --from <api>` prints a row, and
+# `crates/rt-cli/tests/equivalents.rs` compiles every example.
+
+[[equivalent]]
+from = ["useState", "React.useState"]
+framework = "React"
+rt = "`signal` of `rt:ui`"
+notes = "Read the value with a call, `count()`. The component runs once, so no other code runs again when the value changes."
+example = '''
+import { signal } from "rt:ui";
+export function Counter() {
+  const [count, setCount] = signal(0);
+  return <button onClick={() => setCount((n) => n + 1)}>{count()}</button>;
+}
+'''
+
+[[equivalent]]
+from = ["useEffect", "React.useEffect"]
+framework = "React"
+rt = "`effect` of `rt:ui`"
+notes = "It runs again when a signal it reads changes. There is no list of dependencies."
+example = '''
+import { effect, signal } from "rt:ui";
+export function Title() {
+  const [name] = signal("Ada");
+  effect(() => {
+    console.log(name());
+  });
+  return <h1>{name()}</h1>;
+}
+'''
+
+[[equivalent]]
+from = ["useEffect with an empty list", "componentDidMount"]
+framework = "React"
+rt = "`onMount` of `rt:ui`"
+notes = "It runs once in the browser, after the component is in the page."
+example = '''
+import { onMount } from "rt:ui";
+export function Mounted() {
+  onMount(() => console.log("mounted"));
+  return <p>Ready</p>;
+}
+'''
+
+[[equivalent]]
+from = ["useEffect cleanup", "componentWillUnmount"]
+framework = "React"
+rt = "`onCleanup` of `rt:ui`"
+notes = "Call it in a component or in an effect. The function that an effect returns does the same."
+example = '''
+import { onCleanup, onMount } from "rt:ui";
+export function Clock() {
+  onMount(() => {
+    const timer = setInterval(() => console.log("tick"), 1000);
+    onCleanup(() => clearInterval(timer));
+  });
+  return <p>Clock</p>;
+}
+'''
+
+[[equivalent]]
+from = ["useLayoutEffect", "React.useLayoutEffect", "useInsertionEffect"]
+framework = "React"
+rt = "`effect` of `rt:ui`"
+notes = "An effect runs after the elements it reads are updated, so there is one kind of effect."
+example = '''
+import { effect, signal } from "rt:ui";
+export function Panel() {
+  const [open] = signal(false);
+  effect(() => console.log(open()));
+  return <div hidden={!open()}>Panel</div>;
+}
+'''
+
+[[equivalent]]
+from = ["useMemo", "React.useMemo"]
+framework = "React"
+rt = "`computed` of `rt:ui`"
+notes = "It takes no list of dependencies and gives a function that reads the value."
+example = '''
+import { computed, signal } from "rt:ui";
+export function Total() {
+  const [price] = signal(10);
+  const total = computed(() => price() * 2);
+  return <p>{total()}</p>;
+}
+'''
+
+[[equivalent]]
+from = ["useCallback", "React.useCallback"]
+framework = "React"
+rt = "A function"
+notes = "A component runs once, so its functions are made once and need nothing around them."
+example = '''
+import { signal } from "rt:ui";
+export function Counter() {
+  const [count, setCount] = signal(0);
+  const add = (): void => setCount((n) => n + 1);
+  return <button onClick={add}>{count()}</button>;
+}
+'''
+
+[[equivalent]]
+from = ["React.memo", "memo", "PureComponent"]
+framework = "React"
+rt = "A component"
+notes = "A component runs once and only what reads a signal is updated, so no component runs again without need."
+example = '''
+export function Row(props: { name: string }) {
+  return <li>{props.name}</li>;
+}
+'''
+
+[[equivalent]]
+from = ["useRef for a value", "React.useRef"]
+framework = "React"
+rt = "A variable of the component"
+notes = "A component runs once, so a variable keeps its value."
+example = '''
+export function Clicks() {
+  let clicks = 0;
+  return <button onClick={() => { clicks += 1; console.log(clicks); }}>Count</button>;
+}
+'''
+
+[[equivalent]]
+from = ["useReducer", "React.useReducer"]
+framework = "React"
+rt = "`store` of `rt:ui`"
+notes = "Write each change as a function that calls the setter."
+example = '''
+import { store } from "rt:ui";
+export function Cart() {
+  const [cart, setCart] = store({ items: 0, open: false });
+  const add = (): void => setCart((previous) => ({ items: previous.items + 1 }));
+  return <button onClick={add}>{cart.items}</button>;
+}
+'''
+
+[[equivalent]]
+from = ["createContext", "React.createContext"]
+framework = "React"
+rt = "`createContext` of `rt:ui`"
+notes = "It takes the value that components read when nothing around them gives another one."
+example = '''
+import { createContext } from "rt:ui";
+export const Theme = createContext("light");
+'''
+
+[[equivalent]]
+from = ["useContext", "React.useContext"]
+framework = "React"
+rt = "`useContext` of `rt:ui`"
+notes = "The context has to come from `createContext` of `rt:ui`."
+example = '''
+import { createContext, useContext } from "rt:ui";
+const Theme = createContext("light");
+export function Badge() {
+  return <span class={useContext(Theme)}>New</span>;
+}
+'''
+
+[[equivalent]]
+from = ["Suspense", "React.Suspense"]
+framework = "React"
+rt = "`Suspense` of `rt:ui`"
+notes = "The server sends the fallback first and the content when it is ready."
+example = '''
+import { Suspense } from "rt:ui";
+export function Page() {
+  return <Suspense fallback={<p>Loading</p>}><p>Content</p></Suspense>;
+}
+'''
+
+[[equivalent]]
+from = ["componentDidCatch", "getDerivedStateFromError", "ErrorBoundary"]
+framework = "React"
+rt = "`ErrorBoundary` of `rt:ui`"
+notes = "`fallback` takes the error and a function that tries again."
+example = '''
+import { ErrorBoundary } from "rt:ui";
+export function Safe() {
+  return (
+    <ErrorBoundary fallback={(error, reset) => <button onClick={reset}>{error.message}</button>}>
+      <p>Content</p>
+    </ErrorBoundary>
+  );
+}
+'''
+
+[[equivalent]]
+from = ["createPortal", "ReactDOM.createPortal"]
+framework = "React"
+rt = "`Portal` of `rt:ui`"
+notes = "`mount` is a CSS selector. Without it the content goes at the end of the body."
+example = '''
+import { Portal } from "rt:ui";
+export function Dialog() {
+  return <Portal mount="#dialogs"><p>Are you sure?</p></Portal>;
+}
+'''
+
+[[equivalent]]
+from = ["useTransition", "startTransition", "React.startTransition"]
+framework = "React"
+rt = "`batch` of `rt:ui`"
+notes = "Several changes inside `batch` update the page once."
+example = '''
+import { batch, signal } from "rt:ui";
+export function Reset() {
+  const [first, setFirst] = signal("a");
+  const [last, setLast] = signal("b");
+  const clear = (): void => batch(() => { setFirst(""); setLast(""); });
+  return <button onClick={clear}>{first()}{last()}</button>;
+}
+'''
+
+[[equivalent]]
+from = ["useOptimistic", "React.useOptimistic"]
+framework = "React"
+rt = "`useOptimistic` of `rt:ui`"
+notes = "The state is a function that reads it, such as the getter of a signal."
+example = '''
+import { signal, useOptimistic } from "rt:ui";
+export function Likes() {
+  const [likes] = signal(1);
+  const [shown, add] = useOptimistic(likes, (state: number, change: number) => state + change);
+  return <button onClick={() => add(1)}>{shown()}</button>;
+}
+'''
+
+[[equivalent]]
+from = ["useActionState", "useFormState"]
+framework = "React"
+rt = "`useActionState` of `rt:ui`"
+notes = "It takes an action of `rt:http` and gives functions that read the state."
+example = '''
+import { action } from "rt:http";
+import { useActionState } from "rt:ui";
+const rename = action((_ctx, name: string) => name.trim());
+export function Name() {
+  const [name, submit] = useActionState(rename, "");
+  return <button onClick={() => { void submit("Ada"); }}>{name()}</button>;
+}
+'''
+
+[[equivalent]]
+from = ["useFormStatus"]
+framework = "React"
+rt = "`useFormStatus` of `rt:ui`"
+notes = "`pending`, `data` and `method` are functions that read the state of the form around the component."
+example = '''
+import { useFormStatus } from "rt:ui";
+export function Submit() {
+  const { pending } = useFormStatus();
+  return <button disabled={pending()}>Send</button>;
+}
+'''
+
+[[equivalent]]
+from = ["React.lazy", "lazy", "loadable"]
+framework = "React"
+rt = "`island` of `rt:ui` with `load`"
+notes = "The code of an island goes to the browser when `load` says."
+example = '''
+import { island } from "rt:ui";
+export const Chart = island(() => <div>Chart</div>, { load: "visible" });
+'''
+
+[[equivalent]]
+from = ["dangerouslySetInnerHTML"]
+framework = "React"
+rt = "`unsafeHTML` of `rt:ui`"
+notes = "Pass it only HTML you trust. Any other text in an element is escaped."
+example = '''
+import { unsafeHTML } from "rt:ui";
+export const Note = () => <div>{unsafeHTML("<b>Note</b>")}</div>;
+'''
+
+[[equivalent]]
+from = ["renderToString", "ReactDOMServer.renderToString"]
+framework = "React"
+rt = "`renderToString` of `rt:ui`"
+notes = "It gives a promise, because the components may wait for data."
+example = '''
+import { renderToString } from "rt:ui";
+export async function html(): Promise<string> {
+  return await renderToString(<p>Hello</p>);
+}
+'''
+
+[[equivalent]]
+from = ["renderToPipeableStream", "renderToReadableStream"]
+framework = "React"
+rt = "`render` of `rt:ui`"
+notes = "It gives a `Response` that sends the page while it renders."
+example = '''
+import { render } from "rt:ui";
+export function page(): Response {
+  return render(<p>Hello</p>, { status: 200 });
+}
+'''
+
+[[equivalent]]
+from = ["array.map with key", "key"]
+framework = "React"
+rt = "`For` of `rt:ui`"
+notes = "When the list changes, only the elements of the values that changed are made again."
+example = '''
+import { For } from "rt:ui";
+export function Names(props: { names: string[] }) {
+  return <ul><For each={props.names}>{(name) => <li>{name}</li>}</For></ul>;
+}
+'''
+
+[[equivalent]]
+from = ["conditional rendering", "condition && element"]
+framework = "React"
+rt = "`Show` of `rt:ui`"
+notes = "`children` can be a function that takes the value, which is neither `null` nor `undefined` there."
+example = '''
+import { Show } from "rt:ui";
+export function Hello(props: { name?: string }) {
+  return <Show when={props.name} fallback={<p>Hello</p>}>{(name) => <p>Hello, {name}</p>}</Show>;
+}
+'''
+
+[[equivalent]]
+from = ["onClick", "onChange"]
+framework = "React"
+rt = "An event handler inside `island`"
+notes = "A component outside an island sends no code to the browser."
+example = '''
+import { island } from "rt:ui";
+export const Save = island(() => <button onClick={() => console.log("saved")}>Save</button>);
+'''
+
+[[equivalent]]
+from = ["React.FC", "FunctionComponent", "React.ComponentType"]
+framework = "React"
+rt = "`Component` of `rt:ui`"
+notes = "A function that takes its props needs no annotation. The type is for values that hold a component."
+example = '''
+import type { Component } from "rt:ui";
+export const Hello: Component<{ name: string }> = (props) => <p>{props.name}</p>;
+'''
+
+[[equivalent]]
+from = ["ReactNode", "React.ReactNode", "ReactElement"]
+framework = "React"
+rt = "`JSX.Element` of `rt:ui`"
+notes = "It covers elements, texts, numbers, lists and what is not shown."
+example = '''
+import type { JSX } from "rt:ui";
+export function Box(props: { children: JSX.Element }) {
+  return <div>{props.children}</div>;
+}
+'''
+
+[[equivalent]]
+from = ["React.createElement", "createElement of a variable"]
+framework = "React"
+rt = "`Dynamic` of `rt:ui`"
+notes = "`component` is the component to use, and the other attributes are its props."
+example = '''
+import { type Component, Dynamic } from "rt:ui";
+export function Shown(props: { as: Component<{ name: string }> }) {
+  return <Dynamic component={props.as} name="Ada" />;
+}
+'''
+
+[[equivalent]]
+from = ["hydrateRoot", "ReactDOM.hydrateRoot", "createRoot"]
+framework = "React"
+rt = "`island` of `rt:ui`"
+notes = "The browser starts each island by itself. There is no root to start by hand."
+example = '''
+import { island } from "rt:ui";
+export const Hello = island(() => <p>Hello</p>);
+'''
+
+[[equivalent]]
+from = ["createSignal"]
+framework = "Solid"
+rt = "`signal` of `rt:ui`"
+notes = "It gives the same pair of functions."
+example = '''
+import { signal } from "rt:ui";
+const [count, setCount] = signal(0);
+export const next = (): void => setCount(count() + 1);
+'''
+
+[[equivalent]]
+from = ["createEffect"]
+framework = "Solid"
+rt = "`effect` of `rt:ui`"
+notes = "The function it returns cleans up before the next run."
+example = '''
+import { effect, signal } from "rt:ui";
+const [count] = signal(0);
+effect(() => console.log(count()));
+export { count };
+'''
+
+[[equivalent]]
+from = ["createMemo"]
+framework = "Solid"
+rt = "`computed` of `rt:ui`"
+notes = "It gives a function that reads the value."
+example = '''
+import { computed, signal } from "rt:ui";
+const [count] = signal(2);
+export const double = computed(() => count() * 2);
+'''
+
+[[equivalent]]
+from = ["createResource"]
+framework = "Solid"
+rt = "`resource` of `rt:ui`"
+notes = "The first argument reads what the request depends on, and a change of it asks again."
+example = '''
+import { resource, signal } from "rt:ui";
+const [id] = signal(1);
+export const name = resource(id, async (n: number) => `user ${n}`);
+'''
+
+[[equivalent]]
+from = ["createStore"]
+framework = "Solid"
+rt = "`store` of `rt:ui`"
+notes = "The setter takes the fields that change, or a function that gives them."
+example = '''
+import { store } from "rt:ui";
+const [user, setUser] = store({ name: "Ada", admin: false });
+export const promote = (): void => setUser({ admin: true });
+export { user };
+'''
+
+[[equivalent]]
+from = ["Switch and Match"]
+framework = "Solid"
+rt = "`Switch` and `Match` of `rt:ui`"
+notes = "The first `Match` whose `when` holds is shown, and `fallback` when none does."
+example = '''
+import { Match, Switch } from "rt:ui";
+export function State(props: { state: string }) {
+  return (
+    <Switch fallback={<p>Unknown</p>}>
+      <Match when={props.state === "on"}><p>On</p></Match>
+      <Match when={props.state === "off"}><p>Off</p></Match>
+    </Switch>
+  );
+}
+'''
+
+[[equivalent]]
+from = ["ref", "reactive"]
+framework = "Vue"
+rt = "`signal` or `store` of `rt:ui`"
+notes = "`signal` holds one value and `store` an object with fields that change by themselves."
+example = '''
+import { signal, store } from "rt:ui";
+export const [count, setCount] = signal(0);
+export const [form, setForm] = store({ name: "", email: "" });
+'''
+
+[[equivalent]]
+from = ["computed of Vue", "Vue.computed"]
+framework = "Vue"
+rt = "`computed` of `rt:ui`"
+notes = "Read the value with a call, not with `.value`."
+example = '''
+import { computed, signal } from "rt:ui";
+const [name] = signal("ada");
+export const upper = computed(() => name().toUpperCase());
+'''
+
+[[equivalent]]
+from = ["watch", "watchEffect"]
+framework = "Vue"
+rt = "`effect` of `rt:ui`"
+notes = "Read with `untrack` a signal that should not run the effect again."
+example = '''
+import { effect, signal, untrack } from "rt:ui";
+const [query] = signal("");
+const [page] = signal(1);
+effect(() => console.log(query(), untrack(page)));
+export { page, query };
+'''
+
+[[equivalent]]
+from = ["onMounted", "onBeforeUnmount", "onUnmounted"]
+framework = "Vue"
+rt = "`onMount` and `onCleanup` of `rt:ui`"
+notes = "The function that `onMount` returns runs when the component leaves the page."
+example = '''
+import { onMount } from "rt:ui";
+export function Watcher() {
+  onMount(() => {
+    console.log("in");
+    return () => console.log("out");
+  });
+  return <p>Here</p>;
+}
+'''
+
+[[equivalent]]
+from = ["provide", "inject"]
+framework = "Vue"
+rt = "`createContext` and `useContext` of `rt:ui`"
+notes = "A context has a type, so what a component reads is checked."
+example = '''
+import { createContext, useContext } from "rt:ui";
+const Locale = createContext("en");
+export const Current = () => <p>{useContext(Locale)}</p>;
+'''
+
+[[equivalent]]
+from = ["Teleport"]
+framework = "Vue"
+rt = "`Portal` of `rt:ui`"
+notes = "`mount` is a CSS selector, as `to` is."
+example = '''
+import { Portal } from "rt:ui";
+export const Notice = () => <Portal mount="#notices"><p>Saved</p></Portal>;
+'''
+
+[[equivalent]]
+from = ["$state"]
+framework = "Svelte"
+rt = "`signal` of `rt:ui`"
+notes = "A signal is read with a call and changed with its setter."
+example = '''
+import { signal } from "rt:ui";
+export const [open, setOpen] = signal(false);
+'''
+
+[[equivalent]]
+from = ["$derived"]
+framework = "Svelte"
+rt = "`computed` of `rt:ui`"
+notes = "The function runs again when a signal it reads changes."
+example = '''
+import { computed, signal } from "rt:ui";
+const [items] = signal<string[]>([]);
+export const isEmpty = computed(() => items().length === 0);
+'''
+
+[[equivalent]]
+from = ["$effect"]
+framework = "Svelte"
+rt = "`effect` of `rt:ui`"
+notes = "Effects run in the browser only, inside an island."
+example = '''
+import { effect, signal } from "rt:ui";
+const [name] = signal("Ada");
+effect(() => console.log(name()));
+export { name };
+'''
+
+[[equivalent]]
+from = ["useQuery", "queryOptions"]
+framework = "TanStack Query"
+rt = "`useQuery` of `rt:ui` with a `query` of `rt:http`"
+notes = "The input is a function, and a change of what it reads asks again."
+example = '''
+import { query } from "rt:http";
+import { useQuery } from "rt:ui";
+const user = query((_ctx, id: number) => ({ id, name: "Ada" }));
+export function User() {
+  const data = useQuery(user, () => 1);
+  return <p>{data()?.name}</p>;
+}
+'''
+
+[[equivalent]]
+from = ["useMutation"]
+framework = "TanStack Query"
+rt = "`useAction` of `rt:ui` with an `action` of `rt:http`"
+notes = "`pending`, `error` and `result` are functions that read the state of the last call."
+example = '''
+import { action } from "rt:http";
+import { useAction } from "rt:ui";
+const rename = action((_ctx, name: string) => name.trim());
+export function Rename() {
+  const run = useAction(rename);
+  return <button disabled={run.pending()} onClick={() => { void run("Ada"); }}>Rename</button>;
+}
+'''
+
+[[equivalent]]
+from = ["queryClient.invalidateQueries", "invalidateQueries"]
+framework = "TanStack Query"
+rt = "`invalidates` of an `action` of `rt:http`"
+notes = "The action names the queries whose results change, and the browser asks for them again."
+example = '''
+import { action, query } from "rt:http";
+const names = query((_ctx, _input: null) => ["Ada"]);
+export const add = action((_ctx, name: string) => name, { invalidates: [names] });
+'''
+
+[[equivalent]]
+from = ["useSWR"]
+framework = "SWR"
+rt = "`useQuery` of `rt:ui`"
+notes = "The function of the server is imported, so there is no key and no address to write."
+example = '''
+import { query } from "rt:http";
+import { useQuery } from "rt:ui";
+const total = query((_ctx, _input: null) => 3);
+export function Total() {
+  const data = useQuery(total, () => null);
+  return <p>{data()}</p>;
+}
+'''
+
+[[equivalent]]
+from = ["createSlice", "configureStore", "useSelector", "useDispatch"]
+framework = "Redux"
+rt = "`store` of `rt:ui`"
+notes = "A store of a module is shared by every component that imports it."
+example = '''
+import { store } from "rt:ui";
+const [cart, setCart] = store({ items: 0 });
+export const add = (): void => setCart((previous) => ({ items: previous.items + 1 }));
+export const Count = () => <p>{cart.items}</p>;
+'''
+
+[[equivalent]]
+from = ["create of zustand", "zustand.create"]
+framework = "Zustand"
+rt = "`store` of `rt:ui`"
+notes = "Export the values to read and the functions that change them."
+example = '''
+import { store } from "rt:ui";
+const [session, setSession] = store({ name: "" });
+export const enter = (name: string): void => setSession({ name });
+export { session };
+'''
+
+[[equivalent]]
+from = ["atom", "useAtom"]
+framework = "Jotai"
+rt = "`signal` of `rt:ui`"
+notes = "A signal of a module is shared by the components that import it."
+example = '''
+import { signal } from "rt:ui";
+export const [theme, setTheme] = signal("light");
+'''
+
+[[equivalent]]
+from = ["useNavigate", "useHistory"]
+framework = "React Router"
+rt = "`useRouter` of `rt:ui`"
+notes = "`navigate` checks the address against the routes of the application."
+example = '''
+import { useRouter } from "rt:ui";
+export function Leave() {
+  const router = useRouter();
+  return <button onClick={() => { void router.navigate("/"); }}>Leave</button>;
+}
+'''
+
+[[equivalent]]
+from = ["useParams of React Router", "ReactRouter.useParams"]
+framework = "React Router"
+rt = "`useParams` of `rt:ui`"
+notes = "It gives a function that reads the parameters of the route."
+example = '''
+import { useParams } from "rt:ui";
+export function User() {
+  const params = useParams<{ id: string }>();
+  return <p>{params().id}</p>;
+}
+'''
+
+[[equivalent]]
+from = ["createBrowserRouter", "Route", "Routes"]
+framework = "React Router"
+rt = "Files in `src/routes/`"
+notes = "`src/routes/users/[id].tsx` is the page of `/users/:id`. A page exports its component by default."
+example = '''
+import type { Page } from "rt:ui";
+const User: Page<{ name: string }> = (props) => <h1>{props.data.name}</h1>;
+export default User;
+'''
+
+[[equivalent]]
+from = ["useLoaderData"]
+framework = "React Router"
+rt = "`props.data` of a page"
+notes = "What `loader` returns is the `data` of the page."
+example = '''
+import type { Loader, Page } from "rt:ui";
+export const loader: Loader<{ id: string }, { id: string }> = (ctx) => ({ id: ctx.params.id });
+const User: Page<{ id: string }> = (props) => <p>{props.data.id}</p>;
+export default User;
+'''
+
+[[equivalent]]
+from = ["Outlet"]
+framework = "React Router"
+rt = "`props.children` of a layout"
+notes = "A layout is the file `_layout.tsx` of a folder of `src/routes/`."
+example = '''
+import type { Layout } from "rt:ui";
+const Main: Layout = (props) => <main>{props.children}</main>;
+export default Main;
+'''
+
+[[equivalent]]
+from = ["next/link", "Link"]
+framework = "Next.js"
+rt = "`Link` of `rt:ui`"
+notes = "It is a named export and its `href` is checked against the routes of the application."
+example = '''
+import { Link } from "rt:ui";
+export const Home = () => <Link href="/">Home</Link>;
+'''
+
+[[equivalent]]
+from = ["useRouter", "next/router"]
+framework = "Next.js"
+rt = "`useRouter` of `rt:ui`"
+notes = "`push` is `navigate`, and `replace` is `navigate` with `replace: true`."
+example = '''
+import { useRouter } from "rt:ui";
+export function Login() {
+  const router = useRouter();
+  return <button onClick={() => { void router.navigate("/login", { replace: true }); }}>Log in</button>;
+}
+'''
+
+[[equivalent]]
+from = ["usePathname"]
+framework = "Next.js"
+rt = "`usePathname` of `rt:ui`"
+notes = "It gives a function that reads the path."
+example = '''
+import { usePathname } from "rt:ui";
+export function Path() {
+  const path = usePathname();
+  return <p>{path()}</p>;
+}
+'''
+
+[[equivalent]]
+from = ["useSearchParams"]
+framework = "Next.js"
+rt = "`useSearchParams` of `rt:ui`"
+notes = "The type argument says which parameters the page reads."
+example = '''
+import { useSearchParams } from "rt:ui";
+export function Search() {
+  const search = useSearchParams<{ q?: string }>();
+  return <p>{search().q}</p>;
+}
+'''
+
+[[equivalent]]
+from = ["useParams", "next/navigation"]
+framework = "Next.js"
+rt = "`useParams` of `rt:ui`"
+notes = "It gives a function that reads the parameters of the route."
+example = '''
+import { useParams } from "rt:ui";
+export function Post() {
+  const params = useParams<{ slug: string }>();
+  return <p>{params().slug}</p>;
+}
+'''
+
+[[equivalent]]
+from = ["redirect", "permanentRedirect"]
+framework = "Next.js"
+rt = "`redirect` of `rt:http`"
+notes = "It ends the function that calls it. The status is 303 unless you give another one."
+example = '''
+import { redirect } from "rt:http";
+import type { Loader } from "rt:ui";
+export const loader: Loader<{ id: string }, null> = (ctx) => {
+  if (ctx.params.id === "0") redirect("/users", 308);
+  return null;
+};
+'''
+
+[[equivalent]]
+from = ["notFound"]
+framework = "Next.js"
+rt = "`notFound` of `rt:ui`"
+notes = "It ends the function that calls it and gives the page of the status 404."
+example = '''
+import { type Loader, notFound } from "rt:ui";
+export const loader: Loader<{ id: string }, string> = (ctx) => {
+  if (ctx.params.id === "0") notFound();
+  return ctx.params.id;
+};
+'''
+
+[[equivalent]]
+from = ["forbidden", "unauthorized"]
+framework = "Next.js"
+rt = "`forbidden` and `unauthorized` of `rt:ui`"
+notes = "They end the function that calls them and give the pages of the statuses 403 and 401."
+example = '''
+import { type Loader, unauthorized } from "rt:ui";
+export const loader: Loader<object, string> = (ctx) => {
+  const token = ctx.cookies.get("token");
+  if (token === undefined) unauthorized();
+  return token;
+};
+'''
+
+[[equivalent]]
+from = ["getServerSideProps"]
+framework = "Next.js"
+rt = "`loader` of a page"
+notes = "It returns the data, which the page takes in `props.data`."
+example = '''
+import type { Loader } from "rt:ui";
+export const loader: Loader<{ id: string }, { id: string }> = (ctx) => ({ id: ctx.params.id });
+'''
+
+[[equivalent]]
+from = ["getStaticProps"]
+framework = "Next.js"
+rt = "`loader` and `prerender` of a page"
+notes = "A page that exports `prerender` is rendered when the application is built."
+example = '''
+import type { Loader } from "rt:ui";
+export const prerender = true;
+export const loader: Loader<object, { year: number }> = () => ({ year: 2026 });
+'''
+
+[[equivalent]]
+from = ["getStaticPaths", "generateStaticParams"]
+framework = "Next.js"
+rt = "`paths` of a page"
+notes = "It gives the parameters of each page of a dynamic route."
+example = '''
+export const prerender = true;
+export function paths(): { slug: string }[] {
+  return [{ slug: "first" }, { slug: "second" }];
+}
+'''
+
+[[equivalent]]
+from = ["use client", '"use client"']
+framework = "Next.js"
+rt = "`island` of `rt:ui`"
+notes = "It marks one component, and the other components of the file stay on the server."
+example = '''
+import { island, signal } from "rt:ui";
+export const Toggle = island(() => {
+  const [on, setOn] = signal(false);
+  return <button onClick={() => setOn(!on())}>{on() ? "On" : "Off"}</button>;
+});
+'''
+
+[[equivalent]]
+from = ["use server", '"use server"', "Server Actions"]
+framework = "Next.js"
+rt = "`action` of `rt:http`"
+notes = "The browser calls it as a function. Its input is checked against its type first."
+example = '''
+import { action } from "rt:http";
+export const rename = action((_ctx, name: string) => name.trim());
+'''
+
+[[equivalent]]
+from = ["use cache", '"use cache"', "unstable_cache"]
+framework = "Next.js"
+rt = "`cached` of `rt:cache`"
+notes = "The arguments are the key. `life` says how long a result is good for."
+example = '''
+import { cached } from "rt:cache";
+export const price = cached(async (id: number): Promise<number> => id * 2, { life: "hours", tags: ["prices"] });
+'''
+
+[[equivalent]]
+from = ["use cache in a component"]
+framework = "Next.js"
+rt = "`cachedComponent` of `rt:cache`"
+notes = "It keeps the HTML of the component for each value of its props."
+example = '''
+import { cachedComponent } from "rt:cache";
+export const Footer = cachedComponent((props: { year: number }) => <footer>{props.year}</footer>, { life: "days" });
+'''
+
+[[equivalent]]
+from = ["cacheLife"]
+framework = "Next.js"
+rt = "`life` of `cached`"
+notes = 'It takes a name, such as `"minutes"`, or durations.'
+example = '''
+import { cached } from "rt:cache";
+import { Duration } from "rt:time";
+export const total = cached(async (): Promise<number> => 1, { life: { revalidate: Duration.minutes(5) } });
+'''
+
+[[equivalent]]
+from = ["cacheTag"]
+framework = "Next.js"
+rt = "`cacheTag` of `rt:cache`"
+notes = "Call it inside the cached function. Tags known before the call go in `tags`."
+example = '''
+import { cacheTag, cached } from "rt:cache";
+export const user = cached(async (id: number): Promise<string> => {
+  cacheTag(`user-${id}`);
+  return `user ${id}`;
+});
+'''
+
+[[equivalent]]
+from = ["revalidateTag"]
+framework = "Next.js"
+rt = "`revalidateTag` of `rt:cache`"
+notes = "The next request gets the old result while a new one is made."
+example = '''
+import { revalidateTag } from "rt:cache";
+import { action } from "rt:http";
+export const publish = action(async (_ctx, id: number) => {
+  await revalidateTag(`post-${id}`);
+});
+'''
+
+[[equivalent]]
+from = ["updateTag"]
+framework = "Next.js"
+rt = "`updateTag` of `rt:cache`"
+notes = "The next request waits for the new result."
+example = '''
+import { updateTag } from "rt:cache";
+export async function saved(id: number): Promise<void> {
+  await updateTag(`post-${id}`);
+}
+'''
+
+[[equivalent]]
+from = ["revalidatePath"]
+framework = "Next.js"
+rt = "`revalidatePath` of `rt:cache`"
+notes = 'With `"layout"` it covers the pages under the path too.'
+example = '''
+import { revalidatePath } from "rt:cache";
+export async function saved(): Promise<void> {
+  await revalidatePath("/posts", "layout");
+}
+'''
+
+[[equivalent]]
+from = ["connection", "unstable_noStore"]
+framework = "Next.js"
+rt = "`connection` of `rt:cache`"
+notes = "What comes after it runs for each request."
+example = '''
+import { connection } from "rt:cache";
+export async function now(): Promise<number> {
+  await connection();
+  return Date.now();
+}
+'''
+
+[[equivalent]]
+from = ["draftMode"]
+framework = "Next.js"
+rt = "`draftMode` of `rt:cache`"
+notes = "It takes the context of the request."
+example = '''
+import { draftMode } from "rt:cache";
+import type { Ctx } from "rt:http";
+export function preview(ctx: Ctx): Response {
+  draftMode(ctx).enable();
+  return ctx.redirect("/");
+}
+'''
+
+[[equivalent]]
+from = ["cookies", "next/headers"]
+framework = "Next.js"
+rt = "`ctx.cookies` of `rt:http`"
+notes = "The context of the request has the cookies. `get` gives the value, or `undefined`."
+example = '''
+import type { Ctx } from "rt:http";
+export function theme(ctx: Ctx): string {
+  return ctx.cookies.get("theme") ?? "light";
+}
+'''
+
+[[equivalent]]
+from = ["headers"]
+framework = "Next.js"
+rt = "`ctx.headers` of `rt:http`"
+notes = "They are the `Headers` of the web."
+example = '''
+import type { Ctx } from "rt:http";
+export function agent(ctx: Ctx): string | null {
+  return ctx.headers.get("user-agent");
+}
+'''
+
+[[equivalent]]
+from = ["after", "waitUntil"]
+framework = "Next.js"
+rt = "`ctx.waitUntil` of `rt:http`"
+notes = "The response does not wait for the promise. For work that has to survive a restart, use `task`."
+example = '''
+import type { Ctx } from "rt:http";
+export function visit(ctx: Ctx): Response {
+  ctx.waitUntil(Promise.resolve(console.log("visited")));
+  return ctx.text("ok");
+}
+'''
+
+[[equivalent]]
+from = ["next/head", "metadata", "generateMetadata"]
+framework = "Next.js"
+rt = "`Head`, `Title` and `Meta` of `rt:ui`"
+notes = "Any component can write them, and they go to the head of the page."
+example = '''
+import { Head, Meta, Title } from "rt:ui";
+export const About = () => <Head><Title>About</Title><Meta name="description" content="Who we are" /></Head>;
+'''
+
+[[equivalent]]
+from = ["next/script"]
+framework = "Next.js"
+rt = "`Script` of `rt:ui`"
+notes = '`strategy` takes the same names, and `"idle"`.'
+example = '''
+import { Script } from "rt:ui";
+export const Stats = () => <Script src="/stats.js" strategy="lazyOnload" />;
+'''
+
+[[equivalent]]
+from = ["next/dynamic", "dynamic"]
+framework = "Next.js"
+rt = "`island` of `rt:ui` with `load`"
+notes = 'With `"interaction"` the code arrives when the person first uses the component.'
+example = '''
+import { island } from "rt:ui";
+export const Editor = island(() => <div>Editor</div>, { load: "interaction" });
+'''
+
+[[equivalent]]
+from = ["next/form", "Form"]
+framework = "Next.js"
+rt = "`Form` of `rt:ui`"
+notes = "Its `action` is an action of `rt:http`. The form works without JavaScript too."
+example = '''
+import { formAction } from "rt:http";
+import { Field, Form } from "rt:ui";
+const join = formAction(async (_ctx, input: { email: string }) => input.email);
+export const Join = () => <Form action={join}><Field name="email" label="Email" /></Form>;
+'''
+
+[[equivalent]]
+from = ["next/og", "ImageResponse"]
+framework = "Next.js"
+rt = "`ImageResponse` of `rt:ui`"
+notes = "It takes the element and the size of the image."
+example = '''
+import { ImageResponse } from "rt:ui";
+export async function image(): Promise<Response> {
+  return await ImageResponse(<div>Hello</div>, { width: 1200, height: 630 });
+}
+'''
+
+[[equivalent]]
+from = ["NextResponse.json", "Response.json"]
+framework = "Next.js"
+rt = "`ctx.json` of `rt:http`"
+notes = "The type of the value is known, so the compiler writes the code that prints it."
+example = '''
+import type { Ctx } from "rt:http";
+export function show(ctx: Ctx): Response {
+  return ctx.json({ ok: true });
+}
+'''
+
+[[equivalent]]
+from = ["route.ts", "Route Handlers", "API Routes"]
+framework = "Next.js"
+rt = "A route file with the names of the methods"
+notes = "A `.ts` file of `src/routes/` exports `GET`, `POST` and the other methods."
+example = '''
+import type { Ctx } from "rt:http";
+export function GET(ctx: Ctx): Response {
+  return ctx.json({ name: "Ada" });
+}
+'''
+
+[[equivalent]]
+from = ["middleware.ts", "NextResponse.next"]
+framework = "Next.js"
+rt = "`middleware` of `rt:http`"
+notes = "It calls `next` for the response and can change it."
+example = '''
+import { middleware } from "rt:http";
+export const timing = middleware(async (_ctx, next) => {
+  const response = await next();
+  response.headers.set("x-app", "rt");
+  return response;
+});
+'''
+
+[[equivalent]]
+from = ["instrumentation.ts", "register"]
+framework = "Next.js"
+rt = "`onStart` of `rt:http`"
+notes = "It runs once on each core, before the server takes requests."
+example = '''
+import { onStart } from "rt:http";
+onStart((core) => console.log(`core ${core} is ready`));
+export const started = true;
+'''
+
+[[equivalent]]
+from = ["layout.tsx"]
+framework = "Next.js"
+rt = "`_layout.tsx` with `Layout` of `rt:ui`"
+notes = "The layout of a folder goes around the pages of that folder."
+example = '''
+import type { Layout } from "rt:ui";
+const Root: Layout = (props) => <div class="app">{props.children}</div>;
+export default Root;
+'''
+
+[[equivalent]]
+from = ["error.tsx", "_error.js"]
+framework = "Next.js"
+rt = "`_error.tsx`, or `ErrorBoundary` of `rt:ui`"
+notes = "`ErrorBoundary` covers one part of a page."
+example = '''
+import { ErrorBoundary } from "rt:ui";
+export const Safe = () => <ErrorBoundary fallback={(error) => <p>{error.message}</p>}><p>Content</p></ErrorBoundary>;
+'''
+
+[[equivalent]]
+from = ["loading.tsx"]
+framework = "Next.js"
+rt = "`Suspense` of `rt:ui`"
+notes = "Put it around the part of the page that waits for data."
+example = '''
+import { Suspense } from "rt:ui";
+export const Slow = () => <Suspense fallback={<p>Loading</p>}><p>Content</p></Suspense>;
+'''
+
+[[equivalent]]
+from = ["json", "useFetcher"]
+framework = "Remix"
+rt = "`useAction` of `rt:ui`"
+notes = "Calling the action gives a promise with its result."
+example = '''
+import { action } from "rt:http";
+import { useAction } from "rt:ui";
+const like = action((_ctx, id: number) => id);
+export function Like() {
+  const send = useAction(like);
+  return <button onClick={() => { void send(1); }}>Like</button>;
+}
+'''
+
+[[equivalent]]
+from = ["publicProcedure.query", "t.procedure.query"]
+framework = "tRPC"
+rt = "`query` of `rt:http`"
+notes = "The input is checked against its type, so there is no schema to write."
+example = '''
+import { query } from "rt:http";
+export const user = query((_ctx, input: { id: number }) => ({ id: input.id, name: "Ada" }));
+'''
+
+[[equivalent]]
+from = ["publicProcedure.mutation", "t.procedure.mutation"]
+framework = "tRPC"
+rt = "`action` of `rt:http`"
+notes = "The browser imports the action and calls it as a function."
+example = '''
+import { action } from "rt:http";
+export const remove = action((_ctx, input: { id: number }) => input.id);
+'''
+
+[[equivalent]]
+from = ["publicProcedure.subscription"]
+framework = "tRPC"
+rt = "`stream` of `rt:http`"
+notes = "It returns the values as they come, and `useStream` of `rt:ui` reads them."
+example = '''
+import { stream } from "rt:http";
+export const numbers = stream(async function* (_ctx, last: number) {
+  for (let n = 0; n < last; n++) yield n;
+});
+'''
+
+[[equivalent]]
+from = ["express"]
+framework = "Express"
+rt = "`router` and `serve` of `rt:http`"
+notes = "A project with `src/routes/` needs neither, because `rt` takes the routes from the files."
+example = '''
+import { route, router, serve } from "rt:http";
+const app = router([route("/", { GET: () => new Response("hello") })]);
+export const server = serve(app, { port: 3000 });
+'''
+
+[[equivalent]]
+from = ["app.get", "app.post", "router.get", "router.post"]
+framework = "Express"
+rt = "`route` of `rt:http`"
+notes = "One route has the handlers of all its methods."
+example = '''
+import { route } from "rt:http";
+export const users = route("/users", {
+  GET: (ctx) => ctx.json(["Ada"]),
+  POST: (ctx) => ctx.status(201),
+});
+'''
+
+[[equivalent]]
+from = ["express.Router", "Router"]
+framework = "Express"
+rt = "`router` of `rt:http`"
+notes = "It takes a list of routes, so a module can export its own."
+example = '''
+import { route, router } from "rt:http";
+const users = [route("/users", { GET: (ctx) => ctx.json(["Ada"]) })];
+export const app = router([...users]);
+'''
+
+[[equivalent]]
+from = ["app.listen", "server.listen"]
+framework = "Express"
+rt = "`serve` of `rt:http`"
+notes = "It starts one server on each core."
+example = '''
+import { serve } from "rt:http";
+export const server = serve({ fetch: () => new Response("hello") }, { port: 8080 });
+'''
+
+[[equivalent]]
+from = ["app.use"]
+framework = "Express"
+rt = "`middleware` of the options of `router`"
+notes = "They run in the order of the list."
+example = '''
+import { compress, cors, router } from "rt:http";
+export const app = router([], { middleware: [cors(), compress()] });
+'''
+
+[[equivalent]]
+from = ["req.params"]
+framework = "Express"
+rt = "`ctx.params` of `rt:http`"
+notes = "The type of the route says which parameters there are."
+example = '''
+import type { Ctx } from "rt:http";
+export function show(ctx: Ctx<{ id: string }>): Response {
+  return ctx.text(ctx.params.id);
+}
+'''
+
+[[equivalent]]
+from = ["req.query"]
+framework = "Express"
+rt = "`ctx.query` of `rt:http`"
+notes = "The parameters are checked against the type and turned into it."
+example = '''
+import type { Ctx } from "rt:http";
+export function list(ctx: Ctx): Response {
+  const { page } = ctx.query<{ page: number }>();
+  return ctx.json({ page });
+}
+'''
+
+[[equivalent]]
+from = ["req.body", "express.json", "bodyParser.json"]
+framework = "Express"
+rt = "`ctx.body` of `rt:http`"
+notes = "The body is checked against the type. A wrong one gives the status 422."
+example = '''
+import type { Ctx } from "rt:http";
+export async function create(ctx: Ctx): Promise<Response> {
+  const user = await ctx.body<{ name: string }>();
+  return ctx.json(user, { status: 201 });
+}
+'''
+
+[[equivalent]]
+from = ["req.headers", "req.get", "req.header"]
+framework = "Express"
+rt = "`ctx.headers.get` of `rt:http`"
+notes = "It gives `null` for a header that the request does not have."
+example = '''
+import type { Ctx } from "rt:http";
+export function language(ctx: Ctx): string {
+  return ctx.headers.get("accept-language") ?? "en";
+}
+'''
+
+[[equivalent]]
+from = ["req.cookies", "cookieParser"]
+framework = "Express"
+rt = "`ctx.cookies` of `rt:http`"
+notes = "The cookies need no middleware."
+example = '''
+import type { Ctx } from "rt:http";
+export function session(ctx: Ctx): string | undefined {
+  return ctx.cookies.get("session");
+}
+'''
+
+[[equivalent]]
+from = ["req.ip"]
+framework = "Express"
+rt = "`ctx.ip` of `rt:http`"
+notes = "Behind a proxy, give its address in `trustProxy` of `serve`."
+example = '''
+import type { Ctx } from "rt:http";
+export const address = (ctx: Ctx): Response => ctx.text(ctx.ip);
+'''
+
+[[equivalent]]
+from = ["req.path", "req.originalUrl", "req.url"]
+framework = "Express"
+rt = "`ctx.url` of `rt:http`"
+notes = "It is a `URL`, with its path and its parameters."
+example = '''
+import type { Ctx } from "rt:http";
+export const path = (ctx: Ctx): Response => ctx.text(ctx.url.pathname);
+'''
+
+[[equivalent]]
+from = ["res.json"]
+framework = "Express"
+rt = "`ctx.json` of `rt:http`"
+notes = "Return the response."
+example = '''
+import type { Ctx } from "rt:http";
+export const show = (ctx: Ctx): Response => ctx.json({ ok: true });
+'''
+
+[[equivalent]]
+from = ["res.send"]
+framework = "Express"
+rt = "`ctx.text` or `ctx.html` of `rt:http`"
+notes = "Each one sets the type of its content."
+example = '''
+import type { Ctx } from "rt:http";
+export const hello = (ctx: Ctx): Response => ctx.html("<p>Hello</p>");
+'''
+
+[[equivalent]]
+from = ["res.status", "res.sendStatus"]
+framework = "Express"
+rt = "`ctx.status` of `rt:http`"
+notes = "For a body in JSON, give the status to `ctx.json`."
+example = '''
+import type { Ctx } from "rt:http";
+export const empty = (ctx: Ctx): Response => ctx.status(204);
+export const created = (ctx: Ctx): Response => ctx.json({ id: 1 }, { status: 201 });
+'''
+
+[[equivalent]]
+from = ["res.redirect"]
+framework = "Express"
+rt = "`ctx.redirect` of `rt:http`"
+notes = "The status goes after the address."
+example = '''
+import type { Ctx } from "rt:http";
+export const old = (ctx: Ctx): Response => ctx.redirect("/new", 301);
+'''
+
+[[equivalent]]
+from = ["res.set", "res.setHeader", "res.header"]
+framework = "Express"
+rt = "`ctx.header` of `rt:http`"
+notes = "It adds the header to the response that the handler returns."
+example = '''
+import type { Ctx } from "rt:http";
+export function show(ctx: Ctx): Response {
+  ctx.header("cache-control", "no-store");
+  return ctx.text("now");
+}
+'''
+
+[[equivalent]]
+from = ["res.cookie"]
+framework = "Express"
+rt = "`ctx.cookies.set` of `rt:http`"
+notes = "`maxAge` is a `Duration`."
+example = '''
+import type { Ctx } from "rt:http";
+import { Duration } from "rt:time";
+export function remember(ctx: Ctx): Response {
+  ctx.cookies.set("theme", "dark", { maxAge: Duration.days(30), httpOnly: true });
+  return ctx.status(204);
+}
+'''
+
+[[equivalent]]
+from = ["res.clearCookie"]
+framework = "Express"
+rt = "`ctx.cookies.delete` of `rt:http`"
+notes = "Give the path and the domain when the cookie has them."
+example = '''
+import type { Ctx } from "rt:http";
+export function leave(ctx: Ctx): Response {
+  ctx.cookies.delete("session", { path: "/" });
+  return ctx.redirect("/");
+}
+'''
+
+[[equivalent]]
+from = ["res.sendFile", "res.download"]
+framework = "Express"
+rt = "`ctx.file` of `rt:http`"
+notes = "`download` is the name the file has when it is saved."
+example = '''
+import type { Ctx } from "rt:http";
+export const report = (ctx: Ctx): Promise<Response> => ctx.file("report.pdf", { download: "2026.pdf" });
+'''
+
+[[equivalent]]
+from = ["res.write", "res.end"]
+framework = "Express"
+rt = "`ctx.stream` of `rt:http`"
+notes = "It takes the pieces of the body as they come."
+example = '''
+import type { Ctx } from "rt:http";
+async function* lines(): AsyncGenerator<string> {
+  yield "first\n";
+  yield "second\n";
+}
+export const show = (ctx: Ctx): Response => ctx.stream(lines());
+'''
+
+[[equivalent]]
+from = ["res.render"]
+framework = "Express"
+rt = "`render` of `rt:ui`"
+notes = "A page is a component. In `src/routes/` a page needs no call."
+example = '''
+import { render } from "rt:ui";
+export const home = (): Response => render(<h1>Home</h1>);
+'''
+
+[[equivalent]]
+from = ["express.static", "serve-static"]
+framework = "Express"
+rt = "`serveDir` of `rt:http`"
+notes = "The files of `public/` are served without it."
+example = '''
+import { route, router, serveDir } from "rt:http";
+export const app = router([route("/files/*", { GET: serveDir("files") })]);
+'''
+
+[[equivalent]]
+from = ["app.use with four parameters", "error middleware"]
+framework = "Express"
+rt = "`onError` of the options of `router`"
+notes = "It takes the error and the context and returns the response."
+example = '''
+import { router } from "rt:http";
+export const app = router([], { onError: (error, ctx) => ctx.status(500, error.message) });
+'''
+
+[[equivalent]]
+from = ["http-errors", "createError"]
+framework = "Express"
+rt = "`HttpError` of `rt:http`"
+notes = "Throw it. Its message goes to the client only with `expose`."
+example = '''
+import { HttpError } from "rt:http";
+export function check(id: number): void {
+  if (id < 0) throw new HttpError(400, "the id is negative", { expose: true });
+}
+'''
+
+[[equivalent]]
+from = ["cors"]
+framework = "Express"
+rt = "`cors` of `rt:http`"
+notes = "`origin` is a name, a list or a function."
+example = '''
+import { cors, router } from "rt:http";
+export const app = router([], { middleware: [cors({ origin: ["https://example.com"], credentials: true })] });
+'''
+
+[[equivalent]]
+from = ["helmet"]
+framework = "Express"
+rt = "`securityHeaders` of `rt:http`"
+notes = "Its options change the headers one by one."
+example = '''
+import { router, securityHeaders } from "rt:http";
+export const app = router([], { middleware: [securityHeaders({ referrerPolicy: "no-referrer" })] });
+'''
+
+[[equivalent]]
+from = ["compression"]
+framework = "Express"
+rt = "`compress` of `rt:http`"
+notes = "It covers brotli, gzip and zstd."
+example = '''
+import { compress, router } from "rt:http";
+export const app = router([], { middleware: [compress({ encodings: ["br", "gzip"] })] });
+'''
+
+[[equivalent]]
+from = ["express-rate-limit", "rateLimit"]
+framework = "Express"
+rt = "`rateLimit` of `rt:http`"
+notes = "`window` is a `Duration`. The key is the address of the client unless you give another one."
+example = '''
+import { rateLimit, router } from "rt:http";
+import { Duration } from "rt:time";
+export const app = router([], { middleware: [rateLimit({ limit: 100, window: Duration.minutes(1) })] });
+'''
+
+[[equivalent]]
+from = ["morgan", "pino-http"]
+framework = "Express"
+rt = "`requestLog` of `rt:http`"
+notes = "`skip` leaves out the requests you do not want to write."
+example = '''
+import { requestLog, router } from "rt:http";
+export const app = router([], { middleware: [requestLog({ skip: (ctx) => ctx.url.pathname === "/health" })] });
+'''
+
+[[equivalent]]
+from = ["connect-timeout"]
+framework = "Express"
+rt = "`requestTimeout` of `rt:http`"
+notes = "The signal of the context is aborted when the time ends."
+example = '''
+import { requestTimeout, router } from "rt:http";
+import { Duration } from "rt:time";
+export const app = router([], { middleware: [requestTimeout(Duration.seconds(10))] });
+'''
+
+[[equivalent]]
+from = ["express.json limit", "client_max_body_size"]
+framework = "Express"
+rt = "`bodyLimit` of `rt:http`"
+notes = "The limit is in bytes."
+example = '''
+import { bodyLimit, router } from "rt:http";
+export const app = router([], { middleware: [bodyLimit(1048576)] });
+'''
+
+[[equivalent]]
+from = ["express-session"]
+framework = "Express"
+rt = "`session` of `rt:auth`"
+notes = "The type argument says what a session has."
+example = '''
+import { session } from "rt:auth";
+import { env } from "rt:config";
+export const sessions = session<{ userId: string }>({ secret: env.require("SESSION_SECRET") });
+'''
+
+[[equivalent]]
+from = ["multer", "formidable", "busboy"]
+framework = "Express"
+rt = "`formData` of the request"
+notes = "A file is a `File` of the form."
+example = '''
+import type { Ctx } from "rt:http";
+export async function upload(ctx: Ctx): Promise<Response> {
+  const form = await ctx.req.formData();
+  const file = form.get("file");
+  return ctx.text(file instanceof File ? file.name : "no file");
+}
+'''
+
+[[equivalent]]
+from = ["fastify.get", "fastify.route", "fastify.post"]
+framework = "Fastify"
+rt = "`route` of `rt:http`"
+notes = "The types of the handler do the work of the schema."
+example = '''
+import { route } from "rt:http";
+export const users = route("/users/:id", { GET: (ctx) => ctx.json({ path: ctx.url.pathname }) });
+'''
+
+[[equivalent]]
+from = ["reply.send", "reply.code"]
+framework = "Fastify"
+rt = "`ctx.json` of `rt:http`"
+notes = "The status is an option of the response."
+example = '''
+import type { Ctx } from "rt:http";
+export const create = (ctx: Ctx): Response => ctx.json({ id: 1 }, { status: 201 });
+'''
+
+[[equivalent]]
+from = ["fastify.inject", "supertest", "request(app)"]
+framework = "Fastify"
+rt = "`testServer` of `rt:test`"
+notes = "It starts the application on a free port."
+example = '''
+import { expect, test, testServer } from "rt:test";
+test("the page answers", async () => {
+  const server = await testServer();
+  const response = await server.fetch("/");
+  expect(response.ok).toEqual(true);
+  await server.close();
+});
+export const name = "pages";
+'''
+
+[[equivalent]]
+from = ["fastify.addHook", "onClose"]
+framework = "Fastify"
+rt = "`onStop` of `rt:http`"
+notes = "It runs on each core when the server stops."
+example = '''
+import { onStop } from "rt:http";
+onStop((core) => console.log(`core ${core} stops`));
+export const ready = true;
+'''
+
+[[equivalent]]
+from = ["c.json", "c.text", "c.html"]
+framework = "Hono"
+rt = "`ctx.json`, `ctx.text` and `ctx.html` of `rt:http`"
+notes = "The options come after the body."
+example = '''
+import type { Ctx } from "rt:http";
+export const hello = (ctx: Ctx): Response => ctx.text("hello", { status: 200 });
+'''
+
+[[equivalent]]
+from = ["c.req.param"]
+framework = "Hono"
+rt = "`ctx.params` of `rt:http`"
+notes = "The parameters are fields."
+example = '''
+import type { Ctx } from "rt:http";
+export const show = (ctx: Ctx<{ id: string }>): Response => ctx.text(ctx.params.id);
+'''
+
+[[equivalent]]
+from = ["c.req.json", "c.req.valid"]
+framework = "Hono"
+rt = "`ctx.body` of `rt:http`"
+notes = "It checks the body against its type."
+example = '''
+import type { Ctx } from "rt:http";
+export async function create(ctx: Ctx): Promise<Response> {
+  const { name } = await ctx.body<{ name: string }>();
+  return ctx.text(name);
+}
+'''
+
+[[equivalent]]
+from = ["c.set", "c.get", "c.var", "res.locals"]
+framework = "Hono"
+rt = "`ctx.set` and `ctx.state` of `rt:http`"
+notes = "The type of the context says what the middleware added."
+example = '''
+import type { Ctx } from "rt:http";
+export const who = (ctx: Ctx<object, { user: string }>): Response => ctx.text(ctx.state.user);
+'''
+
+[[equivalent]]
+from = ["createMiddleware"]
+framework = "Hono"
+rt = "`middleware` of `rt:http`"
+notes = "Its type arguments say what it needs and what it adds to the context."
+example = '''
+import { middleware } from "rt:http";
+export const withUser = middleware<object, { user: string }>(async (ctx, next) => {
+  ctx.set("user", "Ada");
+  return await next();
+});
+'''
+
+[[equivalent]]
+from = ["ctx.body", "ctx.body ="]
+framework = "Koa"
+rt = "The value a handler returns"
+notes = "A handler of rt returns its response."
+example = '''
+import type { Ctx } from "rt:http";
+export const hello = (ctx: Ctx): Response => ctx.text("hello");
+'''
+
+[[equivalent]]
+from = ["ctx.throw"]
+framework = "Koa"
+rt = "`HttpError` of `rt:http`"
+notes = "Throw it from any function."
+example = '''
+import { HttpError } from "rt:http";
+export function fail(): never {
+  throw new HttpError(403);
+}
+'''
+
+[[equivalent]]
+from = ["@Controller", "@Get", "@Post"]
+framework = "NestJS"
+rt = "A route file, or `route` of `rt:http`"
+notes = "The path of a file of `src/routes/` is the path of the route."
+example = '''
+import type { Ctx } from "rt:http";
+export const GET = (ctx: Ctx): Response => ctx.json(["Ada"]);
+export const POST = (ctx: Ctx): Response => ctx.status(201);
+'''
+
+[[equivalent]]
+from = ["@Injectable", "constructor injection"]
+framework = "NestJS"
+rt = "A module and its imports"
+notes = "A module is loaded once, so what it exports is shared."
+example = '''
+interface Users {
+  find(id: number): string;
+}
+export const users: Users = { find: (id) => `user ${id}` };
+'''
+
+[[equivalent]]
+from = ["@Cron", "node-cron", "cron.schedule"]
+framework = "NestJS"
+rt = "`schedule` of `rt:http`"
+notes = "One process of the application runs the job at each time."
+example = '''
+import { schedule } from "rt:http";
+schedule("report", "0 3 * * *", async (ctx) => ctx.log.info("the report runs"));
+export const jobs = ["report"];
+'''
+
+[[equivalent]]
+from = ["new Queue", "Queue", "queue.add"]
+framework = "BullMQ"
+rt = "`task` of `rt:http`"
+notes = "The queue is on the cores of the process, or in Redis or NATS with `queue`."
+example = '''
+import { task } from "rt:http";
+import { Duration } from "rt:time";
+const welcome = task(async (email: string) => console.log(email), { retries: 3 });
+export async function join(email: string): Promise<void> {
+  await welcome.enqueue(email, { delay: Duration.minutes(5) });
+}
+'''
+
+[[equivalent]]
+from = ["new Worker", "Worker of BullMQ"]
+framework = "BullMQ"
+rt = "The function of a `task` of `rt:http`"
+notes = "The process that serves the application runs the tasks. `concurrency` says how many at once."
+example = '''
+import { task } from "rt:http";
+export const resize = task(async (path: string) => console.log(path), { concurrency: 4 });
+'''
+
+[[equivalent]]
+from = ["axios.get", "got", "ky.get"]
+framework = "Fetch and axios"
+rt = "`httpClient` of `rt:http`"
+notes = "`getJson` checks the body against its type and fails with a status of error."
+example = '''
+import { httpClient } from "rt:http";
+const api = httpClient({ baseUrl: "https://example.com" });
+export async function user(id: number): Promise<{ name: string }> {
+  return await api.getJson<{ name: string }>(`/users/${id}`);
+}
+'''
+
+[[equivalent]]
+from = ["axios.post", "ky.post"]
+framework = "Fetch and axios"
+rt = "`postJson` of `httpClient` of `rt:http`"
+notes = "The first type argument is the body and the second one the answer."
+example = '''
+import { httpClient } from "rt:http";
+const api = httpClient();
+export async function create(name: string): Promise<{ id: number }> {
+  return await api.postJson<{ name: string }, { id: number }>("https://example.com/users", { name });
+}
+'''
+
+[[equivalent]]
+from = ["axios.create", "got.extend", "ky.create"]
+framework = "Fetch and axios"
+rt = "`httpClient` of `rt:http` with options"
+notes = "The options cover the base address, the headers, the timeout and the retries."
+example = '''
+import { httpClient } from "rt:http";
+import { Duration } from "rt:time";
+export const api = httpClient({ baseUrl: "https://example.com", timeout: Duration.seconds(5), retries: 2 });
+'''
+
+[[equivalent]]
+from = ["AxiosError", "isAxiosError"]
+framework = "Fetch and axios"
+rt = "`HttpClientError` of `rt:http`"
+notes = "It has the status, the address and the body of the answer."
+example = '''
+import { HttpClientError, httpClient } from "rt:http";
+export async function status(url: string): Promise<number> {
+  try {
+    return (await httpClient().get(url)).status;
+  } catch (error) {
+    if (error instanceof HttpClientError) return error.status;
+    throw error;
+  }
+}
+'''
+
+[[equivalent]]
+from = ["axios.interceptors"]
+framework = "Fetch and axios"
+rt = "A function around the client"
+notes = "A function that takes the client and adds what each request needs."
+example = '''
+import { type HttpClient, httpClient } from "rt:http";
+const client: HttpClient = httpClient();
+export function get(url: string, token: string): Promise<Response> {
+  return client.get(url, { headers: { authorization: `Bearer ${token}` } });
+}
+'''
+
+[[equivalent]]
+from = ["axios timeout", "AbortSignal.timeout"]
+framework = "Fetch and axios"
+rt = "`timeout` of the request, or `deadline` of `rt:timer`"
+notes = "`deadline` gives a signal, which any function with `signal` takes."
+example = '''
+import { Duration } from "rt:time";
+import { deadline } from "rt:timer";
+export const load = (): Promise<Response> => fetch("https://example.com", { signal: deadline(Duration.seconds(2)) });
+'''
+
+[[equivalent]]
+from = ["response.json", "res.json() as T"]
+framework = "Fetch and axios"
+rt = "`validate` of `rt:validate`"
+notes = "The answer of another server is checked against the type."
+example = '''
+import { validate } from "rt:validate";
+export async function user(response: Response): Promise<{ name: string }> {
+  return validate<{ name: string }>(await response.json());
+}
+'''
+
+[[equivalent]]
+from = ["tough-cookie", "CookieJar"]
+framework = "Fetch and axios"
+rt = "`CookieJar` of `rt:http`"
+notes = "It keeps the cookies of each address."
+example = '''
+import { CookieJar } from "rt:http";
+export function jar(): CookieJar {
+  const cookies = new CookieJar();
+  cookies.set("https://example.com", "theme=dark");
+  return cookies;
+}
+'''
+
+[[equivalent]]
+from = ["node-fetch", "undici.fetch", "undici"]
+framework = "Fetch and axios"
+rt = "`fetch`"
+notes = "It is global, as in the browser."
+example = '''
+export async function page(): Promise<string> {
+  const response = await fetch("https://example.com");
+  return await response.text();
+}
+'''
+
+[[equivalent]]
+from = ["WebSocketServer", "new WebSocketServer", "ws.Server"]
+framework = "ws"
+rt = "`ws.upgrade` of `rt:ws`"
+notes = "A handler of a route returns it, so the socket shares the port of the application."
+example = '''
+import type { Ctx } from "rt:http";
+import { ws } from "rt:ws";
+export const GET = (ctx: Ctx): Response =>
+  ws.upgrade(ctx, { message: (socket, data) => socket.send(data) });
+'''
+
+[[equivalent]]
+from = ["new WebSocket on the server", "WebSocket client"]
+framework = "ws"
+rt = "`ws.connect` of `rt:ws`"
+notes = "It waits until the socket is open."
+example = '''
+import { ws } from "rt:ws";
+export async function hello(): Promise<void> {
+  const socket = await ws.connect("wss://example.com");
+  await socket.send("hello");
+  await socket.close();
+}
+'''
+
+[[equivalent]]
+from = ["io.emit", "socket.join", "io.to"]
+framework = "Socket.IO"
+rt = "Topics of `rt:ws`"
+notes = "A socket subscribes to a topic, and `ws.publish` writes to all of its sockets."
+example = '''
+import type { Ctx } from "rt:http";
+import { ws } from "rt:ws";
+export const GET = (ctx: Ctx): Response => ws.upgrade(ctx, { open: (socket) => socket.subscribe("news") });
+export const tell = (text: string): Promise<void> => ws.publish("news", text);
+'''
+
+[[equivalent]]
+from = ["text/event-stream", "better-sse"]
+framework = "Server-sent events"
+rt = "`sse` of `rt:sse`"
+notes = "It takes the events as they come and keeps the connection open."
+example = '''
+import type { Ctx } from "rt:http";
+import { sse } from "rt:sse";
+async function* ticks(): AsyncGenerator<number> {
+  yield 1;
+  yield 2;
+}
+export const GET = (ctx: Ctx): Response => sse(ctx, ticks());
+'''
+
+[[equivalent]]
+from = ["EventSource", "eventsource"]
+framework = "Server-sent events"
+rt = "`sseClient` of `rt:sse`"
+notes = "Read the events with `for await`."
+example = '''
+import { sseClient } from "rt:sse";
+export async function follow(url: string): Promise<void> {
+  for await (const event of sseClient<string>(url)) console.log(event.data);
+}
+'''
+
+[[equivalent]]
+from = ["new PrismaClient", "PrismaClient"]
+framework = "Prisma"
+rt = "`sql` of `rt:sql`"
+notes = "The address of the database is in the configuration of the project. `database` gives a named one."
+example = '''
+import { sql } from "rt:sql";
+export const names = async (): Promise<{ name: string }[]> => await sql<{ name: string }>`select name from users`;
+'''
+
+[[equivalent]]
+from = ["prisma.*.findMany"]
+framework = "Prisma"
+rt = "`sql` of `rt:sql`"
+notes = "The type argument says what each row has."
+example = '''
+import { sql } from "rt:sql";
+interface User { id: number; name: string }
+export async function users(): Promise<User[]> {
+  return await sql<User>`select id, name from users order by name limit 20`;
+}
+'''
+
+[[equivalent]]
+from = ["prisma.*.findUnique", "prisma.*.findFirst"]
+framework = "Prisma"
+rt = "`maybeOne` of a query of `rt:sql`"
+notes = "It gives `undefined` when there is no row."
+example = '''
+import { sql } from "rt:sql";
+interface User { id: number; name: string }
+export const user = (id: number): Promise<User | undefined> =>
+  sql<User>`select id, name from users where id = ${id}`.maybeOne();
+'''
+
+[[equivalent]]
+from = ["prisma.*.findUniqueOrThrow", "prisma.*.findFirstOrThrow"]
+framework = "Prisma"
+rt = "`one` of a query of `rt:sql`"
+notes = "It fails when there is no row, or more than one."
+example = '''
+import { sql } from "rt:sql";
+interface User { id: number; name: string }
+export const user = (id: number): Promise<User> => sql<User>`select id, name from users where id = ${id}`.one();
+'''
+
+[[equivalent]]
+from = ["prisma.*.create"]
+framework = "Prisma"
+rt = "`sql` with `returning`"
+notes = "The database gives the row it wrote."
+example = '''
+import { sql } from "rt:sql";
+export const create = (name: string): Promise<{ id: number }> =>
+  sql<{ id: number }>`insert into users (name) values (${name}) returning id`.one();
+'''
+
+[[equivalent]]
+from = ["prisma.*.createMany"]
+framework = "Prisma"
+rt = "`sql.values` of `rt:sql`"
+notes = "It writes the rows and the names of the columns."
+example = '''
+import { sql } from "rt:sql";
+export async function create(users: { name: string; email: string }[]): Promise<void> {
+  await sql`insert into users ${sql.values(users, ["name", "email"])}`.exec();
+}
+'''
+
+[[equivalent]]
+from = ["prisma.*.update", "prisma.*.updateMany"]
+framework = "Prisma"
+rt = "`sql` with `update`"
+notes = "`exec` gives how many rows changed."
+example = '''
+import { sql } from "rt:sql";
+export async function rename(id: number, name: string): Promise<void> {
+  await sql`update users set name = ${name} where id = ${id}`.exec();
+}
+'''
+
+[[equivalent]]
+from = ["prisma.*.delete", "prisma.*.deleteMany"]
+framework = "Prisma"
+rt = "`sql` with `delete`"
+notes = "`exec` gives how many rows are gone."
+example = '''
+import { sql } from "rt:sql";
+export async function remove(id: number): Promise<void> {
+  await sql`delete from users where id = ${id}`.exec();
+}
+'''
+
+[[equivalent]]
+from = ["prisma.*.upsert"]
+framework = "Prisma"
+rt = "`sql` with `on conflict`"
+notes = "The database does it in one step."
+example = '''
+import { sql } from "rt:sql";
+export async function save(email: string, name: string): Promise<void> {
+  await sql`insert into users (email, name) values (${email}, ${name})
+    on conflict (email) do update set name = excluded.name`.exec();
+}
+'''
+
+[[equivalent]]
+from = ["prisma.*.count", "prisma.*.aggregate"]
+framework = "Prisma"
+rt = "`sql` with `count`"
+notes = "Name the column to read it as a field."
+example = '''
+import { sql } from "rt:sql";
+export async function count(): Promise<i64> {
+  return (await sql<{ total: i64 }>`select count(*) as total from users`.one()).total;
+}
+'''
+
+[[equivalent]]
+from = ["prisma include", "include"]
+framework = "Prisma"
+rt = "`sql` with a join"
+notes = "One query brings the rows of both tables."
+example = '''
+import { sql } from "rt:sql";
+interface Post { title: string; author: string }
+export const posts = async (): Promise<Post[]> =>
+  await sql<Post>`select p.title, u.name as author from posts p join users u on u.id = p.author_id`;
+'''
+
+[[equivalent]]
+from = ["prisma.$transaction", "$transaction"]
+framework = "Prisma"
+rt = "`transaction` of `rt:sql`"
+notes = "The queries inside use the transaction. An error undoes them."
+example = '''
+import { transaction } from "rt:sql";
+export async function move(from: number, to: number, amount: number): Promise<void> {
+  await transaction(async (tx) => {
+    await tx.sql`update accounts set total = total - ${amount} where id = ${from}`.exec();
+    await tx.sql`update accounts set total = total + ${amount} where id = ${to}`.exec();
+  });
+}
+'''
+
+[[equivalent]]
+from = ["prisma.$queryRaw", "$queryRaw", "$executeRaw"]
+framework = "Prisma"
+rt = "`sql` of `rt:sql`"
+notes = "Every query of rt is written this way, and its values are parameters."
+example = '''
+import { sql } from "rt:sql";
+export const version = (): Promise<{ version: string }> => sql<{ version: string }>`select version()`.one();
+'''
+
+[[equivalent]]
+from = ["prisma migrate", "prisma migrate deploy"]
+framework = "Prisma"
+rt = "`migrate` of `rt:sql`"
+notes = "The migrations are SQL files of `migrations/`."
+example = '''
+import { migrate } from "rt:sql";
+export async function prepare(): Promise<void> {
+  const report = await migrate();
+  console.log(report.applied);
+}
+'''
+
+[[equivalent]]
+from = ["PrismaClientKnownRequestError", "P2002"]
+framework = "Prisma"
+rt = "`SqlError` of `rt:sql`"
+notes = "`constraint` has the name of the rule that the row breaks."
+example = '''
+import { sql, SqlError } from "rt:sql";
+export async function add(email: string): Promise<boolean> {
+  try {
+    await sql`insert into users (email) values (${email})`.exec();
+    return true;
+  } catch (error) {
+    if (error instanceof SqlError && error.constraint === "users_email_key") return false;
+    throw error;
+  }
+}
+'''
+
+[[equivalent]]
+from = ["drizzle", "drizzle-orm"]
+framework = "Drizzle"
+rt = "`database` of `rt:sql`"
+notes = "Without a name it is the main database of the project."
+example = '''
+import { database } from "rt:sql";
+export const db = database();
+'''
+
+[[equivalent]]
+from = ["db.select", "db.query.*.findMany"]
+framework = "Drizzle"
+rt = "`sql` of `rt:sql`"
+notes = "Write the query with the names of its columns."
+example = '''
+import { sql } from "rt:sql";
+interface User { id: number; name: string }
+export const users = async (): Promise<User[]> => await sql<User>`select id, name from users`;
+'''
+
+[[equivalent]]
+from = ["db.insert"]
+framework = "Drizzle"
+rt = "`sql` with `insert`"
+notes = "The values are parameters."
+example = '''
+import { sql } from "rt:sql";
+export async function add(name: string): Promise<void> {
+  await sql`insert into users (name) values (${name})`.exec();
+}
+'''
+
+[[equivalent]]
+from = ["db.update", "db.delete"]
+framework = "Drizzle"
+rt = "`sql` with `update` or `delete`"
+notes = "`exec` runs a query that gives no rows."
+example = '''
+import { sql } from "rt:sql";
+export async function rename(id: number, name: string): Promise<void> {
+  await sql`update users set name = ${name} where id = ${id}`.exec();
+}
+'''
+
+[[equivalent]]
+from = ["pgTable", "mysqlTable", "sqliteTable"]
+framework = "Drizzle"
+rt = "A migration and an interface"
+notes = "The tables are declared in SQL, and the interface says what a query gives."
+example = '''
+import { sql } from "rt:sql";
+interface User { id: number; name: string }
+export const first = (): Promise<User | undefined> => sql<User>`select id, name from users limit 1`.maybeOne();
+'''
+
+[[equivalent]]
+from = ["eq", "and", "or"]
+framework = "Drizzle"
+rt = "Conditions written in SQL"
+notes = "Build a condition that changes with `sql.fragment`."
+example = '''
+import { sql, type SqlFragment } from "rt:sql";
+export function byName(name: string): SqlFragment {
+  return sql.fragment`name = ${name} and active`;
+}
+'''
+
+[[equivalent]]
+from = ["inArray"]
+framework = "Drizzle"
+rt = "`sql.in` of `rt:sql`"
+notes = "It writes one parameter for each value."
+example = '''
+import { sql } from "rt:sql";
+export const some = async (ids: number[]): Promise<{ name: string }[]> =>
+  await sql<{ name: string }>`select name from users where id in ${sql.in(ids)}`;
+'''
+
+[[equivalent]]
+from = ["db.transaction"]
+framework = "Drizzle"
+rt = "`transaction` of `rt:sql`"
+notes = "`savepoint` of the transaction undoes a part of it."
+example = '''
+import { transaction } from "rt:sql";
+export const run = (): Promise<void> => transaction(async (tx) => {
+  await tx.sql`delete from carts`.exec();
+});
+'''
+
+[[equivalent]]
+from = ["$inferSelect", "InferSelectModel"]
+framework = "Drizzle"
+rt = "The interface of the rows"
+notes = "A query names the type of its rows."
+example = '''
+import { sql } from "rt:sql";
+export interface User { id: number; name: string }
+export const user = (id: number): Promise<User> => sql<User>`select id, name from users where id = ${id}`.one();
+'''
+
+[[equivalent]]
+from = ["drizzle-kit migrate", "migrate of drizzle"]
+framework = "Drizzle"
+rt = "`migrate` of `rt:sql`"
+notes = "`dryRun` says what it would do."
+example = '''
+import { migrate } from "rt:sql";
+export const pending = async (): Promise<string[]> => (await migrate({ dryRun: true })).applied;
+'''
+
+[[equivalent]]
+from = ["knex"]
+framework = "Knex"
+rt = "`sql` of `rt:sql`"
+notes = "A query is written in SQL."
+example = '''
+import { sql } from "rt:sql";
+export const names = async (): Promise<{ name: string }[]> => await sql<{ name: string }>`select name from users`;
+'''
+
+[[equivalent]]
+from = ["knex.where", ".where"]
+framework = "Knex"
+rt = "`where` in the text of the query"
+notes = "The values of the template are parameters."
+example = '''
+import { sql } from "rt:sql";
+export const adults = async (age: number): Promise<{ name: string }[]> =>
+  await sql<{ name: string }>`select name from users where age >= ${age}`;
+'''
+
+[[equivalent]]
+from = ["whereIn", ".whereIn"]
+framework = "Knex"
+rt = "`sql.in` of `rt:sql`"
+notes = "It writes the list in brackets."
+example = '''
+import { sql } from "rt:sql";
+export async function remove(ids: number[]): Promise<void> {
+  await sql`delete from users where id in ${sql.in(ids)}`.exec();
+}
+'''
+
+[[equivalent]]
+from = ["orderBy with a variable", "?? binding", "knex.ref"]
+framework = "Knex"
+rt = "`sql.id` of `rt:sql`"
+notes = "It writes a name between quotes. Take it from a list you know."
+example = '''
+import { sql } from "rt:sql";
+export const sorted = async (by: "name" | "email"): Promise<{ name: string }[]> =>
+  await sql<{ name: string }>`select name from users order by ${sql.id(by)}`;
+'''
+
+[[equivalent]]
+from = ["knex.raw"]
+framework = "Knex"
+rt = "`sql.fragment` of `rt:sql`"
+notes = "A fragment goes inside another query."
+example = '''
+import { sql } from "rt:sql";
+const active = sql.fragment`active and not hidden`;
+export const names = async (): Promise<{ name: string }[]> =>
+  await sql<{ name: string }>`select name from users where ${active}`;
+'''
+
+[[equivalent]]
+from = ["query builder", "andWhere", "modify"]
+framework = "Knex"
+rt = "`sql.join` of `rt:sql`"
+notes = "Put the conditions in a list and join them."
+example = '''
+import { sql, type SqlFragment } from "rt:sql";
+export async function search(name?: string, city?: string): Promise<{ id: number }[]> {
+  const all: SqlFragment[] = [sql.fragment`active`];
+  if (name !== undefined) all.push(sql.fragment`name = ${name}`);
+  if (city !== undefined) all.push(sql.fragment`city = ${city}`);
+  return await sql<{ id: number }>`select id from users where ${sql.join(all, sql.fragment` and `)}`;
+}
+'''
+
+[[equivalent]]
+from = ["knex.stream", ".stream"]
+framework = "Knex"
+rt = "`stream` of a query of `rt:sql`"
+notes = "The rows come one by one and the memory does not grow."
+example = '''
+import { sql } from "rt:sql";
+export async function print(): Promise<void> {
+  for await (const row of sql<{ name: string }>`select name from users`.stream()) console.log(row.name);
+}
+'''
+
+[[equivalent]]
+from = ["knex.migrate.latest", "migrate.latest"]
+framework = "Knex"
+rt = "`migrate` of `rt:sql`"
+notes = "`migrationStatus` lists the migrations and says which ones are applied."
+example = '''
+import { migrationStatus } from "rt:sql";
+export async function missing(): Promise<string[]> {
+  return (await migrationStatus()).filter((one) => !one.applied).map((one) => one.name);
+}
+'''
+
+[[equivalent]]
+from = ["new Pool", "Pool", "pg.Client"]
+framework = "pg"
+rt = "`postgres.connect` of `rt:postgres`"
+notes = "The database of the project needs no call. This one is for another database."
+example = '''
+import { postgres } from "rt:postgres";
+export const reports = postgres.connect("postgres://localhost/reports", { maxConnections: 4 });
+'''
+
+[[equivalent]]
+from = ["pool.query", "client.query"]
+framework = "pg"
+rt = "`sql` of a database"
+notes = "The template takes the place of `$1` and the list of values."
+example = '''
+import { database } from "rt:sql";
+export const user = (id: number): Promise<{ name: string }> =>
+  database("main").sql<{ name: string }>`select name from users where id = ${id}`.one();
+'''
+
+[[equivalent]]
+from = ["LISTEN", "client.on notification"]
+framework = "pg"
+rt = "`postgres.listen` of `rt:postgres`"
+notes = "Read the messages with `for await`."
+example = '''
+import { postgres } from "rt:postgres";
+export async function follow(): Promise<void> {
+  for await (const message of postgres.listen("orders")) console.log(message.payload);
+}
+'''
+
+[[equivalent]]
+from = ["pg-copy-streams", "COPY FROM"]
+framework = "pg"
+rt = "`postgres.copyFrom` of `rt:postgres`"
+notes = "It gives how many rows it wrote."
+example = '''
+import { postgres } from "rt:postgres";
+export const load = (rows: string[][]): Promise<i64> => postgres.copyFrom("users", ["name", "email"], rows);
+'''
+
+[[equivalent]]
+from = ["mysql.createPool", "mysql.createConnection"]
+framework = "mysql2"
+rt = "`mysql.connect` of `rt:mysql`"
+notes = "Queries are the same as with the other databases."
+example = '''
+import { mysql } from "rt:mysql";
+const shop = mysql.connect("mysql://localhost/shop");
+export const names = async (): Promise<{ name: string }[]> => await shop.sql<{ name: string }>`select name from products`;
+'''
+
+[[equivalent]]
+from = ["better-sqlite3", "new Database", "node:sqlite", "bun:sqlite"]
+framework = "SQLite"
+rt = "`sqlite.open` of `rt:sqlite`"
+notes = "The queries give promises, as with the other databases."
+example = '''
+import { sqlite } from "rt:sqlite";
+const notes = sqlite.open("notes.db", { create: true });
+export const all = async (): Promise<{ text: string }[]> => await notes.sql<{ text: string }>`select text from notes`;
+'''
+
+[[equivalent]]
+from = ["getRepository", "repository.find", "@Entity"]
+framework = "TypeORM"
+rt = "`sql` of `rt:sql` with an interface"
+notes = "An interface says what each row has."
+example = '''
+import { sql } from "rt:sql";
+interface User { id: number; name: string }
+export const users = async (): Promise<User[]> => await sql<User>`select id, name from users`;
+'''
+
+[[equivalent]]
+from = ["new Redis", "createClient", "Redis"]
+framework = "ioredis"
+rt = "`redis.connect` of `rt:redis`"
+notes = "Without an address it takes the one of the configuration."
+example = '''
+import { redis } from "rt:redis";
+export const store = redis.connect("redis://localhost:6379");
+'''
+
+[[equivalent]]
+from = ["redis.set with EX", "redis.setex"]
+framework = "ioredis"
+rt = "`set` with `ex` of `rt:redis`"
+notes = "`ex` is a `Duration`."
+example = '''
+import { redis } from "rt:redis";
+import { Duration } from "rt:time";
+const store = redis.connect();
+export async function keep(key: string, value: string): Promise<void> {
+  await store.set(key, value, { ex: Duration.minutes(10) });
+}
+'''
+
+[[equivalent]]
+from = ["redis.pipeline", "redis.multi"]
+framework = "ioredis"
+rt = "`pipeline` and `multi` of `rt:redis`"
+notes = "`exec` sends the commands and gives their answers."
+example = '''
+import { redis } from "rt:redis";
+export async function flush(): Promise<void> {
+  const answers = await redis.connect().pipeline().exec();
+  console.log(answers.length);
+}
+'''
+
+[[equivalent]]
+from = ["redis.subscribe", "redis.on message"]
+framework = "ioredis"
+rt = "`subscribe` of `rt:redis`"
+notes = "Read the messages with `for await`."
+example = '''
+import { redis } from "rt:redis";
+export async function follow(): Promise<void> {
+  for await (const { message } of redis.connect().subscribe("news")) console.log(message);
+}
+'''
+
+[[equivalent]]
+from = ["redis.scanStream", "scanIterator"]
+framework = "ioredis"
+rt = "`scan` of `rt:redis`"
+notes = "It gives the keys one by one."
+example = '''
+import { redis } from "rt:redis";
+export async function print(): Promise<void> {
+  for await (const key of redis.connect().scan({ match: "user:*" })) console.log(key);
+}
+'''
+
+[[equivalent]]
+from = ["nats.connect", "connect of nats.js"]
+framework = "NATS"
+rt = "`nats.connect` of `rt:nats`"
+notes = "`request` waits for the answer."
+example = '''
+import { nats } from "rt:nats";
+export async function ask(): Promise<void> {
+  const client = await nats.connect("nats://localhost:4222");
+  const answer = await client.request("time", "");
+  console.log(answer.json<string>());
+  await client.close();
+}
+'''
+
+[[equivalent]]
+from = ["nc.subscribe"]
+framework = "NATS"
+rt = "`subscribe` of `rt:nats`"
+notes = "Read the messages with `for await`."
+example = '''
+import { nats } from "rt:nats";
+export async function follow(): Promise<void> {
+  const client = await nats.connect("nats://localhost:4222");
+  for await (const message of client.subscribe("orders.*")) message.respond("ok");
+}
+'''
+
+[[equivalent]]
+from = ["nc.jetstream", "JetStream"]
+framework = "NATS"
+rt = "`jetstream` of `rt:nats`"
+notes = "`msgId` stops a message from being written twice."
+example = '''
+import type { NatsClient } from "rt:nats";
+export async function save(client: NatsClient, id: string): Promise<i64> {
+  return (await client.jetstream().publish("orders", id, { msgId: id })).seq;
+}
+'''
+
+[[equivalent]]
+from = ["lru-cache", "new LRUCache", "node-cache"]
+framework = "Caches"
+rt = "`LruCache` of `rt:cache`"
+notes = "Each core has its own. `getOrLoad` makes the missing value once."
+example = '''
+import { LruCache } from "rt:cache";
+import { Duration } from "rt:time";
+const names = new LruCache<string, string>({ maxEntries: 1000, ttl: Duration.minutes(5) });
+export const name = (id: string): Promise<string> => names.getOrLoad(id, async (key) => `user ${key}`);
+'''
+
+[[equivalent]]
+from = ["process.env"]
+framework = "Node"
+rt = "`env` of `rt:config`"
+notes = "`env.require` fails when the variable is missing."
+example = '''
+import { env } from "rt:config";
+export const port = env.get("PORT") ?? "3000";
+'''
+
+[[equivalent]]
+from = ["process.argv"]
+framework = "Node"
+rt = "`args` of `rt:cli`"
+notes = "It has the arguments of the program, without its name."
+example = '''
+import { args } from "rt:cli";
+export const files = args().filter((one) => !one.startsWith("--"));
+'''
+
+[[equivalent]]
+from = ["process.exit"]
+framework = "Node"
+rt = "`exit` of `rt:cli`"
+notes = "The status is 0 unless you give another one."
+example = '''
+import { exit } from "rt:cli";
+export function fail(message: string): never {
+  console.error(message);
+  exit(1);
+}
+'''
+
+[[equivalent]]
+from = ["process.on SIGTERM", 'process.on("SIGTERM")']
+framework = "Node"
+rt = "`onStop` of `rt:http`"
+notes = "The server waits for the requests that are running."
+example = '''
+import { onStop } from "rt:http";
+onStop(() => console.log("the server stops"));
+export const ready = true;
+'''
+
+[[equivalent]]
+from = ["process.on SIGHUP", 'process.on("SIGHUP")']
+framework = "Node"
+rt = "`onReload` of `rt:http`"
+notes = "It runs when the process gets the signal."
+example = '''
+import { onReload } from "rt:http";
+onReload(() => console.log("the configuration changed"));
+export const ready = true;
+'''
+
+[[equivalent]]
+from = ["process.nextTick", "setImmediate"]
+framework = "Node"
+rt = "`queueMicrotask`"
+notes = "It is global, as in the browser."
+example = '''
+export function later(run: () => void): void {
+  queueMicrotask(run);
+}
+'''
+
+[[equivalent]]
+from = ["process.hrtime", "process.hrtime.bigint"]
+framework = "Node"
+rt = "`Instant` of `rt:time`"
+notes = "`elapsed` gives a `Duration`."
+example = '''
+import { Instant } from "rt:time";
+export function measure(run: () => void): number {
+  const start = Instant.now();
+  run();
+  return start.elapsed().totalMillis();
+}
+'''
+
+[[equivalent]]
+from = ["fs.readFileSync", "fs.readFile", "fs.promises.readFile"]
+framework = "Node"
+rt = "`readText` or `readFile` of `rt:fs`"
+notes = "`readText` gives a string and `readFile` gives `Bytes`."
+example = '''
+import { readText } from "rt:fs";
+export const notes = (): Promise<string> => readText("notes.txt");
+'''
+
+[[equivalent]]
+from = ["fs.writeFileSync", "fs.writeFile", "fs.promises.writeFile"]
+framework = "Node"
+rt = "`writeText` or `writeFile` of `rt:fs`"
+notes = "With `atomic` nobody reads a file that is half written."
+example = '''
+import { writeText } from "rt:fs";
+export const save = (text: string): Promise<void> => writeText("notes.txt", text, { atomic: true });
+'''
+
+[[equivalent]]
+from = ["fs.appendFile", "fs.appendFileSync"]
+framework = "Node"
+rt = "`appendFile` of `rt:fs`"
+notes = "It makes the file when there is none."
+example = '''
+import { appendFile } from "rt:fs";
+export const add = (line: string): Promise<void> => appendFile("log.txt", `${line}\n`);
+'''
+
+[[equivalent]]
+from = ["fs.existsSync", "fs.access"]
+framework = "Node"
+rt = "`exists` of `rt:fs`"
+notes = "Another program may remove the file after the call."
+example = '''
+import { exists } from "rt:fs";
+export const isReady = (): Promise<boolean> => exists("ready");
+'''
+
+[[equivalent]]
+from = ["fs.stat", "fs.statSync"]
+framework = "Node"
+rt = "`stat` of `rt:fs`"
+notes = "`kind` says whether it is a file or a folder."
+example = '''
+import { stat } from "rt:fs";
+export const isFolder = async (path: string): Promise<boolean> => (await stat(path)).kind === "dir";
+'''
+
+[[equivalent]]
+from = ["fs.readdir", "fs.readdirSync", "glob"]
+framework = "Node"
+rt = "`readDir` of `rt:fs`"
+notes = "Read the entries with `for await`."
+example = '''
+import { readDir } from "rt:fs";
+export async function names(folder: string): Promise<string[]> {
+  const found: string[] = [];
+  for await (const entry of readDir(folder, { recursive: true })) found.push(entry.path);
+  return found;
+}
+'''
+
+[[equivalent]]
+from = ["fs.mkdir", "fs.mkdirSync", "mkdirp"]
+framework = "Node"
+rt = "`mkdir` of `rt:fs`"
+notes = "With `recursive` it makes the folders above it."
+example = '''
+import { mkdir } from "rt:fs";
+export const prepare = (): Promise<void> => mkdir("out/images", { recursive: true });
+'''
+
+[[equivalent]]
+from = ["fs.rm", "fs.unlink", "rimraf"]
+framework = "Node"
+rt = "`remove` of `rt:fs`"
+notes = "With `force` it does not fail when there is nothing to remove."
+example = '''
+import { remove } from "rt:fs";
+export const clean = (): Promise<void> => remove("out", { recursive: true, force: true });
+'''
+
+[[equivalent]]
+from = ["fs.rename", "fs.renameSync"]
+framework = "Node"
+rt = "`rename` of `rt:fs`"
+notes = "Both paths have to be in the same file system."
+example = '''
+import { rename } from "rt:fs";
+export const publish = (): Promise<void> => rename("draft.txt", "final.txt");
+'''
+
+[[equivalent]]
+from = ["fs.copyFile", "fs.cp", "fs-extra.copy"]
+framework = "Node"
+rt = "`copy` of `rt:fs`"
+notes = "With `recursive` it copies a folder."
+example = '''
+import { copy } from "rt:fs";
+export const backup = (): Promise<void> => copy("data", "backup", { recursive: true });
+'''
+
+[[equivalent]]
+from = ["fs.watch", "chokidar.watch", "chokidar"]
+framework = "Node"
+rt = "`watch` of `rt:fs`"
+notes = "Read the changes with `for await`. A signal stops it."
+example = '''
+import { watch } from "rt:fs";
+export async function follow(folder: string): Promise<void> {
+  for await (const change of watch(folder, { recursive: true })) console.log(change.kind, change.path);
+}
+'''
+
+[[equivalent]]
+from = ["fs.createReadStream"]
+framework = "Node"
+rt = "`open` and `readable` of `rt:fs`"
+notes = "It gives a `ReadableStream` of the web."
+example = '''
+import { open } from "rt:fs";
+export async function body(path: string): Promise<ReadableStream<Uint8Array>> {
+  return (await open(path)).readable();
+}
+'''
+
+[[equivalent]]
+from = ["fs.mkdtemp", "os.tmpdir"]
+framework = "Node"
+rt = "`tempDir` of `rt:fs`"
+notes = "`await using` removes the folder at the end of the function."
+example = '''
+import { tempDir, writeText } from "rt:fs";
+export async function work(): Promise<void> {
+  await using folder = await tempDir("work-");
+  await writeText(`${folder.path}/a.txt`, "a");
+}
+'''
+
+[[equivalent]]
+from = ["path.join", "path.resolve", "path.basename", "node:path"]
+framework = "Node"
+rt = "`path` of `rt:fs`"
+notes = "It has the functions of `node:path` with the same names."
+example = '''
+import { path } from "rt:fs";
+export const file = path.join("data", "users", "1.json");
+'''
+
+[[equivalent]]
+from = ["fileURLToPath", "pathToFileURL"]
+framework = "Node"
+rt = "`path.fromFileUrl` and `path.toFileUrl` of `rt:fs`"
+notes = "They turn an address into a path and back."
+example = '''
+import { path } from "rt:fs";
+export const here = path.fromFileUrl("file:///data/users.json");
+'''
+
+[[equivalent]]
+from = ["Buffer.from", "Buffer"]
+framework = "Node"
+rt = "`Bytes.from` of `rt:bytes`"
+notes = "Its bytes do not change."
+example = '''
+import { Bytes } from "rt:bytes";
+export const hello = Bytes.from("hello");
+'''
+
+[[equivalent]]
+from = ["buffer.toString('hex')", "buffer.toString('base64')"]
+framework = "Node"
+rt = "`toHex`, `toBase64` and `toText` of `Bytes`"
+notes = "Each encoding is a method."
+example = '''
+import { Bytes } from "rt:bytes";
+export const hex = Bytes.from("hello").toHex();
+'''
+
+[[equivalent]]
+from = ["Buffer.concat"]
+framework = "Node"
+rt = "`Bytes.concat` of `rt:bytes`"
+notes = "To add pieces little by little, use `BytesMut`."
+example = '''
+import { Bytes } from "rt:bytes";
+export const both = Bytes.concat([Bytes.from("a"), Bytes.from("b")]);
+'''
+
+[[equivalent]]
+from = ["Buffer.alloc", "Buffer.allocUnsafe"]
+framework = "Node"
+rt = "`BytesMut` of `rt:bytes`"
+notes = "`freeze` gives the `Bytes`."
+example = '''
+import { type Bytes, BytesMut } from "rt:bytes";
+export function pair(): Bytes {
+  const bytes = new BytesMut(2);
+  bytes.push(1);
+  bytes.push(2);
+  return bytes.freeze();
+}
+'''
+
+[[equivalent]]
+from = ["buffer.readUInt32BE", "DataView"]
+framework = "Node"
+rt = "`Reader` of `rt:bytes`"
+notes = "Each read moves the position."
+example = '''
+import { type Bytes, Reader } from "rt:bytes";
+export const length = (header: Bytes): u32 => new Reader(header).u32be();
+'''
+
+[[equivalent]]
+from = ["buffer.writeUInt32BE"]
+framework = "Node"
+rt = "`Writer` of `rt:bytes`"
+notes = "It grows as you write."
+example = '''
+import { type Bytes, Writer } from "rt:bytes";
+export function header(length: u32): Bytes {
+  const writer = new Writer();
+  writer.u32be(length);
+  return writer.finish();
+}
+'''
+
+[[equivalent]]
+from = ["http.createServer", "node:http"]
+framework = "Node"
+rt = "`serve` of `rt:http`"
+notes = "The handler takes a `Request` and returns a `Response`."
+example = '''
+import { serve } from "rt:http";
+export const server = serve({ fetch: (request) => new Response(request.url) }, { port: 3000 });
+'''
+
+[[equivalent]]
+from = ["http.request", "https.get"]
+framework = "Node"
+rt = "`fetch`"
+notes = "It gives a promise with the response."
+example = '''
+export const status = async (url: string): Promise<number> => (await fetch(url)).status;
+'''
+
+[[equivalent]]
+from = ["net.createServer", "node:net"]
+framework = "Node"
+rt = "`tcp.listen` of `rt:net`"
+notes = "`accept` waits for the next connection."
+example = '''
+import { tcp } from "rt:net";
+export async function echo(): Promise<void> {
+  const listener = tcp.listen("127.0.0.1", 7000);
+  const client = await listener.accept();
+  const data = await client.read();
+  if (data !== null) await client.write(data);
+  await client.close();
+}
+'''
+
+[[equivalent]]
+from = ["net.connect", "net.createConnection"]
+framework = "Node"
+rt = "`tcp.connect` of `rt:net`"
+notes = "It gives a promise with the open connection."
+example = '''
+import { tcp } from "rt:net";
+export async function send(text: string): Promise<void> {
+  const stream = await tcp.connect("localhost", 7000, { noDelay: true });
+  await stream.write(text);
+  await stream.close();
+}
+'''
+
+[[equivalent]]
+from = ["tls.connect", "node:tls"]
+framework = "Node"
+rt = "`tls.connect` of `rt:net`"
+notes = "It checks the certificate of the server."
+example = '''
+import { tls } from "rt:net";
+export const version = async (host: string): Promise<string> => (await tls.connect(host, 443)).protocolVersion;
+'''
+
+[[equivalent]]
+from = ["dgram.createSocket", "node:dgram"]
+framework = "Node"
+rt = "`udp.bind` of `rt:net`"
+notes = "`recv` waits for the next packet."
+example = '''
+import { udp } from "rt:net";
+export async function port(): Promise<number> {
+  return (await udp.bind("0.0.0.0", 5000).recv()).from.port;
+}
+'''
+
+[[equivalent]]
+from = ["dns.lookup", "dns.resolve", "node:dns"]
+framework = "Node"
+rt = "`dns` of `rt:net`"
+notes = "Every function gives a promise."
+example = '''
+import { dns } from "rt:net";
+export const addresses = (host: string): Promise<string[]> => dns.lookup(host);
+'''
+
+[[equivalent]]
+from = ["net.isIP"]
+framework = "Node"
+rt = "`ip.isIP` of `rt:net`"
+notes = "`ip` also says whether an address is in a range."
+example = '''
+import { ip } from "rt:net";
+export const isLocal = (address: string): boolean => ip.isIP(address) !== 0 && ip.isPrivate(address);
+'''
+
+[[equivalent]]
+from = ["crypto.createHash", "node:crypto"]
+framework = "Node"
+rt = "`hash` of `rt:crypto`"
+notes = "Each algorithm is a function that gives `Bytes`."
+example = '''
+import { hash } from "rt:crypto";
+export const digest = (text: string): string => hash.sha256(text).toHex();
+'''
+
+[[equivalent]]
+from = ["crypto.createHmac"]
+framework = "Node"
+rt = "`hmac` of `rt:crypto`"
+notes = "`hmac.verify` compares in constant time."
+example = '''
+import type { Bytes } from "rt:bytes";
+import { hmac } from "rt:crypto";
+export const sign = (key: Bytes, text: string): string => hmac.sign("sha256", key, text).toHex();
+'''
+
+[[equivalent]]
+from = ["crypto.randomBytes"]
+framework = "Node"
+rt = "`random` of `rt:crypto`"
+notes = "`token` gives text that fits in an address."
+example = '''
+import { random } from "rt:crypto";
+export const token = random.token(32);
+'''
+
+[[equivalent]]
+from = ["crypto.randomUUID", "uuid.v4", "uuid"]
+framework = "Node"
+rt = "`random.uuid` of `rt:crypto`"
+notes = "Version 7 sorts by time."
+example = '''
+import { random } from "rt:crypto";
+export const id = random.uuid(7);
+'''
+
+[[equivalent]]
+from = ["nanoid", "cuid"]
+framework = "Node"
+rt = "`random.token` of `rt:crypto`"
+notes = "Its argument is the number of random bytes."
+example = '''
+import { random } from "rt:crypto";
+export const id = random.token(16);
+'''
+
+[[equivalent]]
+from = ["crypto.timingSafeEqual"]
+framework = "Node"
+rt = "`constantTimeEqual` of `rt:crypto`"
+notes = "It takes texts and `Bytes`."
+example = '''
+import { constantTimeEqual } from "rt:crypto";
+export const isKey = (given: string, key: string): boolean => constantTimeEqual(given, key);
+'''
+
+[[equivalent]]
+from = ["crypto.createCipheriv", "crypto.createDecipheriv"]
+framework = "Node"
+rt = "`aead.seal` and `aead.open` of `rt:crypto`"
+notes = "The nonce is made for you and goes with the text."
+example = '''
+import type { Bytes } from "rt:bytes";
+import { aead } from "rt:crypto";
+export const hide = (key: Bytes, text: string): string => aead.seal(key, text);
+export const show = (key: Bytes, sealed: string): string => aead.open(key, sealed).toText();
+'''
+
+[[equivalent]]
+from = ["crypto.scrypt", "crypto.pbkdf2"]
+framework = "Node"
+rt = "`kdf` of `rt:crypto`"
+notes = "For a password, use `password` of `rt:auth`."
+example = '''
+import type { Bytes } from "rt:bytes";
+import { kdf } from "rt:crypto";
+export const key = (secret: string, salt: Bytes): Promise<Bytes> => kdf.argon2id(secret, salt, { length: 32 });
+'''
+
+[[equivalent]]
+from = ["EventEmitter", "node:events"]
+framework = "Node"
+rt = "`Channel` of `rt:sync`"
+notes = "A channel keeps the values until somebody reads them."
+example = '''
+import { Channel } from "rt:sync";
+const orders = new Channel<string>(16);
+export const add = (order: string): Promise<void> => orders.send(order);
+export const next = (): Promise<string | undefined> => orders.recv();
+'''
+
+[[equivalent]]
+from = ["worker_threads", "new Worker of Node", "cluster"]
+framework = "Node"
+rt = "`submitTo` and `mapCores` of `rt:core`"
+notes = "Each core runs its own copy of the program. The values that travel are copied."
+example = '''
+import { mapCores } from "rt:core";
+export async function requests(): Promise<number> {
+  const each = await mapCores(() => 1);
+  return each.reduce((sum, one) => sum + one, 0);
+}
+'''
+
+[[equivalent]]
+from = ["os.cpus", "os.availableParallelism"]
+framework = "Node"
+rt = "`coreCount` of `rt:core`"
+notes = "It counts the cores of the runtime."
+example = '''
+import { coreCount } from "rt:core";
+export const workers = coreCount();
+'''
+
+[[equivalent]]
+from = ["AsyncLocalStorage", "node:async_hooks"]
+framework = "Node"
+rt = "A parameter, or `local` of `rt:core`"
+notes = "Pass `ctx` to what needs the request. `local` keeps one value for each core."
+example = '''
+import { local } from "rt:core";
+const seen = local(() => new Set<string>());
+export const visit = (id: string): boolean => seen().has(id);
+'''
+
+[[equivalent]]
+from = ["util.promisify"]
+framework = "Node"
+rt = "A function that gives a promise"
+notes = "The functions of the standard library already give promises."
+example = '''
+import { readText } from "rt:fs";
+export const text = (path: string): Promise<string> => readText(path);
+'''
+
+[[equivalent]]
+from = ["readline", "readline.question", "inquirer", "prompts"]
+framework = "Node"
+rt = "`prompt` of `rt:cli`"
+notes = "It asks for a text, a password, a yes or one of a list."
+example = '''
+import { prompt } from "rt:cli";
+export const color = (): Promise<"red" | "blue"> => prompt.select("Which colour?", ["red", "blue"]);
+'''
+
+[[equivalent]]
+from = ["setTimeout with a promise", "timers/promises", "delay"]
+framework = "Node"
+rt = "`sleep` of `rt:timer`"
+notes = "It takes a `Duration` and a signal."
+example = '''
+import { Duration } from "rt:time";
+import { sleep } from "rt:timer";
+export const pause = (): Promise<void> => sleep(Duration.millis(200));
+'''
+
+[[equivalent]]
+from = ["setInterval in a loop", "timers/promises.setInterval"]
+framework = "Node"
+rt = "`interval` of `rt:timer`"
+notes = "Read the ticks with `for await`."
+example = '''
+import { Duration } from "rt:time";
+import { interval } from "rt:timer";
+export async function beat(signal: AbortSignal): Promise<void> {
+  for await (const _tick of interval(Duration.seconds(1), signal)) console.log("beat");
+}
+'''
+
+[[equivalent]]
+from = ["Bun.serve"]
+framework = "Bun"
+rt = "`serve` of `rt:http`"
+notes = "The object has `fetch`, as in Bun, and the options are the second argument."
+example = '''
+import { serve } from "rt:http";
+export const server = serve({ fetch: () => new Response("hello") }, { port: 3000 });
+'''
+
+[[equivalent]]
+from = ["Bun.file"]
+framework = "Bun"
+rt = "`readText` and `readJson` of `rt:fs`"
+notes = "`readJson` checks the file against its type."
+example = '''
+import { readJson } from "rt:fs";
+export const settings = (): Promise<{ port: number }> => readJson<{ port: number }>("settings.json");
+'''
+
+[[equivalent]]
+from = ["Bun.write"]
+framework = "Bun"
+rt = "`writeFile` of `rt:fs`"
+notes = "It takes a text, bytes or a stream."
+example = '''
+import { writeFile } from "rt:fs";
+export const save = (body: ReadableStream<Uint8Array>): Promise<void> => writeFile("out.bin", body);
+'''
+
+[[equivalent]]
+from = ["Bun.password.hash", "Bun.password.verify"]
+framework = "Bun"
+rt = "`password` of `rt:auth`"
+notes = "It uses argon2id."
+example = '''
+import { password } from "rt:auth";
+export const hash = (text: string): Promise<string> => password.hash(text);
+'''
+
+[[equivalent]]
+from = ["Bun.sleep"]
+framework = "Bun"
+rt = "`sleep` of `rt:timer`"
+notes = "It takes a `Duration`."
+example = '''
+import { Duration } from "rt:time";
+import { sleep } from "rt:timer";
+export const pause = (): Promise<void> => sleep(Duration.seconds(1));
+'''
+
+[[equivalent]]
+from = ["Bun.sql"]
+framework = "Bun"
+rt = "`sql` of `rt:sql`"
+notes = "The template is the same."
+example = '''
+import { sql } from "rt:sql";
+export const now = (): Promise<{ now: string }> => sql<{ now: string }>`select now() as now`.one();
+'''
+
+[[equivalent]]
+from = ["Deno.serve"]
+framework = "Deno"
+rt = "`serve` of `rt:http`"
+notes = "The function goes in `fetch`."
+example = '''
+import { serve } from "rt:http";
+export const server = serve({ fetch: () => new Response("hello") }, { port: 8000 });
+'''
+
+[[equivalent]]
+from = ["Deno.readTextFile", "Deno.readFile"]
+framework = "Deno"
+rt = "`readText` and `readFile` of `rt:fs`"
+notes = "`readFile` gives `Bytes`."
+example = '''
+import { readText } from "rt:fs";
+export const notes = (): Promise<string> => readText("notes.txt");
+'''
+
+[[equivalent]]
+from = ["Deno.env.get"]
+framework = "Deno"
+rt = "`env.get` of `rt:config`"
+notes = "It gives `undefined` for a variable that is not set."
+example = '''
+import { env } from "rt:config";
+export const home = env.get("HOME");
+'''
+
+[[equivalent]]
+from = ["Deno.test"]
+framework = "Deno"
+rt = "`test` of `rt:test`"
+notes = "`rt test` runs the files of `tests/` and the ones that end in `.test.ts`."
+example = '''
+import { expect, test } from "rt:test";
+test("adds", () => expect(1 + 1).toEqual(2));
+export const suite = "sums";
+'''
+
+[[equivalent]]
+from = ["Deno.openKv"]
+framework = "Deno"
+rt = "`redis` of `rt:redis`, or `kv` of `rt:nats`"
+notes = "Both keep values by key outside the process."
+example = '''
+import { redis } from "rt:redis";
+export const read = (key: string): Promise<string | null> => redis.connect().get(key);
+'''
+
+[[equivalent]]
+from = ["z.object", "z.string", "z.number"]
+framework = "zod"
+rt = "An interface and `validate` of `rt:validate`"
+notes = "The compiler writes the validator from the type."
+example = '''
+import { validate } from "rt:validate";
+interface User { name: string; age: number }
+export const read = (value: unknown): User => validate<User>(value);
+'''
+
+[[equivalent]]
+from = ["z.infer", "Static"]
+framework = "zod"
+rt = "The type itself"
+notes = "The type comes first, so there is nothing to infer."
+example = '''
+export interface User { name: string }
+export const hello = (user: User): string => `Hello, ${user.name}`;
+'''
+
+[[equivalent]]
+from = ["schema.safeParse", "safeParse"]
+framework = "zod"
+rt = "`tryValidate` of `rt:validate`"
+notes = "It gives a `Result`."
+example = '''
+import { tryValidate } from "rt:validate";
+export const isNumber = (value: unknown): boolean => tryValidate<number>(value).isOk();
+'''
+
+[[equivalent]]
+from = ["schema.parse", ".parse"]
+framework = "zod"
+rt = "`validate` of `rt:validate`"
+notes = "It throws a `ValidationError` with every field that is wrong."
+example = '''
+import { ValidationError, validate } from "rt:validate";
+export function problems(value: unknown): string[] {
+  try {
+    validate<{ name: string }>(value);
+    return [];
+  } catch (error) {
+    if (error instanceof ValidationError) return error.issues.map((issue) => issue.path);
+    throw error;
+  }
+}
+'''
+
+[[equivalent]]
+from = ["z.string().min", "z.string().max"]
+framework = "zod"
+rt = "`MinLength` and `MaxLength` of `rt:validate`"
+notes = "Join them to the type of the field."
+example = '''
+import { type MaxLength, type MinLength, validate } from "rt:validate";
+interface User { name: string & MinLength<1> & MaxLength<80> }
+export const read = (value: unknown): User => validate<User>(value);
+'''
+
+[[equivalent]]
+from = ["z.number().min", "z.number().int"]
+framework = "zod"
+rt = "`Min`, `Max` and `Integer` of `rt:validate`"
+notes = "Join them to the type of the field."
+example = '''
+import { type Integer, type Max, type Min, validate } from "rt:validate";
+interface Page { size: number & Integer & Min<1> & Max<100> }
+export const read = (value: unknown): Page => validate<Page>(value);
+'''
+
+[[equivalent]]
+from = ["z.string().email", "z.email", "z.string().uuid", "z.string().url"]
+framework = "zod"
+rt = "`Email`, `Uuid` and `Url` of `rt:validate`"
+notes = "They are types of text."
+example = '''
+import { type Email, type Uuid, validate } from "rt:validate";
+interface User { id: Uuid; email: Email }
+export const read = (value: unknown): User => validate<User>(value);
+'''
+
+[[equivalent]]
+from = ["z.string().regex"]
+framework = "zod"
+rt = "`Pattern` of `rt:validate`"
+notes = "The pattern is a text type."
+example = '''
+import { type Pattern, validate } from "rt:validate";
+interface Product { code: string & Pattern<"^[A-Z]{3}$"> }
+export const read = (value: unknown): Product => validate<Product>(value);
+'''
+
+[[equivalent]]
+from = ["z.enum", "z.union", "z.literal", "z.discriminatedUnion"]
+framework = "zod"
+rt = "A union"
+notes = "Each member of the union is checked."
+example = '''
+import { validate } from "rt:validate";
+type Shape = { kind: "circle"; radius: number } | { kind: "square"; side: number };
+export const read = (value: unknown): Shape => validate<Shape>(value);
+'''
+
+[[equivalent]]
+from = ["z.optional", ".nullable", "z.array"]
+framework = "zod"
+rt = "`?`, `null` and `[]`"
+notes = "The type is written as anywhere else."
+example = '''
+import { validate } from "rt:validate";
+interface Post { title: string; tags: string[]; note?: string; author: string | null }
+export const read = (value: unknown): Post => validate<Post>(value);
+'''
+
+[[equivalent]]
+from = [".refine", "superRefine"]
+framework = "zod"
+rt = "`custom` of `rt:validate`"
+notes = "The function gives the message of the error, or `null`."
+example = '''
+import { custom } from "rt:validate";
+export const even = custom<number>("even", (n) => (n % 2 === 0 ? null : "the number is odd"));
+'''
+
+[[equivalent]]
+from = ["zod-to-json-schema", "z.toJSONSchema"]
+framework = "zod"
+rt = "`jsonSchema` of `rt:validate`"
+notes = "It is made from the type."
+example = '''
+import { jsonSchema } from "rt:validate";
+export const schema = jsonSchema<{ name: string }>();
+'''
+
+[[equivalent]]
+from = ["v.parse", "v.object", "v.pipe"]
+framework = "valibot"
+rt = "`validate` of `rt:validate`"
+notes = "The compiler leaves out what the program does not use."
+example = '''
+import { validate } from "rt:validate";
+export const read = (value: unknown): { name: string } => validate<{ name: string }>(value);
+'''
+
+[[equivalent]]
+from = ["yup.object", "Joi.object", "ajv.compile"]
+framework = "yup, joi and ajv"
+rt = "`validator` of `rt:validate`"
+notes = "It gives an object to pass to other functions."
+example = '''
+import { validator } from "rt:validate";
+export const user = validator<{ name: string }>();
+'''
+
+[[equivalent]]
+from = ["@IsString", "@IsEmail", "@Length"]
+framework = "class-validator"
+rt = "Types of `rt:validate`"
+notes = "The limits go in the type of the field."
+example = '''
+import { type Email, type MinLength, validate } from "rt:validate";
+interface Login { email: Email; password: string & MinLength<8> }
+export const read = (value: unknown): Login => validate<Login>(value);
+'''
+
+[[equivalent]]
+from = ["dotenv.config", "dotenv", "cleanEnv", "createEnv"]
+framework = "dotenv and envalid"
+rt = "`defineConfig` of `rt:config`"
+notes = "The whole configuration is checked when the program starts."
+example = '''
+import { config, defineConfig } from "rt:config";
+interface Settings { port: number; secret: string }
+export const definition = defineConfig<Settings>({ port: { env: "PORT", default: 3000 }, secret: { env: "SECRET", secret: true } });
+export const port = (): number => config<Settings>().port;
+'''
+
+[[equivalent]]
+from = ["JSON.parse"]
+framework = "JSON"
+rt = "`json.parse` of `rt:json`"
+notes = "The type argument says what the text has, and it is checked."
+example = '''
+import { json } from "rt:json";
+export const user = (text: string): { name: string } => json.parse<{ name: string }>(text);
+'''
+
+[[equivalent]]
+from = ["JSON.stringify"]
+framework = "JSON"
+rt = "`json.stringify` of `rt:json`"
+notes = "`indent` and `sortKeys` are options."
+example = '''
+import { json } from "rt:json";
+export const text = json.stringify({ b: 1, a: 2 }, { indent: 2, sortKeys: true });
+'''
+
+[[equivalent]]
+from = ["_.groupBy", "groupBy"]
+framework = "lodash"
+rt = "`Map.groupBy`"
+notes = "It is part of the language."
+example = '''
+interface User { name: string; city: string }
+export const byCity = (users: User[]): Map<string, User[]> => Map.groupBy(users, (user) => user.city);
+'''
+
+[[equivalent]]
+from = ["_.debounce", "debounce"]
+framework = "lodash"
+rt = "`debounce` of `rt:timer`"
+notes = "It takes a `Duration`."
+example = '''
+import { Duration } from "rt:time";
+import { debounce } from "rt:timer";
+export const search = debounce((text: string) => console.log(text), Duration.millis(300));
+'''
+
+[[equivalent]]
+from = ["_.throttle", "throttle"]
+framework = "lodash"
+rt = "`throttle` of `rt:timer`"
+notes = "It takes a `Duration`."
+example = '''
+import { Duration } from "rt:time";
+import { throttle } from "rt:timer";
+export const moved = throttle((x: number) => console.log(x), Duration.millis(50));
+'''
+
+[[equivalent]]
+from = ["_.cloneDeep", "cloneDeep"]
+framework = "lodash"
+rt = "`structuredClone`"
+notes = "It is global."
+example = '''
+export const copy = (user: { name: string; tags: string[] }): { name: string; tags: string[] } => structuredClone(user);
+'''
+
+[[equivalent]]
+from = ["_.uniq", "uniq"]
+framework = "lodash"
+rt = "`Set`"
+notes = "The order is the one of the list."
+example = '''
+export const unique = (names: string[]): string[] => [...new Set(names)];
+'''
+
+[[equivalent]]
+from = ["_.sortBy", "orderBy"]
+framework = "lodash"
+rt = "`toSorted`"
+notes = "It gives a new array."
+example = '''
+export const sorted = (users: { name: string }[]): { name: string }[] =>
+  users.toSorted((a, b) => a.name.localeCompare(b.name));
+'''
+
+[[equivalent]]
+from = ["_.memoize", "memoizee", "p-memoize"]
+framework = "lodash"
+rt = "`cache.memo` of `rt:cache`"
+notes = "The results have a life, and `maxEntries` limits how many there are."
+example = '''
+import { cache } from "rt:cache";
+import { Duration } from "rt:time";
+export const user = cache.memo(async (id: number) => `user ${id}`, { ttl: Duration.minutes(1) });
+'''
+
+[[equivalent]]
+from = ["_.camelCase", "_.kebabCase", "_.snakeCase", "change-case"]
+framework = "lodash"
+rt = "`camelCase`, `kebabCase` and `snakeCase` of `rt:text`"
+notes = "`pascalCase` and `titleCase` are there too."
+example = '''
+import { kebabCase } from "rt:text";
+export const name = kebabCase("Hello world");
+'''
+
+[[equivalent]]
+from = ["slugify", "@sindresorhus/slugify"]
+framework = "Text packages"
+rt = "`slugify` of `rt:text`"
+notes = "`maxLength` limits the result."
+example = '''
+import { slugify } from "rt:text";
+export const slug = slugify("Hello, world", { maxLength: 40 });
+'''
+
+[[equivalent]]
+from = ["he.encode", "escape-html", "_.escape"]
+framework = "Text packages"
+rt = "`escapeHtml` of `rt:text`"
+notes = "The texts of a component are escaped without it."
+example = '''
+import { escapeHtml } from "rt:text";
+export const safe = escapeHtml("<b>");
+'''
+
+[[equivalent]]
+from = ["csv-parse", "papaparse", "csv-stringify"]
+framework = "Text packages"
+rt = "`csv` of `rt:encoding`"
+notes = "Each row is checked against its type."
+example = '''
+import { csv } from "rt:encoding";
+export const users = (text: string): { name: string }[] => csv.parse<{ name: string }>(text, { header: true });
+'''
+
+[[equivalent]]
+from = ["moment", "dayjs", "luxon.DateTime"]
+framework = "Date packages"
+rt = "`ZonedDateTime` of `rt:time`"
+notes = "`Timestamp` is a moment and `PlainDate` a day without a time zone."
+example = '''
+import { ZonedDateTime } from "rt:time";
+export const today = ZonedDateTime.now("Europe/Madrid").format("yyyy-MM-dd");
+'''
+
+[[equivalent]]
+from = ["dateFns.addDays", "addDays", "addMonths", "Temporal.PlainDate"]
+framework = "Date packages"
+rt = "`PlainDate` of `rt:time`"
+notes = "`add` gives another date."
+example = '''
+import { PlainDate } from "rt:time";
+export const next = PlainDate.parse("2026-01-31").add({ months: 1 }).toString();
+'''
+
+[[equivalent]]
+from = ["differenceInDays", "dateFns.differenceInDays"]
+framework = "Date packages"
+rt = "`until` of `PlainDate`"
+notes = "The second argument is the unit."
+example = '''
+import { PlainDate } from "rt:time";
+export const days = (from: PlainDate, to: PlainDate): number => from.until(to, "days").days;
+'''
+
+[[equivalent]]
+from = ["ms", "parse-duration"]
+framework = "Date packages"
+rt = "`Duration` of `rt:time`"
+notes = "`parse` reads a text, and there is one function for each unit."
+example = '''
+import { Duration } from "rt:time";
+export const week = Duration.days(7).totalMillis();
+'''
+
+[[equivalent]]
+from = ["Decimal", "decimal.js", "big.js", "BigNumber"]
+framework = "Number packages"
+rt = "`decimal` of `rt:num`"
+notes = "Its operations are methods, and money does not lose cents."
+example = '''
+import { decimal } from "rt:num";
+export const total = decimal.parse("19.99").mul(decimal.from(3)).toFixed(2);
+'''
+
+[[equivalent]]
+from = ["winston.createLogger", "pino", "winston"]
+framework = "Logs"
+rt = "`log` and `logger` of `rt:log`"
+notes = "`configureLog` sets the format, the level and the output."
+example = '''
+import { logger } from "rt:log";
+const log = logger("orders");
+export const paid = (id: string): void => log.info("the order is paid", { id });
+'''
+
+[[equivalent]]
+from = ["logger.child", "pino.child"]
+framework = "Logs"
+rt = "`child` of `rt:log`"
+notes = "Its fields go in every message."
+example = '''
+import { log } from "rt:log";
+export const ofRequest = (id: string) => log.child({ requestId: id });
+'''
+
+[[equivalent]]
+from = ["prom-client", "new Counter", "opentelemetry.metrics"]
+framework = "Metrics"
+rt = "`metrics` of `rt:metrics`"
+notes = "`collect` gives the text that Prometheus reads."
+example = '''
+import { metrics } from "rt:metrics";
+const orders = metrics.counter("orders_total", "Orders that were paid");
+export const paid = (): void => orders.inc();
+'''
+
+[[equivalent]]
+from = ["tracer.startActiveSpan", "@opentelemetry/api"]
+framework = "Metrics"
+rt = "`trace.span` of `rt:metrics`"
+notes = "The span ends when the function does."
+example = '''
+import { trace } from "rt:metrics";
+export const load = (): Promise<string> => trace.span("load", async (span) => {
+  span.setAttribute("source", "disk");
+  return "loaded";
+});
+'''
+
+[[equivalent]]
+from = ["it", "vitest.test", "jest.test"]
+framework = "Jest and Vitest"
+rt = "`test` of `rt:test`"
+notes = "Import it, because it is not global."
+example = '''
+import { expect, test } from "rt:test";
+test("adds", () => {
+  expect(1 + 1).toEqual(2);
+});
+export const suite = "sums";
+'''
+
+[[equivalent]]
+from = ["describe", "beforeEach", "afterEach"]
+framework = "Jest and Vitest"
+rt = "The same names of `rt:test`"
+notes = "`beforeAll` and `afterAll` are there too."
+example = '''
+import { beforeEach, describe, expect, test } from "rt:test";
+let count = 0;
+describe("the counter", () => {
+  beforeEach(() => { count = 0; });
+  test("starts at zero", () => expect(count).toEqual(0));
+});
+export const suite = "counter";
+'''
+
+[[equivalent]]
+from = ["jest.fn", "vi.fn", "sinon.stub"]
+framework = "Jest and Vitest"
+rt = "`mockFn` of `rt:test`"
+notes = "`calls` has the arguments of each call."
+example = '''
+import { expect, mockFn, test } from "rt:test";
+test("calls back", () => {
+  const callback = mockFn((n: number) => n * 2);
+  callback(2);
+  expect(callback.calls.length).toEqual(1);
+});
+export const suite = "calls";
+'''
+
+[[equivalent]]
+from = ["jest.useFakeTimers", "vi.useFakeTimers"]
+framework = "Jest and Vitest"
+rt = "`mockClock` of `rt:test`"
+notes = "`advance` runs the timers that are due."
+example = '''
+import { mockClock, test } from "rt:test";
+import { Duration } from "rt:time";
+test("waits", async () => {
+  const clock = mockClock();
+  await clock.advance(Duration.minutes(5));
+  clock.restore();
+});
+export const suite = "time";
+'''
+
+[[equivalent]]
+from = ["nock", "msw", "setupServer"]
+framework = "Jest and Vitest"
+rt = "`mockFetch` of `rt:test`"
+notes = "Each address has a function that gives its response."
+example = '''
+import { HashMap } from "rt:collections";
+import { mockFetch, test } from "rt:test";
+test("asks the server", async () => {
+  const server = mockFetch(new HashMap([["https://example.com/", (_req: Request) => new Response("hello")]]));
+  await fetch("https://example.com/");
+  server.restore();
+});
+export const suite = "network";
+'''
+
+[[equivalent]]
+from = ["toMatchSnapshot", "toMatchInlineSnapshot"]
+framework = "Jest and Vitest"
+rt = "`toMatchSnapshot` of `rt:test`"
+notes = "A test can have several, each one with its name."
+example = '''
+import { expect, test } from "rt:test";
+test("prints the user", () => expect({ name: "Ada" }).toMatchSnapshot("user"));
+export const suite = "snapshots";
+'''
+
+[[equivalent]]
+from = ["tinybench", "vitest.bench", "Benchmark.Suite"]
+framework = "Jest and Vitest"
+rt = "`bench` of `rt:test`"
+notes = "`warmup` and `time` are durations."
+example = '''
+import { bench } from "rt:test";
+bench("joins", async (b) => {
+  await b.iter(() => { ["a", "b"].join(","); });
+});
+export const suite = "speed";
+'''
+
+[[equivalent]]
+from = ["bcrypt.hash", "bcrypt.compare", "argon2.hash"]
+framework = "Authentication"
+rt = "`password` of `rt:auth`"
+notes = "`needsRehash` says when to make the hash again."
+example = '''
+import { password } from "rt:auth";
+export const isRight = (given: string, hash: string): Promise<boolean> => password.verify(given, hash);
+'''
+
+[[equivalent]]
+from = ["jwt.sign", "jsonwebtoken", "jose.SignJWT"]
+framework = "Authentication"
+rt = "`jwt.sign` of `rt:auth`"
+notes = "`expiresIn` is a `Duration`."
+example = '''
+import { jwt } from "rt:auth";
+import { Duration } from "rt:time";
+export const token = (id: string, key: string): Promise<string> =>
+  jwt.sign({ role: "user" }, key, { subject: id, expiresIn: Duration.hours(1) });
+'''
+
+[[equivalent]]
+from = ["jwt.verify", "jose.jwtVerify", "express-jwt"]
+framework = "Authentication"
+rt = "`jwt.verify` of `rt:auth`"
+notes = "It fails when the token is wrong or too old."
+example = '''
+import { jwt } from "rt:auth";
+export const role = async (token: string, key: string): Promise<string> =>
+  (await jwt.verify<{ role: string }>(token, key)).role;
+'''
+
+[[equivalent]]
+from = ["passport.authenticate", "next-auth", "NextAuth"]
+framework = "Authentication"
+rt = "`oauth.client` of `rt:auth`"
+notes = "`callback` gives the tokens and the profile."
+example = '''
+import { oauth } from "rt:auth";
+import { env } from "rt:config";
+import type { Ctx } from "rt:http";
+const github = oauth.client({
+  provider: "github",
+  clientId: env.require("GITHUB_ID"),
+  clientSecret: env.require("GITHUB_SECRET"),
+  redirectUri: "https://example.com/callback",
+});
+export const GET = (ctx: Ctx): Response => github.authorize(ctx);
+'''
+
+[[equivalent]]
+from = ["casl", "accesscontrol", "defineAbility"]
+framework = "Authentication"
+rt = "`policy` and `can` of `rt:auth`"
+notes = "Each action is a function of the person and of the thing."
+example = '''
+import { can, policy } from "rt:auth";
+interface User { id: string }
+interface Post { author: string }
+const posts = policy<User, Post, "edit">({ edit: (user, post) => user.id === post.author });
+export const mayEdit = (user: User, post: Post): Promise<boolean> => can(posts, user, "edit", post);
+'''
+
+[[equivalent]]
+from = ["otplib", "speakeasy.totp"]
+framework = "Authentication"
+rt = "`totp` of `rt:auth`"
+notes = "`uri` gives the address for the code that a phone reads."
+example = '''
+import { totp } from "rt:auth";
+import type { Bytes } from "rt:bytes";
+export const isCode = (secret: Bytes, code: string): boolean => totp.verify(secret, code, { window: 1 });
+'''
+
+[[equivalent]]
+from = ["nodemailer.createTransport", "nodemailer", "transporter.sendMail"]
+framework = "Mail"
+rt = "`mail.smtp` of `rt:mail`"
+notes = "`mail.test` keeps the messages for the tests."
+example = '''
+import { mail } from "rt:mail";
+const mailer = mail.smtp({ host: "smtp.example.com", port: 587, secure: "starttls" });
+export const welcome = async (to: string): Promise<void> => {
+  await mailer.send({ from: "team@example.com", to, subject: "Welcome", text: "Hello" });
+};
+'''
+
+[[equivalent]]
+from = ["react-email", "@react-email/render"]
+framework = "Mail"
+rt = "`mail.render` of `rt:mail`"
+notes = "It gives the HTML and the text of a component."
+example = '''
+import { mail } from "rt:mail";
+const Welcome = (props: { name: string }) => <p>Hello, {props.name}</p>;
+export const html = async (name: string): Promise<string> => (await mail.render(Welcome, { name })).html;
+'''
+
+[[equivalent]]
+from = ["S3Client", "PutObjectCommand", "@aws-sdk/client-s3"]
+framework = "Files in the cloud"
+rt = "`storage.s3` of `rt:storage`"
+notes = "`storage.local` keeps the files in a folder, with the same methods."
+example = '''
+import { storage } from "rt:storage";
+const files = storage.s3({ bucket: "uploads" });
+export const save = async (key: string, body: string): Promise<void> => {
+  await files.put(key, body, { contentType: "text/plain" });
+};
+'''
+
+[[equivalent]]
+from = ["getSignedUrl", "@aws-sdk/s3-request-presigner"]
+framework = "Files in the cloud"
+rt = "`presignGet` and `presignPut` of `rt:storage`"
+notes = "The address works for the time you give."
+example = '''
+import { storage } from "rt:storage";
+import { Duration } from "rt:time";
+const files = storage.s3({ bucket: "uploads" });
+export const link = (key: string): string => files.presignGet(key, Duration.minutes(10));
+'''
+
+[[equivalent]]
+from = ["sharp", "jimp"]
+framework = "Images"
+rt = "`image.transform` of `rt:storage`"
+notes = "It gives the bytes of the new image."
+example = '''
+import type { Bytes } from "rt:bytes";
+import { image } from "rt:storage";
+export const small = (photo: Bytes): Promise<Bytes> => image.transform(photo, { width: 320, format: "webp" });
+'''
+
+[[equivalent]]
+from = ["commander", "yargs", "new Command"]
+framework = "Command line"
+rt = "`cli.command` of `rt:cli`"
+notes = "The types of the arguments come from the definition."
+example = '''
+import { cli } from "rt:cli";
+const hello = cli.command({
+  name: "hello",
+  description: "Say hello.",
+  args: { name: { type: "string" } },
+  run: ({ args }) => console.log(`Hello, ${args.name}`),
+});
+export const main = (): Promise<never> => cli.run(hello);
+'''
+
+[[equivalent]]
+from = ["chalk", "picocolors", "kleur"]
+framework = "Command line"
+rt = "`style` of `rt:cli`"
+notes = "It writes no colours when the terminal has none."
+example = '''
+import { style } from "rt:cli";
+export const done = style.green("done");
+'''
+
+[[equivalent]]
+from = ["ora", "cli-progress"]
+framework = "Command line"
+rt = "`progress` of `rt:cli`"
+notes = "It has a bar and a spinner."
+example = '''
+import { progress } from "rt:cli";
+export async function wait(work: Promise<void>): Promise<void> {
+  const spinner = progress.spinner("Working");
+  await work;
+  spinner.stop("Done");
+}
+'''
+
+[[equivalent]]
+from = ["i18next.t", "useTranslation", "i18next"]
+framework = "Translations"
+rt = "`defineMessages` and `useT` of `rt:i18n`"
+notes = "The keys are checked, and so are the messages of each language."
+example = '''
+import { defineMessages, useT } from "rt:i18n";
+const messages = defineMessages({ hello: "Hello" }, { es: { hello: "Hola" } });
+export function Hello() {
+  const t = useT(messages);
+  return <p>{t("hello")}</p>;
+}
+'''
+
+[[equivalent]]
+from = ["next-intl", "useTranslations", "FormattedNumber"]
+framework = "Translations"
+rt = "`formatNumber` and `formatDate` of `rt:i18n`"
+notes = "They take the language of the request unless you give another one."
+example = '''
+import { formatNumber } from "rt:i18n";
+export const price = (amount: number): string => formatNumber(amount, { style: "currency", currency: "EUR", locale: "es" });
+'''
+
+[[equivalent]]
+from = ["p-limit", "async.queue", "bottleneck"]
+framework = "Concurrency"
+rt = "`Semaphore` of `rt:sync`"
+notes = "`withPermit` gives the permit back when the function ends."
+example = '''
+import { Semaphore } from "rt:sync";
+const four = new Semaphore(4);
+export const load = (url: string): Promise<Response> => four.withPermit(() => fetch(url));
+'''
+
+[[equivalent]]
+from = ["async-mutex", "new Mutex", "Mutex"]
+framework = "Concurrency"
+rt = "`AsyncLock` of `rt:sync`"
+notes = "`withLock` runs one function after the other."
+example = '''
+import { AsyncLock } from "rt:sync";
+const lock = new AsyncLock();
+export const once = (run: () => Promise<void>): Promise<void> => lock.withLock(run);
+'''
+
+[[equivalent]]
+from = ["p-retry", "async-retry"]
+framework = "Concurrency"
+rt = "`retry` of `rt:timer`"
+notes = "The wait grows after each attempt."
+example = '''
+import { retry } from "rt:timer";
+export const load = (): Promise<Response> => retry(() => fetch("https://example.com"), { attempts: 3 });
+'''
+
+[[equivalent]]
+from = ["p-timeout", "Promise.race with a timer"]
+framework = "Concurrency"
+rt = "`withTimeout` of `rt:timer`"
+notes = "The signal stops the work when the time ends."
+example = '''
+import { Duration } from "rt:time";
+import { withTimeout } from "rt:timer";
+export const load = (): Promise<Response> =>
+  withTimeout(Duration.seconds(3), (signal) => fetch("https://example.com", { signal }));
+'''
+
+[[equivalent]]
+from = ["ok", "err", "ResultAsync"]
+framework = "neverthrow"
+rt = "`Result` of `rt:result`"
+notes = "`match` takes one function for each case."
+example = '''
+import { err, ok, type Result } from "rt:result";
+export function half(n: number): Result<number, string> {
+  return n % 2 === 0 ? ok(n / 2) : err("the number is odd");
+}
+'''
+
+[[equivalent]]
+from = ["heap-js", "priority queue", "js-priority-queue"]
+framework = "Collections"
+rt = "`BinaryHeap` of `rt:collections`"
+notes = "The function that compares says which value comes first."
+example = '''
+import { BinaryHeap } from "rt:collections";
+const jobs = new BinaryHeap<number>((a, b) => (a < b ? -1 : 1));
+export const add = (priority: number): void => jobs.push(priority);
+'''
+
+[[equivalent]]
+from = ["denque", "double-ended-queue", "array.shift"]
+framework = "Collections"
+rt = "`Deque` of `rt:collections`"
+notes = "Both ends take and give values in constant time."
+example = '''
+import { Deque } from "rt:collections";
+const waiting = new Deque<string>();
+export const join = (name: string): void => waiting.pushBack(name);
+export const next = (): string | undefined => waiting.popFront();
+'''

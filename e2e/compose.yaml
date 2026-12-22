@@ -21,3 +21,14 @@ services:
     command: ["--jetstream"]
     ports:
       - "127.0.0.1:4222:4222"
+  # S3-compatible storage (051, 065).
+  minio:
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5@sha256:6dabb4a2088c9a79908de3bc05f4586c23ad2182c8908e7e3acbf61c1467fb20
+    ports:
+      - "127.0.0.1:9000:9000"
+  # Mail server that keeps what it is sent, with its HTTP API on 8025 (050, 065).
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"

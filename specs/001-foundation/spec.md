@@ -123,8 +123,8 @@ Acceptance scenarios:
   `Cargo.toml` declares `[package.metadata.rt] io = false` uses `std::fs`, `std::net`, `std::process`, `std::thread`
   or `std::time::SystemTime`; the root of a crate does not forbid `unsafe` and no decision allows it there, or a crate
   that a decision allows it in one folder lifts the lint outside that folder (D-067); a product path (`crates/`, `std/`, `registry/`, `examples/`, `editors/`, `e2e/`, outside
-  test fixtures) holds `package.json`, a JavaScript lock file or `node_modules`, or a source file with `require(` or an
-  `npm:` import. Mentions of npm in documentation, diagnostics and the alternatives table of 006 are not
+  test fixtures) holds `package.json`, a JavaScript lock file or `node_modules`, or a source file with a call to the
+  `require` of Node or an `npm:` import; a member called `require`, as the one of `rt:config`, is not one. Mentions of npm in documentation, diagnostics and the alternatives table of 006 are not
   references.
 - **FR-009**: `cargo xtask test` runs `cargo test --workspace` and, once 055 exists, `rt test std/ registry/ examples/`,
   for the host target or for `--target linux-x64|linux-arm64`, with `--musl` for the musl target, and with

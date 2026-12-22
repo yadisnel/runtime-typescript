@@ -16,7 +16,7 @@ block1:
     call_runtime rt_tdz_fail(v1)
     unreachable
 block2:
-    v2 = alloc_heap struct<0>
+    v2 = alloc_stack struct<0>
     call @main.ts#Late.@constructor(v2)
     v3 = cast.ptr v2
     v4 = cast.struct<0> v3
@@ -28,7 +28,7 @@ fn @main.ts#run() -> str span(main.ts:13:8) {
 block0:
     v0 = call @main.ts#make() span(14:13)
     v1 = iconst.i32 10 span(14:10)
-    v2 = iconst.i8 0
+    v2 = iconst.i8 1
     v3 = call_runtime rt_number_to_string(v0, v1, v2)
     return v3 span(14:3)
 }

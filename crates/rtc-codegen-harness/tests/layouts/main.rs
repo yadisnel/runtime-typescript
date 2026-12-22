@@ -18,7 +18,7 @@ use rtc_analysis::parallel::Here;
 use rtc_codegen_common::backend::{Backend as _, BuildMode, CodegenOptions, Target};
 use rtc_codegen_cranelift::Cranelift;
 use rtc_codegen_harness::Program;
-use rtc_lower::{Options, lower, preempt};
+use rtc_lower::{Options, async_sm, lower, preempt};
 use rtc_types::{File, check};
 
 const HOST: Target = if cfg!(target_arch = "x86_64") { Target::X64 } else { Target::Arm64 };
@@ -36,6 +36,7 @@ fn program() -> rtc_ir::Program {
     let lowered = lower(analysis, &input, Options::default());
     assert_eq!(lowered.unsupported, []);
     let mut program = lowered.program;
+    async_sm::split(&mut program);
     preempt::add(&mut program);
     program.modules.push(rtc_ir::parser::parse(include_str!("rows.ir")).expect("the IR"));
     for module in &program.modules {
@@ -116,7 +117,8 @@ fn objects_and_optionals(rows: &Rows) {
     // { id: number; name: string; active: boolean }, the struct of story 1.
     let user = rows.row("object");
     let header = user.header();
-    assert!(header.type_id() >= kind::FIRST_PROGRAM && header.region() == Region::Heap);
+    // Each row is a handler, and what a handler makes for its result lives in the arena of the request (008).
+    assert!(header.type_id() >= kind::FIRST_PROGRAM && header.region() == Region::Arena);
     assert_eq!((user.at::<f64>(8), user.object(16).text(), user.at::<u8>(24)), (7.5, "Ada".to_owned(), 1));
     assert_eq!(user.size(), 32);
 

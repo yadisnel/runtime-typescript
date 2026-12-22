@@ -4,15 +4,17 @@
 //! written, through a cast. When the shapes a type admits hold the field at different places, the code asks the object
 //! which shape it has.
 
+use std::collections::BTreeSet;
+
+use rtc_analysis::escape::ops::AllocationKind;
 use rtc_analysis::layout::{Absence, Field as Placed};
 use rtc_analysis::model::Node;
 use rtc_analysis::repr::Repr;
-use rtc_analysis::shapes::{CLASS_FIELD, ShapeId, Shapes, TRACE_FIELD, literal_properties, rest_type};
-use rtc_ir::inst::ConvertOp;
+use rtc_analysis::shapes::{CLASS_FIELD, GETTER, SETTER, ShapeId, Shapes, TRACE_FIELD, literal_properties, rest_type};
 use rtc_ir::{Field, Op, Type, Value};
-use rtc_swc::ast::{Expr, ObjectLit, Prop, PropName, PropOrSpread, RestPat};
+use rtc_swc::ast::{Expr, Function, ObjectLit, Prop, PropName, PropOrSpread, RestPat};
 use rtc_swc::common::{Span, Spanned};
-use rtc_types::intern::{Property, TypeId};
+use rtc_types::intern::{Parameter, Place, Property, Signature, Type as Checked, TypeId, well_known};
 
 use crate::classes::Member;
 use crate::context::{FunctionCx, Lower, ModuleCx};
@@ -32,6 +34,8 @@ pub(crate) struct Slot {
     pub field: u32,
     pub ty: Type,
     pub absence: Absence,
+    /// Whether it holds a function of an accessor in place of the value.
+    pub is_accessor: bool,
 }
 
 /// An object under construction, with the names and the types of its fields.
@@ -39,16 +43,6 @@ struct Building {
     object: Value,
     fields: Vec<(String, Type)>,
     properties: Vec<Property>,
-}
-
-/// The name of a key, when the program writes it.
-pub(crate) fn key_text(key: &PropName) -> Option<String> {
-    match key {
-        PropName::Ident(name) => Some(name.sym.to_string()),
-        PropName::Str(text) => text.value.as_str().map(ToOwned::to_owned),
-        PropName::Num(number) => Some(number.value.to_string()),
-        PropName::Computed(_) | PropName::BigInt(_) => None,
-    }
 }
 
 impl<'a> ModuleCx<'a> {
@@ -78,7 +72,7 @@ impl<'a> ModuleCx<'a> {
     }
 
     /// The IR type of `shape`, whose fields have the types that `properties` gives, or else its own.
-    fn shape_type(&mut self, shape: ShapeId, properties: &[Property], span: Span) -> Lower<Type> {
+    pub fn shape_type(&mut self, shape: ShapeId, properties: &[Property], span: Span) -> Lower<Type> {
         if let Some(key) = self.shared.instances.of_shape(shape) {
             return self.class_type(key, span);
         }
@@ -95,31 +89,72 @@ impl<'a> ModuleCx<'a> {
                 fields.push(Field { name: placed.name.clone(), ty: Type::Ptr, optional: false });
                 continue;
             }
+            if let Some(ty) = self.accessor_type(placed, &found.properties, span)? {
+                fields.push(Field { name: placed.name.clone(), ty, optional: false });
+                continue;
+            }
             let named = |p: &&Property| p.name == placed.name;
             let fits = |p: &&Property| named(p) && Repr::of(&self.shared.types.borrow(), p.ty) == placed.repr;
             let mut of: Vec<TypeId> = properties.iter().filter(fits).map(|p| p.ty).collect();
-            if of.is_empty() {
-                of.extend(found.properties.iter().find(named).map(|p| p.ty));
+            if placed.repr.has_closure() {
+                // The function has the signature it was made with, and the type that reads it may ask for another.
+                of.clear();
             }
             if of.is_empty() {
-                // The two functions of an accessor, `get name` and `set name`, are fields without a property.
-                return self.fail(span, "an accessor of an object");
+                of.extend(found.properties.iter().find(named).map(|p| p.ty));
             }
             let ty = self.field_type(placed, &of, span)?;
             fields.push(Field { name: placed.name.clone(), ty, optional: placed.presence.is_some() });
         }
         Ok(fields)
     }
+
+    /// The type of the field `placed` when it holds the getter or the setter of one of `properties`.
+    fn accessor_type(&mut self, placed: &Placed, properties: &[Property], span: Span) -> Lower<Option<Type>> {
+        let (name, is_getter) = match (placed.name.strip_prefix(GETTER), placed.name.strip_prefix(SETTER)) {
+            (Some(name), _) => (name, true),
+            (_, Some(name)) => (name, false),
+            _ => return Ok(None),
+        };
+        let Some(property) = properties.iter().find(|p| p.name == name) else { return Ok(None) };
+        let ty = self.accessor(property.ty, is_getter);
+        Ok(Some(Type::Closure(Box::new(self.signature_of(ty, span)?))))
+    }
+
+    /// The checker's type of the getter, or the setter, of a property of type `ty`.
+    fn accessor(&self, ty: TypeId, is_getter: bool) -> TypeId {
+        let value = Parameter { name: "value".to_owned(), ty, optional: false, rest: false };
+        let signature =
+            if is_getter { Signature::new(Vec::new(), ty) } else { Signature::new(vec![value], well_known::VOID) };
+        let accessor = Checked::Object { properties: Vec::new(), calls: vec![signature] };
+        self.shared.types.borrow_mut().intern(accessor)
+    }
 }
 
 /// Those of `fields`, which are in declaration order, that `Object.keys` gives, in its order: the indices of an array by
-/// number, then the rest. A private name is not a property, nor is what the compiler adds.
+/// number, then the rest. A private name is not a property, nor is what the compiler adds. The two functions of an
+/// accessor are one property, whose getter stands for it if there is one.
 fn enumerable(fields: &[Placed]) -> Vec<&Placed> {
     let is_added = |name: &str| name.starts_with(CLASS_FIELD) || name == TRACE_FIELD || name.starts_with('#');
-    let named = fields.iter().filter(|field| !is_added(&field.name));
-    let (mut indices, others): (Vec<&Placed>, Vec<&Placed>) = named.partition(|f| array_index(&f.name).is_some());
-    indices.sort_by_key(|field| array_index(&field.name));
+    let mut seen = BTreeSet::new();
+    let named = fields.iter().filter(|f| !is_added(&f.name) && seen.insert(property_name(&f.name)));
+    let getter =
+        |field: &Placed| fields.iter().find(|f| f.name.strip_prefix(GETTER) == Some(property_name(&field.name)));
+    let named = named.map(|field| getter(field).unwrap_or(field));
+    let (mut indices, others): (Vec<&Placed>, Vec<&Placed>) =
+        named.partition(|f| array_index(property_name(&f.name)).is_some());
+    indices.sort_by_key(|field| array_index(property_name(&field.name)));
     indices.into_iter().chain(others).collect()
+}
+
+/// Whether the field `name` holds a function of an accessor.
+fn is_accessor(name: &str) -> bool {
+    name.starts_with(GETTER) || name.starts_with(SETTER)
+}
+
+/// The name of the property whose value, or one of whose accessors, the field `name` holds.
+fn property_name(name: &str) -> &str {
+    name.strip_prefix(GETTER).or_else(|| name.strip_prefix(SETTER)).unwrap_or(name)
 }
 
 /// The index of an array that `name` is.
@@ -166,6 +201,31 @@ impl FunctionCx<'_, '_> {
         Ok(if members.is_empty() { None } else { Some(self.cx.union(&members)) })
     }
 
+    /// The views of `object`, of one of the types `receivers`, through which its property `name` is reached, each with
+    /// its place, which may hold the function `accessor` names; and whether some object it may be does not have it.
+    fn places_of(
+        &mut self,
+        object: Value,
+        (receivers, name, span): (&[TypeId], &str, Span),
+        accessor: &str,
+    ) -> Lower<(Vec<(Type, Placed)>, bool)> {
+        let shapes = self.cx.shapes();
+        let ty = self.ty(object);
+        if let Some(key) = self.cx.class_of(&ty) {
+            let shape = self.cx.shared.instances.classes[key].shape;
+            let placed = shapes.shapes[shape].layout.field(name).map(|placed| (ty, placed.clone()));
+            return Ok((placed.into_iter().collect(), false));
+        }
+        let names = [name, &format!("{accessor}{name}")];
+        let (places, absent) = shapes.places(&self.cx.shared.types.borrow(), receivers, &names);
+        let properties = self.cx.properties(receivers, name);
+        let mut views = Vec::new();
+        for (shape, placed) in places {
+            views.push((self.cx.shape_type(shape, &properties, span)?, placed));
+        }
+        Ok((views, absent))
+    }
+
     /// Lowers `each` for the place where `object`, of one of the types `receivers`, holds `name`, and joins the
     /// results, of type `result`; it gets no place for an object without the field, and gives none for one the value
     /// cannot be.
@@ -173,31 +233,21 @@ impl FunctionCx<'_, '_> {
         &mut self,
         object: Value,
         (receivers, name, span): (&[TypeId], &str, Span),
-        result: &Type,
+        (accessor, result): (&str, &Type),
         mut each: impl FnMut(&mut Self, Option<&Slot>) -> Lower<Option<Value>>,
     ) -> Lower<Value> {
-        let shapes = self.cx.shapes();
-        let ty = self.ty(object);
-        let mut views = Vec::new();
-        let absent = if let Some(key) = self.cx.class_of(&ty) {
-            let shape = self.cx.shared.instances.classes[key].shape;
-            views.extend(shapes.shapes[shape].layout.field(name).map(|placed| (ty, placed.clone())));
-            false
-        } else {
-            let (places, absent) = shapes.places(&self.cx.shared.types.borrow(), receivers, name);
-            let properties = self.cx.properties(receivers, name);
-            for (shape, placed) in places {
-                views.push((self.cx.shape_type(shape, &properties, span)?, placed));
-            }
-            absent
-        };
+        let (views, absent) = self.places_of(object, (receivers, name, span), accessor)?;
         let Some((first, others)) = views.split_first() else {
-            // The program makes no object of these types.
-            return Ok(self.never(result.clone()));
+            // Either no object of these types has the field, or the program makes none of them.
+            let value = if absent { each(self, None)? } else { None };
+            if value.is_none() {
+                self.refuse_side(object, (receivers, name), accessor);
+            }
+            return Ok(value.unwrap_or_else(|| self.never(result.clone())));
         };
-        let first_type = self.type_of_field(first, name);
-        if !absent && others.iter().all(|v| v.1 == first.1 && self.type_of_field(v, name) == first_type) {
-            let slot = self.slot(object, first, name);
+        let first_type = self.type_of_field(first);
+        if !absent && others.iter().all(|v| v.1 == first.1 && self.type_of_field(v) == first_type) {
+            let slot = self.slot(object, first);
             let value = each(self, Some(&slot))?;
             return Ok(value.unwrap_or_else(|| self.never(result.clone())));
         }
@@ -212,15 +262,37 @@ impl FunctionCx<'_, '_> {
             let held = self.body.emit(Op::InstanceOf { value: object, shape }, Type::I1);
             self.body.branch(held, yes, next);
             self.body.go_to(yes);
-            let slot = self.slot(object, view, name);
+            let slot = self.slot(object, view);
             let value = each(self, Some(&slot))?;
             self.finish_path(join, value);
             self.body.go_to(next);
         }
         let value = if absent { each(self, None)? } else { None };
+        if value.is_none() {
+            self.refuse_side(object, (receivers, name), accessor);
+        }
         self.finish_path(join, value);
         self.body.go_to(join);
         Ok(out)
+    }
+
+    /// Throws when `object` may have the property `name` without the side of the accessor that `wanted` names: TypeScript
+    /// accepts a read of a property that has only a setter, and a write of one with only a getter through another type.
+    fn refuse_side(&mut self, object: Value, (receivers, name): (&[TypeId], &str), wanted: &str) {
+        let (member, other, field) = match wanted {
+            GETTER => (Member::getter(name), Member::setter(name), format!("{SETTER}{name}")),
+            _ => (Member::setter(name), Member::getter(name), format!("{GETTER}{name}")),
+        };
+        let classes = self.holders(object, receivers, other).classes;
+        let is_half_class = classes.into_iter().any(|class| self.cx.owner(class, member).is_none());
+        let types = self.cx.shared.types.borrow();
+        let has = |shape: &ShapeId, name: &str| self.cx.shapes().shapes[*shape].layout.field(name).is_some();
+        let is_half = |shape: &ShapeId| has(shape, &field) && !has(shape, &format!("{wanted}{name}"));
+        let is_half_literal = self.cx.shapes().admitted(&types, receivers).iter().any(is_half);
+        drop(types);
+        if is_half_class || is_half_literal {
+            self.wrong_property(name);
+        }
     }
 
     fn finish_path(&mut self, join: rtc_ir::BlockId, value: Option<Value>) {
@@ -230,28 +302,26 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    fn position_of(&self, view: &(Type, Placed), name: &str) -> usize {
+    fn position_of(&self, view: &(Type, Placed)) -> usize {
         let Type::Struct(shape) = view.0 else { return 0 };
-        self.cx.out.shapes[shape as usize].fields.iter().position(|f| f.name == name).unwrap_or_default()
+        self.cx.out.shapes[shape as usize].fields.iter().position(|f| f.name == view.1.name).unwrap_or_default()
     }
 
-    fn type_of_field(&self, view: &(Type, Placed), name: &str) -> Type {
+    fn type_of_field(&self, view: &(Type, Placed)) -> Type {
         let Type::Struct(shape) = view.0 else { return Type::Ptr };
-        self.cx.out.shapes[shape as usize].fields[self.position_of(view, name)].ty.clone()
+        self.cx.out.shapes[shape as usize].fields[self.position_of(view)].ty.clone()
     }
 
-    fn slot(&mut self, object: Value, view: &(Type, Placed), name: &str) -> Slot {
+    fn slot(&mut self, object: Value, view: &(Type, Placed)) -> Slot {
         let object = self.cast(object, &view.0);
-        let field = index(self.position_of(view, name));
-        Slot { object, field, ty: self.type_of_field(view, name), absence: view.1.absence }
-    }
-
-    /// `value`, an object, seen as a `ty`.
-    pub fn cast(&mut self, value: Value, ty: &Type) -> Value {
-        if self.ty(value) == *ty {
-            return value;
+        let field = index(self.position_of(view));
+        Slot {
+            object,
+            field,
+            ty: self.type_of_field(view),
+            absence: view.1.absence,
+            is_accessor: is_accessor(&view.1.name),
         }
-        self.body.emit(Op::Convert { op: ConvertOp::Cast, ty: ty.clone(), arg: value }, ty.clone())
     }
 
     /// The value of the property `name` of `object`.
@@ -282,34 +352,84 @@ impl FunctionCx<'_, '_> {
         name: &str,
         (ty, span): (&Type, Span),
     ) -> Lower<Value> {
-        self.per_slot(object, (receivers, name, span), &ty.clone(), |f, slot| {
-            let Some(slot) = slot else {
-                if !f.cx.members(ty).contains(&Type::Undefined) {
-                    // Only the instances of a class with a getter have no field, and they do not get here.
-                    return Ok(None);
-                }
-                let undefined = f.undefined();
-                return f.convert(undefined, ty, span).map(Some);
-            };
-            if slot.absence != Absence::Bit {
-                let value = f.load_field(slot.object, slot.field, slot.ty.clone());
-                return f.convert(value, ty, span).map(Some);
+        self.with_field(object, (receivers, name, span), ty, |f, value| {
+            let Some(value) = value else { return f.absent(ty, span) };
+            let held = f.ty(value);
+            if f.cx.members(&held).iter().any(|member| f.cx.fits(member, ty)) {
+                f.convert(value, ty, span).map(Some)
+            } else {
+                // An object of another member of a union, which the test before this read leaves out.
+                Ok(None)
             }
-            let (join, out) = f.join(ty.clone());
+        })
+    }
+
+    /// What `each` makes, of type `result`, of the value in the field `name` of `object`, which it gets with the type the
+    /// field has, or of its absence. It gives none for what cannot be.
+    pub fn with_field(
+        &mut self,
+        object: Value,
+        (receivers, name, span): (&[TypeId], &str, Span),
+        result: &Type,
+        each: impl Fn(&mut Self, Option<Value>) -> Lower<Option<Value>>,
+    ) -> Lower<Value> {
+        self.per_slot(object, (receivers, name, span), (GETTER, result), |f, slot| {
+            let Some(slot) = slot else { return each(f, None) };
+            if slot.absence != Absence::Bit {
+                let value = f.held_in(slot);
+                return each(f, Some(value));
+            }
+            let (join, out) = f.join(result.clone());
             let (held, missing) = (f.body.block(), f.body.block());
             let has = f.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1);
             f.body.branch(has, held, missing);
             f.body.go_to(held);
             let value = f.load_field(slot.object, slot.field, slot.ty.clone());
-            let value = f.convert(value, ty, span)?;
-            f.body.jump_with(join, value);
+            let value = each(f, Some(value))?;
+            f.finish_path(join, value);
             f.body.go_to(missing);
-            let undefined = f.undefined();
-            let undefined = f.convert(undefined, ty, span)?;
-            f.body.jump_with(join, undefined);
+            let value = each(f, None)?;
+            f.finish_path(join, value);
             f.body.go_to(join);
             Ok(Some(out))
         })
+    }
+
+    /// The value of the property in `slot`, which its getter gives when it has one, and is `undefined` when it has only a
+    /// setter.
+    fn held_in(&mut self, slot: &Slot) -> Value {
+        let held = self.load_field(slot.object, slot.field, slot.ty.clone());
+        match &slot.ty {
+            Type::Closure(setter) if slot.is_accessor && !setter.params.is_empty() => self.undefined(),
+            Type::Closure(getter) if slot.is_accessor => {
+                self.call_op(Op::CallIndirect { closure: held, args: Vec::new() }, getter.ret.clone())
+            }
+            _ => held,
+        }
+    }
+
+    fn write_slot(&mut self, slot: &Slot, value: Value, span: Span) -> Lower<()> {
+        match &slot.ty {
+            Type::Closure(setter) if slot.is_accessor => {
+                let args = self.passed(&[value], &setter.params, span)?;
+                let closure = self.load_field(slot.object, slot.field, slot.ty.clone());
+                self.call_op(Op::CallIndirect { closure, args }, setter.ret.clone());
+            }
+            ty => {
+                let value = self.fitted(value, ty, span)?;
+                self.store_field(slot.object, slot.field, value);
+            }
+        }
+        Ok(())
+    }
+
+    /// `undefined` as a `result`, or none if it cannot be one.
+    pub fn absent(&mut self, result: &Type, span: Span) -> Lower<Option<Value>> {
+        if !self.cx.members(result).contains(&Type::Undefined) {
+            return Ok(None);
+        }
+        let undefined = self.undefined();
+        self.convert(undefined, result, span).map(Some)
     }
 
     /// Stores `value` in the property `name` of `object`.
@@ -329,10 +449,9 @@ impl FunctionCx<'_, '_> {
             (&Type::Undefined, span),
             |f, class| f.invoke(object, (class, member), &[value], (&Type::Undefined, span)),
             |f| {
-                f.per_slot(object, (receivers, name, span), &Type::Undefined, |f, slot| {
+                f.per_slot(object, (receivers, name, span), (SETTER, &Type::Undefined), |f, slot| {
                     let Some(slot) = slot else { return Ok(None) };
-                    let value = f.fitted(value, &slot.ty, span)?;
-                    f.store_field(slot.object, slot.field, value);
+                    f.write_slot(slot, value, span)?;
                     Ok(Some(f.undefined()))
                 })
             },
@@ -378,7 +497,7 @@ impl FunctionCx<'_, '_> {
         (receivers, name, span): (&[TypeId], &str, Span),
         mut then: impl FnMut(&mut Self, Value) -> Lower<()>,
     ) -> Lower<()> {
-        self.per_slot(object, (receivers, name, span), &Type::Undefined, |f, slot| {
+        self.per_slot(object, (receivers, name, span), (GETTER, &Type::Undefined), |f, slot| {
             if let Some(slot) = slot {
                 f.when_held(slot, span, &mut then)?;
             }
@@ -389,11 +508,22 @@ impl FunctionCx<'_, '_> {
 
     /// What `then` does with the value in `slot`, when the object holds the field.
     fn when_held(&mut self, slot: &Slot, span: Span, mut then: impl FnMut(&mut Self, Value) -> Lower<()>) -> Lower<()> {
+        self.when_there(slot, |f| {
+            let value = f.present_in(slot, span)?;
+            then(f, value)
+        })
+    }
+
+    /// The value in `slot` where the object is known to hold the field.
+    pub fn present_in(&mut self, slot: &Slot, span: Span) -> Lower<Value> {
+        let value = self.held_in(slot);
+        if slot.absence == Absence::Undefined { self.present(value, span) } else { Ok(value) }
+    }
+
+    /// What `then` does when the object holds the field of `slot`.
+    fn when_there(&mut self, slot: &Slot, then: impl FnOnce(&mut Self) -> Lower<()>) -> Lower<()> {
         let has = match slot.absence {
-            Absence::Never => {
-                let value = self.load_field(slot.object, slot.field, slot.ty.clone());
-                return then(self, value);
-            }
+            Absence::Never => return then(self),
             Absence::Bit => self.body.emit(Op::HasField { object: slot.object, field: slot.field }, Type::I1),
             Absence::Undefined => {
                 let value = self.load_field(slot.object, slot.field, slot.ty.clone());
@@ -403,24 +533,20 @@ impl FunctionCx<'_, '_> {
         let (held, next) = (self.body.block(), self.body.block());
         self.body.branch(has, held, next);
         self.body.go_to(held);
-        let mut value = self.load_field(slot.object, slot.field, slot.ty.clone());
-        if slot.absence == Absence::Undefined {
-            value = self.present(value, span)?;
-        }
-        then(self, value)?;
+        then(self)?;
         self.body.jump(next);
         self.body.go_to(next);
         Ok(())
     }
 
     /// Lowers `then` for each enumerable property that `object`, of one of the types `receivers`, holds, with its name
-    /// and its value, in the order of ECMAScript.
+    /// and its place, in the order of ECMAScript.
     pub fn each_property(
         &mut self,
         object: Value,
         receivers: &[TypeId],
         span: Span,
-        mut then: impl FnMut(&mut Self, &str, Value) -> Lower<()>,
+        mut then: impl FnMut(&mut Self, &str, &Slot) -> Lower<()>,
     ) -> Lower<()> {
         let next = self.body.block();
         let shapes = self.cx.shapes().admitted(&self.cx.shared.types.borrow(), receivers);
@@ -438,8 +564,8 @@ impl FunctionCx<'_, '_> {
             self.body.go_to(yes);
             let layout = &self.cx.shapes().shapes[id].layout;
             for placed in enumerable(&layout.fields) {
-                let slot = self.slot(object, &(ty.clone(), placed.clone()), &placed.name);
-                self.when_held(&slot, span, |f, value| then(f, &placed.name, value))?;
+                let slot = self.slot(object, &(ty.clone(), placed.clone()));
+                self.when_there(&slot, |f| then(f, property_name(&placed.name), &slot))?;
             }
             self.body.jump(next);
             self.body.go_to(other);
@@ -472,7 +598,8 @@ impl FunctionCx<'_, '_> {
     fn build(&mut self, made: Option<Made>, span: Span) -> Lower<Building> {
         let Some(made) = made else { return self.fail(span, "an object without a shape") };
         let ty = self.cx.shape_type(made.shape, &made.properties, span)?;
-        let object = self.alloc(ty.clone());
+        let region = self.cx.region_of(AllocationKind::Object, span)?;
+        let object = self.alloc(ty.clone(), region);
         let Type::Struct(shape) = ty else { return self.fail(span, "an object without a shape") };
         let absences = self.cx.absences(made.shape);
         self.start_fields(object, &absences, |_| false, span)?;
@@ -492,9 +619,20 @@ impl FunctionCx<'_, '_> {
     /// Copies to the object the fields it has in common with `source`.
     fn copy(&mut self, building: &Building, source: Value, receivers: &[TypeId], span: Span) -> Lower<()> {
         for (name, ..) in &building.fields {
+            let properties = self.cx.properties(receivers, name);
+            if !properties.is_empty() && properties.iter().all(|p| p.place == Place::SetOnly) {
+                let undefined = self.undefined();
+                self.put(building, name, undefined, span)?;
+                continue;
+            }
             // A method is not a field of its object, so there is nothing to copy.
-            if self.cx.properties(receivers, name).is_empty()
-                || self.cx.shapes().places(&self.cx.shared.types.borrow(), receivers, name).0.is_empty()
+            if properties.is_empty()
+                || self
+                    .cx
+                    .shapes()
+                    .places(&self.cx.shared.types.borrow(), receivers, &[name, &format!("{GETTER}{name}")])
+                    .0
+                    .is_empty()
             {
                 continue;
             }
@@ -512,7 +650,7 @@ impl FunctionCx<'_, '_> {
 
     pub fn object_literal(&mut self, expr: &Expr, literal: &ObjectLit) -> Lower<Value> {
         let building = self.build(self.made_by_literal(expr, literal), literal.span)?;
-        for prop in &literal.props {
+        for (position, prop) in literal.props.iter().enumerate() {
             match prop {
                 PropOrSpread::Spread(spread) => {
                     let receivers = [self.checked(&spread.expr)?];
@@ -520,12 +658,32 @@ impl FunctionCx<'_, '_> {
                     if self.ty(source) != Type::Ptr {
                         return self.fail(spread.expr.span(), "a spread of a value that is not always an object");
                     }
+                    if self.may_replace_accessor(&literal.props[..position], &receivers)? {
+                        return self.fail(spread.expr.span(), "a spread that may replace an accessor");
+                    }
                     self.copy(&building, source, &receivers, spread.expr.span())?;
                 }
                 PropOrSpread::Prop(prop) => self.property(&building, prop)?,
             }
         }
         Ok(self.cast(building.object, &Type::Ptr))
+    }
+
+    /// Whether an object of one of the types `receivers` has an optional property that one of `before` is an accessor of.
+    fn may_replace_accessor(&mut self, before: &[PropOrSpread], receivers: &[TypeId]) -> Lower<bool> {
+        for prop in before {
+            let PropOrSpread::Prop(prop) = prop else { continue };
+            let key = match prop.as_ref() {
+                Prop::Getter(getter) => &getter.key,
+                Prop::Setter(setter) => &setter.key,
+                _ => continue,
+            };
+            let name = self.key_of(key)?;
+            if self.cx.properties(receivers, &name).iter().any(|p| p.optional) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     fn property(&mut self, building: &Building, prop: &Prop) -> Lower<()> {
@@ -536,11 +694,11 @@ impl FunctionCx<'_, '_> {
                 (ident.sym.to_string(), self.expr(&expr)?)
             }
             Prop::KeyValue(pair) => {
-                let Some(name) = key_text(&pair.key) else { return self.fail(pair.key.span(), "a computed key") };
+                let name = self.key_of(&pair.key)?;
                 (name, self.expr(&pair.value)?)
             }
             Prop::Method(method) => {
-                let Some(name) = key_text(&method.key) else { return self.fail(method.key.span(), "a computed key") };
+                let name = self.key_of(&method.key)?;
                 let Some(source) = Source::function(&method.function) else {
                     return self.fail(span, "a method without a body");
                 };
@@ -550,8 +708,31 @@ impl FunctionCx<'_, '_> {
                 };
                 (name.clone(), self.closure(&format!("{}.{name}", self.name), &source, ty)?)
             }
-            Prop::Assign(_) | Prop::Getter(_) | Prop::Setter(_) => return self.fail(span, "an accessor of an object"),
+            Prop::Getter(getter) => return self.accessor_property(building, (&getter.key, &getter.function), GETTER),
+            Prop::Setter(setter) => return self.accessor_property(building, (&setter.key, &setter.function), SETTER),
+            Prop::Assign(_) => return self.fail(span, "a default outside a pattern"),
         };
         self.put(building, &name, value, span)
+    }
+
+    /// Puts in the new object the function `function` of an accessor, whose field starts with `prefix`.
+    fn accessor_property(
+        &mut self,
+        building: &Building,
+        (key, function): (&PropName, &Function),
+        prefix: &str,
+    ) -> Lower<()> {
+        let name = self.key_of(key)?;
+        if building.fields.iter().any(|(field, _)| *field == name) {
+            // A spread after it gives the property a value.
+            return Ok(());
+        }
+        let property = building.properties.iter().find(|p| p.name == name).map(|p| self.cx.concrete(p.ty));
+        let (Some(property), Some(source)) = (property, Source::function(function)) else {
+            return self.fail(function.span, "an accessor without a type");
+        };
+        let ty = self.cx.accessor(property, prefix == GETTER);
+        let value = self.closure(&format!("{}.{prefix}{name}", self.name), &source, ty)?;
+        self.put(building, &format!("{prefix}{name}"), value, function.span)
     }
 }

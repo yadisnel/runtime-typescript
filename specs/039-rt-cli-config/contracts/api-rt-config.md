@@ -21,7 +21,7 @@ The loaded configuration, typed by `src/config.ts`; available on every core, imm
 ### `loadConfig`
 
 ```ts
-function loadConfig<T>(def: ConfigDef<T>, sources?: { env?: Record<string, string>; files?: string[] }): Result<T, ValidationError>;
+function loadConfig<T>(def: ConfigDef<T>, sources?: { env?: HashMap<string, string>; files?: string[] }): Result<T, ValidationError>;
 ```
 
 Merge order: defaults, then `rt.config.toml` next to the executable (or `RT_CONFIG`), then environment variables; every problem listed at once.
@@ -53,7 +53,7 @@ function require(name: string): string;
 ### `env.all`
 
 ```ts
-function all(): Record<string, string>;
+function all(): HashMap<string, string>;
 ```
 
 A copy; the environment is read once at startup.

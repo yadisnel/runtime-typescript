@@ -9,11 +9,16 @@ use rt_gc::{Heap, RootHandle, Roots};
 
 use crate::promise::{FLAG_HANDLED, Promise};
 
-/// A rejection that nothing handles, whose error is alive while this is.
+/// A rejection, whose error is alive while this is.
 #[derive(Debug)]
 pub struct Rejection(RootHandle);
 
 impl Rejection {
+    /// Keeps `error`, a live error.
+    pub(crate) fn new(error: NonNull<u8>) -> Self {
+        Self(Heap::root(error))
+    }
+
     /// The stack of its error.
     #[must_use]
     pub fn text(&self) -> String {
@@ -74,7 +79,7 @@ pub fn check() -> usize {
         })
         .collect();
     // A report may allocate, and so collect: the errors stay alive until every one is reported.
-    let kept: Vec<Rejection> = reasons.into_iter().map(|reason| Rejection(Heap::root(reason))).collect();
+    let kept: Vec<Rejection> = reasons.into_iter().map(Rejection::new).collect();
     if let Some(report) = REPORT.get() {
         for rejection in &kept {
             report(rejection);

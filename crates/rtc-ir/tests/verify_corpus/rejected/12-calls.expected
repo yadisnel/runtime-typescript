@@ -15,3 +15,5 @@
 @f14 block0: the vtable has no such slot in `call_virtual v0, 7()`
 @f15 block0: 0 arguments, expected 1 in `v1 = call_virtual v0, 0()`
 @f16 block0: v0 is str, not an object with a shape in `call_virtual v0, 0()`
+@f17 block0: v0 is str, not a closure in `v2 = bind_closure v0, v1`
+@f18 block0: the object is str, expected ptr in `v2 = bind_closure v0, v1`

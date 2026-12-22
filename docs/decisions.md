@@ -826,9 +826,62 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   Each file is read when a program first names something of it. Any other name of the library is
   `strict::missing-library`, and `tests/library_names.rs` goes through `lib-names.txt` and fails for a name that is
   neither declared nor rejected. The contracts of 021 have the signatures of `web.d.ts`.
+- The types of WebAuthn as JSON are declared for `rt:auth` (047), without `evalByCredential`, whose type is a map with
+  any key.
 - `ReadableStream.from` and the format `"brotli"` are declared although TypeScript 7.0.2 lacks them: the first is in the
   Streams standard and the second is JD-017. The official compiler reports both until its library has them.
 - Affects: 003, 007, 019, 021
+
+## D-075. The contracts of the library follow the rules of 003
+
+- Date and author: 22-12-2026, session, on 016 T012
+- Context: contracts of `rt:` modules had `Record<string, T>`, index signatures and `{}`, which 003 rejects in a
+  program. The declarations of the library go through the same checks, so a module written as its contract said would
+  not compile.
+- In 003 an object has a fixed shape, with each property at a known offset. An index signature has no
+  shape, and reading it by a name that is not there gives `undefined` with the type `T`. `{}` also accepts a
+  number or a string.
+- Decision: the rules of 003 stay and the contracts change. What a program writes in each case:
+  - A map whose keys are data is a `HashMap<string, T>` of `rt:collections`: the query of a request, labels, attributes,
+    headers, metadata, pragmas, environment variables, the fields of an error and the routes of `mockFetch`. A program
+    writes `new HashMap([["page", "home"]])` where the contract took `{ page: "home" }`, and reads `fields.get("email")`
+    where it read `fields.email`. It is the replacement that the table of 003 gives.
+  - When the keys are written in the call, the program goes on writing an object literal. The function has a type
+    parameter for the names, with `Record<A, T>` or a mapped type, which 003 resolves to a fixed shape: `policy`,
+    `cli.command`, `defineMessages` and `select`. An action that a policy does not have is now a type error, as 047
+    says. A program that gives the type
+    arguments of `policy` gives the names too, `policy<User, Post, "edit">(…)`.
+  - `LogFields` was `{ [k: string]: LogValue } | object`, which accepts the same values as `object`.
+  - `Sendable` has `object` for the objects. Their fields are checked by the compiler, with `core::not-sendable`
+    (030 FR-003).
+  - `{}` in `Ctx`, `Middleware` and `Component` is `object`, which has no properties to read either.
+- `every_module_has_a_contract_and_checks` in `crates/rt-cli/tests/habits.rs` checks the declarations of the 35 modules
+  without exceptions.
+- Affects: 003, 016, 030, 033, 034, 036, 038, 039, 044, 047, 049, 050, 051, 053, 055, 067, 069
+
+## D-076. The vector instructions of `rt-std-json`
+
+- Date and author: 22-12-2026, session, on 026 T005
+- Context: 026 finds the tokens of a text with vector instructions, which ordinary code may only call in an `unsafe`
+  block, as in D-067 and D-070. Its text asked for SSE4.2. The code only compares bytes, for which SSE2 is enough
+  and no detection is needed.
+- Decision: `rt-std-json` keeps its `unsafe` in `src/arch/`: the calls to the code of each processor and the loads of a
+  vector from an array of its size. The rest of the crate denies it, and `cargo xtask check-deps` fails when another
+  file lifts the lint. Every x86-64 processor has SSE2 and every arm64 one has NEON. AVX2 is chosen when the processor has it. The tests compare
+  every path with the portable one.
+- Affects: 001, 026
+
+## D-077. The vector instructions of `rt-std-encoding`
+
+- Date and author: 22-12-2026, session, on 027 T005
+- Context: 027 asks for base64, base32 and hexadecimal with vector instructions, which ordinary code may only call in an
+  `unsafe` block, as in D-067, D-070 and D-076. The algorithms need a byte shuffle, which SSE2 does not have.
+- Decision: `rt-std-encoding` keeps its `unsafe` in `src/arch/`, and `cargo xtask check-deps` fails when another file
+  lifts the lint. As in D-070, SSE4.1 and AVX2 are chosen when the processor has them, NEON on arm64, and the portable
+  code elsewhere. Only base64 has an AVX2 path, the one SC-002 of 027 measures. The vector code does whole blocks. The
+  portable code does the rest of the text and finds the place of an error. The tests compare every path with the
+  portable one.
+- Affects: 001, 027
 
 ## D-079. The binary `rt` unwinds a panic
 

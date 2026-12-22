@@ -24,6 +24,6 @@
 
 ## Development with AI agents (D-055)
 
-- [ ] T012 `crates/rtc-tests/habits/`: habit programs for React, Next.js, Express and Node, Prisma, Drizzle, Knex and zod with expected diagnostics; fail first (FR-011, SC-004)
-- [ ] T013 `habit::` catalogue entries and their detection in `crates/rtc-diag/src/habits.rs` (FR-011)
-- [ ] T014 `catalogue/equivalents.toml` with 300 rows, `rt explain --from` and the compile test of every example (FR-012)
+- [x] T012 `crates/rtc-tests/habits/`, `crates/rtc-tests/std/` and `crates/rt-cli/tests/habits.rs`: habit programs for React, Next.js, Express and Node, Prisma, Drizzle, Knex and zod with expected diagnostics; fail first (FR-011, SC-004)
+- [x] T013 `habit::` catalogue entries and their detection in `crates/rtc-hints/src/habits.rs`, as `contracts/habits.md` says (FR-011)
+- [x] T014 `catalogue/equivalents.toml` with 300 rows, `rt explain --from` and the compile test of every example (FR-012)

@@ -16,7 +16,9 @@ RFC 4648.
 function decode(s: string, options?: { url?: boolean; strict?: boolean }): Bytes;
 ```
 
-`SyntaxError` `ERR_BASE64`.
+`SyntaxError` `ERR_BASE64`, with the position of the first character that does not belong. Without `strict`, ASCII white
+space is skipped and the padding may be missing, whole or nothing. With `strict`, white space and bits left over that are
+not zero are refused, and the standard alphabet needs its padding. With `url` the padding is always optional.
 
 ### `base32.encode`
 
@@ -32,7 +34,8 @@ Behaviour as described; errors carry the stable codes of this specification.
 function decode(s: string, options?: { alphabet?: "rfc4648" | "crockford" }): Bytes;
 ```
 
-Behaviour as described; errors carry the stable codes of this specification.
+`SyntaxError` `ERR_BASE32`, with the position. Both alphabets take upper and lower case. The padding of RFC 4648 may be
+missing. In the alphabet of Crockford, which has no padding, hyphens are skipped, `O` is `0`, and `I` and `L` are `1`.
 
 ### `hex.encode`
 
@@ -48,7 +51,7 @@ Behaviour as described; errors carry the stable codes of this specification.
 function decode(s: string): Bytes;
 ```
 
-`SyntaxError` `ERR_HEX`.
+`SyntaxError` `ERR_HEX`, with the position. It takes upper and lower case.
 
 ### `url.encodeComponent`
 

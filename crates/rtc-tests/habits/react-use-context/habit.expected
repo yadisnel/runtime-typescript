@@ -1,0 +1,9 @@
+error[habit::react-use-context]: React hooks do not exist in rt; use the contexts of `rt:ui`
+ --> src/habit.tsx:6:10
+  |
+6 |   return useContext(Theme);
+  |          ^^^^^^^^^^^^^^^^^
+  |
+  = help: Import `createContext` and `useContext` from `rt:ui`.
+
+1 error

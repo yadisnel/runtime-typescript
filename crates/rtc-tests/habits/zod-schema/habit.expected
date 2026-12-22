@@ -1,0 +1,9 @@
+error[habit::zod-schema]: rt validates against a type, not a schema; use `validate`
+ --> src/habit.ts:3:14
+  |
+3 | const User = z.object({ name: z.string().min(1), email: z.string().email() });
+  |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = help: Declare the type and call `validate<T>(value)` of `rt:validate`; limits are types such as `MinLength<1>` and `Email`.
+
+1 error
