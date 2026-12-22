@@ -1,0 +1,9 @@
+error[lint::a11y-tabindex-positive]: `tabIndex` 3 changes the order of the keyboard
+ --> src/main.tsx:1:25
+  |
+1 | export const box = <div tabIndex={3} />;
+  |                         ^^^^^^^^^^^^ write 0, or -1
+  |
+  = help: Write `tabIndex={0}`, and put the element where it goes in the page.
+
+1 error

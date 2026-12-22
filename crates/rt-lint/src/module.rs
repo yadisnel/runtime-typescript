@@ -178,14 +178,20 @@ impl<'a> Module<'a> {
         matches!(types.get(object), Type::Object { properties, .. } if properties.iter().any(|p| p.name == "then"))
     }
 
+    /// The module a name comes from and what it is there.
+    #[must_use]
+    pub fn imported_name(&self, ident: &rtc_swc::ast::Ident) -> Option<(&'a str, &'a str)> {
+        match self.names.binding(ident)?.kind {
+            Kind::Import { module, name } => Some((module, name.unwrap_or_default())),
+            _ => None,
+        }
+    }
+
     /// The module an expression comes from and its name there, with its members: `rt:crypto` and `aead.encrypt`.
     #[must_use]
     pub fn imported(&self, expr: &Expr) -> Option<(&'a str, String)> {
         match bare(expr) {
-            Expr::Ident(ident) => match self.names.binding(ident)?.kind {
-                Kind::Import { module, name } => Some((module, name.unwrap_or_default().to_owned())),
-                _ => None,
-            },
+            Expr::Ident(ident) => self.imported_name(ident).map(|(module, name)| (module, name.to_owned())),
             Expr::Member(member) => {
                 let (module, object) = self.imported(&member.obj)?;
                 let name = member_name(&member.prop)?;
