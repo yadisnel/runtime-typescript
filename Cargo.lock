@@ -45,6 +45,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-deflate"
+version = "0.1.0"
+dependencies = [
+ "rt-hash",
+ "rt-types",
+]
+
+[[package]]
 name = "rt-dwarf"
 version = "0.1.0"
 
@@ -55,6 +63,13 @@ version = "0.1.0"
 [[package]]
 name = "rt-gc"
 version = "0.1.0"
+
+[[package]]
+name = "rt-hash"
+version = "0.1.0"
+dependencies = [
+ "rt-types",
+]
 
 [[package]]
 name = "rt-jsnum"
