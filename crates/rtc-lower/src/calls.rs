@@ -1,5 +1,6 @@
 //! Calls: of a declared function, of a closure and of a member, with rest parameters and spread arguments.
 
+use rtc_analysis::escape::Region;
 use rtc_analysis::escape::ops::AllocationKind;
 use rtc_ir::inst::{ConvertOp, IntCond};
 use rtc_ir::{Op, Type, Value};
@@ -223,11 +224,20 @@ impl FunctionCx<'_, '_> {
         }
         let mut values = Vec::new();
         for arg in arguments.args {
-            values.push((self.expr(&arg.expr)?, arg.spread.is_some()));
+            let value = self.expr(&arg.expr)?;
+            if arg.spread.is_none() {
+                values.push((value, None));
+                continue;
+            }
+            // The array may be the one spread, so its elements are read before it grows.
+            let (types, none) = ([self.checked(&arg.expr)?], self.int(Type::I64, 0));
+            let parts = self.new_array(element, none, Region::Both);
+            self.append(parts, value, &types, arguments.span)?;
+            values.push((parts, Some(types)));
         }
-        for (value, spread) in values {
-            if spread {
-                self.append(array, value, 0, arguments.span)?;
+        for (value, types) in values {
+            if let Some(types) = types {
+                self.append(array, value, &types, arguments.span)?;
             } else {
                 let value = self.fitted(value, element, arguments.span)?;
                 self.push(array, value);
@@ -276,7 +286,8 @@ impl FunctionCx<'_, '_> {
             for arg in rest {
                 let value = self.expr(&arg.expr)?;
                 if arg.spread.is_some() {
-                    self.append(array, value, 0, arg.expr.span())?;
+                    let types = [self.checked(&arg.expr)?];
+                    self.append(array, value, &types, arg.expr.span())?;
                 } else {
                     let value = self.fitted(value, element, arg.expr.span())?;
                     self.push(array, value);

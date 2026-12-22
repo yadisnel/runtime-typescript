@@ -185,7 +185,15 @@ impl FunctionCx<'_, '_> {
                 Some(value) => *value,
                 None => self.undefined(),
             };
-            out.push(self.convert(value, ty, span)?);
+            let is_missing = position >= values.len();
+            out.push(match ty {
+                // What takes no argument for a parameter that is an array has a rest there.
+                Type::Array(element) if is_missing => {
+                    let none = self.int(Type::I64, 0);
+                    self.new_array(element, none, Region::Both)
+                }
+                ty => self.convert(value, ty, span)?,
+            });
         }
         Ok(out)
     }

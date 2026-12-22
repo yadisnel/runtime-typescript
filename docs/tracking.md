@@ -212,6 +212,14 @@ the analysis placed it in the function that is called; the analysis did not see 
 itself is held by its own closure; and the checker let what is known of a name outside a function declaration, a method
 of a class or a field hold inside it, which refused correct programs and accepted wrong ones.
 
+009 T009, the iterator protocol: `for…of`, spreads and array patterns over an object with `[Symbol.iterator]` call its
+iterator. Whatever stops before the end closes it. The task stays open until the maps and the sets of 019 exist. Defects
+fixed on the way: two object literals with functions of different types in a field had one shape, and a function was
+called with the signature of the type that read it; the analysis did not see that a spread or an array pattern runs the
+code of an iterator; after `x = value` with a value of a union type the checker kept what it knew of `x` before the
+assignment; one caller that kept what a function makes sent it to the heap, where the function stored the arena objects
+of the other callers; and the rest of an array pattern over an iterator had no type.
+
 Types that name themselves, fixed with the merge of lane1. `function f() { return () => f(); }` got TS7023; what `f`
 returns now has a type that names itself, as in tsc; members of classes and of literals do too. A function inside
 the body that needs its own result gets TS7024, or TS7023 at the name of its variable or property

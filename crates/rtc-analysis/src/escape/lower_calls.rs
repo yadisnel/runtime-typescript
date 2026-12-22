@@ -128,7 +128,14 @@ impl<'p> Lower<'_, 'p> {
 
     fn argument(&mut self, expr: &'p Expr, spread: bool) -> Option<Argument> {
         let ty = self.type_of(expr);
-        self.expr(expr).map(|value| Argument { value, spread, ty })
+        let value = self.expr(expr)?;
+        if !spread || is_core_value(self.model, ty) {
+            return Some(Argument { value, spread, ty });
+        }
+        // The values of an iterator are passed as those of an array.
+        let (values, element) = (self.site(self.node(expr), AllocationKind::Array), self.iterated(value, ty));
+        self.push(Op::Store { value: element, object: values });
+        Some(Argument { value: values, spread, ty: None })
     }
 
     /// The arguments; one that is not a reference keeps its position.
@@ -374,7 +381,7 @@ impl<'p> Lower<'_, 'p> {
         }
     }
 
-    /// An element of `source`, which a `for…of`, a spread or a `yield*` goes over.
+    /// An element of `source`, which a `for…of`, a spread, an array pattern or a `yield*` goes over.
     pub fn iterated(&mut self, source: Var, ty: Option<TypeId>) -> Var {
         let element = self.load(source);
         if is_core_value(self.model, ty) {
@@ -386,6 +393,8 @@ impl<'p> Lower<'_, 'p> {
                 if let Some(step) = self.implicit(iterator, None, "next") {
                     self.push(Op::Load { object: step, into: element });
                 }
+                // What stops before the end closes the iterator.
+                self.implicit(iterator, None, "return");
             }
         }
         element

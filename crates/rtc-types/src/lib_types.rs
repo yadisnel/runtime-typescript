@@ -241,7 +241,12 @@ impl Checker {
         if result == well_known::ERROR {
             return Some(well_known::ERROR);
         }
-        Some(self.property(result, "value").unwrap_or(well_known::ERROR))
+        // The object of the last step, the one with `done: true`, has no element.
+        let results = self.types.members(result);
+        let yielded: Vec<TypeId> =
+            results.into_iter().filter(|m| self.property(*m, "done") != Some(well_known::TRUE)).collect();
+        let yielded = self.types.union(&yielded);
+        Some(self.property(yielded, "value").unwrap_or(well_known::ERROR))
     }
 
     /// Whether a generic of the interner is the library's `Iterable`.

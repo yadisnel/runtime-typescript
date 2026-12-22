@@ -28,6 +28,9 @@ response. The same goes for `Promise.all`, which rejects while other tasks still
 without the arena of the request from its first suspension on, so what it allocates then is on the heap; the runtime
 clears the current arena when it resumes one (011).
 
+A function has one version for all its callers, so an object it makes is on the heap as soon as one of them needs it there.
+What the function stores in that object, and what any caller stores in it later, is then on the heap for every caller.
+
 The array of a rest parameter is made by the caller, so its allocation is at the call. When the value of a call is not
 known, the array goes where the functions the value may be need it.
 

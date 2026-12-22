@@ -78,19 +78,6 @@ impl FunctionCx<'_, '_> {
         self.body.emit(Op::LoadElem { array, index: at }, element.clone())
     }
 
-    /// Appends to `target` the elements of `source` from `from` on.
-    pub fn append(&mut self, target: Value, source: Value, from: i64, span: Span) -> Lower<()> {
-        let (Type::Array(to), Type::Array(of)) = (self.ty(target), self.ty(source)) else {
-            return self.fail(span, "a spread of a value that is not an array");
-        };
-        self.each_index(source, from, |f, at, _, _| {
-            let value = f.element(source, at, &of);
-            let value = f.fitted(value, &to, span)?;
-            f.push(target, value);
-            Ok(())
-        })
-    }
-
     /// An array literal: an array, or the object of a tuple.
     pub fn array_literal(&mut self, expr: &Expr, literal: &ArrayLit) -> Lower<Value> {
         let ty = self.type_at(expr)?;
@@ -105,7 +92,8 @@ impl FunctionCx<'_, '_> {
         for item in literal.elems.iter().flatten() {
             let value = self.expr(&item.expr)?;
             if item.spread.is_some() {
-                self.append(array, value, 0, item.expr.span())?;
+                let types = [self.checked(&item.expr)?];
+                self.append(array, value, &types, item.expr.span())?;
             } else {
                 let value = self.fitted(value, &element, item.expr.span())?;
                 self.push(array, value);

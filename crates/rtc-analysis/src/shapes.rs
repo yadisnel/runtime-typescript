@@ -45,8 +45,9 @@ pub struct Shape {
 type Owner = (ClassId, Vec<TypeId>);
 
 /// What two objects share when they have one shape: their class with its type arguments, since its methods may differ
-/// from one instantiation to another, whether they have a vtable pointer, and their fields level by level.
-type ShapeKey = (Option<Owner>, bool, Vec<Vec<FieldSpec>>);
+/// from one instantiation to another, whether they have a vtable pointer, their fields level by level, and the types of
+/// the fields with functions, since a function is called with the signature it was made with.
+type ShapeKey = (Option<Owner>, bool, Vec<Vec<FieldSpec>>, Vec<TypeId>);
 
 /// How a member of a value is reached.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -83,7 +84,9 @@ impl Shapes {
     ) -> ShapeId {
         let layout = Layout::new(&levels, vtable);
         let next = self.shapes.len();
-        let id = *self.by_fields.entry((owner.clone(), vtable, levels)).or_insert(next);
+        let holds_function = |p: &&Property| layout.field(&p.name).is_some_and(|f| f.repr.has_closure());
+        let functions = properties.iter().filter(holds_function).map(|p| p.ty).collect();
+        let id = *self.by_fields.entry((owner.clone(), vtable, levels, functions)).or_insert(next);
         if id == next {
             let (class, args) = owner.map_or((None, Vec::new()), |(class, args)| (Some(class), args));
             self.shapes.push(Shape { class, args, layout, properties });
