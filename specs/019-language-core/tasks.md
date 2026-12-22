@@ -12,8 +12,8 @@ Each implementation task makes the selected test262 tests of its members pass; t
 ## Phase 2: conformance first
 
 - [x] T003 `crates/xtask/src/test262.rs`: runner and `--select`; fetch test262 at the pinned commit with SHA-256; selection committed (FR-002, SC-002)
-- [ ] T004 `crates/rtc-tests/lang/`: rt-specific tests for every rt note of the contracts (integer indexes, no holes, per-core weak references, `console` line atomicity, `TZ` handling); fail first (FR-001)
-- [ ] T005 [US3] rejection programs for the Annex B members and the rejected `Object` and `Reflect` members with `strict::annex-b`, `strict::object-assign`, `strict::prototype`, `strict::proxy` (FR-016, FR-007)
+- [x] T004 `crates/rtc-tests/lang/`: rt-specific tests for the rt notes of the contracts (integer indexes, no holes, weak references, formats of `console`, `TZ` handling), run by `cargo xtask strict-suite --suite lang`; fail first (FR-001)
+- [x] T005 [US3] rejection programs for the Annex B members and the rejected `Object` and `Reflect` members with `strict::annex-b`, `strict::object-assign`, `strict::prototype`, `strict::proxy` (FR-016, FR-007)
 
 ## Phase 3: story 1, the members (P1)
 
@@ -64,4 +64,4 @@ Each implementation task makes the selected test262 tests of its members pass; t
 ## Phase 5: closing
 
 - [ ] T044 selected test262 tests at 100 % on both targets and builds; coverage of `std/lang/` and `rt-std-lang` at 95 % (SC-001)
-
+- [ ] T045 M1, once 030 and 038 exist: `crates/rtc-tests/lang/accepted/`: programs of several cores for the rt notes on them: lines of `console` that never mix, `setTimeout` on its core, and a different sequence of `Math.random` on each core (FR-001, FR-015)

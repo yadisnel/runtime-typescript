@@ -12,7 +12,7 @@ usage or environment error.
 | `cargo xtask coverage` | `--min <n>`, `--unit <crate>` | Coverage per crate and module (FR-010) |
 | `cargo xtask miri` | | Miri on modules without FFI (FR-012) |
 | `cargo xtask test262` | `--release`, `--filter <text>`, `--select` | The tests of test262 that 019 selects, and their selection (019 FR-002) |
-| `cargo xtask strict-suite` | | Strict-mode programs and their diagnostics (FR-020) |
+| `cargo xtask strict-suite` | `--suite strict\|lang` | Strict-mode programs and their diagnostics (FR-020), or the programs of the notes of rt in the contracts of 019 |
 | `cargo xtask differential` | | Differential tests (FR-020) |
 | `cargo xtask bench-reference` | | Reference benchmark scenario (FR-020) |
 | `cargo xtask tsc-agree` | `--select`, `--case <name>` | Agreement of rt's type checker with the pinned official compiler on the rt corpus and the selected conformance tests; `--select` rewrites the selection (007 FR-010, FR-011) |

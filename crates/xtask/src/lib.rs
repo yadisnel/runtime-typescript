@@ -178,7 +178,7 @@ fn in_linux(root: &Path, command: &[String]) -> Result<(), Error> {
     }
 }
 
-/// `strict-suite [--release] [--row <row>] [--code <code>]` (003 FR-027): "no suite yet" until 003 creates the suite
+/// `strict-suite [--suite strict|lang] [--release] [--row <row>] [--code <code>]` (003 FR-027): "no suite yet" until 003 creates the suite
 /// folder (001 FR-020), then the runner with the compiler of `RT_COMPILER` (`target/debug/rt` by default) and the
 /// official compiler of `RT_TSC` (the pinned TypeScript by default); `--record` writes the expected outputs with that
 /// compiler and the Node.js of `RT_NODE` (the pinned one by default).
@@ -187,8 +187,10 @@ fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Resu
     if let Some(suites::Plan::NoSuiteYet(_)) = suites::plan(root, "strict-suite") {
         return run_suite_or_pending(root, shell, "strict-suite");
     }
-    // The pinned tools and rt are Linux programs: on another host the suite runs inside Linux.
-    if !cfg!(target_os = "linux") {
+    // The pinned tools and rt are Linux programs: on another host the suite runs inside Linux, but for a record with
+    // tools of that host.
+    let is_native = options.record && ["RT_TSC", "RT_NODE"].iter().all(|tool| std::env::var_os(tool).is_some());
+    if !cfg!(target_os = "linux") && !is_native {
         let mut command = vec!["strict-suite".to_owned()];
         command.extend(args.iter().cloned());
         return in_linux(root, &command);
@@ -200,7 +202,8 @@ fn run_strict_suite(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Resu
     let rt = std::env::var_os("RT_COMPILER").map_or_else(|| root.join("target/debug/rt"), PathBuf::from);
     let tsc = tool("RT_TSC", strict_suite::pinned_tsc).map_err(Error::Failed)?;
     let node = || tool("RT_NODE", strict_suite::pinned_node);
-    let report = strict_suite::command(&root.join("crates/rtc-tests/strict"), &options, &rt, &tsc, &node);
+    let suite = root.join("crates/rtc-tests").join(options.suite.as_deref().unwrap_or("strict"));
+    let report = strict_suite::command(&suite, &options, &rt, &tsc, &node);
     match report {
         Ok(text) => {
             print!("{text}");

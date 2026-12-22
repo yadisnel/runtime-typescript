@@ -554,7 +554,7 @@ fn param_at(types: &mut Interner, signature: &Signature, index: usize) -> Option
 }
 
 /// The type of member `name` of a primitive, an array or a tuple, as far as relations need it: `length` is a
-/// number; the other members the library declares read as the error type, which fits any target.
+/// number, and that of a tuple the number of its elements; the other members the library declares read as the error type, which fits any target.
 fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
     let names: &[&str] = match types.get(source) {
         Type::String | Type::StringLiteral(_) => crate::builtins::STRING_MEMBERS,
@@ -562,6 +562,12 @@ fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<T
         _ => crate::builtins::READONLY_ARRAY_MEMBERS,
     };
     let array = matches!(types.get(source), Type::Array { .. } | Type::Tuple { .. });
+    if name == "length"
+        && let Type::Tuple { elements, .. } = types.get(source)
+        && let Ok(length) = u32::try_from(elements.len())
+    {
+        return Some(types.intern(Type::NumberLiteral(f64::from(length).to_bits())));
+    }
     if name == "length" && (array || matches!(types.get(source), Type::String | Type::StringLiteral(_))) {
         return Some(well_known::NUMBER);
     }

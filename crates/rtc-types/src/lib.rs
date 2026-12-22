@@ -16,6 +16,7 @@ pub use rtc_syntax::walk;
 mod accessor_signatures;
 mod alias_cycles;
 mod aliases;
+mod annex_b;
 mod arithmetic;
 mod assign_patterns;
 mod binder;

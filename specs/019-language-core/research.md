@@ -7,7 +7,7 @@
 - Measured on 22-12-2026 at `022c08cb`: 4,439 of the 18,500 tests of these built-ins are kept (24 %). The criterion was
   80 % of all of them, which no strict subset reaches: 2,292 tests start with `Object.defineProperty`, 1,429 load
   `propertyHelper.js`, which reads property descriptors, and 381 call `Reflect.construct` through `isConstructor.js`.
-  SC-002 now asks for every test that rt can express. The rewrite changes 30 tests, 0.7 % of those kept.
+  SC-002 now asks for every test that rt can express. The rewrite changes 32 tests, 0.7 % of those kept.
 - 88 of the 462 members have no test kept, `console` and the timers among them, which are not in ECMAScript.
 
 ## R2. `regress` for regular expressions

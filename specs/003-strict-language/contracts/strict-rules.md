@@ -71,7 +71,9 @@ program per accepted row and one rejected program per code.
 | `new Function`, `Function` constructor | `strict::function-constructor` | None |
 | `with` | `strict::with` | Name the object explicitly |
 | `Proxy`, `Reflect` | `strict::proxy` | Classes, composition, or a map |
-| Prototype mutation (`__proto__`, `Object.setPrototypeOf`, `X.prototype.m = …`, `Object.defineProperty`) | `strict::prototype` | Composition or a subclass |
+| Prototype mutation (`__proto__`, `Object.setPrototypeOf`, `X.prototype.m = …`, `Object.defineProperty`), and the members of `Object` that read a prototype, a descriptor or whether an object can change (`create`, `getPrototypeOf`, `getOwnPropertyNames`, `seal` and the rest) | `strict::prototype` | Composition or a subclass |
+| `Object.fromEntries`, `Object.groupBy` | `strict::index-signature` | `HashMap<string, T>` |
+| Members of Annex B of ECMAScript (`substr`, `escape`, `getYear`, `__defineGetter__`) | `strict::annex-b` | The member that replaces it |
 | `Object.assign` onto an object | `strict::object-assign` | Object spread to a new object of a known type |
 | `require`, `import x = require()`, `export =` | `strict::require` | Static `import` |
 | Imports with a computed path | `strict::dynamic-import` | Static `import` |
