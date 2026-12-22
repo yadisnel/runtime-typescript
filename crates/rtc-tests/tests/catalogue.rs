@@ -59,7 +59,8 @@ fn codes(example: &Example, types: bool) -> Vec<String> {
 fn wrong_examples(code: Code) -> Vec<String> {
     let found = examples(code.page());
     let types = code.name().starts_with("type::") || code.name().starts_with("strict::");
-    if ELSEWHERE.iter().any(|(name, _)| *name == code.name()) {
+    // `crates/rt-lint/tests/corpus.rs` runs the examples of the lint rules.
+    if code.name().starts_with("lint::") || ELSEWHERE.iter().any(|(name, _)| *name == code.name()) {
         return Vec::new();
     }
     let mut out = Vec::new();
