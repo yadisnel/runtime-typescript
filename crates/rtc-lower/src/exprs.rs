@@ -60,13 +60,18 @@ impl FunctionCx<'_, '_> {
             }
             Expr::Member(member) => self.member(expr, member),
             Expr::New(new) => self.new_object(new),
+            Expr::Class(class) => self.class_expr(class, None),
+            Expr::This(this) if self.scope.is_some_and(|s| s.is_static) => match self.class_value(expr)? {
+                Some(of) => self.constructor_value(of, this.span),
+                None => self.fail(this.span, "`this` here"),
+            },
             Expr::This(this) => match self.this_object() {
                 Some(object) => Ok(self.cast(object, &Type::Ptr)),
                 None => self.fail(this.span, "`this` here"),
             },
             Expr::SuperProp(prop) => self.super_member(prop),
             Expr::OptChain(_) => self.chain(expr),
-            Expr::Object(object) => self.object_literal(object),
+            Expr::Object(object) => self.object_literal(expr, object),
             Expr::Array(array) => self.array_literal(expr, array),
             Expr::Fn(function) => self.function_expr(expr, function),
             Expr::TsSatisfies(inner) => self.expr(&inner.expr),
@@ -100,6 +105,9 @@ impl FunctionCx<'_, '_> {
                 name => self.fail(ident.span, format!("the global `{name}`")),
             };
         };
+        if let Some(of) = self.class_value(expr)? {
+            return self.constructor_value(of, ident.span);
+        }
         let value = self.binding(symbol, ident.span)?;
         self.narrowed(expr, value)
     }

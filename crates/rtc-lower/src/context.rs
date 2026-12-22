@@ -1,19 +1,22 @@
 //! What the lowering of a module and of one of its functions keep while they work.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
-use rtc_analysis::model::{ClassId, Model};
+use rtc_analysis::Analysis;
+use rtc_analysis::model::{ClassId, FunctionId, Model};
+use rtc_analysis::subst::Env;
 use rtc_ir::{Function, Module, Op, Type, Value};
 use rtc_swc::ast::{Expr, Ident};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::source_map::LineIndex;
-use rtc_types::intern::TypeId;
+use rtc_types::intern::{Interner, TypeId};
 use rtc_types::ir::{Program, SymbolId, SymbolKind};
 
 use crate::assign::written_name;
 use crate::body::Body;
 use crate::captures::Captures;
-use crate::objects::Objects;
+use crate::instances::{ClassKey, Instances};
 use crate::places::Place;
 use crate::{Options, Unsupported, runtime};
 
@@ -24,16 +27,22 @@ pub(crate) type Lower<T> = Result<T, Unsupported>;
 pub(crate) struct Shared<'a> {
     pub program: &'a Program,
     pub options: Options,
+    /// What 008 says of it.
+    pub analysis: &'a Analysis<'a>,
     /// Its functions and its classes.
     pub model: &'a Model<'a>,
-    /// The classes declared at the top level of a module, by their symbol.
-    pub classes: HashMap<SymbolId, ClassId>,
-    /// The shapes of the objects.
-    pub objects: Objects,
+    /// Its classes and its functions with their type arguments.
+    pub instances: Instances,
+    /// Its types, with those the type arguments make.
+    pub types: RefCell<Interner>,
     /// The symbol declared by the name at each span.
     pub symbols: &'a HashMap<(usize, Span), SymbolId>,
+    /// The class declared by the name, or without one the class, at each span.
+    pub class_at: HashMap<(usize, Span), ClassId>,
     /// The functions declared at the top level of a module.
-    pub functions: HashSet<SymbolId>,
+    pub functions: HashMap<SymbolId, FunctionId>,
+    /// The names of the static fields the program writes.
+    pub written_statics: HashSet<String>,
     /// The module bindings that something may read before their declaration runs.
     pub late: HashSet<SymbolId>,
 }
@@ -49,7 +58,11 @@ pub(crate) struct ModuleCx<'a> {
     /// How many functions have each name, to tell apart those with the same one.
     pub names: HashMap<String, usize>,
     /// The shape of the instances of each class the module uses.
-    pub class_shapes: HashMap<ClassId, u32>,
+    pub class_shapes: HashMap<ClassKey, u32>,
+    /// The type arguments in force in the code being lowered.
+    pub env: Env,
+    /// The functions made so far for the values that need one.
+    pub made: HashSet<String>,
     /// The functions that call one of a signature through another, by both.
     pub adapters: HashMap<String, String>,
 }
@@ -64,7 +77,12 @@ pub(crate) enum Receiver {
 /// The class a function is a member of.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Scope {
+    /// The class `this` is, or is an object of.
     pub class: ClassId,
+    /// The class whose code it is: an ancestor of `class` in the copy of an inherited static function.
+    pub home: ClassId,
+    /// The class with its type arguments; none in a static member.
+    pub key: Option<ClassKey>,
     pub is_static: bool,
 }
 
@@ -159,7 +177,15 @@ impl<'a> ModuleCx<'a> {
 
     /// Whether the symbol is a function declared at the top level of a module.
     pub fn is_function(&self, symbol: SymbolId) -> bool {
-        self.shared.functions.contains(&symbol)
+        self.shared.functions.contains_key(&symbol)
+    }
+
+    /// Whether `pat` declares a binding of the module that nothing uses and whose value runs no code: the analysis
+    /// leaves out what only it uses.
+    pub fn is_unused(&self, pat: &rtc_swc::ast::Pat) -> bool {
+        let rtc_swc::ast::Pat::Ident(name) = pat else { return false };
+        let Ok(symbol) = self.declared(&name.id) else { return false };
+        self.shared.model.binding_uses.contains_key(&symbol) && !self.shared.analysis.live.bindings.contains(&symbol)
     }
 
     /// The name of a symbol of a module in the program.
@@ -223,10 +249,10 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
         out
     }
 
-    /// The checker's type of `expr`.
+    /// The checker's type of `expr`, with the type arguments in force.
     pub fn checked(&self, expr: &Expr) -> Lower<TypeId> {
         let ty = self.cx.program().type_of(self.cx.file, expr);
-        ty.map_or_else(|| self.fail(expr.span(), "an expression without a type"), Ok)
+        ty.map_or_else(|| self.fail(expr.span(), "an expression without a type"), |ty| Ok(self.cx.concrete(ty)))
     }
 
     /// The IR type of `expr`.
@@ -288,6 +314,7 @@ impl<'m, 'a> FunctionCx<'m, 'a> {
 
     /// Whether the symbol is a binding of a function, and not of a module.
     pub fn is_local(&self, symbol: SymbolId) -> bool {
+        let symbol = crate::captures::declared(self.cx.program(), symbol);
         matches!(self.cx.program().symbols[symbol].kind, SymbolKind::Local | SymbolKind::Parameter)
     }
 }

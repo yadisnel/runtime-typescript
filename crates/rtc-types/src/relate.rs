@@ -42,13 +42,10 @@ impl Relations {
         if let Some(related) = self.instances(types, (&from, source), (&to, target)) {
             return related;
         }
+        if fits_by_kind(&from, &to) {
+            return true;
+        }
         match (&from, &to) {
-            (Type::Error | Type::Never | Type::Utility { .. }, _)
-            | (_, Type::Error | Type::Unknown | Type::Utility { .. })
-            | (Type::Undefined, Type::Void)
-            | (Type::BooleanLiteral(_), Type::Boolean)
-            | (Type::NumberLiteral(_), Type::Number)
-            | (Type::StringLiteral(_), Type::String) => true,
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
             // An enum member fits where its value fits; a numeric enum takes `number` and the literals of its values.
             // A member fits a union that has it, or one of whose members takes its value.
@@ -64,6 +61,10 @@ impl Relations {
             (_, Type::Union(members)) => {
                 members.iter().any(|m| self.assignable(types, source, *m))
                     || self.fits_by_discriminant(types, source, &from, target)
+            }
+            // `object` has the members every object has.
+            (Type::NonPrimitive, Type::Object { properties, calls }) => {
+                self.object_to_object(types, &[], &[], properties, calls)
             }
             // A primitive, an array or a tuple fits an object type through its apparent members.
             (_, Type::Object { properties, calls }) if calls.is_empty() && has_apparent_members(&from) => {
@@ -90,9 +91,7 @@ impl Relations {
             (Type::Class(class), Type::Class(_) | Type::Object { .. }) => {
                 types.class_shape(*class).is_some_and(|shape| self.assignable(types, shape, target))
             }
-            (_, Type::Class(class)) => {
-                types.class_shape(*class).is_some_and(|shape| self.assignable(types, source, shape))
-            }
+            (_, Type::Class(class)) => types.class_shape(*class).is_some_and(|s| self.assignable(types, source, s)),
             _ => false,
         }
     }
@@ -372,6 +371,20 @@ const DISCRIMINANT_LIMIT: usize = 25;
 /// Whether a type has one value: a literal or an enum member.
 fn is_unit(ty: &Type) -> bool {
     matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) | Type::EnumMember { .. })
+}
+
+/// Whether every type of the kind of `from` fits every type of the kind of `to`.
+fn fits_by_kind(from: &Type, to: &Type) -> bool {
+    matches!(
+        (from, to),
+        (Type::Error | Type::Never | Type::Utility { .. }, _)
+            | (_, Type::Error | Type::Unknown | Type::Utility { .. })
+            | (Type::Undefined, Type::Void)
+            | (Type::BooleanLiteral(_), Type::Boolean)
+            | (Type::NumberLiteral(_), Type::Number)
+            | (Type::StringLiteral(_), Type::String)
+            | (Type::Object { .. } | Type::Array { .. } | Type::Tuple { .. } | Type::Class(_), Type::NonPrimitive)
+    )
 }
 
 /// Whether a type fits an object type through the members its values have: a primitive, an array or a tuple.
