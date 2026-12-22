@@ -1,0 +1,154 @@
+//! Patterns (009 FR-010): each name or place of a pattern takes its part of a value, from left to right.
+
+use rtc_ir::{Type, Value};
+use rtc_swc::ast::{ArrayPat, Expr, ObjectPat, ObjectPatProp, Pat};
+use rtc_swc::common::{Span, Spanned};
+use rtc_types::intern::TypeId;
+
+use crate::assign::Reference;
+use crate::context::{FunctionCx, Lower};
+use crate::objects::key_text;
+use crate::ssa::index;
+
+/// What a pattern does with its names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Mode {
+    /// It gives them their first value.
+    Declare,
+    /// It assigns to them.
+    Assign,
+}
+
+/// A part of a value, with the checker's types it can have.
+type Part = (Value, Vec<TypeId>);
+
+impl FunctionCx<'_, '_> {
+    /// Gives the names and the places of `pat` their parts of `value`, which has one of the checker's types `types`.
+    pub fn bind(&mut self, pat: &Pat, value: Value, types: &[TypeId], mode: Mode) -> Lower<()> {
+        let span = pat.span();
+        match pat {
+            Pat::Ident(ident) if mode == Mode::Declare => {
+                let symbol = self.cx.declared(&ident.id)?;
+                self.define(symbol, value, ident.id.span)
+            }
+            Pat::Ident(ident) => {
+                let reference = self.reference(&Expr::Ident(ident.id.clone()))?;
+                self.store(&reference, value, span)
+            }
+            Pat::Assign(assign) => {
+                let value = self.or_default(value, &assign.right)?;
+                let types: Vec<TypeId> = types.iter().copied().chain([self.checked(&assign.right)?]).collect();
+                self.bind(&assign.left, value, &types, mode)
+            }
+            Pat::Object(object) => self.object_pattern(object, value, types, mode),
+            Pat::Array(array) => self.array_pattern(array, value, types, mode),
+            Pat::Expr(target) => {
+                let reference = self.reference(target)?;
+                self.store(&reference, value, span)
+            }
+            Pat::Rest(rest) => self.bind(&rest.arg, value, types, mode),
+            Pat::Invalid(_) => self.fail(span, "this pattern"),
+        }
+    }
+
+    /// Binds `pat` to the part `read` gives. The object and the index of a place are evaluated before the part is read.
+    fn part(&mut self, pat: &Pat, mode: Mode, read: impl FnOnce(&mut Self) -> Lower<Part>) -> Lower<()> {
+        let (target, default) = match pat {
+            Pat::Assign(assign) => (&*assign.left, Some(&*assign.right)),
+            pat => (pat, None),
+        };
+        let Pat::Expr(target) = target else {
+            let (value, types) = read(self)?;
+            return self.bind(pat, value, &types, mode);
+        };
+        let reference: Reference = self.reference(target)?;
+        let (mut value, _) = read(self)?;
+        if let Some(default) = default {
+            value = self.or_default(value, default)?;
+        }
+        self.store(&reference, value, target.span())
+    }
+
+    /// `value`, or what `default` gives when it is `undefined`.
+    fn or_default(&mut self, value: Value, default: &Expr) -> Lower<Value> {
+        let given = self.ty(value);
+        let mut members = self.cx.members(&given);
+        if !members.contains(&Type::Undefined) {
+            return Ok(value);
+        }
+        members.retain(|m| *m != Type::Undefined);
+        members.push(self.type_at(default)?);
+        let ty = self.cx.union(&members);
+        let (join, out) = self.join(ty.clone());
+        let (missing, present) = (self.body.block(), self.body.block());
+        let absent = self.holds(value, |member| *member == Type::Undefined);
+        self.body.branch(absent, missing, present);
+        self.body.go_to(missing);
+        let other = self.expr_as(default, &ty)?;
+        self.body.jump_with(join, other);
+        self.body.go_to(present);
+        self.keep(value, &ty, join, default.span())?;
+        self.body.go_to(join);
+        Ok(out)
+    }
+
+    fn object_pattern(&mut self, pat: &ObjectPat, value: Value, types: &[TypeId], mode: Mode) -> Lower<()> {
+        if self.ty(value) != Type::Ptr {
+            return self.fail(pat.span, "an object pattern on this value");
+        }
+        for prop in &pat.props {
+            match prop {
+                ObjectPatProp::KeyValue(pair) => {
+                    let Some(name) = key_text(&pair.key) else { return self.fail(pair.key.span(), "a computed key") };
+                    self.part(&pair.value, mode, |f| f.property_part(value, types, &name, pat.span))?;
+                }
+                ObjectPatProp::Assign(assign) => {
+                    let (mut piece, _) = self.property_part(value, types, &assign.key.id.sym, assign.span)?;
+                    if let Some(default) = &assign.value {
+                        piece = self.or_default(piece, default)?;
+                    }
+                    self.bind(&Pat::Ident(assign.key.clone()), piece, &[], mode)?;
+                }
+                ObjectPatProp::Rest(rest) => {
+                    let object = self.object_rest(value, types, rest)?;
+                    self.bind(&rest.arg, object, &[], mode)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn property_part(&mut self, object: Value, types: &[TypeId], name: &str, span: Span) -> Lower<Part> {
+        let value = self.read_property(object, types, name, span)?;
+        let of = self.cx.shared.objects.properties(types, name).into_iter().map(|p| p.ty).collect();
+        Ok((value, of))
+    }
+
+    fn array_pattern(&mut self, pat: &ArrayPat, value: Value, types: &[TypeId], mode: Mode) -> Lower<()> {
+        let ty = self.ty(value);
+        let size = self.cx.tuple_size(&ty);
+        for (position, item) in pat.elems.iter().enumerate() {
+            let Some(item) = item else { continue };
+            match (&ty, size) {
+                (Type::Array(element), _) if matches!(item, Pat::Rest(_)) => {
+                    let none = self.int(Type::I64, 0);
+                    let rest = self.new_array(element, none);
+                    self.append(rest, value, i64::from(index(position)), pat.span)?;
+                    self.bind(item, rest, types, mode)?;
+                }
+                (Type::Array(element), _) => self.part(item, mode, |f| {
+                    let at = f.number(f64::from(index(position)));
+                    let element = f.read_element(value, at, element, pat.span)?;
+                    Ok((element, f.cx.element_types(types, position)))
+                })?,
+                (_, Some(size)) if position < size && !matches!(item, Pat::Rest(_)) => self.part(item, mode, |f| {
+                    let ty = f.cx.field_of(&ty, position);
+                    let element = f.load_field(value, index(position), ty);
+                    Ok((element, f.cx.element_types(types, position)))
+                })?,
+                _ => return self.fail(item.span(), "an array pattern on this value"),
+            }
+        }
+        Ok(())
+    }
+}

@@ -25,6 +25,10 @@ functions. A back end needs nothing else to compile it (012 FR-005).
 The IR says what a union holds and 010 says how it is laid out: `union 0 = struct<3> | null` is one pointer, and
 `union 1 = str | f64` is a tag with a payload.
 
+A value of an object type is a `ptr`, since object types are structural and one of them admits objects of several
+shapes. A field is reached through a `cast` to a shape that has it, which says that the object keeps the field at the
+place that shape gives it. When the shapes of a type disagree (`ByShape` in 008), the code asks with `instance_of`.
+
 ## Declarations of a module
 
 | Declaration | Contents |
@@ -35,6 +39,13 @@ The IR says what a union holds and 010 says how it is laid out: `union 0 = struc
 | `global N` | A module binding and its type, one copy per core; `extern` when another module defines it |
 | `declare` | The signature of a function of another module |
 | `runtime` | The signature of a runtime function (010); `safepoint` when it may allocate and `nothrow` when it never throws |
+
+The functions of a class are `Class.@constructor`, `Class.method`, `Class.@get.name`, `Class.@set.name` and, for its
+statics, the same names after `@static.`. The first parameter of a constructor, a method or an accessor that is
+not static is the object. A constructor gives values to the fields of an object that `new` allocated, after the constructor of
+the superclass. A slot has the signature of the class that declares the method first. An override with another
+signature fills it through `Class.method.@as.First`, a function that converts the arguments and the result. A function
+used as one of another signature goes through an `@adapter` in the same way.
 
 ## Instruction families
 
@@ -68,6 +79,11 @@ The IR says what a union holds and 010 says how it is laid out: `union 0 = struc
 - `suspend p, blockN` ends a block of an `async` function. The function continues at `blockN`, whose first parameter is
   the value of the promise, or at its unwind edge with the reason of the rejection.
 - `js(number)` or `js(bigint)` on an instruction with 64-bit integers says how the island emitter computes it (FR-017).
+
+- `ftosi` and `ftoui` round towards zero, give 0 for a NaN and the nearest integer of the type for a value out of its
+  range.
+- Two shapes of a module with the same name are the same shape at run time, seen with fields of other types: 008 gives
+  one shape to the objects whose fields are held the same way, and a string and an array are both a pointer.
 
 ## Unwind edges
 

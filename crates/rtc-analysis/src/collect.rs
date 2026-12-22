@@ -833,7 +833,8 @@ impl<'p> Collector<'p> {
 }
 
 /// The parameter of a constructor `param` is.
-pub(crate) fn constructor_param(param: &ParamOrTsParamProp) -> Param<'_> {
+#[must_use]
+pub fn constructor_param(param: &ParamOrTsParamProp) -> Param<'_> {
     match param {
         ParamOrTsParamProp::Param(param) => Param::Pattern(&param.pat),
         ParamOrTsParamProp::TsParamProp(prop) => match &prop.param {
@@ -844,7 +845,8 @@ pub(crate) fn constructor_param(param: &ParamOrTsParamProp) -> Param<'_> {
 }
 
 /// The initializer of an instance field.
-pub(crate) fn instance_initializer(member: &ClassMember) -> Option<&Expr> {
+#[must_use]
+pub fn instance_initializer(member: &ClassMember) -> Option<&Expr> {
     match member {
         ClassMember::ClassProp(p) if !p.is_static => p.value.as_deref(),
         ClassMember::PrivateProp(p) if !p.is_static => p.value.as_deref(),
@@ -854,7 +856,8 @@ pub(crate) fn instance_initializer(member: &ClassMember) -> Option<&Expr> {
 }
 
 /// The name of a parameter that declares a field.
-pub(crate) fn field_name<'p>(param: &Param<'p>) -> Option<&'p BindingIdent> {
+#[must_use]
+pub fn field_name<'p>(param: &Param<'p>) -> Option<&'p BindingIdent> {
     match param {
         Param::Field(binding) => Some(binding),
         Param::FieldDefault(AssignPat { left, .. }) => match left.as_ref() {

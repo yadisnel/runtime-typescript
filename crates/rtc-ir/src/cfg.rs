@@ -5,7 +5,7 @@
 //! pieces, and dominance between them is exact.
 
 use crate::func::Function;
-use crate::inst::Value;
+use crate::inst::{Op, Value};
 
 /// A place of a function: a node of the graph, and a position in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -27,6 +27,8 @@ pub struct Cfg {
     order: Vec<usize>,
     /// The block of each node.
     blocks: Vec<usize>,
+    /// The nodes each one goes to.
+    successors: Vec<Vec<usize>>,
 }
 
 impl Cfg {
@@ -59,7 +61,7 @@ impl Cfg {
         }
         let order = reverse_postorder(&successors);
         let dominators = dominators(&successors, &order);
-        Self { nodes, firsts, dominators, order, blocks }
+        Self { nodes, firsts, dominators, order, blocks, successors }
     }
 
     /// Whether a path from the entry reaches the block.
@@ -72,6 +74,37 @@ impl Cfg {
     #[must_use]
     pub fn blocks_in_order(&self) -> Vec<usize> {
         self.order.iter().filter(|n| self.firsts[self.blocks[**n]] == **n).map(|n| self.blocks[*n]).collect()
+    }
+
+    /// The first block of the text that a loop can go through without a `preempt_check`.
+    #[must_use]
+    pub fn unpolled_loop(&self, function: &Function) -> Option<usize> {
+        let mut polls = vec![false; self.blocks.len()];
+        for (data, nodes) in function.blocks.iter().zip(&self.nodes) {
+            for (inst, &node) in data.insts.iter().zip(nodes) {
+                polls[node] |= matches!(inst.op, Op::PreemptCheck);
+            }
+        }
+        // A node that no loop without polls goes through loses its predecessors one after the other.
+        let mut waits = vec![0_usize; polls.len()];
+        let silent = |node: &usize| !polls[*node];
+        for node in (0..polls.len()).filter(silent) {
+            for &next in &self.successors[node] {
+                waits[next] += 1;
+            }
+        }
+        let mut free: Vec<usize> = (0..polls.len()).filter(silent).filter(|n| waits[*n] == 0).collect();
+        let mut left: Vec<bool> = polls.iter().map(|p| !p).collect();
+        while let Some(node) = free.pop() {
+            left[node] = false;
+            for &next in &self.successors[node] {
+                waits[next] -= 1;
+                if waits[next] == 0 && left[next] {
+                    free.push(next);
+                }
+            }
+        }
+        left.iter().position(|l| *l).map(|node| self.blocks[node])
     }
 
     fn dominates(&self, a: Place, b: Place) -> bool {

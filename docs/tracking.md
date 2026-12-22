@@ -29,6 +29,33 @@ its fix. Sections are ordered from the newest cycle to the oldest.
   `ERR_OUT_OF_MEMORY`.
 - The declarations of a crate in the resolver corpus were ignored by git, so its test failed in a new checkout.
 
+## 22-12-2026: the IR and the lowering (009)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 009 T001 to T004 and T020 |
+| Open in 009 | T005 to T009 and T012 (in progress), T010, T011, T013 to T019, T021 to T023 |
+| Tests | 24 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
+| Coverage | not measured |
+
+What still has no rule: a class declared in a function or as an expression, a generic class, and one that extends a class
+of the library; methods and static methods as values; generic functions; computed keys and accessors of object literals;
+`for…of` over anything but an array; the methods of strings and of arrays other than `push`. The lowering names each one
+with its place. The function that holds it has no IR.
+
+Defects of the checker (007) found by the lowering and fixed with a corpus case that agrees with tsc 5.9.3:
+
+- An assignment pattern, `[a] = ["x"]`, changed the type of `a` where it had to check the value; its defaults, targets
+  with `!`, the heads of `for…of` that assign, and `++` on constants, readonly members and other types were not checked.
+- `super` in a static member had the type of an object of the superclass. A missing member of `super` had no diagnostic.
+- An arrow in a class field without an annotation had no type, so its calls were not checked.
+- A call of a member with too few arguments was reported at the start of the call, not at the member.
+- The read of a static through an object of the class lacked its own code, TS2576.
+
+Defects of the checker found and not fixed: the return type `this`, a class field that takes its type from a call or a
+name, and the name of a function expression inside its own code have the type `error` with no diagnostic; a compound
+assignment reads the declared type of its target and not the narrowed one.
+
 ## 13-12-2026: the type checker (007), agreement gate
 
 | Item | Result |

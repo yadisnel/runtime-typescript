@@ -394,9 +394,6 @@ impl Checker {
         self.parameter(pat, None)
     }
 
-    /// The type of a field's initializer, as hoisting can tell it before any value is declared: a literal widened,
-    /// a template string, an array of such values, or a new instance of a class; the error type otherwise, until
-    /// the body is checked.
     /// The literal type of an initializer that is a literal (a negated number included).
     fn literal_initializer(&mut self, value: &Expr) -> Option<TypeId> {
         Some(match value {
@@ -412,6 +409,9 @@ impl Checker {
         })
     }
 
+    /// The type of a field's initializer, as hoisting can tell it before any value is declared: a literal widened,
+    /// a template string, an array of such values, a new instance of a class, or an arrow with all its annotations; the
+    /// error type otherwise, until the body is checked.
     pub(crate) fn initializer_type(&mut self, value: &Expr) -> TypeId {
         match value {
             Expr::Lit(Lit::Str(_)) | Expr::Tpl(_) => well_known::STRING,
@@ -430,9 +430,23 @@ impl Checker {
                 Expr::Ident(ident) => self.lookup_type_name(&ident.sym).unwrap_or(well_known::ERROR),
                 _ => well_known::ERROR,
             },
+            Expr::Arrow(arrow) => self.annotated_arrow(arrow).unwrap_or(well_known::ERROR),
             Expr::Paren(paren) => self.initializer_type(&paren.expr),
             _ => well_known::ERROR,
         }
+    }
+
+    /// The type of an arrow whose annotations tell it whole; a generic one is typed with its body.
+    fn annotated_arrow(&mut self, arrow: &rtc_swc::ast::ArrowExpr) -> Option<TypeId> {
+        let annotation = arrow.return_type.as_deref().filter(|_| arrow.type_params.is_none())?;
+        let params: Vec<Parameter> = arrow.params.iter().map(|pat| self.parameter(pat, None)).collect();
+        if params.iter().any(|p| p.ty == well_known::ERROR) {
+            return None;
+        }
+        let ret = self.resolve(&annotation.type_ann);
+        let predicate = self.predicate(Some(annotation), &params);
+        let signature = Signature { params, ret, type_params: Vec::new(), predicate };
+        Some(self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] }))
     }
 }
 

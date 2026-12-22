@@ -1,0 +1,3 @@
+@endless block1: a loop goes through it without a `preempt_check`
+@one_way_without block1: a loop goes through it without a `preempt_check`
+@after_an_error block1: a loop goes through it without a `preempt_check`

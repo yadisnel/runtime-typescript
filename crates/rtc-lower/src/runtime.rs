@@ -31,6 +31,13 @@ const ENTRIES: &[Entry] = &[
     },
     Entry { name: "rt_string_to_number", params: &[Type::Str], ret: Type::F64, safepoint: false, nothrow: true },
     Entry { name: "rt_tdz_fail", params: &[Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry {
+        name: "rt_index_gap_fail",
+        params: &[Type::I64, Type::I64],
+        ret: Type::Void,
+        safepoint: true,
+        nothrow: false,
+    },
     Entry { name: "rt_null_assertion_fail", params: &[], ret: Type::Void, safepoint: true, nothrow: false },
 ];
 

@@ -960,13 +960,7 @@ impl Checker {
         match &looping.left {
             ForHead::VarDecl(var) => self.bind_loop_variable(var, element),
             // An existing name or member the loop assigns.
-            ForHead::Pat(pat) => match pat.as_ref() {
-                Pat::Ident(binding) => self.assign_loop_target(&binding.id),
-                Pat::Expr(expr) => {
-                    self.check_expr(expr, None);
-                }
-                _ => {}
-            },
+            head @ ForHead::Pat(_) => self.assign_loop_head(head, element),
             ForHead::UsingDecl(using) => self.bind_loop_variable(&crate::using::as_const(using), element),
         }
         let joined = self.check_loop_body(&looping.body);
@@ -1339,7 +1333,7 @@ impl Checker {
     /// The type of the value an unannotated pattern destructures. An array literal without holes or spreads under an
     /// array pattern is a tuple of its widened elements, as in the official compiler: `let [a] = [1]` gives `a` the
     /// type `number`, not `number | undefined`.
-    fn destructured_init(&mut self, pattern: &Pat, init: &rtc_swc::ast::Expr) -> TypeId {
+    pub(crate) fn destructured_init(&mut self, pattern: &Pat, init: &rtc_swc::ast::Expr) -> TypeId {
         let (Pat::Array(_), rtc_swc::ast::Expr::Array(array)) = (pattern, init) else {
             return self.check_expr(init, None);
         };
