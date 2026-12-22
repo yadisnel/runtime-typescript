@@ -143,6 +143,7 @@ pub const STRICT: &[&str] = &[
     "strict::label",
     "strict::legacy-decorator",
     "strict::loose-equality",
+    crate::missing_names::MISSING,
     "strict::namespace",
     "strict::object-assign",
     "strict::object-coercion",

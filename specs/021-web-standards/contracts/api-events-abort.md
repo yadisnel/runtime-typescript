@@ -37,7 +37,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `AbortSignal.timeout`
 
 ```ts
-static timeout(ms: f64): AbortSignal;
+static timeout(milliseconds: number): AbortSignal;
 ```
 
 A timer on the current core.
@@ -77,7 +77,25 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `AbortSignal.prototype.onabort`
 
 ```ts
-onabort: ((e: Event) => void) | null;
+onabort: ((this: AbortSignal, ev: Event) => any) | null;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `AbortSignal.prototype.addEventListener`
+
+```ts
+addEventListener<K extends keyof AbortSignalEventMap>(type: K, listener: (this: AbortSignal, ev: AbortSignalEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `AbortSignal.prototype.removeEventListener`
+
+```ts
+removeEventListener<K extends keyof AbortSignalEventMap>(type: K, listener: (this: AbortSignal, ev: AbortSignalEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -85,7 +103,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `Event`
 
 ```ts
-constructor(type: string, init?: EventInit);
+constructor(type: string, eventInitDict?: EventInit);
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -114,10 +132,90 @@ stopImmediatePropagation(): void;
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
 
+### `Event.prototype.bubbles`
+
+```ts
+readonly bubbles: boolean;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `Event.prototype.cancelable`
+
+```ts
+readonly cancelable: boolean;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `Event.prototype.composed`
+
+```ts
+readonly composed: boolean;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `Event.prototype.currentTarget`
+
+```ts
+readonly currentTarget: EventTarget | null;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `Event.prototype.defaultPrevented`
+
+```ts
+readonly defaultPrevented: boolean;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `Event.prototype.isTrusted`
+
+```ts
+readonly isTrusted: boolean;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `Event.prototype.target`
+
+```ts
+readonly target: EventTarget | null;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `Event.prototype.timeStamp`
+
+```ts
+readonly timeStamp: DOMHighResTimeStamp;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `Event.prototype.composedPath`
+
+```ts
+composedPath(): EventTarget[];
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `Event.prototype.stopPropagation`
+
+```ts
+stopPropagation(): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
 ### `CustomEvent`
 
 ```ts
-constructor(type: string, init?: CustomEventInit<T>);
+new <T>(type: string, eventInitDict?: CustomEventInit<T>): CustomEvent<T>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -141,7 +239,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `EventTarget.prototype.addEventListener`
 
 ```ts
-addEventListener(type: string, listener: (e: Event) => void, options?: AddEventListenerOptions | boolean): void;
+addEventListener(type: string, callback: EventListenerOrEventListenerObject | null, options?: AddEventListenerOptions | boolean): void;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -149,7 +247,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `EventTarget.prototype.removeEventListener`
 
 ```ts
-removeEventListener(type: string, listener: (e: Event) => void, options?: EventListenerOptions | boolean): void;
+removeEventListener(type: string, callback: EventListenerOrEventListenerObject | null, options?: EventListenerOptions | boolean): void;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -169,3 +267,27 @@ constructor(message?: string, name?: string);
 ```
 
 A subclass of `Error` with `name` and the legacy `code`.
+
+### `DOMException.prototype.code`
+
+```ts
+readonly code: number;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `DOMException.prototype.message`
+
+```ts
+readonly message: string;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `DOMException.prototype.name`
+
+```ts
+readonly name: string;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.

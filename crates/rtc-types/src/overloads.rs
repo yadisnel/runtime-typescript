@@ -1,7 +1,7 @@
 //! Calls of a function with several signatures (007 T006, FR-002): the first one that takes as many arguments and whose
 //! parameters they fit. A function without parameter types among the arguments is typed by each signature tried.
 
-use rtc_swc::ast::{Expr, ExprOrSpread};
+use rtc_swc::ast::{Expr, ExprOrSpread, Prop, PropOrSpread};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
@@ -27,11 +27,20 @@ fn is_array_literal(expr: &Expr) -> bool {
     matches!(crate::flow::unparenthesized(expr), Expr::Array(_))
 }
 
-/// Whether an argument takes types from the signature: a function with a parameter of no type.
+/// Whether an argument takes types from the signature: a function with a parameter of no type, or an object literal
+/// that holds one.
 pub(crate) fn needs_context(expr: &Expr) -> bool {
     match crate::flow::unparenthesized(expr) {
         Expr::Arrow(arrow) => arrow.params.iter().any(crate::generics::untyped),
         Expr::Fn(function) => function.function.params.iter().any(|p| crate::generics::untyped(&p.pat)),
+        Expr::Object(object) => object.props.iter().any(|prop| match prop {
+            PropOrSpread::Prop(prop) => match prop.as_ref() {
+                Prop::KeyValue(pair) => needs_context(&pair.value),
+                Prop::Method(method) => method.function.params.iter().any(|p| crate::generics::untyped(&p.pat)),
+                _ => false,
+            },
+            PropOrSpread::Spread(_) => false,
+        }),
         _ => false,
     }
 }

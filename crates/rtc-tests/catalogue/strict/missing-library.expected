@@ -1,0 +1,9 @@
+error[strict::missing-library]: rt does not have 'XMLHttpRequest' of the library of TypeScript
+ --> src/main.ts:1:21
+  |
+1 | const request = new XMLHttpRequest();
+  |                     ^^^^^^^^^^^^^^ use 'fetch'
+  |
+  = help: Use what the message names, or a module of rt.
+
+1 error

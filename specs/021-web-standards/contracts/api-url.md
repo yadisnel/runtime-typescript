@@ -141,7 +141,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `URLSearchParams`
 
 ```ts
-constructor(init?: string | [string, string][] | HashMapLike<string, string>);
+constructor(init?: string[][] | Record<string, string> | string | URLSearchParams);
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -221,7 +221,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `URLSearchParams.prototype.forEach`
 
 ```ts
-forEach(f: (value: string, name: string) => void): void;
+forEach(callbackfn: (value: string, key: string, parent: URLSearchParams) => void, thisArg?: any): void;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -250,10 +250,19 @@ values(): URLSearchParamsIterator<string>;
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
 
+### `URLSearchParams.prototype.[Symbol.iterator]`
+
+```ts
+[Symbol.iterator](): URLSearchParamsIterator<[string, string]>;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
 ### `URLPattern`
 
 ```ts
-constructor(input?: string | URLPatternInit, baseURL?: string);
+new (input: URLPatternInput, baseURL: string | URL, options?: URLPatternOptions): URLPattern;
+new (input?: URLPatternInput, options?: URLPatternOptions): URLPattern;
 ```
 
 The URL Pattern standard; patterns given as literals compile at build time.
@@ -261,7 +270,7 @@ The URL Pattern standard; patterns given as literals compile at build time.
 ### `URLPattern.prototype.test`
 
 ```ts
-test(input?: string | URLPatternInit, baseURL?: string): boolean;
+test(input?: URLPatternInput, baseURL?: string | URL): boolean;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -269,7 +278,79 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `URLPattern.prototype.exec`
 
 ```ts
-exec(input?: string | URLPatternInit, baseURL?: string): URLPatternResult | null;
+exec(input?: URLPatternInput, baseURL?: string | URL): URLPatternResult | null;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `URLPattern.prototype.hasRegExpGroups`
+
+```ts
+readonly hasRegExpGroups: boolean;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `URLPattern.prototype.hash`
+
+```ts
+readonly hash: string;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `URLPattern.prototype.hostname`
+
+```ts
+readonly hostname: string;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `URLPattern.prototype.password`
+
+```ts
+readonly password: string;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `URLPattern.prototype.pathname`
+
+```ts
+readonly pathname: string;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `URLPattern.prototype.port`
+
+```ts
+readonly port: string;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `URLPattern.prototype.protocol`
+
+```ts
+readonly protocol: string;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `URLPattern.prototype.search`
+
+```ts
+readonly search: string;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `URLPattern.prototype.username`
+
+```ts
+readonly username: string;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.

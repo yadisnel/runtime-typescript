@@ -1,6 +1,7 @@
 // The declarations of the standard library that rt's checker reads (007 FR-008): the signatures of the lib.*.d.ts files of
 // TypeScript 7.0.2 for the lib option of an rt project, under the Apache-2.0 license in typescript-lib.LICENSE, for the
-// names listed here. The other names of lib-names.txt read as the error type. What the checker models itself
+// names listed here. globals.d.ts has the other names of the language and web.d.ts those of the web standards; a name of
+// lib-names.txt that no file declares is an error (003, `strict::missing-library`). What the checker models itself
 // (numbers, the elements and the indexes of arrays, `Symbol`, `console`, the utility types and `FlatArray`) is not here. A
 // method of an array that returns `this` is declared to return `T[]`.
 
@@ -407,9 +408,10 @@ interface ArrayBufferConstructor {
   isView(arg: any): boolean;
 }
 declare var ArrayBuffer: ArrayBufferConstructor;
-interface DataView {
+type ArrayBufferLike = ArrayBuffer | SharedArrayBuffer;
+interface DataView<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: string;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   getFloat16(byteOffset: number, littleEndian?: boolean): number;
@@ -436,101 +438,101 @@ interface DataView {
   setBigUint64(byteOffset: number, value: bigint, littleEndian?: boolean): void;
 }
 interface DataViewConstructor {
-  readonly prototype: DataView;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, byteLength?: number): DataView;
+  readonly prototype: DataView<ArrayBufferLike>;
+  new <TArrayBuffer extends ArrayBufferLike>(buffer: TArrayBuffer, byteOffset?: number, byteLength?: number): DataView<TArrayBuffer>;
 }
 declare var DataView: DataViewConstructor;
 
-interface Int8Array {
+interface Int8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: "Int8Array";
   readonly BYTES_PER_ELEMENT: number;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   readonly length: number;
   at(index: number): number | undefined;
-  copyWithin(target: number, start: number, end?: number): Int8Array;
+  copyWithin(target: number, start: number, end?: number): Int8Array<TArrayBuffer>;
   entries(): ArrayIterator<[number, number]>;
-  every(predicate: (value: number, index: number, array: Int8Array) => unknown, thisArg?: any): boolean;
-  fill(value: number, start?: number, end?: number): Int8Array;
-  filter(predicate: (value: number, index: number, array: Int8Array) => any, thisArg?: any): Int8Array;
-  find(predicate: (value: number, index: number, obj: Int8Array) => boolean, thisArg?: any): number | undefined;
-  findIndex(predicate: (value: number, index: number, obj: Int8Array) => boolean, thisArg?: any): number;
-  findLast(predicate: (value: number, index: number, array: Int8Array) => unknown, thisArg?: any): number | undefined;
-  findLastIndex(predicate: (value: number, index: number, array: Int8Array) => unknown, thisArg?: any): number;
-  forEach(callbackfn: (value: number, index: number, array: Int8Array) => void, thisArg?: any): void;
+  every(predicate: (value: number, index: number, array: Int8Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Int8Array<TArrayBuffer>;
+  filter(predicate: (value: number, index: number, array: Int8Array<TArrayBuffer>) => any, thisArg?: any): Int8Array<ArrayBuffer>;
+  find(predicate: (value: number, index: number, obj: Int8Array<TArrayBuffer>) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Int8Array<TArrayBuffer>) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Int8Array<TArrayBuffer>) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Int8Array<TArrayBuffer>) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Int8Array<TArrayBuffer>) => void, thisArg?: any): void;
   includes(searchElement: number, fromIndex?: number): boolean;
   indexOf(searchElement: number, fromIndex?: number): number;
   join(separator?: string): string;
   keys(): ArrayIterator<number>;
   lastIndexOf(searchElement: number, fromIndex?: number): number;
-  map(callbackfn: (value: number, index: number, array: Int8Array) => number, thisArg?: any): Int8Array;
-  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int8Array) => any, initialValue?: any): any;
-  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int8Array) => any, initialValue?: any): any;
-  reverse(): Int8Array;
+  map(callbackfn: (value: number, index: number, array: Int8Array<TArrayBuffer>) => number, thisArg?: any): Int8Array<ArrayBuffer>;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int8Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int8Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reverse(): Int8Array<TArrayBuffer>;
   set(array: any, offset?: number): void;
-  slice(start?: number, end?: number): Int8Array;
-  some(predicate: (value: number, index: number, array: Int8Array) => unknown, thisArg?: any): boolean;
-  sort(compareFn?: (a: number, b: number) => number | bigint): Int8Array;
-  subarray(begin?: number, end?: number): Int8Array;
+  slice(start?: number, end?: number): Int8Array<ArrayBuffer>;
+  some(predicate: (value: number, index: number, array: Int8Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Int8Array<TArrayBuffer>;
+  subarray(begin?: number, end?: number): Int8Array<TArrayBuffer>;
   toLocaleString(locales?: any, options?: any): string;
-  toReversed(): Int8Array;
-  toSorted(compareFn?: (a: number, b: number) => number): Int8Array;
+  toReversed(): Int8Array<ArrayBuffer>;
+  toSorted(compareFn?: (a: number, b: number) => number): Int8Array<ArrayBuffer>;
   toString(): string;
   values(): ArrayIterator<number>;
-  with(index: number, value: number): Int8Array;
+  with(index: number, value: number): Int8Array<ArrayBuffer>;
   [Symbol.iterator](): ArrayIterator<number>;
   [index: number]: number;
 }
 interface Int8ArrayConstructor {
-  readonly prototype: Int8Array;
-  new (length?: number): Int8Array;
-  new (array: Iterable<number>): Int8Array;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): Int8Array;
+  readonly prototype: Int8Array<ArrayBufferLike>;
+  new (length?: number): Int8Array<ArrayBuffer>;
+  new (array: Iterable<number>): Int8Array<ArrayBuffer>;
+  new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Int8Array<TArrayBuffer>;
   readonly BYTES_PER_ELEMENT: number;
-  of(...items: number[]): Int8Array;
-  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Int8Array;
+  of(...items: number[]): Int8Array<ArrayBuffer>;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Int8Array<ArrayBuffer>;
 }
 declare var Int8Array: Int8ArrayConstructor;
 
-interface Uint8Array {
+interface Uint8Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: "Uint8Array";
   readonly BYTES_PER_ELEMENT: number;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   readonly length: number;
   at(index: number): number | undefined;
-  copyWithin(target: number, start: number, end?: number): Uint8Array;
+  copyWithin(target: number, start: number, end?: number): Uint8Array<TArrayBuffer>;
   entries(): ArrayIterator<[number, number]>;
-  every(predicate: (value: number, index: number, array: Uint8Array) => unknown, thisArg?: any): boolean;
-  fill(value: number, start?: number, end?: number): Uint8Array;
-  filter(predicate: (value: number, index: number, array: Uint8Array) => any, thisArg?: any): Uint8Array;
-  find(predicate: (value: number, index: number, obj: Uint8Array) => boolean, thisArg?: any): number | undefined;
-  findIndex(predicate: (value: number, index: number, obj: Uint8Array) => boolean, thisArg?: any): number;
-  findLast(predicate: (value: number, index: number, array: Uint8Array) => unknown, thisArg?: any): number | undefined;
-  findLastIndex(predicate: (value: number, index: number, array: Uint8Array) => unknown, thisArg?: any): number;
-  forEach(callbackfn: (value: number, index: number, array: Uint8Array) => void, thisArg?: any): void;
+  every(predicate: (value: number, index: number, array: Uint8Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Uint8Array<TArrayBuffer>;
+  filter(predicate: (value: number, index: number, array: Uint8Array<TArrayBuffer>) => any, thisArg?: any): Uint8Array<ArrayBuffer>;
+  find(predicate: (value: number, index: number, obj: Uint8Array<TArrayBuffer>) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Uint8Array<TArrayBuffer>) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Uint8Array<TArrayBuffer>) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Uint8Array<TArrayBuffer>) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Uint8Array<TArrayBuffer>) => void, thisArg?: any): void;
   includes(searchElement: number, fromIndex?: number): boolean;
   indexOf(searchElement: number, fromIndex?: number): number;
   join(separator?: string): string;
   keys(): ArrayIterator<number>;
   lastIndexOf(searchElement: number, fromIndex?: number): number;
-  map(callbackfn: (value: number, index: number, array: Uint8Array) => number, thisArg?: any): Uint8Array;
-  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint8Array) => any, initialValue?: any): any;
-  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint8Array) => any, initialValue?: any): any;
-  reverse(): Uint8Array;
+  map(callbackfn: (value: number, index: number, array: Uint8Array<TArrayBuffer>) => number, thisArg?: any): Uint8Array<ArrayBuffer>;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint8Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint8Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reverse(): Uint8Array<TArrayBuffer>;
   set(array: any, offset?: number): void;
-  slice(start?: number, end?: number): Uint8Array;
-  some(predicate: (value: number, index: number, array: Uint8Array) => unknown, thisArg?: any): boolean;
-  sort(compareFn?: (a: number, b: number) => number | bigint): Uint8Array;
-  subarray(begin?: number, end?: number): Uint8Array;
+  slice(start?: number, end?: number): Uint8Array<ArrayBuffer>;
+  some(predicate: (value: number, index: number, array: Uint8Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Uint8Array<TArrayBuffer>;
+  subarray(begin?: number, end?: number): Uint8Array<TArrayBuffer>;
   toLocaleString(locales?: any, options?: any): string;
-  toReversed(): Uint8Array;
-  toSorted(compareFn?: (a: number, b: number) => number): Uint8Array;
+  toReversed(): Uint8Array<ArrayBuffer>;
+  toSorted(compareFn?: (a: number, b: number) => number): Uint8Array<ArrayBuffer>;
   toString(): string;
   values(): ArrayIterator<number>;
-  with(index: number, value: number): Uint8Array;
+  with(index: number, value: number): Uint8Array<ArrayBuffer>;
   [Symbol.iterator](): ArrayIterator<number>;
   toBase64(options?: { alphabet?: "base64" | "base64url" | undefined; omitPadding?: boolean | undefined }): string;
   setFromBase64(
@@ -545,540 +547,540 @@ interface Uint8Array {
   [index: number]: number;
 }
 interface Uint8ArrayConstructor {
-  readonly prototype: Uint8Array;
-  new (length?: number): Uint8Array;
-  new (array: Iterable<number>): Uint8Array;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): Uint8Array;
+  readonly prototype: Uint8Array<ArrayBufferLike>;
+  new (length?: number): Uint8Array<ArrayBuffer>;
+  new (array: Iterable<number>): Uint8Array<ArrayBuffer>;
+  new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Uint8Array<TArrayBuffer>;
   readonly BYTES_PER_ELEMENT: number;
-  of(...items: number[]): Uint8Array;
-  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint8Array;
+  of(...items: number[]): Uint8Array<ArrayBuffer>;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint8Array<ArrayBuffer>;
   fromBase64(
     string: string,
     options?: {
       alphabet?: "base64" | "base64url" | undefined;
       lastChunkHandling?: "loose" | "strict" | "stop-before-partial" | undefined;
     },
-  ): Uint8Array;
-  fromHex(string: string): Uint8Array;
+  ): Uint8Array<ArrayBuffer>;
+  fromHex(string: string): Uint8Array<ArrayBuffer>;
 }
 declare var Uint8Array: Uint8ArrayConstructor;
 
-interface Uint8ClampedArray {
+interface Uint8ClampedArray<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: "Uint8ClampedArray";
   readonly BYTES_PER_ELEMENT: number;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   readonly length: number;
   at(index: number): number | undefined;
-  copyWithin(target: number, start: number, end?: number): Uint8ClampedArray;
+  copyWithin(target: number, start: number, end?: number): Uint8ClampedArray<TArrayBuffer>;
   entries(): ArrayIterator<[number, number]>;
-  every(predicate: (value: number, index: number, array: Uint8ClampedArray) => unknown, thisArg?: any): boolean;
-  fill(value: number, start?: number, end?: number): Uint8ClampedArray;
-  filter(predicate: (value: number, index: number, array: Uint8ClampedArray) => any, thisArg?: any): Uint8ClampedArray;
-  find(predicate: (value: number, index: number, obj: Uint8ClampedArray) => boolean, thisArg?: any): number | undefined;
-  findIndex(predicate: (value: number, index: number, obj: Uint8ClampedArray) => boolean, thisArg?: any): number;
-  findLast(predicate: (value: number, index: number, array: Uint8ClampedArray) => unknown, thisArg?: any): number | undefined;
-  findLastIndex(predicate: (value: number, index: number, array: Uint8ClampedArray) => unknown, thisArg?: any): number;
-  forEach(callbackfn: (value: number, index: number, array: Uint8ClampedArray) => void, thisArg?: any): void;
+  every(predicate: (value: number, index: number, array: Uint8ClampedArray<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Uint8ClampedArray<TArrayBuffer>;
+  filter(predicate: (value: number, index: number, array: Uint8ClampedArray<TArrayBuffer>) => any, thisArg?: any): Uint8ClampedArray<ArrayBuffer>;
+  find(predicate: (value: number, index: number, obj: Uint8ClampedArray<TArrayBuffer>) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Uint8ClampedArray<TArrayBuffer>) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Uint8ClampedArray<TArrayBuffer>) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Uint8ClampedArray<TArrayBuffer>) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Uint8ClampedArray<TArrayBuffer>) => void, thisArg?: any): void;
   includes(searchElement: number, fromIndex?: number): boolean;
   indexOf(searchElement: number, fromIndex?: number): number;
   join(separator?: string): string;
   keys(): ArrayIterator<number>;
   lastIndexOf(searchElement: number, fromIndex?: number): number;
-  map(callbackfn: (value: number, index: number, array: Uint8ClampedArray) => number, thisArg?: any): Uint8ClampedArray;
-  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint8ClampedArray) => any, initialValue?: any): any;
-  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint8ClampedArray) => any, initialValue?: any): any;
-  reverse(): Uint8ClampedArray;
+  map(callbackfn: (value: number, index: number, array: Uint8ClampedArray<TArrayBuffer>) => number, thisArg?: any): Uint8ClampedArray<ArrayBuffer>;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint8ClampedArray<TArrayBuffer>) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint8ClampedArray<TArrayBuffer>) => any, initialValue?: any): any;
+  reverse(): Uint8ClampedArray<TArrayBuffer>;
   set(array: any, offset?: number): void;
-  slice(start?: number, end?: number): Uint8ClampedArray;
-  some(predicate: (value: number, index: number, array: Uint8ClampedArray) => unknown, thisArg?: any): boolean;
-  sort(compareFn?: (a: number, b: number) => number | bigint): Uint8ClampedArray;
-  subarray(begin?: number, end?: number): Uint8ClampedArray;
+  slice(start?: number, end?: number): Uint8ClampedArray<ArrayBuffer>;
+  some(predicate: (value: number, index: number, array: Uint8ClampedArray<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Uint8ClampedArray<TArrayBuffer>;
+  subarray(begin?: number, end?: number): Uint8ClampedArray<TArrayBuffer>;
   toLocaleString(locales?: any, options?: any): string;
-  toReversed(): Uint8ClampedArray;
-  toSorted(compareFn?: (a: number, b: number) => number): Uint8ClampedArray;
+  toReversed(): Uint8ClampedArray<ArrayBuffer>;
+  toSorted(compareFn?: (a: number, b: number) => number): Uint8ClampedArray<ArrayBuffer>;
   toString(): string;
   values(): ArrayIterator<number>;
-  with(index: number, value: number): Uint8ClampedArray;
+  with(index: number, value: number): Uint8ClampedArray<ArrayBuffer>;
   [Symbol.iterator](): ArrayIterator<number>;
   [index: number]: number;
 }
 interface Uint8ClampedArrayConstructor {
-  readonly prototype: Uint8ClampedArray;
-  new (length?: number): Uint8ClampedArray;
-  new (array: Iterable<number>): Uint8ClampedArray;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): Uint8ClampedArray;
+  readonly prototype: Uint8ClampedArray<ArrayBufferLike>;
+  new (length?: number): Uint8ClampedArray<ArrayBuffer>;
+  new (array: Iterable<number>): Uint8ClampedArray<ArrayBuffer>;
+  new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Uint8ClampedArray<TArrayBuffer>;
   readonly BYTES_PER_ELEMENT: number;
-  of(...items: number[]): Uint8ClampedArray;
-  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint8ClampedArray;
+  of(...items: number[]): Uint8ClampedArray<ArrayBuffer>;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint8ClampedArray<ArrayBuffer>;
 }
 declare var Uint8ClampedArray: Uint8ClampedArrayConstructor;
 
-interface Int16Array {
+interface Int16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: "Int16Array";
   readonly BYTES_PER_ELEMENT: number;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   readonly length: number;
   at(index: number): number | undefined;
-  copyWithin(target: number, start: number, end?: number): Int16Array;
+  copyWithin(target: number, start: number, end?: number): Int16Array<TArrayBuffer>;
   entries(): ArrayIterator<[number, number]>;
-  every(predicate: (value: number, index: number, array: Int16Array) => unknown, thisArg?: any): boolean;
-  fill(value: number, start?: number, end?: number): Int16Array;
-  filter(predicate: (value: number, index: number, array: Int16Array) => any, thisArg?: any): Int16Array;
-  find(predicate: (value: number, index: number, obj: Int16Array) => boolean, thisArg?: any): number | undefined;
-  findIndex(predicate: (value: number, index: number, obj: Int16Array) => boolean, thisArg?: any): number;
-  findLast(predicate: (value: number, index: number, array: Int16Array) => unknown, thisArg?: any): number | undefined;
-  findLastIndex(predicate: (value: number, index: number, array: Int16Array) => unknown, thisArg?: any): number;
-  forEach(callbackfn: (value: number, index: number, array: Int16Array) => void, thisArg?: any): void;
+  every(predicate: (value: number, index: number, array: Int16Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Int16Array<TArrayBuffer>;
+  filter(predicate: (value: number, index: number, array: Int16Array<TArrayBuffer>) => any, thisArg?: any): Int16Array<ArrayBuffer>;
+  find(predicate: (value: number, index: number, obj: Int16Array<TArrayBuffer>) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Int16Array<TArrayBuffer>) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Int16Array<TArrayBuffer>) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Int16Array<TArrayBuffer>) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Int16Array<TArrayBuffer>) => void, thisArg?: any): void;
   includes(searchElement: number, fromIndex?: number): boolean;
   indexOf(searchElement: number, fromIndex?: number): number;
   join(separator?: string): string;
   keys(): ArrayIterator<number>;
   lastIndexOf(searchElement: number, fromIndex?: number): number;
-  map(callbackfn: (value: number, index: number, array: Int16Array) => number, thisArg?: any): Int16Array;
-  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int16Array) => any, initialValue?: any): any;
-  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int16Array) => any, initialValue?: any): any;
-  reverse(): Int16Array;
+  map(callbackfn: (value: number, index: number, array: Int16Array<TArrayBuffer>) => number, thisArg?: any): Int16Array<ArrayBuffer>;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int16Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int16Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reverse(): Int16Array<TArrayBuffer>;
   set(array: any, offset?: number): void;
-  slice(start?: number, end?: number): Int16Array;
-  some(predicate: (value: number, index: number, array: Int16Array) => unknown, thisArg?: any): boolean;
-  sort(compareFn?: (a: number, b: number) => number | bigint): Int16Array;
-  subarray(begin?: number, end?: number): Int16Array;
+  slice(start?: number, end?: number): Int16Array<ArrayBuffer>;
+  some(predicate: (value: number, index: number, array: Int16Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Int16Array<TArrayBuffer>;
+  subarray(begin?: number, end?: number): Int16Array<TArrayBuffer>;
   toLocaleString(locales?: any, options?: any): string;
-  toReversed(): Int16Array;
-  toSorted(compareFn?: (a: number, b: number) => number): Int16Array;
+  toReversed(): Int16Array<ArrayBuffer>;
+  toSorted(compareFn?: (a: number, b: number) => number): Int16Array<ArrayBuffer>;
   toString(): string;
   values(): ArrayIterator<number>;
-  with(index: number, value: number): Int16Array;
+  with(index: number, value: number): Int16Array<ArrayBuffer>;
   [Symbol.iterator](): ArrayIterator<number>;
   [index: number]: number;
 }
 interface Int16ArrayConstructor {
-  readonly prototype: Int16Array;
-  new (length?: number): Int16Array;
-  new (array: Iterable<number>): Int16Array;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): Int16Array;
+  readonly prototype: Int16Array<ArrayBufferLike>;
+  new (length?: number): Int16Array<ArrayBuffer>;
+  new (array: Iterable<number>): Int16Array<ArrayBuffer>;
+  new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Int16Array<TArrayBuffer>;
   readonly BYTES_PER_ELEMENT: number;
-  of(...items: number[]): Int16Array;
-  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Int16Array;
+  of(...items: number[]): Int16Array<ArrayBuffer>;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Int16Array<ArrayBuffer>;
 }
 declare var Int16Array: Int16ArrayConstructor;
 
-interface Uint16Array {
+interface Uint16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: "Uint16Array";
   readonly BYTES_PER_ELEMENT: number;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   readonly length: number;
   at(index: number): number | undefined;
-  copyWithin(target: number, start: number, end?: number): Uint16Array;
+  copyWithin(target: number, start: number, end?: number): Uint16Array<TArrayBuffer>;
   entries(): ArrayIterator<[number, number]>;
-  every(predicate: (value: number, index: number, array: Uint16Array) => unknown, thisArg?: any): boolean;
-  fill(value: number, start?: number, end?: number): Uint16Array;
-  filter(predicate: (value: number, index: number, array: Uint16Array) => any, thisArg?: any): Uint16Array;
-  find(predicate: (value: number, index: number, obj: Uint16Array) => boolean, thisArg?: any): number | undefined;
-  findIndex(predicate: (value: number, index: number, obj: Uint16Array) => boolean, thisArg?: any): number;
-  findLast(predicate: (value: number, index: number, array: Uint16Array) => unknown, thisArg?: any): number | undefined;
-  findLastIndex(predicate: (value: number, index: number, array: Uint16Array) => unknown, thisArg?: any): number;
-  forEach(callbackfn: (value: number, index: number, array: Uint16Array) => void, thisArg?: any): void;
+  every(predicate: (value: number, index: number, array: Uint16Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Uint16Array<TArrayBuffer>;
+  filter(predicate: (value: number, index: number, array: Uint16Array<TArrayBuffer>) => any, thisArg?: any): Uint16Array<ArrayBuffer>;
+  find(predicate: (value: number, index: number, obj: Uint16Array<TArrayBuffer>) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Uint16Array<TArrayBuffer>) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Uint16Array<TArrayBuffer>) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Uint16Array<TArrayBuffer>) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Uint16Array<TArrayBuffer>) => void, thisArg?: any): void;
   includes(searchElement: number, fromIndex?: number): boolean;
   indexOf(searchElement: number, fromIndex?: number): number;
   join(separator?: string): string;
   keys(): ArrayIterator<number>;
   lastIndexOf(searchElement: number, fromIndex?: number): number;
-  map(callbackfn: (value: number, index: number, array: Uint16Array) => number, thisArg?: any): Uint16Array;
-  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint16Array) => any, initialValue?: any): any;
-  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint16Array) => any, initialValue?: any): any;
-  reverse(): Uint16Array;
+  map(callbackfn: (value: number, index: number, array: Uint16Array<TArrayBuffer>) => number, thisArg?: any): Uint16Array<ArrayBuffer>;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint16Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint16Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reverse(): Uint16Array<TArrayBuffer>;
   set(array: any, offset?: number): void;
-  slice(start?: number, end?: number): Uint16Array;
-  some(predicate: (value: number, index: number, array: Uint16Array) => unknown, thisArg?: any): boolean;
-  sort(compareFn?: (a: number, b: number) => number | bigint): Uint16Array;
-  subarray(begin?: number, end?: number): Uint16Array;
+  slice(start?: number, end?: number): Uint16Array<ArrayBuffer>;
+  some(predicate: (value: number, index: number, array: Uint16Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Uint16Array<TArrayBuffer>;
+  subarray(begin?: number, end?: number): Uint16Array<TArrayBuffer>;
   toLocaleString(locales?: any, options?: any): string;
-  toReversed(): Uint16Array;
-  toSorted(compareFn?: (a: number, b: number) => number): Uint16Array;
+  toReversed(): Uint16Array<ArrayBuffer>;
+  toSorted(compareFn?: (a: number, b: number) => number): Uint16Array<ArrayBuffer>;
   toString(): string;
   values(): ArrayIterator<number>;
-  with(index: number, value: number): Uint16Array;
+  with(index: number, value: number): Uint16Array<ArrayBuffer>;
   [Symbol.iterator](): ArrayIterator<number>;
   [index: number]: number;
 }
 interface Uint16ArrayConstructor {
-  readonly prototype: Uint16Array;
-  new (length?: number): Uint16Array;
-  new (array: Iterable<number>): Uint16Array;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): Uint16Array;
+  readonly prototype: Uint16Array<ArrayBufferLike>;
+  new (length?: number): Uint16Array<ArrayBuffer>;
+  new (array: Iterable<number>): Uint16Array<ArrayBuffer>;
+  new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Uint16Array<TArrayBuffer>;
   readonly BYTES_PER_ELEMENT: number;
-  of(...items: number[]): Uint16Array;
-  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint16Array;
+  of(...items: number[]): Uint16Array<ArrayBuffer>;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint16Array<ArrayBuffer>;
 }
 declare var Uint16Array: Uint16ArrayConstructor;
 
-interface Int32Array {
+interface Int32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: "Int32Array";
   readonly BYTES_PER_ELEMENT: number;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   readonly length: number;
   at(index: number): number | undefined;
-  copyWithin(target: number, start: number, end?: number): Int32Array;
+  copyWithin(target: number, start: number, end?: number): Int32Array<TArrayBuffer>;
   entries(): ArrayIterator<[number, number]>;
-  every(predicate: (value: number, index: number, array: Int32Array) => unknown, thisArg?: any): boolean;
-  fill(value: number, start?: number, end?: number): Int32Array;
-  filter(predicate: (value: number, index: number, array: Int32Array) => any, thisArg?: any): Int32Array;
-  find(predicate: (value: number, index: number, obj: Int32Array) => boolean, thisArg?: any): number | undefined;
-  findIndex(predicate: (value: number, index: number, obj: Int32Array) => boolean, thisArg?: any): number;
-  findLast(predicate: (value: number, index: number, array: Int32Array) => unknown, thisArg?: any): number | undefined;
-  findLastIndex(predicate: (value: number, index: number, array: Int32Array) => unknown, thisArg?: any): number;
-  forEach(callbackfn: (value: number, index: number, array: Int32Array) => void, thisArg?: any): void;
+  every(predicate: (value: number, index: number, array: Int32Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Int32Array<TArrayBuffer>;
+  filter(predicate: (value: number, index: number, array: Int32Array<TArrayBuffer>) => any, thisArg?: any): Int32Array<ArrayBuffer>;
+  find(predicate: (value: number, index: number, obj: Int32Array<TArrayBuffer>) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Int32Array<TArrayBuffer>) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Int32Array<TArrayBuffer>) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Int32Array<TArrayBuffer>) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Int32Array<TArrayBuffer>) => void, thisArg?: any): void;
   includes(searchElement: number, fromIndex?: number): boolean;
   indexOf(searchElement: number, fromIndex?: number): number;
   join(separator?: string): string;
   keys(): ArrayIterator<number>;
   lastIndexOf(searchElement: number, fromIndex?: number): number;
-  map(callbackfn: (value: number, index: number, array: Int32Array) => number, thisArg?: any): Int32Array;
-  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int32Array) => any, initialValue?: any): any;
-  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int32Array) => any, initialValue?: any): any;
-  reverse(): Int32Array;
+  map(callbackfn: (value: number, index: number, array: Int32Array<TArrayBuffer>) => number, thisArg?: any): Int32Array<ArrayBuffer>;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int32Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Int32Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reverse(): Int32Array<TArrayBuffer>;
   set(array: any, offset?: number): void;
-  slice(start?: number, end?: number): Int32Array;
-  some(predicate: (value: number, index: number, array: Int32Array) => unknown, thisArg?: any): boolean;
-  sort(compareFn?: (a: number, b: number) => number | bigint): Int32Array;
-  subarray(begin?: number, end?: number): Int32Array;
+  slice(start?: number, end?: number): Int32Array<ArrayBuffer>;
+  some(predicate: (value: number, index: number, array: Int32Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Int32Array<TArrayBuffer>;
+  subarray(begin?: number, end?: number): Int32Array<TArrayBuffer>;
   toLocaleString(locales?: any, options?: any): string;
-  toReversed(): Int32Array;
-  toSorted(compareFn?: (a: number, b: number) => number): Int32Array;
+  toReversed(): Int32Array<ArrayBuffer>;
+  toSorted(compareFn?: (a: number, b: number) => number): Int32Array<ArrayBuffer>;
   toString(): string;
   values(): ArrayIterator<number>;
-  with(index: number, value: number): Int32Array;
+  with(index: number, value: number): Int32Array<ArrayBuffer>;
   [Symbol.iterator](): ArrayIterator<number>;
   [index: number]: number;
 }
 interface Int32ArrayConstructor {
-  readonly prototype: Int32Array;
-  new (length?: number): Int32Array;
-  new (array: Iterable<number>): Int32Array;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): Int32Array;
+  readonly prototype: Int32Array<ArrayBufferLike>;
+  new (length?: number): Int32Array<ArrayBuffer>;
+  new (array: Iterable<number>): Int32Array<ArrayBuffer>;
+  new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Int32Array<TArrayBuffer>;
   readonly BYTES_PER_ELEMENT: number;
-  of(...items: number[]): Int32Array;
-  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Int32Array;
+  of(...items: number[]): Int32Array<ArrayBuffer>;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Int32Array<ArrayBuffer>;
 }
 declare var Int32Array: Int32ArrayConstructor;
 
-interface Uint32Array {
+interface Uint32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: "Uint32Array";
   readonly BYTES_PER_ELEMENT: number;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   readonly length: number;
   at(index: number): number | undefined;
-  copyWithin(target: number, start: number, end?: number): Uint32Array;
+  copyWithin(target: number, start: number, end?: number): Uint32Array<TArrayBuffer>;
   entries(): ArrayIterator<[number, number]>;
-  every(predicate: (value: number, index: number, array: Uint32Array) => unknown, thisArg?: any): boolean;
-  fill(value: number, start?: number, end?: number): Uint32Array;
-  filter(predicate: (value: number, index: number, array: Uint32Array) => any, thisArg?: any): Uint32Array;
-  find(predicate: (value: number, index: number, obj: Uint32Array) => boolean, thisArg?: any): number | undefined;
-  findIndex(predicate: (value: number, index: number, obj: Uint32Array) => boolean, thisArg?: any): number;
-  findLast(predicate: (value: number, index: number, array: Uint32Array) => unknown, thisArg?: any): number | undefined;
-  findLastIndex(predicate: (value: number, index: number, array: Uint32Array) => unknown, thisArg?: any): number;
-  forEach(callbackfn: (value: number, index: number, array: Uint32Array) => void, thisArg?: any): void;
+  every(predicate: (value: number, index: number, array: Uint32Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Uint32Array<TArrayBuffer>;
+  filter(predicate: (value: number, index: number, array: Uint32Array<TArrayBuffer>) => any, thisArg?: any): Uint32Array<ArrayBuffer>;
+  find(predicate: (value: number, index: number, obj: Uint32Array<TArrayBuffer>) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Uint32Array<TArrayBuffer>) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Uint32Array<TArrayBuffer>) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Uint32Array<TArrayBuffer>) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Uint32Array<TArrayBuffer>) => void, thisArg?: any): void;
   includes(searchElement: number, fromIndex?: number): boolean;
   indexOf(searchElement: number, fromIndex?: number): number;
   join(separator?: string): string;
   keys(): ArrayIterator<number>;
   lastIndexOf(searchElement: number, fromIndex?: number): number;
-  map(callbackfn: (value: number, index: number, array: Uint32Array) => number, thisArg?: any): Uint32Array;
-  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint32Array) => any, initialValue?: any): any;
-  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint32Array) => any, initialValue?: any): any;
-  reverse(): Uint32Array;
+  map(callbackfn: (value: number, index: number, array: Uint32Array<TArrayBuffer>) => number, thisArg?: any): Uint32Array<ArrayBuffer>;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint32Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Uint32Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reverse(): Uint32Array<TArrayBuffer>;
   set(array: any, offset?: number): void;
-  slice(start?: number, end?: number): Uint32Array;
-  some(predicate: (value: number, index: number, array: Uint32Array) => unknown, thisArg?: any): boolean;
-  sort(compareFn?: (a: number, b: number) => number | bigint): Uint32Array;
-  subarray(begin?: number, end?: number): Uint32Array;
+  slice(start?: number, end?: number): Uint32Array<ArrayBuffer>;
+  some(predicate: (value: number, index: number, array: Uint32Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Uint32Array<TArrayBuffer>;
+  subarray(begin?: number, end?: number): Uint32Array<TArrayBuffer>;
   toLocaleString(locales?: any, options?: any): string;
-  toReversed(): Uint32Array;
-  toSorted(compareFn?: (a: number, b: number) => number): Uint32Array;
+  toReversed(): Uint32Array<ArrayBuffer>;
+  toSorted(compareFn?: (a: number, b: number) => number): Uint32Array<ArrayBuffer>;
   toString(): string;
   values(): ArrayIterator<number>;
-  with(index: number, value: number): Uint32Array;
+  with(index: number, value: number): Uint32Array<ArrayBuffer>;
   [Symbol.iterator](): ArrayIterator<number>;
   [index: number]: number;
 }
 interface Uint32ArrayConstructor {
-  readonly prototype: Uint32Array;
-  new (length?: number): Uint32Array;
-  new (array: Iterable<number>): Uint32Array;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): Uint32Array;
+  readonly prototype: Uint32Array<ArrayBufferLike>;
+  new (length?: number): Uint32Array<ArrayBuffer>;
+  new (array: Iterable<number>): Uint32Array<ArrayBuffer>;
+  new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Uint32Array<TArrayBuffer>;
   readonly BYTES_PER_ELEMENT: number;
-  of(...items: number[]): Uint32Array;
-  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint32Array;
+  of(...items: number[]): Uint32Array<ArrayBuffer>;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint32Array<ArrayBuffer>;
 }
 declare var Uint32Array: Uint32ArrayConstructor;
 
-interface Float16Array {
+interface Float16Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: "Float16Array";
   readonly BYTES_PER_ELEMENT: number;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   readonly length: number;
   at(index: number): number | undefined;
-  copyWithin(target: number, start: number, end?: number): Float16Array;
+  copyWithin(target: number, start: number, end?: number): Float16Array<TArrayBuffer>;
   entries(): ArrayIterator<[number, number]>;
-  every(predicate: (value: number, index: number, array: Float16Array) => unknown, thisArg?: any): boolean;
-  fill(value: number, start?: number, end?: number): Float16Array;
-  filter(predicate: (value: number, index: number, array: Float16Array) => any, thisArg?: any): Float16Array;
-  find(predicate: (value: number, index: number, obj: Float16Array) => boolean, thisArg?: any): number | undefined;
-  findIndex(predicate: (value: number, index: number, obj: Float16Array) => boolean, thisArg?: any): number;
-  findLast(predicate: (value: number, index: number, array: Float16Array) => unknown, thisArg?: any): number | undefined;
-  findLastIndex(predicate: (value: number, index: number, array: Float16Array) => unknown, thisArg?: any): number;
-  forEach(callbackfn: (value: number, index: number, array: Float16Array) => void, thisArg?: any): void;
+  every(predicate: (value: number, index: number, array: Float16Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Float16Array<TArrayBuffer>;
+  filter(predicate: (value: number, index: number, array: Float16Array<TArrayBuffer>) => any, thisArg?: any): Float16Array<ArrayBuffer>;
+  find(predicate: (value: number, index: number, obj: Float16Array<TArrayBuffer>) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Float16Array<TArrayBuffer>) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Float16Array<TArrayBuffer>) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Float16Array<TArrayBuffer>) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Float16Array<TArrayBuffer>) => void, thisArg?: any): void;
   includes(searchElement: number, fromIndex?: number): boolean;
   indexOf(searchElement: number, fromIndex?: number): number;
   join(separator?: string): string;
   keys(): ArrayIterator<number>;
   lastIndexOf(searchElement: number, fromIndex?: number): number;
-  map(callbackfn: (value: number, index: number, array: Float16Array) => number, thisArg?: any): Float16Array;
-  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float16Array) => any, initialValue?: any): any;
-  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float16Array) => any, initialValue?: any): any;
-  reverse(): Float16Array;
+  map(callbackfn: (value: number, index: number, array: Float16Array<TArrayBuffer>) => number, thisArg?: any): Float16Array<ArrayBuffer>;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float16Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float16Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reverse(): Float16Array<TArrayBuffer>;
   set(array: any, offset?: number): void;
-  slice(start?: number, end?: number): Float16Array;
-  some(predicate: (value: number, index: number, array: Float16Array) => unknown, thisArg?: any): boolean;
-  sort(compareFn?: (a: number, b: number) => number | bigint): Float16Array;
-  subarray(begin?: number, end?: number): Float16Array;
+  slice(start?: number, end?: number): Float16Array<ArrayBuffer>;
+  some(predicate: (value: number, index: number, array: Float16Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Float16Array<TArrayBuffer>;
+  subarray(begin?: number, end?: number): Float16Array<TArrayBuffer>;
   toLocaleString(locales?: any, options?: any): string;
-  toReversed(): Float16Array;
-  toSorted(compareFn?: (a: number, b: number) => number): Float16Array;
+  toReversed(): Float16Array<ArrayBuffer>;
+  toSorted(compareFn?: (a: number, b: number) => number): Float16Array<ArrayBuffer>;
   toString(): string;
   values(): ArrayIterator<number>;
-  with(index: number, value: number): Float16Array;
+  with(index: number, value: number): Float16Array<ArrayBuffer>;
   [Symbol.iterator](): ArrayIterator<number>;
   [index: number]: number;
 }
 interface Float16ArrayConstructor {
-  readonly prototype: Float16Array;
-  new (length?: number): Float16Array;
-  new (array: Iterable<number>): Float16Array;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): Float16Array;
+  readonly prototype: Float16Array<ArrayBufferLike>;
+  new (length?: number): Float16Array<ArrayBuffer>;
+  new (array: Iterable<number>): Float16Array<ArrayBuffer>;
+  new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Float16Array<TArrayBuffer>;
   readonly BYTES_PER_ELEMENT: number;
-  of(...items: number[]): Float16Array;
-  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Float16Array;
+  of(...items: number[]): Float16Array<ArrayBuffer>;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Float16Array<ArrayBuffer>;
 }
 declare var Float16Array: Float16ArrayConstructor;
-interface Float32Array {
+interface Float32Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: "Float32Array";
   readonly BYTES_PER_ELEMENT: number;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   readonly length: number;
   at(index: number): number | undefined;
-  copyWithin(target: number, start: number, end?: number): Float32Array;
+  copyWithin(target: number, start: number, end?: number): Float32Array<TArrayBuffer>;
   entries(): ArrayIterator<[number, number]>;
-  every(predicate: (value: number, index: number, array: Float32Array) => unknown, thisArg?: any): boolean;
-  fill(value: number, start?: number, end?: number): Float32Array;
-  filter(predicate: (value: number, index: number, array: Float32Array) => any, thisArg?: any): Float32Array;
-  find(predicate: (value: number, index: number, obj: Float32Array) => boolean, thisArg?: any): number | undefined;
-  findIndex(predicate: (value: number, index: number, obj: Float32Array) => boolean, thisArg?: any): number;
-  findLast(predicate: (value: number, index: number, array: Float32Array) => unknown, thisArg?: any): number | undefined;
-  findLastIndex(predicate: (value: number, index: number, array: Float32Array) => unknown, thisArg?: any): number;
-  forEach(callbackfn: (value: number, index: number, array: Float32Array) => void, thisArg?: any): void;
+  every(predicate: (value: number, index: number, array: Float32Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Float32Array<TArrayBuffer>;
+  filter(predicate: (value: number, index: number, array: Float32Array<TArrayBuffer>) => any, thisArg?: any): Float32Array<ArrayBuffer>;
+  find(predicate: (value: number, index: number, obj: Float32Array<TArrayBuffer>) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Float32Array<TArrayBuffer>) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Float32Array<TArrayBuffer>) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Float32Array<TArrayBuffer>) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Float32Array<TArrayBuffer>) => void, thisArg?: any): void;
   includes(searchElement: number, fromIndex?: number): boolean;
   indexOf(searchElement: number, fromIndex?: number): number;
   join(separator?: string): string;
   keys(): ArrayIterator<number>;
   lastIndexOf(searchElement: number, fromIndex?: number): number;
-  map(callbackfn: (value: number, index: number, array: Float32Array) => number, thisArg?: any): Float32Array;
-  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float32Array) => any, initialValue?: any): any;
-  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float32Array) => any, initialValue?: any): any;
-  reverse(): Float32Array;
+  map(callbackfn: (value: number, index: number, array: Float32Array<TArrayBuffer>) => number, thisArg?: any): Float32Array<ArrayBuffer>;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float32Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float32Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reverse(): Float32Array<TArrayBuffer>;
   set(array: any, offset?: number): void;
-  slice(start?: number, end?: number): Float32Array;
-  some(predicate: (value: number, index: number, array: Float32Array) => unknown, thisArg?: any): boolean;
-  sort(compareFn?: (a: number, b: number) => number | bigint): Float32Array;
-  subarray(begin?: number, end?: number): Float32Array;
+  slice(start?: number, end?: number): Float32Array<ArrayBuffer>;
+  some(predicate: (value: number, index: number, array: Float32Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Float32Array<TArrayBuffer>;
+  subarray(begin?: number, end?: number): Float32Array<TArrayBuffer>;
   toLocaleString(locales?: any, options?: any): string;
-  toReversed(): Float32Array;
-  toSorted(compareFn?: (a: number, b: number) => number): Float32Array;
+  toReversed(): Float32Array<ArrayBuffer>;
+  toSorted(compareFn?: (a: number, b: number) => number): Float32Array<ArrayBuffer>;
   toString(): string;
   values(): ArrayIterator<number>;
-  with(index: number, value: number): Float32Array;
+  with(index: number, value: number): Float32Array<ArrayBuffer>;
   [Symbol.iterator](): ArrayIterator<number>;
   [index: number]: number;
 }
 interface Float32ArrayConstructor {
-  readonly prototype: Float32Array;
-  new (length?: number): Float32Array;
-  new (array: Iterable<number>): Float32Array;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): Float32Array;
+  readonly prototype: Float32Array<ArrayBufferLike>;
+  new (length?: number): Float32Array<ArrayBuffer>;
+  new (array: Iterable<number>): Float32Array<ArrayBuffer>;
+  new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Float32Array<TArrayBuffer>;
   readonly BYTES_PER_ELEMENT: number;
-  of(...items: number[]): Float32Array;
-  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Float32Array;
+  of(...items: number[]): Float32Array<ArrayBuffer>;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Float32Array<ArrayBuffer>;
 }
 declare var Float32Array: Float32ArrayConstructor;
 
-interface Float64Array {
+interface Float64Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: "Float64Array";
   readonly BYTES_PER_ELEMENT: number;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   readonly length: number;
   at(index: number): number | undefined;
-  copyWithin(target: number, start: number, end?: number): Float64Array;
+  copyWithin(target: number, start: number, end?: number): Float64Array<TArrayBuffer>;
   entries(): ArrayIterator<[number, number]>;
-  every(predicate: (value: number, index: number, array: Float64Array) => unknown, thisArg?: any): boolean;
-  fill(value: number, start?: number, end?: number): Float64Array;
-  filter(predicate: (value: number, index: number, array: Float64Array) => any, thisArg?: any): Float64Array;
-  find(predicate: (value: number, index: number, obj: Float64Array) => boolean, thisArg?: any): number | undefined;
-  findIndex(predicate: (value: number, index: number, obj: Float64Array) => boolean, thisArg?: any): number;
-  findLast(predicate: (value: number, index: number, array: Float64Array) => unknown, thisArg?: any): number | undefined;
-  findLastIndex(predicate: (value: number, index: number, array: Float64Array) => unknown, thisArg?: any): number;
-  forEach(callbackfn: (value: number, index: number, array: Float64Array) => void, thisArg?: any): void;
+  every(predicate: (value: number, index: number, array: Float64Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Float64Array<TArrayBuffer>;
+  filter(predicate: (value: number, index: number, array: Float64Array<TArrayBuffer>) => any, thisArg?: any): Float64Array<ArrayBuffer>;
+  find(predicate: (value: number, index: number, obj: Float64Array<TArrayBuffer>) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Float64Array<TArrayBuffer>) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Float64Array<TArrayBuffer>) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Float64Array<TArrayBuffer>) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Float64Array<TArrayBuffer>) => void, thisArg?: any): void;
   includes(searchElement: number, fromIndex?: number): boolean;
   indexOf(searchElement: number, fromIndex?: number): number;
   join(separator?: string): string;
   keys(): ArrayIterator<number>;
   lastIndexOf(searchElement: number, fromIndex?: number): number;
-  map(callbackfn: (value: number, index: number, array: Float64Array) => number, thisArg?: any): Float64Array;
-  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float64Array) => any, initialValue?: any): any;
-  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float64Array) => any, initialValue?: any): any;
-  reverse(): Float64Array;
+  map(callbackfn: (value: number, index: number, array: Float64Array<TArrayBuffer>) => number, thisArg?: any): Float64Array<ArrayBuffer>;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float64Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float64Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reverse(): Float64Array<TArrayBuffer>;
   set(array: any, offset?: number): void;
-  slice(start?: number, end?: number): Float64Array;
-  some(predicate: (value: number, index: number, array: Float64Array) => unknown, thisArg?: any): boolean;
-  sort(compareFn?: (a: number, b: number) => number | bigint): Float64Array;
-  subarray(begin?: number, end?: number): Float64Array;
+  slice(start?: number, end?: number): Float64Array<ArrayBuffer>;
+  some(predicate: (value: number, index: number, array: Float64Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Float64Array<TArrayBuffer>;
+  subarray(begin?: number, end?: number): Float64Array<TArrayBuffer>;
   toLocaleString(locales?: any, options?: any): string;
-  toReversed(): Float64Array;
-  toSorted(compareFn?: (a: number, b: number) => number): Float64Array;
+  toReversed(): Float64Array<ArrayBuffer>;
+  toSorted(compareFn?: (a: number, b: number) => number): Float64Array<ArrayBuffer>;
   toString(): string;
   values(): ArrayIterator<number>;
-  with(index: number, value: number): Float64Array;
+  with(index: number, value: number): Float64Array<ArrayBuffer>;
   [Symbol.iterator](): ArrayIterator<number>;
   [index: number]: number;
 }
 interface Float64ArrayConstructor {
-  readonly prototype: Float64Array;
-  new (length?: number): Float64Array;
-  new (array: Iterable<number>): Float64Array;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): Float64Array;
+  readonly prototype: Float64Array<ArrayBufferLike>;
+  new (length?: number): Float64Array<ArrayBuffer>;
+  new (array: Iterable<number>): Float64Array<ArrayBuffer>;
+  new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): Float64Array<TArrayBuffer>;
   readonly BYTES_PER_ELEMENT: number;
-  of(...items: number[]): Float64Array;
-  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Float64Array;
+  of(...items: number[]): Float64Array<ArrayBuffer>;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Float64Array<ArrayBuffer>;
 }
 declare var Float64Array: Float64ArrayConstructor;
 
-interface BigInt64Array {
+interface BigInt64Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: "BigInt64Array";
   readonly BYTES_PER_ELEMENT: number;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   readonly length: number;
   at(index: number): bigint | undefined;
-  copyWithin(target: number, start: number, end?: number): BigInt64Array;
+  copyWithin(target: number, start: number, end?: number): BigInt64Array<TArrayBuffer>;
   entries(): ArrayIterator<[number, bigint]>;
-  every(predicate: (value: bigint, index: number, array: BigInt64Array) => unknown, thisArg?: any): boolean;
-  fill(value: bigint, start?: number, end?: number): BigInt64Array;
-  filter(predicate: (value: bigint, index: number, array: BigInt64Array) => any, thisArg?: any): BigInt64Array;
-  find(predicate: (value: bigint, index: number, obj: BigInt64Array) => boolean, thisArg?: any): bigint | undefined;
-  findIndex(predicate: (value: bigint, index: number, obj: BigInt64Array) => boolean, thisArg?: any): number;
-  findLast(predicate: (value: bigint, index: number, array: BigInt64Array) => unknown, thisArg?: any): bigint | undefined;
-  findLastIndex(predicate: (value: bigint, index: number, array: BigInt64Array) => unknown, thisArg?: any): number;
-  forEach(callbackfn: (value: bigint, index: number, array: BigInt64Array) => void, thisArg?: any): void;
+  every(predicate: (value: bigint, index: number, array: BigInt64Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  fill(value: bigint, start?: number, end?: number): BigInt64Array<TArrayBuffer>;
+  filter(predicate: (value: bigint, index: number, array: BigInt64Array<TArrayBuffer>) => any, thisArg?: any): BigInt64Array<ArrayBuffer>;
+  find(predicate: (value: bigint, index: number, obj: BigInt64Array<TArrayBuffer>) => boolean, thisArg?: any): bigint | undefined;
+  findIndex(predicate: (value: bigint, index: number, obj: BigInt64Array<TArrayBuffer>) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: bigint, index: number, array: BigInt64Array<TArrayBuffer>) => unknown, thisArg?: any): bigint | undefined;
+  findLastIndex(predicate: (value: bigint, index: number, array: BigInt64Array<TArrayBuffer>) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: bigint, index: number, array: BigInt64Array<TArrayBuffer>) => void, thisArg?: any): void;
   includes(searchElement: bigint, fromIndex?: number): boolean;
   indexOf(searchElement: bigint, fromIndex?: number): number;
   join(separator?: string): string;
   keys(): ArrayIterator<number>;
   lastIndexOf(searchElement: bigint, fromIndex?: number): number;
-  map(callbackfn: (value: bigint, index: number, array: BigInt64Array) => bigint, thisArg?: any): BigInt64Array;
-  reduce(callbackfn: (previousValue: any, currentValue: bigint, currentIndex: number, array: BigInt64Array) => any, initialValue?: any): any;
-  reduceRight(callbackfn: (previousValue: any, currentValue: bigint, currentIndex: number, array: BigInt64Array) => any, initialValue?: any): any;
-  reverse(): BigInt64Array;
+  map(callbackfn: (value: bigint, index: number, array: BigInt64Array<TArrayBuffer>) => bigint, thisArg?: any): BigInt64Array<ArrayBuffer>;
+  reduce(callbackfn: (previousValue: any, currentValue: bigint, currentIndex: number, array: BigInt64Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: bigint, currentIndex: number, array: BigInt64Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reverse(): BigInt64Array<TArrayBuffer>;
   set(array: any, offset?: number): void;
-  slice(start?: number, end?: number): BigInt64Array;
-  some(predicate: (value: bigint, index: number, array: BigInt64Array) => unknown, thisArg?: any): boolean;
-  sort(compareFn?: (a: bigint, b: bigint) => number | bigint): BigInt64Array;
-  subarray(begin?: number, end?: number): BigInt64Array;
+  slice(start?: number, end?: number): BigInt64Array<ArrayBuffer>;
+  some(predicate: (value: bigint, index: number, array: BigInt64Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: bigint, b: bigint) => number | bigint): BigInt64Array<TArrayBuffer>;
+  subarray(begin?: number, end?: number): BigInt64Array<TArrayBuffer>;
   toLocaleString(locales?: any, options?: any): string;
-  toReversed(): BigInt64Array;
-  toSorted(compareFn?: (a: bigint, b: bigint) => number): BigInt64Array;
+  toReversed(): BigInt64Array<ArrayBuffer>;
+  toSorted(compareFn?: (a: bigint, b: bigint) => number): BigInt64Array<ArrayBuffer>;
   toString(): string;
   values(): ArrayIterator<bigint>;
-  with(index: number, value: bigint): BigInt64Array;
+  with(index: number, value: bigint): BigInt64Array<ArrayBuffer>;
   [Symbol.iterator](): ArrayIterator<bigint>;
   [index: number]: bigint;
 }
 interface BigInt64ArrayConstructor {
-  readonly prototype: BigInt64Array;
-  new (length?: number): BigInt64Array;
-  new (array: Iterable<bigint>): BigInt64Array;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): BigInt64Array;
+  readonly prototype: BigInt64Array<ArrayBufferLike>;
+  new (length?: number): BigInt64Array<ArrayBuffer>;
+  new (array: Iterable<bigint>): BigInt64Array<ArrayBuffer>;
+  new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): BigInt64Array<TArrayBuffer>;
   readonly BYTES_PER_ELEMENT: number;
-  of(...items: bigint[]): BigInt64Array;
-  from(arrayLike: any, mapfn?: (v: any, k: number) => bigint, thisArg?: any): BigInt64Array;
+  of(...items: bigint[]): BigInt64Array<ArrayBuffer>;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => bigint, thisArg?: any): BigInt64Array<ArrayBuffer>;
 }
 declare var BigInt64Array: BigInt64ArrayConstructor;
 
-interface BigUint64Array {
+interface BigUint64Array<TArrayBuffer extends ArrayBufferLike = ArrayBufferLike> {
   readonly [Symbol.toStringTag]: "BigUint64Array";
   readonly BYTES_PER_ELEMENT: number;
-  readonly buffer: ArrayBuffer;
+  readonly buffer: TArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
   readonly length: number;
   at(index: number): bigint | undefined;
-  copyWithin(target: number, start: number, end?: number): BigUint64Array;
+  copyWithin(target: number, start: number, end?: number): BigUint64Array<TArrayBuffer>;
   entries(): ArrayIterator<[number, bigint]>;
-  every(predicate: (value: bigint, index: number, array: BigUint64Array) => unknown, thisArg?: any): boolean;
-  fill(value: bigint, start?: number, end?: number): BigUint64Array;
-  filter(predicate: (value: bigint, index: number, array: BigUint64Array) => any, thisArg?: any): BigUint64Array;
-  find(predicate: (value: bigint, index: number, obj: BigUint64Array) => boolean, thisArg?: any): bigint | undefined;
-  findIndex(predicate: (value: bigint, index: number, obj: BigUint64Array) => boolean, thisArg?: any): number;
-  findLast(predicate: (value: bigint, index: number, array: BigUint64Array) => unknown, thisArg?: any): bigint | undefined;
-  findLastIndex(predicate: (value: bigint, index: number, array: BigUint64Array) => unknown, thisArg?: any): number;
-  forEach(callbackfn: (value: bigint, index: number, array: BigUint64Array) => void, thisArg?: any): void;
+  every(predicate: (value: bigint, index: number, array: BigUint64Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  fill(value: bigint, start?: number, end?: number): BigUint64Array<TArrayBuffer>;
+  filter(predicate: (value: bigint, index: number, array: BigUint64Array<TArrayBuffer>) => any, thisArg?: any): BigUint64Array<ArrayBuffer>;
+  find(predicate: (value: bigint, index: number, obj: BigUint64Array<TArrayBuffer>) => boolean, thisArg?: any): bigint | undefined;
+  findIndex(predicate: (value: bigint, index: number, obj: BigUint64Array<TArrayBuffer>) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: bigint, index: number, array: BigUint64Array<TArrayBuffer>) => unknown, thisArg?: any): bigint | undefined;
+  findLastIndex(predicate: (value: bigint, index: number, array: BigUint64Array<TArrayBuffer>) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: bigint, index: number, array: BigUint64Array<TArrayBuffer>) => void, thisArg?: any): void;
   includes(searchElement: bigint, fromIndex?: number): boolean;
   indexOf(searchElement: bigint, fromIndex?: number): number;
   join(separator?: string): string;
   keys(): ArrayIterator<number>;
   lastIndexOf(searchElement: bigint, fromIndex?: number): number;
-  map(callbackfn: (value: bigint, index: number, array: BigUint64Array) => bigint, thisArg?: any): BigUint64Array;
-  reduce(callbackfn: (previousValue: any, currentValue: bigint, currentIndex: number, array: BigUint64Array) => any, initialValue?: any): any;
-  reduceRight(callbackfn: (previousValue: any, currentValue: bigint, currentIndex: number, array: BigUint64Array) => any, initialValue?: any): any;
-  reverse(): BigUint64Array;
+  map(callbackfn: (value: bigint, index: number, array: BigUint64Array<TArrayBuffer>) => bigint, thisArg?: any): BigUint64Array<ArrayBuffer>;
+  reduce(callbackfn: (previousValue: any, currentValue: bigint, currentIndex: number, array: BigUint64Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: bigint, currentIndex: number, array: BigUint64Array<TArrayBuffer>) => any, initialValue?: any): any;
+  reverse(): BigUint64Array<TArrayBuffer>;
   set(array: any, offset?: number): void;
-  slice(start?: number, end?: number): BigUint64Array;
-  some(predicate: (value: bigint, index: number, array: BigUint64Array) => unknown, thisArg?: any): boolean;
-  sort(compareFn?: (a: bigint, b: bigint) => number | bigint): BigUint64Array;
-  subarray(begin?: number, end?: number): BigUint64Array;
+  slice(start?: number, end?: number): BigUint64Array<ArrayBuffer>;
+  some(predicate: (value: bigint, index: number, array: BigUint64Array<TArrayBuffer>) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: bigint, b: bigint) => number | bigint): BigUint64Array<TArrayBuffer>;
+  subarray(begin?: number, end?: number): BigUint64Array<TArrayBuffer>;
   toLocaleString(locales?: any, options?: any): string;
-  toReversed(): BigUint64Array;
-  toSorted(compareFn?: (a: bigint, b: bigint) => number): BigUint64Array;
+  toReversed(): BigUint64Array<ArrayBuffer>;
+  toSorted(compareFn?: (a: bigint, b: bigint) => number): BigUint64Array<ArrayBuffer>;
   toString(): string;
   values(): ArrayIterator<bigint>;
-  with(index: number, value: bigint): BigUint64Array;
+  with(index: number, value: bigint): BigUint64Array<ArrayBuffer>;
   [Symbol.iterator](): ArrayIterator<bigint>;
   [index: number]: bigint;
 }
 interface BigUint64ArrayConstructor {
-  readonly prototype: BigUint64Array;
-  new (length?: number): BigUint64Array;
-  new (array: Iterable<bigint>): BigUint64Array;
-  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): BigUint64Array;
+  readonly prototype: BigUint64Array<ArrayBufferLike>;
+  new (length?: number): BigUint64Array<ArrayBuffer>;
+  new (array: Iterable<bigint>): BigUint64Array<ArrayBuffer>;
+  new <TArrayBuffer extends ArrayBufferLike = ArrayBuffer>(buffer: TArrayBuffer, byteOffset?: number, length?: number): BigUint64Array<TArrayBuffer>;
   readonly BYTES_PER_ELEMENT: number;
-  of(...items: bigint[]): BigUint64Array;
-  from(arrayLike: any, mapfn?: (v: any, k: number) => bigint, thisArg?: any): BigUint64Array;
+  of(...items: bigint[]): BigUint64Array<ArrayBuffer>;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => bigint, thisArg?: any): BigUint64Array<ArrayBuffer>;
 }
 declare var BigUint64Array: BigUint64ArrayConstructor;
 
@@ -1162,6 +1164,15 @@ interface String {
   readonly length: number;
   valueOf(): string;
 }
+interface StringConstructor {
+  new (value?: any): String;
+  (value?: any): string;
+  readonly prototype: String;
+  fromCharCode(...codes: number[]): string;
+  fromCodePoint(...codePoints: number[]): string;
+  raw(template: { raw: readonly string[] | ArrayLike<string>; }, ...substitutions: any[]): string;
+}
+declare var String: StringConstructor;
 
 interface SharedArrayBuffer {
   readonly byteLength: number;
@@ -1200,7 +1211,7 @@ interface TemplateStringsArray extends ReadonlyArray<string> {
 interface ArrayConstructor {
   new (...items: any[]): any;
   (...items: any[]): any;
-  isArray: any;
+  isArray(arg: unknown): arg is unknown[];
   readonly prototype: any;
   from: any;
   of: any;

@@ -344,9 +344,8 @@ impl Checker {
         if name == "globalThis" || (name == "arguments" && !self.returns.is_empty()) {
             return well_known::ERROR;
         }
-        // The other globals of the library are not modelled yet: they read as the error type, which relates to
-        // everything.
         if builtins::lib_value(name) {
+            self.report_missing_value(ident);
             return well_known::ERROR;
         }
         if self.is_type_only_name(name) {
@@ -625,11 +624,35 @@ impl Checker {
     fn member(&mut self, member: &MemberExpr) -> TypeId {
         self.check_enum_self_read(member);
         self.mark_growing(member, false);
+        if let Some(ty) = self.global_object_member(member) {
+            return ty;
+        }
         let object = self.check_expr(&member.obj, None);
         let object = self.defined(&member.obj, object);
         let ty = self.member_of(member, object);
         // A condition may have narrowed this very read (`if (a.b) { a.b }`).
         self.narrowed_path(member).and_then(|symbol| self.narrowed(symbol)).unwrap_or(ty)
+    }
+
+    /// What `globalThis.name` reads: the global of that name, or TS7017 when the library declares none.
+    fn global_object_member(&mut self, member: &MemberExpr) -> Option<TypeId> {
+        let (Expr::Ident(object), MemberProp::Ident(name)) = (member.obj.as_ref(), &member.prop) else { return None };
+        if &*object.sym != "globalThis" || self.lookup("globalThis").is_some() {
+            return None;
+        }
+        let ident = Ident::from(name.clone());
+        let known = builtins::global(&mut self.types, &name.sym).or_else(|| self.error_class(&ident));
+        if let Some(ty) = known.or_else(|| self.library_value(&name.sym)) {
+            return Some(ty);
+        }
+        if builtins::lib_value(&name.sym) {
+            self.report_missing_value(&ident);
+        } else if &*name.sym != "globalThis" {
+            let message =
+                "Element implicitly has an 'any' type because type 'typeof globalThis' has no index signature.";
+            self.report_numbered(codes::IMPLICIT_ANY, 7017, name.span, message.to_owned());
+        }
+        Some(well_known::ERROR)
     }
 
     /// The property `member` reads from a value of type `object`.
@@ -1286,8 +1309,7 @@ impl Checker {
     }
 
     /// `type::not-assignable` for `ty` where `target` is expected: TS4104 for a readonly array where a mutable one is
-    /// expected, TS2820
-    /// for a string literal close to one the target takes, TS2322 or TS2345 otherwise.
+    /// expected, TS2820 for a string literal close to one of the union the target is, TS2322 or TS2345 otherwise.
     pub(crate) fn report_not_fitting(&mut self, ty: TypeId, target: TypeId, at: Span, argument: bool) {
         if !argument && self.only_readonly_differs(ty, target) {
             let (s, t) = (self.types.display(ty), self.types.display(target));
@@ -1318,9 +1340,13 @@ impl Checker {
     /// The string literal of `target` spelled closest to the string literal `source`, when one is close enough.
     fn literal_suggestion(&self, source: TypeId, target: TypeId) -> Option<String> {
         let Type::StringLiteral(text) = self.types.get(source) else { return None };
-        let mut candidates: Vec<&str> = self
-            .types
-            .members(target)
+        let mut members = self.types.members(target);
+        members.retain(|m| *m != well_known::UNDEFINED && *m != well_known::NULL);
+        // Only a union has a member to suggest: one literal alone is what the message already names.
+        if members.len() < 2 {
+            return None;
+        }
+        let mut candidates: Vec<&str> = members
             .iter()
             .filter_map(|m| match self.types.get(*m) {
                 Type::StringLiteral(candidate) => Some(candidate.as_str()),
