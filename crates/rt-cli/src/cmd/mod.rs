@@ -1,6 +1,7 @@
 //! What each command does, one file per command.
 
 pub mod agents;
+pub mod build;
 pub mod check;
 pub mod clean;
 pub mod completions;
