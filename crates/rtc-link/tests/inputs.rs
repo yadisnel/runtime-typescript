@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use common::Folder;
 use rt_names::{LINUX_ARM64, LINUX_X64};
 use rtc_diag::Code;
-use rtc_link::inputs::{Input, Kind, Libc, Program, Reason, Toolchain, glibc, inputs, loader};
+use rtc_link::inputs::{Input, Kind, Libc, Program, Reason, SECTIONS, Toolchain, glibc, inputs, loader};
 
 const MUSL: [&str; 5] = ["rcrt1.o", "crti.o", "crtn.o", "libc.a", "libunwind.a"];
 
@@ -29,7 +29,6 @@ fn program() -> Program {
         application: vec![PathBuf::from("a.o"), PathBuf::from("b.o")],
         std_modules: vec!["http".to_owned(), "http/client".to_owned()],
         std_crates: vec!["rt-std-http".to_owned()],
-        sections: Some(PathBuf::from("rt.o")),
         ffi: vec![PathBuf::from("libimage.a")],
         ..Program::default()
     }
@@ -51,7 +50,7 @@ fn the_files_of_a_static_executable_in_their_order() {
         "b.o",
         "http.o",
         "http-client.o",
-        "rt.o",
+        SECTIONS,
         "librt_std_http.a",
         "libimage.a",
         "librt_runtime.a",
@@ -140,6 +139,7 @@ fn a_glibc_executable_needs_the_libraries_of_the_system() {
     let expected = [
         "Scrt1.o",
         "crti.o",
+        SECTIONS,
         "libssl.so",
         "librt_runtime.a",
         "libgcc_s.so.1",
@@ -150,7 +150,7 @@ fn a_glibc_executable_needs_the_libraries_of_the_system() {
         "crtn.o",
     ];
     assert_eq!(names(&found), expected);
-    assert_eq!((found[2].kind, found[2].reason), (Kind::Shared, Reason::Ffi));
+    assert_eq!((found[3].kind, found[3].reason), (Kind::Shared, Reason::Ffi));
 
     let program = Program { ffi_libraries: vec!["pq".to_owned()], ..Program::default() };
     std::fs::remove_file(system.join("usr/lib/x86_64-linux-gnu/libc.so.6")).expect("the file");

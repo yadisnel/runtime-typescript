@@ -6,6 +6,7 @@ mod schema;
 use rt_json_core::Value;
 use rt_names::{LINUX_ARM64, LINUX_X64};
 use rtc_link::inputs::Libc;
+use rtc_link::licenses;
 use rtc_link::link::BUILD_ID_LEN;
 use rtc_link::manifest::{Backend, Manifest, Mode};
 use rtc_link::sbom::{Contents, Crate, Package, json_of};
@@ -20,7 +21,6 @@ fn manifest() -> Manifest {
         libc: Libc::Musl,
         mode: Mode::Development,
         backend: Backend::Cranelift,
-        build_id: [0x0f; BUILD_ID_LEN],
         source_date: None,
         lock: None,
         features: Vec::new(),
@@ -34,7 +34,7 @@ fn the_manifest_has_the_fields_of_its_contract() {
     let table = contract.lines().skip_while(|line| !line.starts_with("| Field |")).skip(2);
     let rows = table.take_while(|line| line.starts_with('|')).filter_map(|row| row.split('|').nth(1));
     let documented: Vec<&str> = rows.flat_map(|cell| cell.split('`').skip(1).step_by(2)).collect();
-    let json = rt_json_core::parse(manifest().json().as_bytes()).expect("JSON");
+    let json = rt_json_core::parse(manifest().json([0x0f; BUILD_ID_LEN]).as_bytes()).expect("JSON");
     let written: Vec<&str> = json.as_object().expect("an object").iter().map(|(key, _)| key).collect();
     assert_eq!(written, documented);
 }
@@ -43,7 +43,7 @@ fn the_manifest_has_the_fields_of_its_contract() {
 fn the_text_of_a_manifest() {
     let id = "0f".repeat(BUILD_ID_LEN);
     assert_eq!(
-        manifest().json(),
+        manifest().json([0x0f; BUILD_ID_LEN]),
         format!(
             r#"{{"name":"hello","version":"1.2.0","rt":"0.1.0","abi":1,"target":"linux-x64","libc":"musl","mode":"development","backend":"cranelift","build_id":"{id}","source_date":null,"lock_hash":null,"features":[],"functions":[]}}"#
         )
@@ -59,7 +59,7 @@ fn the_text_of_a_manifest() {
         functions: vec!["a1".to_owned(), "b2".to_owned()],
         ..manifest()
     };
-    let json = release.json();
+    let json = release.json([0; BUILD_ID_LEN]);
     let lock = rt_blake3::hash(b"version = 1\n").iter().map(|byte| format!("{byte:02x}")).collect::<Vec<_>>().concat();
     let expected =
         format!(r#""source_date":1782000000,"lock_hash":"{lock}","features":["rtx"],"functions":["a1","b2"]}}"#);
@@ -184,4 +184,19 @@ fn the_schema_refuses_a_bill_with_something_wrong() {
         assert_ne!(wrong, json, "{from}");
         assert_ne!(schema::errors(&rt_json_core::parse(wrong.as_bytes()).expect("JSON")), Vec::<String>::new(), "{to}");
     }
+}
+
+#[test]
+fn the_licenses_are_the_ones_of_what_the_program_links() {
+    let all = licenses::text(&["rt-toml".to_owned()], Libc::Musl);
+    let titles: Vec<&str> = all.split(&"-".repeat(80)).filter_map(|part| part.trim().lines().next()).collect();
+    assert_eq!(titles, ["rt", "rt-engine", "rt-engine", "rt-toml", "rt-toml", "rust-std", "musl"]);
+    for text in ["Seastar Framework", "Yann Collet", "Rich Felker", "Alex Crichton"] {
+        assert!(all.contains(text), "{text}");
+    }
+    let pinned = include_str!("../../../rust-toolchain.toml");
+    let version = pinned.lines().find_map(|line| line.strip_prefix("channel = ")).expect("a channel").trim_matches('"');
+    assert!(all.contains(&format!("The Rust Standard Library {version} ")));
+    let gnu = licenses::text(&[], Libc::Gnu);
+    assert!(!gnu.contains("Rich Felker") && !gnu.contains("rt-toml"));
 }

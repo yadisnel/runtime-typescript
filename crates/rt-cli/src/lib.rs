@@ -4,6 +4,7 @@
 
 pub mod analysis;
 pub mod args;
+pub mod build;
 pub mod cmd;
 pub mod commands;
 pub mod disk;

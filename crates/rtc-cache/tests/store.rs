@@ -63,6 +63,7 @@ fn an_entry_is_read_by_its_kind_and_its_key() {
     let name = "01".repeat(32);
     let object = folder.0.join("v1/obj/cranelift/linux-arm64").join(format!("{name}.o"));
     assert_eq!(store.path(OBJECT, &key(1)), object);
+    assert_eq!(store.link_folder("linux-x64", "release"), folder.0.join("v1/link/linux-x64/release"));
     assert_eq!(store.path(Kind::Ir, &key(1)), folder.0.join("v1/ir").join(format!("{name}.bin")));
 }
 

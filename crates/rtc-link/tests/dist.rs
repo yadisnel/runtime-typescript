@@ -1,13 +1,20 @@
 //! The files of `dist/` (FR-007).
 
 mod common;
+#[path = "common/program.rs"]
+mod program;
 
 use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
 use common::Folder;
-use rtc_link::dist::Dist;
+use rt_link::Debug;
+use rt_names::LINUX_X64;
+use rtc_link::dist::{DebugInfo, Dist};
+use rtc_link::inputs::Libc;
+use rtc_link::link::Link;
+use rtc_link::sections::Sections;
 
 /// The files under a folder, relative to it, sorted.
 fn files(folder: &Path) -> Vec<String> {
@@ -85,4 +92,31 @@ fn an_error_names_the_file_and_leaves_no_temporary() {
     assert!(dist.write_descriptions("", "").is_err(), "`dist` is a file");
     folder.write("app.debug/inside", b"");
     assert!(Dist::new(folder.path(), "app").write_debug(None).is_err(), "a folder is not removed as a file");
+}
+
+#[test]
+fn the_debugging_information_stays_goes_out_or_goes_apart() {
+    assert_eq!(DebugInfo::of(false, false), DebugInfo::Keep);
+    assert_eq!(DebugInfo::of(true, false), DebugInfo::Strip);
+    assert_eq!([DebugInfo::of(false, true), DebugInfo::of(true, true)], [DebugInfo::Split; 2]);
+    assert_eq!(DebugInfo::Split.option("a.debug"), Debug::Split("a.debug"));
+
+    let folder = Folder::new("dist-debug");
+    let manifest = program::manifest(LINUX_X64, Libc::Musl);
+    let inputs = program::inputs(&folder, LINUX_X64);
+    let link = Link::read(inputs, &manifest, Sections::default()).expect("files");
+    let dist = Dist::new(folder.path().join("dist"), "hello");
+    let build = |choice: DebugInfo| {
+        let linked = link.run(choice.option(&dist.debug_name())).expect("a program");
+        dist.write(&linked, "{}").expect("written");
+        let read = std::fs::read(dist.executable()).expect("the executable");
+        assert_eq!(program::section(&read, ".rt_lines").as_deref(), Some(&b".rt_lines"[..]), "{choice:?}");
+        let has = |name: &str| program::section(&read, name).is_some();
+        ([".debug_info", ".symtab", ".gnu_debuglink"].map(has), dist.debug().is_file())
+    };
+    assert_eq!(build(DebugInfo::Keep), ([true, true, false], false));
+    assert_eq!(build(DebugInfo::Split), ([false, false, true], true));
+    let apart = std::fs::read(dist.debug()).expect("the file of the debugging information");
+    assert_eq!(program::section(&apart, ".debug_info").as_deref(), Some(&b".debug_info"[..]));
+    assert_eq!(build(DebugInfo::Strip), ([false, false, false], false));
 }

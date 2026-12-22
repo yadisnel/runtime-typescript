@@ -129,6 +129,13 @@ impl Store {
         written
     }
 
+    /// The folder of the files that only the link of a kind of build reads. The build that holds
+    /// [`lock_link`](Self::lock_link) writes them.
+    #[must_use]
+    pub fn link_folder(&self, target: &str, mode: &str) -> PathBuf {
+        self.version().join("link").join(target).join(mode)
+    }
+
     /// Waits until no other build links with this cache, and keeps the others waiting meanwhile. If its process ends
     /// without dropping it, the system releases it.
     ///
