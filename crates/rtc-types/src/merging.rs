@@ -208,7 +208,8 @@ impl Checker {
         let mut calls = Vec::new();
         for declaration in &group {
             let ty = self.interface_type(declaration);
-            let Type::Object { properties: theirs, calls: their_calls } = self.types.get(ty).clone() else { continue };
+            let Type::Object { calls: their_calls, .. } = self.types.get(ty).clone() else { continue };
+            let theirs = self.types.declared_properties(ty);
             let methods = method_names(declaration);
             for property in theirs {
                 match properties.iter().position(|p| p.name == property.name) {
@@ -223,8 +224,7 @@ impl Checker {
             }
             calls.splice(0..0, their_calls);
         }
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
-        self.types.intern(Type::Object { properties, calls })
+        self.types.object(properties, calls)
     }
 
     /// The heritage clauses of all the declarations of `interface`, and the members they declare themselves.
