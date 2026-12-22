@@ -402,6 +402,12 @@ of an optional field that no object of the program has was impossible code too, 
 `return` stopped when it closed it. The analysis read only the first of the names a computed key may be, and did not
 read the key of a call at all.
 
+009 T006, enums. When a program has no errors, the declaration of an enum becomes a constant with the object of its
+members and the names of its numbers. A read of a constant member becomes its value. `E[n]` compares `n` with the
+values. Four defects of the checker are fixed, with `enum-values` and `enums`: a member with a constant expression that
+was no literal, such as `"a" + "b"`, had the type `number`; a `const` with a written type counted as constant; `E[n]`
+was refused when one member of the enum had a text; numbers in constant templates were written as Rust writes them.
+
 009 T006, tagged templates. The texts are a frozen array that each expression makes the first time it runs, kept in a
 global of the module. `raw` is in the buffer of that array, after its last element, where the collector still finds it.
 `String.raw` becomes a plain template with its texts as written when the library is linked. A template with an escape

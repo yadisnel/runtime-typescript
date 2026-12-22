@@ -54,6 +54,12 @@ pub(crate) enum Reference {
         keys: Vec<Key>,
         places: Vec<Reference>,
     },
+    /// The name of the member of an enum whose value is `at`, from the object of the enum.
+    EnumName {
+        object: Value,
+        holder: TypeId,
+        at: Value,
+    },
     /// The length of an array.
     Length(Value),
     /// The texts of a template as they are written, from the array of its texts.
@@ -116,24 +122,12 @@ impl FunctionCx<'_, '_> {
             Type::Array(_) if written.as_deref() == Some("length") => Ok(Reference::Length(object)),
             Type::Array(_) if written.as_deref() == Some("raw") => Ok(Reference::Raw(object)),
             Type::Array(element) => {
-                let MemberProp::Computed(computed) = &member.prop else {
-                    return self.fail(span, "this member of an array");
-                };
-                let at = self.expr(&computed.expr)?;
-                if self.ty(at) != Type::F64 {
-                    return self.fail(span, "an index that is not a `number`");
-                }
+                let at = self.index(member, "this member of an array")?;
                 Ok(Reference::Element { array: object, at, element: *element })
             }
             Type::Str if written.as_deref() == Some("length") => Ok(Reference::TextLength(object)),
             Type::Str => {
-                let MemberProp::Computed(computed) = &member.prop else {
-                    return self.fail(span, "this member of a string");
-                };
-                let at = self.expr(&computed.expr)?;
-                if self.ty(at) != Type::F64 {
-                    return self.fail(span, "an index that is not a `number`");
-                }
+                let at = self.index(member, "this member of a string")?;
                 Ok(Reference::Unit { text: object, at })
             }
             Type::Struct(shape) => {
@@ -149,11 +143,24 @@ impl FunctionCx<'_, '_> {
                 })
             }
             Type::Ptr => {
+                if let Some(place) = self.enum_name(member, object)? {
+                    return Ok(place);
+                }
                 let receivers = vec![self.checked(&member.obj)?];
                 self.keyed(member, |_, name| Ok(Reference::Property { object, receivers: receivers.clone(), name }))
             }
             ty => self.fail(span, format!("a member of a value of type {ty}")),
         }
+    }
+
+    /// The number between the brackets of `member`; `what` says what a member with a name is.
+    fn index(&mut self, member: &MemberExpr, what: &str) -> Lower<Value> {
+        let MemberProp::Computed(computed) = &member.prop else { return self.fail(member.span, what) };
+        let at = self.expr(&computed.expr)?;
+        if self.ty(at) != Type::F64 {
+            return self.fail(member.span, "an index that is not a `number`");
+        }
+        Ok(at)
     }
 
     /// The place `place` gives for the name of `member`, or the ones for each name its key may be.
@@ -180,6 +187,7 @@ impl FunctionCx<'_, '_> {
                 let length = self.length(*array);
                 Ok(self.as_number(length))
             }
+            Reference::EnumName { object, holder, at } => self.read_enum_name(*object, *holder, *at, span),
             Reference::Raw(texts) => Ok(self.raw_texts(*texts)),
             Reference::TextLength(text) => {
                 let length = self.text_length(*text);
@@ -222,6 +230,7 @@ impl FunctionCx<'_, '_> {
                 })?;
                 Ok(())
             }
+            Reference::EnumName { .. } => self.fail(span, "a write into an enum"),
             Reference::Raw(_) => self.fail(span, "a write of the texts of a template"),
             Reference::Size(_) => self.fail(span, "a write of the `length` of a tuple"),
             Reference::TextLength(_) | Reference::Unit { .. } => self.fail(span, "a write into a string"),

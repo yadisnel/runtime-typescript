@@ -39,6 +39,7 @@ pub mod describe;
 mod elaborate;
 mod enum_constants;
 mod enum_merges;
+mod enum_objects;
 mod enums;
 mod environment;
 mod evolving_arrays;
@@ -341,6 +342,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
     let template_texts = checker.library_scope_of(TEMPLATE_TEXTS).and_then(|scope| scope.type_of(TEMPLATE_TEXTS));
     let mut program = ir::Program::new(parsed, symbols, types, instantiations, classes, tables);
     program.template_texts = template_texts;
+    program.enums = checker.enums();
     program
 }
 

@@ -3,7 +3,7 @@
 //! one. A member whose initializer is not one is computed: a `const enum` may not have one (TS2474), its value must
 //! be a number (TS18033), and the member after it needs an initializer (TS1061).
 
-use rtc_swc::ast::{BinaryOp, Expr, Lit, Pat, UnaryOp, VarDeclarator};
+use rtc_swc::ast::{BinaryOp, Expr, Lit, MemberExpr, MemberProp, Pat, UnaryOp, VarDeclarator};
 
 use crate::binder::{Checker, SymbolKind};
 use crate::intern::{Interner, Type, TypeId, well_known};
@@ -28,6 +28,23 @@ impl Constant {
     }
 }
 
+/// The members of an enum before the one whose value is asked for, each with its value when it is constant.
+#[derive(Clone, Copy)]
+pub(crate) struct Earlier<'a> {
+    /// The name of the enum.
+    pub of: &'a str,
+    pub members: &'a [(String, Option<Constant>)],
+}
+
+impl Earlier<'_> {
+    /// Those of an expression outside an enum.
+    const NONE: Earlier<'static> = Earlier { of: "", members: &[] };
+
+    fn value(&self, name: &str) -> Option<&Option<Constant>> {
+        self.members.iter().find(|(member, _)| member == name).map(|(_, value)| value)
+    }
+}
+
 impl Interner {
     /// The text a template makes of the value of a literal type or of a member of an enum.
     pub(crate) fn literal_text(&self, ty: TypeId) -> Option<String> {
@@ -43,13 +60,7 @@ impl Interner {
 
 /// A number as JavaScript writes it in a string, for the values constant expressions reach.
 pub(crate) fn number_text(n: f64) -> String {
-    if n.is_nan() {
-        "NaN".to_owned()
-    } else if n.is_infinite() {
-        if n > 0.0 { "Infinity" } else { "-Infinity" }.to_owned()
-    } else {
-        format!("{n}")
-    }
+    rt_jsnum::number::to_string(n)
 }
 
 /// A number as a 32-bit integer, as JavaScript's bitwise operators take it (ToInt32): its integer part modulo
@@ -86,12 +97,7 @@ fn arithmetic(op: BinaryOp, left: f64, right: f64) -> Option<f64> {
 impl Checker {
     /// The value of an initializer that is a constant enum expression, with `earlier` the members of its enum
     /// declared before it; `None` for a computed one.
-    pub(crate) fn enum_constant(
-        &self,
-        expr: &Expr,
-        earlier: &[(String, Option<Constant>)],
-        depth: usize,
-    ) -> Option<Constant> {
+    pub(crate) fn enum_constant(&self, expr: &Expr, earlier: Earlier<'_>, depth: usize) -> Option<Constant> {
         match expr {
             Expr::Lit(Lit::Num(n)) => Some(Constant::Number(n.value)),
             Expr::Lit(Lit::Str(s)) => Some(Constant::Text(s.value.to_string_lossy().into_owned())),
@@ -125,14 +131,35 @@ impl Checker {
                 }
             }
             Expr::Ident(ident) => {
-                if let Some((_, value)) = earlier.iter().find(|(name, _)| *name == *ident.sym) {
+                if let Some(value) = earlier.value(&ident.sym) {
                     return value.clone();
                 }
                 self.named_constant(expr, &ident.sym, depth)
             }
-            Expr::Member(_) => self.typed_constant(expr),
+            Expr::Member(member) => self.typed_constant(expr).or_else(|| self.member_constant(member, earlier)),
             _ => None,
         }
+    }
+
+    /// `E.A` before the types of the expressions are known: a member of the enum itself, or of one whose type is made.
+    fn member_constant(&self, member: &MemberExpr, earlier: Earlier<'_>) -> Option<Constant> {
+        let Expr::Ident(of) = &*member.obj else { return None };
+        let name = match &member.prop {
+            MemberProp::Ident(name) => name.sym.to_string(),
+            MemberProp::Computed(computed) => match &*computed.expr {
+                Expr::Lit(Lit::Str(text)) => text.value.to_string_lossy().into_owned(),
+                _ => return None,
+            },
+            MemberProp::PrivateName(_) => return None,
+        };
+        if *of.sym == *earlier.of {
+            return earlier.value(&name).cloned().flatten();
+        }
+        let members = self.types.members(self.lookup_type(&of.sym)?);
+        members.into_iter().find_map(|ty| match self.types.get(ty) {
+            Type::EnumMember { name: found, value, .. } if *found == name => self.literal_constant(*value),
+            _ => None,
+        })
     }
 
     /// A name outside the enum: a member of another enum, or a `const` whose value is a constant expression.
@@ -140,10 +167,13 @@ impl Checker {
         if let Some(value) = self.typed_constant(expr) {
             return Some(value);
         }
-        let symbol = self.lookup(name)?;
-        let symbol = self.symbols[symbol].alias.unwrap_or(symbol);
-        let init = self.declared.const_values.get(&symbol)?;
-        (depth < CONSTANT_DEPTH).then(|| self.enum_constant(init, &[], depth + 1)).flatten()
+        let hoisted = self.declared.pending_consts.get(name);
+        let init = hoisted.or_else(|| {
+            let symbol = self.lookup(name)?;
+            let symbol = self.symbols[symbol].alias.unwrap_or(symbol);
+            self.declared.const_values.get(&symbol)
+        })?;
+        (depth < CONSTANT_DEPTH).then(|| self.enum_constant(init, Earlier::NONE, depth + 1)).flatten()
     }
 
     /// The value the type of a read already holds: a literal, or a member of an enum with a literal value.
@@ -153,6 +183,10 @@ impl Checker {
             Type::EnumMember { value, .. } => *value,
             _ => ty,
         };
+        self.literal_constant(ty)
+    }
+
+    fn literal_constant(&self, ty: TypeId) -> Option<Constant> {
         match self.types.get(ty) {
             Type::NumberLiteral(bits) => Some(Constant::Number(f64::from_bits(*bits))),
             Type::StringLiteral(text) => Some(Constant::Text(text.clone())),
@@ -172,12 +206,10 @@ impl Checker {
         if kind == SymbolKind::Const && binding.type_ann.is_none() {
             self.declared.widening_consts.insert(index);
         }
-        let candidate = matches!(
-            init,
-            Expr::Lit(_) | Expr::Bin(_) | Expr::Unary(_) | Expr::Tpl(_) | Expr::Ident(_) | Expr::Member(_)
-        );
-        if kind == SymbolKind::Const && candidate {
-            self.declared.const_values.insert(index, init.clone());
+        if kind == SymbolKind::Const
+            && let Some((_, init)) = constant_of(declarator)
+        {
+            self.declared.const_values.insert(index, init);
         }
     }
 
@@ -201,6 +233,15 @@ impl Checker {
             self.report_official(18033, init.span(), message);
         }
     }
+}
+
+/// The name and the initializer of `const name = init` when it may be a constant enum expression: one without a type.
+pub(crate) fn constant_of(declarator: &VarDeclarator) -> Option<(String, Expr)> {
+    let (Pat::Ident(binding), Some(init)) = (&declarator.name, declarator.init.as_deref()) else { return None };
+    let init = without_const(init);
+    let candidate =
+        matches!(init, Expr::Lit(_) | Expr::Bin(_) | Expr::Unary(_) | Expr::Tpl(_) | Expr::Ident(_) | Expr::Member(_));
+    (candidate && binding.type_ann.is_none()).then(|| (binding.id.sym.to_string(), init.clone()))
 }
 
 /// Whether `expr` is a call of `Symbol`, which makes a new symbol.
@@ -251,7 +292,7 @@ impl Checker {
         if !matches!(binary.op, BinaryOp::LShift | BinaryOp::RShift | BinaryOp::ZeroFillRShift) {
             return;
         }
-        let Some(Constant::Number(by)) = self.enum_constant(&binary.right, &[], 0) else { return };
+        let Some(Constant::Number(by)) = self.enum_constant(&binary.right, Earlier::NONE, 0) else { return };
         if by.abs() < SHIFT_WIDTH {
             return;
         }
