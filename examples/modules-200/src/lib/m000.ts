@@ -1,4 +1,3 @@
-
 /** The records of module 0. */
 export interface Item000 {
   readonly id: number;
@@ -7,9 +6,13 @@ export interface Item000 {
   weight?: number;
 }
 
-export type Kind000 = "small" | "medium" | "large";
+type Kind000 = "small" | "medium" | "large";
 
-export enum Level000 { Low = 1, Mid = 2, High = 3 }
+enum Level000 {
+  Low = 1,
+  Mid = 2,
+  High = 3,
+}
 
 export function score000(item: Item000): number {
   let total = item.id * 31 + item.name.length;
@@ -19,7 +22,7 @@ export function score000(item: Item000): number {
   return item.weight === undefined ? total : total * item.weight;
 }
 
-export function kindOf000(value: number): Kind000 {
+function kindOf000(value: number): Kind000 {
   if (value < 10) return "small";
   return value < 100 ? "medium" : "large";
 }
@@ -51,4 +54,3 @@ export class Store000<T extends Item000 = Item000> {
 }
 
 export const defaults000: Readonly<Item000> = { id: 0, name: "m000", tags: ["a", "b"] };
-

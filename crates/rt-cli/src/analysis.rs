@@ -10,7 +10,7 @@ use rtc_hints::rewrites::complete;
 use rtc_resolve::entries::{Entries, Entry, EntryKind, entries};
 use rtc_resolve::graph::{Graph, GraphModule, build_with};
 use rtc_resolve::provider::SourceProvider;
-use rtc_resolve::rules::{Root, TargetKind};
+use rtc_resolve::rules::{Context, Root, TargetKind};
 use rtc_types::{Checked, File, Linked, check_linked};
 
 use crate::pool::Threads;
@@ -48,12 +48,28 @@ pub fn analyse(
     let context = project.context()?;
     let mut roots = entries(files, &context.project);
     if !paths.is_empty() {
-        roots = chosen(project, roots, paths)?;
+        roots.entries = chosen(project, &roots, paths)?;
     }
-    let mut graph = build_with(files, &context, &roots, &threads);
+    let mut analysis = built(project, &context, &roots, threads, files);
+    if !paths.is_empty() {
+        let chosen = &analysis.graph.entries;
+        analysis.found.retain(|d| d.primary.as_ref().is_none_or(|p| chosen.contains(&p.span.file)));
+    }
+    Ok(analysis)
+}
+
+/// Checks the modules that these entry points reach.
+pub(crate) fn built(
+    project: &Project,
+    context: &Context,
+    roots: &Entries,
+    threads: Threads,
+    files: &(dyn SourceProvider + Sync),
+) -> Analysis {
+    let mut graph = build_with(files, context, roots, &threads);
     let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
-    let mut found = of_entries(&roots, &graph);
-    found.extend(graph.diagnostics.iter().map(|d| diagnostic(d.code, &d.message, (d.index, d.start, d.end), "")));
+    let mut found = of_entries(roots, &graph);
+    found.extend(graph.diagnostics.iter().map(|d| place(d.code, &d.message, (d.index, d.start, d.end), "")));
     let (checked, typed) = check(&mut graph, &sources);
     found.extend(of_types(&checked, &typed));
     found.extend(rtx::warnings(&graph, Path::new(&context.toolchain)));
@@ -61,15 +77,11 @@ pub fn analyse(
         found.extend(drift);
         sources.push(file);
     }
-    if !paths.is_empty() {
-        let chosen: Vec<usize> = graph.entries.clone();
-        found.retain(|d| d.primary.as_ref().is_none_or(|p| chosen.contains(&p.span.file)));
-    }
-    Ok(Analysis { found: complete(found, &sources), sources, graph, checked, typed })
+    Analysis { found: complete(found, &sources), sources, graph, checked, typed }
 }
 
 /// The entry points the paths of the command leave: the files they name and the source files of the folders.
-fn chosen(project: &Project, all: Entries, paths: &[PathBuf]) -> Result<Entries, ProjectError> {
+pub(crate) fn chosen(project: &Project, all: &Entries, paths: &[PathBuf]) -> Result<Vec<Entry>, ProjectError> {
     let mut chosen: Vec<Entry> = Vec::new();
     for path in paths {
         let missing = |why: String| ProjectError::Missing(format!("cannot check `{}`: {why}", path.display()));
@@ -89,19 +101,29 @@ fn chosen(project: &Project, all: Entries, paths: &[PathBuf]) -> Result<Entries,
             chosen.push(known.unwrap_or(Entry { path: file, kind: EntryKind::Test, patterns: Vec::new() }));
         }
     }
-    Ok(Entries { entries: chosen, ..all })
+    Ok(chosen)
 }
 
-/// The TypeScript files at `real`, by their path in the project, sorted.
-fn source_files(real: &Path, inside: &Path, out: &mut Vec<String>) {
+/// The folders of a project whose files others wrote.
+const NOT_SOURCES: [&str; 2] = ["target", "node_modules"];
+
+/// Whether the name of a file is that of a TypeScript one.
+pub(crate) fn is_typescript(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| extension == "ts" || extension == "tsx")
+}
+
+/// The TypeScript files at `real`, by their path in the project, sorted; without declarations, hidden files and the
+/// folders of [`NOT_SOURCES`].
+pub(crate) fn source_files(real: &Path, inside: &Path, out: &mut Vec<String>) {
     if real.is_dir() {
         let mut names: Vec<_> =
             std::fs::read_dir(real).into_iter().flatten().flatten().map(|e| e.file_name()).collect();
         names.sort();
-        for name in names.iter().filter(|name| !name.to_string_lossy().starts_with('.')) {
+        let is_source = |name: &str| !name.starts_with('.') && !NOT_SOURCES.contains(&name);
+        for name in names.iter().filter(|name| is_source(&name.to_string_lossy())) {
             source_files(&real.join(name), &inside.join(name), out);
         }
-    } else if real.extension().is_some_and(|e| e == "ts" || e == "tsx") {
+    } else if is_typescript(real) {
         out.extend(inside.to_str().filter(|path| !path.ends_with(".d.ts")).map(str::to_owned));
     }
 }
@@ -113,7 +135,7 @@ fn source(module: &GraphModule) -> Source {
         Root::Std => Origin::Standard(format!("rt:{}", standard_name(&module.path))),
         Root::Dependency(name) => Origin::Dependency(name.clone()),
     };
-    Source { path: module.path.clone(), text: text(&module.source), origin }
+    Source { path: module.path.clone(), text: readable(&module.source), origin }
 }
 
 /// The name an import gives a module of the standard library: `collections/mod.ts` is `collections`.
@@ -123,7 +145,7 @@ fn standard_name(path: &str) -> &str {
 
 /// The text of a file with the offsets of the parser, which count from after a byte order mark: each byte that is not
 /// UTF-8 is a `?`.
-fn text(bytes: &[u8]) -> String {
+pub(crate) fn readable(bytes: &[u8]) -> String {
     let bytes = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes);
     bytes.utf8_chunks().fold(String::with_capacity(bytes.len()), |mut text, chunk| {
         text.push_str(chunk.valid());
@@ -132,7 +154,7 @@ fn text(bytes: &[u8]) -> String {
     })
 }
 
-fn diagnostic(code: &'static str, message: &str, at: (usize, u32, u32), label: &str) -> Diagnostic {
+pub(crate) fn place(code: &'static str, message: &str, at: (usize, u32, u32), label: &str) -> Diagnostic {
     let (file, start, end) = at;
     let base = Code::from_name(code).map_or_else(|| Diagnostic::error(code, message), |code| code.diagnostic(message));
     base.at(Span { file, start, end }, label)
@@ -141,15 +163,14 @@ fn diagnostic(code: &'static str, message: &str, at: (usize, u32, u32), label: &
 /// The problems of the entry points, at the start of their files.
 fn of_entries(roots: &Entries, graph: &Graph) -> Vec<Diagnostic> {
     let module = |path: &str| graph.entries.iter().copied().find(|id| graph.modules[*id].path == path);
-    let placed =
-        |d: &rtc_resolve::entries::Diagnostic| Some(diagnostic(d.code, &d.message, (module(&d.file)?, 0, 0), ""));
+    let placed = |d: &rtc_resolve::entries::Diagnostic| Some(place(d.code, &d.message, (module(&d.file)?, 0, 0), ""));
     roots.diagnostics.iter().filter_map(placed).collect()
 }
 
 /// The type errors and the strict rules.
 fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
     let found = checked.diagnostics.iter();
-    found.map(|d| diagnostic(d.code, &message(d), (typed[d.file], d.start, d.end), &d.label)).collect()
+    found.map(|d| place(d.code, &message(d), (typed[d.file], d.start, d.end), &d.label)).collect()
 }
 
 /// Checks the modules the graph has parsed: the program, and the module that each of its files is.

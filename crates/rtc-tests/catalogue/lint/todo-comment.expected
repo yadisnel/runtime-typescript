@@ -1,0 +1,9 @@
+error[lint::todo-comment]: a `TODO` leaves work for later
+ --> src/main.ts:1:4
+  |
+1 | // TODO: round the result
+  |    ^^^^ do it now
+  |
+  = help: Do the work now, or open an issue and remove the comment.
+
+1 error

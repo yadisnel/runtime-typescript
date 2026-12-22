@@ -1,0 +1,9 @@
+error[lint::unused-variable]: the variable `half` is never read
+ --> src/main.ts:2:9
+  |
+2 |   const half = width / 2;
+  |         ^^^^ nobody reads it
+  |
+  = help: Remove it, or start its name with `_` if it has to stay.
+
+1 error

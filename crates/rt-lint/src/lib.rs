@@ -44,6 +44,9 @@ pub fn lint(program: &Program, files: &[SourceFile<'_>]) -> Vec<Diagnostic> {
             rule(module, &mut found);
         }
     }
-    rules::exports::check(&modules, &mut found);
+    // What a module that does not parse imports is not known.
+    if modules.len() == files.len() {
+        rules::exports::check(&modules, &mut found);
+    }
     found
 }

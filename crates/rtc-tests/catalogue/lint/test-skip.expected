@@ -1,0 +1,9 @@
+error[lint::test-skip]: `skip` keeps a test from running
+ --> src/main.test.ts:2:1
+  |
+2 | test.skip("adds", () => undefined);
+  | ^^^^^^^^^ every test runs
+  |
+  = help: Fix the test, or remove it if it has no use.
+
+1 error

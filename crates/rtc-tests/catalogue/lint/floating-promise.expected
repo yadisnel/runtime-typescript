@@ -1,0 +1,10 @@
+error[lint::floating-promise]: nobody waits for this promise
+ --> src/main.ts:3:3
+  |
+3 |   save();
+  |   ^^^^^^ its errors are lost
+  |
+  = help: Write `await` before it, return it, keep it, or give it to `ctx.waitUntil`.
+  |     await save();
+
+1 error

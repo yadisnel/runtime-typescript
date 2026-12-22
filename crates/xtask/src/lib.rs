@@ -105,7 +105,7 @@ pub fn run_in(root: &Path, shell: &mut dyn Shell, args: &[String]) -> Result<(),
     let rest = &args[1..];
     let steps = |list: Vec<gates::Step>, shell: &mut dyn Shell| gates::run_all(shell, &list).map_err(Error::Failed);
     match command.as_str() {
-        "fmt" => steps(gates::fmt(root), shell),
+        "fmt" => steps(ctx(gates::fmt(root), "fmt").map_err(Error::Failed)?, shell),
         "lint" => steps(ctx(gates::lint(root), "lint").map_err(Error::Failed)?, shell),
         "test" => run_tests(root, shell, rest),
         "miri" => run_miri(root, shell),

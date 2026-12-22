@@ -1,0 +1,9 @@
+warning[lint::no-console]: the application writes with `console`
+ --> src/start.ts:2:3
+  |
+2 |   console.log("ready");
+  |   ^^^^^^^ use `rt:log`
+  |
+  = help: Write with `log` from `rt:log`: `log.info("text", { id })`.
+
+1 warning
