@@ -121,7 +121,8 @@ impl ModuleCx<'_> {
                 // A type of construct signatures alone is the one of a function that makes an object.
                 match properties.as_slice() {
                     [only] if only.name == CONSTRUCT_KEY => self.value_type(only.ty, span)?,
-                    _ => Type::Ptr,
+                    _ => self
+                        .naming_itself(id, span, |cx| Ok(cx.view_type(id, &properties, span)?.unwrap_or(Type::Ptr)))?,
                 }
             }
             Checked::Class(_) => {
@@ -259,6 +260,7 @@ impl ModuleCx<'_> {
             || (matches!(member, Type::Closure(_)) && self.closure_in(target).is_some())
             || (matches!(member, Type::Promise(_)) && self.promise_in(target).is_some())
             || self.fits_held(member, target)
+            || self.fits_view(member, target)
             || self.members(target).iter().any(|to| may_widen(member, to))
             || (member.is_object() && self.is_unknown(target))
     }
@@ -296,6 +298,7 @@ impl ModuleCx<'_> {
             flat.push(Type::promise(self.settled_with(&values)));
             by_text(self, &mut flat);
         }
+        let flat = self.without_viewed(flat);
         if let [only] = flat.as_slice() {
             return only.clone();
         }
