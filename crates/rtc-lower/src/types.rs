@@ -11,7 +11,8 @@ impl ModuleCx<'_> {
     /// The type of a value of the checker's type `id`. The result of a `void` function is `undefined` as a value, and
     /// a place of type `never` holds no value at all.
     pub fn value_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
-        let types = &self.program().types;
+        let shared = self.shared;
+        let types = &shared.objects.types;
         Ok(match types.get(id) {
             Checked::Void | Checked::Undefined | Checked::Never => Type::Undefined,
             Checked::Null => Type::Null,
@@ -28,13 +29,17 @@ impl ModuleCx<'_> {
                 let signature = self.signature(&calls[0], span)?;
                 Type::Closure(Box::new(signature))
             }
+            Checked::Object { calls, .. } if calls.is_empty() => Type::Ptr,
+            Checked::Array { element, .. } => Type::array(self.value_type(*element, span)?),
+            Checked::Tuple { elements, .. } => self.tuple(elements, span)?,
             _ => return self.fail(span, format!("a value of type `{}`", types.display(id))),
         })
     }
 
     /// The type of the result of a function: `void` when it gives no value.
     pub fn return_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
-        match self.program().types.get(id) {
+        let shared = self.shared;
+        match shared.objects.types.get(id) {
             Checked::Void | Checked::Never => Ok(Type::Void),
             _ => self.value_type(id, span),
         }
@@ -47,9 +52,6 @@ impl ModuleCx<'_> {
         }
         let mut params = Vec::new();
         for param in &signature.params {
-            if param.rest {
-                return self.fail(span, "a rest parameter");
-            }
             let ty = self.value_type(param.ty, span)?;
             params.push(if param.optional { self.union(&[ty, Type::Undefined]) } else { ty });
         }
@@ -58,9 +60,46 @@ impl ModuleCx<'_> {
 
     /// The signature of a function whose checker's type is `id`, which has one.
     pub fn signature_of(&mut self, id: TypeId, span: Span) -> Lower<rtc_ir::Signature> {
-        match self.program().types.get(id) {
+        let shared = self.shared;
+        match shared.objects.types.get(id) {
             Checked::Object { calls, .. } if calls.len() == 1 => self.signature(&calls[0], span),
             _ => self.fail(span, "a function with overloads"),
+        }
+    }
+
+    /// The types of the parameters of a function whose checker's type is `id`.
+    pub fn parameter_types(&self, id: TypeId) -> Vec<TypeId> {
+        match self.types().get(id) {
+            Checked::Object { calls, .. } => calls.iter().take(1).flat_map(|c| &c.params).map(|p| p.ty).collect(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether the function whose checker's type is `id` ends in a rest parameter.
+    pub fn has_rest(&self, id: TypeId) -> bool {
+        let types = self.types();
+        types.members(id).into_iter().any(|member| match types.get(member) {
+            Checked::Object { calls, .. } => calls.iter().any(|c| c.params.last().is_some_and(|p| p.rest)),
+            _ => false,
+        })
+    }
+
+    /// The types of the element at `position` of the arrays and the tuples among `types`.
+    pub fn element_types(&self, types: &[TypeId], position: usize) -> Vec<TypeId> {
+        let members = types.iter().flat_map(|ty| self.types().members(*ty));
+        let elements = members.filter_map(|member| match self.types().get(member) {
+            Checked::Array { element, .. } => Some(*element),
+            Checked::Tuple { elements, .. } => elements.get(position).copied(),
+            _ => None,
+        });
+        elements.collect()
+    }
+
+    /// The type of the field at `position` of an object.
+    pub fn field_of(&self, object: &Type, position: usize) -> Type {
+        match object {
+            Type::Struct(shape) => self.out.shapes[*shape as usize].fields[position].ty.clone(),
+            other => other.clone(),
         }
     }
 
@@ -70,6 +109,19 @@ impl ModuleCx<'_> {
             Type::Union(id) => self.out.unions[*id as usize].clone(),
             ty => vec![ty.clone()],
         }
+    }
+
+    /// The signature of the functions `ty` holds, when they all have the same one.
+    pub fn closure_in(&self, ty: &Type) -> Option<rtc_ir::Signature> {
+        let members = self.members(ty);
+        let mut closures = members.iter().filter_map(|m| if let Type::Closure(s) = m { Some(&**s) } else { None });
+        closures.next().filter(|_| closures.next().is_none()).cloned()
+    }
+
+    /// Whether a value of type `member` can be a `target`: as it is, or a function through an adapter.
+    pub fn fits(&self, member: &Type, target: &Type) -> bool {
+        self.members(target).contains(member)
+            || (matches!(member, Type::Closure(_)) && self.closure_in(target).is_some())
     }
 
     /// The type of a value of one of `members`: the only one, or the union of all, the same one whatever their

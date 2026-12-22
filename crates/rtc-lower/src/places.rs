@@ -81,7 +81,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The field `field`, of type `ty`, of an object.
-    fn load_field(&mut self, object: Value, field: u32, ty: Type) -> Value {
+    pub fn load_field(&mut self, object: Value, field: u32, ty: Type) -> Value {
         self.body.emit(Op::LoadField { object, field }, ty)
     }
 
@@ -172,7 +172,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The value of a field of the environment.
-    fn captured(&mut self, field: u32) -> Value {
+    pub fn captured(&mut self, field: u32) -> Value {
         // Only a function with an environment has places in it.
         let env = self.env.unwrap_or(Value(0));
         let ty = match self.body.type_of(env) {
@@ -211,7 +211,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// Throws `ERR_TDZ` when `ready` is false.
-    fn check_ready(&mut self, ready: Value, symbol: SymbolId) {
+    pub fn check_ready(&mut self, ready: Value, symbol: SymbolId) {
         let (fail, next) = (self.body.block(), self.body.block());
         self.body.branch(ready, next, fail);
         self.body.go_to(fail);

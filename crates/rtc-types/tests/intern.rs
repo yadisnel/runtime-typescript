@@ -48,6 +48,7 @@ fn types_show_as_the_official_messages_write_them() {
                 optional: false,
                 readonly: true,
                 access: rtc_types::intern::Access::Public,
+                on_prototype: false,
             },
             Property {
                 name: "y".to_owned(),
@@ -55,6 +56,7 @@ fn types_show_as_the_official_messages_write_them() {
                 optional: true,
                 readonly: false,
                 access: rtc_types::intern::Access::Public,
+                on_prototype: false,
             },
         ],
         calls: Vec::new(),

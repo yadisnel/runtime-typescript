@@ -1,0 +1,226 @@
+//! Promises (FR-009): the state, the continuations in the order they were registered, the reason of a rejection and
+//! the value, unboxed. What waits on a promise runs in later microtasks, in the order it was registered (009 FR-005).
+
+use std::ptr::NonNull;
+
+use rt_gc::generations::{ArenaStore, write_barrier, write_barrier_ambiguous};
+use rt_gc::header::{Header, Region};
+use rt_gc::object::{header, kind};
+use rt_gc::type_info::AMBIGUOUS;
+use rt_gc::{Heap, OutOfMemory, TypeInfo};
+
+use crate::alloc::{allocate, region_beside};
+use crate::microtasks;
+
+/// The offset of the value in a promise.
+pub const VALUE_OFFSET: usize = size_of::<Promise>();
+
+/// The state of a promise.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u32)]
+pub enum PromiseState {
+    /// Neither resolved nor rejected.
+    Pending = 0,
+    /// Resolved with the value.
+    Fulfilled = 1,
+    /// Rejected with the reason.
+    Rejected = 2,
+}
+
+/// Flag: something awaited the promise, so a rejection has a handler.
+pub const FLAG_HANDLED: u32 = 1;
+
+/// The start of a promise; the value of type `T` follows it.
+#[derive(Debug)]
+#[repr(C)]
+pub struct Promise {
+    /// The header, with the type id of `promise <T>`.
+    pub header: Header,
+    /// The state.
+    pub state: PromiseState,
+    /// [`FLAG_HANDLED`].
+    pub flags: u32,
+    /// The last continuation registered, which links to the one before; null when there is none.
+    pub continuations: *mut Continuation,
+    /// The error of a rejection; null otherwise.
+    pub reason: *mut u8,
+}
+
+/// A state machine waiting on a promise.
+#[derive(Debug)]
+#[repr(C)]
+pub struct Continuation {
+    /// The header, of kind [`CONTINUATION`](rt_gc::object::kind::CONTINUATION).
+    pub header: Header,
+    /// The function that resumes the state machine.
+    pub resume: extern "C-unwind" fn(*mut u8),
+    /// The state struct it takes.
+    pub state: *mut u8,
+    /// The continuation registered before this one, or null.
+    pub previous: *mut Self,
+}
+
+/// Why a promise did not take a value or a continuation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PromiseError {
+    /// It would have pointed from the heap into an arena.
+    Arena(ArenaStore),
+    /// There is no memory for the continuation.
+    Memory(OutOfMemory),
+}
+
+impl From<ArenaStore> for PromiseError {
+    fn from(error: ArenaStore) -> Self {
+        Self::Arena(error)
+    }
+}
+
+impl From<OutOfMemory> for PromiseError {
+    fn from(error: OutOfMemory) -> Self {
+        Self::Memory(error)
+    }
+}
+
+/// A pending promise of `type_id`, a registered type.
+///
+/// # Errors
+///
+/// [`OutOfMemory`] when the core has no room.
+pub fn new_promise(type_id: u32, region: Region) -> Result<NonNull<u8>, OutOfMemory> {
+    // All zeros: pending, without continuations nor reason.
+    allocate(type_id, TypeInfo::of(type_id).size as usize, region)
+}
+
+/// Runs the barrier of every pointer of `value`, about to be the value of `promise`.
+///
+/// # Safety
+///
+/// `promise` is a live promise whose type has the pointers `offsets`, and `value` points to a value of its type.
+unsafe fn check_value(promise: NonNull<u8>, offsets: &[u32], value: *const u8) -> Result<(), ArenaStore> {
+    for offset in offsets {
+        let at = (offset & !AMBIGUOUS) as usize;
+        let Some(inside) = at.checked_sub(VALUE_OFFSET) else { continue };
+        let field = promise.as_ptr().wrapping_add(at);
+        // SAFETY: the caller's contract: a pointer-sized field is there in both. The value may be anywhere, so nothing
+        // is assumed about its alignment.
+        unsafe {
+            let pointer = value.add(inside).cast::<*mut u8>().read_unaligned();
+            if offset & AMBIGUOUS == 0 {
+                write_barrier(promise, field, pointer)?;
+            } else {
+                write_barrier_ambiguous(promise, field, pointer.addr())?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Fulfills a pending promise with the value at `value`; one that is settled stays as it is.
+///
+/// # Errors
+///
+/// [`ArenaStore`] when the promise is in the heap and the value points into an arena.
+///
+/// # Safety
+///
+/// `promise` is a live promise and `value` points to a value of its type, or is anything when the type has none.
+pub unsafe fn resolve(promise: NonNull<u8>, value: *const u8) -> Result<(), ArenaStore> {
+    let object = promise.cast::<Promise>().as_ptr();
+    // SAFETY: the caller's contract; the size of the type is that of the promise with its value.
+    unsafe {
+        if (*object).state != PromiseState::Pending {
+            return Ok(());
+        }
+        let info = TypeInfo::of(header(promise).type_id());
+        let size = info.size as usize - VALUE_OFFSET;
+        if size > 0 {
+            check_value(promise, info.pointer_offsets, value)?;
+            promise.add(VALUE_OFFSET).copy_from_nonoverlapping(NonNull::new_unchecked(value.cast_mut()), size);
+        }
+        settle(object, PromiseState::Fulfilled);
+    }
+    Ok(())
+}
+
+/// Rejects a pending promise with `reason`; one that is settled stays as it is.
+///
+/// # Errors
+///
+/// [`ArenaStore`] when the promise is in the heap and the error in an arena.
+///
+/// # Safety
+///
+/// `promise` is a live promise and `reason` a live error.
+pub unsafe fn reject(promise: NonNull<u8>, reason: *mut u8) -> Result<(), ArenaStore> {
+    let object = promise.cast::<Promise>().as_ptr();
+    // SAFETY: the caller's contract.
+    unsafe {
+        if (*object).state != PromiseState::Pending {
+            return Ok(());
+        }
+        write_barrier(promise, (&raw const (*object).reason).cast(), reason)?;
+        (*object).reason = reason;
+        settle(object, PromiseState::Rejected);
+    }
+    Ok(())
+}
+
+/// Ends a pending promise: a microtask for each continuation, the first registered first.
+///
+/// # Safety
+///
+/// `promise` is a live promise.
+unsafe fn settle(promise: *mut Promise, state: PromiseState) {
+    // SAFETY: the caller's contract. The continuations are live: the promise points to the last one, and each one to
+    // the one before; nothing here allocates in the heap.
+    unsafe {
+        (*promise).state = state;
+        let mut next = std::mem::replace(&mut (*promise).continuations, std::ptr::null_mut());
+        let mut waiting = Vec::new();
+        while let Some(continuation) = next.as_ref() {
+            waiting.push((continuation.resume, continuation.state));
+            next = continuation.previous;
+        }
+        for (resume, state) in waiting.into_iter().rev() {
+            microtasks::enqueue(resume, state);
+        }
+    }
+}
+
+/// Runs `resume` with `state` in a microtask once `promise` is settled.
+///
+/// # Errors
+///
+/// [`PromiseError::Arena`] when the promise is in the heap and the state in an arena, which can end before the promise
+/// is settled; [`PromiseError::Memory`] when there is no room for the continuation.
+///
+/// # Safety
+///
+/// `promise` is a live promise, and `state` a live object or null.
+pub unsafe fn wait(
+    state: *mut u8,
+    promise: NonNull<u8>,
+    resume: extern "C-unwind" fn(*mut u8),
+) -> Result<(), PromiseError> {
+    let object = promise.cast::<Promise>().as_ptr();
+    // SAFETY: the caller's contract. The handle keeps the state alive while the continuation is made; the caller's frame
+    // keeps the promise.
+    unsafe {
+        (*object).flags |= FLAG_HANDLED;
+        if (*object).state != PromiseState::Pending {
+            microtasks::enqueue(resume, state);
+            return Ok(());
+        }
+        let _alive = NonNull::new(state).map(Heap::root);
+        let _promise = Heap::root(promise);
+        let made = allocate(kind::CONTINUATION, size_of::<Continuation>(), region_beside(promise))?;
+        let continuation = made.cast::<Continuation>().as_ptr();
+        write_barrier(promise, (&raw const (*object).continuations).cast(), made.as_ptr())?;
+        write_barrier(made, (&raw const (*continuation).state).cast(), state)?;
+        (*continuation).resume = resume;
+        (*continuation).state = state;
+        (*continuation).previous = (*object).continuations;
+        (*object).continuations = continuation;
+    }
+    Ok(())
+}

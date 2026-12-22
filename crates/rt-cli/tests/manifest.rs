@@ -116,6 +116,15 @@ fn the_policy_of_the_dependencies_is_not_a_dependency() {
 }
 
 #[test]
+fn a_key_in_quotes_is_one_key() {
+    let package = |exports: &str| format!("{PACKAGE}exports = {{ {exports} }}\n");
+    let manifest = manifest(&package("\".\" = \"src/mod.ts\", \"./a.b\" = \"src/a.ts\""));
+    assert_eq!(manifest.names("package.exports"), [".", "./a.b"]);
+    let found = read(&package("\"./two\" = 2"), 0).expect_err("a wrong value");
+    assert_eq!(found[0].message, "`package.exports.\"./two\"` is a text, and this is an integer");
+}
+
+#[test]
 fn a_value_of_another_kind_says_what_the_key_takes() {
     let cases = [
         ("server", "port = \"80\"", "`server.port` is a number from 0 to 65535, and this is a string"),

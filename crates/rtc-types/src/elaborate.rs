@@ -1,53 +1,78 @@
-//! Where a value that does not fit is reported (007 FR-001): inside a function whose body is an expression, at what it
-//! returns, and inside an object literal, at the property of the closest member of a union.
+//! Where a value that does not fit its target is wrong (007 T005): the official compiler puts the error on the part of
+//! a literal or on the value an arrow returns when that part alone explains it.
 
-use rtc_swc::ast::{ArrowExpr, ArrowFunctionBody, Expr, ObjectLit, Pat, Prop, PropOrSpread};
+use rtc_swc::ast::{ArrowFunctionBody, Expr, ObjectLit, Prop, PropOrSpread};
 use rtc_swc::common::{Span, Spanned};
 
-use crate::binder::{Checker, SymbolKind};
+use crate::binder::Checker;
+use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Signature, Type, TypeId, well_known};
 
+/// A part of a value that does not fit: its type, the type expected there and where it is.
+type Misfit = (TypeId, TypeId, Span);
+
 impl Checker {
-    /// Reports what `arrow`, of type `ty`, returns when that is what keeps it out of `target`; whether it did. The
-    /// official compiler looks inside an arrow without annotated parameters whose body is an expression.
-    pub(crate) fn elaborate_arrow(&mut self, arrow: &ArrowExpr, ty: TypeId, target: TypeId) -> bool {
-        let ArrowFunctionBody::Expr(body) = arrow.body.as_ref() else { return false };
-        let annotated = |pat: &Pat| match pat {
-            Pat::Ident(binding) => binding.type_ann.is_some(),
-            Pat::Assign(_) | Pat::Object(_) | Pat::Array(_) => true,
-            _ => false,
-        };
-        if arrow.params.iter().any(annotated) || arrow.is_async {
-            return false;
+    /// The parts of `expr`, a value of type `source`, that keep it out of `target`; none when no part alone does.
+    pub(crate) fn misfits(&mut self, expr: &Expr, source: TypeId, target: TypeId) -> Vec<Misfit> {
+        // What a type parameter's property is depends on its type argument: the whole value is wrong.
+        if matches!(self.types.get(target), Type::Param(_) | Type::Utility { .. }) {
+            return Vec::new();
         }
-        let (Some(own), Some(wanted)) = (self.first_signature(ty), self.first_signature(target)) else { return false };
-        if wanted.ret == well_known::VOID || !wanted.type_params.is_empty() || self.assignable(own.ret, wanted.ret) {
-            return false;
+        match expr {
+            Expr::Paren(paren) => self.misfits(&paren.expr, source, target),
+            Expr::Arrow(arrow) => match arrow.body.as_ref() {
+                ArrowFunctionBody::Expr(body) if arrow.params.iter().all(crate::generics::untyped) => {
+                    self.returned_misfits(body, source, target)
+                }
+                _ => Vec::new(),
+            },
+            Expr::Object(object) => {
+                let mut found = Vec::new();
+                for prop in &object.props {
+                    let PropOrSpread::Prop(prop) = prop else { continue };
+                    let Prop::KeyValue(kv) = prop.as_ref() else { continue };
+                    let Some(name) = prop_name(&kv.key) else { continue };
+                    let (Some(own), Some(wanted)) = (self.own_property(source, &name), self.property(target, &name))
+                    else {
+                        continue;
+                    };
+                    found.extend(self.part_misfits(&kv.value, own, wanted, kv.key.span()));
+                }
+                found
+            }
+            _ => Vec::new(),
         }
-        let reported = self.diagnostics.len();
-        if matches!(crate::flow::unparenthesized(body), Expr::Object(_) | Expr::Array(_) | Expr::Arrow(_)) {
-            self.check_returned_literal(arrow, body, &own, wanted.ret);
-        }
-        if self.diagnostics.len() == reported {
-            let message = self.not_assignable(own.ret, wanted.ret, false);
-            self.report(codes::NOT_ASSIGNABLE, body.span(), message);
-        }
-        true
     }
 
-    /// Checks the literal an arrow returns part by part, among the arrow's parameters.
-    fn check_returned_literal(&mut self, arrow: &ArrowExpr, body: &Expr, own: &Signature, wanted: TypeId) {
-        self.push_scope();
-        for (pat, param) in arrow.params.iter().zip(&own.params) {
-            if let Pat::Ident(binding) = pat {
-                let index = self.declare(&binding.id.sym, param.ty, SymbolKind::Parameter, binding.id.span);
-                self.symbols[index].reached = true;
-                self.mark_assigned(index);
-            }
+    /// The misfits of a part of a value: those inside it, or the part itself at `at`.
+    fn part_misfits(&mut self, part: &Expr, source: TypeId, target: TypeId, at: Span) -> Vec<Misfit> {
+        if self.assignable(source, target) {
+            return Vec::new();
         }
-        self.check_against(body, wanted, body.span(), false);
-        self.pop_scope();
+        let inner = self.misfits(part, source, target);
+        if inner.is_empty() { vec![(source, target, at)] } else { inner }
+    }
+
+    /// The misfit of an arrow's returned expression, when what it returns is what does not fit.
+    fn returned_misfits(&mut self, body: &Expr, source: TypeId, target: TypeId) -> Vec<Misfit> {
+        let (Some(own), Some(wanted)) = (self.only_signature(source), self.only_signature(target)) else {
+            return Vec::new();
+        };
+        if wanted.ret == well_known::VOID || !wanted.type_params.is_empty() {
+            return Vec::new();
+        }
+        self.part_misfits(body, own.ret, wanted.ret, body.span())
+    }
+
+    /// The one call signature of a function type.
+    fn only_signature(&mut self, ty: TypeId) -> Option<Signature> {
+        let ty = self.non_null(ty);
+        let ty = self.types.expand(ty);
+        match self.types.get(ty) {
+            Type::Object { calls, .. } if calls.len() == 1 => calls.first().cloned(),
+            _ => None,
+        }
     }
 
     /// The object type of union `target` that shares the most properties with the object `source`: the official
@@ -140,5 +165,5 @@ fn named_key(prop: &Prop) -> Option<(String, Span)> {
         Prop::Setter(setter) => &setter.key,
         Prop::Assign(_) => return None,
     };
-    crate::classes::prop_name(key).map(|name| (name, key.span()))
+    prop_name(key).map(|name| (name, key.span()))
 }

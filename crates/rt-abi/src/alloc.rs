@@ -1,0 +1,119 @@
+//! Allocation for compiled code: objects by region, and arrays with their buffers (FR-005, FR-011).
+
+use std::ptr::NonNull;
+
+use rt_gc::generations::write_barrier;
+use rt_gc::header::Region;
+use rt_gc::object::{Elements, header, kind};
+use rt_gc::{Arena, Heap, OutOfMemory};
+
+use crate::array::{Array, ELEMENTS_OFFSET, buffer_size, grown_capacity};
+
+/// The region compiled code asks for: 1 is the current arena, or the heap when there is none; anything else, the heap.
+#[must_use]
+pub const fn region(value: u8) -> Region {
+    if value == Region::Arena as u8 { Region::Arena } else { Region::Heap }
+}
+
+/// A zeroed object of `size` bytes in `region`.
+///
+/// # Errors
+///
+/// [`OutOfMemory`] when the core has no room.
+pub fn allocate(type_id: u32, size: usize, region: Region) -> Result<NonNull<u8>, OutOfMemory> {
+    if region == Region::Arena { Arena::try_alloc(type_id, size) } else { Heap::try_alloc(type_id, size) }
+}
+
+/// The region for something that `owner` will point to and that must live as long: an arena object of the current
+/// arena shares it, and one of an arena around it takes the heap, which the arenas in use keep alive.
+///
+/// # Safety
+///
+/// `owner` is a live object.
+#[must_use]
+pub unsafe fn region_beside(owner: NonNull<u8>) -> Region {
+    // SAFETY: the caller's contract.
+    let in_arena = unsafe { header(owner) }.region() == Region::Arena;
+    if in_arena && Arena::current_holds(owner.as_ptr()) { Region::Arena } else { Region::Heap }
+}
+
+/// An empty buffer for `capacity` elements.
+fn new_buffer(
+    (elem_type, elem_size): (u32, u32),
+    capacity: i64,
+    region: Region,
+) -> Result<NonNull<Elements>, OutOfMemory> {
+    let size = buffer_size(capacity, elem_size).ok_or(OutOfMemory { size: usize::MAX })?;
+    let buffer = allocate(kind::ELEMENTS, size, region)?.cast::<Elements>();
+    // SAFETY: a new object with room for the preamble.
+    unsafe {
+        (*buffer.as_ptr()).elem_type = elem_type;
+        (*buffer.as_ptr()).elem_size = elem_size;
+    }
+    Ok(buffer)
+}
+
+/// Makes `buffer`, with room for `capacity` elements, the one of `array`.
+///
+/// # Safety
+///
+/// Both are live, `array` is writable, and `buffer` lives as long as it.
+unsafe fn set_buffer(array: NonNull<Array>, buffer: NonNull<Elements>, capacity: i64) {
+    let object = array.as_ptr();
+    // SAFETY: the caller's contract. An arena buffer only goes to an arena array, so the barrier finds nothing.
+    unsafe {
+        let _ = write_barrier(array.cast(), (&raw const (*object).elements).cast(), buffer.as_ptr().cast());
+        (*object).elements = buffer.as_ptr().cast::<u8>().add(ELEMENTS_OFFSET);
+        (*object).capacity = capacity;
+    }
+}
+
+/// An empty array with room for `capacity` elements of `elem_size` bytes, whose pointers are those of the type
+/// `elem_type`.
+///
+/// # Errors
+///
+/// [`OutOfMemory`] when the core has no room or no memory could hold the capacity.
+pub fn new_array(elem: (u32, u32), capacity: i64, region: Region) -> Result<NonNull<u8>, OutOfMemory> {
+    // First the array, so that a collection between the two never makes the buffer older than what points to it.
+    let array = allocate(kind::ARRAY, size_of::<Array>(), region)?;
+    if capacity != 0 {
+        let _alive = Heap::root(array);
+        let buffer = new_buffer(elem, capacity, region)?;
+        // SAFETY: two new objects of the same region.
+        unsafe { set_buffer(array.cast(), buffer, capacity) };
+    }
+    Ok(array)
+}
+
+/// Makes room in `array`, whose elements are `elem`, for `needed` of them, doubling its capacity.
+///
+/// # Errors
+///
+/// [`OutOfMemory`] when the core has no room; the array is as before.
+///
+/// # Safety
+///
+/// `array` is a live array of elements of that type and size, and the caller keeps it alive.
+pub unsafe fn grow(array: NonNull<u8>, elem: (u32, u32), needed: i64) -> Result<(), OutOfMemory> {
+    let object = array.cast::<Array>();
+    // SAFETY: the caller's contract.
+    let (length, capacity, old) =
+        unsafe { ((*object.as_ptr()).length, (*object.as_ptr()).capacity, (*object.as_ptr()).elements) };
+    if needed <= capacity {
+        return Ok(());
+    }
+    let capacity = grown_capacity(capacity, needed);
+    // SAFETY: the caller's contract.
+    let region = unsafe { region_beside(array) };
+    let buffer = new_buffer(elem, capacity, region)?;
+    if let Some(old) = NonNull::new(old) {
+        // The old buffer holds `length` elements, so their bytes fit in memory.
+        let bytes = usize::try_from(length).unwrap_or(0) * elem.1 as usize;
+        // SAFETY: both buffers have room for the elements in use, and the new one is apart from the old one.
+        unsafe { buffer.cast::<u8>().add(ELEMENTS_OFFSET).copy_from_nonoverlapping(old, bytes) };
+    }
+    // SAFETY: a live array and a buffer beside it.
+    unsafe { set_buffer(object, buffer, capacity) };
+    Ok(())
+}

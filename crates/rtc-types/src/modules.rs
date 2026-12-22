@@ -11,6 +11,7 @@ use rtc_swc::common::{Span, Spanned};
 use crate::binder::{Checker, Scope, SymbolKind};
 use crate::codes;
 use crate::intern::{Property, Type, TypeId, well_known};
+use crate::links::Links;
 
 /// What a module exports under one name.
 #[derive(Clone, Debug)]
@@ -72,56 +73,9 @@ fn as_type_only(found: Resolved) -> Resolved {
     Resolved { value: None, type_only_value: found.value.is_some() || found.type_only_value, ..found }
 }
 
-/// The extensions an import without one may name, in the order the official compiler tries them.
-const EXTENSIONS: [&str; 4] = ["", ".ts", ".tsx", "/index.ts"];
-
-/// The module `specifier` names from the module named `from`, among `names`: relative specifiers only, with or
-/// without an extension, a `.js` one standing for `.ts`.
-pub(crate) fn resolve_specifier(names: &[String], from: &str, specifier: &str) -> Option<usize> {
-    // A path from the root of the file system (`/lib/values`) is outside the project, as the official compiler
-    // reads it.
-    if specifier.starts_with('/') {
-        return None;
-    }
-    if !(specifier.starts_with("./") || specifier.starts_with("../")) {
-        // A module of the standard library (`rt:ui/jsx-runtime`) is the program's file of that name; any other bare
-        // name is a package, which the official compiler looks for in `node_modules` and never in the program.
-        if !specifier.starts_with("rt:") {
-            return None;
-        }
-        return names.iter().position(|n| [".d.ts", ".ts", ".tsx"].iter().any(|e| *n == format!("{specifier}{e}")));
-    }
-    let mut parts: Vec<&str> =
-        from.split('/').collect::<Vec<_>>().split_last().map(|(_, dir)| dir.to_vec()).unwrap_or_default();
-    for part in specifier.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            part => parts.push(part),
-        }
-    }
-    let joined = parts.join("/");
-    let stem = joined.strip_suffix(".js").map_or_else(|| joined.clone(), |s| format!("{s}.ts"));
-    for base in [&stem, &joined] {
-        for extension in EXTENSIONS {
-            // A program may name its files from the root (`/a.ts`): both sides are compared without it.
-            let candidate = format!("{base}{extension}");
-            let candidate = candidate.trim_start_matches('/');
-            if let Some(index) = names.iter().position(|n| n.trim_start_matches('/') == candidate) {
-                return Some(index);
-            }
-        }
-    }
-    None
-}
-
 impl Checker {
     /// Records what `module` (the module being checked) exports.
     pub fn collect_exports(&mut self, index: usize, module: &Module) {
-        let module_names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
-        let from = module_names[index].clone();
         self.check_default_exports(module);
         for item in &module.body {
             let ModuleItem::ModuleDecl(decl) = item else { continue };
@@ -153,7 +107,7 @@ impl Checker {
                 ModuleDecl::ExportNamed(named) => self.collect_named(index, named),
                 ModuleDecl::ExportAll(all) => {
                     let source = all.src.value.to_string_lossy().into_owned();
-                    if let Some(module) = resolve_specifier(&module_names, &from, &source) {
+                    if let Some(module) = self.links.target(index, &source) {
                         if all.type_only {
                             self.modules[index].type_star.push(module);
                         } else {
@@ -171,10 +125,8 @@ impl Checker {
 
     /// Records the names of `export { … }` and `export { … } from`, as module `index` exports them.
     fn collect_named(&mut self, index: usize, named: &rtc_swc::ast::NamedExport) {
-        let module_names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
-        let from = module_names[index].clone();
         let source = named.src.as_ref().map(|s| s.value.to_string_lossy().into_owned());
-        let target = source.as_deref().and_then(|s| resolve_specifier(&module_names, &from, s));
+        let target = source.as_deref().and_then(|s| self.links.target(index, s));
         for listed in &named.specifiers {
             if let (ExportSpecifier::Namespace(namespace), Some(module)) = (listed, target) {
                 self.collect_namespace_export(index, export_name(&namespace.name), module, named.type_only);
@@ -393,10 +345,9 @@ impl Checker {
 
     /// Binds, before the module is hoisted, the imports of modules already hoisted or not in the program.
     pub(crate) fn bind_early_imports(&mut self, module: &Module, hoisted: &[bool]) {
-        let names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
         for import in module.body.iter().filter_map(as_import) {
             let specifier = import.src.value.to_string_lossy().into_owned();
-            let target = resolve_specifier(&names, &names[self.file], &specifier);
+            let target = self.links.target(self.file, &specifier);
             // `import * as name` makes an object of the exported values, whose types are known once their module is
             // checked: it is bound then.
             let namespace = import.specifiers.iter().any(|s| matches!(s, ImportSpecifier::Namespace(_)));
@@ -404,7 +355,7 @@ impl Checker {
                 self.bind_import(import);
                 self.early_imports.insert((self.file, import.span));
             }
-            // Its name is declared now, so `export { ns }` exports it; its type comes when it is bound.
+            // Its name is declared now, so `export { ns }` exports it; its value's type comes when it is bound.
             for specifier in &import.specifiers {
                 if let ImportSpecifier::Namespace(namespace) = specifier {
                     let kind = if import.type_only { SymbolKind::TypeImport } else { SymbolKind::Const };
@@ -430,17 +381,28 @@ impl Checker {
     /// The module a specifier names; TS2307 when there is none, or TS2882 for an import of its side effects only
     /// (`import "m"`).
     fn resolve_module(&mut self, src: &rtc_swc::ast::Str, side_effect: bool) -> Option<usize> {
-        let module_names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
         let module_name = src.value.to_string_lossy().into_owned();
-        let target = resolve_specifier(&module_names, &module_names[self.file], &module_name);
-        if target.is_none() && side_effect {
+        let target = self.links.target(self.file, &module_name);
+        if target.is_some() || !self.links.reports_missing() {
+            return target;
+        }
+        if side_effect {
             let message = format!("Cannot find module or type declarations for side-effect import of '{module_name}'.");
             self.report_official(2882, src.span, message);
-        } else if target.is_none() {
+        } else {
             let message = format!("Cannot find module '{module_name}' or its corresponding type declarations.");
             self.report_official(2307, src.span, message);
         }
         target
+    }
+
+    /// Binds the imports that [`Self::bind_early_imports`] left.
+    pub(crate) fn bind_other_imports(&mut self, module: &Module) {
+        for import in module.body.iter().filter_map(as_import) {
+            if !self.early_imports.contains(&(self.file, import.span)) {
+                self.bind_import(import);
+            }
+        }
     }
 
     /// Binds the names an import declaration brings into the module being checked: TS2307 for a module that is not
@@ -611,9 +573,11 @@ impl Checker {
             if matches!(self.symbols[value].kind, SymbolKind::TypeImport | SymbolKind::TypeExport) {
                 continue;
             }
-            let ty = match self.declared.namespace_exports.get(&value).copied() {
-                Some(inner) => self.namespace_type_in(inner, outer),
-                None => self.symbols[value].ty,
+            let ty = if let Some(inner) = self.declared.namespace_exports.get(&value).copied() {
+                self.namespace_type_in(inner, outer)
+            } else {
+                self.type_late(value);
+                self.symbols[value].ty
             };
             properties.push(Property { readonly: true, ..Property::new(name, ty) });
         }
@@ -627,6 +591,24 @@ impl Checker {
         self.ambient = self.modules[index].name.ends_with(".d.ts");
         let scope = self.modules[index].scope.take().unwrap_or_default();
         self.scopes = vec![scope];
+    }
+
+    /// Runs `work` among the names of another module; nothing when they are not known yet. The names of the module
+    /// being checked go back to it meanwhile, since `work` may come back to them.
+    pub(crate) fn in_module<T>(&mut self, module: usize, work: impl FnOnce(&mut Self) -> T) -> Option<T> {
+        let scope = self.modules[module].scope.take()?;
+        let (file, ambient) = (self.file, self.ambient);
+        let mut scopes = std::mem::replace(&mut self.scopes, vec![scope]);
+        let inner = scopes.split_off(1);
+        self.modules[file].scope = scopes.pop();
+        self.file = module;
+        self.ambient = self.modules[module].name.ends_with(".d.ts");
+        let done = work(self);
+        self.modules[module].scope = std::mem::take(&mut self.scopes).into_iter().next();
+        self.scopes.extend(self.modules[file].scope.take());
+        self.scopes.extend(inner);
+        (self.file, self.ambient) = (file, ambient);
+        Some(done)
     }
 
     /// Keeps the scope of the module being checked for a later pass.
@@ -676,8 +658,7 @@ pub(crate) fn missing_export(module_name: &str, imported: &str, has_default: boo
 }
 
 /// The order to hoist modules in: each after the modules it imports, a cycle in the order of the files.
-pub(crate) fn hoisting_order(infos: &[ModuleInfo], modules: &[Option<Module>]) -> Vec<usize> {
-    let names: Vec<String> = infos.iter().map(|m| m.name.clone()).collect();
+pub(crate) fn hoisting_order(links: &Links, modules: &[Option<Module>]) -> Vec<usize> {
     let deps: Vec<Vec<usize>> = modules
         .iter()
         .enumerate()
@@ -686,8 +667,8 @@ pub(crate) fn hoisting_order(infos: &[ModuleInfo], modules: &[Option<Module>]) -
                 .iter()
                 .flat_map(|m| &m.body)
                 .filter_map(|item| sources(item))
-                .filter_map(|s| resolve_specifier(&names, &names[i], s))
-                .chain(module.iter().flat_map(|m| crate::import_types::imported_by_types(m, &names, &names[i])))
+                .filter_map(|s| links.target(i, s))
+                .chain(module.iter().flat_map(|m| crate::import_types::imported_by_types(m, links, i)))
                 .collect()
         })
         .collect();

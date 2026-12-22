@@ -15,5 +15,9 @@ io = false
 workspace = true
 
 [dependencies]
+rtc-diag = { path = "../rtc-diag" }
 rtc-swc = { path = "../rtc-swc" }
 rtc-types = { path = "../rtc-types" }
+
+[dev-dependencies]
+rt-abi = { path = "../rt-abi" }

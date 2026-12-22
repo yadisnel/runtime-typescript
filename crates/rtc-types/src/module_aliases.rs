@@ -12,7 +12,6 @@ use rtc_swc::common::{BytePos, Span};
 
 use crate::binder::{Checker, SymbolKind};
 use crate::intern::{Type, TypeId, well_known};
-use crate::modules::resolve_specifier;
 
 /// A name of a module: one it binds by importing it, or one it exports.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -92,11 +91,10 @@ impl Aliases {
 impl Checker {
     /// TS2303 at each import and each listed export whose name comes back to itself through the program's modules.
     pub(crate) fn check_alias_cycles(&mut self, modules: &[Option<Module>]) {
-        let names: Vec<String> = self.modules.iter().map(|m| m.name.clone()).collect();
         let mut aliases = Aliases::default();
         for (index, ast) in modules.iter().enumerate() {
             let Some(ast) = ast else { continue };
-            aliases.collect(index, ast, |src| resolve_specifier(&names, &names[index], &src.value.to_string_lossy()));
+            aliases.collect(index, ast, |src| self.links.target(index, &src.value.to_string_lossy()));
         }
         let file = self.file;
         for (alias, at) in &aliases.written {
@@ -227,7 +225,7 @@ impl Checker {
                 self.report_official(1392, alias.span, message);
             }
             self.bind_module_alias(alias, target);
-            self.check_type_only_path(target);
+            self.check_type_only_path(alias, target);
             self.check_alias_target(target, alias.is_export);
             self.check_alias_conflict(alias, module);
         }
@@ -297,13 +295,17 @@ impl Checker {
 
     /// Reports an alias of what only a type is known of, any name of its path included: TS1380 for a name `import
     /// type` brought, here or in the module it is read from, and TS1379 for one `export type` passed on.
-    fn check_type_only_path(&mut self, target: &TsEntityName) {
+    fn check_type_only_path(&mut self, alias: &TsImportEqualsDecl, target: &TsEntityName) {
         let mut path = target;
         while let TsEntityName::TsQualifiedName(qualified) = path {
             if let Some(module) = self.module_named(&qualified.left)
                 && let Some(found) = self.exported(module, &qualified.right.sym, 0)
             {
                 self.check_type_only_name(found.value, found.type_only_value, target);
+                // The alias names the type alone: reading it as a value is TS1362.
+                if let Some(symbol) = self.lookup_local(&alias.id.sym).filter(|_| found.type_only_value) {
+                    self.symbols[symbol].kind = SymbolKind::TypeExport;
+                }
             }
             path = &qualified.left;
         }
@@ -360,7 +362,7 @@ impl Checker {
     /// A namespace the program declares (`strict::namespace`) or one of the library (`Intl`).
     fn modelled_namespace(&self, name: &str) -> Option<()> {
         let own = self.lookup(name).is_some_and(|s| self.symbols[s].kind == SymbolKind::Function);
-        (own || name == "globalThis" || crate::builtins::lib_value(name)).then_some(())
+        (own || crate::builtins::lib_value(name)).then_some(())
     }
 
     /// TS2440 at an alias whose name a declaration of the module has with the same meaning, and TS2395 at both names

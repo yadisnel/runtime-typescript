@@ -2,6 +2,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use rtc_analysis::model::{ClassId, Model};
 use rtc_ir::{Function, Module, Op, Type, Value};
 use rtc_swc::ast::{Expr, Ident};
 use rtc_swc::common::{Span, Spanned};
@@ -9,8 +10,10 @@ use rtc_syntax::source_map::LineIndex;
 use rtc_types::intern::TypeId;
 use rtc_types::ir::{Program, SymbolId, SymbolKind};
 
+use crate::assign::written_name;
 use crate::body::Body;
 use crate::captures::Captures;
+use crate::objects::Objects;
 use crate::places::Place;
 use crate::{Options, Unsupported, runtime};
 
@@ -21,6 +24,12 @@ pub(crate) type Lower<T> = Result<T, Unsupported>;
 pub(crate) struct Shared<'a> {
     pub program: &'a Program,
     pub options: Options,
+    /// Its functions and its classes.
+    pub model: &'a Model<'a>,
+    /// The classes declared at the top level of a module, by their symbol.
+    pub classes: HashMap<SymbolId, ClassId>,
+    /// The shapes of the objects.
+    pub objects: Objects,
     /// The symbol declared by the name at each span.
     pub symbols: &'a HashMap<(usize, Span), SymbolId>,
     /// The functions declared at the top level of a module.
@@ -39,6 +48,24 @@ pub(crate) struct ModuleCx<'a> {
     pub unsupported: Vec<Unsupported>,
     /// How many functions have each name, to tell apart those with the same one.
     pub names: HashMap<String, usize>,
+    /// The shape of the instances of each class the module uses.
+    pub class_shapes: HashMap<ClassId, u32>,
+    /// The functions that call one of a signature through another, by both.
+    pub adapters: HashMap<String, String>,
+}
+
+/// What `this` is in a function: a value, or a field of the environment of an arrow.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Receiver {
+    Value(Value),
+    Captured(u32),
+}
+
+/// The class a function is a member of.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Scope {
+    pub class: ClassId,
+    pub is_static: bool,
 }
 
 /// A statement a `break` or a `continue` can name.
@@ -66,6 +93,37 @@ pub(crate) struct FunctionCx<'m, 'a> {
     pub labels: Vec<String>,
     /// The environment of a closure.
     pub env: Option<Value>,
+    /// The instance the function runs on.
+    pub this: Option<Receiver>,
+    pub scope: Option<Scope>,
+}
+
+/// The symbol that `symbol` stands for, with its imports followed.
+fn resolved(program: &Program, mut symbol: SymbolId) -> SymbolId {
+    while let Some(target) = program.symbols[symbol].target {
+        symbol = target;
+    }
+    symbol
+}
+
+/// The symbol a name of `file` refers to, the exported one for an import.
+fn referred(program: &Program, file: usize, ident: &Ident) -> Option<SymbolId> {
+    program.symbol_of(file, ident).map(|symbol| resolved(program, symbol))
+}
+
+/// The symbol `expr`, an expression of `file`, names: see [`ModuleCx::named`].
+pub(crate) fn named(program: &Program, file: usize, expr: &Expr) -> Option<SymbolId> {
+    match expr {
+        Expr::Ident(ident) => referred(program, file, ident),
+        Expr::Member(member) => {
+            let Expr::Ident(module) = &*member.obj else { return None };
+            let module = program.symbols[referred(program, file, module)?].namespace?;
+            let name = written_name(&member.prop)?;
+            let exports = &program.module(module)?.export_symbols;
+            exports.iter().find(|(n, _)| *n == name).map(|(_, symbol)| resolved(program, *symbol))
+        }
+        _ => None,
+    }
 }
 
 impl<'a> ModuleCx<'a> {
@@ -91,11 +149,12 @@ impl<'a> ModuleCx<'a> {
 
     /// The symbol a name refers to, the exported one for an import.
     pub fn referred(&self, ident: &Ident) -> Option<SymbolId> {
-        let mut symbol = self.program().symbol_of(self.file, ident)?;
-        while let Some(target) = self.program().symbols[symbol].target {
-            symbol = target;
-        }
-        Some(symbol)
+        referred(self.program(), self.file, ident)
+    }
+
+    /// The symbol `expr` names: a name, or a member of a module imported with `import * as`.
+    pub fn named(&self, expr: &Expr) -> Option<SymbolId> {
+        named(self.program(), self.file, expr)
     }
 
     /// Whether the symbol is a function declared at the top level of a module.
@@ -138,7 +197,18 @@ impl<'a> ModuleCx<'a> {
 impl<'m, 'a> FunctionCx<'m, 'a> {
     pub fn new(cx: &'m mut ModuleCx<'a>, name: String, ret: Type, span: Span) -> Self {
         let body = Body::new(cx.span(span));
-        Self { cx, body, name, places: HashMap::new(), ret, targets: Vec::new(), labels: Vec::new(), env: None }
+        Self {
+            cx,
+            body,
+            name,
+            places: HashMap::new(),
+            ret,
+            targets: Vec::new(),
+            labels: Vec::new(),
+            env: None,
+            this: None,
+            scope: None,
+        }
     }
 
     pub fn fail<T>(&self, span: Span, what: impl Into<String>) -> Lower<T> {

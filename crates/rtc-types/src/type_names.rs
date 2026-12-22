@@ -17,8 +17,8 @@ use crate::binder::{Checker, offset};
 use crate::codes;
 use crate::intern::{Type, TypeId, well_known};
 use crate::walk::{
-    Visit, walk_class, walk_constructor, walk_decl, walk_expr, walk_item, walk_module, walk_stmt, walk_type,
-    walk_type_element,
+    Visit, type_params, walk_class, walk_constructor, walk_decl, walk_expr, walk_item, walk_module, walk_stmt,
+    walk_type, walk_type_element,
 };
 
 /// What a name of a scope is.
@@ -196,6 +196,7 @@ impl<'a> Visit<'a> for Names<'_> {
             Expr::Arrow(arrow) => {
                 arrow.params.iter().for_each(|p| declare_pattern(p, &mut scope));
                 self.generic(arrow.type_params.as_deref(), scope, |names| {
+                    type_params(names, arrow.type_params.as_deref());
                     arrow.params.iter().for_each(|p| names.pat(p));
                     arrow.return_type.iter().for_each(|t| names.ts_type(&t.type_ann));
                     match arrow.body.as_ref() {
@@ -220,6 +221,7 @@ impl<'a> Visit<'a> for Names<'_> {
         let mut scope = HashMap::new();
         function.params.iter().for_each(|p| declare_pattern(&p.pat, &mut scope));
         self.generic(function.type_params.as_deref(), scope, |names| {
+            type_params(names, function.type_params.as_deref());
             function.this_param.iter().filter_map(|t| t.type_ann.as_ref()).for_each(|t| names.ts_type(&t.type_ann));
             for param in &function.params {
                 param.decorators.iter().for_each(|d| names.expr(&d.expr));
@@ -251,7 +253,6 @@ impl<'a> Visit<'a> for Names<'_> {
     fn class(&mut self, class: &'a Class) {
         self.generic(class.type_params.as_deref(), HashMap::new(), |names| {
             names.heritage(&class.implements);
-            class.super_type_params.iter().flat_map(|a| &a.params).for_each(|t| names.ts_type(t));
             names.keys(class.body.iter().filter_map(member_key), class.type_params.as_deref());
             walk_class(names, class);
         });
@@ -269,7 +270,7 @@ impl<'a> Visit<'a> for Names<'_> {
                 if let TsTypeQueryExpr::TsEntityName(name) = &query.expr_name {
                     self.value_name(leftmost(name), false);
                 }
-                query.type_args.iter().flat_map(|a| &a.params).for_each(|t| self.ts_type(t));
+                walk_type(self, ty);
             }
             TsType::TsFnOrConstructorType(function) => {
                 let (type_params, params) = match function {
@@ -285,18 +286,6 @@ impl<'a> Visit<'a> for Names<'_> {
                 self.within(scope, |names| {
                     mapped.name_type.iter().chain(&mapped.type_ann).for_each(|t| names.ts_type(t));
                 });
-            }
-            TsType::TsInferType(infer) => infer.type_param.constraint.iter().for_each(|t| self.ts_type(t)),
-            TsType::TsTypePredicate(predicate) => {
-                predicate.type_ann.iter().for_each(|t| self.ts_type(&t.type_ann));
-            }
-            TsType::TsImportType(import) => {
-                import.type_args.iter().flat_map(|a| &a.params).for_each(|t| self.ts_type(t));
-            }
-            TsType::TsLitType(literal) => {
-                if let TsLit::Tpl(template) = &literal.lit {
-                    template.types.iter().for_each(|t| self.ts_type(t));
-                }
             }
             TsType::TsTypeLit(literal) => {
                 if let [only] = literal.members.as_slice() {
@@ -322,7 +311,7 @@ impl Names<'_> {
         self.scopes.pop();
     }
 
-    /// [`Self::within`] with type parameters too, whose constraints and defaults are read in the same scope.
+    /// [`Self::within`] with type parameters too. `walk` reads their constraints and defaults, in the same scope.
     fn generic(
         &mut self,
         params: Option<&TsTypeParamDecl>,
@@ -333,10 +322,7 @@ impl Names<'_> {
         for param in params {
             scope.entry(param.name.sym.to_string()).or_default().ty = true;
         }
-        self.within(scope, |names| {
-            params.iter().flat_map(|p| p.constraint.iter().chain(&p.default)).for_each(|t| names.ts_type(t));
-            walk(names);
-        });
+        self.within(scope, walk);
     }
 
     /// A `try` with its three blocks, the names of its `catch` binding in reach of the second.

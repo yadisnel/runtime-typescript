@@ -21,6 +21,9 @@ const LIBRARY: &[(&str, &[&str], &[&str])] = &[
     ("AsyncIterableIterator", &["T"], &["next", "[Symbol.asyncIterator]"]),
 ];
 
+/// How many aliases of aliases [`Checker::unaliased`] opens.
+const MAX_ALIASES: usize = 8;
+
 /// The library types a `for…of` or a `for await…of` iterates, whose first type argument is the element.
 const ITERATED: &[&str] =
     &["Generator", "Iterable", "IterableIterator", "AsyncGenerator", "AsyncIterable", "AsyncIterableIterator"];
@@ -78,6 +81,7 @@ impl Checker {
                 ret: well_known::ERROR,
                 type_params: Vec::new(),
                 predicate: None,
+                method: false,
             }],
         });
         let mut properties: Vec<Property> = members.iter().map(|m| Property::new(*m, loose)).collect();
@@ -102,6 +106,39 @@ impl Checker {
         let Type::Instance { generic, args } = self.types.get(ty) else { return None };
         let is_one = names.iter().any(|n| self.library_generics.get(*n) == Some(generic));
         if is_one { args.get(index).copied() } else { None }
+    }
+
+    /// The library type an alias names (`type P<T> = Promise<T>`), or `ty` itself.
+    pub(crate) fn unaliased(&mut self, ty: TypeId) -> TypeId {
+        let mut current = ty;
+        for _ in 0..MAX_ALIASES {
+            let Type::Instance { generic, .. } = self.types.get(current) else { return ty };
+            if self.library_generics.values().any(|g| g == generic) {
+                return current;
+            }
+            current = self.types.expand_once(current);
+        }
+        ty
+    }
+
+    /// TS1064 for the return type of an `async` function that is not the library's `Promise`.
+    pub(crate) fn check_async_annotation(
+        &mut self,
+        kind: FunctionKind,
+        annotation: &rtc_swc::ast::TsTypeAnn,
+        declared: TypeId,
+    ) {
+        use rtc_swc::common::Spanned;
+        let named = self.unaliased(declared);
+        let promise = self.library_argument(named, &["Promise"], 0).is_some();
+        if !kind.is_async || kind.is_generator || promise || declared == well_known::ERROR {
+            return;
+        }
+        let shown = self.types.display(declared);
+        let message = format!(
+            "The return type of an async function or method must be the global Promise<T> type. Did you mean to write 'Promise<{shown}>'?"
+        );
+        self.report_official(1064, annotation.type_ann.span(), message);
     }
 
     /// The type `await` gives a value: what a promise holds, member by member, and the value itself otherwise.
@@ -130,6 +167,22 @@ impl Checker {
         self.library_argument(ty, ITERATED_ASYNC, 0).is_some()
             || (self.own_property(ty, "[Symbol.asyncIterator]").is_some()
                 && self.own_property(ty, "[Symbol.iterator]").is_none())
+    }
+
+    /// The type of the function `new Promise(…)` takes, which gives the parameters of an arrow their types: the
+    /// functions that settle the promise, with the value its type argument tells.
+    pub(crate) fn promise_executor(&mut self, new: &rtc_swc::ast::NewExpr) -> Option<TypeId> {
+        let rtc_swc::ast::Expr::Ident(name) = new.callee.as_ref() else { return None };
+        if &*name.sym != "Promise" || self.lookup(&name.sym).is_some() {
+            return None;
+        }
+        let written = new.type_args.iter().flat_map(|a| &a.params).next().map(|t| self.resolve(t));
+        let value = written.unwrap_or(well_known::ERROR);
+        let types = &mut self.types;
+        let resolve = crate::builtins::function(types, &[("value", value, true, false)], well_known::VOID);
+        let reject = crate::builtins::function(types, &[("reason", well_known::ERROR, true, false)], well_known::VOID);
+        let settle = [("resolve", resolve, false, false), ("reject", reject, false, false)];
+        Some(crate::builtins::function(types, &settle, well_known::VOID))
     }
 
     /// The member of `object` that a read by a well-known symbol gives (`object[Symbol.iterator]`): the one the object
@@ -200,19 +253,6 @@ impl Checker {
         self.library_argument(declared?, &[own[0], own[1], "Iterable", "IterableIterator"], 0)
     }
 
-    /// TS1064 for an `async` function whose return type is not the library's `Promise`.
-    pub(crate) fn check_async_annotation(&mut self, annotation: &rtc_swc::ast::TsTypeAnn, declared: TypeId) {
-        if declared == well_known::ERROR || self.library_argument(declared, &["Promise"], 0).is_some() {
-            return;
-        }
-        let awaited = self.awaited(declared);
-        let shown = self.types.display(awaited);
-        let message = format!(
-            "The return type of an async function or method must be the global Promise<T> type. Did you mean to write 'Promise<{shown}>'?"
-        );
-        self.report_official(1064, rtc_swc::common::Spanned::span(&annotation.type_ann), message);
-    }
-
     /// The type a function of `kind` returns from what its body returns and yields, without an annotation.
     pub(crate) fn inferred_return(&mut self, kind: FunctionKind, returned: TypeId, yielded: TypeId) -> TypeId {
         match (kind.is_async, kind.is_generator) {
@@ -232,8 +272,9 @@ impl Checker {
     /// delegated generator returns.
     pub(crate) fn yield_expr(&mut self, value: &rtc_swc::ast::YieldExpr, typed_context: bool) -> TypeId {
         let (kind, declared) = self.returns.last().map_or((FunctionKind::default(), None), |r| (r.kind, r.declared));
-        // Its value used where nothing types it, in a generator without a return type, is implicitly any (TS7057).
-        if !typed_context && declared.is_none() {
+        // Its value used where nothing types it, in a generator without a return type, is implicitly any (TS7057); the
+        // value of `yield*` is what the source returns.
+        if !typed_context && declared.is_none() && !value.delegate {
             let message = "'yield' expression implicitly results in an 'any' type because its containing generator lacks a return-type annotation.";
             self.report_numbered(crate::codes::IMPLICIT_ANY, 7057, value.span, message.to_owned());
         }

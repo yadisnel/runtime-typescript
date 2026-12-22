@@ -6,12 +6,17 @@ use rtc_swc::ast::{
     ArrayPat, ArrowFunctionBody, AssignTarget, AssignTargetPat, Callee, Class, ClassMember, Decl, DefaultDecl, Expr,
     ForHead, Function, JSXAttrOrSpread, JSXAttrValue, JSXElement, JSXElementChild, JSXExpr, MemberProp, Module,
     ModuleDecl, ModuleItem, ObjectPat, ObjectPatProp, OptChainBase, ParamOrTsParamProp, Pat, Prop, PropName,
-    PropOrSpread, SimpleAssignTarget, Stmt, TsFnOrConstructorType, TsFnParam, TsNamespaceBody, TsParamPropParam,
-    TsType, TsTypeElement, TsUnionOrIntersectionType, VarDecl, VarDeclOrExpr,
+    PropOrSpread, SimpleAssignTarget, Stmt, TsFnOrConstructorType, TsFnParam, TsImportType, TsInterfaceDecl, TsLit,
+    TsNamespaceBody, TsParamPropParam, TsType, TsTypeElement, TsTypeParamDecl, TsTypeParamInstantiation,
+    TsTypeQueryExpr, TsUnionOrIntersectionType, VarDecl, VarDeclOrExpr,
 };
 
 /// The hooks of a walk; each one's default goes on into the node's children.
 pub trait Visit<'a> {
+    /// `import("…")` in a type, alone or after `typeof`.
+    fn import_type(&mut self, import: &'a TsImportType) {
+        type_args(self, import.type_args.as_deref());
+    }
     /// A module item.
     fn item(&mut self, item: &'a ModuleItem) {
         walk_item(self, item);
@@ -75,7 +80,7 @@ pub fn walk_item<'a, V: Visit<'a> + ?Sized>(v: &mut V, item: &'a ModuleItem) {
             ModuleDecl::ExportDefaultDecl(export) => match &export.decl {
                 DefaultDecl::Class(class) => v.class(&class.class),
                 DefaultDecl::Fn(function) => v.function(&function.function),
-                DefaultDecl::TsInterfaceDecl(interface) => members(v, &interface.body.body),
+                DefaultDecl::TsInterfaceDecl(interface) => walk_interface(v, interface),
             },
             ModuleDecl::TsExportAssignment(export) => v.expr(&export.expr),
             _ => {}
@@ -173,13 +178,11 @@ pub fn walk_decl<'a, V: Visit<'a> + ?Sized>(v: &mut V, decl: &'a Decl) {
         Decl::Var(var) => walk_var(v, var),
         Decl::Fn(f) => v.function(&f.function),
         Decl::Class(c) => v.class(&c.class),
-        Decl::TsTypeAlias(alias) => v.ts_type(&alias.type_ann),
-        Decl::TsInterface(interface) => {
-            for parent in &interface.extends {
-                parent.type_args.iter().flat_map(|a| &a.params).for_each(|t| v.ts_type(t));
-            }
-            members(v, &interface.body.body);
+        Decl::TsTypeAlias(alias) => {
+            type_params(v, alias.type_params.as_deref());
+            v.ts_type(&alias.type_ann);
         }
+        Decl::TsInterface(interface) => walk_interface(v, interface),
         Decl::TsEnum(e) => e.members.iter().filter_map(|m| m.init.as_deref()).for_each(|i| v.expr(i)),
         Decl::TsModule(module) => {
             let mut body = module.body.as_ref();
@@ -249,6 +252,8 @@ fn object_pat<'a, V: Visit<'a> + ?Sized>(v: &mut V, object: &'a ObjectPat) {
 
 /// The children of a function: its parameters, its return type and its body.
 pub fn walk_function<'a, V: Visit<'a> + ?Sized>(v: &mut V, function: &'a Function) {
+    type_params(v, function.type_params.as_deref());
+    function.this_param.iter().filter_map(|this| this.type_ann.as_ref()).for_each(|t| v.ts_type(&t.type_ann));
     for param in &function.params {
         param.decorators.iter().for_each(|d| v.expr(&d.expr));
         v.pat(&param.pat);
@@ -259,10 +264,20 @@ pub fn walk_function<'a, V: Visit<'a> + ?Sized>(v: &mut V, function: &'a Functio
     }
 }
 
+/// The type parameters, the parents and the members of an interface.
+fn walk_interface<'a, V: Visit<'a> + ?Sized>(v: &mut V, interface: &'a TsInterfaceDecl) {
+    type_params(v, interface.type_params.as_deref());
+    interface.extends.iter().for_each(|parent| type_args(v, parent.type_args.as_deref()));
+    members(v, &interface.body.body);
+}
+
 /// The children of a class: its decorators, its parent, and its members.
 pub fn walk_class<'a, V: Visit<'a> + ?Sized>(v: &mut V, class: &'a Class) {
     class.decorators.iter().for_each(|d| v.expr(&d.expr));
+    type_params(v, class.type_params.as_deref());
     class.super_class.iter().for_each(|e| v.expr(e));
+    type_args(v, class.super_type_params.as_deref());
+    class.implements.iter().for_each(|parent| type_args(v, parent.type_args.as_deref()));
     for member in &class.body {
         match member {
             ClassMember::Constructor(constructor) => v.constructor(constructor),
@@ -339,12 +354,12 @@ pub fn walk_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a Expr) {
             if let Callee::Expr(callee) = &c.callee {
                 v.expr(callee);
             }
-            c.type_args.iter().flat_map(|a| &a.params).for_each(|t| v.ts_type(t));
+            type_args(v, c.type_args.as_deref());
             c.args.iter().for_each(|a| v.expr(&a.expr));
         }
         Expr::New(n) => {
             v.expr(&n.callee);
-            n.type_args.iter().flat_map(|a| &a.params).for_each(|t| v.ts_type(t));
+            type_args(v, n.type_args.as_deref());
             n.args.iter().flatten().for_each(|a| v.expr(&a.expr));
         }
         Expr::Bin(b) => {
@@ -369,6 +384,7 @@ pub fn walk_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a Expr) {
 fn walk_other_expr<'a, V: Visit<'a> + ?Sized>(v: &mut V, expr: &'a Expr) {
     match expr {
         Expr::Arrow(a) => {
+            type_params(v, a.type_params.as_deref());
             a.params.iter().for_each(|p| v.pat(p));
             a.return_type.iter().for_each(|t| v.ts_type(&t.type_ann));
             match a.body.as_ref() {
@@ -497,7 +513,7 @@ fn prop_key(prop: &Prop) -> Option<&PropName> {
 pub fn walk_type<'a, V: Visit<'a> + ?Sized>(v: &mut V, ty: &'a TsType) {
     match ty {
         TsType::TsTypeRef(reference) => {
-            reference.type_params.iter().flat_map(|a| &a.params).for_each(|t| v.ts_type(t));
+            type_args(v, reference.type_params.as_deref());
         }
         TsType::TsTypeLit(literal) => members(v, &literal.members),
         TsType::TsArrayType(array) => v.ts_type(&array.elem_type),
@@ -526,18 +542,47 @@ pub fn walk_type<'a, V: Visit<'a> + ?Sized>(v: &mut V, ty: &'a TsType) {
             let keys = m.type_param.constraint.iter().chain(&m.type_param.default);
             keys.chain(&m.name_type).chain(&m.type_ann).for_each(|t| v.ts_type(t));
         }
-        TsType::TsFnOrConstructorType(f) => {
-            let (params, ret) = match f {
-                TsFnOrConstructorType::TsFnType(f) => (&f.params, &f.type_ann),
-                TsFnOrConstructorType::TsConstructorType(c) => (&c.params, &c.type_ann),
-            };
-            for param in params {
-                fn_param(v, param);
+        TsType::TsFnOrConstructorType(f) => walk_function_type(v, f),
+        TsType::TsTypeQuery(query) => {
+            if let TsTypeQueryExpr::Import(import) = &query.expr_name {
+                v.import_type(import);
             }
-            v.ts_type(&ret.type_ann);
+            type_args(v, query.type_args.as_deref());
         }
-        _ => {}
+        TsType::TsImportType(import) => v.import_type(import),
+        TsType::TsInferType(infer) => infer.type_param.constraint.iter().for_each(|t| v.ts_type(t)),
+        TsType::TsTypePredicate(predicate) => predicate.type_ann.iter().for_each(|t| v.ts_type(&t.type_ann)),
+        TsType::TsLitType(literal) => {
+            if let TsLit::Tpl(template) = &literal.lit {
+                template.types.iter().for_each(|t| v.ts_type(t));
+            }
+        }
+        TsType::TsKeywordType(_) | TsType::TsThisType(_) => {}
     }
+}
+
+/// The type parameters, the parameters and the result of a function type or a constructor type.
+fn walk_function_type<'a, V: Visit<'a> + ?Sized>(v: &mut V, f: &'a TsFnOrConstructorType) {
+    let (generic, params, ret) = match f {
+        TsFnOrConstructorType::TsFnType(f) => (&f.type_params, &f.params, &f.type_ann),
+        TsFnOrConstructorType::TsConstructorType(c) => (&c.type_params, &c.params, &c.type_ann),
+    };
+    type_params(v, generic.as_deref());
+    for param in params {
+        fn_param(v, param);
+    }
+    v.ts_type(&ret.type_ann);
+}
+
+/// The constraints and the defaults of a list of type parameters.
+pub fn type_params<'a, V: Visit<'a> + ?Sized>(v: &mut V, params: Option<&'a TsTypeParamDecl>) {
+    let params = params.into_iter().flat_map(|list| &list.params);
+    params.flat_map(|p| p.constraint.iter().chain(&p.default)).for_each(|t| v.ts_type(t));
+}
+
+/// A list of type arguments.
+pub fn type_args<'a, V: Visit<'a> + ?Sized>(v: &mut V, args: Option<&'a TsTypeParamInstantiation>) {
+    args.into_iter().flat_map(|list| &list.params).for_each(|t| v.ts_type(t));
 }
 
 fn fn_param<'a, V: Visit<'a> + ?Sized>(v: &mut V, param: &'a TsFnParam) {
@@ -561,6 +606,13 @@ fn members<'a, V: Visit<'a> + ?Sized>(v: &mut V, members: &'a [TsTypeElement]) {
 
 /// The types in a member of a type literal or an interface.
 pub fn walk_type_element<'a, V: Visit<'a> + ?Sized>(v: &mut V, member: &'a TsTypeElement) {
+    let generic = match member {
+        TsTypeElement::TsMethodSignature(m) => m.type_params.as_deref(),
+        TsTypeElement::TsCallSignatureDecl(c) => c.type_params.as_deref(),
+        TsTypeElement::TsConstructSignatureDecl(c) => c.type_params.as_deref(),
+        _ => None,
+    };
+    type_params(v, generic);
     let (params, ann) = match member {
         TsTypeElement::TsPropertySignature(p) => (&[][..], p.type_ann.as_ref()),
         TsTypeElement::TsGetterSignature(g) => (&[][..], g.type_ann.as_ref()),

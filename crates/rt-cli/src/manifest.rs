@@ -24,7 +24,7 @@ pub fn read(text: &str, file: usize) -> Result<Manifest, Vec<Diagnostic>> {
         errors.into_iter().map(|error| at(file, &error.span, error.message)).collect::<Vec<Diagnostic>>()
     })?;
     let mut checker = Checker { file, found: Vec::new() };
-    checker.table(&root, "");
+    checker.table(&root, &[]);
     checker.required(&root);
     if checker.found.is_empty() { Ok(Manifest { root }) } else { Err(checker.found) }
 }
@@ -79,20 +79,19 @@ struct Checker {
     found: Vec<Diagnostic>,
 }
 
-/// `path` and a key under it.
-fn join(path: &str, name: &str) -> String {
-    if path.is_empty() { name.to_owned() } else { format!("{path}.{name}") }
+/// A path as `rt.toml` writes it: a key that is not a plain word goes in quotes.
+fn shown(path: &[&str]) -> String {
+    let plain = |key: &str| !key.is_empty() && key.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_".contains(&b));
+    let key = |key: &&str| if plain(key) { (*key).to_owned() } else { format!("\"{key}\"") };
+    path.iter().map(key).collect::<Vec<_>>().join(".")
 }
 
 /// Whether a path of the schema, whose parts may be `*`, starts with `path`; gives what follows.
-fn after<'s>(rule: &'s str, path: &str) -> Option<&'s str> {
-    if path.is_empty() {
-        return Some(rule);
-    }
+fn after<'s>(rule: &'s str, path: &[&str]) -> Option<&'s str> {
     let mut rest = rule;
-    for part in path.split('.') {
+    for part in path {
         let (first, next) = rest.split_once('.').unwrap_or((rest, ""));
-        if first != "*" && first != part {
+        if first != "*" && first != *part {
             return None;
         }
         rest = next;
@@ -102,12 +101,11 @@ fn after<'s>(rule: &'s str, path: &str) -> Option<&'s str> {
 
 /// The rules of the schema for the key at `path`: what follows it in each one, and what the whole rule takes. A rule
 /// that names the key leaves out those that take any name, so `dependencies.policy` is not a dependency.
-fn rules_of(path: &str) -> Vec<(&'static str, Kind)> {
-    let depth = path.split('.').count() - 1;
-    let last = path.rsplit('.').next().unwrap_or(path);
+fn rules_of(path: &[&str]) -> Vec<(&'static str, Kind)> {
+    let depth = path.len() - 1;
     let taken: Vec<(bool, &'static str, Kind)> = SCHEMA
         .iter()
-        .filter_map(|(rule, kind)| Some((rule.split('.').nth(depth) == Some(last), after(rule, path)?, *kind)))
+        .filter_map(|(rule, kind)| Some((rule.split('.').nth(depth) == Some(path[depth]), after(rule, path)?, *kind)))
         .collect();
     let named = taken.iter().any(|(named, ..)| *named);
     taken.into_iter().filter(|(by_name, ..)| *by_name == named).map(|(_, rest, kind)| (rest, kind)).collect()
@@ -115,9 +113,9 @@ fn rules_of(path: &str) -> Vec<(&'static str, Kind)> {
 
 impl Checker {
     /// Checks the keys of the table at `path`.
-    fn table(&mut self, table: &Table, path: &str) {
+    fn table(&mut self, table: &Table, path: &[&str]) {
         for (key, item) in table.iter() {
-            let full = join(path, &key.name);
+            let full: Vec<&str> = path.iter().copied().chain([key.name.as_str()]).collect();
             let rules = rules_of(&full);
             match (rules.iter().find(|(rest, _)| rest.is_empty()), rules.is_empty()) {
                 (Some((_, kind)), _) => self.value(&full, item, *kind),
@@ -127,15 +125,15 @@ impl Checker {
         }
     }
 
-    fn section(&mut self, path: &str, item: &Item) {
+    fn section(&mut self, path: &[&str], item: &Item) {
         match &item.value {
             Value::Table(table) => self.table(table, path),
             other => self.wrong(path, "a table", other, &item.span),
         }
     }
 
-    fn unknown(&mut self, path: &str, key: &Key) {
-        let place = if path.is_empty() { "`rt.toml`".to_owned() } else { format!("`[{path}]`") };
+    fn unknown(&mut self, path: &[&str], key: &Key) {
+        let place = if path.is_empty() { "`rt.toml`".to_owned() } else { format!("`[{}]`", shown(path)) };
         let mut diagnostic = at(self.file, &key.span, format!("{place} has no key `{}`", key.name));
         let known: Vec<&str> = SCHEMA
             .iter()
@@ -149,15 +147,15 @@ impl Checker {
         self.found.push(diagnostic);
     }
 
-    fn wrong(&mut self, path: &str, expected: &str, value: &Value, span: &Range<usize>) {
-        self.found.push(at(self.file, span, format!("`{path}` is {expected}, and this is {}", value.kind())));
+    fn wrong(&mut self, path: &[&str], expected: &str, value: &Value, span: &Range<usize>) {
+        self.found.push(at(self.file, span, format!("`{}` is {expected}, and this is {}", shown(path), value.kind())));
     }
 
-    fn value(&mut self, path: &str, item: &Item, kind: Kind) {
+    fn value(&mut self, path: &[&str], item: &Item, kind: Kind) {
         match kind.check(&item.value) {
             Ok(()) => {}
             Err(None) => self.wrong(path, &kind.name(), &item.value, &item.span),
-            Err(Some(reason)) => self.found.push(at(self.file, &item.span, format!("`{path}` {reason}"))),
+            Err(Some(reason)) => self.found.push(at(self.file, &item.span, format!("`{}` {reason}", shown(path)))),
         }
     }
 

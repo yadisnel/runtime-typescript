@@ -11,7 +11,7 @@ use rtc_types::intern::{Interner, Property, Type, TypeId, well_known};
 use crate::collect::{constructor_param, field_name};
 use crate::compat::admits;
 use crate::layout::{Absence, Field, FieldSpec, Layout};
-use crate::model::{ClassId, FunctionKind, Model, Node, key_name};
+use crate::model::{ClassId, ClassInfo, FunctionKind, Model, Node, key_name};
 use crate::repr::Repr;
 use crate::subst::{Env, apply};
 
@@ -106,9 +106,7 @@ impl Shapes {
             return *id;
         }
         let written = literal_names(model, file, object);
-        let ty = model.program.type_of(file, literal).unwrap_or(well_known::ERROR);
-        let ty = apply(types, ty, env);
-        let properties = chosen_member(types, ty, &written);
+        let properties = literal_properties(model, types, (file, literal, object), env);
         let mut level = Vec::new();
         for property in &properties {
             let accessors = written.iter().filter(|(n, k)| *n == property.name && *k != FunctionKind::Function);
@@ -169,23 +167,47 @@ impl Shapes {
         }
     }
 
+    /// Gives a place to `name`, assigned in a value of type `receiver`, when the type has it as optional.
+    pub fn add_written(&mut self, types: &mut Interner, receiver: TypeId, name: &str) {
+        for member in types.members(receiver) {
+            let object = types.expand(member);
+            let written = types.declared_properties(object).into_iter().find(|p| p.name == name && p.optional);
+            if let Some(property) = written {
+                self.add_optional(types, object, name, property.ty);
+            }
+        }
+    }
+
     /// How `name` is reached in a value of type `receiver`.
     #[must_use]
     pub fn access(&self, types: &Interner, receiver: TypeId, name: &str) -> FieldAccess {
-        let admitted = admits(types, receiver);
-        let mut places: Vec<(ShapeId, Field)> = Vec::new();
+        let (mut places, absent) = self.places(types, &[receiver], name);
+        match places.first() {
+            None => FieldAccess::None,
+            Some((_, first)) if !absent && places.iter().all(|(_, f)| f == first) => {
+                FieldAccess::Fixed(places.swap_remove(0).1)
+            }
+            Some(_) => FieldAccess::ByShape(places),
+        }
+    }
+
+    /// The shapes that a value of one of the types `receivers` may have and that hold `name`, each with its place, and
+    /// whether some other shape it may have does not hold it.
+    #[must_use]
+    pub fn places(&self, types: &Interner, receivers: &[TypeId], name: &str) -> (Vec<(ShapeId, Field)>, bool) {
+        let admitted: Vec<_> = receivers.iter().map(|receiver| admits(types, *receiver)).collect();
+        let mut places = Vec::new();
         let mut absent = false;
-        for (id, shape) in self.shapes.iter().enumerate().filter(|(_, s)| admitted.object(&s.properties)) {
+        for (id, shape) in self.shapes.iter().enumerate() {
+            if !admitted.iter().any(|a| a.object(&shape.properties)) {
+                continue;
+            }
             match shape.layout.field(name) {
                 Some(field) => places.push((id, field.clone())),
                 None => absent = true,
             }
         }
-        match places.first() {
-            None => FieldAccess::None,
-            Some((_, first)) if !absent && places.iter().all(|(_, f)| f == first) => FieldAccess::Fixed(first.clone()),
-            Some(_) => FieldAccess::ByShape(places),
-        }
+        (places, absent)
     }
 }
 
@@ -216,6 +238,20 @@ fn literal_names(model: &Model<'_>, file: usize, object: &ObjectLit) -> Vec<(Str
     written.collect()
 }
 
+/// The properties of the object type that the object literal `object` of `file` makes a value of.
+#[must_use]
+pub fn literal_properties(
+    model: &Model<'_>,
+    types: &mut Interner,
+    (file, literal, object): (usize, &Expr, &ObjectLit),
+    env: &Env,
+) -> Vec<Property> {
+    let written = literal_names(model, file, object);
+    let ty = model.program.type_of(file, literal).unwrap_or(well_known::ERROR);
+    let ty = apply(types, ty, env);
+    chosen_member(types, ty, &written)
+}
+
 /// The properties of the object type among the members of `ty` that a literal writing the names `written` makes: the
 /// first one that has them all and requires no other, or the first object type.
 fn chosen_member(types: &mut Interner, ty: TypeId, written: &[(String, FunctionKind)]) -> Vec<Property> {
@@ -235,6 +271,12 @@ struct OwnField {
     optional: bool,
     /// The type of its initializer, or of the parameter that declares it.
     value: Option<TypeId>,
+}
+
+/// The names of the fields a class declares itself.
+pub(crate) fn field_names(model: &Model<'_>, class: &ClassInfo<'_>) -> Vec<String> {
+    let id = model.functions[class.constructor].class;
+    id.map(|id| own_fields(model, id)).unwrap_or_default().into_iter().map(|f| f.name).collect()
 }
 
 /// The fields `class` declares itself, in the order of its body: those a parameter of the constructor declares are

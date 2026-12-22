@@ -16,6 +16,8 @@ use crate::intern::{Property, Type, TypeId, well_known};
 pub(crate) struct EnumInit {
     name: String,
     members: Vec<String>,
+    /// The members of the other declarations of the enum, read by their bare names too.
+    merged: Vec<String>,
     current: usize,
 }
 
@@ -32,6 +34,8 @@ impl Checker {
     /// A member without one after a computed member is TS1061.
     pub(crate) fn check_enum_initializers(&mut self, decl: &TsEnumDecl) {
         let members: Vec<String> = decl.members.iter().map(|m| member_name(&m.id)).collect();
+        let others = self.enum_group(decl).into_iter().filter(|d| d.id.span != decl.id.span);
+        let merged: Vec<String> = others.flat_map(|d| d.members).map(|m| member_name(&m.id)).collect();
         let outer = self.declared.enum_init.take();
         let mut earlier: Vec<(String, Option<Constant>)> = Vec::new();
         let mut next = Some(0.0_f64);
@@ -39,7 +43,8 @@ impl Checker {
         for (current, member) in decl.members.iter().enumerate() {
             let value = if let Some(init) = member.init.as_deref() {
                 let name = decl.id.sym.to_string();
-                self.declared.enum_init = Some(EnumInit { name, members: members.clone(), current });
+                self.declared.enum_init =
+                    Some(EnumInit { name, members: members.clone(), merged: merged.clone(), current });
                 let ty = self.check_expr(init, None);
                 self.check_long_shift(init);
                 let value = self.enum_constant(init, &earlier, 0);
@@ -77,9 +82,14 @@ impl Checker {
     /// it has no value yet.
     pub(crate) fn enum_member_read(&mut self, ident: &Ident) -> Option<TypeId> {
         let init = self.declared.enum_init.as_ref()?;
-        let position = init.members.iter().position(|m| *m == *ident.sym)?;
+        let position = init.members.iter().position(|m| *m == *ident.sym);
+        if position.is_none() && !init.merged.iter().any(|m| *m == *ident.sym) {
+            return None;
+        }
         let (enum_name, current) = (init.name.clone(), init.current);
-        self.report_early_member(&ident.sym, position, current, ident.span);
+        if let Some(position) = position {
+            self.report_early_member(&ident.sym, position, current, ident.span);
+        }
         let object = self.lookup(&enum_name).map_or(well_known::ERROR, |index| self.symbols[index].ty);
         Some(self.property(object, &ident.sym).unwrap_or(well_known::ERROR))
     }
@@ -121,8 +131,13 @@ impl Checker {
         let id = self.enum_id(decl);
         let mut next = Some(0.0_f64);
         let mut members = Vec::new();
-        let mut properties = Vec::new();
-        for member in &decl.members {
+        let mut properties: Vec<Property> = Vec::new();
+        let group = self.enum_group(decl);
+        for (at, member) in group.iter().flat_map(|d| d.members.iter().enumerate()) {
+            // Each declaration counts its members from zero.
+            if at == 0 {
+                next = Some(0.0);
+            }
             let name = member_name(&member.id);
             let value = match member.init.as_deref() {
                 None => next.map(|n| self.types.intern(Type::NumberLiteral(n.to_bits()))),
@@ -136,6 +151,7 @@ impl Checker {
             let member_type = self.types.intern(Type::EnumMember { enum_id: id, name: name.clone(), value });
             self.types.set_name(member_type, &format!("{}.{name}", decl.id.sym));
             members.push(member_type);
+            properties.retain(|p| p.name != name);
             properties.push(Property { readonly: true, ..Property::new(name, member_type) });
         }
         properties.sort_by(|a, b| a.name.cmp(&b.name));

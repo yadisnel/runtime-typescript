@@ -107,8 +107,8 @@ impl Checker {
         let symbols: Vec<usize> =
             self.declared.imported.iter().filter(|i| i.file == file).filter_map(|i| i.symbol).collect();
         for symbol in symbols {
-            // A read of an imported name reads the symbol it is an alias of.
-            let Some(exported) = self.symbols[symbol].alias else { continue };
+            // A read of an imported name reads the symbol it is an alias of; `import * as` has none.
+            let exported = self.symbols[symbol].alias.unwrap_or(symbol);
             if let Some(module) = self.declared.namespace_exports.get(&exported).copied() {
                 let ty = self.namespace_type(module);
                 self.symbols[exported].ty = ty;

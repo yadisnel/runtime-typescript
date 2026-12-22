@@ -3,9 +3,7 @@
 
 use std::collections::HashMap;
 
-use crate::intern::{
-    ABSTRACT_CONSTRUCT_KEY, Access, CONSTRUCT_KEY, Interner, Property, Signature, Type, TypeId, well_known,
-};
+use crate::intern::{Access, Interner, Property, Signature, Type, TypeId, well_known};
 use crate::library::ARRAY_BASE;
 
 /// Assignability with its cache.
@@ -24,11 +22,6 @@ const NESTING: usize = 3;
 const MAX_EXPANSIONS: usize = 100;
 
 impl Relations {
-    /// Forgets what was decided, when the members of a type became known.
-    pub(crate) fn forget(&mut self) {
-        self.cache.clear();
-    }
-
     /// Whether a value of type `source` may be assigned where `target` is expected.
     pub fn assignable(&mut self, types: &mut Interner, source: TypeId, target: TypeId) -> bool {
         if source == target {
@@ -93,12 +86,12 @@ impl Relations {
             (Type::Tuple { elements: se, readonly: sr }, Type::Tuple { elements: te, readonly: tr }) => {
                 (*tr || !*sr) && se.len() == te.len() && se.iter().zip(te).all(|(a, b)| self.assignable(types, *a, *b))
             }
-            // A class value is an object with its statics and its constructor.
+            // A class value is related by its static side: its statics and its construct signature.
             (Type::Class(class), Type::Class(_) | Type::Object { .. }) => {
-                types.class_value(*class).is_none_or(|members| self.assignable(types, members, target))
+                types.class_shape(*class).is_some_and(|shape| self.assignable(types, shape, target))
             }
-            (Type::Object { .. }, Type::Class(class)) => {
-                types.class_value(*class).is_none_or(|members| self.assignable(types, source, members))
+            (_, Type::Class(class)) => {
+                types.class_shape(*class).is_some_and(|shape| self.assignable(types, source, shape))
             }
             _ => false,
         }
@@ -205,9 +198,14 @@ impl Relations {
     ) -> bool {
         // The member that names a class takes no part in the relation of its instances.
         for wanted in target.iter().filter(|p| p.name != crate::library::CLASS) {
-            // What makes instances also fits where an abstract class is expected.
-            let concrete = |p: &&Property| wanted.name == ABSTRACT_CONSTRUCT_KEY && p.name == CONSTRUCT_KEY;
-            match source.iter().find(|p| p.name == wanted.name).or_else(|| source.iter().find(concrete)) {
+            if crate::intern::is_construct_key(&wanted.name) {
+                let found = source.iter().find(|p| crate::intern::is_construct_key(&p.name));
+                if !found.is_some_and(|found| self.constructs(types, found, wanted)) {
+                    return false;
+                }
+                continue;
+            }
+            match source.iter().find(|p| p.name == wanted.name) {
                 Some(found) => {
                     // A private or protected member makes the type nominal: the source must have the same one.
                     let nominal = found.access != Access::Public || wanted.access != Access::Public;
@@ -220,7 +218,13 @@ impl Relations {
                 }
                 None if wanted.optional && wanted.name != ARRAY_BASE => {}
                 None if self.function_has(types, source, source_calls, wanted) => {}
-                None => return false,
+                // A member every object has (`toString`) is there without being declared.
+                None => {
+                    let inherited = crate::builtins::object_member(types, &wanted.name);
+                    if !inherited.is_some_and(|found| self.assignable(types, found, wanted.ty)) {
+                        return false;
+                    }
+                }
             }
         }
         target_calls.iter().all(|t| source_calls.iter().any(|s| self.signature(types, s, t)))
@@ -241,6 +245,26 @@ impl Relations {
                     .is_some_and(|found| self.assignable(types, found, wanted.ty)))
     }
 
+    /// The construct signatures of `found` where those of `wanted` are expected: an abstract class cannot stand for one
+    /// `new` constructs, nor a private or protected constructor for a more visible one.
+    fn constructs(&mut self, types: &mut Interner, found: &Property, wanted: &Property) -> bool {
+        let is_abstract = |p: &Property| p.name == crate::intern::ABSTRACT_CONSTRUCT_KEY;
+        if is_abstract(found) && !is_abstract(wanted) {
+            return false;
+        }
+        let visible = match (found.access, wanted.access) {
+            (Access::Public, _) | (Access::Protected(_), Access::Private(_)) => true,
+            (Access::Protected(a), Access::Protected(b)) | (Access::Private(a), Access::Private(b)) => a == b,
+            _ => false,
+        };
+        visible && self.assignable(types, found.ty, wanted.ty)
+    }
+
+    /// Forgets every relation decided so far: the static sides of the classes changed.
+    pub fn forget(&mut self) {
+        self.cache.clear();
+    }
+
     /// A function of `source` where one of `target` is expected: no more required parameters than the target passes,
     /// each target parameter assignable to the source one (`strictFunctionTypes`), and the return assignable unless
     /// the target returns `void`.
@@ -258,7 +282,8 @@ impl Relations {
             if s.rest {
                 return target.params.get(i).filter(|t| t.rest).is_none_or(|t| self.assignable(types, t.ty, s.ty));
             }
-            param_at(types, target, i).is_none_or(|t| self.assignable(types, t, s.ty))
+            param_at(types, target, i)
+                .is_none_or(|t| self.assignable(types, t, s.ty) || (target.method && self.assignable(types, s.ty, t)))
         });
         params_fit && (target.ret == well_known::VOID || self.assignable(types, source.ret, target.ret))
     }
