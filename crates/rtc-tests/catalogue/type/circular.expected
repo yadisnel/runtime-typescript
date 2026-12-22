@@ -1,0 +1,9 @@
+error[type::circular]: Type alias 'Tree' circularly references itself.
+ --> src/main.ts:1:6
+  |
+1 | type Tree = Tree | number;
+  |      ^^^^
+  |
+  = help: Put the reference inside an object or an array.
+
+1 error

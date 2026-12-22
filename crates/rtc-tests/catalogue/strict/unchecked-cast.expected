@@ -1,0 +1,9 @@
+error[strict::unchecked-cast]: a cast that rt cannot check at run time
+ --> src/main.ts:2:11
+  |
+2 | const n = value as number;
+  |           ^^^^^^^^^^^^^^^ cast from 'unknown' to 'number'
+  |
+  = help: Narrow the value with a guard.
+
+1 error

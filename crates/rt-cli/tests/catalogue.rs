@@ -1,0 +1,135 @@
+//! Every code of the catalogue has a program that produces it, with what `rt check` prints for it (016 SC-001): the
+//! wrong example of its page, whose output is in `crates/rtc-tests/catalogue/`, or the program of another suite. The
+//! right example gives nothing, and every code the compiler crates name has its page.
+//! `RT_CATALOGUE_BLESS=1` writes the outputs again.
+
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use rt_cli::analysis::analyse;
+use rt_cli::manifest;
+use rt_cli::pool::{Threads, deep};
+use rt_cli::project::Project;
+use rtc_diag::examples::{Example, examples};
+use rtc_diag::{Code, Report, terminal};
+use rtc_resolve::provider::MemoryProvider;
+
+const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"1.0.0\"\n";
+
+/// The codes whose program is not a text a page can hold, with the suite that has it and what the suite calls it.
+const ELSEWHERE: [(Code, &str, &str); 8] = [
+    (Code::ModuleNoExport, "crates/rtc-resolve/tests/rules.rs", "codes::NO_EXPORT"),
+    (Code::ModuleServerInClient, "crates/rtc-resolve/tests/graph.rs", "codes::SERVER_IN_CLIENT"),
+    (Code::ProjectLock, "crates/rt-cli/tests/lock.rs", "project::lock"),
+    (Code::ProjectManifest, "crates/rt-cli/tests/manifest.rs", "project::manifest"),
+    (Code::ProjectTsconfigDrift, "crates/rt-cli/tests/check.rs", "project::tsconfig-drift"),
+    (Code::SyntaxInvalidUtf8, "crates/rtc-tests/syntax/211-invalid-utf8-lone-continuation.expected", "invalid-utf8"),
+    (Code::SyntaxTooDeep, "crates/rtc-tests/syntax/214-too-deep-parentheses.expected", "too-deep"),
+    (
+        Code::SyntaxTooLarge,
+        "crates/rtc-syntax/src/parse.rs",
+        "assert_eq!(parsed.diagnostics[0].code, codes::TOO_LARGE)",
+    ),
+];
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The codes `rt check` finds in an example, and what it prints.
+fn checked(example: &Example) -> (Vec<&'static str>, String) {
+    let mut files = MemoryProvider::default();
+    for (path, text) in &example.files {
+        files.insert_file(&format!("/p/{path}"), text.as_bytes().to_vec());
+    }
+    let project = Project { folder: "/p".into(), manifest: manifest::read(MANIFEST, 0).expect("a right manifest") };
+    let analysis = analyse(&project, &[], Threads(1), &files).expect("a project");
+    let codes = analysis.found.iter().map(|d| d.code).collect();
+    (codes, terminal::render(&Report::new(analysis.found), &analysis.sources, false))
+}
+
+/// What is wrong with the output of a code.
+fn problem(code: Code, bless: bool) -> Option<String> {
+    let name = code.name();
+    let page = examples(code.page());
+    let [wrong, right] = page.as_slice() else { return Some(format!("{name}: no wrong and right examples")) };
+    let (codes, output) = checked(wrong);
+    if !codes.contains(&name) {
+        return Some(format!("{name}: the wrong example gives {codes:?}"));
+    }
+    let (codes, _) = checked(right);
+    if !codes.is_empty() {
+        return Some(format!("{name}: the right example gives {codes:?}"));
+    }
+    let path = root().join("crates/rtc-tests/catalogue").join(format!("{}.expected", name.replace("::", "/")));
+    if bless {
+        fs::create_dir_all(path.parent().expect("a folder")).expect("the folder");
+        fs::write(&path, &output).expect("the output");
+    }
+    let expected = fs::read_to_string(&path).unwrap_or_default();
+    (expected != output).then(|| format!("{name}: {}\n{output}", path.display()))
+}
+
+#[test]
+fn every_code_has_a_program_with_its_output() {
+    let elsewhere: Vec<Code> = ELSEWHERE.iter().map(|(code, ..)| *code).collect();
+    let bless = std::env::var_os("RT_CATALOGUE_BLESS").is_some();
+    let of_pages = Code::all().filter(|code| !elsewhere.contains(code));
+    let problems: Vec<String> = deep(|| of_pages.filter_map(|code| problem(code, bless)).collect());
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+#[test]
+fn a_code_of_another_suite_is_in_it() {
+    for (code, suite, called) in ELSEWHERE {
+        let text = fs::read_to_string(root().join(suite)).expect("the suite");
+        assert!(text.contains(called), "{} is not in {suite}", code.name());
+        assert!(examples(code.page()).is_empty(), "{} has examples in its page", code.name());
+    }
+}
+
+#[test]
+fn every_output_is_of_a_code() {
+    let folder = root().join("crates/rtc-tests/catalogue");
+    let mut found = BTreeSet::new();
+    for family in fs::read_dir(folder).expect("the outputs").map(|entry| entry.expect("a family").path()) {
+        for output in fs::read_dir(&family).expect("a family").map(|entry| entry.expect("an output").path()) {
+            let part = |path: &Path| path.file_stem().expect("a name").to_string_lossy().into_owned();
+            found.insert(format!("{}::{}", part(&family), part(&output)));
+        }
+    }
+    let unknown: Vec<&String> = found.iter().filter(|name| Code::from_name(name).is_none()).collect();
+    assert!(unknown.is_empty(), "{unknown:?}");
+}
+
+/// The `"family::name"` strings of the sources under `folder`.
+fn named(folder: &Path, out: &mut BTreeSet<String>) {
+    for entry in fs::read_dir(folder).expect("a folder") {
+        let path = entry.expect("an entry").path();
+        if path.is_dir() {
+            named(&path, out);
+            continue;
+        }
+        let text = fs::read_to_string(&path).expect("a source file");
+        let quoted = text.split('"').filter(|piece| {
+            piece.split_once("::").is_some_and(|(family, name)| {
+                let word = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_ascii_lowercase() || c == '-');
+                word(family) && word(name)
+            })
+        });
+        out.extend(quoted.map(str::to_owned));
+    }
+}
+
+#[test]
+fn every_code_of_the_compiler_has_its_page() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let mut used = BTreeSet::new();
+    for name in ["rt-cli", "rtc-resolve", "rtc-syntax", "rtc-types"] {
+        named(&crates.join(name).join("src"), &mut used);
+    }
+    assert!(used.len() > 80, "{} codes found", used.len());
+    let missing: Vec<&String> = used.iter().filter(|code| Code::from_name(code).is_none()).collect();
+    assert!(missing.is_empty(), "without a page: {missing:?}");
+}

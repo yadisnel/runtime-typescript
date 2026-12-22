@@ -1,0 +1,9 @@
+error[strict::namespace]: 'namespace' blocks are not ES modules
+ --> src/main.ts:1:1
+  |
+1 | namespace Geometry {
+  | ^^^^^^^^^^^^^^^^^^ namespace block
+  |
+  = help: Move the declarations to a file of their own and import it.
+
+1 error

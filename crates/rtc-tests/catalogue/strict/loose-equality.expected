@@ -1,0 +1,10 @@
+error[strict::loose-equality]: '==' between values that are not 'null' or 'undefined' coerces their types
+ --> src/main.ts:2:10
+  |
+2 |   return a == b;
+  |          ^^^^^^ loose comparison
+  |
+  = help: Use `===` or `!==`.
+  |     return a === b;
+
+1 error

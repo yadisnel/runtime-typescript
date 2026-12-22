@@ -1,0 +1,9 @@
+error[module::not-found]: `./helpers`: none of src/helpers.ts, src/helpers.tsx, src/helpers/index.ts, src/helpers/index.tsx exists
+ --> src/main.ts:1:24
+  |
+1 | import { helper } from "./helpers";
+  |                        ^^^^^^^^^^^
+  |
+  = help: Check the path; the message lists the files it looked for.
+
+1 error
