@@ -5,7 +5,7 @@ union 1 = str | undefined
 union 2 = str | null
 union 3 = i1 | str | undefined
 runtime rt_string_concat(str, str, i8) -> str safepoint
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#truth(v0: union<0>) -> str span(main.ts:1:1) {
 block0:

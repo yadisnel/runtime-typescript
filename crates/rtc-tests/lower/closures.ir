@@ -16,7 +16,7 @@ shape 12 main.ts#run.@arrow.@env { add: f64 }
 shape 13 main.ts#run.@arrow.@arrow.@env { a: f64, add: f64 }
 shape 14 main.ts#run.@arrow@2.@env { add: f64 }
 union 0 = closure<() -> f64> | null
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#twice(v0: f64) -> f64 span(main.ts:1:1) {

@@ -3,7 +3,7 @@
 
 use rtc_types::intern::{Interner, Type, TypeId};
 
-/// The bytes a union's payload may take before it is boxed.
+/// The bytes a member of a union may take before it is boxed.
 const MAX_PAYLOAD: u32 = 16;
 /// The bytes of a pointer, a tag's slot in a general union and the header of an object.
 pub(crate) const WORD: u32 = 8;
@@ -58,8 +58,8 @@ impl Repr {
                 (size + align, align)
             }
             Repr::Union(members) => {
-                let largest = members.iter().map(|m| m.layout().0).max().unwrap_or(0);
-                let payload = if largest > MAX_PAYLOAD { WORD } else { largest };
+                let inline = |size| if size > MAX_PAYLOAD { WORD } else { size };
+                let payload = members.iter().map(|m| inline(m.layout().0)).max().unwrap_or(0);
                 (WORD + align_up(payload, WORD), WORD)
             }
             Repr::Any => (WORD + MAX_PAYLOAD, WORD),

@@ -3,7 +3,7 @@ file "main.ts"
 union 0 = str | undefined
 union 1 = f64 | undefined
 runtime rt_string_concat(str, str, i8) -> str safepoint
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#greet(v0: str, v1: union<0>, v2: union<1>) -> str span(main.ts:1:1) {
 block0:
