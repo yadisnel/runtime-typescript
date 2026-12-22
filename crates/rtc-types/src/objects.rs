@@ -1,7 +1,7 @@
 //! Object and array literals (007 T005, T006): their types with the context's help, spreads, methods and getters
 //! whose `this` is the literal, and calls that spread an array into a rest parameter.
 
-use rtc_swc::ast::{ArrayLit, Expr, ExprOrSpread, ObjectLit, Prop, PropOrSpread};
+use rtc_swc::ast::{ArrayLit, Expr, ObjectLit, Prop, PropOrSpread};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::binder::Checker;
@@ -24,44 +24,50 @@ impl Checker {
     pub fn array_literal(&mut self, array: &ArrayLit, expected: Option<TypeId>) -> TypeId {
         let context = expected.map(|e| self.array_context(e)).unwrap_or_default();
         let mut elements = Vec::new();
-        let mut spread = false;
-        for (i, element) in array.elems.iter().enumerate() {
-            let Some(element) = element else { continue };
+        // The elements the literal writes, with their positions.
+        let mut written: Vec<(usize, &Expr)> = Vec::new();
+        // Whether how many elements it has is known: a spread tuple gives its own.
+        let mut counted = true;
+        for element in array.elems.iter().flatten() {
             if element.spread.is_some() {
-                spread = true;
                 let iterated = self.check_expr(&element.expr, None);
                 self.check_iterated(iterated, element.expr.span(), false);
-                let element = self.element_of(iterated);
-                elements.push(self.types.widen(element));
+                if let Some(own) = self.tuple_elements(iterated) {
+                    let in_tuple = context.tuple.is_some();
+                    elements.extend(own.into_iter().map(|ty| if in_tuple { ty } else { self.types.widen(ty) }));
+                } else {
+                    counted = false;
+                    let element = self.element_of(iterated);
+                    elements.push(self.types.widen(element));
+                }
                 continue;
             }
-            let part = context.at(i);
+            written.push((elements.len(), &element.expr));
+            let part = context.at(elements.len());
             let ty = self.check_expr(&element.expr, part);
             let kept = part.is_some_and(|part| self.context_keeps(part, ty));
             elements.push(if kept { ty } else { self.types.widen(ty) });
         }
-        if context.tuple.is_some() && !spread {
+        if context.tuple.is_some() && counted {
             return self.types.tuple(elements, false, TupleShape::default());
         }
-        self.type_empty_elements(array, &mut elements);
+        self.type_empty_elements(&written, &mut elements);
         let element = if elements.is_empty() { well_known::NEVER } else { self.types.union(&elements) };
         self.types.intern(Type::Array { element, readonly: false })
     }
 
     /// Gives each `[]` of `[[1], []]` the type of an array beside it: `never[]` is a subtype of any of them.
-    fn type_empty_elements(&mut self, array: &ArrayLit, elements: &mut [TypeId]) {
+    fn type_empty_elements(&mut self, written: &[(usize, &Expr)], elements: &mut [TypeId]) {
         let is_empty = |types: &crate::intern::Interner, ty: TypeId| matches!(types.get(ty), Type::Array { element, .. } if *element == well_known::NEVER);
         let other = elements
             .iter()
             .copied()
             .find(|ty| matches!(self.types.get(*ty), Type::Array { .. }) && !is_empty(&self.types, *ty));
         let Some(other) = other else { return };
-        for (item, ty) in array.elems.iter().flatten().zip(elements) {
-            if is_empty(&self.types, *ty) {
-                *ty = other;
-                if item.spread.is_none() {
-                    self.ir.expression(self.file, &item.expr, other);
-                }
+        for (place, expr) in written {
+            if is_empty(&self.types, elements[*place]) {
+                elements[*place] = other;
+                self.ir.expression(self.file, expr, other);
             }
         }
     }
@@ -378,60 +384,8 @@ impl Checker {
         }
     }
 
-    /// A call that spreads arguments: each spread array must reach a rest parameter (TS2556 otherwise), and its
-    /// elements must fit the rest parameter's elements.
-    pub fn spread_call(&mut self, signature: &Signature, args: &[ExprOrSpread]) -> TypeId {
-        // The position of the next argument: a spread array literal takes one per element.
-        let mut position = 0;
-        for arg in args {
-            let param = |at: usize| signature.params.get(at).or_else(|| signature.params.last().filter(|p| p.rest));
-            let Some(spread_at) = arg.spread else {
-                let target = self.param_target(param(position));
-                self.check_against(&arg.expr, target, arg.expr.span(), true);
-                position += 1;
-                continue;
-            };
-            // `...[a, b]` passes its elements one by one, as a tuple would.
-            if let Expr::Array(array) = arg.expr.as_ref()
-                && array.elems.iter().all(|e| e.as_ref().is_some_and(|e| e.spread.is_none()))
-            {
-                let at = Span { lo: spread_at.lo, hi: arg.expr.span().hi };
-                for element in array.elems.iter().flatten() {
-                    let ty = self.check_expr(&element.expr, None);
-                    let target = self.param_target(param(position));
-                    if !self.assignable(ty, target) {
-                        let message = self.not_assignable(ty, target, true);
-                        self.report(codes::NOT_ASSIGNABLE, at, message);
-                    }
-                    position += 1;
-                }
-                continue;
-            }
-            let spread = self.check_expr(&arg.expr, None);
-            // The official compiler reports a spread argument from its `...`.
-            let at = Span { lo: spread_at.lo, hi: arg.expr.span().hi };
-            match param(position) {
-                Some(p) if p.rest => {
-                    self.check_iterated(spread, arg.expr.span(), false);
-                    let (source, target) = (self.element_of(spread), self.element_of(p.ty));
-                    if !self.assignable(source, target) {
-                        let (s, t) = (self.types.display(spread), self.types.display(p.ty));
-                        let message = format!("Argument of type '{s}' is not assignable to parameter of type '{t}'.");
-                        self.report(codes::NOT_ASSIGNABLE, at, message);
-                    }
-                }
-                _ => {
-                    let message = "A spread argument must either have a tuple type or be passed to a rest parameter.";
-                    self.report_official(2556, at, message.to_owned());
-                }
-            }
-            position += 1;
-        }
-        signature.ret
-    }
-
     /// The type an argument meets at `param`: the parameter's, or the element of a rest parameter.
-    fn param_target(&mut self, param: Option<&Parameter>) -> TypeId {
+    pub(crate) fn param_target(&mut self, param: Option<&Parameter>) -> TypeId {
         match param {
             Some(p) if p.rest => self.element_of(p.ty),
             Some(p) => p.ty,

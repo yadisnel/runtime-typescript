@@ -193,6 +193,7 @@ impl Checker {
                     return None;
                 }
             }
+            Type::Tuple { elements, .. } if !plain => return self.spread_against_tuple(expr, array, target, &elements),
             Type::Array { element, .. } if plain || array.elems.len() > 1 => {
                 let items: Vec<&ExprOrSpread> = array.elems.iter().flatten().collect();
                 let first_spread = items.iter().position(|item| item.spread.is_some()).unwrap_or(items.len());
@@ -219,6 +220,30 @@ impl Checker {
         }
         self.ir.expression(self.file, expr, target);
         Some(target)
+    }
+
+    /// An array literal that spreads tuples, against the tuple `target`: TS2322 at each item written where an element does
+    /// not fit. None leaves the literal to be checked whole.
+    fn spread_against_tuple(
+        &mut self,
+        expr: &Expr,
+        array: &ArrayLit,
+        target: TypeId,
+        wanted: &[TypeId],
+    ) -> Option<TypeId> {
+        let ty = self.check_expr(expr, Some(target));
+        let given = self.tuple_elements(ty).filter(|given| given.len() == wanted.len())?;
+        let reported = self.diagnostics.len();
+        for ((item, given), wanted) in array.elems.iter().flatten().zip(given).zip(wanted) {
+            if self.assignable(given, *wanted) {
+                continue;
+            }
+            let own = self.ir.type_of(self.file, &item.expr).unwrap_or(given);
+            let own = if item.spread.is_some() { self.element_of(own) } else { own };
+            let message = self.not_assignable(own, *wanted, false);
+            self.report(codes::NOT_ASSIGNABLE, item.spread.unwrap_or_else(|| item.expr.span()), message);
+        }
+        (self.diagnostics.len() > reported || self.assignable(ty, target)).then_some(target)
     }
 
     /// An array literal against the union of `array` and a string, which has elements too: one that would fit a string is
