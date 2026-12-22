@@ -64,16 +64,20 @@ fn an_address_has_the_place_the_back_end_gave_it() {
             let frame = frame(&function.symbol);
             for offset in 0..function.size {
                 let row = function.rows.iter().rev().find(|row| row.offset <= offset).expect("a row");
-                let found = locate(start + offset as usize).expect("a place");
-                assert_eq!(locate_in_signal(start + offset as usize), Some(found));
-                assert_eq!((found.function, found.hidden), (&*frame.text, frame.hidden));
+                let mut frames = locate(start + offset as usize).expect("a place");
+                let in_signal = locate_in_signal(start + offset as usize).expect("a place");
+                assert!(in_signal.eq(frames.clone()));
+                let last = frames.clone().last().expect("a frame");
+                assert_eq!((last.function, last.hidden), (&*frame.text, frame.hidden));
+                let found = frames.next().expect("a frame");
                 let file = &*fragment.files[row.file as usize];
                 assert_eq!((found.file, found.line, found.column), (file, row.line, row.column));
                 assert_eq!(found.is_standard(), file.starts_with("rt:"));
                 places.push((found.line, found.column));
             }
             // The code of a function is followed by the one of another or by nothing.
-            let after = locate(start + function.size as usize).map(|place| (place.function, place.hidden));
+            let after = locate(start + function.size as usize).and_then(Iterator::last);
+            let after = after.map(|place| (place.function, place.hidden));
             assert_ne!(after, Some((&*frame.text, frame.hidden)));
         }
     }
@@ -84,6 +88,6 @@ fn an_address_has_the_place_the_back_end_gave_it() {
     note(program.function("src/a.ts::Job.run").addr(), &mut |piece| text.push_str(piece));
     note(0, &mut |piece| text.push_str(piece));
     assert_eq!(text, " (Job.run src/a.ts:10:3)");
-    assert_eq!(locate_in_signal(0), None);
-    assert_eq!(locate(an_address_has_the_place_the_back_end_gave_it as *const () as usize), None);
+    assert!(locate_in_signal(0).is_none());
+    assert!(locate(an_address_has_the_place_the_back_end_gave_it as *const () as usize).is_none());
 }
