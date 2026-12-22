@@ -1,0 +1,375 @@
+//! Monomorphization (008 FR-007): one instantiation of each generic function per list of concrete type arguments the
+//! program reaches, and the merging of those whose code is the same. The bodies are not copied: an [`Instance`] is a
+//! function with the type arguments in force in it.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+use rtc_swc::common::Spanned;
+use rtc_types::intern::{Interner, TypeId, well_known};
+
+use crate::collect::{CallSite, NameUse};
+use crate::inspect::inspected;
+use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
+use crate::reach::Reach;
+use crate::repr::Repr;
+use crate::subst::{Env, apply, parts};
+
+/// How deep a type argument may nest (003, `strict::generic-depth`).
+pub const MAX_DEPTH: usize = 64;
+
+/// The index of an instantiation in [`Mono::instances`].
+pub type InstanceId = usize;
+
+/// A function with its type arguments.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Instance {
+    /// The function.
+    pub function: FunctionId,
+    /// The type arguments in force in it: those of the generic code around it, of its class and its own.
+    pub env: Env,
+    /// The instantiation whose code serves it; itself when it has code of its own.
+    pub merged_into: InstanceId,
+}
+
+/// The instantiations of a program.
+#[derive(Debug)]
+pub struct Mono {
+    /// The instantiations of every reached function; one that is not generic has one, without type arguments.
+    pub instances: Vec<Instance>,
+    /// The classes with instances, each with its type arguments, those they inherit from included.
+    pub classes: Vec<(ClassId, Env)>,
+    /// What each call of a function or a constructor by name calls, by the instantiation it is in.
+    pub calls: BTreeMap<(InstanceId, Node), InstanceId>,
+    /// The calls left out because a type argument nests deeper than [`MAX_DEPTH`].
+    pub too_deep: BTreeSet<Node>,
+    /// The program's types with the ones the instantiations make; the ids of the program's are the same.
+    pub types: Interner,
+}
+
+/// The instantiations of what `reach` found.
+#[must_use]
+pub fn monomorphize(model: &Model<'_>, reach: &Reach) -> Mono {
+    let mut maker = Maker {
+        model,
+        reach,
+        mono: Mono {
+            instances: Vec::new(),
+            classes: Vec::new(),
+            calls: BTreeMap::new(),
+            too_deep: BTreeSet::new(),
+            types: model.program.types.clone(),
+        },
+        ids: HashMap::new(),
+        edges: Vec::new(),
+        methods: Vec::new(),
+        depths: HashMap::new(),
+    };
+    for id in &reach.functions {
+        if scope(model, *id).is_empty() {
+            maker.instance(*id, Vec::new());
+        }
+    }
+    maker.run();
+    merge(model, &mut maker.mono, &maker.edges);
+    maker.mono
+}
+
+/// The names of the type parameters in force in function `id`, outer ones first.
+fn scope(model: &Model<'_>, id: FunctionId) -> Vec<String> {
+    let info = &model.functions[id];
+    let class = info.class.filter(|_| !info.is_static).and_then(|c| model.classes[c].as_ref());
+    let mut names = info.parent.map_or_else(Vec::new, |parent| scope(model, parent));
+    names.extend(class.iter().flat_map(|c| c.type_params.iter().cloned()));
+    names.extend(info.type_params.iter().cloned());
+    names
+}
+
+struct Maker<'m, 'p> {
+    model: &'m Model<'p>,
+    reach: &'m Reach,
+    mono: Mono,
+    ids: HashMap<(FunctionId, Env), InstanceId>,
+    /// The instantiations each one calls or creates, in the order of its code.
+    edges: Vec<Vec<InstanceId>>,
+    /// The type arguments given to generic methods, by the name called.
+    methods: Vec<(String, Vec<TypeId>)>,
+    depths: HashMap<TypeId, usize>,
+}
+
+impl Maker<'_, '_> {
+    fn instance(&mut self, function: FunctionId, env: Env) -> InstanceId {
+        let next = self.mono.instances.len();
+        let id = *self.ids.entry((function, env.clone())).or_insert(next);
+        if id == next {
+            self.mono.instances.push(Instance { function, env, merged_into: id });
+            self.edges.push(Vec::new());
+        }
+        id
+    }
+
+    fn run(&mut self) {
+        let (mut next, mut classes, mut methods) = (0, 0, 0);
+        loop {
+            while next < self.mono.instances.len() {
+                self.body(next);
+                next += 1;
+            }
+            // The methods of each class with instances, for the type arguments seen since the last round.
+            let seen = (self.mono.classes.len(), self.methods.len());
+            if (classes, methods) == seen {
+                return;
+            }
+            self.class_methods();
+            (classes, methods) = seen;
+        }
+    }
+
+    /// The instantiations the code of `id` needs.
+    fn body(&mut self, id: InstanceId) {
+        let model = self.model;
+        let Instance { function, env, .. } = self.mono.instances[id].clone();
+        let file = model.functions[function].node.file;
+        let own = std::iter::once(&model.uses[function]);
+        // The initializers of the module's used bindings run with it.
+        let is_module = model.functions[function].kind == FunctionKind::Module;
+        let bindings = model.binding_uses.iter().filter(|(symbol, _)| {
+            is_module && self.reach.bindings.contains(symbol) && model.program.symbols[**symbol].file == file
+        });
+        for uses in own.chain(bindings.map(|(_, uses)| uses)) {
+            for call in &uses.calls {
+                self.call(id, file, call, &env);
+            }
+            for (symbol, how) in &uses.names {
+                if let Some(target) = model.function_of(*symbol)
+                    && (*how == NameUse::Value || (*how == NameUse::Called && !self.is_generic(target)))
+                {
+                    self.value(id, target, &env);
+                }
+            }
+            for literal in &uses.functions {
+                let named = model.by_symbol.values().any(|f| f == literal);
+                if !named || !self.is_generic(*literal) {
+                    self.value(id, *literal, &env);
+                }
+            }
+            for class in &uses.classes {
+                if self.reach.instantiated.contains(class) {
+                    self.class_value(*class, &env);
+                }
+            }
+        }
+    }
+
+    fn is_generic(&self, function: FunctionId) -> bool {
+        !self.model.functions[function].type_params.is_empty()
+    }
+
+    /// The type arguments that code written inside `parent` sees of those in force in `env`, a function inside it.
+    fn outer(&self, parent: Option<FunctionId>, env: &Env) -> Env {
+        let length = parent.map_or(0, |p| scope(self.model, p).len());
+        env.iter().take(length).cloned().collect()
+    }
+
+    /// A function used as a value: its own type parameters, which no call gives, take any value.
+    fn value(&mut self, from: InstanceId, function: FunctionId, env: &Env) {
+        if !self.reach.functions.contains(&function) {
+            return;
+        }
+        let info = &self.model.functions[function];
+        let mut to = self.outer(info.parent, env);
+        to.extend(info.type_params.iter().map(|name| (name.clone(), well_known::UNKNOWN)));
+        let target = self.instance(function, to);
+        self.edges[from].push(target);
+    }
+
+    /// A class made where it is declared without type arguments: one a value holds, or one that is not generic.
+    fn class_value(&mut self, class: ClassId, env: &Env) {
+        let Some(info) = &self.model.classes[class] else { return };
+        let mut to = self.outer(Some(info.parent), env);
+        if info.type_params.is_empty() {
+            self.class(class, &to);
+        } else if !self.model.class_symbols.values().any(|c| *c == class) {
+            to.extend(info.type_params.iter().map(|name| (name.clone(), well_known::UNKNOWN)));
+            self.class(class, &to);
+        }
+    }
+
+    fn call(&mut self, from: InstanceId, file: usize, call: &CallSite<'_>, env: &Env) {
+        let Some(callee) = call.callee() else { return };
+        let span = rtc_swc::common::Span {
+            lo: rtc_swc::common::BytePos(call.node.lo),
+            hi: rtc_swc::common::BytePos(call.node.hi),
+        };
+        let given = self.model.program.type_arguments_at(file, span).map(|a| a.arguments.clone()).unwrap_or_default();
+        let Some(arguments) = self.arguments(call.node, &given, env) else { return };
+        let target = match self.model.named(file, callee) {
+            Some(Named::Function(function)) if self.is_generic(function) => {
+                let info = &self.model.functions[function];
+                let mut to = self.outer(info.parent, env);
+                to.extend(info.type_params.iter().cloned().zip(complete(&arguments, info.type_params.len())));
+                Some(self.instance(function, to))
+            }
+            Some(Named::Class(class)) if call.is_new() => self.new_class(class, &arguments, env),
+            _ => {
+                if let (Some(name), false) = (called_member(callee), arguments.is_empty()) {
+                    let method = (name, arguments);
+                    if !self.methods.contains(&method) {
+                        self.methods.push(method);
+                    }
+                }
+                None
+            }
+        };
+        if let Some(target) = target {
+            self.edges[from].push(target);
+            self.mono.calls.insert((from, call.node), target);
+        }
+    }
+
+    /// The type arguments of the call at `node` in the instantiation of `env`; none when one is too deep.
+    fn arguments(&mut self, node: Node, given: &[TypeId], env: &Env) -> Option<Vec<TypeId>> {
+        let mut out = Vec::new();
+        for ty in given {
+            let ty = apply(&mut self.mono.types, *ty, env);
+            // `Box<string>` written and the type `new Box("")` makes are one type.
+            let ty = self.mono.types.expand(ty);
+            if self.depth(ty, &mut Vec::new()) > MAX_DEPTH {
+                self.mono.too_deep.insert(node);
+                return None;
+            }
+            out.push(ty);
+        }
+        Some(out)
+    }
+
+    /// How deep `ty` nests; a type met inside itself adds nothing.
+    fn depth(&mut self, ty: TypeId, inside: &mut Vec<TypeId>) -> usize {
+        if let Some(known) = self.depths.get(&ty) {
+            return *known;
+        }
+        if inside.contains(&ty) || inside.len() > MAX_DEPTH {
+            return inside.len().saturating_sub(MAX_DEPTH);
+        }
+        inside.push(ty);
+        let mut deepest = 0;
+        for part in parts(&self.mono.types, ty) {
+            deepest = deepest.max(1 + self.depth(part, inside));
+        }
+        inside.pop();
+        if inside.is_empty() {
+            self.depths.insert(ty, deepest);
+        }
+        deepest
+    }
+
+    fn new_class(&mut self, class: ClassId, arguments: &[TypeId], env: &Env) -> Option<InstanceId> {
+        let info = self.model.classes[class].as_ref()?;
+        let mut to = self.outer(Some(info.parent), env);
+        to.extend(info.type_params.iter().cloned().zip(complete(arguments, info.type_params.len())));
+        self.class(class, &to);
+        Some(self.instance(info.constructor, to))
+    }
+
+    /// Adds `class` with the type arguments `env`, and the classes it inherits from with theirs.
+    fn class(&mut self, class: ClassId, env: &Env) {
+        let Some(info) = &self.model.classes[class] else { return };
+        if self.mono.classes.contains(&(class, env.clone())) {
+            return;
+        }
+        self.mono.classes.push((class, env.clone()));
+        self.instance(info.constructor, env.clone());
+        let (Some(base), Some(parent)) = (info.base, info.ast.super_class.as_deref()) else { return };
+        let Some(base_info) = &self.model.classes[base] else { return };
+        let given = self.model.program.type_arguments_at(info.file, parent.span());
+        let given = given.map(|a| a.arguments.clone()).unwrap_or_default();
+        let node = Node::new(info.file, parent.span());
+        let Some(arguments) = self.arguments(node, &given, env) else { return };
+        let mut to = self.outer(Some(base_info.parent), env);
+        to.extend(base_info.type_params.iter().cloned().zip(complete(&arguments, base_info.type_params.len())));
+        self.class(base, &to);
+    }
+
+    /// Instantiates the reached methods of every class, those with type parameters for each list given to a method
+    /// of their name.
+    fn class_methods(&mut self) {
+        let model = self.model;
+        for (class, env) in self.mono.classes.clone() {
+            let Some(info) = &model.classes[class] else { continue };
+            for method in &info.methods {
+                self.method(method, if method.is_static { self.outer(Some(info.parent), &env) } else { env.clone() });
+            }
+        }
+        for class in &self.reach.classes {
+            let Some(info) = &model.classes[*class] else { continue };
+            if scope(model, info.parent).is_empty() {
+                info.methods.iter().filter(|m| m.is_static).for_each(|m| self.method(m, Vec::new()));
+            }
+        }
+    }
+
+    fn method(&mut self, method: &crate::model::MethodInfo, env: Env) {
+        let Some(function) = method.function.filter(|f| self.reach.functions.contains(f)) else { return };
+        let own = &self.model.functions[function].type_params;
+        if own.is_empty() {
+            self.instance(function, env);
+            return;
+        }
+        let given: Vec<Vec<TypeId>> =
+            self.methods.iter().filter(|(name, _)| *name == method.name).map(|(_, a)| a.clone()).collect();
+        for arguments in given.iter().filter(|a| a.len() == own.len()) {
+            let own = own.iter().cloned().zip(arguments.iter().copied());
+            self.instance(function, env.iter().cloned().chain(own).collect());
+        }
+    }
+}
+
+/// `arguments` with `unknown` for each parameter that has none.
+fn complete(arguments: &[TypeId], length: usize) -> impl Iterator<Item = TypeId> + '_ {
+    arguments.iter().copied().chain(std::iter::repeat(well_known::UNKNOWN)).take(length)
+}
+
+/// The name of the member a call calls.
+fn called_member(callee: &rtc_swc::ast::Expr) -> Option<String> {
+    match peel(callee) {
+        rtc_swc::ast::Expr::SuperProp(property) => crate::model::super_name(&property.prop),
+        _ => callee_member(callee).and_then(|member| crate::model::member_name(&member.prop)),
+    }
+}
+
+/// What tells the code of one argument apart: its representation, and its type where the code looks into it.
+type ArgumentKey = (Repr, Option<TypeId>);
+
+/// Merges the instantiations whose code is the same: of one function, with arguments held the same way, not looked
+/// into, that call merged instantiations. It starts from the coarsest classes and splits them until none has two
+/// instantiations that call different classes.
+fn merge(model: &Model<'_>, mono: &mut Mono, edges: &[Vec<InstanceId>]) {
+    let mut looked: HashMap<FunctionId, BTreeSet<String>> = HashMap::new();
+    let mut keys: HashMap<(FunctionId, Vec<ArgumentKey>), usize> = HashMap::new();
+    let mut classes: Vec<usize> = Vec::with_capacity(mono.instances.len());
+    for instance in &mono.instances {
+        let looked = looked.entry(instance.function).or_insert_with(|| inspected(model, instance.function));
+        let arguments =
+            instance.env.iter().map(|(name, ty)| (Repr::of(&mono.types, *ty), looked.contains(name).then_some(*ty)));
+        let next = keys.len();
+        classes.push(*keys.entry((instance.function, arguments.collect())).or_insert(next));
+    }
+    let mut count = keys.len();
+    loop {
+        let mut split: HashMap<(usize, Vec<usize>), usize> = HashMap::new();
+        let refined: Vec<usize> = (0..classes.len())
+            .map(|id| {
+                let next = split.len();
+                *split.entry((classes[id], edges[id].iter().map(|e| classes[*e]).collect())).or_insert(next)
+            })
+            .collect();
+        classes = refined;
+        if split.len() == count {
+            break;
+        }
+        count = split.len();
+    }
+    let mut first: HashMap<usize, InstanceId> = HashMap::new();
+    for (id, instance) in mono.instances.iter_mut().enumerate() {
+        instance.merged_into = *first.entry(classes[id]).or_insert(id);
+    }
+}

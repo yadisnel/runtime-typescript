@@ -106,7 +106,10 @@ impl Checker {
     /// The type of the callee of a call: a function called where it is written takes its parameters' types from the
     /// arguments, and may be called without those it does not annotate.
     pub(crate) fn callee_type(&mut self, callee: &Expr, args: &[ExprOrSpread]) -> TypeId {
-        let Some(context) = self.immediate_signature(callee, args) else { return self.check_expr(callee, None) };
+        let context = self.immediate_signature(callee, args);
+        // Its body runs here, unlike that of a function called later.
+        self.declared.immediate = function_patterns(callee).is_some();
+        let Some(context) = context else { return self.check_expr(callee, None) };
         let function = Type::Object { properties: Vec::new(), calls: vec![context] };
         let expected = self.types.intern(function);
         let ty = self.check_expr(callee, Some(expected));

@@ -49,6 +49,7 @@ impl Checker {
             ModuleItem::ModuleDecl(_) => None,
         });
         self.record_expandos(&items, stmts);
+        self.bind_import_aliases(module);
     }
 
     /// Declares what the declarations of a list bind before its statements run: first every type name, so a
@@ -137,13 +138,27 @@ impl Checker {
     /// The type of a class whose methods were found to return something, once its bodies are checked: the code after it
     /// reads what they return.
     fn rebuild_inferred(&mut self, item: &Hoisted<'_>, class: &rtc_swc::ast::Class) {
-        if self.has_inferred_returns(class) {
-            let building = std::mem::replace(&mut self.building_types, true);
-            let reported = self.diagnostics.len();
-            self.hoist_type(item);
-            self.diagnostics.truncate(reported);
-            self.building_types = building;
+        if self.has_inferred_members(class) {
+            self.build_silently(|c| {
+                c.hoist_type(item);
+            });
         }
+    }
+
+    /// Builds class `id` again, once the types of members it does not declare are known.
+    pub(crate) fn rebuild_class(&mut self, id: u32, class: &rtc_swc::ast::Class) {
+        self.build_silently(|c| {
+            c.build_class(id, class);
+        });
+    }
+
+    /// Runs `build` for the types it makes again: what it reports was reported the first time.
+    fn build_silently(&mut self, build: impl FnOnce(&mut Self)) {
+        let building = std::mem::replace(&mut self.building_types, true);
+        let reported = self.diagnostics.len();
+        build(self);
+        self.diagnostics.truncate(reported);
+        self.building_types = building;
     }
 
     /// Declares the type an alias or an interface names, and gives it.
@@ -236,6 +251,7 @@ impl Checker {
     /// Checks the statements of a module whose declarations are hoisted and whose imports are bound here.
     pub fn check_module(&mut self, module: &Module) {
         self.check_export_assignment(module);
+        self.check_syntax_rules(module);
         for import in module.body.iter().filter_map(crate::modules::as_import) {
             if !self.early_imports.contains(&(self.file, import.span)) {
                 self.bind_import(import);
@@ -256,7 +272,9 @@ impl Checker {
             .collect();
         self.check_overloads(&functions);
         self.check_import_conflicts(module);
+        self.check_import_aliases(module);
         self.type_namespace_imports();
+        self.check_type_names(module);
         let statements = module.body.iter().filter_map(|item| match item {
             ModuleItem::Stmt(stmt) => Some(stmt),
             ModuleItem::ModuleDecl(_) => None,
@@ -318,16 +336,22 @@ impl Checker {
                 self.check_type_only_attributes(*type_only, with.as_deref(), src.span);
                 let Some(target) = self.resolve_source(src) else { return };
                 for specifier in specifiers {
-                    if let ExportSpecifier::Named(named) = specifier
-                        && let ModuleExportName::Ident(ident) = &named.orig
-                    {
-                        self.check_reexported(target, src, ident);
+                    match specifier {
+                        ExportSpecifier::Named(named) if !self.is_circular_alias(named.span.lo) => {
+                            if let ModuleExportName::Ident(ident) = &named.orig {
+                                self.check_reexported(target, src, ident);
+                            }
+                        }
+                        ExportSpecifier::Namespace(_) => self.check_star_source(target, src),
+                        _ => {}
                     }
                 }
             }
             ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, type_only, with, .. }) => {
                 self.check_type_only_attributes(*type_only, with.as_deref(), src.span);
-                self.resolve_source(src);
+                if let Some(target) = self.resolve_source(src) {
+                    self.check_star_source(target, src);
+                }
             }
             _ => {}
         }
@@ -380,15 +404,10 @@ impl Checker {
         }
     }
 
-    /// A name `export { name } from` re-exports from module `target`: TS2303 when its re-exports come back to it,
-    /// TS2305 (or TS2614) when that module does not export it.
+    /// A name `export { name } from` re-exports from module `target`: TS2305 (or TS2614) when that module does not
+    /// export it.
     fn check_reexported(&mut self, target: usize, src: &rtc_swc::ast::Str, name: &rtc_swc::ast::Ident) {
-        if self.reexport_cycle(target, &name.sym) {
-            let message = format!("Circular definition of import alias '{}'.", name.sym);
-            self.report_official(2303, name.span, message);
-        } else if self.exported(target, &name.sym, 0).is_none()
-            && !self.modules[target].namespaces.contains_key(&*name.sym)
-        {
+        if self.exported(target, &name.sym, 0).is_none() && !self.modules[target].namespaces.contains_key(&*name.sym) {
             let module_name = src.value.to_string_lossy().into_owned();
             let has_default = &*name.sym != "default" && self.exported(target, "default", 0).is_some();
             let (official, message) = crate::modules::missing_export(&module_name, &name.sym, has_default);
@@ -1553,6 +1572,7 @@ impl Checker {
         contextual: Option<&Signature>,
     ) -> TypeId {
         let kind = std::mem::take(&mut self.function_kind);
+        let immediate = std::mem::take(&mut self.declared.immediate);
         self.check_optional_patterns(params, body.is_some());
         self.push_scope();
         let signature_params = self.bind_params(params, contextual);
@@ -1561,18 +1581,17 @@ impl Checker {
         if let (Some(annotation), Some(target), true) = (return_type, declared, kind.is_generator) {
             self.check_generator_annotation(kind, annotation, target);
         }
-        let start = match body {
-            Some(Body::Block(stmts)) => stmts.first().map_or(rtc_swc::common::BytePos(u32::MAX), |s| s.span().lo),
-            Some(Body::Expr(expr)) => expr.span().lo,
-            None => rtc_swc::common::BytePos(u32::MAX),
-        };
+        if let (Some(annotation), Some(target), true) = (return_type, declared, body.is_some()) {
+            self.check_async_annotation(kind, annotation, target);
+        }
         self.returns.push(ReturnContext {
             declared,
             returned: Vec::new(),
             scope: self.scopes.len(),
             kind,
             yielded: Vec::new(),
-            start,
+            immediate,
+            start: body_start(body),
             has_return: false,
             instance: None,
         });
@@ -1736,6 +1755,15 @@ pub enum Body<'a> {
     Block(&'a [Stmt]),
     /// The expression of an arrow.
     Expr(&'a rtc_swc::ast::Expr),
+}
+
+/// Where a body starts; past every place when it is empty or missing.
+fn body_start(body: Option<Body<'_>>) -> rtc_swc::common::BytePos {
+    match body {
+        Some(Body::Block(stmts)) => stmts.first().map_or(rtc_swc::common::BytePos(u32::MAX), |s| s.span().lo),
+        Some(Body::Expr(expr)) => expr.span().lo,
+        None => rtc_swc::common::BytePos(u32::MAX),
+    }
 }
 
 /// Whether a parameter's pattern has its own annotation.

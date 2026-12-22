@@ -110,8 +110,8 @@ impl Checker {
         let mut calls = Vec::new();
         for member in members {
             match self.types.get(*member).clone() {
-                Type::Object { properties: own, calls: own_calls } => {
-                    for property in own {
+                Type::Object { calls: own_calls, .. } => {
+                    for property in self.types.declared_properties(*member) {
                         properties.retain(|p| p.name != property.name);
                         properties.push(property);
                     }
@@ -120,8 +120,7 @@ impl Checker {
                 _ => return well_known::ERROR,
             }
         }
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
-        self.types.intern(Type::Object { properties, calls })
+        self.types.object(properties, calls)
     }
 
     /// An object literal against a discriminated union: the member its discriminant selects, or TS2322 at the

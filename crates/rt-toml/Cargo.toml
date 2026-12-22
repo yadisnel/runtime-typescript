@@ -1,0 +1,25 @@
+[package]
+name = "rt-toml"
+description = "TOML 1.1: the lexer, the parser and the decoders of `toml_parser`, and the document as a tree with the place of each key and value."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[dev-dependencies]
+rt-json-core = { path = "../rt-json-core" }
+
+[[test]]
+name = "testsuite"
+path = "tests/testsuite/main.rs"

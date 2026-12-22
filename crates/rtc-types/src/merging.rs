@@ -40,6 +40,9 @@ pub(crate) const ENUM_CONFLICT: &str = "Enum declarations can only merge with na
 const RESERVED_TYPE_NAMES: [&str; 11] =
     ["any", "unknown", "never", "void", "undefined", "string", "number", "boolean", "bigint", "symbol", "object"];
 
+/// The message of TS2567, for an enum whose name another kind of declaration has.
+pub(crate) const ENUM_CLASH: &str = "Enum declarations can only merge with namespace or other enum declarations.";
+
 /// A declaration of a type name: an alias, an interface, a class or an enum, with where its name is.
 pub(crate) fn declared_type_name(item: &Hoisted<'_>) -> Option<(String, bool, rtc_swc::common::Span)> {
     match *item {
@@ -172,13 +175,18 @@ impl Checker {
             if same.len() < 2 {
                 continue;
             }
+            if Self::enum_clash(items, name) {
+                self.report_numbered(crate::codes::DUPLICATE, 2567, *span, ENUM_CLASH.to_owned());
+                continue;
+            }
             let exported = |s: &rtc_swc::common::Span| self.declared.exported_names.contains(&(self.file, s.lo));
             let mixed = same.iter().any(|(_, _, s)| exported(s)) && !same.iter().all(|(_, _, s)| exported(s));
-            // An enum merges with enums only, whatever else the declarations are.
+            // A class or a value of an enum's name is reported where its value is declared.
             let enums = same.iter().filter(|(_, _, s)| enum_names.contains(s)).count();
-            let message = if enums > 0 && enums < same.len() {
-                (2567, ENUM_CONFLICT.to_owned())
-            } else if mixed {
+            if enums > 0 && enums < same.len() {
+                continue;
+            }
+            let message = if mixed {
                 (
                     2395,
                     format!(
@@ -192,6 +200,19 @@ impl Checker {
             };
             self.report_official(message.0, *span, message.1);
         }
+    }
+
+    /// Whether an enum shares its name with an interface or a type alias of its list, with which it cannot merge; a
+    /// class or a value of that name is reported where it is declared.
+    fn enum_clash(items: &[Hoisted<'_>], name: &str) -> bool {
+        let mut kinds = items.iter().filter_map(|item| match item {
+            Hoisted::Decl(Decl::TsEnum(e)) if *e.id.sym == *name => Some(true),
+            Hoisted::Decl(Decl::TsInterface(i)) if *i.id.sym == *name => Some(false),
+            Hoisted::Decl(Decl::TsTypeAlias(a)) if *a.id.sym == *name => Some(false),
+            _ => None,
+        });
+        let Some(first) = kinds.next() else { return false };
+        kinds.any(|kind| kind != first)
     }
 
     /// Whether `interface` repeats one declared before it in its list.
@@ -225,7 +246,8 @@ impl Checker {
         let mut calls = Vec::new();
         for declaration in &group {
             let ty = self.interface_type(declaration);
-            let Type::Object { properties: theirs, calls: their_calls } = self.types.get(ty).clone() else { continue };
+            let Type::Object { calls: their_calls, .. } = self.types.get(ty).clone() else { continue };
+            let theirs = self.types.declared_properties(ty);
             let methods = method_names(declaration);
             for property in theirs {
                 match properties.iter().position(|p| p.name == property.name) {
@@ -240,8 +262,7 @@ impl Checker {
             }
             calls.splice(0..0, their_calls);
         }
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
-        self.types.intern(Type::Object { properties, calls })
+        self.types.object(properties, calls)
     }
 
     /// The heritage clauses of all the declarations of `interface`, and the members they declare themselves.

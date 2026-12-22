@@ -110,27 +110,51 @@ impl Checker {
         self.types.union(&kept)
     }
 
-    /// The type of `left op right` for `&&`, `||` and `??`.
+    /// The type of `left op right` for `&&`, `||` and `??`: what the left side gives when it decides, and the right one.
     pub fn logical(&mut self, op: BinaryOp, left: TypeId, right: TypeId) -> TypeId {
-        let falsy = |types: &crate::intern::Interner, m: TypeId| match types.get(m) {
+        let mut kept = vec![right];
+        for member in self.types.members(left) {
+            kept.extend(match op {
+                BinaryOp::NullishCoalescing => {
+                    Some(member).filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED)
+                }
+                BinaryOp::LogicalOr => self.truthy_part(member),
+                _ => self.falsy_part(member),
+            });
+        }
+        self.types.union(&kept)
+    }
+
+    /// The type of the falsy values of a type that is not a union, if it has any.
+    fn falsy_part(&mut self, member: TypeId) -> Option<TypeId> {
+        let part = match self.types.get(member) {
+            Type::Boolean => return Some(well_known::FALSE),
+            Type::Number => Type::NumberLiteral(0.0_f64.to_bits()),
+            Type::String => Type::StringLiteral(String::new()),
+            Type::BigInt | Type::Error => return Some(member),
+            _ => return Some(member).filter(|m| self.is_falsy(*m)),
+        };
+        Some(self.types.intern(part))
+    }
+
+    /// The type of the truthy values of a type that is not a union, if it has any; a falsy part without a type of its
+    /// own, such as the empty string of `string`, stays.
+    fn truthy_part(&self, member: TypeId) -> Option<TypeId> {
+        if member == well_known::BOOLEAN {
+            return Some(well_known::TRUE);
+        }
+        Some(member).filter(|m| !self.is_falsy(*m))
+    }
+
+    /// Whether every value of the type is falsy.
+    fn is_falsy(&self, member: TypeId) -> bool {
+        match self.types.get(member) {
             Type::Undefined | Type::Null | Type::Void => true,
             Type::BooleanLiteral(value) => !value,
             Type::NumberLiteral(bits) => f64::from_bits(*bits) == 0.0,
             Type::StringLiteral(text) => text.is_empty(),
             _ => false,
-        };
-        let kept: Vec<TypeId> = match op {
-            BinaryOp::NullishCoalescing => self
-                .types
-                .members(left)
-                .into_iter()
-                .filter(|m| *m != well_known::NULL && *m != well_known::UNDEFINED)
-                .collect(),
-            BinaryOp::LogicalOr => self.types.members(left).into_iter().filter(|m| !falsy(&self.types, *m)).collect(),
-            _ => self.types.members(left).into_iter().filter(|m| falsy(&self.types, *m)).collect(),
-        };
-        let kept = self.types.union(&kept);
-        self.types.union(&[kept, right])
+        }
     }
 
     /// `target op= value`: the result's type, and TS2322 at the target when it does not fit the target's type.
@@ -141,7 +165,9 @@ impl Checker {
             AssignOp::AddAssign if string_like(&self.types, target) || string_like(&self.types, value) => {
                 well_known::STRING
             }
-            AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign => self.types.union(&[target, value]),
+            AssignOp::AndAssign => self.logical(BinaryOp::LogicalAnd, target, value),
+            AssignOp::OrAssign => self.logical(BinaryOp::LogicalOr, target, value),
+            AssignOp::NullishAssign => self.logical(BinaryOp::NullishCoalescing, target, value),
             _ if target == well_known::ERROR || value == well_known::ERROR => well_known::ERROR,
             _ if target == well_known::BIGINT && value == well_known::BIGINT => well_known::BIGINT,
             _ => well_known::NUMBER,

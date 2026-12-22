@@ -1,0 +1,215 @@
+//! Errors the shape of the tree alone decides (007 FR-001), found in one walk of a module: a mapped type without the
+//! type of its properties (TS7039), a type declared as the whole body of an `if` or a loop (TS1156), a decorator on a
+//! static block (TS1206), a modifier `static` written twice (TS1434), a module named with a string outside a
+//! declaration file (TS1035), a property read of `f<T>` (TS1477) and `import type defer * as ns` (TS1005 and TS1434).
+
+use rtc_swc::ast::{
+    Class, ClassMember, Decl, Expr, ImportDecl, ImportPhase, ImportSpecifier, Module, Stmt, TsModuleName, TsType,
+};
+use rtc_swc::common::{BytePos, Span, Spanned};
+
+use crate::binder::{Checker, offset};
+use crate::codes;
+use crate::walk::{Visit, walk_class, walk_decl, walk_expr, walk_module, walk_stmt, walk_type};
+
+/// The errors the official compiler gives while it reads the text: with one of them it gives no others.
+pub(crate) const PARSE_ERRORS: [u32; 3] = [1005, 1434, 1477];
+
+/// An error of the walk: its official number, its place and its message.
+type Found = (u32, Span, String);
+
+/// The walk, with the text of the module, which keeps what the tree leaves out.
+struct Rules<'t> {
+    text: &'t str,
+    ambient: bool,
+    found: Vec<Found>,
+}
+
+impl Checker {
+    /// Reports the errors of the module's shape.
+    pub(crate) fn check_syntax_rules(&mut self, module: &Module) {
+        let text = self.modules.get(self.file).map(|m| m.text.clone()).unwrap_or_default();
+        let mut rules = Rules { text: &text, ambient: self.ambient, found: Vec::new() };
+        module.body.iter().filter_map(crate::modules::as_import).for_each(|import| rules.deferred_type_import(import));
+        walk_module(&mut rules, module);
+        for (official, span, message) in rules.found {
+            let code = if official == 7039 { codes::IMPLICIT_ANY } else { codes::OTHER };
+            self.report_numbered(code, official, span, message);
+        }
+    }
+}
+
+impl<'a> Visit<'a> for Rules<'_> {
+    fn stmt(&mut self, stmt: &'a Stmt) {
+        match stmt {
+            Stmt::If(branch) => {
+                self.lone_body(&branch.cons);
+                branch.alt.iter().for_each(|alt| self.lone_body(alt));
+            }
+            Stmt::While(looping) => self.lone_body(&looping.body),
+            Stmt::DoWhile(looping) => self.lone_body(&looping.body),
+            Stmt::For(looping) => self.lone_body(&looping.body),
+            Stmt::ForOf(looping) => self.lone_body(&looping.body),
+            Stmt::ForIn(looping) => self.lone_body(&looping.body),
+            _ => {}
+        }
+        walk_stmt(self, stmt);
+    }
+
+    fn decl(&mut self, decl: &'a Decl) {
+        if let Decl::TsModule(module) = decl
+            && let TsModuleName::Str(name) = &module.id
+            && !module.declare
+            && !self.ambient
+        {
+            self.report(1035, name.span, "Only ambient modules can use quoted names.");
+        }
+        walk_decl(self, decl);
+    }
+
+    fn expr(&mut self, expr: &'a Expr) {
+        if let Expr::Member(member) = expr
+            && let Expr::TsInstantiation(instantiation) = member.obj.as_ref()
+        {
+            let message = "An instantiation expression cannot be followed by a property access.";
+            self.report(1477, instantiation.type_args.span, message);
+        }
+        walk_expr(self, expr);
+    }
+
+    fn class(&mut self, class: &'a Class) {
+        self.class_members(class);
+        walk_class(self, class);
+    }
+
+    fn ts_type(&mut self, ty: &'a TsType) {
+        if let TsType::TsMappedType(mapped) = ty
+            && mapped.type_ann.is_none()
+        {
+            self.report(7039, mapped.span, "Mapped object type implicitly has an 'any' template type.");
+        }
+        walk_type(self, ty);
+    }
+}
+
+impl<'t> Rules<'t> {
+    fn report(&mut self, official: u32, span: Span, message: &str) {
+        self.found.push((official, span, message.to_owned()));
+    }
+
+    /// TS1156 at the name of a type declared as the whole body of a branch or a loop, where no block holds it.
+    fn lone_body(&mut self, body: &Stmt) {
+        let (kind, name) = match body {
+            Stmt::Decl(Decl::TsTypeAlias(alias)) => ("type", alias.id.span),
+            Stmt::Decl(Decl::TsInterface(interface)) => ("interface", interface.id.span),
+            _ => return,
+        };
+        self.report(1156, name, &format!("'{kind}' declarations can only be declared inside a block."));
+    }
+
+    /// TS1206 at the first decorator of a static block, and TS1434 at a second `static` of a member.
+    fn class_members(&mut self, class: &Class) {
+        let header = [
+            class.decorators.last().map(Spanned::span),
+            class.super_class.as_ref().map(Spanned::span),
+            class.super_type_params.as_ref().map(|p| p.span),
+            class.implements.last().map(|i| i.span),
+        ];
+        let mut end = header.into_iter().flatten().map(|s| s.hi).chain([class.span.lo]).max().unwrap_or(class.span.lo);
+        for member in &class.body {
+            let span = member.span();
+            if let ClassMember::StaticBlock(block) = member
+                && let Some(at) = self.words(end, block.body.span.lo).into_iter().find(|(word, _)| *word == "@")
+            {
+                self.report(1206, at.1, "Decorators are not valid here.");
+            }
+            if let Some(key) = member_key(member) {
+                self.repeated_static(end.max(span.lo), key.lo);
+            }
+            end = span.hi;
+        }
+    }
+
+    /// The modifiers between two places of a member: from the last decorator's end on, words alone.
+    fn repeated_static(&mut self, from: BytePos, to: BytePos) {
+        let words = self.words(from, to);
+        let mut modifiers = words.iter().rev().take_while(|(word, _)| is_modifier(word)).collect::<Vec<_>>();
+        modifiers.reverse();
+        if let Some((_, second)) = modifiers.iter().filter(|(word, _)| *word == "static").nth(1) {
+            self.report(1434, *second, "Unexpected keyword or identifier.");
+        }
+    }
+
+    /// `import type defer * as ns from "m"`: the official compiler reads `type` as an import of types whose name is
+    /// `defer`, and stops at the `*`, at the name and at the `from` after it.
+    fn deferred_type_import(&mut self, import: &ImportDecl) {
+        let [ImportSpecifier::Namespace(namespace)] = import.specifiers.as_slice() else { return };
+        if !import.type_only || import.phase != ImportPhase::Defer {
+            return;
+        }
+        let star = self.words(import.span.lo, namespace.local.span.lo).into_iter().find(|(word, _)| *word == "*");
+        let from = self.words(namespace.local.span.hi, import.src.span.lo).into_iter().next();
+        if let (Some((_, star)), Some((_, from))) = (star, from) {
+            self.report(1005, star, "'=' expected.");
+            self.report(1005, namespace.local.span, "';' expected.");
+            self.report(1434, from, "Unexpected keyword or identifier.");
+        }
+    }
+
+    /// The words and the other characters of the text between two places, comments and spaces left out.
+    fn words(&self, from: BytePos, to: BytePos) -> Vec<(&'t str, Span)> {
+        let start = offset(from) as usize;
+        let text = self.text.get(start..offset(to) as usize).unwrap_or_default();
+        let place = |at: usize| BytePos(from.0 + u32::try_from(at).unwrap_or(0));
+        let mut out = Vec::new();
+        let mut at = 0;
+        while let Some(rest) = text.get(at..).filter(|rest| !rest.is_empty()) {
+            let length = if rest.starts_with("//") {
+                rest.find('\n').unwrap_or(rest.len())
+            } else if rest.starts_with("/*") {
+                rest.find("*/").map_or(rest.len(), |end| end + 2)
+            } else {
+                let word = rest.find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$')).unwrap_or(rest.len());
+                let length = word.max(rest.chars().next().map_or(1, char::len_utf8));
+                if !rest.starts_with(char::is_whitespace) {
+                    out.push((&rest[..length], Span { lo: place(at), hi: place(at + length) }));
+                }
+                length
+            };
+            at += length;
+        }
+        out
+    }
+}
+
+/// Where the key of a member that takes modifiers is.
+fn member_key(member: &ClassMember) -> Option<Span> {
+    Some(match member {
+        ClassMember::Method(method) => method.key.span(),
+        ClassMember::PrivateMethod(method) => method.key.span,
+        ClassMember::ClassProp(prop) => prop.key.span(),
+        ClassMember::PrivateProp(prop) => prop.key.span,
+        ClassMember::AutoAccessor(accessor) => accessor.key.span(),
+        _ => return None,
+    })
+}
+
+/// Whether `word` is a modifier of a class member, or what may stand between its modifiers and its name.
+fn is_modifier(word: &str) -> bool {
+    const MODIFIERS: [&str; 13] = [
+        "static",
+        "public",
+        "private",
+        "protected",
+        "readonly",
+        "abstract",
+        "override",
+        "declare",
+        "async",
+        "accessor",
+        "get",
+        "set",
+        "*",
+    ];
+    MODIFIERS.contains(&word)
+}

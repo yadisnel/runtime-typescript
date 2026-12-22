@@ -1,0 +1,286 @@
+module "main.ts"
+file "main.ts"
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_string_to_number(str) -> f64 nothrow
+
+fn @main.ts#mix(v0: f64, v1: f64) -> str span(main.ts:1:1) {
+block0:
+    v2 = fadd v0, v1 span(2:13)
+    v3 = iconst.i32 10 span(2:10)
+    v4 = iconst.i8 0
+    v5 = call_runtime rt_number_to_string(v2, v3, v4)
+    v6 = strconst " "
+    v7 = iconst.i8 0
+    v8 = call_runtime rt_string_concat(v5, v6, v7)
+    v9 = fsub v0, v1 span(2:22)
+    v10 = iconst.i32 10 span(2:10)
+    v11 = iconst.i8 0
+    v12 = call_runtime rt_number_to_string(v9, v10, v11)
+    v13 = iconst.i8 0
+    v14 = call_runtime rt_string_concat(v8, v12, v13)
+    v15 = strconst " "
+    v16 = iconst.i8 0
+    v17 = call_runtime rt_string_concat(v14, v15, v16)
+    v18 = fmul v0, v1 span(2:31)
+    v19 = iconst.i32 10 span(2:10)
+    v20 = iconst.i8 0
+    v21 = call_runtime rt_number_to_string(v18, v19, v20)
+    v22 = iconst.i8 0
+    v23 = call_runtime rt_string_concat(v17, v21, v22)
+    v24 = strconst " "
+    v25 = iconst.i8 0
+    v26 = call_runtime rt_string_concat(v23, v24, v25)
+    v27 = fdiv v0, v1 span(2:40)
+    v28 = iconst.i32 10 span(2:10)
+    v29 = iconst.i8 0
+    v30 = call_runtime rt_number_to_string(v27, v28, v29)
+    v31 = iconst.i8 0
+    v32 = call_runtime rt_string_concat(v26, v30, v31)
+    v33 = strconst " "
+    v34 = iconst.i8 0
+    v35 = call_runtime rt_string_concat(v32, v33, v34)
+    v36 = frem v0, v1 span(2:49)
+    v37 = iconst.i32 10 span(2:10)
+    v38 = iconst.i8 0
+    v39 = call_runtime rt_number_to_string(v36, v37, v38)
+    v40 = iconst.i8 0
+    v41 = call_runtime rt_string_concat(v35, v39, v40)
+    v42 = strconst " "
+    v43 = iconst.i8 0
+    v44 = call_runtime rt_string_concat(v41, v42, v43)
+    v45 = fconst.f64 2.0 span(2:63)
+    v46 = fpow v0, v45 span(2:58)
+    v47 = iconst.i32 10 span(2:10)
+    v48 = iconst.i8 0
+    v49 = call_runtime rt_number_to_string(v46, v47, v48)
+    v50 = iconst.i8 0
+    v51 = call_runtime rt_string_concat(v44, v49, v50)
+    v52 = strconst " "
+    v53 = iconst.i8 0
+    v54 = call_runtime rt_string_concat(v51, v52, v53)
+    v55 = fneg v0 span(2:68)
+    v56 = iconst.i32 10 span(2:10)
+    v57 = iconst.i8 0
+    v58 = call_runtime rt_number_to_string(v55, v56, v57)
+    v59 = iconst.i8 0
+    v60 = call_runtime rt_string_concat(v54, v58, v59)
+    v61 = strconst " "
+    v62 = iconst.i8 0
+    v63 = call_runtime rt_string_concat(v60, v61, v62)
+    v64 = iconst.i32 10
+    v65 = iconst.i8 0
+    v66 = call_runtime rt_number_to_string(v1, v64, v65)
+    v67 = iconst.i8 0
+    v68 = call_runtime rt_string_concat(v63, v66, v67)
+    return v68 span(2:3)
+}
+
+fn @main.ts#bits(v0: f64, v1: f64) -> str span(main.ts:5:1) {
+block0:
+    v2 = toint.i32 v0 span(6:13)
+    v3 = toint.i32 v1
+    v4 = band v2, v3
+    v5 = sitof.f64 v4
+    v6 = iconst.i32 10 span(6:10)
+    v7 = iconst.i8 0
+    v8 = call_runtime rt_number_to_string(v5, v6, v7)
+    v9 = strconst " "
+    v10 = iconst.i8 0
+    v11 = call_runtime rt_string_concat(v8, v9, v10)
+    v12 = toint.i32 v0 span(6:22)
+    v13 = toint.i32 v1
+    v14 = bor v12, v13
+    v15 = sitof.f64 v14
+    v16 = iconst.i32 10 span(6:10)
+    v17 = iconst.i8 0
+    v18 = call_runtime rt_number_to_string(v15, v16, v17)
+    v19 = iconst.i8 0
+    v20 = call_runtime rt_string_concat(v11, v18, v19)
+    v21 = strconst " "
+    v22 = iconst.i8 0
+    v23 = call_runtime rt_string_concat(v20, v21, v22)
+    v24 = toint.i32 v0 span(6:31)
+    v25 = toint.i32 v1
+    v26 = bxor v24, v25
+    v27 = sitof.f64 v26
+    v28 = iconst.i32 10 span(6:10)
+    v29 = iconst.i8 0
+    v30 = call_runtime rt_number_to_string(v27, v28, v29)
+    v31 = iconst.i8 0
+    v32 = call_runtime rt_string_concat(v23, v30, v31)
+    v33 = strconst " "
+    v34 = iconst.i8 0
+    v35 = call_runtime rt_string_concat(v32, v33, v34)
+    v36 = toint.i32 v0 span(6:40)
+    v37 = toint.i32 v1
+    v38 = ishl v36, v37
+    v39 = sitof.f64 v38
+    v40 = iconst.i32 10 span(6:10)
+    v41 = iconst.i8 0
+    v42 = call_runtime rt_number_to_string(v39, v40, v41)
+    v43 = iconst.i8 0
+    v44 = call_runtime rt_string_concat(v35, v42, v43)
+    v45 = strconst " "
+    v46 = iconst.i8 0
+    v47 = call_runtime rt_string_concat(v44, v45, v46)
+    v48 = toint.i32 v0 span(6:50)
+    v49 = toint.i32 v1
+    v50 = sshr v48, v49
+    v51 = sitof.f64 v50
+    v52 = iconst.i32 10 span(6:10)
+    v53 = iconst.i8 0
+    v54 = call_runtime rt_number_to_string(v51, v52, v53)
+    v55 = iconst.i8 0
+    v56 = call_runtime rt_string_concat(v47, v54, v55)
+    v57 = strconst " "
+    v58 = iconst.i8 0
+    v59 = call_runtime rt_string_concat(v56, v57, v58)
+    v60 = toint.i32 v0 span(6:60)
+    v61 = toint.i32 v1
+    v62 = ushr v60, v61
+    v63 = uitof.f64 v62
+    v64 = iconst.i32 10 span(6:10)
+    v65 = iconst.i8 0
+    v66 = call_runtime rt_number_to_string(v63, v64, v65)
+    v67 = iconst.i8 0
+    v68 = call_runtime rt_string_concat(v59, v66, v67)
+    v69 = strconst " "
+    v70 = iconst.i8 0
+    v71 = call_runtime rt_string_concat(v68, v69, v70)
+    v72 = toint.i32 v0 span(6:71)
+    v73 = bnot v72
+    v74 = sitof.f64 v73
+    v75 = iconst.i32 10 span(6:10)
+    v76 = iconst.i8 0
+    v77 = call_runtime rt_number_to_string(v74, v75, v76)
+    v78 = iconst.i8 0
+    v79 = call_runtime rt_string_concat(v71, v77, v78)
+    return v79 span(6:3)
+}
+
+fn @main.ts#assigned(v0: f64) -> f64 span(main.ts:9:1) {
+block0:
+    v1 = fconst.f64 3.0 span(11:8)
+    v2 = fadd v0, v1 span(11:3)
+    v3 = fconst.f64 1.0 span(12:8)
+    v4 = fsub v2, v3 span(12:3)
+    v5 = fconst.f64 4.0 span(13:8)
+    v6 = fmul v4, v5 span(13:3)
+    v7 = fconst.f64 2.0 span(14:8)
+    v8 = fdiv v6, v7 span(14:3)
+    v9 = fconst.f64 7.0 span(15:8)
+    v10 = frem v8, v9 span(15:3)
+    v11 = fconst.f64 2.0 span(16:9)
+    v12 = fpow v10, v11 span(16:3)
+    v13 = fconst.f64 3.0 span(17:9)
+    v14 = toint.i32 v12 span(17:3)
+    v15 = toint.i32 v13
+    v16 = ishl v14, v15
+    v17 = sitof.f64 v16
+    v18 = fconst.f64 1.0 span(18:9)
+    v19 = toint.i32 v17 span(18:3)
+    v20 = toint.i32 v18
+    v21 = sshr v19, v20
+    v22 = sitof.f64 v21
+    v23 = fconst.f64 0.0 span(19:10)
+    v24 = toint.i32 v22 span(19:3)
+    v25 = toint.i32 v23
+    v26 = ushr v24, v25
+    v27 = uitof.f64 v26
+    v28 = fconst.f64 1.0 span(20:8)
+    v29 = toint.i32 v27 span(20:3)
+    v30 = toint.i32 v28
+    v31 = bor v29, v30
+    v32 = sitof.f64 v31
+    v33 = fconst.f64 13.0 span(21:8)
+    v34 = toint.i32 v32 span(21:3)
+    v35 = toint.i32 v33
+    v36 = band v34, v35
+    v37 = sitof.f64 v36
+    v38 = fconst.f64 6.0 span(22:8)
+    v39 = toint.i32 v37 span(22:3)
+    v40 = toint.i32 v38
+    v41 = bxor v39, v40
+    v42 = sitof.f64 v41
+    v43 = fconst.f64 1.0 span(23:18)
+    v44 = fadd v42, v43
+    v45 = fconst.f64 1.0 span(24:17)
+    v46 = fsub v44, v45
+    v47 = fconst.f64 100.0 span(25:19)
+    v48 = fmul v42, v47 span(25:10)
+    v49 = fadd v48, v46
+    return v49 span(25:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:28:8) {
+block0:
+    v0 = fconst.f64 7.0 span(29:14)
+    v1 = fconst.f64 2.0 span(29:17)
+    v2 = call @main.ts#mix(v0, v1) span(29:10)
+    v3 = strconst "|" span(29:22)
+    v4 = iconst.i8 0 span(29:10)
+    v5 = call_runtime rt_string_concat(v2, v3, v4)
+    v6 = fconst.f64 9.0 span(29:34)
+    v7 = fneg v6 span(29:33)
+    v8 = fconst.f64 2.0 span(29:37)
+    v9 = call @main.ts#bits(v7, v8) span(29:28)
+    v10 = iconst.i8 0 span(29:10)
+    v11 = call_runtime rt_string_concat(v5, v9, v10)
+    v12 = strconst "|" span(29:42)
+    v13 = iconst.i8 0 span(29:10)
+    v14 = call_runtime rt_string_concat(v11, v12, v13)
+    v15 = fconst.f64 5.0 span(29:57)
+    v16 = call @main.ts#assigned(v15) span(29:48)
+    v17 = iconst.i32 10 span(29:10)
+    v18 = iconst.i8 0
+    v19 = call_runtime rt_number_to_string(v16, v17, v18)
+    v20 = iconst.i8 0
+    v21 = call_runtime rt_string_concat(v14, v19, v20)
+    v22 = strconst "|" span(29:62)
+    v23 = iconst.i8 0 span(29:10)
+    v24 = call_runtime rt_string_concat(v21, v22, v23)
+    v25 = fconst.f64 0.1 span(29:69)
+    v26 = fconst.f64 0.2 span(29:75)
+    v27 = fadd v25, v26 span(29:69)
+    v28 = iconst.i32 10 span(29:10)
+    v29 = iconst.i8 0
+    v30 = call_runtime rt_number_to_string(v27, v28, v29)
+    v31 = iconst.i8 0
+    v32 = call_runtime rt_string_concat(v24, v30, v31)
+    v33 = strconst "|" span(29:82)
+    v34 = iconst.i8 0 span(29:10)
+    v35 = call_runtime rt_string_concat(v32, v33, v34)
+    v36 = fconst.f64 0.0 span(29:88)
+    v37 = fconst.f64 0.0 span(29:92)
+    v38 = fdiv v36, v37 span(29:88)
+    v39 = iconst.i32 10 span(29:10)
+    v40 = iconst.i8 0
+    v41 = call_runtime rt_number_to_string(v38, v39, v40)
+    v42 = iconst.i8 0
+    v43 = call_runtime rt_string_concat(v35, v41, v42)
+    v44 = strconst "|" span(29:96)
+    v45 = iconst.i8 0 span(29:10)
+    v46 = call_runtime rt_string_concat(v43, v44, v45)
+    v47 = strconst "12" span(29:103)
+    v48 = call_runtime rt_string_to_number(v47) span(29:102)
+    v49 = iconst.i32 10 span(29:10)
+    v50 = iconst.i8 0
+    v51 = call_runtime rt_number_to_string(v48, v49, v50)
+    v52 = iconst.i8 0
+    v53 = call_runtime rt_string_concat(v46, v51, v52)
+    v54 = iconst.i1 1 span(29:111)
+    v55 = uext.i32 v54 span(29:110)
+    v56 = sitof.f64 v55
+    v57 = iconst.i32 10 span(29:10)
+    v58 = iconst.i8 0
+    v59 = call_runtime rt_number_to_string(v56, v57, v58)
+    v60 = iconst.i8 0
+    v61 = call_runtime rt_string_concat(v53, v59, v60)
+    return v61 span(29:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:1:1) {
+block0:
+    return
+}

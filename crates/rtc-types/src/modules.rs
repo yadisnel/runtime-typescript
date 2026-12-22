@@ -50,6 +50,10 @@ pub(crate) struct ModuleInfo {
     pub imports: Vec<usize>,
     /// The namespaces it exports, by name, with their index in the table of namespaces.
     pub namespaces: HashMap<String, usize>,
+    /// The names its export lists rename: the local name of each exported one.
+    pub local_names: HashMap<String, String>,
+    /// Whether it exports with `export =`.
+    pub export_assignment: bool,
     /// Its source text, from which messages quote what they name (a computed key, `[1 + 1]`).
     pub text: String,
 }
@@ -136,6 +140,7 @@ impl Checker {
                 }
                 // `export =` is the module's default to an `import x from` (esModuleInterop).
                 ModuleDecl::TsExportAssignment(_) => {
+                    self.modules[index].export_assignment = true;
                     let export = Export::Local { value: Some(self.default_symbol()), ty: None };
                     self.modules[index].exports.insert("default".to_owned(), export);
                 }
@@ -182,8 +187,13 @@ impl Checker {
                 (Some(_), None) => Export::Local { value: None, ty: Some(well_known::ERROR) },
                 (None, _) => {
                     // `export type { A }` exports the type only: an importer cannot read it as a value.
-                    let value = self.lookup(&orig).filter(|_| !named.type_only && !spec.is_type_only);
+                    let type_only = named.type_only || spec.is_type_only;
+                    let value = self.lookup(&orig).filter(|_| !type_only);
+                    if type_only && self.lookup(&orig).is_some() {
+                        self.declared.type_only_names.insert((index, exported.clone()));
+                    }
                     let ty = self.lookup_type_name(&orig);
+                    self.modules[index].local_names.insert(exported.clone(), orig);
                     Export::Local { value, ty }
                 }
             };
@@ -253,7 +263,8 @@ impl Checker {
 
     /// A symbol for the default export of an expression, whose type the error type stands for until it is checked.
     fn default_symbol(&mut self) -> usize {
-        let index = self.declare("*default*", well_known::ERROR, SymbolKind::Const, rtc_swc::common::DUMMY_SP);
+        let index =
+            self.declare(crate::binder::UNNAMED, well_known::ERROR, SymbolKind::Const, rtc_swc::common::DUMMY_SP);
         self.symbols[index].reached = true;
         self.mark_assigned(index);
         index
@@ -298,7 +309,10 @@ impl Checker {
             Some(Export::Local { value: Some(v), ty }) if self.declared.type_only_exports.contains(v) => {
                 Some(Resolved { value: None, ty: *ty, type_only_value: true })
             }
-            Some(Export::Local { value, ty }) => Some(Resolved { value: *value, ty: *ty, type_only_value: false }),
+            Some(Export::Local { value, ty }) => {
+                let type_only_value = self.declared.type_only_names.contains(&(module, name.to_owned()));
+                Some(Resolved { value: *value, ty: *ty, type_only_value })
+            }
             Some(Export::From { module, name, type_only }) => {
                 let found = self.exported(*module, name, depth + 1)?;
                 Some(if *type_only { as_type_only(found) } else { found })
@@ -311,27 +325,30 @@ impl Checker {
         }
     }
 
-    /// Whether following the re-exports of `name` from `module` comes back to where it started (TS2303).
-    pub(crate) fn reexport_cycle(&self, module: usize, name: &str) -> bool {
-        let mut seen: Vec<(usize, String)> = Vec::new();
-        let (mut module, mut name) = (module, name.to_owned());
-        while let Some(Export::From { module: next, name: next_name, .. }) = self.modules[module].exports.get(&name) {
-            if seen.contains(&(module, name.clone())) {
-                return true;
+    /// The names module `module` exports, sorted, those of the modules it re-exports with `export *` included.
+    fn exported_names(&self, module: usize) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        let mut seen = vec![module];
+        let mut next = 0;
+        while let Some(current) = seen.get(next).copied() {
+            let own = self.modules[current].exports.keys();
+            // `export *` leaves out the default export.
+            names.extend(own.filter(|n| current == module || *n != "default").cloned());
+            for star in &self.modules[current].star {
+                if !seen.contains(star) {
+                    seen.push(*star);
+                }
             }
-            seen.push((module, name));
-            (module, name) = (*next, next_name.clone());
+            next += 1;
         }
-        false
+        names.sort();
+        names.dedup();
+        names
     }
 
     /// The types module `module` exports, by name, its re-exports included.
     fn exported_types(&self, module: usize) -> HashMap<String, TypeId> {
-        let mut names: Vec<String> = self.modules[module].exports.keys().cloned().collect();
-        for star in &self.modules[module].star {
-            names.extend(self.modules[*star].exports.keys().filter(|n| *n != "default").cloned());
-        }
-        names
+        self.exported_names(module)
             .into_iter()
             .filter_map(|name| {
                 let ty = self.exported(module, &name, 0)?.ty?;
@@ -342,13 +359,7 @@ impl Checker {
 
     /// The exported names of module `module`, each with the type of its value, or the type it names.
     pub(crate) fn export_types(&self, module: usize) -> Vec<(String, TypeId)> {
-        let mut names: Vec<String> = self.modules[module].exports.keys().cloned().collect();
-        for star in &self.modules[module].star {
-            names.extend(self.modules[*star].exports.keys().filter(|n| *n != "default").cloned());
-        }
-        names.sort();
-        names.dedup();
-        names
+        self.exported_names(module)
             .into_iter()
             .filter_map(|name| {
                 let found = self.exported(module, &name, 0)?;
@@ -356,6 +367,12 @@ impl Checker {
                 Some((name, ty))
             })
             .collect()
+    }
+
+    /// The value symbols of the names of [`Self::export_types`], in the same order.
+    pub(crate) fn export_symbols(&self, module: usize) -> Vec<(String, usize)> {
+        let value = |name: String| self.exported(module, &name, 0)?.value.map(|v| (name, v));
+        self.export_types(module).into_iter().filter_map(|(name, _)| value(name)).collect()
     }
 
     /// Binds, before the module is hoisted, the imports of modules already hoisted or not in the program.
@@ -435,7 +452,9 @@ impl Checker {
                         self.declare_namespace(&named.local.sym, index);
                         continue;
                     }
-                    if let Some(None) = found {
+                    if let Some(None) = found
+                        && !self.is_circular_alias(named.span.lo)
+                    {
                         let has_default = target.is_some_and(|m| self.exported(m, "default", 0).is_some());
                         let (official, message) = missing_export(&module_name, &imported, has_default);
                         let at = named.imported.as_ref().map_or(named.local.span, Spanned::span);
@@ -444,6 +463,10 @@ impl Checker {
                     let kind =
                         if import.type_only || named.is_type_only { SymbolKind::TypeImport } else { SymbolKind::Const };
                     self.bind_imported(&named.local, found.flatten(), kind);
+                    self.place_import(named.span);
+                    if let Some(generic) = target.and_then(|m| self.exported_generic(m, &imported)) {
+                        self.declare_imported_generic(&named.local.sym, generic);
+                    }
                 }
                 ImportSpecifier::Default(default) => {
                     let found = target.map(|m| self.exported(m, "default", 0));
@@ -472,11 +495,15 @@ impl Checker {
         }
         if let Some(index) = self.lookup_local(&local.sym) {
             self.symbols[index].ty = ty;
+            if let Some(module) = target {
+                self.declared.namespace_exports.insert(index, module);
+            }
         }
         if let Some(module) = target {
             let types = self.exported_types(module);
             let index = self.namespaces.len();
             self.namespaces.push(types);
+            self.declared.namespace_modules.insert(index, module);
             self.declare_namespace(&local.sym, index);
         }
     }
@@ -497,7 +524,9 @@ impl Checker {
         };
         // An import bound after the module's own declarations (`import * as ns`) leaves a local of its name in place.
         let local_first = self.lookup_local(&local.sym).is_some_and(|s| !self.is_imported_symbol(s));
-        let symbol = (binds_value && !local_first).then(|| {
+        // `import type` of an interface or an alias binds a type alone: reading it as a value is TS2693, not TS1361.
+        let type_alone = found.value.is_none() && !found.type_only_value && !unresolved;
+        let symbol = (binds_value && !local_first && !type_alone).then(|| {
             // `export * as ns from` exports the object of the module it names.
             let ty = match found.value {
                 Some(v) => match self.declared.namespace_exports.get(&v).copied() {
@@ -521,22 +550,26 @@ impl Checker {
 
     /// The type of `import * as ns`: an object of the module's exported values.
     pub(crate) fn namespace_type(&mut self, module: usize) -> TypeId {
-        let names: Vec<String> = self.modules[module].exports.keys().cloned().collect();
-        let mut properties: Vec<Property> = names
-            .into_iter()
-            .filter_map(|name| {
-                let value = self.exported(module, &name, 0)?.value?;
-                Some(Property {
-                    name,
-                    ty: self.symbols[value].ty,
-                    optional: false,
-                    readonly: true,
-                    access: crate::intern::Access::Public,
-                    on_prototype: false,
-                })
-            })
-            .collect();
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        self.namespace_type_in(module, &mut Vec::new())
+    }
+
+    /// The type of the object of `module` inside those of `outer`, whose own object a cycle of `export * as` reads
+    /// as the error type.
+    fn namespace_type_in(&mut self, module: usize, outer: &mut Vec<usize>) -> TypeId {
+        if outer.contains(&module) {
+            return well_known::ERROR;
+        }
+        outer.push(module);
+        let mut properties = Vec::new();
+        for name in self.exported_names(module) {
+            let Some(value) = self.exported(module, &name, 0).and_then(|found| found.value) else { continue };
+            let ty = match self.declared.namespace_exports.get(&value).copied() {
+                Some(inner) => self.namespace_type_in(inner, outer),
+                None => self.symbols[value].ty,
+            };
+            properties.push(Property { readonly: true, ..Property::new(name, ty) });
+        }
+        outer.pop();
         self.types.intern(Type::Object { properties, calls: Vec::new() })
     }
 
@@ -597,6 +630,7 @@ pub(crate) fn hoisting_order(infos: &[ModuleInfo], modules: &[Option<Module>]) -
                 .flat_map(|m| &m.body)
                 .filter_map(|item| sources(item))
                 .filter_map(|s| resolve_specifier(&names, &names[i], s))
+                .chain(module.iter().flat_map(|m| crate::import_types::imported_by_types(m, &names, &names[i])))
                 .collect()
         })
         .collect();

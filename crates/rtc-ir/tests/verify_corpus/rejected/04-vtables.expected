@@ -1,0 +1,6 @@
+vtable 0: the vtable 1 it extends is not before it
+vtable 1: the slot m takes (struct<0>, i32) -> str, but @m is (struct<0>) -> str
+vtable 2: the slot m takes (struct<1>, i32) -> str, but @missing is not declared
+vtable 3: it does not start with the slots of the vtable 1
+vtable 4: it does not start with the slots of the vtable 1
+vtable 5: the slot bare has no receiver

@@ -1,0 +1,64 @@
+module m
+file m.ts
+fn @count(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    jump block1(v0)
+block1:
+    return
+}
+
+fn @type(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    jump block1(v0)
+block1(v1: i64):
+    return
+}
+
+fn @then(v0: i1) -> void span(m.ts:1:1) {
+block0:
+    branch v0, block1(v0), block1
+block1:
+    return
+}
+
+fn @otherwise(v0: i1) -> void span(m.ts:1:1) {
+block0:
+    branch v0, block1, block1(v0)
+block1:
+    return
+}
+
+fn @condition(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    branch v0, block1, block1
+block1:
+    return
+}
+
+fn @default(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    switch v0, block1(v0) [0: block1]
+block1:
+    return
+}
+
+fn @case(v0: i32) -> void span(m.ts:1:1) {
+block0:
+    switch v0, block1 [0: block1, 1: block1(v0)]
+block1:
+    return
+}
+
+fn @case_value(v0: i8) -> void span(m.ts:1:1) {
+block0:
+    switch v0, block1 [300: block1]
+block1:
+    return
+}
+
+fn @switched(v0: str) -> void span(m.ts:1:1) {
+block0:
+    switch v0, block1 []
+block1:
+    return
+}

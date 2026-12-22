@@ -1,0 +1,262 @@
+//! The printer of the text format (009 FR-002, `contracts/ir-text-format.md`).
+
+use std::fmt::{Display, Write as _};
+
+use crate::func::{Function, Module, Param, Shape, Span, Vtable};
+use crate::inst::{Edge, Inst, Op, Value};
+use crate::text::{name, quote};
+use crate::types::{SIMPLE_TYPES, Signature, Type};
+
+impl Display for Value {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "v{}", self.0)
+    }
+}
+
+impl Display for crate::BlockId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "block{}", self.0)
+    }
+}
+
+impl Display for Type {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Type::Struct(id) => write!(f, "struct<{id}>"),
+            Type::Union(id) => write!(f, "union<{id}>"),
+            Type::Array(element) => write!(f, "array<{element}>"),
+            Type::Promise(value) => write!(f, "promise<{value}>"),
+            Type::Closure(signature) => write!(f, "closure<{signature}>"),
+            simple => {
+                let named = SIMPLE_TYPES.iter().filter(|(_, ty)| ty == simple);
+                named.map(|(text, _)| *text).try_for_each(|text| f.write_str(text))
+            }
+        }
+    }
+}
+
+impl Display for Signature {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "({}) -> {}", list(&self.params, ToString::to_string), self.ret)
+    }
+}
+
+impl Display for Edge {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.block)?;
+        if self.args.is_empty() { Ok(()) } else { write!(f, "({})", values(&self.args)) }
+    }
+}
+
+/// The items separated by commas.
+fn list<T>(items: &[T], text: impl Fn(&T) -> String) -> String {
+    items.iter().map(text).collect::<Vec<_>>().join(", ")
+}
+
+fn values(values: &[Value]) -> String {
+    list(values, ToString::to_string)
+}
+
+/// `, v` when there is a value.
+fn tail(value: Option<Value>) -> String {
+    value.map_or_else(String::new, |v| format!(", {v}"))
+}
+
+/// The text of `module`.
+#[must_use]
+pub fn print(module: &Module) -> String {
+    let mut out = format!("module {}\n", quoted(&module.name));
+    for file in &module.files {
+        line(&mut out, format_args!("file {}", quoted(file)));
+    }
+    for (id, shape) in module.shapes.iter().enumerate() {
+        line(&mut out, format_args!("shape {id} {}", print_shape(shape)));
+    }
+    for (id, members) in module.unions.iter().enumerate() {
+        let members: Vec<String> = members.iter().map(ToString::to_string).collect();
+        line(&mut out, format_args!("union {id} = {}", members.join(" | ")));
+    }
+    for (id, vtable) in module.vtables.iter().enumerate() {
+        line(&mut out, format_args!("vtable {id}{}", print_vtable(vtable)));
+    }
+    for (id, global) in module.globals.iter().enumerate() {
+        let external = if global.external { "extern " } else { "" };
+        line(&mut out, format_args!("global {id} {external}@{}: {}", name(&global.name), global.ty));
+    }
+    for declaration in &module.declarations {
+        line(&mut out, format_args!("declare @{}{}", name(&declaration.name), declaration.signature));
+    }
+    for function in &module.runtime {
+        let safepoint = if function.safepoint { " safepoint" } else { "" };
+        let nothrow = if function.nothrow { " nothrow" } else { "" };
+        line(&mut out, format_args!("runtime {}{}{safepoint}{nothrow}", name(&function.name), function.signature));
+    }
+    for function in &module.functions {
+        out.push('\n');
+        out.push_str(&print_function(module, function));
+    }
+    out
+}
+
+/// Adds a line; writing to a string never fails.
+fn line(out: &mut String, text: std::fmt::Arguments<'_>) {
+    let _ = writeln!(out, "{text}");
+}
+
+fn quoted(text: &str) -> String {
+    quote(text.chars().map(u32::from))
+}
+
+fn print_shape(shape: &Shape) -> String {
+    let extends = shape.extends.map_or_else(String::new, |id| format!(" extends {id}"));
+    let vtable = shape.vtable.map_or_else(String::new, |id| format!(" vtable {id}"));
+    let fields = list(&shape.fields, |field| {
+        format!("{}{}: {}", name(&field.name), if field.optional { "?" } else { "" }, field.ty)
+    });
+    format!("{}{extends}{vtable} {{ {fields} }}", name(&shape.name))
+}
+
+fn print_vtable(vtable: &Vtable) -> String {
+    let extends = vtable.extends.map_or_else(String::new, |id| format!(" extends {id}"));
+    let slots = list(&vtable.slots, |slot| {
+        let function = slot.function.as_ref().map_or_else(|| "abstract".to_owned(), |f| format!("@{}", name(f)));
+        format!("{}{} = {function}", name(&slot.name), slot.signature)
+    });
+    format!("{extends} {{ {slots} }}")
+}
+
+fn params(params: &[Param]) -> String {
+    list(params, |p| format!("{}: {}", p.value, p.ty))
+}
+
+/// The text of `function`, a function of `module`.
+#[must_use]
+pub fn print_function(module: &Module, function: &Function) -> String {
+    let file = |span: Span| {
+        let file = module.files.get(span.file as usize).map_or("", String::as_str);
+        format!("{}:{}:{}", name(file), span.line, span.column)
+    };
+    let is_async = if function.is_async { " async" } else { "" };
+    let mut out = format!(
+        "fn @{}({}) -> {}{is_async} span({}) {{\n",
+        name(&function.name),
+        params(&function.params),
+        function.ret,
+        file(function.span)
+    );
+    let mut last = function.span;
+    for (id, block) in function.numbered_blocks() {
+        let params = if block.params.is_empty() { String::new() } else { format!("({})", params(&block.params)) };
+        line(&mut out, format_args!("{id}{params}:"));
+        for inst in &block.insts {
+            let span = match inst.span {
+                span if span == last => String::new(),
+                span if span.file == function.span.file => format!(" span({}:{})", span.line, span.column),
+                span => format!(" span({})", file(span)),
+            };
+            last = inst.span;
+            line(&mut out, format_args!("    {}{span}", print_inst(inst)));
+        }
+    }
+    out.push_str("}\n");
+    out
+}
+
+/// The text of `inst`, without its span.
+#[must_use]
+pub fn print_inst(inst: &Inst) -> String {
+    let result = inst.result.map_or_else(String::new, |v| format!("{v} = "));
+    let unwind = inst.unwind.as_ref().map_or_else(String::new, |edge| format!(" unwind {edge}"));
+    let js = inst.js.map_or_else(String::new, |js| format!(" js({})", js.name()));
+    format!("{result}{}{unwind}{js}", print_op(&inst.op))
+}
+
+fn print_op(op: &Op) -> String {
+    match op {
+        Op::Iconst { ty, value } => format!("iconst.{ty} {value}"),
+        Op::Fconst { ty, bits } => format!("fconst.{ty} {}", print_float(ty, *bits)),
+        Op::Strconst(text) => format!("strconst {}", quote(text.code_points())),
+        Op::Bigconst(digits) => format!("bigconst {digits}"),
+        Op::Null => "null".to_owned(),
+        Op::Undefined => "undefined".to_owned(),
+        Op::Int { op, overflow, unsigned, args } => {
+            let unsigned = if *unsigned { ".unsigned" } else { "" };
+            format!("{}.{}{unsigned} {}", op.name(), overflow.name(), values(args))
+        }
+        Op::Binary { op, args } => format!("{} {}", op.name(), values(args)),
+        Op::Unary { op, arg } => format!("{} {arg}", op.name()),
+        Op::Convert { op, ty, arg } => format!("{}.{ty} {arg}", op.name()),
+        Op::Icmp { cond, args } => format!("icmp.{} {}", cond.name(), values(args)),
+        Op::Fcmp { cond, args } => format!("fcmp.{} {}", cond.name(), values(args)),
+        Op::Alloc { region, ty, capacity } => format!("{} {ty}{}", region.name(), tail(*capacity)),
+        Op::MakeUnion { union, member, value } => format!("make_union {union}, {member}, {value}"),
+        Op::UnionPayload { value, member } => format!("union_payload {value}, {member}"),
+        Op::InstanceOf { value, shape } => format!("instance_of {value}, struct<{shape}>"),
+        Op::MakeClosure { function, env } => format!("make_closure @{}{}", name(function), tail(*env)),
+        Op::Call { function, args } => format!("call @{}({})", name(function), values(args)),
+        Op::CallIndirect { closure, args } => format!("call_indirect {closure}({})", values(args)),
+        Op::CallVirtual { object, slot, args } => format!("call_virtual {object}, {slot}({})", values(args)),
+        Op::CallRuntime { function, args } => format!("call_runtime {}({})", name(function), values(args)),
+        Op::ResumePoint(state) => format!("resume_point {state}"),
+        Op::PromiseNew(ty) => format!("promise_new {ty}"),
+        Op::PromiseResolve { promise, value } => format!("promise_resolve {promise}{}", tail(*value)),
+        Op::PromiseReject { promise, error } => format!("promise_reject {promise}, {error}"),
+        Op::PreemptCheck => "preempt_check".to_owned(),
+        Op::Safepoint => "safepoint".to_owned(),
+        Op::Breakpoint => "breakpoint".to_owned(),
+        op => print_memory(op).unwrap_or_else(|| print_terminator(op)),
+    }
+}
+
+fn print_memory(op: &Op) -> Option<String> {
+    let mark = |barrier: bool| if barrier { ".barrier" } else { "" };
+    Some(match op {
+        Op::LoadField { object, field } => format!("load_field {object}, {field}"),
+        Op::StoreField { object, field, value, barrier } => {
+            format!("store_field{} {object}, {field}, {value}", mark(*barrier))
+        }
+        Op::HasField { object, field } => format!("has_field {object}, {field}"),
+        Op::LoadElem { array, index } => format!("load_elem {array}, {index}"),
+        Op::StoreElem { array, index, value, barrier } => {
+            format!("store_elem{} {array}, {index}, {value}", mark(*barrier))
+        }
+        Op::ArrayPush { array, value, barrier } => format!("array_push{} {array}, {value}", mark(*barrier)),
+        Op::LoadGlobal(global) => format!("load_global {global}"),
+        Op::StoreGlobal { global, value } => format!("store_global {global}, {value}"),
+        _ => return None,
+    })
+}
+
+fn print_terminator(op: &Op) -> String {
+    match op {
+        Op::Jump(edge) => format!("jump {edge}"),
+        Op::Branch { cond, then, otherwise } => format!("branch {cond}, {then}, {otherwise}"),
+        Op::Switch { value, default, cases } => {
+            format!("switch {value}, {default} [{}]", list(cases, |(case, edge)| format!("{case}: {edge}")))
+        }
+        Op::Return(None) => "return".to_owned(),
+        Op::Return(Some(value)) => format!("return {value}"),
+        Op::Throw(value) => format!("throw {value}"),
+        Op::Suspend { promise, then } => format!("suspend {promise}, {then}"),
+        _ => "unreachable".to_owned(),
+    }
+}
+
+/// The shortest decimal that reads back the same float; a NaN whose bits are not those of `f32::NAN` or `f64::NAN`
+/// keeps them in hexadecimal.
+fn print_float(ty: &Type, bits: u64) -> String {
+    if *ty == Type::F32 {
+        let low = u32::try_from(bits & u64::from(u32::MAX)).unwrap_or_default();
+        let value = f32::from_bits(low);
+        return match value {
+            v if !v.is_nan() => format!("{v:?}"),
+            _ if low == f32::NAN.to_bits() => "nan".to_owned(),
+            _ => format!("nan_{low:x}"),
+        };
+    }
+    match f64::from_bits(bits) {
+        v if !v.is_nan() => format!("{v:?}"),
+        _ if bits == f64::NAN.to_bits() => "nan".to_owned(),
+        _ => format!("nan_{bits:x}"),
+    }
+}
