@@ -1,21 +1,28 @@
 //! Errors the shape of the tree alone decides (007 FR-001), found in one walk of a module: a mapped type without the
 //! type of its properties (TS7039), a type declared as the whole body of an `if` or a loop (TS1156), a decorator on a
 //! static block (TS1206), a modifier `static` written twice (TS1434), a module named with a string outside a
-//! declaration file (TS1035), a property read of `f<T>` (TS1477), a type parameter named `in` (TS1359) and
-//! `import type defer * as ns` (TS1005 and TS1434).
+//! declaration file (TS1035), a property read of `f<T>` (TS1477), a type parameter named `in` (TS1359) or as a type of
+//! the language (TS2368), a type declared in a function under the name of one of its type parameters (TS2300 and TS2567),
+//! a label on a declaration (TS1344) and `import type defer * as ns` (TS1005 and TS1434).
 
 use rtc_swc::ast::{
-    Class, ClassMember, Decl, Expr, ImportDecl, ImportPhase, ImportSpecifier, Lit, Module, Stmt, TsModuleName, TsType,
-    TsTypeParamDecl,
+    ArrowFunctionBody, Class, ClassMember, Decl, Expr, Function, ImportDecl, ImportPhase, ImportSpecifier, Lit, Module,
+    Stmt, TsModuleName, TsType, TsTypeParamDecl,
 };
 use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::binder::{Checker, offset};
-use crate::codes;
-use crate::walk::{Visit, walk_class, walk_decl, walk_expr, walk_module, walk_stmt, walk_type, walk_type_params};
+use crate::merging::ENUM_CLASH;
+use crate::walk::{
+    Visit, walk_class, walk_decl, walk_expr, walk_function, walk_module, walk_stmt, walk_type, walk_type_params,
+};
 
 /// The errors the official compiler gives while it reads the text: with one of them it gives no others.
 const PARSE_ERRORS: [u32; 4] = [1005, 1359, 1434, 1477];
+
+/// The types of the language, whose names no type parameter takes.
+const LANGUAGE_TYPES: [&str; 11] =
+    ["any", "unknown", "never", "number", "bigint", "boolean", "string", "symbol", "void", "object", "undefined"];
 
 /// An error of the walk: its official number, its place and its message.
 type Found = (u32, Span, String);
@@ -43,8 +50,7 @@ impl Checker {
             if PARSE_ERRORS.contains(&official) {
                 self.declared.parse_errors.insert((self.file, offset(span.lo), official));
             }
-            let code = if official == 7039 { codes::IMPLICIT_ANY } else { codes::OTHER };
-            self.report_numbered(code, official, span, message);
+            self.report_official(official, span, message);
         }
     }
 }
@@ -61,6 +67,9 @@ impl<'a> Visit<'a> for Rules<'_> {
             Stmt::For(looping) => self.lone_body(&looping.body),
             Stmt::ForOf(looping) => self.lone_body(&looping.body),
             Stmt::ForIn(looping) => self.lone_body(&looping.body),
+            Stmt::Labeled(labeled) if matches!(*labeled.body, Stmt::Decl(_)) => {
+                self.report(1344, labeled.label.span, "A label is not allowed here.");
+            }
             _ => {}
         }
         walk_stmt(self, stmt);
@@ -84,12 +93,24 @@ impl<'a> Visit<'a> for Rules<'_> {
             let message = "An instantiation expression cannot be followed by a property access.";
             self.report(1477, instantiation.type_args.span, message);
         }
+        if let Expr::Arrow(arrow) = expr
+            && let ArrowFunctionBody::FunctionBody(body) = arrow.body.as_ref()
+        {
+            self.hidden_parameters(arrow.type_params.as_deref(), &body.stmts);
+        }
         if let Expr::Lit(Lit::Regex(literal)) = expr
             && let Some(text) = self.text.get(offset(literal.span.lo) as usize..offset(literal.span.hi) as usize)
         {
             self.expressions.extend(crate::regex_grammar::errors(text, literal.span.lo));
         }
         walk_expr(self, expr);
+    }
+
+    fn function(&mut self, function: &'a Function) {
+        if let Some(body) = &function.body {
+            self.hidden_parameters(function.type_params.as_deref(), &body.stmts);
+        }
+        walk_function(self, function);
     }
 
     fn class(&mut self, class: &'a Class) {
@@ -101,6 +122,10 @@ impl<'a> Visit<'a> for Rules<'_> {
         for param in params.params.iter().filter(|param| &*param.name.sym == "in") {
             let message = "Identifier expected. 'in' is a reserved word that cannot be used here.";
             self.report(1359, param.name.span, message);
+        }
+        for param in params.params.iter().filter(|param| LANGUAGE_TYPES.contains(&&*param.name.sym)) {
+            let message = format!("Type parameter name cannot be '{}'.", param.name.sym);
+            self.report(2368, param.name.span, &message);
         }
         walk_type_params(self, params);
     }
@@ -118,6 +143,27 @@ impl<'a> Visit<'a> for Rules<'_> {
 impl<'t> Rules<'t> {
     fn report(&mut self, official: u32, span: Span, message: &str) {
         self.found.push((official, span, message.to_owned()));
+    }
+
+    /// The type parameters of a function whose body declares a type of the same name, which share the function's names:
+    /// TS2300 at both, and TS2567 when it is an enum.
+    fn hidden_parameters(&mut self, params: Option<&TsTypeParamDecl>, body: &[Stmt]) {
+        for param in params.iter().flat_map(|params| &params.params) {
+            let named = body.iter().filter_map(|stmt| match stmt {
+                Stmt::Decl(Decl::TsInterface(i)) => Some((&i.id, false)),
+                Stmt::Decl(Decl::TsTypeAlias(a)) => Some((&a.id, false)),
+                Stmt::Decl(Decl::Class(c)) => Some((&c.ident, false)),
+                Stmt::Decl(Decl::TsEnum(e)) => Some((&e.id, true)),
+                _ => None,
+            });
+            let hiding: Vec<_> = named.filter(|(name, _)| name.sym == param.name.sym).collect();
+            for (name, is_enum) in hiding {
+                let duplicate = format!("Duplicate identifier '{}'.", name.sym);
+                let (official, message) = if is_enum { (2567, ENUM_CLASH) } else { (2300, duplicate.as_str()) };
+                self.report(official, param.name.span, message);
+                self.report(official, name.span, message);
+            }
+        }
     }
 
     /// TS1156 at the name of a type declared as the whole body of a branch or a loop, where no block holds it.

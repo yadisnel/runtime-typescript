@@ -8,7 +8,7 @@ use rtc_swc::common::Spanned;
 use crate::binder::{Checker, SymbolKind};
 use crate::codes;
 use crate::flow::Place;
-use crate::intern::{Property, Type, TypeId, well_known};
+use crate::intern::{Interner, Parameter, Property, Type, TypeId, well_known};
 
 /// The names `pat` binds, with their spans, in order.
 pub(crate) fn pattern_names(pat: &Pat, out: &mut Vec<(String, Span)>) {
@@ -542,4 +542,15 @@ fn written_property(property: &ObjectPatProp) -> String {
         }
         ObjectPatProp::Rest(rest) => format!("...{}", written_name(&rest.arg)),
     }
+}
+
+/// The parameters of a function as its callers see them: one that may be left out, before another that must be given,
+/// must be given too, `undefined` for its default.
+pub(crate) fn settle_defaults(types: &mut Interner, mut params: Vec<Parameter>) -> Vec<Parameter> {
+    let last = params.iter().rposition(|param| !param.optional && !param.rest).unwrap_or(0);
+    for param in params.iter_mut().take(last).filter(|param| param.optional) {
+        param.optional = false;
+        param.ty = types.union(&[param.ty, well_known::UNDEFINED]);
+    }
+    params
 }

@@ -59,6 +59,15 @@ pub(crate) struct ClassInfo {
     pub base_overloads: Vec<Signature>,
 }
 
+/// The name of a member as it is written; `None` for one without a name or with a private one.
+fn member_name(member: &ClassMember) -> Option<&PropName> {
+    match member {
+        ClassMember::Method(method) => Some(&method.key),
+        ClassMember::ClassProp(prop) => Some(&prop.key),
+        _ => None,
+    }
+}
+
 /// The signatures `inherited` of a base's constructor, for a class whose own constructor would be `construct`.
 fn constructing(inherited: &[Signature], construct: &Signature) -> Vec<Signature> {
     let made = |signature: &Signature| Signature {
@@ -289,6 +298,10 @@ impl Checker {
     fn record_members(&mut self, id: u32, class: &Class, base: Option<u32>) {
         if base.is_some_and(|base| !self.fits_base(class, base)) {
             self.declared.unfit_bases.insert(id);
+        }
+        let is_open = class.body.iter().filter_map(member_name).any(|key| self.class_key_name(key).is_none());
+        if is_open || base.is_some_and(|base| self.declared.open_classes.contains(&base)) {
+            self.declared.open_classes.insert(id);
         }
         let mut prototype = self.prototype_members(class, base);
         prototype.extend(self.class_interface_methods(id));
@@ -575,7 +588,7 @@ impl Checker {
                 }
             }
         }
-        out.construct = Some(params);
+        out.construct = Some(crate::patterns::settle_defaults(&mut self.types, params));
     }
 
     /// A method, a getter or a setter as a property: a method's type is its signature, an accessor's the value it
@@ -675,7 +688,8 @@ impl Checker {
             Expr::Paren(paren) => self.initializer_type(&paren.expr),
             // A function has the parameters it annotates; what it returns is known once its body is checked.
             Expr::Arrow(arrow) => self.with_type_params(arrow.type_params.as_deref(), |c| {
-                let params: Vec<Parameter> = arrow.params.iter().map(|pat| c.parameter(pat, None)).collect();
+                let params = arrow.params.iter().map(|pat| c.parameter(pat, None)).collect();
+                let params = crate::patterns::settle_defaults(&mut c.types, params);
                 let ret = arrow.return_type.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
                 let type_params = c.type_param_list(arrow.type_params.as_deref());
                 let predicate = c.predicate(arrow.return_type.as_deref(), &params);

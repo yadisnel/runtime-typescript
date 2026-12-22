@@ -1478,6 +1478,8 @@ impl Checker {
         let union = self.declared.union_context.take();
         let mut keys = crate::literal_keys::WrittenKeys::default();
         let mut overwritten: Vec<(String, Span)> = Vec::new();
+        let mut excess: Option<(String, Span)> = None;
+        let mut misfits = false;
         for (position, prop) in object.props.iter().enumerate() {
             let prop = match prop {
                 PropOrSpread::Spread(spread) => {
@@ -1497,27 +1499,30 @@ impl Checker {
             self.duplicate_key(prop, &mut keys);
             // The last property of a name is the one the literal has: only its value is held against the target.
             if is_overwritten(&name, prop, &object.props[position + 1..]) {
-                if let Supplied::Value(value) | Supplied::Computed(value) = value {
-                    self.check_expr(value, wanted_property(properties, &name).map(|wanted| wanted.ty));
-                }
+                self.check_overwritten(value, wanted_property(properties, &name));
                 overwritten.push((name.clone(), key_span));
                 seen.push(name);
                 continue;
             }
             if !self.lacks_context(union, &name, value) {
                 let reported = self.diagnostics.len();
-                self.elaborate_property(&name, key_span, value, properties, target);
-                self.repeat_misfit(reported, key_span, overwritten.iter().filter(|(key, _)| *key == name));
+                if self.elaborate_property(&name, key_span, value, properties) {
+                    misfits |= self.has_misfit(reported, key_span, value);
+                    self.repeat_misfit(reported, key_span, overwritten.iter().filter(|(key, _)| *key == name));
+                } else {
+                    excess.get_or_insert((name.clone(), key_span));
+                }
             }
             seen.push(name);
         }
-        // A property the target does not know is the only error the official compiler gives for the literal.
-        if seen.iter().any(|name| wanted_property(properties, name).is_none()) {
+        if let Some((name, key)) = excess {
+            if !misfits {
+                self.report_excess(&name, key, target);
+            }
             return;
         }
         if !open {
-            seen.extend(spread_names);
-            self.report_missing_property(properties, &seen, target, at);
+            self.report_missing_property(properties, (seen, spread_names), target, at);
         }
     }
 
@@ -1535,6 +1540,28 @@ impl Checker {
         false
     }
 
+    /// Whether what was reported from `reported` on says that the property at `key`, whose value is `value`, does not fit:
+    /// an error in the body of a function is its own.
+    fn has_misfit(&self, reported: usize, key: Span, value: Supplied<'_>) -> bool {
+        let has_body = match value {
+            Supplied::Value(Expr::Arrow(arrow)) => matches!(*arrow.body, ArrowFunctionBody::FunctionBody(_)),
+            Supplied::Value(Expr::Fn(_)) => true,
+            _ => false,
+        };
+        self.diagnostics[reported..].iter().any(|error| {
+            [codes::NOT_ASSIGNABLE, codes::EXCESS_PROPERTY].contains(&error.code)
+                && (!has_body || error.start == crate::binder::offset(key.lo))
+        })
+    }
+
+    /// TS2353 at the first property of a literal, called `name`, that `target` does not know.
+    pub(crate) fn report_excess(&mut self, name: &str, key: Span, target: TypeId) {
+        let shown = self.types.display(target);
+        let message =
+            format!("Object literal may only specify known properties, and '{name}' does not exist in type '{shown}'.");
+        self.report(codes::EXCESS_PROPERTY, key, message);
+    }
+
     /// Repeats the misfit reported from `reported` on at the key `at` of a property at the keys of the ones it overwrites.
     fn repeat_misfit<'k>(&mut self, reported: usize, at: Span, overwritten: impl Iterator<Item = &'k (String, Span)>) {
         let is_misfit = |error: &&crate::Diagnostic| {
@@ -1549,13 +1576,35 @@ impl Checker {
         }
     }
 
-    /// The first of `properties` that a literal must have and does not, among those `seen`.
-    fn report_missing_property(&mut self, properties: &[Property], seen: &[String], target: TypeId, at: Span) {
+    /// The value of a property that a later one of its name replaces, checked where the target wants `wanted`.
+    fn check_overwritten(&mut self, value: Supplied<'_>, wanted: Option<&Property>) {
+        if let Supplied::Value(value) | Supplied::Computed(value) = value {
+            self.check_expr(value, wanted.map(|wanted| wanted.ty));
+        }
+    }
+
+    /// The first of `properties` that a literal must have and does not, among those it writes, `seen`, and those its
+    /// spreads bring; none when it writes one the target does not know, which is said instead.
+    fn report_missing_property(
+        &mut self,
+        properties: &[Property],
+        (mut seen, spread): (Vec<String>, Vec<String>),
+        target: TypeId,
+        at: Span,
+    ) {
+        if seen.iter().any(|name| wanted_property(properties, name).is_none()) {
+            return;
+        }
+        seen.extend(spread);
         let missing = properties
             .iter()
             .filter(|p| !p.optional && !crate::intern::is_index_key(&p.name))
-            .find(|p| !seen.contains(&p.name));
-        if let Some(first) = missing {
+            .filter(|p| !seen.contains(&p.name));
+        // What every object has (`toString`) is there without being written.
+        let absent = missing
+            .into_iter()
+            .find(|p| builtins::object_member(&mut self.types, &p.name).is_none_or(|own| !self.assignable(own, p.ty)));
+        if let Some(first) = absent {
             let shown = self.types.display(target);
             let message =
                 format!("Property '{}' is missing in type '{{}}' but required in type '{shown}'.", missing_name(first));
@@ -1564,25 +1613,13 @@ impl Checker {
     }
 
     /// One property of an object literal checked against the target's property of that name: TS2322 at its key when
-    /// its value does not fit, `type::excess-property` (TS2353) when the target has no such property.
-    fn elaborate_property(
-        &mut self,
-        name: &str,
-        key_span: Span,
-        value: Supplied<'_>,
-        properties: &[Property],
-        target: TypeId,
-    ) {
+    /// its value does not fit. `false` when the target has no such property: its value has no context then.
+    fn elaborate_property(&mut self, name: &str, key_span: Span, value: Supplied<'_>, properties: &[Property]) -> bool {
         let Some(wanted) = wanted_property(properties, name) else {
             if let Supplied::Value(value) | Supplied::Computed(value) = value {
                 self.check_expr(value, None);
             }
-            let shown = self.types.display(target);
-            let message = format!(
-                "Object literal may only specify known properties, and '{name}' does not exist in type '{shown}'."
-            );
-            self.report(codes::EXCESS_PROPERTY, key_span, message);
-            return;
+            return false;
         };
         let ty = match value {
             // The type of an optional property is a union with `undefined`, whose misfit is the whole function.
@@ -1591,7 +1628,7 @@ impl Checker {
             }
             Supplied::Value(value) => {
                 self.check_against(value, wanted.ty, key_span, false);
-                return;
+                return true;
             }
             Supplied::Typed(ty) => ty,
             Supplied::Computed(value) => {
@@ -1603,7 +1640,7 @@ impl Checker {
                     );
                     self.report_numbered(codes::NOT_ASSIGNABLE, 2418, key_span, message);
                 }
-                return;
+                return true;
             }
             Supplied::Shorthand => {
                 let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
@@ -1614,6 +1651,7 @@ impl Checker {
             let message = self.not_assignable(ty, wanted.ty, false);
             self.report(codes::NOT_ASSIGNABLE, key_span, message);
         }
+        true
     }
 
     /// A binary operation: operands that may be `undefined` in arithmetic and relations (TS18048, TS2532), and

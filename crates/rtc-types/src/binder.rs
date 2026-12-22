@@ -139,6 +139,8 @@ pub(crate) struct DeclaredState {
     pub type_only_exports: HashSet<usize>,
     /// The object types mapped types gave.
     pub mapped_objects: HashSet<TypeId>,
+    /// The classes with a member whose computed name is not one known name: what its instances have is not all known.
+    pub open_classes: HashSet<u32>,
     /// The classes the globals of the library make as bases, by name.
     pub library_bases: HashMap<String, u32>,
     /// The classes whose `extends` clause gives their base other type arguments than it takes.

@@ -27,16 +27,18 @@ impl Checker {
                 self.modules[file].namespaces.insert(name, index);
             }
         }
-        let items: Vec<Hoisted<'_>> = module
-            .body
-            .iter()
-            .filter_map(|item| match item {
-                ModuleItem::Stmt(Stmt::Decl(decl)) => Some(Hoisted::Decl(decl)),
-                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => Some(Hoisted::Decl(&export.decl)),
-                ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => Some(Hoisted::Default(&export.decl)),
-                _ => None,
-            })
-            .collect();
+        let mut items: Vec<Hoisted<'_>> = Vec::new();
+        for item in &module.body {
+            match item {
+                ModuleItem::Stmt(Stmt::Decl(decl)) => items.push(Hoisted::Decl(decl)),
+                ModuleItem::Stmt(stmt) => items.extend(lone_types(stmt).into_iter().map(Hoisted::Decl)),
+                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => items.push(Hoisted::Decl(&export.decl)),
+                ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => {
+                    items.push(Hoisted::Default(&export.decl));
+                }
+                ModuleItem::ModuleDecl(_) => {}
+            }
+        }
         for item in &module.body {
             if let ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) = item
                 && let Some((_, _, span)) = crate::merging::declared_type_name(&Hoisted::Decl(&export.decl))
@@ -307,13 +309,13 @@ impl Checker {
 
     /// Declares the statements' declarations, as [`Self::hoist_all`] does.
     pub(crate) fn hoist_stmts<'a>(&mut self, stmts: impl Iterator<Item = &'a Stmt> + Clone) {
-        let items: Vec<Hoisted<'a>> = stmts
-            .clone()
-            .filter_map(|stmt| match stmt {
-                Stmt::Decl(decl) => Some(Hoisted::Decl(decl)),
-                _ => None,
-            })
-            .collect();
+        let mut items: Vec<Hoisted<'a>> = Vec::new();
+        for stmt in stmts.clone() {
+            match stmt {
+                Stmt::Decl(decl) => items.push(Hoisted::Decl(decl)),
+                _ => items.extend(lone_types(stmt).into_iter().map(Hoisted::Decl)),
+            }
+        }
         self.hoist_all(&items);
         self.record_expandos(&items, stmts);
     }
@@ -661,7 +663,8 @@ impl Checker {
     pub(crate) fn first_call(&mut self, function: &Function) -> Signature {
         let type_params = self.type_param_list(function.type_params.as_deref());
         self.with_type_params(function.type_params.as_deref(), |c| {
-            let params: Vec<Parameter> = function.params.iter().map(|param| c.parameter(&param.pat, None)).collect();
+            let params = function.params.iter().map(|param| c.parameter(&param.pat, None)).collect();
+            let params = crate::patterns::settle_defaults(&mut c.types, params);
             let ret = match &function.return_type {
                 Some(t) => c.resolve(&t.type_ann),
                 // What its body was found to return, once checked.
@@ -1630,7 +1633,7 @@ impl Checker {
             }
             signature_params.push(param);
         }
-        signature_params
+        crate::patterns::settle_defaults(&mut self.types, signature_params)
     }
 
     /// The type of a parameter with a default: the default fits the annotation or the type the context gives, or gives
@@ -1732,6 +1735,36 @@ pub(crate) fn pattern_annotation(pat: &Pat) -> Option<&TsTypeAnn> {
         Pat::Array(array) => array.type_ann.as_deref(),
         Pat::Object(object) => object.type_ann.as_deref(),
         _ => None,
+    }
+}
+
+/// The types declared as the whole body of a branch, a loop or a label of `stmt`: no block holds them, so they are
+/// declared where the statement is.
+pub(crate) fn lone_types(stmt: &Stmt) -> Vec<&Decl> {
+    let mut found = Vec::new();
+    add_lone_types(stmt, &mut found);
+    found
+}
+
+/// Adds to `out` the [`lone_types`] of `stmt`.
+fn add_lone_types<'a>(stmt: &'a Stmt, out: &mut Vec<&'a Decl>) {
+    let bodies: Vec<&'a Stmt> = match stmt {
+        Stmt::If(branch) => {
+            [Some(&branch.cons), branch.alt.as_ref()].into_iter().flatten().map(AsRef::as_ref).collect()
+        }
+        Stmt::While(looping) => vec![&looping.body],
+        Stmt::DoWhile(looping) => vec![&looping.body],
+        Stmt::For(looping) => vec![&looping.body],
+        Stmt::ForIn(looping) => vec![&looping.body],
+        Stmt::ForOf(looping) => vec![&looping.body],
+        Stmt::Labeled(labeled) => vec![&labeled.body],
+        _ => return,
+    };
+    for body in bodies {
+        match body {
+            Stmt::Decl(decl @ (Decl::TsTypeAlias(_) | Decl::TsInterface(_))) => out.push(decl),
+            _ => add_lone_types(body, out),
+        }
     }
 }
 
