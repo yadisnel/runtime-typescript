@@ -202,7 +202,9 @@ version = "0.1.0"
 dependencies = [
  "rt-blake3",
  "rt-json-core",
+ "rt-link",
  "rt-names",
+ "rt-object",
  "rtc-diag",
 ]
 

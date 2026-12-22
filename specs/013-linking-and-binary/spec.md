@@ -52,7 +52,8 @@ Acceptance scenarios:
   (`contracts/link-command.md`), so that the manifest can hold it; with `--libc gnu`: dynamic PIE against the system sysroot found by `rt doctor`.
 - **FR-004**: The executable has these extra sections: `.rt_assets` (embedded assets, 045), `.rt_pages` (prerendered
   pages, 043), `.rt_routes` (route table, 033), `.rt_fn` (server function table, 044), `.rt_lines` (017), `.rt_types`
-  (collector type info, 011) and `.rt_manifest` (`contracts/manifest.md`).
+  (collector type info, 011) and `.rt_manifest` (`contracts/manifest.md`). `contracts/sections.md` has their layout and
+  says who writes each one.
 - **FR-005**: The entry point `_start` of the C runtime calls `main` of `rt-runtime`'s startup object, which reads the
   configuration (054), installs the engine allocator (002 FR-006), registers the type tables and starts the cores.
 - **FR-006**: `--target linux-x64|linux-arm64` selects the target; the toolchain ships the musl sysroot and prebuilt
@@ -61,7 +62,8 @@ Acceptance scenarios:
 - **FR-007**: `dist/` layout: `dist/<name>` (the executable), `dist/<name>.assets/` (assets above the inline limit,
   D-012), `dist/<name>.debug` (separate DWARF when `--split-debuginfo`), `dist/<name>.cdx.json` (the SBOM of FR-011), and `dist/build.json` (the manifest as JSON).
 - **FR-008**: `--strip` removes DWARF and symbols but keeps `.rt_lines`; `--split-debuginfo` moves DWARF to
-  `dist/<name>.debug` with a `.gnu_debuglink`.
+  `dist/<name>.debug` with a `.gnu_debuglink`, and the symbols go with it. With both options it does what
+  `--split-debuginfo` does.
 - **FR-009**: Linking in development builds skips the link when no object changed and otherwise relinks
   in full with `rt-link`, reusing the cached objects of unchanged modules (018); `wild` does not link incrementally, so
   the speed comes from its full link. The link of `examples/modules-200` takes under 80 ms.
@@ -79,6 +81,7 @@ Acceptance scenarios:
 
 ## Edge cases
 
+- A symbol that no file defines, or a file the linker cannot read: `build::link`, one for each problem.
 - An FFI crate that needs a system library not available as a static archive: with musl the build fails with
   `build::dynamic-lib` and suggests `--libc gnu`.
 - Assets over 4 GiB total in `.rt_assets`: refused with `build::assets-too-large`; they go to `dist/<name>.assets/`.
