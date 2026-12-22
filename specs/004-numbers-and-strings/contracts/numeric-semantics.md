@@ -28,8 +28,19 @@
 | Operator | Same integer type | Integer and `f64` | `f64` and `f64` |
 | --- | --- | --- | --- |
 | `+ - *` | That type, overflow per FR-006 | `f64` | `f64` |
-| `/` | `f64` | `f64` | `f64` |
+| `/` | `f64`; `f32` for two `f32` | `f64` | `f64` |
 | `%` | That type, sign of the dividend | `f64` | `f64` |
 | `**` | `f64` | `f64` | `f64` |
-| `& \| ^ << >> >>>` | That type, native width | `i32` (ECMAScript `ToInt32`) | `i32` |
+| `& \| ^ << >> >>>` | That type, native width | `f64` holding the ECMAScript result (`ToInt32`, and `ToUint32` for `>>>`) | The same |
 | `< > <= >= === !==` | `boolean` | `boolean`, exact comparison | `boolean` |
+
+Between two different integer types the operator works on the smallest type both widen to, and a shift gives the type of
+the value it shifts. With an `i64` or a `u64`, which `f64` does not hold, an operand of type `number` is
+`num::mixed-operands`; comparisons take any two numeric types.
+
+A numeric literal beside an operand of a native type has that type when it is one of its values: `width + 1` is an `i32`
+when `width` is. The operands of an operator whose result is given to a native type take it in the same way, except those
+of `/` and `**`.
+
+The conversions of the widening matrix are made where a value is given to a variable, a parameter or a result. Inside
+another type nothing is converted: an `i32[]` is not a `number[]`, because its elements are stored in 4 bytes.

@@ -76,6 +76,8 @@ mod module_aliases;
 mod modules;
 mod namespaces;
 mod narrowing;
+mod native_values;
+pub mod numeric;
 mod objects;
 mod optional_chains;
 mod order;

@@ -702,7 +702,7 @@ fn taken_type(types: &mut Interner, param: &Parameter) -> TypeId {
 pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) -> Option<TypeId> {
     let names: &[&str] = match types.get(source) {
         Type::String | Type::StringLiteral(_) => crate::builtins::STRING_MEMBERS,
-        Type::Number | Type::NumberLiteral(_) => crate::builtins::NUMBER_MEMBERS,
+        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => crate::builtins::NUMBER_MEMBERS,
         Type::Array { .. } | Type::Tuple { .. } => crate::builtins::READONLY_ARRAY_MEMBERS,
         Type::Symbol => &["description", "toString", "valueOf"],
         _ => &["toLocaleString", "toString", "valueOf"],
@@ -728,7 +728,7 @@ pub(crate) fn apparent_member(types: &mut Interner, source: TypeId, name: &str) 
         Type::String | Type::StringLiteral(_) if matches!(name, "toString" | "valueOf") => {
             return Some(gives(types, well_known::STRING));
         }
-        Type::Number | Type::NumberLiteral(_) => return crate::builtins::number_member(types, name),
+        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => return crate::builtins::number_member(types, name),
         Type::Boolean | Type::BooleanLiteral(_) => return crate::builtins::boolean_member(types, name),
         Type::BigInt if name != "[Symbol.toStringTag]" => return crate::builtins::bigint_member(types, name),
         Type::BigInt => return Some(types.intern(Type::StringLiteral("BigInt".to_owned()))),
@@ -802,6 +802,7 @@ fn has_apparent_members(ty: &Type) -> bool {
         Type::String
             | Type::StringLiteral(_)
             | Type::Number
+            | Type::Native(_)
             | Type::NumberLiteral(_)
             | Type::Boolean
             | Type::BooleanLiteral(_)

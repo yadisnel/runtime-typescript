@@ -5,7 +5,7 @@
 ## Phase 1: story 1, native integers (P1)
 
 - [ ] T001 [US1] `crates/rtc-tests/strict/accepted/numbers-*.ts` and `rejected/num-*.ts`: literals, widening matrix, mixed operands, narrowing errors, `/` and `%` on every integer type with negative operands, `idiv` and `irem`; fail first (FR-001, FR-002, FR-003, FR-004, FR-005)
-- [ ] T002 [US1] `crates/rtc-types/src/numeric.rs`: types, literal range and fraction checks, widening matrix, operator result types (FR-001, FR-002, FR-003, FR-004, FR-005)
+- [x] T002 [US1] `crates/rtc-types/src/numeric.rs`: types, literal range and fraction checks, widening matrix, operator result types (FR-001, FR-002, FR-003, FR-004, FR-005)
 - [ ] T003 [US1] codegen test that the `sum` example uses integer adds only, inspected through the Cranelift IR dump (FR-001, SC-002)
 - [ ] T004 [P] [US1] bitwise operators on every width and on `number` with `ToInt32` and `ToUint32` (FR-007)
 

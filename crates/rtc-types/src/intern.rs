@@ -172,6 +172,8 @@ pub enum Type {
     Boolean,
     /// `number`.
     Number,
+    /// A native numeric type of rt: `i32`, `i64`, `u8`, `u32`, `u64` or `f32`.
+    Native(crate::numeric::Native),
     /// `string`.
     String,
     /// `bigint`.
@@ -459,6 +461,12 @@ impl Interner {
             })
             .collect();
         self.union(&widened)
+    }
+
+    /// Whether the program has native numeric types: the environment declares them.
+    #[must_use]
+    pub(crate) fn has_native(&self) -> bool {
+        self.ids.contains_key(&Type::Native(crate::numeric::Native::I32))
     }
 
     /// `id` without `undefined`.
@@ -1012,6 +1020,7 @@ impl Interner {
             Type::Void => named(1, String::new()),
             Type::String => named(2, String::new()),
             Type::Number => named(3, String::new()),
+            Type::Native(native) => named(3, native.name().to_owned()),
             Type::BigInt => named(4, String::new()),
             Type::Symbol => named(4, "symbol".to_owned()),
             Type::StringLiteral(text) => named(5, text.clone()),
@@ -1191,6 +1200,7 @@ fn keyword_name(ty: &Type) -> Option<&'static str> {
         Type::Null => "null",
         Type::Boolean => "boolean",
         Type::Number => "number",
+        Type::Native(native) => native.name(),
         Type::String => "string",
         Type::BigInt => "bigint",
         Type::Symbol => "symbol",

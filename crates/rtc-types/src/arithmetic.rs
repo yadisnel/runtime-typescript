@@ -40,6 +40,14 @@ enum Kind {
 impl Checker {
     /// The type of `left op right`; the error type when an operand does not fit, which is reported.
     pub(crate) fn operate(&mut self, operation: Operation, left: Operand, right: Operand) -> TypeId {
+        if let Some(ty) = self.operate_native(operation, left, right) {
+            return ty;
+        }
+        self.operate_numbers(operation, left, right)
+    }
+
+    /// The same between operands that are not of a native type.
+    fn operate_numbers(&mut self, operation: Operation, left: Operand, right: Operand) -> TypeId {
         let unchecked = |ty: TypeId| ty == well_known::ERROR;
         if operation.op == BinaryOp::Add {
             return self.addition(operation, left, right);
@@ -128,6 +136,9 @@ impl Checker {
     /// The operand of `++` or `--`, which gives a number or a bigint: TS2356 for any other.
     pub(crate) fn stepped(&mut self, operand: Operand) -> TypeId {
         let operand = Operand { ty: self.read_as(operand.ty), ..operand };
+        if let Some(native) = self.native_unary(None, operand.ty) {
+            return native;
+        }
         let unchecked = operand.ty == well_known::ERROR;
         if !unchecked && !self.is_arithmetic(operand.ty) {
             let message = "An arithmetic operand must be of type 'any', 'number', 'bigint' or an enum type.".to_owned();
@@ -139,13 +150,13 @@ impl Checker {
     /// Whether arithmetic takes a value of type `ty`.
     fn is_arithmetic(&mut self, ty: TypeId) -> bool {
         let numeric = self.types.union(&[well_known::NUMBER, well_known::BIGINT]);
-        self.assignable(ty, numeric)
+        self.is_kind(ty, Kind::Number) || self.assignable(ty, numeric)
     }
 
     /// Whether every value of type `ty` is known to be of one kind; a type parameter is what its constraint is.
     fn is_kind(&self, ty: TypeId, kind: Kind) -> bool {
         self.types.members(ty).into_iter().all(|member| match self.types.get(member) {
-            Type::Number | Type::NumberLiteral(_) => kind == Kind::Number,
+            Type::Number | Type::NumberLiteral(_) | Type::Native(_) => kind == Kind::Number,
             Type::BigInt => kind == Kind::BigInt,
             Type::String | Type::StringLiteral(_) => kind == Kind::Text,
             Type::Boolean | Type::BooleanLiteral(_) => kind == Kind::Boolean,
