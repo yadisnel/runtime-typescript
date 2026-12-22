@@ -2,6 +2,8 @@ target/
 .sccache/
 dist/
 .rt/
+# The projects of the resolution corpus carry the declarations `rt check` would write.
+!crates/rtc-tests/resolve/**/.rt/
 fuzz/artifacts/
 .DS_Store
 .idea/

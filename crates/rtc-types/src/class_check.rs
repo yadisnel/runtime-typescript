@@ -732,6 +732,7 @@ impl Checker {
         self.constructors.push(id);
         if let Some(body) = &constructor.body {
             self.returns.push(crate::binder::ReturnContext {
+                immediate: false,
                 declared: None,
                 returned: Vec::new(),
                 scope: self.scopes.len(),
