@@ -1032,11 +1032,18 @@ impl Checker {
     /// a destructuring target, which the parser reports.
     fn supplied<'p>(&mut self, prop: &'p Prop) -> Option<(Option<String>, Span, Supplied<'p>)> {
         Some(match prop {
-            Prop::KeyValue(kv) => (prop_name(&kv.key), kv.key.span(), Supplied::Value(kv.value.as_ref())),
+            Prop::KeyValue(kv) => {
+                let name = self.literal_key_name(&kv.key, true);
+                let computed =
+                    prop_name(&kv.key).is_none() && !matches!(kv.value.as_ref(), Expr::Object(_) | Expr::Array(_));
+                let value = kv.value.as_ref();
+                let value = if computed { Supplied::Computed(value) } else { Supplied::Value(value) };
+                (name, kv.key.span(), value)
+            }
             Prop::Shorthand(ident) => (Some(ident.sym.to_string()), ident.span, Supplied::Shorthand),
             Prop::Method(method) => {
                 let ty = self.declared_signature(&method.function);
-                (prop_name(&method.key), method.key.span(), Supplied::Typed(ty))
+                (self.literal_key_name(&method.key, true), method.key.span(), Supplied::Typed(ty))
             }
             // An accessor supplies its property: a getter with its declared type, a setter with any.
             Prop::Getter(getter) => {
@@ -1098,7 +1105,7 @@ impl Checker {
         target: TypeId,
     ) {
         let Some(wanted) = properties.iter().find(|p| p.name == name) else {
-            if let Supplied::Value(value) = value {
+            if let Supplied::Value(value) | Supplied::Computed(value) = value {
                 self.check_expr(value, None);
             }
             let shown = self.types.display(target);
@@ -1114,6 +1121,17 @@ impl Checker {
                 return;
             }
             Supplied::Typed(ty) => ty,
+            Supplied::Computed(value) => {
+                let ty = self.check_expr(value, Some(wanted.ty));
+                if !self.assignable(ty, wanted.ty) {
+                    let (shown, target) = (self.types.display(ty), self.types.display(wanted.ty));
+                    let message = format!(
+                        "Type of computed property's value is '{shown}', which is not assignable to type '{target}'."
+                    );
+                    self.report_numbered(codes::NOT_ASSIGNABLE, 2418, key_span, message);
+                }
+                return;
+            }
             Supplied::Shorthand => {
                 let ident = Ident { span: key_span, ctxt: SyntaxContext::default(), sym: name.into(), optional: false };
                 self.read_name(&ident)
@@ -1688,6 +1706,8 @@ fn strip_parens(expr: &Expr) -> &Expr {
 #[derive(Clone, Copy)]
 enum Supplied<'a> {
     Value(&'a Expr),
+    /// The value of a key that is an expression.
+    Computed(&'a Expr),
     Shorthand,
     Typed(TypeId),
 }
