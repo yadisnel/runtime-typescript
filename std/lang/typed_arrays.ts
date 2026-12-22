@@ -67,11 +67,15 @@ export class Int8Array extends TypedArray<0, number> {
     return new Int8Array(items);
   }
 
-  static from<U>(
+  static from<U = number>(
     source: TypedArray<number, number> | readonly U[],
     map?: (value: U, index: number) => number,
   ): Int8Array {
     return new Int8Array(valuesFrom<U, number>(source, map));
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "Int8Array";
   }
 
   protected make(length: number): this {
@@ -91,7 +95,7 @@ export class Uint8Array extends TypedArray<1, number> {
     return new Uint8Array(items);
   }
 
-  static from<U>(
+  static from<U = number>(
     source: TypedArray<number, number> | readonly U[],
     map?: (value: U, index: number) => number,
   ): Uint8Array {
@@ -144,6 +148,10 @@ export class Uint8Array extends TypedArray<1, number> {
     return written;
   }
 
+  get [Symbol.toStringTag](): string {
+    return "Uint8Array";
+  }
+
   protected make(length: number): this {
     return retyped<Uint8Array, this>(new Uint8Array(length));
   }
@@ -161,11 +169,15 @@ export class Uint8ClampedArray extends TypedArray<2, number> {
     return new Uint8ClampedArray(items);
   }
 
-  static from<U>(
+  static from<U = number>(
     source: TypedArray<number, number> | readonly U[],
     map?: (value: U, index: number) => number,
   ): Uint8ClampedArray {
     return new Uint8ClampedArray(valuesFrom<U, number>(source, map));
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "Uint8ClampedArray";
   }
 
   protected make(length: number): this {
@@ -185,11 +197,15 @@ export class Int16Array extends TypedArray<3, number> {
     return new Int16Array(items);
   }
 
-  static from<U>(
+  static from<U = number>(
     source: TypedArray<number, number> | readonly U[],
     map?: (value: U, index: number) => number,
   ): Int16Array {
     return new Int16Array(valuesFrom<U, number>(source, map));
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "Int16Array";
   }
 
   protected make(length: number): this {
@@ -209,11 +225,15 @@ export class Uint16Array extends TypedArray<4, number> {
     return new Uint16Array(items);
   }
 
-  static from<U>(
+  static from<U = number>(
     source: TypedArray<number, number> | readonly U[],
     map?: (value: U, index: number) => number,
   ): Uint16Array {
     return new Uint16Array(valuesFrom<U, number>(source, map));
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "Uint16Array";
   }
 
   protected make(length: number): this {
@@ -233,11 +253,15 @@ export class Int32Array extends TypedArray<5, number> {
     return new Int32Array(items);
   }
 
-  static from<U>(
+  static from<U = number>(
     source: TypedArray<number, number> | readonly U[],
     map?: (value: U, index: number) => number,
   ): Int32Array {
     return new Int32Array(valuesFrom<U, number>(source, map));
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "Int32Array";
   }
 
   protected make(length: number): this {
@@ -257,11 +281,15 @@ export class Uint32Array extends TypedArray<6, number> {
     return new Uint32Array(items);
   }
 
-  static from<U>(
+  static from<U = number>(
     source: TypedArray<number, number> | readonly U[],
     map?: (value: U, index: number) => number,
   ): Uint32Array {
     return new Uint32Array(valuesFrom<U, number>(source, map));
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "Uint32Array";
   }
 
   protected make(length: number): this {
@@ -281,11 +309,15 @@ export class Float16Array extends TypedArray<7, number> {
     return new Float16Array(items);
   }
 
-  static from<U>(
+  static from<U = number>(
     source: TypedArray<number, number> | readonly U[],
     map?: (value: U, index: number) => number,
   ): Float16Array {
     return new Float16Array(valuesFrom<U, number>(source, map));
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "Float16Array";
   }
 
   protected make(length: number): this {
@@ -305,11 +337,15 @@ export class Float32Array extends TypedArray<8, number> {
     return new Float32Array(items);
   }
 
-  static from<U>(
+  static from<U = number>(
     source: TypedArray<number, number> | readonly U[],
     map?: (value: U, index: number) => number,
   ): Float32Array {
     return new Float32Array(valuesFrom<U, number>(source, map));
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "Float32Array";
   }
 
   protected make(length: number): this {
@@ -329,11 +365,15 @@ export class Float64Array extends TypedArray<9, number> {
     return new Float64Array(items);
   }
 
-  static from<U>(
+  static from<U = number>(
     source: TypedArray<number, number> | readonly U[],
     map?: (value: U, index: number) => number,
   ): Float64Array {
     return new Float64Array(valuesFrom<U, number>(source, map));
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "Float64Array";
   }
 
   protected make(length: number): this {
@@ -353,11 +393,15 @@ export class BigInt64Array extends TypedArray<10, bigint> {
     return new BigInt64Array(items);
   }
 
-  static from<U>(
+  static from<U = bigint>(
     source: TypedArray<number, bigint> | readonly U[],
     map?: (value: U, index: number) => bigint,
   ): BigInt64Array {
     return new BigInt64Array(valuesFrom<U, bigint>(source, map));
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "BigInt64Array";
   }
 
   protected make(length: number): this {
@@ -377,11 +421,15 @@ export class BigUint64Array extends TypedArray<11, bigint> {
     return new BigUint64Array(items);
   }
 
-  static from<U>(
+  static from<U = bigint>(
     source: TypedArray<number, bigint> | readonly U[],
     map?: (value: U, index: number) => bigint,
   ): BigUint64Array {
     return new BigUint64Array(valuesFrom<U, bigint>(source, map));
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "BigUint64Array";
   }
 
   protected make(length: number): this {

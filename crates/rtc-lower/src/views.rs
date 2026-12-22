@@ -245,7 +245,7 @@ impl FunctionCx<'_, '_> {
     ) -> Lower<(Value, Value)> {
         let inside = self.body.block();
         let (int, exact) = self.exact_index(at);
-        let View { bytes, first, count, end } = self.view(view, span)?;
+        let View { bytes, first, count, end } = self.bytes_view(view, span)?;
         let length = self.length(bytes);
         // Unsigned, a negative index is above any length.
         let is_counted = self.compare(IntCond::Ult, int, count);
@@ -264,7 +264,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The fields of `view`.
-    fn view(&mut self, view: Value, span: Span) -> Lower<View> {
+    fn bytes_view(&mut self, view: Value, span: Span) -> Lower<View> {
         let Type::Struct(shape) = self.ty(view) else { return self.fail(span, "an element of this value") };
         let mut field = |name: &str| {
             let fields = &self.cx.out.shapes[shape as usize].fields;
