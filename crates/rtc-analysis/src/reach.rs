@@ -251,7 +251,7 @@ impl Walk<'_, '_> {
         let Some(receiver) = receiver else { return true };
         let types = &self.model.program.types;
         let admitted = self.admitted.entry(receiver).or_insert_with(|| admits(types, receiver));
-        admitted.object(&types.declared_properties(self.model.program.classes[class].instance))
+        admitted.object(types, &types.declared_properties(self.model.program.classes[class].instance))
     }
 
     /// Whether a value of type `receiver` may be a class.
@@ -261,7 +261,12 @@ impl Walk<'_, '_> {
             types.members(ty).iter().any(|m| {
                 matches!(
                     types.get(*m),
-                    Type::Class(_) | Type::Error | Type::Unknown | Type::Param(_) | Type::Object { .. }
+                    Type::Class(_)
+                        | Type::Error
+                        | Type::Unknown
+                        | Type::Param(_)
+                        | Type::NonPrimitive
+                        | Type::Object { .. }
                 )
             })
         })

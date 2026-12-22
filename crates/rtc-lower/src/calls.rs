@@ -1,12 +1,12 @@
 //! Calls: of a declared function, of a closure and of a member, with rest parameters and spread arguments.
 
-use rtc_analysis::model::FunctionKind;
 use rtc_ir::{Op, Type, Value};
 use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, MemberExpr};
 use rtc_swc::common::{Span, Spanned};
 use rtc_types::intern::well_known;
 
 use crate::assign::{Reference, written_name};
+use crate::classes::Member;
 use crate::context::{FunctionCx, Lower};
 use crate::exprs::bare;
 
@@ -26,8 +26,9 @@ impl FunctionCx<'_, '_> {
         };
         let callee = bare(callee);
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
-            let (function, signature) = self.function_named(symbol, callee.span())?;
-            let ty = self.cx.program().symbols[symbol].ty;
+            let given = self.cx.given(call.span);
+            let (function, ty) = self.function_named(symbol, &given, callee.span())?;
+            let signature = self.cx.signature_of(ty, callee.span())?;
             let args = self.args(&arguments, self.cx.has_rest(ty), &signature.params)?;
             self.call_op(Op::Call { function, args }, signature.ret)
         } else if let Expr::SuperProp(prop) = callee {
@@ -46,9 +47,9 @@ impl FunctionCx<'_, '_> {
 
     /// The call of `member`, a static method of a class or a member of a value.
     fn call_of_member(&mut self, member: &MemberExpr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
-        if let Some(class) = self.class_value(&member.obj) {
+        if let Some(class) = self.class_value(&member.obj)? {
             let Some(name) = written_name(&member.prop) else { return self.fail(member.span, "a computed member") };
-            if let Some(value) = self.call_static(class, &name, arguments)? {
+            if let Some(value) = self.call_static(class, class.class, &name, arguments)? {
                 return Ok(value);
             }
             let closure = self.read_static(class, &name, member.span)?;
@@ -77,7 +78,7 @@ impl FunctionCx<'_, '_> {
         }
         let reference = self.member_reference(member, object)?;
         if let Reference::Property { receivers, name, .. } = &reference {
-            let holders = self.holders(object, receivers, (name, FunctionKind::Method));
+            let holders = self.holders(object, receivers, Member::method(name));
             if !holders.classes.is_empty() {
                 return self.call_method((object, receivers, name), &holders, callee, arguments);
             }

@@ -121,6 +121,37 @@ impl Checker {
         ty
     }
 
+    /// `ty` with the generic types of the program it names, alone or in a union, replaced by what they stand for. Those
+    /// of the library stay: what reads them wants their arguments.
+    pub(crate) fn opened(&mut self, ty: TypeId) -> TypeId {
+        match self.types.get(ty).clone() {
+            Type::Instance { .. } => self.open_instance(ty),
+            Type::Union(members) if members.iter().any(|m| matches!(self.types.get(*m), Type::Instance { .. })) => {
+                let opened: Vec<TypeId> = members.into_iter().map(|m| self.open_instance(m)).collect();
+                let union = self.types.union(&opened);
+                if let (Some(name), None) = (self.types.name(ty).map(str::to_owned), self.types.name(union)) {
+                    self.types.set_name(union, &name);
+                }
+                union
+            }
+            _ => ty,
+        }
+    }
+
+    pub(crate) fn open_instance(&mut self, ty: TypeId) -> TypeId {
+        let named = self.unaliased(ty);
+        match self.types.get(named) {
+            Type::Instance { generic, .. } if self.library_generics.values().any(|g| g == generic) => named,
+            Type::Instance { generic, args } => {
+                let (generic, args) = (*generic, args.clone());
+                let opened = self.types.expand(ty);
+                self.keep_this(generic, &args, opened);
+                opened
+            }
+            _ => self.types.expand(ty),
+        }
+    }
+
     /// TS1064 for the return type of an `async` function that is not the library's `Promise`.
     pub(crate) fn check_async_annotation(
         &mut self,

@@ -40,7 +40,9 @@ impl Project {
 
     pub fn rt_in(&self, folder: &str, line: &str) -> Ran {
         let folder = self.0.join(folder);
-        let mut command = Command::new(env!("CARGO_BIN_EXE_rt"));
+        // A test that needs a toolchain leaves one here.
+        let own = self.0.join("toolchain/bin/rt");
+        let mut command = Command::new(if own.is_file() { own } else { PathBuf::from(env!("CARGO_BIN_EXE_rt")) });
         command.args(line.split_whitespace()).current_dir(folder).env_remove("NO_COLOR");
         let output = command.env("XDG_CACHE_HOME", self.0.join("user-cache")).output();
         Ran::of(&output.expect("rt runs"))
@@ -61,7 +63,7 @@ pub struct Ran {
 }
 
 impl Ran {
-    fn of(output: &Output) -> Self {
+    pub fn of(output: &Output) -> Self {
         let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).expect("UTF-8");
         Self { code: output.status.code().expect("a code"), out: text(&output.stdout), err: text(&output.stderr) }
     }

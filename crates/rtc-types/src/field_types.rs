@@ -1,13 +1,13 @@
-//! Fields without a type or a value (007 FR-001): `x;` has the type the constructor leaves in `this.x` at its end, and
-//! `static x;` the one the class's static blocks leave. One they never assign, or only empty with `null` and
-//! `undefined`, is TS7008.
+//! Fields without a type (007 FR-001). One without a value (`x;`) has the type the constructor leaves in `this.x` at its
+//! end, and `static x;` the one the class's static blocks leave; one they never assign, or only empty with `null` and
+//! `undefined`, is TS7008. One with a value whose type is known once it is checked (`x = make()`) has that type.
 
-use rtc_swc::ast::{AssignExpr, AssignTarget, Class, ClassMember, SimpleAssignTarget, Stmt};
+use rtc_swc::ast::{AssignExpr, AssignTarget, Class, ClassMember, Expr, Key, SimpleAssignTarget, Stmt};
 use rtc_swc::common::{BytePos, Span, Spanned};
 
 use crate::binder::Checker;
 use crate::classes::{accessor_field, prop_name};
-use crate::intern::{TypeId, well_known};
+use crate::intern::{Signature, Type, TypeId, well_known};
 
 /// What the constructor or a static block being checked assigns to the fields of `this`.
 #[derive(Debug)]
@@ -48,6 +48,30 @@ fn open_field(member: &ClassMember) -> Option<OpenField> {
     }
 }
 
+/// A field declared with a value and without a type.
+struct ValuedField<'a> {
+    key: Span,
+    value: &'a Expr,
+    readonly: bool,
+}
+
+fn valued_field(member: &ClassMember) -> Option<ValuedField<'_>> {
+    let (key, annotation, value, readonly) = match member {
+        ClassMember::ClassProp(prop) => (prop.key.span(), &prop.type_ann, &prop.value, prop.readonly),
+        ClassMember::PrivateProp(prop) => (prop.key.span, &prop.type_ann, &prop.value, prop.readonly),
+        ClassMember::AutoAccessor(accessor) => {
+            let key = match &accessor.key {
+                Key::Public(key) => key.span(),
+                Key::Private(key) => key.span,
+            };
+            (key, &accessor.type_ann, &accessor.value, false)
+        }
+        _ => return None,
+    };
+    let value = value.as_deref().filter(|_| annotation.is_none())?;
+    Some(ValuedField { key, value, readonly })
+}
+
 /// The members of a class with each `accessor` as the field it stands for.
 pub(crate) fn with_accessors_as_fields(body: &[ClassMember]) -> Vec<ClassMember> {
     body.iter()
@@ -83,7 +107,66 @@ impl Checker {
         if self.has_inferred_fields(class) {
             self.rebuild_class(id, class);
         }
+        self.check_values_first(id, class, &mut checked);
         checked
+    }
+
+    /// Checks the fields of class `id` whose value gives them a type that building the class cannot tell, in order, and
+    /// builds the class with it: what is checked after them reads it.
+    fn check_values_first(&mut self, id: u32, class: &Class, checked: &mut Vec<usize>) {
+        for (i, member) in class.body.iter().enumerate() {
+            let Some(ValuedField { key, value, readonly }) = valued_field(member) else { continue };
+            let found = self.initializer_type(value);
+            if !self.has_error(found) {
+                continue;
+            }
+            self.check_class_member(id, member, &class.body);
+            checked.push(i);
+            let Some(ty) = self.ir.type_of(self.file, value).filter(|ty| *ty != well_known::ERROR) else { continue };
+            // A readonly field keeps a literal type, as a `const` does.
+            let ty = if readonly { ty } else { self.types.widen(ty) };
+            let ty = self.without_own_type(ty, self.classes[id as usize].instance);
+            self.declared.inferred_fields.insert((self.file, key), ty);
+            self.rebuild_class(id, class);
+        }
+    }
+
+    /// `ty` with `instance`, the type a class has while it is checked, replaced by a reference to the class.
+    fn without_own_type(&mut self, ty: TypeId, instance: TypeId) -> TypeId {
+        if ty == instance {
+            return self.declared.this_type.and_then(|this| self.itself_of(this)).unwrap_or(ty);
+        }
+        match self.types.get(ty).clone() {
+            Type::Union(members) => {
+                let members: Vec<TypeId> = members.into_iter().map(|m| self.without_own_type(m, instance)).collect();
+                self.types.union(&members)
+            }
+            Type::Array { element, readonly } => {
+                let element = self.without_own_type(element, instance);
+                self.types.intern(Type::Array { element, readonly })
+            }
+            Type::Object { properties, calls } if properties.is_empty() && !calls.is_empty() => {
+                let returning = |c: &mut Self, call: Signature| {
+                    let ret = c.without_own_type(call.ret, instance);
+                    Signature { ret, ..call }
+                };
+                let calls = calls.into_iter().map(|call| returning(self, call)).collect();
+                self.types.intern(Type::Object { properties, calls })
+            }
+            _ => ty,
+        }
+    }
+
+    /// Whether some part of `ty` is not known.
+    pub(crate) fn has_error(&self, ty: TypeId) -> bool {
+        match self.types.get(ty) {
+            Type::Error => true,
+            Type::Array { element, .. } => self.has_error(*element),
+            Type::Object { properties, calls } if self.types.name(ty).is_none() => {
+                properties.iter().any(|p| self.has_error(p.ty)) || calls.iter().any(|call| self.has_error(call.ret))
+            }
+            _ => false,
+        }
     }
 
     /// The types of the fields `open`, all static or none, from the bodies of `class` that initialize them.
@@ -108,10 +191,12 @@ impl Checker {
 
     /// Whether a field of `class` has the type its constructor or its static blocks give it.
     pub(crate) fn has_inferred_fields(&self, class: &Class) -> bool {
-        class.body.iter().filter_map(open_field).any(|field| self.inferred_field(field.key).is_some())
+        let open = class.body.iter().filter_map(open_field).map(|field| field.key);
+        let mut keys = open.chain(class.body.iter().filter_map(valued_field).map(|field| field.key));
+        keys.any(|key| self.inferred_field(key).is_some())
     }
 
-    /// The type an assignment gave the field whose name is at `key`, declared without one.
+    /// The type an assignment or its value gave the field whose name is at `key`, declared without one.
     pub(crate) fn inferred_field(&self, key: Span) -> Option<TypeId> {
         self.declared.inferred_fields.get(&(self.file, key)).copied()
     }

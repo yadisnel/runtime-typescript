@@ -1,5 +1,7 @@
 //! The commands of `rt` (040 FR-001): their names, options and help, and the one that runs.
 
+use std::io::{self, Write as _};
+
 use crate::args::{self, GLOBAL, Invocation, UsageError};
 use crate::cmd;
 
@@ -57,6 +59,16 @@ pub struct Output {
 }
 
 impl Output {
+    /// Prints it.
+    ///
+    /// # Errors
+    ///
+    /// When nobody reads one of the two outputs any more; the other one is written all the same.
+    pub fn print(&self) -> io::Result<()> {
+        let err = io::stderr().write_all(self.err.as_bytes());
+        io::stdout().write_all(self.out.as_bytes()).and(io::stdout().flush()).and(err)
+    }
+
     /// Text for standard output, with success.
     #[must_use]
     pub fn text(out: String) -> Self {
@@ -117,6 +129,7 @@ pub const COMMANDS: &[CommandSpec] = &[
             OptionSpec { name: "--format", value: Some("text|json|sarif"), help: "how to print what is found" },
             OptionSpec { name: "--deny-warnings", value: None, help: "fail with warnings too" },
             OptionSpec { name: "--graph", value: None, help: "print the modules and their imports" },
+            OptionSpec { name: "--watch", value: None, help: "check again after each change" },
         ],
         max_arguments: usize::MAX,
         run: cmd::check::run,
@@ -164,6 +177,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         options: &[],
         max_arguments: 1,
         run: cmd::agents::run,
+    },
+    CommandSpec {
+        name: "rtx",
+        usage: "list",
+        summary: "List the experimental modules of this version of rt.",
+        options: &[],
+        max_arguments: 1,
+        run: cmd::rtx::run,
     },
     CommandSpec {
         name: "completions",

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, UnaryOp};
-use rtc_ir::{Edge, Function, Op, Program, Shape, Type, Value};
+use rtc_ir::{Edge, Function, Module, Op, Program, Shape, Type, Value};
 
 /// A value at run time.
 #[derive(Clone, Debug)]
@@ -61,7 +61,7 @@ impl<'p> Machine<'p> {
 
     fn call(&self, name: &str, args: Vec<Data>) -> Result<Data, Thrown> {
         let (module, function) = self.functions[name];
-        let types = shapes_of(function);
+        let types = shapes_of(&self.program.modules[module], function);
         let mut frame = Frame { machine: self, module, values: HashMap::new(), types: &types };
         frame.values.extend(function.params.iter().map(|p| p.value).zip(args));
         let mut block = 0;
@@ -75,14 +75,25 @@ impl<'p> Machine<'p> {
 }
 
 /// The type of each value of `function` that is an object with a shape.
-fn shapes_of(function: &Function) -> HashMap<Value, Type> {
+fn shapes_of(module: &Module, function: &Function) -> HashMap<Value, Type> {
+    let is_struct = |ty: &Type| matches!(ty, Type::Struct(_));
     let of_blocks = function.blocks.iter().flat_map(|b| &b.params);
     let params = function.params.iter().chain(of_blocks).map(|p| (p.value, p.ty.clone()));
-    let insts = function.blocks.iter().flat_map(|b| &b.insts).filter_map(|inst| match &inst.op {
-        Op::Alloc { ty, .. } | Op::Convert { ty, .. } => inst.result.map(|value| (value, ty.clone())),
-        _ => None,
-    });
-    params.chain(insts).filter(|(_, ty)| matches!(ty, Type::Struct(_))).collect()
+    let mut types: HashMap<Value, Type> = params.filter(|(_, ty)| is_struct(ty)).collect();
+    for inst in function.blocks.iter().flat_map(|b| &b.insts) {
+        let ty = match &inst.op {
+            Op::Alloc { ty, .. } | Op::Convert { ty, .. } => ty.clone(),
+            Op::LoadField { object, field } => {
+                let Some(Type::Struct(shape)) = types.get(object) else { continue };
+                module.shapes[*shape as usize].fields[*field as usize].ty.clone()
+            }
+            _ => continue,
+        };
+        if let Some(value) = inst.result.filter(|_| is_struct(&ty)) {
+            types.insert(value, ty);
+        }
+    }
+    types
 }
 
 enum Step {

@@ -1,26 +1,89 @@
 //! The IR types of the checker's types.
 
+use rtc_analysis::subst::{Env, apply};
 use rtc_ir::Type;
 use rtc_swc::common::Span;
-use rtc_types::intern::{Signature, Type as Checked, TypeId};
+use rtc_types::intern::{CONSTRUCT_KEY, Property, Signature, Type as Checked, TypeId};
 
 use crate::context::{Lower, ModuleCx};
 use crate::ssa::index;
 
 impl ModuleCx<'_> {
+    /// The structure of the type `id`.
+    pub fn structure(&self, id: TypeId) -> Checked {
+        self.shared.types.borrow().get(id).clone()
+    }
+
+    /// The members of the checker's type `id`: those of a union, or itself.
+    pub fn type_members(&self, id: TypeId) -> Vec<TypeId> {
+        self.shared.types.borrow().members(id)
+    }
+
+    /// `id` with the type arguments in force, and with the generic types it names replaced by what they are.
+    pub fn concrete(&self, id: TypeId) -> TypeId {
+        self.concrete_in(id, &self.env)
+    }
+
+    /// The same, with the type arguments `env`.
+    pub fn concrete_in(&self, id: TypeId, env: &Env) -> TypeId {
+        let types = &mut *self.shared.types.borrow_mut();
+        let id = apply(types, id, env);
+        let members = types.members(id);
+        if !members.iter().any(|m| matches!(types.get(*m), Checked::Instance { .. })) {
+            return id;
+        }
+        let members: Vec<TypeId> = members.into_iter().map(|m| types.expand(m)).collect();
+        types.union(&members)
+    }
+
+    /// The type of a function whose checker's type is `id` when its own type parameters are those of `env`.
+    pub fn instantiated(&self, id: TypeId, env: &Env) -> TypeId {
+        let Checked::Object { properties, mut calls } = self.structure(id) else { return self.concrete_in(id, env) };
+        for call in &mut calls {
+            call.type_params.clear();
+        }
+        let id = self.shared.types.borrow_mut().intern(Checked::Object { properties, calls });
+        self.concrete_in(id, env)
+    }
+
+    /// The type of the generic function `id` called with the type arguments `given`; any other type as it is.
+    pub fn called_with(&self, id: TypeId, given: &[TypeId]) -> TypeId {
+        let Checked::Object { properties, mut calls } = self.structure(id) else { return id };
+        let [call] = calls.as_mut_slice() else { return id };
+        let map: Vec<(u32, TypeId)> = call.type_params.drain(..).zip(given.iter().copied()).collect();
+        if map.is_empty() {
+            return id;
+        }
+        let types = &mut *self.shared.types.borrow_mut();
+        let id = types.intern(Checked::Object { properties, calls });
+        types.substitute(id, &map)
+    }
+
+    /// The property `name` of each object type among `receivers`.
+    pub fn properties(&self, receivers: &[TypeId], name: &str) -> Vec<Property> {
+        let types = self.shared.types.borrow();
+        let members = receivers.iter().flat_map(|r| types.members(*r));
+        let named = members.filter_map(|m| match types.get(m) {
+            Checked::Object { properties, .. } => properties.iter().find(|p| p.name == name).cloned(),
+            _ => None,
+        });
+        let found: Vec<Property> = named.collect();
+        drop(types);
+        found.into_iter().map(|p| Property { ty: self.concrete(p.ty), ..p }).collect()
+    }
+
     /// The type of a value of the checker's type `id`. The result of a `void` function is `undefined` as a value, and
     /// a place of type `never` holds no value at all.
     pub fn value_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
-        let shared = self.shared;
-        let types = &shared.objects.types;
-        Ok(match types.get(id) {
+        let id = self.concrete(id);
+        Ok(match self.structure(id) {
             Checked::Void | Checked::Undefined | Checked::Never => Type::Undefined,
             Checked::Null => Type::Null,
             Checked::Boolean | Checked::BooleanLiteral(_) => Type::I1,
             Checked::Number | Checked::NumberLiteral(_) => Type::F64,
             Checked::String | Checked::StringLiteral(_) => Type::Str,
             Checked::BigInt => Type::BigInt,
-            Checked::EnumMember { value, .. } => self.value_type(*value, span)?,
+            Checked::EnumMember { value, .. } => self.value_type(value, span)?,
             Checked::Union(members) => {
                 let members = members.iter().map(|m| self.value_type(*m, span)).collect::<Lower<Vec<_>>>()?;
                 self.union(&members)
@@ -29,17 +92,32 @@ impl ModuleCx<'_> {
                 let signature = self.signature(&calls[0], span)?;
                 Type::Closure(Box::new(signature))
             }
-            Checked::Object { calls, .. } if calls.is_empty() => Type::Ptr,
-            Checked::Array { element, .. } => Type::array(self.value_type(*element, span)?),
-            Checked::Tuple { elements, .. } => self.tuple(elements, span)?,
-            _ => return self.fail(span, format!("a value of type `{}`", types.display(id))),
+            Checked::NonPrimitive => Type::Ptr,
+            Checked::Object { properties, calls } if calls.is_empty() => {
+                // A type of construct signatures alone is the one of a function that makes an object.
+                match properties.as_slice() {
+                    [only] if only.name == CONSTRUCT_KEY => self.value_type(only.ty, span)?,
+                    _ => Type::Ptr,
+                }
+            }
+            Checked::Class(_) => {
+                let class = self.program().classes.iter().find(|c| c.value == id);
+                let Some(class) = class else { return self.fail(span, "a class of the library as a value") };
+                let construct = class.construct.clone();
+                Type::Closure(Box::new(self.signature(&construct, span)?))
+            }
+            Checked::Array { element, .. } => Type::array(self.value_type(element, span)?),
+            Checked::Tuple { elements, .. } => self.tuple(&elements, span)?,
+            _ => {
+                let shown = self.shared.types.borrow().display(id);
+                return self.fail(span, format!("a value of type `{shown}`"));
+            }
         })
     }
 
     /// The type of the result of a function: `void` when it gives no value.
     pub fn return_type(&mut self, id: TypeId, span: Span) -> Lower<Type> {
-        let shared = self.shared;
-        match shared.objects.types.get(id) {
+        match self.structure(self.concrete(id)) {
             Checked::Void | Checked::Never => Ok(Type::Void),
             _ => self.value_type(id, span),
         }
@@ -48,7 +126,7 @@ impl ModuleCx<'_> {
     /// The signature of the calls of a function: an optional parameter also takes `undefined`.
     pub fn signature(&mut self, signature: &Signature, span: Span) -> Lower<rtc_ir::Signature> {
         if !signature.type_params.is_empty() {
-            return self.fail(span, "a generic function");
+            return self.fail(span, "a generic function as a value");
         }
         let mut params = Vec::new();
         for param in &signature.params {
@@ -60,8 +138,7 @@ impl ModuleCx<'_> {
 
     /// The signature of a function whose checker's type is `id`, which has one.
     pub fn signature_of(&mut self, id: TypeId, span: Span) -> Lower<rtc_ir::Signature> {
-        let shared = self.shared;
-        match shared.objects.types.get(id) {
+        match self.structure(self.concrete(id)) {
             Checked::Object { calls, .. } if calls.len() == 1 => self.signature(&calls[0], span),
             _ => self.fail(span, "a function with overloads"),
         }
@@ -69,16 +146,23 @@ impl ModuleCx<'_> {
 
     /// The types of the parameters of a function whose checker's type is `id`.
     pub fn parameter_types(&self, id: TypeId) -> Vec<TypeId> {
-        match self.types().get(id) {
-            Checked::Object { calls, .. } => calls.iter().take(1).flat_map(|c| &c.params).map(|p| p.ty).collect(),
+        match self.structure(self.concrete(id)) {
+            Checked::Object { calls, .. } => {
+                calls.iter().take(1).flat_map(|c| &c.params).map(|p| self.concrete(p.ty)).collect()
+            }
             _ => Vec::new(),
         }
     }
 
+    /// The part of the checker's type `ty` that has a signature to call.
+    pub fn callable(&self, ty: TypeId) -> Option<TypeId> {
+        let calls = |id: &TypeId| matches!(self.structure(*id), Checked::Object { calls, .. } if !calls.is_empty());
+        self.type_members(ty).into_iter().find(calls)
+    }
+
     /// Whether the function whose checker's type is `id` ends in a rest parameter.
     pub fn has_rest(&self, id: TypeId) -> bool {
-        let types = self.types();
-        types.members(id).into_iter().any(|member| match types.get(member) {
+        self.type_members(id).into_iter().any(|member| match self.structure(member) {
             Checked::Object { calls, .. } => calls.iter().any(|c| c.params.last().is_some_and(|p| p.rest)),
             _ => false,
         })
@@ -86,13 +170,13 @@ impl ModuleCx<'_> {
 
     /// The types of the element at `position` of the arrays and the tuples among `types`.
     pub fn element_types(&self, types: &[TypeId], position: usize) -> Vec<TypeId> {
-        let members = types.iter().flat_map(|ty| self.types().members(*ty));
-        let elements = members.filter_map(|member| match self.types().get(member) {
-            Checked::Array { element, .. } => Some(*element),
+        let members = types.iter().flat_map(|ty| self.type_members(*ty));
+        let elements = members.filter_map(|member| match self.structure(member) {
+            Checked::Array { element, .. } => Some(element),
             Checked::Tuple { elements, .. } => elements.get(position).copied(),
             _ => None,
         });
-        elements.collect()
+        elements.map(|ty| self.concrete(ty)).collect()
     }
 
     /// The type of the field at `position` of an object.
