@@ -52,12 +52,7 @@ impl FunctionCx<'_, '_> {
                 let truth = self.truthy(value, unary.span)?;
                 Ok(self.not(truth))
             }
-            UnaryOp::TypeOf => match self.ty(value) {
-                Type::Union(_) => {
-                    self.per_member(value, &Type::Str, |f, _, member| Ok(Some(f.string(type_name(member)))))
-                }
-                ty => Ok(self.string(type_name(&ty))),
-            },
+            UnaryOp::TypeOf => self.type_of(value),
             UnaryOp::Plus => self.number_of(value, unary.span),
             UnaryOp::Minus if self.ty(value) == Type::F64 => {
                 Ok(self.body.emit(Op::Unary { op: Un::Fneg, arg: value }, Type::F64))
@@ -75,6 +70,31 @@ impl FunctionCx<'_, '_> {
             }
             _ => self.fail(unary.span, format!("`{}` on this value", unary.op.as_str())),
         }
+    }
+
+    /// `typeof value`.
+    fn type_of(&mut self, value: Value) -> Lower<Value> {
+        match self.ty(value) {
+            Type::Union(_) => self.per_member(value, &Type::Str, |f, inner, _| f.type_of(inner).map(Some)),
+            ty if self.cx.is_view(&ty) => {
+                let whole = self.seen_through(value);
+                self.type_of(whole)
+            }
+            ty => Ok(self.string(type_name(&ty))),
+        }
+    }
+
+    /// Whether `typeof value` is `name`.
+    fn is_named(&mut self, value: Value, name: &str) -> Lower<Value> {
+        let ty = self.ty(value);
+        if self.cx.is_view(&ty) {
+            let whole = self.seen_through(value);
+            return self.is_named(whole, name);
+        }
+        if self.cx.members(&ty).iter().any(|member| self.cx.is_view(member)) {
+            return self.per_member(value, &Type::I1, |f, inner, _| f.is_named(inner, name).map(Some));
+        }
+        Ok(self.holds(value, |member| name == type_name(member)))
     }
 
     /// The `ToNumber` of ECMAScript.
@@ -212,8 +232,13 @@ impl FunctionCx<'_, '_> {
             (_, Type::Union(_)) => {
                 self.per_member(right, &Type::I1, |f, inner, _| f.strict_equal(left, inner, span).map(Some))
             }
+            (a, b) if self.cx.is_view(a) || self.cx.is_view(b) => {
+                let left = if a.is_object() { self.seen_through(left) } else { left };
+                let right = if b.is_object() { self.seen_through(right) } else { right };
+                self.strict_equal(left, right, span)
+            }
             (a, b) if a.is_object() && b.is_object() => {
-                let (left, right) = (self.whole_object(left), self.whole_object(right));
+                let (left, right) = (self.cast(left, &Type::Ptr), self.cast(right, &Type::Ptr));
                 Ok(self.compare(IntCond::Eq, left, right))
             }
             (a, b) if a != b => Ok(self.boolean(false)),
@@ -260,7 +285,7 @@ impl FunctionCx<'_, '_> {
             _ => return Ok(None),
         };
         let value = self.expr(operand)?;
-        let held = self.holds(value, |member| name.value.as_str() == Some(type_name(member)));
+        let held = self.is_named(value, name.value.as_str().unwrap_or_default())?;
         Ok(Some(if negated { self.not(held) } else { held }))
     }
 }

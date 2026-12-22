@@ -132,7 +132,13 @@ impl FunctionCx<'_, '_> {
         if kind != Type::Ptr && !(self.cx.is_view(&kind) && self.cx.value_type(ty, span)? == Type::Ptr) {
             return Ok(self.boolean(true));
         }
-        let value = self.whole_object(value);
+        let value = self.seen_through(value);
+        if self.ty(value) != Type::Ptr {
+            return self.per_member(value, &Type::I1, |f, inner, member| {
+                let is_of = if *member == Type::Ptr { f.is_of_type(inner, ty, span)? } else { f.boolean(false) };
+                Ok(Some(is_of))
+            });
+        }
         if let Some(class) = self.cx.class_named(ty) {
             let Type::Struct(shape) = self.cx.class_type(class, span)? else { return Ok(self.boolean(false)) };
             return Ok(self.body.emit(Op::InstanceOf { value, shape }, Type::I1));
