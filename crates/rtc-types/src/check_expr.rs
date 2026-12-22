@@ -1415,6 +1415,18 @@ impl Checker {
         ty
     }
 
+    /// `(a as T) = v` and `a! = v`: the value is checked against the asserted type, and `a` is assigned.
+    fn assign_asserted(&mut self, target: &Expr) -> TypeId {
+        let ty = self.check_expr(target, None);
+        if let Expr::Ident(name) = asserted(target) {
+            self.assign_name(name);
+            if let Some(index) = self.lookup(&name.sym) {
+                self.mark_assigned(index);
+            }
+        }
+        ty
+    }
+
     /// TS2364 at the left side of an assignment that is no variable or property.
     fn report_no_target(&mut self, at: Span) -> TypeId {
         let message = "The left-hand side of an assignment expression must be a variable or a property access.";
@@ -1432,7 +1444,9 @@ impl Checker {
                 Expr::TsSatisfies(satisfies) => self.assign_satisfies(satisfies),
                 Expr::Ident(ident) => self.assign_name(ident),
                 Expr::Member(member) => self.assign_member(member),
-                Expr::TsAs(_) | Expr::TsNonNull(_) | Expr::TsTypeAssertion(_) => well_known::ERROR,
+                asserted @ (Expr::TsAs(_) | Expr::TsNonNull(_) | Expr::TsTypeAssertion(_)) => {
+                    self.assign_asserted(asserted)
+                }
                 value => {
                     self.check_expr(value, None);
                     self.report_no_target(paren.span)
@@ -1442,6 +1456,15 @@ impl Checker {
             AssignTarget::Simple(SimpleAssignTarget::TsInstantiation(instantiation)) => {
                 self.check_expr(&instantiation.expr, None);
                 self.report_no_target(instantiation.span)
+            }
+            AssignTarget::Simple(SimpleAssignTarget::TsAs(assertion)) => {
+                self.assign_asserted(&Expr::TsAs(assertion.clone()))
+            }
+            AssignTarget::Simple(SimpleAssignTarget::TsNonNull(assertion)) => {
+                self.assign_asserted(&Expr::TsNonNull(assertion.clone()))
+            }
+            AssignTarget::Simple(SimpleAssignTarget::TsTypeAssertion(assertion)) => {
+                self.assign_asserted(&Expr::TsTypeAssertion(assertion.clone()))
             }
             _ => well_known::ERROR,
         }
@@ -1770,4 +1793,14 @@ fn union_predicate(signatures: &[Signature], types: &mut Interner) -> Option<cra
         asked.push(predicate.ty?);
     }
     Some(crate::intern::Predicate { ty: Some(types.union(&asked)), ..first })
+}
+
+/// `expr` without its parentheses and type assertions.
+fn asserted(expr: &Expr) -> &Expr {
+    match crate::flow::unparenthesized(expr) {
+        Expr::TsAs(assertion) => asserted(&assertion.expr),
+        Expr::TsNonNull(assertion) => asserted(&assertion.expr),
+        Expr::TsTypeAssertion(assertion) => asserted(&assertion.expr),
+        other => other,
+    }
 }

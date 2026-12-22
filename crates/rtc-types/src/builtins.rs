@@ -232,6 +232,15 @@ fn symbol_constructor(types: &mut Interner) -> TypeId {
     types.intern(Type::Object { properties, calls })
 }
 
+/// The functions of `Math` that take one number.
+const MATH_FUNCTIONS: [&str; 28] = [
+    "abs", "acos", "acosh", "asin", "asinh", "atan", "atanh", "cbrt", "ceil", "clz32", "cos", "cosh", "exp", "expm1",
+    "floor", "fround", "log", "log10", "log1p", "log2", "round", "sign", "sin", "sinh", "sqrt", "tan", "tanh", "trunc",
+];
+
+/// The constants of `Math`.
+const MATH_CONSTANTS: [&str; 8] = ["E", "LN10", "LN2", "LOG10E", "LOG2E", "PI", "SQRT1_2", "SQRT2"];
+
 /// The type of the global `name`.
 pub fn global(types: &mut Interner, name: &str) -> Option<TypeId> {
     use crate::intern::Property;
@@ -252,21 +261,12 @@ pub fn global(types: &mut Interner, name: &str) -> Option<TypeId> {
             let many = function(types, &[("values", values, false, true)], n);
             let random = function(types, &[], n);
             let pow = function(types, &[("x", n, false, false), ("y", n, false, false)], n);
-            let mut properties: Vec<Property> = [
-                ("abs", one),
-                ("ceil", one),
-                ("floor", one),
-                ("max", many),
-                ("min", many),
-                ("pow", pow),
-                ("random", random),
-                ("round", one),
-                ("sqrt", one),
-            ]
-            .iter()
-            .map(|(name, ty)| Property::new(*name, *ty))
-            .collect();
-            properties.push(Property { readonly: true, ..Property::new("PI", n) });
+            let atan2 = function(types, &[("y", n, false, false), ("x", n, false, false)], n);
+            let others = [("atan2", atan2), ("hypot", many), ("imul", pow), ("max", many), ("min", many), ("pow", pow)];
+            let named = MATH_FUNCTIONS.iter().map(|name| (*name, one)).chain(others).chain([("random", random)]);
+            let mut properties: Vec<Property> = named.map(|(name, ty)| Property::new(name, ty)).collect();
+            let constants = MATH_CONSTANTS.iter();
+            properties.extend(constants.map(|name| Property { readonly: true, ..Property::new(*name, n) }));
             properties.sort_by(|a, b| a.name.cmp(&b.name));
             types.intern(Type::Object { properties, calls: Vec::new() })
         }

@@ -128,6 +128,9 @@ impl Checker {
             let base_construct = self.types.substitute_signature(&inherited, &map);
             construct = construct.or(Some(base_construct.params));
         }
+        if base.is_none() && class.super_class.as_deref().is_some_and(|e| self.is_library_error(e)) {
+            instance = self.error_members();
+        }
         if base.is_none() && construct.is_none() && class.super_class.is_some() {
             // The constructor of a class of the library (`extends Error`), whose parameters come with its
             // declarations: it takes any arguments until then.
@@ -154,6 +157,32 @@ impl Checker {
         record_heritage(info, class);
         self.classes[id as usize].prototype_members = self.prototype_members(class, base);
         instance_type
+    }
+
+    /// Whether `expr` names an error class of the library, which no declaration of the program hides.
+    fn is_library_error(&self, expr: &Expr) -> bool {
+        const ERRORS: [&str; 8] = [
+            "Error",
+            "AggregateError",
+            "EvalError",
+            "RangeError",
+            "ReferenceError",
+            "SyntaxError",
+            "TypeError",
+            "URIError",
+        ];
+        matches!(expr, Expr::Ident(name) if ERRORS.contains(&&*name.sym) && self.lookup(&name.sym).is_none())
+    }
+
+    /// What every error has.
+    fn error_members(&mut self) -> Vec<Property> {
+        let stack = self.types.union(&[well_known::STRING, well_known::UNDEFINED]);
+        vec![
+            Property::new("name", well_known::STRING),
+            Property::new("message", well_known::STRING),
+            Property { optional: true, ..Property::new("stack", stack) },
+            Property { optional: true, ..Property::new("cause", well_known::UNKNOWN) },
+        ]
     }
 
     /// The name of a class member's key: a written one, a well-known symbol, a `const` that holds a string or a

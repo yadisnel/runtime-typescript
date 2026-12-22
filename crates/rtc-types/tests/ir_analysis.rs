@@ -188,6 +188,38 @@ fn a_class_of_the_library_gives_its_constructor_to_the_class_that_extends_it() {
 }
 
 #[test]
+fn a_class_that_extends_an_error_of_the_library_has_its_members() {
+    let text = concat!(
+        "class Broken extends TypeError { constructor(readonly code: number) { super(\"text\"); this.name = \"Broken\"; } }\n",
+        "const e = new Broken(1);\nexport const all: [string, string, number] = [e.name, e.message, e.code];\n",
+        "export const stack: string | undefined = e.stack;\nexport const wrong: number = e.message;\ne.other;\n",
+    );
+    let checked = check(&[File { name: "main.ts", text }]);
+    let found: Vec<&str> = checked.diagnostics.iter().map(|d| &text[d.start as usize..d.end as usize]).collect();
+    assert_eq!(found, ["wrong", "other"]);
+    let own = "class Error {}\nclass Broken extends Error {}\nnew Broken().message;\n";
+    assert_eq!(check(&[File { name: "main.ts", text: own }]).diagnostics.len(), 1);
+}
+
+#[test]
+fn a_target_with_an_assertion_is_checked_and_has_its_reference() {
+    let text = concat!(
+        "let v: number | string = 1;\n(v as number) = 2;\n(v!) = 3;\nv! = 4;\n(v as number) = \"text\";\n",
+        "const fixed = 1;\n(fixed as number) = 2;\nexport { v };\n",
+    );
+    let checked = check(&[File { name: "main.ts", text }]);
+    let found: Vec<&str> = checked.diagnostics.iter().map(|d| &text[d.start as usize..d.end as usize]).collect();
+    assert_eq!(found, ["(v as number)", "fixed"]);
+}
+
+#[test]
+fn the_functions_and_constants_of_math_are_known() {
+    let program =
+        one("export const n = Math.trunc(Math.hypot(1, 2, 3)) + Math.atan2(1, 2) + Math.imul(3, 4) + Math.E;\n");
+    assert_eq!(symbol(&program, "n"), well_known::NUMBER);
+}
+
+#[test]
 fn the_executor_of_a_promise_has_its_parameters_typed() {
     let text = concat!(
         "export const a = new Promise((resolve) => resolve(1));\n",
