@@ -73,7 +73,7 @@ fn loop_places(function: &Function) -> Vec<(usize, usize)> {
 
 /// Whether each function of the program, in order, can be called again before it returns. A call of a closure or of a
 /// method can reach any function a closure or a vtable names.
-fn recursive_functions(program: &Program) -> Vec<bool> {
+pub(crate) fn recursive_functions(program: &Program) -> Vec<bool> {
     let functions: Vec<&Function> = program.modules.iter().flat_map(|m| &m.functions).collect();
     let numbers: HashMap<&str, usize> = functions.iter().enumerate().map(|(i, f)| (f.name.as_str(), i)).collect();
     // One more node stands for the calls whose function is known only at run time.

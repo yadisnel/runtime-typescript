@@ -7,7 +7,7 @@ use crate::intern::{Type, TypeId};
 
 impl Checker {
     /// The literal type of what `expr` gives, widened when `expr` writes the literal itself.
-    pub(crate) fn widened_value(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
+    pub(crate) fn widen_value(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
         if self.widens(expr) { self.types.widen(ty) } else { ty }
     }
 

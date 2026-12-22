@@ -1,0 +1,9 @@
+error[syntax::invalid-json]: this file is not valid JSON: unexpected character at line 1, column 11 (byte 10)
+ --> src/data.json:1:11
+  |
+1 | { "a": 1, }
+  |           ^
+  |
+  = help: Correct the file at the line the message gives.
+
+1 error

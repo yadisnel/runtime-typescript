@@ -2,6 +2,7 @@
 //! initializers and the roots of the module bindings.
 
 use rtc_codegen_common::backend::{CodegenError, CodegenOptions, ObjectFile};
+use rtc_codegen_common::dwarf;
 use rtc_codegen_common::names::symbol;
 use rtc_codegen_common::rt_lines::LineFragment;
 use rtc_codegen_common::type_tables::{GlobalEntry, NumberedType, TypeFragment, TypeTable};
@@ -37,7 +38,9 @@ pub(crate) fn compile(
     let mut program = Program { object: object_module(NAME, options)? };
     let globals: Vec<&GlobalEntry> = fragments.iter().flat_map(|fragment| &fragment.globals).collect();
     program.define(&table, initializers, &globals)?;
-    let bytes = program.object.finish().emit().map_err(|error| CodegenError::new(NAME, error.to_string()))?;
+    let mut product = program.object.finish();
+    dwarf::add_scripts(&mut product.object);
+    let bytes = product.emit().map_err(|error| CodegenError::new(NAME, error.to_string()))?;
     Ok(ObjectFile { name: NAME.to_owned(), bytes, lines: LineFragment::default(), types: TypeFragment::default() })
 }
 

@@ -1,0 +1,9 @@
+error[type::unassigned]: Variable 'value' is used before being assigned.
+ --> src/main.ts:6:10
+  |
+6 |   return value;
+  |          ^^^^^
+  |
+  = help: Give it a value when you declare it, or in every path before the read.
+
+1 error

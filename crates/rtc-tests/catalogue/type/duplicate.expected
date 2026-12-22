@@ -1,0 +1,17 @@
+error[type::duplicate]: Duplicate identifier 'name'.
+ --> src/main.ts:2:3
+  |
+2 |   name: string;
+  |   ^^^^
+  |
+  = help: Rename one of them or remove it.
+
+error[type::duplicate]: Duplicate identifier 'name'.
+ --> src/main.ts:3:3
+  |
+3 |   name: number;
+  |   ^^^^
+  |
+  = help: Rename one of them or remove it.
+
+2 errors

@@ -411,7 +411,7 @@ impl Frame<'_, '_> {
             "rt_index_gap_fail" => {
                 return Err((function.to_owned(), format!("{} {}", self.int(args[0]), self.int(args[1]))));
             }
-            "rt_error_capture" => Data::Unit,
+            "rt_error_capture" | "rt_stack_check" => Data::Unit,
             "rt_null_assertion_fail" => return Err((function.to_owned(), String::new())),
             other => panic!("{other}"),
         })

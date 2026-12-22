@@ -1,0 +1,100 @@
+//! Types that name themselves, `interface Lazy { (): Lazy }`.
+//!
+//! A signature, the element of an array and the elements of a tuple are part of the IR type, which has to end. Where
+//! such a type names itself, the IR has a shape of its own with the value in its only field. The conversion to that shape
+//! makes the object, and the one from it reads the field.
+
+use rtc_ir::{Field, Type, Value};
+use rtc_swc::common::Span;
+use rtc_types::intern::TypeId;
+
+use crate::context::{FunctionCx, Lower, ModuleCx};
+
+/// How many types may be inside one another before the type is taken for one that grows without end.
+const DEEPEST: usize = 64;
+
+impl ModuleCx<'_> {
+    /// The IR type `of` gives the checker's type `id`; inside it, `id` is the shape that holds one of its values.
+    pub fn naming_itself(&mut self, id: TypeId, span: Span, of: impl FnOnce(&mut Self) -> Lower<Type>) -> Lower<Type> {
+        if self.open_types.contains(&id) {
+            return Ok(self.holder(id));
+        }
+        if self.open_types.len() == DEEPEST {
+            return self.fail(span, "a type that has a larger one of its own inside");
+        }
+        self.open_types.push(id);
+        let ty = of(self);
+        self.open_types.pop();
+        let ty = ty?;
+        if let Some(shape) = self.holders.get(&id) {
+            let fields = &mut self.out.shapes[*shape as usize].fields;
+            // Inside another of those types it may have a second form: the shape keeps the first one.
+            if fields.is_empty() {
+                fields.push(Field { name: "value".to_owned(), ty: ty.clone(), optional: false });
+            }
+        }
+        Ok(ty)
+    }
+
+    /// The shape that holds a value of the checker's type `id`.
+    fn holder(&mut self, id: TypeId) -> Type {
+        if let Some(shape) = self.holders.get(&id) {
+            return Type::Struct(*shape);
+        }
+        let mut numbered = self.shared.recursive.borrow_mut();
+        let number = numbered.iter().position(|known| *known == id).unwrap_or_else(|| {
+            numbered.push(id);
+            numbered.len() - 1
+        });
+        drop(numbered);
+        let ty = self.shape(&format!("@recursive.{number}"), Vec::new());
+        if let Type::Struct(shape) = ty {
+            self.holders.insert(id, shape);
+        }
+        ty
+    }
+
+    /// The type of the value an object of the shape `ty` holds, if it is one of those shapes.
+    pub fn held(&self, ty: &Type) -> Option<Type> {
+        let Type::Struct(shape) = ty else { return None };
+        let is_holder = self.holders.values().any(|holder| holder == shape);
+        self.out.shapes[*shape as usize].fields.first().filter(|_| is_holder).map(|field| field.ty.clone())
+    }
+
+    /// The member of `target` that holds a value a `source` can be, with the type of that value.
+    fn holder_in(&self, source: &Type, target: &Type) -> Option<(Type, Type)> {
+        let mut holders = self.members(target).into_iter().filter_map(|m| self.held(&m).map(|held| (m, held)));
+        holders.find(|(_, held)| self.fits(source, held))
+    }
+
+    /// Whether a `member` can be a `target` through one of those shapes.
+    pub fn fits_held(&self, member: &Type, target: &Type) -> bool {
+        self.held(member).is_some_and(|held| self.fits(&held, target)) || self.holder_in(member, target).is_some()
+    }
+}
+
+impl FunctionCx<'_, '_> {
+    /// `value` as a `target`, when one of the two holds the other.
+    pub fn through_holder(&mut self, value: Value, target: &Type, span: Span) -> Lower<Option<Value>> {
+        let source = self.ty(value);
+        if let Some(held) = self.cx.held(&source) {
+            let inner = self.load_field(value, 0, held);
+            return self.convert(inner, target, span).map(Some);
+        }
+        let Some((holder, held)) = self.cx.holder_in(&source, target) else { return Ok(None) };
+        let inner = self.convert(value, &held, span)?;
+        let object = self.alloc(holder);
+        self.store_field(object, 0, inner);
+        self.convert(object, target, span).map(Some)
+    }
+
+    /// `value`, what `expr` gives, out of the shape that holds it.
+    pub fn out_of_holder(&mut self, value: Value, expr: &rtc_swc::ast::Expr) -> Lower<Value> {
+        let ty = self.ty(value);
+        if !self.cx.members(&ty).iter().any(|member| self.cx.held(member).is_some()) {
+            return Ok(value);
+        }
+        let ty = self.type_at(expr)?;
+        self.convert(value, &ty, rtc_swc::common::Spanned::span(expr))
+    }
+}

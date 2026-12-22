@@ -1,0 +1,9 @@
+error[strict::index-signature]: an index signature gives no fixed shape to the object
+ --> src/main.ts:2:3
+  |
+2 |   [name: string]: number;
+  |   ^^^^^^^^^^^^^^^^^^^^^^^ index signature
+  |
+  = help: Use `HashMap<string, T>` from `rt:collections`.
+
+1 error

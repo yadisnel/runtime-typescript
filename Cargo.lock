@@ -185,6 +185,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-lang"
+version = "0.1.0"
+
+[[package]]
 name = "rt-tls"
 version = "0.1.0"
 dependencies = [
@@ -375,7 +379,6 @@ version = "0.1.0"
 dependencies = [
  "rtc-diag",
  "rtc-hints",
- "rtc-resolve",
  "rtc-syntax",
  "rtc-types",
 ]

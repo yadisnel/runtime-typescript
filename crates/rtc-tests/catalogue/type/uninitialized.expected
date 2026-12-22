@@ -1,0 +1,9 @@
+error[type::uninitialized]: Property 'name' has no initializer and is not definitely assigned in the constructor.
+ --> src/main.ts:2:3
+  |
+2 |   name: string;
+  |   ^^^^
+  |
+  = help: Give it a value where you declare it, or in the constructor.
+
+1 error

@@ -1,0 +1,9 @@
+error[strict::eval]: 'eval' runs code that was not compiled
+ --> src/main.ts:1:25
+  |
+1 | const result: unknown = eval("1 + 2");
+  |                         ^^^^^^^^^^^^^ code evaluation
+  |
+  = help: Write the code as a function.
+
+1 error
