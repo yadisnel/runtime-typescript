@@ -180,6 +180,14 @@ impl Tables {
         self.type_arguments.insert((file, span), arguments);
     }
 
+    /// Gives each type recorded what `f` makes of it.
+    pub fn map_types(&mut self, f: &mut impl FnMut(TypeId) -> TypeId) {
+        self.expr_types.values_mut().for_each(|ty| *ty = f(*ty));
+        let instantiated = self.instantiations.iter_mut().flat_map(|i| &mut i.arguments);
+        let given = self.type_arguments.values_mut().flat_map(|given| &mut given.arguments);
+        instantiated.chain(given).for_each(|ty| *ty = f(*ty));
+    }
+
     /// The instantiations recorded.
     pub fn take_instantiations(&mut self) -> Vec<Instantiation> {
         std::mem::take(&mut self.instantiations)
@@ -280,6 +288,12 @@ impl Program {
     #[must_use]
     pub fn module(&self, file: usize) -> Option<&ModuleIr> {
         self.modules.iter().find(|m| m.file == file)
+    }
+
+    /// Whether `file` is the module of the error classes (005).
+    #[must_use]
+    pub fn declares_errors(&self, file: usize) -> bool {
+        self.module(file).is_some_and(|m| m.name == crate::library::ERRORS_NAME)
     }
 }
 

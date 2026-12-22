@@ -27,7 +27,7 @@ pub fn clif(module: &Module, options: &CodegenOptions) -> Result<Vec<Clif>, Code
     let mut cx = ModuleCx::new(module, options)?;
     let texts = module.functions.iter().map(|function| {
         let id = cx.function(&function.name)?;
-        let text = func::translate(&mut cx, function, id)?.display().to_string();
+        let text = func::translate(&mut cx, function, id)?.code.display().to_string();
         Ok(Clif { function: function.name.clone(), text })
     });
     texts.collect()

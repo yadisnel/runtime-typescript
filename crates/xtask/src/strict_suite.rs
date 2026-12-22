@@ -246,7 +246,11 @@ fn find_node(dir: &Path) -> Option<PathBuf> {
 }
 
 /// Downloads the pinned tool `name` into `dir` and returns the archive's path.
-fn fetch_pinned(root: &Path, name: &str, dir: &Path) -> Result<String, String> {
+///
+/// # Errors
+///
+/// A download that fails or a checksum that differs.
+pub fn fetch_pinned(root: &Path, name: &str, dir: &Path) -> Result<String, String> {
     std::fs::create_dir_all(dir).map_err(at(dir))?;
     let fetched = Command::new("bash")
         .current_dir(root)

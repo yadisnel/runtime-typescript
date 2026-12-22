@@ -4,9 +4,10 @@ use std::collections::HashMap;
 
 use rtc_codegen_common::backend::{CodegenError, CodegenOptions, ObjectFile};
 use rtc_codegen_common::data;
+use rtc_codegen_common::dwarf::{self, FunctionDebug};
 use rtc_codegen_common::layout::{Scalar, ShapeLayout, ValueLayout};
 use rtc_codegen_common::names::symbol;
-use rtc_codegen_common::rt_lines::{FunctionLines, LineFragment};
+use rtc_codegen_common::rt_lines::LineFragment;
 use rtc_codegen_common::type_tables::TypeFragment;
 use rtc_cranelift::ir::{AbiParam, Signature, Type, types};
 use rtc_cranelift::isa::CallConv;
@@ -16,6 +17,7 @@ use rtc_cranelift::module::{
 use rtc_cranelift::object::{ObjectBuilder, ObjectModule};
 use rtc_ir::{Module, Span};
 
+use crate::func::Compiled;
 use crate::isa::isa;
 
 /// The words of a result that travel in registers; a larger one goes through a buffer of the caller.
@@ -163,7 +165,8 @@ impl<'m> ModuleCx<'m> {
     }
 
     /// Defines the bindings of the module and writes its object.
-    pub fn finish(mut self, functions: Vec<FunctionLines>) -> Result<ObjectFile, CodegenError> {
+    pub fn finish(mut self, functions: Vec<Compiled<'_>>) -> Result<ObjectFile, CodegenError> {
+        let mut globals = Vec::new();
         for (id, global) in (0..).zip(&self.ir.globals) {
             if global.external {
                 continue;
@@ -174,8 +177,21 @@ impl<'m> ModuleCx<'m> {
             description.define_zeroinit(layout.size as usize);
             description.set_align(u64::from(layout.align));
             self.object.define_data(symbol, &description).at(&global.name)?;
+            globals.push((id, symbol));
         }
-        let bytes = self.object.finish().emit();
+        let mut product = self.object.finish();
+        let globals: Vec<_> = globals.into_iter().map(|(id, symbol)| (id, product.data_symbol(symbol))).collect();
+        let described = functions.iter().map(|done| FunctionDebug {
+            symbol: product.function_symbol(done.id),
+            span: done.function.span,
+            ret: &done.function.ret,
+            lines: &done.lines,
+            variables: done.variables.clone(),
+        });
+        let described: Vec<FunctionDebug<'_>> = described.collect();
+        dwarf::add(&mut product.object, self.ir, &described, &globals)?;
+        let functions = functions.into_iter().map(|done| done.lines).collect();
+        let bytes = product.emit();
         Ok(ObjectFile {
             name: self.ir.name.clone(),
             bytes: bytes.map_err(|error| CodegenError::new(&*self.ir.name, error.to_string()))?,

@@ -19,6 +19,14 @@ impl<'p> Lower<'_, 'p> {
             let arguments = self.arguments(new.args.as_deref().unwrap_or_default());
             return Some(self.construct(&new.callee, arguments, node));
         }
+        // An error class called without `new` makes an error too.
+        if let CallForm::Call(call) = form
+            && let Callee::Expr(callee) = &call.callee
+            && matches!(self.model.named(self.file, callee), Some(Named::Class(_)))
+        {
+            let arguments = self.arguments(&call.args);
+            return Some(self.construct(callee, arguments, node));
+        }
         let (callee, arguments): (&'p Expr, _) = match form {
             CallForm::Call(call) => match &call.callee {
                 Callee::Expr(callee) => (callee, call.args.as_slice()),

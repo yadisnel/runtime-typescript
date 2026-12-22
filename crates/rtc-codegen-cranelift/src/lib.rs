@@ -12,6 +12,7 @@ mod memory;
 mod object;
 mod program;
 mod unions;
+mod variables;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -32,8 +33,8 @@ pub struct Cranelift;
 impl Backend for Cranelift {
     fn compile_module(&self, module: &Module, options: &CodegenOptions) -> Result<ObjectFile, CodegenError> {
         let mut cx = ModuleCx::new(module, options)?;
-        let lines = module.functions.iter().map(|f| func::compile(&mut cx, f)).collect::<Result<Vec<_>, _>>()?;
-        cx.finish(lines)
+        let functions = module.functions.iter().map(|f| func::compile(&mut cx, f)).collect::<Result<Vec<_>, _>>()?;
+        cx.finish(functions)
     }
 
     fn compile_program_object(

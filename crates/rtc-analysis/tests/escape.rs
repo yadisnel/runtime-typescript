@@ -37,7 +37,8 @@ fn regions(text: &str, escape: &Escape) -> Vec<String> {
     let show = |((node, kind), allocation): (&(rtc_analysis::model::Node, _), &rtc_analysis::escape::Allocation)| {
         format!("{} {kind:?} {:?}", line(text, node.lo), allocation.region).to_lowercase()
     };
-    escape.allocations.iter().map(show).collect()
+    // The errors a program makes are written in the module of their classes, which comes after its own.
+    escape.allocations.iter().filter(|((node, _), _)| node.file == 0).map(show).collect()
 }
 
 fn corpus() -> Vec<PathBuf> {

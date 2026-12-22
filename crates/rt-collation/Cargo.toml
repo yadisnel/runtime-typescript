@@ -1,0 +1,26 @@
+[package]
+name = "rt-collation"
+description = "The Unicode Collation Algorithm with the root and the tailorings of CLDR as ICU has them, copied from teseladb-collation at a89358192 (D-050)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+# The copy keeps the lint configuration of its source, TeselaDB at a89358192 (D-056).
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+[dev-dependencies]
+rt-cldr = { path = "../rt-cldr" }

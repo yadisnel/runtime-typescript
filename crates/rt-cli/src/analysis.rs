@@ -169,8 +169,11 @@ fn check(graph: &mut Graph, sources: &[Source]) -> (Checked, Vec<usize>) {
         .collect();
     let mut checked = check_linked(program);
     // What comes after the checker says where a module is in the project.
+    // The module of the error classes, which the checker adds after them, has its own name.
     for module in &mut checked.program.modules {
-        module.name = name(&graph.modules[ids[module.file]]);
+        if let Some(id) = ids.get(module.file) {
+            module.name = name(&graph.modules[*id]);
+        }
     }
     (checked, ids)
 }

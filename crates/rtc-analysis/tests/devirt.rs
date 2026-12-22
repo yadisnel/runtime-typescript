@@ -120,7 +120,7 @@ fn super_calls_and_statics_are_direct() {
     );
     assert_eq!(decision(text, "super(1)"), ("direct new A".to_owned(), Why::Fixed));
     assert_eq!(decision(text, "super.m()"), ("direct A.m".to_owned(), Why::Fixed));
-    assert_eq!(decision(text, "super(\"x\")"), ("native".to_owned(), Why::Library));
+    assert_eq!(decision(text, "super(\"x\")"), ("direct new Error".to_owned(), Why::Fixed));
     assert_eq!(decision(text, "A.s()"), ("value".to_owned(), Why::Held));
 }
 

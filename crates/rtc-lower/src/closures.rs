@@ -165,6 +165,14 @@ impl FunctionCx<'_, '_> {
         let inst = |result, op| Inst { result, op, unwind: None, js: None, span };
         let insts = vec![inst(result, Op::Call { function, args }), inst(None, Op::Return(result))];
         let blocks = vec![Block { params: Vec::new(), insts }];
-        Function { name: name.to_owned(), params, ret: signature.ret.clone(), is_async: false, span, blocks }
+        Function {
+            name: name.to_owned(),
+            params,
+            ret: signature.ret.clone(),
+            is_async: false,
+            span,
+            locals: Vec::new(),
+            blocks,
+        }
     }
 }
