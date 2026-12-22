@@ -26,7 +26,7 @@ fn text(path: &Path) -> String {
 
 /// The modules of `rt:` the programs import, which belong to other specifications.
 fn stubs() -> Files {
-    ["crypto", "http", "metrics", "sql", "test", "ui"]
+    ["auth", "cache", "crypto", "http", "metrics", "sql", "test", "text", "ui"]
         .into_iter()
         .map(|name| (format!("rt:{name}"), text(&folder("stubs").join(format!("{name}.ts")))))
         .collect()
@@ -250,5 +250,30 @@ fn the_examples_of_each_page_do_what_the_page_states() {
             }
         }
         failures
+    });
+}
+
+/// The patterns of the corpus of 056 (`rt-regex/tests/redos`), as literals of a module, one on each line.
+fn literals(corpus: &str) -> Files {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../rt-regex/tests/redos").join(format!("{corpus}.txt"));
+    let corpus = text(&path);
+    let lines = corpus.lines().filter(|line| !line.starts_with('#')).zip(1..).map(|(line, number)| {
+        let mut fields = line.split('\t');
+        let (flags, pattern) = (fields.next().expect("the flags"), fields.next().expect("the pattern"));
+        format!("export const p{number} = /{pattern}/{};\n", flags.replace('-', ""))
+    });
+    vec![("src/main.ts".to_owned(), lines.collect())]
+}
+
+#[test]
+fn the_redos_corpus_is_found_whole() {
+    deep(|| {
+        let (exponential, safe) = (literals("exponential"), literals("safe"));
+        let lines = u32::try_from(exponential[0].1.lines().count()).expect("a few lines");
+        let place = |line| ("src/main.ts".to_owned(), line, "lint::regex-redos".to_owned());
+        let got = places(&exponential, &found(&exponential).expect("no type error"));
+        assert_eq!(got, (1..=lines).map(place).collect::<Vec<_>>());
+        assert_eq!(places(&safe, &found(&safe).expect("no type error")), Vec::new());
+        Vec::new()
     });
 }
