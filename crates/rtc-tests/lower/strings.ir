@@ -2,7 +2,7 @@ module "main.ts"
 file "main.ts"
 union 0 = f64 | i1 | str | null | undefined
 runtime rt_string_concat(str, str, i8) -> str safepoint
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#order(v0: str, v1: str) -> str span(main.ts:1:1) {
 block0:

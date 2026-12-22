@@ -89,11 +89,17 @@ pub fn check_byte_length(bytes: u64) -> Result<u32, StringError> {
 
 /// One entry of the UTF-16 index: the code point that holds the unit at a multiple of [`INDEX_STRIDE`].
 #[derive(Debug, Clone, Copy)]
-struct IndexEntry {
+#[repr(C)]
+pub(crate) struct IndexEntry {
     /// Its byte offset.
-    offset: u32,
+    pub(crate) offset: u32,
     /// The UTF-16 position of its first unit: the mark, or one before it when the mark is the second half of a pair.
     position: u32,
+}
+
+impl IndexEntry {
+    /// The first code point of a string.
+    pub(crate) const START: Self = Self { offset: 0, position: 0 };
 }
 
 /// An immutable string.
@@ -110,18 +116,7 @@ impl JsString {
     /// Takes WTF-8 bytes this module wrote, counting their UTF-16 units and setting their flags.
     fn from_wtf8(bytes: Vec<u8>) -> Result<Self, StringError> {
         check_byte_length(bytes.len() as u64)?;
-        let (mut units, mut flags, mut at) = (0_u32, FLAG_ASCII, 0);
-        while let Some(&lead) = bytes.get(at) {
-            let (code_point, width) = decode(&bytes, at);
-            if !lead.is_ascii() {
-                flags &= !FLAG_ASCII;
-            }
-            if is_surrogate(code_point) {
-                flags |= FLAG_LONE_SURROGATES;
-            }
-            units += utf16_width(code_point);
-            at += width;
-        }
+        let (units, flags) = measure(&bytes);
         Ok(Self {
             bytes: bytes.into(),
             utf16_len: units,
@@ -243,8 +238,7 @@ impl JsString {
     #[must_use]
     pub fn hash(&self) -> u32 {
         if self.hash.get() == 0 {
-            let h = self.bytes.iter().fold(FNV_OFFSET, |h, &b| (h ^ u32::from(b)).wrapping_mul(FNV_PRIME));
-            self.hash.set(h.max(1));
+            self.hash.set(hash_bytes(&self.bytes));
         }
         self.hash.get()
     }
@@ -299,27 +293,13 @@ impl JsString {
             self.flags.set(self.flags() | FLAG_INDEX_BUILT);
             build_index(&self.bytes)
         });
-        let mut at = entries[(index / INDEX_STRIDE) as usize];
-        loop {
-            let (code_point, width) = decode(&self.bytes, at.offset as usize);
-            let units = utf16_width(code_point);
-            if index < at.position + units {
-                return at;
-            }
-            at = IndexEntry { offset: at.offset + small(width), position: at.position + units };
-        }
+        locate_from(&self.bytes, entries[(index / INDEX_STRIDE) as usize], index)
     }
 
-    /// The order of `<` on strings: UTF-16 code-unit order (`rt_string_compare`). Bytes are compared up to the
-    /// first difference, and from the code point that holds it, UTF-16 units (research R2).
+    /// The order of `<` on strings: UTF-16 code-unit order (`rt_string_compare`).
     #[must_use]
     pub fn compare(&self, other: &Self) -> Ordering {
-        let common = self.bytes.iter().zip(other.bytes.iter()).take_while(|(a, b)| a == b).count();
-        let mut start = common;
-        while start > 0 && is_continuation(self.bytes.get(start).or_else(|| other.bytes.get(start))) {
-            start -= 1;
-        }
-        units_from(&self.bytes, start).cmp(units_from(&other.bytes, start))
+        compare_bytes(&self.bytes, &other.bytes)
     }
 
     /// The string as UTF-8 for leaving the process: each lone surrogate becomes U+FFFD (FR-014).
@@ -360,6 +340,56 @@ impl Eq for JsString {}
 impl fmt::Debug for JsString {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "JsString({:?}, flags {:#x})", self.to_utf8(), self.flags())
+    }
+}
+
+/// The UTF-16 units of WTF-8 `bytes`, and the flags that say what is in them.
+pub(crate) fn measure(bytes: &[u8]) -> (u32, u32) {
+    if bytes.is_ascii() {
+        return (small(bytes.len()), FLAG_ASCII);
+    }
+    let (mut units, mut flags, mut at) = (0_u32, 0, 0);
+    while at < bytes.len() {
+        let (code_point, width) = decode(bytes, at);
+        if is_surrogate(code_point) {
+            flags |= FLAG_LONE_SURROGATES;
+        }
+        units += utf16_width(code_point);
+        at += width;
+    }
+    (units, flags)
+}
+
+/// The hash of a string with these bytes; never 0.
+pub(crate) const fn hash_bytes(bytes: &[u8]) -> u32 {
+    let (mut hash, mut at) = (FNV_OFFSET, 0);
+    while at < bytes.len() {
+        // `From` is not const; the conversion only widens.
+        hash = (hash ^ bytes[at] as u32).wrapping_mul(FNV_PRIME);
+        at += 1;
+    }
+    if hash == 0 { 1 } else { hash }
+}
+
+/// UTF-16 code-unit order of WTF-8 texts: bytes are compared up to the first difference, and from the code point that
+/// holds it, UTF-16 units (004 research R2).
+pub(crate) fn compare_bytes(a: &[u8], b: &[u8]) -> Ordering {
+    let mut start = a.iter().zip(b).take_while(|(a, b)| a == b).count();
+    while start > 0 && is_continuation(a.get(start).or_else(|| b.get(start))) {
+        start -= 1;
+    }
+    units_from(a, start).cmp(units_from(b, start))
+}
+
+/// The code point that holds the unit at `index`, which is under the length, walking from the one of `at`.
+pub(crate) fn locate_from(bytes: &[u8], mut at: IndexEntry, index: u32) -> IndexEntry {
+    loop {
+        let (code_point, width) = decode(bytes, at.offset as usize);
+        let units = utf16_width(code_point);
+        if index < at.position + units {
+            return at;
+        }
+        at = IndexEntry { offset: at.offset + small(width), position: at.position + units };
     }
 }
 
@@ -423,13 +453,26 @@ fn encode(out: &mut Vec<u8>, code_point: u32) {
     }
 }
 
+/// The surrogate `bytes` start with, if any: the only 3-byte sequence that starts with 0xED and then 0xA0 or more.
+fn surrogate(bytes: &[u8]) -> Option<u32> {
+    (bytes.len() >= 3 && bytes[0] == 0xED && bytes[1] >= 0xA0).then(|| decode(bytes, 0).0)
+}
+
+/// The lone lead at the end of `left` and the lone trail at the start of `right`, which are one code point together.
+fn pair(left: &[u8], right: &[u8]) -> Option<(u32, u32)> {
+    let lead = left.len().checked_sub(3).and_then(|at| surrogate(&left[at..])).filter(|cp| *cp < TRAILS)?;
+    let trail = surrogate(right).filter(|cp| *cp >= TRAILS)?;
+    Some((lead, trail))
+}
+
+/// Whether `left + right` has a pair that neither has.
+pub(crate) fn joins(left: &[u8], right: &[u8]) -> bool {
+    pair(left, right).is_some()
+}
+
 /// Appends WTF-8 `bytes` to `out`, joining a lone lead at the end of `out` and a lone trail at the start of `bytes`.
-fn append(out: &mut Vec<u8>, bytes: &[u8]) {
-    // A surrogate is the only 3-byte sequence that starts with 0xED and then 0xA0 or more.
-    let surrogate = |b: &[u8]| (b.len() >= 3 && b[0] == 0xED && b[1] >= 0xA0).then(|| decode(b, 0).0);
-    let lead = out.len().checked_sub(3).and_then(|at| surrogate(&out[at..])).filter(|cp| *cp < TRAILS);
-    let trail = surrogate(bytes).filter(|cp| *cp >= TRAILS);
-    if let (Some(lead), Some(trail)) = (lead, trail) {
+pub(crate) fn append(out: &mut Vec<u8>, bytes: &[u8]) {
+    if let Some((lead, trail)) = pair(out, bytes) {
         out.truncate(out.len() - 3);
         encode(out, SUPPLEMENTARY + ((lead - LEADS) << 10) + (trail - TRAILS));
         out.extend_from_slice(&bytes[3..]);
@@ -460,7 +503,7 @@ fn units_from(bytes: &[u8], mut at: usize) -> impl Iterator<Item = u16> + '_ {
 
 /// The UTF-16 index of WTF-8 `bytes`: for each multiple of [`INDEX_STRIDE`] under the length, the code point that
 /// holds that unit (a code point takes at most two units, so it holds at most one mark).
-fn build_index(bytes: &[u8]) -> Box<[IndexEntry]> {
+pub(crate) fn build_index(bytes: &[u8]) -> Box<[IndexEntry]> {
     let mut entries = Vec::new();
     let (mut at, mut position) = (0, 0_u32);
     while at < bytes.len() {

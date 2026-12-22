@@ -25,6 +25,8 @@ mod inherit;
 #[cfg(target_os = "linux")]
 mod listen;
 #[cfg(target_os = "linux")]
+mod memory;
+#[cfg(target_os = "linux")]
 mod run;
 #[cfg(target_os = "linux")]
 mod sendfile;
@@ -42,6 +44,8 @@ pub use handover_io::{HandoverServer, handover_listen, handover_take};
 pub use hooks::{on_core_start, on_core_stop, on_idle, on_task_end, spawn};
 #[cfg(target_os = "linux")]
 pub use listen::{Listener, TcpStream, listen};
+#[cfg(target_os = "linux")]
+pub use memory::use_collector;
 /// Whether the current task has used its quota and should yield (002 FR-019); compiled code reads the same flag through
 /// the C symbol `rt_need_preempt` (D-057).
 #[cfg(target_os = "linux")]

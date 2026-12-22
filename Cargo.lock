@@ -6,6 +6,7 @@ version = 4
 name = "rt-abi"
 version = "0.1.0"
 dependencies = [
+ "rt-gc",
  "rt-jsnum",
  "xtask",
 ]
@@ -33,6 +34,10 @@ name = "rt-engine"
 version = "0.1.0"
 
 [[package]]
+name = "rt-gc"
+version = "0.1.0"
+
+[[package]]
 name = "rt-jsnum"
 version = "0.1.0"
 dependencies = [
@@ -54,7 +59,9 @@ version = "0.1.0"
 name = "rt-runtime"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rt-engine",
+ "rt-gc",
  "rt-names",
 ]
 
@@ -73,6 +80,7 @@ version = "0.1.0"
 name = "rtc-analysis"
 version = "0.1.0"
 dependencies = [
+ "rt-abi",
  "rtc-swc",
  "rtc-types",
 ]

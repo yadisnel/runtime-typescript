@@ -200,6 +200,7 @@ impl Runtime {
         }
         install_panic_hook();
         crate::hooks::freeze();
+        crate::memory::set_limit(self.plan.memory_per_core);
         // Started from the calling thread before the engine pins it, so the pool threads keep the process's CPUs.
         if let Err(e) = crate::blocking::start(self.blocking_threads, self.blocking_queue) {
             eprintln!("rt: the blocking pool could not start: {e}");

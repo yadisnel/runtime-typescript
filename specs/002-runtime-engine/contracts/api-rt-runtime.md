@@ -254,7 +254,7 @@ pub fn on_task_end(hook: fn());
 ```
 
 Registers a hook run on the task's core after each task started with `spawn` ends, by returning or by being dropped
-unfinished (arena release, 011).
+unfinished (finalizers, 011).
 
 ### `spawn`
 

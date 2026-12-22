@@ -27,7 +27,7 @@ const ENTRIES: &[Entry] = &[
         params: &[Type::F64, Type::I32, Type::I8],
         ret: Type::Str,
         safepoint: true,
-        nothrow: true,
+        nothrow: false,
     },
     Entry { name: "rt_string_to_number", params: &[Type::Str], ret: Type::F64, safepoint: false, nothrow: true },
     Entry { name: "rt_tdz_fail", params: &[Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
@@ -50,4 +50,19 @@ pub(crate) fn declare(module: &mut Module, name: &str) -> Type {
         });
     }
     entry.ret.clone()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ENTRIES;
+
+    #[test]
+    fn a_function_throws_when_its_contract_lets_an_exception_out() {
+        let contract = include_str!("../../../specs/010-abi-and-values/contracts/api-rt-abi.md");
+        for entry in ENTRIES {
+            let line = contract.lines().find(|line| line.contains(&format!("fn {}(", entry.name)));
+            let line = line.expect("a function of the contract");
+            assert_eq!(entry.nothrow, !line.contains("\"C-unwind\""), "{}", entry.name);
+        }
+    }
 }
