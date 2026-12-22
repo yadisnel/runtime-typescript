@@ -139,6 +139,8 @@ pub(crate) struct DeclaredState {
     pub type_only_exports: HashSet<usize>,
     /// The object types mapped types gave.
     pub mapped_objects: HashSet<TypeId>,
+    /// The classes the globals of the library make as bases, by name.
+    pub library_bases: HashMap<String, u32>,
     /// The classes whose `extends` clause gives their base other type arguments than it takes.
     pub unfit_bases: HashSet<u32>,
     /// How many templates of mapped types are being read for their errors.

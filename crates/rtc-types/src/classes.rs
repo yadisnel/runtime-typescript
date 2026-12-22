@@ -50,6 +50,30 @@ pub(crate) struct ClassInfo {
     pub file: usize,
     /// The span of its name at the declaration, or of the class when it has none.
     pub decl: Span,
+    /// The name of the library's global it is, for one that a class of the program extends.
+    pub library: Option<String>,
+    /// The signatures `new` calls when there are several: those of a global of the library, and those a class without
+    /// a constructor inherits from one.
+    pub overloads: Vec<Signature>,
+    /// The ones `super()` calls, when its base has several.
+    pub base_overloads: Vec<Signature>,
+}
+
+/// The signatures `inherited` of a base's constructor, for a class whose own constructor would be `construct`.
+fn constructing(inherited: &[Signature], construct: &Signature) -> Vec<Signature> {
+    let made = |signature: &Signature| Signature {
+        type_params: construct.type_params.clone(),
+        ret: construct.ret,
+        ..signature.clone()
+    };
+    inherited.iter().map(made).collect()
+}
+
+impl ClassInfo {
+    /// The signatures `new` calls.
+    pub(crate) fn constructs(&self) -> Vec<Signature> {
+        if self.overloads.is_empty() { vec![self.construct.clone()] } else { self.overloads.clone() }
+    }
 }
 
 /// The modifiers of a method, a getter or a setter.
@@ -69,6 +93,7 @@ struct Inherited {
     abstracts: Vec<String>,
     construct: Option<Vec<Parameter>>,
     base_arguments: Vec<(u32, TypeId)>,
+    overloads: Vec<Signature>,
 }
 
 /// The members a class declares, before its base's are added.
@@ -88,6 +113,13 @@ impl Checker {
         if let Some(id) = self.class_ids.get(&(self.file, span)) {
             return *id;
         }
+        let id = self.new_class(name, self.file, span);
+        self.class_ids.insert((self.file, span), id);
+        id
+    }
+
+    /// The index of a new class called `name`, declared at `span` of `file`, whose entry is yet to be built.
+    pub(crate) fn new_class(&mut self, name: &str, file: usize, span: Span) -> u32 {
         let id = u32::try_from(self.classes.len()).expect("fewer classes than u32::MAX");
         let value = self.types.intern(Type::Class(id));
         self.types.set_name(value, &format!("typeof {name}"));
@@ -107,35 +139,55 @@ impl Checker {
             constructor_access: None,
             prototype_members: Vec::new(),
             own_fields: Vec::new(),
-            file: self.file,
+            file,
             decl: span,
+            library: None,
+            overloads: Vec::new(),
+            base_overloads: Vec::new(),
         });
-        self.class_ids.insert((self.file, span), id);
         id
     }
 
     /// What `class` inherits from class `base`: `extends Base<A>` inherits the base instantiated by its type arguments.
     fn inherited(&mut self, class: &Class, base: u32) -> Inherited {
         let info = self.classes[base as usize].clone();
-        let map = self.base_argument_map(class, &info.construct.type_params);
+        let constructs = if info.library.is_some() { self.library_constructs(class, base) } else { Vec::new() };
+        let map = self.base_argument_map(class, base);
         self.record_heritage_arguments(class, &map);
         let base_instance = self.inherit_this(info.instance, &map);
         // The clause gives the class's parameters their types, so none is the signature's own any more.
         let construct = Signature { type_params: Vec::new(), ..info.construct };
+        let overloads = if info.library.is_some() {
+            constructs
+        } else {
+            let plain = info.overloads.into_iter().map(|signature| Signature { type_params: Vec::new(), ..signature });
+            plain.map(|signature| self.types.substitute_signature(&signature, &map)).collect()
+        };
         Inherited {
             instance: self.types.declared_properties(base_instance),
             statics: info.statics,
             abstracts: info.abstract_members,
             construct: Some(self.types.substitute_signature(&construct, &map).params),
             base_arguments: map,
+            overloads,
         }
     }
 
-    /// What the `extends` clause of `class` gives the type parameters `params` of the base: a parameter it leaves out
-    /// takes its default, and the error type when it has none (TS2314).
-    pub(crate) fn base_argument_map(&mut self, class: &Class, params: &[u32]) -> Vec<(u32, TypeId)> {
+    /// What the `extends` clause of `class` gives the type parameters of its base class `base`.
+    pub(crate) fn base_argument_map(&mut self, class: &Class, base: u32) -> Vec<(u32, TypeId)> {
+        if self.classes[base as usize].library.is_some() {
+            let constructs = self.library_constructs(class, base);
+            return self.library_arguments(&constructs);
+        }
         let args: Vec<TypeId> =
             class.super_type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+        let params = self.classes[base as usize].construct.type_params.clone();
+        self.argument_map(&args, &params)
+    }
+
+    /// What `args` give the type parameters `params`: one they leave out takes its default, and the error type when it
+    /// has none (TS2314).
+    pub(crate) fn argument_map(&mut self, args: &[TypeId], params: &[u32]) -> Vec<(u32, TypeId)> {
         let mut map: Vec<(u32, TypeId)> = Vec::new();
         for (i, param) in params.iter().enumerate() {
             let default = self.type_param(*param).default;
@@ -147,6 +199,9 @@ impl Checker {
 
     /// Whether the `extends` clause of `class` gives as many type arguments as its base takes.
     fn fits_base(&self, class: &Class, base: u32) -> bool {
+        if self.classes[base as usize].library.is_some() {
+            return true;
+        }
         let given = class.super_type_params.as_ref().map_or(0, |given| given.params.len());
         let params = &self.classes[base as usize].construct.type_params;
         given <= params.len() && params[given..].iter().all(|param| self.type_param(*param).default.is_some())
@@ -170,12 +225,14 @@ impl Checker {
     }
 
     fn build_members(&mut self, id: u32, class: &Class, generic: u32) -> TypeId {
-        let base = class.super_class.as_deref().and_then(|e| self.base_class(e));
+        let base = self.class_base(class);
         let mut members = Members::default();
         for member in &class.body {
             self.class_member(id, member, &mut members);
         }
         let mut inherited = base.map(|base| self.inherited(class, base)).unwrap_or_default();
+        let base_overloads = std::mem::take(&mut inherited.overloads);
+        let inherits_constructor = members.construct.is_none();
         let construct = members.construct.take().or(inherited.construct.take());
         let library = class.super_class.as_deref().filter(|_| base.is_none());
         let construct = construct.or_else(|| library.map(|_| self.any_arguments()));
@@ -203,6 +260,7 @@ impl Checker {
         let type_params = self.type_param_list(class.type_params.as_deref());
         let params = construct.unwrap_or_default();
         let construct = Signature { type_params, ..Signature::new(params, instance_type) };
+        let overloads = if inherits_constructor { constructing(&base_overloads, &construct) } else { Vec::new() };
         let info = &mut self.classes[id as usize];
         info.instance = instance_type;
         info.statics = statics;
@@ -211,7 +269,24 @@ impl Checker {
         info.abstract_members = abstracts;
         info.base = base;
         info.base_arguments = base_arguments;
+        info.overloads = overloads;
+        info.base_overloads = base_overloads;
         record_heritage(info, class);
+        self.record_members(id, class, base);
+        instance_type
+    }
+
+    /// The class `class` extends; none for a global of the library none of whose constructors takes the type arguments
+    /// of the `extends` clause (TS2508).
+    fn class_base(&mut self, class: &Class) -> Option<u32> {
+        let base = self.base_class(class.super_class.as_deref()?)?;
+        let constructs =
+            self.classes[base as usize].library.is_none() || !self.library_constructs(class, base).is_empty();
+        constructs.then_some(base)
+    }
+
+    /// What of the members of class `id` its type does not say: which are on the prototype and which are fields.
+    fn record_members(&mut self, id: u32, class: &Class, base: Option<u32>) {
         if base.is_some_and(|base| !self.fits_base(class, base)) {
             self.declared.unfit_bases.insert(id);
         }
@@ -220,7 +295,6 @@ impl Checker {
         self.classes[id as usize].prototype_members = prototype;
         self.classes[id as usize].own_fields = class.body.iter().flat_map(|member| self.fields_of(member)).collect();
         self.record_class_shape(id);
-        instance_type
     }
 
     /// The parameters of the constructor of a class of the library that no declaration describes: any arguments.
@@ -232,7 +306,7 @@ impl Checker {
     /// Gives relations the static side of class `id`: its statics, its `prototype` and its construct signature.
     pub(crate) fn record_class_shape(&mut self, id: u32) {
         let info = self.classes[id as usize].clone();
-        let construct = Type::Object { properties: Vec::new(), calls: vec![info.construct] };
+        let construct = Type::Object { properties: Vec::new(), calls: info.constructs() };
         let construct = self.types.intern(construct);
         let key = if info.is_abstract { crate::intern::ABSTRACT_CONSTRUCT_KEY } else { crate::intern::CONSTRUCT_KEY };
         let mut properties = info.statics;
@@ -329,7 +403,9 @@ impl Checker {
             Expr::Class(class) => Some(self.class_expr_id(class)),
             // Classes of one shape share their instance type: the one of this name is the base.
             Expr::Ident(ident) => {
-                let Some(instance) = self.lookup_type_name(&ident.sym) else { return self.library_class(&ident.sym) };
+                let Some(instance) = self.lookup_type_name(&ident.sym) else {
+                    return self.library_class(&ident.sym).or_else(|| self.library_base(&ident.sym));
+                };
                 let named = self.classes.iter().position(|c| c.instance == instance && *c.name == *ident.sym);
                 // Under another name (an import's alias) it is the class of that shape, when only one has it.
                 let shaped: Vec<usize> =

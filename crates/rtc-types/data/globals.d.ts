@@ -273,11 +273,6 @@ interface TypedPropertyDescriptor<T> {
   get?: () => T;
   set?: (value: T) => void;
 }
-type WeakKey = WeakKeyTypes[keyof WeakKeyTypes];
-interface WeakKeyTypes {
-  object: object;
-  symbol: symbol;
-}
 interface WeakRef<T extends WeakKey> {
   readonly [Symbol.toStringTag]: "WeakRef";
   deref(): T | undefined;
