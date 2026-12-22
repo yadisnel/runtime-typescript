@@ -11,6 +11,9 @@ publish.workspace = true
 [package.metadata.rt]
 io = false
 
+[dependencies]
+rt-libm = { path = "../rt-libm" }
+
 # The copy keeps the lint configuration of its source, TeselaDB at a89358192, as the engine does (D-056, D-058).
 [lints.rust]
 unsafe_code = "deny"

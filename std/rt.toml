@@ -4,5 +4,7 @@ version = "0.1.0"
 
 [package.exports]
 "./lang/array" = "lang/array.ts"
+"./lang/math" = "lang/math.ts"
 "./lang/native" = "lang/native.ts"
+"./lang/number" = "lang/number.ts"
 "./lang/string" = "lang/string.ts"

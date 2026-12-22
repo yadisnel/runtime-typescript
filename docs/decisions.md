@@ -772,3 +772,16 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   run the portable path. SSE2 is left out because the x86-64 processors made since 2008 have SSE4.1. The tests compare
   every path with the portable one and with the reference implementation.
 - Affects: 001, 006, 044, 046
+
+## D-073. The functions of `Math` come from `libm`
+
+- Date and author: 22-12-2026, session, on 019 FR-006
+- Context: ECMAScript leaves the precision of `Math.sin`, `Math.exp` and the rest to each engine. The C library of the
+  system gives other digits on each platform, and the results of a compiled program would depend on where it was built
+  or linked. `powf` of Rust calls that C library too, also for `**` and for the constant expressions of enums.
+- Decision: `rt-libm` has 22 functions of the `libm` crate, which are those of musl in Rust. They give the same bits
+  on every platform. Compiled code, the checker and the tests call them. `Math.sqrt`, `Math.floor`, `Math.ceil`,
+  `Math.trunc`, `Math.abs`, `Math.min` and `Math.max` are operations of the IR, one instruction each. The results are at
+  most 1 unit in the last place away from those of Node 24.14 in the reference file of the crate, 2 for `hypot`, `log10`
+  and `sinh`, and 3 for `tanh`. `Math.exp(1)` is `Math.E`, as in V8.
+- Affects: 004, 009, 010, 019

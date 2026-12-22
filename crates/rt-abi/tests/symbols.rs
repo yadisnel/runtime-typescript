@@ -140,9 +140,43 @@ fn linked_functions() -> [EntryPoint; 39] {
     )
 }
 
+fn linked_math() -> [(&'static str, *const ()); 29] {
+    linked!(
+        rt_math_acos,
+        rt_math_acosh,
+        rt_math_asin,
+        rt_math_asinh,
+        rt_math_atan,
+        rt_math_atan2,
+        rt_math_atanh,
+        rt_math_cbrt,
+        rt_math_clz32,
+        rt_math_cos,
+        rt_math_cosh,
+        rt_math_exp,
+        rt_math_expm1,
+        rt_math_f16round,
+        rt_math_hypot,
+        rt_math_log,
+        rt_math_log10,
+        rt_math_log1p,
+        rt_math_log2,
+        rt_math_random,
+        rt_math_sin,
+        rt_math_sinh,
+        rt_math_tan,
+        rt_math_tanh,
+        rt_number_parse_float,
+        rt_number_parse_int,
+        rt_number_to_exponential,
+        rt_number_to_fixed,
+        rt_number_to_precision
+    )
+}
+
 #[test]
 fn compiled_code_links_with_each_name() {
-    let mut linked = [&linked_functions()[..], &linked_string_methods()].concat();
+    let mut linked = [&linked_functions()[..], &linked_string_methods(), &linked_math()].concat();
     let mut defined = entry_points();
     linked.sort_unstable();
     defined.sort_unstable();

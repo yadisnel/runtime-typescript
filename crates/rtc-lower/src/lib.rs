@@ -32,6 +32,7 @@ mod functions;
 mod instances;
 mod iter;
 mod locals;
+mod math;
 mod modules;
 mod objects;
 mod operators;

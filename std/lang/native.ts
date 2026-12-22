@@ -45,3 +45,53 @@ export declare function stringToLowerCase(text: string): string;
 export declare function stringToUpperCase(text: string): string;
 export declare function stringToWellFormed(text: string): string;
 export declare function stringTrim(text: string, sides: number): string;
+
+// The operations on numbers a machine has.
+
+export declare function mathAbs(x: number): number;
+export declare function mathCeil(x: number): number;
+export declare function mathFloor(x: number): number;
+export declare function mathFround(x: number): number;
+/** The low 32 bits of the product of two whole numbers of 32 bits. */
+export declare function mathImul(x: number, y: number): number;
+/** The larger of two numbers: a NaN when one is, and 0 above -0. */
+export declare function mathMax(x: number, y: number): number;
+/** The smaller of two numbers: a NaN when one is, and -0 below 0. */
+export declare function mathMin(x: number, y: number): number;
+export declare function mathSqrt(x: number): number;
+export declare function mathTrunc(x: number): number;
+
+// The functions of the runtime over numbers: `mathSin` is `rt_math_sin`.
+
+export declare function mathAcos(x: number): number;
+export declare function mathAcosh(x: number): number;
+export declare function mathAsin(x: number): number;
+export declare function mathAsinh(x: number): number;
+export declare function mathAtan(x: number): number;
+export declare function mathAtan2(y: number, x: number): number;
+export declare function mathAtanh(x: number): number;
+export declare function mathCbrt(x: number): number;
+export declare function mathClz32(x: number): number;
+export declare function mathCos(x: number): number;
+export declare function mathCosh(x: number): number;
+export declare function mathExp(x: number): number;
+export declare function mathExpm1(x: number): number;
+export declare function mathF16round(x: number): number;
+export declare function mathHypot(x: number, y: number): number;
+export declare function mathLog(x: number): number;
+export declare function mathLog10(x: number): number;
+export declare function mathLog1p(x: number): number;
+export declare function mathLog2(x: number): number;
+export declare function mathRandom(): number;
+export declare function mathSin(x: number): number;
+export declare function mathSinh(x: number): number;
+export declare function mathTan(x: number): number;
+export declare function mathTanh(x: number): number;
+export declare function numberParseFloat(text: string): number;
+/** `radix` is 0 when the text says it. */
+export declare function numberParseInt(text: string, radix: number): number;
+/** `digits` is -1 for as few as tell the number apart. */
+export declare function numberToExponential(value: number, digits: number): string;
+export declare function numberToFixed(value: number, digits: number): string;
+export declare function numberToPrecision(value: number, precision: number): string;
+export declare function numberToString(value: number, radix: number): string;

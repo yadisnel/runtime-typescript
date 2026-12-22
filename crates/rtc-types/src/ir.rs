@@ -340,6 +340,18 @@ impl Program {
         self.instantiations.push(made);
     }
 
+    /// Gives `expr`, which takes the place of another one in the module of `file`, its type.
+    pub(crate) fn set_type(&mut self, file: usize, expr: &Expr, ty: TypeId) {
+        self.tables.expression(file, expr, ty);
+    }
+
+    /// Makes `name`, which takes the place of another expression in the module of `file`, a use of the function
+    /// `symbol`, of type `ty`.
+    pub(crate) fn set_reference(&mut self, file: usize, name: &Ident, (symbol, ty): (SymbolId, TypeId)) {
+        self.tables.expression(file, &Expr::Ident(name.clone()), ty);
+        self.tables.reference(file, name, symbol);
+    }
+
     /// The type of `expr`, an expression of the module of `file`, after narrowing at that use.
     #[must_use]
     pub fn type_of(&self, file: usize, expr: &Expr) -> Option<TypeId> {

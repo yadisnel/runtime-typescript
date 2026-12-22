@@ -14,6 +14,16 @@ struct Entry {
     nothrow: bool,
 }
 
+/// A function of numbers that throws nothing.
+const fn of_numbers(name: &'static str, params: &'static [Type], ret: Type) -> Entry {
+    Entry { name, params, ret, safepoint: false, nothrow: true }
+}
+
+/// A function that gives the text of a number.
+const fn text_of_number(name: &'static str) -> Entry {
+    Entry { name, params: &[Type::F64, Type::I32, Type::I8], ret: Type::Str, safepoint: true, nothrow: false }
+}
+
 const ENTRIES: &[Entry] = &[
     Entry {
         name: "rt_string_concat",
@@ -22,13 +32,36 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
-    Entry {
-        name: "rt_number_to_string",
-        params: &[Type::F64, Type::I32, Type::I8],
-        ret: Type::Str,
-        safepoint: true,
-        nothrow: false,
-    },
+    text_of_number("rt_number_to_exponential"),
+    text_of_number("rt_number_to_fixed"),
+    text_of_number("rt_number_to_precision"),
+    text_of_number("rt_number_to_string"),
+    of_numbers("rt_math_acos", &[Type::F64], Type::F64),
+    of_numbers("rt_math_acosh", &[Type::F64], Type::F64),
+    of_numbers("rt_math_asin", &[Type::F64], Type::F64),
+    of_numbers("rt_math_asinh", &[Type::F64], Type::F64),
+    of_numbers("rt_math_atan", &[Type::F64], Type::F64),
+    of_numbers("rt_math_atan2", &[Type::F64, Type::F64], Type::F64),
+    of_numbers("rt_math_atanh", &[Type::F64], Type::F64),
+    of_numbers("rt_math_cbrt", &[Type::F64], Type::F64),
+    of_numbers("rt_math_clz32", &[Type::F64], Type::I32),
+    of_numbers("rt_math_cos", &[Type::F64], Type::F64),
+    of_numbers("rt_math_cosh", &[Type::F64], Type::F64),
+    of_numbers("rt_math_exp", &[Type::F64], Type::F64),
+    of_numbers("rt_math_expm1", &[Type::F64], Type::F64),
+    of_numbers("rt_math_f16round", &[Type::F64], Type::F64),
+    of_numbers("rt_math_hypot", &[Type::F64, Type::F64], Type::F64),
+    of_numbers("rt_math_log", &[Type::F64], Type::F64),
+    of_numbers("rt_math_log10", &[Type::F64], Type::F64),
+    of_numbers("rt_math_log1p", &[Type::F64], Type::F64),
+    of_numbers("rt_math_log2", &[Type::F64], Type::F64),
+    of_numbers("rt_math_random", &[], Type::F64),
+    of_numbers("rt_math_sin", &[Type::F64], Type::F64),
+    of_numbers("rt_math_sinh", &[Type::F64], Type::F64),
+    of_numbers("rt_math_tan", &[Type::F64], Type::F64),
+    of_numbers("rt_math_tanh", &[Type::F64], Type::F64),
+    of_numbers("rt_number_parse_float", &[Type::Str], Type::F64),
+    of_numbers("rt_number_parse_int", &[Type::Str, Type::I32], Type::F64),
     Entry { name: "rt_string_to_number", params: &[Type::Str], ret: Type::F64, safepoint: false, nothrow: true },
     Entry {
         name: "rt_string_char_at",
@@ -222,13 +255,17 @@ mod tests {
     use super::ENTRIES;
 
     #[test]
-    fn the_functions_of_the_core_over_strings_are_functions_of_the_runtime() {
+    fn the_functions_of_the_core_over_strings_and_numbers_are_functions_of_the_runtime() {
         let declared = include_str!("../../../std/lang/native.ts");
         let names =
             declared.lines().filter_map(|line| line.strip_prefix("export declare function ")?.split('(').next());
-        let strings: Vec<&str> = names.filter(|name| name.starts_with("string")).collect();
-        assert_eq!(strings.len(), 21);
-        let unknown: Vec<&&str> = strings.iter().filter(|name| super::native(name).is_none()).collect();
+        let is_runtime = |name: &&str| {
+            let of_ir = crate::math::OPERATIONS.contains(name);
+            ["string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
+        };
+        let functions: Vec<&str> = names.filter(is_runtime).collect();
+        assert_eq!(functions.len(), 51);
+        let unknown: Vec<&&str> = functions.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }
 

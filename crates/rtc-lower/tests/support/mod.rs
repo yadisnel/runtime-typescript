@@ -236,6 +236,11 @@ impl Frame<'_, '_> {
     fn unary(&self, op: UnaryOp, arg: Value) -> Data {
         match (op, self.get(arg)) {
             (UnaryOp::Fneg, Data::Float(value)) => Data::Float(-value),
+            (UnaryOp::Fabs, Data::Float(value)) => Data::Float(value.abs()),
+            (UnaryOp::Fsqrt, Data::Float(value)) => Data::Float(value.sqrt()),
+            (UnaryOp::Ffloor, Data::Float(value)) => Data::Float(value.floor()),
+            (UnaryOp::Fceil, Data::Float(value)) => Data::Float(value.ceil()),
+            (UnaryOp::Fwhole, Data::Float(value)) => Data::Float(value.trunc()),
             // A boolean is 0 or 1, and `~x` of a wider integer is the only other use.
             (UnaryOp::Bnot, Data::Int(value @ (0 | 1))) if self.is_boolean(arg) => Data::Int(1 - value),
             (UnaryOp::Bnot, Data::Int(value)) => Data::Int(!value),

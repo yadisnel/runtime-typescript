@@ -126,7 +126,10 @@ impl<'a> Typing<'a> {
     fn unary(&self, op: UnaryOp, arg: Value) -> Typed<Type> {
         let ty = self.of(arg)?;
         let result = match (op, ty) {
-            (UnaryOp::Fneg, Type::F32 | Type::F64) => ty.clone(),
+            (
+                UnaryOp::Fneg | UnaryOp::Fabs | UnaryOp::Fsqrt | UnaryOp::Ffloor | UnaryOp::Fceil | UnaryOp::Fwhole,
+                Type::F32 | Type::F64,
+            ) => ty.clone(),
             (UnaryOp::Bnot, _) if ty.int_bits().is_some() => ty.clone(),
             (UnaryOp::ArrayLen, Type::Array(_)) => Type::I64,
             (UnaryOp::UnionTag, Type::Union(_)) => Type::I32,

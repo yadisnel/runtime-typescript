@@ -1,0 +1,32 @@
+[package]
+name = "rt-libm"
+description = "The functions of Math that are not exact, over f64: `libm`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+# The import keeps the lint configuration of its source, the attributes of its lib.rs (D-056, D-063).
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+approx_constant = "allow"
+assign_op_pattern = "allow"
+eq_op = "allow"
+excessive_precision = "allow"
+float_cmp = "allow"
+int_plus_one = "allow"
+just_underscores_and_digits = "allow"
+many_single_char_names = "allow"
+mixed_case_hex_literals = "allow"
+needless_late_init = "allow"
+needless_return = "allow"
+unreadable_literal = "allow"
+zero_divided_by_zero = "allow"
