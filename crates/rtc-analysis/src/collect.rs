@@ -32,6 +32,8 @@ struct Collector<'p> {
     function: FunctionId,
     unit: Unit,
     loops: u32,
+    /// How many statements are around, those that are the items of a module apart.
+    statements: u32,
     class_ids: HashMap<Node, ClassId>,
     /// The functions declared without a body so far, by the function they are in and their name: overloads.
     overloads: HashMap<(FunctionId, String), SymbolId>,
@@ -71,6 +73,7 @@ pub(crate) fn collect(program: &Program) -> Model<'_> {
         function: 0,
         unit: Unit::Function(0),
         loops: 0,
+        statements: 0,
         class_ids,
         overloads: HashMap::new(),
         literals: Vec::new(),
@@ -243,7 +246,7 @@ impl<'p> Collector<'p> {
                 Some(Literal::Function(id))
             }
             Expr::Class(c) => {
-                let id = self.class_node(&c.class, c.ident.as_ref())?;
+                let id = self.class_node(&c.class, c.ident.as_ref(), name)?;
                 Some(Literal::Class(id))
             }
             _ => None,
@@ -437,10 +440,11 @@ impl<'p> Collector<'p> {
     }
 
     /// The class `class`: its constructor, methods and accessors as functions, its statics in the current one.
-    fn class_node(&mut self, class: &'p Class, ident: Option<&'p Ident>) -> Option<ClassId> {
+    /// Without a name of its own it is called `held`, as what holds it.
+    fn class_node(&mut self, class: &'p Class, ident: Option<&'p Ident>, held: &str) -> Option<ClassId> {
         let decl = Node::new(self.file, ident.map_or(class.span, |i| i.span));
         let id = self.class_ids.get(&decl).copied()?;
-        let name = ident.map_or_else(String::new, |i| i.sym.to_string());
+        let name = ident.map_or_else(|| held.to_owned(), |i| i.sym.to_string());
         if let Some(symbol) = ident.and_then(|i| self.model.declared(self.file, i)) {
             self.model.class_symbols.insert(symbol, id);
             self.model.owners.insert(symbol, self.function);
@@ -463,6 +467,7 @@ impl<'p> Collector<'p> {
             constructor,
             methods,
             type_params: type_param_names(class.type_params.as_deref()),
+            is_local: self.statements > 0 || self.model.functions[self.function].kind != FunctionKind::Module,
         });
         Some(id)
     }
@@ -566,7 +571,11 @@ impl<'p> Collector<'p> {
                     self.pat(&kv.value);
                 }
                 ObjectPatProp::Assign(assign) => assign.value.iter().for_each(|e| self.expr(e)),
-                ObjectPatProp::Rest(rest) => self.pat(&rest.arg),
+                ObjectPatProp::Rest(rest) => {
+                    let file = self.file;
+                    self.uses().rests.push((file, rest));
+                    self.pat(&rest.arg);
+                }
             }
         }
     }
@@ -590,7 +599,7 @@ impl<'p> Visit<'p> for Collector<'p> {
                 self.value(&export.expr, "default");
             }
             ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => match &export.decl {
-                DefaultDecl::Class(class) => drop(self.class_node(&class.class, class.ident.as_ref())),
+                DefaultDecl::Class(class) => drop(self.class_node(&class.class, class.ident.as_ref(), "default")),
                 DefaultDecl::Fn(f) => {
                     if let Some(ident) = &f.ident {
                         self.function_declaration(ident, &f.function);
@@ -616,7 +625,9 @@ impl<'p> Visit<'p> for Collector<'p> {
             self.uses().loops.push(LoopSite { node, stmt });
             self.loops += 1;
         }
+        self.statements += 1;
         walk_stmt(self, stmt);
+        self.statements -= 1;
         self.loops -= u32::from(is_loop);
     }
 
@@ -625,7 +636,7 @@ impl<'p> Visit<'p> for Collector<'p> {
             Decl::Var(var) => self.variables(var, false),
             Decl::Using(using) => using.decls.iter().for_each(|d| self.declarator(d, false)),
             Decl::Fn(f) => self.function_declaration(&f.ident, &f.function),
-            Decl::Class(c) => drop(self.class_node(&c.class, Some(&c.ident))),
+            Decl::Class(c) => drop(self.class_node(&c.class, Some(&c.ident), "")),
             Decl::TsEnum(e) => {
                 self.binding(&e.id);
                 walk_decl(self, decl);

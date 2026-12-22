@@ -147,7 +147,7 @@ fn classes_and_functions_written_as_values_are_reached_where_they_are_written() 
         "export { Made as Renamed };\n",
     );
     let program = program(&[("main.ts", text)]);
-    let expected = ["", "go", "it", "method", "module main.ts", "nested", "new ", "outer", "self"];
+    let expected = ["", "go", "it", "method", "module main.ts", "nested", "new Made", "outer", "self"];
     assert_eq!(reached(&program, Receivers::Types), set(&expected));
 }
 

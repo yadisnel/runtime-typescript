@@ -20,6 +20,7 @@ impl Checker {
     /// The type of `expr`; `expected` is the type the context expects, which types arrows and literals.
     pub fn check_expr(&mut self, expr: &Expr, expected: Option<TypeId>) -> TypeId {
         let ty = self.expr_type(expr, expected);
+        let ty = self.opened(ty);
         self.ir.expression(self.file, expr, ty);
         ty
     }
@@ -233,14 +234,23 @@ impl Checker {
 
     /// `test ? cons : alt`, each branch under what the test tells.
     fn conditional(&mut self, cond: &rtc_swc::ast::CondExpr, expected: Option<TypeId>) -> TypeId {
+        self.each_branch(cond, |c, branch| c.check_expr(branch, expected))
+    }
+
+    /// The type of `test ? cons : alt`, whose branches `check` checks.
+    pub(crate) fn each_branch(
+        &mut self,
+        cond: &rtc_swc::ast::CondExpr,
+        mut check: impl FnMut(&mut Self, &Expr) -> TypeId,
+    ) -> TypeId {
         self.check_condition(&cond.test);
         self.check_known_truthy(&cond.test, &[Guarded::Expr(&cond.cons)]);
         let (yes, no) = (self.facts(&cond.test, true), self.facts(&cond.test, false));
         self.push_facts(yes);
-        let a = self.check_expr(&cond.cons, expected);
+        let a = check(self, &cond.cons);
         self.pop_facts();
         self.push_facts(no);
-        let b = self.check_expr(&cond.alt, expected);
+        let b = check(self, &cond.alt);
         self.pop_facts();
         self.types.union(&[a, b])
     }
@@ -421,11 +431,12 @@ impl Checker {
     pub(crate) fn type_here(&mut self, index: usize) -> TypeId {
         let ty = self.narrowed(index);
         let declared = self.symbols[index].ty;
-        match ty {
+        let ty = match ty {
             Some(ty) => ty,
             None if self.needs_assignment(index) => self.types.union(&[declared, well_known::UNDEFINED]),
             None => declared,
-        }
+        };
+        self.opened(ty)
     }
 
     /// Whether a read of symbol `index` reads a name that is a type only: imported with `import type`, here or by
@@ -680,6 +691,7 @@ impl Checker {
             Type::EnumMember { value, .. } => self.property(value, name),
             Type::Symbol => builtins::symbol_member(&mut self.types, name),
             Type::Array { element, readonly } => builtins::array_member(&mut self.types, element, readonly, name),
+            Type::NonPrimitive => builtins::object_member(&mut self.types, name),
             // A class value is a function: it has its statics, and the members of a function and of any object.
             Type::Class(id) => self
                 .static_member(id, name)
@@ -688,8 +700,13 @@ impl Checker {
                 .or_else(|| builtins::object_member(&mut self.types, name)),
             // A member of a type parameter is a member of its constraint.
             Type::Param(param) => {
-                let constraint = self.types.constraint(param)?;
-                self.property(constraint, name)
+                let mut constraint = self.types.constraint(param)?;
+                // `U extends T` with `T extends C`: `this` in the members of `C` is `U`.
+                while let Type::Param(outer) = *self.types.get(constraint) {
+                    constraint = self.types.constraint(outer)?;
+                }
+                let seen = self.seen_from(constraint, object);
+                self.property(seen, name)
             }
             // A member of a utility over type parameters is a member of the utility over their constraints.
             Type::Utility { .. } => {
@@ -1015,6 +1032,9 @@ impl Checker {
     /// property or the element that does not fit; any other expression reports `type::not-assignable` at `at`
     /// (TS2345 for an argument, TS2322 otherwise).
     pub fn check_against(&mut self, expr: &Expr, target: TypeId, at: Span, argument: bool) -> TypeId {
+        if self.fits_this(expr, target) {
+            return self.check_expr(expr, None);
+        }
         let target = self.types.expand(target);
         match (expr, self.types.get(target).clone()) {
             (Expr::Paren(paren), _) => {
@@ -1023,7 +1043,7 @@ impl Checker {
                 return ty;
             }
             // A discriminated union: the member the literal's discriminant selects.
-            (Expr::Object(object), Type::Union(members)) => {
+            (Expr::Object(object), Type::Union(members)) if !members.contains(&well_known::NON_PRIMITIVE) => {
                 if self.against_discriminated(expr, object, target, at, argument) {
                     return target;
                 }
@@ -1045,16 +1065,12 @@ impl Checker {
                 if array.elems.len() == elements.len()
                     && array.elems.iter().all(|e| e.as_ref().is_some_and(|e| e.spread.is_none())) =>
             {
-                for (item, element) in array.elems.iter().flatten().zip(&elements) {
-                    self.check_against(&item.expr, *element, item.expr.span(), false);
-                }
+                self.check_elements(array, elements.into_iter());
                 self.ir.expression(self.file, expr, target);
                 return target;
             }
             (Expr::Array(array), Type::Array { element, .. }) => {
-                for item in array.elems.iter().flatten() {
-                    self.check_against(&item.expr, element, item.expr.span(), false);
-                }
+                self.check_elements(array, std::iter::repeat(element));
                 self.ir.expression(self.file, expr, target);
                 return target;
             }
@@ -1065,6 +1081,13 @@ impl Checker {
             self.report_misfit(expr, ty, target, at, argument);
         }
         ty
+    }
+
+    /// Checks each element of an array literal against its type in `elements`.
+    fn check_elements(&mut self, array: &rtc_swc::ast::ArrayLit, elements: impl Iterator<Item = TypeId>) {
+        for (item, element) in array.elems.iter().flatten().zip(elements) {
+            self.check_against(&item.expr, element, item.expr.span(), false);
+        }
     }
 
     /// The one object type of a union with primitives (`Props | number`): an object literal is checked against it, its
@@ -1315,7 +1338,7 @@ impl Checker {
                 well_known::BOOLEAN
             }
             BinaryOp::In => {
-                self.check_in_operand(right, binary.right.span());
+                self.check_in_operand(right, &binary.right);
                 well_known::BOOLEAN
             }
             _ => self.arithmetic(binary, left, right),
@@ -1417,12 +1440,29 @@ impl Checker {
     }
 
     /// TS2322 for a right operand of `in` that may be a primitive: it must be an object.
-    fn check_in_operand(&mut self, right: TypeId, at: Span) {
+    fn check_in_operand(&mut self, right: TypeId, operand: &Expr) {
         if right == well_known::ERROR || right == well_known::UNKNOWN || self.is_object_like(right) {
             return;
         }
+        // A condition that keeps a type parameter keeps the objects it may be.
+        let is_narrowed = self.reference(operand).is_some_and(|(symbol, _)| self.narrowed(symbol).is_some());
+        if is_narrowed && self.types.members(right).into_iter().all(|m| self.may_be_object(m)) {
+            return;
+        }
+        let at = operand.span();
         let shown = self.types.display(right);
         self.report(codes::NOT_ASSIGNABLE, at, format!("Type '{shown}' is not assignable to type 'object'."));
+    }
+
+    /// Whether `ty` is an object type, or a type parameter whose constraint has one.
+    fn may_be_object(&self, ty: TypeId) -> bool {
+        match self.types.get(ty) {
+            Type::Param(param) => self
+                .types
+                .constraint(*param)
+                .is_some_and(|c| c != ty && self.types.members(c).into_iter().any(|m| self.is_object_like(m))),
+            _ => self.is_object_like(ty),
+        }
     }
 
     /// Whether every value of type `ty` is an object: an object type, an array, a tuple or a class, or a type
@@ -1430,6 +1470,7 @@ impl Checker {
     fn is_object_like(&self, ty: TypeId) -> bool {
         self.types.members(ty).iter().all(|m| match self.types.get(*m) {
             Type::Object { .. }
+            | Type::NonPrimitive
             | Type::Array { .. }
             | Type::Tuple { .. }
             | Type::Class(_)
@@ -1582,6 +1623,7 @@ impl Checker {
         }
         self.declared.compound_target = assign.op != AssignOp::Assign;
         let target = self.assign_target(&assign.left);
+        let target = self.compound_target(assign, target);
         let optional = self.writes_optional_property(&assign.left);
         let value = if assign.op == AssignOp::Assign && optional {
             self.assign_optional(&assign.right, target, assign.left.span())
@@ -1604,8 +1646,11 @@ impl Checker {
             self.compound(assign.op, read, value, assign.left.span())
         };
         self.record_field_write(assign, value);
+        let is_arithmetic =
+            !matches!(assign.op, AssignOp::Assign | AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign);
         // An assignment to a property read a condition narrowed narrows it to what is assigned.
-        if let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = &assign.left
+        if !is_arithmetic
+            && let AssignTarget::Simple(SimpleAssignTarget::Member(member)) = &assign.left
             && let Some(symbol) = self.narrowed_path(member)
         {
             self.narrow_assigned(symbol, value);
@@ -1622,6 +1667,26 @@ impl Checker {
             }
         }
         value
+    }
+
+    /// What `target op= value` reads and what its result must fit: for an arithmetic operator, the type the target is
+    /// narrowed to, with its literals widened, which is also the type it has afterwards.
+    fn compound_target(&mut self, assign: &rtc_swc::ast::AssignExpr, declared: TypeId) -> TypeId {
+        let is_logical = matches!(assign.op, AssignOp::AndAssign | AssignOp::OrAssign | AssignOp::NullishAssign);
+        if assign.op == AssignOp::Assign || is_logical || declared == well_known::ERROR {
+            return declared;
+        }
+        let symbol = match &assign.left {
+            AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) => self.lookup(&binding.id.sym),
+            AssignTarget::Simple(SimpleAssignTarget::Member(member)) => self.narrowed_path(member),
+            _ => None,
+        };
+        let Some((symbol, narrowed)) = symbol.and_then(|s| self.narrowed(s).map(|ty| (s, ty))) else {
+            return self.types.widen(declared);
+        };
+        let read = self.types.widen(narrowed);
+        self.narrow_to(symbol, read);
+        read
     }
 
     /// Whether an assignment's target is an optional property (`a.name` with `name?:`).

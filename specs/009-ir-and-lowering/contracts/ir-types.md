@@ -47,6 +47,21 @@ the superclass. A slot has the signature of the class that declares the method f
 signature fills it through `Class.method.@as.First`, a function that converts the arguments and the result. A function
 used as one of another signature goes through an `@adapter` in the same way.
 
+A generic class has these functions once per list of type arguments, which its name carries: `Box<number>.@constructor`.
+
+Each run of the declaration of a class written in a function makes another class. The value of the class is then an
+object of the shape `Class.@class`, with what the class captures and its statics; its objects point to it in the hidden
+field `@class.N` of 008. The constructor takes it after the object, and the static members take it first. `instanceof`
+compares that field.
+
+`this` in a static member is the class the call names. A static member that uses it is lowered again for each class that
+inherits it and is named to reach it, as `Class.@static.name.@of.Subclass`. A subclass reads a static field of its
+superclass until the program writes it through the subclass: such a field has a place of its own in the subclass and a
+flag, `@static.name.@own`, that says whether it was written.
+
+A method read as a value is the closure `Class.method.@value`, which has no object: called, it throws `TypeError`
+`ERR_NULL_ASSERTION` when the method uses `this`. A class used as a value is the closure `Class.@new`.
+
 ## Instruction families
 
 | Family | Instructions |

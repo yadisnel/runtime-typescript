@@ -238,6 +238,15 @@ impl Checker {
     /// The type an interface name has: the members of all its declarations, the first one's for a property
     /// declared again, and the signatures of a later declaration before those of an earlier one.
     pub(crate) fn declared_interface_type(&mut self, interface: &TsInterfaceDecl) -> TypeId {
+        let Some((_, generic)) = self.lookup_generic(&interface.id.sym) else {
+            return self.open_interface_type(interface);
+        };
+        let this = self.this_type(generic);
+        let open = self.with_this_type(Some(this), |c| c.open_interface_type(interface));
+        self.close_this(generic, open)
+    }
+
+    fn open_interface_type(&mut self, interface: &TsInterfaceDecl) -> TypeId {
         let group = self.interface_group(interface);
         if group.len() == 1 {
             return self.interface_type(interface);

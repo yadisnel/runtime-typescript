@@ -47,7 +47,10 @@ impl Relations {
             | (Type::Undefined, Type::Void)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::NumberLiteral(_), Type::Number)
-            | (Type::StringLiteral(_), Type::String) => true,
+            | (Type::StringLiteral(_), Type::String)
+            | (Type::Object { .. } | Type::Array { .. } | Type::Tuple { .. } | Type::Class(_), Type::NonPrimitive) => {
+                true
+            }
             (Type::Union(members), _) => members.iter().all(|m| self.assignable(types, *m, target)),
             // An enum member fits where its value fits; a numeric enum takes `number` and the literals of its values.
             // A member fits a union that has it, or one of whose members takes its value.
@@ -63,6 +66,10 @@ impl Relations {
             (_, Type::Union(members)) => {
                 members.iter().any(|m| self.assignable(types, source, *m))
                     || self.fits_by_discriminant(types, source, &from, target)
+            }
+            // `object` has the members every object has.
+            (Type::NonPrimitive, Type::Object { properties, calls }) => {
+                self.object_to_object(types, &[], &[], properties, calls)
             }
             // A primitive, an array or a tuple fits an object type through its apparent members.
             (_, Type::Object { properties, calls }) if calls.is_empty() && has_apparent_members(&from) => {
@@ -84,9 +91,7 @@ impl Relations {
             (Type::Class(class), Type::Class(_) | Type::Object { .. }) => {
                 types.class_shape(*class).is_some_and(|shape| self.assignable(types, shape, target))
             }
-            (_, Type::Class(class)) => {
-                types.class_shape(*class).is_some_and(|shape| self.assignable(types, source, shape))
-            }
+            (_, Type::Class(class)) => types.class_shape(*class).is_some_and(|s| self.assignable(types, source, s)),
             _ => false,
         }
     }

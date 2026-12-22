@@ -162,7 +162,7 @@ impl Facts {
         for class in &self.instantiated {
             let Some(function) = model.method(*class, name, kind, false).and_then(|m| m.function) else { continue };
             let instance = types.declared_properties(model.program.classes[*class].instance);
-            if admitted.as_ref().is_none_or(|a| a.object(&instance)) {
+            if admitted.as_ref().is_none_or(|a| a.object(types, &instance)) {
                 out.insert(function);
             }
         }
@@ -174,7 +174,8 @@ impl Facts {
     pub fn all_methods(&self, model: &Model<'_>, ty: Option<TypeId>) -> Vec<FunctionId> {
         let types = &model.program.types;
         let Some(admitted) = ty.map(|ty| admits(types, ty)) else { return Vec::new() };
-        let of = |class: &usize| admitted.object(&types.declared_properties(model.program.classes[*class].instance));
+        let of =
+            |class: &usize| admitted.object(types, &types.declared_properties(model.program.classes[*class].instance));
         let classes = self.instantiated.iter().filter(|c| of(c)).flat_map(|c| model.ancestry(*c));
         let infos = classes.filter_map(|c| model.classes[c].as_ref());
         infos.flat_map(|info| &info.methods).filter(|m| !m.is_static).filter_map(|m| m.function).collect()
