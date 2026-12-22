@@ -1,0 +1,60 @@
+//! The hashes of the keys of `Map` and `Set` (FR-011, 019 FR-005). A program takes keys from whoever calls it, so the
+//! hash has a secret that each process picks: nobody can prepare many keys that share one.
+
+use std::hash::{BuildHasher, RandomState};
+use std::sync::OnceLock;
+
+use crate::bigint;
+use crate::entry::{EntryPoint, named, object};
+use crate::string_object::bytes;
+
+static SECRET: OnceLock<RandomState> = OnceLock::new();
+
+/// The hash of `key`, which is not negative.
+fn hash(key: impl std::hash::Hash) -> i32 {
+    let bits = SECRET.get_or_init(RandomState::new).hash_one(key);
+    let [a, b, c, d, ..] = bits.to_le_bytes();
+    i32::from_le_bytes([a, b, c, d]) & i32::MAX
+}
+
+/// The hash of a string, by its text.
+///
+/// # Safety
+///
+/// `text` is a live string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_string_hash(text: *mut u8) -> i32 {
+    // SAFETY: the contract of this function.
+    hash(unsafe { bytes(object(text)) })
+}
+
+/// The hash of a number: one for 0 and −0, and one for every `NaN`.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_number_hash(number: f64) -> i32 {
+    let number = if number.is_nan() { f64::NAN } else { number + 0.0 };
+    hash(number.to_bits())
+}
+
+/// The hash of a `bigint`, by its value.
+///
+/// # Safety
+///
+/// `value` is a live `bigint`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rt_bigint_hash(value: u64) -> i32 {
+    match bigint::as_inline(value) {
+        Some(value) => hash(value),
+        // SAFETY: the contract of this function.
+        None => hash(unsafe { bigint::large(value) }),
+    }
+}
+
+/// The hash of an object, by its identity: the collector does not move it.
+#[unsafe(no_mangle)]
+pub extern "C" fn rt_object_hash(object: *mut u8) -> i32 {
+    hash(object.addr())
+}
+
+pub(crate) fn hash_entry_points() -> [EntryPoint; 4] {
+    named![rt_string_hash, rt_number_hash, rt_bigint_hash, rt_object_hash]
+}

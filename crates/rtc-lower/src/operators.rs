@@ -213,7 +213,7 @@ impl FunctionCx<'_, '_> {
                 self.per_member(right, &Type::I1, |f, inner, _| f.strict_equal(left, inner, span).map(Some))
             }
             (a, b) if a.is_object() && b.is_object() => {
-                let (left, right) = (self.cast(left, &Type::Ptr), self.cast(right, &Type::Ptr));
+                let (left, right) = (self.whole_object(left), self.whole_object(right));
                 Ok(self.compare(IntCond::Eq, left, right))
             }
             (a, b) if a != b => Ok(self.boolean(false)),

@@ -45,6 +45,11 @@ impl FunctionCx<'_, '_> {
     pub fn call_with(&mut self, expr: &Expr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
         let value = if let Some(symbol) = self.cx.named(callee).filter(|s| self.cx.is_function(*s)) {
             self.call_declared(symbol, None, callee, arguments)?
+        } else if let Some((symbol, function)) =
+            self.cx.named(callee).and_then(|symbol| Some((symbol, self.cx.generic_function(symbol)?)))
+        {
+            let closure = self.generic_value(symbol, function, arguments.span)?;
+            self.call_value(closure, callee, arguments)?
         } else if let Some(name) = self.cx.runtime_name(callee) {
             self.call_of_runtime(&name, arguments)?
         } else if let Expr::SuperProp(prop) = callee {
@@ -110,31 +115,12 @@ impl FunctionCx<'_, '_> {
                 let at = self.whole(at);
                 self.element(array, at, &element)
             }
-            ("retyped", [value]) => {
-                let value = self.expr(value)?;
-                let target = self.cx.given(arguments.span).get(1).copied();
-                let target = target.map(|ty| self.cx.value_type(ty, arguments.span)).transpose()?;
-                let from = self.ty(value);
-                let target = target.unwrap_or_else(|| from.clone());
-                if self.cx.members(&from).iter().any(|member| self.cx.fits(member, &target)) {
-                    self.convert(value, &target, arguments.span)?
-                } else {
-                    // The caller has proved that it does not get here with these types.
-                    self.never(target)
-                }
-            }
-            ("textOf", [value]) => {
-                let types = self.cx.given(arguments.span);
-                let value = self.expr(value)?;
-                let region = self.string_region(arguments.span)?;
-                self.text_of(value, &types, region, arguments.span)?
+            ("retyped", [value]) => self.retyped(value, arguments.span)?,
+            ("textOf" | "hashOf" | "keyOf" | "toNumber", [value]) => {
+                self.converted_value(name, value, arguments.span)?
             }
             ("keysOf" | "valuesOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue", [value]) => {
                 self.about_properties(name, value, arguments.span)?
-            }
-            ("toNumber", [value]) => {
-                let value = self.expr(value)?;
-                self.number_of(value, arguments.span)?
             }
             ("flatInto", [target, value, depth]) => {
                 let target = self.expr(target)?;
@@ -144,6 +130,9 @@ impl FunctionCx<'_, '_> {
                 self.flat_into(target, value, depth, arguments.span)?;
                 self.undefined()
             }
+            ("pendingPromise" | "fulfilPromise" | "rejectPromise" | "isPromise" | "detached" | "listOf", args) => {
+                self.of_promises(name, args, arguments.span)?
+            }
             _ if OPERATIONS.contains(&name) => self.operation(name, &args, arguments.span)?,
             _ => match self.over_bytes(name, &args, arguments.span)? {
                 Some(value) => value,
@@ -151,6 +140,38 @@ impl FunctionCx<'_, '_> {
             },
         };
         Ok(Some(value))
+    }
+
+    /// The call `name(value)` at `span` of a function that gives the text, the number, the hash or the key of a value.
+    fn converted_value(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
+        let value = self.expr(value)?;
+        match name {
+            "textOf" => {
+                let types = self.cx.given(span);
+                let region = self.string_region(span)?;
+                self.text_of(value, &types, region, span)
+            }
+            "hashOf" => {
+                let hash = self.hash_of(value, span)?;
+                Ok(self.as_number(hash))
+            }
+            "keyOf" => self.map_key(value, span),
+            _ => self.number_of(value, span),
+        }
+    }
+
+    /// The call `retyped(value)` at `span`: the value as the type the call gives.
+    fn retyped(&mut self, value: &Expr, span: Span) -> Lower<Value> {
+        let value = self.expr(value)?;
+        let target = self.cx.given(span).get(1).copied();
+        let target = target.map(|ty| self.cx.value_type(ty, span)).transpose()?;
+        let target = target.unwrap_or_else(|| self.ty(value));
+        // A value of no type that the target takes is on a path that nothing takes.
+        let source = self.cx.members(&self.ty(value));
+        if !source.iter().any(|member| self.cx.fits(member, &target)) {
+            return Ok(self.never(target));
+        }
+        self.convert(value, &target, span)
     }
 
     /// The call of a runtime function: its numbers are the whole part of what it is given, and its last argument is
@@ -361,7 +382,7 @@ impl FunctionCx<'_, '_> {
             let value = self.expr(&arg.expr)?;
             let span = arg.expr.span();
             match self.ty(value) {
-                Type::Struct(_) if arg.spread.is_some() => {
+                ty if arg.spread.is_some() && self.cx.is_tuple(&ty) => {
                     let values = self.positions(value, span)?;
                     self.push_all(array, values, element, span)?;
                 }
@@ -381,15 +402,6 @@ impl FunctionCx<'_, '_> {
             self.push(array, value);
         }
         Ok(())
-    }
-
-    /// The values of the positions of `tuple`, which an argument spreads.
-    fn positions(&mut self, tuple: Value, span: Span) -> Lower<Vec<Value>> {
-        let Type::Struct(shape) = self.ty(tuple) else {
-            return self.fail(span, "a spread argument of any length for a parameter that is not a rest");
-        };
-        let types: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
-        Ok((0..).zip(types).map(|(at, ty)| self.load_field(tuple, at, ty)).collect())
     }
 }
 

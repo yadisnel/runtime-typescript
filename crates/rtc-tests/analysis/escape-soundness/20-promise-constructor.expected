@@ -1,8 +1,6 @@
-6 native heap
-7 closure heap
 7 object heap
-11 native arena
-11 object arena
+7 closure heap
+11 object heap
 13 object heap
 14 promise arena
 14 state arena

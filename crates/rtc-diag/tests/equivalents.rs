@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use rtc_diag::equivalents::{Equivalent, all, find, render};
+use rtc_diag::equivalents::{Equivalent, all, find, render, unknown};
 
 /// The rows SC-004 asks for.
 const ROWS: usize = 300;
@@ -39,6 +39,12 @@ fn the_end_of_a_name_finds_every_row_that_has_it() {
     assert_eq!(frameworks, ["Prisma", "Drizzle"]);
     assert_eq!(constructs("tate"), Vec::<&str>::new());
     assert_eq!(constructs(""), Vec::<&str>::new());
+}
+
+#[test]
+fn a_name_that_is_not_there_has_the_nearest() {
+    assert!(unknown("useStat").starts_with("there is no equivalence for `useStat`; the nearest: `useState`"));
+    assert_eq!(unknown("nothing-like-it"), "there is no equivalence for `nothing-like-it`");
 }
 
 #[test]

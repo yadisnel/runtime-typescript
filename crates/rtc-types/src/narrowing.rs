@@ -1,7 +1,7 @@
 //! The type a test for another type leaves (007 T007, FR-003): `x instanceof C` and a call of `isText(x)`, as the
 //! official compiler narrows them.
 
-use rtc_swc::ast::Expr;
+use rtc_swc::ast::{Expr, Lit, MemberProp};
 
 use crate::binder::Checker;
 use crate::intern::{Type, TypeId, is_construct_key, well_known};
@@ -162,8 +162,58 @@ impl Checker {
         false
     }
 
+    /// `name.constructor === C`: the members of the name's type that `C` makes, its instances but not those of a class
+    /// that extends it, or the primitives of `Number` and the like. Nothing is known where they differ.
+    pub(crate) fn constructor_test(&mut self, read: &Expr, class: &Expr) -> Option<(usize, TypeId)> {
+        let member = crate::optional_chains::property_read(crate::flow::unparenthesized(read))?;
+        let is_constructor = match &member.prop {
+            MemberProp::Ident(name) => &*name.sym == "constructor",
+            MemberProp::Computed(key) => {
+                matches!(key.expr.as_ref(), Expr::Lit(Lit::Str(name)) if name.value.to_string_lossy() == "constructor")
+            }
+            MemberProp::PrivateName(_) => false,
+        };
+        if !is_constructor {
+            return None;
+        }
+        let (symbol, ty) = self.reference(&member.obj)?;
+        if ty == well_known::ERROR || ty == well_known::UNKNOWN {
+            return None;
+        }
+        let made = self.made_by(class)?;
+        let class = self.class_of(made);
+        let members: Vec<TypeId> = self.types.members(ty);
+        let kept: Vec<TypeId> = members
+            .into_iter()
+            .filter(|member| match self.class_of(*member) {
+                Some(own) => Some(own) == class,
+                None => class.is_none() && self.assignable(*member, made),
+            })
+            .collect();
+        Some((symbol, self.types.union(&kept)))
+    }
+
+    /// The type of the values `class` makes, as their `constructor` tells: that of the primitive for its wrapper.
+    fn made_by(&mut self, class: &Expr) -> Option<TypeId> {
+        if let Expr::Ident(name) = class
+            && self.lookup(&name.sym).is_none()
+        {
+            return match &*name.sym {
+                "Number" => Some(well_known::NUMBER),
+                "String" => Some(well_known::STRING),
+                "Boolean" => Some(well_known::BOOLEAN),
+                "Symbol" => Some(well_known::SYMBOL),
+                "BigInt" => Some(well_known::BIGINT),
+                "Array" => Some(self.types.intern(Type::Array { element: well_known::ERROR, readonly: false })),
+                "Object" | "Function" => None,
+                _ => self.tested_instance(class),
+            };
+        }
+        self.tested_instance(class).filter(|made| *made != well_known::ERROR)
+    }
+
     /// The class whose instances are of type `ty`.
-    fn class_of(&mut self, ty: TypeId) -> Option<u32> {
+    pub(crate) fn class_of(&mut self, ty: TypeId) -> Option<u32> {
         let expanded = self.types.expand(ty);
         if let Some(found) = self.classes.iter().position(|class| class.instance == ty || class.instance == expanded) {
             return u32::try_from(found).ok();

@@ -1,5 +1,7 @@
 //! What an API of another framework is in rt (016 FR-012), from the rows of `catalogue/equivalents.toml`.
 
+use crate::explain;
+
 /// A row of the table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Equivalent {
@@ -35,6 +37,13 @@ pub fn find(api: &str) -> Vec<&'static Equivalent> {
             name.strip_suffix(api).is_some_and(|start| !api.is_empty() && start.ends_with('.'))
         }];
     ways.into_iter().map(with).find(|rows: &Vec<_>| !rows.is_empty()).unwrap_or_default()
+}
+
+/// What is said of an API that no row has, with the names nearest to it.
+#[must_use]
+pub fn unknown(api: &str) -> String {
+    let names = ROWS.iter().flat_map(|row| row.from.iter().copied());
+    format!("there is no equivalence for `{api}`{}", explain::hint(api, names))
 }
 
 /// Whether a name of the table is this one, part by part.

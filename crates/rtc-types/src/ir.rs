@@ -192,6 +192,14 @@ impl Tables {
         self.keep(before.map(|callee| Replaced::Call((file, span), callee)));
     }
 
+    /// The overload that the call at `span` in `file` calls, if it is one of several.
+    pub fn overload_at(&self, file: usize, span: Span) -> Option<usize> {
+        match self.calls.get(&(file, span))? {
+            Callee::Overload(index) => Some(*index),
+            _ => None,
+        }
+    }
+
     /// Records the type of what the array pattern at `span` in `file` takes apart.
     pub fn array_pattern(&mut self, file: usize, span: Span, ty: TypeId) {
         let before = self.array_patterns.insert((file, span), ty);
@@ -301,6 +309,8 @@ pub struct Program {
     pub template_texts: Option<TypeId>,
     /// The enums.
     pub enums: Vec<crate::enum_objects::EnumIr>,
+    /// The interfaces of the library that `std/lang/` has a class for, by their name.
+    pub(crate) library_generics: HashMap<String, u32>,
     tables: Tables,
 }
 
@@ -323,6 +333,7 @@ impl Program {
             classes,
             template_texts: None,
             enums: Vec::new(),
+            library_generics: HashMap::new(),
             tables,
         };
         out.put_in_order(modules);

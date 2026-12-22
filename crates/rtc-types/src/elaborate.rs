@@ -421,7 +421,7 @@ impl Checker {
 }
 
 /// The written name of a property and the place of its key.
-fn named_key(prop: &Prop) -> Option<(String, Span)> {
+pub(crate) fn named_key(prop: &Prop) -> Option<(String, Span)> {
     let key = match prop {
         Prop::Shorthand(ident) => return Some((ident.sym.to_string(), ident.span)),
         Prop::KeyValue(kv) => &kv.key,

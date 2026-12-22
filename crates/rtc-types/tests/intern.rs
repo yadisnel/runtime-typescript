@@ -1,7 +1,7 @@
 //! The interned types (007 T004): one id per distinct type, unions reduced as the official compiler reduces them,
 //! literals widened, and the text messages show.
 
-use rtc_types::intern::{Interner, Place, Property, Type, well_known};
+use rtc_types::intern::{Interner, Property, Type, well_known};
 use rtc_types::tuples::TupleShape;
 
 #[test]
@@ -43,22 +43,8 @@ fn types_show_as_the_official_messages_write_them() {
     let pair = types.tuple(vec![well_known::STRING, well_known::NUMBER], false, TupleShape::default());
     let point = types.intern(Type::Object {
         properties: vec![
-            Property {
-                name: "x".to_owned(),
-                ty: well_known::NUMBER,
-                optional: false,
-                readonly: true,
-                access: rtc_types::intern::Access::Public,
-                place: Place::Own,
-            },
-            Property {
-                name: "y".to_owned(),
-                ty: well_known::NUMBER,
-                optional: true,
-                readonly: false,
-                access: rtc_types::intern::Access::Public,
-                place: Place::Own,
-            },
+            Property { readonly: true, ..Property::new("x", well_known::NUMBER) },
+            Property { optional: true, ..Property::new("y", well_known::NUMBER) },
         ],
         calls: Vec::new(),
     });

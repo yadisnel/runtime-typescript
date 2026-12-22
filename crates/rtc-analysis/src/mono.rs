@@ -11,7 +11,7 @@ use crate::inspect::inspected;
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
 use crate::reach::Reach;
 use crate::repr::Repr;
-use crate::subst::{Env, apply, parts};
+use crate::subst::{Env, apply, open, parts};
 use crate::uses::{CallSite, NameUse};
 
 /// How deep a type argument may nest (003, `strict::generic-depth`).
@@ -101,7 +101,7 @@ pub fn given(model: &Model<'_>, types: &mut Interner, (file, span): (usize, Span
     // `Box<string>` written and the type `new Box("")` makes are one type.
     let concrete = given.into_iter().map(|ty| {
         let ty = apply(types, ty, env);
-        types.expand(ty)
+        open(types, ty)
     });
     concrete.collect()
 }
