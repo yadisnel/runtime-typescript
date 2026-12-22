@@ -7,7 +7,7 @@ use rtc_swc::ast::{Prop, PropOrSpread};
 use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::SymbolId;
 
-use crate::compat::admits;
+use crate::compat::{admits, may_be_library};
 use crate::model::{FunctionId, FunctionKind, Model, key_name};
 use crate::reach::Reach;
 use crate::uses::Uses;
@@ -192,6 +192,30 @@ impl Facts {
 fn arrows_with_this(model: &Model<'_>) -> Vec<bool> {
     let uses = model.functions.iter().zip(&model.uses);
     uses.map(|(info, uses)| uses.uses_this && info.kind == FunctionKind::Arrow).collect()
+}
+
+/// Whether a value of type `ty` may be a string.
+#[must_use]
+pub fn may_be_text(model: &Model<'_>, ty: Option<TypeId>) -> bool {
+    let types = &model.program.types;
+    let is_other = |member: &TypeId| match types.get(*member) {
+        // Types are structural: a string has the members of some object types.
+        Type::Object { .. } => !may_be_library(types, *member),
+        other => matches!(
+            other,
+            Type::Array { .. }
+                | Type::Tuple { .. }
+                | Type::Number
+                | Type::NumberLiteral(_)
+                | Type::Native(_)
+                | Type::Boolean
+                | Type::BooleanLiteral(_)
+                | Type::BigInt
+                | Type::Undefined
+                | Type::Null
+        ),
+    };
+    ty.is_none_or(|ty| !types.members(ty).iter().all(is_other))
 }
 
 /// Whether every value of type `ty` is one of the language core that is not an object of the program: a string, an
