@@ -3,12 +3,22 @@
 use rtc_swc::ast::{BinaryOp, Expr};
 
 use crate::binder::Checker;
-use crate::intern::{Type, TypeId};
+use crate::intern::{Type, TypeId, well_known};
 
 impl Checker {
     /// The literal type of what `expr` gives, widened when `expr` writes the literal itself.
     pub(crate) fn widen_value(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
         if self.widens(expr) { self.types.widen(ty) } else { ty }
+    }
+
+    /// Keeps whether variable `index` holds the literal `true` or `false` its value writes: what is inferred from the
+    /// variable then is `boolean`.
+    pub(crate) fn note_freshness(&mut self, index: usize, value: &Expr) {
+        if self.types.members(self.symbols[index].ty).contains(&well_known::BOOLEAN) && self.widens(value) {
+            self.declared.fresh_booleans.insert(index);
+        } else {
+            self.declared.fresh_booleans.remove(&index);
+        }
     }
 
     /// Whether the literal type of an expression widens where a type is inferred from it: one the expression writes
@@ -31,10 +41,9 @@ impl Checker {
                 let ty = self.ir.type_of(self.file, &value.arg);
                 ty.is_none_or(|ty| self.types.widen(ty) != ty) && self.widens(&value.arg)
             }
-            Expr::Ident(name) => self
-                .lookup(&name.sym)
-                .map(|s| self.symbols[s].alias.unwrap_or(s))
-                .is_none_or(|s| self.declared.widening_consts.contains(&s)),
+            Expr::Ident(name) => self.lookup(&name.sym).map(|s| self.symbols[s].alias.unwrap_or(s)).is_none_or(|s| {
+                self.declared.widening_consts.contains(&s) || self.declared.fresh_booleans.contains(&s)
+            }),
             Expr::Member(_)
             | Expr::OptChain(_)
             | Expr::TsAs(_)

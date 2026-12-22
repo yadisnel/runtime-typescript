@@ -291,6 +291,11 @@ impl Checker {
         let mut found: Vec<TypeId> = Vec::new();
         for member in members {
             let seen = self.seen_from(*member, whole);
+            // Beside another type, what a parameter stands for is neither `null` nor `undefined`.
+            let seen = match *self.types.get(seen) {
+                Type::Param(param) => self.types.constraint(param).map_or(seen, |bound| self.non_null(bound)),
+                _ => seen,
+            };
             found.extend(self.property(seen, name));
         }
         found.dedup();
