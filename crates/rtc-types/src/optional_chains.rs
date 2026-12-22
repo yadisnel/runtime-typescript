@@ -40,7 +40,8 @@ impl Checker {
         };
         let mut facts = self.chain_facts(object);
         if stops && let Some((symbol, ty)) = self.reference(object) {
-            facts.push((symbol, self.non_null(ty)));
+            let there = self.non_null(ty);
+            facts.push((symbol, self.present(there)));
         }
         facts
     }

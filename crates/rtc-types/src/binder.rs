@@ -115,6 +115,10 @@ pub(crate) struct DeclaredState {
     pub cyclic_classes: HashMap<u32, usize>,
     /// The `let` and `const` names read before their declaration (TS2448).
     pub early_reads: HashSet<usize>,
+    /// The place whose value the object pattern about to be bound takes apart.
+    pub pattern_place: Option<crate::flow::Place>,
+    /// The variables that hold the `true` or `false` last written in them.
+    pub fresh_booleans: HashSet<usize>,
     /// The variables without an annotation whose initializer is being checked.
     pub initializing: Vec<usize>,
     /// What the context expects of the class expression being checked.
@@ -135,6 +139,8 @@ pub(crate) struct DeclaredState {
     pub type_only_exports: HashSet<usize>,
     /// The object types mapped types gave.
     pub mapped_objects: HashSet<TypeId>,
+    /// How many templates of mapped types are being read for their errors.
+    pub open_templates: usize,
     /// The pairs of target and source inference has read in the call being resolved.
     pub inferred_pairs: HashSet<(TypeId, TypeId)>,
     /// How many object types inference is inside of.
@@ -203,6 +209,8 @@ pub(crate) struct DeclaredState {
     pub late_symbols: Vec<std::ops::Range<usize>>,
     /// The types of the bodies that give functions which call them again.
     pub recursive_returns: crate::recursive_returns::RecursiveReturns,
+    /// The types of the object literals that took from those beside them the properties they do not have.
+    pub joined_literals: HashSet<TypeId>,
     /// The aliases without type parameters that name themselves inside another type, by file and place.
     pub recursive_aliases: HashSet<(usize, BytePos)>,
     /// The scopes open where that declaration is written: what is declared inside it is read in its order.
