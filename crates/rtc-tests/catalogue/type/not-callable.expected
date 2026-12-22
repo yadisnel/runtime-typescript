@@ -1,9 +1,9 @@
 error[type::not-callable]: This expression is not callable.
   Type 'number' has no call signatures.
- --> src/main.ts:1:21
+ --> src/main.ts:1:28
   |
 1 | export const size = "text".length();
-  |                     ^^^^^^^^^^^^^
+  |                            ^^^^^^
   |
   = help: Call a function, or remove the parentheses.
 

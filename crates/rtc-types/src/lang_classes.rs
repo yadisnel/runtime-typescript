@@ -6,14 +6,18 @@ use std::collections::HashMap;
 
 use rtc_swc::ast::Ident;
 
-use crate::intern::{Type, TypeId};
+use crate::intern::{Type, TypeId, well_known};
 use crate::ir::{ModuleIr, Program, SymbolId};
 
 /// The name of each interface, that of its class, and the module that declares it.
-const CLASSES: [(&str, &str, &str); 3] = [
+const CLASSES: [(&str, &str, &str); 7] = [
     ("Map", "Map", "rt:lang/collections.ts"),
     ("Set", "Set", "rt:lang/collections.ts"),
     ("IteratorObject", "Iterator", "rt:lang/iterator.ts"),
+    ("ArrayIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("MapIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("SetIterator", "Iterator", "rt:lang/iterator.ts"),
+    ("StringIterator", "Iterator", "rt:lang/iterator.ts"),
 ];
 
 /// The names that a program writes when it uses one of the classes.
@@ -59,14 +63,19 @@ impl Classes {
 }
 
 impl crate::intern::Interner {
-    /// Makes the generic type `interface` another name of the class whose instances are `instance`, which takes the
-    /// first type arguments of the interface.
+    /// Makes the generic type `interface` another name of the class whose instances are `instance`. The class takes the
+    /// first type arguments of the interface, and what an iterator of the library has for those that the interface lacks:
+    /// `undefined` as the type of its last value and `unknown` as that of what it is sent.
     fn rename_as(&mut self, interface: u32, instance: TypeId) {
         let class = self.generic_with_body(instance);
         let body = class.map_or(instance, |class| {
             let count = self.generic_params(class).len();
             let params: Vec<u32> = self.generic_params(interface).into_iter().take(count).collect();
-            let args = params.into_iter().map(|param| self.intern(Type::Param(param))).collect();
+            let mut args: Vec<TypeId> = params.into_iter().map(|param| self.intern(Type::Param(param))).collect();
+            let given = args.len();
+            args.extend(
+                [well_known::UNKNOWN, well_known::UNDEFINED, well_known::UNKNOWN].iter().take(count).skip(given),
+            );
             self.intern(Type::Instance { generic: class, args })
         });
         self.set_generic_body(interface, body);

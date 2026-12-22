@@ -707,15 +707,34 @@ impl Checker {
                 self.infer(property.ty, own, params, map);
             }
         }
-        if let (Some(call), Some(from_call)) = (calls.first(), from_calls.first()) {
-            // The function's own type parameters are not the ones to infer, though one has the name of another.
-            let params = &params.iter().copied().filter(|p| !call.type_params.contains(p)).collect::<Vec<_>>();
-            self.infer_params(&call.params, from_call, params, map);
-            self.infer(call.ret, from_call.ret, params, map);
-            let told = [call, from_call].map(|signature| signature.predicate.and_then(|predicate| predicate.ty));
-            if let [Some(asked), Some(told)] = told {
-                self.infer(asked, told, params, map);
+        let (Some(call), Some(from_call)) = (calls.first(), from_calls.first()) else { return };
+        if call.type_params.is_empty() || from_call.type_params.is_empty() {
+            return self.infer_signature(call, from_call, params, map);
+        }
+        // Two generic methods, `union` of two sets: the type parameters of the one given mean nothing outside it.
+        let mut told = Vec::new();
+        self.infer_signature(call, from_call, params, &mut told);
+        for (param, ty) in told {
+            if !self.types.mentions_any(ty, &from_call.type_params) && map.iter().all(|(known, _)| *known != param) {
+                self.add_candidate(param, ty, map);
             }
+        }
+    }
+
+    fn infer_signature(
+        &mut self,
+        call: &Signature,
+        from_call: &Signature,
+        params: &[u32],
+        map: &mut Vec<(u32, TypeId)>,
+    ) {
+        // The function's own type parameters are not the ones to infer, though one has the name of another.
+        let params = &params.iter().copied().filter(|p| !call.type_params.contains(p)).collect::<Vec<_>>();
+        self.infer_params(&call.params, from_call, params, map);
+        self.infer(call.ret, from_call.ret, params, map);
+        let told = [call, from_call].map(|signature| signature.predicate.and_then(|predicate| predicate.ty));
+        if let [Some(asked), Some(told)] = told {
+            self.infer(asked, told, params, map);
         }
     }
 

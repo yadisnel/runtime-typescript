@@ -32,7 +32,9 @@ fn decision(text: &str, call: &str) -> (String, Why) {
     let program = program(&[("main.ts", text)]);
     let (model, targets) = targets(&program);
     let at = u32::try_from(text.find(call).expect("the call")).expect("a short text") + 1;
-    let found = targets.calls.iter().filter(|(node, _)| node.lo == at).max_by_key(|(node, _)| node.hi);
+    let file = program.modules.iter().find(|module| module.name == "main.ts").expect("the program").file;
+    let here = targets.calls.iter().filter(|(node, _)| node.file == file && node.lo == at);
+    let found = here.max_by_key(|(node, _)| node.hi);
     let (_, decision) = found.expect("the decision");
     let names = |ids: &[usize]| ids.iter().map(|id| shown(&model, *id)).collect::<Vec<_>>().join(" ");
     let target = match &decision.target {
@@ -176,8 +178,8 @@ fn an_object_that_may_be_of_the_library_has_no_direct_call() {
     assert_eq!(decision(text, "list.at(0)"), ("mixed Own.at Bag.at".to_owned(), Why::MaybeLibrary));
     assert_eq!(decision(text, "bag.at(0)"), ("direct Bag.at".to_owned(), Why::OneImplementation));
     assert_eq!(decision(text, "open.at("), ("mixed Bag.at".to_owned(), Why::MaybeLibrary));
-    assert_eq!(decision(text, "map.get("), ("native".to_owned(), Why::Library));
+    assert_eq!(decision(text, "map.get("), ("direct Map.get".to_owned(), Why::KnownClass));
     assert_eq!(decision(text, "[1].at(0)"), ("direct at".to_owned(), Why::Named));
     assert_eq!(decision(text, "new Own().toString()"), ("native".to_owned(), Why::Library));
-    assert_eq!(decision(text, "held.get("), ("mixed Own.get".to_owned(), Why::Held));
+    assert_eq!(decision(text, "held.get("), ("mixed Map.get Own.get".to_owned(), Why::Held));
 }

@@ -7,10 +7,9 @@ shape 3 "@iterable.(f64|i1|str)" { object: ptr, list: ptr, length: closure<(ptr)
 shape 4 "@object.0" { at: f64 }
 shape 5 "@object.1" { done: i1, value: union<6> }
 shape 6 "@object.1" { done: i1, value: str }
-shape 7 "@iterable.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> f64> }
-shape 8 "@tuple.f64" { 0: f64 }
-shape 9 "@tuple.str" { 0: str }
-shape 10 "@object.1" { done: i1, value: undefined }
+shape 7 "@tuple.f64" { 0: f64 }
+shape 8 "@tuple.str" { 0: str }
+shape 9 "@object.1" { done: i1, value: undefined }
 union 0 = array<f64> | array<str>
 union 1 = f64 | str
 union 2 = struct<2> | struct<1> | array<f64>
@@ -21,7 +20,6 @@ union 6 = str | undefined
 union 7 = array<str> | str
 union 8 = array<f64> | null
 union 9 = array<f64> | null | undefined
-union 10 = array<f64> | array<undefined>
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_string_next(str, i64) -> i64 nothrow
@@ -508,90 +506,30 @@ block0:
     branch v8, block1, block2
 block1:
     v9 = iconst.i64 0 span(31:25)
-    v10 = alloc_arena array<undefined>, v9
-    v11 = make_union 10, 1, v10 span(31:15)
-    jump block3(v11)
+    v10 = alloc_arena array<f64>, v9
+    jump block3(v10) span(31:15)
 block2:
-    v12 = union_payload v0, 0
-    v13 = make_union 10, 0, v12
-    jump block3(v13)
-block3(v14: union<10>):
-    v15 = union_tag v14 span(31:10)
-    switch v15, block5 [0: block4]
-block4:
-    v16 = union_payload v14, 0
-    v17 = make_closure @"main.ts#@length.array<f64>"
-    v18 = make_closure @"main.ts#@element.array<f64>.f64"
-    v19 = cast.ptr v16
-    v20 = cast.ptr v16
-    v21 = alloc_beside struct<7>, v20
-    store_field.barrier v21, 0, v19
-    store_field.barrier v21, 1, v20
-    store_field.barrier v21, 2, v17
-    store_field.barrier v21, 3, v18
-    jump block6(v21)
+    v11 = union_payload v0, 0
+    jump block3(v11)
+block3(v12: array<f64>):
+    v13 = iconst.i64 0 span(31:10)
+    jump block4(v13)
+block4(v14: i64):
+    v15 = array_len v12
+    v16 = icmp.slt v14, v15
+    branch v16, block5, block7
 block5:
-    v22 = union_payload v14, 1
-    v23 = make_closure @"main.ts#@length.array<undefined>"
-    v24 = make_closure @"main.ts#@element.array<undefined>.f64"
-    v25 = cast.ptr v22
-    v26 = cast.ptr v22
-    v27 = alloc_beside struct<7>, v26
-    store_field.barrier v27, 0, v25
-    store_field.barrier v27, 1, v26
-    store_field.barrier v27, 2, v23
-    store_field.barrier v27, 3, v24
-    jump block6(v27)
-block6(v28: struct<7>):
-    v29 = iconst.i64 0
-    v30 = instance_of v28, struct<7>
-    v31 = cast.ptr v28
-    branch v30, block9, block8
-block7(v32: ptr):
-    jump block10(v29)
-block8:
-    unreachable
-block9:
-    jump block7(v31)
-block10(v33: i64):
-    v34 = cast.struct<7> v32
-    v35 = load_field v34, 1
-    v36 = load_field v34, 1
-    v37 = load_field v34, 2
-    v38 = call_indirect v37(v36)
-    v39 = icmp.slt v33, v38
-    branch v39, block12, block11
-block11:
-    v40 = array_len v2
-    v41 = sitof.f64 v40
-    return v41 span(31:3)
-block12:
-    v42 = iconst.i64 1 span(31:10)
-    v43 = iadd.wrapping v33, v42
-    v44 = load_field v34, 3
-    v45 = call_indirect v44(v35, v33)
-    array_push v2, v45
-    jump block10(v43)
-}
-
-fn @"main.ts#@element.array<f64>.f64"(v0: ptr, v1: ptr, v2: i64) -> f64 span(main.ts:31:14) {
-block0:
-    v3 = cast.array<f64> v1
-    v4 = load_elem v3, v2
-    return v4
-}
-
-fn @"main.ts#@length.array<undefined>"(v0: ptr, v1: ptr) -> i64 span(main.ts:31:14) {
-block0:
-    v2 = cast.array<undefined> v1
-    v3 = array_len v2
-    return v3
-}
-
-fn @"main.ts#@element.array<undefined>.f64"(v0: ptr, v1: ptr, v2: i64) -> f64 span(main.ts:31:14) {
-block0:
-    v3 = cast.array<undefined> v1
-    unreachable
+    v17 = load_elem v12, v14
+    array_push v2, v17
+    jump block6
+block6:
+    v18 = iconst.i64 1
+    v19 = iadd.wrapping v14, v18
+    jump block4(v19)
+block7:
+    v20 = array_len v2
+    v21 = sitof.f64 v20
+    return v21 span(31:3)
 }
 
 fn @main.ts#run() -> str span(main.ts:34:8) {
@@ -632,7 +570,7 @@ block0:
     v27 = strconst "|"
     v28 = iconst.i8 1
     v29 = call_runtime rt_string_concat(v26, v27, v28)
-    v30 = alloc_arena struct<8> span(36:19)
+    v30 = alloc_arena struct<7> span(36:19)
     v31 = fconst.f64 1.0 span(36:20)
     store_field v30, 0, v31 span(36:19)
     v32 = iconst.i64 1 span(36:13)
@@ -641,7 +579,7 @@ block0:
     array_push v33, v34
     v35 = make_union 2, 2, v33
     v36 = call @main.ts#mixed(v35)
-    v37 = alloc_arena struct<9> span(36:32)
+    v37 = alloc_arena struct<8> span(36:32)
     v38 = strconst "b" span(36:33)
     store_field.barrier v37, 0, v38 span(36:32)
     v39 = make_closure @main.ts#@length.@tuple.str span(36:26)
@@ -771,14 +709,14 @@ block4:
 
 fn @main.ts#@length.@tuple.str(v0: ptr, v1: ptr) -> i64 span(main.ts:36:26) {
 block0:
-    v2 = cast.struct<9> v1
+    v2 = cast.struct<8> v1
     v3 = iconst.i64 1
     return v3
 }
 
 fn @main.ts#@element.@tuple.str.str(v0: ptr, v1: ptr, v2: i64) -> str span(main.ts:36:26) {
 block0:
-    v3 = cast.struct<9> v1
+    v3 = cast.struct<8> v1
     v4 = iconst.i64 0
     v5 = icmp.eq v2, v4
     branch v5, block1, block2
@@ -826,7 +764,7 @@ block1:
     v13 = fcmp.eq v12, v7
     branch v13, block5, block7
 block2:
-    v14 = alloc_arena struct<10> span(9:69)
+    v14 = alloc_arena struct<9> span(9:69)
     v15 = iconst.i1 1 span(9:77)
     store_field v14, 0, v15 span(9:69)
     v16 = undefined span(9:90)

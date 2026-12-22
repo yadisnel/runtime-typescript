@@ -1,11 +1,12 @@
 //! Classes (009 FR-009): the struct and the vtable of their objects, and the signatures of their constructors, methods
 //! and accessors, functions whose first parameter is `this`.
 
+use rtc_analysis::called::{called_params, method_arguments};
 use rtc_analysis::model::{ClassId, FunctionId, FunctionKind, MethodInfo, key_name};
 use rtc_analysis::mono::{extended, given, outer};
 use rtc_analysis::subst::Env;
 use rtc_ir::{Shape, Signature, Slot, Type, Vtable};
-use rtc_swc::ast::Class;
+use rtc_swc::ast::{Class, Expr};
 use rtc_swc::common::Span;
 use rtc_types::intern::{Property, TypeId};
 
@@ -19,19 +20,21 @@ pub(crate) struct Member<'n> {
     pub name: &'n str,
     pub kind: FunctionKind,
     pub args: &'n [TypeId],
+    /// Without them, the types of the parameters of the member it is called through.
+    pub called: &'n [TypeId],
 }
 
 impl<'n> Member<'n> {
     pub fn method(name: &'n str) -> Self {
-        Self { name, kind: FunctionKind::Method, args: &[] }
+        Self { name, kind: FunctionKind::Method, args: &[], called: &[] }
     }
 
     pub fn getter(name: &'n str) -> Self {
-        Self { name, kind: FunctionKind::Getter, args: &[] }
+        Self { name, kind: FunctionKind::Getter, args: &[], called: &[] }
     }
 
     pub fn setter(name: &'n str) -> Self {
-        Self { name, kind: FunctionKind::Setter, args: &[] }
+        Self { name, kind: FunctionKind::Setter, args: &[], called: &[] }
     }
 
     fn is(&self, method: &MethodInfo) -> bool {
@@ -136,6 +139,12 @@ impl<'a> ModuleCx<'a> {
         given(self.shared.model, &mut self.shared.types.borrow_mut(), (self.file, span), &self.env)
     }
 
+    /// The types of the parameters of the member that `callee` names, when the call gives no type arguments.
+    pub fn called_params(&self, callee: &Expr) -> Vec<TypeId> {
+        let types = &mut self.shared.types.borrow_mut();
+        called_params(self.shared.model, types, (self.file, callee), &self.env)
+    }
+
     /// The class `class` with the type arguments given at `span`; none when the program makes no object of it.
     pub fn key_at(&self, class: ClassId, span: Span) -> Option<ClassKey> {
         let names = self.shared.model.classes[class].as_ref().map_or(&[][..], |info| info.type_params.as_slice());
@@ -161,7 +170,8 @@ impl<'a> ModuleCx<'a> {
         let Some(property) = property else { return self.fail(span, format!("the member `{}`", member.name)) };
         let function = self.own_member(class, member, is_static).and_then(|method| method.function);
         let names = function.map_or(&[][..], |id| self.shared.model.functions[id].type_params.as_slice());
-        let env = extended(env.clone(), names, member.args);
+        let own = function.map(|id| method_arguments(self.shared.model, id, member.args, member.called));
+        let env = extended(env.clone(), names, &own.unwrap_or_default());
         let ty = self.instantiated(property.ty, &env);
         let (signature, types, rest) = match member.kind {
             FunctionKind::Getter => {
@@ -280,7 +290,7 @@ impl<'a> ModuleCx<'a> {
 
     fn slots(&mut self, key: ClassKey, span: Span) -> Lower<Vec<Slot>> {
         let members = self.slot_members(key);
-        let member = |name, kind| Member { name, kind, args: &[] };
+        let member = |name, kind| Member { name, kind, args: &[], called: &[] };
         members.iter().map(|(first, name, kind)| self.slot(key, *first, member(name, *kind), span)).collect()
     }
 

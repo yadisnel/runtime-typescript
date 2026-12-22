@@ -227,7 +227,7 @@ shape 8 "@tuple.f64.f64" { 0: f64, 1: f64 }
 shape 9 "@object.4" { keys: array<str>, values: array<f64> }
 shape 10 "@tuple.str.f64" { 0: str, 1: f64 }
 shape 11 "@iterable.@tuple.str.f64" { object: ptr, list: ptr, length: closure<(ptr) -> i64>, element: closure<(ptr, i64) -> struct<10>> }
-shape 12 "@adapter.@env" { function: closure<(str) -> str> }
+shape 12 "@adapter.@env" { function: closure<(rawptr) -> void> }
 shape 13 "@object.7" { items: struct<4> }
 shape 14 "@error.Error" vtable 0 { name: str, message: str, cause: union<0>, code: union<6>, "@trace": ptr }
 shape 15 "@error.TypeError" extends 14 vtable 1 { name: str, message: str, cause: union<0>, code: union<6>, "@trace": ptr }
@@ -1228,16 +1228,16 @@ fn @main.ts#run() -> str span(main.ts:98:8) {
     local out v392
     local out v398
     local out v422
-    local out v439
-    local out v460
-    local out v512
-    local out v565
+    local out v440
+    local out v461
+    local out v513
+    local out v566
     local open v110
-    local holder v450
-    local seen v465
-    local again v470
-    local errors v514
-    local group v549
+    local holder v451
+    local seen v466
+    local again v471
+    local errors v515
+    local group v550
 block0:
     v0 = iconst.i64 3 span(99:16)
     v1 = alloc_arena array<f64>, v0
@@ -1797,211 +1797,212 @@ block15(v218: str):
     v427 = cast.ptr v424
     v428 = make_closure @main.ts#run.@arrow@2 span(111:47)
     v429 = alloc_beside struct<12>, v428 span(111:14)
-    store_field.barrier v429, 0, v428
-    v430 = make_closure @main.ts#@adapter.0, v429
-    v431 = cast.struct<9> v427
-    v432 = call @"main.ts#Table<string, number>.text"(v431, v430)
-    v433 = iconst.i8 1 span(111:10)
-    v434 = call_runtime rt_string_concat(v423, v432, v433)
-    v435 = strconst "|"
-    v436 = iconst.i8 1
-    v437 = call_runtime rt_string_concat(v434, v435, v436)
-    v438 = iconst.i8 1 span(111:3)
-    v439 = call_runtime rt_string_concat(v422, v437, v438)
-    v440 = alloc_arena struct<13> span(112:26)
-    v441 = iconst.i64 2 span(112:35)
-    v442 = alloc_arena array<str>, v441
-    v443 = strconst "x" span(112:36)
-    array_push v442, v443 span(112:35)
-    v444 = strconst "y" span(112:41)
-    array_push v442, v444 span(112:35)
-    v445 = make_closure @"main.ts#@length.array<str>" span(112:26)
-    v446 = make_closure @"main.ts#@element.array<str>.str"
-    v447 = cast.ptr v442
-    v448 = cast.ptr v442
-    v449 = alloc_beside struct<4>, v448
-    store_field.barrier v449, 0, v447
-    store_field.barrier v449, 1, v448
-    store_field.barrier v449, 2, v445
-    store_field.barrier v449, 3, v446
-    store_field.barrier v440, 0, v449
-    v450 = cast.ptr v440
-    v451 = cast.struct<13> v450 span(113:15)
-    v452 = load_field v451, 0
-    v453 = call @"main.ts#from<string>"(v452) span(113:10)
-    v454 = array_len v453
-    v455 = sitof.f64 v454
-    v456 = iconst.i32 10 span(113:3)
-    v457 = iconst.i8 1
-    v458 = call_runtime rt_number_to_string(v455, v456, v457)
-    v459 = iconst.i8 1
-    v460 = call_runtime rt_string_concat(v439, v458, v459)
-    v461 = make_closure @"main.ts#@length.array<f64>" span(114:3)
-    v462 = make_closure @"main.ts#@element.array<f64>.f64"
-    v463 = cast.ptr v1
+    v430 = cast.closure<(rawptr) -> void> v428
+    store_field.barrier v429, 0, v430
+    v431 = make_closure @main.ts#@adapter.0, v429
+    v432 = cast.struct<9> v427
+    v433 = call @"main.ts#Table<string, number>.text"(v432, v431)
+    v434 = iconst.i8 1 span(111:10)
+    v435 = call_runtime rt_string_concat(v423, v433, v434)
+    v436 = strconst "|"
+    v437 = iconst.i8 1
+    v438 = call_runtime rt_string_concat(v435, v436, v437)
+    v439 = iconst.i8 1 span(111:3)
+    v440 = call_runtime rt_string_concat(v422, v438, v439)
+    v441 = alloc_arena struct<13> span(112:26)
+    v442 = iconst.i64 2 span(112:35)
+    v443 = alloc_arena array<str>, v442
+    v444 = strconst "x" span(112:36)
+    array_push v443, v444 span(112:35)
+    v445 = strconst "y" span(112:41)
+    array_push v443, v445 span(112:35)
+    v446 = make_closure @"main.ts#@length.array<str>" span(112:26)
+    v447 = make_closure @"main.ts#@element.array<str>.str"
+    v448 = cast.ptr v443
+    v449 = cast.ptr v443
+    v450 = alloc_beside struct<4>, v449
+    store_field.barrier v450, 0, v448
+    store_field.barrier v450, 1, v449
+    store_field.barrier v450, 2, v446
+    store_field.barrier v450, 3, v447
+    store_field.barrier v441, 0, v450
+    v451 = cast.ptr v441
+    v452 = cast.struct<13> v451 span(113:15)
+    v453 = load_field v452, 0
+    v454 = call @"main.ts#from<string>"(v453) span(113:10)
+    v455 = array_len v454
+    v456 = sitof.f64 v455
+    v457 = iconst.i32 10 span(113:3)
+    v458 = iconst.i8 1
+    v459 = call_runtime rt_number_to_string(v456, v457, v458)
+    v460 = iconst.i8 1
+    v461 = call_runtime rt_string_concat(v440, v459, v460)
+    v462 = make_closure @"main.ts#@length.array<f64>" span(114:3)
+    v463 = make_closure @"main.ts#@element.array<f64>.f64"
     v464 = cast.ptr v1
-    v465 = alloc_beside struct<0>, v464
-    store_field.barrier v465, 0, v463
-    store_field.barrier v465, 1, v464
-    store_field.barrier v465, 2, v461
-    store_field.barrier v465, 3, v462
-    v466 = make_closure @"main.ts#@length.array<f64>" span(115:3)
-    v467 = make_closure @"main.ts#@element.array<f64>.f64"
-    v468 = cast.ptr v1
+    v465 = cast.ptr v1
+    v466 = alloc_beside struct<0>, v465
+    store_field.barrier v466, 0, v464
+    store_field.barrier v466, 1, v465
+    store_field.barrier v466, 2, v462
+    store_field.barrier v466, 3, v463
+    v467 = make_closure @"main.ts#@length.array<f64>" span(115:3)
+    v468 = make_closure @"main.ts#@element.array<f64>.f64"
     v469 = cast.ptr v1
-    v470 = alloc_beside struct<0>, v469
-    store_field.barrier v470, 0, v468
-    store_field.barrier v470, 1, v469
-    store_field.barrier v470, 2, v466
-    store_field.barrier v470, 3, v467
-    v471 = strconst " " span(116:10)
-    v472 = instance_of v465, struct<0> span(116:14)
-    branch v472, block17, block18
-block16(v473: ptr):
-    v474 = instance_of v470, struct<0>
-    branch v474, block20, block21
+    v470 = cast.ptr v1
+    v471 = alloc_beside struct<0>, v470
+    store_field.barrier v471, 0, v469
+    store_field.barrier v471, 1, v470
+    store_field.barrier v471, 2, v467
+    store_field.barrier v471, 3, v468
+    v472 = strconst " " span(116:10)
+    v473 = instance_of v466, struct<0> span(116:14)
+    branch v473, block17, block18
+block16(v474: ptr):
+    v475 = instance_of v471, struct<0>
+    branch v475, block20, block21
 block17:
-    v475 = load_field v465, 0
-    jump block16(v475)
-block18:
-    v476 = cast.ptr v465
+    v476 = load_field v466, 0
     jump block16(v476)
-block19(v477: ptr):
-    v478 = icmp.eq v473, v477
-    branch v478, block23, block24 span(116:10)
+block18:
+    v477 = cast.ptr v466
+    jump block16(v477)
+block19(v478: ptr):
+    v479 = icmp.eq v474, v478
+    branch v479, block23, block24 span(116:10)
 block20:
-    v479 = load_field v470, 0 span(116:14)
-    jump block19(v479)
-block21:
-    v480 = cast.ptr v470
+    v480 = load_field v471, 0 span(116:14)
     jump block19(v480)
-block22(v481: str):
-    v482 = iconst.i8 1 span(116:10)
-    v483 = call_runtime rt_string_concat(v471, v481, v482)
-    v484 = strconst " "
-    v485 = iconst.i8 1
-    v486 = call_runtime rt_string_concat(v483, v484, v485)
-    v487 = instance_of v465, struct<0> span(116:32)
-    branch v487, block26, block27
+block21:
+    v481 = cast.ptr v471
+    jump block19(v481)
+block22(v482: str):
+    v483 = iconst.i8 1 span(116:10)
+    v484 = call_runtime rt_string_concat(v472, v482, v483)
+    v485 = strconst " "
+    v486 = iconst.i8 1
+    v487 = call_runtime rt_string_concat(v484, v485, v486)
+    v488 = instance_of v466, struct<0> span(116:32)
+    branch v488, block26, block27
 block23:
-    v488 = strconst "true" span(116:10)
-    jump block22(v488)
-block24:
-    v489 = strconst "false"
+    v489 = strconst "true" span(116:10)
     jump block22(v489)
-block25(v490: ptr):
-    v491 = cast.ptr v1 span(116:32)
-    v492 = icmp.eq v490, v491
-    branch v492, block29, block30 span(116:10)
+block24:
+    v490 = strconst "false"
+    jump block22(v490)
+block25(v491: ptr):
+    v492 = cast.ptr v1 span(116:32)
+    v493 = icmp.eq v491, v492
+    branch v493, block29, block30 span(116:10)
 block26:
-    v493 = load_field v465, 0 span(116:32)
-    jump block25(v493)
-block27:
-    v494 = cast.ptr v465
+    v494 = load_field v466, 0 span(116:32)
     jump block25(v494)
-block28(v495: str):
-    v496 = iconst.i8 1 span(116:10)
-    v497 = call_runtime rt_string_concat(v486, v495, v496)
-    v498 = strconst " "
-    v499 = iconst.i8 1
-    v500 = call_runtime rt_string_concat(v497, v498, v499)
-    v501 = instance_of v465, struct<0> span(116:49)
-    branch v501, block32, block33
+block27:
+    v495 = cast.ptr v466
+    jump block25(v495)
+block28(v496: str):
+    v497 = iconst.i8 1 span(116:10)
+    v498 = call_runtime rt_string_concat(v487, v496, v497)
+    v499 = strconst " "
+    v500 = iconst.i8 1
+    v501 = call_runtime rt_string_concat(v498, v499, v500)
+    v502 = instance_of v466, struct<0> span(116:49)
+    branch v502, block32, block33
 block29:
-    v502 = strconst "true" span(116:10)
-    jump block28(v502)
-block30:
-    v503 = strconst "false"
+    v503 = strconst "true" span(116:10)
     jump block28(v503)
-block31(v504: ptr):
-    v505 = instance_of v504, struct<1> span(116:49)
-    branch v505, block35, block36 span(116:10)
+block30:
+    v504 = strconst "false"
+    jump block28(v504)
+block31(v505: ptr):
+    v506 = instance_of v505, struct<1> span(116:49)
+    branch v506, block35, block36 span(116:10)
 block32:
-    v506 = load_field v465, 0 span(116:49)
-    jump block31(v506)
-block33:
-    v507 = cast.ptr v465
+    v507 = load_field v466, 0 span(116:49)
     jump block31(v507)
-block34(v508: str):
-    v509 = iconst.i8 1 span(116:10)
-    v510 = call_runtime rt_string_concat(v500, v508, v509)
-    v511 = iconst.i8 1 span(116:3)
-    v512 = call_runtime rt_string_concat(v460, v510, v511)
-    v513 = iconst.i64 2 span(117:27)
-    v514 = alloc_arena array<ptr>, v513
-    v515 = alloc_arena struct<14> span(117:28)
-    v516 = undefined
-    v517 = make_union 0, 1, v516
-    store_field v515, 2, v517
-    v518 = undefined
-    v519 = make_union 6, 1, v518
-    store_field v515, 3, v519
-    v520 = strconst "e" span(117:38)
-    v521 = undefined span(117:28)
-    v522 = make_union 6, 0, v520
-    v523 = make_union 0, 1, v521
-    call @"rt:errors.ts#Error.@constructor"(v515, v522, v523)
-    v524 = cast.ptr v515
-    array_push v514, v524 span(117:27)
-    v525 = alloc_arena struct<15> span(117:44)
-    v526 = undefined
-    v527 = make_union 0, 1, v526
-    store_field v525, 2, v527
-    v528 = undefined
-    v529 = make_union 6, 1, v528
-    store_field v525, 3, v529
-    v530 = strconst "t" span(117:58)
-    v531 = undefined span(117:44)
-    v532 = make_union 6, 0, v530
-    v533 = make_union 0, 1, v531
-    call @"rt:errors.ts#TypeError.@constructor"(v525, v532, v533)
-    v534 = cast.ptr v525
-    array_push v514, v534 span(117:27)
-    v535 = alloc_arena struct<16> span(118:17)
-    v536 = undefined
-    v537 = make_union 0, 1, v536
-    store_field.barrier v535, 2, v537
-    v538 = undefined
-    v539 = make_union 6, 1, v538
-    store_field.barrier v535, 3, v539
-    v540 = strconst "both" span(118:44)
-    v541 = undefined span(118:17)
-    v542 = make_closure @"main.ts#@length.array<ptr>"
-    v543 = make_closure @"main.ts#@element.array<ptr>.ptr"
-    v544 = cast.ptr v514
-    v545 = cast.ptr v514
-    v546 = alloc_beside struct<17>, v545
-    store_field.barrier v546, 0, v544
-    store_field.barrier v546, 1, v545
-    store_field.barrier v546, 2, v542
-    store_field.barrier v546, 3, v543
-    v547 = make_union 6, 0, v540
-    v548 = make_union 0, 1, v541
-    call @"rt:errors.ts#AggregateError.@constructor"(v535, v546, v547, v548)
-    v549 = cast.ptr v535
-    v550 = strconst " " span(119:10)
-    v551 = cast.struct<16> v549 span(119:14)
-    v552 = load_field v551, 1
-    v553 = iconst.i8 1 span(119:10)
-    v554 = call_runtime rt_string_concat(v550, v552, v553)
-    v555 = cast.struct<16> v549 span(119:30)
-    v556 = load_field v555, 5
-    v557 = array_len v556
-    v558 = sitof.f64 v557
-    v559 = iconst.i32 10 span(119:10)
-    v560 = iconst.i8 1
-    v561 = call_runtime rt_number_to_string(v558, v559, v560)
-    v562 = iconst.i8 1
-    v563 = call_runtime rt_string_concat(v554, v561, v562)
-    v564 = iconst.i8 1 span(119:3)
-    v565 = call_runtime rt_string_concat(v512, v563, v564)
-    return v565 span(120:3)
+block33:
+    v508 = cast.ptr v466
+    jump block31(v508)
+block34(v509: str):
+    v510 = iconst.i8 1 span(116:10)
+    v511 = call_runtime rt_string_concat(v501, v509, v510)
+    v512 = iconst.i8 1 span(116:3)
+    v513 = call_runtime rt_string_concat(v461, v511, v512)
+    v514 = iconst.i64 2 span(117:27)
+    v515 = alloc_arena array<ptr>, v514
+    v516 = alloc_arena struct<14> span(117:28)
+    v517 = undefined
+    v518 = make_union 0, 1, v517
+    store_field v516, 2, v518
+    v519 = undefined
+    v520 = make_union 6, 1, v519
+    store_field v516, 3, v520
+    v521 = strconst "e" span(117:38)
+    v522 = undefined span(117:28)
+    v523 = make_union 6, 0, v521
+    v524 = make_union 0, 1, v522
+    call @"rt:errors.ts#Error.@constructor"(v516, v523, v524)
+    v525 = cast.ptr v516
+    array_push v515, v525 span(117:27)
+    v526 = alloc_arena struct<15> span(117:44)
+    v527 = undefined
+    v528 = make_union 0, 1, v527
+    store_field v526, 2, v528
+    v529 = undefined
+    v530 = make_union 6, 1, v529
+    store_field v526, 3, v530
+    v531 = strconst "t" span(117:58)
+    v532 = undefined span(117:44)
+    v533 = make_union 6, 0, v531
+    v534 = make_union 0, 1, v532
+    call @"rt:errors.ts#TypeError.@constructor"(v526, v533, v534)
+    v535 = cast.ptr v526
+    array_push v515, v535 span(117:27)
+    v536 = alloc_arena struct<16> span(118:17)
+    v537 = undefined
+    v538 = make_union 0, 1, v537
+    store_field.barrier v536, 2, v538
+    v539 = undefined
+    v540 = make_union 6, 1, v539
+    store_field.barrier v536, 3, v540
+    v541 = strconst "both" span(118:44)
+    v542 = undefined span(118:17)
+    v543 = make_closure @"main.ts#@length.array<ptr>"
+    v544 = make_closure @"main.ts#@element.array<ptr>.ptr"
+    v545 = cast.ptr v515
+    v546 = cast.ptr v515
+    v547 = alloc_beside struct<17>, v546
+    store_field.barrier v547, 0, v545
+    store_field.barrier v547, 1, v546
+    store_field.barrier v547, 2, v543
+    store_field.barrier v547, 3, v544
+    v548 = make_union 6, 0, v541
+    v549 = make_union 0, 1, v542
+    call @"rt:errors.ts#AggregateError.@constructor"(v536, v547, v548, v549)
+    v550 = cast.ptr v536
+    v551 = strconst " " span(119:10)
+    v552 = cast.struct<16> v550 span(119:14)
+    v553 = load_field v552, 1
+    v554 = iconst.i8 1 span(119:10)
+    v555 = call_runtime rt_string_concat(v551, v553, v554)
+    v556 = cast.struct<16> v550 span(119:30)
+    v557 = load_field v556, 5
+    v558 = array_len v557
+    v559 = sitof.f64 v558
+    v560 = iconst.i32 10 span(119:10)
+    v561 = iconst.i8 1
+    v562 = call_runtime rt_number_to_string(v559, v560, v561)
+    v563 = iconst.i8 1
+    v564 = call_runtime rt_string_concat(v555, v562, v563)
+    v565 = iconst.i8 1 span(119:3)
+    v566 = call_runtime rt_string_concat(v513, v564, v565)
+    return v566 span(120:3)
 block35:
-    v566 = strconst "true" span(116:10)
-    jump block34(v566)
-block36:
-    v567 = strconst "false"
+    v567 = strconst "true" span(116:10)
     jump block34(v567)
+block36:
+    v568 = strconst "false"
+    jump block34(v568)
 }
 
 fn @"main.ts#@length.array<undefined>"(v0: ptr, v1: ptr) -> i64 span(main.ts:101:43) {
@@ -2171,8 +2172,9 @@ block0:
 fn @main.ts#@adapter.0(v0: struct<12>, v1: str, v2: f64) -> str span(main.ts:111:14) {
 block0:
     v3 = load_field v0, 0
-    v4 = call_indirect v3(v1)
-    return v4
+    v4 = cast.closure<(str) -> str> v3
+    v5 = call_indirect v4(v1)
+    return v5
 }
 
 fn @"main.ts#@length.array<ptr>"(v0: ptr, v1: ptr) -> i64 span(main.ts:118:17) {
