@@ -562,6 +562,10 @@ impl Checker {
                 _ => ty,
             },
             Type::Union(members) => self.union_callee(&members).unwrap_or(ty),
+            Type::Utility { .. } => match self.read_as(ty) {
+                known if known != ty => self.apparent_callee(known),
+                _ => ty,
+            },
             Type::Intersection(members) => match self.types.constrained(&members) {
                 known if known != ty => self.apparent_callee(known),
                 _ => ty,
@@ -715,9 +719,11 @@ impl Checker {
             Type::String | Type::StringLiteral(_) => self.types.union(&[well_known::STRING, well_known::UNDEFINED]),
             // A type parameter is indexed as its constraint.
             Type::Param(param) => match self.types.constraint(param) {
+                _ if self.types.mentions_param(index) => self.known_indexed(object, index),
                 Some(constraint) if constraint != object => self.indexed(constraint, index),
                 _ => well_known::ERROR,
             },
+            Type::Object { .. } if self.types.mentions_param(index) => self.known_indexed(object, index),
             Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
             Type::Intersection(members) => match self.types.constrained(&members) {
                 known if known != object => self.indexed(known, index),
@@ -793,10 +799,7 @@ impl Checker {
             // A member of a type parameter is a member of its constraint.
             Type::Param(param) => self.constraint_member(param, object, name),
             // A member of a utility over type parameters is a member of the utility over their constraints.
-            Type::Utility { .. } => {
-                let apparent = self.apparent_utility(object);
-                if apparent == object { Some(well_known::ERROR) } else { self.property(apparent, name) }
-            }
+            Type::Utility { .. } => self.waiting_member(object, name),
             Type::Tuple { elements, readonly } => {
                 let element = self.types.union(&elements);
                 builtins::array_member(&mut self.types, element, readonly, name)
@@ -2058,6 +2061,10 @@ impl Checker {
                 let index = self.check_expr(&computed.expr, None);
                 if let Some(ty) = self.keyed(object, index, &computed.expr, member.span) {
                     return ty;
+                }
+                // Which property is written waits for the type parameter: the value must fit any.
+                if self.types.mentions_param(index) {
+                    return self.indexed_type(object, index);
                 }
                 if matches!(
                     self.types.get(object),

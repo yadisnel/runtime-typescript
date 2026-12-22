@@ -109,6 +109,8 @@ pub(crate) struct DeclaredState {
     pub exported_names: HashSet<(usize, BytePos)>,
     /// The values exported with `export type * as name from`: types only to an importer.
     pub type_only_exports: HashSet<usize>,
+    /// The object types mapped types gave.
+    pub mapped_objects: HashSet<TypeId>,
     /// The pairs of target and source inference has read in the call being resolved.
     pub inferred_pairs: HashSet<(TypeId, TypeId)>,
     /// How many object types inference is inside of.

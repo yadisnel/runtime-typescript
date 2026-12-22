@@ -1035,13 +1035,22 @@ impl Checker {
         if let ForHead::UsingDecl(using) = &looping.left {
             self.check_using_in_for_in(using);
         }
-        self.check_loop_source(&looping.left, &looping.right);
+        let object = self.check_loop_source(&looping.left, &looping.right);
         self.widen_loop_assignments(&looping.body);
         let before = self.assigned_state();
         self.push_scope();
+        // The names of a type parameter's properties are its keys that are strings.
+        let name = if matches!(self.types.get(object), Type::Param(_)) {
+            let keys = self.keyof(object);
+            self.types.intersect(&[keys, well_known::STRING])
+        } else {
+            well_known::STRING
+        };
         match &looping.left {
-            ForHead::VarDecl(var) => self.bind_loop_variable(var, well_known::STRING),
-            head @ ForHead::Pat(_) => self.assign_loop_head(head, well_known::STRING),
+            ForHead::VarDecl(var) => self.bind_loop_variable(var, name),
+            // What an object of an unknown type names is unknown too.
+            head @ ForHead::Pat(_) if object == well_known::ERROR => self.assign_loop_head(head, object),
+            head @ ForHead::Pat(_) => self.assign_loop_head(head, name),
             ForHead::UsingDecl(_) => {}
         }
         let joined = self.check_loop_body(&looping.body);

@@ -266,6 +266,8 @@ pub struct Interner {
     names: HashMap<TypeId, String>,
     /// The constraint of each type parameter that has one.
     constraints: HashMap<u32, TypeId>,
+    /// What is known of each indexed access type that waits for a type parameter.
+    bounds: HashMap<TypeId, crate::indexed_types::Bounds>,
     /// The type parameters renamed so that a substitution does not capture them: what each was declared as.
     renamed: Vec<u32>,
     /// The new name of each type parameter in the substitution that would have captured it.
@@ -323,6 +325,7 @@ impl Default for Interner {
             ids: HashMap::new(),
             names: HashMap::new(),
             constraints: HashMap::new(),
+            bounds: HashMap::new(),
             renamed: Vec::new(),
             renamings: HashMap::new(),
             instances: HashMap::new(),
@@ -641,6 +644,17 @@ impl Interner {
         self.class_shapes.get(&class).copied()
     }
 
+    /// What is known of the indexed access type `id`, if it waits for a type parameter.
+    #[must_use]
+    pub fn bounds(&self, id: TypeId) -> Option<crate::indexed_types::Bounds> {
+        self.bounds.get(&id).copied()
+    }
+
+    /// Records what is known of the indexed access type `id`.
+    pub fn set_bounds(&mut self, id: TypeId, bounds: crate::indexed_types::Bounds) {
+        self.bounds.insert(id, bounds);
+    }
+
     /// The constraint of type parameter `param`, if it has one.
     #[must_use]
     pub fn constraint(&self, param: u32) -> Option<TypeId> {
@@ -731,14 +745,16 @@ impl Interner {
         param.checked_sub(FIRST_RENAMED).map_or(param, |renamed| self.renamed[renamed as usize])
     }
 
-    /// The new names of the type parameters of `signature` that a type of `map` names: under its own name such a type
-    /// would be read as the signature's parameter.
+    /// The new names of the type parameters of `signature` that a type of `map` names, since under its own name such a
+    /// type would be read as the signature's parameter, and of those whose constraint `map` changes.
     fn renamings(&mut self, signature: &Signature, map: &[(u32, TypeId)]) -> Substitution {
+        let replaced: Vec<u32> = map.iter().map(|(param, _)| *param).collect();
+        let changes = |p: u32| self.constraint(p).is_some_and(|c| self.mentions_any(c, &replaced));
         let captured: Vec<u32> = signature
             .type_params
             .iter()
             .copied()
-            .filter(|p| map.iter().any(|(_, ty)| self.mentions_any(*ty, &[*p])))
+            .filter(|p| changes(*p) || map.iter().any(|(_, ty)| self.mentions_any(*ty, &[*p])))
             .collect();
         let mut renamings = Vec::new();
         for param in captured {
@@ -822,6 +838,9 @@ impl Interner {
     /// compiler cuts a recursive type it writes out.
     /// A utility type waiting for its arguments, as written: `keyof T`, `NonNullable<T>`.
     fn display_utility(&self, name: &str, args: &[TypeId], depth: usize) -> String {
+        if let (crate::indexed_types::INDEXED, [object, index]) = (name, args) {
+            return format!("{}[{}]", self.display_operand(*object, depth), self.display_at(*index, depth));
+        }
         if name == "keyof" {
             let shown: Vec<String> = args.iter().map(|a| self.display_operand(*a, depth)).collect();
             return format!("keyof {}", shown.join(", "));

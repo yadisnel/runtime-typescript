@@ -47,6 +47,7 @@ mod grammar;
 mod heritage;
 mod import_types;
 mod imports;
+mod indexed_types;
 mod infer;
 mod inferred_members;
 pub mod intern;
