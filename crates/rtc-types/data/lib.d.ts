@@ -116,6 +116,7 @@ interface RegExpConstructor {
   new (pattern: RegExp | string, flags?: string): RegExp;
   (pattern: RegExp | string, flags?: string): RegExp;
   readonly prototype: RegExp;
+  escape(string: string): string;
 }
 declare var RegExp: RegExpConstructor;
 
@@ -153,6 +154,11 @@ interface ReadonlyMap<K, V> {
   values(): MapIterator<V>;
   [Symbol.iterator](): MapIterator<[K, V]>;
 }
+interface ReadonlySetLike<T> {
+  keys(): Iterator<T>;
+  has(value: T): boolean;
+  readonly size: number;
+}
 interface Set<T> {
   readonly [Symbol.toStringTag]: string;
   add(value: T): Set<T>;
@@ -164,6 +170,13 @@ interface Set<T> {
   entries(): SetIterator<[T, T]>;
   keys(): SetIterator<T>;
   values(): SetIterator<T>;
+  union<U>(other: ReadonlySetLike<U>): Set<T | U>;
+  intersection<U>(other: ReadonlySetLike<U>): Set<T & U>;
+  difference<U>(other: ReadonlySetLike<U>): Set<T>;
+  symmetricDifference<U>(other: ReadonlySetLike<U>): Set<T | U>;
+  isSubsetOf(other: ReadonlySetLike<unknown>): boolean;
+  isSupersetOf(other: ReadonlySetLike<unknown>): boolean;
+  isDisjointFrom(other: ReadonlySetLike<unknown>): boolean;
   [Symbol.iterator](): SetIterator<T>;
 }
 interface ReadonlySet<T> {
@@ -173,6 +186,13 @@ interface ReadonlySet<T> {
   entries(): SetIterator<[T, T]>;
   keys(): SetIterator<T>;
   values(): SetIterator<T>;
+  union<U>(other: ReadonlySetLike<U>): Set<T | U>;
+  intersection<U>(other: ReadonlySetLike<U>): Set<T & U>;
+  difference<U>(other: ReadonlySetLike<U>): Set<T>;
+  symmetricDifference<U>(other: ReadonlySetLike<U>): Set<T | U>;
+  isSubsetOf(other: ReadonlySetLike<unknown>): boolean;
+  isSupersetOf(other: ReadonlySetLike<unknown>): boolean;
+  isDisjointFrom(other: ReadonlySetLike<unknown>): boolean;
   [Symbol.iterator](): SetIterator<T>;
 }
 interface SetConstructor {
@@ -212,17 +232,41 @@ interface IteratorObject<T, TReturn = unknown, TNext = unknown> {
   next(value?: TNext): IteratorResult<T, TReturn>;
   return?(value?: TReturn): IteratorResult<T, TReturn>;
   throw?(e?: any): IteratorResult<T, TReturn>;
+  readonly [Symbol.toStringTag]: string;
   [Symbol.iterator](): IteratorObject<T, TReturn, TNext>;
+  map<U>(callbackfn: (value: T, index: number) => U): IteratorObject<U, undefined, unknown>;
+  filter<S extends T>(predicate: (value: T, index: number) => value is S): IteratorObject<S, undefined, unknown>;
+  filter(predicate: (value: T, index: number) => unknown): IteratorObject<T, undefined, unknown>;
+  take(limit: number): IteratorObject<T, undefined, unknown>;
+  drop(count: number): IteratorObject<T, undefined, unknown>;
+  flatMap<U>(
+    callback: (value: T, index: number) => Iterator<U, unknown, undefined> | Iterable<U, unknown, undefined>,
+  ): IteratorObject<U, undefined, unknown>;
+  reduce(callbackfn: (previousValue: T, currentValue: T, currentIndex: number) => T): T;
+  reduce(callbackfn: (previousValue: T, currentValue: T, currentIndex: number) => T, initialValue: T): T;
+  reduce<U>(callbackfn: (previousValue: U, currentValue: T, currentIndex: number) => U, initialValue: U): U;
+  toArray(): T[];
+  forEach(callbackfn: (value: T, index: number) => void): void;
+  some(predicate: (value: T, index: number) => unknown): boolean;
+  every(predicate: (value: T, index: number) => unknown): boolean;
+  find<S extends T>(predicate: (value: T, index: number) => value is S): S | undefined;
+  find(predicate: (value: T, index: number) => unknown): T | undefined;
 }
-interface ArrayIterator<T> {
+interface IteratorConstructor {
+  new <T, TResult = undefined, TNext = unknown>(): IteratorObject<T, TResult, TNext>;
+  readonly prototype: IteratorObject<any, any, any>;
+  from<T>(value: Iterator<T, unknown, undefined> | Iterable<T, unknown, undefined>): IteratorObject<T, undefined, unknown>;
+}
+declare var Iterator: IteratorConstructor;
+interface ArrayIterator<T> extends IteratorObject<T, undefined, unknown> {
   next(): IteratorResult<T, any>;
   [Symbol.iterator](): ArrayIterator<T>;
 }
-interface MapIterator<T> {
+interface MapIterator<T> extends IteratorObject<T, undefined, unknown> {
   next(): IteratorResult<T, any>;
   [Symbol.iterator](): MapIterator<T>;
 }
-interface SetIterator<T> {
+interface SetIterator<T> extends IteratorObject<T, undefined, unknown> {
   next(): IteratorResult<T, any>;
   [Symbol.iterator](): SetIterator<T>;
 }
@@ -246,7 +290,7 @@ interface Iterable<T, TReturn = any, TNext = any> {
 interface IterableIterator<T, TReturn = any, TNext = any> extends Iterator<T, TReturn, TNext> {
   [Symbol.iterator](): IterableIterator<T, TReturn, TNext>;
 }
-interface Generator<T = unknown, TReturn = any, TNext = any> {
+interface Generator<T = unknown, TReturn = any, TNext = any> extends IteratorObject<T, TReturn, TNext> {
   next(value?: TNext): IteratorResult<T, TReturn>;
   return(value: TReturn): IteratorResult<T, TReturn>;
   throw(e: any): IteratorResult<T, TReturn>;
@@ -321,6 +365,7 @@ interface Math {
   exp(x: number): number;
   expm1(x: number): number;
   floor(x: number): number;
+  f16round(x: number): number;
   fround(x: number): number;
   hypot(...values: number[]): number;
   imul(x: number, y: number): number;
@@ -366,6 +411,7 @@ interface DataView {
   readonly buffer: ArrayBuffer;
   readonly byteLength: number;
   readonly byteOffset: number;
+  getFloat16(byteOffset: number, littleEndian?: boolean): number;
   getFloat32(byteOffset: number, littleEndian?: boolean): number;
   getFloat64(byteOffset: number, littleEndian?: boolean): number;
   getInt8(byteOffset: number): number;
@@ -376,6 +422,7 @@ interface DataView {
   getUint32(byteOffset: number, littleEndian?: boolean): number;
   getBigInt64(byteOffset: number, littleEndian?: boolean): bigint;
   getBigUint64(byteOffset: number, littleEndian?: boolean): bigint;
+  setFloat16(byteOffset: number, value: number, littleEndian?: boolean): void;
   setFloat32(byteOffset: number, value: number, littleEndian?: boolean): void;
   setFloat64(byteOffset: number, value: number, littleEndian?: boolean): void;
   setInt8(byteOffset: number, value: number): void;
@@ -484,6 +531,16 @@ interface Uint8Array {
   values(): ArrayIterator<number>;
   with(index: number, value: number): Uint8Array;
   [Symbol.iterator](): ArrayIterator<number>;
+  toBase64(options?: { alphabet?: "base64" | "base64url" | undefined; omitPadding?: boolean | undefined }): string;
+  setFromBase64(
+    string: string,
+    options?: {
+      alphabet?: "base64" | "base64url" | undefined;
+      lastChunkHandling?: "loose" | "strict" | "stop-before-partial" | undefined;
+    },
+  ): { read: number; written: number };
+  toHex(): string;
+  setFromHex(string: string): { read: number; written: number };
   [index: number]: number;
 }
 interface Uint8ArrayConstructor {
@@ -494,6 +551,14 @@ interface Uint8ArrayConstructor {
   readonly BYTES_PER_ELEMENT: number;
   of(...items: number[]): Uint8Array;
   from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Uint8Array;
+  fromBase64(
+    string: string,
+    options?: {
+      alphabet?: "base64" | "base64url" | undefined;
+      lastChunkHandling?: "loose" | "strict" | "stop-before-partial" | undefined;
+    },
+  ): Uint8Array;
+  fromHex(string: string): Uint8Array;
 }
 declare var Uint8Array: Uint8ArrayConstructor;
 
@@ -757,6 +822,57 @@ interface Uint32ArrayConstructor {
 }
 declare var Uint32Array: Uint32ArrayConstructor;
 
+interface Float16Array {
+  readonly [Symbol.toStringTag]: "Float16Array";
+  readonly BYTES_PER_ELEMENT: number;
+  readonly buffer: ArrayBuffer;
+  readonly byteLength: number;
+  readonly byteOffset: number;
+  readonly length: number;
+  at(index: number): number | undefined;
+  copyWithin(target: number, start: number, end?: number): Float16Array;
+  entries(): ArrayIterator<[number, number]>;
+  every(predicate: (value: number, index: number, array: Float16Array) => unknown, thisArg?: any): boolean;
+  fill(value: number, start?: number, end?: number): Float16Array;
+  filter(predicate: (value: number, index: number, array: Float16Array) => any, thisArg?: any): Float16Array;
+  find(predicate: (value: number, index: number, obj: Float16Array) => boolean, thisArg?: any): number | undefined;
+  findIndex(predicate: (value: number, index: number, obj: Float16Array) => boolean, thisArg?: any): number;
+  findLast(predicate: (value: number, index: number, array: Float16Array) => unknown, thisArg?: any): number | undefined;
+  findLastIndex(predicate: (value: number, index: number, array: Float16Array) => unknown, thisArg?: any): number;
+  forEach(callbackfn: (value: number, index: number, array: Float16Array) => void, thisArg?: any): void;
+  includes(searchElement: number, fromIndex?: number): boolean;
+  indexOf(searchElement: number, fromIndex?: number): number;
+  join(separator?: string): string;
+  keys(): ArrayIterator<number>;
+  lastIndexOf(searchElement: number, fromIndex?: number): number;
+  map(callbackfn: (value: number, index: number, array: Float16Array) => number, thisArg?: any): Float16Array;
+  reduce(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float16Array) => any, initialValue?: any): any;
+  reduceRight(callbackfn: (previousValue: any, currentValue: number, currentIndex: number, array: Float16Array) => any, initialValue?: any): any;
+  reverse(): Float16Array;
+  set(array: any, offset?: number): void;
+  slice(start?: number, end?: number): Float16Array;
+  some(predicate: (value: number, index: number, array: Float16Array) => unknown, thisArg?: any): boolean;
+  sort(compareFn?: (a: number, b: number) => number | bigint): Float16Array;
+  subarray(begin?: number, end?: number): Float16Array;
+  toLocaleString(locales?: any, options?: any): string;
+  toReversed(): Float16Array;
+  toSorted(compareFn?: (a: number, b: number) => number): Float16Array;
+  toString(): string;
+  values(): ArrayIterator<number>;
+  with(index: number, value: number): Float16Array;
+  [Symbol.iterator](): ArrayIterator<number>;
+  [index: number]: number;
+}
+interface Float16ArrayConstructor {
+  readonly prototype: Float16Array;
+  new (length?: number): Float16Array;
+  new (array: Iterable<number>): Float16Array;
+  new (buffer: ArrayBuffer | SharedArrayBuffer, byteOffset?: number, length?: number): Float16Array;
+  readonly BYTES_PER_ELEMENT: number;
+  of(...items: number[]): Float16Array;
+  from(arrayLike: any, mapfn?: (v: any, k: number) => number, thisArg?: any): Float16Array;
+}
+declare var Float16Array: Float16ArrayConstructor;
 interface Float32Array {
   readonly [Symbol.toStringTag]: "Float32Array";
   readonly BYTES_PER_ELEMENT: number;
@@ -978,6 +1094,7 @@ interface PromiseConstructor {
   resolve(): Promise<void>;
   resolve<T>(value: T | PromiseLike<T>): Promise<T>;
   reject<T = never>(reason?: any): Promise<T>;
+  try<T, U extends unknown[]>(callbackFn: (...args: U) => T | PromiseLike<T>, ...args: U): Promise<Awaited<T>>;
   withResolvers<T>(): {
     promise: Promise<T>;
     resolve: (value: T | PromiseLike<T>) => void;
@@ -1140,6 +1257,22 @@ interface IntlLocale {
   minimize(): IntlLocale;
   toString(): string;
 }
+type DurationFormatUnit =
+  | "years"
+  | "months"
+  | "weeks"
+  | "days"
+  | "hours"
+  | "minutes"
+  | "seconds"
+  | "milliseconds"
+  | "microseconds"
+  | "nanoseconds";
+interface IntlDurationFormat {
+  format(duration: Partial<Record<DurationFormatUnit, number>>): string;
+  formatToParts(duration: Partial<Record<DurationFormatUnit, number>>): NumberFormatPart[];
+  resolvedOptions(): any;
+}
 interface DisplayNamesOptions {
   localeMatcher?: "lookup" | "best fit";
   style?: "long" | "short" | "narrow";
@@ -1158,6 +1291,7 @@ interface Intl {
   readonly PluralRules: IntlConstructor<IntlPluralRules>;
   readonly RelativeTimeFormat: IntlOptionalConstructor<IntlRelativeTimeFormat>;
   readonly ListFormat: IntlOptionalConstructor<IntlListFormat>;
+  readonly DurationFormat: IntlOptionalConstructor<IntlDurationFormat>;
   readonly Segmenter: IntlOptionalConstructor<IntlSegmenter>;
   readonly Locale: { new (tag: string | IntlLocale, options?: any): IntlLocale };
   readonly DisplayNames: {

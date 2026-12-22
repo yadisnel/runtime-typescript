@@ -11,6 +11,7 @@ usage or environment error.
 | `cargo xtask test` | `--target linux-x64\|linux-arm64`, `--musl`, `--reactor-backend io_uring\|epoll\|linux-aio`, `-- <cargo test options>` | Workspace and `std/` tests on the chosen target and reactor backend (FR-009, 002 FR-005) |
 | `cargo xtask coverage` | `--min <n>`, `--unit <crate>` | Coverage per crate and module (FR-010) |
 | `cargo xtask miri` | | Miri on modules without FFI (FR-012) |
+| `cargo xtask test262` | `--release`, `--filter <text>`, `--select` | The tests of test262 that 019 selects, and their selection (019 FR-002) |
 | `cargo xtask strict-suite` | | Strict-mode programs and their diagnostics (FR-020) |
 | `cargo xtask differential` | | Differential tests (FR-020) |
 | `cargo xtask bench-reference` | | Reference benchmark scenario (FR-020) |

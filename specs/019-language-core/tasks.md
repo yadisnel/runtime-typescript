@@ -11,7 +11,7 @@ Each implementation task makes the selected test262 tests of its members pass; t
 
 ## Phase 2: conformance first
 
-- [ ] T003 `crates/xtask/src/test262.rs`: runner and `--select`; fetch test262 at the pinned commit with SHA-256; selection committed (FR-002, SC-002)
+- [x] T003 `crates/xtask/src/test262.rs`: runner and `--select`; fetch test262 at the pinned commit with SHA-256; selection committed (FR-002, SC-002)
 - [ ] T004 `crates/rtc-tests/lang/`: rt-specific tests for every rt note of the contracts (integer indexes, no holes, per-core weak references, `console` line atomicity, `TZ` handling); fail first (FR-001)
 - [ ] T005 [US3] rejection programs for the Annex B members and the rejected `Object` and `Reflect` members with `strict::annex-b`, `strict::object-assign`, `strict::prototype`, `strict::proxy` (FR-016, FR-007)
 
