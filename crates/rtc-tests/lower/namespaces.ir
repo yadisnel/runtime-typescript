@@ -35,6 +35,10 @@ runtime rt_index_gap_fail(i64, i64) -> void safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#order() -> str span(main.ts:3:1) {
+    local log v0, 0
+    local mark v3
+    local items v5
+    local target v24
 block0:
     v0 = alloc_heap struct<0>
     v1 = strconst "" span(4:13)
@@ -203,6 +207,9 @@ block29(v93: str):
 }
 
 fn @main.ts#order.@arrow(v0: struct<1>, v1: str, v2: f64) -> f64 span(main.ts:5:16) {
+    local log v0, 0, 0
+    local name v1
+    local value v2
 block0:
     v3 = load_field v0, 0 span(6:5)
     v4 = load_field v3, 0
@@ -214,6 +221,9 @@ block0:
 }
 
 fn @main.ts#shared() -> str span(main.ts:16:1) {
+    local seen v0, 0
+    local last v1, 0
+    local read v5
 block0:
     v0 = alloc_heap struct<4>
     v1 = alloc_heap struct<4>
@@ -260,6 +270,8 @@ block4:
 }
 
 fn @main.ts#shared.@arrow(v0: struct<5>) -> str span(main.ts:19:16) {
+    local seen v0, 0, 0
+    local last v0, 1, 0
 block0:
     v1 = load_field v0, 0 span(19:33)
     v2 = load_field v1, 0
@@ -280,6 +292,8 @@ block0:
 }
 
 fn @main.ts#run() -> str span(main.ts:27:8) {
+    local before v0
+    local call v1
 block0:
     v0 = load_global 0 span(28:18)
     v1 = make_closure @main.ts#lib.ts#next.@value span(29:16)

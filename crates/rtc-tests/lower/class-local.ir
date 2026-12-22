@@ -35,6 +35,10 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_tdz_fail(str) -> void safepoint
 
 fn @main.ts#maker(v0: str) -> closure<(f64) -> ptr> span(main.ts:7:1) {
+    local prefix v0
+    local made v1, 0
+    local Item v4
+    local Item v4
 block0:
     v1 = alloc_heap struct<0>
     v2 = fconst.f64 0.0 span(8:14)
@@ -50,6 +54,8 @@ block0:
 }
 
 fn @main.ts#maker.@arrow(v0: struct<2>, v1: f64) -> ptr span(main.ts:19:10) {
+    local Item v0, 0
+    local n v1
 block0:
     v2 = load_field v0, 0 span(19:17)
     v3 = alloc_heap struct<3>
@@ -59,6 +65,11 @@ block0:
 }
 
 fn @main.ts#counters(v0: f64) -> str span(main.ts:22:1) {
+    local start v0
+    local Counter v2
+    local first v5
+    local second v7
+    local Counter v2
 block0:
     v1 = alloc_heap struct<4> span(23:3)
     store_field v1, 0, v0
@@ -114,6 +125,17 @@ block3:
 }
 
 fn @main.ts#inherited(v0: f64) -> str span(main.ts:42:1) {
+    local step v0
+    local Base v2
+    local extra v6
+    local Derived v8
+    local shapes v10
+    local text v15
+    local text v51
+    local text v17
+    local shape v21
+    local Base v2
+    local Derived v8
 block0:
     v1 = alloc_heap struct<6> span(43:3)
     store_field v1, 0, v0
@@ -196,6 +218,10 @@ block10:
 }
 
 fn @main.ts#hoisted() -> str span(main.ts:70:1) {
+    local early v4
+    local Late v0, 0
+    local other v2
+    local Late v6
 block0:
     v0 = alloc_heap struct<10>
     v1 = alloc_heap struct<11>
@@ -215,6 +241,7 @@ block0:
 }
 
 fn @main.ts#hoisted.other(v0: struct<11>) -> str span(main.ts:78:3) {
+    local Late v0, 0, 0
 block0:
     v1 = load_field v0, 0 span(79:12)
     v2 = load_field v1, 1
@@ -235,6 +262,7 @@ block2:
 }
 
 fn @main.ts#hoisted.@arrow(v0: struct<13>) -> str span(main.ts:71:17) {
+    local Late v0, 0, 0
 block0:
     v1 = load_field v0, 0 span(71:23)
     v2 = load_field v1, 1
@@ -255,6 +283,16 @@ block2:
 }
 
 fn @main.ts#eachStep() -> str span(main.ts:84:1) {
+    local all v1
+    local text v14
+    local text v26
+    local text v16
+    local i v2
+    local i v13
+    local i v3
+    local Step v7
+    local step v20
+    local Step v7
 block0:
     v0 = iconst.i64 0 span(85:24)
     v1 = alloc_heap array<ptr>, v0
@@ -317,6 +355,19 @@ block13:
 }
 
 fn @main.ts#sameClass() -> str span(main.ts:101:1) {
+    local tests v1
+    local objects v3
+    local text v20
+    local text v42
+    local text v22
+    local text v30
+    local i v4
+    local i v19
+    local i v5
+    local Own v9
+    local test v26
+    local object v34
+    local Own v9
 block0:
     v0 = iconst.i64 0 span(102:49)
     v1 = alloc_heap array<closure<(ptr) -> i1>>, v0
@@ -394,6 +445,8 @@ block15(v40: str):
 }
 
 fn @main.ts#sameClass.@arrow(v0: struct<18>, v1: ptr) -> i1 span(main.ts:108:16) {
+    local Own v0, 0
+    local value v1
 block0:
     v2 = load_field v0, 0 span(108:27)
     v3 = instance_of v1, struct<19>
@@ -411,6 +464,8 @@ block3:
 }
 
 fn @main.ts#nested() -> str span(main.ts:120:1) {
+    local Outer v1
+    local Outer v1
 block0:
     v0 = alloc_heap struct<20> span(121:3)
     v1 = cast.ptr v0
@@ -424,6 +479,14 @@ block0:
 }
 
 fn @main.ts#run() -> str span(main.ts:155:8) {
+    local a v1
+    local b v3
+    local first v7
+    local texts v9
+    local out v34
+    local out v50
+    local out v41
+    local text v45
 block0:
     v0 = strconst "a" span(156:19)
     v1 = call @main.ts#maker(v0) span(156:13)
@@ -516,6 +579,10 @@ block14:
 }
 
 fn @main.ts#maker.Item.@constructor(v0: struct<3>, v1: ptr, v2: f64) -> void span(main.ts:9:3) {
+    local prefix v3, 1
+    local made v3, 0, 0
+    local n v2
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     v3 = cast.struct<1> v1
@@ -530,6 +597,9 @@ block0:
 }
 
 fn @main.ts#maker.Item.name(v0: struct<3>) -> str span(main.ts:15:5) {
+    local prefix v2, 1
+    local made v2, 0, 0
+    local this v0
 block0:
     v1 = load_field v0, 0
     v2 = cast.struct<1> v1
@@ -554,6 +624,9 @@ block0:
 }
 
 fn @main.ts#counters.Counter.@static.bump(v0: ptr, v1: f64) -> f64 span(main.ts:25:5) {
+    local start v2, 0
+    local by v1
+    local this v0
 block0:
     v2 = cast.struct<4> v0
     v3 = cast.ptr v2 span(26:7)
@@ -568,6 +641,8 @@ block0:
 }
 
 fn @main.ts#counters.Counter.@constructor(v0: struct<5>, v1: ptr) -> void span(main.ts:23:3) {
+    local start v2, 0
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     v2 = cast.struct<4> v1
@@ -579,6 +654,8 @@ block0:
 }
 
 fn @main.ts#counters.Counter.twin(v0: struct<5>) -> ptr span(main.ts:30:5) {
+    local start v2, 0
+    local this v0
 block0:
     v1 = load_field v0, 0
     v2 = cast.struct<4> v1
@@ -590,6 +667,9 @@ block0:
 }
 
 fn @main.ts#counters.Counter.isMine(v0: struct<5>, v1: ptr) -> i1 span(main.ts:33:5) {
+    local start v3, 0
+    local other v1
+    local this v0
 block0:
     v2 = load_field v0, 0
     v3 = cast.struct<4> v2
@@ -609,6 +689,8 @@ block3:
 }
 
 fn @main.ts#inherited.Base.@static.of(v0: ptr) -> str span(main.ts:49:5) {
+    local step v1, 0
+    local this v0
 block0:
     v1 = cast.struct<6> v0
     v2 = strconst "of " span(50:14)
@@ -620,6 +702,8 @@ block0:
 }
 
 fn @main.ts#inherited.Base.@static.of.@of.main.ts#inherited.Derived(v0: ptr) -> str span(main.ts:49:5) {
+    local step v3, 0
+    local this v0
 block0:
     v1 = cast.struct<7> v0
     v2 = load_field v1, 0
@@ -635,6 +719,8 @@ block0:
 }
 
 fn @main.ts#inherited.Base.@constructor(v0: struct<8>, v1: ptr) -> void span(main.ts:43:3) {
+    local step v2, 0
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     v2 = cast.struct<6> v1
@@ -644,6 +730,8 @@ block0:
 }
 
 fn @main.ts#inherited.Base.area(v0: struct<8>) -> f64 span(main.ts:46:5) {
+    local step v2, 0
+    local this v0
 block0:
     v1 = load_field v0, 0
     v2 = cast.struct<6> v1
@@ -654,6 +742,9 @@ block0:
 }
 
 fn @main.ts#inherited.Derived.@static.both(v0: ptr) -> str span(main.ts:58:5) {
+    local Base v1, 0
+    local extra v1, 1
+    local this v0
 block0:
     v1 = cast.struct<7> v0
     v2 = cast.struct<7> v0 span(59:14)
@@ -670,6 +761,9 @@ block0:
 }
 
 fn @main.ts#inherited.Derived.@constructor(v0: struct<9>, v1: ptr) -> void span(main.ts:54:3) {
+    local Base v2, 0
+    local extra v2, 1
+    local this v0
 block0:
     store_field.barrier v0, 2, v1
     v2 = cast.struct<7> v1
@@ -682,6 +776,9 @@ block0:
 }
 
 fn @main.ts#inherited.Derived.area(v0: struct<9>) -> f64 span(main.ts:55:5) {
+    local Base v2, 0
+    local extra v2, 1
+    local this v0
 block0:
     v1 = load_field v0, 2
     v2 = cast.struct<7> v1
@@ -696,6 +793,9 @@ block0:
 }
 
 fn @main.ts#hoisted.Late.@constructor(v0: struct<12>, v1: ptr, v2: str) -> void span(main.ts:72:3) {
+    local other v3, 0
+    local value v2
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     v3 = cast.struct<14> v1
@@ -704,6 +804,8 @@ block0:
 }
 
 fn @main.ts#hoisted.Late.text(v0: struct<12>) -> str span(main.ts:74:5) {
+    local other v2, 0
+    local this v0
 block0:
     v1 = load_field v0, 0
     v2 = cast.struct<14> v1
@@ -716,6 +818,8 @@ block0:
 }
 
 fn @main.ts#eachStep.Step.@constructor(v0: struct<16>, v1: ptr) -> void span(main.ts:87:5) {
+    local i v2, 0
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     v2 = cast.struct<15> v1
@@ -723,6 +827,8 @@ block0:
 }
 
 fn @main.ts#eachStep.Step.name(v0: struct<16>) -> str span(main.ts:88:7) {
+    local i v2, 0
+    local this v0
 block0:
     v1 = load_field v0, 0
     v2 = cast.struct<15> v1
@@ -737,6 +843,8 @@ block0:
 }
 
 fn @main.ts#sameClass.Own.@constructor(v0: struct<19>, v1: ptr) -> void span(main.ts:105:5) {
+    local i v2, 0
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     v2 = cast.struct<17> v1
@@ -746,6 +854,8 @@ block0:
 }
 
 fn @main.ts#nested.Outer.@constructor(v0: struct<21>, v1: ptr, v2: f64) -> void span(main.ts:121:3) {
+    local level v2
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     v3 = cast.struct<20> v1
@@ -754,6 +864,10 @@ block0:
 }
 
 fn @main.ts#nested.Outer.down(v0: struct<21>) -> str span(main.ts:123:5) {
+    local outer v3
+    local Inner v6
+    local Inner v6
+    local this v0
 block0:
     v1 = load_field v0, 0
     v2 = cast.struct<20> v1
@@ -777,6 +891,9 @@ block0:
 }
 
 fn @main.ts#nested.Outer.down.Inner.@constructor(v0: struct<23>, v1: ptr) -> void span(main.ts:125:7) {
+    local outer v2, 1
+    local Outer v2, 0
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     v2 = cast.struct<22> v1
@@ -784,6 +901,9 @@ block0:
 }
 
 fn @main.ts#nested.Outer.down.Inner.up(v0: struct<23>) -> ptr span(main.ts:126:9) {
+    local outer v2, 1
+    local Outer v2, 0
+    local this v0
 block0:
     v1 = load_field v0, 0
     v2 = cast.struct<22> v1
@@ -798,6 +918,8 @@ block0:
 }
 
 fn @main.ts#InBlock.@constructor(v0: struct<24>, v1: ptr) -> void span(main.ts:139:3) {
+    local hidden v2, 0
+    local this v0
 block0:
     store_field.barrier v0, 0, v1
     v2 = cast.struct<25> v1
@@ -805,6 +927,8 @@ block0:
 }
 
 fn @main.ts#InBlock.show(v0: struct<24>) -> str span(main.ts:148:5) {
+    local hidden v2, 0
+    local this v0
 block0:
     v1 = load_field v0, 0
     v2 = cast.struct<25> v1
@@ -821,6 +945,10 @@ block0:
 }
 
 fn @main.ts#@init() -> void span(main.ts:3:1) {
+    local hidden v1
+    local InBlock v3
+    local add v7
+    local InBlock v3
 block0:
     v0 = strconst "" span(136:14)
     store_global 0, v0 span(136:1)
@@ -851,6 +979,7 @@ block0:
 }
 
 fn @main.ts#@init.@arrow(v0: struct<26>) -> void span(main.ts:142:19) {
+    local InBlock v0, 0
 block0:
     v1 = load_field v0, 0 span(143:9)
     v2 = cast.struct<25> v1

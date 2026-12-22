@@ -13,5 +13,10 @@
 
 ## R3. CLDR data generated per project
 
-- Decision: `rt-cldrgen` generates the data of the locales of `[i18n] locales` only (D-034, D-050).
-- Reason: full ICU data is tens of megabytes; most applications use a few locales.
+- Decision: `rt-cldrgen` writes the data of every locale once, in `crates/rt-cldr`, and `rt build` embeds the part of
+  the locales of `[i18n] locales` with `Bundles::select` and `LocaleTables::select` (D-034, D-050).
+- Reason: the data of every locale takes 18.5 MB, and that of one locale with what it inherits takes 0.7 MB.
+- The bundles keep the paths of ICU's (`calendar/gregorian/dayNames/format/wide/1`), its aliases and its inheritance.
+  Each equal part is stored once.
+- `Granularity::Word` follows UAX #29. The words of `Intl.Segmenter` in Node come from the rules of ICU
+  (`brkitr/rules/word.txt`) and its dictionaries for Chinese, Japanese, Thai, Lao, Khmer and Burmese; T037 adds both.

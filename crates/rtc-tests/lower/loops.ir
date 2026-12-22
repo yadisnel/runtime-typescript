@@ -4,6 +4,36 @@ runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 runtime rt_string_concat(str, str, i8) -> str safepoint
 
 fn @main.ts#loops(v0: f64) -> str span(main.ts:1:1) {
+    local limit v0
+    local out v1
+    local out v18
+    local out v30
+    local out v50
+    local out v83
+    local out v87
+    local out v4
+    local out v9
+    local out v19
+    local out v33
+    local out v39
+    local out v51
+    local out v58
+    local out v84
+    local n v11
+    local n v32
+    local n v36
+    local n v20
+    local n v34
+    local i v2
+    local i v10
+    local i v5
+    local step v3
+    local a v42
+    local a v55
+    local a v52
+    local b v53
+    local b v65
+    local b v59
 block0:
     v1 = strconst "" span(2:13)
     v2 = fconst.f64 0.0 span(3:16)
