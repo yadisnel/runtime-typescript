@@ -24,7 +24,7 @@
 | `dependencies`, `dev-dependencies` | tables | none | 059 |
 | `registries` | table; `default` is the address of the registry of the packages | D-014 | 059, 061 |
 | `crates` | table | none | 060 |
-| `tls.mode`, `tls.domains`, `tls.email`, `tls.ca`, `tls.storage`, `tls.storage_key` | see 032 | `"files"` | 032 |
+| `tls.mode`, `tls.domains`, `tls.email`, `tls.ca`, `tls.storage`, `tls.storage_key`, `tls.ca_account`, `tls.ca_account_key` | see 032 | `"files"` | 032 |
 | `limits.h2.*`, `limits.multipart_parts`, `limits.multipart_files`, `limits.multipart_part`, `limits.regex_max_steps` | see 033, 056 | see 033, 056 | 033, 056 |
 | `routing.trailing_slash`, `routing.base_path`, `routing.hosts`, `[[redirects]]`, `[[rewrites]]` | see 033 | none | 033 |
 | `http.client.allow`, `http.client.deny` | CIDR lists | none | 034 |

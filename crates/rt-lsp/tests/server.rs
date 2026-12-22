@@ -8,7 +8,7 @@ use std::thread::sleep;
 use rt_json_core::{Value, parse};
 use rt_lsp::message::{ErrorCode, object, read, write};
 use rt_lsp::overlay::Overlay;
-use rt_lsp::server::{DEBOUNCE, Language, Published, Refusal, serve};
+use rt_lsp::server::{DEBOUNCE, Found, Language, Refusal, serve};
 use rt_lsp::uri;
 
 struct Words {
@@ -24,9 +24,10 @@ impl Language for Words {
         self.folders = folders;
     }
 
-    fn check(&mut self, documents: &Overlay) -> Vec<Published> {
+    fn check(&mut self, documents: &Overlay) -> Found {
         let found = |text: &str| text.matches("wrong").map(Value::from).collect();
-        documents.iter().map(|(path, document)| (uri::of(path), found(&document.text))).collect()
+        let files = documents.iter().map(|(path, document)| (uri::of(path), found(&document.text))).collect();
+        Found { files, notes: Vec::new() }
     }
 
     fn answer(&mut self, method: &str, _: &Value, documents: &Overlay) -> Option<Result<Value, Refusal>> {

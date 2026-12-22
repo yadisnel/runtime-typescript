@@ -5,4 +5,6 @@
 #![forbid(unsafe_code)]
 
 pub mod locale;
+pub mod regexp;
 pub mod string;
+mod wtf8;

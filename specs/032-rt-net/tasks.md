@@ -25,9 +25,9 @@ Tests of each story come first and are seen to fail.
 ## Automatic HTTPS
 
 - [ ] T012 [US4] `std/net/tests/`: Pebble fixture with issue, renewal and replica tests; fail first (FR-008, FR-009, SC-004, SC-005)
-- [ ] T013 [US4] `crates/rt-std-net/src/acme/` and `crates/rt-cli/src/cmd/tls.rs`: `[tls] mode`, `ACME challenges`, `renewal`, `account and key storage`, `OCSP stapling`, `rt tls status` (FR-007, FR-008, FR-009, FR-010, FR-011, FR-012)
-- [ ] T014 `crates/rt-std-net/src/acme/store.rs`: sealed storage of keys (FR-010, SC-006)
-- [ ] T015 `crates/rt-std-net/src/tls.rs`: OCSP stapling (FR-011)
+- [ ] T013 [US4] `crates/rt-std-net/src/acme/` and `crates/rt-cli/src/cmd/tls.rs`: `[tls] mode`, `ACME challenges`, `renewal`, `account and key storage`, `OCSP stapling`, `rt tls status` (FR-007, FR-008, FR-009, FR-010, FR-011, FR-012). The protocol, the proofs, the times of renewal and the account of a customer are written in the crate and tested against an authority of the tests. The host over `TlsStream`, the route and ALPN on every core, the record in `rt:storage`, the lease of 044 and `crates/rt-cli/src/cmd/tls.rs` are missing
+- [x] T014 `crates/rt-std-net/src/acme/store.rs`: sealed storage of keys (FR-010, SC-006)
+- [ ] T015 `crates/rt-std-net/src/tls.rs`: OCSP stapling (FR-011). The stapler asks, checks, keeps and gives the time of the next request. The request over HTTP and the reload of the configuration of `rt-tls` on every core are missing
 - [ ] T016 `crates/rt-cli/src/cmd/tls.rs`: metrics and status (FR-012)
 
 ## Fuzzing (D-054)

@@ -256,6 +256,7 @@ impl Checker {
     }
 
     fn bind_object(&mut self, object: &rtc_swc::ast::ObjectPat, ty: TypeId, binding: Binding, origin: Origin) {
+        self.ir.context(self.file, object.span, ty);
         let mut taken: Vec<String> = Vec::new();
         for prop in &object.props {
             match prop {

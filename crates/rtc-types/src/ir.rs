@@ -144,6 +144,7 @@ pub(crate) struct Tables {
     array_patterns: HashMap<(usize, Span), TypeId>,
     instantiations: Vec<Instantiation>,
     type_arguments: HashMap<(usize, Span), TypeArguments>,
+    contexts: HashMap<(usize, Span), TypeId>,
     /// What the declarations being checked before their turn have replaced, oldest first.
     replaced: Vec<Replaced>,
     /// How many of those declarations are open.
@@ -158,6 +159,7 @@ enum Replaced {
     Call((usize, Span), Callee),
     ArrayPattern((usize, Span), TypeId),
     TypeArguments((usize, Span), TypeArguments),
+    Context((usize, Span), TypeId),
 }
 
 /// The type arguments of a call or a `new` of generic code, written or inferred.
@@ -207,6 +209,13 @@ impl Tables {
         self.keep(before.map(|arguments| Replaced::TypeArguments((file, span), arguments)));
     }
 
+    /// Records the type that the object literal at `span` in `file` is given to, or that the object pattern there
+    /// takes apart.
+    pub fn context(&mut self, file: usize, span: Span, ty: TypeId) {
+        let before = self.contexts.insert((file, span), ty);
+        self.keep(before.map(|ty| Replaced::Context((file, span), ty)));
+    }
+
     fn keep(&mut self, replaced: Option<Replaced>) {
         if self.out_of_turn > 0 {
             self.replaced.extend(replaced);
@@ -241,13 +250,17 @@ impl Tables {
                 Replaced::TypeArguments(key, arguments) => {
                     self.type_arguments.insert(key, arguments);
                 }
+                Replaced::Context(key, ty) => {
+                    self.contexts.insert(key, ty);
+                }
             }
         }
     }
 
     /// Gives each type recorded what `f` makes of it.
     pub fn map_types(&mut self, f: &mut impl FnMut(TypeId) -> TypeId) {
-        self.expr_types.values_mut().chain(self.array_patterns.values_mut()).for_each(|ty| *ty = f(*ty));
+        let of_expressions = self.expr_types.values_mut().chain(self.contexts.values_mut());
+        of_expressions.chain(self.array_patterns.values_mut()).for_each(|ty| *ty = f(*ty));
         let instantiated = self.instantiations.iter_mut().flat_map(|i| &mut i.arguments);
         let given = self.type_arguments.values_mut().flat_map(|given| &mut given.arguments);
         instantiated.chain(given).for_each(|ty| *ty = f(*ty));
@@ -398,6 +411,13 @@ impl Program {
         self.tables.type_arguments.get(&(file, span))
     }
 
+    /// The type that the object literal at `span` of the module of `file` is given to, or that the object pattern there
+    /// takes apart: the one that declares the properties their keys name. None for a literal that nothing expects.
+    #[must_use]
+    pub fn context_of(&self, file: usize, span: Span) -> Option<TypeId> {
+        self.tables.contexts.get(&(file, span)).copied()
+    }
+
     /// The class whose instances have type `instance`.
     #[must_use]
     pub fn class_of_instance(&self, instance: TypeId) -> Option<usize> {
@@ -486,4 +506,26 @@ fn visit<'a>(
     }
     visiting.pop();
     order.push(file);
+}
+
+#[cfg(test)]
+mod tests {
+    use rtc_swc::common::{BytePos, Span};
+
+    use super::Tables;
+    use crate::intern::well_known;
+
+    #[test]
+    fn a_context_keeps_the_last_type_and_gets_back_the_one_before_code_checked_out_of_its_turn() {
+        let span = Span { lo: BytePos(1), hi: BytePos(9) };
+        let mut tables = Tables::default();
+        tables.context(0, span, well_known::STRING);
+        tables.context(0, span, well_known::NUMBER);
+        assert_eq!(tables.contexts.get(&(0, span)), Some(&well_known::NUMBER));
+        let turn = tables.begin_out_of_turn();
+        tables.context(0, span, well_known::BOOLEAN);
+        assert_eq!(tables.contexts.get(&(0, span)), Some(&well_known::BOOLEAN));
+        tables.end_out_of_turn(turn);
+        assert_eq!(tables.contexts.get(&(0, span)), Some(&well_known::NUMBER));
+    }
 }

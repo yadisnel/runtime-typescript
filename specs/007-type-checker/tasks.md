@@ -43,3 +43,4 @@
 
 - [ ] T023 agreement gate at zero false acceptances and the position agreement of SC-002, with `known-differences.md` written (SC-001, SC-002)
 - [x] T024 coverage of `rtc-types` at 95 % (SC-001)
+- [x] T025 [US2] `crates/rtc-types/src/ir.rs`: `Program::context_of(file, span)`, the type an object literal is given to or an object pattern takes apart, for the names of 064 (FR-007)

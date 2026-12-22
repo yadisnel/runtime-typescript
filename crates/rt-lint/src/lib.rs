@@ -5,7 +5,7 @@
 
 mod functions;
 mod module;
-mod names;
+pub mod names;
 mod nodes;
 mod rules;
 mod words;
