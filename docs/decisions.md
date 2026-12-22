@@ -712,3 +712,15 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   The `main` that Rust writes does not run. `rt-start` ignores `SIGPIPE` as it does, and `rt_runtime::start::arguments()`
   gives the arguments, because `std::env::args()` is empty in these executables with musl.
 - Affects: 002, 012, 013, 054, 058
+
+## D-067. Processor instructions in the copied hash and cipher crates
+
+- Date and author: 22-12-2026, session, on 021 T001
+- Context: `teseladb-hash` and `teseladb-crypto` choose at run time between portable code and the instructions of the
+  processor for CRC-32C, Adler-32, SHA-1, SHA-256 and AES. A function with `#[target_feature]` is called from ordinary
+  code in an `unsafe` block, because the caller answers for the processor having the instructions. Both crates deny
+  `unsafe` at their root and lift that in `src/arch/`. The constitution allows `unsafe` in the modules a decision names.
+- Decision: `rt-hash` and `rt-crypto` keep their `unsafe` in `src/arch/`, where every function is called after the
+  detection of the instructions it uses. The rest of both crates denies it, and `cargo xtask check-deps` fails when
+  another file lifts the lint. Every accelerated function has a portable one that the tests compare it with.
+- Affects: 001, 011, 018, 021, 032, 046
