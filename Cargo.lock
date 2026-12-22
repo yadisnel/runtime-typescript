@@ -60,6 +60,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-link"
+version = "0.1.0"
+dependencies = [
+ "rt-dwarf",
+ "rt-object",
+]
+
+[[package]]
 name = "rt-names"
 version = "0.1.0"
 
