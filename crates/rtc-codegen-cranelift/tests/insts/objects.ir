@@ -1,0 +1,237 @@
+; @fields_heap(2.5, "ab") = abab
+; @fields_stack(2.5, "ab") = abab
+; @small(-3) = -3
+; @is_point(1) = 1
+; @is_point3(1) = 1
+; @is_point3(0) = 0
+; @is_other(1) = 0
+; @inherited(4.5) = 4.5
+; @identity() = 1
+; @holds("kept") = kept
+; @globals(1.25) = 2.5
+; @binding("bound") = bound
+; @churn(20000) = 20000
+module "objects.ts"
+file "objects.ts"
+shape 0 Point { x: f64, name: str, note?: str, flag: i1, small: i8, count?: i32 }
+shape 1 Point3 extends 0 { x: f64, name: str, note?: str, flag: i1, small: i8, count?: i32, z: f64 }
+shape 2 Holder { value: union<0>, call: closure<(i32) -> i32>, next: ptr }
+shape 3 Other { x: f64 }
+union 0 = str | f64 | undefined
+global 0 @total: f64
+global 1 @held: union<0>
+global 2 @last: struct<0>
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @fields_heap(v0: f64, v1: str) -> str span(objects.ts:1:1) {
+block0:
+    v2 = alloc_heap struct<0>
+    store_field v2, 0, v0
+    store_field.barrier v2, 1, v1
+    v3 = load_field v2, 0
+    v4 = fcmp.eq v3, v0
+    v5 = has_field v2, 2
+    v6 = has_field v2, 5
+    v7 = load_field v2, 3
+    v8 = bor v5, v6
+    v9 = bor v8, v7
+    branch v9, block1, block2
+block1:
+    v10 = strconst "wrong"
+    return v10
+block2:
+    store_field.barrier v2, 2, v1
+    v11 = iconst.i32 5
+    store_field v2, 5, v11
+    v12 = has_field v2, 2
+    v13 = has_field v2, 5
+    v14 = band v12, v13
+    branch v14, block3, block1
+block3:
+    v15 = load_field v2, 1
+    v16 = load_field v2, 2
+    v17 = iconst.i8 0
+    v18 = call_runtime rt_string_concat(v15, v16, v17)
+    return v18
+}
+
+fn @fields_stack(v0: f64, v1: str) -> str span(objects.ts:1:1) {
+block0:
+    v2 = alloc_stack struct<0>
+    store_field v2, 0, v0
+    store_field.barrier v2, 1, v1
+    v3 = load_field v2, 0
+    v4 = fcmp.eq v3, v0
+    v5 = has_field v2, 2
+    v6 = has_field v2, 5
+    v7 = load_field v2, 3
+    v8 = bor v5, v6
+    v9 = bor v8, v7
+    branch v9, block1, block2
+block1:
+    v10 = strconst "wrong"
+    return v10
+block2:
+    store_field.barrier v2, 2, v1
+    v11 = iconst.i32 5
+    store_field v2, 5, v11
+    v12 = has_field v2, 2
+    v13 = has_field v2, 5
+    v14 = band v12, v13
+    branch v14, block3, block1
+block3:
+    v15 = load_field v2, 1
+    v16 = load_field v2, 2
+    v17 = iconst.i8 0
+    v18 = call_runtime rt_string_concat(v15, v16, v17)
+    return v18
+}
+
+fn @small(v0: i8) -> i8 span(objects.ts:1:1) {
+block0:
+    v1 = alloc_heap struct<0>
+    store_field v1, 4, v0
+    v2 = load_field v1, 4
+    return v2
+}
+
+fn @make(v0: i1) -> ptr span(objects.ts:1:1) {
+block0:
+    branch v0, block1, block2
+block1:
+    v1 = alloc_heap struct<1>
+    v2 = cast.ptr v1
+    return v2
+block2:
+    v3 = alloc_heap struct<0>
+    v4 = cast.ptr v3
+    return v4
+}
+
+fn @is_point(v0: i1) -> i1 span(objects.ts:1:1) {
+block0:
+    v1 = call @make(v0)
+    v2 = instance_of v1, struct<0>
+    return v2
+}
+
+fn @is_point3(v0: i1) -> i1 span(objects.ts:1:1) {
+block0:
+    v1 = call @make(v0)
+    v2 = instance_of v1, struct<1>
+    return v2
+}
+
+fn @is_other(v0: i1) -> i1 span(objects.ts:1:1) {
+block0:
+    v1 = call @make(v0)
+    v2 = instance_of v1, struct<3>
+    return v2
+}
+
+fn @inherited(v0: f64) -> f64 span(objects.ts:1:1) {
+block0:
+    v1 = alloc_heap struct<1>
+    v2 = cast.struct<0> v1
+    store_field v2, 0, v0
+    v3 = load_field v1, 0
+    return v3
+}
+
+fn @identity() -> i1 span(objects.ts:1:1) {
+block0:
+    v0 = alloc_heap struct<3>
+    v1 = alloc_heap struct<3>
+    v2 = icmp.eq v0, v0
+    v3 = icmp.ne v0, v1
+    v4 = band v2, v3
+    return v4
+}
+
+fn @holds(v0: str) -> str span(objects.ts:1:1) {
+block0:
+    v1 = alloc_heap struct<2>
+    v2 = make_union 0, 0, v0
+    store_field.barrier v1, 0, v2
+    v3 = load_field v1, 0
+    v4 = union_payload v3, 0
+    return v4
+}
+
+fn @globals(v0: f64) -> f64 span(objects.ts:1:1) {
+block0:
+    v1 = load_global 0
+    v2 = fadd v1, v0
+    v3 = fadd v2, v0
+    store_global 0, v3
+    v4 = load_global 0
+    return v4
+}
+
+fn @binding(v0: str) -> str span(objects.ts:1:1) {
+block0:
+    v1 = make_union 0, 0, v0
+    store_global 1, v1
+    v2 = alloc_heap struct<0>
+    store_field.barrier v2, 1, v0
+    store_global 2, v2
+    v3 = iconst.i32 20000
+    v4 = call @churn(v3)
+    v5 = load_global 1
+    v6 = union_payload v5, 0
+    v7 = load_global 2
+    v8 = load_field v7, 1
+    v9 = streq v6, v8
+    branch v9, block1, block2
+block1:
+    return v6
+block2:
+    unreachable
+}
+
+fn @churn(v0: i32) -> i32 span(objects.ts:1:1) {
+block0:
+    v1 = iconst.i32 0
+    v2 = alloc_heap struct<2>
+    v3 = cast.ptr v2
+    jump block1(v1, v3)
+block1(v4: i32, v5: ptr):
+    preempt_check
+    v6 = icmp.slt v4, v0
+    branch v6, block2, block3
+block2:
+    v7 = alloc_heap struct<2>
+    store_field.barrier v7, 2, v5
+    v8 = strconst "a"
+    v9 = iconst.i8 0
+    v10 = call_runtime rt_string_concat(v8, v8, v9)
+    v11 = make_union 0, 0, v10
+    store_field.barrier v7, 0, v11
+    v12 = cast.ptr v7
+    v13 = iconst.i32 1
+    v14 = iadd.checked v4, v13
+    jump block1(v14, v12)
+block3:
+    v15 = iconst.i32 0
+    jump block4(v15, v5)
+block4(v16: i32, v17: ptr):
+    preempt_check
+    v18 = icmp.slt v16, v0
+    branch v18, block5, block8
+block5:
+    v19 = cast.struct<2> v17
+    v20 = load_field v19, 0
+    v21 = union_payload v20, 0
+    v22 = strconst "aa"
+    v23 = streq v21, v22
+    branch v23, block6, block7
+block6:
+    v24 = load_field v19, 2
+    v25 = iconst.i32 1
+    v26 = iadd.checked v16, v25
+    jump block4(v26, v24)
+block7:
+    return v16
+block8:
+    return v16
+}

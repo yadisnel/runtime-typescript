@@ -61,6 +61,15 @@ pub struct Unsupported {
     pub what: String,
 }
 
+impl Unsupported {
+    /// Where it starts and ends in the text of its file.
+    #[must_use]
+    pub const fn place(&self) -> (u32, u32) {
+        // The parser counts from 1.
+        (self.span.lo.0 - 1, self.span.hi.0 - 1)
+    }
+}
+
 /// The IR of a program.
 #[derive(Clone, Debug, Default)]
 pub struct Lowered {

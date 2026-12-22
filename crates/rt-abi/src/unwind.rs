@@ -12,12 +12,8 @@ use std::ptr::NonNull;
 use rt_gc::{Heap, Roots};
 
 #[cfg(not(miri))]
-use crate::error::ErrorObject;
-#[cfg(not(miri))]
 use crate::fail::{EXIT_UNCAUGHT, end};
 use crate::lsda::{Landing, landing};
-#[cfg(not(miri))]
-use crate::string_object::bytes;
 
 /// The class of rt's exceptions in the Itanium ABI: vendor `ATBI`, language `RTTS`.
 const CLASS: u64 = u64::from_be_bytes(*b"ATBIRTTS");
@@ -108,21 +104,14 @@ pub(crate) extern "C" fn uncaught(_reason: i32) -> ! {
         // SAFETY: the exceptions of the list are alive.
         list.last().and_then(|exception| NonNull::new(unsafe { exception.as_ref() }.error))
     });
-    let message = error.map_or_else(|| "an unknown error".to_owned(), describe);
+    let message = error.map_or_else(
+        || "an unknown error".to_owned(),
+        |error| {
+            // SAFETY: the list keeps the error of an exception in flight.
+            unsafe { crate::backtrace::stack(error) }
+        },
+    );
     end(&format!("rt: uncaught error: {message}"), EXIT_UNCAUGHT)
-}
-
-/// `name: message` of an error.
-#[cfg(not(miri))]
-fn describe(error: NonNull<u8>) -> String {
-    // SAFETY: a live error, whose first fields are strings.
-    unsafe {
-        let fields = error.cast::<ErrorObject>().as_ref();
-        let text = |string: *mut u8| {
-            NonNull::new(string).map_or_else(String::new, |s| String::from_utf8_lossy(bytes(s)).into_owned())
-        };
-        format!("{}: {}", text(fields.name), text(fields.message))
-    }
 }
 
 const SEARCH_PHASE: i32 = 1;

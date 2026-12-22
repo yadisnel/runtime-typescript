@@ -99,6 +99,18 @@ impl Output {
 const TEMPLATE: OptionSpec =
     OptionSpec { name: "--template", value: Some("name"), help: "what the project starts with: minimal" };
 
+const BUILD: &[OptionSpec] = &[
+    OptionSpec { name: "--target", value: Some("linux-x64|linux-arm64"), help: "the machine where it runs" },
+    OptionSpec { name: "--libc", value: Some("musl|gnu"), help: "the C library: inside, or that of the system" },
+    OptionSpec { name: "--cpu", value: Some("level"), help: "the level of the processor, instead of `build.cpu`" },
+    OptionSpec { name: "--strip", value: None, help: "leave out the symbols and the debugging information" },
+    OptionSpec { name: "--split-debuginfo", value: None, help: "put the debugging information in its own file" },
+    OptionSpec { name: "--out", value: Some("dir"), help: "the folder of the results, instead of `dist`" },
+    OptionSpec { name: "--emit", value: Some("ir|clif"), help: "write that form of each module to `.rt`, and stop" },
+    OptionSpec { name: "--explain", value: Some("file:line"), help: "print what the compiler decides there, and stop" },
+    OptionSpec { name: "--timings", value: None, help: "print the time of each stage and of each module" },
+];
+
 /// Every command, in the order of the help.
 pub const COMMANDS: &[CommandSpec] = &[
     CommandSpec {
@@ -133,6 +145,22 @@ pub const COMMANDS: &[CommandSpec] = &[
         ],
         max_arguments: usize::MAX,
         run: cmd::check::run,
+    },
+    CommandSpec {
+        name: "build",
+        usage: "",
+        summary: "Build the executable of the project.",
+        options: BUILD,
+        max_arguments: 0,
+        run: cmd::build::run,
+    },
+    CommandSpec {
+        name: "fix",
+        usage: "[paths…]",
+        summary: "Make the rewrites that the diagnostics of the project propose.",
+        options: &[],
+        max_arguments: usize::MAX,
+        run: cmd::fix::run,
     },
     CommandSpec {
         name: "explain",

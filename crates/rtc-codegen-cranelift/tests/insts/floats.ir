@@ -1,0 +1,143 @@
+; @add(0.1, 0.2) = 0.30000000000000004
+; @sub(1.0, inf) = -Infinity
+; @mul(1e308, 10.0) = Infinity
+; @div(1.0, 3.0) = 0.3333333333333333
+; @div(0.0, 0.0) = NaN
+; @rem(5.5, -2.0) = 1.5
+; @rem(-1.0, 0.0) = NaN
+; @pow(2.0, 0.5) = 1.4142135623730951
+; @pow(1.0, nan) = NaN
+; @neg_inverse(0.0) = -Infinity
+; @add32(0.1, 0.2) = 0.30000001192092896
+; @rem32(5.5, 2.0) = 1.5
+; @pow32(3.0, 2.0) = 9
+; @constant() = 0.1
+; @constant32() = 1.5
+; @nan() = NaN
+; @eq(nan, nan) = 0
+; @ne(nan, nan) = 1
+; @ne(1.0, 1.0) = 0
+; @lt(1.0, 2.0) = 1
+; @lt(nan, 2.0) = 0
+; @le(2.0, 2.0) = 1
+; @gt(1.0, 2.0) = 0
+; @ge(2.0, 2.0) = 1
+; @ge(nan, 2.0) = 0
+module "floats.ts"
+file "floats.ts"
+
+fn @add(v0: f64, v1: f64) -> f64 span(floats.ts:1:1) {
+block0:
+    v2 = fadd v0, v1
+    return v2
+}
+
+fn @sub(v0: f64, v1: f64) -> f64 span(floats.ts:1:1) {
+block0:
+    v2 = fsub v0, v1
+    return v2
+}
+
+fn @mul(v0: f64, v1: f64) -> f64 span(floats.ts:1:1) {
+block0:
+    v2 = fmul v0, v1
+    return v2
+}
+
+fn @div(v0: f64, v1: f64) -> f64 span(floats.ts:1:1) {
+block0:
+    v2 = fdiv v0, v1
+    return v2
+}
+
+fn @rem(v0: f64, v1: f64) -> f64 span(floats.ts:1:1) {
+block0:
+    v2 = frem v0, v1
+    return v2
+}
+
+fn @pow(v0: f64, v1: f64) -> f64 span(floats.ts:1:1) {
+block0:
+    v2 = fpow v0, v1
+    return v2
+}
+
+fn @add32(v0: f32, v1: f32) -> f32 span(floats.ts:1:1) {
+block0:
+    v2 = fadd v0, v1
+    return v2
+}
+
+fn @rem32(v0: f32, v1: f32) -> f32 span(floats.ts:1:1) {
+block0:
+    v2 = frem v0, v1
+    return v2
+}
+
+fn @pow32(v0: f32, v1: f32) -> f32 span(floats.ts:1:1) {
+block0:
+    v2 = fpow v0, v1
+    return v2
+}
+
+fn @eq(v0: f64, v1: f64) -> i1 span(floats.ts:1:1) {
+block0:
+    v2 = fcmp.eq v0, v1
+    return v2
+}
+
+fn @ne(v0: f64, v1: f64) -> i1 span(floats.ts:1:1) {
+block0:
+    v2 = fcmp.ne v0, v1
+    return v2
+}
+
+fn @lt(v0: f64, v1: f64) -> i1 span(floats.ts:1:1) {
+block0:
+    v2 = fcmp.lt v0, v1
+    return v2
+}
+
+fn @le(v0: f64, v1: f64) -> i1 span(floats.ts:1:1) {
+block0:
+    v2 = fcmp.le v0, v1
+    return v2
+}
+
+fn @gt(v0: f64, v1: f64) -> i1 span(floats.ts:1:1) {
+block0:
+    v2 = fcmp.gt v0, v1
+    return v2
+}
+
+fn @ge(v0: f64, v1: f64) -> i1 span(floats.ts:1:1) {
+block0:
+    v2 = fcmp.ge v0, v1
+    return v2
+}
+
+fn @neg_inverse(v0: f64) -> f64 span(floats.ts:1:1) {
+block0:
+    v1 = fneg v0
+    v2 = fconst.f64 1.0
+    v3 = fdiv v2, v1
+    return v3
+}
+
+fn @constant() -> f64 span(floats.ts:1:1) {
+block0:
+    v0 = fconst.f64 0.1
+    return v0
+}
+
+fn @constant32() -> f32 span(floats.ts:1:1) {
+block0:
+    v0 = fconst.f32 1.5
+    return v0
+}
+
+fn @nan() -> f64 span(floats.ts:1:1) {
+block0:
+    v0 = fconst.f64 nan
+    return v0
+}

@@ -1,0 +1,362 @@
+//! A function: its blocks, its values and the walk over its instructions (012 FR-001).
+
+use std::collections::HashMap;
+
+use rtc_codegen_common::backend::{BuildMode, CodegenError};
+use rtc_codegen_common::layout::{Part, Scalar, ValueLayout};
+use rtc_codegen_common::lsda::{self, CallSite};
+use rtc_codegen_common::rt_lines::{FunctionLines, Row};
+use rtc_cranelift::frontend::{FunctionBuilder, FunctionBuilderContext, Switch};
+use rtc_cranelift::ir::{
+    self, BlockArg, ExtFuncData, GlobalValueData, InstBuilder, MemFlagsData, SourceLoc, StackSlot, StackSlotData,
+    StackSlotKind, TrapCode, UserFuncName, types,
+};
+use rtc_cranelift::module::{DataId, FuncId, Module as _};
+use rtc_cranelift::{Context, MachBufferFinalized, MachExceptionHandler};
+use rtc_ir::cfg::Cfg;
+use rtc_ir::typing::Typing;
+use rtc_ir::{Edge, Function, Inst, Op, Span, Type, Value};
+
+use crate::object::{At as _, ModuleCx, clif};
+
+/// The scalars of a value.
+pub(crate) type Parts = Vec<ir::Value>;
+pub(crate) type Codegen<T> = Result<T, CodegenError>;
+
+/// The alignment of the objects and the buffers of a frame, as a shift.
+const SLOT_ALIGN: u8 = 4;
+
+/// A function on its way to Cranelift IR.
+pub(crate) struct FunctionCx<'f, 'm> {
+    pub cx: &'f mut ModuleCx<'m>,
+    pub b: FunctionBuilder<'f>,
+    pub ir: &'m Function,
+    pub typing: Typing<'m>,
+    values: Vec<Parts>,
+    blocks: Vec<ir::Block>,
+    /// The block that receives what the current instruction throws.
+    pub unwind: Option<Edge>,
+    /// The buffer of the result, when it is too large for registers.
+    result: Option<ir::Value>,
+    callees: HashMap<FuncId, ir::FuncRef>,
+    addresses: HashMap<DataId, ir::GlobalValue>,
+    buffers: HashMap<u32, StackSlot>,
+}
+
+/// The trap of a place no program reaches.
+pub(crate) fn unreachable() -> TrapCode {
+    TrapCode::unwrap_user(1)
+}
+
+impl FunctionCx<'_, '_> {
+    pub fn error(&self, message: impl Into<String>) -> CodegenError {
+        CodegenError::new(&*self.ir.name, message)
+    }
+
+    /// The type of a value.
+    pub fn ty(&self, value: Value) -> Codegen<Type> {
+        self.typing.of(value).cloned().map_err(|message| self.error(message))
+    }
+
+    /// The layout of the values of a type.
+    pub fn layout(&self, ty: &Type) -> ValueLayout {
+        ValueLayout::of(self.cx.ir, ty)
+    }
+
+    /// The scalars of a value.
+    pub fn parts(&self, value: Value) -> Parts {
+        self.values.get(value.0 as usize).cloned().unwrap_or_default()
+    }
+
+    /// The scalar of a value that has one.
+    pub fn one(&self, value: Value) -> ir::Value {
+        self.values[value.0 as usize][0]
+    }
+
+    fn define(&mut self, value: Value, parts: Parts) {
+        let index = value.0 as usize;
+        if self.values.len() <= index {
+            self.values.resize(index + 1, Vec::new());
+        }
+        self.values[index] = parts;
+    }
+
+    /// The Cranelift block of an edge, with its arguments after `first`.
+    pub fn edge(&self, edge: &Edge, first: Option<ir::Value>) -> (ir::Block, Vec<BlockArg>) {
+        let args = edge.args.iter().flat_map(|v| self.parts(*v));
+        (self.blocks[edge.block.0 as usize], first.into_iter().chain(args).map(BlockArg::from).collect())
+    }
+
+    /// Goes to the block of an edge.
+    pub fn jump(&mut self, edge: &Edge, first: Option<ir::Value>) {
+        let (block, args) = self.edge(edge, first);
+        self.b.ins().jump(block, &args);
+    }
+
+    /// Runs `cold` in a block of its own when `condition` holds, and goes on after it when it does not end.
+    pub fn when(&mut self, condition: ir::Value, cold: impl FnOnce(&mut Self) -> Codegen<()>) -> Codegen<()> {
+        let (rare, next) = (self.b.create_block(), self.b.create_block());
+        self.b.set_cold_block(rare);
+        self.b.ins().brif(condition, rare, &[], next, &[]);
+        self.b.switch_to_block(rare);
+        cold(self)?;
+        self.b.ins().jump(next, &[]);
+        self.b.switch_to_block(next);
+        Ok(())
+    }
+
+    /// Ends the current block in a place no program reaches, and goes on in a block that nothing leads to.
+    pub fn never(&mut self) {
+        self.b.ins().trap(unreachable());
+        let next = self.b.create_block();
+        self.b.switch_to_block(next);
+    }
+
+    pub fn load(&mut self, part: Part, address: ir::Value, offset: u32) -> ir::Value {
+        let offset = i32::try_from(offset + part.offset).unwrap_or(i32::MAX);
+        self.b.ins().load(clif(part.scalar), MemFlagsData::trusted(), address, offset)
+    }
+
+    /// Loads a value from memory.
+    pub fn load_value(&mut self, layout: &ValueLayout, address: ir::Value, offset: u32) -> Parts {
+        layout.parts.iter().map(|part| self.load(*part, address, offset)).collect()
+    }
+
+    /// Stores a value in memory.
+    pub fn store_value(&mut self, layout: &ValueLayout, parts: &[ir::Value], address: ir::Value, offset: u32) {
+        for (part, value) in layout.parts.iter().zip(parts) {
+            let offset = i32::try_from(offset + part.offset).unwrap_or(i32::MAX);
+            self.b.ins().store(MemFlagsData::trusted(), *value, address, offset);
+        }
+    }
+
+    /// The address of new room in the frame.
+    pub fn slot(&mut self, size: u32) -> ir::Value {
+        let slot = self.b.create_sized_stack_slot(StackSlotData::new(StackSlotKind::ExplicitSlot, size, SLOT_ALIGN));
+        self.b.ins().stack_addr(types::I64, slot, 0)
+    }
+
+    /// The address of a buffer of the frame whose contents live until the next instruction.
+    pub fn buffer(&mut self, size: u32) -> ir::Value {
+        let data = StackSlotData::new(StackSlotKind::ExplicitSlot, size, SLOT_ALIGN);
+        let slot = *self.buffers.entry(size).or_insert_with(|| self.b.create_sized_stack_slot(data));
+        self.b.ins().stack_addr(types::I64, slot, 0)
+    }
+
+    /// The reference of a function; the executable is one file, so its functions are at a known distance.
+    pub fn callee(&mut self, function: FuncId) -> ir::FuncRef {
+        if let Some(callee) = self.callees.get(&function) {
+            return *callee;
+        }
+        let declared = self.cx.object.declare_func_in_func(function, self.b.func);
+        let data = self.b.func.dfg.ext_funcs[declared].clone();
+        let callee = self.b.import_function(ExtFuncData { colocated: true, ..data });
+        self.callees.insert(function, callee);
+        callee
+    }
+
+    /// The global value of data, which is in the executable as the functions are.
+    pub fn data(&mut self, data: DataId) -> ir::GlobalValue {
+        if let Some(global) = self.addresses.get(&data) {
+            return *global;
+        }
+        let global = self.cx.object.declare_data_in_func(data, self.b.func);
+        if let GlobalValueData::Symbol { colocated, .. } = &mut self.b.func.global_values[global] {
+            *colocated = true;
+        }
+        self.addresses.insert(data, global);
+        global
+    }
+
+    /// The address of a constant or of data of the program object.
+    pub fn address(&mut self, data: DataId) -> ir::Value {
+        let global = self.data(data);
+        self.b.ins().symbol_value(types::I64, global)
+    }
+
+    pub fn int(&mut self, ty: ir::Type, value: i64) -> ir::Value {
+        let mask = if ty.bits() == 64 { -1 } else { (1 << ty.bits()) - 1 };
+        self.b.ins().iconst(ty, value & mask)
+    }
+
+    fn inst(&mut self, inst: &Inst) -> Codegen<()> {
+        let ty = self.typing.check(inst).map_err(|message| self.error(message))?;
+        let place = self.cx.span(inst.span);
+        self.b.set_srcloc(SourceLoc::new(place));
+        self.unwind.clone_from(&inst.unwind);
+        if inst.op.is_terminator() {
+            return self.terminator(&inst.op);
+        }
+        let parts = self.op(&inst.op, &ty)?;
+        if let Some(result) = inst.result {
+            self.typing.define(result, ty);
+            self.define(result, parts);
+        }
+        Ok(())
+    }
+
+    fn terminator(&mut self, op: &Op) -> Codegen<()> {
+        match op {
+            Op::Jump(edge) => self.jump(edge, None),
+            Op::Branch { cond, then, otherwise } => {
+                let cond = self.one(*cond);
+                let ((then, then_args), (otherwise, args)) = (self.edge(then, None), self.edge(otherwise, None));
+                self.b.ins().brif(cond, then, &then_args, otherwise, &args);
+            }
+            Op::Switch { value, default, cases } => self.switch(*value, default, cases),
+            Op::Return(value) => self.ret(*value),
+            Op::Throw(error) => {
+                let error = self.one(*error);
+                match self.unwind.take() {
+                    Some(edge) => self.jump(&edge, Some(error)),
+                    None => self.throw(error)?,
+                }
+            }
+            Op::Unreachable => {
+                self.b.ins().trap(unreachable());
+            }
+            _ => return Err(self.error("the state machines of the `async` functions replace `suspend`")),
+        }
+        Ok(())
+    }
+
+    fn switch(&mut self, value: Value, default: &Edge, cases: &[(i64, Edge)]) {
+        let value = self.one(value);
+        let bits = self.b.func.dfg.value_type(value).bits();
+        let mask = u64::MAX >> (64 - bits);
+        let mut switch = Switch::new();
+        let blocks: Vec<ir::Block> = cases.iter().map(|_| self.b.create_block()).collect();
+        for ((case, _), block) in cases.iter().zip(&blocks) {
+            switch.set_entry(u128::from(case.cast_unsigned() & mask), *block);
+        }
+        let otherwise = self.b.create_block();
+        switch.emit(&mut self.b, value, otherwise);
+        for (edge, block) in cases.iter().map(|(_, edge)| edge).chain([default]).zip(blocks.iter().chain([&otherwise]))
+        {
+            self.b.switch_to_block(*block);
+            self.jump(edge, None);
+        }
+    }
+
+    fn ret(&mut self, value: Option<Value>) {
+        let parts = value.map(|v| self.parts(v)).unwrap_or_default();
+        if let Some(buffer) = self.result {
+            let layout = self.layout(&self.ir.ret);
+            self.store_value(&layout, &parts, buffer, 0);
+            self.b.ins().return_(&[]);
+        } else {
+            self.b.ins().return_(&parts);
+        }
+    }
+
+    /// Makes the blocks with their parameters and gives the function its own.
+    fn start(&mut self) {
+        for block in &self.ir.blocks {
+            let made = self.b.create_block();
+            for param in &block.params {
+                let layout = self.layout(&param.ty);
+                let parts = layout.parts.iter().map(|p| self.b.append_block_param(made, clif(p.scalar))).collect();
+                self.define(param.value, parts);
+            }
+            self.blocks.push(made);
+        }
+        let entry = self.b.create_block();
+        self.b.append_block_params_for_function_params(entry);
+        self.b.switch_to_block(entry);
+        let mut given = self.b.block_params(entry).to_vec().into_iter();
+        if self.cx.returns_in_memory(&self.ir.ret) {
+            self.result = given.next();
+        }
+        for param in &self.ir.params {
+            let count = self.layout(&param.ty).parts.len();
+            let parts = given.by_ref().take(count).collect();
+            self.define(param.value, parts);
+        }
+        self.b.ins().jump(self.blocks[0], &[]);
+    }
+
+    fn build(mut self) -> Codegen<()> {
+        let place = self.cx.span(self.ir.span);
+        self.b.set_srcloc(SourceLoc::new(place));
+        self.start();
+        for block in Cfg::new(self.ir).blocks_in_order() {
+            self.b.switch_to_block(self.blocks[block]);
+            for inst in &self.ir.blocks[block].insts {
+                self.inst(inst)?;
+            }
+        }
+        self.b.seal_all_blocks();
+        let config = self.cx.object.target_config();
+        self.b.finalize(config);
+        Ok(())
+    }
+
+    /// Whether `debugger` stops the program.
+    pub fn has_breakpoints(&self) -> bool {
+        self.cx.options.mode != BuildMode::Release
+    }
+}
+
+/// The Cranelift IR of `function`, whose symbol is `id`.
+pub(crate) fn translate<'m>(cx: &mut ModuleCx<'m>, function: &'m Function, id: FuncId) -> Codegen<ir::Function> {
+    if function.is_async {
+        return Err(CodegenError::new(&*function.name, "it is still `async`: 009 makes its state machine first"));
+    }
+    let signature = cx.signature(&function.signature(), false);
+    let mut out = ir::Function::with_name_signature(UserFuncName::user(0, id.as_u32()), signature);
+    let mut context = FunctionBuilderContext::new();
+    let typing = Typing::new(cx.ir, function);
+    let builder = FunctionBuilder::new(&mut out, &mut context);
+    let translation = FunctionCx {
+        cx,
+        b: builder,
+        ir: function,
+        typing,
+        values: Vec::new(),
+        blocks: Vec::new(),
+        unwind: None,
+        result: None,
+        callees: HashMap::new(),
+        addresses: HashMap::new(),
+        buffers: HashMap::new(),
+    };
+    translation.build()?;
+    Ok(out)
+}
+
+/// Compiles `function` into the object of its module.
+pub(crate) fn compile<'m>(cx: &mut ModuleCx<'m>, function: &'m Function) -> Codegen<FunctionLines> {
+    let id = cx.function(&function.name)?;
+    let mut context = Context::for_function(translate(cx, function, id)?);
+    cx.object.define_function(id, &mut context).at(&function.name)?;
+    let compiled = context.compiled_code().ok_or_else(|| CodegenError::new(&*function.name, "it has no code"))?;
+    let sites = call_sites(&compiled.buffer);
+    if !sites.is_empty() {
+        cx.exception_table(id, lsda::encode(&sites))?;
+    }
+    let row = |offset, span: Span| Row { offset, file: span.file, line: span.line, column: span.column };
+    // The code Cranelift adds has no place of its own, and keeps the one before it.
+    let placed = compiled.buffer.get_srclocs_sorted().iter().filter_map(|range| {
+        let span = cx.spans.get(range.loc.as_abs().bits() as usize)?;
+        Some(row(range.start, *span))
+    });
+    let rows = [row(0, function.span)].into_iter().chain(placed);
+    let size = compiled.buffer.total_size();
+    Ok(FunctionLines::new(function.name.clone(), size, rows))
+}
+
+/// The calls with a landing pad.
+fn call_sites(buffer: &MachBufferFinalized) -> Vec<CallSite> {
+    let sites = buffer.call_sites().filter_map(|site| {
+        let pad = site.exception_handlers.iter().find_map(|handler| match handler {
+            MachExceptionHandler::Default(offset) => Some(offset.as_offset()),
+            _ => None,
+        });
+        pad.map(|landing_pad| CallSite { return_offset: site.ret_addr, landing_pad })
+    });
+    sites.collect()
+}
+
+/// A scalar of 64 bits at the start of a value.
+pub(crate) const WORD_PART: Part =
+    Part { offset: 0, scalar: Scalar::I64, pointer: rtc_codegen_common::layout::Pointer::No };

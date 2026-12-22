@@ -4,16 +4,19 @@
 
 pub mod alloc;
 pub mod array;
+pub mod backtrace;
 pub mod bigint;
 pub mod decimal;
 pub mod entry;
 pub mod error;
 pub mod fail;
+pub mod image;
 pub mod layouts;
 mod lsda;
 pub mod microtasks;
 pub mod num_format;
 pub mod num_parse;
+pub mod number_entry;
 pub mod preempt;
 pub mod promise;
 pub mod rejection;
@@ -23,10 +26,12 @@ pub mod string;
 mod string_entry;
 mod string_methods;
 pub mod string_object;
+pub mod symbolize;
 mod text;
 pub mod trace;
 mod unwind;
 
+pub use rt_gc::type_info::AMBIGUOUS;
 pub use rt_gc::{core_ctx, header, object};
 
 /// The version of what compiled code and this crate agree on: the layouts of the values, the entry points and their

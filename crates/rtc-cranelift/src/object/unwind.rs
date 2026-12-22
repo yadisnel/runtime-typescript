@@ -11,18 +11,28 @@
 type Result<T> = std::result::Result<T, String>;
 use crate::isa::TargetIsa;
 use crate::isa::unwind::UnwindInfo;
+use rt_dwarf::constants::{DW_EH_PE_pcrel, DW_EH_PE_sdata4, DwEhPe};
 use rt_dwarf::write::{
-    Address, CieId, EhFrame, EndianVec, FrameTable, RelocateWriter, Relocation, RelocationTarget,
+    Address, EhFrame, EndianVec, FrameTable, RelocateWriter, Relocation, RelocationTarget,
 };
 use rt_object::write::{Object, Relocation as ObjectRelocation, StandardSection, SymbolId};
 use rt_object::{RelocationEncoding, RelocationFlags, RelocationKind};
 
+/// The encoding of every pointer of the section: the executable needs no
+/// dynamic relocations for it, wherever it is loaded.
+const POINTER_ENCODING: DwEhPe = DwEhPe(DW_EH_PE_pcrel.0 | DW_EH_PE_sdata4.0);
+
 pub(crate) struct UnwindBuilder {
     section: EhFrameSection,
-    frame_table: FrameTable,
-    cie_id: Option<CieId>,
-    /// Maps gimli's opaque symbol indices back to `object` `SymbolId`s.
-    symbols: Vec<SymbolId>,
+    functions: Vec<FunctionUnwind>,
+}
+
+/// The unwind information of a function.
+struct FunctionUnwind {
+    symbol: SymbolId,
+    info: crate::isa::unwind::systemv::UnwindInfo,
+    /// Its language-specific data, when it has landing pads.
+    lsda: Option<SymbolId>,
 }
 
 impl UnwindBuilder {
@@ -36,43 +46,24 @@ impl UnwindBuilder {
                 writer: EndianVec::new(endian),
                 relocations: Vec::new(),
             },
-            frame_table: FrameTable::default(),
-            cie_id: None,
-            symbols: Vec::new(),
+            functions: Vec::new(),
         }
     }
 
     /// Record an FDE for the given function.
-    ///
-    /// The CIE is created lazily on
-    /// the first System V FDE so that an unwind builder shared across many
-    /// objects does not pay for an empty CIE when the target produces no
-    /// System V info at all.
-    pub(crate) fn add_function(
-        &mut self,
-        isa: &dyn TargetIsa,
-        func_symbol: SymbolId,
-        info: UnwindInfo,
-    ) {
-        let UnwindInfo::SystemV(sysv) = info;
-        let cie_id = match self.cie_id {
-            Some(id) => id,
-            None => {
-                let Some(cie) = isa.create_systemv_cie() else {
-                    return;
-                };
-                let id = self.frame_table.add_cie(cie);
-                self.cie_id = Some(id);
-                id
-            }
-        };
-        let symbol_index = self.symbols.len();
-        self.symbols.push(func_symbol);
-        let address = Address::Symbol {
-            symbol: symbol_index,
-            addend: 0,
-        };
-        self.frame_table.add_fde(cie_id, sysv.to_fde(address));
+    pub(crate) fn add_function(&mut self, symbol: SymbolId, info: UnwindInfo) {
+        let UnwindInfo::SystemV(info) = info;
+        self.functions.push(FunctionUnwind {
+            symbol,
+            info,
+            lsda: None,
+        });
+    }
+
+    /// Give the function of `symbol` its language-specific data.
+    pub(crate) fn set_lsda(&mut self, symbol: SymbolId, lsda: SymbolId) {
+        let function = self.functions.iter_mut().rev().find(|f| f.symbol == symbol);
+        function.expect("a defined function").lsda = Some(lsda);
     }
 
     /// Serialize all collected FDEs into an `.eh_frame` section on `object`.
@@ -82,16 +73,46 @@ impl UnwindBuilder {
     /// frames). The pointer-width unwrap is safe because [`ObjectBuilder`]
     /// has already rejected unknown architectures during construction.
     ///
+    /// The functions with language-specific data have a CIE of their own, with
+    /// the symbol `personality`.
+    ///
     /// [`ObjectBuilder`]: crate::object::ObjectBuilder
-    pub(crate) fn finish(self, object: &mut Object<'static>, isa: &dyn TargetIsa) -> Result<()> {
-        let UnwindBuilder {
-            section,
-            frame_table,
-            cie_id,
-            symbols,
-        } = self;
-        if cie_id.is_none() {
+    pub(crate) fn finish(
+        self,
+        object: &mut Object<'static>,
+        isa: &dyn TargetIsa,
+        personality: Option<SymbolId>,
+    ) -> Result<()> {
+        let UnwindBuilder { section, functions } = self;
+        let Some(mut cie) = isa.create_systemv_cie() else {
             return Ok(());
+        };
+        if functions.is_empty() {
+            return Ok(());
+        }
+        cie.fde_address_encoding = POINTER_ENCODING;
+        let mut frame_table = FrameTable::default();
+        let mut symbols = Vec::new();
+        let mut address = |symbol| {
+            symbols.push(symbol);
+            Address::Symbol {
+                symbol: symbols.len() - 1,
+                addend: 0,
+            }
+        };
+        let personality = personality.map(&mut address);
+        for function in functions {
+            let mut cie = cie.clone();
+            let mut fde = function.info.to_fde(address(function.symbol));
+            if let Some(lsda) = function.lsda {
+                let personality = personality
+                    .ok_or("a function has an LSDA, but the object has no personality")?;
+                cie.personality = Some((POINTER_ENCODING, personality));
+                cie.lsda_encoding = Some(POINTER_ENCODING);
+                fde.lsda = Some(address(lsda));
+            }
+            let cie = frame_table.add_cie(cie);
+            frame_table.add_fde(cie, fde);
         }
         let mut eh_frame = EhFrame(section);
         frame_table

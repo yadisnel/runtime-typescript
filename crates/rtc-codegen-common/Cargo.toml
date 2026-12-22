@@ -1,0 +1,22 @@
+[package]
+name = "rtc-codegen-common"
+description = "What both back ends share (012, 052): the back-end trait, how the values of the IR are held, and the tables of exceptions, lines and types."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rt-abi = { path = "../rt-abi" }
+rt-dwarf = { path = "../rt-dwarf" }
+rt-object = { path = "../rt-object" }
+rtc-analysis = { path = "../rtc-analysis" }
+rtc-ir = { path = "../rtc-ir" }
