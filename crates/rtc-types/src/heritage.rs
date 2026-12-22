@@ -67,14 +67,36 @@ impl Checker {
         match self.lookup_generic(&ident.sym) {
             Some((params, generic)) if !params.is_empty() => {
                 let instance = self.instantiate_named(&ident.sym, generic, &params, &args, &spans, clause.span);
-                Some(self.types.expand(instance))
+                if instance == crate::intern::well_known::ERROR {
+                    return Some(instance);
+                }
+                let map: Vec<(u32, TypeId)> = params.into_iter().zip(self.with_defaults(generic, &args)).collect();
+                let parent = self.types.generic_body(generic);
+                let shown = self.types.display(instance);
+                let ty = self.inherit_this(parent, &map);
+                self.types.set_name(ty, &shown);
+                Some(ty)
             }
-            _ => Some(body),
+            _ => {
+                let ty = self.inherit_this(body, &[]);
+                if ty != body {
+                    self.types.set_name(ty, &ident.sym);
+                }
+                Some(ty)
+            }
         }
     }
 
     /// TS2430: a member of the interface that does not fit the member of an interface it extends.
     pub(crate) fn check_interface_heritage(&mut self, interface: &TsInterfaceDecl) {
+        let itself = self.lookup_generic(&interface.id.sym).and_then(|(_, generic)| {
+            let this = self.this_type(generic);
+            self.itself_of(this)
+        });
+        self.with_this_type(itself, |c| c.check_inherited_members(interface));
+    }
+
+    fn check_inherited_members(&mut self, interface: &TsInterfaceDecl) {
         let own = self.object_type(&interface.body.body, true);
         let Type::Object { properties: mine, .. } = self.types.get(own).clone() else { return };
         // The members all the declarations inherit are compared once, at the first one.
@@ -185,20 +207,30 @@ impl Checker {
     pub(crate) fn check_class_heritage(&mut self, id: u32, class: &Class, name_span: Span) {
         self.check_base_type_arguments(class);
         let info = self.classes[id as usize].clone();
+        let generic = self.class_generic(id, class);
+        let this = self.this_type(generic);
+        let mine = self.seen_from(info.instance, this);
         for implemented in &class.implements {
             let Some(interface) = self.heritage_type(implemented) else { continue };
-            if self.relations.assignable(&mut self.types, info.instance, interface) {
+            if self.relations.assignable(&mut self.types, mine, interface) {
                 continue;
             }
             let shown = self.types.display(interface);
-            if !self.mismatched_members(class, info.instance, interface, (&info.name, &shown)) {
+            if !self.mismatched_members(class, mine, interface, (&info.name, &shown)) {
                 let message = format!("Class '{}' incorrectly implements interface '{shown}'.", info.name);
                 self.report_numbered(codes::NOT_ASSIGNABLE, 2420, name_span, message);
             }
         }
         let Some(base) = info.base else { return };
         let base_info = self.classes[base as usize].clone();
-        self.mismatched_members(class, info.instance, base_info.instance, (&info.name, &base_info.name));
+        let args: Vec<TypeId> =
+            class.super_type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
+        let map: Vec<(u32, TypeId)> =
+            base_info.construct.type_params.iter().copied().zip(args.iter().copied()).collect();
+        let theirs = self.inherit_this(base_info.instance, &map);
+        let shown: Vec<String> = args.iter().map(|a| self.types.display(*a)).collect();
+        let shown = if shown.is_empty() { base_info.name } else { format!("{}<{}>", base_info.name, shown.join(", ")) };
+        self.mismatched_members(class, mine, theirs, (&info.name, &shown));
     }
 
     /// TS2416 at each instance member of `class` that `theirs` has with a type the member does not fit; whether

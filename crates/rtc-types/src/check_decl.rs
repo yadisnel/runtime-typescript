@@ -77,7 +77,7 @@ impl Checker {
             if let Some(name) = item.type_name() {
                 self.declare_type(name, well_known::ERROR);
                 if let Some((params, span)) = item.generic() {
-                    let ids = self.type_param_list(Some(params));
+                    let ids = self.type_param_list(params);
                     let generic = self.generic_id(span, name, ids.clone());
                     self.declare_generic(name, ids, generic);
                 }
@@ -167,16 +167,29 @@ impl Checker {
     /// Records the body of a generic type declaration in the interner.
     fn set_body(&mut self, item: &Hoisted<'_>, body: TypeId) {
         if let (Some(name), Some((params, span))) = (item.type_name(), item.generic()) {
-            let ids = self.type_param_list(Some(params));
+            let ids = self.type_param_list(params);
             let generic = self.generic_id(span, name, ids);
             self.types.set_generic_body(generic, body);
         }
     }
 
+    /// The type of a class whose base was found to have members of a type it does not declare, before its bodies are
+    /// checked.
+    fn rebuild_derived(&mut self, item: &Hoisted<'_>, id: u32) {
+        let base = self.classes[id as usize].base;
+        if base.is_some_and(|base| self.declared.inferred_classes.contains(&base)) {
+            self.declared.inferred_classes.insert(id);
+            self.build_silently(|c| {
+                c.hoist_type(item);
+            });
+        }
+    }
+
     /// The type of a class whose methods were found to return something, once its bodies are checked: the code after it
     /// reads what they return.
-    fn rebuild_inferred(&mut self, item: &Hoisted<'_>, class: &rtc_swc::ast::Class) {
+    fn rebuild_inferred(&mut self, item: &Hoisted<'_>, id: u32, class: &rtc_swc::ast::Class) {
         if self.has_inferred_members(class) {
+            self.declared.inferred_classes.insert(id);
             self.build_silently(|c| {
                 c.hoist_type(item);
             });
@@ -1200,6 +1213,23 @@ impl Checker {
         }
     }
 
+    /// Checks the computed keys of an interface.
+    fn check_computed_keys(&mut self, interface: &rtc_swc::ast::TsInterfaceDecl) {
+        for member in &interface.body.body {
+            let key = match member {
+                rtc_swc::ast::TsTypeElement::TsPropertySignature(p) if p.computed => Some(&p.key),
+                rtc_swc::ast::TsTypeElement::TsMethodSignature(m) if m.computed => Some(&m.key),
+                _ => None,
+            };
+            // A key of a type is read out of the program's order: an enum declared later is no error.
+            if let Some(key) = key {
+                let building = std::mem::replace(&mut self.building_types, true);
+                self.check_expr(key, None);
+                self.building_types = building;
+            }
+        }
+    }
+
     fn check_decl(&mut self, decl: &Decl) {
         match decl {
             Decl::Var(var) => self.check_var(var),
@@ -1224,19 +1254,7 @@ impl Checker {
             }
             Decl::TsInterface(interface) => {
                 self.check_extends_list(interface);
-                for member in &interface.body.body {
-                    let key = match member {
-                        rtc_swc::ast::TsTypeElement::TsPropertySignature(p) if p.computed => Some(&p.key),
-                        rtc_swc::ast::TsTypeElement::TsMethodSignature(m) if m.computed => Some(&m.key),
-                        _ => None,
-                    };
-                    // A key of a type is read out of the program's order: an enum declared later is no error.
-                    if let Some(key) = key {
-                        let building = std::mem::replace(&mut self.building_types, true);
-                        self.check_expr(key, None);
-                        self.building_types = building;
-                    }
-                }
+                self.check_computed_keys(interface);
                 self.with_type_params(interface.type_params.as_deref(), |c| {
                     c.check_interface_heritage(interface);
                     c.check_redeclared_properties(interface);
@@ -1248,9 +1266,10 @@ impl Checker {
                 // A `declare class` is ambient: its members have no bodies to ask for.
                 let ambient = self.ambient;
                 self.ambient = ambient || class.declare;
+                self.rebuild_derived(&Hoisted::Decl(decl), id);
                 self.check_class(id, &class.class, class.ident.span);
                 self.ambient = ambient;
-                self.rebuild_inferred(&Hoisted::Decl(decl), &class.class);
+                self.rebuild_inferred(&Hoisted::Decl(decl), id, &class.class);
             }
             _ => {}
         }
@@ -1265,8 +1284,9 @@ impl Checker {
                     self.reach_declaration(ident);
                 }
                 let at = class.ident.as_ref().map_or(class.class.span, |i| i.span);
+                self.rebuild_derived(&Hoisted::Default(decl), id);
                 self.check_class(id, &class.class, at);
-                self.rebuild_inferred(&Hoisted::Default(decl), &class.class);
+                self.rebuild_inferred(&Hoisted::Default(decl), id, &class.class);
                 let default = self.modules.get(self.file).and_then(|m| m.exports.get("default")).cloned();
                 if let Some(crate::modules::Export::Local { value: Some(symbol), .. }) = default {
                     self.symbols[symbol].ty = self.classes[id as usize].value;
@@ -1395,12 +1415,13 @@ impl Checker {
                 continue;
             };
             let declared = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann));
+            let mut given = None;
             let ty = match (declared, &declarator.init) {
                 (Some(target), Some(init)) => {
                     let symbol = self.lookup(&binding.id.sym);
                     let at = binding.id.span;
                     if !symbol.is_some_and(|symbol| self.check_annotated_expando(symbol, init, target, at)) {
-                        self.check_against(init, target, at, false);
+                        given = Some(self.check_against(init, target, at, false));
                     }
                     target
                 }
@@ -1426,6 +1447,7 @@ impl Checker {
                     self.declared.last_assigned.insert(index, at);
                 }
                 self.record_alias(var.kind, declarator, index);
+                self.record_this_constant(var.kind, declarator, index);
                 let ty = if declared.is_none() { self.with_expandos(index, ty) } else { ty };
                 let symbol = &mut self.symbols[index];
                 symbol.ty = ty;
@@ -1434,7 +1456,16 @@ impl Checker {
                 if declarator.init.is_some() || declared.is_none() || declarator.definite {
                     self.mark_assigned(index);
                 }
+                self.narrow_initialized(given, index);
             }
+        }
+    }
+
+    /// A variable declared with a union type starts as the members of it that `value`, its initializer's, fits.
+    fn narrow_initialized(&mut self, value: Option<TypeId>, index: usize) {
+        let is_union = matches!(self.types.get(self.symbols[index].ty), Type::Union(_));
+        if let Some(value) = value.filter(|v| *v != well_known::ERROR && is_union) {
+            self.narrow_assigned(index, value);
         }
     }
 
@@ -1494,24 +1525,32 @@ impl Checker {
         if kind.is_async { self.awaited(ty) } else { ty }
     }
 
-    /// A returned value against what the function must return: in an `async` function, a promise of it fits too.
+    /// A returned value against what the function must return: in an `async` function, a promise of it fits too. Each
+    /// branch of a conditional is a returned value of its own.
     fn check_returned(
         &mut self,
         arg: &rtc_swc::ast::Expr,
         target: TypeId,
         at: Span,
         kind: crate::lib_types::FunctionKind,
-    ) {
-        if !kind.is_async {
-            self.check_against(arg, target, at, false);
-            return;
+    ) -> TypeId {
+        if let rtc_swc::ast::Expr::Cond(cond) = crate::flow::unparenthesized(arg) {
+            let ty = self.each_branch(cond, |c, branch| c.check_returned(branch, target, branch.span(), kind));
+            self.ir.expression(self.file, arg, ty);
+            self.ir.expression(self.file, crate::flow::unparenthesized(arg), ty);
+            return ty;
         }
+        if !kind.is_async {
+            return self.check_against(arg, target, at, false);
+        }
+        let fits_this = self.promises_this(arg, target);
         let ty = self.check_expr(arg, Some(target));
         let awaited = self.awaited(ty);
-        if !self.assignable(awaited, target) {
+        if !fits_this && !self.assignable(awaited, target) {
             let message = self.not_assignable(awaited, target, false);
             self.report(codes::NOT_ASSIGNABLE, at, message);
         }
+        ty
     }
 
     /// A value a constructor returns must fit the instance type of its class: TS2322 and TS2409 at the `return`
@@ -1907,15 +1946,15 @@ impl Hoisted<'_> {
     /// The type name it declares: a class's instance type (its members come with classes, T013), an interface or an
     /// alias.
     /// The type parameters and the span of the name of a generic type declaration.
-    fn generic(&self) -> Option<(&rtc_swc::ast::TsTypeParamDecl, Span)> {
+    fn generic(&self) -> Option<(Option<&rtc_swc::ast::TsTypeParamDecl>, Span)> {
         match self {
-            Hoisted::Decl(Decl::Class(c)) => c.class.type_params.as_deref().map(|p| (p, c.ident.span)),
+            Hoisted::Decl(Decl::Class(c)) => Some((c.class.type_params.as_deref(), c.ident.span)),
             Hoisted::Decl(Decl::TsInterface(i)) | Hoisted::Default(DefaultDecl::TsInterfaceDecl(i)) => {
-                i.type_params.as_deref().map(|p| (p, i.id.span))
+                Some((i.type_params.as_deref(), i.id.span))
             }
-            Hoisted::Decl(Decl::TsTypeAlias(a)) => a.type_params.as_deref().map(|p| (p, a.id.span)),
+            Hoisted::Decl(Decl::TsTypeAlias(a)) => a.type_params.as_deref().map(|p| (Some(p), a.id.span)),
             Hoisted::Default(DefaultDecl::Class(c)) => {
-                c.class.type_params.as_deref().zip(c.ident.as_ref().map(|i| i.span))
+                c.ident.as_ref().map(|i| (c.class.type_params.as_deref(), i.span))
             }
             _ => None,
         }

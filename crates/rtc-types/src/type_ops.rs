@@ -106,7 +106,8 @@ impl Checker {
         if let Some(pending) = self.pending_utility(name, args) {
             return pending;
         }
-        match (name, args) {
+        let args: Vec<TypeId> = args.iter().map(|a| self.opened(*a)).collect();
+        match (name, args.as_slice()) {
             (KEYOF, [object]) => self.keyof(*object),
             ("Partial" | "Required" | "Readonly", [object]) => self.modify(*object, name),
             ("Pick" | "Omit", [object, keys]) => {
@@ -232,6 +233,7 @@ impl Checker {
         if self.types.mentions_param(ty) {
             return self.types.intern(Type::Utility { name: KEYOF.to_owned(), args: vec![ty] });
         }
+        let ty = self.types.expand(ty);
         let Type::Object { properties, .. } = self.types.get(ty).clone() else { return well_known::ERROR };
         let names: Vec<TypeId> =
             properties.into_iter().map(|p| self.types.intern(Type::StringLiteral(p.name))).collect();
@@ -272,6 +274,7 @@ impl Checker {
     /// tuple for `number`.
     pub(crate) fn indexed_access(&mut self, access: &TsIndexedAccessType) -> TypeId {
         let object = self.resolve(&access.obj_type);
+        let object = self.opened(object);
         let index = self.resolve(&access.index_type);
         if self.types.mentions_param(object) || self.types.mentions_param(index) {
             return well_known::ERROR;
@@ -291,7 +294,10 @@ impl Checker {
             return well_known::ERROR;
         }
         let source = match constraint.as_ref() {
-            TsType::TsTypeOperator(op) if op.op == TsTypeOperatorOp::KeyOf => Some(self.resolve(&op.type_ann)),
+            TsType::TsTypeOperator(op) if op.op == TsTypeOperatorOp::KeyOf => {
+                let source = self.resolve(&op.type_ann);
+                Some(self.types.expand(source))
+            }
             _ => None,
         };
         let keys = self.resolve(constraint);

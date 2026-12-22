@@ -1,9 +1,13 @@
 //! Modules (009 FR-015): one function per module that runs its top level, in post-order of the imports, and the flags
 //! of the bindings that something may read before their declaration runs.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 
-use rtc_analysis::model::{ClassId, Model};
+use rtc_analysis::Analysis;
+use rtc_analysis::model::{FunctionId, Model, Node};
+use rtc_analysis::subst::Env;
+use rtc_analysis::uses::MemberUseKind;
 use rtc_ir::Type;
 use rtc_swc::ast::{Class, Constructor, Decl, DefaultDecl, Expr, Function, ModuleDecl, ModuleItem, Stmt};
 use rtc_swc::common::{Span, Spanned};
@@ -15,35 +19,55 @@ use rtc_types::walk::{Visit, walk_class, walk_expr, walk_item, walk_module};
 use crate::captures::{Captures, names};
 use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
 use crate::functions::Source;
-use crate::objects::Objects;
+use crate::instances::Instances;
 use crate::{Lowered, Options, functions};
 
 type Symbols = HashMap<(usize, Span), SymbolId>;
 
-/// Lowers every module of `program`.
-pub(crate) fn lower(program: &Program, files: &[File<'_>], options: Options, symbols: &Symbols) -> Lowered {
+/// Lowers every module of the program of `analysis`.
+pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Options, symbols: &Symbols) -> Lowered {
+    let program = analysis.model.program;
     let modules: Vec<&ModuleIr> = program.modules.iter().filter(|m| !m.name.ends_with(".d.ts")).collect();
-    let functions = modules.iter().flat_map(|m| declared_functions(m, symbols)).map(|(symbol, _)| symbol).collect();
-    let classes = modules.iter().flat_map(|m| declared_classes(program, m, symbols)).collect();
+    let declared = modules.iter().flat_map(|m| declared_functions(m, symbols).into_iter().map(|(s, f)| (m.file, s, f)));
+    let id_of = |(file, symbol, function): (usize, SymbolId, &Function)| {
+        Some((symbol, analysis.model.function_at(Node::new(file, function.span))?))
+    };
+    let functions: HashMap<SymbolId, FunctionId> = declared.filter_map(id_of).collect();
     let late = modules.iter().flat_map(|m| late_bindings(program, m, symbols)).collect();
-    let model = Model::new(program);
-    let objects = Objects::new(program, &model, symbols);
-    let shared = Shared { program, options, model: &model, classes, objects, symbols, functions, late };
+    let mut types = std::mem::take(&mut analysis.mono.types);
+    let instances = Instances::new(&analysis, &mut types, &functions.values().copied().collect());
+    let model = &analysis.model;
+    let class_at = program.classes.iter().enumerate().map(|(id, class)| ((class.file, class.decl), id)).collect();
+    let shared = Shared {
+        program,
+        options,
+        analysis: &analysis,
+        model,
+        class_at,
+        types: RefCell::new(types),
+        symbols,
+        functions,
+        written_statics: written_members(model),
+        late,
+        instances,
+    };
     let mut out = Lowered::default();
     for module in modules {
         let mut cx = ModuleCx {
             shared: &shared,
             file: module.file,
             index: LineIndex::new(files[module.file].text),
-            captures: Captures::new(program, module.file, &module.ast, symbols),
+            captures: Captures::new(model, module.file, &module.ast, symbols),
             out: rtc_ir::Module {
                 name: module.name.clone(),
                 files: vec![module.name.clone()],
                 ..rtc_ir::Module::default()
             },
             unsupported: Vec::new(),
-            names: HashMap::new(),
+            names: shared.instances.names().map(|name| (name.clone(), 1)).collect(),
             class_shapes: HashMap::new(),
+            env: Env::new(),
+            made: HashSet::new(),
             adapters: HashMap::new(),
         };
         cx.module(module);
@@ -52,6 +76,12 @@ pub(crate) fn lower(program: &Program, files: &[File<'_>], options: Options, sym
         out.unsupported.extend(cx.unsupported);
     }
     out
+}
+
+/// The names of the members the program writes.
+fn written_members(model: &Model<'_>) -> HashSet<String> {
+    let uses = model.uses.iter().chain(model.binding_uses.values()).flat_map(|uses| &uses.members);
+    uses.filter(|member| member.kind == MemberUseKind::Written).map(|member| member.name.clone()).collect()
 }
 
 /// The name of the function that runs the top level of a module.
@@ -88,46 +118,40 @@ fn declared_functions<'p>(module: &'p ModuleIr, symbols: &Symbols) -> Vec<(Symbo
     module.ast.body.iter().filter_map(declared).filter(|(_, function)| function.body.is_some()).collect()
 }
 
-/// The classes a module declares at its top level, each with its symbol.
-fn declared_classes(program: &Program, module: &ModuleIr, symbols: &Symbols) -> Vec<(SymbolId, ClassId)> {
-    let class_at = |span: Span| program.classes.iter().position(|c| c.file == module.file && c.decl == span);
-    let declared = |item: &ModuleItem| match item {
-        ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => match &export.decl {
-            DefaultDecl::Class(class) => {
-                let span = class.ident.as_ref().map_or(class.class.span, |ident| ident.span);
-                Some((default_symbol(module)?, class_at(span)?))
-            }
-            _ => None,
-        },
-        item => match declaration(item)? {
-            Decl::Class(c) => Some((symbols.get(&(module.file, c.ident.span)).copied()?, class_at(c.ident.span)?)),
-            _ => None,
-        },
-    };
-    module.ast.body.iter().filter_map(declared).collect()
-}
-
 impl ModuleCx<'_> {
     fn module(&mut self, module: &ModuleIr) {
         for (symbol, function) in declared_functions(module, self.shared.symbols) {
-            if let Err(error) = self.declared_function(symbol, function) {
-                self.unsupported.push(error);
+            let done = self.declared_function(symbol, function);
+            self.unsupported.extend(done.err());
+        }
+        let (program, file) = (self.program(), self.file);
+        for class in (0..program.classes.len()).filter(|class| program.classes[*class].file == file) {
+            self.static_functions(class);
+            let instances = &self.shared.instances.classes;
+            for key in (0..instances.len()).filter(|key| instances[*key].class == class) {
+                self.class_functions(key);
             }
         }
-        for (_, class) in declared_classes(self.program(), module, self.shared.symbols) {
-            self.class_functions(class);
-        }
+        self.env.clear();
         if let Err(error) = self.top_level(module) {
             self.unsupported.push(error);
         }
     }
 
+    /// Lowers a function with each list of type arguments the program gives it.
     fn declared_function(&mut self, symbol: SymbolId, function: &Function) -> Lower<()> {
         let Some(source) = Source::function(function) else { return Ok(()) };
-        self.runs_through(&source)?;
-        let ty = self.program().symbols[symbol].ty;
-        let name = self.unique_name(self.global_name(symbol));
-        functions::lower(self, name, &source, ty, None)
+        let shared = self.shared;
+        let instances = shared.functions.get(&symbol).and_then(|id| shared.instances.functions.get(id));
+        for (env, name) in instances.into_iter().flatten() {
+            self.runs_through(&source)?;
+            let ty = self.instantiated(self.program().symbols[symbol].ty, env);
+            self.env.clone_from(env);
+            let done = functions::lower(self, name.clone(), &source, ty, None);
+            self.env.clear();
+            done?;
+        }
+        Ok(())
     }
 
     /// The function that runs the top level of the module.
@@ -164,12 +188,8 @@ impl FunctionCx<'_, '_> {
                     self.define(symbol, value, export.span)
                 }
                 ModuleDecl::ExportDefaultDecl(export) => {
-                    let symbol = default_symbol(module);
-                    let class = symbol.and_then(|s| Some((*self.cx.shared.classes.get(&s)?, s)));
-                    match (&export.decl, class) {
-                        (DefaultDecl::Class(_), Some((class, symbol))) => self.define_class(class, symbol),
-                        _ => Ok(()),
-                    }
+                    let DefaultDecl::Class(class) = &export.decl else { return Ok(()) };
+                    self.class_expr(class, default_symbol(module)).map(|_| ())
                 }
                 other => self.fail(other.span(), "this kind of export"),
             },

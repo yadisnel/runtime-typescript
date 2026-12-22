@@ -59,6 +59,7 @@ mod strict_calls;
 mod strict_rules;
 pub mod summary;
 mod syntax_rules;
+mod this_types;
 mod truthiness;
 mod type_names;
 mod type_ops;
@@ -246,7 +247,10 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
 }
 
 /// The symbols of a checked program.
-fn symbol_table(checker: &binder::Checker) -> Vec<ir::SymbolInfo> {
+fn symbol_table(checker: &mut binder::Checker) -> Vec<ir::SymbolInfo> {
+    // What reads the program wants what a name of a class or of an interface stands for.
+    let types: Vec<intern::TypeId> = checker.symbols.iter().map(|symbol| symbol.ty).collect();
+    let types: Vec<intern::TypeId> = types.into_iter().map(|ty| checker.opened(ty)).collect();
     checker
         .symbols
         .iter()
@@ -258,7 +262,7 @@ fn symbol_table(checker: &binder::Checker) -> Vec<ir::SymbolInfo> {
                 _ if symbol.depth == 1 => ir::SymbolKind::ModuleBinding,
                 _ => ir::SymbolKind::Local,
             };
-            let ty = symbol.alias.map_or(symbol.ty, |target| checker.symbols[target].ty);
+            let ty = types[symbol.alias.unwrap_or(index)];
             ir::SymbolInfo {
                 name: symbol.name.clone(),
                 kind,
