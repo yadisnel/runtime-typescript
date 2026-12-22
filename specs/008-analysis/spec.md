@@ -71,8 +71,9 @@ Acceptance scenarios:
 - **FR-004**: A value escapes to the heap when it is stored into a module-level binding, into a heap object, into a
   value of `rt:core` local storage, into a cache, a timer callback, a server `task`, a stream or a promise that outlives
   the request, or when it is passed to a native function not annotated as non-capturing.
-- **FR-005**: An `arena` allocation inside a request becomes a `heap` allocation when the same code runs outside a
-  request (module initialization, timers, tasks); the analysis emits both versions or a runtime branch on the current
+- **FR-005**: An `arena` allocation inside a request becomes a `heap` allocation when the same code runs where there is
+  no arena (module initialization, timers, a task nothing waits for); a server task has its own arena (011 FR-008).
+  The analysis emits both versions or a runtime branch on the current
   arena, chosen by a cost rule in `contracts/escape-rules.md`.
 - **FR-006**: In every build (011 keeps it in release builds) every store of a pointer into a heap object checks that the stored value does not
   point into an arena; a violation aborts with `rt: arena pointer stored in heap` and both allocation sites, so a defect of the analysis

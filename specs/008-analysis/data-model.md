@@ -7,6 +7,7 @@
 | Call targets | call node | direct function id or vtable slot |
 | Inline | call node | inline yes or no, reason |
 | Number representation | binding id | `i64` or `f64`, proof kind |
-| Allocation region | allocation node | `stack`, `arena`, `heap`, `both` with reason |
+| Allocation region | allocation node and what it makes (object, array, object of a class, closure, cell, state, string, native, element) | `stack`, `arena`, `heap`, `both` with reason |
+| Runs | function id | inside requests, outside, or both; compiled once, twice or with a branch |
 | Purity | function id | `pure`, `reads-only`, `impure` |
 | Concatenation loops | loop id | buffer variable |

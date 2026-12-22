@@ -12,7 +12,7 @@ use rtc_swc::common::Span;
 use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::{Program, SymbolId};
 
-use crate::collect::Uses;
+use crate::uses::Uses;
 
 /// The index of a function in [`Model::functions`].
 pub type FunctionId = usize;

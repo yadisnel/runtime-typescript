@@ -4,13 +4,17 @@
 
 #![forbid(unsafe_code)]
 
-pub mod collect;
+mod collect;
 pub mod compat;
+pub mod escape;
 pub mod inspect;
 pub mod layout;
 pub mod model;
 pub mod mono;
+pub mod natives;
+pub mod parallel;
 pub mod reach;
 pub mod repr;
 pub mod shapes;
 pub mod subst;
+pub mod uses;

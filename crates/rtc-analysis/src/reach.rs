@@ -7,9 +7,9 @@ use std::collections::{BTreeSet, HashMap};
 use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::SymbolId;
 
-use crate::collect::{MemberUse, NameUse, Uses};
 use crate::compat::{Admits, admits};
 use crate::model::{ClassId, FunctionId, Model};
+use crate::uses::{MemberUse, NameUse, Uses};
 
 /// The members that native code or an operator calls without naming them: conversions to a string and JSON.
 const IMPLICIT_MEMBERS: [&str; 3] = ["toString", "valueOf", "toJSON"];

@@ -13,5 +13,24 @@
 | Passed to a native function without the `nocapture` annotation | heap |
 | Thrown | the classification of the catch site's use |
 
-Cost rule of FR-005: when a function is called both inside and outside requests, it is compiled twice if it is under
-200 IR instructions, and with a branch on the current arena otherwise.
+A value in the frame of its function (`stack`) has a fixed size (an object, a closure, a cell of a captured variable, a
+tuple), is not made by a loop, and is not in an `async` function or a generator, whose values live in its
+state. The rest of the values that do not outlive the request are in the arena.
+
+A request starts at the `fetch` of the default export of an entry module and at the exports the router names (040).
+The values its caller sees (what it returns or throws, what its parameters hold) live at least as long as the request.
+
+A promise is awaited within the request when the call that makes it is the operand of an `await` or of a `return`.
+Any other promise is stored: an exception between making it and awaiting it would leave its task running after the
+response. The same goes for `Promise.all`, which rejects while other tasks still run. The task of such a promise runs
+without the arena of the request from its first suspension on, so what it allocates then is on the heap; the runtime
+clears the current arena when it resumes one (011).
+
+A function value is resolved where it is made: the caller that gives it knows its code. When its value is stored, returned
+or given to a function that is not known, any code may call it: what it returns and what is stored in its arguments is
+on the heap. A native function not listed in `crates/rtc-analysis/src/natives.rs` has the `nocapture` annotation only
+when its declaration says so.
+
+Cost rule of FR-005: when a function runs both inside and outside requests and allocates in the arena, it is compiled
+twice if it is under 200 instructions, counted as `inlining.md` counts them, and with a branch on the current arena
+otherwise.

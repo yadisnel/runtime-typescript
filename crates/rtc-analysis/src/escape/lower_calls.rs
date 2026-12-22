@@ -1,0 +1,355 @@
+//! Reads the calls of a function: what each one calls, by name, by the type of its receiver or by value, and the
+//! accesses to members that run an accessor.
+
+use rtc_swc::ast::{Callee, Class, Expr, ExprOrSpread, JSXElementName, SuperProp};
+use rtc_types::intern::TypeId;
+
+use crate::escape::facts::is_core_value;
+use crate::escape::graph::{Label, Var};
+use crate::escape::lower::Lower;
+use crate::escape::ops::{AllocationKind, Argument, CallOp, CalleeOp, Join, Op};
+use crate::model::{ClassId, FunctionKind, Named, Node, callee_member, member_name, peel, super_name};
+use crate::natives::{self, Arguments, Native, Returned};
+use crate::uses::CallForm;
+
+impl<'p> Lower<'_, 'p> {
+    /// The call `form`; the node of its result.
+    pub fn call(&mut self, form: CallForm<'p>, node: Node, join: Join) -> Option<Var> {
+        if let CallForm::New(new) = form {
+            let arguments = self.arguments(new.args.as_deref().unwrap_or_default());
+            return Some(self.construct(&new.callee, arguments, node));
+        }
+        let (callee, arguments): (&'p Expr, _) = match form {
+            CallForm::Call(call) => match &call.callee {
+                Callee::Expr(callee) => (callee, call.args.as_slice()),
+                Callee::Super(_) => {
+                    let arguments = self.arguments(&call.args);
+                    self.super_call(arguments);
+                    return None;
+                }
+                Callee::Import(_) => return Some(self.global),
+            },
+            CallForm::Optional(call) => (&call.callee, call.args.as_slice()),
+            CallForm::Tagged(tagged) => (&tagged.tag, &[][..]),
+            CallForm::New(_) => return None,
+        };
+        let (callees, this) = self.callees(callee);
+        let mut arguments = self.arguments(arguments);
+        if let CallForm::Tagged(tagged) = form {
+            // The strings come first: a frozen array made once.
+            arguments.push(Argument { value: self.global, spread: false, ty: None });
+            for expr in &tagged.tpl.exprs {
+                arguments.extend(self.argument(expr, false));
+            }
+        }
+        let result = self.result(&callees, node);
+        let thrown = self.thrown;
+        self.push(Op::Call(CallOp { callees, this, arguments, result, thrown, join }));
+        Some(result)
+    }
+
+    /// The node of a call's result, an allocation when native code makes it.
+    fn result(&mut self, callees: &[CalleeOp], node: Node) -> Var {
+        let kind = callees.iter().find_map(|callee| match callee {
+            CalleeOp::Native(native) => match native.result {
+                Returned::String => Some(AllocationKind::String),
+                Returned::Fresh | Returned::Copy => Some(AllocationKind::Native),
+                _ => None,
+            },
+            _ => None,
+        });
+        match kind {
+            Some(kind) => self.site(node, kind),
+            None => self.var(),
+        }
+    }
+
+    fn argument(&mut self, expr: &'p Expr, spread: bool) -> Option<Argument> {
+        let ty = self.type_of(expr);
+        self.expr(expr).map(|value| Argument { value, spread, ty })
+    }
+
+    /// The arguments; one that is not a reference keeps its position.
+    fn arguments(&mut self, args: &'p [ExprOrSpread]) -> Vec<Argument> {
+        let mut out = Vec::new();
+        for arg in args {
+            let spread = arg.spread.is_some();
+            let argument = self.argument(&arg.expr, spread);
+            out.push(argument.unwrap_or_else(|| Argument { value: self.var(), spread, ty: None }));
+        }
+        out
+    }
+
+    /// What a call of `callee` runs, and its receiver.
+    fn callees(&mut self, callee: &'p Expr) -> (Vec<CalleeOp>, Option<Var>) {
+        if let Some(member) = callee_member(callee) {
+            return self.member_callees(callee, member);
+        }
+        if let Expr::SuperProp(property) = peel(callee) {
+            let name = match &property.prop {
+                SuperProp::Ident(_) => super_name(&property.prop),
+                SuperProp::Computed(_) => None,
+            };
+            let found = name.and_then(|name| {
+                self.base()?.1.and_then(|base| self.model.method(base, &name, FunctionKind::Method, false)?.function)
+            });
+            let callee = found.map_or(CalleeOp::Native(natives::OPAQUE), |f| CalleeOp::Functions(vec![f]));
+            return (vec![callee], Some(self.this));
+        }
+        match self.model.named(self.file, callee) {
+            Some(Named::Function(id)) => (vec![CalleeOp::Functions(vec![id])], None),
+            Some(Named::Native(name)) => (vec![CalleeOp::Native(self.native_function(&name))], None),
+            _ => {
+                let value = self.expr(callee).unwrap_or(self.global);
+                (vec![CalleeOp::Value(value)], None)
+            }
+        }
+    }
+
+    fn native_function(&self, name: &str) -> Native {
+        if self.facts.nocapture.contains(name) {
+            return Native { arguments: Arguments::Read, result: Returned::Anything, callback: None, pure: false };
+        }
+        natives::function(name)
+    }
+
+    fn member_callees(
+        &mut self,
+        callee: &'p Expr,
+        member: &'p rtc_swc::ast::MemberExpr,
+    ) -> (Vec<CalleeOp>, Option<Var>) {
+        let name = member_name(&member.prop)
+            .or_else(|| self.model.member_names(self.file, &member.prop).into_iter().next())
+            .unwrap_or_default();
+        match self.model.named(self.file, callee) {
+            Some(Named::Function(id)) => return (vec![CalleeOp::Functions(vec![id])], None),
+            Some(Named::Native(name)) => return (vec![CalleeOp::Native(self.native_function(&name))], None),
+            _ => {}
+        }
+        match self.model.named(self.file, &member.obj) {
+            Some(Named::Native(object)) if self.is_library_name(&member.obj) => {
+                return (vec![CalleeOp::Native(natives::static_member(&object, &name))], None);
+            }
+            Some(Named::Class(class)) => {
+                let method = self.model.method(class, &name, FunctionKind::Method, true).and_then(|m| m.function);
+                let callee = method.map_or(CalleeOp::Value(self.global), |f| CalleeOp::Functions(vec![f]));
+                return (vec![callee], Some(self.global));
+            }
+            _ => {}
+        }
+        let ty = self.type_of(&member.obj);
+        let this = self.expr(&member.obj).unwrap_or_else(|| self.var());
+        (self.methods(this, ty, &name), Some(this))
+    }
+
+    /// Whether `object` is a name of the standard library, not one a declaration of the program gives.
+    fn is_library_name(&self, object: &Expr) -> bool {
+        matches!(peel(object), Expr::Ident(ident) if self.model.program.symbol_of(self.file, ident).is_none())
+    }
+
+    /// What the call of the member `name` of `this`, of type `ty`, runs: methods, a function the object holds, or
+    /// native code.
+    fn methods(&mut self, this: Var, ty: Option<TypeId>, name: &str) -> Vec<CalleeOp> {
+        let native = natives::method(name).unwrap_or(natives::OPAQUE);
+        if is_core_value(self.model, ty) {
+            return vec![CalleeOp::Native(native)];
+        }
+        let mut out = Vec::new();
+        let methods = self.facts.methods(self.model, ty, name, FunctionKind::Method);
+        if !methods.is_empty() {
+            out.push(CalleeOp::Functions(methods));
+        }
+        if self.facts.is_stored(name) || self.facts.is_accessor(name) {
+            let held = self.read_member(this, ty, Some(name));
+            out.push(CalleeOp::Value(held));
+        }
+        // An object of the library, whose type the checker leaves open or that no class of the program fits.
+        let open = ty.is_none_or(|ty| {
+            matches!(crate::compat::admits(&self.model.program.types, ty), crate::compat::Admits::Anything)
+        });
+        if out.is_empty() || open {
+            out.push(CalleeOp::Native(native));
+        }
+        out
+    }
+
+    /// The class whose member this function is, and its base.
+    fn base(&self) -> Option<(ClassId, Option<ClassId>)> {
+        let around = std::iter::successors(Some(self.id), |f| self.model.functions[*f].parent);
+        let class = around.into_iter().find_map(|f| self.model.functions[f].class)?;
+        Some((class, self.model.classes[class].as_ref()?.base))
+    }
+
+    fn super_call(&mut self, arguments: Vec<Argument>) {
+        let base = self.base().and_then(|(_, base)| self.model.classes[base?].as_ref());
+        let callee = match base {
+            Some(base) => CalleeOp::Functions(vec![base.constructor]),
+            // A class of the library: an error keeps its message and its cause.
+            None => CalleeOp::Native(Native { result: Returned::Scalar, arguments: Arguments::Receiver, ..OWN }),
+        };
+        let (this, result, thrown) = (Some(self.this), self.var(), self.thrown);
+        self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, result, thrown, join: Join::Floating }));
+    }
+
+    /// A derived class without a constructor passes its arguments to its base's.
+    pub fn implicit_super(&mut self, _: &'p Class) {
+        let count = self.base().map_or(0, |(class, _)| {
+            let ancestry = self.model.ancestry(class);
+            let constructors = ancestry.iter().filter_map(|c| self.model.classes[*c].as_ref());
+            constructors.map(|c| self.model.functions[c.constructor].params.len()).max().unwrap_or_default()
+        });
+        let arguments = (0..count.max(1))
+            .map(|i| Argument { value: self.label(Label::Param(i)), spread: false, ty: None })
+            .collect();
+        self.super_call(arguments);
+    }
+
+    /// `new callee(…)`.
+    fn construct(&mut self, callee: &'p Expr, arguments: Vec<Argument>, node: Node) -> Var {
+        let (callee, kind) = match self.model.named(self.file, callee) {
+            Some(Named::Class(class)) => match &self.model.classes[class] {
+                Some(info) => (CalleeOp::Functions(vec![info.constructor]), AllocationKind::Instance),
+                None => (CalleeOp::Native(natives::OPAQUE), AllocationKind::Native),
+            },
+            Some(Named::Native(name)) => (CalleeOp::Native(natives::constructor(&name)), AllocationKind::Native),
+            _ => {
+                self.expr(callee);
+                (CalleeOp::Native(natives::OPAQUE), AllocationKind::Native)
+            }
+        };
+        let made = self.site(node, kind);
+        let is_native = matches!(callee, CalleeOp::Native(_));
+        let result = if is_native { made } else { self.var() };
+        let (this, thrown) = ((!is_native).then_some(made), self.thrown);
+        self.push(Op::Call(CallOp { callees: vec![callee], this, arguments, result, thrown, join: Join::Floating }));
+        made
+    }
+
+    /// The value of the member `name` of `object`, which may be an accessor.
+    pub fn read_member(&mut self, object: Var, ty: Option<TypeId>, name: Option<&str>) -> Var {
+        let into = self.var();
+        // An accessor no object holds a value under is only the calls of its functions.
+        let accessor = name.filter(|n| self.facts.is_accessor(n));
+        if accessor.is_none_or(|n| self.facts.is_stored(n)) {
+            self.push(Op::Load { object, into });
+        }
+        if let Some(name) = accessor {
+            self.access(object, ty, name, FunctionKind::Getter, Vec::new(), into);
+        }
+        for method in name.iter().flat_map(|n| self.facts.methods(self.model, ty, n, FunctionKind::Method)) {
+            self.push(Op::Function(into, method));
+        }
+        into
+    }
+
+    /// `object.name = value`.
+    pub fn store_member(&mut self, object: Var, ty: Option<TypeId>, name: Option<&str>, value: Option<Var>) {
+        let accessor = name.filter(|n| self.facts.is_accessor(n));
+        if accessor.is_none_or(|n| self.facts.is_stored(n)) {
+            self.push_store(value, object);
+        }
+        if let Some(name) = accessor {
+            let value = value.unwrap_or_else(|| self.var());
+            let (arguments, result) = (vec![Argument { value, spread: false, ty: None }], self.var());
+            self.access(object, ty, name, FunctionKind::Setter, arguments, result);
+        }
+    }
+
+    /// The call of the accessors `name` may be on `object`.
+    fn access(
+        &mut self,
+        object: Var,
+        ty: Option<TypeId>,
+        name: &str,
+        kind: FunctionKind,
+        arguments: Vec<Argument>,
+        result: Var,
+    ) {
+        let mut callees = vec![CalleeOp::Functions(self.facts.methods(self.model, ty, name, kind))];
+        if self.facts.is_held_accessor(name) {
+            let held = self.load(object);
+            callees.push(CalleeOp::Value(held));
+        }
+        let (this, thrown) = (Some(object), self.thrown);
+        self.push(Op::Call(CallOp { callees, this, arguments, result, thrown, join: Join::Floating }));
+    }
+
+    /// Calls the methods of the program that `name`, a member the language calls by itself, is on `this`.
+    fn implicit(&mut self, this: Var, ty: Option<TypeId>, name: &str) -> Option<Var> {
+        let methods = self.facts.methods(self.model, ty, name, FunctionKind::Method);
+        let mut callees = vec![CalleeOp::Functions(methods.clone())];
+        if self.facts.is_stored(name) {
+            let held = self.load(this);
+            callees.push(CalleeOp::Value(held));
+        } else if methods.is_empty() {
+            return None;
+        }
+        let (thrown, result) = (self.thrown, self.var());
+        self.push(Op::Call(CallOp {
+            callees,
+            this: Some(this),
+            arguments: Vec::new(),
+            result,
+            thrown,
+            join: Join::Awaited,
+        }));
+        Some(result)
+    }
+
+    /// `value` turned into text.
+    pub fn convert(&mut self, value: Var, ty: Option<TypeId>) {
+        if !is_core_value(self.model, ty) {
+            for name in ["toString", "valueOf"] {
+                self.implicit(value, ty, name);
+            }
+        }
+    }
+
+    /// An element of `source`, which a `for…of`, a spread or a `yield*` goes over.
+    pub fn iterated(&mut self, source: Var, ty: Option<TypeId>) -> Var {
+        let element = self.load(source);
+        if is_core_value(self.model, ty) {
+            return element;
+        }
+        for name in ["[Symbol.iterator]", "[Symbol.asyncIterator]"] {
+            if let Some(iterator) = self.implicit(source, ty, name) {
+                self.push(Op::Load { object: iterator, into: element });
+                if let Some(step) = self.implicit(iterator, None, "next") {
+                    self.push(Op::Load { object: step, into: element });
+                }
+            }
+        }
+        element
+    }
+
+    /// The end of the scope of a `using`.
+    pub fn dispose(&mut self, value: Option<Var>) {
+        if let Some(value) = value {
+            for name in ["[Symbol.dispose]", "[Symbol.asyncDispose]"] {
+                self.implicit(value, None, name);
+            }
+        }
+    }
+
+    /// The call of the component a JSX element names, with its attributes.
+    pub fn component(&mut self, name: &'p JSXElementName, made: Var) {
+        let JSXElementName::Ident(ident) = name else { return };
+        // A name in lower case is an element of HTML.
+        if ident.sym.chars().next().is_none_or(char::is_lowercase) {
+            return;
+        }
+        let callee = match self.model.named_ident(self.file, ident) {
+            Named::Function(id) => CalleeOp::Functions(vec![id]),
+            Named::Binding(symbol) => CalleeOp::Value(self.symbol(symbol)),
+            _ => CalleeOp::Native(natives::OPAQUE),
+        };
+        let (thrown, result) = (self.thrown, self.var());
+        let arguments = vec![Argument { value: made, spread: false, ty: None }];
+        let join = Join::Floating;
+        self.push(Op::Call(CallOp { callees: vec![callee], this: None, arguments, result, thrown, join }));
+        self.push(Op::Store { value: result, object: made });
+    }
+}
+
+/// A native function of the class a class of the program extends.
+const OWN: Native = Native { arguments: Arguments::Receiver, result: Returned::Scalar, callback: None, pure: true };

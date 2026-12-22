@@ -1,0 +1,10 @@
+5 array heap
+15 array arena
+15 object arena
+17 object heap
+19 cell stack
+20 closure stack
+23 array arena
+23 object heap
+26 object heap
+27 object arena
