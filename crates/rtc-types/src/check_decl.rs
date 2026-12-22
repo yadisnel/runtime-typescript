@@ -11,6 +11,7 @@ use crate::binder::{Checker, ReturnContext, SymbolKind};
 use crate::codes;
 use crate::flow::Fact;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
+use crate::patterns::Binding;
 use crate::truthiness::Guarded;
 
 /// The length of the `return` keyword, where the official compiler reports a returned value that does not fit.
@@ -43,6 +44,11 @@ impl Checker {
             }
         }
         self.hoist_all(&items);
+        let stmts = module.body.iter().filter_map(|item| match item {
+            ModuleItem::Stmt(stmt) => Some(stmt),
+            ModuleItem::ModuleDecl(_) => None,
+        });
+        self.record_expandos(&items, stmts);
         self.bind_import_aliases(module);
     }
 
@@ -62,6 +68,7 @@ impl Checker {
     fn hoist_scope(&mut self, items: &[Hoisted<'_>]) {
         let early_queries = self.declared.early_queries;
         self.group_interfaces(items);
+        self.group_enums(items);
         self.check_circular_bases(items);
         self.check_type_declarations(items);
         // A later declaration of an interface names the type and the generic its first one declares.
@@ -166,6 +173,32 @@ impl Checker {
         }
     }
 
+    /// The type of a class whose methods were found to return something, once its bodies are checked: the code after it
+    /// reads what they return.
+    fn rebuild_inferred(&mut self, item: &Hoisted<'_>, class: &rtc_swc::ast::Class) {
+        if self.has_inferred_members(class) {
+            self.build_silently(|c| {
+                c.hoist_type(item);
+            });
+        }
+    }
+
+    /// Builds class `id` again, once the types of members it does not declare are known.
+    pub(crate) fn rebuild_class(&mut self, id: u32, class: &rtc_swc::ast::Class) {
+        self.build_silently(|c| {
+            c.build_class(id, class);
+        });
+    }
+
+    /// Runs `build` for the types it makes again: what it reports was reported the first time.
+    fn build_silently(&mut self, build: impl FnOnce(&mut Self)) {
+        let building = std::mem::replace(&mut self.building_types, true);
+        let reported = self.diagnostics.len();
+        build(self);
+        self.diagnostics.truncate(reported);
+        self.building_types = building;
+    }
+
     /// Declares the type an alias or an interface names, and gives it.
     fn hoist_type(&mut self, item: &Hoisted<'_>) -> Option<TypeId> {
         let class = match item {
@@ -181,6 +214,8 @@ impl Checker {
             return Some(ty);
         }
         let (name, ty) = match item {
+            // A later declaration of an enum adds to the one its first one builds.
+            Hoisted::Decl(Decl::TsEnum(decl)) if self.is_later_enum(decl) => return None,
             Hoisted::Decl(Decl::TsEnum(decl)) => (&decl.id.sym, self.enum_type(decl)),
             Hoisted::Decl(Decl::TsTypeAlias(alias)) => {
                 (&alias.id.sym, self.with_type_params(alias.type_params.as_deref(), |c| c.resolve(&alias.type_ann)))
@@ -216,14 +251,16 @@ impl Checker {
     }
 
     /// Declares the statements' declarations, as [`Self::hoist_all`] does.
-    fn hoist_stmts<'a>(&mut self, stmts: impl Iterator<Item = &'a Stmt>) {
+    fn hoist_stmts<'a>(&mut self, stmts: impl Iterator<Item = &'a Stmt> + Clone) {
         let items: Vec<Hoisted<'a>> = stmts
+            .clone()
             .filter_map(|stmt| match stmt {
                 Stmt::Decl(decl) => Some(Hoisted::Decl(decl)),
                 _ => None,
             })
             .collect();
         self.hoist_all(&items);
+        self.record_expandos(&items, stmts);
     }
 
     /// The value an `export default` declaration binds in its module, when it has a name.
@@ -446,6 +483,7 @@ impl Checker {
                 let value = self.classes[id as usize].value;
                 self.declare(&class.ident.sym, value, SymbolKind::Class, class.ident.span);
             }
+            Decl::TsEnum(decl) if self.is_later_enum(decl) => {}
             Decl::TsEnum(decl) => {
                 let object = self.enum_object(decl);
                 // A `const` enum is inlined where it is read, so it may be read before its declaration.
@@ -506,8 +544,15 @@ impl Checker {
             let continued = decls.get(i + 1).copied().flatten().is_some_and(|next| *next.ident.sym == *name);
             // A declaration file, or `declare function`, declares without implementing.
             if !continued && !self.ambient && !function.declare {
-                let message = "Function implementation is missing or not immediately following the declaration.";
-                self.report_official(2391, function.ident.span, message.to_owned());
+                // The implementation of another function right after it is taken for its own, misnamed (TS2389).
+                let next = decls.get(i + 1).copied().flatten().filter(|next| next.function.body.is_some());
+                if let Some(next) = next {
+                    let message = format!("Function implementation name must be '{name}'.");
+                    self.report_official(2389, next.ident.span, message);
+                } else {
+                    let message = "Function implementation is missing or not immediately following the declaration.";
+                    self.report_official(2391, function.ident.span, message.to_owned());
+                }
             }
             if function.function.return_type.is_none() {
                 let message =
@@ -544,15 +589,25 @@ impl Checker {
         let type_params = self.type_param_list(function.type_params.as_deref());
         self.with_type_params(function.type_params.as_deref(), |c| {
             let params: Vec<Parameter> = function.params.iter().map(|param| c.parameter(&param.pat, None)).collect();
-            let ret = function.return_type.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
+            let ret = match &function.return_type {
+                Some(t) => c.resolve(&t.type_ann),
+                // What its body was found to return, once checked.
+                None => c.declared.inferred_returns.get(&(c.file, function.span)).copied().unwrap_or(well_known::ERROR),
+            };
             let predicate = c.predicate(function.return_type.as_deref(), &params);
-            Signature { params, ret, type_params, predicate }
+            Signature { params, ret, type_params, predicate, method: false }
         })
     }
 
     /// The type of a function from its annotations, before its body is checked.
     pub(crate) fn declared_signature(&mut self, function: &Function) -> TypeId {
         let signature = self.first_call(function);
+        self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] })
+    }
+
+    /// The type of a method of an object literal from its annotations.
+    pub(crate) fn method_type(&mut self, function: &Function) -> TypeId {
+        let signature = Signature { method: true, ..self.first_call(function) };
         self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] })
     }
 
@@ -745,8 +800,8 @@ impl Checker {
     }
 
     /// The type each tracked name has here: its narrowed type, or its declared one.
-    fn types_of(&self, tracked: &[(usize, bool)]) -> Vec<TypeId> {
-        tracked.iter().map(|&(symbol, _)| self.narrowed(symbol).unwrap_or(self.symbols[symbol].ty)).collect()
+    fn types_of(&mut self, tracked: &[(usize, bool)]) -> Vec<TypeId> {
+        tracked.iter().map(|&(symbol, _)| self.type_here(symbol)).collect()
     }
 
     /// A `switch`: its clauses share one scope, as in the official compiler.
@@ -901,7 +956,7 @@ impl Checker {
                 }
             } else if let Some(pattern) = &handler.param {
                 // A destructured binding reads what is thrown, of unknown type.
-                self.bind_pattern(pattern, well_known::UNKNOWN, Some(SymbolKind::Let));
+                self.bind_pattern(pattern, well_known::UNKNOWN, Binding::New(SymbolKind::Let));
             }
             self.check_catch_redeclarations(handler);
             self.check_block(&handler.body.stmts);
@@ -932,13 +987,18 @@ impl Checker {
         }
         self.check_loop_source(&looping.left, &looping.right);
         self.widen_loop_assignments(&looping.body);
+        let before = self.assigned_state();
         self.push_scope();
-        if let ForHead::VarDecl(var) = &looping.left {
-            self.bind_loop_variable(var, well_known::STRING);
+        match &looping.left {
+            ForHead::VarDecl(var) => self.bind_loop_variable(var, well_known::STRING),
+            head @ ForHead::Pat(_) => self.assign_loop_head(head, well_known::STRING),
+            ForHead::UsingDecl(_) => {}
         }
         let joined = self.check_loop_body(&looping.body);
         self.pop_scope();
         self.push_facts(joined);
+        // The loop may never run: what its head assigns is not assigned after it.
+        self.restore_assigned(&before);
     }
 
     /// A `for…of`: its variable takes the element type of what it iterates, and TS2488 when that is not iterable.
@@ -956,6 +1016,7 @@ impl Checker {
             self.report_official(2488, looping.right.span(), message);
         }
         let element = self.element_of(iterated);
+        let before = self.assigned_state();
         self.push_scope();
         match &looping.left {
             ForHead::VarDecl(var) => self.bind_loop_variable(var, element),
@@ -966,6 +1027,7 @@ impl Checker {
         let joined = self.check_loop_body(&looping.body);
         self.pop_scope();
         self.push_facts(joined);
+        self.restore_assigned(&before);
     }
 
     /// Checks the body of a loop, which may not run: what it assigns is not definitely assigned after it.
@@ -1008,7 +1070,7 @@ impl Checker {
                 self.mark_assigned(index);
             } else {
                 // A pattern binds each of its names from the element (TS2451 for a name it repeats).
-                self.bind_pattern(&declarator.name, element, Some(kind));
+                self.bind_pattern(&declarator.name, element, Binding::New(kind));
             }
         }
     }
@@ -1084,6 +1146,24 @@ impl Checker {
         Some(Parameter { ty, optional: true, rest: false, ..rest.clone() })
     }
 
+    /// The type the signature `context` gives a rest parameter at `index`: its own rest parameter there, or a tuple of
+    /// the parameters left.
+    fn rest_context(&mut self, context: &Signature, index: usize) -> TypeId {
+        let left = context.params.get(index..).unwrap_or_default();
+        if let [only] = left
+            && only.rest
+        {
+            return only.ty;
+        }
+        if left.iter().any(|p| p.rest) {
+            let elements: Vec<TypeId> =
+                left.to_vec().iter().map(|p| if p.rest { self.element_of(p.ty) } else { p.ty }).collect();
+            let element = self.types.union(&elements);
+            return self.types.intern(Type::Array { element, readonly: false });
+        }
+        self.types.intern(Type::Tuple { elements: left.iter().map(|p| p.ty).collect(), readonly: false })
+    }
+
     /// The definite assignment of every symbol at this point, to restore later.
     pub(crate) fn assigned_now(&self) -> Vec<bool> {
         self.assigned_state()
@@ -1099,8 +1179,24 @@ impl Checker {
     }
 
     fn restore_assigned(&mut self, state: &[bool]) {
-        for (symbol, assigned) in self.symbols.iter_mut().zip(state) {
-            symbol.assigned = *assigned;
+        for (index, assigned) in state.iter().enumerate().take(self.symbols.len()) {
+            if self.symbols[index].assigned != *assigned {
+                self.symbols[index].assigned = *assigned;
+                self.sync_narrowing(index);
+            }
+        }
+    }
+
+    /// Keeps the type a `let` is narrowed to in step with whether it is assigned: it holds `undefined` until then.
+    fn sync_narrowing(&mut self, index: usize) {
+        let Some(ty) = self.narrowed(index) else { return };
+        let declared = self.symbols[index].ty;
+        if self.needs_assignment(index) {
+            let open = self.types.union(&[ty, well_known::UNDEFINED]);
+            self.narrow_to(index, open);
+        } else if self.symbols[index].assigned && !self.types.members(declared).contains(&well_known::UNDEFINED) {
+            let given = self.types.without_undefined(ty);
+            self.narrow_to(index, given);
         }
     }
 
@@ -1116,12 +1212,13 @@ impl Checker {
                 if let Some(index) = self.lookup(&function.ident.sym)
                     && !self.overloaded.contains(&index)
                 {
-                    self.symbols[index].ty = ty;
+                    self.symbols[index].ty = self.with_expandos(index, ty);
                 }
             }
             // The enum's own initializers may read the members declared before them.
             Decl::TsEnum(decl) => {
                 self.check_enum_name(decl);
+                self.check_merged_enum(decl);
                 self.reach_declaration(&decl.id);
                 self.check_enum_initializers(decl);
             }
@@ -1153,6 +1250,7 @@ impl Checker {
                 self.ambient = ambient || class.declare;
                 self.check_class(id, &class.class, class.ident.span);
                 self.ambient = ambient;
+                self.rebuild_inferred(&Hoisted::Decl(decl), &class.class);
             }
             _ => {}
         }
@@ -1168,6 +1266,7 @@ impl Checker {
                 }
                 let at = class.ident.as_ref().map_or(class.class.span, |i| i.span);
                 self.check_class(id, &class.class, at);
+                self.rebuild_inferred(&Hoisted::Default(decl), &class.class);
                 let default = self.modules.get(self.file).and_then(|m| m.exports.get("default")).cloned();
                 if let Some(crate::modules::Export::Local { value: Some(symbol), .. }) = default {
                     self.symbols[symbol].ty = self.classes[id as usize].value;
@@ -1183,7 +1282,7 @@ impl Checker {
                     _ => None,
                 };
                 if let Some(symbol) = named.or(unnamed) {
-                    self.symbols[symbol].ty = ty;
+                    self.symbols[symbol].ty = self.with_expandos(symbol, ty);
                 }
             }
             DefaultDecl::TsInterfaceDecl(_) => {}
@@ -1230,7 +1329,11 @@ impl Checker {
             (None, Some(target)) => target,
             (None, None) => well_known::ERROR,
         };
-        self.bind_pattern(&declarator.name, ty, None);
+        if declared.is_some() {
+            self.bind_annotated_pattern(&declarator.name, ty, Binding::Hoisted);
+        } else {
+            self.bind_pattern(&declarator.name, ty, Binding::Hoisted);
+        }
         self.record_destructured_aliases(kind, declarator);
         if let (VarDeclKind::Const, Pat::Object(pattern)) = (kind, &declarator.name) {
             self.record_destructured_group(pattern, ty);
@@ -1294,7 +1397,11 @@ impl Checker {
             let declared = binding.type_ann.as_ref().map(|t| self.resolve(&t.type_ann));
             let ty = match (declared, &declarator.init) {
                 (Some(target), Some(init)) => {
-                    self.check_against(init, target, binding.id.span, false);
+                    let symbol = self.lookup(&binding.id.sym);
+                    let at = binding.id.span;
+                    if !symbol.is_some_and(|symbol| self.check_annotated_expando(symbol, init, target, at)) {
+                        self.check_against(init, target, at, false);
+                    }
                     target
                 }
                 (Some(target), None) => target,
@@ -1319,6 +1426,7 @@ impl Checker {
                     self.declared.last_assigned.insert(index, at);
                 }
                 self.record_alias(var.kind, declarator, index);
+                let ty = if declared.is_none() { self.with_expandos(index, ty) } else { ty };
                 let symbol = &mut self.symbols[index];
                 symbol.ty = ty;
                 symbol.reached = true;
@@ -1334,7 +1442,18 @@ impl Checker {
     /// array pattern is a tuple of its widened elements, as in the official compiler: `let [a] = [1]` gives `a` the
     /// type `number`, not `number | undefined`.
     pub(crate) fn destructured_init(&mut self, pattern: &Pat, init: &rtc_swc::ast::Expr) -> TypeId {
-        let (Pat::Array(_), rtc_swc::ast::Expr::Array(array)) = (pattern, init) else {
+        let ty = self.pattern_literal(pattern, init);
+        self.opened_by_pattern(pattern, init, ty)
+    }
+
+    /// The type of an initializer as the shape of its pattern asks: a tuple for an array literal under an array
+    /// pattern, also inside the literal's own parts.
+    fn pattern_literal(&mut self, pattern: &Pat, init: &rtc_swc::ast::Expr) -> TypeId {
+        let pattern = match pattern {
+            Pat::Assign(assign) => assign.left.as_ref(),
+            other => other,
+        };
+        let (Pat::Array(pattern), rtc_swc::ast::Expr::Array(array)) = (pattern, init) else {
             return self.check_expr(init, None);
         };
         if !array.elems.iter().all(|e| e.as_ref().is_some_and(|e| e.spread.is_none())) {
@@ -1344,8 +1463,12 @@ impl Checker {
             .elems
             .iter()
             .flatten()
-            .map(|e| {
-                let ty = self.check_expr(&e.expr, None);
+            .enumerate()
+            .map(|(i, e)| {
+                let ty = match pattern.elems.get(i) {
+                    Some(Some(part)) => self.pattern_literal(part, &e.expr),
+                    _ => self.check_expr(&e.expr, None),
+                };
                 self.types.widen(ty)
             })
             .collect();
@@ -1471,6 +1594,22 @@ impl Checker {
         ty
     }
 
+    /// The annotation of a result: of a generator, and of an `async` function with a body.
+    fn check_result_annotation(
+        &mut self,
+        kind: crate::lib_types::FunctionKind,
+        annotation: &TsTypeAnn,
+        target: TypeId,
+        has_body: bool,
+    ) {
+        if kind.is_generator {
+            self.check_generator_annotation(kind, annotation, target);
+        }
+        if has_body {
+            self.check_async_annotation(kind, annotation, target);
+        }
+    }
+
     fn check_callable_body(
         &mut self,
         params: &[&Pat],
@@ -1485,8 +1624,8 @@ impl Checker {
         let signature_params = self.bind_params(params, contextual);
         let declared = return_type.map(|t| self.resolve(&t.type_ann)).or_else(|| self.declared.getter_return.take());
         let predicate = self.predicate(return_type, &signature_params);
-        if let (Some(annotation), Some(target), true) = (return_type, declared, kind.is_generator) {
-            self.check_generator_annotation(kind, annotation, target);
+        if let (Some(annotation), Some(target)) = (return_type, declared) {
+            self.check_result_annotation(kind, annotation, target, body.is_some());
         }
         self.returns.push(ReturnContext {
             declared,
@@ -1524,7 +1663,7 @@ impl Checker {
         };
         self.types.intern(Type::Object {
             properties: Vec::new(),
-            calls: vec![Signature { params: signature_params, ret, type_params: Vec::new(), predicate }],
+            calls: vec![Signature { params: signature_params, ret, type_params: Vec::new(), predicate, method: false }],
         })
     }
 
@@ -1552,33 +1691,26 @@ impl Checker {
             let context = contextual.and_then(|c| self.context_param(c, i));
             let context = context.as_ref();
             let mut param = self.parameter(pat, context);
+            if let (Pat::Rest(rest), Some(signature)) = (pat, contextual)
+                && rest.type_ann.is_none()
+            {
+                param.ty = self.rest_context(signature, i);
+            }
             match pat {
                 Pat::Ident(binding) if binding.type_ann.is_none() && context.is_none() => {
                     let message = format!("Parameter '{}' implicitly has an 'any' type.", binding.id.sym);
-                    self.report(codes::IMPLICIT_ANY, binding.id.span, message);
+                    let name = binding.id.span;
+                    let at = self.declared.parameter_properties.get(&(self.file, name.lo)).copied().unwrap_or(name);
+                    self.report(codes::IMPLICIT_ANY, at, message);
                 }
-                Pat::Rest(rest) if rest.type_ann.is_none() && context.is_none() => {
+                Pat::Rest(rest) if rest.type_ann.is_none() && contextual.is_none() => {
                     if let Pat::Ident(binding) = rest.arg.as_ref() {
                         let message = format!("Rest parameter '{}' implicitly has an 'any[]' type.", binding.id.sym);
-                        self.report_numbered(codes::IMPLICIT_ANY, 7019, rest.span, message);
+                        let at = Span { lo: rest.dot3_token.lo, hi: rest.span.hi };
+                        self.report_numbered(codes::IMPLICIT_ANY, 7019, at, message);
                     }
                 }
-                // A default value fits the annotation, or gives the parameter its widened type.
-                Pat::Assign(assign) => {
-                    if annotated(&assign.left) {
-                        // As in a declaration, a default that does not fit is reported at the annotated name.
-                        let at = match assign.left.as_ref() {
-                            Pat::Ident(binding) => binding.id.span,
-                            other => other.span(),
-                        };
-                        self.check_against(&assign.right, param.ty, at, false);
-                    } else if context.is_some() {
-                        self.check_against(&assign.right, param.ty, assign.right.span(), false);
-                    } else {
-                        let value = self.check_expr(&assign.right, None);
-                        param.ty = self.types.widen(value);
-                    }
-                }
+                Pat::Assign(assign) => param.ty = self.parameter_default(assign, param.ty, context.is_some()),
                 _ => {}
             }
             // An optional parameter (`b?`) may be absent: in the body it may be `undefined`.
@@ -1588,6 +1720,7 @@ impl Checker {
                 }
                 _ => param.ty,
             };
+            self.check_pattern_cycle(pat);
             self.bind_param(pat, bound, context.is_some());
             if let Pat::Object(pattern) = pat {
                 self.record_destructured_group(pattern, param.ty);
@@ -1597,12 +1730,32 @@ impl Checker {
         signature_params
     }
 
+    /// The type of a parameter with a default: the default fits the annotation or the type the context gives, or gives
+    /// the parameter its own type, widened.
+    fn parameter_default(&mut self, assign: &rtc_swc::ast::AssignPat, ty: TypeId, has_context: bool) -> TypeId {
+        if annotated(&assign.left) {
+            // As in a declaration, a default that does not fit is reported at the annotated name.
+            let at = match assign.left.as_ref() {
+                Pat::Ident(binding) => binding.id.span,
+                other => other.span(),
+            };
+            self.check_against(&assign.right, ty, at, false);
+            return ty;
+        }
+        if has_context {
+            self.check_against(&assign.right, ty, assign.right.span(), false);
+            return ty;
+        }
+        self.default_value(&assign.left, &assign.right)
+    }
+
     /// Declares the names of parameter `pat` with type `ty`; a pattern with neither a type nor a context binds
     /// untyped elements (TS7031).
     fn bind_param(&mut self, pat: &Pat, ty: TypeId, has_context: bool) {
-        let pat: &Pat = match pat {
-            Pat::Assign(assign) => &assign.left,
-            other => other,
+        // A default gives a type to a parameter without one.
+        let (pat, has_context): (&Pat, bool) = match pat {
+            Pat::Assign(assign) => (&assign.left, true),
+            other => (other, has_context),
         };
         match pat {
             Pat::Ident(binding) => {
@@ -1610,10 +1763,11 @@ impl Checker {
             }
             // A named rest parameter without a type is TS7019, not an untyped binding element.
             Pat::Rest(rest) if matches!(rest.arg.as_ref(), Pat::Ident(_)) => {
-                self.bind_pattern(pat, ty, Some(SymbolKind::Parameter));
+                self.bind_pattern(pat, ty, Binding::New(SymbolKind::Parameter));
             }
             _ if ty == well_known::ERROR && !has_context && !annotated(pat) => self.bind_untyped_pattern(pat),
-            _ => self.bind_pattern(pat, ty, Some(SymbolKind::Parameter)),
+            _ if annotated(pat) => self.bind_annotated_pattern(pat, ty, Binding::New(SymbolKind::Parameter)),
+            _ => self.bind_pattern(pat, ty, Binding::New(SymbolKind::Parameter)),
         }
     }
 

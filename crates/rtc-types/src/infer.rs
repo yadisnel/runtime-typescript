@@ -169,6 +169,7 @@ impl Checker {
             AssignOp::OrAssign => self.logical(BinaryOp::LogicalOr, target, value),
             AssignOp::NullishAssign => self.logical(BinaryOp::NullishCoalescing, target, value),
             _ if target == well_known::ERROR || value == well_known::ERROR => well_known::ERROR,
+            _ if target == well_known::BIGINT && value == well_known::BIGINT => well_known::BIGINT,
             _ => well_known::NUMBER,
         };
         if !self.assignable(result, target) {

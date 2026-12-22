@@ -13,7 +13,10 @@ impl Checker {
     /// does not fit.
     pub(crate) fn assign_piece(&mut self, target: &Expr, value: TypeId) {
         let Some(own) = self.assign_through(target) else { return };
-        if !self.assignable(value, own) {
+        // A `let` without an annotation takes the type of what it is assigned.
+        let untyped = matches!(unparenthesized(target), Expr::Ident(ident)
+            if self.lookup(&ident.sym).is_some_and(|index| self.declared.auto_lets.typed.contains_key(&index)));
+        if !untyped && !self.assignable(value, own) {
             self.report_not_fitting(value, own, target.span(), false);
         }
         if let Expr::Ident(ident) = unparenthesized(target)
@@ -25,7 +28,8 @@ impl Checker {
         }
     }
 
-    /// The type that `target`, a name, a member or either with a `!` or an assertion, is written with; none for any other expression.
+    /// The type that `target`, a name, a member or either with a `!` or an assertion, is written with; none for any
+    /// other expression.
     pub(crate) fn assign_through(&mut self, target: &Expr) -> Option<TypeId> {
         match unparenthesized(target) {
             Expr::Ident(ident) => Some(self.assign_name(ident)),
@@ -46,7 +50,7 @@ impl Checker {
 
     /// Assigns each part of `ty` to the names and the members of `pat`.
     pub(crate) fn assign_pattern(&mut self, pat: &Pat, ty: TypeId) {
-        self.bind_pattern_in(pat, ty, crate::patterns::Binding::Assigned, false);
+        self.bind_pattern(pat, ty, crate::patterns::Binding::Assigned);
     }
 
     /// `x++` and the like: the operand is written, so a constant (TS2588) and a readonly member (TS2540) are errors, and
