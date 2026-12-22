@@ -19,14 +19,31 @@ fn reasons(params: &str, body: &str) -> Vec<String> {
 #[test]
 fn a_construct_without_a_rule_is_named() {
     let cases = [
-        ("a: number[]", "a;", "a value of type `number[]`"),
-        ("", "for (const x of \"ab\") { x; }", "this kind of statement"),
+        ("", "for (const x of \"ab\") { x; }", "a `for…of` over this value"),
+        ("a: number[]", "a.map((n) => n);", "the method `map` of an array"),
+        ("a: number[]", "a.length = 0;", "a write of `length`"),
+        ("a: [number]", "const [x, ...y] = a;", "an array pattern on this value"),
+        ("a: number[]", "const b: (number | string)[] = a;", "a conversion from array<f64> to array<union<0>>"),
+        (
+            "a: { n: number }",
+            "const o = { n: 1 }; const b: { n: number | string } = o; b.n = \"x\";",
+            "a write of str where a f64 is kept",
+        ),
+        ("a: { get: () => number }", "({ get b() { return 1; } });", "an accessor of an object"),
+        ("g: () => void, h: () => void", "g === h;", "the equality of values of type closure<() -> void>"),
+        ("", "class A {}", "a class declared in a function"),
+        ("", "class A {} new A();", "a class declared in a function"),
+        ("a: symbol", "a;", "a value of type `symbol`"),
+        (
+            "...a: number[]",
+            "const g = (x: number) => x; const t: [number] = [1]; g(...t);",
+            "a spread argument for a parameter that is not a rest",
+        ),
         ("", "enum E { A }", "this kind of declaration"),
-        ("s: string", "s.length;", "this kind of expression"),
-        ("s: string", "s.trim();", "a call of a method"),
+        ("s: string", "s.length;", "a member of a value of type str"),
+        ("s: string", "s.trim();", "a member of a value of type str"),
         ("", "/a/;", "this kind of literal"),
         ("", "String(1);", "the global `String`"),
-        ("{ a }: { a: number }", "a;", "a value of type `{ a: number; }`"),
         ("a: bigint", "a + a;", "`+` on these values"),
         ("a: bigint", "-a;", "`-` on this value"),
         ("a: bigint", "a < a;", "`<` on these values"),
@@ -35,13 +52,37 @@ fn a_construct_without_a_rule_is_named() {
         ("a: bigint", "`${a}`;", "the text of a value of type bigint"),
         ("a: string", "a & a;", "`&` on these values"),
         ("g: <T>(t: T) => T", "g;", "a generic function"),
-        ("g: (...a: number[]) => void", "g;", "a rest parameter"),
         ("", "async function g() {}", "a value of type `Promise<void>`"),
         ("", "(async () => 1);", "an `async` function or a generator"),
     ];
-    for (params, body, expected) in cases {
-        assert_eq!(reasons(params, body), [expected], "{params} | {body}");
+    let wrong: Vec<_> = cases
+        .into_iter()
+        .map(|(params, body, expected)| (params, body, expected, reasons(params, body)))
+        .filter(|(.., expected, found)| found != &[*expected])
+        .collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[test]
+fn a_class_without_a_rule_is_named() {
+    let cases = [
+        ("class A<T> { constructor(public t: T) {} }\nnew A(1);", "a generic class"),
+        ("const C = class {};", "this kind of expression"),
+        ("class A { m(): void {} }\nconst f = new A().m;", "a method as a value"),
+        ("class A { static m(): void {} }\nconst f = A.m;", "a method as a value"),
+        ("class A { static n = 1; }\nclass B extends A {}\nB.n = 2;", "a write of a static field through a subclass"),
+        ("class A { async m(): Promise<void> {} }", "an `async` function or a generator"),
+        ("class A { n = 1; }\nconst a = [1] instanceof Array;", "an `instanceof` of this value"),
+        ("new Date();", "a `new` of this value"),
+    ];
+    let mut wrong = Vec::new();
+    for (text, expected) in cases {
+        let found: Vec<String> = lowered(text, Options::default()).unsupported.into_iter().map(|u| u.what).collect();
+        if !found.iter().any(|what| what == expected) {
+            wrong.push((text, expected, found));
+        }
     }
+    assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
 #[test]

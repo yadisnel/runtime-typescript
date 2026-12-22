@@ -43,6 +43,24 @@ pub fn verify(module: &Module) -> Result<(), Vec<VerifyError>> {
     if errors.is_empty() { Ok(()) } else { Err(errors) }
 }
 
+/// Checks `module` after the preemption pass: what [`verify`] checks, and that every loop polls the reactor on every
+/// way around it (FR-012), which is where the collector can stop it too (FR-013).
+///
+/// # Errors
+///
+/// What [`verify`] finds or, when it finds nothing, the first block of each function that a loop goes through without a
+/// poll.
+pub fn verify_scheduled(module: &Module) -> Result<(), Vec<VerifyError>> {
+    verify(module)?;
+    let unpolled = module.functions.iter().filter_map(|function| {
+        let block = Cfg::new(function).unpolled_loop(function)?;
+        let place = format!("@{} block{block}", function.name);
+        Some(VerifyError { place, message: "a loop goes through it without a `preempt_check`".to_owned() })
+    });
+    let errors: Vec<VerifyError> = unpolled.collect();
+    if errors.is_empty() { Ok(()) } else { Err(errors) }
+}
+
 /// The errors met at one place.
 struct Errors {
     place: String,

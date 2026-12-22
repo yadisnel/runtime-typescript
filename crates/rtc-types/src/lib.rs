@@ -13,6 +13,7 @@ use links::Links;
 pub use rtc_syntax::walk;
 
 mod aliases;
+mod assign_patterns;
 mod binder;
 mod builtins;
 mod check_decl;
@@ -227,6 +228,8 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
             instance: c.instance,
             value: c.value,
             base: c.base.map(|b| b as usize),
+            construct: c.construct.clone(),
+            statics: c.statics.clone(),
             file: c.file,
             decl: c.decl,
         })

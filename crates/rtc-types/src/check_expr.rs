@@ -50,15 +50,7 @@ impl Checker {
             },
             Expr::Bin(binary) => self.binary(binary),
             Expr::Unary(unary) => self.unary(unary),
-            Expr::Update(update) => {
-                self.check_expr(&update.arg, None);
-                if let Expr::Ident(ident) = update.arg.as_ref()
-                    && let Some(index) = self.lookup(&ident.sym)
-                {
-                    self.ever_assigned.insert(index);
-                }
-                well_known::NUMBER
-            }
+            Expr::Update(update) => self.update(update),
             Expr::Assign(assign) => self.assign(assign),
             Expr::Cond(cond) => self.conditional(cond, expected),
             Expr::Arrow(arrow) => self.arrow(arrow, expected),
@@ -680,6 +672,20 @@ impl Checker {
             _ => Vec::new(),
         };
         let shown = self.types.display(object);
+        // An instance read for a static of its class.
+        let public = !name.starts_with('#');
+        let class = self
+            .classes
+            .iter()
+            .filter(|_| public)
+            .find(|c| c.instance == object && c.statics.iter().any(|p| p.name == name));
+        if let Some(class) = class {
+            let message = format!(
+                "Property '{name}' does not exist on type '{shown}'. Did you mean to access the static member '{}.{name}' instead?",
+                class.name
+            );
+            return self.report_numbered(codes::NO_PROPERTY, 2576, at, message);
+        }
         let message = match suggestion(name, names.iter().map(String::as_str)) {
             Some(close) => format!("Property '{name}' does not exist on type '{shown}'. Did you mean '{close}'?"),
             None => format!("Property '{name}' does not exist on type '{shown}'."),
@@ -689,7 +695,7 @@ impl Checker {
 
     /// `ty` without `undefined`, reporting `type::possibly-undefined` at `expr` when it had it: TS18048 with the
     /// expression's name for a name or a property read, TS2532 otherwise.
-    fn defined(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
+    pub(crate) fn defined(&mut self, expr: &Expr, ty: TypeId) -> TypeId {
         let members = self.types.members(ty);
         let (null, undefined) = (members.contains(&well_known::NULL), members.contains(&well_known::UNDEFINED));
         if !null && !undefined {
@@ -773,7 +779,7 @@ impl Checker {
             && calls.len() > 1
         {
             let calls = calls.clone();
-            return self.overloaded_call(span, &calls, args);
+            return self.overloaded_call(span, called_at(callee, span), &calls, args);
         }
         let resolved = self.resolved_callee(callee);
         self.ir.call(self.file, span, resolved);
@@ -804,7 +810,7 @@ impl Checker {
         }
         let (min, max) = (signature.min_args(), signature.max_args());
         if args.len() < min || max.is_some_and(|max| args.len() > max) {
-            self.report_arity(span, args, min, max);
+            self.report_arity(called_at(callee, span), args, min, max);
             self.check_args_alone(args);
             return signature.ret;
         }
@@ -869,7 +875,13 @@ impl Checker {
 
     /// A call of a function with overloads: the first signature whose arity and parameter types the arguments
     /// fit, or `type::no-overload` at the call (TS2769).
-    fn overloaded_call(&mut self, span: Span, calls: &[Signature], args: &[rtc_swc::ast::ExprOrSpread]) -> TypeId {
+    fn overloaded_call(
+        &mut self,
+        span: Span,
+        called: Span,
+        calls: &[Signature],
+        args: &[rtc_swc::ast::ExprOrSpread],
+    ) -> TypeId {
         let arg_types: Vec<TypeId> = args.iter().map(|a| self.check_expr(&a.expr, None)).collect();
         // Each overload that takes that many arguments, with the first argument it rejects.
         let mut by_arity: Vec<(Signature, (usize, TypeId, TypeId))> = Vec::new();
@@ -899,7 +911,7 @@ impl Checker {
             [] => {
                 let min = calls.iter().map(Signature::min_args).min().unwrap_or(0);
                 let max = calls.iter().map(Signature::max_args).try_fold(0, |most, max| max.map(|m| most.max(m)));
-                self.report_arity(span, args, min, max);
+                self.report_arity(called, args, min, max);
                 return well_known::ERROR;
             }
             [(only, (i, ty, target))] => {
@@ -938,7 +950,7 @@ impl Checker {
     }
 
     /// `type::wrong-arity`: TS2554 with the count or the range the call takes, TS2555 with the least when a rest
-    /// parameter takes any more; at the call for too few, at the first argument too many.
+    /// parameter takes any more; at the call, or the member it calls, for too few, at the first argument too many.
     fn report_arity(&mut self, span: Span, args: &[rtc_swc::ast::ExprOrSpread], min: usize, max: Option<usize>) {
         let got = args.len();
         let (official, expected) = match max {
@@ -1012,7 +1024,7 @@ impl Checker {
     /// `type::not-assignable` for `ty` where `target` is expected: TS4104 for a readonly array where a mutable one is
     /// expected, TS2820
     /// for a string literal close to one the target takes, TS2322 or TS2345 otherwise.
-    fn report_not_fitting(&mut self, ty: TypeId, target: TypeId, at: Span, argument: bool) {
+    pub(crate) fn report_not_fitting(&mut self, ty: TypeId, target: TypeId, at: Span, argument: bool) {
         if !argument && self.only_readonly_differs(ty, target) {
             let (s, t) = (self.types.display(ty), self.types.display(target));
             let message = format!("The type '{s}' is 'readonly' and cannot be assigned to the mutable type '{t}'.");
@@ -1442,12 +1454,16 @@ impl Checker {
                 Expr::TsSatisfies(satisfies) => self.assign_satisfies(satisfies),
                 Expr::Ident(ident) => self.assign_name(ident),
                 Expr::Member(member) => self.assign_member(member),
-                Expr::TsAs(_) | Expr::TsNonNull(_) | Expr::TsTypeAssertion(_) => well_known::ERROR,
+                Expr::TsNonNull(inner) => self.assign_through(&inner.expr).unwrap_or(well_known::ERROR),
+                Expr::TsAs(_) | Expr::TsTypeAssertion(_) => well_known::ERROR,
                 value => {
                     self.check_expr(value, None);
                     self.report_no_target(paren.span)
                 }
             },
+            AssignTarget::Simple(SimpleAssignTarget::TsNonNull(inner)) => {
+                self.assign_through(&inner.expr).unwrap_or(well_known::ERROR)
+            }
             // `f<T> = v` assigns to no variable or property (TS2364); `f` is read.
             AssignTarget::Simple(SimpleAssignTarget::TsInstantiation(instantiation)) => {
                 self.check_expr(&instantiation.expr, None);
@@ -1462,9 +1478,9 @@ impl Checker {
     fn assign(&mut self, assign: &rtc_swc::ast::AssignExpr) -> TypeId {
         // `[a, b] = value` and `({ a } = value)` assign the names of the pattern from the value.
         if let AssignTarget::Pat(pattern) = &assign.left {
-            let value = self.check_expr(&assign.right, None);
             let pattern = Pat::from(pattern.clone());
-            self.bind_pattern(&pattern, value, None);
+            let value = self.destructured_init(&pattern, &assign.right);
+            self.assign_pattern(&pattern, value);
             return value;
         }
         self.declared.compound_target = assign.op != AssignOp::Assign;
@@ -1481,6 +1497,7 @@ impl Checker {
                 AssignTarget::Simple(SimpleAssignTarget::Ident(binding)) if arithmetic => {
                     self.defined(&Expr::Ident(binding.id.clone()), target)
                 }
+                AssignTarget::Simple(SimpleAssignTarget::TsNonNull(_)) => self.non_null(target),
                 _ => target,
             };
             let value = self.check_expr(&assign.right, None);
@@ -1569,7 +1586,7 @@ impl Checker {
     }
 
     /// After `name = value`, `name` is narrowed to the members of its declared type the value fits.
-    fn narrow_assigned(&mut self, index: usize, value: TypeId) {
+    pub(crate) fn narrow_assigned(&mut self, index: usize, value: TypeId) {
         // A `let` without a type holds what was last assigned, widened.
         if self.declared.auto_lets.typed.contains_key(&index) {
             let widened = self.types.widen(value);
@@ -1589,15 +1606,7 @@ impl Checker {
         }
     }
 
-    /// The name a `for…of` assigns: TS2304 when nothing binds it; assigned from here on.
-    pub(crate) fn assign_loop_target(&mut self, ident: &Ident) {
-        self.assign_name(ident);
-        if let Some(index) = self.lookup(&ident.sym) {
-            self.mark_assigned(index);
-        }
-    }
-
-    fn assign_name(&mut self, ident: &Ident) -> TypeId {
+    pub(crate) fn assign_name(&mut self, ident: &Ident) -> TypeId {
         let Some(index) = self.lookup(&ident.sym) else {
             return self.read_name(ident);
         };
@@ -1673,7 +1682,7 @@ impl Checker {
         self.private_member(object, &name.name, name.span)
     }
 
-    fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
+    pub(crate) fn assign_member(&mut self, member: &MemberExpr) -> TypeId {
         let object = self.check_expr(&member.obj, None);
         match &member.prop {
             MemberProp::Ident(name) => self.assign_property(object, member, name),
@@ -1780,4 +1789,14 @@ fn union_predicate(signatures: &[Signature], types: &mut Interner) -> Option<cra
         asked.push(predicate.ty?);
     }
     Some(crate::intern::Predicate { ty: Some(types.union(&asked)), ..first })
+}
+
+/// Where a call of `callee` at `span` begins to be wrong: the name of the member it calls, or the call.
+fn called_at(callee: &Expr, span: Span) -> Span {
+    match callee {
+        Expr::Member(member) if member.span.lo == span.lo && !matches!(member.prop, MemberProp::Computed(_)) => {
+            member.prop.span()
+        }
+        _ => span,
+    }
 }

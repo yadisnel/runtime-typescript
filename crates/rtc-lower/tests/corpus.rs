@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
-use rtc_ir::verify::verify;
-use rtc_lower::{Lowered, Options, lower};
+use rtc_ir::verify::{verify, verify_scheduled};
+use rtc_lower::{Lowered, Options, lower, preempt};
 use rtc_types::{File, check};
 use support::Machine;
 
@@ -64,8 +64,16 @@ fn programs_lower_to_their_ir_and_run() {
             wrong.push(format!("{name}: another IR\n{ir}"));
         }
         let ran = Machine::new(&lowered.program).run("main.ts#run");
+        let mut scheduled = lowered.program.clone();
+        preempt::add(&mut scheduled);
+        assert!(scheduled.modules.iter().all(|m| verify_scheduled(m).is_ok()), "{name}");
+        assert_eq!(Machine::new(&scheduled).run("main.ts#run"), ran, "{name}");
         let expected = match text.lines().next().and_then(|l| l.strip_prefix("// @throws: ")) {
-            Some(late) => Err(("rt_tdz_fail".to_owned(), late.to_owned())),
+            // The runtime function that throws and what it is given, or the name of a binding read too early.
+            Some(thrown) => {
+                let (function, given) = thrown.split_once(": ").unwrap_or(("rt_tdz_fail", thrown));
+                Err((function.to_owned(), given.to_owned()))
+            }
             None => Ok(std::fs::read_to_string(path.with_extension("out")).expect("an .out file")),
         };
         if ran != expected {
