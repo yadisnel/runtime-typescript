@@ -62,6 +62,18 @@ PINNED=(
   "wpt|cd9b3c1510654277cd27fa5ed8ee9637ee0f61a2|aarch64|3eb789169d4b05241cce784a3fc417a832b83e4d869c58c4dab39ba909a35e32|https://codeload.github.com/web-platform-tests/wpt/tar.gz/cd9b3c1510654277cd27fa5ed8ee9637ee0f61a2"
   "h2spec|2.6.0|x86_64|157ee0de702e01ad40e752dbf074b366027e550c8e7504f9450da2809e279318|https://github.com/summerwind/h2spec/releases/download/v2.6.0/h2spec_linux_amd64.tar.gz"
   "h2spec|2.6.0|aarch64|157ee0de702e01ad40e752dbf074b366027e550c8e7504f9450da2809e279318|https://github.com/summerwind/h2spec/releases/download/v2.6.0/h2spec_linux_amd64.tar.gz"
+  "chromium|159.0.8154.112|x86_64|6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb|https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-linux64.zip"
+  "chromium|159.0.8154.112|aarch64|e843c235a8544e90d5db31d8113d49b3cffc40e57e3701280791a455c2994b5d|https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux-arm64/chrome-linux-arm64.zip"
+  "firefox|162.0.2|x86_64|3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31|https://releases.mozilla.org/pub/firefox/releases/162.0.2/linux-x86_64/en-US/firefox-162.0.2.tar.xz"
+  "firefox|162.0.2|aarch64|de62283e2f965c2e25a55d51e65842b96da354445abaa22417a1eceee81d5dac|https://releases.mozilla.org/pub/firefox/releases/162.0.2/linux-aarch64/en-US/firefox-162.0.2.tar.xz"
+  "lighthouse|13.9.1|x86_64|1d3762485e839cc5dea835db5a0b49bb1c1f8e031ea9987f235f1bffdf6af7a3|https://registry.npmjs.org/lighthouse/-/lighthouse-13.9.1.tgz"
+  "lighthouse|13.9.1|aarch64|1d3762485e839cc5dea835db5a0b49bb1c1f8e031ea9987f235f1bffdf6af7a3|https://registry.npmjs.org/lighthouse/-/lighthouse-13.9.1.tgz"
+  "axe-core|4.14.1|x86_64|e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745|https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz"
+  "axe-core|4.14.1|aarch64|e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745|https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz"
+  "tzdata|2026f|x86_64|01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d|https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
+  "tzdata|2026f|aarch64|01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d|https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
+  "tzcode|2026f|x86_64|5a18da01393679ef2559214dc687563f7f3d05691f6f58b7fbc0166f3e796cd6|https://data.iana.org/time-zones/releases/tzcode2026f.tar.gz"
+  "tzcode|2026f|aarch64|5a18da01393679ef2559214dc687563f7f3d05691f6f58b7fbc0166f3e796cd6|https://data.iana.org/time-zones/releases/tzcode2026f.tar.gz"
 )
 
 usage() {
