@@ -351,6 +351,7 @@ impl Checker {
             }
         }
         self.declared.auto_lets.assigned_names.pop();
+        self.check_ambient_values(module);
     }
 
     /// `export =` in a module with other exports (TS2309).
