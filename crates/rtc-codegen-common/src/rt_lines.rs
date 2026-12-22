@@ -11,6 +11,8 @@ use rt_object::{
     SymbolFlags, SymbolKind, SymbolScope,
 };
 
+use rtc_ir::InlinedCall;
+
 use crate::backend::{CodegenError, ObjectFile, Target};
 use crate::names::{self, frame};
 use crate::type_tables::TypeFragment;
@@ -31,6 +33,8 @@ pub struct FunctionLines {
     pub symbol: String,
     /// The bytes of its code.
     pub size: u32,
+    /// The calls whose functions it has the code of, as in [`Function::inlined`](rtc_ir::Function::inlined).
+    pub inlined: Vec<InlinedCall>,
     /// Its rows, by offset; each one holds up to the next.
     pub rows: Vec<Row>,
 }
@@ -46,29 +50,31 @@ pub struct Row {
     pub line: u32,
     /// The column, from 1.
     pub column: u32,
+    /// The call of [`FunctionLines::inlined`] that brought the code, from 1; 0 for the code of the function itself.
+    pub call: u32,
 }
 
 impl FunctionLines {
     /// The places of a function of `size` bytes: `rows` in the order of their offsets, without those that repeat the
     /// place of the row before.
     #[must_use]
-    pub fn new(symbol: String, size: u32, rows: impl IntoIterator<Item = Row>) -> Self {
+    pub fn new(symbol: String, size: u32, inlined: Vec<InlinedCall>, rows: impl IntoIterator<Item = Row>) -> Self {
         let mut kept: Vec<Row> = Vec::new();
         for row in rows {
-            let place = |r: &Row| (r.file, r.line, r.column);
+            let place = |r: &Row| (r.file, r.line, r.column, r.call);
             match kept.last_mut() {
                 Some(last) if place(last) == place(&row) => {}
                 Some(last) if last.offset == row.offset => *last = row,
                 _ => kept.push(row),
             }
         }
-        Self { symbol, size, rows: kept }
+        Self { symbol, size, inlined, rows: kept }
     }
 }
 
 /// The magic number and the version at the start of the table (017 `contracts/rt-lines.md`).
 const MAGIC: [u8; 4] = *b"RTLN";
-const VERSION: u16 = 1;
+const VERSION: u16 = 2;
 const HEADER: usize = 20;
 /// The bytes of the start, the size and the record of a function.
 const FUNCTION: usize = 12;
@@ -93,6 +99,12 @@ fn unsigned(out: &mut Vec<u8>, value: u64) {
     out.extend(Leb128::unsigned(value).bytes());
 }
 
+fn numbers<const N: usize>(out: &mut Vec<u8>, values: [u64; N]) {
+    for value in values {
+        unsigned(out, value);
+    }
+}
+
 fn signed(out: &mut Vec<u8>, value: i64) {
     out.extend(Leb128::signed(value).bytes());
 }
@@ -115,22 +127,37 @@ impl<'t> Tail<'t> {
         Ok(at)
     }
 
+    /// The flags and the place of the name of the function with this symbol.
+    fn name(&mut self, symbol: &str) -> Result<[u64; 2], CodegenError> {
+        let frame = frame(symbol);
+        Ok([u64::from(frame.hidden) * HIDDEN, self.text(Cow::Owned(frame.text))?.into()])
+    }
+
     /// The record of a function whose files have the indices `files` in the table.
     fn record(&mut self, function: &FunctionLines, files: &[u32]) -> Result<u32, CodegenError> {
-        let frame = frame(&function.symbol);
-        let name = self.text(Cow::Owned(frame.text))?;
+        let own = self.name(&function.symbol)?;
+        let calls = function.inlined.iter().map(|call| Ok((self.name(&call.function)?, call.at)));
+        let calls = calls.collect::<Result<Vec<_>, CodegenError>>()?;
         let at = self.at()?;
         let out = &mut self.bytes;
-        for value in [u64::from(frame.hidden) * HIDDEN, u64::from(name), function.rows.len() as u64] {
-            unsigned(out, value);
+        numbers(out, own);
+        unsigned(out, calls.len() as u64);
+        for (name, at) in calls {
+            numbers(out, name);
+            numbers(out, [files[at.file as usize], at.line, at.column, at.call].map(u64::from));
         }
-        let mut before = (Row { offset: 0, file: 0, line: 0, column: 0 }, 0);
+        unsigned(out, function.rows.len() as u64);
+        let mut before = (Row { offset: 0, file: 0, line: 0, column: 0, call: 0 }, 0);
         for row in &function.rows {
             let file = files[row.file as usize];
             let changes = file != before.1;
-            unsigned(out, u64::from(row.offset - before.0.offset) << 1 | u64::from(changes));
+            let moves = row.call != before.0.call;
+            unsigned(out, u64::from(row.offset - before.0.offset) << 2 | u64::from(moves) << 1 | u64::from(changes));
             if changes {
                 unsigned(out, u64::from(file));
+            }
+            if moves {
+                unsigned(out, u64::from(row.call));
             }
             signed(out, i64::from(row.line) - i64::from(before.0.line));
             unsigned(out, u64::from(row.column));
@@ -225,13 +252,14 @@ mod tests {
     use super::{FunctionLines, Row};
 
     fn row(offset: u32, line: u32) -> Row {
-        Row { offset, file: 0, line, column: 1 }
+        Row { offset, file: 0, line, column: 1, call: 0 }
     }
 
     #[test]
     fn a_row_says_something_new() {
-        let rows = [row(0, 3), row(4, 3), row(8, 4), row(8, 5), row(12, 3)];
-        let lines = FunctionLines::new("f".to_owned(), 16, rows);
-        assert_eq!(lines.rows, [row(0, 3), row(8, 5), row(12, 3)]);
+        let inlined = Row { call: 1, ..row(14, 3) };
+        let rows = [row(0, 3), row(4, 3), row(8, 4), row(8, 5), row(12, 3), inlined];
+        let lines = FunctionLines::new("f".to_owned(), 16, Vec::new(), rows);
+        assert_eq!(lines.rows, [row(0, 3), row(8, 5), row(12, 3), inlined]);
     }
 }

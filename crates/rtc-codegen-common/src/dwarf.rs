@@ -6,6 +6,7 @@ const SCRIPTS_SECTION: &[u8] = b".debug_gdb_scripts";
 /// An entry of that section: a Python file, which `gdb` looks for in its source path.
 const PYTHON_SCRIPT: &[u8] = b"\x01rt_gdb.py\0";
 
+mod inlined;
 mod places;
 mod types;
 
@@ -57,6 +58,8 @@ pub struct Variable {
     pub ty: Type,
     /// Whether it is a parameter.
     pub is_parameter: bool,
+    /// The inlined call whose function has it, from 1; 0 for one of the function itself.
+    pub call: u32,
     /// The values that hold it, in the order of the IR.
     pub holders: Vec<Holder>,
 }
@@ -91,6 +94,8 @@ struct Unit<'a> {
     files: Vec<FileId>,
     types: Types<'a>,
     symbols: Vec<SymbolId>,
+    /// The entries of the functions with inlined calls, by name.
+    origins: HashMap<String, UnitEntryId>,
 }
 
 /// Names the script of `gdb` in the program object, once in each executable.
@@ -178,7 +183,7 @@ impl<'a> Unit<'a> {
         }
         // No debugger knows TypeScript; with C they print the objects and read `user.name` through a pointer.
         dwarf.unit.get_mut(root).set(dw::DW_AT_language, AttributeValue::Language(dw::DW_LANG_C11));
-        Self { module, dwarf, files, types: Types::new(module), symbols: Vec::new() }
+        Self { module, dwarf, files, types: Types::new(module), symbols: Vec::new(), origins: HashMap::new() }
     }
 
     /// The address `addend` bytes after the start of `symbol`.
@@ -231,10 +236,11 @@ impl<'a> Unit<'a> {
         }
         // The parameters come first: a debugger takes them in order as the arguments of the call.
         for is_parameter in [true, false] {
-            for variable in function.variables.iter().filter(|v| v.is_parameter == is_parameter) {
+            for variable in function.variables.iter().filter(|v| v.call == 0 && v.is_parameter == is_parameter) {
                 self.variable(entry, variable, address);
             }
         }
+        self.inlined(function, entry, address);
     }
 
     fn variable(&mut self, function: UnitEntryId, variable: &Variable, start: Address) {
