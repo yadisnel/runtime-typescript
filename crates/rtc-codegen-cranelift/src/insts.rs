@@ -1,0 +1,311 @@
+//! The instructions on numbers, strings and constants (012 FR-001, `contracts/lowering.md`).
+
+use rtc_codegen_common::data::{self, BigIntImage};
+use rtc_cranelift::ir::condcodes::{FloatCC, IntCC};
+use rtc_cranelift::ir::immediates::{Ieee32, Ieee64};
+use rtc_cranelift::ir::{self, InstBuilder, types};
+use rtc_ir::inst::{BinaryOp, ConvertOp, FloatCond, IntCond, IntOp, Overflow, UnaryOp};
+use rtc_ir::{Op, Type, Value};
+
+use crate::calls::Runtime;
+use crate::func::{Codegen, FunctionCx, Parts};
+use crate::object::clif;
+
+/// The bits of `null` and of `undefined` where they are a value of a pointer type.
+const NULL: i64 = 0;
+pub(crate) const UNDEFINED: i64 = 8;
+
+/// An integer operation: what it does, whether it throws when the result does not fit, and whether it is unsigned.
+#[derive(Clone, Copy)]
+struct Arithmetic {
+    op: IntOp,
+    checked: bool,
+    unsigned: bool,
+}
+
+impl FunctionCx<'_, '_> {
+    /// The value of an instruction that does not end its block; `ty` is its type.
+    pub fn op(&mut self, op: &Op, ty: &Type) -> Codegen<Parts> {
+        let value = match op {
+            Op::Iconst { value, .. } => {
+                let ty = self.scalar(ty);
+                self.int(ty, *value)
+            }
+            Op::Fconst { ty: Type::F32, bits } => {
+                self.b.ins().f32const(Ieee32::with_bits(u32::try_from(bits & u64::from(u32::MAX)).unwrap_or_default()))
+            }
+            Op::Fconst { bits, .. } => self.b.ins().f64const(Ieee64::with_bits(*bits)),
+            Op::Strconst(text) => {
+                let image = data::string(text).map_err(|message| self.error(message))?;
+                self.constant(image)?
+            }
+            Op::Bigconst(digits) => match data::bigint(digits).map_err(|message| self.error(message))? {
+                BigIntImage::Inline(word) => self.int(types::I64, word.cast_signed()),
+                BigIntImage::Limbs(image) => self.constant(image)?,
+            },
+            Op::Null => self.int(types::I64, NULL),
+            Op::Undefined => self.int(types::I64, UNDEFINED),
+            Op::Int { op, overflow, unsigned, args } => {
+                let checked = matches!(overflow, Overflow::Checked);
+                self.arithmetic(Arithmetic { op: *op, checked, unsigned: *unsigned }, *args)?
+            }
+            Op::Binary { op, args } => self.binary(*op, *args)?,
+            Op::Unary { op: UnaryOp::UnionTag, arg } => self.union_tag(*arg)?,
+            Op::Unary { op, arg } => self.unary(*op, *arg)?,
+            Op::Convert { op, ty, arg } => self.convert(*op, ty, *arg)?,
+            Op::Icmp { cond, args } => {
+                let (a, b) = (self.one(args[0]), self.one(args[1]));
+                self.b.ins().icmp(int_condition(*cond), a, b)
+            }
+            Op::Fcmp { cond, args } => {
+                let (a, b) = (self.one(args[0]), self.one(args[1]));
+                self.b.ins().fcmp(float_condition(*cond), a, b)
+            }
+            Op::Breakpoint => {
+                if self.has_breakpoints() {
+                    self.b.ins().debugtrap();
+                }
+                return Ok(Vec::new());
+            }
+            // The collector runs only inside calls and scans the frames, so a safepoint needs no code.
+            Op::Safepoint => return Ok(Vec::new()),
+            op => return self.memory(op, ty),
+        };
+        Ok(vec![value])
+    }
+
+    /// The Cranelift type of a type with one scalar.
+    fn scalar(&self, ty: &Type) -> ir::Type {
+        self.layout(ty).parts.first().map_or(types::I64, |part| clif(part.scalar))
+    }
+
+    fn constant(&mut self, image: Vec<u8>) -> Codegen<ir::Value> {
+        let id = self.cx.constant(image)?;
+        Ok(self.address(id))
+    }
+
+    fn type_of(&self, value: ir::Value) -> ir::Type {
+        self.b.func.dfg.value_type(value)
+    }
+
+    /// `value` as an integer of type `ty`, which is not narrower.
+    fn widen(&mut self, value: ir::Value, ty: ir::Type, unsigned: bool) -> ir::Value {
+        match (self.type_of(value) == ty, unsigned) {
+            (true, _) => value,
+            (false, true) => self.b.ins().uextend(ty, value),
+            (false, false) => self.b.ins().sextend(ty, value),
+        }
+    }
+
+    fn arithmetic(&mut self, op: Arithmetic, args: [Value; 2]) -> Codegen<ir::Value> {
+        let [a, b] = args.map(|arg| self.one(arg));
+        let ty = self.type_of(a);
+        if matches!(op.op, IntOp::Div | IntOp::Rem) {
+            let zero = self.b.ins().icmp_imm_u(IntCC::Equal, b, 0);
+            self.when(zero, |f| f.fail(Runtime::DivZeroFail))?;
+        }
+        if ty.bits() < 32 {
+            return self.narrow(op, a, b);
+        }
+        if matches!(op.op, IntOp::Div | IntOp::Rem) {
+            return self.divide(op, a, b);
+        }
+        if !op.checked {
+            return Ok(match op.op {
+                IntOp::Add => self.b.ins().iadd(a, b),
+                IntOp::Sub => self.b.ins().isub(a, b),
+                _ => self.b.ins().imul(a, b),
+            });
+        }
+        let (value, overflow) = match (op.op, op.unsigned) {
+            (IntOp::Add, false) => self.b.ins().sadd_overflow(a, b),
+            (IntOp::Add, true) => self.b.ins().uadd_overflow(a, b),
+            (IntOp::Sub, false) => self.b.ins().ssub_overflow(a, b),
+            (IntOp::Sub, true) => self.b.ins().usub_overflow(a, b),
+            (_, false) => self.b.ins().smul_overflow(a, b),
+            (_, true) => self.b.ins().umul_overflow(a, b),
+        };
+        self.when(overflow, |f| f.fail(Runtime::OverflowFail))?;
+        Ok(value)
+    }
+
+    /// An operation on integers of 8 or 16 bits, whose exact result fits in 32.
+    fn narrow(&mut self, op: Arithmetic, a: ir::Value, b: ir::Value) -> Codegen<ir::Value> {
+        let ty = self.type_of(a);
+        let (a, b) = (self.widen(a, types::I32, op.unsigned), self.widen(b, types::I32, op.unsigned));
+        let exact = match (op.op, op.unsigned) {
+            (IntOp::Add, _) => self.b.ins().iadd(a, b),
+            (IntOp::Sub, _) => self.b.ins().isub(a, b),
+            (IntOp::Mul, _) => self.b.ins().imul(a, b),
+            (IntOp::Div, false) => self.b.ins().sdiv(a, b),
+            (IntOp::Div, true) => self.b.ins().udiv(a, b),
+            (IntOp::Rem, false) => self.b.ins().srem(a, b),
+            (IntOp::Rem, true) => self.b.ins().urem(a, b),
+        };
+        let value = self.b.ins().ireduce(ty, exact);
+        if op.checked {
+            let kept = self.widen(value, types::I32, op.unsigned);
+            let overflow = self.b.ins().icmp(IntCC::NotEqual, kept, exact);
+            self.when(overflow, |f| f.fail(Runtime::OverflowFail))?;
+        }
+        Ok(value)
+    }
+
+    /// A division of 32 or 64 bits by a divisor that is not zero. The machine traps, or gives another result, when the
+    /// least integer is divided by −1, so that divisor never reaches it.
+    fn divide(&mut self, op: Arithmetic, a: ir::Value, b: ir::Value) -> Codegen<ir::Value> {
+        if op.unsigned {
+            return Ok(if op.op == IntOp::Div { self.b.ins().udiv(a, b) } else { self.b.ins().urem(a, b) });
+        }
+        let ty = self.type_of(a);
+        let minus_one = self.b.ins().icmp_imm_s(IntCC::Equal, b, -1);
+        let one = self.int(ty, 1);
+        let divisor = self.b.ins().select(minus_one, one, b);
+        if op.op == IntOp::Rem {
+            // The remainder by 1 is the one by −1: zero.
+            return Ok(self.b.ins().srem(a, divisor));
+        }
+        if op.checked {
+            let least = self.int(ty, i64::MIN >> (64 - ty.bits()));
+            let is_least = self.b.ins().icmp(IntCC::Equal, a, least);
+            let overflow = self.b.ins().band(minus_one, is_least);
+            self.when(overflow, |f| f.fail(Runtime::OverflowFail))?;
+        }
+        let quotient = self.b.ins().sdiv(a, divisor);
+        let negated = self.b.ins().ineg(a);
+        Ok(self.b.ins().select(minus_one, negated, quotient))
+    }
+
+    fn binary(&mut self, op: BinaryOp, args: [Value; 2]) -> Codegen<ir::Value> {
+        let [a, b] = args.map(|arg| self.one(arg));
+        Ok(match op {
+            BinaryOp::Fadd => self.b.ins().fadd(a, b),
+            BinaryOp::Fsub => self.b.ins().fsub(a, b),
+            BinaryOp::Fmul => self.b.ins().fmul(a, b),
+            BinaryOp::Fdiv => self.b.ins().fdiv(a, b),
+            BinaryOp::Frem => self.by_runtime(Runtime::NumberRemainder, a, b)?,
+            BinaryOp::Fpow => self.by_runtime(Runtime::NumberPower, a, b)?,
+            BinaryOp::Band => self.b.ins().band(a, b),
+            BinaryOp::Bor => self.b.ins().bor(a, b),
+            BinaryOp::Bxor => self.b.ins().bxor(a, b),
+            // Cranelift takes the count modulo the width, as the IR does.
+            BinaryOp::Ishl => self.b.ins().ishl(a, b),
+            BinaryOp::Sshr => self.b.ins().sshr(a, b),
+            BinaryOp::Ushr => self.b.ins().ushr(a, b),
+            BinaryOp::Strcmp => self.runtime_value(Runtime::StringCompare, &[a, b])?,
+            BinaryOp::Streq => self.runtime_value(Runtime::StringEquals, &[a, b])?,
+        })
+    }
+
+    /// An operation of the runtime on two `f64`.
+    fn by_runtime(&mut self, function: Runtime, a: ir::Value, b: ir::Value) -> Codegen<ir::Value> {
+        if self.type_of(a) == types::F64 {
+            return self.runtime_value(function, &[a, b]);
+        }
+        let args = [a, b].map(|value| self.b.ins().fpromote(types::F64, value));
+        let value = self.runtime_value(function, &args)?;
+        Ok(self.b.ins().fdemote(types::F32, value))
+    }
+
+    fn unary(&mut self, op: UnaryOp, arg: Value) -> Codegen<ir::Value> {
+        let value = self.one(arg);
+        Ok(match op {
+            UnaryOp::Fneg => self.b.ins().fneg(value),
+            UnaryOp::Bnot if self.ty(arg)? == Type::I1 => self.b.ins().bxor_imm_u(value, 1),
+            UnaryOp::Bnot => self.b.ins().bnot(value),
+            _ => self.array_length(value),
+        })
+    }
+
+    fn convert(&mut self, op: ConvertOp, ty: &Type, arg: Value) -> Codegen<ir::Value> {
+        let value = self.one(arg);
+        let (from, to) = (self.type_of(value), self.scalar(ty));
+        Ok(match op {
+            ConvertOp::Cast => value,
+            ConvertOp::Sext => self.widen(value, to, false),
+            ConvertOp::Uext => self.widen(value, to, true),
+            ConvertOp::Trunc => self.b.ins().ireduce(to, value),
+            ConvertOp::Sitof | ConvertOp::Uitof => {
+                let unsigned = op == ConvertOp::Uitof;
+                let wide = if from.bits() < 32 { self.widen(value, types::I32, unsigned) } else { value };
+                if unsigned { self.b.ins().fcvt_from_uint(to, wide) } else { self.b.ins().fcvt_from_sint(to, wide) }
+            }
+            ConvertOp::Ftosi | ConvertOp::Ftoui => self.integer_of(value, to, op == ConvertOp::Ftoui),
+            ConvertOp::Fext => self.b.ins().fpromote(to, value),
+            ConvertOp::Ftrunc => self.b.ins().fdemote(to, value),
+            ConvertOp::ToInt => self.int32_of(value)?,
+        })
+    }
+
+    /// The integer nearest to a float in the range of `ty`, 0 for a NaN.
+    fn integer_of(&mut self, value: ir::Value, ty: ir::Type, unsigned: bool) -> ir::Value {
+        let wide = if ty.bits() < 32 { types::I32 } else { ty };
+        let integer = if unsigned {
+            self.b.ins().fcvt_to_uint_sat(wide, value)
+        } else {
+            self.b.ins().fcvt_to_sint_sat(wide, value)
+        };
+        if wide == ty {
+            return integer;
+        }
+        let bits = if unsigned { ty.bits() } else { ty.bits() - 1 };
+        let (least, greatest) = (if unsigned { 0 } else { -1 << bits }, (1 << bits) - 1);
+        let (less, greater) = if unsigned {
+            (IntCC::UnsignedLessThan, IntCC::UnsignedGreaterThan)
+        } else {
+            (IntCC::SignedLessThan, IntCC::SignedGreaterThan)
+        };
+        let mut clamped = integer;
+        for (outside, limit) in [(less, least), (greater, greatest)] {
+            let limit = self.int(wide, limit);
+            let is_outside = self.b.ins().icmp(outside, clamped, limit);
+            clamped = self.b.ins().select(is_outside, limit, clamped);
+        }
+        self.b.ins().ireduce(ty, clamped)
+    }
+
+    /// The `ToInt32` of ECMAScript: the low bits of the integer when an `i64` holds it, and else a call.
+    fn int32_of(&mut self, value: ir::Value) -> Codegen<ir::Value> {
+        let integer = self.b.ins().fcvt_to_sint_sat(types::I64, value);
+        let low = self.b.ins().ireduce(types::I32, integer);
+        let (slow, done) = (self.b.create_block(), self.b.create_block());
+        self.b.set_cold_block(slow);
+        let result = self.b.append_block_param(done, types::I32);
+        // The conversion gives the greatest or the least integer for what is outside: 0 and 1 once the greatest is taken
+        // away.
+        let from_greatest = self.b.ins().iadd_imm_s(integer, i64::MIN + 1);
+        let outside = self.b.ins().icmp_imm_u(IntCC::UnsignedLessThan, from_greatest, 2);
+        self.b.ins().brif(outside, slow, &[], done, &[low.into()]);
+        self.b.switch_to_block(slow);
+        let exact = self.runtime_value(Runtime::NumberToInt32, &[value])?;
+        self.b.ins().jump(done, &[exact.into()]);
+        self.b.switch_to_block(done);
+        Ok(result)
+    }
+}
+
+fn int_condition(cond: IntCond) -> IntCC {
+    match cond {
+        IntCond::Eq => IntCC::Equal,
+        IntCond::Ne => IntCC::NotEqual,
+        IntCond::Slt => IntCC::SignedLessThan,
+        IntCond::Sle => IntCC::SignedLessThanOrEqual,
+        IntCond::Sgt => IntCC::SignedGreaterThan,
+        IntCond::Sge => IntCC::SignedGreaterThanOrEqual,
+        IntCond::Ult => IntCC::UnsignedLessThan,
+        IntCond::Ule => IntCC::UnsignedLessThanOrEqual,
+        IntCond::Ugt => IntCC::UnsignedGreaterThan,
+        IntCond::Uge => IntCC::UnsignedGreaterThanOrEqual,
+    }
+}
+
+fn float_condition(cond: FloatCond) -> FloatCC {
+    match cond {
+        FloatCond::Eq => FloatCC::Equal,
+        FloatCond::Ne => FloatCC::NotEqual,
+        FloatCond::Lt => FloatCC::LessThan,
+        FloatCond::Le => FloatCC::LessThanOrEqual,
+        FloatCond::Gt => FloatCC::GreaterThan,
+        FloatCond::Ge => FloatCC::GreaterThanOrEqual,
+    }
+}

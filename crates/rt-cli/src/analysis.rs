@@ -3,59 +3,76 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rtc_diag::{Code, Diagnostic, Origin, Source, Span};
+use rtc_hints::rewrites::complete;
 use rtc_resolve::entries::{Entries, Entry, EntryKind, entries};
 use rtc_resolve::graph::{Graph, GraphModule, build_with};
+use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Root, TargetKind};
-use rtc_types::{File, Linked, check_linked};
+use rtc_types::{Checked, File, Linked, check_linked};
 
-use crate::disk::Disk;
 use crate::pool::Threads;
 use crate::project::{Project, ProjectError};
+use crate::{rtx, tsconfig};
 
 /// A project read and checked.
 #[derive(Debug)]
 pub struct Analysis {
     /// The diagnostics, in no order.
     pub found: Vec<Diagnostic>,
-    /// The files they point into: one per module, in the order of the graph.
+    /// The files they point into: one per module, in the order of the graph, and `tsconfig.json` if there is one.
     pub sources: Vec<Source>,
     /// The modules and their imports.
     pub graph: Graph,
+    /// The checked program of the modules that have types.
+    pub checked: Checked,
+    /// The module of the graph that each file of the checked program is.
+    pub typed: Vec<usize>,
 }
 
 /// Checks the modules the entry points of the project reach; with `paths`, the files of those paths and what they
-/// reach, and only the diagnostics of those files.
+/// reach, and only the diagnostics of those files. The source files are read through `files`.
 ///
 /// # Errors
 ///
 /// When the manifest of a dependency is wrong, or one of the paths does not exist.
-pub fn analyse(project: &Project, paths: &[String], threads: Threads) -> Result<Analysis, ProjectError> {
+pub fn analyse(
+    project: &Project,
+    paths: &[PathBuf],
+    threads: Threads,
+    files: &(dyn SourceProvider + Sync),
+) -> Result<Analysis, ProjectError> {
     let context = project.context()?;
-    let mut roots = entries(&Disk, &context.project);
+    let mut roots = entries(files, &context.project);
     if !paths.is_empty() {
         roots = chosen(project, roots, paths)?;
     }
-    let mut graph = build_with(&Disk, &context, &roots, &threads);
-    let sources: Vec<Source> = graph.modules.iter().map(source).collect();
+    let mut graph = build_with(files, &context, &roots, &threads);
+    let mut sources: Vec<Source> = graph.modules.iter().map(source).collect();
     let mut found = of_entries(&roots, &graph);
     found.extend(graph.diagnostics.iter().map(|d| diagnostic(d.code, &d.message, (d.index, d.start, d.end), "")));
-    found.extend(of_types(&mut graph, &sources));
+    let (checked, typed) = check(&mut graph, &sources);
+    found.extend(of_types(&checked, &typed));
+    found.extend(rtx::warnings(&graph, Path::new(&context.toolchain)));
+    if let Some((drift, file)) = tsconfig::drift(&project.folder, sources.len()) {
+        found.extend(drift);
+        sources.push(file);
+    }
     if !paths.is_empty() {
         let chosen: Vec<usize> = graph.entries.clone();
         found.retain(|d| d.primary.as_ref().is_none_or(|p| chosen.contains(&p.span.file)));
     }
-    Ok(Analysis { found, sources, graph })
+    Ok(Analysis { found: complete(found, &sources), sources, graph, checked, typed })
 }
 
 /// The entry points the paths of the command leave: the files they name and the source files of the folders.
-fn chosen(project: &Project, all: Entries, paths: &[String]) -> Result<Entries, ProjectError> {
+fn chosen(project: &Project, all: Entries, paths: &[PathBuf]) -> Result<Entries, ProjectError> {
     let mut chosen: Vec<Entry> = Vec::new();
     for path in paths {
-        let missing = |why: String| ProjectError::Missing(format!("cannot check `{path}`: {why}"));
-        let real = Path::new(path).canonicalize().map_err(|error| missing(error.to_string()))?;
+        let missing = |why: String| ProjectError::Missing(format!("cannot check `{}`: {why}", path.display()));
+        let real = path.canonicalize().map_err(|error| missing(error.to_string()))?;
         let inside = real.strip_prefix(&project.folder).map_err(|_| missing("it is outside the project".to_owned()))?;
         let mut files = Vec::new();
         source_files(&real, inside, &mut files);
@@ -128,12 +145,18 @@ fn of_entries(roots: &Entries, graph: &Graph) -> Vec<Diagnostic> {
     roots.diagnostics.iter().filter_map(placed).collect()
 }
 
-/// The type errors and the strict rules, over the modules the graph has parsed.
-fn of_types(graph: &mut Graph, sources: &[Source]) -> Vec<Diagnostic> {
+/// The type errors and the strict rules.
+fn of_types(checked: &Checked, typed: &[usize]) -> Vec<Diagnostic> {
+    let found = checked.diagnostics.iter();
+    found.map(|d| diagnostic(d.code, &d.message, (typed[d.file], d.start, d.end), &d.label)).collect()
+}
+
+/// Checks the modules the graph has parsed: the program, and the module that each of its files is.
+fn check(graph: &mut Graph, sources: &[Source]) -> (Checked, Vec<usize>) {
     let typed = |module: &GraphModule| matches!(module.kind, TargetKind::Source | TargetKind::Declaration);
     let ids: Vec<usize> = (0..graph.modules.len()).filter(|id| typed(&graph.modules[*id])).collect();
     let place: HashMap<usize, usize> = ids.iter().enumerate().map(|(place, id)| (*id, place)).collect();
-    let names: Vec<String> = ids.iter().map(|id| name(&graph.modules[*id])).collect();
+    let names: Vec<String> = ids.iter().map(|id| checker_name(&graph.modules[*id])).collect();
     let program: Vec<Linked<'_>> = ids
         .iter()
         .zip(&names)
@@ -144,15 +167,24 @@ fn of_types(graph: &mut Graph, sources: &[Source]) -> Vec<Diagnostic> {
             Linked { file: File { name, text: &sources[*id].text }, module: module.program.take(), imports }
         })
         .collect();
-    let checked = check_linked(program);
-    checked
-        .diagnostics
-        .iter()
-        .map(|d| diagnostic(d.code, &d.message, (ids[d.file], d.start, d.end), &d.label))
-        .collect()
+    let mut checked = check_linked(program);
+    // What comes after the checker says where a module is in the project.
+    for module in &mut checked.program.modules {
+        module.name = name(&graph.modules[ids[module.file]]);
+    }
+    (checked, ids)
 }
 
-/// The name of a module for the type checker.
+/// The name of a module for the type checker: that of a module of the project is its path from `src`, by which the
+/// checker knows `src/main.ts`.
+fn checker_name(module: &GraphModule) -> String {
+    match &module.root {
+        Root::Project => module.path.strip_prefix("src/").map_or_else(|| format!("../{}", module.path), str::to_owned),
+        Root::Std | Root::Dependency(_) => name(module),
+    }
+}
+
+/// The name of a module in the graph.
 fn name(module: &GraphModule) -> String {
     match &module.root {
         Root::Project => module.path.clone(),
@@ -162,6 +194,18 @@ fn name(module: &GraphModule) -> String {
 }
 
 impl Analysis {
+    /// The names of the files of the checked program.
+    #[must_use]
+    pub fn names(&self) -> Vec<String> {
+        self.typed.iter().map(|id| name(&self.graph.modules[*id])).collect()
+    }
+
+    /// The files of the checked program, with the names of [`names`](Self::names).
+    #[must_use]
+    pub fn files<'a>(&'a self, names: &'a [String]) -> Vec<File<'a>> {
+        names.iter().zip(&self.typed).map(|(name, id)| File { name, text: &self.sources[*id].text }).collect()
+    }
+
     /// The graph as `rt check --graph` prints it: the modules in the order they initialize, each with its imports, then
     /// those that only give types.
     #[must_use]

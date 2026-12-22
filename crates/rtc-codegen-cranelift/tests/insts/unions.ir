@@ -1,0 +1,462 @@
+; @tag0_0() = 0
+; @tag0_1() = 1
+; @tag0_2() = 2
+; @tag1_0() = 0
+; @tag1_1() = 1
+; @tag1_2() = 2
+; @tag2_0() = 0
+; @tag2_1() = 1
+; @tag2_2() = 2
+; @tag2_3() = 3
+; @tag2_4() = 4
+; @tag2_5() = 5
+; @tag2_6() = 6
+; @tag2_7() = 7
+; @tag3_0() = 0
+; @tag3_1() = 1
+; @tag3_2() = 2
+; @tag3_3() = 3
+; @tag3_4() = 4
+; @tag3_5() = 5
+; @tag3_6() = 6
+; @tag4_0() = 0
+; @tag4_1() = 1
+; @tag4_2() = 2
+; @tag4_3() = 3
+; @tag5_0() = 0
+; @tag5_1() = 1
+; @tag6_0() = 0
+; @tag6_1() = 1
+; @tag7_0() = 0
+; @tag7_1() = 1
+; @tag7_2() = 2
+; @tag7_3() = 3
+; @payload0_0("kept") = kept
+; @payload1_0(-2.5) = -2.5
+; @payload2_0(1) = 1
+; @payload2_1(-2.5) = -2.5
+; @payload2_2("kept") = kept
+; @payload4_1(-7) = -7
+; @payload4_2(1.5) = 1.5
+; @payload6_0(-9) = -9
+; @payload7_0(-9) = -9
+; @payload7_1(-900) = -900
+; @payload7_2(-9000000000) = -9000000000
+; @closure(4) = 5
+; @big(36893488147419103232) = 36893488147419103232
+; @optional_big(12) = 12
+; @null_is_zero() = 1
+; @subclass() = 3
+module "unions.ts"
+file "unions.ts"
+shape 0 Animal { age: i32 }
+shape 1 Dog extends 0 { age: i32, name: str }
+shape 2 Cat extends 0 { age: i32, name: str }
+union 0 = str | null | undefined
+union 1 = f64 | null | undefined
+union 2 = i1 | f64 | str | struct<0> | struct<1> | array<f64> | null | undefined
+union 3 = ptr | struct<2> | struct<1> | str | array<f64> | promise<f64> | null
+union 4 = closure<(i32) -> i32> | i32 | f32 | bigint
+union 5 = bigint | undefined
+union 6 = i32 | undefined
+union 7 = i8 | i16 | i64 | str
+runtime rt_bigint_to_string(bigint, i32, i8) -> str safepoint
+
+fn @tag0_0() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = strconst "x"
+    v90 = make_union 0, 0, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag0_1() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = null
+    v90 = make_union 0, 1, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag0_2() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = undefined
+    v90 = make_union 0, 2, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag1_0() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = fconst.f64 1.5
+    v90 = make_union 1, 0, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag1_1() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = null
+    v90 = make_union 1, 1, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag1_2() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = undefined
+    v90 = make_union 1, 2, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag2_0() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = iconst.i1 1
+    v90 = make_union 2, 0, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag2_1() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = fconst.f64 1.5
+    v90 = make_union 2, 1, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag2_2() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = strconst "x"
+    v90 = make_union 2, 2, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag2_3() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = alloc_heap struct<0>
+    v90 = make_union 2, 3, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag2_4() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = alloc_heap struct<1>
+    v90 = make_union 2, 4, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag2_5() -> i32 span(unions.ts:1:1) {
+block0:
+    v1 = iconst.i64 2
+    v80 = alloc_heap array<f64>, v1
+    v90 = make_union 2, 5, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag2_6() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = null
+    v90 = make_union 2, 6, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag2_7() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = undefined
+    v90 = make_union 2, 7, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag3_0() -> i32 span(unions.ts:1:1) {
+block0:
+    v1 = alloc_heap struct<0>
+    v80 = cast.ptr v1
+    v90 = make_union 3, 0, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag3_1() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = alloc_heap struct<2>
+    v90 = make_union 3, 1, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag3_2() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = alloc_heap struct<1>
+    v90 = make_union 3, 2, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag3_3() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = strconst ""
+    v90 = make_union 3, 3, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag3_4() -> i32 span(unions.ts:1:1) {
+block0:
+    v1 = iconst.i64 2
+    v80 = alloc_heap array<f64>, v1
+    v90 = make_union 3, 4, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag3_5() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = promise_new f64
+    v90 = make_union 3, 5, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag3_6() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = null
+    v90 = make_union 3, 6, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag4_0() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = make_closure @next
+    v90 = make_union 4, 0, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag4_1() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = iconst.i32 7
+    v90 = make_union 4, 1, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag4_2() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = fconst.f32 1.5
+    v90 = make_union 4, 2, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag4_3() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = bigconst 99
+    v90 = make_union 4, 3, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag5_0() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = bigconst 99
+    v90 = make_union 5, 0, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag5_1() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = undefined
+    v90 = make_union 5, 1, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag6_0() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = iconst.i32 7
+    v90 = make_union 6, 0, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag6_1() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = undefined
+    v90 = make_union 6, 1, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag7_0() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = iconst.i8 7
+    v90 = make_union 7, 0, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag7_1() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = iconst.i16 7
+    v90 = make_union 7, 1, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag7_2() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = iconst.i64 7
+    v90 = make_union 7, 2, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @tag7_3() -> i32 span(unions.ts:1:1) {
+block0:
+    v80 = strconst "x"
+    v90 = make_union 7, 3, v80
+    v91 = union_tag v90
+    return v91
+}
+
+fn @payload0_0(v0: str) -> str span(unions.ts:1:1) {
+block0:
+    v1 = make_union 0, 0, v0
+    v2 = union_payload v1, 0
+    return v2
+}
+
+fn @payload1_0(v0: f64) -> f64 span(unions.ts:1:1) {
+block0:
+    v1 = make_union 1, 0, v0
+    v2 = union_payload v1, 0
+    return v2
+}
+
+fn @payload2_0(v0: i1) -> i1 span(unions.ts:1:1) {
+block0:
+    v1 = make_union 2, 0, v0
+    v2 = union_payload v1, 0
+    return v2
+}
+
+fn @payload2_1(v0: f64) -> f64 span(unions.ts:1:1) {
+block0:
+    v1 = make_union 2, 1, v0
+    v2 = union_payload v1, 1
+    return v2
+}
+
+fn @payload2_2(v0: str) -> str span(unions.ts:1:1) {
+block0:
+    v1 = make_union 2, 2, v0
+    v2 = union_payload v1, 2
+    return v2
+}
+
+fn @payload4_1(v0: i32) -> i32 span(unions.ts:1:1) {
+block0:
+    v1 = make_union 4, 1, v0
+    v2 = union_payload v1, 1
+    return v2
+}
+
+fn @payload4_2(v0: f32) -> f32 span(unions.ts:1:1) {
+block0:
+    v1 = make_union 4, 2, v0
+    v2 = union_payload v1, 2
+    return v2
+}
+
+fn @payload6_0(v0: i32) -> i32 span(unions.ts:1:1) {
+block0:
+    v1 = make_union 6, 0, v0
+    v2 = union_payload v1, 0
+    return v2
+}
+
+fn @payload7_0(v0: i8) -> i8 span(unions.ts:1:1) {
+block0:
+    v1 = make_union 7, 0, v0
+    v2 = union_payload v1, 0
+    return v2
+}
+
+fn @payload7_1(v0: i16) -> i16 span(unions.ts:1:1) {
+block0:
+    v1 = make_union 7, 1, v0
+    v2 = union_payload v1, 1
+    return v2
+}
+
+fn @payload7_2(v0: i64) -> i64 span(unions.ts:1:1) {
+block0:
+    v1 = make_union 7, 2, v0
+    v2 = union_payload v1, 2
+    return v2
+}
+
+fn @next(v0: ptr, v1: i32) -> i32 span(unions.ts:1:1) {
+block0:
+    v2 = iconst.i32 1
+    v3 = iadd.checked v1, v2
+    return v3
+}
+
+fn @closure(v0: i32) -> i32 span(unions.ts:1:1) {
+block0:
+    v1 = make_closure @next
+    v2 = make_union 4, 0, v1
+    v3 = union_payload v2, 0
+    v4 = call_indirect v3(v0)
+    return v4
+}
+
+fn @big(v0: bigint) -> str span(unions.ts:1:1) {
+block0:
+    v1 = make_union 4, 3, v0
+    v2 = union_payload v1, 3
+    v3 = iconst.i32 10
+    v4 = iconst.i8 0
+    v5 = call_runtime rt_bigint_to_string(v2, v3, v4)
+    return v5
+}
+
+fn @optional_big(v0: bigint) -> str span(unions.ts:1:1) {
+block0:
+    v1 = make_union 5, 0, v0
+    v2 = union_payload v1, 0
+    v3 = iconst.i32 10
+    v4 = iconst.i8 0
+    v5 = call_runtime rt_bigint_to_string(v2, v3, v4)
+    return v5
+}
+
+fn @null_is_zero() -> i1 span(unions.ts:1:1) {
+block0:
+    v0 = null
+    v1 = make_union 1, 1, v0
+    v2 = union_tag v1
+    v3 = iconst.i32 1
+    v4 = icmp.eq v2, v3
+    return v4
+}
+
+fn @subclass() -> i32 span(unions.ts:1:1) {
+block0:
+    v0 = alloc_heap struct<2>
+    v1 = cast.struct<0> v0
+    v2 = make_union 2, 3, v1
+    v3 = union_tag v2
+    return v3
+}

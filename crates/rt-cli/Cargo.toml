@@ -19,8 +19,26 @@ io = true
 workspace = true
 
 [dependencies]
+rt-abi = { path = "../rt-abi" }
+rt-json-core = { path = "../rt-json-core" }
+rt-names = { path = "../rt-names" }
 rt-toml = { path = "../rt-toml" }
+rtc-analysis = { path = "../rtc-analysis" }
+rtc-cache = { path = "../rtc-cache" }
+rtc-codegen-common = { path = "../rtc-codegen-common" }
+rtc-codegen-cranelift = { path = "../rtc-codegen-cranelift" }
 rtc-diag = { path = "../rtc-diag" }
+rtc-driver = { path = "../rtc-driver" }
+rtc-hints = { path = "../rtc-hints" }
+rtc-ir = { path = "../rtc-ir" }
+rtc-link = { path = "../rtc-link" }
 rtc-resolve = { path = "../rtc-resolve" }
 rtc-syntax = { path = "../rtc-syntax" }
 rtc-types = { path = "../rtc-types" }
+
+# `rt doctor` asks the kernel what the runtime asks it.
+[target.'cfg(target_os = "linux")'.dependencies]
+rt-runtime = { path = "../rt-runtime" }
+
+[dev-dependencies]
+rt-object = { path = "../rt-object" }

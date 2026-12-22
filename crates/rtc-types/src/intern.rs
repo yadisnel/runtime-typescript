@@ -183,6 +183,8 @@ pub enum Type {
     BigInt,
     /// `symbol`, `unique symbol` included.
     Symbol,
+    /// `object`: any value that is not a primitive.
+    NonPrimitive,
     /// A boolean literal type.
     BooleanLiteral(bool),
     /// A number literal type, by the bits of its value.
@@ -306,6 +308,8 @@ pub mod well_known {
     pub const FALSE: TypeId = TypeId(11);
     /// [`super::Type::Symbol`].
     pub const SYMBOL: TypeId = TypeId(12);
+    /// [`super::Type::NonPrimitive`].
+    pub const NON_PRIMITIVE: TypeId = TypeId(13);
 }
 
 impl Default for Interner {
@@ -335,6 +339,7 @@ impl Default for Interner {
             Type::BooleanLiteral(true),
             Type::BooleanLiteral(false),
             Type::Symbol,
+            Type::NonPrimitive,
         ] {
             interner.intern(ty);
         }
@@ -575,6 +580,9 @@ impl Interner {
             let def = self.generics[generic as usize].clone();
             let map: Vec<(u32, TypeId)> = def.params.iter().copied().zip(args).collect();
             current = self.substitute(def.body, &map);
+            if map.is_empty() && self.names.contains_key(&current) {
+                continue;
+            }
             if self.names.get(&current).is_none_or(|n| !n.contains('<')) && !matches!(self.get(current), Type::Param(_))
             {
                 let shown = self.display(id);
@@ -738,6 +746,7 @@ impl Interner {
             Type::Class(_) => self.names.get(&id).cloned().unwrap_or_else(|| "typeof class".to_owned()),
             Type::Param(_) => self.names.get(&id).cloned().unwrap_or_else(|| "T".to_owned()),
             Type::EnumMember { name, .. } => self.names.get(&id).cloned().unwrap_or_else(|| name.clone()),
+            Type::Instance { generic, args } if args.is_empty() => self.generics[*generic as usize].name.clone(),
             Type::Instance { generic, args } => {
                 let shown: Vec<String> = args.iter().map(|a| self.display_at(*a, next)).collect();
                 format!("{}<{}>", self.generics[*generic as usize].name, shown.join(", "))
@@ -796,6 +805,7 @@ impl Interner {
                     None => named(12, String::new()),
                 }
             }
+            Type::NonPrimitive => named(9, "object".to_owned()),
             Type::Undefined | Type::Null => named(13, String::new()),
         }
     }
@@ -852,7 +862,46 @@ impl Interner {
                 format!("{rest}{}{optional}: {}", p.name, self.display_at(p.ty, next))
             })
             .collect();
-        format!("({}){arrow}{}", params.join(", "), self.display_at(sig.ret, next))
+        let ret = match &sig.predicate {
+            Some(predicate) => self.display_predicate(sig, predicate, next),
+            None => self.display_at(sig.ret, next),
+        };
+        format!("{}({}){arrow}{ret}", self.display_type_params(&sig.type_params, next), params.join(", "))
+    }
+
+    /// The type parameters of a generic signature: `<T, K extends string>`.
+    fn display_type_params(&self, params: &[u32], depth: usize) -> String {
+        if params.is_empty() {
+            return String::new();
+        }
+        let shown: Vec<String> = params
+            .iter()
+            .map(|param| {
+                let id = self.ids.get(&Type::Param(*param));
+                let name = id.map_or_else(|| "T".to_owned(), |id| self.display_at(*id, depth));
+                match self.constraint(*param) {
+                    Some(constraint) => format!("{name} extends {}", self.display_at(constraint, depth)),
+                    None => name,
+                }
+            })
+            .collect();
+        format!("<{}>", shown.join(", "))
+    }
+
+    /// What a signature with a type predicate returns: `value is string`, `asserts this`.
+    fn display_predicate(&self, sig: &Signature, predicate: &Predicate, depth: usize) -> String {
+        let target = match predicate.target {
+            PredicateTarget::This => "this",
+            PredicateTarget::Param(at) => sig.params.get(at).map_or("", |param| param.name.as_str()),
+        };
+        let asserts = if predicate.asserts { "asserts " } else { "" };
+        let is = predicate.ty.map_or_else(String::new, |ty| format!(" is {}", self.display_at(ty, depth)));
+        format!("{asserts}{target}{is}")
+    }
+
+    /// The text of a call signature: `(name: string) => void`.
+    pub(crate) fn display_call(&self, sig: &Signature) -> String {
+        self.display_signature(sig, " => ", 0)
     }
 }
 
@@ -884,6 +933,7 @@ fn keyword_name(ty: &Type) -> Option<&'static str> {
         Type::String => "string",
         Type::BigInt => "bigint",
         Type::Symbol => "symbol",
+        Type::NonPrimitive => "object",
         _ => return None,
     })
 }

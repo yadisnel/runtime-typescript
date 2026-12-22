@@ -1,0 +1,15 @@
+[package]
+name = "rtc-cache"
+description = "The cache of the compiler (018): what each stage gives for a module, by the hash of what it depends on."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+rt-blake3 = { path = "../rt-blake3" }
+
+[lints]
+workspace = true

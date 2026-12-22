@@ -1,5 +1,7 @@
 //! The commands of `rt` (040 FR-001): their names, options and help, and the one that runs.
 
+use std::io::{self, Write as _};
+
 use crate::args::{self, GLOBAL, Invocation, UsageError};
 use crate::cmd;
 
@@ -11,6 +13,8 @@ pub mod exit {
     pub const FAILURE: u8 = 1;
     /// The arguments are not understood.
     pub const USAGE: u8 = 2;
+    /// The machine lacks something: a tool, a permission.
+    pub const ENVIRONMENT: u8 = 3;
     /// The configuration is wrong: `rt.toml` is missing or has something wrong.
     pub const CONFIGURATION: u8 = 78;
 }
@@ -55,10 +59,32 @@ pub struct Output {
 }
 
 impl Output {
+    /// Prints it.
+    ///
+    /// # Errors
+    ///
+    /// When nobody reads one of the two outputs any more; the other one is written all the same.
+    pub fn print(&self) -> io::Result<()> {
+        let err = io::stderr().write_all(self.err.as_bytes());
+        io::stdout().write_all(self.out.as_bytes()).and(io::stdout().flush()).and(err)
+    }
+
     /// Text for standard output, with success.
     #[must_use]
     pub fn text(out: String) -> Self {
         Self { out, ..Self::default() }
+    }
+
+    /// A message for the person, with success.
+    #[must_use]
+    pub fn note(err: String) -> Self {
+        Self { err, ..Self::default() }
+    }
+
+    /// An error of one line.
+    #[must_use]
+    pub fn error(message: &str, code: u8) -> Self {
+        Self { err: format!("error: {message}\n"), code, ..Self::default() }
     }
 
     /// A usage error: what is wrong, and the command that tells the right form.
@@ -69,8 +95,44 @@ impl Output {
     }
 }
 
+/// The option of the commands that write a project.
+const TEMPLATE: OptionSpec =
+    OptionSpec { name: "--template", value: Some("name"), help: "what the project starts with: minimal" };
+
+const BUILD: &[OptionSpec] = &[
+    OptionSpec { name: "--target", value: Some("linux-x64|linux-arm64"), help: "the machine where it runs" },
+    OptionSpec { name: "--libc", value: Some("musl|gnu"), help: "the C library: inside, or that of the system" },
+    OptionSpec { name: "--cpu", value: Some("level"), help: "the level of the processor, instead of `build.cpu`" },
+    OptionSpec { name: "--strip", value: None, help: "leave out the symbols and the debugging information" },
+    OptionSpec { name: "--split-debuginfo", value: None, help: "put the debugging information in its own file" },
+    OptionSpec { name: "--out", value: Some("dir"), help: "the folder of the results, instead of `dist`" },
+    OptionSpec { name: "--emit", value: Some("ir|clif"), help: "write that form of each module to `.rt`, and stop" },
+    OptionSpec { name: "--explain", value: Some("file:line"), help: "print what the compiler decides there, and stop" },
+    OptionSpec { name: "--timings", value: None, help: "print the time of each stage and of each module" },
+];
+
 /// Every command, in the order of the help.
 pub const COMMANDS: &[CommandSpec] = &[
+    CommandSpec {
+        name: "new",
+        usage: "<name>",
+        summary: "Create a project in a new folder.",
+        options: &[
+            TEMPLATE,
+            OptionSpec { name: "--no-git", value: None, help: "do not make a git repository" },
+            OptionSpec { name: "--registry", value: Some("url"), help: "the registry of its packages" },
+        ],
+        max_arguments: 1,
+        run: cmd::new::run,
+    },
+    CommandSpec {
+        name: "init",
+        usage: "",
+        summary: "Add to this folder the files of a project that it lacks.",
+        options: &[TEMPLATE],
+        max_arguments: 0,
+        run: cmd::new::init,
+    },
     CommandSpec {
         name: "check",
         usage: "[paths…]",
@@ -79,9 +141,26 @@ pub const COMMANDS: &[CommandSpec] = &[
             OptionSpec { name: "--format", value: Some("text|json|sarif"), help: "how to print what is found" },
             OptionSpec { name: "--deny-warnings", value: None, help: "fail with warnings too" },
             OptionSpec { name: "--graph", value: None, help: "print the modules and their imports" },
+            OptionSpec { name: "--watch", value: None, help: "check again after each change" },
         ],
         max_arguments: usize::MAX,
         run: cmd::check::run,
+    },
+    CommandSpec {
+        name: "build",
+        usage: "",
+        summary: "Build the executable of the project.",
+        options: BUILD,
+        max_arguments: 0,
+        run: cmd::build::run,
+    },
+    CommandSpec {
+        name: "fix",
+        usage: "[paths…]",
+        summary: "Make the rewrites that the diagnostics of the project propose.",
+        options: &[],
+        max_arguments: usize::MAX,
+        run: cmd::fix::run,
     },
     CommandSpec {
         name: "explain",
@@ -90,6 +169,58 @@ pub const COMMANDS: &[CommandSpec] = &[
         options: &[OptionSpec { name: "--list", value: None, help: "print every code with its summary" }],
         max_arguments: 1,
         run: cmd::explain::run,
+    },
+    CommandSpec {
+        name: "clean",
+        usage: "",
+        summary: "Remove what rt keeps to build the project faster.",
+        options: &[OptionSpec {
+            name: "--global",
+            value: None,
+            help: "remove what it keeps for every project instead",
+        }],
+        max_arguments: 0,
+        run: cmd::clean::run,
+    },
+    CommandSpec {
+        name: "doctor",
+        usage: "",
+        summary: "Look for what this machine lacks to build and run programs.",
+        options: &[],
+        max_arguments: 0,
+        run: cmd::doctor::run,
+    },
+    CommandSpec {
+        name: "info",
+        usage: "",
+        summary: "Print the toolchain, its caches and the configuration of the project.",
+        options: &[OptionSpec { name: "--json", value: None, help: "print it as one JSON value" }],
+        max_arguments: 0,
+        run: cmd::info::run,
+    },
+    CommandSpec {
+        name: "agents",
+        usage: "update",
+        summary: "Write again the instructions of rt for coding agents.",
+        options: &[],
+        max_arguments: 1,
+        run: cmd::agents::run,
+    },
+    CommandSpec {
+        name: "rtx",
+        usage: "list",
+        summary: "List the experimental modules of this version of rt.",
+        options: &[],
+        max_arguments: 1,
+        run: cmd::rtx::run,
+    },
+    CommandSpec {
+        name: "completions",
+        usage: "bash|zsh|fish",
+        summary: "Print the script with which a shell completes the commands of rt.",
+        options: &[],
+        max_arguments: 1,
+        run: cmd::completions::run,
     },
     CommandSpec {
         name: "help",

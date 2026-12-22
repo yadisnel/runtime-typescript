@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use rt_names::MANIFEST_FILE;
 use rt_toml::tree::Value;
 use rtc_diag::{Report, Source};
 use rtc_resolve::rules::{Context, Dependency};
@@ -10,9 +11,6 @@ use rtc_resolve::rules::{Context, Dependency};
 use crate::args::Invocation;
 use crate::disk;
 use crate::manifest::{self, Manifest};
-
-/// The name of the manifest.
-const MANIFEST: &str = "rt.toml";
 
 /// A project with a right manifest.
 #[derive(Clone, Debug)]
@@ -39,19 +37,38 @@ impl Project {
     ///
     /// When there is no manifest or it is wrong.
     pub fn find(invocation: &Invocation) -> Result<Self, ProjectError> {
-        let start = PathBuf::from(invocation.value("-C").unwrap_or("."));
-        let path = match invocation.value("--manifest-path") {
-            Some(path) => start.join(path),
-            None => nearest(&start)?,
-        };
-        let cannot =
-            |error: std::io::Error| ProjectError::Missing(format!("cannot read `{}`: {error}", path.display()));
-        let path = path.canonicalize().map_err(cannot)?;
-        let text = std::fs::read_to_string(&path).map_err(cannot)?;
-        let manifest = manifest::read(&text, 0)
-            .map_err(|found| ProjectError::Wrong(Report::new(found), vec![Source::project(MANIFEST, text.clone())]))?;
+        let path = Self::path(invocation)?;
+        let text = std::fs::read_to_string(&path).map_err(|error| unreadable(&path, &error))?;
+        let manifest = manifest::read(&text, 0).map_err(|found| {
+            ProjectError::Wrong(Report::new(found), vec![Source::project(MANIFEST_FILE, text.clone())])
+        })?;
         let folder = path.parent().map(Path::to_path_buf).unwrap_or_default();
         Ok(Self { folder, manifest })
+    }
+
+    /// The manifest of a command, after links.
+    ///
+    /// # Errors
+    ///
+    /// When there is none.
+    pub fn path(invocation: &Invocation) -> Result<PathBuf, ProjectError> {
+        let start = invocation.folder();
+        let path = match invocation.value("--manifest-path") {
+            Some(path) => start.join(path),
+            None => nearest(start)?,
+        };
+        path.canonicalize().map_err(|error| unreadable(&path, &error))
+    }
+
+    /// The names of the packages the manifest declares, those for development included.
+    fn dependency_names(&self) -> impl Iterator<Item = &str> {
+        let names = self.manifest.names("dependencies").into_iter().chain(self.manifest.names("dev-dependencies"));
+        names.filter(|name| *name != "policy")
+    }
+
+    /// The folders of the dependencies given by their path.
+    pub fn dependency_folders(&self) -> impl Iterator<Item = PathBuf> {
+        self.dependency_names().filter_map(|name| self.path_of(name))
     }
 
     /// What the module graph needs to know of the project.
@@ -62,14 +79,14 @@ impl Project {
     pub fn context(&self) -> Result<Context, ProjectError> {
         let names = |path: &str| self.manifest.names(path).into_iter().map(str::to_owned);
         let mut dependencies = BTreeMap::new();
-        for name in names("dependencies").chain(names("dev-dependencies")).filter(|name| name != "policy") {
-            if let Some(folder) = self.path_of(&name) {
-                dependencies.insert(name, dependency(&folder)?);
+        for name in self.dependency_names() {
+            if let Some(folder) = self.path_of(name) {
+                dependencies.insert(name.to_owned(), dependency(&folder)?);
             }
         }
         Ok(Context {
             project: disk::text(&self.folder).unwrap_or_default(),
-            toolchain: toolchain(),
+            toolchain: disk::text(&toolchain()).unwrap_or_default(),
             rtx: self.manifest.on("features.rtx"),
             dependencies,
             crates: names("crates").collect(),
@@ -90,9 +107,13 @@ impl Project {
     }
 }
 
+fn unreadable(path: &Path, error: &std::io::Error) -> ProjectError {
+    ProjectError::Missing(format!("cannot read `{}`: {error}", path.display()))
+}
+
 /// A dependency in a folder, with the files its manifest exports.
 fn dependency(folder: &Path) -> Result<Dependency, ProjectError> {
-    let path = folder.join(MANIFEST);
+    let path = folder.join(MANIFEST_FILE);
     let shown = path.display().to_string();
     let text = std::fs::read_to_string(&path)
         .map_err(|error| ProjectError::Missing(format!("cannot read `{shown}`: {error}")))?;
@@ -114,13 +135,16 @@ fn nearest(start: &Path) -> Result<PathBuf, ProjectError> {
     let folder = start
         .canonicalize()
         .map_err(|error| ProjectError::Missing(format!("cannot open the folder `{}`: {error}", start.display())))?;
-    folder.ancestors().map(|folder| folder.join(MANIFEST)).find(|path| path.is_file()).ok_or_else(|| {
-        ProjectError::Missing(format!("there is no `{MANIFEST}` in `{}` or in the folders above it", folder.display()))
+    folder.ancestors().map(|folder| folder.join(MANIFEST_FILE)).find(|path| path.is_file()).ok_or_else(|| {
+        ProjectError::Missing(format!(
+            "there is no `{MANIFEST_FILE}` in `{}` or in the folders above it",
+            folder.display()
+        ))
     })
 }
 
 /// The folder of the toolchain, which holds `bin/rt` and `std/`.
-fn toolchain() -> String {
+pub(crate) fn toolchain() -> PathBuf {
     let program = std::env::current_exe().and_then(std::fs::canonicalize).unwrap_or_default();
-    program.ancestors().nth(2).and_then(disk::text).unwrap_or_default()
+    program.ancestors().nth(2).map(Path::to_path_buf).unwrap_or_default()
 }

@@ -15,27 +15,37 @@ use crate::alloc::{self, allocate, region};
 use crate::bigint::{self, BigIntError, BinaryOp, UnaryOp};
 use crate::error::{ErrorClass, ErrorObject};
 use crate::fail::{arena_store, error, memory_error, string_error};
+use crate::number_entry::number_entry_points;
 use crate::promise::{self, PromiseError};
+use crate::string_entry::string_entry_points;
+pub use crate::string_entry::{
+    rt_integer_to_string, rt_string_buffer_append, rt_string_buffer_finish, rt_string_buffer_new, rt_string_char_at,
+    rt_string_char_code_at, rt_string_code_point_at, rt_string_ends_with, rt_string_equals, rt_string_from_code_point,
+    rt_string_index_of, rt_string_is_well_formed, rt_string_join, rt_string_last_index_of, rt_string_length,
+    rt_string_next, rt_string_pad, rt_string_repeat, rt_string_replace, rt_string_slice, rt_string_split,
+    rt_string_starts_with, rt_string_substring, rt_string_symbol, rt_string_to_lower_case, rt_string_to_upper_case,
+    rt_string_to_well_formed, rt_string_trim, rt_unsigned_to_string,
+};
 use crate::string_object::{self, bytes};
 use crate::unwind::{self, throw, throwing};
 use crate::{microtasks, num_format, num_parse, preempt, trace};
 
 /// What a function that cannot give an object returns when all went well: it only has to differ from 0.
-const DONE: usize = 1;
+pub(crate) const DONE: usize = 1;
 
 /// Leaves `error` to be thrown.
-fn thrown(error: NonNull<u8>) -> *mut u8 {
+pub(crate) fn thrown(error: NonNull<u8>) -> *mut u8 {
     throw(error.as_ptr());
     std::ptr::null_mut()
 }
 
 /// The object made, or null with its error left to be thrown.
-fn or_throw<E>(made: Result<NonNull<u8>, E>, error: impl FnOnce(E) -> NonNull<u8>) -> *mut u8 {
+pub(crate) fn or_throw<E>(made: Result<NonNull<u8>, E>, error: impl FnOnce(E) -> NonNull<u8>) -> *mut u8 {
     made.map_or_else(|failure| thrown(error(failure)), NonNull::as_ptr)
 }
 
 /// An object compiled code passed.
-fn object(pointer: *mut u8) -> NonNull<u8> {
+pub(crate) fn object(pointer: *mut u8) -> NonNull<u8> {
     NonNull::new(pointer).expect("rt: compiled code passed null where an object goes")
 }
 
@@ -240,6 +250,10 @@ extern "C" fn overflow_fail() -> *mut u8 {
     thrown(error(ErrorClass::Range, "ERR_INT_OVERFLOW", "The result does not fit in its integer type"))
 }
 
+extern "C" fn div_zero_fail() -> *mut u8 {
+    thrown(error(ErrorClass::Range, "ERR_DIV_ZERO", "Division by zero"))
+}
+
 extern "C" fn index_gap_fail(index: i64, length: i64) -> *mut u8 {
     let message = format!("The index {index} is past the end of an array of length {length}");
     thrown(error(ErrorClass::Range, "ERR_INDEX_GAP", &message))
@@ -267,6 +281,10 @@ throwing! {
 throwing! {
     /// Throws the `RangeError` of an integer overflow.
     fn rt_overflow_fail() -> ! = overflow_fail;
+}
+throwing! {
+    /// Throws the `RangeError` of an integer division by zero.
+    fn rt_div_zero_fail() -> ! = div_zero_fail;
 }
 throwing! {
     /// Throws the `RangeError` of a write past the end of an array.
@@ -396,13 +414,16 @@ pub unsafe extern "C" fn rt_microtask_enqueue(f: extern "C-unwind" fn(*mut u8), 
 /// An entry point by name, for whoever links compiled code without a linker.
 pub type EntryPoint = (&'static str, *const ());
 
-/// Every entry point this crate defines, in the order of the contract. `rt_need_preempt` is the engine's (D-057).
+/// Pairs each function with its name.
+macro_rules! named {
+    ($($name:ident),*) => { [$((stringify!($name), $name as *const ())),*] };
+}
+pub(crate) use named;
+
+/// Every entry point this crate defines. `rt_need_preempt` is the engine's (D-057).
 #[must_use]
-pub fn entry_points() -> [EntryPoint; 31] {
-    macro_rules! list {
-        ($($name:ident),*) => { [$((stringify!($name), $name as *const ())),*] };
-    }
-    list![
+pub fn entry_points() -> Vec<EntryPoint> {
+    let own = named![
         rt_alloc_heap,
         rt_alloc_arena,
         rt_alloc_array,
@@ -431,8 +452,10 @@ pub fn entry_points() -> [EntryPoint; 31] {
         rt_checked_cast_fail,
         rt_null_assertion_fail,
         rt_overflow_fail,
+        rt_div_zero_fail,
         rt_index_gap_fail,
         rt_tdz_fail,
         rt_arena_violation
-    ]
+    ];
+    own.into_iter().chain(string_entry_points()).chain(number_entry_points()).collect()
 }

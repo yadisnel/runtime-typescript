@@ -1,0 +1,76 @@
+; @same("caf\u{e9}", "caf\u{e9}") = 1
+; @same("a", "b") = 0
+; @order("a", "b") = 1
+; @order("b", "a") = 0
+; @order("\u{ffff}", "\u{1f600}") = 0
+; @join("one ", "two") = one two
+; @literal() = text é 😀
+; @empty() = 
+; @small(-12) = -12
+; @big() = -340282366920938463463374607431768211456
+; @limit(2305843009213693951) = 2305843009213693951
+; @limit(2305843009213693952) = 2305843009213693952
+module "constants.ts"
+file "constants.ts"
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_bigint_to_string(bigint, i32, i8) -> str safepoint
+
+fn @same(v0: str, v1: str) -> i1 span(constants.ts:1:1) {
+block0:
+    v2 = streq v0, v1
+    return v2
+}
+
+fn @order(v0: str, v1: str) -> i1 span(constants.ts:1:1) {
+block0:
+    v2 = strcmp v0, v1
+    v3 = iconst.i32 0
+    v4 = icmp.slt v2, v3
+    return v4
+}
+
+fn @join(v0: str, v1: str) -> str span(constants.ts:1:1) {
+block0:
+    v2 = iconst.i8 0
+    v3 = call_runtime rt_string_concat(v0, v1, v2)
+    return v3
+}
+
+fn @literal() -> str span(constants.ts:1:1) {
+block0:
+    v0 = strconst "text \u{e9} \u{1f600}"
+    return v0
+}
+
+fn @empty() -> str span(constants.ts:1:1) {
+block0:
+    v0 = strconst ""
+    return v0
+}
+
+fn @text(v0: bigint) -> str span(constants.ts:1:1) {
+block0:
+    v1 = iconst.i32 10
+    v2 = iconst.i8 0
+    v3 = call_runtime rt_bigint_to_string(v0, v1, v2)
+    return v3
+}
+
+fn @small(v0: bigint) -> str span(constants.ts:1:1) {
+block0:
+    v1 = call @text(v0)
+    return v1
+}
+
+fn @limit(v0: bigint) -> str span(constants.ts:1:1) {
+block0:
+    v1 = call @text(v0)
+    return v1
+}
+
+fn @big() -> str span(constants.ts:1:1) {
+block0:
+    v0 = bigconst -340282366920938463463374607431768211456
+    v1 = call @text(v0)
+    return v1
+}

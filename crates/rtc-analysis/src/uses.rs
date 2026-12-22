@@ -1,7 +1,7 @@
 //! What each function of the model uses: the names, the members, the calls, the functions and classes written in it,
 //! its literals and its loops.
 
-use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, NewExpr, ObjectLit, OptCall, Stmt, TaggedTpl};
+use rtc_swc::ast::{CallExpr, Callee, Expr, ExprOrSpread, NewExpr, ObjectLit, OptCall, RestPat, Stmt, TaggedTpl};
 use rtc_types::intern::TypeId;
 use rtc_types::ir::SymbolId;
 
@@ -140,6 +140,8 @@ pub struct Uses<'p> {
     pub classes: Vec<ClassId>,
     /// Its object literals, each with its file.
     pub objects: Vec<(usize, &'p Expr, &'p ObjectLit)>,
+    /// The rests of its object patterns, each with its file: a rest makes an object.
+    pub rests: Vec<(usize, &'p RestPat)>,
     /// Its string literals.
     pub strings: Vec<(Node, String)>,
     /// Its loops, outer ones first.

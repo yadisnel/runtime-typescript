@@ -60,3 +60,44 @@ fn an_importer_of_an_importer_is_rechecked_when_the_summary_it_reads_changes() {
     let after = files(&SHAPES.replace("(r: number): number", "(r: string): number").replace("r * r", "r.length"));
     assert_eq!(affected(&before, &after, &[0]), [0, 1, 2]);
 }
+
+#[test]
+fn a_change_inside_a_named_type_rechecks_the_importers() {
+    const TYPES: &str = "\
+interface Inner { depth: number; }
+export interface Options { name: string; inner: Inner; }
+export class Server { port: number = 1; stop(): void {} static make(): Server { return new Server(); } }
+export type Mode = \"fast\" | \"small\";
+export type Pair<T extends string | number> = { left: T; right: T };
+export function open(options: Options): Mode { return options.name === \"\" ? \"fast\" : \"small\"; }
+export function same<T>(value: T): T { return value; }
+export function isText(value: unknown): value is string { return typeof value === \"string\"; }
+export const Size: number = 1;
+export type Size = 1 | 2;
+";
+    let before = program(TYPES);
+    let changes = [
+        ("depth: number", "depth: string"),
+        ("name: string;", "name: string; more?: number;"),
+        ("name: string;", "readonly name: string;"),
+        ("port: number = 1", "port: string = \"\""),
+        ("port: number", "private port: number"),
+        ("stop(): void {}", "stop(): number { return 1; }"),
+        ("static make(): Server", "static make(one?: number): Server"),
+        ("| \"small\"", "| \"small\" | \"other\""),
+        ("T extends string | number", "T extends string"),
+        ("right: T", "right: number"),
+        ("same<T>(", "same<T extends string>("),
+        (
+            "value is string { return typeof value === \"string\"",
+            "value is number { return typeof value === \"number\"",
+        ),
+        ("Size = 1 | 2", "Size = 1 | 3"),
+    ];
+    for (from, to) in changes {
+        assert!(TYPES.contains(from), "{from}");
+        let after = program(&TYPES.replacen(from, to, 1));
+        assert_ne!(before[0].hash, after[0].hash, "{to}");
+    }
+    assert_eq!(before[0].hash, program(&TYPES.replace("stop(): void {}", "stop(): void { this.port; }"))[0].hash);
+}

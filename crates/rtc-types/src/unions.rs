@@ -110,8 +110,17 @@ impl Checker {
     }
 
     /// The type of `A & B`: the properties and call signatures of object members together; any other intersection
-    /// reads as the error type.
+    /// reads as the error type. `this` in the members of one is the intersection.
     pub(crate) fn intersection(&mut self, members: &[TypeId]) -> TypeId {
+        let members: Vec<TypeId> = members.iter().map(|m| self.opened(*m)).collect();
+        if members.iter().any(|m| self.declared.open_types.contains_key(m)) {
+            return self.open_intersection(&members);
+        }
+        self.joined(&members)
+    }
+
+    /// The members of the object types `members` together.
+    pub(crate) fn joined(&mut self, members: &[TypeId]) -> TypeId {
         let mut properties: Vec<Property> = Vec::new();
         let mut calls = Vec::new();
         for member in members {
@@ -129,8 +138,6 @@ impl Checker {
         self.types.object(properties, calls)
     }
 
-    /// An object literal against a discriminated union: the member its discriminant selects, or TS2322 at the
-    /// discriminant's key when its value selects none. `None` when the union has no discriminant the literal sets.
     /// The key and the literal type of a property that may select a member of a discriminated union: a literal
     /// value, or a name (`{ kind }`, `{ kind: tag }`) bound to a literal type.
     fn discriminant_value(&mut self, prop: &Prop) -> Option<(String, rtc_swc::common::Span, TypeId)> {
@@ -154,7 +161,10 @@ impl Checker {
         matches!(self.types.get(ty), Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_))
     }
 
+    /// An object literal against a discriminated union: the member its discriminant selects, or TS2322 at the
+    /// discriminant's key when its value selects none. `None` when the union has no discriminant the literal sets.
     pub(crate) fn discriminated(&mut self, object: &ObjectLit, union: TypeId) -> Option<TypeId> {
+        let union = self.opened(union);
         let members: Vec<TypeId> = self.types.members(union).into_iter().map(|m| self.types.expand(m)).collect();
         if !members.iter().all(|m| matches!(self.types.get(*m), Type::Object { .. })) {
             return None;

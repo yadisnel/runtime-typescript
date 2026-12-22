@@ -179,12 +179,11 @@ impl Checker {
             map.push((*param, ty));
         }
         let instance = self.types.intern(Type::Instance { generic, args: map.into_iter().map(|(_, ty)| ty).collect() });
-        if self.building_types {
+        if self.building_types || params.is_empty() {
             return instance;
         }
         // An alias of a library generic is that generic: `await`, generators and `for…of` read its arguments.
-        let opened = self.unaliased(instance);
-        if opened == instance { self.types.expand(instance) } else { opened }
+        self.open_instance(instance)
     }
 
     /// The signature a generic signature takes at a call: its type parameters replaced by the type arguments given,
@@ -452,12 +451,6 @@ impl Checker {
         let given = if rest == well_known::NEVER { source } else { rest };
         for open in open {
             self.infer(open, given, params, map);
-        }
-        // A generic member (`Iterable<T> | null`) infers from what its structure finds in the value.
-        for member in fixed {
-            if matches!(self.types.get(member), Type::Instance { .. }) && self.types.mentions_param(member) {
-                self.infer(member, given, params, map);
-            }
         }
     }
 
