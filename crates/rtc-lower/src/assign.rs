@@ -196,6 +196,9 @@ impl FunctionCx<'_, '_> {
 
     /// The value of `expr`, a member access, of its type after narrowing.
     pub fn member(&mut self, expr: &Expr, member: &MemberExpr) -> Lower<Value> {
+        if let Some(value) = self.function_constant(member)? {
+            return Ok(value);
+        }
         let reference = self.reference(expr)?;
         let value = self.load(&reference, member.span)?;
         self.narrowed(expr, value)

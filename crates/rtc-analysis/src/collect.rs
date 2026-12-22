@@ -258,7 +258,8 @@ impl<'p> Collector<'p> {
         if how == NameUse::Written {
             self.model.assigned.insert(symbol);
         }
-        if how == NameUse::Value {
+        // The object of a member may be a function too: `f.bind(…)`.
+        if matches!(how, NameUse::Value | NameUse::Object) {
             self.uses().values.push((symbol, ident.span));
         }
         self.uses().names.push((symbol, how));

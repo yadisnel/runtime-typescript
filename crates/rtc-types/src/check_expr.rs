@@ -667,6 +667,7 @@ impl Checker {
                 if found.is_some() {
                     self.check_access(object, name);
                     self.check_field_order(member, name);
+                    self.record_method_receiver(member, object, &name.sym);
                 }
                 found.unwrap_or_else(|| {
                     self.missing_property(object, &name.sym, name.span);

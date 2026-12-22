@@ -101,6 +101,16 @@ impl FunctionCx<'_, '_> {
         })
     }
 
+    /// A new array with the elements of `first` and then those of `second`.
+    pub fn concatenated(&mut self, first: Value, second: Value, span: Span) -> Lower<Value> {
+        let Type::Array(element) = self.ty(first) else { return self.fail(span, "a list that is not an array") };
+        let capacity = self.length(first);
+        let out = self.new_array(&element, capacity);
+        self.append(out, first, 0, span)?;
+        self.append(out, second, 0, span)?;
+        Ok(out)
+    }
+
     /// An array literal: an array, or the object of a tuple.
     pub fn array_literal(&mut self, expr: &Expr, literal: &ArrayLit) -> Lower<Value> {
         let ty = self.type_at(expr)?;

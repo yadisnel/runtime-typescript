@@ -490,7 +490,8 @@ fn a_bigint_comes_from_a_number_or_a_text_and_gives_a_number() {
         let large = read("9007199254740993");
         assert_eq!(rt_bigint_to_number(large).to_bits(), 9_007_199_254_740_992f64.to_bits());
         let order = |number| rt_bigint_compare_number(large, number);
-        assert_eq!([order(9_007_199_254_740_992.0), order(f64::INFINITY)], [1.0, -1.0]);
+        let orders = [order(9_007_199_254_740_992.0), order(f64::INFINITY)];
+        assert_eq!(orders.map(f64::to_bits), [1f64, -1f64].map(f64::to_bits));
         assert_eq!(rt_bigint_compare_number(read("3"), 3.0).to_bits(), 0f64.to_bits());
         assert!(order(f64::NAN).is_nan());
         for op in [2, 3] {

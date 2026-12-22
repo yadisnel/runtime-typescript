@@ -171,6 +171,9 @@ impl FunctionCx<'_, '_> {
 
     /// The call of `member`, a static method of a class or a member of a value.
     fn call_of_member(&mut self, member: &MemberExpr, callee: &Expr, arguments: &Arguments<'_>) -> Lower<Value> {
+        if let Some(value) = self.call_on_class(member, arguments)? {
+            return Ok(value);
+        }
         if let Some(class) = self.class_value(&member.obj)? {
             let Some(name) = written_name(&member.prop) else { return self.fail(member.span, "a computed member") };
             if let Some(value) = self.call_static(class, class.class, &name, arguments)? {
@@ -199,6 +202,11 @@ impl FunctionCx<'_, '_> {
             && name.parse::<f64>().is_err()
         {
             return self.array_method(object, &element, name, arguments);
+        }
+        if let Type::Closure(_) = self.ty(object)
+            && let Some(value) = self.function_method(member, object, arguments)?
+        {
+            return Ok(value);
         }
         let reference = self.member_reference(member, object)?;
         if let Reference::Property { receivers, name, .. } = &reference {
@@ -261,13 +269,16 @@ impl FunctionCx<'_, '_> {
         let plain = params.len() - usize::from(rest);
         let written: Vec<&ExprOrSpread> = arguments.args.iter().flat_map(spread_elements).collect();
         let mut values: Vec<Value> = first.into_iter().collect();
-        let (own, rest) = written.split_at((plain - values.len()).min(written.len()));
-        for arg in own {
-            if arg.spread.is_some() {
-                return self.fail(arg.expr.span(), "a spread argument for a parameter that is not a rest");
-            }
-            values.push(self.expr(&arg.expr)?);
+        let mut written = written.iter();
+        while values.len() < plain
+            && let Some(arg) = written.next()
+        {
+            let value = self.expr(&arg.expr)?;
+            values.extend(if arg.spread.is_some() { self.positions(value, arg.expr.span())? } else { vec![value] });
         }
+        let rest = written.as_slice();
+        // The elements of a tuple that go in the array of the rest parameter.
+        let over = values.split_off(plain.min(values.len()));
         while values.len() < plain {
             values.push(self.undefined());
         }
@@ -276,20 +287,46 @@ impl FunctionCx<'_, '_> {
             out.push(self.convert(value, ty, span)?);
         }
         if let Some(Type::Array(element)) = params.get(plain) {
-            let capacity = self.int(Type::I64, i64::from(crate::ssa::index(rest.len())));
-            let array = self.new_array(element, capacity);
-            for arg in rest {
-                let value = self.expr(&arg.expr)?;
-                if arg.spread.is_some() {
-                    self.append(array, value, 0, arg.expr.span())?;
-                } else {
-                    let value = self.fitted(value, element, arg.expr.span())?;
-                    self.push(array, value);
-                }
-            }
-            out.push(array);
+            out.push(self.rest_array(over, rest, element, span)?);
         }
         Ok(out)
+    }
+
+    /// The array of a rest parameter: `values`, and then those of `rest`.
+    fn rest_array(&mut self, values: Vec<Value>, rest: &[&ExprOrSpread], element: &Type, span: Span) -> Lower<Value> {
+        let capacity = self.int(Type::I64, i64::from(crate::ssa::index(values.len() + rest.len())));
+        let array = self.new_array(element, capacity);
+        self.push_all(array, values, element, span)?;
+        for arg in rest {
+            let value = self.expr(&arg.expr)?;
+            let span = arg.expr.span();
+            match self.ty(value) {
+                Type::Struct(_) if arg.spread.is_some() => {
+                    let values = self.positions(value, span)?;
+                    self.push_all(array, values, element, span)?;
+                }
+                _ if arg.spread.is_some() => self.append(array, value, 0, span)?,
+                _ => self.push_all(array, vec![value], element, span)?,
+            }
+        }
+        Ok(array)
+    }
+
+    fn push_all(&mut self, array: Value, values: Vec<Value>, element: &Type, span: Span) -> Lower<()> {
+        for value in values {
+            let value = self.fitted(value, element, span)?;
+            self.push(array, value);
+        }
+        Ok(())
+    }
+
+    /// The values of the positions of `tuple`, which an argument spreads.
+    fn positions(&mut self, tuple: Value, span: Span) -> Lower<Vec<Value>> {
+        let Type::Struct(shape) = self.ty(tuple) else {
+            return self.fail(span, "a spread argument of any length for a parameter that is not a rest");
+        };
+        let types: Vec<Type> = self.cx.out.shapes[shape as usize].fields.iter().map(|f| f.ty.clone()).collect();
+        Ok((0..).zip(types).map(|(at, ty)| self.load_field(tuple, at, ty)).collect())
     }
 }
 

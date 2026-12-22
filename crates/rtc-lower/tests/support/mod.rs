@@ -447,6 +447,10 @@ impl Frame<'_, '_> {
             Op::MakeClosure { function, env } => {
                 Data::Closure(function.clone(), env.map(|env| Box::new(self.get(env))))
             }
+            Op::BindClosure { closure, object } => match self.get(*closure) {
+                Data::Closure(function, None) => Data::Closure(function, Some(Box::new(self.get(*object)))),
+                closure => closure,
+            },
             op => return self.calls(op),
         })
     }

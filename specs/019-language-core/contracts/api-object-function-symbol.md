@@ -69,7 +69,12 @@ Whether the object holds a property that `Object.keys` gives with that name, or 
 call(thisArg: This, ...args: A): R;
 ```
 
-Direct call.
+Direct call. `This` is the type of the `this` parameter of the function, or `unknown`. A generic function takes the
+constraint of each of its type parameters, or `unknown`.
+
+A method read as a value runs on `thisArg` when it uses `this`. It throws `TypeError` `ERR_NULL_ASSERTION` when
+`thisArg` is no object and `ERR_BAD_CAST` when it is an object of another class. A static method takes the name of its
+class or of a subclass. The other functions leave `thisArg` unused.
 
 ### `Function.prototype.apply`
 
@@ -77,15 +82,17 @@ Direct call.
 apply(thisArg: This, args: A): R;
 ```
 
-Accepted when `args` is a tuple of the parameter types.
+As `call`, with the arguments in `args`: a tuple of the parameter types, or a list for a rest parameter.
 
 ### `Function.prototype.bind`
 
 ```ts
-bind(thisArg: This, ...args: Partial<A>): (...rest: unknown[]) => R;
+bind(thisArg: This): (...args: A) => R;
+bind(thisArg: This, ...first: First<A>): (...rest: Rest<A>) => R;
 ```
 
-Creates a closure.
+Creates a closure that passes the arguments of `first` before those of each call. A function that has a receiver keeps
+it when it is bound again.
 
 ### `Function.prototype.name`
 
@@ -93,7 +100,8 @@ Creates a closure.
 readonly name: string;
 ```
 
-Compile-time constant.
+Compile-time constant. The function has to be named where the member is read: a declared function, a constant that holds
+a function literal, a class or a method. The build refuses the `name` of any other value of a function type.
 
 ### `Function.prototype.length`
 
@@ -101,7 +109,8 @@ Compile-time constant.
 readonly length: i32;
 ```
 
-Compile-time constant.
+Compile-time constant, with the same limit as `name`: the parameters before the first with a default value and the rest
+one.
 
 ### `Symbol.iterator`
 

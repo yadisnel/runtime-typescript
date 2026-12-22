@@ -30,6 +30,7 @@ mod destructure;
 mod dispatch;
 mod exceptions;
 mod exprs;
+mod function_members;
 mod functions;
 mod instances;
 mod iter;
