@@ -177,9 +177,7 @@ impl Kind {
             | (Self::Text, Value::String(_))
             | (Self::Switch, Value::Boolean(_))
             | (Self::PathOrOff, Value::Boolean(false)) => Ok(()),
-            (Self::Name, Value::String(text)) => reason(is_name(text), || {
-                format!("is \"{text}\"; a name has lowercase letters, digits and hyphens, and starts with a letter")
-            }),
+            (Self::Name, Value::String(text)) => reason(is_name(text), || format!("is \"{text}\"; {NAME_RULE}")),
             (Self::Version, Value::String(text)) => {
                 reason(is_version(text), || format!("is \"{text}\"; a version has three numbers, as in \"1.0.0\""))
             }
@@ -222,7 +220,11 @@ fn quoted(words: &[&str]) -> String {
     words.iter().map(|word| format!("\"{word}\"")).collect::<Vec<_>>().join(", ")
 }
 
-fn is_name(text: &str) -> bool {
+/// What the name of a package is made of.
+pub(crate) const NAME_RULE: &str = "a name has lowercase letters, digits and hyphens, and starts with a letter";
+
+/// Whether a text can be the name of a package.
+pub(crate) fn is_name(text: &str) -> bool {
     text.starts_with(|c: char| c.is_ascii_lowercase())
         && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }

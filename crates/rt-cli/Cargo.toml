@@ -19,6 +19,7 @@ io = true
 workspace = true
 
 [dependencies]
+rt-json-core = { path = "../rt-json-core" }
 rt-toml = { path = "../rt-toml" }
 rtc-diag = { path = "../rtc-diag" }
 rtc-resolve = { path = "../rtc-resolve" }

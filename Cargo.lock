@@ -22,6 +22,7 @@ dependencies = [
 name = "rt-cli"
 version = "0.1.0"
 dependencies = [
+ "rt-json-core",
  "rt-toml",
  "rtc-diag",
  "rtc-resolve",
