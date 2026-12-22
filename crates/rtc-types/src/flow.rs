@@ -111,8 +111,9 @@ impl Checker {
         for (member, other) in [(left, right), (right, left)] {
             let aliased = self.alias_of(member, false).filter(|init| matches!(init, Expr::Member(_)));
             let read = aliased.as_ref().unwrap_or(member);
-            if let (Expr::Member(_), Expr::Lit(lit)) = (read, other) {
-                let value = self.literal_type(lit);
+            if let Expr::Member(_) = read
+                && let Some(value) = self.unit_value(other)
+            {
                 match self.discriminant_fact(read, value, equal) {
                     Some(fact) if aliased.is_none() => return vec![fact],
                     Some(fact) => aliased_facts.push(fact),
@@ -136,11 +137,8 @@ impl Checker {
             Some(well_known::UNDEFINED)
         } else if let Expr::Lit(Lit::Null(_)) = other {
             Some(well_known::NULL)
-        } else if let Expr::Lit(lit) = other {
-            Some(self.literal_type(lit))
         } else {
-            // An operand of a single value's type (`Mode.On`, a `const` literal) narrows as its literal would.
-            self.ir.type_of(self.file, other).filter(|ty| self.is_unit(*ty))
+            self.unit_value(other)
         };
         let value = matched?;
         let nullish = value == well_known::NULL || value == well_known::UNDEFINED;
@@ -158,6 +156,15 @@ impl Checker {
             self.filter(ty, |_, m| m != value)
         };
         Some((symbol, kept))
+    }
+
+    /// The type of an operand with a single value: a literal, or anything whose type is one (`Mode.On`, a `const`
+    /// that holds a literal), which narrows as the literal does.
+    fn unit_value(&mut self, operand: &Expr) -> Option<TypeId> {
+        match operand {
+            Expr::Lit(lit) => Some(self.literal_type(lit)),
+            _ => self.ir.type_of(self.file, operand).filter(|ty| self.is_unit(*ty)),
+        }
     }
 
     /// Whether a type has one value: a literal or a member of an enum.

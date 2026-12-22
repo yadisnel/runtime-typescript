@@ -60,6 +60,21 @@ impl Checker {
         well_known::ERROR
     }
 
+    /// The name a member of an enum gives as a key (`[Size.Small]`): what its value spells. It is asked while types
+    /// are built, before any expression has its type.
+    pub(crate) fn enum_key_name(&self, key: &rtc_swc::ast::Expr) -> Option<String> {
+        let rtc_swc::ast::Expr::Member(member) = key else { return None };
+        let (rtc_swc::ast::Expr::Ident(owner), rtc_swc::ast::MemberProp::Ident(name)) =
+            (member.obj.as_ref(), &member.prop)
+        else {
+            return None;
+        };
+        let members = self.enum_members(&owner.sym)?;
+        let named =
+            |ty: &TypeId| matches!(self.types.get(*ty), Type::EnumMember { name: own, .. } if *own == *name.sym);
+        self.literal_name(members.into_iter().find(named)?)
+    }
+
     /// The member types of the enum named `name`, when `name` is an enum.
     fn enum_members(&self, name: &str) -> Option<Vec<TypeId>> {
         let members = self.types.members(self.lookup_type_name(name)?);

@@ -165,7 +165,8 @@ impl Checker {
         well_known_key(key).or_else(|| self.constant_key_name(key))
     }
 
-    fn constant_key_name(&self, key: &Expr) -> Option<String> {
+    /// The name a constant that holds a string, a number or a symbol of its own gives as a key.
+    pub(crate) fn constant_key_name(&self, key: &Expr) -> Option<String> {
         let Expr::Ident(ident) = key else { return None };
         if let Some(name) = self.declared.pending_keys.get(&*ident.sym) {
             return Some(name.clone());
