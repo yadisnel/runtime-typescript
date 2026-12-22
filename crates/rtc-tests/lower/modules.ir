@@ -1,0 +1,90 @@
+module "base.ts"
+file "base.ts"
+global 0 @base.ts#count: f64
+global 1 @base.ts#base: f64
+
+fn @base.ts#bump(v0: f64) -> f64 span(base.ts:3:8) {
+block0:
+    v1 = load_global 0 span(4:3)
+    v2 = fadd v1, v0
+    store_global 0, v2
+    v3 = load_global 0 span(5:10)
+    return v3 span(5:3)
+}
+
+fn @base.ts#@init() -> void span(base.ts:1:1) {
+block0:
+    v0 = fconst.f64 40.0 span(1:21)
+    store_global 1, v0 span(1:8)
+    v1 = fconst.f64 0.0 span(2:20)
+    store_global 0, v1 span(2:8)
+    return span(1:1)
+}
+module "main.ts"
+file "main.ts"
+global 0 @main.ts#log: str
+global 1 extern @base.ts#count: f64
+global 2 extern @base.ts#base: f64
+global 3 @main.ts#total: f64
+declare @base.ts#bump(f64) -> f64
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+
+fn @main.ts#note(v0: str) -> void span(main.ts:6:1) {
+block0:
+    v1 = load_global 0 span(7:3)
+    v2 = strconst "," span(7:10)
+    v3 = iconst.i8 0
+    v4 = call_runtime rt_string_concat(v2, v0, v3)
+    v5 = iconst.i8 0 span(7:3)
+    v6 = call_runtime rt_string_concat(v1, v4, v5)
+    store_global 0, v6
+    return span(6:1)
+}
+
+fn @main.ts#run() -> str span(main.ts:13:8) {
+block0:
+    v0 = fconst.f64 4.0 span(14:8)
+    v1 = call @base.ts#bump(v0) span(14:3)
+    v2 = make_closure @main.ts#base.ts#bump.@value span(15:13)
+    v3 = fconst.f64 10.0 span(16:5)
+    v4 = call_indirect v2(v3) span(16:3)
+    v5 = load_global 0 span(17:13)
+    v6 = strconst " " span(17:10)
+    v7 = iconst.i8 0
+    v8 = call_runtime rt_string_concat(v5, v6, v7)
+    v9 = load_global 1 span(17:20)
+    v10 = iconst.i32 10 span(17:10)
+    v11 = iconst.i8 0
+    v12 = call_runtime rt_number_to_string(v9, v10, v11)
+    v13 = iconst.i8 0
+    v14 = call_runtime rt_string_concat(v8, v12, v13)
+    return v14 span(17:3)
+}
+
+fn @main.ts#base.ts#bump.@value(v0: ptr, v1: f64) -> f64 span(main.ts:15:13) {
+block0:
+    v2 = call @base.ts#bump(v1)
+    return v2
+}
+
+fn @main.ts#@init() -> void span(main.ts:1:1) {
+block0:
+    v0 = load_global 2 span(3:15)
+    v1 = fconst.f64 2.0 span(3:22)
+    v2 = fadd v0, v1 span(3:15)
+    store_global 3, v2 span(3:1)
+    v3 = strconst "start" span(4:11)
+    store_global 0, v3 span(4:1)
+    v4 = strconst "a" span(10:6)
+    v5 = load_global 3 span(10:12)
+    v6 = iconst.i32 10 span(10:6)
+    v7 = iconst.i8 0
+    v8 = call_runtime rt_number_to_string(v5, v6, v7)
+    v9 = iconst.i8 0
+    v10 = call_runtime rt_string_concat(v4, v8, v9)
+    call @main.ts#note(v10) span(10:1)
+    v11 = fconst.f64 3.0 span(11:6)
+    v12 = call @base.ts#bump(v11) span(11:1)
+    return span(1:1)
+}

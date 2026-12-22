@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use rtc_swc::ast::{BinaryOp, Expr, Lit, UnaryOp};
 
-use crate::binder::Checker;
+use crate::binder::{Checker, SymbolKind};
 use crate::intern::{Type, TypeId, well_known};
 
 /// What a condition tells about one name: its symbol and its type where the condition has the value it was asked for.
@@ -111,8 +111,9 @@ impl Checker {
         for (member, other) in [(left, right), (right, left)] {
             let aliased = self.alias_of(member, false).filter(|init| matches!(init, Expr::Member(_)));
             let read = aliased.as_ref().unwrap_or(member);
-            if let (Expr::Member(_), Expr::Lit(lit)) = (read, other) {
-                let value = self.literal_type(lit);
+            if let Expr::Member(_) = read
+                && let Some(value) = self.unit_value(other)
+            {
                 match self.discriminant_fact(read, value, equal) {
                     Some(fact) if aliased.is_none() => return vec![fact],
                     Some(fact) => aliased_facts.push(fact),
@@ -136,11 +137,8 @@ impl Checker {
             Some(well_known::UNDEFINED)
         } else if let Expr::Lit(Lit::Null(_)) = other {
             Some(well_known::NULL)
-        } else if let Expr::Lit(lit) = other {
-            Some(self.literal_type(lit))
         } else {
-            // An operand of a single value's type (`Mode.On`, a `const` literal) narrows as its literal would.
-            self.ir.type_of(self.file, other).filter(|ty| self.is_unit(*ty))
+            self.unit_value(other)
         };
         let value = matched?;
         let nullish = value == well_known::NULL || value == well_known::UNDEFINED;
@@ -158,6 +156,15 @@ impl Checker {
             self.filter(ty, |_, m| m != value)
         };
         Some((symbol, kept))
+    }
+
+    /// The type of an operand with a single value: a literal, or anything whose type is one (`Mode.On`, a `const`
+    /// that holds a literal), which narrows as the literal does.
+    fn unit_value(&mut self, operand: &Expr) -> Option<TypeId> {
+        match operand {
+            Expr::Lit(lit) => Some(self.literal_type(lit)),
+            _ => self.ir.type_of(self.file, operand).filter(|ty| self.is_unit(*ty)),
+        }
     }
 
     /// Whether a type has one value: a literal or a member of an enum.
@@ -295,9 +302,32 @@ impl Checker {
         Some((symbol, self.narrowed(symbol).unwrap_or(self.symbols[symbol].ty)))
     }
 
+    /// Whether every name between brackets in a chain of reads (`a[k].b`) is a constant, or a parameter nothing assigns.
+    fn keys_are_fixed(&self, member: &rtc_swc::ast::MemberExpr) -> bool {
+        if let rtc_swc::ast::MemberProp::Computed(computed) = &member.prop
+            && let Expr::Ident(key) = computed.expr.as_ref()
+        {
+            let fixed = self.lookup(&key.sym).is_some_and(|symbol| match self.symbols[symbol].kind {
+                SymbolKind::Const => true,
+                SymbolKind::Parameter => !self.declared.reassigned.contains(&symbol),
+                _ => false,
+            });
+            if !fixed {
+                return false;
+            }
+        }
+        match unparenthesized(member.obj.as_ref()) {
+            Expr::Member(inner) => self.keys_are_fixed(inner),
+            _ => true,
+        }
+    }
+
     /// The symbol a condition gave the property read `root.a.b`, if any.
     pub(crate) fn narrowed_path(&self, member: &rtc_swc::ast::MemberExpr) -> Option<usize> {
         let (root, path) = member_path(member)?;
+        if !self.keys_are_fixed(member) {
+            return None;
+        }
         let root =
             if root == THIS { self.declared.this_symbols.last().copied().flatten()? } else { self.lookup(&root)? };
         self.path_symbols.get(&(root, path)).copied()
@@ -307,6 +337,9 @@ impl Checker {
     /// declared type.
     fn path_symbol(&mut self, expr: &Expr) -> Option<usize> {
         let (root, path) = property_path(expr)?;
+        if !matches!(unparenthesized(expr), Expr::Member(member) if self.keys_are_fixed(member)) {
+            return None;
+        }
         let root = if root == THIS { self.this_symbol()? } else { self.lookup(&root)? };
         if let Some(symbol) = self.path_symbols.get(&(root, path.clone())) {
             return Some(*symbol);
@@ -332,7 +365,7 @@ impl Checker {
         let index = self.symbols.len();
         self.symbols.push(crate::binder::Symbol {
             ty,
-            kind: crate::binder::SymbolKind::Const,
+            kind: SymbolKind::Const,
             decl: rtc_swc::common::DUMMY_SP,
             assigned: true,
             reached: true,
@@ -620,6 +653,8 @@ pub(crate) fn member_path(member: &rtc_swc::ast::MemberExpr) -> Option<(String, 
         rtc_swc::ast::MemberProp::Computed(computed) => match computed.expr.as_ref() {
             Expr::Lit(Lit::Str(key)) => key.value.to_string_lossy().into_owned(),
             Expr::Lit(Lit::Num(index)) => format!("[{}]", index.value),
+            // `a[k]` is one place while `k` keeps its value, which `Checker::keys_are_fixed` asks.
+            Expr::Ident(key) => format!("[{}]", key.sym),
             _ => return None,
         },
         rtc_swc::ast::MemberProp::PrivateName(_) => return None,

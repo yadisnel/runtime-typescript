@@ -1,0 +1,24 @@
+module m
+file m.ts
+fn @await(v0: promise<i32>, v1: promise<void>) -> promise<i32> async span(m.ts:1:1) {
+block0:
+    suspend v0, block1(v0) unwind block3
+block1(v2: i32, v3: promise<i32>):
+    resume_point 1
+    suspend v1, block2
+block2:
+    resume_point 2
+    v4 = promise_new i32
+    promise_resolve v4, v2
+    v5 = promise_new void
+    promise_resolve v5
+    return v2
+block3(v6: ptr):
+    promise_reject v0, v6
+    throw v6
+}
+
+fn @returns_a_promise(v0: promise<i32>) -> promise<i32> span(m.ts:1:1) {
+block0:
+    return v0
+}

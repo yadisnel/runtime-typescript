@@ -1,0 +1,22 @@
+[package]
+name = "rtc-analysis"
+description = "rt's whole-program analysis (008): reachability, shapes, monomorphization, devirtualization, inlining, integer inference, escape analysis, purity, concatenation loops and dead code, on the typed IR of 007."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rtc-swc = { path = "../rtc-swc" }
+rtc-types = { path = "../rtc-types" }
+
+[dev-dependencies]
+rt-abi = { path = "../rt-abi" }

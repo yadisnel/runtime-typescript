@@ -1,0 +1,6 @@
+@never block0: it cannot throw, but it has an unwind edge in `v1 = bnot v0 unwind block1`
+@wrapping block0: it cannot throw, but it has an unwind edge in `v1 = iadd.wrapping v0, v0 unwind block1`
+@nothrow block0: it cannot throw, but it has an unwind edge in `v1 = call_runtime rt_now() unwind block1`
+@no_parameter block0: block1 has no parameter for the ptr it receives in `call @none() unwind block1`
+@other_parameter block0: the first parameter of block1 is str, expected ptr in `call @none() unwind block1`
+@arguments block0: the edge to block1: 1 arguments, expected 0 in `call @none() unwind block1(v0)`

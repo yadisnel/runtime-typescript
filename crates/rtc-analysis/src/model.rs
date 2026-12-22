@@ -1,0 +1,405 @@
+//! The functions and classes of a program as the passes see them: every body with code (a module, a function, an
+//! arrow, a method, an accessor, a constructor) is a function with an id, in the order of the modules and of the
+//! source, and every name resolves to the function, the class or the binding it names.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+use rtc_swc::ast::{
+    AssignPat, BindingIdent, Class, Expr, Ident, MemberExpr, MemberProp, Module, OptChainBase, Pat, PropName, Stmt,
+    SuperProp,
+};
+use rtc_swc::common::Span;
+use rtc_types::intern::{Type, TypeId};
+use rtc_types::ir::{Program, SymbolId};
+
+use crate::collect::Uses;
+
+/// The index of a function in [`Model::functions`].
+pub type FunctionId = usize;
+
+/// The index of a class in [`Program::classes`].
+pub type ClassId = usize;
+
+/// A node of the typed IR: an expression, a function, a loop or a declaration, by its file and its span. The
+/// annotation tables are ordered by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct Node {
+    /// The index of its file.
+    pub file: usize,
+    /// Its span's first byte, as `rtc-swc` numbers them.
+    pub lo: u32,
+    /// The byte after its span's last one.
+    pub hi: u32,
+}
+
+impl Node {
+    /// The node at `span` of `file`.
+    #[must_use]
+    pub fn new(file: usize, span: Span) -> Self {
+        Self { file, lo: span.lo.0, hi: span.hi.0 }
+    }
+}
+
+/// What a function of the model is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FunctionKind {
+    /// The initialization of a module.
+    Module,
+    /// A function declaration or expression.
+    Function,
+    /// An arrow.
+    Arrow,
+    /// A method of a class or of an object literal.
+    Method,
+    /// A getter.
+    Getter,
+    /// A setter.
+    Setter,
+    /// The constructor of a class with the initializers of its fields; a class without a written constructor has
+    /// one too.
+    Constructor,
+}
+
+/// The code of a function.
+#[derive(Clone, Copy, Debug)]
+pub enum Body<'p> {
+    /// The items of a module.
+    Module(&'p Module),
+    /// The statements of a block.
+    Block(&'p [Stmt]),
+    /// The expression an arrow returns.
+    Expr(&'p Expr),
+    /// The constructor of a class.
+    Class(&'p Class),
+}
+
+/// A parameter of a function.
+#[derive(Clone, Copy, Debug)]
+pub enum Param<'p> {
+    /// A name or a pattern, with its default.
+    Pattern(&'p Pat),
+    /// A parameter of a constructor that declares a field.
+    Field(&'p BindingIdent),
+    /// The same, with a default.
+    FieldDefault(&'p AssignPat),
+}
+
+/// A function of the program.
+#[derive(Clone, Debug)]
+pub struct FunctionInfo<'p> {
+    /// Its node: the function's, the class's for a constructor, the module's for an initialization.
+    pub node: Node,
+    /// Its name, or an empty one.
+    pub name: String,
+    /// What it is.
+    pub kind: FunctionKind,
+    /// The function it is written in.
+    pub parent: Option<FunctionId>,
+    /// The class it is a member of.
+    pub class: Option<ClassId>,
+    /// Whether it is a static member.
+    pub is_static: bool,
+    /// Whether it is `async`.
+    pub is_async: bool,
+    /// Whether it is a generator.
+    pub is_generator: bool,
+    /// Its parameters.
+    pub params: Vec<Param<'p>>,
+    /// Its code.
+    pub body: Body<'p>,
+    /// The names of its own type parameters.
+    pub type_params: Vec<String>,
+    /// Its size, in the instructions `contracts/inlining.md` counts.
+    pub size: u32,
+}
+
+/// A method or an accessor of a class.
+#[derive(Clone, Debug)]
+pub struct MethodInfo {
+    /// Its name; `#name` for a private one, `[Symbol.iterator]` for a well-known symbol.
+    pub name: String,
+    /// Its function, or none for an abstract one.
+    pub function: Option<FunctionId>,
+    /// Whether it is a method, a getter or a setter.
+    pub kind: FunctionKind,
+    /// Whether it is static.
+    pub is_static: bool,
+}
+
+/// A class of the program with its declaration.
+#[derive(Clone, Debug)]
+pub struct ClassInfo<'p> {
+    /// Its declaration.
+    pub ast: &'p Class,
+    /// Its name.
+    pub name: String,
+    /// The index of its file.
+    pub file: usize,
+    /// The function its declaration is in.
+    pub parent: FunctionId,
+    /// Its base class.
+    pub base: Option<ClassId>,
+    /// Its constructor.
+    pub constructor: FunctionId,
+    /// Its methods and accessors, in declaration order.
+    pub methods: Vec<MethodInfo>,
+    /// The names of its type parameters.
+    pub type_params: Vec<String>,
+}
+
+/// What an expression that is called, or a name, stands for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Named {
+    /// A function whose body is known.
+    Function(FunctionId),
+    /// A class.
+    Class(ClassId),
+    /// A binding of the program.
+    Binding(SymbolId),
+    /// The object of a module, by its file.
+    Namespace(usize),
+    /// A name of the standard library, or declared without a body: its implementation is native.
+    Native(String),
+}
+
+/// The functions and classes of a program.
+#[derive(Debug)]
+pub struct Model<'p> {
+    /// The checked program.
+    pub program: &'p Program,
+    /// The functions, by id.
+    pub functions: Vec<FunctionInfo<'p>>,
+    /// What each function uses, by id.
+    pub uses: Vec<Uses<'p>>,
+    /// What the initializer of a module binding uses, when evaluating it has no effect: it counts only if the
+    /// binding is used.
+    pub binding_uses: BTreeMap<SymbolId, Uses<'p>>,
+    /// The declaration of each class, by class id.
+    pub classes: Vec<Option<ClassInfo<'p>>>,
+    /// The initialization function of each module that parsed, by file.
+    pub modules: HashMap<usize, FunctionId>,
+    pub(crate) by_node: HashMap<Node, FunctionId>,
+    pub(crate) by_symbol: HashMap<SymbolId, FunctionId>,
+    pub(crate) class_symbols: HashMap<SymbolId, ClassId>,
+    pub(crate) by_decl: HashMap<Node, SymbolId>,
+    /// The function each binding is declared in.
+    pub(crate) owners: HashMap<SymbolId, FunctionId>,
+    /// The bindings something assigns to after their declaration.
+    pub(crate) assigned: HashSet<SymbolId>,
+}
+
+impl<'p> Model<'p> {
+    /// The model of `program`.
+    #[must_use]
+    pub fn new(program: &'p Program) -> Self {
+        crate::collect::collect(program)
+    }
+
+    /// The function declared, or written as an expression, at `node`.
+    #[must_use]
+    pub fn function_at(&self, node: Node) -> Option<FunctionId> {
+        self.by_node.get(&node).copied()
+    }
+
+    /// The function a symbol always holds: a declared one, or the literal of a binding nothing assigns again.
+    #[must_use]
+    pub fn function_of(&self, symbol: SymbolId) -> Option<FunctionId> {
+        self.by_symbol.get(&symbol).copied()
+    }
+
+    /// The binding the name at `ident`, a declaration of `file`, declares.
+    #[must_use]
+    pub fn declared(&self, file: usize, ident: &Ident) -> Option<SymbolId> {
+        self.by_decl.get(&Node::new(file, ident.span)).copied()
+    }
+
+    /// The binding `ident` of `file` reads or writes, imports followed to what they import.
+    #[must_use]
+    pub fn symbol(&self, file: usize, ident: &Ident) -> Option<SymbolId> {
+        self.program.symbol_of(file, ident).map(|symbol| self.resolve(symbol))
+    }
+
+    /// `symbol` with its imports followed, as the one id its declaration has.
+    pub(crate) fn resolve(&self, symbol: SymbolId) -> SymbolId {
+        let mut current = symbol;
+        // Imports of imports are chains without cycles; the bound stops a program with errors.
+        for _ in 0..self.program.symbols.len() {
+            let Some(target) = self.program.symbols[current].target else { break };
+            current = target;
+        }
+        let info = &self.program.symbols[current];
+        self.by_decl.get(&Node::new(info.file, info.decl)).copied().unwrap_or(current)
+    }
+
+    /// The function `symbol` belongs to; module bindings belong to the initialization of their module.
+    #[must_use]
+    pub fn owner(&self, symbol: SymbolId) -> Option<FunctionId> {
+        self.owners.get(&symbol).copied()
+    }
+
+    /// Whether `symbol` is a binding of a module, which lives as long as its core.
+    #[must_use]
+    pub fn is_global(&self, symbol: SymbolId) -> bool {
+        self.owner(symbol).is_none_or(|f| self.functions[f].kind == FunctionKind::Module)
+    }
+
+    /// What `expr`, an expression of `file`, names, when it is a name or a member of a module's object.
+    #[must_use]
+    pub fn named(&self, file: usize, expr: &Expr) -> Option<Named> {
+        match peel(expr) {
+            Expr::Ident(ident) => Some(self.named_ident(file, ident)),
+            Expr::Member(member) => {
+                let Some(Named::Namespace(module)) = self.named(file, &member.obj) else { return None };
+                let name = member_name(&member.prop)?;
+                self.export(module, &name).map(|symbol| self.named_symbol(symbol))
+            }
+            _ => None,
+        }
+    }
+
+    /// What the name `ident` of `file` stands for.
+    #[must_use]
+    pub fn named_ident(&self, file: usize, ident: &Ident) -> Named {
+        match self.program.symbol_of(file, ident) {
+            Some(symbol) => self.named_symbol(symbol),
+            None => Named::Native(ident.sym.to_string()),
+        }
+    }
+
+    /// The symbol module `module` exports as `name`, as its declaration has it.
+    #[must_use]
+    pub fn export(&self, module: usize, name: &str) -> Option<SymbolId> {
+        let exports = &self.program.module(module)?.export_symbols;
+        exports.iter().find(|(n, _)| n == name).map(|(_, symbol)| self.resolve(*symbol))
+    }
+
+    pub(crate) fn named_symbol(&self, symbol: SymbolId) -> Named {
+        if let Some(module) = self.program.symbols[symbol].namespace {
+            return Named::Namespace(module);
+        }
+        let symbol = self.resolve(symbol);
+        if let Some(function) = self.function_of(symbol) {
+            Named::Function(function)
+        } else if let Some(class) = self.class_symbols.get(&symbol) {
+            Named::Class(*class)
+        } else if self.owners.contains_key(&symbol) {
+            Named::Binding(symbol)
+        } else {
+            Named::Native(self.program.symbols[symbol].name.clone())
+        }
+    }
+
+    /// The class `class` and its ancestors, the class first.
+    #[must_use]
+    pub fn ancestry(&self, class: ClassId) -> Vec<ClassId> {
+        let mut out = vec![class];
+        let mut current = class;
+        while let Some(base) = self.program.classes[current].base {
+            // A class that extends itself is an error of the program.
+            if out.contains(&base) {
+                break;
+            }
+            out.push(base);
+            current = base;
+        }
+        out
+    }
+
+    /// The method or accessor `name` of kind `kind` that instances of `class` have: its own or the nearest
+    /// ancestor's.
+    #[must_use]
+    pub fn method(&self, class: ClassId, name: &str, kind: FunctionKind, is_static: bool) -> Option<&MethodInfo> {
+        self.ancestry(class).into_iter().find_map(|c| {
+            let info = self.classes[c].as_ref()?;
+            info.methods.iter().find(|m| m.name == name && m.kind == kind && m.is_static == is_static)
+        })
+    }
+
+    /// The names the member access `prop` on a value may read: one, or for a computed key the ones of its literal
+    /// type.
+    #[must_use]
+    pub fn member_names(&self, file: usize, prop: &MemberProp) -> Vec<String> {
+        match prop {
+            MemberProp::Computed(computed) => self.key_names(file, &computed.expr),
+            other => member_name(other).into_iter().collect(),
+        }
+    }
+
+    /// The names a computed key may have: the members of its literal type, or the well-known symbol it reads.
+    #[must_use]
+    pub fn key_names(&self, file: usize, key: &Expr) -> Vec<String> {
+        if let Expr::Member(member) = key
+            && let Expr::Ident(object) = member.obj.as_ref()
+            && &*object.sym == "Symbol"
+        {
+            return member_name(&member.prop).map(|name| format!("[Symbol.{name}]")).into_iter().collect();
+        }
+        let Some(ty) = self.program.type_of(file, key) else { return Vec::new() };
+        let literal = |id: TypeId| match self.program.types.get(id) {
+            Type::StringLiteral(text) => Some(text.clone()),
+            _ => None,
+        };
+        self.program.types.members(ty).into_iter().filter_map(literal).collect()
+    }
+}
+
+/// `expr` without its parentheses and the assertions that change only its type.
+#[must_use]
+pub fn peel(expr: &Expr) -> &Expr {
+    match expr {
+        Expr::Paren(e) => peel(&e.expr),
+        Expr::TsAs(e) => peel(&e.expr),
+        Expr::TsTypeAssertion(e) => peel(&e.expr),
+        Expr::TsConstAssertion(e) => peel(&e.expr),
+        Expr::TsNonNull(e) => peel(&e.expr),
+        Expr::TsSatisfies(e) => peel(&e.expr),
+        Expr::TsInstantiation(e) => peel(&e.expr),
+        _ => expr,
+    }
+}
+
+/// The member access a call calls: `o.m(…)`, `o?.m(…)`.
+#[must_use]
+pub fn callee_member(callee: &Expr) -> Option<&MemberExpr> {
+    match peel(callee) {
+        Expr::Member(member) => Some(member),
+        Expr::OptChain(chain) => match chain.base.as_ref() {
+            OptChainBase::Member(member) => Some(member),
+            OptChainBase::Call(_) => None,
+        },
+        _ => None,
+    }
+}
+
+/// The name a member access writes: `name`, `#name` for a private one, none for a computed one.
+#[must_use]
+pub fn member_name(prop: &MemberProp) -> Option<String> {
+    match prop {
+        MemberProp::Ident(name) => Some(name.sym.to_string()),
+        MemberProp::PrivateName(name) => Some(format!("#{}", name.name)),
+        MemberProp::Computed(computed) => match computed.expr.as_ref() {
+            Expr::Lit(rtc_swc::ast::Lit::Str(s)) => Some(s.value.to_string_lossy().into_owned()),
+            _ => None,
+        },
+    }
+}
+
+/// The name `super.name` writes.
+#[must_use]
+pub fn super_name(prop: &SuperProp) -> Option<String> {
+    match prop {
+        SuperProp::Ident(name) => Some(name.sym.to_string()),
+        SuperProp::Computed(_) => None,
+    }
+}
+
+/// The name a key of a class, a pattern or an object literal has, a computed one read through `model`.
+pub(crate) fn key_name(model: &Model<'_>, file: usize, key: &PropName) -> Option<String> {
+    match key {
+        PropName::Ident(name) => Some(name.sym.to_string()),
+        PropName::Str(text) => Some(text.value.to_string_lossy().into_owned()),
+        PropName::Num(number) => Some(number.value.to_string()),
+        PropName::BigInt(number) => Some(number.value.to_string()),
+        PropName::Computed(computed) => model.key_names(file, &computed.expr).into_iter().next(),
+    }
+}

@@ -25,22 +25,29 @@ mod flow;
 mod generics;
 mod grammar;
 mod heritage;
+mod import_types;
 mod imports;
 mod infer;
 pub mod intern;
 pub mod ir;
 mod jsx;
+mod keys;
 mod lib_types;
 mod merging;
+mod module_aliases;
 mod modules;
 mod namespaces;
 mod objects;
+mod order;
 mod patterns;
 mod predicates;
 pub mod relate;
 mod strict_calls;
 mod strict_rules;
 pub mod summary;
+mod syntax_rules;
+mod truthiness;
+mod type_names;
 mod type_ops;
 mod unions;
 mod using;
@@ -118,6 +125,7 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
         .collect();
     // Hoisting first, dependencies before the modules that import them, so a module's imports are bound before
     // its signatures name what they import; an import in a cycle is bound when the module is checked.
+    checker.check_alias_cycles(&modules);
     let mut hoisted = vec![false; modules.len()];
     for index in modules::hoisting_order(&checker.modules, &modules) {
         checker.enter_module(index);
@@ -144,6 +152,10 @@ pub(crate) fn check_parsed(files: &[File<'_>], modules: Vec<Option<rtc_swc::ast:
     // as the official compiler does; the order of the errors at one place stays that of the checks.
     let mut seen = std::collections::HashSet::new();
     diagnostics.retain(|d| seen.insert((d.file, d.start, d.end, d.code, d.message.clone())));
+    let of_the_text = |d: &Diagnostic| syntax_rules::PARSE_ERRORS.contains(&d.official);
+    if diagnostics.iter().any(of_the_text) {
+        diagnostics.retain(of_the_text);
+    }
     // The strict-mode rules come after the type errors, for the parts that type-check (FR-006).
     let texts: Vec<&str> = files.iter().map(|f| f.text).collect();
     let strict = strict_rules::check(&program, &texts, &diagnostics);
@@ -158,14 +170,44 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
         .enumerate()
         .filter_map(|(file, ast)| {
             let exports = checker.export_types(file);
+            let export_symbols = checker.export_symbols(file);
             let info = &checker.modules[file];
-            ast.map(|ast| ir::ModuleIr { file, name: info.name.clone(), ast, imports: info.imports.clone(), exports })
+            ast.map(|ast| ir::ModuleIr {
+                file,
+                name: info.name.clone(),
+                ast,
+                imports: info.imports.clone(),
+                exports,
+                export_symbols,
+            })
         })
         .collect();
-    let symbols = checker
+    let symbols = symbol_table(checker);
+    let classes = checker
+        .classes
+        .iter()
+        .map(|c| ir::ClassIr {
+            name: c.name.clone(),
+            instance: c.instance,
+            value: c.value,
+            base: c.base.map(|b| b as usize),
+            file: c.file,
+            decl: c.decl,
+        })
+        .collect();
+    let types = std::mem::take(&mut checker.types);
+    let mut tables = std::mem::take(&mut checker.ir);
+    let instantiations = tables.take_instantiations();
+    ir::Program::new(parsed, symbols, types, instantiations, classes, tables)
+}
+
+/// The symbols of a checked program.
+fn symbol_table(checker: &binder::Checker) -> Vec<ir::SymbolInfo> {
+    checker
         .symbols
         .iter()
-        .map(|symbol| {
+        .enumerate()
+        .map(|(index, symbol)| {
             let kind = match symbol.kind {
                 _ if symbol.alias.is_some() => ir::SymbolKind::Import,
                 binder::SymbolKind::Parameter => ir::SymbolKind::Parameter,
@@ -181,21 +223,8 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
                 ty,
                 declaring_type: None,
                 target: symbol.alias,
+                namespace: checker.declared.namespace_exports.get(&symbol.alias.unwrap_or(index)).copied(),
             }
         })
-        .collect();
-    let classes = checker
-        .classes
-        .iter()
-        .map(|c| ir::ClassIr {
-            name: c.name.clone(),
-            instance: c.instance,
-            value: c.value,
-            base: c.base.map(|b| b as usize),
-        })
-        .collect();
-    let types = std::mem::take(&mut checker.types);
-    let mut tables = std::mem::take(&mut checker.ir);
-    let instantiations = tables.take_instantiations();
-    ir::Program::new(parsed, symbols, types, instantiations, classes, tables)
+        .collect()
 }

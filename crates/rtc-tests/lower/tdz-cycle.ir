@@ -1,0 +1,95 @@
+module "b.ts"
+file "b.ts"
+global 0 extern @a.ts#a: str
+global 1 extern @a.ts#a.@ready: i1
+global 2 @b.ts#b: str
+global 3 @b.ts#b.@ready: i1
+declare @a.ts#name() -> str
+runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @b.ts#readsA() -> str span(b.ts:3:8) {
+block0:
+    v0 = load_global 1 span(4:10)
+    branch v0, block2, block1
+block1:
+    v1 = strconst "a"
+    call_runtime rt_tdz_fail(v1)
+    unreachable
+block2:
+    v2 = load_global 0
+    return v2 span(4:3)
+}
+
+fn @b.ts#@init() -> void span(b.ts:1:1) {
+block0:
+    v0 = strconst "b" span(2:18)
+    v1 = call @a.ts#name() span(2:24)
+    v2 = iconst.i8 0 span(2:18)
+    v3 = call_runtime rt_string_concat(v0, v1, v2)
+    store_global 2, v3 span(2:8)
+    v4 = iconst.i1 1
+    store_global 3, v4
+    return span(1:1)
+}
+module "a.ts"
+file "a.ts"
+global 0 extern @b.ts#b: str
+global 1 extern @b.ts#b.@ready: i1
+global 2 @a.ts#a: str
+global 3 @a.ts#a.@ready: i1
+runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @a.ts#name() -> str span(a.ts:3:8) {
+block0:
+    v0 = strconst "name" span(4:10)
+    return v0 span(4:3)
+}
+
+fn @a.ts#@init() -> void span(a.ts:1:1) {
+block0:
+    v0 = strconst "a" span(2:18)
+    v1 = load_global 1 span(2:24)
+    branch v1, block2, block1
+block1:
+    v2 = strconst "b"
+    call_runtime rt_tdz_fail(v2)
+    unreachable
+block2:
+    v3 = load_global 0
+    v4 = iconst.i8 0 span(2:18)
+    v5 = call_runtime rt_string_concat(v0, v3, v4)
+    store_global 2, v5 span(2:8)
+    v6 = iconst.i1 1
+    store_global 3, v6
+    return span(1:1)
+}
+module "main.ts"
+file "main.ts"
+global 0 extern @a.ts#a: str
+global 1 extern @a.ts#a.@ready: i1
+declare @b.ts#readsA() -> str
+runtime rt_tdz_fail(str) -> void safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#run() -> str span(main.ts:3:8) {
+block0:
+    v0 = load_global 1 span(4:10)
+    branch v0, block2, block1
+block1:
+    v1 = strconst "a"
+    call_runtime rt_tdz_fail(v1)
+    unreachable
+block2:
+    v2 = load_global 0
+    v3 = call @b.ts#readsA() span(4:14)
+    v4 = iconst.i8 0 span(4:10)
+    v5 = call_runtime rt_string_concat(v2, v3, v4)
+    return v5 span(4:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:1:1) {
+block0:
+    return
+}

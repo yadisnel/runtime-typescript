@@ -67,11 +67,11 @@ impl Checker {
                     }
                     // A spread copies own properties: an instance's methods and accessors stay on its prototype.
                     let prototype = self.classes.iter().find(|c| c.instance == ty).map(|c| c.prototype_members.clone());
-                    if let Type::Object { properties: spread_props, .. } = self.types.get(ty).clone() {
+                    if matches!(self.types.get(ty), Type::Object { .. }) {
                         // Private and protected members are not copied either; `this`, whose type is the class's
                         // own polymorphic one, keeps them all.
                         let whole = matches!(spread.expr.as_ref(), Expr::This(_));
-                        for property in spread_props {
+                        for property in self.types.declared_properties(ty) {
                             let public = property.access == crate::intern::Access::Public;
                             let own = prototype.as_ref().is_none_or(|names| !names.contains(&property.name));
                             if whole || (public && own) {
@@ -88,8 +88,7 @@ impl Checker {
                 }
             }
         }
-        properties.sort_by(|a, b| a.name.cmp(&b.name));
-        let ty = self.types.intern(Type::Object { properties, calls: Vec::new() });
+        let ty = self.types.object(properties, Vec::new());
         self.check_methods(object, ty);
         ty
     }
@@ -125,18 +124,14 @@ impl Checker {
     /// The name a key of an object literal gives its property: as written, or for a computed key the literal type of
     /// its expression, which is checked. The key of a method that is not a generator gives its expression a context
     /// (a `yield` there is not TS7057, as in the official compiler).
-    fn literal_key_name(&mut self, key: &rtc_swc::ast::PropName, typed: bool) -> Option<String> {
+    pub(crate) fn literal_key_name(&mut self, key: &rtc_swc::ast::PropName, typed: bool) -> Option<String> {
         let rtc_swc::ast::PropName::Computed(computed) = key else { return prop_name(key) };
         if let Some(name) = prop_name(key) {
             return Some(name);
         }
         let context = typed.then_some(well_known::STRING);
         let ty = self.check_expr(&computed.expr, context);
-        match self.types.get(ty) {
-            Type::StringLiteral(text) => Some(text.clone()),
-            Type::NumberLiteral(bits) => Some(f64::from_bits(*bits).to_string()),
-            _ => None,
-        }
+        self.literal_name(ty).or_else(|| self.symbol_key_name(&computed.expr))
     }
 
     fn literal_property(&mut self, prop: &Prop, expected: Option<TypeId>) -> Option<Property> {

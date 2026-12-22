@@ -1,0 +1,9 @@
+@count block0: the edge to block1: 1 arguments, expected 0 in `jump block1(v0)`
+@type block0: the edge to block1: the argument v0 is i32, expected i64 in `jump block1(v0)`
+@then block0: the edge to block1: 1 arguments, expected 0 in `branch v0, block1(v0), block1`
+@otherwise block0: the edge to block1: 1 arguments, expected 0 in `branch v0, block1, block1(v0)`
+@condition block0: the condition is i32, expected i1 in `branch v0, block1, block1`
+@default block0: the edge to block1: 1 arguments, expected 0 in `switch v0, block1(v0) [0: block1]`
+@case block0: the edge to block1: 1 arguments, expected 0 in `switch v0, block1 [0: block1, 1: block1(v0)]`
+@case_value block0: 300 does not fit in i8 in `switch v0, block1 [300: block1]`
+@switched block0: str is not an integer type in `switch v0, block1 []`

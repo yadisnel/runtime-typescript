@@ -1,0 +1,196 @@
+module "main.ts"
+file "main.ts"
+union 0 = f64 | i1 | str | null | undefined
+runtime rt_string_concat(str, str, i8) -> str safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+
+fn @main.ts#order(v0: str, v1: str) -> str span(main.ts:1:1) {
+block0:
+    v2 = strcmp v0, v1 span(2:13)
+    v3 = iconst.i32 0
+    v4 = icmp.slt v2, v3
+    branch v4, block2, block3 span(2:10)
+block1(v5: str):
+    v6 = strconst " "
+    v7 = iconst.i8 0
+    v8 = call_runtime rt_string_concat(v5, v6, v7)
+    v9 = strcmp v0, v1 span(2:22)
+    v10 = iconst.i32 0
+    v11 = icmp.sle v9, v10
+    branch v11, block5, block6 span(2:10)
+block2:
+    v12 = strconst "true"
+    jump block1(v12)
+block3:
+    v13 = strconst "false"
+    jump block1(v13)
+block4(v14: str):
+    v15 = iconst.i8 0
+    v16 = call_runtime rt_string_concat(v8, v14, v15)
+    v17 = strconst " "
+    v18 = iconst.i8 0
+    v19 = call_runtime rt_string_concat(v16, v17, v18)
+    v20 = strcmp v0, v1 span(2:32)
+    v21 = iconst.i32 0
+    v22 = icmp.sgt v20, v21
+    branch v22, block8, block9 span(2:10)
+block5:
+    v23 = strconst "true"
+    jump block4(v23)
+block6:
+    v24 = strconst "false"
+    jump block4(v24)
+block7(v25: str):
+    v26 = iconst.i8 0
+    v27 = call_runtime rt_string_concat(v19, v25, v26)
+    v28 = strconst " "
+    v29 = iconst.i8 0
+    v30 = call_runtime rt_string_concat(v27, v28, v29)
+    v31 = strcmp v0, v1 span(2:41)
+    v32 = iconst.i32 0
+    v33 = icmp.sge v31, v32
+    branch v33, block11, block12 span(2:10)
+block8:
+    v34 = strconst "true"
+    jump block7(v34)
+block9:
+    v35 = strconst "false"
+    jump block7(v35)
+block10(v36: str):
+    v37 = iconst.i8 0
+    v38 = call_runtime rt_string_concat(v30, v36, v37)
+    v39 = strconst " "
+    v40 = iconst.i8 0
+    v41 = call_runtime rt_string_concat(v38, v39, v40)
+    v42 = streq v0, v1 span(2:51)
+    branch v42, block14, block15 span(2:10)
+block11:
+    v43 = strconst "true"
+    jump block10(v43)
+block12:
+    v44 = strconst "false"
+    jump block10(v44)
+block13(v45: str):
+    v46 = iconst.i8 0
+    v47 = call_runtime rt_string_concat(v41, v45, v46)
+    v48 = strconst " "
+    v49 = iconst.i8 0
+    v50 = call_runtime rt_string_concat(v47, v48, v49)
+    v51 = streq v0, v1 span(2:62)
+    v52 = bnot v51
+    branch v52, block17, block18 span(2:10)
+block14:
+    v53 = strconst "true"
+    jump block13(v53)
+block15:
+    v54 = strconst "false"
+    jump block13(v54)
+block16(v55: str):
+    v56 = iconst.i8 0
+    v57 = call_runtime rt_string_concat(v50, v55, v56)
+    return v57 span(2:3)
+block17:
+    v58 = strconst "true" span(2:10)
+    jump block16(v58)
+block18:
+    v59 = strconst "false"
+    jump block16(v59)
+}
+
+fn @main.ts#label(v0: union<0>) -> str span(main.ts:5:1) {
+block0:
+    v1 = strconst "<" span(6:10)
+    v2 = union_tag v0
+    switch v2, block5 [0: block1, 1: block2, 2: block3, 3: block4]
+block1:
+    v3 = union_payload v0, 0
+    v4 = iconst.i32 10
+    v5 = iconst.i8 0
+    v6 = call_runtime rt_number_to_string(v3, v4, v5)
+    jump block6(v6)
+block2:
+    v7 = union_payload v0, 1
+    branch v7, block8, block9
+block3:
+    v8 = union_payload v0, 2
+    jump block6(v8)
+block4:
+    v9 = strconst "null"
+    jump block6(v9)
+block5:
+    v10 = strconst "undefined"
+    jump block6(v10)
+block6(v11: str):
+    v12 = iconst.i8 0
+    v13 = call_runtime rt_string_concat(v1, v11, v12)
+    v14 = strconst ">" span(6:24)
+    v15 = iconst.i8 0 span(6:10)
+    v16 = call_runtime rt_string_concat(v13, v14, v15)
+    return v16 span(6:3)
+block7(v17: str):
+    jump block6(v17) span(6:10)
+block8:
+    v18 = strconst "true"
+    jump block7(v18)
+block9:
+    v19 = strconst "false"
+    jump block7(v19)
+}
+
+fn @main.ts#run() -> str span(main.ts:9:8) {
+block0:
+    v0 = strconst "" span(10:17)
+    v1 = strconst "a" span(11:19)
+    v2 = strconst "b" span(11:24)
+    v3 = call @main.ts#order(v1, v2) span(11:13)
+    v4 = strconst "|" span(11:10)
+    v5 = iconst.i8 0
+    v6 = call_runtime rt_string_concat(v3, v4, v5)
+    v7 = strconst "｡" span(11:38)
+    v8 = strconst "😀" span(11:43)
+    v9 = call @main.ts#order(v7, v8) span(11:32)
+    v10 = iconst.i8 0 span(11:10)
+    v11 = call_runtime rt_string_concat(v6, v9, v10)
+    v12 = strconst "|"
+    v13 = iconst.i8 0
+    v14 = call_runtime rt_string_concat(v11, v12, v13)
+    v15 = strconst "x" span(11:65)
+    v16 = make_union 0, 2, v15 span(11:59)
+    v17 = call @main.ts#label(v16)
+    v18 = iconst.i8 0 span(11:10)
+    v19 = call_runtime rt_string_concat(v14, v17, v18)
+    v20 = fconst.f64 1.5 span(11:78)
+    v21 = make_union 0, 0, v20 span(11:72)
+    v22 = call @main.ts#label(v21)
+    v23 = iconst.i8 0 span(11:10)
+    v24 = call_runtime rt_string_concat(v19, v22, v23)
+    v25 = iconst.i1 1 span(11:91)
+    v26 = make_union 0, 1, v25 span(11:85)
+    v27 = call @main.ts#label(v26)
+    v28 = iconst.i8 0 span(11:10)
+    v29 = call_runtime rt_string_concat(v24, v27, v28)
+    v30 = null span(11:105)
+    v31 = make_union 0, 3, v30 span(11:99)
+    v32 = call @main.ts#label(v31)
+    v33 = iconst.i8 0 span(11:10)
+    v34 = call_runtime rt_string_concat(v29, v32, v33)
+    v35 = undefined span(11:119)
+    v36 = make_union 0, 4, v35 span(11:113)
+    v37 = call @main.ts#label(v36)
+    v38 = iconst.i8 0 span(11:10)
+    v39 = call_runtime rt_string_concat(v34, v37, v38)
+    v40 = strconst "|"
+    v41 = iconst.i8 0
+    v42 = call_runtime rt_string_concat(v39, v40, v41)
+    v43 = iconst.i8 0
+    v44 = call_runtime rt_string_concat(v42, v0, v43)
+    v45 = strconst "é\n"
+    v46 = iconst.i8 0
+    v47 = call_runtime rt_string_concat(v44, v45, v46)
+    return v47 span(11:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:1:1) {
+block0:
+    return
+}
