@@ -1,0 +1,131 @@
+module "main.ts"
+file "main.ts"
+union 0 = f64 | str | null
+union 1 = f64 | str
+runtime rt_cast_fail(str) -> void safepoint
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @main.ts#known(v0: union<0>) -> union<1> span(main.ts:4:1) {
+    local part v0
+block0:
+    v1 = union_tag v0 span(5:10)
+    switch v1, block3 [0: block1, 1: block2]
+block1:
+    v2 = union_payload v0, 0
+    v3 = fconst.f64 1.0
+    v4 = fcmp.eq v2, v3
+    branch v4, block6, block7
+block2:
+    v5 = union_payload v0, 1
+    v6 = strconst "a"
+    v7 = streq v5, v6
+    branch v7, block9, block10
+block3:
+    v8 = iconst.i1 0
+    jump block11(v8)
+block4(v9: i1):
+    branch v9, block13, block12
+block5(v10: i1):
+    jump block4(v10)
+block6:
+    v11 = iconst.i1 1
+    jump block5(v11)
+block7:
+    v12 = iconst.i1 0
+    jump block5(v12)
+block8(v13: i1):
+    jump block4(v13)
+block9:
+    v14 = iconst.i1 1
+    jump block8(v14)
+block10:
+    v15 = iconst.i1 0
+    jump block8(v15)
+block11(v16: i1):
+    jump block4(v16)
+block12:
+    v17 = strconst "\"a\" | 1"
+    call_runtime rt_cast_fail(v17)
+    unreachable
+block13:
+    v18 = union_tag v0
+    switch v18, block16 [0: block14, 1: block15]
+block14:
+    v19 = union_payload v0, 0
+    v20 = make_union 1, 0, v19
+    jump block17(v20)
+block15:
+    v21 = union_payload v0, 1
+    v22 = make_union 1, 1, v21
+    jump block17(v22)
+block16:
+    unreachable
+block17(v23: union<1>):
+    return v23 span(5:3)
+}
+
+fn @main.ts#run() -> str span(main.ts:8:8) {
+block0:
+    v0 = fconst.f64 1.0 span(9:19)
+    v1 = make_union 0, 0, v0 span(9:13)
+    v2 = call @main.ts#known(v1)
+    v3 = union_tag v2 span(9:10)
+    switch v3, block2 [0: block1]
+block1:
+    v4 = union_payload v2, 0
+    v5 = iconst.i32 10
+    v6 = iconst.i8 1
+    v7 = call_runtime rt_number_to_string(v4, v5, v6)
+    jump block3(v7)
+block2:
+    v8 = union_payload v2, 1
+    jump block3(v8)
+block3(v9: str):
+    v10 = strconst " "
+    v11 = iconst.i8 1
+    v12 = call_runtime rt_string_concat(v9, v10, v11)
+    v13 = strconst "a" span(9:31)
+    v14 = make_union 0, 1, v13 span(9:25)
+    v15 = call @main.ts#known(v14)
+    v16 = union_tag v15 span(9:10)
+    switch v16, block5 [0: block4]
+block4:
+    v17 = union_payload v15, 0
+    v18 = iconst.i32 10
+    v19 = iconst.i8 1
+    v20 = call_runtime rt_number_to_string(v17, v18, v19)
+    jump block6(v20)
+block5:
+    v21 = union_payload v15, 1
+    jump block6(v21)
+block6(v22: str):
+    v23 = iconst.i8 1
+    v24 = call_runtime rt_string_concat(v12, v22, v23)
+    v25 = strconst " "
+    v26 = iconst.i8 1
+    v27 = call_runtime rt_string_concat(v24, v25, v26)
+    v28 = strconst "b" span(9:45)
+    v29 = make_union 0, 1, v28 span(9:39)
+    v30 = call @main.ts#known(v29)
+    v31 = union_tag v30 span(9:10)
+    switch v31, block8 [0: block7]
+block7:
+    v32 = union_payload v30, 0
+    v33 = iconst.i32 10
+    v34 = iconst.i8 1
+    v35 = call_runtime rt_number_to_string(v32, v33, v34)
+    jump block9(v35)
+block8:
+    v36 = union_payload v30, 1
+    jump block9(v36)
+block9(v37: str):
+    v38 = iconst.i8 1
+    v39 = call_runtime rt_string_concat(v27, v37, v38)
+    return v39 span(9:3)
+}
+
+fn @main.ts#@init() -> void span(main.ts:2:1) {
+block0:
+    return
+}

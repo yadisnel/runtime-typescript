@@ -1,0 +1,162 @@
+//! `value as T` and `<T>value`: nothing runs when every value of the type before fits in `T`; a cast to a subclass or
+//! to some members of a union asks the value and throws `ERR_BAD_CAST` when it is of none of them (003).
+
+use rtc_ir::{Op, Type, Value};
+use rtc_swc::ast::Expr;
+use rtc_swc::common::{Span, Spanned};
+use rtc_types::intern::{Property, Type as Checked, TypeId};
+use rtc_types::relate::Relations;
+
+use crate::context::{FunctionCx, Lower, ModuleCx};
+use crate::instances::ClassKey;
+
+impl ModuleCx<'_> {
+    /// The types a value of type `from` is asked for when it is cast to `to`; none when it needs no question.
+    fn cast_parts(&self, from: TypeId, to: TypeId) -> Option<Vec<TypeId>> {
+        let types = &mut *self.shared.types.borrow_mut();
+        let mut relations = Relations::default();
+        if relations.assignable(types, from, to) {
+            return None;
+        }
+        let members = types.members(from);
+        let (mut parts, others): (Vec<TypeId>, Vec<TypeId>) =
+            members.into_iter().partition(|member| relations.assignable(types, *member, to));
+        // What `to` names of a wider member: a subclass, `true` of `boolean`.
+        for target in types.members(to) {
+            if !parts.contains(&target) && others.iter().any(|other| relations.assignable(types, target, *other)) {
+                parts.push(target);
+            }
+        }
+        Some(parts)
+    }
+
+    /// The class whose objects have the type `ty`.
+    fn class_named(&self, ty: TypeId) -> Option<ClassKey> {
+        let class = self.program().class_of_instance(ty)?;
+        let classes = &self.shared.instances.classes;
+        (0..classes.len()).find(|key| classes[*key].class == class)
+    }
+}
+
+impl FunctionCx<'_, '_> {
+    /// `inner` as the type that the cast `expr` names.
+    pub fn cast_expr(&mut self, expr: &Expr, inner: &Expr) -> Lower<Value> {
+        let value = self.expr(inner)?;
+        let (from, to) = (self.checked(inner)?, self.checked(expr)?);
+        if let Some(parts) = self.cx.cast_parts(from, to) {
+            let is_one = self.is_one_of(value, &parts, expr.span())?;
+            let (wrong, next) = (self.body.block(), self.body.block());
+            self.body.branch(is_one, next, wrong);
+            self.body.go_to(wrong);
+            let shown = self.cx.shared.types.borrow().display(to);
+            let shown = self.string(&shown);
+            self.call_runtime("rt_cast_fail", vec![shown]);
+            self.body.end(Op::Unreachable);
+            self.body.go_to(next);
+        }
+        let target = self.type_at(expr)?;
+        self.convert(value, &target, expr.span())
+    }
+
+    /// Whether `value` is of one of the types `parts`.
+    fn is_one_of(&mut self, value: Value, parts: &[TypeId], span: Span) -> Lower<Value> {
+        let mut wanted = Vec::new();
+        for part in parts {
+            wanted.push((*part, self.cx.value_type(*part, span)?));
+        }
+        if !matches!(self.ty(value), Type::Union(_)) {
+            return self.is_one_of_kind(value, &wanted, span);
+        }
+        self.per_member(value, &Type::I1, |f, inner, _| f.is_one_of_kind(inner, &wanted, span).map(Some))
+    }
+
+    /// The same for a value that is held in one way.
+    fn is_one_of_kind(&mut self, value: Value, wanted: &[(TypeId, Type)], span: Span) -> Lower<Value> {
+        let kind = self.ty(value);
+        let (join, out) = self.join(Type::I1);
+        for (part, ty) in wanted {
+            if !self.cx.members(ty).contains(&kind) {
+                continue;
+            }
+            let (yes, next) = (self.body.block(), self.body.block());
+            let is_of = self.is_of_type(value, *part, span)?;
+            self.body.branch(is_of, yes, next);
+            self.body.go_to(yes);
+            let found = self.boolean(true);
+            self.body.jump_with(join, found);
+            self.body.go_to(next);
+        }
+        let none = self.boolean(false);
+        self.body.jump_with(join, none);
+        self.body.go_to(join);
+        Ok(out)
+    }
+
+    /// Whether `value`, which is held as the values of `ty` are, is one of them.
+    fn is_of_type(&mut self, value: Value, ty: TypeId, span: Span) -> Lower<Value> {
+        if let Some(literal) = self.literal_value(ty) {
+            return self.strict_equal(value, literal, span);
+        }
+        if self.ty(value) != Type::Ptr {
+            return Ok(self.boolean(true));
+        }
+        if let Some(class) = self.cx.class_named(ty) {
+            let Type::Struct(shape) = self.cx.class_type(class, span)? else { return Ok(self.boolean(false)) };
+            return Ok(self.body.emit(Op::InstanceOf { value, shape }, Type::I1));
+        }
+        self.has_shape_of(value, ty, span)
+    }
+
+    /// Whether the object `value` has a shape that the object type `ty` admits, and the literals its properties ask for.
+    fn has_shape_of(&mut self, value: Value, ty: TypeId, span: Span) -> Lower<Value> {
+        let shapes = self.cx.shapes().admitted(&self.cx.shared.types.borrow(), &[ty]);
+        let properties = self.cx.shared.types.borrow_mut().declared_properties(ty);
+        let (join, out) = self.join(Type::I1);
+        for shape in shapes {
+            let Type::Struct(shape) = self.cx.shape_type(shape, &properties, span)? else { continue };
+            let (yes, next) = (self.body.block(), self.body.block());
+            let held = self.body.emit(Op::InstanceOf { value, shape }, Type::I1);
+            self.body.branch(held, yes, next);
+            self.body.go_to(yes);
+            let same = self.has_literals(value, ty, &properties, span)?;
+            self.body.jump_with(join, same);
+            self.body.go_to(next);
+        }
+        let none = self.boolean(false);
+        self.body.jump_with(join, none);
+        self.body.go_to(join);
+        Ok(out)
+    }
+
+    fn has_literals(&mut self, value: Value, ty: TypeId, properties: &[Property], span: Span) -> Lower<Value> {
+        let (join, out) = self.join(Type::I1);
+        for property in properties.iter().filter(|p| !p.optional) {
+            let Some(literal) = self.literal_value(property.ty) else { continue };
+            let (next, other) = (self.body.block(), self.body.block());
+            let same = self.with_field(value, (&[ty], &property.name, span), &Type::I1, |f, held| {
+                let Some(held) = held else { return Ok(Some(f.boolean(false))) };
+                f.strict_equal(held, literal, span).map(Some)
+            })?;
+            self.body.branch(same, next, other);
+            self.body.go_to(other);
+            let no = self.boolean(false);
+            self.body.jump_with(join, no);
+            self.body.go_to(next);
+        }
+        let yes = self.boolean(true);
+        self.body.jump_with(join, yes);
+        self.body.go_to(join);
+        Ok(out)
+    }
+
+    /// The only value of the literal type `ty`.
+    fn literal_value(&mut self, ty: TypeId) -> Option<Value> {
+        match self.cx.structure(ty) {
+            Checked::StringLiteral(text) => Some(self.string(&text)),
+            Checked::NumberLiteral(bits) => Some(self.number(f64::from_bits(bits))),
+            Checked::BooleanLiteral(value) => Some(self.boolean(value)),
+            Checked::EnumMember { value, .. } => self.literal_value(value),
+            _ => None,
+        }
+    }
+}

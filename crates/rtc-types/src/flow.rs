@@ -436,7 +436,7 @@ impl Checker {
             optional: false,
             readonly: false,
             access: crate::intern::Access::Public,
-            on_prototype: false,
+            place: crate::intern::Place::Own,
         });
         properties.sort_by(|a, b| a.name.cmp(&b.name));
         Some((symbol, self.types.intern(Type::Object { properties, calls })))

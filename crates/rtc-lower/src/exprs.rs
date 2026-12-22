@@ -85,6 +85,8 @@ impl FunctionCx<'_, '_> {
             Expr::TsSatisfies(inner) => self.expr(&inner.expr),
             Expr::TsConstAssertion(inner) => self.expr(&inner.expr),
             Expr::Await(wait) => self.awaited(expr, &wait.arg),
+            Expr::TsAs(cast) => self.cast_expr(expr, &cast.expr),
+            Expr::TsTypeAssertion(cast) => self.cast_expr(expr, &cast.expr),
             Expr::TsNonNull(inner) => self.non_null(&inner.expr),
             _ => self.fail(expr.span(), "this kind of expression"),
         }

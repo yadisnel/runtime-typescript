@@ -936,6 +936,14 @@ extern "C-unwind" fn rt_tdz_fail(name: *mut u8) -> !;
 
 Throws `ReferenceError` `ERR_TDZ`; `name` is a string with the name of the binding.
 
+### `rt_cast_fail`
+
+```rust
+extern "C-unwind" fn rt_cast_fail(expected: *mut u8) -> !;
+```
+
+Throws `TypeError` `ERR_BAD_CAST`, for a cast to some members of a union; `expected` is a string with the type.
+
 ### `rt_property_type_fail`
 
 ```rust

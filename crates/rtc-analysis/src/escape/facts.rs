@@ -147,6 +147,12 @@ impl Facts {
         self.held_accessors.contains(name)
     }
 
+    /// Whether some object literal has an accessor.
+    #[must_use]
+    pub fn has_held_accessors(&self) -> bool {
+        !self.held_accessors.is_empty()
+    }
+
     /// The methods or accessors of kind `kind` that `name` is on a value of type `receiver`, any without a type.
     #[must_use]
     pub fn methods(

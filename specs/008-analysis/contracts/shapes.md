@@ -6,7 +6,7 @@ The size and the alignment of each representation and the order of the fields ar
 | Question | Rule |
 | --- | --- |
 | Shape of an object literal | the one of the object type it is checked against, in the order that type declares; in a union, the first member with every name the literal writes |
-| Accessor of an object literal | one function field for the getter (`get name`) and one for the setter (`set name`) |
+| Accessor of an object literal | one function field for the getter (`get name`) and one for the setter (`set name`); a value when a later spread has the property |
 | Shape of a class | one level of fields per class, from the root down; a field declared again keeps the place of its superclass |
 | Shape of a generic class | one per list of type arguments |
 | Class written in a function | its first own field, `@class.N`, points to what the class captures and to its statics |

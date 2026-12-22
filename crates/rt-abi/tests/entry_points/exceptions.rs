@@ -6,7 +6,7 @@ use std::ptr::NonNull;
 use crate::common::Core;
 use crate::frames::{caught, finally};
 use rt_abi::entry::{
-    rt_checked_cast_fail, rt_div_zero_fail, rt_error_capture, rt_index_gap_fail, rt_null_assertion_fail,
+    rt_cast_fail, rt_checked_cast_fail, rt_div_zero_fail, rt_error_capture, rt_index_gap_fail, rt_null_assertion_fail,
     rt_overflow_fail, rt_property_type_fail, rt_tdz_fail, rt_throw,
 };
 use rt_abi::error::{ErrorClass, ErrorObject, new_error, out_of_memory};
@@ -128,6 +128,8 @@ fn each_failure_throws_its_error() {
         expect(gap, ErrorClass::Range, "ERR_INDEX_GAP", "The index 7 is past the end of an array of length 3");
         let tdz = caught(|| rt_tdz_fail(NAME.object()));
         expect(tdz, ErrorClass::Reference, "ERR_TDZ", "Cannot access 'total' before initialization");
+        let cast = caught(|| rt_cast_fail(NAME.object()));
+        expect(cast, ErrorClass::Type, "ERR_BAD_CAST", "The value is not of the type 'total'");
         let property = caught(|| rt_property_type_fail(NAME.object()));
         let message = "The property 'total' holds a value that its type does not admit";
         expect(property, ErrorClass::Type, "ERR_BAD_CAST", message);
