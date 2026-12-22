@@ -5,6 +5,7 @@ runtime rt_string_concat(str, str, i8) -> str safepoint
 runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @"main.ts#described<string>"(v0: str) -> str span(main.ts:9:1) {
+    local value v0
 block0:
     v1 = iconst.i1 1 span(10:7)
     branch v1, block1, block2 span(10:3)
@@ -29,6 +30,7 @@ block6:
 }
 
 fn @"main.ts#described<number>"(v0: f64) -> str span(main.ts:9:1) {
+    local value v0
 block0:
     v1 = iconst.i1 0 span(10:7)
     branch v1, block1, block2 span(10:3)
@@ -58,6 +60,7 @@ block6:
 }
 
 fn @"main.ts#described<boolean>"(v0: i1) -> str span(main.ts:9:1) {
+    local value v0
 block0:
     v1 = iconst.i1 0 span(10:7)
     branch v1, block1, block2 span(10:3)
@@ -80,6 +83,7 @@ block6:
 }
 
 fn @"main.ts#filled<string>"(v0: str) -> str span(main.ts:19:1) {
+    local value v0
 block0:
     v1 = iconst.i1 0 span(20:7)
     branch v1, block1, block2 span(20:3)
@@ -96,6 +100,7 @@ block3:
 }
 
 fn @"main.ts#filled<undefined>"(v0: undefined) -> str span(main.ts:19:1) {
+    local value v0
 block0:
     v1 = iconst.i1 1 span(20:7)
     branch v1, block1, block2 span(20:3)
@@ -109,6 +114,7 @@ block3:
 }
 
 fn @"main.ts#sized<\"abc\">"(v0: str) -> f64 span(main.ts:26:1) {
+    local value v0
 block0:
     v1 = iconst.i1 0 span(27:10)
     branch v1, block1, block2
@@ -122,6 +128,7 @@ block3(v3: f64):
 }
 
 fn @"main.ts#sized<4>"(v0: f64) -> f64 span(main.ts:26:1) {
+    local value v0
 block0:
     v1 = iconst.i1 1 span(27:10)
     branch v1, block1, block2
@@ -137,6 +144,7 @@ block3(v5: f64):
 }
 
 fn @main.ts#both(v0: ptr) -> str span(main.ts:30:1) {
+    local value v0
 block0:
     v1 = cast.struct<0> v0 span(31:10)
     v2 = load_field v1, 0
@@ -151,6 +159,8 @@ block0:
 }
 
 fn @"main.ts#sum<{ age: number; name: string; }>"(v0: ptr) -> str span(main.ts:34:1) {
+    local value v0
+    local plain v0
 block0:
     v1 = cast.struct<0> v0 span(36:10)
     v2 = load_field v1, 0
@@ -167,6 +177,7 @@ block0:
 }
 
 fn @main.ts#marked(v0: str) -> str span(main.ts:39:1) {
+    local id v0
 block0:
     v1 = strconst "2" span(40:15)
     v2 = iconst.i8 0 span(40:10)
@@ -175,6 +186,7 @@ block0:
 }
 
 fn @main.ts#run() -> str span(main.ts:43:8) {
+    local person v3
 block0:
     v0 = alloc_heap struct<0> span(44:18)
     v1 = strconst "ana" span(44:26)

@@ -109,6 +109,12 @@ impl Interner {
         matches!(self.get(id), Type::Param(_) | Type::Utility { .. })
     }
 
+    /// Whether what a type is comes later in some member of it: which properties it has is not known.
+    #[must_use]
+    pub fn waits(&self, id: TypeId) -> bool {
+        self.members(id).into_iter().flat_map(|member| self.conjuncts(member)).any(|part| self.is_open(part))
+    }
+
     /// Whether a type is a primitive.
     pub(crate) fn is_plain(&self, id: TypeId) -> bool {
         matches!(

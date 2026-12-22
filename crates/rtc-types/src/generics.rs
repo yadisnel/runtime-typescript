@@ -175,6 +175,7 @@ impl Checker {
             };
             if let (Some(constraint), Some(span)) = (self.types.constraint(*param), spans.get(i)) {
                 let constraint = self.types.substitute(constraint, &map);
+                let constraint = self.settle(constraint);
                 if !self.assignable(ty, constraint) {
                     let (shown, wanted) = (self.types.display(ty), self.types.display(constraint));
                     let message = format!("Type '{shown}' does not satisfy the constraint '{wanted}'.");
@@ -239,7 +240,10 @@ impl Checker {
                 self.check_type_argument(*param, *given, &full, i);
             }
             let inferred = given.get(i).copied().or_else(|| map.iter().find(|(p, _)| p == param).map(|(_, t)| *t));
-            let constraint = self.types.constraint(*param);
+            // The constraint of a parameter may name the others, with what is known of them.
+            let known: Vec<(u32, TypeId)> =
+                full.iter().chain(map.iter().filter(|(p, _)| full.iter().all(|(f, _)| f != p))).copied().collect();
+            let constraint = self.constraint_with(*param, &known);
             // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
             let inferred = inferred.filter(|ty| constraint.is_none_or(|c| given.len() > i || self.assignable(*ty, c)));
             let ty = inferred
@@ -263,12 +267,18 @@ impl Checker {
         instantiated
     }
 
+    /// The constraint of `param` with the types `known` of the parameters it names.
+    fn constraint_with(&mut self, param: u32, known: &[(u32, TypeId)]) -> Option<TypeId> {
+        let constraint = self.types.constraint(param)?;
+        let constraint = self.types.substitute(constraint, known);
+        Some(self.settle(constraint))
+    }
+
     /// TS2344 for a type argument written at a call that breaks the constraint of its parameter, with the arguments
     /// before it in place.
     fn check_type_argument(&mut self, param: u32, given: TypeId, before: &[(u32, TypeId)], position: usize) {
-        let Some(constraint) = self.types.constraint(param) else { return };
+        let Some(constraint) = self.constraint_with(param, before) else { return };
         let Some(span) = self.call_type_arg_spans.get(position).copied() else { return };
-        let constraint = self.types.substitute(constraint, before);
         if !self.assignable(given, constraint) {
             let (shown, wanted) = (self.types.display(given), self.types.display(constraint));
             let message = format!("Type '{shown}' does not satisfy the constraint '{wanted}'.");

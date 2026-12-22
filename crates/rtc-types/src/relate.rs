@@ -48,7 +48,8 @@ impl Relations {
         if let Some(related) = self.instances(types, (&from, source), (&to, target)) {
             return related;
         }
-        if fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to, target) {
+        let open = waits_unknown(types, source) || waits_unknown(types, target);
+        if open || fits_by_kind(&from, &to) || self.fits_by_constraint(types, source, &to, target) {
             return true;
         }
         match (&from, &to) {
@@ -66,6 +67,7 @@ impl Relations {
             // A type parameter is assignable where its constraint is, `unknown` when it has none; a target that is
             // a type parameter takes only that parameter (equal ids are handled above).
             (Type::Param(param), _) => self.param_fits(types, *param, source, (&to, target)),
+            (Type::Utility { .. }, _) | (_, Type::Utility { .. }) => self.waiting_fits(types, source, target),
             (_, Type::Union(members)) => {
                 members.iter().any(|m| self.assignable(types, source, *m))
                     || self.fits_by_discriminant(types, source, &from, target)
@@ -83,9 +85,7 @@ impl Relations {
             }
             // An interface that extends an array type is one.
             (Type::Object { properties, .. }, Type::Array { element, readonly }) => {
-                let own = |name: &str| properties.iter().find(|p| p.name == name).map(|p| p.ty);
-                let held = own(NUMBER_INDEX_KEY).filter(|_| own("concat").is_some());
-                (*readonly || own("push").is_some()) && held.is_some_and(|held| self.assignable(types, held, *element))
+                held_as_array(properties, *readonly).is_some_and(|held| self.assignable(types, held, *element))
             }
             (Type::Array { .. } | Type::Tuple { .. }, Type::Array { .. } | Type::Tuple { .. }) => {
                 self.arrays(types, &from, &to)
@@ -623,12 +623,24 @@ fn is_unit(ty: &Type) -> bool {
     matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) | Type::EnumMember { .. })
 }
 
+/// The type of the elements of an object that has the members of an array, those that write it too unless the array
+/// is only read.
+fn held_as_array(properties: &[Property], readonly: bool) -> Option<TypeId> {
+    let own = |name: &str| properties.iter().find(|p| p.name == name).map(|p| p.ty);
+    own(NUMBER_INDEX_KEY).filter(|_| own("concat").is_some() && (readonly || own("push").is_some()))
+}
+
+/// Whether a type waits for a type parameter and nothing is known of it, which relates it to everything.
+fn waits_unknown(types: &Interner, id: TypeId) -> bool {
+    matches!(types.get(id), Type::Utility { .. }) && types.bounds(id).is_none()
+}
+
 /// Whether every type of the kind of `from` fits every type of the kind of `to`.
 fn fits_by_kind(from: &Type, to: &Type) -> bool {
     matches!(
         (from, to),
-        (Type::Error | Type::Never | Type::Utility { .. }, _)
-            | (_, Type::Error | Type::Unknown | Type::Utility { .. })
+        (Type::Error | Type::Never, _)
+            | (_, Type::Error | Type::Unknown)
             | (Type::Undefined, Type::Void)
             | (Type::BooleanLiteral(_), Type::Boolean)
             | (Type::NumberLiteral(_), Type::Number)
