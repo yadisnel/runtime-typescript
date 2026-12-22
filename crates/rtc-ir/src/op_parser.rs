@@ -137,11 +137,13 @@ impl Parser {
                 Op::MakeUnion { union: self.number()?, member: self.tail_index()?, value: self.next_value()? }
             }
             "union_payload" => Op::UnionPayload { value: self.value()?, member: self.tail_index()? },
-            "instance_of" => {
+            "instance_of" | "checked_cast" => {
                 let value = self.value()?;
                 self.comma()?;
-                let Type::Struct(shape) = self.ty()? else { return self.error("`instance_of` takes a `struct` type") };
-                Op::InstanceOf { value, shape }
+                let Type::Struct(shape) = self.ty()? else {
+                    return self.error(format!("`{head}` takes a `struct` type"));
+                };
+                if head == "instance_of" { Op::InstanceOf { value, shape } } else { Op::CheckedCast { value, shape } }
             }
             _ => return Ok(None),
         }))

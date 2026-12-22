@@ -72,7 +72,7 @@ fn arithmetic(op: BinaryOp, left: f64, right: f64) -> Option<f64> {
         BinaryOp::Mul => left * right,
         BinaryOp::Div => left / right,
         BinaryOp::Mod => left % right,
-        BinaryOp::Exp => left.powf(right),
+        BinaryOp::Exp => rt_jsnum::number::power(left, right),
         BinaryOp::BitOr => f64::from(int32(left) | int32(right)),
         BinaryOp::BitAnd => f64::from(int32(left) & int32(right)),
         BinaryOp::BitXor => f64::from(int32(left) ^ int32(right)),

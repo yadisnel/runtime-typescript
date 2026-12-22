@@ -61,6 +61,7 @@ runtime! {
     NumberPower = "rt_number_power"(F64, F64) -> F64,
     NumberToInt32 = "rt_number_to_int32"(F64) -> I32,
     Throw = "rt_throw"(I64),
+    CheckedCastFail = "rt_checked_cast_fail"(I32, I32),
     Catch = "rt_catch"(I64) -> I64,
     OverflowFail = "rt_overflow_fail"(),
     DivZeroFail = "rt_div_zero_fail"(),

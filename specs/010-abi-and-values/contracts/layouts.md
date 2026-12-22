@@ -64,3 +64,6 @@ The implementations are `ObjectLayout` in `crates/rt-abi/src/layouts.rs` and `La
 | 9, 10 | element types: general union of 16 and of 24 bytes |
 | 16 to 24 | `Error`, `TypeError`, `RangeError`, `SyntaxError`, `ReferenceError`, `URIError`, `EvalError`, `AggregateError`, `SuppressedError` |
 | 256 and up | the types of the program |
+
+The error classes that a program compiles have ids of the program as well. A test of whether an object is of one of them
+accepts both ids, and for `Error` every id from 16 to 24.

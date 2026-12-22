@@ -3,6 +3,7 @@
 use rtc_analysis::repr::Repr;
 use rtc_codegen_common::data::immortal_header;
 use rtc_codegen_common::layout::{Pointer, ValueLayout, WORD, holds_pointer};
+use rtc_codegen_common::type_tables::runtime_errors;
 use rtc_cranelift::ir::condcodes::IntCC;
 use rtc_cranelift::ir::{self, InstBuilder, MemFlagsData, types};
 use rtc_ir::inst::Region;
@@ -10,6 +11,7 @@ use rtc_ir::{Op, Type, Value};
 
 use crate::calls::Runtime;
 use crate::func::{Codegen, FunctionCx, Parts, WORD_PART};
+use crate::insts::UNDEFINED;
 
 /// The region arguments of the runtime.
 pub(crate) const HEAP: i64 = 0;
@@ -31,6 +33,13 @@ struct Place {
 }
 
 impl FunctionCx<'_, '_> {
+    fn store_elem(&mut self, (array, index): (Value, Value), value: Value, barrier: bool) -> Codegen<()> {
+        let layout = self.layout(&self.ty(value)?);
+        let address = self.element(array, index, layout.size);
+        let place = Place { object: self.one(array), address, offset: 0 };
+        self.store(place, &layout, value, barrier)
+    }
+
     /// The instructions on memory, and those on unions and calls after them.
     pub fn memory(&mut self, op: &Op, ty: &Type) -> Codegen<Parts> {
         match op {
@@ -50,10 +59,7 @@ impl FunctionCx<'_, '_> {
                 Ok(self.load_value(&layout, address, 0))
             }
             Op::StoreElem { array, index, value, barrier } => {
-                let layout = self.layout(&self.ty(*value)?);
-                let address = self.element(*array, *index, layout.size);
-                let place = Place { object: self.one(*array), address, offset: 0 };
-                self.store(place, &layout, *value, *barrier)?;
+                self.store_elem((*array, *index), *value, *barrier)?;
                 Ok(Vec::new())
             }
             Op::ArrayPush { array, value, barrier } => {
@@ -81,6 +87,7 @@ impl FunctionCx<'_, '_> {
                 let key = self.cx.shapes[*shape as usize].key.clone();
                 Ok(vec![self.is_instance(id, &key)?])
             }
+            Op::CheckedCast { value, shape } => self.checked_cast(*value, *shape),
             op => self.calls(op, ty),
         }
     }
@@ -260,7 +267,35 @@ impl FunctionCx<'_, '_> {
     pub fn is_instance(&mut self, id: ir::Value, key: &str) -> Codegen<ir::Value> {
         let (first, span) = (self.type_entry(key, 0)?, self.type_entry(key, 4)?);
         let distance = self.b.ins().isub(id, first);
-        Ok(self.b.ins().icmp(IntCC::UnsignedLessThan, distance, span))
+        let own = self.b.ins().icmp(IntCC::UnsignedLessThan, distance, span);
+        let Some(made) = runtime_errors(key) else { return Ok(own) };
+        let distance = self.b.ins().iadd_imm_s(id, -i64::from(made.start));
+        let by_runtime = self.b.ins().icmp_imm_u(IntCC::UnsignedLessThan, distance, i64::from(made.end - made.start));
+        Ok(self.b.ins().bor(own, by_runtime))
+    }
+
+    /// The object `value`, which throws when it is not of the class of the shape or of a subclass.
+    fn checked_cast(&mut self, value: Value, shape: u32) -> Codegen<Parts> {
+        let key = self.cx.shapes[shape as usize].key.clone();
+        let object = self.one(value);
+        let (loaded, checked) = (self.b.create_block(), self.b.create_block());
+        let id = self.b.append_block_param(checked, types::I32);
+        let is_object = self.b.ins().icmp_imm_u(IntCC::UnsignedGreaterThan, object, UNDEFINED);
+        let none = self.int(types::I32, 0);
+        self.b.ins().brif(is_object, loaded, &[], checked, &[none.into()]);
+        self.b.switch_to_block(loaded);
+        let header = self.b.ins().load(types::I32, MemFlagsData::trusted(), object, 0);
+        self.b.ins().jump(checked, &[header.into()]);
+        self.b.switch_to_block(checked);
+        let is_of = self.is_instance(id, &key)?;
+        let is_other = self.b.ins().bxor_imm_u(is_of, 1);
+        self.when(is_other, |f| {
+            let expected = f.type_id(&key)?;
+            f.runtime(Runtime::CheckedCastFail, &[expected, id])?;
+            f.never();
+            Ok(())
+        })?;
+        Ok(vec![object])
     }
 }
 

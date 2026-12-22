@@ -70,6 +70,7 @@ mod links;
 mod literal_freshness;
 mod mapped_inference;
 mod merging;
+mod missing_names;
 mod module_aliases;
 mod modules;
 mod namespaces;
@@ -102,6 +103,7 @@ mod type_ops;
 mod unions;
 mod unknown_use;
 mod using;
+mod utility_types;
 mod variance;
 mod weak_types;
 

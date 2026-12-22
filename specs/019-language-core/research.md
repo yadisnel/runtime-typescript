@@ -40,6 +40,17 @@ last argument; `with` is exported under its name, which no function can have. `s
 what TypeScript cannot say: an element whose index is known to be good, the whole part of a number, a change of type
 that the caller has proved, and the functions `rt_string_*` of 010 with their name in the form of TypeScript.
 
+The names of the global scope (`parseFloat`, `String`) are the functions of `std/lang/globals.ts`. A constant such as
+`Math.PI` is replaced by its number. A member that only calls a native function with its own parameters is replaced by a
+call of the native one. A member that is read and not called (`xs.map(String)`, `const f = Math.max`) becomes the name of
+its function; when that function is generic and is given to a parameter, its type arguments are those the parameter asks
+for.
+
+Some type parameters of a member's function take what the declaration of the member does not infer, and their name says
+what: `Made` is the type of the elements of the result, `Held` the second type of the pairs of a list of pairs (of the
+elements, when they are no pairs), and `Self` the type of the argument written with it. `Object.entries(o)` calls
+`entries<Self, Held>`: the native function needs the shape of `o` and the type its list holds.
+
 **Alternatives**: members lowered by hand in the compiler, which need their own rules in the analysis and in each
 backend; members of a runtime library compiled beforehand, which cannot be specialized for the element type nor inline
 the function they are given.

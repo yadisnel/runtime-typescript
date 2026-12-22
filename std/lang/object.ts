@@ -1,0 +1,51 @@
+// The members of `Object` (019 `contracts/api-object-function-symbol.md`).
+
+import { elementAt, isFrozenValue, isList, keysOf, setFrozen, textOf, valuesOf } from "./native.ts";
+
+export function entries<Self, Held>(object: Self): [string, Held][] {
+  const names = keysOf(object);
+  const values = valuesOf<Self, Held>(object);
+  const made: [string, Held][] = [];
+  for (let index = 0; index < names.length; index += 1) {
+    made.push([elementAt(names, index), elementAt(values, index)]);
+  }
+  return made;
+}
+
+/** The types already refuse a write, so only `isFrozen` sees the difference. */
+export function freeze<Self>(object: Self): Self {
+  setFrozen(object);
+  return object;
+}
+
+export function hasOwn<Self, Key>(object: Self, key: Key): boolean {
+  const wanted = textOf(key);
+  for (const name of keysOf(object)) {
+    if (name === wanted) {
+      return true;
+    }
+  }
+  return wanted === "length" && isList(object);
+}
+
+export function is<T>(first: T, second: T): boolean {
+  if (typeof first === "number" && typeof second === "number") {
+    // The inverses tell 0 from -0, and only a NaN differs from itself.
+    return first === second
+      ? first !== 0 || 1 / first === 1 / second
+      : first !== first && second !== second;
+  }
+  return first === second;
+}
+
+export function isFrozen<Self>(object: Self): boolean {
+  return isFrozenValue(object);
+}
+
+export function keys<Self>(object: Self): string[] {
+  return keysOf(object);
+}
+
+export function values<Self, Held>(object: Self): Held[] {
+  return valuesOf<Self, Held>(object);
+}

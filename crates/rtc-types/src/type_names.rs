@@ -39,6 +39,8 @@ const BOTH: Meaning = Meaning { value: true, ty: true, barred: false };
 enum Found {
     /// A type name nothing declares, with the closest one that something does.
     Type(Ident, Option<String>),
+    /// The name of a type of the library that rt does not have.
+    Missing(Ident),
     /// A name read as a value that nothing declares.
     Value(Ident),
     /// The key `[Symbol.name]` of a member of a type, with where its `[` is.
@@ -73,6 +75,7 @@ impl Checker {
         for found in names.found {
             match found {
                 Found::Type(ident, close) => self.report_unknown_type(&ident, close.as_deref()),
+                Found::Missing(ident) => self.report_missing(&ident),
                 Found::Value(ident) => {
                     self.unbound_name(&ident);
                 }
@@ -428,8 +431,12 @@ impl Names<'_> {
         let local = self.scopes.iter().rev().filter_map(|scope| scope.get(text)).find(|m| m.ty);
         if local.is_some_and(|m| m.barred) {
             self.found.push(Found::Barred(name.clone()));
-        } else if local.is_none() && self.checker.lookup_type_name(text).is_none() && !crate::builtins::lib_type(text) {
-            self.found.push(Found::Type(name.clone(), self.closest_type(text)));
+        } else if local.is_none() && self.checker.lookup_type_name(text).is_none() {
+            if crate::missing_names::is_missing_type(text) {
+                self.found.push(Found::Missing(name.clone()));
+            } else if !crate::builtins::lib_type(text) {
+                self.found.push(Found::Type(name.clone(), self.closest_type(text)));
+            }
         }
     }
 

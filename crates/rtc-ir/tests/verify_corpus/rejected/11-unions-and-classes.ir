@@ -58,3 +58,9 @@ block0:
     v1 = instance_of v0, struct<9>
     return
 }
+
+fn @f07(v0: f64) -> void span(m.ts:1:1) {
+block0:
+    v1 = checked_cast v0, struct<0>
+    return
+}
