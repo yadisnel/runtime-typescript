@@ -11,6 +11,7 @@ pub mod decimal;
 pub mod entry;
 pub mod error;
 pub mod fail;
+pub mod hash_entry;
 pub mod image;
 pub mod layouts;
 mod lsda;

@@ -218,9 +218,9 @@ fn core_function(name: &str) -> Native {
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
-        "integer" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
-        | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
-        | "stringLength" | "stringStartsWith" => Returned::Scalar,
+        "hashOf" | "integer" | "isPromise" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber"
+        | "stringCharCodeAt" | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed"
+        | "stringLastIndexOf" | "stringLength" | "stringStartsWith" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"
@@ -240,7 +240,7 @@ fn core_function(name: &str) -> Native {
         | "stringUriEncode" => Returned::String,
         "stringSplit" | "keysOf" | "pendingPromise" => Returned::Fresh,
         "elementAt" => Returned::ArgumentElement,
-        "localeChecked" | "retyped" => Returned::Argument,
+        "keyOf" | "localeChecked" | "retyped" => Returned::Argument,
         _ => return OPAQUE,
     };
     native(Arguments::Read, result)

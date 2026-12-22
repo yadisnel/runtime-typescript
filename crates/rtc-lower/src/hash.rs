@@ -1,0 +1,58 @@
+//! The keys of `Map` and `Set` (019 FR-005): the hash of a value of any type, and the value a map keeps for it.
+
+use rtc_ir::inst::BinaryOp;
+use rtc_ir::{Type, Value};
+use rtc_swc::common::Span;
+
+use crate::context::{FunctionCx, Lower};
+use crate::integers::is_number;
+
+/// The hashes of the values that are the only ones of their type, and of the two booleans.
+const UNDEFINED: i64 = 1;
+const NULL: i64 = 2;
+const FALSE: i64 = 4;
+
+impl FunctionCx<'_, '_> {
+    /// A number of 31 bits for `value`: the same for two values that SameValueZero takes as one.
+    pub fn hash_of(&mut self, value: Value, span: Span) -> Lower<Value> {
+        Ok(match self.ty(value) {
+            Type::Union(_) => self.per_member(value, &Type::I32, |f, inner, _| f.hash_of(inner, span).map(Some))?,
+            Type::Undefined => self.int(Type::I32, UNDEFINED),
+            Type::Null => self.int(Type::I32, NULL),
+            Type::I1 => {
+                let bit = self.number_of(value, span)?;
+                let bit = self.int32_of(bit);
+                let first = self.int(Type::I32, FALSE);
+                self.binary(BinaryOp::Bor, first, bit, Type::I32)
+            }
+            Type::Str => self.call_runtime("rt_string_hash", vec![value]),
+            Type::BigInt => self.call_runtime("rt_bigint_hash", vec![value]),
+            ty if is_number(&ty) => {
+                let number = self.as_float(value);
+                self.call_runtime("rt_number_hash", vec![number])
+            }
+            ty if ty.is_object() => {
+                let object = self.cast(value, &Type::Ptr);
+                self.call_runtime("rt_object_hash", vec![object])
+            }
+            ty => return self.fail(span, format!("a value of type {ty} as a key")),
+        })
+    }
+
+    /// `value`, or 0 when it is −0.
+    pub fn map_key(&mut self, value: Value, span: Span) -> Lower<Value> {
+        match self.ty(value) {
+            Type::F64 => {
+                let zero = self.number(0.0);
+                Ok(self.binary(BinaryOp::Fadd, value, zero, Type::F64))
+            }
+            union @ Type::Union(_) if self.cx.members(&union).contains(&Type::F64) => {
+                self.per_member(value, &union.clone(), |f, inner, _| {
+                    let key = f.map_key(inner, span)?;
+                    f.convert(key, &union, span).map(Some)
+                })
+            }
+            _ => Ok(value),
+        }
+    }
+}

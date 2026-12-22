@@ -38,6 +38,7 @@ mod exceptions;
 mod exprs;
 mod function_members;
 mod functions;
+mod hash;
 mod instances;
 mod integers;
 mod iter;
