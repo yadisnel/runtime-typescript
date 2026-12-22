@@ -30,7 +30,8 @@ TypeScript API over an SMTP state machine and MIME builder in Rust.
 
 ```text
 std/mail/{mod.ts, smtp.ts, render.ts, components.tsx, queue.ts, tests/}
-crates/rt-std-mail/src/{smtp.rs, mime.rs, dkim.rs}
+crates/rt-std-mail/src/{address.rs, header.rs, mime.rs, dkim.rs, smtp.rs}
+fuzz/targets/smtp_replies.rs
 ```
 
 ## Performance budget

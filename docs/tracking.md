@@ -4,6 +4,21 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: messages, SMTP and S3 (050, 051)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 050 T003, 051 T005. The Rust part of 050 T002 and 051 T003 is done; the sockets, `std/mail/` and `std/storage/` are not |
+| Tests | `rt-std-mail`, 27, and `rt-std-storage`, 29, green on macOS |
+| Not checked | Coverage, Miri, Linux, Mailpit (050 T001) and MinIO (051 T001) |
+
+A signature of DKIM is byte by byte that of RFC 8463 with both keys, and those of S3 are the six examples of its
+reference, the form among them. The tests detect 61 changes made on purpose, 11 of them after a new case. The
+targets `smtp_replies` and `s3_answers` ran for 46 seconds each without a failure.
+
+The contract of `presignPut` had a `maxSize` that the signature of S3 cannot give. It is `size` now. The
+limit is in `presignPost`.
+
 ## 22-12-2026: the protocol of NATS (037)
 
 | Item | Result |

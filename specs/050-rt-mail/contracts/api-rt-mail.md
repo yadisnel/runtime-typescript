@@ -10,6 +10,10 @@ function smtp(options: { host: string; port?: i32; secure?: "tls" | "starttls" |
 
 SMTP client (D-027) with STARTTLS required by default, AUTH PLAIN, LOGIN and XOAUTH2, pipelining (RFC 2920), a per-core connection pool and DKIM signing (RFC 6376, `rsa-sha256` and `ed25519-sha256`).
 
+With `"starttls"` a server without TLS, or one that sends bytes before it, ends the connection before the
+password goes. The signature covers one more `From`, `Subject` and `Date` than the message has, so nobody adds another
+one on the way.
+
 ### `Mailer.prototype.send`
 
 ```ts
@@ -17,6 +21,11 @@ send(message: MailMessage): Promise<{ messageId: string; accepted: string[]; rej
 ```
 
 Builds a MIME message: `multipart/alternative` with text and HTML, attachments and inline images (`cid:`), UTF-8 headers encoded per RFC 2047, `Message-ID` and `Date`.
+
+The whole message is ASCII. A text goes as it is when its lines are short, and in quoted-printable or base64 when they are
+not: the shorter of the two. A picture with a `cid` goes with the HTML in `multipart/related`, and as one more file when
+there is no HTML. The addresses of `bcc` are in no header. A header with a line break, or with the name of one that the
+module writes, is an error that names it.
 
 ### `Mailer.prototype.verify`
 
@@ -104,4 +113,5 @@ An in-memory mailer for tests (055).
 interface MailMessage { from: string; to: string | string[]; cc?: string | string[]; bcc?: string | string[]; replyTo?: string; subject: string; text?: string; html?: string; attachments?: { filename: string; content: Bytes; contentType?: string; cid?: string }[]; headers?: Record<string, string> }
 ```
 
-Addresses validated with the `Email` format of 048.
+An address is `a@b.example` or `Name <a@b.example>`, validated with the `Email` format of 048. A domain with other
+letters than those of ASCII goes in its `xn--` form.

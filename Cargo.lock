@@ -267,6 +267,15 @@ name = "rt-std-lang"
 version = "0.1.0"
 
 [[package]]
+name = "rt-std-mail"
+version = "0.1.0"
+dependencies = [
+ "rt-crypto",
+ "rt-std-encoding",
+ "rt-x509",
+]
+
+[[package]]
 name = "rt-std-nats"
 version = "0.1.0"
 dependencies = [
@@ -293,6 +302,16 @@ dependencies = [
 [[package]]
 name = "rt-std-redis"
 version = "0.1.0"
+
+[[package]]
+name = "rt-std-storage"
+version = "0.1.0"
+dependencies = [
+ "rt-crypto",
+ "rt-json-core",
+ "rt-std-encoding",
+ "rt-x509",
+]
 
 [[package]]
 name = "rt-tls"
