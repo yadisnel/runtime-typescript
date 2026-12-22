@@ -156,3 +156,27 @@ fn a_walk_reaches_the_expressions_of_jsx_and_of_assignment_targets() {
     let sums = exprs(&program, 0).into_iter().filter(|e| matches!(e, Expr::Bin(_))).count();
     assert_eq!(sums, 12);
 }
+
+#[test]
+fn an_accessor_field_has_its_type_and_its_value_checked() {
+    let text = concat!(
+        "class Gauge { accessor level = 1; accessor name: string = 2; static accessor made = \"\"; accessor #hidden = true;\n",
+        "  read(): boolean { return this.#hidden; } }\n",
+        "const gauge = new Gauge();\ngauge.level = \"high\";\nexport const n: number = gauge.level + Gauge.made.length;\n",
+    );
+    let checked = check(&[File { name: "main.ts", text }]);
+    let found: Vec<(&str, &str)> =
+        checked.diagnostics.iter().map(|d| (d.code, &text[d.start as usize..d.end as usize])).collect();
+    assert_eq!(found, [("type::not-assignable", "name"), ("type::not-assignable", "gauge.level")]);
+}
+
+#[test]
+fn an_inherited_constructor_takes_the_arguments_of_the_extends_clause() {
+    let text = concat!(
+        "class Base<K> { constructor(readonly key: K) {} }\nclass Named extends Base<string> {}\n",
+        "export const good = new Named(\"a\");\nexport const wrong = new Named(1);\n",
+    );
+    let checked = check(&[File { name: "main.ts", text }]);
+    let found: Vec<&str> = checked.diagnostics.iter().map(|d| &text[d.start as usize..d.end as usize]).collect();
+    assert_eq!(found, ["1"]);
+}

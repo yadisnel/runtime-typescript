@@ -21,6 +21,20 @@ const LIBRARY: &[(&str, &[&str], &[&str])] = &[
     ("AsyncIterableIterator", &["T"], &["next"]),
 ];
 
+/// The library types a `for…of` iterates or an iteration method returns, whose first type argument is the element.
+const ITERATED: &[&str] = &[
+    "Generator",
+    "Iterator",
+    "Iterable",
+    "IterableIterator",
+    "AsyncGenerator",
+    "AsyncIterable",
+    "AsyncIterableIterator",
+];
+
+/// The methods that make an object iterable.
+const ITERATION_METHODS: [&str; 2] = ["[Symbol.iterator]", "[Symbol.asyncIterator]"];
+
 /// What a function is, for its returns and its `yield`s.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct FunctionKind {
@@ -107,18 +121,51 @@ impl Checker {
 
     /// The element a generator, an iterator or an iterable yields, for `for…of`.
     pub(crate) fn iterated(&self, ty: TypeId) -> Option<TypeId> {
-        self.library_argument(
-            ty,
-            &[
-                "Generator",
-                "Iterator",
-                "Iterable",
-                "IterableIterator",
-                "AsyncGenerator",
-                "AsyncIterable",
-                "AsyncIterableIterator",
-            ],
-            0,
+        self.library_argument(ty, ITERATED, 0).or_else(|| self.iterated_by_method(ty))
+    }
+
+    /// The member of `object` that a read by a well-known symbol gives (`object[Symbol.iterator]`): the one the object
+    /// declares, or the iteration method of an array, a tuple or a string.
+    pub(crate) fn symbol_keyed_member(&mut self, object: TypeId, key: &rtc_swc::ast::Expr) -> Option<TypeId> {
+        let rtc_swc::ast::Expr::Member(member) = key else { return None };
+        let rtc_swc::ast::Expr::Ident(symbol) = member.obj.as_ref() else { return None };
+        let rtc_swc::ast::MemberProp::Ident(name) = &member.prop else { return None };
+        if &*symbol.sym != "Symbol" {
+            return None;
+        }
+        let object = self.types.expand(object);
+        if &*name.sym == "iterator"
+            && matches!(
+                self.types.get(object),
+                Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_)
+            )
+        {
+            let element = self.element_of(object);
+            let iterator = self.library_instance("IterableIterator", vec![element]);
+            return Some(crate::builtins::function(&mut self.types, &[], iterator));
+        }
+        self.own_property(object, &format!("[Symbol.{}]", name.sym))
+    }
+
+    /// The element an object with a `[Symbol.iterator]` or `[Symbol.asyncIterator]` method yields: the type
+    /// argument of the library type the method returns; for an iterator of the program's own, the error type, as
+    /// the members of its results are not followed.
+    fn iterated_by_method(&self, ty: TypeId) -> Option<TypeId> {
+        let object = match self.types.get(ty) {
+            Type::Instance { generic, .. } => self.types.generic_body(*generic),
+            _ => ty,
+        };
+        let Type::Object { properties, .. } = self.types.get(object) else { return None };
+        let method = properties.iter().find(|p| ITERATION_METHODS.contains(&p.name.as_str()))?;
+        let Type::Object { calls, .. } = self.types.get(method.ty) else { return Some(well_known::ERROR) };
+        let element =
+            |ret| self.library_argument(ret, ITERATED, 0).or_else(|| self.library_argument(ret, &["AsyncIterator"], 0));
+        let returned = calls.first().and_then(|call| element(call.ret));
+        // Inside a generic type the element may name its type parameters, which this instance replaces.
+        Some(
+            returned
+                .filter(|element| object == ty || !self.types.mentions_param(*element))
+                .unwrap_or(well_known::ERROR),
         )
     }
 
