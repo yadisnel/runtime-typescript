@@ -21,6 +21,7 @@ mod decorators;
 mod enum_constants;
 mod enums;
 mod field_cycles;
+mod field_types;
 mod flow;
 mod generics;
 mod grammar;

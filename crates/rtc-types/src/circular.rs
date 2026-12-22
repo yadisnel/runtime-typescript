@@ -191,7 +191,7 @@ fn needs_itself(graph: &HashMap<String, Vec<Edge>>, start: &str) -> bool {
 }
 
 /// The aliases a type is made of at once: itself, or the members of a union or an intersection.
-fn made_of<'a>(ty: &'a TsType, out: &mut Vec<&'a str>) {
+pub(crate) fn made_of<'a>(ty: &'a TsType, out: &mut Vec<&'a str>) {
     match ty {
         TsType::TsTypeRef(reference) => {
             if let TsEntityName::Ident(name) = &reference.type_name {

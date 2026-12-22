@@ -301,8 +301,8 @@ impl Checker {
             ClassMember::ClassProp(prop) => self.check_field(id, prop, body),
             ClassMember::PrivateProp(prop) => {
                 if prop.type_ann.is_none() && prop.value.is_none() {
-                    let message = format!("Member '#{}' implicitly has an 'any' type.", prop.key.name);
-                    self.report_numbered(codes::IMPLICIT_ANY, 7008, prop.key.span, message);
+                    let name = format!("#{}", prop.key.name);
+                    self.check_untyped_field(body, &name, prop.is_static, prop.key.span);
                 }
                 if let Some(value) = &prop.value {
                     let this = if prop.is_static { info.value } else { info.instance };
@@ -462,8 +462,7 @@ impl Checker {
             && prop.value.is_none()
             && let Some(name) = self.key_text(&prop.key)
         {
-            let message = format!("Member '{name}' implicitly has an 'any' type.");
-            self.report_numbered(codes::IMPLICIT_ANY, 7008, prop.key.span(), message);
+            self.check_untyped_field(body, &name, prop.is_static, prop.key.span());
         }
         self.check_override(id, &prop.key, prop.is_override);
         self.check_field_overwrite(id, prop);
@@ -617,7 +616,7 @@ impl Checker {
         }
     }
 
-    /// TS2729: `this.#name` in a field initializer, for a `#name` field not initialized yet.
+    /// TS2729: `this.#name` read or written in a field initializer, for a `#name` field not initialized yet.
     pub(crate) fn check_private_field_order(&mut self, member: &MemberExpr, name: &rtc_swc::ast::PrivateName) {
         let key = format!("#{}", name.name);
         if matches!(member.obj.as_ref(), Expr::This(_)) && self.uninitialized_fields.contains(&key) {
@@ -626,7 +625,7 @@ impl Checker {
         }
     }
 
-    /// TS2729: `this.name` in a field initializer, for a field not initialized yet.
+    /// TS2729: `this.name` read or written in a field initializer, for a field not initialized yet.
     pub(crate) fn check_field_order(&mut self, member: &MemberExpr, name: &rtc_swc::ast::IdentName) {
         // `this.x`, or `C.x` for a static of the class `C` being initialized.
         let class_name = self.class_stack.last().map(|id| self.classes[*id as usize].name.clone());
@@ -797,7 +796,7 @@ impl Checker {
             })
             .map(|body| body.stmts.iter().flat_map(this_assignments).collect())
             .unwrap_or_default();
-        for member in &class.body {
+        for member in &crate::field_types::with_accessors_as_fields(&class.body) {
             // A field that needs a value: neither given one, nor optional, static, abstract, declared or definite.
             let (name, annotation, at) = match member {
                 ClassMember::ClassProp(prop) => {
@@ -1429,7 +1428,7 @@ fn fields_not_yet_initialized(field: Span, body: &[ClassMember]) -> Vec<String> 
             ParamOrTsParamProp::Param(_) => None,
         })
         .collect();
-    for member in body {
+    for member in &crate::field_types::with_accessors_as_fields(body) {
         // A `#name` field is read as `this.#name`; one without an initializer holds `undefined` from the start.
         if let ClassMember::PrivateProp(prop) = member
             && !prop.is_static
@@ -1458,7 +1457,8 @@ fn fields_not_yet_initialized(field: Span, body: &[ClassMember]) -> Vec<String> 
 /// The static fields a static initializer or block at `at` reads before they are initialized: those declared at or
 /// after it.
 fn statics_not_yet_initialized(at: rtc_swc::common::BytePos, body: &[ClassMember]) -> Vec<String> {
-    body.iter()
+    crate::field_types::with_accessors_as_fields(body)
+        .iter()
         .filter_map(|member| match member {
             ClassMember::ClassProp(prop) if prop.is_static && prop.span.lo >= at => prop_name(&prop.key),
             _ => None,

@@ -488,6 +488,22 @@ impl Interner {
         well_known::ERROR
     }
 
+    /// The instance a generic alias of another generic stands for (`type Later<T> = Promise<T>`): `ty` itself when it
+    /// is no such alias.
+    pub fn aliased_instance(&mut self, ty: TypeId) -> TypeId {
+        let mut current = ty;
+        for _ in 0..64 {
+            let Type::Instance { generic, args } = self.get(current).clone() else { break };
+            let def = &self.generics[generic as usize];
+            if !matches!(self.get(def.body), Type::Instance { .. }) {
+                break;
+            }
+            let (body, map) = (def.body, def.params.iter().copied().zip(args).collect::<Vec<_>>());
+            current = self.substitute(body, &map);
+        }
+        current
+    }
+
     /// The constraint of type parameter `param`, if it has one.
     #[must_use]
     pub fn constraint(&self, param: u32) -> Option<TypeId> {
