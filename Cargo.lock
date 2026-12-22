@@ -56,6 +56,13 @@ name = "rt-types"
 version = "0.1.0"
 
 [[package]]
+name = "rtc-diag"
+version = "0.1.0"
+dependencies = [
+ "rt-json-core",
+]
+
+[[package]]
 name = "rtc-resolve"
 version = "0.1.0"
 dependencies = [
@@ -77,12 +84,19 @@ name = "rtc-syntax"
 version = "0.1.0"
 dependencies = [
  "rt-json-core",
+ "rtc-diag",
  "rtc-swc",
 ]
 
 [[package]]
 name = "rtc-tests"
 version = "0.1.0"
+dependencies = [
+ "rtc-diag",
+ "rtc-resolve",
+ "rtc-syntax",
+ "rtc-types",
+]
 
 [[package]]
 name = "rtc-types"
