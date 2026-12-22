@@ -1,0 +1,9 @@
+error[type::abstract]: Cannot create an instance of an abstract class.
+ --> src/main.ts:4:22
+  |
+4 | export const shape = new Shape();
+  |                      ^^^^^^^^^^^
+  |
+  = help: Create a subclass, and write every abstract member in it.
+
+1 error

@@ -1,0 +1,9 @@
+error[strict::unknown-escape]: 'unknown' instantiates a generic and reaches a value of it
+ --> src/main.ts:4:18
+  |
+4 | const cell = new Cell<unknown>(JSON.parse("1"));
+  |                  ^^^^^^^^^^^^^ 'unknown' as 'T' of 'Cell'
+  |
+  = help: Narrow the value first, and use the type you checked.
+
+1 error

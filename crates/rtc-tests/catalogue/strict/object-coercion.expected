@@ -1,0 +1,9 @@
+error[strict::object-coercion]: 'User' has no 'toString' and is not a plain object
+ --> src/main.ts:5:28
+  |
+5 | export const text = `hello ${user}`;
+  |                            ^^^^^^^ string conversion of 'user'
+  |
+  = help: Read the field you want, or give the class a `toString` method.
+
+1 error

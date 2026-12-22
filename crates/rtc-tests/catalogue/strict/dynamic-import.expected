@@ -1,0 +1,9 @@
+error[strict::dynamic-import]: 'import()' with a computed path cannot be resolved at build time
+ --> src/main.ts:2:9
+  |
+2 |   await import(name);
+  |         ^^^^^^^^^^^^ the path is the value of 'name'
+  |
+  = help: Use a static `import` at the top of the file.
+
+1 error

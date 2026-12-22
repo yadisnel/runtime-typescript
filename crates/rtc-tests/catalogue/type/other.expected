@@ -1,0 +1,12 @@
+error[type::other]: Constructors for derived classes must contain a 'super' call. (TS2377)
+ --> src/main.ts:5:3
+  |
+5 |     constructor() {
+  |     ^^^^^^^^^^^^^^^
+6 | |     console.log("made");
+7 | |   }
+  | |___^
+  |
+  = help: Follow the message; the number after it is the one the TypeScript documentation uses.
+
+1 error

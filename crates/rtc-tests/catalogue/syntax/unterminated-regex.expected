@@ -1,0 +1,9 @@
+error[syntax::unterminated-regex]: Unterminated regexp literal
+ --> src/main.ts:1:16
+  |
+1 | const digits = /[0-9]+;
+  |                ^^^^^^^^
+  |
+  = help: Close it on its line, and write `\/` for a slash inside it.
+
+1 error

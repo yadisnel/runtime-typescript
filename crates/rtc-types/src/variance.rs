@@ -1,0 +1,135 @@
+//! Variance of the parameters of a generic type (007 T008, FR-004): two instances of one generic relate by their
+//! arguments, each in the direction its parameter is used in, so `Promise<string>` does not fit `Promise<number>`
+//! however loosely the methods of one compare with those of the other.
+
+use crate::intern::{Interner, Type, TypeId, well_known};
+use crate::relate::Relations;
+
+/// The type parameters an instance is measured with: `SUB` fits `SUPER`, and `OTHER` neither.
+const SUPER: u32 = u32::MAX;
+const SUB: u32 = u32::MAX - 1;
+const OTHER: u32 = u32::MAX - 2;
+
+/// How a parameter of a generic type is used.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Variance {
+    /// An instance fits one with a wider argument.
+    covariant: bool,
+    /// An instance fits one with a narrower argument.
+    contravariant: bool,
+    /// The argument does not matter.
+    independent: bool,
+}
+
+/// What is known of the variance of a generic type.
+#[derive(Clone, Debug)]
+pub(crate) enum Measured {
+    /// It is being measured.
+    Running,
+    /// Its body holds a type worked out from the arguments, so its instances are compared by their structure.
+    Structural,
+    /// How it uses each parameter.
+    Known(Vec<Variance>),
+}
+
+impl Relations {
+    /// Whether an instance of `generic` with the arguments `from` fits one with the arguments `to`; `None` when only
+    /// their structure tells.
+    pub(crate) fn by_variance(
+        &mut self,
+        types: &mut Interner,
+        generic: u32,
+        from: &[TypeId],
+        to: &[TypeId],
+    ) -> Option<bool> {
+        let variances = match self.measured(types, generic) {
+            Measured::Running => return Some(true),
+            Measured::Structural => return None,
+            Measured::Known(variances) => variances,
+        };
+        if variances.len() != from.len() || from.len() != to.len() {
+            return None;
+        }
+        Some(variances.iter().zip(from.iter().zip(to)).all(|(variance, (a, b))| {
+            variance.independent
+                || match (variance.covariant, variance.contravariant) {
+                    (true, true) => self.assignable(types, *a, *b) || self.assignable(types, *b, *a),
+                    (true, false) => self.assignable(types, *a, *b),
+                    (false, true) => self.assignable(types, *b, *a),
+                    (false, false) => self.assignable(types, *a, *b) && self.assignable(types, *b, *a),
+                }
+        }))
+    }
+
+    /// The variance of `generic`, measured the first time its instances are compared.
+    fn measured(&mut self, types: &mut Interner, generic: u32) -> Measured {
+        let body = types.generic_body(generic);
+        if let Some((_, known)) = self.variances.get(&generic).filter(|(measured, _)| *measured == body) {
+            return known.clone();
+        }
+        let measured = if types.has_worked_out_type(generic) {
+            Measured::Structural
+        } else {
+            self.variances.insert(generic, (body, Measured::Running));
+            // What is decided meanwhile rests on the answers of the generics being measured, so it is not kept.
+            let cache = std::mem::take(&mut self.cache);
+            let expanding = std::mem::take(&mut self.expanding);
+            let count = types.generic_params(generic).len();
+            let known = (0..count).map(|i| self.measure(types, generic, i)).collect();
+            self.cache = cache;
+            self.expanding = expanding;
+            Measured::Known(known)
+        };
+        self.variances.insert(generic, (body, measured.clone()));
+        measured
+    }
+
+    /// How `generic` uses its parameter `index`: its instances with two related arguments are compared both ways.
+    fn measure(&mut self, types: &mut Interner, generic: u32, index: usize) -> Variance {
+        let params = types.generic_params(generic);
+        let [wide, narrow, other] = [SUPER, SUB, OTHER].map(|marker| types.intern(Type::Param(marker)));
+        types.set_constraint(SUB, wide);
+        let mut instance = |argument: TypeId| {
+            let args: Vec<(u32, TypeId)> = params
+                .iter()
+                .enumerate()
+                .map(|(i, p)| (*p, if i == index { argument } else { types.intern(Type::Param(*p)) }))
+                .collect();
+            types.instance_body(generic, &args)
+        };
+        let [wide, narrow, other] = [wide, narrow, other].map(&mut instance);
+        let covariant = self.assignable(types, narrow, wide);
+        let contravariant = self.assignable(types, wide, narrow);
+        let independent = covariant && contravariant && self.assignable(types, other, wide);
+        Variance { covariant, contravariant, independent }
+    }
+}
+
+impl Interner {
+    /// Whether a type worked out from its arguments (`Partial<T>`) or not known at all is in the body of `generic` or in
+    /// those of the generics it names.
+    fn has_worked_out_type(&self, generic: u32) -> bool {
+        let mut bodies = std::collections::HashSet::from([generic]);
+        let mut seen = std::collections::HashSet::new();
+        let mut pending = vec![self.generic_body(generic)];
+        if pending == [well_known::ERROR] {
+            return true;
+        }
+        while let Some(current) = pending.pop() {
+            if !seen.insert(current) {
+                continue;
+            }
+            match self.get(current) {
+                Type::Utility { .. } => return true,
+                Type::Instance { generic, args } => {
+                    pending.extend(args);
+                    if bodies.insert(*generic) {
+                        pending.push(self.generic_body(*generic));
+                    }
+                }
+                _ => self.push_parts(current, &mut pending),
+            }
+        }
+        false
+    }
+}

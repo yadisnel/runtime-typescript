@@ -72,6 +72,23 @@ pub fn is_construct_key(name: &str) -> bool {
     name == CONSTRUCT_KEY || name == ABSTRACT_CONSTRUCT_KEY
 }
 
+/// The member that holds the type of an index signature by number (`[index: number]: T`).
+pub const NUMBER_INDEX_KEY: &str = "\u{1}[number]";
+
+/// The member that holds the type of an index signature by string (`[key: string]: T`).
+pub const STRING_INDEX_KEY: &str = "\u{1}[string]";
+
+/// Whether a member is one no program can write: construct or index signatures.
+#[must_use]
+pub fn is_signature_key(name: &str) -> bool {
+    name.starts_with('\u{1}')
+}
+
+/// Whether a member stands for an index signature.
+pub(crate) fn is_index_key(name: &str) -> bool {
+    name == NUMBER_INDEX_KEY || name == STRING_INDEX_KEY
+}
+
 /// A call signature.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Signature {
@@ -87,6 +104,14 @@ pub struct Signature {
     pub method: bool,
     /// The type its `this` parameter declares, which its receiver must have at each call. It is no argument.
     pub this: Option<TypeId>,
+}
+
+impl Signature {
+    /// The signature of a function value with these parameters and this result.
+    #[must_use]
+    pub fn new(params: Vec<Parameter>, ret: TypeId) -> Self {
+        Self { params, ret, type_params: Vec::new(), predicate: None, method: false, this: None }
+    }
 }
 
 /// What a type predicate is about: a parameter, by position, or the receiver of a method.
@@ -224,6 +249,12 @@ struct GenericDef {
     body: TypeId,
 }
 
+/// A type for each of some type parameters.
+type Substitution = Vec<(u32, TypeId)>;
+
+/// The number of the first type parameter a substitution renamed; those the program declares count up from zero.
+const FIRST_RENAMED: u32 = 1 << 31;
+
 /// The table of interned types.
 #[derive(Clone, Debug)]
 pub struct Interner {
@@ -232,12 +263,18 @@ pub struct Interner {
     names: HashMap<TypeId, String>,
     /// The constraint of each type parameter that has one.
     constraints: HashMap<u32, TypeId>,
+    /// The type parameters renamed so that a substitution does not capture them: what each was declared as.
+    renamed: Vec<u32>,
+    /// The new name of each type parameter in the substitution that would have captured it.
+    renamings: HashMap<(u32, Substitution), u32>,
     /// The instantiations made so far: a type and its substitution, and the result.
     instances: HashMap<(TypeId, Vec<(u32, TypeId)>), TypeId>,
     /// The type arguments that gave each expanded type; none when several lists gave the same one.
     origins: HashMap<TypeId, Option<Vec<(u32, TypeId)>>>,
     /// The generic types, by index.
     generics: Vec<GenericDef>,
+    /// The library's `Iterable`, once its declarations are read: an array, a tuple or a string is one.
+    iterable: Option<u32>,
     /// The static side of each class, by the class's index: an object with its statics and its construct signature.
     class_shapes: HashMap<u32, TypeId>,
     /// The order in which each object type first declared its properties (`order.rs`).
@@ -285,9 +322,12 @@ impl Default for Interner {
             ids: HashMap::new(),
             names: HashMap::new(),
             constraints: HashMap::new(),
+            renamed: Vec::new(),
+            renamings: HashMap::new(),
             instances: HashMap::new(),
             origins: HashMap::new(),
             generics: Vec::new(),
+            iterable: None,
             class_shapes: HashMap::new(),
             orders: HashMap::new(),
         };
@@ -350,6 +390,9 @@ impl Interner {
         if flat.contains(&well_known::ERROR) {
             return well_known::ERROR;
         }
+        if flat.contains(&well_known::UNKNOWN) {
+            return well_known::UNKNOWN;
+        }
         if flat.contains(&well_known::TRUE) && flat.contains(&well_known::FALSE) {
             flat.push(well_known::BOOLEAN);
         }
@@ -404,6 +447,26 @@ impl Interner {
         self.union(&kept)
     }
 
+    /// The body of a generic type with its parameters replaced.
+    pub(crate) fn instance_body(&mut self, generic: u32, map: &[(u32, TypeId)]) -> TypeId {
+        let body = self.generic_body(generic);
+        self.substitute(body, map)
+    }
+
+    /// Adds the types `id` is made of to `pending`, those of its signatures included.
+    pub(crate) fn push_parts(&self, id: TypeId, pending: &mut Vec<TypeId>) {
+        match self.get(id) {
+            Type::Array { element, .. } => pending.push(*element),
+            Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
+            Type::Object { properties, calls } => {
+                pending.extend(properties.iter().map(|p| p.ty));
+                pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret])));
+            }
+            Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
+            _ => {}
+        }
+    }
+
     /// Whether `id` holds a type parameter somewhere: in itself, an element, a member, a property or a type
     /// argument. Each type is visited once, so a recursive type is walked in linear time.
     #[must_use]
@@ -422,6 +485,23 @@ impl Interner {
                 Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
                 _ => {}
             }
+        }
+        false
+    }
+
+    /// Whether `id` names one of `params` anywhere, in the signatures it holds too.
+    #[must_use]
+    pub fn mentions_any(&self, id: TypeId, params: &[u32]) -> bool {
+        let mut seen = std::collections::HashSet::new();
+        let mut pending = vec![id];
+        while let Some(current) = pending.pop() {
+            if !seen.insert(current) {
+                continue;
+            }
+            if matches!(self.get(current), Type::Param(param) if params.contains(param)) {
+                return true;
+            }
+            self.push_parts(current, &mut pending);
         }
         false
     }
@@ -565,6 +645,17 @@ impl Interner {
         self.substitute(def.body, &map)
     }
 
+    /// Records which generic is the library's `Iterable`.
+    pub fn set_iterable(&mut self, generic: u32) {
+        self.iterable = Some(generic);
+    }
+
+    /// Whether a generic is the library's `Iterable`.
+    #[must_use]
+    pub fn is_iterable(&self, generic: u32) -> bool {
+        self.iterable == Some(generic)
+    }
+
     /// Records the static side of class `class` as an object type, for relations.
     pub fn set_class_shape(&mut self, class: u32, shape: TypeId) {
         self.class_shapes.insert(class, shape);
@@ -600,6 +691,8 @@ impl Interner {
         self.instances.insert(key.clone(), id);
         let result = match self.get(id).clone() {
             Type::Param(param) => map.iter().find(|(p, _)| *p == param).map_or(id, |(_, ty)| *ty),
+            // A class made inside a generic function has members of the types the call gives.
+            Type::Class(class) => self.substituted_class(id, class, map),
             Type::Object { properties, calls } => {
                 let properties =
                     properties.into_iter().map(|p| Property { ty: self.substitute(p.ty, map), ..p }).collect();
@@ -628,34 +721,113 @@ impl Interner {
             }
             _ => id,
         };
-        if result != id
-            && let Some(name) = self.names.get(&id).cloned()
-            && !matches!(self.get(id), Type::Param(_))
-        {
-            let base = name.split('<').next().unwrap_or(&name).to_owned();
-            let arguments: Vec<String> = map.iter().map(|(_, ty)| self.display(*ty)).collect();
-            self.names.insert(result, format!("{base}<{}>", arguments.join(", ")));
-        }
+        self.name_instance(id, result, map);
         self.carry_origin(id, result, map);
         self.instances.insert(key, result);
         result
     }
 
-    /// A signature with the type parameters of `map` replaced; its own type parameters stay.
+    /// Names `result`, what the substitution of `map` made of `id`, after it: `Box<number>`.
+    fn name_instance(&mut self, id: TypeId, result: TypeId, map: &[(u32, TypeId)]) {
+        if result == id || matches!(self.get(id), Type::Param(_)) {
+            return;
+        }
+        let Some(name) = self.names.get(&id).cloned() else { return };
+        let base = name.split('<').next().unwrap_or(&name).to_owned();
+        let named = map.iter().filter(|(param, _)| self.mentions_any(id, &[*param]));
+        let arguments: Vec<String> = named.map(|(_, ty)| self.display(*ty)).collect();
+        self.names.insert(result, format!("{base}<{}>", arguments.join(", ")));
+    }
+
+    /// The static side of the class `id` when its members name a parameter of `map`; the class itself otherwise.
+    fn substituted_class(&mut self, id: TypeId, class: u32, map: &[(u32, TypeId)]) -> TypeId {
+        let params: Vec<u32> = map.iter().map(|(param, _)| *param).collect();
+        match self.class_shape(class).filter(|shape| self.mentions_any(*shape, &params)) {
+            Some(shape) => self.substitute(shape, map),
+            None => id,
+        }
+    }
+
+    /// The type parameter the program declares that `param` is, or is another name of.
+    #[must_use]
+    pub fn declared_param(&self, param: u32) -> u32 {
+        param.checked_sub(FIRST_RENAMED).map_or(param, |renamed| self.renamed[renamed as usize])
+    }
+
+    /// The new names of the type parameters of `signature` that a type of `map` names: under its own name such a type
+    /// would be read as the signature's parameter.
+    fn renamings(&mut self, signature: &Signature, map: &[(u32, TypeId)]) -> Substitution {
+        let captured: Vec<u32> = signature
+            .type_params
+            .iter()
+            .copied()
+            .filter(|p| map.iter().any(|(_, ty)| self.mentions_any(*ty, &[*p])))
+            .collect();
+        let mut renamings = Vec::new();
+        for param in captured {
+            let key = (param, map.to_vec());
+            let known = self.renamings.get(&key).copied();
+            let fresh = known.unwrap_or_else(|| self.renamed_param(param));
+            self.renamings.insert(key, fresh);
+            let ty = self.intern(Type::Param(fresh));
+            renamings.push((param, ty));
+            if known.is_none()
+                && let Some(constraint) = self.constraint(param)
+            {
+                let whole: Substitution = map.iter().chain(&renamings).copied().collect();
+                let constraint = self.substitute(constraint, &whole);
+                self.set_constraint(fresh, constraint);
+            }
+        }
+        renamings
+    }
+
+    /// Another type parameter with the declaration of `param`.
+    fn renamed_param(&mut self, param: u32) -> u32 {
+        let fresh = FIRST_RENAMED + u32::try_from(self.renamed.len()).expect("fewer type parameters than u32::MAX");
+        self.renamed.push(self.declared_param(param));
+        let (named, ty) = (self.intern(Type::Param(param)), self.intern(Type::Param(fresh)));
+        if let Some(name) = self.names.get(&named).cloned() {
+            self.names.insert(ty, name);
+        }
+        fresh
+    }
+
+    /// A signature with the type parameters of `map` replaced; its own type parameters stay, under another name when a
+    /// type of `map` has the one of theirs.
     pub fn substitute_signature(&mut self, signature: &Signature, map: &[(u32, TypeId)]) -> Signature {
-        let own: Vec<(u32, TypeId)> = map.iter().copied().filter(|(p, _)| !signature.type_params.contains(p)).collect();
+        let mut own: Substitution = map.iter().copied().filter(|(p, _)| !signature.type_params.contains(p)).collect();
+        let renamings = if signature.type_params.is_empty() { Vec::new() } else { self.renamings(signature, &own) };
+        let type_params = signature
+            .type_params
+            .iter()
+            .map(|p| match renamings.iter().find(|(from, _)| from == p).map(|(_, ty)| self.get(*ty)) {
+                Some(Type::Param(fresh)) => *fresh,
+                _ => *p,
+            })
+            .collect();
+        own.extend(renamings);
         let params =
             signature.params.iter().map(|p| Parameter { ty: self.substitute(p.ty, &own), ..p.clone() }).collect();
         let ret = self.substitute(signature.ret, &own);
         let predicate = signature.predicate.map(|p| Predicate { ty: p.ty.map(|ty| self.substitute(ty, &own)), ..p });
         let this = signature.this.map(|ty| self.substitute(ty, &own));
-        Signature { params, ret, type_params: signature.type_params.clone(), predicate, method: signature.method, this }
+        Signature { params, ret, type_params, predicate, method: signature.method, this }
     }
 
     /// The name an interface or an alias gives the type, if one does.
     #[must_use]
     pub fn name(&self, id: TypeId) -> Option<&str> {
         self.names.get(&id).map(String::as_str)
+    }
+
+    /// Whether messages write a type by the name a declaration gives it: `number`, a literal and the member of an enum
+    /// are written as they are.
+    #[must_use]
+    pub fn takes_name(&self, id: TypeId) -> bool {
+        let ty = self.get(id);
+        let literal = matches!(ty, Type::BooleanLiteral(_) | Type::NumberLiteral(_) | Type::StringLiteral(_));
+        !literal && !matches!(ty, Type::EnumMember { .. }) && keyword_name(ty).is_none()
     }
 
     /// Records the name an interface or an alias gives a type; a later name replaces an earlier one.
@@ -790,7 +962,12 @@ impl Interner {
         }
         let mut parts: Vec<String> = calls.iter().map(|c| self.display_signature(c, ": ", next)).collect();
         parts.extend(constructs.iter().map(|c| format!("new {}", self.display_signature(c, ": ", next))));
-        for p in properties.iter().filter(|p| !crate::library::is_hidden(&p.name)) {
+        for (key, shown) in [(STRING_INDEX_KEY, "string"), (NUMBER_INDEX_KEY, "number")] {
+            for p in properties.iter().filter(|p| p.name == key) {
+                parts.push(format!("[key: {shown}]: {}", self.display_at(p.ty, next)));
+            }
+        }
+        for p in properties.iter().filter(|p| !is_signature_key(&p.name)) {
             let readonly = if p.readonly { "readonly " } else { "" };
             let optional = if p.optional { "?" } else { "" };
             parts.push(format!("{readonly}{}{optional}: {}", p.name, self.display_at(p.ty, next)));

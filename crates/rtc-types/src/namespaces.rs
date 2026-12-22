@@ -4,9 +4,12 @@
 
 use std::collections::HashMap;
 
-use rtc_swc::ast::{Decl, Ident, ModuleDecl, ModuleItem, Stmt, TsModuleDecl, TsModuleName, TsNamespaceBody};
+use rtc_swc::ast::{
+    Decl, IdentName, ModuleDecl, ModuleItem, Stmt, TsEntityName, TsModuleDecl, TsModuleName, TsNamespaceBody, TsType,
+};
+use rtc_swc::common::{Span, Spanned};
 
-use crate::binder::Checker;
+use crate::binder::{Checker, Generic};
 use crate::intern::{Type, TypeId, well_known};
 
 impl Checker {
@@ -39,49 +42,134 @@ impl Checker {
         Some((name.sym.to_string(), index))
     }
 
-    /// The type `namespace.member` names: a member of an enum, or a type a namespace exports; TS2503 for an unknown
-    /// namespace, TS2694 for a member it does not have.
-    pub(crate) fn qualified_type(&mut self, namespace: &Ident, member: &str, at: rtc_swc::common::Span) -> TypeId {
-        let found = if let Some(members) = self.enum_members(&namespace.sym) {
-            members.into_iter().find(|m| matches!(self.types.get(*m), Type::EnumMember { name, .. } if name == member))
-        } else {
-            let Some(index) = self.lookup_namespace(&namespace.sym) else {
-                // The types of the library's own namespaces (`Intl.NumberFormat`) are not modelled.
-                if crate::builtins::lib_value(&namespace.sym) && self.lookup(&namespace.sym).is_none() {
-                    return well_known::ERROR;
-                }
-                // The object of a module in a cycle with this one is bound once every module is hoisted.
-                let imported = |symbol: usize| self.is_imported_symbol(symbol) && self.symbols[symbol].alias.is_none();
-                let declared = self.lookup_type_name(&namespace.sym);
-                if declared == Some(well_known::ERROR) || self.lookup(&namespace.sym).is_some_and(imported) {
-                    return well_known::ERROR;
-                }
-                if declared.is_some() {
-                    let message =
-                        format!("'{}' only refers to a type, but is being used as a namespace here.", namespace.sym);
-                    self.report_official(2702, namespace.span, message);
-                    return well_known::ERROR;
-                }
-                let message = format!("Cannot find namespace '{}'.", namespace.sym);
-                self.report_official(2503, namespace.span, message);
-                return well_known::ERROR;
-            };
-            self.namespaces[index].get(member).copied()
-        };
-        if let Some(ty) = found {
-            return ty;
+    /// What `left.member` names in a type: a member of an enum, or a type a namespace holds; TS2503 for an unknown
+    /// namespace, TS2694 for a member it does not have, TS2749 for one that is only a value. Nothing is said of a name
+    /// that an import could not resolve.
+    pub(crate) fn qualified_type(&mut self, left: &TsEntityName, member: &IdentName) -> NamedType {
+        if let TsEntityName::Ident(name) = left
+            && let Some(members) = self.enum_members(&name.sym)
+        {
+            let found = members
+                .into_iter()
+                .find(|m| matches!(self.types.get(*m), Type::EnumMember { name, .. } if *name == *member.sym));
+            if found.is_none() {
+                self.missing_member(&name.sym, member);
+            }
+            return NamedType { ty: Some(found.unwrap_or(well_known::ERROR)), ..NamedType::default() };
         }
-        let message = format!("Namespace '{}' has no exported member '{member}'.", namespace.sym);
-        self.report_official(2694, at, message);
-        well_known::ERROR
+        let unknown = NamedType { ty: Some(well_known::ERROR), ..NamedType::default() };
+        let Some(index) = self.namespace_of(left) else { return unknown };
+        let mut found = self.namespaces[index].get(&*member.sym).cloned();
+        // What a module that imports itself exports is known once it is all bound.
+        if found.is_none()
+            && let Some(module) = self.declared.namespace_modules.get(&index).copied()
+        {
+            found = self.exported_types(module).remove(&*member.sym);
+        }
+        match found {
+            Some(named) if named.ty.is_some() => named,
+            Some(named) if named.value => {
+                let name = format!("{}.{}", entity_text(left), member.sym);
+                let message = format!(
+                    "'{name}' refers to a value, but is being used as a type here. Did you mean 'typeof {name}'?"
+                );
+                self.report_official(2749, Span { hi: member.span.hi, ..left.span() }, message);
+                unknown
+            }
+            _ => {
+                self.missing_member(&entity_text(left), member);
+                unknown
+            }
+        }
     }
 
-    /// Whether `namespace` is the object of a module that exports `member` as a value alone.
-    fn is_value_of_module(&self, namespace: &str, member: &str) -> bool {
-        let module = self.lookup_namespace(namespace).and_then(|index| self.declared.namespace_modules.get(&index));
-        module
-            .and_then(|module| self.exported(*module, member, 0))
-            .is_some_and(|found| found.value.is_some() && found.ty.is_none())
+    /// What `left.member` names in a heritage clause: a name that is only a value is TS2694 there.
+    pub(crate) fn extended_type(&mut self, left: &TsEntityName, member: &IdentName) -> NamedType {
+        if let Some(index) = self.namespace_of(left)
+            && let Some(named) = self.namespaces[index].get(&*member.sym)
+            && named.ty.is_none()
+            && named.value
+        {
+            self.missing_member(&entity_text(left), member);
+            return NamedType { ty: Some(well_known::ERROR), ..NamedType::default() };
+        }
+        self.qualified_type(left, member)
+    }
+
+    fn missing_member(&mut self, namespace: &str, member: &IdentName) {
+        let message = format!("Namespace '{namespace}' has no exported member '{}'.", member.sym);
+        self.report_official(2694, member.span, message);
+    }
+
+    /// The namespace an entity name names: TS2503 for a name that is none, TS2694 for a member that is none.
+    fn namespace_of(&mut self, name: &TsEntityName) -> Option<usize> {
+        match name {
+            TsEntityName::Ident(name) => {
+                let found = self.lookup_namespace(&name.sym);
+                if found.is_none() {
+                    self.report_no_namespace(name);
+                }
+                found
+            }
+            TsEntityName::TsQualifiedName(qualified) => {
+                if let Some(module) = self.module_named(name) {
+                    return Some(self.module_table(module));
+                }
+                let outer = self.namespace_of(&qualified.left)?;
+                let found = self.namespaces[outer].get(&*qualified.right.sym).and_then(|named| named.namespace);
+                if found.is_none() {
+                    self.missing_member(&entity_text(&qualified.left), &qualified.right);
+                }
+                found
+            }
+        }
+    }
+
+    /// Reports a name that is no namespace: TS2702 for a type, TS2503 for a name nothing declares.
+    fn report_no_namespace(&mut self, name: &rtc_swc::ast::Ident) {
+        // The types of the library's own namespaces (`Intl.NumberFormat`) are not modelled.
+        if crate::builtins::lib_value(&name.sym) && self.lookup(&name.sym).is_none() {
+            return;
+        }
+        // The object of a module in a cycle with this one is bound once every module is hoisted.
+        let imported = |symbol: usize| self.is_imported_symbol(symbol) && self.symbols[symbol].alias.is_none();
+        let declared = self.lookup_type_name(&name.sym);
+        if declared == Some(well_known::ERROR) || self.lookup(&name.sym).is_some_and(imported) {
+            return;
+        }
+        if declared.is_some() {
+            let message = format!("'{}' only refers to a type, but is being used as a namespace here.", name.sym);
+            self.report_official(2702, name.span, message);
+        } else {
+            self.report_official(2503, name.span, format!("Cannot find namespace '{}'.", name.sym));
+        }
+    }
+
+    /// The namespace of the types a module exports, made the first time a path goes through its object.
+    fn module_table(&mut self, module: usize) -> usize {
+        if let Some((index, _)) = self.declared.namespace_modules.iter().find(|(_, m)| **m == module) {
+            return *index;
+        }
+        let types = self.exported_types(module);
+        let index = self.namespaces.len();
+        self.namespaces.push(types);
+        self.declared.namespace_modules.insert(index, module);
+        index
+    }
+
+    /// The type a qualified name names, with the type arguments written after it.
+    pub(crate) fn named_reference(&mut self, name: &str, named: NamedType, arguments: &[&TsType], at: Span) -> TypeId {
+        let body = named.ty.unwrap_or(well_known::ERROR);
+        let args: Vec<TypeId> = arguments.iter().map(|a| self.resolve(a)).collect();
+        let takes_none = |g: &Generic| matches!(g, Generic::Instance(params, _) if params.is_empty());
+        let Some(generic) = named.generic.filter(|g| !takes_none(g)) else {
+            if !args.is_empty() && body != well_known::ERROR {
+                self.report_official(2315, at, format!("Type '{name}' is not generic."));
+            }
+            return body;
+        };
+        let spans: Vec<Span> = arguments.iter().map(Spanned::span).collect();
+        self.instantiate_generic(name, &generic, &args, &spans, at)
     }
 
     /// The name a member of an enum gives as a key (`[Size.Small]`): what its value spells. It is asked while types
@@ -97,64 +185,6 @@ impl Checker {
         let named =
             |ty: &TypeId| matches!(self.types.get(*ty), Type::EnumMember { name: own, .. } if *own == *name.sym);
         self.literal_name(members.into_iter().find(named)?)
-    }
-
-    /// `namespace.Name<…>`: a type of a namespace, instantiated by its type arguments when the namespace is a module
-    /// and the type is generic.
-    pub(crate) fn qualified_reference(
-        &mut self,
-        namespace: &Ident,
-        name: &rtc_swc::ast::TsQualifiedName,
-        reference: &rtc_swc::ast::TsTypeRef,
-    ) -> TypeId {
-        if self.is_value_of_module(&namespace.sym, &name.right.sym) {
-            let written = format!("{}.{}", namespace.sym, name.right.sym);
-            let message = format!(
-                "'{written}' refers to a value, but is being used as a type here. Did you mean 'typeof {written}'?"
-            );
-            let whole = rtc_swc::common::Span { hi: name.right.span.hi, ..namespace.span };
-            self.report_official(2749, whole, message);
-            return well_known::ERROR;
-        }
-        let ty = self.qualified_type(namespace, &name.right.sym, name.right.span);
-        let module = self
-            .lookup_namespace(&namespace.sym)
-            .and_then(|index| self.declared.namespace_modules.get(&index))
-            .copied();
-        module.map_or(ty, |module| self.with_arguments(ty, module, &name.right, reference))
-    }
-
-    /// `ns.inner.Name<…>`: a type read through the objects of modules. A path through anything else is not modelled.
-    pub(crate) fn nested_reference(
-        &mut self,
-        name: &rtc_swc::ast::TsQualifiedName,
-        reference: &rtc_swc::ast::TsTypeRef,
-    ) -> TypeId {
-        let Some(module) = self.module_named(&name.left) else { return well_known::ERROR };
-        let Some(found) = self.exported(module, &name.right.sym, 0) else {
-            let message =
-                format!("Namespace '\"{}\"' has no exported member '{}'.", self.modules[module].name, name.right.sym);
-            self.report_official(2694, name.right.span, message);
-            return well_known::ERROR;
-        };
-        found.ty.map_or(well_known::ERROR, |ty| self.with_arguments(ty, module, &name.right, reference))
-    }
-
-    /// The type `ty` that `module` exports as `name`, instantiated by the type arguments of `reference` when it is
-    /// generic.
-    fn with_arguments(
-        &mut self,
-        ty: TypeId,
-        module: usize,
-        name: &rtc_swc::ast::IdentName,
-        reference: &rtc_swc::ast::TsTypeRef,
-    ) -> TypeId {
-        let Some(generic) = self.exported_generic(module, &name.sym) else { return ty };
-        let written: Vec<&rtc_swc::ast::TsType> =
-            reference.type_params.iter().flat_map(|a| &a.params).map(AsRef::as_ref).collect();
-        let args: Vec<TypeId> = written.iter().map(|a| self.resolve(a)).collect();
-        let spans: Vec<rtc_swc::common::Span> = written.iter().map(|a| rtc_swc::common::Spanned::span(*a)).collect();
-        self.instantiate_generic(&name.sym, &generic, &args, &spans, reference.span)
     }
 
     /// The member types of the enum named `name`, when `name` is an enum.
@@ -184,5 +214,28 @@ impl Checker {
     }
 }
 
-/// The table of namespaces: the types of each one by name.
-pub(crate) type Namespaces = Vec<HashMap<String, TypeId>>;
+/// An entity name as it is written: `a.b`.
+fn entity_text(name: &TsEntityName) -> String {
+    match name {
+        TsEntityName::Ident(name) => name.sym.to_string(),
+        TsEntityName::TsQualifiedName(qualified) => {
+            format!("{}.{}", entity_text(&qualified.left), qualified.right.sym)
+        }
+    }
+}
+
+/// What a namespace holds under a name.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct NamedType {
+    /// The type, if the name has one.
+    pub ty: Option<TypeId>,
+    /// How the type takes type arguments, when it is generic.
+    pub generic: Option<Generic>,
+    /// Whether the name is a value.
+    pub value: bool,
+    /// The namespace of that name, by its index in the table.
+    pub namespace: Option<usize>,
+}
+
+/// The table of namespaces: what each one holds, by name.
+pub(crate) type Namespaces = Vec<HashMap<String, NamedType>>;
