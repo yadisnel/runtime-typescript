@@ -788,3 +788,15 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   4.2.2). A TLS 1.2 connection closes before the limit of its key: a renegotiation would change the key, but rt refuses
   it, as TLS 1.3 removed it and HTTP/2 forbids it (RFC 9113, section 9.2.1).
 - Affects: 032, 033
+
+## D-073. The vector instructions of `rt-std-json`
+
+- Date and author: 22-12-2026, session, on 026 T005
+- Context: 026 finds the tokens of a text with vector instructions, which ordinary code may only call in an `unsafe`
+  block, as in D-067 and D-070. Its text asked for SSE4.2. The code only compares bytes, for which SSE2 is enough
+  and no detection is needed.
+- Decision: `rt-std-json` keeps its `unsafe` in `src/arch/`: the calls to the code of each processor and the loads of a
+  vector from an array of its size. The rest of the crate denies it, and `cargo xtask check-deps` fails when another
+  file lifts the lint. Every x86-64 processor has SSE2 and every arm64 one has NEON. AVX2 is chosen when the processor has it. The tests compare
+  every path with the portable one.
+- Affects: 001, 026

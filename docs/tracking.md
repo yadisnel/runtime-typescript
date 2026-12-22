@@ -4,6 +4,19 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: the native part of `rt:json` (026)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 026 T005 |
+| Tests | `rt-std-json`, green on macOS, for arm64 and for x86-64 (SSE2 and AVX2, through Rosetta) |
+| Not checked | Coverage, Miri and Linux |
+
+The 340 files of JSONTestSuite are in the tests. The reader and the writer gave the same as `JSON.parse` and
+`JSON.stringify` of Node 24 on 60,000 generated texts, half of them damaged. On the owner's Mac, with other work on it,
+the index of `twitter.json` was built at 2 to 3.5 GB/s and the whole text checked at 0.9 to 1.3 GB/s. The measurement
+of SC-002 is that of T009, on x86-64.
+
 ## 22-12-2026: revoked certificates and the TLS 1.2 key limit (032)
 
 | Item | Result |

@@ -38,6 +38,7 @@ that no code is listed twice.
 | `ERR_INT_RANGE` | `RangeError` | 022 | Value outside the range of an integer type |
 | `ERR_INVALID_PATH` | `TypeError` | 031 | Path with a NUL byte |
 | `ERR_JSON_DEPTH` | `SyntaxError` | 026 | JSON nested deeper than 512 levels |
+| `ERR_JSON_SYNTAX` | `SyntaxError` | 026 | Text that is not JSON |
 | `ERR_JSON_UTF8` | `SyntaxError` | 026 | Invalid UTF-8 in JSON bytes |
 | `ERR_JWKS_UNAVAILABLE` | `Error` | 047 | JSON Web Key Set unreachable past its cache |
 | `ERR_MIGRATION_CHANGED` | `SqlError` | 036 | An applied migration file changed |
