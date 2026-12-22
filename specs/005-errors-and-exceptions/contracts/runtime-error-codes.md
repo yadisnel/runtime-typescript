@@ -33,6 +33,7 @@ that no code is listed twice.
 | `ERR_CRYPTO_AUTH` | `CryptoError` | 046 | Authentication tag or signature did not verify |
 | `ERR_CRYPTO_INPUT` | `CryptoError` | 046 | Invalid input or parameter to a primitive |
 | `ERR_CRYPTO_KEY` | `CryptoError` | 046 | Invalid or unusable key |
+| `ERR_CRYPTO_RANDOM` | `CryptoError` | 046 | The system gave no random bytes |
 | `ERR_DECIMAL_RANGE` | `RangeError` | 022 | `decimal` value beyond 28 digits |
 | `ERR_DESTINATION_BLOCKED` | `TypeError` | 034 | Outbound request to a destination the policy refuses |
 | `ERR_DNS_NOTFOUND` | `NetError` | 032 | The name is not in the DNS or has no records of the type |

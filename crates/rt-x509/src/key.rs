@@ -17,6 +17,7 @@ use crate::der::{self, tag};
 use crate::oid;
 use crate::pem;
 
+mod generate;
 mod legacy;
 
 /// Default salt length of RSASSA-PSS parameters (RFC 4055).
