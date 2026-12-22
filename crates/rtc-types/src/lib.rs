@@ -69,6 +69,7 @@ mod lib_types;
 mod library;
 mod links;
 mod literal_freshness;
+mod mapped_inference;
 mod merging;
 mod missing_names;
 mod module_aliases;

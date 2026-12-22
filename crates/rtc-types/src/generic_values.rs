@@ -83,9 +83,11 @@ impl Checker {
         if !returns_function || settled {
             return false;
         }
+        // What a function took for its parameters may name them since the same function was composed before.
         let taken = |checker: &Self, param: u32| {
+            let others = map.iter().filter(|told| !checker.declared.fixed.contains(told));
             checker.declared.composed.contains(&param)
-                || map.iter().any(|(_, ty)| checker.types.mentions_any(*ty, &[param]))
+                || others.map(|(_, ty)| *ty).any(|ty| checker.types.mentions_any(ty, &[param]))
         };
         // The same function given twice has type parameters of its own each time.
         let own: Vec<u32> = given
@@ -113,6 +115,26 @@ impl Checker {
         let Some(function) = self.lone_function(ret).filter(|_| !open.is_empty()) else { return ret };
         self.types
             .intern(Type::Object { properties: Vec::new(), calls: vec![Signature { type_params: open, ..function }] })
+    }
+
+    /// The type parameters of `signature` that type the parameters without a type of the function given as its argument
+    /// `index`.
+    pub(crate) fn taken_by_function(&mut self, signature: &Signature, index: usize, function: &Expr) -> Vec<u32> {
+        let untyped: Vec<bool> = match crate::flow::unparenthesized(function) {
+            Expr::Arrow(arrow) => arrow.params.iter().map(crate::generics::untyped).collect(),
+            Expr::Fn(function) => function.function.params.iter().map(|p| crate::generics::untyped(&p.pat)).collect(),
+            _ => return Vec::new(),
+        };
+        let Some(expected) = signature.params.get(index).and_then(|p| self.lone_function(p.ty)) else {
+            return Vec::new();
+        };
+        let taken = untyped.iter().enumerate().filter(|(_, untyped)| **untyped);
+        let taken: Vec<TypeId> = taken
+            .filter_map(|(i, _)| expected.params.get(i).or_else(|| expected.params.last().filter(|p| p.rest)))
+            .map(|p| p.ty)
+            .collect();
+        let params = signature.type_params.iter().copied();
+        params.filter(|p| taken.iter().any(|ty| self.types.mentions_any(*ty, &[*p]))).collect()
     }
 
     /// Records the type arguments of a generic function given by its name, or read from an object, where one of type

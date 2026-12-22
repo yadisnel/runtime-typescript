@@ -352,6 +352,10 @@ impl Checker {
         if object == well_known::ERROR {
             return object;
         }
+        if self.types.waits(object) || self.types.waits(index) {
+            self.check_index_type(object, index, at);
+            return self.known_indexed(object, index);
+        }
         let members = self.types.members(index);
         let usable = |m: &TypeId| {
             matches!(self.types.get(*m), Type::String | Type::Number | Type::Symbol | Type::Error)
