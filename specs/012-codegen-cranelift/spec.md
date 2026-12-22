@@ -41,8 +41,9 @@ Independent test: change one route of `examples/modules-200`; the Cranelift phas
 - **FR-002**: Calls use the System V and AAPCS64 conventions (010); calls with an unwind edge use Cranelift's exception
   support (`try_call`) to produce landing pads, with the LSDA emitted for `rt_personality` (005).
 - **FR-003**: Every function keeps frame pointers (`preserve_frame_pointers`), so error stacks and profilers walk them.
-- **FR-004**: Each module becomes one ELF relocatable object through `cranelift-object`, with `.eh_frame`, `.rt_lines`
-  entries (017), the type info table of the collector (011) and the module's read-only data.
+- **FR-004**: Each module becomes one ELF relocatable object through `cranelift-object`, with `.eh_frame` and the module's
+  read-only data. Beside it go its `.rt_lines` entries (017) and its types; the types of all the modules become the type
+  info table of the collector (011), the vtables and the ids of `contracts/program-object.md` in one more object.
 - **FR-005**: Modules compile in parallel on the host cores; the output for a module depends only on its IR and the
   options (deterministic bytes), so the cache of 018 can store it.
 - **FR-006**: The flags are `opt_level = "speed"` with the Cranelift verifier on in compiler debug builds; target ISA

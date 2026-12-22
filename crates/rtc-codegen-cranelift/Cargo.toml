@@ -1,0 +1,32 @@
+[package]
+name = "rtc-codegen-cranelift"
+description = "The back end of development builds (012): the IR of 009 to machine code with Cranelift, one ELF object per module."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rtc-analysis = { path = "../rtc-analysis" }
+rtc-codegen-common = { path = "../rtc-codegen-common" }
+rtc-cranelift = { path = "../rtc-cranelift" }
+rtc-ir = { path = "../rtc-ir" }
+
+[dev-dependencies]
+rtc-codegen-harness = { path = "../rtc-codegen-harness" }
+rtc-lower = { path = "../rtc-lower" }
+rtc-types = { path = "../rtc-types" }
+
+# A process runs one program, so the test runs itself once per file (`harness = false`).
+[[test]]
+name = "insts"
+path = "tests/insts/main.rs"
+harness = false

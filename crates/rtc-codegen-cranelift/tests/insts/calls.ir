@@ -1,0 +1,203 @@
+; @sound(0) = ...
+; @sound(1) = woof
+; @older(1, 4) = 9
+; @large("a") = a!
+; @large_indirect("b") = b
+; @large_virtual("c") = c
+; @capture(5) = 12
+; @many(1, 2, 3, 4, 5, 6, 7, 8, 9, 10) = 1234567900
+; @mixed(1, 2.5, 3, 0.5) = 7
+; @small_args(-1, 1, -2) = 510
+; @fib(20) = 6765
+module "calls.ts"
+file "calls.ts"
+shape 0 Animal vtable 0 { age: i32 }
+shape 1 Dog extends 0 vtable 1 { age: i32, name: str }
+shape 2 Counter { count: i32 }
+union 0 = str | closure<(i32) -> i32> | null
+vtable 0 { sound(struct<0>) -> str = @Animal.sound, older(struct<0>, i32) -> i32 = @Animal.older, big(struct<0>, str) -> union<0> = abstract }
+vtable 1 extends 0 { sound(struct<0>) -> str = @Dog.sound, older(struct<0>, i32) -> i32 = @Animal.older, big(struct<0>, str) -> union<0> = @Dog.big }
+runtime rt_string_concat(str, str, i8) -> str safepoint
+
+fn @Animal.sound(v0: struct<0>) -> str span(calls.ts:1:1) {
+block0:
+    v1 = strconst "..."
+    return v1
+}
+
+fn @Dog.sound(v0: struct<0>) -> str span(calls.ts:1:1) {
+block0:
+    v1 = strconst "woof"
+    return v1
+}
+
+fn @Animal.older(v0: struct<0>, v1: i32) -> i32 span(calls.ts:1:1) {
+block0:
+    v2 = load_field v0, 0
+    v3 = iadd.checked v2, v1
+    return v3
+}
+
+fn @Dog.big(v0: struct<0>, v1: str) -> union<0> span(calls.ts:1:1) {
+block0:
+    v2 = make_union 0, 0, v1
+    return v2
+}
+
+fn @make(v0: i1) -> struct<0> span(calls.ts:1:1) {
+block0:
+    branch v0, block1, block2
+block1:
+    v1 = alloc_heap struct<1>
+    v2 = cast.struct<0> v1
+    jump block3(v2)
+block2:
+    v3 = alloc_heap struct<0>
+    jump block3(v3)
+block3(v4: struct<0>):
+    v5 = iconst.i32 5
+    store_field v4, 0, v5
+    return v4
+}
+
+fn @sound(v0: i1) -> str span(calls.ts:1:1) {
+block0:
+    v1 = call @make(v0)
+    v2 = call_virtual v1, 0()
+    return v2
+}
+
+fn @older(v0: i1, v1: i32) -> i32 span(calls.ts:1:1) {
+block0:
+    v2 = call @make(v0)
+    v3 = call_virtual v2, 1(v1)
+    return v3
+}
+
+fn @wide(v0: str) -> union<0> span(calls.ts:1:1) {
+block0:
+    v1 = strconst "!"
+    v2 = iconst.i8 0
+    v3 = call_runtime rt_string_concat(v0, v1, v2)
+    v4 = make_union 0, 0, v3
+    return v4
+}
+
+fn @wide_closure(v0: ptr, v1: str) -> union<0> span(calls.ts:1:1) {
+block0:
+    v2 = make_union 0, 0, v1
+    return v2
+}
+
+fn @large(v0: str) -> str span(calls.ts:1:1) {
+block0:
+    v1 = call @wide(v0)
+    v2 = union_payload v1, 0
+    return v2
+}
+
+fn @large_indirect(v0: str) -> str span(calls.ts:1:1) {
+block0:
+    v1 = make_closure @wide_closure
+    v2 = call_indirect v1(v0)
+    v3 = strconst "other"
+    v4 = call_indirect v1(v3)
+    v5 = union_payload v2, 0
+    return v5
+}
+
+fn @large_virtual(v0: str) -> str span(calls.ts:1:1) {
+block0:
+    v1 = iconst.i1 1
+    v2 = call @make(v1)
+    v3 = call_virtual v2, 2(v0)
+    v4 = union_payload v3, 0
+    return v4
+}
+
+fn @bump(v0: struct<2>, v1: i32) -> i32 span(calls.ts:1:1) {
+block0:
+    v2 = load_field v0, 0
+    v3 = iadd.checked v2, v1
+    store_field v0, 0, v3
+    return v3
+}
+
+fn @capture(v0: i32) -> i32 span(calls.ts:1:1) {
+block0:
+    v1 = alloc_heap struct<2>
+    store_field v1, 0, v0
+    v2 = make_closure @bump, v1
+    v3 = iconst.i32 3
+    v4 = call_indirect v2(v3)
+    v5 = iconst.i32 4
+    v6 = call_indirect v2(v5)
+    return v6
+}
+
+fn @digits(v0: i64, v1: i64, v2: i64, v3: i64, v4: i64, v5: i64, v6: i64, v7: i64, v8: i64, v9: i64) -> i64 span(calls.ts:1:1) {
+block0:
+    v10 = iconst.i64 10
+    v11 = imul.checked v0, v10
+    v12 = iadd.checked v11, v1
+    v13 = imul.checked v12, v10
+    v14 = iadd.checked v13, v2
+    v15 = imul.checked v14, v10
+    v16 = iadd.checked v15, v3
+    v17 = imul.checked v16, v10
+    v18 = iadd.checked v17, v4
+    v19 = imul.checked v18, v10
+    v20 = iadd.checked v19, v5
+    v21 = imul.checked v20, v10
+    v22 = iadd.checked v21, v6
+    v23 = imul.checked v22, v10
+    v24 = iadd.checked v23, v7
+    v25 = imul.checked v24, v10
+    v26 = iadd.checked v25, v8
+    v27 = imul.checked v26, v10
+    v28 = iadd.checked v27, v9
+    return v28
+}
+
+fn @many(v0: i64, v1: i64, v2: i64, v3: i64, v4: i64, v5: i64, v6: i64, v7: i64, v8: i64, v9: i64) -> i64 span(calls.ts:1:1) {
+block0:
+    v10 = call @digits(v0, v1, v2, v3, v4, v5, v6, v7, v8, v9)
+    return v10
+}
+
+fn @mixed(v0: i32, v1: f64, v2: i32, v3: f64) -> f64 span(calls.ts:1:1) {
+block0:
+    v4 = sitof.f64 v0
+    v5 = sitof.f64 v2
+    v6 = fadd v4, v1
+    v7 = fadd v5, v3
+    v8 = fadd v6, v7
+    return v8
+}
+
+fn @small_args(v0: i8, v1: i1, v2: i8) -> i32 span(calls.ts:1:1) {
+block0:
+    v3 = uext.i32 v0
+    v4 = uext.i32 v1
+    v5 = uext.i32 v2
+    v6 = iadd.checked v3, v4
+    v7 = iadd.checked v6, v5
+    return v7
+}
+
+fn @fib(v0: i32) -> i32 span(calls.ts:1:1) {
+block0:
+    v1 = iconst.i32 2
+    v2 = icmp.slt v0, v1
+    branch v2, block1, block2
+block1:
+    return v0
+block2:
+    v3 = iconst.i32 1
+    v4 = isub.checked v0, v3
+    v5 = isub.checked v0, v1
+    v6 = call @fib(v4)
+    v7 = call @fib(v5)
+    v8 = iadd.checked v6, v7
+    return v8
+}
