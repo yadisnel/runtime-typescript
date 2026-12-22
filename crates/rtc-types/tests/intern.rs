@@ -2,6 +2,7 @@
 //! literals widened, and the text messages show.
 
 use rtc_types::intern::{Interner, Property, Type, well_known};
+use rtc_types::tuples::TupleShape;
 
 #[test]
 fn equal_types_share_one_id() {
@@ -39,7 +40,7 @@ fn types_show_as_the_official_messages_write_them() {
     let list = types.intern(Type::Array { element: well_known::NUMBER, readonly: true });
     let maybe = types.union(&[well_known::STRING, well_known::UNDEFINED]);
     let maybe_list = types.intern(Type::Array { element: maybe, readonly: false });
-    let pair = types.intern(Type::Tuple { elements: vec![well_known::STRING, well_known::NUMBER], readonly: false });
+    let pair = types.tuple(vec![well_known::STRING, well_known::NUMBER], false, TupleShape::default());
     let point = types.intern(Type::Object {
         properties: vec![
             Property {

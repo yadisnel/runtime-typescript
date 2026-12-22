@@ -685,8 +685,11 @@ impl Checker {
     /// TS2493 for an element read past the end of a tuple, at a whole index.
     pub(crate) fn check_tuple_index(&mut self, object: TypeId, position: f64, at: Span) {
         let expanded = self.types.expand(object);
-        let Type::Tuple { elements, .. } = self.types.get(expanded).clone() else { return };
+        let Type::Tuple { elements, shape, .. } = self.types.get(expanded).clone() else { return };
         let length = elements.len();
+        if shape.rest {
+            return;
+        }
         let past_end = u32::try_from(length).is_ok_and(|n| position >= f64::from(n)) && position.fract() == 0.0;
         if past_end {
             let shown = self.types.display(object);
@@ -728,11 +731,15 @@ impl Checker {
             return self.indexed_by_name(object, &name, at);
         }
         match self.types.get(object).clone() {
-            Type::Tuple { elements, .. } => {
+            Type::Tuple { elements, shape, .. } => {
                 if let Type::NumberLiteral(bits) = self.types.get(index) {
                     let bits = *bits;
                     let position = |i: usize| u32::try_from(i).is_ok_and(|i| f64::from(i).to_bits() == bits);
-                    return (0..elements.len()).find(|i| position(*i)).map_or(well_known::UNDEFINED, |i| elements[i]);
+                    // A whole index past the elements the type names is one of its rest.
+                    let past = f64::from_bits(bits) >= 0.0 && f64::from_bits(bits).fract() == 0.0;
+                    let at = (0..elements.len()).find(|i| position(*i)).or_else(|| past.then_some(elements.len()));
+                    let read = at.and_then(|at| self.tuple_element(&elements, shape, at));
+                    return read.unwrap_or(well_known::UNDEFINED);
                 }
                 let union = self.types.union(&elements);
                 self.types.union(&[union, well_known::UNDEFINED])
@@ -836,10 +843,10 @@ impl Checker {
             Type::Param(param) => self.constraint_member(param, object, name),
             // A member of a utility over type parameters is a member of the utility over their constraints.
             Type::Utility { .. } => self.waiting_member(object, name),
-            Type::Tuple { elements, .. } if name == "length" => u32::try_from(elements.len())
-                .ok()
-                .map(|length| self.types.intern(Type::NumberLiteral(f64::from(length).to_bits()))),
-            Type::Tuple { elements, readonly } => {
+            Type::Tuple { elements, shape, .. } if name == "length" => {
+                Some(self.types.tuple_length(elements.len(), shape))
+            }
+            Type::Tuple { elements, readonly, .. } => {
                 let element = self.types.union(&elements);
                 self.array_member(element, readonly, name)
             }
@@ -1056,6 +1063,7 @@ impl Checker {
         args: &[rtc_swc::ast::ExprOrSpread],
         inferring: &[bool],
     ) -> TypeId {
+        let signature = &self.types.spread_params(signature);
         if args.iter().any(|a| a.spread.is_some()) {
             return self.spread_call(signature, args);
         }
@@ -1148,6 +1156,7 @@ impl Checker {
         signature: &Signature,
         arg_types: &[TypeId],
     ) -> Option<(usize, TypeId, TypeId)> {
+        let signature = self.types.spread_params(signature);
         arg_types.iter().enumerate().find_map(|(i, ty)| {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest))?;
             let target = if param.rest { self.element_of(param.ty) } else { self.argument_type(param) };
@@ -1258,7 +1267,7 @@ impl Checker {
     }
 
     /// The error of a value that does not fit `target`: at each part that explains it, or at `at`.
-    fn report_misfit(&mut self, expr: &Expr, ty: TypeId, target: TypeId, at: Span, argument: bool) {
+    pub(crate) fn report_misfit(&mut self, expr: &Expr, ty: TypeId, target: TypeId, at: Span, argument: bool) {
         let parts = self.misfits(expr, ty, target);
         if parts.is_empty() {
             self.report_not_fitting(ty, target, at, argument);

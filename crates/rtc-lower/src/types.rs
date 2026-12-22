@@ -119,6 +119,9 @@ impl ModuleCx<'_> {
             Checked::Array { element, .. } => {
                 self.naming_itself(id, span, |cx| Ok(Type::array(cx.value_type(element, span)?)))?
             }
+            Checked::Tuple { shape, .. } if !shape.is_fixed() => {
+                return self.fail(span, "a tuple with optional or rest elements");
+            }
             Checked::Tuple { elements, .. } => self.naming_itself(id, span, |cx| cx.tuple(&elements, span))?,
             _ => {
                 let shown = self.shared.types.borrow().display(id);
@@ -143,6 +146,9 @@ impl ModuleCx<'_> {
         let mut params = Vec::new();
         for param in &signature.params {
             let ty = self.value_type(param.ty, span)?;
+            if param.rest && !matches!(ty, Type::Array(_)) {
+                return self.fail(span, "a rest parameter whose type is a tuple");
+            }
             params.push(if param.optional { self.union(&[ty, Type::Undefined]) } else { ty });
         }
         Ok(rtc_ir::Signature { params, ret: self.return_type(signature.ret, span)? })
