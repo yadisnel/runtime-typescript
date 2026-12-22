@@ -40,6 +40,15 @@ impl Refusal {
 /// What a check finds in a file: its URI and its diagnostics, as the protocol writes them.
 pub type Published = (String, Vec<Value>);
 
+/// What a check gives.
+#[derive(Clone, Debug, Default)]
+pub struct Found {
+    /// The files with diagnostics.
+    pub files: Vec<Published>,
+    /// What the log says of it.
+    pub notes: Vec<String>,
+}
+
 /// What knows the language, behind the protocol.
 pub trait Language {
     /// What it can do, as the answer to `initialize` says it.
@@ -49,7 +58,7 @@ pub trait Language {
     fn open(&mut self, folders: Vec<PathBuf>);
 
     /// Checks the projects of the open documents.
-    fn check(&mut self, documents: &Overlay) -> Vec<Published>;
+    fn check(&mut self, documents: &Overlay) -> Found;
 
     /// The answer to a request; none when it does not know the method.
     fn answer(&mut self, method: &str, params: &Value, documents: &Overlay) -> Option<Result<Value, Refusal>>;
@@ -227,10 +236,11 @@ impl<L: Language, W: Write> Session<'_, L, W> {
     fn check(&mut self) -> io::Result<()> {
         self.due = None;
         let started = Instant::now();
-        let found = match catch_unwind(AssertUnwindSafe(|| self.language.check(&self.documents))) {
-            Ok(found) => found,
-            Err(panic) => return self.log(LOG_ERROR, &format!("the check failed: {}", reason(&*panic))),
-        };
+        let Found { files: found, notes } =
+            match catch_unwind(AssertUnwindSafe(|| self.language.check(&self.documents))) {
+                Ok(found) => found,
+                Err(panic) => return self.log(LOG_ERROR, &format!("the check failed: {}", reason(&*panic))),
+            };
         let with: BTreeSet<String> = found.iter().filter(|(_, d)| !d.is_empty()).map(|(uri, _)| uri.clone()).collect();
         let without = self.shown.difference(&with).map(|uri| (uri.clone(), Vec::new()));
         let all: Vec<Published> = found.into_iter().filter(|(_, d)| !d.is_empty()).chain(without).collect();
@@ -239,6 +249,9 @@ impl<L: Language, W: Write> Session<'_, L, W> {
             message::write(self.output, &notification("textDocument/publishDiagnostics", params))?;
         }
         self.shown = with;
+        for note in notes {
+            self.log(LOG_INFO, &note)?;
+        }
         self.log(LOG_INFO, &format!("checked in {} ms", started.elapsed().as_millis()))
     }
 }

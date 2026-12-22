@@ -51,6 +51,7 @@ dependencies = [
  "rt-fmt",
  "rt-json-core",
  "rt-lint",
+ "rt-lsp",
  "rt-names",
  "rt-object",
  "rt-project",
@@ -190,8 +191,16 @@ dependencies = [
 name = "rt-lsp"
 version = "0.1.0"
 dependencies = [
+ "rt-fmt",
  "rt-json-core",
+ "rt-lint",
+ "rt-names",
+ "rt-project",
  "rtc-diag",
+ "rtc-resolve",
+ "rtc-swc",
+ "rtc-syntax",
+ "rtc-types",
 ]
 
 [[package]]

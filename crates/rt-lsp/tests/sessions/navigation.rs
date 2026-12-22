@@ -1,0 +1,196 @@
+//! Definitions, references and renames across the modules of a project (064 FR-003).
+
+use crate::support::{Project, Session, at, edited, edits, string, under};
+use rt_json_core::Value;
+use rt_lsp::message::object;
+
+const SHAPES: &str = "/** Something with a size. */\nexport interface Shape {\n  size: number;\n  name?: string;\n}\n\nexport class Square implements Shape {\n  #side: number;\n  constructor(side: number) {\n    this.#side = side;\n  }\n  get size(): number {\n    return this.#side * this.#side;\n  }\n}\n\nexport enum Level {\n  Low = 1,\n  High = 2,\n}\n\nexport function area(shape: Shape): number {\n  const { size } = shape;\n  return size;\n}\n";
+const MAIN: &str = "import { area as measure, Level, type Shape, Square } from \"./shapes\";\nimport * as shapes from \"./shapes\";\n\nconst tile: Shape = { size: 2, name: \"tile\" };\nconst size = 3;\nconst other: Shape = { size };\nconst square = new Square(size);\nexport const total = measure(tile) + shapes.area(other) + square.size + tile.size;\nexport const level = Level.High;\n";
+
+fn project() -> Project {
+    Project::new(&[("src/main.ts", MAIN), ("src/shapes.ts", SHAPES)])
+}
+
+/// The parameters of a request at `offset` bytes after the first `needle`.
+fn place(project: &Project, (path, text): (&str, &str), needle: &str) -> Value {
+    object([("textDocument", project.document(path)), ("position", at(text, needle))])
+}
+
+fn ask(project: &Project, method: &'static str, params: Vec<Value>) -> Session {
+    let requests: Vec<(&str, Value)> = params.into_iter().map(|params| (method, params)).collect();
+    project.session(&[("src/main.ts", MAIN), ("src/shapes.ts", SHAPES)], &requests)
+}
+
+/// The places of a result: the name of the file, the line from 1, and the text there.
+fn places(project: &Project, result: &Value) -> Vec<(&'static str, i64, String)> {
+    let one = |location: &Value| {
+        let (name, text) = [("main", MAIN), ("shapes", SHAPES)]
+            .into_iter()
+            .find(|(name, _)| string(location, "uri") == project.uri(&format!("src/{name}.ts")))
+            .expect("a file of the project");
+        let range = location.get("range").expect("a range");
+        let line = range.get("start").and_then(|s| s.get("line")).and_then(Value::as_i64).expect("a line");
+        (name, line + 1, under(text, range))
+    };
+    match result {
+        Value::Null => Vec::new(),
+        Value::Array(all) => all.iter().map(one).collect(),
+        one_place => vec![one(one_place)],
+    }
+}
+
+fn place_of(file: &'static str, line: i64, text: &str) -> (&'static str, i64, String) {
+    (file, line, text.to_owned())
+}
+
+#[test]
+fn a_name_leads_to_its_declaration_in_another_module() {
+    let project = project();
+    let (main, shapes) = (("src/main.ts", MAIN), ("src/shapes.ts", SHAPES));
+    let asked = vec![
+        place(&project, main, "measure(tile)"),
+        place(&project, main, "area(other)"),
+        place(&project, main, "size + tile"),
+        place(&project, main, "High"),
+        place(&project, main, "size: 2"),
+        place(&project, shapes, "side * this"),
+        place(&project, main, "tile) +"),
+        place(&project, main, " 3;"),
+        place(&project, main, "\"./shapes\""),
+    ];
+    let session = ask(&project, "textDocument/definition", asked);
+    let got: Vec<_> = (1..=9).map(|id| places(&project, session.result(id))).collect();
+    let want = vec![
+        vec![place_of("shapes", 22, "area")],
+        vec![place_of("shapes", 22, "area")],
+        vec![place_of("shapes", 12, "size")],
+        vec![place_of("shapes", 19, "High")],
+        vec![place_of("shapes", 3, "size")],
+        vec![place_of("shapes", 8, "side")],
+        vec![place_of("main", 4, "tile")],
+        vec![],
+        vec![place_of("shapes", 1, "")],
+    ];
+    assert_eq!(got, want);
+}
+
+#[test]
+fn a_value_leads_to_the_declaration_of_its_type_and_a_member_to_those_that_give_it() {
+    let project = project();
+    let main = ("src/main.ts", MAIN);
+    let asked = vec![place(&project, main, "tile) +"), place(&project, main, "square.size")];
+    let session = ask(&project, "textDocument/typeDefinition", asked);
+    assert_eq!(places(&project, session.result(1)), vec![place_of("shapes", 2, "Shape")]);
+    assert_eq!(places(&project, session.result(2)), vec![place_of("shapes", 7, "Square")]);
+    let asked = vec![place(&project, ("src/shapes.ts", SHAPES), "size: number"), place(&project, main, "Shape,")];
+    let session = ask(&project, "textDocument/implementation", asked);
+    assert_eq!(places(&project, session.result(1)), vec![place_of("shapes", 12, "size")]);
+    assert_eq!(places(&project, session.result(2)), vec![place_of("shapes", 7, "Square")]);
+}
+
+#[test]
+fn the_references_of_a_member_are_those_of_every_module() {
+    let project = project();
+    let with = |params: Value, declaration: bool| {
+        let Value::Object(mut params) = params else { panic!("an object") };
+        params.insert("context", object([("includeDeclaration", Value::from(declaration))]));
+        Value::Object(params)
+    };
+    let member = place(&project, ("src/shapes.ts", SHAPES), "size: number");
+    let local = place(&project, ("src/main.ts", MAIN), "size = 3");
+    let session = ask(&project, "textDocument/references", vec![with(member, false), with(local, true)]);
+    let mut got = places(&project, session.result(1));
+    got.sort();
+    let main = [4, 6, 8, 8].map(|line| place_of("main", line, "size"));
+    assert_eq!(got, main.into_iter().chain([place_of("shapes", 23, "size")]).collect::<Vec<_>>());
+    let got = places(&project, session.result(2));
+    assert_eq!(got, [5, 6, 7].map(|line| place_of("main", line, "size")).to_vec());
+}
+
+/// The two files after a rename.
+fn renamed(project: &Project, session: &Session, id: i64) -> (String, String) {
+    let edit = session.result(id);
+    let file = |path: &str, text: &str| edited(text, edits(edit, &project.uri(path)));
+    (file("src/main.ts", MAIN), file("src/shapes.ts", SHAPES))
+}
+
+fn to(params: Value, name: &str) -> Value {
+    let Value::Object(mut params) = params else { panic!("an object") };
+    params.insert("newName", Value::from(name));
+    Value::Object(params)
+}
+
+#[test]
+fn a_rename_reaches_every_module_and_keeps_what_the_program_does() {
+    let project = project();
+    let (main, shapes) = (("src/main.ts", MAIN), ("src/shapes.ts", SHAPES));
+    let asked = vec![
+        to(place(&project, main, "size + tile"), "extent"),
+        to(place(&project, main, "size = 3"), "edge"),
+        to(place(&project, shapes, "area"), "surface"),
+        to(place(&project, shapes, "side: number;"), "length"),
+        to(place(&project, main, "measure,"), "weigh"),
+    ];
+    let session = ask(&project, "textDocument/rename", asked);
+    let (new_main, new_shapes) = renamed(&project, &session, 1);
+    assert_eq!(
+        new_main,
+        MAIN.replace("size: 2", "extent: 2").replace("{ size }", "{ extent: size }").replace(".size", ".extent")
+    );
+    assert_eq!(
+        new_shapes,
+        SHAPES
+            .replace("  size: number", "  extent: number")
+            .replace("get size", "get extent")
+            .replace("{ size }", "{ extent: size }")
+    );
+    let (new_main, new_shapes) = renamed(&project, &session, 2);
+    assert_eq!(
+        new_main,
+        MAIN.replace("size = 3", "edge = 3")
+            .replace("{ size }", "{ size: edge }")
+            .replace("Square(size)", "Square(edge)")
+    );
+    assert_eq!(new_shapes, SHAPES);
+    let (new_main, new_shapes) = renamed(&project, &session, 3);
+    assert_eq!(new_main, MAIN.replace("area", "surface"));
+    assert_eq!(new_shapes, SHAPES.replace("area", "surface"));
+    let (_, new_shapes) = renamed(&project, &session, 4);
+    assert_eq!(new_shapes, SHAPES.replace("#side", "#length"));
+    let (new_main, new_shapes) = renamed(&project, &session, 5);
+    assert_eq!((new_main, new_shapes), (MAIN.replace("measure", "weigh"), SHAPES.to_owned()));
+}
+
+#[test]
+fn a_rename_that_breaks_the_program_is_refused() {
+    let project = project();
+    let main = ("src/main.ts", MAIN);
+    let asked = vec![
+        to(place(&project, main, "size = 3"), "tile"),
+        to(place(&project, main, "size = 3"), "class"),
+        to(place(&project, main, "size = 3"), "two words"),
+        to(place(&project, main, " 3;"), "three"),
+        to(place(&project, main, "size: 2"), "name"),
+    ];
+    let session = ask(&project, "textDocument/rename", asked);
+    let refused: Vec<bool> = (1..=5).map(|id| session.refused(id)).collect();
+    assert_eq!(refused, [true; 5]);
+}
+
+#[test]
+fn a_name_says_its_type_and_its_documentation() {
+    let project = project();
+    let main = ("src/main.ts", MAIN);
+    let asked = vec![
+        place(&project, main, "tile) +"),
+        place(&project, main, "Shape,"),
+        place(&project, main, "size + tile"),
+        place(&project, main, " 3;"),
+    ];
+    let session = ask(&project, "textDocument/hover", asked);
+    let text = |id| session.result(id).get("contents").map(|contents| string(contents, "value"));
+    assert_eq!(text(1).as_deref(), Some("```ts\nconst tile: Shape\n```"));
+    assert_eq!(text(2).as_deref(), Some("```ts\ninterface Shape\n```\n\nSomething with a size."));
+    assert_eq!(text(3).as_deref(), Some("```ts\n(property) size: number\n```"));
+    assert_eq!(text(4), None);
+}
