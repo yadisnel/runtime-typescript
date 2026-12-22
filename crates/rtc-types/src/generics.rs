@@ -420,25 +420,36 @@ impl Checker {
         }
     }
 
-    /// Inference into a union target: `T | undefined` takes from a value what is not one of the other members.
+    /// Inference into a union target. Its members with a structure infer first (`{ data: T }`, `Iterable<T>`); a type
+    /// parameter of its own takes the members of `source` none of them met, less those the union names
+    /// (`T | undefined`). When nothing is left it takes the whole of `source`, unless a structure said what it is.
     fn infer_union(&mut self, members: &[TypeId], source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
-        let fixed: Vec<TypeId> =
-            members.iter().copied().filter(|m| !matches!(self.types.get(*m), Type::Param(_))).collect();
-        let open: Vec<TypeId> =
-            members.iter().copied().filter(|m| matches!(self.types.get(*m), Type::Param(_))).collect();
-        // What the fixed members do not take goes to the open one; when they take it all, it still does, as the
-        // official compiler infers. With several open members, each takes it.
-        let rest: Vec<TypeId> = self.types.members(source).into_iter().filter(|m| !fixed.contains(m)).collect();
-        let rest = self.types.union(&rest);
-        let given = if rest == well_known::NEVER { source } else { rest };
+        let (open, fixed): (Vec<TypeId>, Vec<TypeId>) =
+            members.iter().copied().partition(|m| matches!(self.types.get(*m), Type::Param(_)));
+        let mut rest = self.types.members(source);
+        rest.retain(|m| !fixed.contains(m));
+        let mut met: Vec<TypeId> = Vec::new();
+        for member in fixed {
+            if !self.types.mentions_param(member) {
+                continue;
+            }
+            for given in &rest {
+                let mut found = Vec::new();
+                self.infer(member, *given, params, &mut found);
+                if !found.is_empty() {
+                    met.push(*given);
+                    self.infer(member, *given, params, map);
+                }
+            }
+        }
+        rest.retain(|m| !met.contains(m));
+        let given = match rest.as_slice() {
+            [] if !met.is_empty() => return,
+            [] => source,
+            _ => self.types.union(&rest),
+        };
         for open in open {
             self.infer(open, given, params, map);
-        }
-        // A generic member (`Iterable<T> | null`) infers from what its structure finds in the value.
-        for member in fixed {
-            if matches!(self.types.get(member), Type::Instance { .. }) && self.types.mentions_param(member) {
-                self.infer(member, given, params, map);
-            }
         }
     }
 
