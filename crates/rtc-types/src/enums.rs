@@ -19,6 +19,8 @@ pub(crate) struct EnumInit {
     members: Vec<String>,
     /// The members of the other declarations of the enum, read by their bare names too.
     merged: Vec<String>,
+    /// Those of the declarations after this one.
+    later: Vec<String>,
     current: usize,
 }
 
@@ -35,8 +37,14 @@ impl Checker {
     /// A member without one after a computed member is TS1061.
     pub(crate) fn check_enum_initializers(&mut self, decl: &TsEnumDecl) {
         let members: Vec<String> = decl.members.iter().map(|m| member_name(&m.id)).collect();
-        let others = self.enum_group(decl).into_iter().filter(|d| d.id.span != decl.id.span);
-        let merged: Vec<String> = others.flat_map(|d| d.members).map(|m| member_name(&m.id)).collect();
+        let names = |group: Vec<TsEnumDecl>| -> Vec<String> {
+            group.into_iter().flat_map(|d| d.members).map(|m| member_name(&m.id)).collect()
+        };
+        let mut others = self.enum_group(decl);
+        others.retain(|other| other.id.span != decl.id.span);
+        let merged = names(others.clone());
+        others.retain(|other| other.id.span.lo > decl.id.span.lo);
+        let later = names(others);
         let outer = self.declared.enum_init.take();
         let mut earlier: Vec<(String, Option<Constant>)> = Vec::new();
         let mut next = Some(0.0_f64);
@@ -44,8 +52,13 @@ impl Checker {
         for (current, member) in decl.members.iter().enumerate() {
             let value = if let Some(init) = member.init.as_deref() {
                 let name = decl.id.sym.to_string();
-                self.declared.enum_init =
-                    Some(EnumInit { name, members: members.clone(), merged: merged.clone(), current });
+                self.declared.enum_init = Some(EnumInit {
+                    name,
+                    members: members.clone(),
+                    merged: merged.clone(),
+                    later: later.clone(),
+                    current,
+                });
                 let ty = self.check_expr(init, None);
                 self.check_long_shift(init);
                 let value = self.enum_constant(init, Earlier { of: &decl.id.sym, members: &earlier }, 0);
@@ -111,7 +124,8 @@ impl Checker {
             MemberProp::PrivateName(_) => return,
         };
         let current = init.current;
-        if let Some(position) = init.members.iter().position(|m| *m == name) {
+        let after = init.later.contains(&name).then_some(usize::MAX);
+        if let Some(position) = init.members.iter().position(|m| *m == name).or(after) {
             self.report_early_member(&name, position, current, member.span);
         }
     }

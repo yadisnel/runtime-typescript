@@ -19,7 +19,7 @@ use crate::codes;
 use crate::intern::{Type, TypeId, well_known};
 use crate::walk::{
     Visit, type_params, walk_class, walk_constructor, walk_decl, walk_expr, walk_item, walk_module, walk_stmt,
-    walk_type, walk_type_element,
+    walk_type, walk_type_element, walk_type_params,
 };
 
 /// What a name of a scope is.
@@ -57,6 +57,8 @@ enum Found {
 struct Names<'c> {
     checker: &'c Checker,
     scopes: Vec<HashMap<String, Meaning>>,
+    /// The scope whose values are out of reach: that of the signature whose type parameters are being read.
+    unreached: Option<usize>,
     found: Vec<Found>,
 }
 
@@ -70,7 +72,7 @@ const TYPE_KEYWORDS: [&str; 9] =
 impl Checker {
     /// Reports the names the types of the module use and nothing declares.
     pub(crate) fn check_type_names(&mut self, module: &Module) {
-        let mut names = Names { checker: self, scopes: Vec::new(), found: Vec::new() };
+        let mut names = Names { checker: self, scopes: Vec::new(), unreached: None, found: Vec::new() };
         walk_module(&mut names, module);
         for found in names.found {
             match found {
@@ -223,6 +225,13 @@ impl<'a> Visit<'a> for Names<'_> {
             }
             _ => walk_expr(self, expr),
         }
+    }
+
+    /// The parameters of a function are not in the reach of its type parameters.
+    fn type_params(&mut self, params: &'a TsTypeParamDecl) {
+        let outer = std::mem::replace(&mut self.unreached, self.scopes.len().checked_sub(1));
+        walk_type_params(self, params);
+        self.unreached = outer;
     }
 
     fn function(&mut self, function: &'a Function) {
@@ -463,10 +472,11 @@ impl Names<'_> {
         if text == "this" || text == "arguments" {
             return;
         }
-        if self.scopes.iter().any(|scope| scope.get(text).is_some_and(|m| m.value)) {
+        let mut reached = self.scopes.iter().enumerate().filter(|(depth, _)| Some(*depth) != self.unreached);
+        if reached.any(|(_, scope)| scope.get(text).is_some_and(|m| m.value)) {
             return;
         }
-        let local_type = self.scopes.iter().any(|scope| scope.contains_key(text));
+        let local_type = self.scopes.iter().any(|scope| scope.get(text).is_some_and(|m| m.ty || !m.value));
         if self.checker.lookup(text).is_some() || (!local_type && crate::builtins::lib_value(text)) {
             return;
         }
@@ -498,7 +508,7 @@ impl<'a> Visit<'a> for Inferred {
 }
 
 /// The first name of `a.b.c`.
-fn leftmost(name: &TsEntityName) -> &Ident {
+pub(crate) fn leftmost(name: &TsEntityName) -> &Ident {
     match name {
         TsEntityName::Ident(ident) => ident,
         TsEntityName::TsQualifiedName(qualified) => leftmost(&qualified.left),
