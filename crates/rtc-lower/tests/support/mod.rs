@@ -60,13 +60,21 @@ pub struct Machine<'p> {
     program: &'p Program,
     globals: RefCell<HashMap<String, Data>>,
     microtasks: RefCell<VecDeque<(String, Data)>>,
+    /// The elements that each array lost when its length was cut, which stay in its buffer.
+    cut: RefCell<HashMap<*const RefCell<Vec<Data>>, Vec<Data>>>,
 }
 
 impl<'p> Machine<'p> {
     pub fn new(program: &'p Program) -> Self {
         let modules = program.modules.iter().enumerate();
         let functions = modules.flat_map(|(m, module)| module.functions.iter().map(move |f| (&*f.name, (m, f))));
-        Self { functions: functions.collect(), program, globals: RefCell::default(), microtasks: RefCell::default() }
+        Self {
+            functions: functions.collect(),
+            program,
+            globals: RefCell::default(),
+            microtasks: RefCell::default(),
+            cut: RefCell::default(),
+        }
     }
 
     /// Initializes the modules and calls `function`, which gives a string.
@@ -442,7 +450,13 @@ impl Frame<'_, '_> {
         let at = |index: Value| usize::try_from(self.int(index)).expect("an index");
         match op {
             Op::Alloc { capacity: Some(_), .. } => Data::Array(Rc::default()),
-            Op::LoadElem { array, index } => items(*array).borrow()[at(*index)].clone(),
+            Op::LoadElem { array, index } => {
+                let (array, index) = (items(*array), at(*index));
+                let held = array.borrow().get(index).cloned();
+                held.unwrap_or_else(|| {
+                    self.machine.cut.borrow()[&Rc::as_ptr(&array)][index - array.borrow().len()].clone()
+                })
+            }
             Op::StoreElem { array, index, value, .. } => {
                 items(*array).borrow_mut()[at(*index)] = self.get(*value);
                 Data::Unit
@@ -452,7 +466,9 @@ impl Frame<'_, '_> {
                 Data::Unit
             }
             Op::ArrayTruncate { array, length } => {
-                items(*array).borrow_mut().truncate(at(*length));
+                let array = items(*array);
+                let cut = array.borrow_mut().split_off(at(*length));
+                self.machine.cut.borrow_mut().insert(Rc::as_ptr(&array), cut);
                 Data::Unit
             }
             op => panic!("{op:?}"),
@@ -604,7 +620,8 @@ impl Frame<'_, '_> {
             "rt_index_gap_fail" => {
                 return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));
             }
-            "rt_error_capture" | "rt_stack_check" => Data::Unit,
+            // Nothing of these programs writes into a frozen object.
+            "rt_error_capture" | "rt_stack_check" | "rt_object_freeze" => Data::Unit,
             "rt_null_assertion_fail" => return Err(failure(function, String::new())),
             other => panic!("{other}"),
         })

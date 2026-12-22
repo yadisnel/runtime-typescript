@@ -60,6 +60,7 @@ impl FunctionCx<'_, '_> {
                 }
                 Ok(value)
             }
+            Expr::TaggedTpl(tagged) => self.tagged_template(expr, tagged),
             Expr::Tpl(template) => self.template(template),
             Expr::Call(call) => self.call(expr, call),
             Expr::Arrow(arrow) => {

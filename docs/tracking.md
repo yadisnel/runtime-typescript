@@ -387,6 +387,11 @@ of an optional field that no object of the program has was impossible code too, 
 `return` stopped when it closed it. The analysis read only the first of the names a computed key may be, and did not
 read the key of a call at all.
 
+009 T006, tagged templates. The texts are a frozen array that each expression makes the first time it runs, kept in a
+global of the module. `raw` is in the buffer of that array, after its last element, where the collector still finds it.
+`String.raw` becomes a plain template with its texts as written when the library is linked. A template with an escape
+that is no character, whose text is `undefined` in JavaScript, is still refused by the lowering.
+
 009 T006, checked `as`. A cast that narrows looks at the member of the union the value has, then at the class or the
 shape of an object with the literals its properties ask for. When the value is none of them, the new entry point
 `rt_cast_fail` throws `ERR_BAD_CAST` with the name of the type (JD-031). `true` out of a `boolean` was left out of the

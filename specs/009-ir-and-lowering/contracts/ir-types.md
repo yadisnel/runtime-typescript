@@ -97,6 +97,8 @@ A method read as a value is the closure `Class.method.@value`, which has no obje
 - `load_elem` and `store_elem` do not check the index: the lowering emits the check, so a pass can remove it.
 - `array_push` appends one element and grows the buffer when it is full. `array_truncate` lowers the length and keeps the
   buffer; the lowering checks that the new length is not above the one the array has.
+- The buffer of the texts of a tagged template has one more element after its length, the array of the texts as written.
+  The collector marks the whole buffer, and the array is frozen, so nothing writes over it.
 - `alloc_stack`, `alloc_arena` and `alloc_heap` give an object with every field zeroed, so the collector can run before
   its fields are stored. `alloc_stack` takes only shapes, whose size is fixed. `alloc_arena` takes the heap when there is
   no arena, so a function that runs inside and outside requests has one version of each allocation.

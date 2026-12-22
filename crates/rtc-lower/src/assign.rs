@@ -56,6 +56,8 @@ pub(crate) enum Reference {
     },
     /// The length of an array.
     Length(Value),
+    /// The texts of a template as they are written, from the array of its texts.
+    Raw(Value),
     /// The length of a string.
     TextLength(Value),
     /// The length of a tuple.
@@ -112,6 +114,7 @@ impl FunctionCx<'_, '_> {
         }
         match ty {
             Type::Array(_) if written.as_deref() == Some("length") => Ok(Reference::Length(object)),
+            Type::Array(_) if written.as_deref() == Some("raw") => Ok(Reference::Raw(object)),
             Type::Array(element) => {
                 let MemberProp::Computed(computed) = &member.prop else {
                     return self.fail(span, "this member of an array");
@@ -177,6 +180,7 @@ impl FunctionCx<'_, '_> {
                 let length = self.length(*array);
                 Ok(self.as_number(length))
             }
+            Reference::Raw(texts) => Ok(self.raw_texts(*texts)),
             Reference::TextLength(text) => {
                 let length = self.text_length(*text);
                 Ok(self.as_number(length))
@@ -218,6 +222,7 @@ impl FunctionCx<'_, '_> {
                 })?;
                 Ok(())
             }
+            Reference::Raw(_) => self.fail(span, "a write of the texts of a template"),
             Reference::Size(_) => self.fail(span, "a write of the `length` of a tuple"),
             Reference::TextLength(_) | Reference::Unit { .. } => self.fail(span, "a write into a string"),
         }

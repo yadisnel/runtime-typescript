@@ -9,7 +9,7 @@ use std::mem::Discriminant;
 use rtc_swc::ast::{CallExpr, Expr, Ident, Module};
 use rtc_swc::common::{Span, Spanned};
 
-use crate::intern::{Interner, Property, Signature, TypeId};
+use crate::intern::{Interner, Property, Signature, Type, TypeId, well_known};
 use crate::library::ERRORS_NAME;
 
 /// The index of a symbol in [`Program::symbols`].
@@ -294,6 +294,8 @@ pub struct Program {
     pub instantiations: Vec<Instantiation>,
     /// The classes.
     pub classes: Vec<ClassIr>,
+    /// The library's type of the texts of a tagged template, when the program names it or has one.
+    pub template_texts: Option<TypeId>,
     tables: Tables,
 }
 
@@ -306,8 +308,16 @@ impl Program {
         classes: Vec<ClassIr>,
         tables: Tables,
     ) -> Self {
-        let mut out =
-            Self { modules: Vec::new(), entries: Vec::new(), symbols, types, instantiations, classes, tables };
+        let mut out = Self {
+            modules: Vec::new(),
+            entries: Vec::new(),
+            symbols,
+            types,
+            instantiations,
+            classes,
+            template_texts: None,
+            tables,
+        };
         out.put_in_order(modules);
         out
     }
@@ -336,6 +346,14 @@ impl Program {
             }
         }
         self.put_in_order(modules.into_iter().filter(|m| reached.contains(&m.file)).collect());
+    }
+
+    /// `ty`, or the array of strings that the texts of a tagged template are.
+    pub fn stored_texts(&mut self, ty: TypeId) -> TypeId {
+        if self.template_texts != Some(ty) {
+            return ty;
+        }
+        self.types.intern(Type::Array { element: well_known::STRING, readonly: true })
     }
 
     /// The symbol `symbol` stands for, with its imports followed.
