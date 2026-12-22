@@ -3,6 +3,7 @@
 use rtc_swc::ast::{CallExpr, Callee, Expr, Lit, MemberExpr, MemberProp, NewExpr, UnaryOp};
 use rtc_swc::common::{Span, Spanned};
 
+use crate::annex_b;
 use crate::binder::offset;
 use crate::intern::Type;
 use crate::ir::SymbolKind;
@@ -31,6 +32,7 @@ pub(crate) fn expr_rules(rules: &mut Rules<'_>, expr: &Expr) {
             let message = "'arguments' is an array-like object of the call".to_owned();
             rules.emit_at("strict::arguments", ident.span, message, "'arguments'".to_owned());
         }
+        Expr::Ident(_) => annex_b::global_rule(rules, expr),
         Expr::Bin(binary) if is_loose(binary.op) => {
             if !is_nullish_literal(&binary.left) && !is_nullish_literal(&binary.right) {
                 let op = if binary.op == rtc_swc::ast::BinaryOp::EqEq { "==" } else { "!=" };
@@ -139,11 +141,14 @@ fn object_call_rules(rules: &mut Rules<'_>, call: &CallExpr, callee: &Expr) {
             let message = "'Object.assign' writes fields onto an existing object".to_owned();
             rules.emit_at("strict::object-assign", call.span, message, label);
         }
-    } else if ["setPrototypeOf", "defineProperty", "defineProperties"]
-        .iter()
-        .any(|m| is_global_member(rules, callee, "Object", m))
-    {
+    } else if is_global_member(rules, callee, "Object", "setPrototypeOf") {
         prototype(rules, call.span);
+    } else if let Expr::Member(member) = callee
+        && rules.is_global(&member.obj, "Object")
+        && let MemberProp::Ident(name) = &member.prop
+        && let Some((code, why)) = annex_b::of_object(&name.sym)
+    {
+        rules.emit_at(code, call.span, why.to_owned(), format!("rt has no 'Object.{}'", name.sym));
     } else if is_member_of_global(rules, callee, "Reflect") {
         let message = "'Reflect' reads and writes properties by name at run time".to_owned();
         rules.emit_at("strict::proxy", call.span, message, "reflection".to_owned());
@@ -232,6 +237,7 @@ fn member_rules(rules: &mut Rules<'_>, member: &MemberExpr) {
     if matches!(&member.prop, MemberProp::Ident(p) if &*p.sym == "__proto__") {
         prototype(rules, member.span);
     }
+    annex_b::member_rule(rules, member);
 }
 
 /// `(0, eval)(…)`: a sequence that ends with the global `eval`.

@@ -124,6 +124,7 @@ pub const DYNAMIC_KEY: &str = "strict::dynamic-key";
 /// The codes of the `strict::` family, one per rule of `specs/003-strict-language/contracts/strict-rules.md`.
 pub const STRICT: &[&str] = &[
     "strict::add-property",
+    "strict::annex-b",
     "strict::any",
     "strict::arguments",
     "strict::array-holes",

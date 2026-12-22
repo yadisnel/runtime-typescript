@@ -1,0 +1,10 @@
+error[strict::annex-b]: 'trimLeft' is for old web pages, and rt does not have it
+ --> src/main.ts:2:19
+  |
+2 | const word = line.trimLeft();
+  |                   ^^^^^^^^ use 'trimStart'
+  |
+  = help: Use the member that the message names.
+  |   const word = line.trimStart();
+
+1 error
