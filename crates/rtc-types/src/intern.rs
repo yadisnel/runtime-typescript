@@ -592,6 +592,12 @@ impl Interner {
         self.generics[generic as usize].params.clone()
     }
 
+    /// The name of a generic type.
+    #[must_use]
+    pub fn generic_name(&self, generic: u32) -> &str {
+        &self.generics[generic as usize].name
+    }
+
     /// The body of a generic type, its type parameters in place.
     #[must_use]
     pub fn generic_body(&self, generic: u32) -> TypeId {

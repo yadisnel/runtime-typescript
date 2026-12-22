@@ -96,7 +96,8 @@ fn a_closure_written_for_a_function_of_the_library_is_inlined() {
     let model = Model::new(&program);
     let found = reach(&model, &[], Receivers::Types);
     let decisions = decide(&model, &found, &devirtualize(&model, &found), &BTreeSet::new());
-    let whys: Vec<(bool, Why)> = decisions.values().map(|d| (d.inline, d.why)).collect();
+    let whys: Vec<(bool, Why)> =
+        decisions.values().filter(|d| model.functions[d.function].node.file == 0).map(|d| (d.inline, d.why)).collect();
     assert_eq!(whys, [(true, Why::ClosureArgument), (true, Why::ClosureArgument), (false, Why::Suspends)]);
 }
 

@@ -33,6 +33,9 @@ inherits = "release"
 lto = false
 codegen-units = 16
 
+[profile.dev]
+debug = "line-tables-only"
+
 [profile.test]
 debug = "line-tables-only"
 

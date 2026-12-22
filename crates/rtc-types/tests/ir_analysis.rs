@@ -109,10 +109,11 @@ fn calls_of_generic_methods_and_overloads_keep_their_type_arguments() {
         "function pick(a: unknown, b?: unknown): unknown { return b ?? a; }\n",
         "const box = new Box(1).map<string>((v) => String(v));\nconst two = pick(true, \"b\");\nexport { box, two, Named };\n",
     ));
+    let generic = (0..u32::MAX).find(|g| program.types.generic_name(*g) == "Box").expect("the class");
+    assert!(program.types.mentions_param(program.types.generic_body(generic)));
     let mut found = Vec::new();
     for expr in exprs(&program, 0) {
         if let Some(arguments) = program.type_arguments_at(0, expr.span()) {
-            assert!(program.types.mentions_param(program.types.generic_body(0)));
             let shown: Vec<String> = arguments.arguments.iter().map(|a| program.types.display(*a)).collect();
             found.push(format!("{}={}", arguments.parameters.join(","), shown.join(",")));
         }
@@ -189,7 +190,7 @@ fn a_class_of_the_library_gives_its_constructor_to_the_class_that_extends_it() {
 
 #[test]
 fn the_module_of_the_error_classes_has_no_errors_and_joins_the_programs_that_use_one() {
-    assert_eq!(check(&[File { name: "errors.ts", text: rtc_types::ERRORS }]).diagnostics, []);
+    assert_eq!(check(&[File { name: "errors.ts", text: rtc_types::text_of("rt:errors.ts") }]).diagnostics, []);
     let modules = |text| check(&[File { name: "main.ts", text }]).program.modules.len();
     assert_eq!(modules("export const e = Error(\"called\");\n"), 2);
     assert_eq!(modules("export function f(e: Error): string { return e.message; }\n"), 1);
