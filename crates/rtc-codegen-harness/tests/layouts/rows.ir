@@ -67,7 +67,7 @@ block0:
 
 fn @fulfilled() -> promise<f64> span(rows:4:1) {
 block0:
-    v0 = promise_new f64
+    v0 = promise_new.heap f64
     v1 = fconst.f64 2.5
     promise_resolve v0, v1
     return v0
@@ -75,14 +75,14 @@ block0:
 
 fn @rejected(v0: ptr) -> promise<i32> span(rows:5:1) {
 block0:
-    v1 = promise_new i32
+    v1 = promise_new.heap i32
     promise_reject v1, v0
     return v1
 }
 
 fn @pending() -> promise<i8> span(rows:6:1) {
 block0:
-    v0 = promise_new i8
+    v0 = promise_new.heap i8
     return v0
 }
 

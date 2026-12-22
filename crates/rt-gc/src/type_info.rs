@@ -11,8 +11,9 @@ use crate::object::kind;
 /// pointer into an object instead of to its start (the elements of an array). The collector looks such a value up in
 /// the heap instead of trusting it.
 pub const AMBIGUOUS: u32 = 1;
-/// In the size of a type in the table of the compiler, whose objects take a multiple of 8 bytes: it is a tuple.
-pub const TUPLE: u32 = 1;
+/// In the size of a type in the table of the compiler, whose objects take a multiple of 8 bytes: it is a list, an
+/// array or a tuple.
+pub const LIST: u32 = 1;
 /// The first id a program or `rt-abi` can register.
 const FIRST_FREE: u32 = kind::ERROR;
 /// More types than a program has; it bounds the table.
@@ -31,18 +32,18 @@ pub struct TypeInfo {
 static REGISTERED: Mutex<Vec<Option<TypeInfo>>> = Mutex::new(Vec::new());
 /// How many registrations there were, so that a heap knows when its copy is old.
 static VERSION: AtomicU32 = AtomicU32::new(0);
-/// The ids of the tuples of the program, which follow one another: the first one and the one after the last.
-static TUPLES: [AtomicU32; 2] = [AtomicU32::new(u32::MAX), AtomicU32::new(0)];
+/// The ids of the lists of the program, which follow one another: the first one and the one after the last.
+static LISTS: [AtomicU32; 2] = [AtomicU32::new(u32::MAX), AtomicU32::new(0)];
 
 /// The built-in kinds, by id. Strings and arrays: the UTF-16 index and the elements. Continuations: the state struct
-/// and the previous one.
+/// and the previous one; the state in an arena, which is not the heap's, does not count.
 const BUILT_IN: [(u32, TypeInfo); 10] = [
     (kind::RAW, TypeInfo { size: 0, pointer_offsets: &[] }),
     (kind::STRING, TypeInfo { size: 32, pointer_offsets: &[24] }),
     (kind::ARRAY, TypeInfo { size: 32, pointer_offsets: &[0x18 | AMBIGUOUS] }),
     (kind::ELEMENTS, TypeInfo { size: 16, pointer_offsets: &[] }),
     (kind::BIGINT, TypeInfo { size: 16, pointer_offsets: &[] }),
-    (kind::CONTINUATION, TypeInfo { size: 32, pointer_offsets: &[16, 24] }),
+    (kind::CONTINUATION, TypeInfo { size: 48, pointer_offsets: &[16, 24] }),
     (kind::POINTER, TypeInfo { size: 8, pointer_offsets: &[0] }),
     (kind::CLOSURE, TypeInfo { size: 16, pointer_offsets: &[8] }),
     (kind::UNION_16, TypeInfo { size: 16, pointer_offsets: &[8 | AMBIGUOUS] }),
@@ -73,8 +74,8 @@ impl TypeInfo {
     }
 
     /// Registers every type of a table of the compiler (the section `.rt_types`): the number of types and, for each one,
-    /// its id, its size with [`TUPLE`] added to that of a tuple, the number of its pointers and their offsets, all of
-    /// them 32-bit words. The ids of the tuples follow one another.
+    /// its id, its size with [`LIST`] added to that of a list, the number of its pointers and their offsets, all of
+    /// them 32-bit words. The ids of the lists follow one another.
     ///
     /// # Panics
     ///
@@ -84,19 +85,20 @@ impl TypeInfo {
         for _ in 0..*count {
             let ([id, size, pointers], after) = rest.split_first_chunk().expect("the table of types is cut");
             let (offsets, after) = after.split_at(*pointers as usize);
-            Self::register(*id, size & !TUPLE, offsets);
-            if size & TUPLE != 0 {
-                TUPLES[0].fetch_min(*id, Ordering::Relaxed);
-                TUPLES[1].fetch_max(id + 1, Ordering::Relaxed);
+            Self::register(*id, size & !LIST, offsets);
+            if size & LIST != 0 {
+                LISTS[0].fetch_min(*id, Ordering::Relaxed);
+                LISTS[1].fetch_max(id + 1, Ordering::Relaxed);
             }
             rest = after;
         }
     }
 
-    /// Whether the objects of a type are tuples of the program.
+    /// Whether the objects of a type are arrays or tuples.
     #[must_use]
-    pub fn is_tuple(type_id: u32) -> bool {
-        (TUPLES[0].load(Ordering::Relaxed)..TUPLES[1].load(Ordering::Relaxed)).contains(&type_id)
+    pub fn is_list(type_id: u32) -> bool {
+        let of_program = LISTS[0].load(Ordering::Relaxed)..LISTS[1].load(Ordering::Relaxed);
+        type_id == kind::ARRAY || of_program.contains(&type_id)
     }
 
     /// The entry of a type, from the copy of the current core.

@@ -40,7 +40,8 @@ block4(v12: ptr):
 
 - The parameters of the function are the values of its entry block, `block0`, which has no parameters of its own.
   Blocks are numbered in the order they are written.
-- The attribute `async` of a function goes before its span.
+- The attribute `async.R.R` of a function that waits goes before its span: the regions of its promise and of its state,
+  each one `heap` or `arena`.
 - `local name v3` between the line of the function and `block0` says that the value holds the variable `name` of the
   source, for the debugger (017 FR-002). `local name v3, 0, 1` says that the variable is in the field 1 of the object
   that the field 0 of the value holds. A variable that takes several values has a line for each one.
@@ -59,7 +60,7 @@ block4(v12: ptr):
 | `iadd.checked.unsigned v1, v2` | Two values |
 | `icmp.slt v1, v2`, `fcmp.lt v1, v2` | Two values; `eq`, `ne`, `slt`, `sle`, `sgt`, `sge`, `ult`, `ule`, `ugt` or `uge`, and `eq`, `ne`, `lt`, `le`, `gt` or `ge` |
 | `sext.i64 v1`, `cast.struct<2> v1` | The type of the result, then the value |
-| `alloc_heap struct<0>`, `alloc_heap array<i32>, v1` | The type; the capacity of an array |
+| `alloc_heap struct<0>`, `alloc_heap array<i32>, v1`, `alloc_beside struct<0>, v1` | The type; the capacity of an array, or the value the object will hold |
 | `load_field v1, 0`, `store_field.barrier v1, 0, v2`, `has_field v1, 1` | The object, the index of the field, the value |
 | `load_elem v1, v2`, `store_elem v1, v2, v3`, `array_push v1, v2` | The array, the index, the value |
 | `array_truncate v1, v2` | The array, the new length |
@@ -67,9 +68,13 @@ block4(v12: ptr):
 | `make_union 0, 1, v1`, `union_tag v1`, `union_payload v1, 1` | The union, the index of the member, the value |
 | `instance_of v1, struct<2>`, `checked_cast v1, struct<2>` | The object and the shape of the class |
 | `make_closure @f, v1` | The function and its environment, if it captures |
+| `bind_closure v1, v2` | The closure and the object |
 | `call @f(v1)`, `call_indirect v1(v2)`, `call_virtual v1, 0(v2)`, `call_runtime rt_x(v1)` | The callee and the arguments; for `call_virtual`, the receiver and the slot |
 | `jump block1(v1)`, `branch v1, block1, block2(v2)` | The edges with their arguments |
 | `switch v1, block9 [0: block1, 1: block2(v2)]` | The value, the default edge and the edge of each case |
 | `return v1`, `throw v1`, `unreachable` | The value, if any |
-| `suspend v1, block2(v3)`, `resume_point 1` | The promise and the block to continue at; the number of the state |
-| `promise_new i64`, `promise_resolve v1, v2`, `promise_reject v1, v2` | The type of the value; the promise and the value, absent for `void` |
+| `suspend v1, block2(v3)` | The promise and the block to continue at |
+| `promise_wait v1, v2, @f` | The promise, the state and the function that takes it |
+| `promise_of v1, "(f64\|undefined)"` | The promise and the type of the value it was made with, as text |
+| `promise_new.heap i64`, `promise_resolve v1, v2`, `promise_reject v1, v2` | The region and the type of the value; the promise and the value, absent for `void` |
+| `promise_state v1`, `promise_value v1`, `promise_reason v1` | The promise |

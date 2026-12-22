@@ -29,7 +29,8 @@ TypeScript API over `rt-crypto`, `rt-blake3` and `rt-argon2`.
 
 ```text
 std/crypto/{mod.ts, hash.ts, hmac.ts, aead.ts, sign.ts, kdf.ts, random.ts, keys.ts, tests/}
-crates/rt-std-crypto/src/{lib.rs, secret.rs, random.rs}
+crates/rt-std-crypto/src/{lib.rs, error.rs, secret.rs, hash.rs, hmac.rs, aead.rs, sign.rs, kdf.rs, x25519.rs, random.rs, keys.rs}
+crates/rt-crypto/      XChaCha20-Poly1305 and the generation of RSA keys are new in the copy
 crates/rt-argon2/      Argon2id written from RFC 9106
 crates/rt-blake3/      imported from blake3 (D-060, D-070)
 crates/rt-random/      copied from viuzi-random

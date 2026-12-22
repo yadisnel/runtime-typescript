@@ -302,14 +302,3 @@ pub fn object_member(types: &mut Interner, name: &str) -> Option<TypeId> {
         _ => None,
     }
 }
-
-/// A member every function has: `call`, `apply`, `bind` and `prototype`, whose types come with the library's
-/// declarations and read as the error type, `length` and `name`.
-pub fn function_member(name: &str) -> Option<TypeId> {
-    match name {
-        "call" | "apply" | "bind" | "prototype" => Some(well_known::ERROR),
-        "length" => Some(well_known::NUMBER),
-        "name" => Some(well_known::STRING),
-        _ => None,
-    }
-}

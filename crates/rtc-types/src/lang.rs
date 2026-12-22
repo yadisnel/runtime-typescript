@@ -6,8 +6,8 @@ use std::collections::HashMap;
 
 use rtc_swc::ast::{
     BinaryOp, CallExpr, Callee, Decl, Expr, ExprOrSpread, Function, Ident, Lit, MemberExpr, MemberProp, Module,
-    ModuleDecl, ModuleItem, Number, OptChainBase, OptChainExpr, Pat, Prop, PropOrSpread, ReturnStmt, Stmt,
-    TsEntityName, TsType, UnaryOp,
+    ModuleDecl, ModuleItem, Number, OptChainBase, OptChainExpr, Pat, Prop, PropOrSpread, ReturnStmt, Stmt, TaggedTpl,
+    Tpl, TplElement, TsEntityName, TsType, UnaryOp,
 };
 use rtc_swc::common::Span;
 use rtc_syntax::walk_mut::change_expressions;
@@ -23,11 +23,13 @@ const FOLDER: &str = "rt:lang/";
 const GLOBAL: &str = "globalThis";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 7] = [
+const MODULES: [(&str, &str, Option<&str>); 9] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
     ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
     ("rt:lang/number.ts", include_str!("../../../std/lang/number.ts"), Some("Number")),
+    ("rt:lang/bigint.ts", include_str!("../../../std/lang/bigint.ts"), Some("BigInt")),
+    ("rt:lang/boolean.ts", include_str!("../../../std/lang/boolean.ts"), Some("Boolean")),
     ("rt:lang/object.ts", include_str!("../../../std/lang/object.ts"), Some("Object")),
     ("rt:lang/globals.ts", include_str!("../../../std/lang/globals.ts"), Some(GLOBAL)),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
@@ -127,23 +129,22 @@ struct Members {
     constants: HashMap<(&'static str, String), f64>,
 }
 
-/// Makes each call of a member of the core a call of its function when `is_sound`, the program having no errors, and
-/// takes out the modules that nothing imports.
-pub(crate) fn link(program: &mut Program, is_sound: bool) {
-    let mut modules = std::mem::take(&mut program.modules);
-    if is_sound {
-        let members = Members::of(program, &modules);
-        for module in &mut modules {
-            let mut calls = Calls { program, members: &members, file: module.file, used: Vec::new() };
-            change_expressions(&mut module.ast, &mut |expr| calls.change(expr));
-            // What is still a member of a global is a value, not what a call calls.
-            change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
-            let used = calls.used.into_iter().filter(|file| *file != module.file);
-            let new: Vec<usize> = used.filter(|file| !module.imports.contains(file)).collect();
-            module.imports.extend(new);
-            module.imports.sort_unstable();
-            module.imports.dedup();
-        }
+/// Makes each call of a member of the core a call of its function, in a program without errors, and takes out the
+/// modules that nothing imports.
+pub(crate) fn link(program: &mut Program) {
+    let mut modules = program.take_modules();
+    crate::enum_objects::change(program, &mut modules);
+    let members = Members::of(program, &modules);
+    for module in &mut modules {
+        let mut calls = Calls { program, members: &members, file: module.file, used: Vec::new() };
+        change_expressions(&mut module.ast, &mut |expr| calls.change(expr));
+        // What is still a member of a global is a value, not what a call calls.
+        change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
+        let used = calls.used.into_iter().filter(|file| *file != module.file);
+        let new: Vec<usize> = used.filter(|file| !module.imports.contains(file)).collect();
+        module.imports.extend(new);
+        module.imports.sort_unstable();
+        module.imports.dedup();
     }
     program.set_modules(modules);
 }
@@ -257,6 +258,12 @@ fn value_of(expr: &Expr) -> Option<f64> {
     }
 }
 
+/// The template of `tagged` with its texts as they are written, which is what `String.raw` gives.
+fn as_written(tagged: &TaggedTpl) -> Tpl {
+    let text = |quasi: &TplElement| TplElement { cooked: Some(quasi.raw.clone().into()), ..quasi.clone() };
+    Tpl { span: tagged.span, exprs: tagged.tpl.exprs.clone(), quasis: tagged.tpl.quasis.iter().map(text).collect() }
+}
+
 struct Calls<'p> {
     program: &'p mut Program,
     members: &'p Members,
@@ -271,8 +278,20 @@ impl Calls<'_> {
         match expr {
             Expr::Call(call) => self.call(call, given),
             Expr::OptChain(chain) => self.chain(chain, given),
+            Expr::TaggedTpl(tagged) if self.is_string_raw(&tagged.tag) => {
+                let template = Expr::Tpl(as_written(tagged));
+                self.program.set_type(self.file, &template, well_known::STRING);
+                *expr = template;
+            }
             _ => {}
         }
+    }
+
+    /// Whether `tag` is the function `raw` of the global `String`.
+    fn is_string_raw(&self, tag: &Expr) -> bool {
+        let Expr::Member(member) = unparenthesized(tag) else { return false };
+        self.global(&member.obj) == Some("String")
+            && matches!(&member.prop, MemberProp::Ident(name) if *name.sym == *"raw")
     }
 
     /// Changes a member of a global that is read: a constant, or a function that something else will call.
@@ -442,6 +461,7 @@ impl Calls<'_> {
             (&members.of_global, global, None)
         } else {
             let object = self.program.type_of(self.file, &member.obj)?;
+            let object = self.program.stored_texts(object);
             let (global, elements) = receiver(&mut self.program.types, object)?;
             (&members.of_values, global, Some(elements))
         };
@@ -540,7 +560,9 @@ fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str, Vec<TypeI
     match types.get(ty).clone() {
         Type::Array { element, .. } => Some(("Array", vec![element])),
         Type::String | Type::StringLiteral(_) => Some(("String", Vec::new())),
-        Type::Number | Type::NumberLiteral(_) => Some(("Number", Vec::new())),
+        Type::Number | Type::NumberLiteral(_) | Type::Native(_) => Some(("Number", Vec::new())),
+        Type::Boolean | Type::BooleanLiteral(_) => Some(("Boolean", Vec::new())),
+        Type::BigInt => Some(("BigInt", Vec::new())),
         Type::EnumMember { value, .. } => receiver(types, value),
         Type::Param(param) => types.constraint(param).and_then(|constraint| receiver(types, constraint)),
         // The value before a `?.`.

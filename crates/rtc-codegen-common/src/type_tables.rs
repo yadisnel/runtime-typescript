@@ -4,15 +4,23 @@
 use std::collections::BTreeMap;
 use std::ops::Range;
 
-use rt_abi::TUPLE;
+use rt_abi::LIST;
 use rt_abi::error::ErrorClass;
 use rt_abi::object::kind::FIRST_PROGRAM;
 use rtc_ir::{Module, Op, Type};
 
-use crate::layout::{PromiseLayout, ShapeLayout, ValueLayout};
+use crate::layout::{BuiltInLayout, ShapeLayout, ValueLayout};
 
-/// The start of the key of a tuple, so that the ids of the tuples follow one another.
-const TUPLE_KEY: &str = "@tuple.";
+/// Whether `key` is that of a tuple or of an array. The key of a class ends in its fields, also when the class is a
+/// generic one named `array`.
+fn is_list(key: &str) -> bool {
+    key.starts_with("@tuple.") || (key.starts_with("array<") && key.ends_with('>'))
+}
+
+/// Whether `key` is that of a promise.
+fn is_promise(key: &str) -> bool {
+    key.starts_with("promise<") && key.ends_with('>')
+}
 
 /// The types and the module bindings of a module.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -62,11 +70,19 @@ impl TypeFragment {
                 key: layout.key,
             }
         });
-        let promises = promises(module).into_iter().map(|ty| {
-            let PromiseLayout { key, size, pointers } = PromiseLayout::of(module, ty);
-            TypeEntry { key, extends: None, size, pointers, vtable: None }
+        let built_in = objects(module).into_iter().filter_map(|ty| match ty {
+            Type::Array(element) => BuiltInLayout::array(module, &element),
+            Type::Promise(value) => Some(BuiltInLayout::promise(module, &value)),
+            _ => None,
         });
-        let mut types: Vec<TypeEntry> = shapes.chain(promises).collect();
+        let built_in = built_in.map(|BuiltInLayout { key, size, pointers }| TypeEntry {
+            key,
+            extends: None,
+            size,
+            pointers,
+            vtable: None,
+        });
+        let mut types: Vec<TypeEntry> = shapes.chain(built_in).collect();
         types.sort_by(|a, b| a.key.cmp(&b.key));
         types.dedup();
         let own = module.globals.iter().filter(|g| !g.external).map(|g| GlobalEntry {
@@ -77,13 +93,15 @@ impl TypeFragment {
     }
 }
 
-/// The types of the values of the promises a module makes or tells apart in a union.
-fn promises(module: &Module) -> Vec<&Type> {
+/// The types of the objects without a shape that a module makes or tells apart in a union.
+fn objects(module: &Module) -> Vec<Type> {
     let insts = module.functions.iter().flat_map(|f| &f.blocks).flat_map(|b| &b.insts);
-    let made = insts.filter_map(|inst| if let Op::PromiseNew(ty) = &inst.op { Some(ty) } else { None });
-    let members = module.unions.iter().flatten();
-    let members = members.filter_map(|m| if let Type::Promise(ty) = m { Some(&**ty) } else { None });
-    made.chain(members).collect()
+    let made = insts.filter_map(|inst| match &inst.op {
+        Op::Alloc { ty, .. } => Some(ty.clone()),
+        Op::PromiseNew { ty, .. } => Some(Type::promise(ty.clone())),
+        _ => None,
+    });
+    made.chain(module.unions.iter().flatten().cloned()).collect()
 }
 
 /// A type with its ids.
@@ -125,7 +143,10 @@ impl TypeTable {
             children.entry(entry.extends.as_deref()).or_default().push(entry);
         }
         let mut table = Self::default();
-        for root in children.get(&None).into_iter().flatten() {
+        // The promises and then the lists go last, so that the ids of each kind follow one another.
+        let mut roots: Vec<&TypeEntry> = children.get(&None).into_iter().flatten().copied().collect();
+        roots.sort_by_key(|root| (is_list(&root.key), is_promise(&root.key)));
+        for root in roots {
             table.number(root, &children);
         }
         Ok(table)
@@ -145,6 +166,13 @@ impl TypeTable {
         }
     }
 
+    /// The first id of the promises and how many there are.
+    #[must_use]
+    pub fn promises(&self) -> (u32, u32) {
+        let ids = self.types.values().filter(|ty| is_promise(&ty.entry.key)).map(|ty| ty.id);
+        ids.clone().min().map_or((0, 0), |first| (first, u32::try_from(ids.count()).unwrap_or(u32::MAX)))
+    }
+
     /// The types, in the order of their keys.
     pub fn types(&self) -> impl Iterator<Item = &NumberedType> {
         self.types.values()
@@ -158,8 +186,7 @@ impl TypeTable {
         types.sort_by_key(|ty| ty.id);
         let words = types.iter().flat_map(|ty| {
             let pointers = &ty.entry.pointers;
-            let is_tuple = ty.entry.key.starts_with(TUPLE_KEY);
-            [ty.id, ty.entry.size | if is_tuple { TUPLE } else { 0 }, count(pointers.len())]
+            [ty.id, ty.entry.size | if is_list(&ty.entry.key) { LIST } else { 0 }, count(pointers.len())]
                 .into_iter()
                 .chain(pointers.iter().copied())
         });
@@ -182,7 +209,7 @@ pub fn runtime_errors(key: &str) -> Option<Range<u32>> {
 mod tests {
     use rtc_ir::parser::parse;
 
-    use super::{TUPLE, TypeFragment, TypeTable, runtime_errors};
+    use super::{LIST, TypeFragment, TypeTable, runtime_errors};
 
     fn fragment(text: &str) -> TypeFragment {
         TypeFragment::of(&parse(&format!("module \"m.ts\"\nfile \"m.ts\"\n{text}")).expect("a module"))
@@ -213,12 +240,38 @@ mod tests {
     }
 
     #[test]
-    fn the_size_of_a_tuple_says_that_it_is_one() {
-        let table =
-            TypeTable::join([&fragment("shape 0 \"@tuple.f64\" { 0: f64 }\nshape 1 \"@object.1\" { n: f64 }\n")]);
-        let bytes = table.expect("a table").encode();
+    fn each_type_of_array_and_of_promise_is_a_type_of_the_program() {
+        let made = "shape 0 Point { x: f64 }\nunion 0 = array<f64> | array<struct<0>> | array<str> | promise<str>\n\
+                    fn @f() -> void span(m.ts:1:1) {\nblock0:\n    v0 = iconst.i64 0\n    \
+                    v1 = alloc_heap array<array<str>>, v0\n    v2 = promise_new.heap struct<0>\n    return\n}\n";
+        let table = TypeTable::join([&fragment(made)]).expect("a table");
+        let types: Vec<(&str, u32, &[u32])> =
+            table.types().map(|t| (&*t.entry.key, t.entry.size, &*t.entry.pointers)).collect();
+        let expected: [(&str, u32, &[u32]); 6] = [
+            ("Point{f64}", 16, &[]),
+            ("array<Point>", 32, &[25]),
+            ("array<array<str>>", 32, &[25]),
+            ("array<f64>", 32, &[25]),
+            ("promise<Point>", 40, &[16, 24, 32]),
+            ("promise<str>", 40, &[16, 24, 32]),
+        ];
+        assert_eq!(types, expected);
+    }
+
+    #[test]
+    fn the_lists_go_last_and_their_size_says_what_they_are() {
+        let text = "shape 0 \"@tuple.f64\" { 0: f64 }\nshape 1 \"@object.1\" { n: f64 }\nshape 2 \"array<f64>\" { n: f64 }\n\
+                    union 0 = array<f64> | promise<f64>\n";
+        let table = TypeTable::join([&fragment(text)]).expect("a table");
+        let mut ids: Vec<(u32, &str)> = table.types().map(|t| (t.id, &*t.entry.key)).collect();
+        ids.sort_unstable();
+        let expected = ["@object.1{f64}", "array<f64>{f64}", "promise<f64>", "@tuple.f64{f64}", "array<f64>"];
+        assert_eq!((table.promises(), TypeTable::default().promises()), ((258, 1), (0, 0)));
+        assert_eq!(ids, (256..).zip(expected).collect::<Vec<_>>());
+        let bytes = table.encode();
         let words: Vec<u32> = bytes.as_chunks().0.iter().map(|word| u32::from_le_bytes(*word)).collect();
-        assert_eq!(words, [2, 256, 16, 0, 257, 16 | TUPLE, 0]);
+        assert_eq!(words[words.len() - 7..], [259, 16 | LIST, 0, 260, 32 | LIST, 1, 25]);
+        assert_eq!(words[..8], [5, 256, 16, 0, 257, 16, 0, 258]);
     }
 
     #[test]

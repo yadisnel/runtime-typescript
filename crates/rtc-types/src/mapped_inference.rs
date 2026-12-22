@@ -1,0 +1,56 @@
+//! Inference through the mapped types of the library (007 T006): `Record<K, V>` learns `K` from the names of the
+//! properties of a value and `V` from their types, and `Partial<T>`, `Readonly<T>` and `Required<T>` learn `T` from the
+//! value itself.
+
+use crate::binder::Checker;
+use crate::intern::{Property, Type, TypeId};
+
+impl Checker {
+    /// Infers the type parameters of `params` that the utility type `name` over `args` names, from a value of type
+    /// `source`.
+    pub(crate) fn infer_mapped(
+        &mut self,
+        (name, args): (&str, &[TypeId]),
+        source: TypeId,
+        params: &[u32],
+        map: &mut Vec<(u32, TypeId)>,
+    ) {
+        if let Type::Utility { name: from, args: given } = self.types.get(source).clone() {
+            if from == name {
+                for (arg, given) in args.iter().zip(given) {
+                    self.infer(*arg, given, params, map);
+                }
+            }
+            return;
+        }
+        let expanded = self.types.expand(source);
+        let Type::Object { calls, .. } = self.types.get(expanded).clone() else { return };
+        let properties = self.types.declared_properties(expanded);
+        match (name, args) {
+            ("Record", [keys, value]) if !properties.is_empty() => {
+                let names: Vec<TypeId> =
+                    properties.iter().map(|p| self.types.intern(Type::StringLiteral(p.name.clone()))).collect();
+                let names = self.types.union(&names);
+                self.infer(*keys, names, params, map);
+                let types: Vec<TypeId> = properties.iter().map(|p| p.ty).collect();
+                let types = self.types.union(&types);
+                self.infer(*value, types, params, map);
+            }
+            ("Partial" | "Required" | "Readonly", [mapped]) => {
+                let undo = |p: Property| Property {
+                    optional: name == "Required" && p.optional,
+                    readonly: name != "Readonly" && p.readonly,
+                    ..p
+                };
+                let whole = self.types.object(properties.into_iter().map(undo).collect(), calls);
+                // Another argument that tells of the type itself comes first.
+                let mut told = Vec::new();
+                self.infer(*mapped, whole, params, &mut told);
+                map.extend(
+                    told.into_iter().filter(|(p, _)| map.iter().all(|(known, _)| known != p)).collect::<Vec<_>>(),
+                );
+            }
+            _ => {}
+        }
+    }
+}

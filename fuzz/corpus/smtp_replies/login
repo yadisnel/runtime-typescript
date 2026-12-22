@@ -1,0 +1,15 @@
+220 m
+250-m
+250 STARTTLS
+220 go
+250-m
+250 AUTH LOGIN
+334 a
+334 b
+235 ok
+250 ok
+250 ok
+250 ok
+354 go
+552 no
+250 ok

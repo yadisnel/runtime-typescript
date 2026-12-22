@@ -8,7 +8,8 @@ use rtc_analysis::Analysis;
 use rtc_analysis::model::{FunctionId, Model, Node};
 use rtc_analysis::subst::Env;
 use rtc_analysis::uses::MemberUseKind;
-use rtc_ir::Type;
+use rtc_ir::inst::Region;
+use rtc_ir::{Declaration, Initializers, Module as IrModule, Op, Suspends, Type};
 use rtc_swc::ast::{Class, Constructor, Decl, DefaultDecl, Expr, Function, ModuleDecl, ModuleItem, Stmt};
 use rtc_swc::common::{Span, Spanned};
 use rtc_syntax::source_map::LineIndex;
@@ -16,6 +17,7 @@ use rtc_types::File;
 use rtc_types::ir::{ModuleIr, Program, SymbolId, SymbolKind};
 use rtc_types::walk::{Visit, walk_class, walk_expr, walk_item, walk_module};
 
+use crate::body::{Body, to};
 use crate::captures::{Captures, names};
 use crate::context::{FunctionCx, Lower, ModuleCx, Shared, named};
 use crate::functions::Source;
@@ -51,16 +53,58 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         late,
         instances,
         recursive: RefCell::new(Vec::new()),
+        held: RefCell::default(),
     };
     let mut out = Lowered::default();
+    let mut initializers = Vec::new();
     for module in modules {
         let mut cx = begin(&shared, module, files);
         cx.module(module);
-        out.program.initializers.push(initializer(&module.name));
+        initializers.push((initializer(&module.name), model.waits_at_top(module.file)));
         out.program.modules.push(cx.out);
         out.unsupported.extend(cx.unsupported);
     }
+    crate::alloc::settle(&mut out.program, &shared.held.borrow());
+    out.program.initializers = if initializers.iter().any(|(_, waits)| *waits) {
+        out.program.modules.push(start(&initializers));
+        Initializers::Waiting(START.to_owned())
+    } else {
+        Initializers::Each(initializers.into_iter().map(|(name, _)| name).collect())
+    };
     out
+}
+
+/// The function that initializes the modules when one of them waits.
+const START: &str = "rt:start#@init";
+
+/// The module of [`START`], which runs `initializers`, each with whether it waits, one after another.
+fn start(initializers: &[(String, bool)]) -> IrModule {
+    let (name, span) = ("rt:start".to_owned(), rtc_ir::Span { file: 0, line: 1, column: 1 });
+    let mut body = Body::new(span);
+    let mut declarations = Vec::new();
+    for (function, waits) in initializers {
+        let ret = if *waits { Type::promise(Type::Void) } else { Type::Void };
+        declarations.push(Declaration {
+            name: function.clone(),
+            signature: rtc_ir::Signature { params: Vec::new(), ret: ret.clone() },
+        });
+        let call = Op::Call { function: function.clone(), args: Vec::new() };
+        if *waits {
+            let promise = body.emit(call, ret);
+            let next = body.block();
+            body.end(Op::Suspend { promise, then: to(next) });
+            body.go_to(next);
+        } else {
+            body.effect(call);
+        }
+    }
+    body.end(Op::Return(None));
+    let (params, locals, blocks) = body.finish(&[]).expect("a function without variables");
+    // The modules are initialized outside requests, where there is no arena.
+    let suspends = Some(Suspends { promise: Region::Heap, state: Region::Heap });
+    let ret = Type::promise(Type::Void);
+    let function = rtc_ir::Function { name: START.to_owned(), params, ret, suspends, span, locals, blocks };
+    IrModule { name: name.clone(), files: vec![name], declarations, functions: vec![function], ..IrModule::default() }
 }
 
 /// The state a module begins its lowering with.
@@ -169,10 +213,13 @@ impl ModuleCx<'_> {
         let position = self.out.functions.len();
         let name = initializer(&self.out.name);
         let mut function = FunctionCx::new(self, name, Type::Void, module.ast.span);
+        if function.cx.shared.model.waits_at_top(module.file) {
+            function.wait_in(module.ast.span)?;
+        }
         for item in &module.ast.body {
             function.item(item, module)?;
         }
-        function.body.end(rtc_ir::Op::Return(None));
+        function.body.end(Op::Return(None));
         let done = function.finish(module.ast.span)?;
         self.out.functions.insert(position, done);
         Ok(())
@@ -208,7 +255,7 @@ impl FunctionCx<'_, '_> {
 }
 
 /// The bindings of a module that something may read before their declaration runs: one that a function or another module
-/// reads, when the module is in an import cycle or runs a call before the declaration.
+/// reads, when the module is in an import cycle or runs a call or waits before the declaration.
 fn late_bindings(program: &Program, module: &ModuleIr, symbols: &Symbols) -> HashSet<SymbolId> {
     let mut reads = Reads { program, file: module.file, depth: 0, found: HashSet::new() };
     walk_module(&mut reads, &module.ast);
@@ -309,7 +356,7 @@ impl<'a> Visit<'a> for Reads<'_> {
     }
 }
 
-/// Whether the walk met something that runs a function: a call, a `new` or a tagged template. What is inside a function
+/// Whether the walk met something that runs a function: a call, a `new`, a tagged template or an `await`. What is inside a function
 /// does not run where it is written.
 struct Calls(bool);
 
@@ -321,7 +368,7 @@ impl<'a> Visit<'a> for Calls {
     fn expr(&mut self, expr: &'a Expr) {
         match expr {
             Expr::Arrow(_) => {}
-            Expr::Call(_) | Expr::New(_) | Expr::TaggedTpl(_) => self.0 = true,
+            Expr::Call(_) | Expr::New(_) | Expr::TaggedTpl(_) | Expr::Await(_) => self.0 = true,
             _ => walk_expr(self, expr),
         }
     }

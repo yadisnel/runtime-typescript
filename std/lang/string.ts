@@ -6,6 +6,7 @@
 
 import {
   integer,
+  localeChecked,
   stringCharAt,
   stringCharCodeAt,
   stringCodePointAt,
@@ -15,6 +16,7 @@ import {
   stringIsWellFormed,
   stringLastIndexOf,
   stringLength,
+  stringNormalize,
   stringPad,
   stringRepeat,
   stringReplace,
@@ -22,6 +24,7 @@ import {
   stringSplit,
   stringStartsWith,
   stringSubstring,
+  stringToLocaleCase,
   stringToLowerCase,
   stringToUpperCase,
   stringToWellFormed,
@@ -101,6 +104,10 @@ export function lastIndexOf(self: string, search: string, from?: number): number
   return stringLastIndexOf(self, search, from === undefined || from !== from ? END : from);
 }
 
+export function normalize(self: string, form?: string): string {
+  return stringNormalize(self, form === undefined ? "NFC" : form);
+}
+
 export function padEnd(self: string, length: number, fill?: string): string {
   return stringPad(self, length, fill === undefined ? " " : fill, true);
 }
@@ -168,6 +175,30 @@ export function startsWith(self: string, search: string, position?: number): boo
 
 export function substring(self: string, start: number, end?: number): string {
   return stringSubstring(self, start, end === undefined ? END : end);
+}
+
+/** The first of `locales`, which are all tags of a locale; an empty text when there is none. */
+function preferred(locales?: string | string[]): string {
+  if (locales === undefined) {
+    return "";
+  }
+  if (typeof locales === "string") {
+    return localeChecked(locales);
+  }
+  let first: string | undefined;
+  for (const locale of locales) {
+    const tag = localeChecked(locale);
+    first ??= tag;
+  }
+  return first ?? "";
+}
+
+export function toLocaleLowerCase(self: string, locales?: string | string[]): string {
+  return stringToLocaleCase(self, preferred(locales), false);
+}
+
+export function toLocaleUpperCase(self: string, locales?: string | string[]): string {
+  return stringToLocaleCase(self, preferred(locales), true);
 }
 
 export function toLowerCase(self: string): string {

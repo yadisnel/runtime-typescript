@@ -102,7 +102,7 @@ pub const CODES: &[Code] = &[
     Code { name: UNKNOWN_NAME, official: &[2304, 2552, 2591, 2690, 2693, 2749], meaning: "Name not found" },
     Code {
         name: DUPLICATE,
-        official: &[2300, 2451, 2323, 2393, 2528, 2717, 1117, 2567],
+        official: &[2300, 2451, 2323, 2393, 2528, 2717, 1117, 1118, 1119, 2567],
         meaning: "Duplicate identifier or default export",
     },
     Code { name: COMPARISON, official: &[2367, 2678], meaning: "Comparison that is always false" },

@@ -41,6 +41,11 @@ pub(crate) fn end(message: &str, code: i32) -> ! {
     }
 }
 
+/// Ends the process because nothing handles an error whose stack is `text` (005 FR-014).
+pub fn end_uncaught(text: &str) -> ! {
+    end(&format!("rt: uncaught error: {text}"), EXIT_UNCAUGHT)
+}
+
 /// A new error of the runtime with its trace, or the one of a core without memory.
 pub(crate) fn error(class: ErrorClass, code: &str, message: &str) -> NonNull<u8> {
     let Ok(error) = new_error(class, code, message) else { return out_of_memory() };

@@ -1,0 +1,10 @@
+12,12,12,53,67
+k:x+y,k:1+z,t:1+2
+a:b+3,a:b+3+c,a:b+3+4+x+y,a:b+3+d+e
+true,true,m:x|m:y
+3,5,5,11,17,18,20,9,<p>,<q>
+14 300 100 7
+2,TypeError
+46 this,a,b,this,a,b
+add,halved,Counter,twice,more,inner 2,1,1,1,0,1 1
+5 t,t 6 7,7

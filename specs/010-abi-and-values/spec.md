@@ -49,7 +49,8 @@ Independent test: the list of `contracts/api-rt-abi.md` equals the exported symb
 - **FR-003**: Optional and nullable pointer types use address 0 for `null` and address 8 for `undefined` (never a valid
   object address); `T | null | undefined` of a non-pointer type is a struct of a 1-byte tag and the value.
 - **FR-004**: Unions with a discriminant field of literal type are laid out as one struct per member sharing the header;
-  the type id tells the member. Other unions (`string | i32`) are a 1-byte tag and a payload of the largest member,
+  the type id tells the member. Each type of array and of promise has its own type id, which tells the members of
+  `number[] | string[]`. Other unions (`string | i32`) are a 1-byte tag and a payload of the largest member,
   with each member over 16 bytes boxed.
 - **FR-005**: Arrays are a header object with `length` (i64), `capacity` (i64) and a pointer to an element buffer;
   elements are stored unboxed by their element type; growth doubles capacity.

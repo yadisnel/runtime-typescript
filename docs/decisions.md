@@ -789,6 +789,20 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   it, as TLS 1.3 removed it and HTTP/2 forbids it (RFC 9113, section 9.2.1).
 - Affects: 032, 033
 
+## D-072. Each type of array and of promise has its own type id
+
+- Date and author: 22-12-2026, session, on a defect of 012
+- Context: every array had the type id 3 and the id of a promise depended only on how its value is held. The header is
+  what tells the members of a union of pointer types, so in `number[] | string[]` and in
+  `Promise<string> | Promise<Point>` the program always took the same member and read strings as numbers.
+- Decision: the table of the program has an entry for each type of array and of promise, whose key is the text of the
+  type, the same one in every module. The arrays of strings keep the id 3, because `rt_string_split` makes them.
+  `rt_alloc_array` takes the id, which changes the ABI to its version 2. The entry of an array has the same mark as
+  that of a tuple, and the ids of both follow one another, because `Array.isArray` looks for the id of an `unknown` in
+  that range. The program does not look at the type of the elements in the buffer because an empty array has no buffer, and the
+  buffers of `Point[]` and of `string[]` have the same type of element.
+- Affects: 010, 011, 012
+
 ## D-073. The functions of `Math` come from `libm`
 
 - Date and author: 22-12-2026, session, on 019 FR-006
@@ -844,3 +858,39 @@ The decision that makes an experimental module stable (040 FR-014) has this form
 - `every_module_has_a_contract_and_checks` in `crates/rt-cli/tests/habits.rs` checks the declarations of the 35 modules
   without exceptions.
 - Affects: 003, 016, 030, 033, 034, 036, 038, 039, 044, 047, 049, 050, 051, 053, 055, 067, 069
+
+## D-076. The vector instructions of `rt-std-json`
+
+- Date and author: 22-12-2026, session, on 026 T005
+- Context: 026 finds the tokens of a text with vector instructions, which ordinary code may only call in an `unsafe`
+  block, as in D-067 and D-070. Its text asked for SSE4.2. The code only compares bytes, for which SSE2 is enough
+  and no detection is needed.
+- Decision: `rt-std-json` keeps its `unsafe` in `src/arch/`: the calls to the code of each processor and the loads of a
+  vector from an array of its size. The rest of the crate denies it, and `cargo xtask check-deps` fails when another
+  file lifts the lint. Every x86-64 processor has SSE2 and every arm64 one has NEON. AVX2 is chosen when the processor has it. The tests compare
+  every path with the portable one.
+- Affects: 001, 026
+
+## D-077. The vector instructions of `rt-std-encoding`
+
+- Date and author: 22-12-2026, session, on 027 T005
+- Context: 027 asks for base64, base32 and hexadecimal with vector instructions, which ordinary code may only call in an
+  `unsafe` block, as in D-067, D-070 and D-076. The algorithms need a byte shuffle, which SSE2 does not have.
+- Decision: `rt-std-encoding` keeps its `unsafe` in `src/arch/`, and `cargo xtask check-deps` fails when another file
+  lifts the lint. As in D-070, SSE4.1 and AVX2 are chosen when the processor has them, NEON on arm64, and the portable
+  code elsewhere. Only base64 has an AVX2 path, the one SC-002 of 027 measures. The vector code does whole blocks. The
+  portable code does the rest of the text and finds the place of an error. The tests compare every path with the
+  portable one.
+- Affects: 001, 027
+
+## D-079. The binary `rt` unwinds a panic
+
+- Date and author: 22-12-2026, session, on 064 FR-001
+- Context: `rt lsp` answers a request whose handler panics with an error, writes the reason in the log of the editor and
+  goes on. It does so with `catch_unwind`, which catches nothing under `panic = "abort"`, the choice of the `release`
+  profile. The editor would lose its server at the first defect.
+- Decision: the profile `toolchain` inherits `release` and unwinds. `cargo build --profile toolchain -p rt-cli` builds
+  the `rt` that ships. `librt_start.a` and the programs that rt compiles keep `release`, where a panic aborts (002
+  FR-022). A test of Cargo unwinds under any profile. For that reason `crates/rt-lsp/tests/profile.rs` runs a program
+  built with that profile: a server that panics in every request has to answer all of them.
+- Affects: 001, 058, 064

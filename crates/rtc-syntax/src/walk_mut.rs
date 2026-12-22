@@ -9,21 +9,65 @@ use rtc_swc::ast::{
     VarDeclarator,
 };
 
+/// What changes a module as it is walked.
+pub trait Change {
+    /// Changes an expression, whose parts are changed.
+    fn expr(&mut self, expr: &mut Expr);
+
+    /// Changes a declaration, whose parts are changed, and gives the statements to add after it.
+    fn decl(&mut self, _decl: &mut Decl) -> Vec<Stmt> {
+        Vec::new()
+    }
+}
+
+/// The change of each expression alone.
+struct Each<'f>(&'f mut dyn FnMut(&mut Expr));
+
+impl Change for Each<'_> {
+    fn expr(&mut self, expr: &mut Expr) {
+        (self.0)(expr);
+    }
+}
+
+/// Gives each expression and each declaration of `module` to `change`, their parts before them.
+pub fn change_module(module: &mut Module, change: &mut dyn Change) {
+    Walk { change }.items(&mut module.body);
+}
+
 /// Gives each expression of `module` to `change`, the parts of an expression before it.
 pub fn change_expressions(module: &mut Module, change: &mut dyn FnMut(&mut Expr)) {
-    let mut walk = Walk { change };
-    module.body.iter_mut().for_each(|item| walk.item(item));
+    change_module(module, &mut Each(change));
+}
+
+/// Gives `expr` to `change`, its parts before it.
+pub fn change_expression(expr: &mut Expr, change: &mut dyn FnMut(&mut Expr)) {
+    Walk { change: &mut Each(change) }.expr(expr);
 }
 
 struct Walk<'f> {
-    change: &'f mut dyn FnMut(&mut Expr),
+    change: &'f mut dyn Change,
 }
 
 impl Walk<'_> {
+    fn items(&mut self, items: &mut Vec<ModuleItem>) {
+        for mut item in std::mem::take(items) {
+            let after = match &mut item {
+                ModuleItem::Stmt(Stmt::Decl(decl)) => self.decl(decl),
+                ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => self.decl(&mut export.decl),
+                item => {
+                    self.item(item);
+                    Vec::new()
+                }
+            };
+            items.push(item);
+            items.extend(after.into_iter().map(ModuleItem::Stmt));
+        }
+    }
+
+    /// An item that is no declaration of names.
     fn item(&mut self, item: &mut ModuleItem) {
         match item {
             ModuleItem::Stmt(stmt) => self.stmt(stmt),
-            ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => self.decl(&mut export.decl),
             ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultExpr(export)) => self.expr(&mut export.expr),
             ModuleItem::ModuleDecl(ModuleDecl::ExportDefaultDecl(export)) => match &mut export.decl {
                 DefaultDecl::Class(class) => self.class(&mut class.class),
@@ -35,9 +79,16 @@ impl Walk<'_> {
         }
     }
 
-    fn stmts(&mut self, stmts: &mut [Stmt]) {
-        for stmt in stmts {
-            self.stmt(stmt);
+    fn stmts(&mut self, stmts: &mut Vec<Stmt>) {
+        for mut stmt in std::mem::take(stmts) {
+            let after = if let Stmt::Decl(decl) = &mut stmt {
+                self.decl(decl)
+            } else {
+                self.stmt(&mut stmt);
+                Vec::new()
+            };
+            stmts.push(stmt);
+            stmts.extend(after);
         }
     }
 
@@ -45,7 +96,8 @@ impl Walk<'_> {
         match stmt {
             Stmt::Block(block) => self.stmts(&mut block.stmts),
             Stmt::Expr(expr) => self.expr(&mut expr.expr),
-            Stmt::Decl(decl) => self.decl(decl),
+            // The body of a label, which may only be a function.
+            Stmt::Decl(decl) => drop(self.decl(decl)),
             Stmt::Return(ret) => self.exprs(&mut ret.arg),
             Stmt::Throw(throw) => self.expr(&mut throw.arg),
             Stmt::If(branch) => {
@@ -126,7 +178,12 @@ impl Walk<'_> {
         }
     }
 
-    fn decl(&mut self, decl: &mut Decl) {
+    fn decl(&mut self, decl: &mut Decl) -> Vec<Stmt> {
+        self.decl_parts(decl);
+        self.change.decl(decl)
+    }
+
+    fn decl_parts(&mut self, decl: &mut Decl) {
         match decl {
             Decl::Var(var) => self.declarators(&mut var.decls),
             Decl::Using(using) => self.declarators(&mut using.decls),
@@ -139,7 +196,7 @@ impl Walk<'_> {
                     body = Some(&mut inner.body);
                 }
                 if let Some(TsNamespaceBody::TsModuleBlock(block)) = body {
-                    block.body.iter_mut().for_each(|item| self.item(item));
+                    self.items(&mut block.body);
                 }
             }
             Decl::TsTypeAlias(_) | Decl::TsInterface(_) => {}
@@ -243,7 +300,7 @@ impl Walk<'_> {
 
     fn expr(&mut self, expr: &mut Expr) {
         self.parts(expr);
-        (self.change)(expr);
+        self.change.expr(expr);
     }
 
     /// The parts of an expression.

@@ -4,10 +4,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use rt_cli::analysis::{Analysis, analyse};
-use rt_cli::manifest;
-use rt_cli::pool::Threads;
-use rt_cli::project::Project;
+use rt_project::analysis::{Analysis, analyse};
+use rt_project::manifest;
+use rt_project::pool::Threads;
+use rt_project::project::Project;
 use rtc_diag::{Diagnostic, Origin, Report, terminal};
 use rtc_resolve::provider::MemoryProvider;
 

@@ -154,7 +154,7 @@ block0:
     v24 = cast.struct<4> v23
     v25 = load_field v24, 1
     v26 = call_indirect v25()
-    v27 = alloc_heap struct<8> span(26:18)
+    v27 = alloc_stack struct<8> span(26:18)
     v28 = fconst.f64 5.0 span(26:29)
     call @main.ts#Walker.@constructor(v27, v28) span(26:18)
     v29 = cast.ptr v27
@@ -170,20 +170,20 @@ block0:
     v39 = cast.struct<0> v1 span(27:13)
     v40 = load_field v39, 0
     v41 = iconst.i32 10 span(27:10)
-    v42 = iconst.i8 0
+    v42 = iconst.i8 1
     v43 = call_runtime rt_number_to_string(v40, v41, v42)
     v44 = strconst " "
-    v45 = iconst.i8 0
+    v45 = iconst.i8 1
     v46 = call_runtime rt_string_concat(v43, v44, v45)
     v47 = cast.struct<0> v7 span(27:24)
     v48 = load_field v47, 0
     v49 = iconst.i32 10 span(27:10)
-    v50 = iconst.i8 0
+    v50 = iconst.i8 1
     v51 = call_runtime rt_number_to_string(v48, v49, v50)
-    v52 = iconst.i8 0
+    v52 = iconst.i8 1
     v53 = call_runtime rt_string_concat(v46, v51, v52)
     v54 = strconst " "
-    v55 = iconst.i8 0
+    v55 = iconst.i8 1
     v56 = call_runtime rt_string_concat(v53, v54, v55)
     v57 = iconst.i1 1 span(27:40)
     v58 = call @main.ts#flip(v57) span(27:35)
@@ -192,31 +192,31 @@ block0:
     v61 = call_indirect v60()
     v62 = cast.struct<2> v61
     v63 = load_field v62, 1
-    v64 = iconst.i8 0 span(27:10)
+    v64 = iconst.i8 1 span(27:10)
     v65 = call_runtime rt_string_concat(v56, v63, v64)
     v66 = strconst " "
-    v67 = iconst.i8 0
+    v67 = iconst.i8 1
     v68 = call_runtime rt_string_concat(v65, v66, v67)
     v69 = cast.struct<2> v15 span(27:63)
     v70 = load_field v69, 1
-    v71 = iconst.i8 0 span(27:10)
+    v71 = iconst.i8 1 span(27:10)
     v72 = call_runtime rt_string_concat(v68, v70, v71)
     v73 = strconst " "
-    v74 = iconst.i8 0
+    v74 = iconst.i8 1
     v75 = call_runtime rt_string_concat(v72, v73, v74)
     v76 = cast.struct<6> v26 span(27:77)
     v77 = load_field v76, 0
-    v78 = iconst.i8 0 span(27:10)
+    v78 = iconst.i8 1 span(27:10)
     v79 = call_runtime rt_string_concat(v75, v77, v78)
     v80 = strconst " "
-    v81 = iconst.i8 0
+    v81 = iconst.i8 1
     v82 = call_runtime rt_string_concat(v79, v80, v81)
     v83 = cast.struct<9> v38 span(27:89)
     v84 = load_field v83, 0
     v85 = iconst.i32 10 span(27:10)
-    v86 = iconst.i8 0
+    v86 = iconst.i8 1
     v87 = call_runtime rt_number_to_string(v84, v85, v86)
-    v88 = iconst.i8 0
+    v88 = iconst.i8 1
     v89 = call_runtime rt_string_concat(v82, v87, v88)
     return v89 span(27:3)
 }
@@ -251,7 +251,7 @@ fn @main.ts#Walker.step.@arrow(v0: struct<10>) -> ptr span(main.ts:18:25) {
     local by v0, 1
     local to v0, 0
 block0:
-    v1 = alloc_heap struct<8> span(18:31)
+    v1 = alloc_stack struct<8> span(18:31)
     v2 = load_field v0, 0 span(18:42)
     call @main.ts#Walker.@constructor(v1, v2) span(18:31)
     v3 = cast.ptr v1

@@ -77,18 +77,21 @@ fn bash_offers_commands_options_and_values() {
 #[test]
 fn info_describes_the_toolchain_and_the_project() {
     let project = Project::app(&[("user-cache/rt/c", "123"), (".rt/cache/a", "12345")]);
-    let more = "[server]\nport = 8080\n[database]\nurl = \"postgres://me:secret@host/db\"\n[log]\nredact = [\"a\"]\n";
+    let more = "[server]\nport = 8080\n[database]\nurl = \"postgres://me:secret@host/db\"\n[log]\nredact = [\"a\"]\n\
+        [tls]\nca_account = \"kid\"\nca_account_key = \"the secret\"\n";
     project.write("rt.toml", format!("{MANIFEST}{more}").as_bytes());
     let ran = project.rt("info");
     assert_eq!((ran.code, ran.err.as_str()), (0, ""));
     let expected = [
-        "  ABI         1\n",
+        &format!("  ABI         {}\n", rt_abi::ABI_VERSION),
         "  user cache  3 bytes\n",
         "\napp 1.0.0\n",
         "  cache       5 bytes\n",
         "  server.port = 8080\n",
         "  database.url = (hidden)\n",
         "  log.redact = [\"a\"]\n",
+        "  tls.ca_account = \"kid\"\n",
+        "  tls.ca_account_key = (hidden)\n",
         "  server.hostname = \"0.0.0.0\"  (default)\n",
     ];
     for part in expected {

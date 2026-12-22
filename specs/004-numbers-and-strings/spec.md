@@ -95,7 +95,7 @@ Acceptance scenarios:
   JavaScript does for the same values.
 - **FR-006**: Integer overflow of `+`, `-`, `*`, unary `-`, `++`, `--` and the compound assignments throws `RangeError`
   with code `ERR_INT_OVERFLOW` in development builds and wraps modulo 2^n in release builds; division by zero on
-  `idiv` and `irem` throws `RangeError` `ERR_DIV_ZERO` in both.
+  `idiv` and `irem`, and `%` of two integers when the second is 0, throw `RangeError` `ERR_DIV_ZERO` in both.
 - **FR-007**: Bitwise operators on `i32`, `u32`, `i64`, `u64` and `u8` operate natively on that width; on `number` they
   follow ECMAScript `ToInt32` and `ToUint32`.
 - **FR-008**: A variable of type `number` is held as an `i64` register only when the analysis of 008 proves that every

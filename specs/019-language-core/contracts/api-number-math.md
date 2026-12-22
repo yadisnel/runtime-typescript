@@ -553,6 +553,8 @@ function BigInt(value: string | f64 | bigint | boolean): bigint;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
+A number with decimals, a `NaN` or an infinity throws `RangeError` `ERR_NOT_INTEGER`; a text that is no integer,
+`SyntaxError` `ERR_BIGINT_SYNTAX`.
 
 ### `BigInt.asIntN`
 
@@ -561,6 +563,7 @@ static asIntN(bits: i32, value: bigint): bigint;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
+`bits` below 0 or over 2^53 − 1 throws `RangeError` `ERR_BIGINT_RANGE`.
 
 ### `BigInt.asUintN`
 
@@ -569,6 +572,7 @@ static asUintN(bits: i32, value: bigint): bigint;
 ```
 
 ECMAScript 2025 semantics, checked by the selected test262 tests.
+`bits` below 0 or over 2^53 − 1 throws `RangeError` `ERR_BIGINT_RANGE`.
 
 ### `BigInt.prototype.toString`
 

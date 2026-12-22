@@ -71,7 +71,7 @@ fn only_the_main_module_and_the_tests_wait_at_their_top() {
 
 #[test]
 fn the_declarations_of_the_environment_have_no_error() {
-    let file = rtc_types::File { name: "rt-env.d.ts", text: rt_cli::templates::RT_ENV };
+    let file = rtc_types::File { name: "rt-env.d.ts", text: rt_project::templates::RT_ENV };
     assert_eq!(rtc_types::check(&[file]).diagnostics, []);
 }
 
@@ -257,7 +257,7 @@ fn links_are_followed() {
 
 #[test]
 fn an_option_of_tsconfig_that_rt_needs_and_is_changed_is_a_warning() {
-    let right = rt_cli::templates::TSCONFIG;
+    let right = rt_project::templates::TSCONFIG;
     let app = |config: &str| {
         let project = Project::app(&[("src/main.ts", "export {};\n"), ("tsconfig.json", config)]);
         project.rt("check")
@@ -297,7 +297,7 @@ fn an_option_of_tsconfig_that_rt_needs_and_is_changed_is_a_warning() {
 
 #[test]
 fn an_option_that_tsconfig_inherits_counts() {
-    let base = rt_cli::templates::TSCONFIG;
+    let base = rt_project::templates::TSCONFIG;
     let own = "{ \"extends\": \"./base.json\", \"include\": [\"rt-env.d.ts\", \"src\", \"tests\"] }";
     let project = Project::app(&[("src/main.ts", "export {};\n"), ("tsconfig.json", own), ("base.json", base)]);
     assert_eq!(project.rt("check").err, "checked 1 module: no errors\n");
@@ -313,7 +313,7 @@ fn the_declarations_of_an_older_toolchain_are_written_again() {
     let project = Project::app(&[("src/main.ts", "export {};\n"), ("rt-env.d.ts", "type i32 = number;\n")]);
     let read = |project: &Project| fs::read_to_string(project.0.join("rt-env.d.ts"));
     project.rt("check");
-    assert_eq!(read(&project).expect("the file"), rt_cli::templates::RT_ENV);
+    assert_eq!(read(&project).expect("the file"), rt_project::templates::RT_ENV);
     fs::remove_file(project.0.join("rt-env.d.ts")).expect("removed");
     project.rt("check");
     assert!(read(&project).is_err(), "a project without the file keeps being without it");

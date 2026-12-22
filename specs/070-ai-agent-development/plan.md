@@ -29,7 +29,7 @@ A migration tool in the compiler family, skills shipped with the toolchain, and 
 
 ```text
 crates/rt-migrate/src/{next.rs, express.rs, remix.rs, react.rs, report.rs}
-crates/rt-cli/templates/skills/
+crates/rt-project/templates/skills/
 evals/{tasks/, results/}
 crates/xtask/src/agent_eval.rs
 ```

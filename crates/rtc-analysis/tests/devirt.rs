@@ -111,6 +111,18 @@ fn functions_objects_hold_are_values() {
 }
 
 #[test]
+fn a_computed_key_calls_any_of_the_members_it_may_name() {
+    let text = concat!(
+        "class A { one(): number { return 1; } two(): number { return 2; } static up() { return 3; } static down() { return 4; } }\n",
+        "function f(a: A, key: \"one\" | \"two\", way: \"up\" | \"down\"): number { return a[key]() + A[way]() + a[\"one\"](); }\n",
+        "console.log(f(new A(), \"two\", \"up\"));\n",
+    );
+    assert_eq!(decision(text, "a[key]()"), ("mixed A.one A.two".to_owned(), Why::Keyed));
+    assert_eq!(decision(text, "A[way]()"), ("mixed A.up A.down".to_owned(), Why::Keyed));
+    assert_eq!(decision(text, "a[\"one\"]()"), ("direct A.one".to_owned(), Why::OneImplementation));
+}
+
+#[test]
 fn super_calls_and_statics_are_direct() {
     let text = concat!(
         "class A { constructor(readonly n: number) {} m(): number { return 1; } static s = (): number => 1; }\n",

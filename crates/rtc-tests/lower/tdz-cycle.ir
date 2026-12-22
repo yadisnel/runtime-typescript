@@ -84,7 +84,7 @@ block1:
 block2:
     v2 = load_global 0
     v3 = call @b.ts#readsA() span(4:14)
-    v4 = iconst.i8 0 span(4:10)
+    v4 = iconst.i8 1 span(4:10)
     v5 = call_runtime rt_string_concat(v2, v3, v4)
     return v5 span(4:3)
 }

@@ -27,12 +27,21 @@ pub const IO_PATHS: &[&str] = &["std::fs", "std::net", "std::process", "std::thr
 /// Crates allowed to use `unsafe` (constitution, Engineering standards); every other crate forbids it at its root.
 pub const UNSAFE_ALLOWED: &[&str] = &["rt-engine", "rt-gc", "rt-abi", "rt-start", "rtc-codegen-harness"];
 
-/// Crates that may use `unsafe` in one folder or file of their sources only (D-067, D-070), with that path.
-pub const UNSAFE_MODULES: &[(&str, &str)] =
-    &[("rt-blake3", "src/arch"), ("rt-crypto", "src/arch"), ("rt-hash", "src/arch"), ("rt-random", "src/sys.rs")];
+/// Crates that may use `unsafe` in one folder or file of their sources only (D-067, D-070, D-076, D-077), with that path.
+pub const UNSAFE_MODULES: &[(&str, &str)] = &[
+    ("rt-blake3", "src/arch"),
+    ("rt-crypto", "src/arch"),
+    ("rt-hash", "src/arch"),
+    ("rt-random", "src/sys.rs"),
+    ("rt-std-encoding", "src/arch"),
+    ("rt-std-json", "src/arch"),
+];
 
 /// Directories that hold the product, where npm must not appear.
 pub const PRODUCT_DIRS: &[&str] = &["crates", "std", "registry", "examples", "editors", "e2e"];
+
+/// The extension of VS Code, which the editor reads as a package of npm (D-033).
+pub const EXTENSION_DIR: &str = "editors/vscode";
 
 const NPM_FILES: &[&str] = &["package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "bun.lockb"];
 const SCRIPT_EXTENSIONS: &[&str] = &["ts", "tsx", "mts", "js", "mjs", "cjs"];
@@ -263,6 +272,20 @@ fn pure_io(root: &Path, dir: &Path) -> std::io::Result<Vec<Finding>> {
     Ok(findings)
 }
 
+/// Whether a file of the extension of VS Code, by its path in it, needs npm: its manifest names packages or scripts, or
+/// a script loads something other than the editor, Node and the files beside it.
+pub fn needs_npm(name: &str, text: &str) -> bool {
+    if name == "package.json" {
+        let named = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "scripts"];
+        return named.iter().any(|key| text.contains(&format!("\"{key}\"")));
+    }
+    let given = |rest: &str| ["\"vscode\")", "\"node:", "\"./"].iter().any(|known| rest.starts_with(known));
+    let script = Path::new(name).extension().is_some_and(|ext| SCRIPT_EXTENSIONS.iter().any(|s| ext == *s));
+    NPM_FILES.contains(&name)
+        || name.contains("node_modules/")
+        || (script && text.split("require(").skip(1).any(|rest| !given(rest)))
+}
+
 fn npm(root: &Path) -> std::io::Result<Vec<Finding>> {
     let mut findings = Vec::new();
     for top in PRODUCT_DIRS {
@@ -274,6 +297,12 @@ fn npm(root: &Path) -> std::io::Result<Vec<Finding>> {
             }
             let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
             let script = file.extension().is_some_and(|ext| SCRIPT_EXTENSIONS.iter().any(|s| ext == *s));
+            if let Some(own) = path.strip_prefix(EXTENSION_DIR).and_then(|own| own.strip_prefix('/')) {
+                if needs_npm(own, &std::fs::read_to_string(&file).unwrap_or_default()) {
+                    findings.push(Finding::NpmReference(path));
+                }
+                continue;
+            }
             let bad_source = script && {
                 let text = std::fs::read_to_string(&file).unwrap_or_default();
                 calls_require(&text) || text.contains("from \"npm:") || text.contains("from 'npm:")

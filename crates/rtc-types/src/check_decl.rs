@@ -7,7 +7,7 @@ use rtc_swc::ast::{
 };
 use rtc_swc::common::{Span, Spanned};
 
-use crate::binder::{Checker, ResultLiterals, ReturnContext, SymbolKind};
+use crate::binder::{BodyRuns, Checker, ResultLiterals, ReturnContext, SymbolKind};
 use crate::codes;
 use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
 use crate::patterns::Binding;
@@ -43,6 +43,15 @@ impl Checker {
             {
                 self.declared.exported_names.insert((file, span.lo));
             }
+            if let ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) = item
+                && let Decl::Var(var) = &export.decl
+            {
+                let mut names = Vec::new();
+                for declarator in &var.decls {
+                    crate::patterns::pattern_names(&declarator.name, &mut names);
+                }
+                self.declared.exported_names.extend(names.into_iter().map(|(_, span)| (file, span.lo)));
+            }
         }
         self.bind_early_aliases(module);
         self.hoist_all(&items);
@@ -61,10 +70,14 @@ impl Checker {
             Hoisted::Decl(Decl::Var(var)) if var.kind == VarDeclKind::Const => Some(var.decls.iter()),
             _ => None,
         });
-        let pending = keys.flatten().filter_map(crate::enum_constants::key_of_const).collect();
+        let declarators: Vec<&rtc_swc::ast::VarDeclarator> = keys.flatten().collect();
+        let pending = declarators.iter().copied().filter_map(crate::enum_constants::key_of_const).collect();
+        let consts = declarators.into_iter().filter_map(crate::enum_constants::constant_of).collect();
         let outer = std::mem::replace(&mut self.declared.pending_keys, pending);
+        let outer_consts = std::mem::replace(&mut self.declared.pending_consts, consts);
         self.hoist_scope(items);
         self.declared.pending_keys = outer;
+        self.declared.pending_consts = outer_consts;
     }
 
     fn hoist_scope(&mut self, items: &[Hoisted<'_>]) {
@@ -364,6 +377,7 @@ impl Checker {
             ModuleItem::ModuleDecl(_) => None,
         });
         self.declared.auto_lets.assigned_names.push(assigned_names(statements));
+        self.declared.block_assignments.push(crate::flow::last_assignments_of_module(module));
         for item in &module.body {
             match item {
                 ModuleItem::Stmt(stmt) => self.check_stmt(stmt),
@@ -373,6 +387,7 @@ impl Checker {
                 }
             }
         }
+        self.declared.block_assignments.pop();
         self.declared.auto_lets.assigned_names.pop();
         self.check_ambient_values(module);
     }
@@ -1461,6 +1476,17 @@ impl Checker {
         self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] })
     }
 
+    /// When the body of the function about to be checked runs.
+    fn when_it_runs(&mut self, kind: crate::lib_types::FunctionKind) -> BodyRuns {
+        let immediate = std::mem::take(&mut self.declared.immediate);
+        let of_value = std::mem::take(&mut self.declared.members.of_value);
+        match (immediate, of_value || kind.is_expression) {
+            (true, _) => BodyRuns::Here,
+            (false, true) => BodyRuns::AsValue,
+            (false, false) => BodyRuns::Later,
+        }
+    }
+
     fn check_callable_body(
         &mut self,
         params: &[&Pat],
@@ -1469,7 +1495,7 @@ impl Checker {
         contextual: Option<&Signature>,
     ) -> TypeId {
         let kind = std::mem::take(&mut self.function_kind);
-        let immediate = std::mem::take(&mut self.declared.immediate);
+        let runs = self.when_it_runs(kind);
         let literals = std::mem::take(&mut self.declared.result_literals);
         self.check_optional_patterns(params, body.is_some());
         self.push_scope();
@@ -1479,14 +1505,16 @@ impl Checker {
         if let (Some(annotation), Some(target)) = (return_type, declared) {
             self.check_result_annotation(kind, annotation, target, body.is_some());
         }
+        let expected_yield = contextual.filter(|_| declared.is_none()).and_then(|c| self.expected_yield(kind, c.ret));
         let context = ReturnContext {
             declared,
+            expected_yield,
             expected: contextual
                 .map(|c| self.return_target(kind, c.ret))
                 .filter(|ty| !matches!(*ty, well_known::ERROR | well_known::VOID)),
             scope: self.scopes.len(),
             kind,
-            immediate,
+            runs,
             literals,
             start: body_start(body),
             frames: self.narrowing.len(),

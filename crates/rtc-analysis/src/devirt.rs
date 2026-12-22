@@ -7,9 +7,7 @@ use rtc_swc::ast::Expr;
 use rtc_types::intern::{Property, Type, TypeId};
 
 use crate::compat::{Admits, admits, may_be_library};
-use crate::model::{
-    ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, member_name, peel, super_name,
-};
+use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel, super_name};
 use crate::reach::Reach;
 use crate::uses::{CallSite, Uses};
 
@@ -53,6 +51,8 @@ pub enum Why {
     Held,
     /// The program does not declare it.
     Library,
+    /// The value of a computed key tells which member it is.
+    Keyed,
     /// The receiver may be an object of the library, whose types are structural too.
     MaybeLibrary,
 }
@@ -165,19 +165,38 @@ impl Resolver<'_, '_> {
         around.into_iter().find_map(|f| self.model.functions[f].class)
     }
 
+    /// The decision for the call of `member`: the one of its name, or all the functions of the names its key may be.
     fn member(&mut self, id: FunctionId, file: usize, member: &rtc_swc::ast::MemberExpr) -> Decision {
-        let Some(name) = member_name(&member.prop) else { return Decision { target: Target::Value, why: Why::Held } };
+        let names = self.model.member_names(file, &member.prop);
+        let mut decisions: Vec<Decision> = Vec::new();
+        for name in &names {
+            let decision = self.named_member(id, file, member, name);
+            // No library type has a method named by a number: it is an element of an array or a tuple.
+            let is_element = decision.target == Target::Native && name.parse::<f64>().is_ok();
+            decisions.push(if is_element { Decision { target: Target::Value, why: Why::Held } } else { decision });
+        }
+        match decisions.len() {
+            0 => Decision { target: Target::Value, why: Why::Held },
+            1 => decisions.remove(0),
+            _ => {
+                let functions: BTreeSet<FunctionId> = decisions.iter().flat_map(|d| d.target.functions()).collect();
+                Decision { target: Target::Mixed(functions.into_iter().collect()), why: Why::Keyed }
+            }
+        }
+    }
+
+    fn named_member(&mut self, id: FunctionId, file: usize, member: &rtc_swc::ast::MemberExpr, name: &str) -> Decision {
         if let Some(named) = self.model.named(file, &member.obj)
             && let Named::Class(class) = named
         {
-            let method = self.model.method(class, &name, FunctionKind::Method, true).and_then(|m| m.function);
+            let method = self.model.method(class, name, FunctionKind::Method, true).and_then(|m| m.function);
             return match method {
                 Some(function) => Decision { target: Target::Direct(function), why: Why::Fixed },
                 None => Decision { target: Target::Value, why: Why::Held },
             };
         }
         if let Some(class) = self.known_class(file, &member.obj) {
-            let method = self.model.method(class, &name, FunctionKind::Method, false).and_then(|m| m.function);
+            let method = self.model.method(class, name, FunctionKind::Method, false).and_then(|m| m.function);
             let instance = self.model.program.classes[class].instance;
             let is_field = self.model.program.types.declared_properties(instance).iter().any(|p| p.name == name);
             return match method {
@@ -187,15 +206,15 @@ impl Resolver<'_, '_> {
             };
         }
         let ty = self.model.program.type_of(file, &member.obj);
-        if let Some(decision) = ty.and_then(|ty| self.static_member(ty, &name)) {
+        if let Some(decision) = ty.and_then(|ty| self.static_member(ty, name)) {
             return decision;
         }
         let own = matches!(peel(&member.obj), Expr::This(_)).then(|| self.class_around(id)).flatten();
-        let found = self.implementations(ty, own, &name);
-        let held = own.is_none() && self.is_held(ty, &name);
+        let found = self.implementations(ty, own, name);
+        let held = own.is_none() && self.is_held(ty, name);
         let types = &self.model.program.types;
         let library = own.is_none() && ty.is_none_or(|ty| may_be_library(types, ty));
-        self.choose(&name, found, held, library)
+        self.choose(name, found, held, library)
     }
 
     /// The decision for the static `name` of a value that is a class: `this` in a static member, or a class a variable

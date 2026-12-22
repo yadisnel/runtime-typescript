@@ -15,7 +15,7 @@
 - [x] T006 [US1] `crates/rtc-tests/analysis/escape-soundness/`: one program per row of `contracts/escape-rules.md`, expected regions; fail first (FR-003, FR-004, SC-003)
 - [x] T007 [US1] `crates/rtc-analysis/src/escape/`: connection graphs, summaries, regions (FR-003, FR-004)
 - [x] T008 [US1] `crates/rtc-analysis/src/escape/mod.rs`: inside-and-outside-request code: duplication or arena branch by the cost rule (FR-005)
-- [ ] T009 [US1] check of arena pointers stored in the heap, in development and release builds, lowered in `crates/rtc-lower/src/arena_check.rs`, with a test that a deliberately wrong annotation aborts with both sites (FR-006)
+- [x] T009 [US1] check of arena pointers stored in the heap, in development and release builds, lowered in `crates/rtc-lower/src/arena_check.rs`, with a test that a deliberately wrong annotation aborts with the types of both objects (FR-006)
 - [ ] T010 [US1] arena share measurement on `examples/rest-api` and `examples/fullstack` (SC-001)
 
 ## Phase 3: calls (story 3, P2, M1)

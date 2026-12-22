@@ -185,34 +185,147 @@ fn handler_line(prelude: &str, body: &str) -> Vec<String> {
 #[test]
 fn every_kind_of_expression_carries_its_values() {
     let global = "let g: unknown; const list: unknown[] = []; list.push(g);";
-    for (body, expected) in [
-        ("const a = [1]; g = (a.push(2), a); return 0;", vec!["2 array heap"]),
-        ("const a = [1]; g = a.length > 0 ? a : null; return 0;", vec!["2 array heap"]),
-        ("const a = [1]; g = null ?? a; return 0;", vec!["2 array heap"]),
-        ("const a = [1]; g ??= a; return 0;", vec!["2 array heap"]),
-        ("const a = [1]; g = a as unknown; return 0;", vec!["2 array heap"]),
-        ("const a = [1]; g = (a!)!; return 0;", vec!["2 array heap"]),
-        ("const a = [1]; g = a satisfies unknown; return 0;", vec!["2 array heap"]),
-        ("let s = \"\"; s += \"x\" + `${list.length}`; return s.length;", vec!["2 string arena"; 3]),
-        ("const r = /a/; return r.test(\"a\");", vec!["2 native arena"]),
-        ("const b = -(2n * 3n); return b > 1n;", vec!["2 native arena"; 2]),
-        ("label: { if (list.length > 0) { g = [1]; break label; } else { g = 1; } } return 0;", vec!["2 array heap"]),
-        ("switch (list.length) { case 1: g = [1]; break; default: g = 2; } return 0;", vec!["2 array heap"]),
-        ("let i = 0; while (i < 1) { i++; g = [1]; } do { i--; } while (i > 0); return 0;", vec!["2 array heap"]),
-        ("try { g = 1; } finally { g = [1]; } return 0;", vec!["2 array heap"]),
-        ("const f = (...xs: number[][]) => { g = xs; }; f([1], [2]); return 0;", vec!["2 array heap"; 3]),
-        ("const f = (...xs: number[]) => xs.length; return f(...[1, 2]);", vec!["2 array arena"; 2]),
-        (
-            "const xs = [[1]]; const ys = [...xs]; g = ys[0]; return 0;",
-            vec!["2 array arena", "2 array heap", "2 array arena"],
-        ),
-    ] {
+    check_lines(
+        global,
+        &[
+            ("const a = [1]; g = (a.push(2), a); return 0;", vec!["2 array heap"]),
+            ("const a = [1]; g = a.length > 0 ? a : null; return 0;", vec!["2 array heap"]),
+            ("const a = [1]; g = null ?? a; return 0;", vec!["2 array heap"]),
+            ("const a = [1]; g ??= a; return 0;", vec!["2 array heap"]),
+            ("const a = [1]; g = a as unknown; return 0;", vec!["2 array heap"]),
+            ("const a = [1]; g = (a!)!; return 0;", vec!["2 array heap"]),
+            ("const a = [1]; g = a satisfies unknown; return 0;", vec!["2 array heap"]),
+            ("let s = \"\"; s += \"x\" + `${list.length}`; return s.length;", vec!["2 string arena"; 3]),
+            ("const r = /a/; return r.test(\"a\");", vec!["2 native arena"]),
+            ("const b = -(2n * 3n); return b > 1n;", vec!["2 native arena"; 2]),
+            (
+                "label: { if (list.length > 0) { g = [1]; break label; } else { g = 1; } } return 0;",
+                vec!["2 array heap"],
+            ),
+            ("switch (list.length) { case 1: g = [1]; break; default: g = 2; } return 0;", vec!["2 array heap"]),
+            ("let i = 0; while (i < 1) { i++; g = [1]; } do { i--; } while (i > 0); return 0;", vec!["2 array heap"]),
+            ("try { g = 1; } finally { g = [1]; } return 0;", vec!["2 array heap"]),
+            (
+                "const k = Math.random(); const f = function me(n: number): number { return n > 1 ? me(n - 1) : k; }; return f(k);",
+                vec!["2 closure arena"],
+            ),
+            (
+                "const xs = [[1]]; const ys = [...xs]; g = ys[0]; return 0;",
+                vec!["2 array arena", "2 array heap", "2 array arena"],
+            ),
+        ],
+    );
+}
+
+#[test]
+fn the_caller_makes_the_array_of_a_rest_parameter() {
+    let global = "let g: unknown; const list: unknown[] = []; list.push(g); \
+                  function keep(...xs: number[][]) { g = xs; } function count(...xs: number[][]) { return xs.length; } \
+                  class Keeps { n = 1; constructor(...xs: number[][]) { g = xs; } } class Derived extends Keeps {}";
+    check_lines(
+        global,
+        &[
+            ("const f = (...xs: number[][]) => { g = xs; }; f([1], [2]); return 0;", vec!["2 array heap"; 3]),
+            ("const f = (...xs: number[]) => xs.length; return f(...[1, 2]);", vec!["2 array arena"; 2]),
+            ("keep([1]); return 0;", vec!["2 array heap"; 2]),
+            ("return count([1]);", vec!["2 array arena"; 2]),
+            (
+                "return new Keeps([1]).n + new Derived([1]).n;",
+                vec![
+                    "2 instance stack",
+                    "2 instance stack",
+                    "2 array heap",
+                    "2 array heap",
+                    "2 array heap",
+                    "2 array heap",
+                ],
+            ),
+            (
+                "const call = (f: (...xs: number[][]) => void) => { f([1]); }; call((...xs) => { g = xs; }); return 0;",
+                vec!["2 array heap"; 2],
+            ),
+            (
+                "const call = (f: (...xs: number[][]) => void) => { f([1]); }; call((...xs) => { xs.pop(); }); return 0;",
+                vec!["2 array arena"; 2],
+            ),
+            (
+                "const f: (...xs: number[][]) => void = (a, b) => { g = b; }; f([1], [2]); return 0;",
+                vec!["2 array heap", "2 array heap", "2 array arena"],
+            ),
+            ("const f: (a: number[]) => void = (...xs) => { g = xs; }; f([1]); return 0;", vec!["2 array heap"]),
+        ],
+    );
+}
+
+/// Checks the allocations of each handler, whose body is given, in a module that starts with `global`.
+fn check_lines(global: &str, cases: &[(&str, Vec<&str>)]) {
+    for (body, expected) in cases {
         let mut found = handler_line(global, body);
-        let mut expected: Vec<String> = expected.into_iter().map(str::to_owned).collect();
         found.sort();
-        expected.sort();
+        let mut expected = expected.clone();
+        expected.sort_unstable();
         assert_eq!(found, expected, "{body}");
     }
+}
+
+#[test]
+fn an_iterator_runs_the_code_of_its_object() {
+    let global = "let g: unknown; const list: unknown[] = []; list.push(g); type Step = { done: boolean; value: number[] }; \
+                  class Kept { [Symbol.iterator](): Kept { g = this; return this; } next(): Step { throw new Error(); } } \
+                  class Closed { [Symbol.iterator](): Closed { return this; } next(): Step { throw new Error(); } return(): Step { g = this; throw new Error(); } } \
+                  class Free { [Symbol.iterator](): Free { return this; } next(): Step { throw new Error(); } } \
+                  function count(...xs: number[][]) { return xs.length; }";
+    check_lines(
+        global,
+        &[
+            ("for (const x of new Kept()) x.pop(); return 0;", vec!["2 instance heap"]),
+            ("const [x] = new Kept(); return x?.length;", vec!["2 instance heap"]),
+            ("const xs = [...new Kept()]; return xs.length;", vec!["2 instance heap", "2 array arena"]),
+            ("return count(...new Kept());", vec!["2 instance heap", "2 array arena", "2 array arena"]),
+            ("let x: number[] | undefined; [x] = new Kept(); return x?.length;", vec!["2 instance heap"]),
+            ("const [x] = new Closed(); return x?.length;", vec!["2 instance heap"]),
+            ("const [x] = new Free(); return x?.length;", vec!["2 instance stack"]),
+            ("const f = ([x]: Kept) => x?.length; return f(new Kept());", vec!["2 instance heap"]),
+        ],
+    );
+}
+
+#[test]
+fn a_computed_key_runs_every_member_it_may_name() {
+    let global = "let g: unknown; const list: unknown[] = []; list.push(g); type Way = \"free\" | \"kept\"; let way: Way = \"kept\"; \
+                  const o = { free(x: number[]) { return x.length; }, kept(x: number[]) { g = x; return 1; } }; \
+                  class C { static free(x: number[]) { return x.length; } static kept(x: number[]) { g = x; return 1; } \
+                  get part(): number[] { return [1]; } get held(): number[] { g = this; return [2]; } }";
+    check_lines(
+        global,
+        &[
+            ("return o[way]([1]);", vec!["2 array heap"]),
+            ("return C[way]([1]);", vec!["2 array heap"]),
+            ("return C[\"free\"]([1]);", vec!["2 array arena"]),
+            ("const k = \"part\" as \"part\" | \"held\"; return new C()[k].length;", vec!["2 instance heap"]),
+            (
+                "const k = \"part\" as \"part\" | \"held\"; const { [k]: x } = new C(); return x.length;",
+                vec!["2 instance heap"],
+            ),
+        ],
+    );
+}
+
+#[test]
+fn what_one_caller_keeps_decides_for_the_arguments_of_all() {
+    let global = "let g: unknown; const list: unknown[] = []; list.push(g); type Box = { x: number[] }; \
+                  function box(x: number[]): Box { return { x }; } function deep(x: number[]): Box { return box(x); } \
+                  function same(x: number[]): number[] { return x; } function put(b: Box, x: number[]): void { b.x = x; }";
+    check_lines(
+        global,
+        &[
+            ("g = box([1]); return box([2]).x.length;", vec!["2 array heap"; 2]),
+            ("g = deep([1]); const b = box([2]); b.x = [3]; return b.x.length;", vec!["2 array heap"; 3]),
+            ("const b = box([2]); b.x = [3]; return b.x.length;", vec!["2 array arena"; 2]),
+            ("g = same([1]); return same([2]).length;", vec!["2 array heap", "2 array arena"]),
+            ("const b = box([1]); put(b, [2]); g = box([3]); return b.x.length;", vec!["2 array heap"; 3]),
+        ],
+    );
 }
 
 #[test]
@@ -233,7 +346,7 @@ fn a_large_program_is_analysed_in_any_number_of_threads_alike() {
     }
     files.sort();
     let files: Vec<File<'_>> = files.iter().map(|(name, text)| File { name, text }).collect();
-    let program = check(&files).program;
+    let program = check(&files).link().program;
     let model = Model::new(&program);
     let found = reach(&model, &[], Receivers::Types);
     let one = analyze(&model, &found, &[], BTreeSet::new(), &Here);

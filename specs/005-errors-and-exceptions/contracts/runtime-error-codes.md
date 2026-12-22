@@ -17,29 +17,37 @@ that no code is listed twice.
 | `ERR_TDZ` | `ReferenceError` | 003 | Binding read before initialization |
 | `ERR_STACK_OVERFLOW` | `RangeError` | 005 | Recursion exhausted the core's stack |
 | `ERR_UNHANDLED_REJECTION` | `Error` | 005 | Wraps a non-error rejection reason in logs |
-| `ERR_BIGINT_RANGE` | `RangeError` | 010 | `bigint` result over 2^20 bits, or a negative exponent |
+| `ERR_BIGINT_RANGE` | `RangeError` | 010 | `bigint` result over 2^20 bits, a negative exponent, or a count of bits for `asIntN` or `asUintN` that is no index |
+| `ERR_BIGINT_SYNTAX` | `SyntaxError` | 010 | `BigInt` of a text that is not an integer |
+| `ERR_NOT_INTEGER` | `RangeError` | 010 | `BigInt` of a number with decimals, a `NaN` or an infinity |
 | `ERR_CODE_POINT` | `RangeError` | 010 | `String.fromCodePoint` with a value that is no code point |
+| `ERR_NORMAL_FORM` | `RangeError` | 019 | `normalize` with a form that is not `NFC`, `NFD`, `NFKC` or `NFKD` |
+| `ERR_LOCALE` | `RangeError` | 019 | Tag of a locale that is not well formed |
 | `ERR_REPEAT_COUNT` | `RangeError` | 010 | `repeat` with a negative or infinite count |
 | `ERR_DIGITS` | `RangeError` | 010 | `toFixed` or `toExponential` with a count of digits outside 0 to 100, `toPrecision` with one outside 1 to 100 |
 | `ERR_RADIX` | `RangeError` | 010 | `toString` with a radix outside 2 to 36 |
 | `ERR_URI` | `URIError` | 010 | `encodeURI` or a relative of a lone surrogate, or `decodeURI` or a relative of an escape that is not of UTF-8 |
+| `ERR_BASE32` | `SyntaxError` | 027 | Malformed base32 input |
 | `ERR_BASE64` | `SyntaxError` | 027 | Malformed base64 input |
 | `ERR_CORE_STOPPED` | `Error` | 030 | The target core stopped during `submitTo` |
 | `ERR_CRYPTO_AUTH` | `CryptoError` | 046 | Authentication tag or signature did not verify |
 | `ERR_CRYPTO_INPUT` | `CryptoError` | 046 | Invalid input or parameter to a primitive |
 | `ERR_CRYPTO_KEY` | `CryptoError` | 046 | Invalid or unusable key |
+| `ERR_CRYPTO_RANDOM` | `CryptoError` | 046 | The system gave no random bytes |
 | `ERR_DECIMAL_RANGE` | `RangeError` | 022 | `decimal` value beyond 28 digits |
 | `ERR_DESTINATION_BLOCKED` | `TypeError` | 034 | Outbound request to a destination the policy refuses |
-| `ERR_DNS_NOTFOUND` | `NetError` | 032 | The name does not resolve |
+| `ERR_DNS_NOTFOUND` | `NetError` | 032 | The name is not in the DNS or has no records of the type |
+| `ERR_DNS_NO_SERVER` | `NetError` | 032 | Every DNS server failed or did not answer in time |
 | `ERR_EMPTY_REDUCE` | `TypeError` | 019 | `reduce` or `reduceRight` of an empty array without an initial value |
 | `ERR_ENCODING_INVALID_DATA` | `TypeError` | 021 | Invalid bytes for the encoding with `fatal: true` |
 | `ERR_ENV_MISSING` | `Error` | 039 | Required environment variable missing |
-| `ERR_FS_UNSAFE_REMOVE` | `FsError` | 031 | Recursive removal of `/` or the project root |
+| `ERR_FS_UNSAFE_REMOVE` | `FsError` | 031 | Removal of `/`, the project root or a folder that contains it |
 | `ERR_HEX` | `SyntaxError` | 027 | Malformed hexadecimal input |
 | `ERR_INDEX_RANGE` | `RangeError` | 019, 023, 024 | Index outside an array, a collection or a buffer |
 | `ERR_INT_RANGE` | `RangeError` | 022 | Value outside the range of an integer type |
-| `ERR_INVALID_PATH` | `TypeError` | 031 | Path with a NUL byte |
+| `ERR_INVALID_PATH` | `TypeError` | 031 | Path that is empty or has a NUL byte |
 | `ERR_JSON_DEPTH` | `SyntaxError` | 026 | JSON nested deeper than 512 levels |
+| `ERR_JSON_SYNTAX` | `SyntaxError` | 026 | Text that is not JSON |
 | `ERR_JSON_UTF8` | `SyntaxError` | 026 | Invalid UTF-8 in JSON bytes |
 | `ERR_JWKS_UNAVAILABLE` | `Error` | 047 | JSON Web Key Set unreachable past its cache |
 | `ERR_MIGRATION_CHANGED` | `SqlError` | 036 | An applied migration file changed |

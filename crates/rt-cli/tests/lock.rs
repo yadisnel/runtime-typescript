@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use rt_cli::lock::{Crate, Lock, Package, parse};
-use rt_cli::project::ProjectError;
+use rt_project::project::ProjectError;
 
 fn sum(digit: char) -> String {
     format!("sha256:{}", digit.to_string().repeat(64))

@@ -1,14 +1,22 @@
 //! The microtasks of a core (009 FR-005): functions with their environment, run in the order they were queued. The
-//! runtime runs them after each task, before the next one.
+//! runtime runs them after each task, before the next one. Each one runs in the arena of its environment, without one
+//! when the environment is in the heap, and not at all when that arena has ended.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
 
 use rt_gc::core_ctx;
-use rt_gc::{Heap, Roots};
+use rt_gc::{Arena, ArenaId, Heap, Roots};
 
-/// A function of compiled code and the object it takes.
-type Microtask = (extern "C-unwind" fn(*mut u8), *mut u8);
+/// A function of compiled code to run.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Microtask {
+    pub f: extern "C-unwind" fn(*mut u8),
+    /// The object it takes, or null.
+    pub env: *mut u8,
+    /// The arena of the object, where the function runs.
+    pub arena: ArenaId,
+}
 
 /// What `RT_CORE` points to.
 type Queue = RefCell<VecDeque<Microtask>>;
@@ -40,11 +48,16 @@ fn with_queue<R>(f: impl FnOnce(&mut VecDeque<Microtask>) -> R) -> R {
 
 fn roots(roots: &mut Roots<'_>) {
     with_queue(|queue| {
-        for (_, env) in queue {
-            // SAFETY: `enqueue` took null or a live object, and the queue has kept it alive.
-            unsafe { roots.value(*env) };
+        for task in queue.iter().filter(|task| task.arena == ArenaId::default()) {
+            // SAFETY: `add` took null or a live object, and the queue has kept it alive.
+            unsafe { roots.value(task.env) };
         }
     });
+}
+
+/// Queues a microtask.
+pub(crate) fn add(task: Microtask) {
+    with_queue(|queue| queue.push_back(task));
 }
 
 /// Queues `f` with `env`.
@@ -57,20 +70,19 @@ fn roots(roots: &mut Roots<'_>) {
 ///
 /// When the core has no queue.
 pub unsafe fn enqueue(f: extern "C-unwind" fn(*mut u8), env: *mut u8) {
-    with_queue(|queue| queue.push_back((f, env)));
+    add(Microtask { f, env, arena: Arena::id_of(env) });
 }
 
 /// Runs the queued microtasks and those they queue, until there are none, and then reports the rejections that nothing
-/// handles. Gives how many microtasks there were.
+/// handles. Gives how many microtasks ran.
 ///
 /// # Panics
 ///
 /// When the core has no queue.
 pub fn run() -> usize {
     let mut count = 0;
-    while let Some((f, env)) = with_queue(VecDeque::pop_front) {
-        f(env);
-        count += 1;
+    while let Some(Microtask { f, env, arena }) = with_queue(VecDeque::pop_front) {
+        count += usize::from(Arena::resume(arena, || f(env)).is_some());
     }
     crate::rejection::check();
     count

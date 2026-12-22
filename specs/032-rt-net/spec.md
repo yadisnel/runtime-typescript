@@ -62,7 +62,7 @@ Acceptance scenarios:
 - **FR-006**: Errors are `NetError` with the codes of the contract.
 - **FR-007**: Every entry of `contracts/api-acme.md` exists with its behaviour.
 - **FR-008**: The ACME client follows RFC 8555 with RFC 8737 (`tls-alpn-01`) and `http-01`, ECDSA P-256 account and certificate keys, retries with backoff and the CA's rate-limit headers.
-- **FR-009**: Renewal starts 30 days before expiry with random jitter, runs once across replicas that share storage, and swaps certificates on every core without dropping connections.
+- **FR-009**: Renewal starts 30 days before expiry, or when a third of the validity is left if that is later, with random jitter, runs once across replicas that share storage, and swaps certificates on every core without dropping connections.
 - **FR-010**: Keys are stored sealed with AES-256-GCM under the key named by `tls.storage_key`, which is read
   from the environment or a secret file and never from `rt.toml`; they are never printed or logged.
 - **FR-011**: OCSP responses are stapled and refreshed; a must-staple certificate without a fresh response logs an error and keeps the last valid one.

@@ -19,15 +19,15 @@ Tests of each story come first and are seen to fail.
 - [ ] T007 [US1] `std/net/` and `crates/rt-std-net`: `UdpSocket.prototype.close`, `tls.connect`, `tls.upgrade`, `tls.serverConfig`, `TlsServerConfig.prototype.reload`, `TlsStream.prototype.alpnProtocol`, `TlsStream.prototype.peerCertificate`, `TlsStream.prototype.protocolVersion`, `dns.lookup`, `dns.resolve4`, `dns.resolve6`, `dns.resolveCname`, `dns.resolveMx`, `dns.resolveTxt` (FR-001, FR-004, FR-005)
 - [ ] T008 [US1] `std/net/` and `crates/rt-std-net`: `dns.resolveSrv`, `dns.reverse`, `unix.connect`, `unix.listen`, `ip.isIP`, `ip.parse`, `ip.inCidr`, `ip.isPrivate`, `SocketAddr`, `NetError` (FR-001, FR-002, FR-005, FR-006)
 - [ ] T009 `crates/rt-std-net/src/tls.rs`: `rt-tls` per core, reload, `rt-roots`, the options `ocsp`, `crl`, `clientCrl` and `ocspResponse`, `ERR_TLS_KEY_LIMIT` (FR-004, FR-013, FR-014)
-- [ ] T010 `crates/rt-std-net/src/dns/`: resolver, cache, `/etc/resolv.conf` and `/etc/hosts` (FR-005)
-- [ ] T011 Happy Eyeballs in `tcp.connect` (FR-005)
+- [ ] T010 `crates/rt-std-net/src/dns/`: resolver, cache, `/etc/resolv.conf` and `/etc/hosts` (FR-005). Written, and tested against a DNS server on the blocking sockets of the system; the test program `linux` of the crate, on the sockets of the engine, has yet to run on Linux
+- [ ] T011 `crates/rt-std-net/src/connect.rs`: Happy Eyeballs in `tcp.connect` (FR-005). The order and the times of the attempts are done and tested; `tcp.connect` of T005 has yet to call them
 
 ## Automatic HTTPS
 
 - [ ] T012 [US4] `std/net/tests/`: Pebble fixture with issue, renewal and replica tests; fail first (FR-008, FR-009, SC-004, SC-005)
-- [ ] T013 [US4] `crates/rt-std-net/src/acme/` and `crates/rt-cli/src/cmd/tls.rs`: `[tls] mode`, `ACME challenges`, `renewal`, `account and key storage`, `OCSP stapling`, `rt tls status` (FR-007, FR-008, FR-009, FR-010, FR-011, FR-012)
-- [ ] T014 `crates/rt-std-net/src/acme/store.rs`: sealed storage of keys (FR-010, SC-006)
-- [ ] T015 `crates/rt-std-net/src/tls.rs`: OCSP stapling (FR-011)
+- [ ] T013 [US4] `crates/rt-std-net/src/acme/` and `crates/rt-cli/src/cmd/tls.rs`: `[tls] mode`, `ACME challenges`, `renewal`, `account and key storage`, `OCSP stapling`, `rt tls status` (FR-007, FR-008, FR-009, FR-010, FR-011, FR-012). The protocol, the proofs, the times of renewal and the account of a customer are written in the crate and tested against an authority of the tests. The host over `TlsStream`, the route and ALPN on every core, the record in `rt:storage`, the lease of 044 and `crates/rt-cli/src/cmd/tls.rs` are missing
+- [x] T014 `crates/rt-std-net/src/acme/store.rs`: sealed storage of keys (FR-010, SC-006)
+- [ ] T015 `crates/rt-std-net/src/tls.rs`: OCSP stapling (FR-011). The stapler asks, checks, keeps and gives the time of the next request. The request over HTTP and the reload of the configuration of `rt-tls` on every core are missing
 - [ ] T016 `crates/rt-cli/src/cmd/tls.rs`: metrics and status (FR-012)
 
 ## Fuzzing (D-054)

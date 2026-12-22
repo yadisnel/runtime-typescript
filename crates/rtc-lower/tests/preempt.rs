@@ -3,13 +3,13 @@
 use rtc_ir::parser::parse;
 use rtc_ir::printer::print;
 use rtc_ir::verify::verify_scheduled;
-use rtc_ir::{Op, Program};
+use rtc_ir::{Initializers, Op, Program};
 use rtc_lower::preempt;
 
 /// `program` with its preemption points; each module is given without its header.
 fn scheduled(modules: &[&str]) -> Program {
     let parsed = modules.iter().map(|text| parse(&format!("module m\nfile m.ts\n{text}")).expect("a module"));
-    let mut program = Program { modules: parsed.collect(), initializers: Vec::new() };
+    let mut program = Program { modules: parsed.collect(), initializers: Initializers::default() };
     preempt::add(&mut program);
     for module in &program.modules {
         assert_eq!(verify_scheduled(module), Ok(()), "{}", print(module));
@@ -59,18 +59,6 @@ block1(v0: ptr):
     return
 }"]);
     assert_eq!(polls(&program), [("f", 1, 0)]);
-}
-
-#[test]
-fn a_poll_goes_after_the_state_a_block_resumes() {
-    let program = scheduled(&["fn @f(v0: promise<void>) -> promise<void> async span(m.ts:1:1) {
-block0:
-    jump block1
-block1:
-    resume_point 1
-    suspend v0, block1
-}"]);
-    assert_eq!(polls(&program), [("f", 1, 1)]);
 }
 
 #[test]

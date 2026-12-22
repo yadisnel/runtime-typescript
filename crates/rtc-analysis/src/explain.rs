@@ -9,6 +9,7 @@ use crate::escape::graph::Reason;
 use crate::escape::ops::AllocationKind;
 use crate::escape::{Region, Versions};
 use crate::inline::Why as InlineWhy;
+use crate::int_infer::Proof;
 use crate::model::{FunctionId, FunctionKind, Model, Node};
 
 /// The decisions at `line` of the file `file`, or at every line of it without one: a line of text for each, in the
@@ -23,9 +24,8 @@ pub fn explain(analysis: &Analysis<'_>, file: usize, name: &str, text: &str, lin
             out.push((at.line, at.column, said));
         }
     };
-    for ((node, kind), allocation) in &analysis.escape.allocations {
-        let versions = analysis.escape.functions.get(&allocation.function).map(|r| r.versions);
-        add(*node, format!("{} {}", what(*kind), place(allocation.region, allocation.reason, versions)));
+    for (node, what, place) in allocations(analysis) {
+        add(node, format!("{what} {place}"));
     }
     for (node, decision) in &analysis.targets.calls {
         let inlined = analysis.inlining.get(node).map(|d| inlining(d.inline, d.why)).unwrap_or_default();
@@ -42,6 +42,24 @@ pub fn explain(analysis: &Analysis<'_>, file: usize, name: &str, text: &str, lin
     lines.concat()
 }
 
+/// Each allocation of the program: what it makes, and where it lives and why.
+pub fn allocations(analysis: &Analysis<'_>) -> impl Iterator<Item = (Node, &'static str, String)> {
+    analysis.escape.allocations.iter().map(|((node, kind), allocation)| {
+        let versions = analysis.escape.functions.get(&allocation.function).map(|r| r.versions);
+        (*node, what(*kind), place(allocation.region, allocation.reason, versions))
+    })
+}
+
+/// How a `number` variable is held that takes only integers, and what proves it.
+#[must_use]
+pub const fn integer(proof: Proof) -> &'static str {
+    match proof {
+        Proof::Literal => "held as `i64`: every value it takes is an integer written in the program",
+        Proof::Induction => "held as `i64`: it counts in a loop that has a bound",
+        Proof::Range => "held as `i64`: it is made of integers, and a `number` holds the largest one exactly",
+    }
+}
+
 fn what(kind: AllocationKind) -> &'static str {
     match kind {
         AllocationKind::Object => "object",
@@ -50,6 +68,7 @@ fn what(kind: AllocationKind) -> &'static str {
         AllocationKind::Closure => "closure",
         AllocationKind::Cell => "cell of a captured variable",
         AllocationKind::State => "state of a function that suspends",
+        AllocationKind::Promise => "promise of an `async` function",
         AllocationKind::String => "string",
         AllocationKind::Native => "library object",
         AllocationKind::Element => "element",
@@ -112,6 +131,7 @@ fn target(model: &Model<'_>, target: &Target, why: CallWhy) -> String {
         CallWhy::Overridden => "the classes of the type implement it differently",
         CallWhy::Held => "an object or a variable holds the function",
         CallWhy::Library => "the program does not declare it",
+        CallWhy::Keyed => "the key of the call tells which member",
         CallWhy::MaybeLibrary => "the object may be one of the library",
     };
     format!("{called}: {why}")

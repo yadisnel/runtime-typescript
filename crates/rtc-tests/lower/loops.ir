@@ -66,9 +66,9 @@ block9:
     jump block10 span(7:5)
 block10:
     v14 = iconst.i32 10 span(10:5)
-    v15 = iconst.i8 0
+    v15 = iconst.i8 1
     v16 = call_runtime rt_number_to_string(v5, v14, v15)
-    v17 = iconst.i8 0
+    v17 = iconst.i8 1
     v18 = call_runtime rt_string_concat(v4, v16, v17)
     jump block3(v18) span(3:3)
 block11(v19: str, v20: f64):
@@ -78,11 +78,11 @@ block11(v19: str, v20: f64):
 block12:
     v23 = strconst "w" span(14:12)
     v24 = iconst.i32 10
-    v25 = iconst.i8 0
+    v25 = iconst.i8 1
     v26 = call_runtime rt_number_to_string(v20, v24, v25)
-    v27 = iconst.i8 0
+    v27 = iconst.i8 1
     v28 = call_runtime rt_string_concat(v23, v26, v27)
-    v29 = iconst.i8 0 span(14:5)
+    v29 = iconst.i8 1 span(14:5)
     v30 = call_runtime rt_string_concat(v19, v28, v29)
     v31 = fconst.f64 1.0 span(15:5)
     v32 = fsub v20, v31
@@ -109,11 +109,11 @@ block18:
 block19:
     v43 = strconst "d" span(20:12)
     v44 = iconst.i32 10
-    v45 = iconst.i8 0
+    v45 = iconst.i8 1
     v46 = call_runtime rt_number_to_string(v36, v44, v45)
-    v47 = iconst.i8 0
+    v47 = iconst.i8 1
     v48 = call_runtime rt_string_concat(v43, v46, v47)
-    v49 = iconst.i8 0 span(20:5)
+    v49 = iconst.i8 1 span(20:5)
     v50 = call_runtime rt_string_concat(v33, v48, v49)
     jump block15(v50) span(17:3)
 block20(v51: str, v52: f64):
@@ -158,19 +158,19 @@ block32:
 block33:
     v68 = strconst "(" span(26:14)
     v69 = iconst.i32 10
-    v70 = iconst.i8 0
+    v70 = iconst.i8 1
     v71 = call_runtime rt_number_to_string(v52, v69, v70)
-    v72 = iconst.i8 0
+    v72 = iconst.i8 1
     v73 = call_runtime rt_string_concat(v68, v71, v72)
     v74 = iconst.i32 10
-    v75 = iconst.i8 0
+    v75 = iconst.i8 1
     v76 = call_runtime rt_number_to_string(v59, v74, v75)
-    v77 = iconst.i8 0
+    v77 = iconst.i8 1
     v78 = call_runtime rt_string_concat(v73, v76, v77)
     v79 = strconst ")" span(26:28)
-    v80 = iconst.i8 0 span(26:14)
+    v80 = iconst.i8 1 span(26:14)
     v81 = call_runtime rt_string_concat(v78, v79, v80)
-    v82 = iconst.i8 0 span(26:7)
+    v82 = iconst.i8 1 span(26:7)
     v83 = call_runtime rt_string_concat(v58, v81, v82)
     jump block26 span(23:5)
 block34(v84: str):
@@ -181,7 +181,7 @@ block36:
     jump block37 span(30:5)
 block37:
     v85 = strconst "unreached" span(31:12)
-    v86 = iconst.i8 0 span(31:5)
+    v86 = iconst.i8 1 span(31:5)
     v87 = call_runtime rt_string_concat(v58, v85, v86)
     jump block34(v87) span(29:10)
 }

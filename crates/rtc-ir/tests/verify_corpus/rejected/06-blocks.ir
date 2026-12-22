@@ -42,14 +42,7 @@ block2:
     jump block1
 }
 
-fn @resume() -> promise<void> async span(m.ts:1:1) {
-block0:
-    safepoint
-    resume_point 1
-    return
-}
-
-fn @not_a_promise() -> i32 async span(m.ts:1:1) {
+fn @not_a_promise() -> i32 async.heap.heap span(m.ts:1:1) {
 block0:
     return
 }

@@ -12,6 +12,7 @@ publish.workspace = true
 io = false
 
 [dependencies]
+rt-cldr = { path = "../rt-cldr" }
 rt-regex = { path = "../rt-regex" }
 
 [lints]

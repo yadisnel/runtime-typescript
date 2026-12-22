@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use crate::args::Invocation;
 use crate::cmd::check::without_project;
+use crate::cmd::project;
 use crate::commands::{Output, exit};
-use crate::project::Project;
 
 /// The cache of a project, in its folder.
 pub(crate) const PROJECT_CACHE: &str = ".rt/cache";
@@ -20,7 +20,7 @@ pub fn run(invocation: &Invocation) -> Output {
             None => return Output::error("neither `XDG_CACHE_HOME` nor `HOME` is set", exit::ENVIRONMENT),
         }
     } else {
-        match Project::find(invocation) {
+        match project(invocation) {
             Ok(project) => (project.folder.join(PROJECT_CACHE), PROJECT_CACHE.to_owned()),
             Err(error) => return without_project(invocation, error),
         }

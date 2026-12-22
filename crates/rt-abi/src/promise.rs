@@ -7,10 +7,11 @@ use rt_gc::generations::{ArenaStore, write_barrier, write_barrier_ambiguous};
 use rt_gc::header::{Header, Region};
 use rt_gc::object::{header, kind};
 use rt_gc::type_info::AMBIGUOUS;
-use rt_gc::{Heap, OutOfMemory, TypeInfo};
+use rt_gc::{Arena, ArenaId, Heap, OutOfMemory, TypeInfo};
 
 use crate::alloc::{allocate, region_beside};
-use crate::{microtasks, rejection};
+use crate::microtasks::{self, Microtask};
+use crate::rejection;
 
 /// The offset of the value in a promise.
 pub const VALUE_OFFSET: usize = size_of::<Promise>();
@@ -54,31 +55,15 @@ pub struct Continuation {
     pub header: Header,
     /// The function that resumes the state machine.
     pub resume: extern "C-unwind" fn(*mut u8),
-    /// The state struct it takes.
+    /// The state struct it takes, or null when it is in `arena_state`.
     pub state: *mut u8,
     /// The continuation registered before this one, or null.
     pub previous: *mut Self,
-}
-
-/// Why a promise did not take a value or a continuation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PromiseError {
-    /// It would have pointed from the heap into an arena.
-    Arena(ArenaStore),
-    /// There is no memory for the continuation.
-    Memory(OutOfMemory),
-}
-
-impl From<ArenaStore> for PromiseError {
-    fn from(error: ArenaStore) -> Self {
-        Self::Arena(error)
-    }
-}
-
-impl From<OutOfMemory> for PromiseError {
-    fn from(error: OutOfMemory) -> Self {
-        Self::Memory(error)
-    }
+    /// The arena of the state, where the state machine goes on.
+    pub arena: ArenaId,
+    /// The state struct of a continuation of the heap when it is in an arena, which may end before the promise is
+    /// settled. Then nothing goes on.
+    pub arena_state: *mut u8,
 }
 
 /// A pending promise of `type_id`, a registered type.
@@ -175,27 +160,31 @@ pub unsafe fn reject(promise: NonNull<u8>, reason: *mut u8) -> Result<(), ArenaS
 /// `promise` is a live promise.
 unsafe fn settle(promise: *mut Promise, state: PromiseState) {
     // SAFETY: the caller's contract. The continuations are live: the promise points to the last one, and each one to
-    // the one before; nothing here allocates in the heap.
+    // the one before; nothing here allocates in the heap. A state in an arena is only passed on.
     unsafe {
         (*promise).state = state;
         let mut next = std::mem::replace(&mut (*promise).continuations, std::ptr::null_mut());
         let mut waiting = Vec::new();
         while let Some(continuation) = next.as_ref() {
-            waiting.push((continuation.resume, continuation.state));
+            let Continuation { resume, state, arena, arena_state, .. } = *continuation;
+            let env = if arena_state.is_null() { state } else { arena_state };
+            waiting.push(Microtask { f: resume, env, arena });
             next = continuation.previous;
         }
-        for (resume, state) in waiting.into_iter().rev() {
-            microtasks::enqueue(resume, state);
-        }
+        waiting.into_iter().rev().for_each(microtasks::add);
     }
 }
 
-/// Runs `resume` with `state` in a microtask once `promise` is settled.
+/// Runs `resume` with `state` in a microtask once `promise` is settled, in the arena of the state, or without one
+/// when the state is in the heap. When the arena of the state ends before, nothing runs.
 ///
 /// # Errors
 ///
-/// [`PromiseError::Arena`] when the promise is in the heap and the state in an arena, which can end before the promise
-/// is settled; [`PromiseError::Memory`] when there is no room for the continuation.
+/// [`OutOfMemory`] when there is no room for the continuation.
+///
+/// # Panics
+///
+/// Never: a state in an arena is not stored in the heap.
 ///
 /// # Safety
 ///
@@ -204,7 +193,7 @@ pub unsafe fn wait(
     state: *mut u8,
     promise: NonNull<u8>,
     resume: extern "C-unwind" fn(*mut u8),
-) -> Result<(), PromiseError> {
+) -> Result<(), OutOfMemory> {
     let object = promise.cast::<Promise>().as_ptr();
     // SAFETY: the caller's contract. The handle keeps the state alive while the continuation is made; the caller's frame
     // keeps the promise.
@@ -216,12 +205,20 @@ pub unsafe fn wait(
         }
         let _alive = NonNull::new(state).map(Heap::root);
         let _promise = Heap::root(promise);
-        let made = allocate(kind::CONTINUATION, size_of::<Continuation>(), region_beside(promise))?;
+        let region = region_beside(promise);
+        let made = allocate(kind::CONTINUATION, size_of::<Continuation>(), region)?;
         let continuation = made.cast::<Continuation>().as_ptr();
-        write_barrier(promise, (&raw const (*object).continuations).cast(), made.as_ptr())?;
-        write_barrier(made, (&raw const (*continuation).state).cast(), state)?;
+        let stores = "a continuation beside its promise";
+        write_barrier(promise, (&raw const (*object).continuations).cast(), made.as_ptr()).expect(stores);
+        let arena = Arena::id_of(state);
+        if region == Region::Heap && arena != ArenaId::default() {
+            (*continuation).arena_state = state;
+        } else {
+            write_barrier(made, (&raw const (*continuation).state).cast(), state).expect(stores);
+            (*continuation).state = state;
+        }
+        (*continuation).arena = arena;
         (*continuation).resume = resume;
-        (*continuation).state = state;
         (*continuation).previous = (*object).continuations;
         (*object).continuations = continuation;
     }

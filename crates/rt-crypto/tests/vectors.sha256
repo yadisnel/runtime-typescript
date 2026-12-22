@@ -1,7 +1,8 @@
 # Test vectors of rt-crypto, stored in crates/rt-crypto/tests/data/ and checked
 # by tests/vectors/integrity.rs against this list. Downloaded on 2026-10-30.
 # wycheproof/: https://raw.githubusercontent.com/C2SP/wycheproof/d17cc89fa5c8f4f4d378b5385ebf75da5d0926c9/testvectors_v1/<file>
-#   (Apache License 2.0, copy in wycheproof/LICENSE); the two secp521r1 files from the same commit on 2026-10-31.
+#   (Apache License 2.0, copy in wycheproof/LICENSE); the two secp521r1 files from the same commit on 2026-10-31,
+#   primality_test.json and xchacha20_poly1305_test.json on 2026-12-22.
 # cavp/: NIST CAVP, public domain (US Government work), extracted from
 #   https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validation-Program/documents/shs/shabytetestvectors.zip
 #   (SHA-256 929ef80b7b3418aca026643f6f248815913b60e01741a44bba9e118067f4c9b8) and
@@ -69,9 +70,11 @@ b6c90477bdb4a6fc8ee3d1f7b2c0b69a8dfffab34718abaa6cabd71cc2ba1207  wycheproof/hma
 5ef5307e119bd118da50ad276426ed3baade2d093e93b643a1d70be0bf0b861a  wycheproof/pbkdf2_hmacsha1_test.json
 1bf37af2cefe40c829ee9ecebb3505bb6424be8824bc97aa3e1c2076e860d192  wycheproof/pbkdf2_hmacsha256_test.json
 6a764a448b7a283478340d58f5dc20455524e8589a935fb0d66fb851e997b1c8  wycheproof/pbkdf2_hmacsha512_test.json
+31ec21fb04bffef38d42a04339932be806d679fbb33714d16c6bed3748dbd8d8  wycheproof/primality_test.json
 587b3d27d3429f2118cb02818da4d08eb3f36f50c747939eb550fae4337ccbf0  wycheproof/rsa_pkcs1_2048_sig_gen_test.json
 7f6efafc160f4816b96cbf1c12188a31051d7e3f001e27505d9edb5f2a0e325c  wycheproof/rsa_pss_2048_sha256_mgf1_32_test.json
 94a917b01ff50fb874cfc05bf29b4af44868d944a6558201cf18380da93fb393  wycheproof/rsa_signature_2048_sha256_test.json
 35c3f5231cf25cc640b524d403461deee9e49441d5d915a3a25b2c8ff5adbe7d  wycheproof/x25519_test.json
+a79de072571b90eb40c3a63ce0c7f75dcb4b62323c8870228e1f61dcc61d63a9  wycheproof/xchacha20_poly1305_test.json
 # rsa_crt_2048.json: a key made with openssl genrsa for the test of signing by CRT, and the signature openssl gives (2026-11-10).
 1cff1e3bb0e00accbd6d15e727bea5df5eb56204c1697b37649afa61c92fc0b7  rsa_crt_2048.json

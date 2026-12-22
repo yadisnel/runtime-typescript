@@ -1,0 +1,25 @@
+[package]
+name = "rt-std-storage"
+description = "The native part of rt:storage (051): the requests of S3, their signature and the uploads in parts, without sockets."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+[dependencies]
+rt-crypto = { path = "../rt-crypto" }
+rt-json-core = { path = "../rt-json-core" }
+rt-std-encoding = { path = "../rt-std-encoding" }
+rt-x509 = { path = "../rt-x509" }
+
+[[test]]
+name = "storage"
+path = "tests/storage/main.rs"
+
+[lints]
+workspace = true
