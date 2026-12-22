@@ -1,8 +1,9 @@
 //! Generator of the data of `rt-cldr` (D-050): reads the Unicode Character Database and the data of ICU that
-//! `scripts/fetch-pinned.sh` downloads, and writes the tables in `crates/rt-cldr/data`.
+//! `scripts/fetch-pinned.sh` downloads, and writes the tables in `crates/rt-cldr`.
 #![forbid(unsafe_code)]
 
 pub mod builder;
+pub mod cldr;
 pub mod collation;
 pub mod locales;
 pub mod parse;
@@ -10,14 +11,15 @@ pub mod resbundle;
 pub mod root_elements;
 pub mod rules;
 pub mod source;
+pub mod ucd;
 
 use std::path::Path;
 
 use crate::locales::IcuCollations;
 use crate::source::{Archive, Source};
 
-/// Where the generated files are, under the repository.
-pub const OUTPUT: &str = "crates/rt-cldr/data";
+/// The crate of the generated files, under the repository.
+pub const OUTPUT: &str = "crates/rt-cldr";
 
 /// The pinned archive `name`, downloaded the first time.
 ///
@@ -29,7 +31,8 @@ pub fn pinned(repo: &Path, name: &str) -> Result<Archive, String> {
     Archive::open(Path::new(&xtask::strict_suite::fetch_pinned(repo, name, &dir)?))
 }
 
-/// Every generated file, name and bytes, from the Unicode Character Database and the data of ICU.
+/// Every generated file, name and bytes, from the Unicode Character Database, the data of ICU and the archive of
+/// CLDR.
 ///
 /// # Errors
 ///
@@ -37,12 +40,18 @@ pub fn pinned(repo: &Path, name: &str) -> Result<Archive, String> {
 pub fn generate(
     ucd: &dyn Source,
     icu: &dyn Source,
+    cldr: &dyn Source,
 ) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
     let (tables, homeless) = collation::root(ucd, icu)?;
     let root = tables.to_bytes();
     let locales =
         collation::tailorings(&IcuCollations::read(icu, "data/coll/")?, (tables, &homeless))?;
-    Ok(vec![("collation-root.bin", root), ("collation-locales.bin", locales.to_bytes())])
+    Ok(vec![
+        ("data/collation-root.bin", root),
+        ("data/collation-locales.bin", locales.to_bytes()),
+        ("data/bundles.bin", cldr::bundles(icu, cldr)?),
+        ("src/tables.rs", ucd::tables(ucd)?.into_bytes()),
+    ])
 }
 
 /// Writes `files` in `dir`, or with `check` only compares them; returns a line for each.
@@ -80,6 +89,7 @@ pub fn run(args: &[String], repo: &Path) -> Result<String, String> {
         [a] if a == "--check" => true,
         _ => return Err("usage: rt-cldrgen [--check]".to_owned()),
     };
-    let files = generate(&pinned(repo, "ucd")?, &pinned(repo, "cldr")?)?;
+    let files =
+        generate(&pinned(repo, "ucd")?, &pinned(repo, "cldr")?, &pinned(repo, "cldr-common")?)?;
     write(&repo.join(OUTPUT), &files, check).map(|said| said.join("\n"))
 }
