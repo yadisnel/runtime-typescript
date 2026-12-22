@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use rt_names::MANIFEST_FILE;
 use rt_toml::tree::Value;
 use rtc_diag::{Report, Source};
+use rtc_resolve::entries::{Entries, entries};
+use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::{Context, Dependency};
 
 use crate::disk;
@@ -101,6 +103,15 @@ impl Project {
         })
     }
 
+    /// The entry points of the project, the files it exports as a package among them.
+    #[must_use]
+    pub fn entries(&self, files: &dyn SourceProvider, context: &Context) -> Entries {
+        let mut found = entries(files, &context.project);
+        let exports: Vec<String> = exports(&self.manifest).into_values().collect();
+        found.add_exports(files, &context.project, &exports);
+        found
+    }
+
     /// The folder of a dependency given by its path.
     fn path_of(&self, name: &str) -> Option<PathBuf> {
         let of = |table: &str| {
@@ -127,15 +138,18 @@ fn dependency(folder: &Path) -> Result<Dependency, ProjectError> {
         .map_err(|error| ProjectError::Missing(format!("cannot read `{shown}`: {error}")))?;
     let manifest = manifest::read(&text, 0)
         .map_err(|found| ProjectError::Wrong(Report::new(found), vec![Source::project(shown, text.clone())]))?;
-    let exports = manifest.names("package.exports").into_iter().filter_map(|key| {
-        let Some(Value::Table(all)) = manifest.get("package.exports") else { return None };
-        match &all.get(key)?.value {
-            Value::String(file) => Some((key.to_owned(), file.clone())),
-            _ => None,
-        }
-    });
     let folder = folder.canonicalize().ok().as_deref().and_then(disk::text).unwrap_or_default();
-    Ok(Dependency { folder, exports: exports.collect() })
+    Ok(Dependency { folder, exports: exports(&manifest) })
+}
+
+/// The files a manifest exports, by the name other packages import them with.
+fn exports(manifest: &Manifest) -> BTreeMap<String, String> {
+    let Some(Value::Table(all)) = manifest.get("package.exports") else { return BTreeMap::new() };
+    let file = |key: &str| match &all.get(key)?.value {
+        Value::String(file) => Some((key.to_owned(), file.clone())),
+        _ => None,
+    };
+    manifest.names("package.exports").into_iter().filter_map(file).collect()
 }
 
 /// The nearest `rt.toml` from `start` up.

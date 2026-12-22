@@ -50,6 +50,11 @@ impl<'p> Lower<'_, 'p> {
                 arguments.extend(self.argument(expr, false));
             }
         }
+        if let (Some(Named::Native(name)), [text]) = (self.model.named(self.file, callee), arguments.as_slice())
+            && name == "textOf"
+        {
+            self.convert(text.value, text.ty);
+        }
         let result = self.result(&callees, node);
         let thrown = self.thrown;
         self.push(Op::Call(CallOp { callees, this, arguments, result, thrown, join }));

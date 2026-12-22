@@ -48,6 +48,7 @@ fn functions_of_their_arguments_are_pure() {
         "class E extends Error { constructor() { super(\"e\"); } }\nexport function f(): E { return new E(); }\n",
         "export function f(s: string): string { return [...s].concat([\"a\"]).join() + s; }\n",
         "function id(x: number): number { return x; }\nexport function f(xs: number[]): number[] { return xs.map(id); }\n",
+        "function twice(g: (n: number) => number): number { return g(g(1)); }\nfunction on(g: (n: number) => number): number { return twice(g); }\nexport function f(a: number): number { return on((n) => n + a); }\n",
     ] {
         assert_eq!(of(text), Purity::Pure, "{text}");
     }
@@ -89,6 +90,7 @@ fn functions_that_change_the_outside_are_impure() {
         "const cache = { n: 1 };\nclass W { constructor(o: { n: number }) { o.n = 2; } }\nexport function f(): W { return new W(cache); }\n",
         "class A { toString(): string { console.log(1); return \"\"; } }\nexport function f(xs: A[]): string { return xs.join(); }\nexport const a = [new A()];\n",
         "class A { valueOf(): number { console.log(1); return 1; } }\nexport function f(a: A, b: A): boolean { return a < b; }\nexport const a = new A();\n",
+        "class E extends Error { override get message(): string { console.log(1); return \"\"; } }\nexport function f(e: Error): string { return `${e}`; }\nexport const e = new E();\n",
         "class A { valueOf(): number { console.log(1); return 1; } }\nexport function f(a: A): number { return +a; }\nexport const a = new A();\n",
         "class A { toString(): string { console.log(1); return \"\"; } }\nexport function f(a: A, s: string): string { s += a; return s; }\nexport const a = new A();\n",
         "function* g(): Generator<number, void, unknown> { console.log(1); yield 1; }\nexport function f(): number { let n = 0; for (const x of g()) { n += x; } return n; }\n",
@@ -131,7 +133,8 @@ fn built(body: &str) -> Vec<String> {
     let model = Model::new(&program);
     let found = reach(&model, &[(0, "f".to_owned())], Receivers::Types);
     let show = |b: &rtc_analysis::concat::Buffer| format!("{} {}", program.symbols[b.variable].name, b.appends.len());
-    buffers(&model, &found).values().flatten().map(show).collect()
+    let in_main = |b: &&rtc_analysis::concat::Buffer| program.symbols[b.variable].file == 0;
+    buffers(&model, &found).values().flatten().filter(in_main).map(show).collect()
 }
 
 #[test]

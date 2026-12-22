@@ -82,6 +82,16 @@ fn random_device_reads_the_kernel_generator() {
 }
 
 #[test]
+fn the_kernel_fills_a_buffer_of_any_length() {
+    for len in [0, 1, 4096] {
+        let mut buf = vec![0u8; len];
+        rt_engine::engine::util::os_random::fill(&mut buf).expect("random bytes");
+        // A run of 64 zeros has a probability of 2^-512.
+        assert!(buf.as_chunks::<64>().0.iter().all(|run| run.iter().any(|&b| b != 0)));
+    }
+}
+
+#[test]
 fn sampler_off_never_samples() {
     let mut s = Sampler::default();
     assert_eq!(s.sampling_interval(), 0);

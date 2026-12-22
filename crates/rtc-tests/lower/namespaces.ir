@@ -135,19 +135,19 @@ block15:
     v49 = iconst.i8 0
     v50 = call_runtime rt_string_concat(v47, v48, v49)
     v51 = fconst.f64 0.0 span(13:26)
-    v52 = ftosi.i64 v51 span(13:20)
-    v53 = sitof.f64 v52
-    v54 = fcmp.eq v53, v51
-    branch v54, block17, block19
-block16(v55: union<0>):
-    v56 = union_tag v55 span(13:10)
-    switch v56, block21 [0: block20]
+    v52 = array_len v5 span(13:20)
+    v53 = ftosi.i64 v51
+    v54 = sitof.f64 v53
+    v55 = fcmp.eq v54, v51
+    branch v55, block17, block19
+block16(v56: union<0>):
+    v57 = union_tag v56 span(13:10)
+    switch v57, block21 [0: block20]
 block17:
-    v57 = array_len v5 span(13:20)
-    v58 = icmp.ult v52, v57
+    v58 = icmp.ult v53, v52 span(13:20)
     branch v58, block18, block19
 block18:
-    v59 = load_elem v5, v52
+    v59 = load_elem v5, v53
     v60 = make_union 0, 0, v59
     jump block16(v60)
 block19:
@@ -155,7 +155,7 @@ block19:
     v62 = make_union 0, 1, v61
     jump block16(v62)
 block20:
-    v63 = union_payload v55, 0 span(13:10)
+    v63 = union_payload v56, 0 span(13:10)
     v64 = iconst.i32 10
     v65 = iconst.i8 0
     v66 = call_runtime rt_number_to_string(v63, v64, v65)
@@ -172,19 +172,19 @@ block22(v68: str):
     v74 = cast.struct<2> v24 span(13:32)
     v75 = load_field v74, 0
     v76 = fconst.f64 0.0 span(13:41)
-    v77 = ftosi.i64 v76 span(13:32)
-    v78 = sitof.f64 v77
-    v79 = fcmp.eq v78, v76
-    branch v79, block24, block26
-block23(v80: union<0>):
-    v81 = union_tag v80 span(13:10)
-    switch v81, block28 [0: block27]
+    v77 = array_len v75 span(13:32)
+    v78 = ftosi.i64 v76
+    v79 = sitof.f64 v78
+    v80 = fcmp.eq v79, v76
+    branch v80, block24, block26
+block23(v81: union<0>):
+    v82 = union_tag v81 span(13:10)
+    switch v82, block28 [0: block27]
 block24:
-    v82 = array_len v75 span(13:32)
-    v83 = icmp.ult v77, v82
+    v83 = icmp.ult v78, v77 span(13:32)
     branch v83, block25, block26
 block25:
-    v84 = load_elem v75, v77
+    v84 = load_elem v75, v78
     v85 = make_union 0, 0, v84
     jump block23(v85)
 block26:
@@ -192,7 +192,7 @@ block26:
     v87 = make_union 0, 1, v86
     jump block23(v87)
 block27:
-    v88 = union_payload v80, 0 span(13:10)
+    v88 = union_payload v81, 0 span(13:10)
     v89 = iconst.i32 10
     v90 = iconst.i8 0
     v91 = call_runtime rt_number_to_string(v88, v89, v90)

@@ -113,6 +113,10 @@ impl Repr {
             Type::Number | Type::NumberLiteral(_) => Repr::F64,
             Type::BigInt => Repr::BigInt,
             Type::EnumMember { value, .. } => Self::of(types, *value),
+            Type::Intersection(parts) => {
+                let known = parts.iter().map(|part| Self::of(types, *part)).filter(|repr| *repr != Repr::Any);
+                known.reduce(|a, b| if a == Repr::Pointer { b } else { a }).unwrap_or(Repr::Any)
+            }
             Type::Object { properties, calls } if !calls.is_empty() && properties.is_empty() => Repr::Closure,
             Type::Error | Type::Unknown | Type::Param(_) | Type::Utility { .. } => Repr::Any,
             _ => Repr::Pointer,
@@ -134,6 +138,7 @@ pub fn is_mutable(types: &Interner, ty: TypeId) -> bool {
         | Type::Tuple { .. }
         | Type::Instance { .. }
         | Type::Class(_) => true,
+        Type::Intersection(parts) => parts.iter().all(|part| is_mutable(types, *part)),
         _ => false,
     })
 }
@@ -160,6 +165,7 @@ pub fn may_be_called(types: &Interner, ty: TypeId) -> bool {
         | Type::Param(_)
         | Type::Utility { .. }
         | Type::Instance { .. } => true,
+        Type::Intersection(parts) => parts.iter().any(|part| may_be_called(types, *part)),
         _ => false,
     })
 }

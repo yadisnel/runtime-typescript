@@ -5,7 +5,6 @@ use std::path::PathBuf;
 
 use rt_lint::{SourceFile, lint};
 use rtc_diag::Diagnostic;
-use rtc_resolve::entries::entries;
 use rtc_resolve::provider::SourceProvider;
 use rtc_resolve::rules::Root;
 
@@ -35,7 +34,7 @@ pub fn linted(
     files: &(dyn SourceProvider + Sync),
 ) -> Result<Linted, ProjectError> {
     let context = project.context()?;
-    let mut roots = entries(files, &context.project);
+    let mut roots = project.entries(files, &context);
     let read_outside: Vec<String> = roots.entries.iter().map(|entry| entry.path.clone()).collect();
     let named = if paths.is_empty() { Vec::new() } else { chosen(project, &roots, paths)? };
     let more = named.iter().filter(|entry| !read_outside.contains(&entry.path)).cloned();

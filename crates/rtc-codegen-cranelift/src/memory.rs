@@ -60,6 +60,10 @@ impl FunctionCx<'_, '_> {
                 self.push(*array, *value, *barrier)?;
                 Ok(Vec::new())
             }
+            Op::ArrayTruncate { array, length } => {
+                self.set_length(self.one(*array), self.one(*length));
+                Ok(Vec::new())
+            }
             Op::LoadGlobal(global) => {
                 let (address, layout) = self.binding(*global)?;
                 Ok(self.load_value(&layout, address, 0))
@@ -219,8 +223,12 @@ impl FunctionCx<'_, '_> {
         })?;
         let address = self.element_address(array, length, layout.size);
         self.store(Place { object: array, address, offset: 0 }, &layout, value, barrier)?;
-        self.b.ins().store(MemFlagsData::trusted(), longer, array, offset(LENGTH));
+        self.set_length(array, longer);
         Ok(())
+    }
+
+    fn set_length(&mut self, array: ir::Value, length: ir::Value) {
+        self.b.ins().store(MemFlagsData::trusted(), length, array, offset(LENGTH));
     }
 
     /// The address of a module binding of this core.

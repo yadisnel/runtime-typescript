@@ -36,6 +36,8 @@ PINNED=(
   "cldr-common|48|aarch64|06c7c698d6fd8d67cefac15a0206b0109b00e0ef1636f86f84449fa959561f74|https://www.unicode.org/Public/cldr/48/cldr-common-48.zip"
   "icu-collationtest|78.2|x86_64|5bb56ba843a54ed559008cc9254009bc0b61261ee183edc1af994626794458d6|https://raw.githubusercontent.com/unicode-org/icu/release-78.2/icu4c/source/test/testdata/collationtest.txt"
   "icu-collationtest|78.2|aarch64|5bb56ba843a54ed559008cc9254009bc0b61261ee183edc1af994626794458d6|https://raw.githubusercontent.com/unicode-org/icu/release-78.2/icu4c/source/test/testdata/collationtest.txt"
+  "ccadb|2026-12-22|x86_64|43be94ffafaf9546df3d1a43eb98787aa6ce2835d422e71a4b9c71c29eeff538|https://ccadb.my.salesforce-sites.com/mozilla/IncludedCACertificateReportPEMCSV"
+  "ccadb|2026-12-22|aarch64|43be94ffafaf9546df3d1a43eb98787aa6ce2835d422e71a4b9c71c29eeff538|https://ccadb.my.salesforce-sites.com/mozilla/IncludedCACertificateReportPEMCSV"
   "wycheproof|cb2308fa39a7451e03405ef4796d62dc9924d82d|x86_64|3ed3b67610083bc895eec0468fbf1cebfa12e7a2aa7607f0921187c30ebf8261|https://codeload.github.com/C2SP/wycheproof/tar.gz/cb2308fa39a7451e03405ef4796d62dc9924d82d"
   "wycheproof|cb2308fa39a7451e03405ef4796d62dc9924d82d|aarch64|3ed3b67610083bc895eec0468fbf1cebfa12e7a2aa7607f0921187c30ebf8261|https://codeload.github.com/C2SP/wycheproof/tar.gz/cb2308fa39a7451e03405ef4796d62dc9924d82d"
   "cavp-sha|shabytetestvectors|x86_64|929ef80b7b3418aca026643f6f248815913b60e01741a44bba9e118067f4c9b8|https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validation-Program/documents/shs/shabytetestvectors.zip"
@@ -62,6 +64,18 @@ PINNED=(
   "vscode|1.151.1|aarch64|29b3a13fb1e730602330c96406a97a3afb57f95c9ec5d20e9fb59acd4b639404|https://vscode.download.prss.microsoft.com/dbazure/download/stable/5333c1dd678257d8b3d71cbd683e0923ad2d3d0d/code-stable-arm64-1797642897.tar.gz"
   "h2spec|2.6.0|x86_64|157ee0de702e01ad40e752dbf074b366027e550c8e7504f9450da2809e279318|https://github.com/summerwind/h2spec/releases/download/v2.6.0/h2spec_linux_amd64.tar.gz"
   "h2spec|2.6.0|aarch64|157ee0de702e01ad40e752dbf074b366027e550c8e7504f9450da2809e279318|https://github.com/summerwind/h2spec/releases/download/v2.6.0/h2spec_linux_amd64.tar.gz"
+  "chromium|159.0.8154.112|x86_64|6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb|https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux64/chrome-linux64.zip"
+  "chromium|159.0.8154.112|aarch64|e843c235a8544e90d5db31d8113d49b3cffc40e57e3701280791a455c2994b5d|https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.112/linux-arm64/chrome-linux-arm64.zip"
+  "firefox|162.0.2|x86_64|3d49013a713e8b3d17782bfc691fc1990f8a29b95c6548b6916b9c7a15106a31|https://releases.mozilla.org/pub/firefox/releases/162.0.2/linux-x86_64/en-US/firefox-162.0.2.tar.xz"
+  "firefox|162.0.2|aarch64|de62283e2f965c2e25a55d51e65842b96da354445abaa22417a1eceee81d5dac|https://releases.mozilla.org/pub/firefox/releases/162.0.2/linux-aarch64/en-US/firefox-162.0.2.tar.xz"
+  "lighthouse|13.9.1|x86_64|1d3762485e839cc5dea835db5a0b49bb1c1f8e031ea9987f235f1bffdf6af7a3|https://registry.npmjs.org/lighthouse/-/lighthouse-13.9.1.tgz"
+  "lighthouse|13.9.1|aarch64|1d3762485e839cc5dea835db5a0b49bb1c1f8e031ea9987f235f1bffdf6af7a3|https://registry.npmjs.org/lighthouse/-/lighthouse-13.9.1.tgz"
+  "axe-core|4.14.1|x86_64|e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745|https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz"
+  "axe-core|4.14.1|aarch64|e6b0ce02b84d892e2e33e403485e7f3d6c29e2be6df65daf44d89ba564139745|https://registry.npmjs.org/axe-core/-/axe-core-4.14.1.tgz"
+  "tzdata|2026f|x86_64|01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d|https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
+  "tzdata|2026f|aarch64|01b4a91cec5167ed48c11e8ab78f2048cead78ce94b0cafcad0ae8c5a3044d3d|https://data.iana.org/time-zones/releases/tzdata2026f.tar.gz"
+  "tzcode|2026f|x86_64|5a18da01393679ef2559214dc687563f7f3d05691f6f58b7fbc0166f3e796cd6|https://data.iana.org/time-zones/releases/tzcode2026f.tar.gz"
+  "tzcode|2026f|aarch64|5a18da01393679ef2559214dc687563f7f3d05691f6f58b7fbc0166f3e796cd6|https://data.iana.org/time-zones/releases/tzcode2026f.tar.gz"
 )
 
 usage() {

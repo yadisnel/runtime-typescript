@@ -42,7 +42,7 @@ pub fn parameters(types: &Interner, ty: TypeId) -> Vec<(u32, String)> {
 pub fn parts(types: &Interner, ty: TypeId) -> Vec<TypeId> {
     match types.get(ty) {
         Type::Array { element, .. } => vec![*element],
-        Type::Tuple { elements, .. } | Type::Union(elements) => elements.clone(),
+        Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => elements.clone(),
         Type::Instance { args, .. } | Type::Utility { args, .. } => args.clone(),
         Type::Object { properties, calls } => {
             let signatures = calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain(c.this).chain([c.ret]));

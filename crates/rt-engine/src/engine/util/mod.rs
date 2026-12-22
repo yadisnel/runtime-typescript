@@ -47,6 +47,7 @@ pub mod memory_diagnostics;
 pub mod modules;
 pub mod noncopyable_function;
 pub mod optimized_optional;
+pub mod os_random;
 pub mod print_safe;
 pub mod process;
 pub mod program_options;
