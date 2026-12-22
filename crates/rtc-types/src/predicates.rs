@@ -2,7 +2,7 @@
 //! call is tested, to `T` when it returns `true` and to the rest when it returns `false`; `asserts x is T` (and
 //! `asserts x`) narrows it after a call that returns at all; `this is T` narrows the receiver of a method.
 
-use rtc_swc::ast::{CallExpr, Callee, Expr, TsThisTypeOrIdent, TsType, TsTypeAnn};
+use rtc_swc::ast::{CallExpr, Callee, Expr, Pat, TsThisTypeOrIdent, TsType, TsTypeAnn};
 use rtc_swc::common::Spanned;
 
 use crate::binder::Checker;
@@ -37,6 +37,51 @@ impl Checker {
             }
         };
         Some(Predicate { target, ty, asserts: predicate.asserts })
+    }
+
+    /// The symbol of a parameter just bound, if it has a name and is no rest parameter.
+    pub(crate) fn named_parameter(&self, pat: &Pat) -> Option<usize> {
+        match pat {
+            Pat::Ident(binding) => self.lookup_local(&binding.id.sym),
+            Pat::Assign(assign) => self.named_parameter(&assign.left),
+            _ => None,
+        }
+    }
+
+    /// Keeps the predicate that `returned`, of type `ty`, gives the function being checked: the first parameter that it
+    /// narrows when it is true, and that is nothing of that type when it is false.
+    pub(crate) fn refine_parameter(&mut self, returned: &Expr, ty: TypeId) {
+        let Some(context) = self.returns.last() else { return };
+        if ty != well_known::BOOLEAN || context.declared.is_some() || context.kind.is_async || context.kind.is_generator
+        {
+            return;
+        }
+        let parameters = context.parameters.clone();
+        let predicate = parameters.into_iter().enumerate().find_map(|(position, symbol)| {
+            let told = self.refinement(returned, symbol?)?;
+            Some(Predicate { target: PredicateTarget::Param(position), ty: Some(told), asserts: false })
+        });
+        if let Some(context) = self.returns.last_mut() {
+            context.refined = predicate;
+        }
+    }
+
+    /// The type of the parameter `symbol` where `returned` is true, if it narrows it and tells it apart from the rest.
+    fn refinement(&mut self, returned: &Expr, symbol: usize) -> Option<TypeId> {
+        let declared = self.symbols[symbol].ty;
+        if declared == well_known::BOOLEAN || self.declared.reassigned.contains(&symbol) {
+            return None;
+        }
+        let before = self.narrowed(symbol).unwrap_or(declared);
+        let about = |facts: Vec<Fact>| facts.into_iter().rev().find(|(s, _)| *s == symbol).map(|(_, ty)| ty);
+        let told = about(self.facts(returned, true)).unwrap_or(before);
+        if told == declared {
+            return None;
+        }
+        self.push_facts(vec![(symbol, told)]);
+        let rest = about(self.facts(returned, false));
+        self.pop_facts();
+        (rest == Some(well_known::NEVER)).then_some(told)
     }
 
     /// What a tested call of a function with a type predicate tells (`isText(x)` true or false).

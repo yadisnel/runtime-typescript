@@ -170,8 +170,15 @@ impl Checker {
         let kept = if equal {
             if loose && nullish {
                 self.filter(ty, |_, m| m == well_known::NULL || m == well_known::UNDEFINED)
-            } else if self.types.members(ty).contains(&value) || nullish || self.assignable(value, ty) {
+            } else if self.types.members(ty).contains(&value) || self.assignable(value, ty) {
                 value
+            } else if nullish {
+                // A value of a type without it is never equal to it; what the type is may not be known yet.
+                let open = |t: &Type| {
+                    matches!(t, Type::Unknown | Type::Error | Type::Void | Type::Param(_) | Type::Utility { .. })
+                };
+                let members = self.types.members(ty);
+                if members.iter().any(|m| open(self.types.get(*m))) { value } else { well_known::NEVER }
             } else {
                 ty
             }

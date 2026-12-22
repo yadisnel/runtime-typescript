@@ -231,13 +231,16 @@ impl Checker {
         return_context: Option<TypeId>,
     ) -> Signature {
         let map = if given.is_empty() { self.inferred(signature, args, return_context) } else { Vec::new() };
+        let known: Vec<(u32, TypeId)> =
+            if given.is_empty() { map } else { signature.type_params.iter().copied().zip(given.to_vec()).collect() };
         let mut full = Vec::new();
         for (i, param) in signature.type_params.iter().enumerate() {
             if let Some(given) = given.get(i) {
                 self.check_type_argument(*param, *given, &full, i);
             }
-            let inferred = given.get(i).copied().or_else(|| map.iter().find(|(p, _)| p == param).map(|(_, t)| *t));
-            let constraint = self.types.constraint(*param);
+            let inferred = known.iter().find(|(p, _)| p == param).map(|(_, t)| *t);
+            // The constraint may name another parameter (`S extends T`), or itself.
+            let constraint = self.types.constraint(*param).map(|ty| self.types.substitute(ty, &known));
             let ty = match (inferred, constraint) {
                 // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
                 (Some(ty), Some(constraint)) if given.len() <= i && !self.assignable(ty, constraint) => constraint,

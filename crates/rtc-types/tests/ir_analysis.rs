@@ -125,8 +125,10 @@ fn calls_of_generic_methods_and_overloads_keep_their_type_arguments() {
 fn calls_of_array_methods_keep_their_type_arguments_and_their_overload() {
     let program = one(concat!(
         "const n = [1, 2];\nconst r: readonly string[] = [\"a\"];\nconst nested = [[1]];\n",
+        "const isOne = (v: number): v is 1 => v === 1;\n",
         "export const all = [n.map((v) => `${v}`), r.flatMap((v) => [v.length]), n.reduce((a, b) => a + b),\n",
         "  n.reduce((a, b) => a + b, 0), n.reduce((a, b) => a + b, \"\"), n.concat(3),\n",
+        "  n.filter(isOne), n.filter((v) => v > 1),\n",
         "  nested.flat(), nested.map((row) => row.map((v) => v > 1))];\n",
     ));
     let mut found = Vec::new();
@@ -145,6 +147,8 @@ fn calls_of_array_methods_keep_their_type_arguments_and_their_overload() {
     found.sort();
     let expected = [
         "#0",
+        "#0S=1",
+        "#1",
         "#1",
         "#1",
         "#2U=string",
