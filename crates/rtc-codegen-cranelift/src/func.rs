@@ -3,13 +3,14 @@
 use std::collections::HashMap;
 
 use rtc_codegen_common::backend::{BuildMode, CodegenError};
+use rtc_codegen_common::dwarf::Variable;
 use rtc_codegen_common::layout::{Part, Scalar, ValueLayout};
 use rtc_codegen_common::lsda::{self, CallSite};
 use rtc_codegen_common::rt_lines::{FunctionLines, Row};
 use rtc_cranelift::frontend::{FunctionBuilder, FunctionBuilderContext, Switch};
 use rtc_cranelift::ir::{
     self, BlockArg, ExtFuncData, GlobalValueData, InstBuilder, MemFlagsData, SourceLoc, StackSlot, StackSlotData,
-    StackSlotKind, TrapCode, UserFuncName, types,
+    StackSlotKind, TrapCode, UserFuncName, ValueLabel, types,
 };
 use rtc_cranelift::module::{DataId, FuncId, Module as _};
 use rtc_cranelift::{Context, MachBufferFinalized, MachExceptionHandler};
@@ -18,6 +19,7 @@ use rtc_ir::typing::Typing;
 use rtc_ir::{Edge, Function, Inst, Op, Span, Type, Value};
 
 use crate::object::{At as _, ModuleCx, clif};
+use crate::variables;
 
 /// The scalars of a value.
 pub(crate) type Parts = Vec<ir::Value>;
@@ -41,6 +43,9 @@ pub(crate) struct FunctionCx<'f, 'm> {
     callees: HashMap<FuncId, ir::FuncRef>,
     addresses: HashMap<DataId, ir::GlobalValue>,
     buffers: HashMap<u32, StackSlot>,
+    /// The values that hold variables, with the label of their first scalar.
+    named: Vec<(Value, Type, u32)>,
+    labels: u32,
 }
 
 /// The trap of a place no program reaches.
@@ -78,7 +83,20 @@ impl FunctionCx<'_, '_> {
         if self.values.len() <= index {
             self.values.resize(index + 1, Vec::new());
         }
+        if self.ir.locals.iter().any(|local| local.value == value) {
+            self.label(value, &parts);
+        }
         self.values[index] = parts;
+    }
+
+    /// Follows the scalars of a value that holds a variable, so that the debugger knows where they are.
+    fn label(&mut self, value: Value, parts: &[ir::Value]) {
+        let Ok(ty) = self.typing.of(value).cloned() else { return };
+        self.named.push((value, ty, self.labels));
+        for part in parts {
+            self.b.set_val_label(*part, ValueLabel::from_u32(self.labels));
+            self.labels += 1;
+        }
     }
 
     /// The Cranelift block of an edge, with its arguments after `first`.
@@ -275,7 +293,7 @@ impl FunctionCx<'_, '_> {
         self.b.ins().jump(self.blocks[0], &[]);
     }
 
-    fn build(mut self) -> Codegen<()> {
+    fn build(mut self) -> Codegen<Vec<(Value, Type, u32)>> {
         let place = self.cx.span(self.ir.span);
         self.b.set_srcloc(SourceLoc::new(place));
         self.start();
@@ -288,7 +306,7 @@ impl FunctionCx<'_, '_> {
         self.b.seal_all_blocks();
         let config = self.cx.object.target_config();
         self.b.finalize(config);
-        Ok(())
+        Ok(self.named)
     }
 
     /// Whether `debugger` stops the program.
@@ -297,13 +315,21 @@ impl FunctionCx<'_, '_> {
     }
 }
 
+/// A function in Cranelift IR.
+pub(crate) struct Translated {
+    pub code: ir::Function,
+    /// The values that hold variables, with the label of their first scalar.
+    named: Vec<(Value, Type, u32)>,
+}
+
 /// The Cranelift IR of `function`, whose symbol is `id`.
-pub(crate) fn translate<'m>(cx: &mut ModuleCx<'m>, function: &'m Function, id: FuncId) -> Codegen<ir::Function> {
+pub(crate) fn translate<'m>(cx: &mut ModuleCx<'m>, function: &'m Function, id: FuncId) -> Codegen<Translated> {
     if function.is_async {
         return Err(CodegenError::new(&*function.name, "it is still `async`: 009 makes its state machine first"));
     }
     let signature = cx.signature(&function.signature(), false);
     let mut out = ir::Function::with_name_signature(UserFuncName::user(0, id.as_u32()), signature);
+    out.collect_debug_info();
     let mut context = FunctionBuilderContext::new();
     let typing = Typing::new(cx.ir, function);
     let builder = FunctionBuilder::new(&mut out, &mut context);
@@ -319,15 +345,26 @@ pub(crate) fn translate<'m>(cx: &mut ModuleCx<'m>, function: &'m Function, id: F
         callees: HashMap::new(),
         addresses: HashMap::new(),
         buffers: HashMap::new(),
+        named: Vec::new(),
+        labels: 0,
     };
-    translation.build()?;
-    Ok(out)
+    let named = translation.build()?;
+    Ok(Translated { code: out, named })
+}
+
+/// A function in the object of its module.
+pub(crate) struct Compiled<'m> {
+    pub id: FuncId,
+    pub function: &'m Function,
+    pub lines: FunctionLines,
+    pub variables: Vec<Variable>,
 }
 
 /// Compiles `function` into the object of its module.
-pub(crate) fn compile<'m>(cx: &mut ModuleCx<'m>, function: &'m Function) -> Codegen<FunctionLines> {
+pub(crate) fn compile<'m>(cx: &mut ModuleCx<'m>, function: &'m Function) -> Codegen<Compiled<'m>> {
     let id = cx.function(&function.name)?;
-    let mut context = Context::for_function(translate(cx, function, id)?);
+    let Translated { code, named } = translate(cx, function, id)?;
+    let mut context = Context::for_function(code);
     cx.object.define_function(id, &mut context).at(&function.name)?;
     let compiled = context.compiled_code().ok_or_else(|| CodegenError::new(&*function.name, "it has no code"))?;
     let sites = call_sites(&compiled.buffer);
@@ -342,7 +379,9 @@ pub(crate) fn compile<'m>(cx: &mut ModuleCx<'m>, function: &'m Function) -> Code
     });
     let rows = [row(0, function.span)].into_iter().chain(placed);
     let size = compiled.buffer.total_size();
-    Ok(FunctionLines::new(function.name.clone(), size, rows))
+    let lines = FunctionLines::new(function.name.clone(), size, rows);
+    let variables = variables::of(cx, function, &named, &compiled.value_labels_ranges);
+    Ok(Compiled { id, function, lines, variables })
 }
 
 /// The calls with a landing pad.

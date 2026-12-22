@@ -141,6 +141,18 @@ pub struct Block {
     pub insts: Vec<Inst>,
 }
 
+/// A variable of the source, for the debugger. A variable that takes several values has one of these for each.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Local {
+    /// Its name.
+    pub name: String,
+    /// The value that holds it, or the object that leads to it.
+    pub value: Value,
+    /// The fields that lead from the object to the variable: one for the environment of a closure or for the cell of a
+    /// variable that a closure writes, and two for a cell in an environment.
+    pub path: Vec<u32>,
+}
+
 /// A function.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Function {
@@ -154,6 +166,9 @@ pub struct Function {
     pub is_async: bool,
     /// Where it is declared.
     pub span: Span,
+    /// The variables of the source that its values hold. They give no code, so a pass that removes a value removes its
+    /// variables with it.
+    pub locals: Vec<Local>,
     /// Its blocks; the first one is the entry.
     pub blocks: Vec<Block>,
 }
@@ -172,6 +187,15 @@ impl Function {
 }
 
 impl Module {
+    /// The type of what `path` leads to from an object of type `ty`; none when a step is not a field of a shape.
+    #[must_use]
+    pub fn type_at<'a>(&'a self, ty: &'a Type, path: &[u32]) -> Option<&'a Type> {
+        path.iter().try_fold(ty, |ty, field| {
+            let Type::Struct(shape) = ty else { return None };
+            self.shapes.get(*shape as usize)?.fields.get(*field as usize).map(|field| &field.ty)
+        })
+    }
+
     /// The signature of the function `name`, of this module or declared in it.
     #[must_use]
     pub fn signature_of(&self, name: &str) -> Option<Signature> {
