@@ -62,7 +62,7 @@ impl ModuleCx<'_> {
     /// The property `name` of each object type among `receivers`.
     pub fn properties(&self, receivers: &[TypeId], name: &str) -> Vec<Property> {
         let types = self.shared.types.borrow();
-        let members = receivers.iter().flat_map(|r| types.members(*r));
+        let members = receivers.iter().flat_map(|r| types.members(*r)).flat_map(|m| types.conjuncts(m));
         let named = members.filter_map(|m| match types.get(m) {
             Checked::Object { properties, .. } => properties.iter().find(|p| p.name == name).cloned(),
             _ => None,
@@ -93,6 +93,17 @@ impl ModuleCx<'_> {
                 Type::Closure(Box::new(signature))
             }
             Checked::NonPrimitive => Type::Ptr,
+            // A value is stored as the part that says how: the primitive of `string & { tag: 1 }`.
+            Checked::Intersection(members) => {
+                let mut stored = Type::Ptr;
+                for member in members {
+                    match self.value_type(member, span)? {
+                        Type::Ptr => {}
+                        part => stored = part,
+                    }
+                }
+                stored
+            }
             Checked::Object { properties, calls } if calls.is_empty() => {
                 // A type of construct signatures alone is the one of a function that makes an object.
                 match properties.as_slice() {

@@ -140,6 +140,7 @@ impl Checker {
             Type::Boolean | Type::BooleanLiteral(_) => kind == Kind::Boolean,
             Type::EnumMember { value, .. } => *value != member && self.is_kind(*value, kind),
             Type::Param(param) => self.types.constraint(*param).is_some_and(|c| c != member && self.is_kind(c, kind)),
+            Type::Intersection(members) => members.iter().any(|part| self.is_kind(*part, kind)),
             Type::Never => true,
             _ => false,
         })

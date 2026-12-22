@@ -562,6 +562,10 @@ impl Checker {
                 _ => ty,
             },
             Type::Union(members) => self.union_callee(&members).unwrap_or(ty),
+            Type::Intersection(members) => match self.types.constrained(&members) {
+                known if known != ty => self.apparent_callee(known),
+                _ => ty,
+            },
             _ => ty,
         }
     }
@@ -715,6 +719,10 @@ impl Checker {
                 _ => well_known::ERROR,
             },
             Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
+            Type::Intersection(members) => match self.types.constrained(&members) {
+                known if known != object => self.indexed(known, index),
+                _ => well_known::ERROR,
+            },
             _ => well_known::ERROR,
         }
     }
@@ -781,6 +789,7 @@ impl Checker {
                 .or_else(|| if name == "prototype" { Some(self.classes[id as usize].instance) } else { None })
                 .or_else(|| builtins::function_member(name))
                 .or_else(|| builtins::object_member(&mut self.types, name)),
+            Type::Intersection(members) => self.intersection_property(object, &members, name),
             // A member of a type parameter is a member of its constraint.
             Type::Param(param) => self.constraint_member(param, object, name),
             // A member of a utility over type parameters is a member of the utility over their constraints.
@@ -1125,6 +1134,7 @@ impl Checker {
         // The context keeps the name of a generic type, whose arguments inference reads; a union, its members.
         let named = target;
         let target = self.types.expand(target);
+        let target = self.put_together(target);
         let context = if matches!(self.types.get(target), Type::Union(_)) { target } else { named };
         match (expr, self.types.get(target).clone()) {
             (Expr::Paren(paren), _) => {
@@ -1546,21 +1556,23 @@ impl Checker {
     /// Whether a value of type `ty` is a primitive in every member.
     pub(crate) fn is_primitive(&self, ty: TypeId) -> bool {
         self.types.members(ty).iter().all(|m| {
-            matches!(
-                self.types.get(*m),
-                Type::String
-                    | Type::StringLiteral(_)
-                    | Type::Number
-                    | Type::NumberLiteral(_)
-                    | Type::Boolean
-                    | Type::BooleanLiteral(_)
-                    | Type::BigInt
-                    | Type::Symbol
-                    | Type::Null
-                    | Type::Undefined
-                    | Type::Void
-                    | Type::EnumMember { .. }
-            )
+            self.types.conjuncts(*m).iter().any(|part| {
+                matches!(
+                    self.types.get(*part),
+                    Type::String
+                        | Type::StringLiteral(_)
+                        | Type::Number
+                        | Type::NumberLiteral(_)
+                        | Type::Boolean
+                        | Type::BooleanLiteral(_)
+                        | Type::BigInt
+                        | Type::Symbol
+                        | Type::Null
+                        | Type::Undefined
+                        | Type::Void
+                        | Type::EnumMember { .. }
+                )
+            })
         })
     }
 
@@ -1580,11 +1592,6 @@ impl Checker {
         if self.is_object_like(right) {
             return;
         }
-        // A condition that keeps a type parameter keeps the objects it may be.
-        let is_narrowed = self.reference(operand).is_some_and(|(symbol, _)| self.narrowed(symbol).is_some());
-        if is_narrowed && self.types.members(right).into_iter().all(|m| self.may_be_object(m)) {
-            return;
-        }
         let at = operand.span();
         let shown = self.types.display(right);
         self.report(codes::NOT_ASSIGNABLE, at, format!("Type '{shown}' is not assignable to type 'object'."));
@@ -1595,17 +1602,6 @@ impl Checker {
     fn may_be_primitive(&mut self, ty: TypeId, operand: &Expr) -> bool {
         let empty = self.empty_object();
         ty == empty && self.reference(operand).is_some_and(|(symbol, _)| self.symbols[symbol].ty == well_known::UNKNOWN)
-    }
-
-    /// Whether `ty` is an object type, or a type parameter whose constraint has one.
-    fn may_be_object(&self, ty: TypeId) -> bool {
-        match self.types.get(ty) {
-            Type::Param(param) => self
-                .types
-                .constraint(*param)
-                .is_some_and(|c| c != ty && self.types.members(c).into_iter().any(|m| self.is_object_like(m))),
-            _ => self.is_object_like(ty),
-        }
     }
 
     /// Whether every value of type `ty` is an object: an object type, an array, a tuple or a class, or a type
@@ -1621,6 +1617,7 @@ impl Checker {
             | Type::Error
             | Type::Utility { .. } => true,
             Type::Param(param) => self.types.constraint(*param).is_some_and(|c| c != *m && self.is_object_like(c)),
+            Type::Intersection(members) => members.iter().any(|part| self.is_object_like(*part)),
             _ => false,
         })
     }
@@ -1658,7 +1655,7 @@ impl Checker {
     }
 
     fn is_string_like(&self, ty: TypeId) -> bool {
-        matches!(self.types.get(ty), Type::String | Type::StringLiteral(_))
+        self.types.conjuncts(ty).iter().any(|m| matches!(self.types.get(*m), Type::String | Type::StringLiteral(_)))
     }
 
     /// Whether two operands of an equality may be equal, as the official compiler's comparable relation says: some
@@ -1669,8 +1666,33 @@ impl Checker {
         if nullish(left) || nullish(right) {
             return true;
         }
+        let is_param =
+            |c: &Self, ty: TypeId| matches!(c.types.get(ty), Type::Param(_)) && c.itself_of_this(ty).is_none();
+        if is_param(self, left) && is_param(self, right) {
+            return self.reaches(left, right) || self.reaches(right, left);
+        }
         let (lefts, rights) = (self.compared_members(left), self.compared_members(right));
-        lefts.iter().any(|l| rights.iter().any(|r| self.assignable(*l, *r) || self.assignable(*r, *l)))
+        lefts.iter().any(|l| rights.iter().any(|r| self.meets(*l, *r) || self.meets(*r, *l)))
+    }
+
+    /// Whether the constraint of the type parameter `from` leads to the type parameter `to`, by some member of a union.
+    fn reaches(&self, from: TypeId, to: TypeId) -> bool {
+        let Type::Param(param) = self.types.get(from) else { return false };
+        let constraint = self.types.constraint(*param).filter(|constraint| *constraint != from);
+        from == to || constraint.is_some_and(|c| self.types.members(c).into_iter().any(|m| self.reaches(m, to)))
+    }
+
+    /// Whether a value of `left` may be one of `right`: a marked primitive meets what the primitive does.
+    fn meets(&mut self, left: TypeId, right: TypeId) -> bool {
+        let parts = self.types.conjuncts(left);
+        let is_param = |ty: TypeId| matches!(self.types.get(ty), Type::Param(_));
+        // Nothing is known of a parameter without a constraint, which any value but that of another parameter meets.
+        if is_param(left) && !is_param(right) {
+            return true;
+        }
+        parts
+            .into_iter()
+            .any(|part| self.assignable(part, right) || (self.is_primitive(part) && self.assignable(right, part)))
     }
 
     /// The members an operand of an equality is compared by: a type parameter's are its constraint's.
@@ -1682,6 +1704,11 @@ impl Checker {
                     Some(constraint) if constraint != member => out.extend(self.compared_members(constraint)),
                     _ => out.push(member),
                 },
+                Type::Intersection(members) => {
+                    let members = members.clone();
+                    let known = self.types.constrained(&members);
+                    out.push(if known == well_known::UNKNOWN { member } else { known });
+                }
                 _ => out.push(member),
             }
         }
@@ -1956,7 +1983,8 @@ impl Checker {
         let itself = object;
         let object = self.receiver(object);
         // A property is readonly in a union when it is readonly in any member, as the official compiler reads it.
-        let readonly = self.types.members(object).iter().any(|member| match self.types.get(*member) {
+        let parts: Vec<TypeId> = self.types.members(object).iter().flat_map(|m| self.types.conjuncts(*m)).collect();
+        let readonly = parts.iter().any(|member| match self.types.get(*member) {
             Type::Object { properties, .. } => properties.iter().any(|p| p.name == *name.sym && p.readonly),
             _ => false,
         });

@@ -228,6 +228,9 @@ pub enum Type {
     /// The value of a class, its static side: the class's index in the checker's table of classes, which holds its
     /// construct signature, its statics and its instance type.
     Class(u32),
+    /// The types a value is of at once, when they do not make one type: a part is a type parameter (`T & object`), or a
+    /// primitive has members (`string & { tag: 1 }`).
+    Intersection(Vec<TypeId>),
     /// A utility type of the library applied to arguments that name type parameters (`NonNullable<T>`): the
     /// checker works it out once an instantiation gives them types; until then it relates as the error type.
     Utility {
@@ -404,6 +407,11 @@ impl Interner {
                 _ => true,
             })
             .collect();
+        // `T & object` says nothing `T` does not.
+        let whole = kept.clone();
+        kept.retain(
+            |id| !matches!(self.get(*id), Type::Intersection(parts) if parts.iter().any(|p| whole.contains(p))),
+        );
         kept.sort_unstable();
         kept.dedup();
         match kept.len() {
@@ -454,7 +462,9 @@ impl Interner {
     pub(crate) fn push_parts(&self, id: TypeId, pending: &mut Vec<TypeId>) {
         match self.get(id) {
             Type::Array { element, .. } => pending.push(*element),
-            Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
+            Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
+                pending.extend(elements);
+            }
             Type::Object { properties, calls } => {
                 pending.extend(properties.iter().map(|p| p.ty));
                 pending.extend(calls.iter().flat_map(|c| c.params.iter().map(|p| p.ty).chain([c.ret])));
@@ -477,7 +487,9 @@ impl Interner {
             match self.get(current) {
                 Type::Param(_) => return true,
                 Type::Array { element, .. } => pending.push(*element),
-                Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
+                Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
+                    pending.extend(elements);
+                }
                 Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
                 Type::Instance { args, .. } | Type::Utility { args, .. } => pending.extend(args),
                 _ => {}
@@ -516,7 +528,9 @@ impl Interner {
             match self.get(current) {
                 Type::Param(param) if !params.contains(param) => params.push(*param),
                 Type::Array { element, .. } => pending.push(*element),
-                Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
+                Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
+                    pending.extend(elements);
+                }
                 Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
                 Type::Utility { args, .. } => pending.extend(args),
                 _ => {}
@@ -537,7 +551,9 @@ impl Interner {
             match self.get(current) {
                 Type::Utility { .. } => return true,
                 Type::Array { element, .. } => pending.push(*element),
-                Type::Tuple { elements, .. } | Type::Union(elements) => pending.extend(elements),
+                Type::Tuple { elements, .. } | Type::Union(elements) | Type::Intersection(elements) => {
+                    pending.extend(elements);
+                }
                 Type::Object { properties, .. } => pending.extend(properties.iter().map(|p| p.ty)),
                 _ => {}
             }
@@ -668,6 +684,10 @@ impl Interner {
             Type::Union(members) => {
                 let members: Vec<TypeId> = members.into_iter().map(|m| self.substitute(m, map)).collect();
                 self.union(&members)
+            }
+            Type::Intersection(members) => {
+                let members: Vec<TypeId> = members.into_iter().map(|m| self.substitute(m, map)).collect();
+                self.intersect(&members)
             }
             Type::Instance { generic, args } => {
                 let args = args.into_iter().map(|a| self.substitute(a, map)).collect();
@@ -841,7 +861,7 @@ impl Interner {
                 let inner: Vec<String> = elements.iter().map(|e| self.display_at(*e, next)).collect();
                 format!("{prefix}[{}]", inner.join(", "))
             }
-            Type::Union(_) if self.names.contains_key(&id) => self.names[&id].clone(),
+            Type::Union(_) | Type::Intersection(_) if self.names.contains_key(&id) => self.names[&id].clone(),
             Type::Union(members) => {
                 // The official compiler writes the members in the order of `display_key`, with `null` and
                 // `undefined` last: `string | number | boolean | null | undefined`.
@@ -853,6 +873,10 @@ impl Interner {
                 let ordered = first.iter().map(|(_, m)| m).chain(last);
                 let inner: Vec<String> = ordered.map(|m| self.display_at(*m, next)).collect();
                 inner.join(" | ")
+            }
+            Type::Intersection(members) => {
+                let inner: Vec<String> = members.iter().map(|m| self.display_operand(*m, next)).collect();
+                inner.join(" & ")
             }
             // The rest are named by their keyword.
             other => keyword_name(other).unwrap_or_default().to_owned(),
@@ -877,7 +901,7 @@ impl Interner {
             Type::BooleanLiteral(true) => DisplayKey { rank: 7, value: 1, name: String::new(), id },
             Type::EnumMember { .. } => named(8, self.display_at(id, 1)),
             Type::Never => named(9, String::new()),
-            Type::Param(_) | Type::Utility { .. } => named(10, self.display_at(id, 1)),
+            Type::Param(_) | Type::Utility { .. } | Type::Intersection(_) => named(10, self.display_at(id, 1)),
             Type::Array { readonly, .. } => named(11, if *readonly { "ReadonlyArray" } else { "Array" }.to_owned()),
             Type::Instance { .. } | Type::Class(_) | Type::Object { .. } | Type::Tuple { .. } | Type::Union(_) => {
                 match self.names.get(&id) {
@@ -894,7 +918,9 @@ impl Interner {
     fn display_operand(&self, id: TypeId, depth: usize) -> String {
         let next = depth;
         match self.get(id) {
-            Type::Union(_) => format!("({})", self.display_at(id, next)),
+            Type::Union(_) | Type::Intersection(_) if !self.names.contains_key(&id) => {
+                format!("({})", self.display_at(id, next))
+            }
             _ => self.display_at(id, next),
         }
     }

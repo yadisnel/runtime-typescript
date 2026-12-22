@@ -25,6 +25,8 @@ pub(crate) enum Item {
 pub(crate) struct Draft {
     pub params: Vec<Param>,
     pub items: Vec<Item>,
+    /// Whether it comes after a value there is none of.
+    is_dead: bool,
 }
 
 /// The body.
@@ -81,6 +83,16 @@ impl Body {
         let value = self.new_value(ty.clone());
         self.blocks[block.0 as usize].params.push(Param { value, ty });
         value
+    }
+
+    /// The rest of the block comes after a value there is none of.
+    pub fn kill(&mut self) {
+        self.blocks[self.current].is_dead = true;
+    }
+
+    /// Whether the next instructions come after a value there is none of.
+    pub fn is_dead(&self) -> bool {
+        self.blocks[self.current].is_dead
     }
 
     /// The next instructions go to the end of `block`.

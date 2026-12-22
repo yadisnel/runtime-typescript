@@ -60,6 +60,10 @@ impl Checker {
                 let members: Vec<TypeId> = members.into_iter().map(|m| self.settle_at(m, next)).collect();
                 self.types.union(&members)
             }
+            Type::Intersection(members) => {
+                let members: Vec<TypeId> = members.into_iter().map(|m| self.settle_at(m, next)).collect();
+                self.types.intersect(&members)
+            }
             Type::Array { element, readonly } => {
                 let element = self.settle_at(element, next);
                 self.types.intern(Type::Array { element, readonly })
@@ -234,6 +238,7 @@ impl Checker {
             return self.types.intern(Type::Utility { name: KEYOF.to_owned(), args: vec![ty] });
         }
         let ty = self.types.expand(ty);
+        let ty = self.put_together(ty);
         let Type::Object { properties, .. } = self.types.get(ty).clone() else { return well_known::ERROR };
         // An index signature, an array an interface extends or members left out give keys rt does not list.
         let written = |p: &Property| !crate::intern::is_signature_key(&p.name);

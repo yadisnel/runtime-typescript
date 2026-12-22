@@ -17,6 +17,9 @@ impl FunctionCx<'_, '_> {
         if source == *target {
             return Ok(value);
         }
+        if self.body.is_dead() {
+            return Ok(self.never(target.clone()));
+        }
         if let Type::Union(_) = source {
             let shared = self.cx.members(&source).into_iter().filter(|m| self.cx.fits(m, target));
             let shared: Vec<Type> = shared.collect();

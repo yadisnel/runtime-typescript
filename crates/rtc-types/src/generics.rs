@@ -396,7 +396,13 @@ impl Checker {
             }
             return;
         }
+        let source = self.source_of(source, target);
         match self.types.get(target).clone() {
+            Type::Intersection(members) => {
+                for member in members {
+                    self.infer(member, source, params, map);
+                }
+            }
             Type::Param(param) if params.contains(&param) => self.add_candidate(param, source, map),
             Type::Array { element, .. } => match self.types.get(source).clone() {
                 Type::Array { element: from, .. } => self.infer(element, from, params, map),
@@ -415,6 +421,17 @@ impl Checker {
                 self.declared.inference_depth -= 1;
             }
             _ => {}
+        }
+    }
+
+    /// What inference reads of an intersection for a `target` that has a structure: what is known of its parts, together.
+    fn source_of(&mut self, source: TypeId, target: TypeId) -> TypeId {
+        match self.types.get(source).clone() {
+            Type::Intersection(members) if !matches!(self.types.get(target), Type::Param(_)) => {
+                let known = self.types.constrained(&members);
+                self.put_together(known)
+            }
+            _ => source,
         }
     }
 
