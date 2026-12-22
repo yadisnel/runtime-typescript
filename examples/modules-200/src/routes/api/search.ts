@@ -10,5 +10,8 @@ const store165 = new Store165();
 store165.add(defaults165);
 
 export function GET(): Response {
-  return Response.json({ route: "api/search", items: [store054.describe(54), store115.describe(115), store165.describe(165)] });
+  return Response.json({
+    route: "api/search",
+    items: [store054.describe(54), store115.describe(115), store165.describe(165)],
+  });
 }

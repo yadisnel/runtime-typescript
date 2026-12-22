@@ -1,0 +1,9 @@
+error[lint::a11y-aria-valid]: there is no attribute `aria-expandd`
+ --> src/main.tsx:2:25
+  |
+2 |   <button type="button" aria-expandd="false">
+  |                         ^^^^^^^^^^^^^^^^^^^^ not an attribute of ARIA
+  |
+  = help: Use a role and attributes of WAI-ARIA 1.2 that the element takes.
+
+1 error

@@ -30,6 +30,12 @@ pub enum Purity {
     Impure,
 }
 
+impl Given {
+    fn unknown() -> Self {
+        Self { has_unknown: true, ..Self::default() }
+    }
+}
+
 /// The purity of every function that runs.
 pub type Purities = BTreeMap<FunctionId, Purity>;
 
@@ -41,8 +47,30 @@ struct Effects {
     writes_arguments: bool,
     /// The variables of functions around it that it assigns.
     writes: BTreeSet<SymbolId>,
-    /// What it calls, with whether an object of a module is among what it gives.
-    calls: Vec<(FunctionId, bool)>,
+    /// It calls a function it is given.
+    calls_arguments: bool,
+    /// What it calls.
+    calls: Vec<Call>,
+}
+
+/// A call of a function of the program.
+#[derive(Clone, Debug)]
+struct Call {
+    function: FunctionId,
+    /// Whether an object of a module is among what it gives.
+    gives_outside: bool,
+    /// The functions it gives.
+    given: Given,
+}
+
+/// The functions given to another one, which may call them.
+#[derive(Clone, Debug, Default)]
+struct Given {
+    functions: Vec<FunctionId>,
+    /// One of them came as an argument.
+    forwards: bool,
+    /// Nothing is known of one of them.
+    has_unknown: bool,
 }
 
 /// The purity of the functions `reach` found.
@@ -60,6 +88,7 @@ pub fn purity(model: &Model<'_>, reach: &Reach, targets: &Targets) -> Purities {
             if grown.purity != known.purity
                 || grown.writes != known.writes
                 || grown.writes_arguments != known.writes_arguments
+                || grown.calls_arguments != known.calls_arguments
             {
                 effects.insert(*id, grown);
                 changed = true;
@@ -69,27 +98,50 @@ pub fn purity(model: &Model<'_>, reach: &Reach, targets: &Targets) -> Purities {
             break;
         }
     }
-    let decided = |e: &Effects| if e.writes.is_empty() { e.purity.unwrap_or(Purity::Pure) } else { Purity::Impure };
+    let is_impure = |e: &Effects| e.calls_arguments || !e.writes.is_empty();
+    let decided = |e: &Effects| if is_impure(e) { Purity::Impure } else { e.purity.unwrap_or(Purity::Pure) };
     effects.iter().map(|(id, e)| (*id, decided(e))).collect()
 }
 
 /// The effects of `id` with those of what it calls.
 fn with_calls(model: &Model<'_>, id: FunctionId, effects: &BTreeMap<FunctionId, Effects>) -> Effects {
     let mut out = effects[&id].clone();
-    for (callee, gives_outside) in out.calls.clone() {
+    for call in out.calls.clone() {
         // An accessor of a class without instances never runs.
-        let Some(called) = effects.get(&callee) else { continue };
-        out.purity = out.purity.max(called.purity);
-        if called.writes_arguments {
-            if gives_outside {
+        let Some(called) = effects.get(&call.function) else { continue };
+        out.add(model, id, called, call.gives_outside);
+        if !called.calls_arguments {
+            continue;
+        }
+        out.calls_arguments |= call.given.forwards;
+        if call.given.has_unknown {
+            out.purity = Some(Purity::Impure);
+        }
+        for given in call.given.functions.iter().filter_map(|f| effects.get(f)) {
+            // It gets what the other arguments hold, which may be an object of a module.
+            out.add(model, id, given, true);
+            if given.calls_arguments {
+                // What it is called with is not known here.
                 out.purity = Some(Purity::Impure);
             }
-            out.writes_arguments = true;
         }
-        // A closure may assign the variables of this function, which are part of computing its result.
-        out.writes.extend(called.writes.iter().copied().filter(|s| model.owner(*s) != Some(id)));
     }
     out
+}
+
+impl Effects {
+    /// Adds to the effects of `id` those of `called`, which runs in it.
+    fn add(&mut self, model: &Model<'_>, id: FunctionId, called: &Self, gives_outside: bool) {
+        self.purity = self.purity.max(called.purity);
+        if called.writes_arguments {
+            if gives_outside {
+                self.purity = Some(Purity::Impure);
+            }
+            self.writes_arguments = true;
+        }
+        // A closure may assign the variables of this function, which are part of computing its result.
+        self.writes.extend(called.writes.iter().copied().filter(|s| model.owner(*s) != Some(id)));
+    }
 }
 
 /// Where an object comes from.
@@ -122,11 +174,15 @@ fn protocols(model: &Model<'_>) -> BTreeSet<Protocol> {
         "toString" | "valueOf" | "toJSON" | "[Symbol.toPrimitive]" => Some(Protocol::Convert),
         "[Symbol.iterator]" | "[Symbol.asyncIterator]" => Some(Protocol::Iterate),
         "then" => Some(Protocol::Settle),
+        // The text of an error reads them.
+        "name" | "message" if f.kind == FunctionKind::Getter && f.class.is_some() => Some(Protocol::Convert),
         _ if f.is_generator => Some(Protocol::Iterate),
         _ if f.kind == FunctionKind::Getter && f.class.is_none() => Some(Protocol::Copy),
         _ => None,
     };
-    model.functions.iter().filter_map(of).collect()
+    // The code of the toolchain changes nothing: the text of an error is made of its name and its message.
+    let is_own = |f: &&crate::model::FunctionInfo<'_>| !model.program.declares_natives(f.node.file);
+    model.functions.iter().filter(is_own).filter_map(of).collect()
 }
 
 struct Reader<'m, 'p> {
@@ -156,7 +212,7 @@ fn own_effects(model: &Model<'_>, id: FunctionId, targets: &Targets, protocols: 
     reader.accessors();
     for component in &model.uses[id].components {
         match model.function_of(*component) {
-            Some(function) => reader.out.calls.push((function, true)),
+            Some(function) => reader.out.calls.push(Call { function, gives_outside: true, given: Given::unknown() }),
             None => reader.at_least(Purity::Impure),
         }
     }
@@ -239,7 +295,7 @@ impl Reader<'_, '_> {
         }
         let is_code = self.model.function_of(symbol).is_some()
             || self.model.class_symbols.contains_key(&symbol)
-            || self.model.program.declares_errors(info.file);
+            || self.model.program.declares_natives(info.file);
         // A binding never assigned that holds no object has the same value whenever it is read.
         let constant =
             !self.model.assigned.contains(&symbol) && !crate::repr::is_mutable(&self.model.program.types, info.ty);
@@ -291,7 +347,11 @@ impl Reader<'_, '_> {
                 matches!(info.kind, FunctionKind::Getter | FunctionKind::Setter) && info.name == member.name
             };
             let found = (0..self.model.functions.len()).filter(is_accessor);
-            self.out.calls.extend(found.map(|f| (f, true)));
+            self.out.calls.extend(found.map(|function| Call {
+                function,
+                gives_outside: true,
+                given: Given::unknown(),
+            }));
         }
     }
 
@@ -341,10 +401,15 @@ impl Reader<'_, '_> {
         let receiver = call.callee().and_then(callee_member).map(|m| m.obj.as_ref());
         match &decision.target {
             Target::Native => self.native(call, receiver),
+            Target::Value if call.callee().is_some_and(|callee| self.forwards(callee)) => {
+                self.out.calls_arguments = true;
+            }
             Target::Value | Target::Mixed(_) => self.at_least(Purity::Impure),
             target => {
                 let gives_outside = call.arguments().into_iter().chain(receiver).any(|e| self.gives_outside(e));
-                self.out.calls.extend(target.functions().into_iter().map(|f| (f, gives_outside)));
+                let given = self.given(call);
+                let called = |function| Call { function, gives_outside, given: given.clone() };
+                self.out.calls.extend(target.functions().into_iter().map(called));
             }
         }
     }
@@ -402,6 +467,24 @@ impl Reader<'_, '_> {
 
     /// The functions given to native code run here.
     fn callbacks(&mut self, call: &crate::uses::CallSite<'_>) {
+        let given = self.given(call);
+        self.out.calls_arguments |= given.forwards;
+        if given.has_unknown {
+            self.at_least(Purity::Impure);
+        }
+        // They get what the receiver holds, which may be an object of a module.
+        let called = |function| Call { function, gives_outside: true, given: Given::unknown() };
+        self.out.calls.extend(given.functions.into_iter().map(called));
+    }
+
+    /// Whether `expr` is a parameter of this function.
+    fn forwards(&self, expr: &Expr) -> bool {
+        matches!(peel(expr), Expr::Ident(i) if self.model.symbol(self.file, i).is_some_and(|s| self.is_parameter(s)))
+    }
+
+    /// The functions among the arguments of `call`.
+    fn given(&self, call: &crate::uses::CallSite<'_>) -> Given {
+        let mut out = Given::default();
         for argument in call.arguments() {
             let node = match peel(argument) {
                 Expr::Arrow(arrow) => Some(arrow.span),
@@ -415,12 +498,13 @@ impl Reader<'_, '_> {
             };
             let ty = self.model.program.type_of(self.file, argument);
             match written.or(named) {
-                // It gets what the receiver holds, which may be an object of a module.
-                Some(function) => self.out.calls.push((function, true)),
+                Some(function) => out.functions.push(function),
                 None if ty.is_some_and(|ty| !crate::repr::may_be_called(&self.model.program.types, ty)) => {}
-                None => self.at_least(Purity::Impure),
+                None if self.forwards(argument) => out.forwards = true,
+                None => out.has_unknown = true,
             }
         }
+        out
     }
 }
 

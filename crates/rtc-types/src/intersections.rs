@@ -1,0 +1,280 @@
+//! Intersections (007 FR-001): `A & B` is the type whose members put together when that gives one type, and a type of
+//! its own when a part is not known yet (`T & object`) or is a primitive with members (`string & { tag: 1 }`).
+
+use crate::binder::Checker;
+use crate::intern::{Access, Interner, Property, Type, TypeId, well_known};
+
+/// How many types an intersection of unions may give before it reads as the error type.
+const LARGEST_PRODUCT: usize = 10_000;
+
+/// What two members of an intersection give together.
+enum Meeting {
+    /// One type stands for both.
+    One(TypeId),
+    /// No value is of both.
+    Nothing,
+    /// Both stay.
+    Both,
+}
+
+impl Interner {
+    /// The type of a value that is of every type of `members`.
+    pub fn intersect(&mut self, members: &[TypeId]) -> TypeId {
+        let mut flat = Vec::new();
+        for member in members {
+            match self.get(*member) {
+                Type::Intersection(inner) => flat.extend(inner.iter().copied()),
+                Type::Unknown => {}
+                _ => flat.push(*member),
+            }
+        }
+        if flat.contains(&well_known::NEVER) {
+            return well_known::NEVER;
+        }
+        if flat.contains(&well_known::ERROR) {
+            return well_known::ERROR;
+        }
+        if flat.iter().any(|m| matches!(self.get(*m), Type::Union(_) | Type::Boolean)) && flat.len() > 1 {
+            return self.distribute(&flat);
+        }
+        self.meet_all(&flat)
+    }
+
+    /// The intersection of members some of which are unions: the union of the intersections of one member of each.
+    fn distribute(&mut self, flat: &[TypeId]) -> TypeId {
+        let mut chosen: Vec<Vec<TypeId>> = vec![Vec::new()];
+        for member in flat {
+            let mut choices = self.members(*member);
+            // `boolean` stays whole unless a literal of it is there too.
+            if choices.contains(&well_known::BOOLEAN) {
+                choices.retain(|c| *c != well_known::BOOLEAN);
+                choices.extend([well_known::TRUE, well_known::FALSE]);
+            }
+            if chosen.len().saturating_mul(choices.len()) > LARGEST_PRODUCT {
+                return well_known::ERROR;
+            }
+            chosen = chosen
+                .iter()
+                .flat_map(|parts| choices.iter().map(|c| parts.iter().copied().chain([*c]).collect()))
+                .collect();
+        }
+        let parts: Vec<TypeId> = chosen.iter().map(|parts| self.meet_all(parts)).collect();
+        self.union(&parts)
+    }
+
+    /// The intersection of members none of which is a union.
+    fn meet_all(&mut self, members: &[TypeId]) -> TypeId {
+        let mut kept: Vec<TypeId> = Vec::new();
+        for member in members {
+            let mut current = *member;
+            let mut at = 0;
+            while at < kept.len() {
+                match self.meet(kept[at], current) {
+                    Meeting::Nothing => return well_known::NEVER,
+                    Meeting::Both => at += 1,
+                    // What the two give may meet the others in turn.
+                    Meeting::One(ty) => {
+                        kept.remove(at);
+                        current = ty;
+                        at = 0;
+                    }
+                }
+            }
+            kept.push(current);
+        }
+        match kept.as_slice() {
+            [] => well_known::UNKNOWN,
+            [one] => *one,
+            _ => self.intern(Type::Intersection(kept)),
+        }
+    }
+
+    fn meet(&mut self, left: TypeId, right: TypeId) -> Meeting {
+        if left == right {
+            return Meeting::One(left);
+        }
+        if self.is_open(left) || self.is_open(right) {
+            return Meeting::Both;
+        }
+        match (self.is_plain(left), self.is_plain(right)) {
+            (true, true) => self.meet_plain(left, right),
+            (true, false) => self.meet_object(left, right),
+            (false, true) => self.meet_object(right, left),
+            (false, false) => self.meet_objects(left, right),
+        }
+    }
+
+    /// Whether what the type is comes later: a type parameter, or a type worked out from one.
+    fn is_open(&self, id: TypeId) -> bool {
+        matches!(self.get(id), Type::Param(_) | Type::Utility { .. })
+    }
+
+    /// Whether what a type is comes later in some member of it: which properties it has is not known.
+    #[must_use]
+    pub fn waits(&self, id: TypeId) -> bool {
+        self.members(id).into_iter().flat_map(|member| self.conjuncts(member)).any(|part| self.is_open(part))
+    }
+
+    /// Whether a type is a primitive.
+    pub(crate) fn is_plain(&self, id: TypeId) -> bool {
+        matches!(
+            self.get(id),
+            Type::String
+                | Type::StringLiteral(_)
+                | Type::Number
+                | Type::NumberLiteral(_)
+                | Type::Boolean
+                | Type::BooleanLiteral(_)
+                | Type::BigInt
+                | Type::Symbol
+                | Type::Null
+                | Type::Undefined
+                | Type::Void
+                | Type::EnumMember { .. }
+        )
+    }
+
+    /// Two primitives: a literal and its primitive give the literal, `undefined` and `void` give `undefined`.
+    fn meet_plain(&self, left: TypeId, right: TypeId) -> Meeting {
+        let narrower = |one: TypeId, other: TypeId| match (self.get(one), self.get(other)) {
+            (Type::StringLiteral(_), Type::String)
+            | (Type::NumberLiteral(_), Type::Number)
+            | (Type::BooleanLiteral(_), Type::Boolean)
+            | (Type::Undefined, Type::Void) => true,
+            (Type::EnumMember { value, .. }, wide) => *value == other || self.widened(*value) == Some(wide),
+            _ => false,
+        };
+        if narrower(left, right) {
+            Meeting::One(left)
+        } else if narrower(right, left) {
+            Meeting::One(right)
+        } else {
+            Meeting::Nothing
+        }
+    }
+
+    /// The primitive of a literal.
+    fn widened(&self, literal: TypeId) -> Option<&Type> {
+        match self.get(literal) {
+            Type::StringLiteral(_) => Some(&Type::String),
+            Type::NumberLiteral(_) => Some(&Type::Number),
+            _ => None,
+        }
+    }
+
+    /// A primitive and an object type: `{}` takes any primitive but `null` and `undefined`, `object` none; a type with
+    /// members marks the primitive.
+    fn meet_object(&self, plain: TypeId, object: TypeId) -> Meeting {
+        let nullish = matches!(self.get(plain), Type::Null | Type::Undefined | Type::Void);
+        match self.get(object) {
+            _ if nullish => Meeting::Nothing,
+            Type::NonPrimitive => Meeting::Nothing,
+            Type::Object { properties, calls } if properties.is_empty() && calls.is_empty() => Meeting::One(plain),
+            _ => Meeting::Both,
+        }
+    }
+
+    /// Two object types: their members together. An array, a class or an instance of a generic keeps its own type.
+    fn meet_objects(&mut self, left: TypeId, right: TypeId) -> Meeting {
+        for (one, other) in [(left, right), (right, left)] {
+            let is_empty = matches!(self.get(one), Type::Object { properties, calls } if properties.is_empty() && calls.is_empty());
+            if is_empty || *self.get(one) == Type::NonPrimitive {
+                return Meeting::One(other);
+            }
+        }
+        let (Type::Object { calls, .. }, Type::Object { calls: more, .. }) = (self.get(left), self.get(right)) else {
+            return Meeting::Both;
+        };
+        let calls = calls.iter().chain(more).cloned().collect();
+        let mut properties = self.declared_properties(left);
+        for property in self.declared_properties(right) {
+            let Some(at) = properties.iter().position(|p| p.name == property.name) else {
+                properties.push(property);
+                continue;
+            };
+            let Some(joined) = self.meet_property(&properties[at].clone(), property) else { return Meeting::Nothing };
+            properties[at] = joined;
+        }
+        Meeting::One(self.object(properties, calls))
+    }
+
+    /// A property both sides of an intersection have; `None` when it tells the two apart, as different literals do.
+    fn meet_property(&mut self, left: &Property, right: Property) -> Option<Property> {
+        let ty = if left.ty == right.ty { left.ty } else { self.intersect(&[left.ty, right.ty]) };
+        let discriminates = [left.ty, right.ty].iter().all(|ty| *ty != well_known::NEVER)
+            && [left.ty, right.ty].iter().any(|ty| self.is_unit_type(*ty));
+        if ty == well_known::NEVER && discriminates && !(left.optional && right.optional) {
+            return None;
+        }
+        Some(Property {
+            ty,
+            optional: left.optional && right.optional,
+            readonly: left.readonly && right.readonly,
+            access: if left.access == Access::Public { right.access } else { left.access },
+            ..right
+        })
+    }
+
+    /// Whether every member of a type has one value.
+    fn is_unit_type(&self, id: TypeId) -> bool {
+        self.members(id).into_iter().all(|m| {
+            matches!(
+                self.get(m),
+                Type::StringLiteral(_)
+                    | Type::NumberLiteral(_)
+                    | Type::BooleanLiteral(_)
+                    | Type::Boolean
+                    | Type::EnumMember { .. }
+                    | Type::Null
+                    | Type::Undefined
+            )
+        })
+    }
+
+    /// The members of an intersection, or the type itself.
+    #[must_use]
+    pub fn conjuncts(&self, id: TypeId) -> Vec<TypeId> {
+        match self.get(id) {
+            Type::Intersection(members) => members.clone(),
+            _ => vec![id],
+        }
+    }
+
+    /// What the type parameters of an intersection leave known of it: each of them is what its constraint is.
+    pub fn constrained(&mut self, members: &[TypeId]) -> TypeId {
+        let known: Vec<TypeId> = members
+            .iter()
+            .map(|m| match self.get(*m) {
+                Type::Param(param) => self.constraint(*param).filter(|c| c != m).unwrap_or(well_known::UNKNOWN),
+                _ => *m,
+            })
+            .collect();
+        let known: Vec<TypeId> = known.into_iter().map(|m| self.expand(m)).collect();
+        self.intersect(&known)
+    }
+}
+
+impl Checker {
+    /// The property `name` of the intersection `whole`: of the types it has in the members that have it, together. The
+    /// `this` of a member is the intersection.
+    pub(crate) fn intersection_property(&mut self, whole: TypeId, members: &[TypeId], name: &str) -> Option<TypeId> {
+        let mut found: Vec<TypeId> = Vec::new();
+        for member in members {
+            let seen = self.seen_from(*member, whole);
+            found.extend(self.property(seen, name));
+        }
+        found.dedup();
+        match found.as_slice() {
+            [] => None,
+            [one] => Some(*one),
+            _ => Some(self.types.intersect(&found)),
+        }
+    }
+
+    /// An intersection with the program's types it names replaced by what they stand for, as one type when they make one.
+    pub(crate) fn put_together(&mut self, ty: TypeId) -> TypeId {
+        let Type::Intersection(members) = self.types.get(ty).clone() else { return ty };
+        let opened: Vec<TypeId> = members.into_iter().map(|m| self.opened(m)).collect();
+        self.types.intersect(&opened)
+    }
+}

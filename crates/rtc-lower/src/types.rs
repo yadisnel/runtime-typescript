@@ -62,7 +62,7 @@ impl ModuleCx<'_> {
     /// The property `name` of each object type among `receivers`.
     pub fn properties(&self, receivers: &[TypeId], name: &str) -> Vec<Property> {
         let types = self.shared.types.borrow();
-        let members = receivers.iter().flat_map(|r| types.members(*r));
+        let members = receivers.iter().flat_map(|r| types.members(*r)).flat_map(|m| types.conjuncts(m));
         let named = members.filter_map(|m| match types.get(m) {
             Checked::Object { properties, .. } => properties.iter().find(|p| p.name == name).cloned(),
             _ => None,
@@ -70,6 +70,18 @@ impl ModuleCx<'_> {
         let found: Vec<Property> = named.collect();
         drop(types);
         found.into_iter().map(|p| Property { ty: self.concrete(p.ty), ..p }).collect()
+    }
+
+    /// What a value of all the types `members` is stored as.
+    fn stored_part(&mut self, members: &[TypeId], span: Span) -> Lower<Type> {
+        let mut stored = Type::Ptr;
+        for member in members {
+            match self.value_type(*member, span)? {
+                Type::Ptr => {}
+                part => stored = part,
+            }
+        }
+        Ok(stored)
     }
 
     /// The type of a value of the checker's type `id`. The result of a `void` function is `undefined` as a value, and
@@ -92,6 +104,8 @@ impl ModuleCx<'_> {
                 self.naming_itself(id, span, |cx| Ok(Type::Closure(Box::new(cx.signature(&calls[0], span)?))))?
             }
             Checked::NonPrimitive => Type::Ptr,
+            // A value is stored as the part that says how: the primitive of `string & { tag: 1 }`.
+            Checked::Intersection(members) => self.stored_part(&members, span)?,
             Checked::Object { properties, calls } if calls.is_empty() => {
                 // A type of construct signatures alone is the one of a function that makes an object.
                 match properties.as_slice() {

@@ -947,9 +947,7 @@ pub fn get_metric_family_configs() -> Vec<MetricFamilyConfig> {
 fn get_unique_id() -> String {
     // Four random 32-bit numbers from the OS.
     let mut buf = [0u8; 16];
-    if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
-        let _ = std::io::Read::read_exact(&mut f, &mut buf);
-    }
+    crate::engine::util::os_random::fill(&mut buf).expect("the kernel gives random bytes");
     let rd =
         |i: usize| u32::from_ne_bytes([buf[4 * i], buf[4 * i + 1], buf[4 * i + 2], buf[4 * i + 3]]);
     format!("{}-{}-{}-{}", rd(0), rd(1), rd(2), rd(3))

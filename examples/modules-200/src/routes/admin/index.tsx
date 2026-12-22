@@ -14,9 +14,9 @@ export default function Page() {
     <main>
       <h1>admin/index</h1>
       <ul>
-      <li>{store029.describe(29)}</li>
-      <li>{store130.describe(130)}</li>
-      <li>{store140.describe(140)}</li>
+        <li>{store029.describe(29)}</li>
+        <li>{store130.describe(130)}</li>
+        <li>{store140.describe(140)}</li>
       </ul>
     </main>
   );

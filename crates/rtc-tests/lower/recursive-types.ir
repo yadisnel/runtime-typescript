@@ -354,30 +354,30 @@ block6(v29: union<1>):
     store_field.barrier v46, 0, v36
     array_push.barrier v31, v46
     v47 = fconst.f64 1.0 span(57:24)
-    v48 = ftosi.i64 v47 span(57:17)
-    v49 = sitof.f64 v48
-    v50 = fcmp.eq v49, v47
-    branch v50, block11, block13
+    v48 = array_len v31 span(57:17)
+    v49 = ftosi.i64 v47
+    v50 = sitof.f64 v49
+    v51 = fcmp.eq v50, v47
+    branch v51, block11, block13
 block7:
-    v51 = union_payload v27, 0 span(55:50)
-    v52 = load_field v51, 0
-    v53 = make_union 1, 0, v52
-    jump block9(v53)
+    v52 = union_payload v27, 0 span(55:50)
+    v53 = load_field v52, 0
+    v54 = make_union 1, 0, v53
+    jump block9(v54)
 block8:
-    v54 = undefined
-    v55 = make_union 1, 1, v54
-    jump block9(v55)
-block9(v56: union<1>):
-    jump block6(v56) span(55:16)
-block10(v57: union<4>):
-    v58 = union_tag v57 span(57:17)
-    switch v58, block15 [0: block14]
+    v55 = undefined
+    v56 = make_union 1, 1, v55
+    jump block9(v56)
+block9(v57: union<1>):
+    jump block6(v57) span(55:16)
+block10(v58: union<4>):
+    v59 = union_tag v58 span(57:17)
+    switch v59, block15 [0: block14]
 block11:
-    v59 = array_len v31
-    v60 = icmp.ult v48, v59
+    v60 = icmp.ult v49, v48
     branch v60, block12, block13
 block12:
-    v61 = load_elem v31, v48
+    v61 = load_elem v31, v49
     v62 = make_union 4, 0, v61
     jump block10(v62)
 block13:
@@ -385,7 +385,7 @@ block13:
     v64 = make_union 4, 1, v63
     jump block10(v64)
 block14:
-    v65 = union_payload v57, 0
+    v65 = union_payload v58, 0
     v66 = load_field v65, 0
     v67 = make_union 5, 0, v66
     jump block16(v67)

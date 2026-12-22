@@ -4,6 +4,7 @@
 use rtc_ir::{BlockId, Type, Value};
 use rtc_swc::ast::{Expr, OptChainBase, OptChainExpr};
 use rtc_swc::common::{Span, Spanned};
+use rtc_types::ir::SymbolId;
 
 use crate::calls::Arguments;
 use crate::context::{FunctionCx, Lower};
@@ -60,11 +61,27 @@ impl FunctionCx<'_, '_> {
                         f.go_on(callee, chain.optional, exit, call.span)
                     });
                 }
+                if let Some(symbol) = self.core_member(&call.callee)
+                    && let [receiver, args @ ..] = call.args.as_slice()
+                {
+                    let object = self.link(&receiver.expr, exit)?;
+                    let object = self.go_on(object, chain.optional, exit, receiver.expr.span())?;
+                    let arguments = Arguments { args, span: call.span };
+                    return self.call_declared(symbol, Some(object), &call.callee, &arguments);
+                }
                 let callee = self.link(&call.callee, exit)?;
                 let callee = self.go_on(callee, chain.optional, exit, call.callee.span())?;
                 self.call_value(callee, &call.callee, &arguments)
             }
         }
+    }
+
+    /// The function of the language core that `callee` names. In a chain it is a member, whose receiver is its first
+    /// argument (019 FR-017).
+    fn core_member(&self, callee: &Expr) -> Option<SymbolId> {
+        let symbol = self.cx.named(callee).filter(|symbol| self.cx.is_function(*symbol))?;
+        let program = self.cx.program();
+        program.declares_natives(program.symbols[symbol].file).then_some(symbol)
     }
 
     /// `value` without `null` and `undefined`: at a `?.` they go to `exit`, and elsewhere the checker saw that it is

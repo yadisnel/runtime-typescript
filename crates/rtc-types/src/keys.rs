@@ -61,6 +61,66 @@ impl Checker {
         Some(self.types.union(&found))
     }
 
+    /// What a write through a key of a union of literals must fit: every property it may name.
+    pub(crate) fn written_by_keys(&mut self, object: TypeId, key: TypeId) -> Option<TypeId> {
+        let names = self.literal_keys(key);
+        if names.len() < 2 {
+            return None;
+        }
+        let found: Vec<TypeId> = names.iter().filter_map(|name| self.property(object, name)).collect();
+        (found.len() == names.len()).then(|| self.taken_by_all(&found))
+    }
+
+    /// The values that fit every type of `types`: `never` when no value does.
+    fn taken_by_all(&mut self, types: &[TypeId]) -> TypeId {
+        if types.iter().all(|ty| *ty == types[0]) {
+            return types[0];
+        }
+        let expanded: Vec<TypeId> = types.iter().map(|ty| self.types.expand(*ty)).collect();
+        if expanded.iter().all(|ty| matches!(self.types.get(*ty), Type::Object { .. })) {
+            return self.intersection(types);
+        }
+        let members: Vec<TypeId> = types.iter().flat_map(|ty| self.types.members(*ty)).collect();
+        let fits = |checker: &mut Self, member: TypeId| types.iter().all(|ty| checker.assignable(member, *ty));
+        let taken: Vec<TypeId> = members.into_iter().filter(|member| fits(self, *member)).collect();
+        self.types.union(&taken)
+    }
+
+    /// TS2540 for a write through a key that names a readonly property.
+    pub(crate) fn check_written_keys(&mut self, object: TypeId, key: TypeId, at: Span) {
+        let object = self.types.expand(object);
+        let names = self.literal_keys(key);
+        let Type::Object { properties, .. } = self.types.get(object) else { return };
+        let readonly = properties.iter().find(|p| p.readonly && names.contains(&p.name)).map(|p| p.name.clone());
+        if let Some(name) = readonly {
+            let message = format!("Cannot assign to '{name}' because it is a read-only property.");
+            self.report_numbered(codes::READONLY, 2540, at, message);
+        }
+    }
+
+    /// What a write of the tuple `object` at `index` must fit: the element a literal names, what every one of a union of
+    /// literals names, or for any other number one of the elements.
+    pub(crate) fn written_position(&mut self, object: TypeId, elements: &[TypeId], index: TypeId, at: Span) -> TypeId {
+        let names = self.literal_keys(index);
+        if names.is_empty() {
+            return if index == well_known::NUMBER { self.types.union(elements) } else { well_known::ERROR };
+        }
+        self.check_tuple_indexes(object, index, at);
+        // There is nothing past the end: `undefined`, as in a read.
+        let element = |name: &String| name.parse::<usize>().ok().and_then(|position| elements.get(position).copied());
+        let found: Vec<TypeId> = names.iter().map(|name| element(name).unwrap_or(well_known::UNDEFINED)).collect();
+        self.taken_by_all(&found)
+    }
+
+    /// TS2493 for each literal of the type `index` past the end of the tuple `object`.
+    pub(crate) fn check_tuple_indexes(&mut self, object: TypeId, index: TypeId, at: Span) {
+        for member in self.types.members(index) {
+            if let Type::NumberLiteral(bits) = self.types.get(member) {
+                self.check_tuple_index(object, f64::from_bits(*bits), at);
+            }
+        }
+    }
+
     /// What the index signature of `object` that takes `key` gives, for a key that names none of its own properties.
     pub(crate) fn indexed_by_signature(&self, object: TypeId, key: TypeId) -> Option<TypeId> {
         if self.literal_name(key).is_some_and(|name| self.own_property(object, &name).is_some()) {

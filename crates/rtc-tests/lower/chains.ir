@@ -441,18 +441,18 @@ block42:
 block43:
     v229 = union_payload v221, 0
     v230 = fconst.f64 1.0 span(43:29)
-    v231 = ftosi.i64 v230 span(43:14)
-    v232 = sitof.f64 v231
-    v233 = fcmp.eq v232, v230
-    branch v233, block45, block47
-block44(v234: union<4>):
-    jump block41(v234)
+    v231 = array_len v229 span(43:14)
+    v232 = ftosi.i64 v230
+    v233 = sitof.f64 v232
+    v234 = fcmp.eq v233, v230
+    branch v234, block45, block47
+block44(v235: union<4>):
+    jump block41(v235)
 block45:
-    v235 = array_len v229
-    v236 = icmp.ult v231, v235
+    v236 = icmp.ult v232, v231
     branch v236, block46, block47
 block46:
-    v237 = load_elem v229, v231
+    v237 = load_elem v229, v232
     v238 = make_union 4, 0, v237
     jump block44(v238)
 block47:
@@ -490,18 +490,18 @@ block52:
 block53:
     v261 = union_payload v253, 0
     v262 = fconst.f64 9.0 span(43:50)
-    v263 = ftosi.i64 v262 span(43:35)
-    v264 = sitof.f64 v263
-    v265 = fcmp.eq v264, v262
-    branch v265, block55, block57
-block54(v266: union<4>):
-    jump block51(v266)
+    v263 = array_len v261 span(43:35)
+    v264 = ftosi.i64 v262
+    v265 = sitof.f64 v264
+    v266 = fcmp.eq v265, v262
+    branch v266, block55, block57
+block54(v267: union<4>):
+    jump block51(v267)
 block55:
-    v267 = array_len v261
-    v268 = icmp.ult v263, v267
+    v268 = icmp.ult v264, v263
     branch v268, block56, block57
 block56:
-    v269 = load_elem v261, v263
+    v269 = load_elem v261, v264
     v270 = make_union 4, 0, v269
     jump block54(v270)
 block57:
@@ -539,18 +539,18 @@ block62:
 block63:
     v293 = union_payload v285, 0
     v294 = fconst.f64 1.0 span(43:72)
-    v295 = ftosi.i64 v294 span(43:56)
-    v296 = sitof.f64 v295
-    v297 = fcmp.eq v296, v294
-    branch v297, block65, block67
-block64(v298: union<4>):
-    jump block61(v298)
+    v295 = array_len v293 span(43:56)
+    v296 = ftosi.i64 v294
+    v297 = sitof.f64 v296
+    v298 = fcmp.eq v297, v294
+    branch v298, block65, block67
+block64(v299: union<4>):
+    jump block61(v299)
 block65:
-    v299 = array_len v293
-    v300 = icmp.ult v295, v299
+    v300 = icmp.ult v296, v295
     branch v300, block66, block67
 block66:
-    v301 = load_elem v293, v295
+    v301 = load_elem v293, v296
     v302 = make_union 4, 0, v301
     jump block64(v302)
 block67:

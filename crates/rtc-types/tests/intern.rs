@@ -74,7 +74,7 @@ fn types_show_as_the_official_messages_write_them() {
     assert_eq!(shown(&types, one), "1.5");
     assert_eq!(shown(&types, hi), "\"hi\"");
     for (id, text) in [
-        (well_known::ERROR, "error"),
+        (well_known::ERROR, "any"),
         (well_known::UNKNOWN, "unknown"),
         (well_known::NEVER, "never"),
         (well_known::VOID, "void"),

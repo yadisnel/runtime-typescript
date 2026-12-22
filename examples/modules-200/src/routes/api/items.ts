@@ -10,5 +10,8 @@ const store084 = new Store084();
 store084.add(defaults084);
 
 export function GET(): Response {
-  return Response.json({ route: "api/items", items: [store053.describe(53), store082.describe(82), store084.describe(84)] });
+  return Response.json({
+    route: "api/items",
+    items: [store053.describe(53), store082.describe(82), store084.describe(84)],
+  });
 }

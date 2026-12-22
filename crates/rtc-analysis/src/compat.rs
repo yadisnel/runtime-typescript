@@ -61,7 +61,7 @@ fn parts(types: &Interner, ty: TypeId) -> Option<Vec<TypeId>> {
             return None;
         }
         match types.get(current) {
-            Type::Union(members) => pending.extend(members),
+            Type::Union(members) | Type::Intersection(members) => pending.extend(members),
             Type::Instance { generic, .. } => pending.push(types.generic_body(*generic)),
             Type::Param(param) => pending.push(types.constraint(*param)?),
             Type::Error | Type::Unknown | Type::Utility { .. } => return None,

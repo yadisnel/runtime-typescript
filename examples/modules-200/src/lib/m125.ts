@@ -8,9 +8,13 @@ export interface Item125 {
   weight?: number;
 }
 
-export type Kind125 = "small" | "medium" | "large";
+type Kind125 = "small" | "medium" | "large";
 
-export enum Level125 { Low = 1, Mid = 2, High = 3 }
+enum Level125 {
+  Low = 1,
+  Mid = 2,
+  High = 3,
+}
 
 export function score125(item: Item125): number {
   let total = item.id * 31 + item.name.length;
@@ -21,7 +25,7 @@ export function score125(item: Item125): number {
   return item.weight === undefined ? total : total * item.weight;
 }
 
-export function kindOf125(value: number): Kind125 {
+function kindOf125(value: number): Kind125 {
   if (value < 10) return "small";
   return value < 100 ? "medium" : "large";
 }
@@ -53,4 +57,3 @@ export class Store125<T extends Item125 = Item125> {
 }
 
 export const defaults125: Readonly<Item125> = { id: 125, name: "m125", tags: ["a", "b"] };
-

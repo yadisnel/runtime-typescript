@@ -1,6 +1,6 @@
 [package]
 name = "rt-blake3"
-description = "BLAKE3: the reference implementation of BLAKE3-team/BLAKE3 at 1.8.9 (3d2992d), imported with the official test vectors (D-060)."
+description = "BLAKE3 with the portable, SSE4.1, AVX2 and NEON code of BLAKE3-team/BLAKE3 at 1.8.9 (3d2992d), checked against its reference implementation and test vectors (D-060, D-070)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

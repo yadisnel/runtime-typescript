@@ -197,6 +197,7 @@ impl Checker {
         for ((param, ty), span) in map.iter().zip(spans) {
             if let Some(constraint) = self.types.constraint(*param) {
                 let constraint = self.types.substitute(constraint, &map);
+                let constraint = self.settle(constraint);
                 if !self.assignable(*ty, constraint) {
                     self.report_unsatisfied(*ty, constraint, *span);
                 }
@@ -310,7 +311,7 @@ impl Checker {
     }
 
     /// Whether the literals inferred for `param` widen: it is what an argument is, not a part of it, the result is not
-    /// the parameter itself, and nothing in its declaration keeps them.
+    /// the parameter itself unless a callback takes it, and nothing in its declaration keeps them.
     fn widens_inferred(&self, signature: &Signature, param: u32) -> bool {
         if self.declares_literals(param) {
             return false;
@@ -320,7 +321,12 @@ impl Checker {
             Type::Array { element, .. } if p.rest => is_param(*element),
             _ => is_param(p.ty),
         });
-        given && !is_param(signature.ret)
+        // A callback that takes it settles it before the result is looked at: `reduce((text, n) => text + n, "")`.
+        let taken = signature.params.iter().any(|p| match self.types.get(p.ty) {
+            Type::Object { calls, .. } => calls.iter().any(|call| call.params.iter().any(|p| is_param(p.ty))),
+            _ => false,
+        });
+        given && (taken || !is_param(signature.ret))
     }
 
     /// Whether `ty` is one of the type parameters being inferred.
@@ -345,10 +351,10 @@ impl Checker {
                 self.check_type_argument(*param, *given, &full, i);
             }
             let inferred = given.get(i).copied().or_else(|| map.iter().find(|(p, _)| p == param).map(|(_, t)| *t));
-            let constraint = self.types.constraint(*param).map(|c| match inferred {
-                Some(ty) => self.types.substitute(c, &[full.as_slice(), &[(*param, ty)]].concat()),
-                None => c,
-            });
+            // The constraint of a parameter may name the others, with what is known of them.
+            let known: Vec<(u32, TypeId)> =
+                full.iter().chain(map.iter().filter(|(p, _)| full.iter().all(|(f, _)| f != p))).copied().collect();
+            let constraint = self.constraint_with(*param, &known);
             // An inferred type that breaks the constraint gives way to it, and the arguments are checked against it.
             let inferred = inferred.filter(|ty| constraint.is_none_or(|c| given.len() > i || self.assignable(*ty, c)));
             let ty = inferred
@@ -381,12 +387,18 @@ impl Checker {
         instantiated
     }
 
+    /// The constraint of `param` with the types `known` of the parameters it names.
+    fn constraint_with(&mut self, param: u32, known: &[(u32, TypeId)]) -> Option<TypeId> {
+        let constraint = self.types.constraint(param)?;
+        let constraint = self.types.substitute(constraint, known);
+        Some(self.settle(constraint))
+    }
+
     /// TS2344 for a type argument written at a call that breaks the constraint of its parameter, with it and the
     /// arguments before it in place.
     fn check_type_argument(&mut self, param: u32, given: TypeId, before: &[(u32, TypeId)], position: usize) {
-        let Some(constraint) = self.types.constraint(param) else { return };
+        let Some(constraint) = self.constraint_with(param, &[before, &[(param, given)]].concat()) else { return };
         let Some(span) = self.call_type_arg_spans.get(position).copied() else { return };
-        let constraint = self.types.substitute(constraint, &[before, &[(param, given)]].concat());
         if !self.assignable(given, constraint) {
             self.report_unsatisfied(given, constraint, span);
         }
@@ -419,12 +431,15 @@ impl Checker {
         // The literals the context expects of the result are expected of the arguments too.
         let expected = if given.is_empty() { self.told_by_return(signature, return_context) } else { Vec::new() };
         let mut types: Vec<TypeId> = Vec::new();
-        for (i, arg) in args.iter().enumerate() {
+        // Where the type of each argument is: a spread tuple gives one for each of its elements.
+        let mut places = Vec::new();
+        for arg in args {
+            places.push(types.len());
             if is_function(&arg.expr) {
                 types.push(well_known::ERROR);
                 continue;
             }
-            let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
+            let param = signature.params.get(types.len()).or_else(|| signature.params.last().filter(|p| p.rest));
             // The call of a generic function takes from the context what the arguments before it told.
             let known =
                 if given.is_empty() && matches!(crate::flow::unparenthesized(&arg.expr), rtc_swc::ast::Expr::Call(_)) {
@@ -438,16 +453,17 @@ impl Checker {
                 let ty = self.types.substitute(ty, &expected);
                 self.open_context(ty, &signature.type_params)
             });
-            let ty = self.check_argument(signature, i, &arg.expr, context);
-            let ty = if arg.spread.is_some() { self.element_of(ty) } else { ty };
-            types.push(self.inferred_argument(signature, i, (&arg.expr, ty), &expected));
+            let ty = self.check_argument(signature, types.len(), &arg.expr, context);
+            for ty in self.passed_types(arg, ty) {
+                types.push(self.inferred_argument(signature, types.len(), (&arg.expr, ty), &expected));
+            }
         }
         self.declared.call_receiver = receiver;
         if !given.is_empty() || !args.iter().any(|a| is_function(&a.expr)) {
             return self.instantiate_call(signature, given, &types, return_context);
         }
         let mut partial = self.instantiate_call(signature, given, &types, return_context);
-        for (i, arg) in args.iter().enumerate() {
+        for (arg, i) in args.iter().zip(places) {
             if is_function(&arg.expr) {
                 let expected = partial.params.get(i).map(|p| p.ty);
                 types[i] = self.check_argument(signature, i, &arg.expr, expected);
@@ -553,7 +569,13 @@ impl Checker {
             }
             return;
         }
+        let source = self.source_of(source, target);
         match self.types.get(target).clone() {
+            Type::Intersection(members) => {
+                for member in members {
+                    self.infer(member, source, params, map);
+                }
+            }
             Type::Param(param) if params.contains(&param) => self.add_candidate(param, source, map),
             Type::Array { element, .. } => match self.types.get(source).clone() {
                 Type::Array { element: from, .. } => self.infer(element, from, params, map),
@@ -572,6 +594,17 @@ impl Checker {
                 self.declared.inference_depth -= 1;
             }
             _ => {}
+        }
+    }
+
+    /// What inference reads of an intersection for a `target` that has a structure: what is known of its parts, together.
+    fn source_of(&mut self, source: TypeId, target: TypeId) -> TypeId {
+        match self.types.get(source).clone() {
+            Type::Intersection(members) if !matches!(self.types.get(target), Type::Param(_)) => {
+                let known = self.types.constrained(&members);
+                self.put_together(known)
+            }
+            _ => source,
         }
     }
 
