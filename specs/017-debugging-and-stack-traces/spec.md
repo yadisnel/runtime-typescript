@@ -43,9 +43,9 @@ Independent test: `perf record -g` on the `rest-api` example under load; `perf r
   `.debug_gdb_scripts` section), arrays with their length, unions with their tag, numeric types with their width.
 - **FR-003**: Function names in DWARF and in the symbol table are the TypeScript names qualified by module path
   (`src/routes/users.ts::GET`), with closures named `<enclosing>::{closure#N}` and async resume functions named after
-  their function.
-- **FR-004**: `.rt_lines` maps every code range to function, file, line and column in a sorted table with
-  delta-encoded entries; lookups are O(log n); the table survives `--strip` (D-024).
+  their function. `contracts/rt-lines.md` has the name of every kind of function.
+- **FR-004**: `.rt_lines` maps every code range to function, file, line and column, with delta-encoded rows; the first
+  lookup orders the functions by address, and lookups are O(log n); the table survives `--strip` (D-024).
 - **FR-005**: Stack traces of errors (005), panics (002), the stall detector (002) and `RT_BACKTRACE` dumps use
   `.rt_lines`.
 - **FR-006**: Frame pointers are on in every function (012, 052), so `perf record --call-graph fp` works.

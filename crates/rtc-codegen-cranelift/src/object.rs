@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use rtc_codegen_common::backend::{CodegenError, CodegenOptions, ObjectFile};
 use rtc_codegen_common::data;
 use rtc_codegen_common::layout::{Scalar, ShapeLayout, ValueLayout};
+use rtc_codegen_common::names::symbol;
 use rtc_codegen_common::rt_lines::{FunctionLines, LineFragment};
 use rtc_codegen_common::type_tables::TypeFragment;
 use rtc_cranelift::ir::{AbiParam, Signature, Type, types};
@@ -108,7 +109,7 @@ impl<'m> ModuleCx<'m> {
 
     /// The symbol of a function with this machine signature.
     pub fn declare(&mut self, name: &str, linkage: Linkage, signature: &Signature) -> Result<FuncId, CodegenError> {
-        self.object.declare_function(name, linkage, signature).at(name)
+        self.object.declare_function(&symbol(name), linkage, signature).at(name)
     }
 
     /// The symbol of data of another object.

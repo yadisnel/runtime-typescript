@@ -11,6 +11,7 @@ Caused by: Error: connection refused
 
 - First line: the output of `toString()`.
 - One line per frame: four spaces, `at`, `async ` for an awaiting frame, the function name (`<anonymous>` for
-  anonymous closures, `Class.method` for methods), the source path relative to the project root, line and column from 1.
+  anonymous closures, `Class.method` for methods, `new Class` for constructors, `<module>` for the code of a module; the
+  whole list is in 017 `contracts/rt-lines.md`), the source path relative to the project root, line and column from 1.
 - `Caused by:` blocks for each `cause`, up to 8 levels.
 - Frames of `rt:*` modules appear only when they are the throwing frame or with `RT_BACKTRACE=full`.

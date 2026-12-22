@@ -1,7 +1,7 @@
 # Contract: the program object
 
-A module compiles without knowing the others (FR-005), so it cannot number its types. The last object of
-`Backend::compile_program` holds what needs the whole program. It is made from the type fragments of the modules and the
+A module compiles without knowing the others (FR-005), so it cannot number its types. The object
+`@program` of `Backend::compile_program` holds what needs the whole program. It is made from the type fragments of the modules and the
 order of their initializers, and changes only when one of those does.
 
 | Symbol | Contents |
@@ -13,7 +13,7 @@ order of their initializers, and changes only when one of those does.
 | `rt_program_roots` | `extern "C" fn(visit: extern "C" fn(*mut u8, *mut u8, u8), context: *mut u8)`: calls `visit(context, address, ambiguous)` for each pointer among the module bindings of the core; `ambiguous` is 1 for the payload of a union |
 
 - A module binding is a thread-local symbol of the module that declares it, with its name in the IR; each core has its own.
-- Functions have their name in the IR as their symbol. A module names the functions of others, the runtime functions of
+- The symbol of a function is its name in TypeScript with its module (017 `contracts/rt-lines.md`). A module names the functions of others, the runtime functions of
   010 and the symbols of this table as undefined symbols.
 - The key of a type is the name of its shape and how each field is held: `cell{f64}` and `cell{ptr}` are two types. A promise
   is `promise{…}` with how its value is held.

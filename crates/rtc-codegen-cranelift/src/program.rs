@@ -2,6 +2,7 @@
 //! initializers and the roots of the module bindings.
 
 use rtc_codegen_common::backend::{CodegenError, CodegenOptions, ObjectFile};
+use rtc_codegen_common::names::symbol;
 use rtc_codegen_common::rt_lines::LineFragment;
 use rtc_codegen_common::type_tables::{GlobalEntry, NumberedType, TypeFragment, TypeTable};
 use rtc_cranelift::Context;
@@ -90,7 +91,7 @@ impl Program {
 
     /// A function of a module that takes nothing.
     fn import(&mut self, name: &str) -> Result<FuncId, CodegenError> {
-        self.object.declare_function(name, Linkage::Import, &Signature::new(CallConv::SystemV)).at(name)
+        self.object.declare_function(&symbol(name), Linkage::Import, &Signature::new(CallConv::SystemV)).at(name)
     }
 
     /// Defines the function `name` with the body that `build` gives.

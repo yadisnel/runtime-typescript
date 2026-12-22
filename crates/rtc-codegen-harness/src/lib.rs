@@ -11,7 +11,7 @@ use std::cell::Cell;
 use std::ffi::c_void;
 use std::ptr::NonNull;
 
-use rt_abi::{start_core, string_object};
+use rt_abi::{start_core, string_object, symbolize};
 use rt_gc::roots::Roots;
 use rt_gc::type_info::TypeInfo;
 use rt_gc::{Arena, GcParams, Heap};
@@ -114,6 +114,8 @@ impl Program {
         let types = std::ptr::with_exposed_provenance::<u32>(program.address("rt_program_types"));
         // SAFETY: the table of the program object, which says how many words it has, and which stays.
         TypeInfo::register_table(unsafe { std::slice::from_raw_parts(types, table_words(types)) });
+        // SAFETY: the table of the object `@lines`, which stays.
+        unsafe { symbolize::set_table(std::ptr::with_exposed_provenance(program.address("rt_program_lines"))) };
         let roots = std::ptr::with_exposed_provenance::<()>(program.address("rt_program_roots"));
         // SAFETY: the function of the program object, with the signature of its contract.
         ROOTS.set(Some(unsafe { std::mem::transmute::<*const (), ProgramRoots>(roots) }));

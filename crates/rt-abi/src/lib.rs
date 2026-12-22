@@ -25,6 +25,7 @@ pub mod string;
 mod string_entry;
 mod string_methods;
 pub mod string_object;
+pub mod symbolize;
 mod text;
 pub mod trace;
 mod unwind;

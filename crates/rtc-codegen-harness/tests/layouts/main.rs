@@ -87,7 +87,7 @@ impl Rows {
     }
 
     fn row(&self, name: &str) -> Object {
-        self.give(&format!("main.ts#{name}"), 0_u64)
+        self.give(&format!("main.ts::{name}"), 0_u64)
     }
 }
 
@@ -121,9 +121,9 @@ fn objects_and_optionals(rows: &Rows) {
     assert_eq!(user.size(), 32);
 
     // The bits of `a` and `b` in byte 8; `text` is absent when it holds `undefined`.
-    let none = rows.give("main.ts#presence", false);
+    let none = rows.give("main.ts::presence", false);
     assert_eq!((none.at::<u8>(8), none.at::<usize>(16), none.at::<u8>(32)), (0, UNDEFINED, 1));
-    let all = rows.give("main.ts#presence", true);
+    let all = rows.give("main.ts::presence", true);
     assert_eq!((all.at::<u8>(8), all.at::<u8>(9), all.at::<f64>(24), all.at::<u8>(32)), (3, 1, 2.5, 1));
     assert_eq!((all.object(16).text(), all.size()), ("t".to_owned(), 40));
 
@@ -212,7 +212,7 @@ fn call(closure: Closure, argument: f64) -> f64 {
 }
 
 fn closures(rows: &Rows) {
-    let object = rows.give("main.ts#closures", 10.0_f64);
+    let object = rows.give("main.ts::closures", 10.0_f64);
     let [bare, bound] = [8, 24].map(|at| object.at::<Closure>(at));
     assert!(bare.env.is_null() && !bound.env.is_null());
     assert_eq!((call(bare, 4.0), call(bound, 1.0), call(bound, 2.0)), (8.0, 11.0, 13.0));

@@ -121,6 +121,8 @@ name = "rtc-codegen-common"
 version = "0.1.0"
 dependencies = [
  "rt-abi",
+ "rt-dwarf",
+ "rt-object",
  "rtc-analysis",
  "rtc-ir",
 ]
