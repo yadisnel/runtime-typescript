@@ -35,15 +35,17 @@ The pairs of `keys` and `values`, with the error of `values`.
 static freeze<T>(o: T): Readonly<T>;
 ```
 
-Type-only: writes are already impossible through the readonly type.
+Gives the same object. Its type refuses a write, and the running program does not check one made through another name
+of the object (JD-027).
 
 ### `Object.isFrozen`
 
 ```ts
-static isFrozen(o: object): boolean;
+static isFrozen(o: unknown): boolean;
 ```
 
-True for values created by `freeze`, `as const` literals and `comptime` results.
+True for an object given to `freeze`, for the result of a `comptime`, for a function (JD-028) and for a value that is no
+object. An `as const` literal is not frozen, as in JavaScript.
 
 ### `Object.is`
 

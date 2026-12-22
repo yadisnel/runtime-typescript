@@ -446,8 +446,8 @@ impl Reader<'_, '_> {
         if let Some(receiver) = receiver.filter(|_| library.is_none() && natives::changes_receiver(&member, native)) {
             self.writes_to(receiver);
         }
-        if (library.as_deref(), &*member) == (Some("Object"), "freeze") {
-            call.arguments().into_iter().for_each(|a| self.writes_to(a));
+        if receiver.is_none() && natives::changes_first(native) {
+            call.arguments().into_iter().take(1).for_each(|first| self.writes_to(first));
         }
         let reads_text = native.result == Returned::String
             || (receiver.is_none() && name != "captureStack")
@@ -458,7 +458,8 @@ impl Reader<'_, '_> {
                 self.converts(expr);
             }
         }
-        if self.protocols.contains(&Protocol::Copy) && library.is_some_and(|name| name == "Object" || name == "JSON") {
+        let copies = name == "valuesOf" || library.is_some_and(|name| name == "Object" || name == "JSON");
+        if self.protocols.contains(&Protocol::Copy) && copies {
             self.at_least(Purity::Impure);
         }
         if native.callback.is_some() {

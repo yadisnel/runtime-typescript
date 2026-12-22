@@ -107,7 +107,7 @@ impl FunctionCx<'_, '_> {
                 let value = self.expr(value)?;
                 self.text_of(value, &types, arguments.span)?
             }
-            ("keysOf" | "valuesOf" | "isArrayValue" | "isList", [value]) => {
+            ("keysOf" | "valuesOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue", [value]) => {
                 self.about_properties(name, value, arguments.span)?
             }
             ("toNumber", [value]) => {

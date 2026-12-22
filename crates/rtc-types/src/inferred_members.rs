@@ -13,17 +13,21 @@ impl Checker {
         Property { optional: true, ..Property::new(CLASS, ty) }
     }
 
+    /// The class whose instance the object type `object` is, told by its member of [`Self::class_tag`].
+    pub(crate) fn tagged_class(&self, object: TypeId) -> Option<u32> {
+        let tag = self.own_property(object, CLASS)?;
+        (0..self.classes.len())
+            .filter_map(|id| u32::try_from(id).ok())
+            .find(|id| matches!(self.types.get(tag), Type::NumberLiteral(bits) if *bits == f64::from(*id).to_bits()))
+    }
+
     /// The type the body of a method or a getter without a return type gives member `name` of an instance or of a
     /// class value, found in the class or in the ones it extends.
     pub(crate) fn inferred_member(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         let (mut class, is_static) = if let Type::Class(id) = self.types.get(object) {
             (*id, true)
         } else {
-            let tag = self.own_property(object, CLASS)?;
-            let id = (0..self.classes.len()).filter_map(|id| u32::try_from(id).ok()).find(
-                |id| matches!(self.types.get(tag), Type::NumberLiteral(bits) if *bits == f64::from(*id).to_bits()),
-            )?;
-            (id, false)
+            (self.tagged_class(object)?, false)
         };
         // What the type arguments of the object give the type parameters of the class, and then of its base.
         let mut map = self.types.origin(object).map(<[_]>::to_vec).unwrap_or_default();

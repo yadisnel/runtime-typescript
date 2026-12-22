@@ -664,6 +664,22 @@ extern "C" fn rt_value_is_array(value: *mut u8) -> u8;
 
 1 when the object `value` is an array or a tuple of the program.
 
+### `rt_object_freeze`
+
+```rust
+extern "C" fn rt_object_freeze(value: *mut u8);
+```
+
+Sets the flag `FROZEN` of the header of the object `value`. One in read-only memory stays as it is.
+
+### `rt_object_is_frozen`
+
+```rust
+extern "C" fn rt_object_is_frozen(value: *mut u8) -> u8;
+```
+
+1 when `value` has the flag `FROZEN` or is in read-only memory.
+
 ### `rt_bigint_to_string`
 
 ```rust
