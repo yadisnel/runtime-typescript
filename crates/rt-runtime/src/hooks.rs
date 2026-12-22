@@ -1,4 +1,4 @@
-//! Per-core hooks (002 FR-020), which the collector (011) and the request arenas use. `on_core_start` runs on each
+//! Per-core hooks (002 FR-020), which the collector (011) uses. `on_core_start` runs on each
 //! core before `main`, `on_core_stop` after `main` returns, `on_task_end` when a task started with [`spawn`] ends (by
 //! returning or by being dropped unfinished), and `on_idle` while the core has no ready task: as long as one idle hook
 //! returns `true` the core does not sleep and calls them again. The cores read the hooks when they start, so they are
