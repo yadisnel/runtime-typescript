@@ -1,0 +1,9 @@
+error[lint::csrf-off]: the action does not ask for its CSRF token
+ --> src/main.ts:2:64
+  |
+2 | export const save = action(async (_ctx, name: string) => name, { csrf: false });
+  |                                                                ^^^^^^^^^^^^^^^ `csrf` is off
+  |
+  = help: Remove `csrf: false`; `Form` and the client send the token by themselves.
+
+1 error

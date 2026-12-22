@@ -116,3 +116,18 @@ fn an_error_on_a_blank_last_line_ends_the_parse() {
     let parsed = parse_file(b"const a = (\n\n", FileKind::Ts);
     assert_eq!(parsed.diagnostics.len(), 1, "{:?}", parsed.diagnostics);
 }
+
+#[test]
+fn an_error_inside_a_generic_arrow_function_is_reported() {
+    for source in ["const f = <T,>(a: T) => { break; };", "const f = (a: T) => { break; };"] {
+        let parsed = parse_file(source.as_bytes(), FileKind::Ts);
+        assert_eq!(parsed.diagnostics.len(), 1, "{source}: {:?}", parsed.diagnostics);
+    }
+}
+
+#[test]
+fn the_text_of_an_element_has_no_comments() {
+    let parsed = parse_file(b"const a = <A>// b</A>; // c", FileKind::Tsx);
+    assert!(parsed.diagnostics.is_empty(), "{:?}", parsed.diagnostics);
+    assert_eq!(parsed.comments.iter().map(|c| c.text.as_str()).collect::<Vec<_>>(), [" c"]);
+}

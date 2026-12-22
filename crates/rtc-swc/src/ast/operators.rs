@@ -99,7 +99,7 @@ impl std::fmt::Debug for BinaryOp {
 }
 
 impl BinaryOp {
-    pub(crate) fn precedence(self) -> u8 {
+    pub fn precedence(self) -> u8 {
         match self {
             BinaryOp::EqEq => 6,
             BinaryOp::NotEq => 6,

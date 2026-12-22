@@ -171,6 +171,29 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::fix::run,
     },
     CommandSpec {
+        name: "fmt",
+        usage: "[paths…]",
+        summary: "Write the source files in the style of rt.",
+        options: &[
+            OptionSpec { name: "--check", value: None, help: "list the files that are not formatted, and fail" },
+            OptionSpec { name: "--stdin", value: None, help: "format the standard input to the standard output" },
+        ],
+        max_arguments: usize::MAX,
+        run: cmd::fmt::run,
+    },
+    CommandSpec {
+        name: "lint",
+        usage: "[paths…]",
+        summary: "Find the mistakes that are not errors of the language.",
+        options: &[
+            OptionSpec { name: "--fix", value: None, help: "make the rewrites that the findings propose" },
+            OptionSpec { name: "--format", value: Some("text|json|sarif"), help: "how to print what is found" },
+            OptionSpec { name: "--deny-warnings", value: None, help: "fail with warnings too" },
+        ],
+        max_arguments: usize::MAX,
+        run: cmd::lint::run,
+    },
+    CommandSpec {
         name: "explain",
         usage: "<code>",
         summary: "Explain a diagnostic code, with a program that has the error and one that does not.",

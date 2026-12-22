@@ -9,6 +9,29 @@ rt fmt [paths…] [--check] [--stdin]
 ```
 
 Formats `.ts` and `.tsx` files with the single style of D-032; `--check` lists unformatted files and exits 1; idempotent.
+A path is a file or a folder; without one, the command formats the project. Files whose name starts with a dot, `target`,
+`node_modules` and `.d.ts` files inside a folder are left out. `--stdin` reads one file from the standard input and writes
+it to the standard output; the one path it admits gives the name, whose extension says whether the file has JSX. A file
+with a syntax error stays as it is, its errors are printed, and the command exits 1 after it formats the others.
+
+The style has these rules:
+
+- The layout depends on the program, on its comments and on its blank lines. A line break of the source changes nothing,
+  except after a decorator, where the next line stays the next line.
+- Two spaces of indentation, double quotes, a semicolon at the end of each statement, 100 columns, and a trailing comma in
+  a list that takes several lines.
+- A list goes on one line when it fits and one item per line otherwise. A list of numbers fills its lines. The last
+  argument of a call opens on the line of the call when it is a function, an object or an array.
+- An operator stays at the end of the line it breaks. A chain of two calls or more breaks before its dots.
+- Imports at the top of a file go in four groups with a blank line between them: `rt:*`, `crate:*`, packages and relative
+  paths, each sorted by its path. The names of an import keep their order. An import without names and a comment with blank
+  lines around it stay in their place, and the imports on each side are sorted apart.
+- One blank line at most, and none at the start or the end of a block.
+- Parentheses are kept as they are written, none added and none removed. Empty statements and empty members are removed.
+- The text of strings, templates and comments never changes, so a long one passes the 100 columns.
+- Lines end in a line feed, and the file ends in one. A byte order mark is kept.
+
+The command parses its own output and writes it only when the program and the comments are the same as in the source.
 
 ### `rt lint`
 
@@ -16,7 +39,17 @@ Formats `.ts` and `.tsx` files with the single style of D-032; `--check` lists u
 rt lint [paths…] [--fix] [--format text|json|sarif] [--deny-warnings]
 ```
 
-Runs the rules below on the typed IR; findings use the diagnostic format of 016; `--fix` applies machine-applicable fixes.
+Prints what `rt check` finds and what the rules below find on the typed IR, in the diagnostic format of 016. It exits 1
+with an error, and with a warning when `--deny-warnings` or `build.deny_warnings` asks for it.
+
+- It reads the modules that the entry points of the project reach, and no module of the standard library nor of a
+  dependency. With paths it adds the files they name, checks the whole project and prints only what is in those files.
+- `--fix` makes first the rewrites of the diagnostics as `rt fix` does (016 `contracts/rewrites.md`), and prints what is
+  left. `rt fix` makes the rewrites of the rules too, and leaves the rest of their findings to `rt lint`.
+- A value without a known type gives no finding, so a program with type errors may have more once they are fixed.
+- No comment and no option turns a rule off or changes its severity.
+
+A program of `crates/rt-lint/tests/corpus/` for each rule has the cases of its text.
 
 ### `lint::unused-variable`
 
@@ -24,7 +57,9 @@ Runs the rules below on the typed IR; findings use the diagnostic format of 016;
 severity: error
 ```
 
-A local binding never read; prefix with `_` to keep it.
+A variable, parameter, function, class or type of a module that nobody reads and that is not exported. A write is
+no read: `n += 1` as a statement does not read `n`. A name that starts with `_` is kept, and so are a parameter before one that
+is read and a field taken out of an object next to a `...rest`.
 
 ### `lint::unused-import`
 
@@ -32,7 +67,8 @@ A local binding never read; prefix with `_` to keep it.
 severity: error
 ```
 
-An import never used; removed by `rt fix`.
+An import with names nobody uses, one finding per declaration. `rt fix` removes the names, or the whole declaration when
+none is left; it changes nothing when there is a comment inside. `import "./module"` has no names and is kept.
 
 ### `lint::unused-export`
 
@@ -40,7 +76,9 @@ An import never used; removed by `rt fix`.
 severity: warning
 ```
 
-An export of an application module (not a package) never imported.
+An export of an application module (not a package) never imported. An entry point is read from outside, so its exports
+are used, and so is what it gives with `export * from`. `import * as` and `import()` use every export of the module. The
+rule says nothing while a module of the project has syntax errors, because its imports are not known.
 
 ### `lint::unreachable`
 
@@ -48,7 +86,8 @@ An export of an application module (not a package) never imported.
 severity: error
 ```
 
-Code after `return`, `throw`, `break` or `continue`.
+Code after `return`, `throw`, `break` or `continue`, also when they are in both branches of an `if`, in a block or in a
+`try` and its `catch`. Functions and types may be there. One finding goes from the first statement to the last.
 
 ### `lint::floating-promise`
 
@@ -56,7 +95,8 @@ Code after `return`, `throw`, `break` or `continue`.
 severity: error
 ```
 
-A promise neither awaited, returned, stored nor passed to `ctx.waitUntil`.
+A promise neither awaited, returned, stored nor passed to `ctx.waitUntil`. `void` before it is a finding too. `rt fix`
+writes `await` where the function or the module admits it.
 
 ### `lint::await-in-loop`
 
@@ -64,7 +104,9 @@ A promise neither awaited, returned, stored nor passed to `ctx.waitUntil`.
 severity: warning
 ```
 
-Sequential `await` inside a loop over independent items; suggests `Promise.all`.
+Sequential `await` inside a loop over independent items; suggests `Promise.all`. The loops are `for…of` and a `for` that
+counts. A loop with `break`, `return` or `yield`, and one that writes a variable declared outside it, need their order and
+give no finding.
 
 ### `lint::shadowing`
 
@@ -72,7 +114,7 @@ Sequential `await` inside a loop over independent items; suggests `Promise.all`.
 severity: warning
 ```
 
-A binding that shadows another of the same function.
+A binding that shadows another of the same function. A name of an outer function or of the module may be used again.
 
 ### `lint::no-console`
 
@@ -80,7 +122,7 @@ A binding that shadows another of the same function.
 severity: warning
 ```
 
-`console` in application code outside `src/main.ts` and scripts; suggests `rt:log`.
+`console` in application code outside `src/main.ts`, `scripts/` and the tests; suggests `rt:log`.
 
 ### `lint::unsafe-html`
 
@@ -88,7 +130,8 @@ severity: warning
 severity: error
 ```
 
-`unsafeHTML` with a non-constant argument (042).
+`unsafeHTML` with a non-constant argument (042). A constant is a literal, a template of constants or a `const` that has
+one.
 
 ### `lint::csrf-off`
 
@@ -96,7 +139,7 @@ severity: error
 severity: error
 ```
 
-An action with `csrf: false` (044).
+An action with `csrf: false` (044), in the call or in the `const` with its options.
 
 ### `lint::static-nonce`
 
@@ -104,7 +147,7 @@ An action with `csrf: false` (044).
 severity: error
 ```
 
-An AEAD call with a constant nonce (046).
+An AEAD call with a constant nonce (046), also when the bytes are made of literals.
 
 ### `lint::metric-cardinality`
 
@@ -112,7 +155,8 @@ An AEAD call with a constant nonce (046).
 severity: warning
 ```
 
-A metric label taken from request data (053).
+A metric label taken from request data (053): a value that reads a member of `Ctx`, `Request`, `URL`, `Headers` or
+`Cookies`, or a `const` with such a value. The method and the result of a comparison have few values and may be labels.
 
 ### `lint::blocking-call`
 
@@ -120,7 +164,8 @@ A metric label taken from request data (053).
 severity: error
 ```
 
-A known blocking native call outside `blocking` code (060).
+A known blocking native call outside `blocking` code (060): a function of the C library that waits, such as `sleep`,
+`read`, `connect` or `getaddrinfo`, imported from a `c:*` module whose declaration has no `@blocking`.
 
 ### `lint::secret-literal`
 
@@ -128,7 +173,9 @@ A known blocking native call outside `blocking` code (060).
 severity: error
 ```
 
-A string literal that looks like a secret (high entropy assigned to `key`, `secret`, `token`, `password`).
+A string literal that looks like a secret, given to a name with the word `key`, `secret`, `token`, `password`, `passwd` or
+`passphrase` and without `public` or `publishable`. It looks like one with 16 characters or more, letters and digits,
+no spaces and an entropy of 3.5 bits per character. The finding does not print the text.
 
 ### `lint::sql-select-star`
 
@@ -136,7 +183,7 @@ A string literal that looks like a secret (high entropy assigned to `key`, `secr
 severity: warning
 ```
 
-`select *` in a typed query: columns may change; list them.
+`select *` or `select t.*` in a typed query: columns may change; list them. `count(*)` is not one.
 
 ### `lint::eq-null`
 
@@ -144,7 +191,8 @@ severity: warning
 severity: warning
 ```
 
-`== null` where `=== null` or `=== undefined` is meant.
+`== null` where `=== null` or `=== undefined` is meant: the type of the value has only one of the two, and `rt fix` writes
+its comparison. With both in the type, `== null` is right.
 
 ### `lint::number-for-index`
 
@@ -152,7 +200,8 @@ severity: warning
 severity: warning
 ```
 
-A `number` parameter named like an index or count (`i`, `index`, `count`, `len`) in a public function; suggests `i64` or `i32`.
+A `number` parameter named like an index or count (`i`, or a last word `index`, `count` or `len`) in a public function;
+suggests `i64` or `i32`. Public functions are those a module exports and the public methods of the classes it exports.
 
 ### `lint::money-float`
 
@@ -160,7 +209,8 @@ A `number` parameter named like an index or count (`i`, `index`, `count`, `len`)
 severity: error
 ```
 
-A variable or field named like money (`price`, `amount`, `total`, `importe`, `precio`) typed `number`; suggests `decimal` (section 3.2).
+A variable, parameter or field whose last word is of money (`price`, `amount`, `total`, `importe`, `precio`), typed
+`number` or without a type and with a first value with decimals; suggests `decimal` (section 3.2).
 
 ### `lint::catch-ignore`
 
@@ -168,7 +218,8 @@ A variable or field named like money (`price`, `amount`, `total`, `importe`, `pr
 severity: error
 ```
 
-An empty `catch` block (common rules: errors are never swallowed).
+An empty `catch` block, with or without a comment, or a `.catch(() => {})` on a promise (common rules: errors are never
+swallowed).
 
 ### `lint::todo-comment`
 
@@ -176,7 +227,7 @@ An empty `catch` block (common rules: errors are never swallowed).
 severity: error
 ```
 
-`TODO`, `FIXME` or `XXX` comments (common rules: nothing deferred).
+`TODO`, `FIXME` or `XXX` in capitals in a comment (common rules: nothing deferred).
 
 ### `lint::test-skip`
 
@@ -184,7 +235,8 @@ severity: error
 severity: error
 ```
 
-Any attempt to skip a test (055).
+Any attempt to skip a test (055): a call of `skip`, `only`, `todo`, `fixme`, `failing`, `skipIf` or `runIf` of what
+`rt:test` gives, or of the context of a test.
 
 ### `lint::disable-comment`
 
@@ -192,7 +244,9 @@ Any attempt to skip a test (055).
 severity: error
 ```
 
-A comment that tries to silence a rule or the checker (`eslint-disable`, `@ts-ignore`, `@ts-nocheck`, `@ts-expect-error`); a finding is fixed at its cause.
+A comment that tries to silence a rule or the checker: one with a line that starts with `eslint-disable`, `@ts-ignore`,
+`@ts-nocheck`, `@ts-expect-error`, `biome-ignore`, `prettier-ignore`, `istanbul ignore` or the like of another tool. The
+comment changes nothing, and what it hides is fixed at its cause.
 
 ### `lint::doc-prose`
 
@@ -200,7 +254,14 @@ A comment that tries to silence a rule or the checker (`eslint-disable`, `@ts-ig
 severity: warning
 ```
 
-A doc comment with signs of the prose rules (062).
+A `/**` comment with a word or a phrase of the prose rules (062), one finding for each one.
+
+### The rules of accessibility
+
+The `lint::a11y-*` rules read the JSX of a module. They know the elements of HTML, and `Image` and `Link` of the standard
+library. What depends on something the module does not say gives no finding: an attribute that arrives with a spread, a
+value that is not constant, and what another component puts around an element or inside it. The names of attributes are
+compared without their case, so `tabIndex` and `tabindex` are the same.
 
 ### `lint::a11y-img-alt`
 
@@ -216,7 +277,8 @@ severity: error
 severity: error
 ```
 
-Form controls need a `<label>`, `aria-label` or `aria-labelledby`.
+Form controls need a `<label>` around them or with their `id`, `aria-label`, `aria-labelledby` or `title`. Hidden inputs and
+buttons need none.
 
 ### `lint::a11y-accessible-name`
 
@@ -224,7 +286,8 @@ Form controls need a `<label>`, `aria-label` or `aria-labelledby`.
 severity: error
 ```
 
-Buttons and links need text or an accessible name.
+Buttons, links and elements with the role of one need text or an accessible name. The `alt` of an image inside is a name,
+and what has `aria-hidden` is not.
 
 ### `lint::a11y-click-events`
 
@@ -232,7 +295,8 @@ Buttons and links need text or an accessible name.
 severity: error
 ```
 
-`onClick` on a non-interactive element needs a role, `tabIndex` and a key handler.
+`onClick` on a non-interactive element needs a role, `tabIndex` and a key handler. An element with `aria-hidden` or the
+role `presentation` needs none.
 
 ### `lint::a11y-aria-valid`
 
@@ -240,7 +304,8 @@ severity: error
 severity: error
 ```
 
-ARIA attributes and roles must exist and match the element.
+ARIA attributes and roles must exist and match the element: the attributes, their values, the roles and what each role
+needs are those of WAI-ARIA 1.2, and the roles of each element those of ARIA in HTML.
 
 ### `lint::a11y-heading-order`
 
@@ -248,7 +313,8 @@ ARIA attributes and roles must exist and match the element.
 severity: warning
 ```
 
-Heading levels do not skip within a component tree.
+Heading levels do not skip within a component tree. The order starts again after a component of the program, which may
+have headings.
 
 ### `lint::a11y-tabindex-positive`
 
@@ -264,7 +330,7 @@ severity: error
 severity: warning
 ```
 
-`autoFocus` moves focus without the user asking.
+`autoFocus` moves focus without the user asking. In a `<dialog>` it is right.
 
 ### `lint::a11y-media-captions`
 
@@ -272,7 +338,7 @@ severity: warning
 severity: warning
 ```
 
-`<video>` and `<audio>` need a captions track.
+`<video>` and `<audio>` need a captions track, except with `muted`.
 
 ### `lint::a11y-html-lang`
 

@@ -1,0 +1,12 @@
+warning[lint::shadowing]: `n` hides another `n` of the same function
+ --> src/main.ts:4:14
+  |
+2 |   const n = list.length;
+  |         - the hidden one
+...
+4 |   for (const n of list) {
+  |              ^ this one hides it
+  |
+  = help: Give one of the two another name.
+
+1 warning

@@ -1,0 +1,9 @@
+error[lint::a11y-label]: `<input>` has no label
+ --> src/main.tsx:1:22
+  |
+1 | export const form = <input name="email" placeholder="Email" />;
+  |                      ^^^^^ nobody hears what it asks for
+  |
+  = help: Put it inside a `<label>`, or give it an `aria-label`.
+
+1 error

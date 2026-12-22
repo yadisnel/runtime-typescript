@@ -57,6 +57,8 @@ fn new_writes_a_project_that_checks() {
     assert!(read(&project, "shop/rt.toml").starts_with("[package]\nname = \"shop\"\nversion = \"0.1.0\"\n"));
     assert!(read(&project, "shop/README.md").starts_with("# shop\n"));
     assert_eq!(project.rt_in("shop", "check src"), Ran::new(0, "", "checked 1 module: no errors\n"));
+    assert_eq!(project.rt_in("shop", "fmt --check"), Ran::new(0, "", "2 files are formatted\n"));
+    assert_eq!(project.rt_in("shop", "lint src --deny-warnings"), Ran::new(0, "", "linted 1 module: nothing found\n"));
 }
 
 #[test]

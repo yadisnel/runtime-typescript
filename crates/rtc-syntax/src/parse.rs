@@ -140,7 +140,7 @@ fn parse_text(text: &str, kind: FileKind) -> Pass {
     let comments = SingleThreadedComments::default();
     let input = StringInput::new(text, BytePos(FIRST), BytePos(FIRST + length));
     let mut parser = Parser::new_from(Lexer::new(syntax, ES_VERSION, input, Some(&comments)));
-    let result = parser.parse_module().map_err(|e| from_error(&e));
+    let result = parser.parse_module_then_comments().map_err(|e| from_error(&e));
     let recovered = parser.take_errors().iter().map(from_error).collect();
     let too_deep = parser.too_deep().map(|span| diagnostic(codes::TOO_DEEP, SyntaxError::TooDeep.msg().into(), span));
     drop(parser);

@@ -10,9 +10,13 @@ export interface Item160 {
   weight?: number;
 }
 
-export type Kind160 = "small" | "medium" | "large";
+type Kind160 = "small" | "medium" | "large";
 
-export enum Level160 { Low = 1, Mid = 2, High = 3 }
+enum Level160 {
+  Low = 1,
+  Mid = 2,
+  High = 3,
+}
 
 export function score160(item: Item160): number {
   let total = item.id * 31 + item.name.length;
@@ -25,7 +29,7 @@ export function score160(item: Item160): number {
   return item.weight === undefined ? total : total * item.weight;
 }
 
-export function kindOf160(value: number): Kind160 {
+function kindOf160(value: number): Kind160 {
   if (value < 10) return "small";
   return value < 100 ? "medium" : "large";
 }
@@ -57,4 +61,3 @@ export class Store160<T extends Item160 = Item160> {
 }
 
 export const defaults160: Readonly<Item160> = { id: 160, name: "m160", tags: ["a", "b"] };
-

@@ -1,5 +1,5 @@
 import { score035, type Item035 } from "./m035";
-import { score160, type Item160 } from "./m160";
+import { score160, type Item160, Store160, defaults160 } from "./m160";
 
 /** The records of module 161. */
 export interface Item161 {
@@ -9,9 +9,13 @@ export interface Item161 {
   weight?: number;
 }
 
-export type Kind161 = "small" | "medium" | "large";
+type Kind161 = "small" | "medium" | "large";
 
-export enum Level161 { Low = 1, Mid = 2, High = 3 }
+enum Level161 {
+  Low = 1,
+  Mid = 2,
+  High = 3,
+}
 
 export function score161(item: Item161): number {
   let total = item.id * 31 + item.name.length;
@@ -23,7 +27,7 @@ export function score161(item: Item161): number {
   return item.weight === undefined ? total : total * item.weight;
 }
 
-export function kindOf161(value: number): Kind161 {
+function kindOf161(value: number): Kind161 {
   if (value < 10) return "small";
   return value < 100 ? "medium" : "large";
 }
@@ -48,11 +52,10 @@ export class Store161<T extends Item161 = Item161> {
   describe(id: number): string {
     const item = this.find(id);
     if (!item) {
-      return `module 161: no item ${id}`;
+      return `module 161: no item ${id}; ${new Store160().describe(defaults160.id)}`;
     }
     return `${item.name} (${kindOf161(score161(item))}) [${item.tags.join(", ")}]`;
   }
 }
 
 export const defaults161: Readonly<Item161> = { id: 161, name: "m161", tags: ["a", "b"] };
-

@@ -1,0 +1,9 @@
+error[lint::money-float]: `price` is an amount of money and a `number`
+ --> src/main.ts:2:3
+  |
+2 |   price: number;
+  |   ^^^^^ it loses cents
+  |
+  = help: Give it the type `decimal`, or count the cents in an integer.
+
+1 error
