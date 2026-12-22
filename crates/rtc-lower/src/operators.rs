@@ -66,7 +66,7 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    fn int32_of(&mut self, value: Value) -> Value {
+    pub fn int32_of(&mut self, value: Value) -> Value {
         self.body.emit(Op::Convert { op: ConvertOp::ToInt, ty: Type::I32, arg: value }, Type::I32)
     }
 

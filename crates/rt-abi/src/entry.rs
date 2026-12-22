@@ -15,6 +15,7 @@ use crate::alloc::{self, allocate, region};
 use crate::bigint::{self, BigIntError, BinaryOp, UnaryOp};
 use crate::error::ErrorClass;
 use crate::fail::{arena_store, error, memory_error, string_error};
+use crate::math_entry::math_entry_points;
 use crate::number_entry::number_entry_points;
 use crate::promise::{self, PromiseError};
 use crate::string_entry::string_entry_points;
@@ -489,5 +490,5 @@ pub fn entry_points() -> Vec<EntryPoint> {
         rt_tdz_fail,
         rt_arena_violation
     ];
-    own.into_iter().chain(string_entry_points()).chain(number_entry_points()).collect()
+    own.into_iter().chain(string_entry_points()).chain(number_entry_points()).chain(math_entry_points()).collect()
 }

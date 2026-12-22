@@ -5,8 +5,8 @@
 use std::collections::HashMap;
 
 use rtc_swc::ast::{
-    CallExpr, Callee, Decl, Expr, ExprOrSpread, Function, Ident, MemberExpr, MemberProp, Module, ModuleDecl,
-    ModuleItem, OptChainBase, OptChainExpr, Pat, Stmt, TsEntityName, TsType,
+    BinaryOp, CallExpr, Callee, Decl, Expr, ExprOrSpread, Function, Ident, Lit, MemberExpr, MemberProp, Module,
+    ModuleDecl, ModuleItem, Number, OptChainBase, OptChainExpr, Pat, ReturnStmt, Stmt, TsEntityName, TsType, UnaryOp,
 };
 use rtc_swc::common::Span;
 use rtc_syntax::walk_mut::change_expressions;
@@ -19,9 +19,11 @@ use crate::ir::{Program, SymbolId};
 const FOLDER: &str = "rt:lang/";
 
 /// The name and the text of each module, and the global whose members it has.
-const MODULES: [(&str, &str, Option<&str>); 3] = [
+const MODULES: [(&str, &str, Option<&str>); 5] = [
     ("rt:lang/array.ts", include_str!("../../../std/lang/array.ts"), Some("Array")),
     ("rt:lang/string.ts", include_str!("../../../std/lang/string.ts"), Some("String")),
+    ("rt:lang/math.ts", include_str!("../../../std/lang/math.ts"), Some("Math")),
+    ("rt:lang/number.ts", include_str!("../../../std/lang/number.ts"), Some("Number")),
     ("rt:lang/native.ts", include_str!("../../../std/lang/native.ts"), None),
 ];
 
@@ -62,8 +64,9 @@ fn member_names() -> &'static [String] {
 }
 
 fn exported_names(text: &'static str) -> impl Iterator<Item = String> {
-    let written = text.lines().filter_map(|line| line.strip_prefix("export function "));
-    let names = written.filter_map(|line| line.split(['<', '(', '$']).next());
+    let written = text.lines().filter_map(|line| line.strip_prefix("export "));
+    let written = written.filter_map(|line| line.strip_prefix("function ").or_else(|| line.strip_prefix("const ")));
+    let names = written.filter_map(|line| line.split(['<', '(', '$', ' ']).next());
     names.map(|name| format!(".{name}"))
 }
 
@@ -79,12 +82,23 @@ struct Member {
     ty: TypeId,
     file: usize,
     parameters: Vec<Parameter>,
+    /// The native function it only calls, with its own parameters.
+    forwards: Option<Native>,
 }
 
-/// A type parameter, with the parameter its default names.
+/// A function of `std/lang/native.ts`, with how many parameters it has.
+struct Native {
+    symbol: SymbolId,
+    ty: TypeId,
+    file: usize,
+    parameters: usize,
+}
+
+/// A type parameter, with the parameter its default names and the first argument that has it as its type.
 struct Parameter {
     name: String,
     default: Option<usize>,
+    argument: Option<usize>,
 }
 
 /// The members of a program's core: those of the values of each global, and those of the global.
@@ -92,6 +106,7 @@ struct Parameter {
 struct Members {
     of_values: HashMap<(&'static str, String), Member>,
     of_global: HashMap<(&'static str, String), Member>,
+    constants: HashMap<(&'static str, String), f64>,
 }
 
 /// Makes each call of a member of the core a call of its function when `is_sound`, the program having no errors, and
@@ -103,6 +118,8 @@ pub(crate) fn link(program: &mut Program, is_sound: bool) {
         for module in &mut modules {
             let mut calls = Calls { program, members: &members, file: module.file, used: Vec::new() };
             change_expressions(&mut module.ast, &mut |expr| calls.change(expr));
+            // What is still a member of a global is a value, not what a call calls.
+            change_expressions(&mut module.ast, &mut |expr| calls.change_value(expr));
             let used = calls.used.into_iter().filter(|file| *file != module.file);
             let new: Vec<usize> = used.filter(|file| !module.imports.contains(file)).collect();
             module.imports.extend(new);
@@ -119,11 +136,19 @@ impl Members {
         for module in modules {
             let global = MODULES.iter().find(|(name, ..)| *name == module.name).and_then(|(.., global)| *global);
             let Some(global) = global else { continue };
+            let constants = constants(&module.ast);
+            out.constants.extend(constants.into_iter().map(|(name, value)| ((global, name), value)));
             for (name, symbol) in &module.export_symbols {
                 let symbol = program.target_of(*symbol);
                 let info = &program.symbols[symbol];
                 let Some(function) = declared(&module.ast, info.decl) else { continue };
-                let member = Member { symbol, ty: info.ty, file: module.file, parameters: parameters(function) };
+                let member = Member {
+                    symbol,
+                    ty: info.ty,
+                    file: module.file,
+                    parameters: parameters(function),
+                    forwards: forwarded(program, module.file, function),
+                };
                 let first = function.params.first().map(|param| &param.pat);
                 let of_value = matches!(first, Some(Pat::Ident(first)) if &*first.id.sym == RECEIVER);
                 let list = if of_value { &mut out.of_values } else { &mut out.of_global };
@@ -157,7 +182,61 @@ fn parameters(function: &Function) -> Vec<Parameter> {
         _ => None,
     };
     let defaults = params.map(|param| param.default.as_deref().and_then(position));
-    names.iter().cloned().zip(defaults).map(|(name, default)| Parameter { name, default }).collect()
+    let types = function.params.iter().filter_map(|param| match &param.pat {
+        Pat::Ident(name) if &*name.id.sym == RECEIVER => None,
+        Pat::Ident(name) => Some(name.type_ann.as_deref().and_then(|ann| position(&ann.type_ann))),
+        _ => Some(None),
+    });
+    let types: Vec<Option<usize>> = types.collect();
+    let argument = |of: usize| types.iter().position(|ty| *ty == Some(of));
+    let all = names.iter().cloned().zip(defaults).enumerate();
+    all.map(|(i, (name, default))| Parameter { name, default, argument: argument(i) }).collect()
+}
+
+/// The native function that `function` of the module of `file` only calls, with its own parameters in their order.
+fn forwarded(program: &Program, file: usize, function: &Function) -> Option<Native> {
+    let [Stmt::Return(ReturnStmt { arg: Some(result), .. })] = &*function.body.as_ref()?.stmts else { return None };
+    let Expr::Call(CallExpr { callee: Callee::Expr(callee), args, .. }) = &**result else { return None };
+    let Expr::Ident(callee) = &**callee else { return None };
+    let is_parameter = |(param, arg): (&rtc_swc::ast::Param, &ExprOrSpread)| {
+        matches!((&param.pat, &*arg.expr), (Pat::Ident(param), Expr::Ident(arg))
+            if param.id.sym == arg.sym && !param.id.optional && arg.sym != *RECEIVER)
+    };
+    if function.type_params.is_some()
+        || args.len() != function.params.len()
+        || !function.params.iter().zip(args).all(is_parameter)
+    {
+        return None;
+    }
+    let symbol = program.target_of(program.symbol_of(file, callee)?);
+    let info = &program.symbols[symbol];
+    let native = Native { symbol, ty: info.ty, file: info.file, parameters: args.len() };
+    program.declares_natives(info.file).then_some(native)
+}
+
+/// The constants that `module` exports: each is a number, or an operation on numbers.
+fn constants(module: &Module) -> Vec<(String, f64)> {
+    let exports = module.body.iter().filter_map(|item| match item {
+        ModuleItem::ModuleDecl(ModuleDecl::ExportDecl(export)) => match &export.decl {
+            Decl::Var(var) => var.decls.first(),
+            _ => None,
+        },
+        _ => None,
+    });
+    let values = exports.filter_map(|var| match &var.name {
+        Pat::Ident(name) => Some((name.id.sym.to_string(), value_of(var.init.as_deref()?)?)),
+        _ => None,
+    });
+    values.collect()
+}
+
+fn value_of(expr: &Expr) -> Option<f64> {
+    match expr {
+        Expr::Lit(Lit::Num(number)) => Some(number.value),
+        Expr::Unary(unary) if unary.op == UnaryOp::Minus => value_of(&unary.arg).map(|value| -value),
+        Expr::Bin(binary) if binary.op == BinaryOp::Div => Some(value_of(&binary.left)? / value_of(&binary.right)?),
+        _ => None,
+    }
 }
 
 struct Calls<'p> {
@@ -175,6 +254,24 @@ impl Calls<'_> {
             Expr::Call(call) => self.call(call, given),
             Expr::OptChain(chain) => self.chain(chain, given),
             _ => {}
+        }
+    }
+
+    /// Changes a member of a global that is read: a constant, or a function that something else will call.
+    fn change_value(&mut self, expr: &mut Expr) {
+        let Expr::Member(member) = &*expr else { return };
+        let (Some(global), MemberProp::Ident(name)) = (self.global(&member.obj), &member.prop) else { return };
+        let Some(global) = known_global(global) else { return };
+        let key = (global, name.sym.to_string());
+        if let Some(value) = self.members.constants.get(&key) {
+            let literal = Expr::Lit(Lit::Num(Number { span: member.span, value: *value, raw: None }));
+            self.program.set_type(self.file, &literal, well_known::NUMBER);
+            *expr = literal;
+        } else if let Some(found) = self.members.of_global.get(&key).filter(|found| found.parameters.is_empty()) {
+            let ident = Ident::from(name.clone());
+            self.program.set_reference(self.file, &ident, (found.symbol, found.ty));
+            self.used.push(found.file);
+            *expr = Expr::Ident(ident);
         }
     }
 
@@ -233,13 +330,25 @@ impl Calls<'_> {
             let default = param.default.and_then(|default| all.get(default).copied());
             let made = result.filter(|_| param.name == MADE).and_then(|ty| receiver(&mut self.program.types, ty));
             let made = made.and_then(|(_, elements)| elements.first().copied());
-            all.push(made.or(given.get(i).copied()).or(default).unwrap_or(well_known::UNKNOWN));
+            let told = made.or(given.get(i).copied()).or(default);
+            let of_argument = |calls: &mut Self| {
+                let ty = calls.program.type_of(calls.file, &args.get(param.argument?)?.expr)?;
+                Some(calls.program.types.widen(ty))
+            };
+            all.push(told.or_else(|| of_argument(self)).unwrap_or(well_known::UNKNOWN));
             all
         });
         let names = found.parameters.iter().map(|param| param.name.clone()).collect();
-        let ident = Ident::from(name.clone());
-        self.program.set_call((self.file, span), &ident, (found.symbol, found.ty), (names, arguments));
-        self.used.push(found.file);
+        let mut ident = Ident::from(name.clone());
+        let is_plain = args.iter().all(|arg| arg.spread.is_none());
+        let native = found.forwards.as_ref().filter(|native| is_plain && native.parameters == args.len());
+        let (symbol, ty, file) = native.map_or((found.symbol, found.ty, found.file), |n| (n.symbol, n.ty, n.file));
+        if native.is_some() {
+            // The passes know a native function by its name.
+            ident.sym = self.program.symbols[symbol].name.as_str().into();
+        }
+        self.program.set_call((self.file, span), &ident, (symbol, ty), (names, arguments));
+        self.used.push(file);
         let object = of_receiver.then(|| ExprOrSpread { spread: None, expr: member.obj.clone() });
         Some((ident, object))
     }
@@ -251,6 +360,11 @@ impl Calls<'_> {
     }
 }
 
+/// `name`, when it is a global whose members a module has.
+fn known_global(name: &str) -> Option<&'static str> {
+    MODULES.iter().find_map(|(.., known)| known.filter(|known| *known == name))
+}
+
 /// The member `name` that a call with `args` calls: the one for that many arguments, or for a function as the last one,
 /// if there is one.
 fn find<'m>(
@@ -260,7 +374,7 @@ fn find<'m>(
     args: &[ExprOrSpread],
     takes_function: bool,
 ) -> Option<&'m Member> {
-    let (global, ..) = MODULES.iter().find_map(|(.., known)| known.filter(|known| *known == global).map(|k| (k,)))?;
+    let global = known_global(global)?;
     let exact = args.iter().all(|arg| arg.spread.is_none()).then(|| format!("{name}${}", args.len()));
     let of_function = takes_function.then(|| format!("{name}$f"));
     let of_count = exact.into_iter().chain(of_function).find_map(|name| members.get(&(global, name)));
@@ -273,6 +387,7 @@ fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str, Vec<TypeI
     match types.get(ty).clone() {
         Type::Array { element, .. } => Some(("Array", vec![element])),
         Type::String | Type::StringLiteral(_) => Some(("String", Vec::new())),
+        Type::Number | Type::NumberLiteral(_) => Some(("Number", Vec::new())),
         Type::EnumMember { value, .. } => receiver(types, value),
         Type::Param(param) => types.constraint(param).and_then(|constraint| receiver(types, constraint)),
         // The value before a `?.`.
@@ -280,9 +395,10 @@ fn receiver(types: &mut Interner, ty: TypeId) -> Option<(&'static str, Vec<TypeI
             let mut present = members.into_iter().filter(|ty| !matches!(types.get(*ty), Type::Undefined | Type::Null));
             let first = present.next()?;
             let others: Vec<TypeId> = present.collect();
-            let is_text = |ty| matches!(types.get(ty), Type::String | Type::StringLiteral(_));
-            let is_one = others.is_empty() || (is_text(first) && others.into_iter().all(is_text));
-            is_one.then(|| receiver(types, first)).flatten()
+            let found = receiver(types, first)?;
+            // Two arrays may have elements of different types.
+            let is_same = |ty| found.1.is_empty() && receiver(types, ty).as_ref() == Some(&found);
+            others.into_iter().all(is_same).then_some(found)
         }
         _ => None,
     }

@@ -203,3 +203,12 @@ pub fn to_uint32(x: f64) -> u32 {
     let m = x.trunc().rem_euclid(4_294_967_296.0);
     m as u32
 }
+
+/// `base ** exponent`. ECMAScript differs from the C library for a base of 1 or −1: an exponent that is a NaN or an
+/// infinity gives a NaN.
+pub fn power(base: f64, exponent: f64) -> f64 {
+    if exponent.is_nan() || (exponent.is_infinite() && base.abs() == 1.0) {
+        return f64::NAN;
+    }
+    rt_libm::pow(base, exponent)
+}

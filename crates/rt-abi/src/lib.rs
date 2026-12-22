@@ -13,6 +13,7 @@ pub mod fail;
 pub mod image;
 pub mod layouts;
 mod lsda;
+pub mod math_entry;
 pub mod microtasks;
 pub mod num_format;
 pub mod num_parse;
