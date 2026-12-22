@@ -140,6 +140,18 @@ fn std_fs_in_a_crate_without_io_fails() {
 }
 
 #[test]
+fn a_path_that_only_contains_the_letters_of_std_fs_passes() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "crates/rt-names/Cargo.toml",
+        "[package]\nname = \"rt-names\"\nlicense = \"MIT\"\n\n[package.metadata.rt]\nio = false\n",
+    );
+    let source = "//! names\n#![forbid(unsafe_code)]\nuse crate::zstd::fse::Table;\nuse crate::std::fs_table;\n";
+    fixture.write("crates/rt-names/src/lib.rs", source);
+    assert_eq!(kinds(&check(fixture.root()).expect("check runs")), Vec::<&str>::new());
+}
+
+#[test]
 fn npm_references_on_product_paths_fail() {
     let fixture = Fixture::new();
     fixture.write("examples/hello/package.json", "{}\n");

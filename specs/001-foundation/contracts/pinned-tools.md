@@ -27,7 +27,7 @@ a SHA-256 for both architectures; `toolchain:<name>` a `rustup toolchain install
 | `gdb`, `lldb` | 017 | Debian package versions | `apt:gdb`, `apt:lldb` |
 | `perf` | 017, 053 | Debian package version | `apt:linux-perf` |
 | `wrk`, `h2load` | 002, 014, 033, 057 | Debian packages, `snapshot.debian.org` date | `apt:wrk`, `apt:nghttp2-client` |
-| `h2spec` | 033 | release archive, SHA-256 | `fetch:h2spec` |
+| `h2spec` | 033 | release archive, SHA-256; it exists for x86_64 only, and `qemu-x86_64-static` runs it on arm64 | `fetch:h2spec` |
 | OpenSSL 3 command-line tool | 032, 046 | Debian package version | `apt:openssl` |
 | `redis-benchmark` | 037 | from the Redis image of the services | `image:redis` |
 | `zdump` | 028 | from the pinned tzdata release | `fetch:tzdata` |

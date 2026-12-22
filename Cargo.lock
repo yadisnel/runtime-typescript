@@ -70,6 +70,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-compress"
+version = "0.1.0"
+dependencies = [
+ "rt-types",
+]
+
+[[package]]
 name = "rt-deflate"
 version = "0.1.0"
 dependencies = [
@@ -95,6 +102,13 @@ version = "0.1.0"
 
 [[package]]
 name = "rt-hash"
+version = "0.1.0"
+dependencies = [
+ "rt-types",
+]
+
+[[package]]
+name = "rt-http-proto"
 version = "0.1.0"
 dependencies = [
  "rt-types",
