@@ -11,7 +11,7 @@ export default {
     const entry: Entry = { key: "a", parts };
     cache.set(entry.key, entry);
     const scratch = [3];
-    last = { key: "b" + String(scratch.length), parts: [4] };
+    last = { key: "b" + `${scratch.length}`, parts: [4] };
     return last === undefined ? 0 : scratch.length;
   },
 };

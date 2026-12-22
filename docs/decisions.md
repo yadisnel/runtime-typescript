@@ -789,7 +789,34 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   it, as TLS 1.3 removed it and HTTP/2 forbids it (RFC 9113, section 9.2.1).
 - Affects: 032, 033
 
-## D-073. The vector instructions of `rt-std-json`
+## D-073. The functions of `Math` come from `libm`
+
+- Date and author: 22-12-2026, session, on 019 FR-006
+- Context: ECMAScript leaves the precision of `Math.sin`, `Math.exp` and the rest to each engine. The C library of the
+  system gives other digits on each platform, and the results of a compiled program would depend on where it was built
+  or linked. `powf` of Rust calls that C library too, also for `**` and for the constant expressions of enums.
+- Decision: `rt-libm` has 22 functions of the `libm` crate, which are those of musl in Rust. They give the same bits
+  on every platform. Compiled code, the checker and the tests call them. `Math.sqrt`, `Math.floor`, `Math.ceil`,
+  `Math.trunc`, `Math.abs`, `Math.min` and `Math.max` are operations of the IR, one instruction each. The results are at
+  most 1 unit in the last place away from those of Node 24.14 in the reference file of the crate, 2 for `hypot`, `log10`
+  and `sinh`, and 3 for `tanh`. `Math.exp(1)` is `Math.E`, as in V8.
+- Affects: 004, 009, 010, 019
+
+## D-074. The library a program names
+
+- Date and author: 22-12-2026, session, on 007 T021
+- Context: a name of the library of TypeScript without a declaration in rt read as the error type, which fits any use.
+  A program that named `document`, or that called `fetch` with wrong arguments, reached the lowering without a diagnostic.
+- Decision: the checker declares every name rt has. The names of the language are in `lib.d.ts` and `globals.d.ts`. The
+  names of 021 are in `web.d.ts`, with the elements and the events an island takes from the browser.
+  Each file is read when a program first names something of it. Any other name of the library is
+  `strict::missing-library`, and `tests/library_names.rs` goes through `lib-names.txt` and fails for a name that is
+  neither declared nor rejected. The contracts of 021 have the signatures of `web.d.ts`.
+- `ReadableStream.from` and the format `"brotli"` are declared although TypeScript 7.0.2 lacks them: the first is in the
+  Streams standard and the second is JD-017. The official compiler reports both until its library has them.
+- Affects: 003, 007, 019, 021
+
+## D-076. The vector instructions of `rt-std-json`
 
 - Date and author: 22-12-2026, session, on 026 T005
 - Context: 026 finds the tokens of a text with vector instructions, which ordinary code may only call in an `unsafe`
@@ -801,11 +828,11 @@ The decision that makes an experimental module stable (040 FR-014) has this form
   every path with the portable one.
 - Affects: 001, 026
 
-## D-074. The vector instructions of `rt-std-encoding`
+## D-077. The vector instructions of `rt-std-encoding`
 
 - Date and author: 22-12-2026, session, on 027 T005
 - Context: 027 asks for base64, base32 and hexadecimal with vector instructions, which ordinary code may only call in an
-  `unsafe` block, as in D-067, D-070 and D-073. The algorithms need a byte shuffle, which SSE2 does not have.
+  `unsafe` block, as in D-067, D-070 and D-076. The algorithms need a byte shuffle, which SSE2 does not have.
 - Decision: `rt-std-encoding` keeps its `unsafe` in `src/arch/`, and `cargo xtask check-deps` fails when another file
   lifts the lint. As in D-070, SSE4.1 and AVX2 are chosen when the processor has them, NEON on arm64, and the portable
   code elsewhere. Only base64 has an AVX2 path, the one SC-002 of 027 measures. The vector code does whole blocks. The

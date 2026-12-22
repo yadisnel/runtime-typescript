@@ -177,6 +177,29 @@ fn a_generic_function_used_as_a_value_takes_anything() {
 }
 
 #[test]
+fn a_function_called_with_an_unknown_is_not_one_that_is_only_a_value() {
+    let text = concat!(
+        "class Box<T> { constructor(readonly v: T) {} read(): () => T { return () => this.v; } }\n",
+        "class Named<T> extends Box<T> { name(): string { return \"\"; } }\n",
+        "function id<T>(value: T): T { return value; }\nfunction only<T>(value: T): T { return id(value); }\n",
+        "function both<T>(value: T): T { return value; }\n",
+        "const u: unknown = 1;\nconst fs = [only];\nconst gs = [both];\n",
+        "console.log(fs.length, gs.length, both(u), new Named(u).read()(), new Named(u).name());\n",
+    );
+    let program = program(&[("main.ts", text)]);
+    let (model, mono) = mono(&program);
+    let asked = |name: &str| {
+        let named = mono.instances.iter().filter(|instance| model.functions[instance.function].name == name);
+        named.map(|instance| instance.is_asked).collect::<Vec<_>>()
+    };
+    assert_eq!([asked("only"), asked("id")], [[false], [false]]);
+    assert_eq!([asked("both"), asked("read"), asked("name")], [[true], [true], [true]]);
+    let is_inside =
+        |i: &&rtc_analysis::mono::Instance| model.functions[i.function].name.is_empty() && !i.env.is_empty();
+    assert!(mono.instances.iter().filter(is_inside).all(|instance| instance.is_asked));
+}
+
+#[test]
 fn a_call_by_name_knows_its_instantiation() {
     let program = program(&[(
         "main.ts",

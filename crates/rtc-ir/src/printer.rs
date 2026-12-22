@@ -201,6 +201,7 @@ fn print_op(op: &Op) -> String {
         Op::MakeUnion { union, member, value } => format!("make_union {union}, {member}, {value}"),
         Op::UnionPayload { value, member } => format!("union_payload {value}, {member}"),
         Op::InstanceOf { value, shape } => format!("instance_of {value}, struct<{shape}>"),
+        Op::CheckedCast { value, shape } => format!("checked_cast {value}, struct<{shape}>"),
         Op::MakeClosure { function, env } => format!("make_closure @{}{}", name(function), tail(*env)),
         Op::Call { function, args } => format!("call @{}({})", name(function), values(args)),
         Op::CallIndirect { closure, args } => format!("call_indirect {closure}({})", values(args)),

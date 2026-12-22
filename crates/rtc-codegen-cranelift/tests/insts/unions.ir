@@ -43,6 +43,7 @@
 ; @payload7_1(-900) = -900
 ; @payload7_2(-9000000000) = -9000000000
 ; @closure(4) = 5
+; @any_closure(4) = 5
 ; @big(36893488147419103232) = 36893488147419103232
 ; @optional_big(12) = 12
 ; @null_is_zero() = 1
@@ -418,6 +419,15 @@ block0:
     v1 = make_closure @next
     v2 = make_union 4, 0, v1
     v3 = union_payload v2, 0
+    v4 = call_indirect v3(v0)
+    return v4
+}
+
+fn @any_closure(v0: i32) -> i32 span(unions.ts:1:1) {
+block0:
+    v1 = make_closure @next
+    v2 = cast.closure<(rawptr) -> void> v1
+    v3 = cast.closure<(i32) -> i32> v2
     v4 = call_indirect v3(v0)
     return v4
 }

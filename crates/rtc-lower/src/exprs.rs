@@ -116,7 +116,11 @@ impl FunctionCx<'_, '_> {
         if let Some(of) = self.class_value(expr)? {
             return self.constructor_value(of, ident.span);
         }
-        let value = self.binding(symbol, ident.span)?;
+        if self.cx.is_function(symbol) {
+            // Nothing narrows it, and a generic one has here the type arguments the place gives it.
+            return self.function_value(symbol, ident.span);
+        }
+        let value = self.read(symbol, ident.span)?;
         self.narrowed(expr, value)
     }
 

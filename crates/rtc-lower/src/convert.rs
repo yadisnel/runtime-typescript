@@ -7,7 +7,7 @@ use rtc_swc::common::Span;
 use crate::body::to;
 use crate::context::{FunctionCx, Lower};
 use crate::ssa::index;
-use crate::types::is_unit;
+use crate::types::{any_closure, is_unit};
 
 impl FunctionCx<'_, '_> {
     /// `value` as a `target`. The checker accepted the move, so a member of a union that `target` does not have is
@@ -36,6 +36,11 @@ impl FunctionCx<'_, '_> {
         }
         if let (Type::Union(union), Some(member)) = (target, self.member_index(target, &source)) {
             return Ok(self.body.emit(Op::MakeUnion { union: *union, member, value }, target.clone()));
+        }
+        if self.cx.is_unknown(target) && (source.is_object() || matches!(source, Type::Closure(_))) {
+            let held = if source.is_object() { Type::Ptr } else { any_closure() };
+            let value = self.cast(value, &held);
+            return self.convert(value, target, span);
         }
         if let (Type::Closure(from), Some(to)) = (&source, self.cx.closure_in(target)) {
             let adapted = self.adapted(value, from, &to, span)?;
@@ -132,6 +137,11 @@ impl FunctionCx<'_, '_> {
                 let empty = self.string("");
                 let is_empty = self.binary(BinaryOp::Streq, value, empty, Type::I1);
                 Ok(self.not(is_empty))
+            }
+            Type::BigInt => {
+                let zero = self.body.emit(Op::Bigconst("0".to_owned()), Type::BigInt);
+                let is_zero = self.equal_bigints(value, zero);
+                Ok(self.not(is_zero))
             }
             Type::Union(_) => self.per_member(value, &Type::I1, |f, inner, _| f.truthy(inner, span).map(Some)),
             Type::Closure(_) => Ok(self.boolean(true)),

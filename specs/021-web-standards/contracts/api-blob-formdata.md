@@ -5,7 +5,7 @@ Binary objects and form data.
 ### `Blob`
 
 ```ts
-constructor(parts?: BlobPart[], options?: { type?: string });
+constructor(blobParts?: BlobPart[], options?: BlobPropertyBag);
 ```
 
 Bytes held in memory; created from a request body without copying.
@@ -29,7 +29,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `Blob.prototype.slice`
 
 ```ts
-slice(start?: i64, end?: i64, type?: string): Blob;
+slice(start?: number, end?: number, contentType?: string): Blob;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -45,7 +45,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `Blob.prototype.bytes`
 
 ```ts
-bytes(): Promise<Uint8Array>;
+bytes(): Promise<Uint8Array<ArrayBuffer>>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -61,7 +61,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `Blob.prototype.stream`
 
 ```ts
-stream(): ReadableStream<Uint8Array>;
+stream(): ReadableStream<Uint8Array<ArrayBuffer>>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -69,7 +69,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `File`
 
 ```ts
-constructor(parts: BlobPart[], name: string, options?: { type?: string; lastModified?: f64 });
+constructor(fileBits: BlobPart[], fileName: string, options?: FilePropertyBag);
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -93,7 +93,7 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `FormData`
 
 ```ts
-constructor();
+constructor(form?: HTMLFormElement, submitter?: HTMLElement | null);
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -101,7 +101,9 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `FormData.prototype.append`
 
 ```ts
-append(name: string, value: string | Blob, filename?: string): void;
+append(name: string, value: string | Blob): void;
+append(name: string, value: string): void;
+append(name: string, blobValue: Blob, filename?: string): void;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -141,7 +143,9 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `FormData.prototype.set`
 
 ```ts
-set(name: string, value: string | Blob, filename?: string): void;
+set(name: string, value: string | Blob): void;
+set(name: string, value: string): void;
+set(name: string, blobValue: Blob, filename?: string): void;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
@@ -173,7 +177,15 @@ As the WHATWG or W3C standard defines it, checked by the selected Web Platform T
 ### `FormData.prototype.forEach`
 
 ```ts
-forEach(f: (value: FormDataEntryValue, name: string) => void): void;
+forEach(callbackfn: (value: FormDataEntryValue, key: string, parent: FormData) => void, thisArg?: any): void;
+```
+
+As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.
+
+### `FormData.prototype.[Symbol.iterator]`
+
+```ts
+[Symbol.iterator](): FormDataIterator<[string, FormDataEntryValue]>;
 ```
 
 As the WHATWG or W3C standard defines it, checked by the selected Web Platform Tests.

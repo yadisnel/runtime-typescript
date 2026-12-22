@@ -42,7 +42,7 @@ Independent test: the TechEmpower JSON scenario and a 1 MB object graph benchmar
 - **FR-005**: Output of `json.stringify` equals `JSON.stringify` for every value both accept, with every `i64` digit written and `decimal` as a string.
 - **FR-006**: Codecs apply `rename`, `case`, `skip`, `defaults` and `unknownFields` at compile time.
 - **FR-007**: `parseLines` and `stringifyLines` stream NDJSON with backpressure.
-- **FR-008**: Parsing uses SIMD structural scanning (SSE2 or AVX2 on x86_64, NEON on arm64), chosen by the processor that runs it (D-073).
+- **FR-008**: Parsing uses SIMD structural scanning (SSE2 or AVX2 on x86_64, NEON on arm64), chosen by the processor that runs it (D-076).
 
 ### Success criteria
 

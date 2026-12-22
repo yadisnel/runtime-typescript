@@ -247,6 +247,16 @@ from a union to a type that some of its members fit is no longer `strict::unchec
 whose type is a tuple (`...pair: [string, string]`) takes any number of arguments
 (`conformance/es6/restParameters/readonlyRestParameters`).
 
+Exceptions and `unknown` (T010, still open for `using`). `throw`, `try`, `catch` and `finally` lower to unwind edges; the
+statements of a `finally` are lowered once for each way out of the `try`, so the path without an error has no test of
+its own. A value of type `unknown` is a union of what a value can be, and so `typeof`, `instanceof` and the comparisons
+work on it. The instruction `checked_cast` gives an object as one of a class or throws `ERR_BAD_CAST`; `throw` uses it
+for every value that is not a `new`. Defects fixed on the way: `instanceof RangeError` was false for the errors that the
+runtime makes, which have type ids of their own (010 `contracts/layouts.md`); `instanceof` narrowed by the members of
+the class, so two classes with the same members were one, and `instanceof TypeError` removed `Error` where it did not
+hold; `strict::throw-non-error` looked only at literals and primitives, so a variable that holds an object went through;
+003 FR-014 and 005 FR-002 gave the variable of `catch` the type `Error`, and the checker gives it `unknown`, like tsc.
+
 Types that name themselves, fixed with the merge of lane1. `function f() { return () => f(); }` got TS7023; what `f`
 returns now has a type that names itself, as in tsc; members of classes and of literals do too. A function inside
 the body that needs its own result gets TS7024, or TS7023 at the name of its variable or property

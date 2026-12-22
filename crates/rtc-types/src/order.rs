@@ -32,6 +32,7 @@ impl Interner {
         let order = self.orders.get(&id).map_or(&[][..], Vec::as_slice);
         let ordered = order.iter().filter_map(|name| properties.iter().find(|p| p.name == *name));
         let rest = properties.iter().filter(|p| !order.contains(&p.name));
-        ordered.chain(rest).cloned().collect()
+        // The member that names a class is no field of its instances.
+        ordered.chain(rest).filter(|p| p.name != crate::inferred_members::CLASS).cloned().collect()
     }
 }

@@ -76,9 +76,11 @@ Acceptance scenarios:
 
 ### Functional requirements
 
-- **FR-001**: `throw` accepts only expressions whose type is `Error` or a subclass; any other value is
-  `strict::throw-non-error`.
-- **FR-002**: The binding of `catch (e)` has type `Error`; `catch` without a binding is accepted.
+- **FR-001**: `throw` accepts only expressions whose type is `Error` or a subclass, or `unknown`; any other type is
+  `strict::throw-non-error`. Unless the expression is a `new`, the value is checked when it is thrown, and throwing
+  one that is no `Error` throws a `TypeError` with the code `ERR_BAD_CAST` in its place.
+- **FR-002**: The binding of `catch (e)` has type `unknown`, as with `useUnknownInCatchVariables`, and its value is
+  always an `Error` (FR-001); `catch` without a binding is accepted.
 - **FR-003**: `try`, `catch` and `finally` follow ECMAScript completion semantics, including `return`, `break` and
   `continue` inside `finally`, and a `finally` that throws replacing the pending exception.
 - **FR-004**: Exceptions propagate through `await`: a rejected promise awaited inside `try` enters `catch`; an exception
