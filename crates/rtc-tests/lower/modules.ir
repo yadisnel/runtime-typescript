@@ -28,7 +28,7 @@ global 2 extern @base.ts#base: f64
 global 3 @main.ts#total: f64
 declare @base.ts#bump(f64) -> f64
 runtime rt_string_concat(str, str, i8) -> str safepoint
-runtime rt_number_to_string(f64, i32, i8) -> str safepoint nothrow
+runtime rt_number_to_string(f64, i32, i8) -> str safepoint
 
 fn @main.ts#note(v0: str) -> void span(main.ts:6:1) {
 block0:

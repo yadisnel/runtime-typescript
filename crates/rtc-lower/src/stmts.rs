@@ -1,11 +1,12 @@
 //! Statements: declarations, loops, `switch`, and the jumps out of them.
 
 use rtc_ir::{BlockId, Op, Type};
-use rtc_swc::ast::{Decl, Expr, FnDecl, ForStmt, Ident, IfStmt, Pat, Stmt, SwitchStmt, VarDecl, VarDeclOrExpr};
+use rtc_swc::ast::{ClassDecl, Decl, Expr, FnDecl, ForStmt, Ident, IfStmt, Stmt, SwitchStmt, VarDecl, VarDeclOrExpr};
 use rtc_swc::common::{Span, Spanned};
 
 use crate::captures::names;
 use crate::context::{FunctionCx, Lower, Target};
+use crate::destructure::Mode;
 use crate::exprs::bare;
 use crate::functions::Source;
 
@@ -32,6 +33,14 @@ impl FunctionCx<'_, '_> {
         let ty = self.cx.program().symbols[symbol].ty;
         let value = self.closure(&format!("{}.{}", self.name, function.ident.sym), &source, ty)?;
         self.define(symbol, value, function.ident.span)
+    }
+
+    fn class_declaration(&mut self, class: &ClassDecl) -> Lower<()> {
+        let symbol = self.cx.declared(&class.ident)?;
+        match self.cx.shared.classes.get(&symbol) {
+            Some(id) => self.define_class(*id, symbol),
+            None => self.fail(class.ident.span, "a class declared in a function"),
+        }
     }
 
     pub fn stmt(&mut self, stmt: &Stmt) -> Lower<()> {
@@ -63,6 +72,7 @@ impl FunctionCx<'_, '_> {
             Stmt::While(stmt) => self.while_loop(labels, &stmt.test, &stmt.body),
             Stmt::DoWhile(stmt) => self.do_while(labels, &stmt.test, &stmt.body),
             Stmt::For(stmt) => self.for_loop(labels, stmt),
+            Stmt::ForOf(stmt) => self.for_of(labels, stmt),
             Stmt::Switch(stmt) => self.switch(labels, stmt),
             Stmt::Debugger(_) => {
                 if !self.cx.shared.options.release {
@@ -120,7 +130,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The body of a loop, which `break` leaves to `exit` and `continue` to `next`.
-    fn loop_body(&mut self, labels: Vec<String>, body: &Stmt, next: BlockId, exit: BlockId) -> Lower<()> {
+    pub fn loop_body(&mut self, labels: Vec<String>, body: &Stmt, next: BlockId, exit: BlockId) -> Lower<()> {
         let target = Target { labels, break_to: exit, continue_to: Some(next), plain: true };
         self.within(target, |f| f.stmt(body))?;
         self.body.jump(next);
@@ -221,7 +231,9 @@ impl FunctionCx<'_, '_> {
     fn declaration(&mut self, decl: &Decl) -> Lower<()> {
         match decl {
             Decl::Var(vars) => self.variables(vars),
-            // A function was created at the start of its block, and a type has no code.
+            // A function was created at the start of its block, a type has no code, and the members of an enum are
+            // constants where they are read.
+            Decl::Class(class) => self.class_declaration(class),
             Decl::Fn(_) | Decl::TsInterface(_) | Decl::TsTypeAlias(_) => Ok(()),
             _ => self.fail(decl.span(), "this kind of declaration"),
         }
@@ -229,21 +241,22 @@ impl FunctionCx<'_, '_> {
 
     fn variables(&mut self, vars: &VarDecl) -> Lower<()> {
         for declarator in &vars.decls {
-            let Pat::Ident(ident) = &declarator.name else {
-                return self.fail(declarator.name.span(), "a pattern in a declaration");
-            };
-            let symbol = self.cx.declared(&ident.id)?;
-            let value = if let Some(init) = &declarator.init {
-                self.at(declarator.span, |f| f.expr(init))?
-            } else {
-                let ty = self.cx.symbol_type(symbol, ident.id.span)?;
-                if !self.cx.members(&ty).contains(&Type::Undefined) {
-                    // Its first assignment gives it a value, and the checker refuses a read before.
-                    continue;
+            if let Some(init) = &declarator.init {
+                let value = self.at(declarator.span, |f| f.expr(init))?;
+                let types = [self.checked(init)?];
+                self.bind(&declarator.name, value, &types, Mode::Declare)?;
+                continue;
+            }
+            for ident in names(&declarator.name) {
+                let symbol = self.cx.declared(ident)?;
+                let ty = self.cx.symbol_type(symbol, ident.span)?;
+                // Without `undefined` in its type, its first assignment gives it a value, and the checker refuses a
+                // read before.
+                if self.cx.members(&ty).contains(&Type::Undefined) {
+                    let value = self.undefined();
+                    self.define(symbol, value, ident.span)?;
                 }
-                self.undefined()
-            };
-            self.define(symbol, value, ident.id.span)?;
+            }
         }
         Ok(())
     }

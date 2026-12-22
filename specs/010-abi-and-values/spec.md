@@ -50,23 +50,24 @@ Independent test: the list of `contracts/api-rt-abi.md` equals the exported symb
   object address); `T | null | undefined` of a non-pointer type is a struct of a 1-byte tag and the value.
 - **FR-004**: Unions with a discriminant field of literal type are laid out as one struct per member sharing the header;
   the type id tells the member. Other unions (`string | i32`) are a 1-byte tag and a payload of the largest member,
-  boxed when the largest member exceeds 16 bytes.
+  with each member over 16 bytes boxed.
 - **FR-005**: Arrays are a header object with `length` (i64), `capacity` (i64) and a pointer to an element buffer;
   elements are stored unboxed by their element type; growth doubles capacity.
 - **FR-006**: Strings follow 004. `Map` and `Set` of the language core follow the layout of 019 (insertion-ordered
   hash tables).
 - **FR-007**: Closures are two words: code pointer and environment pointer (null for capture-free closures).
-- **FR-008**: Objects of a class hold a vtable pointer after the header when the class or a superclass has an overridden
-  method; otherwise none.
+- **FR-008**: Objects of a class hold a vtable pointer after the header when any class of its inheritance tree has an
+  overridden method; otherwise none. The rule covers the whole tree so that a field keeps its offset in the subclasses.
 - **FR-009**: Promises are objects with state, value or reason, and a list of continuations; `promise <T>` stores `T`
   unboxed.
 - **FR-010**: Generated functions use the platform C calling convention; parameters of struct types over 16 bytes pass
   by pointer; the current core context is an initial-exec thread-local `RT_CORE` holding the heap, the current arena, the
   microtask queue and the preemption flag.
 - **FR-011**: The functions of `contracts/api-rt-abi.md` are the only entry points generated code uses; each is
-  `extern "C"`, documented, and has a test.
+  a C function, documented, and has a test. The ones that throw are written without a Rust frame, because a Rust frame
+  of a release build, where a panic aborts, ends the process when an exception crosses it.
 - **FR-012**: `bigint` values are a sign and a little-endian array of 64-bit limbs; values that fit in 62 bits are stored
-  inline, tagged.
+  inline, tagged. A value has at most 2^20 bits; an operation past that throws `RangeError` `ERR_BIGINT_RANGE`.
 - **FR-013**: `decimal` (022) is 128 bits: a 96-bit coefficient, a sign and a scale of 0 to 28, the layout of
   `contracts/layouts.md`.
 - **FR-014**: The ABI version is a constant of `rt-abi`; packages are distributed as source and cached IR (018), never

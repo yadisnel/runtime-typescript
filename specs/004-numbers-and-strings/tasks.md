@@ -16,8 +16,8 @@
 
 ## Phase 3: story 3, integer inference (P1)
 
-- [ ] T007 [US3] `crates/rtc-analysis/tests/int_infer.rs`: induction variables bounded by lengths inferred; unbounded growth, division, `-0` producers left as `f64` (FR-008)
-- [ ] T008 [US3] `crates/rtc-analysis/src/int_infer.rs` (FR-008)
+- [x] T007 [US3] `crates/rtc-analysis/tests/int_infer.rs`: induction variables bounded by lengths inferred; unbounded growth, division, `-0` producers left as `f64` (FR-008)
+- [x] T008 [US3] `crates/rtc-analysis/src/int_infer.rs` (FR-008)
 - [ ] T009 [US3] `crates/rtc-tests/differential/numbers/`: differential numeric corpus with inference on and off (FR-008, SC-001)
 
 ## Phase 4: formatting and parsing

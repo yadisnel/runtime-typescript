@@ -1,0 +1,25 @@
+[package]
+name = "rt-gc"
+description = "The memory of one core: request arenas and the non-moving collector of the heap (011), with the object header and the core context every layer above reads (010)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = false
+
+# The lints of the workspace, with `unsafe` allowed (constitution, technical constraints) and its comment required.
+[lints.rust]
+unsafe_code = "allow"
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "warn"
+unused_qualifications = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+undocumented_unsafe_blocks = "deny"

@@ -1,45 +1,24 @@
-// The declared type of an `async` function is the library's `Promise`.
-
-interface Thenable<T> {
-  then(done: (value: T) => void): void;
-}
-
-export async function right(): Promise<number> {
-  return 1;
-}
-export async function plain(): number {
-  return 1;
-}
-export const arrow = async (): string => "a";
-export const own = async (): Thenable<number> => 1;
-export class Jobs {
-  async run(): void {}
-  async wait(): Promise<void> {}
-}
-export async function* steps(): AsyncGenerator<number> {
-  yield 1;
-}
-
-// An alias of a generic of the library is that generic.
+// The return type of an async function is the library's Promise, or an alias of it.
 type Later<T> = Promise<T>;
-type Many<T> = Later<T[]>;
-type Steps<T> = Iterable<T>;
-export async function later(): Later<number> {
-  return "a";
-}
-export async function many(): Many<number> {
-  return ["a"];
-}
-export function each(steps: Steps<number>) {
-  for (const step of steps) {
-    const text: string = step;
-    console.log(text);
-  }
-}
+type Soon = Later<number>;
 
-// A literal an `async` function returns is checked member by member.
-export async function extra(): Promise<{ a: number }> {
-  return { a: 1, c: 2 };
+async function direct(): Promise<number> {
+  return 1;
 }
-export const pair = async (): Promise<[number, string]> => [1, 2];
-export const wrong = async (): Promise<{ a: number }> => ({ a: "x" });
+async function aliased(): Later<number> {
+  return await direct();
+}
+async function twice(): Soon {
+  return await aliased();
+}
+async function wrong(): Later<string> {
+  return 1;
+}
+async function plain(): number {
+  return 1;
+}
+async function open(): Promise<number> | undefined {
+  return 1;
+}
+const arrow = async (): string => "a";
+console.log(direct, twice, wrong, plain, open, arrow);

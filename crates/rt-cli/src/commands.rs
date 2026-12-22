@@ -11,6 +11,8 @@ pub mod exit {
     pub const FAILURE: u8 = 1;
     /// The arguments are not understood.
     pub const USAGE: u8 = 2;
+    /// The configuration is wrong: `rt.toml` is missing or has something wrong.
+    pub const CONFIGURATION: u8 = 78;
 }
 
 /// An option.
@@ -69,6 +71,18 @@ impl Output {
 
 /// Every command, in the order of the help.
 pub const COMMANDS: &[CommandSpec] = &[
+    CommandSpec {
+        name: "check",
+        usage: "[paths…]",
+        summary: "Find the errors of the project without building it.",
+        options: &[
+            OptionSpec { name: "--format", value: Some("text|json|sarif"), help: "how to print what is found" },
+            OptionSpec { name: "--deny-warnings", value: None, help: "fail with warnings too" },
+            OptionSpec { name: "--graph", value: None, help: "print the modules and their imports" },
+        ],
+        max_arguments: usize::MAX,
+        run: cmd::check::run,
+    },
     CommandSpec {
         name: "explain",
         usage: "<code>",

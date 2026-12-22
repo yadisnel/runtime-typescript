@@ -264,13 +264,7 @@ impl<'a> Scanner<'a> {
                     repeatable = false;
                 }
                 '[' => {
-                    self.pos += 1;
-                    if self.sets {
-                        self.class_set()
-                    } else {
-                        self.class_ranges()
-                    }
-                    self.expect(']');
+                    self.character_class();
                     repeatable = true;
                 }
                 ')' if in_group => return,
@@ -288,6 +282,17 @@ impl<'a> Scanner<'a> {
                 }
             }
         }
+    }
+
+    /// `[…]`, from its bracket.
+    fn character_class(&mut self) {
+        self.pos += 1;
+        if self.sets {
+            self.class_set();
+        } else {
+            self.class_ranges();
+        }
+        self.expect(']');
     }
 
     /// The bounds of a quantifier from its `{` at `start` to its last bound; `false` when the brace is an ordinary

@@ -12,6 +12,9 @@ use crate::intern::{Type, TypeId, well_known};
 /// The methods that add elements to an array.
 const GROWING_METHODS: [&str; 2] = ["push", "unshift"];
 
+/// How many additions to one array the official compiler follows back from a read.
+const MAX_ADDITIONS: usize = 2000;
+
 impl Checker {
     /// The type of an array whose elements are not known yet.
     fn open_array(&mut self) -> TypeId {
@@ -100,7 +103,18 @@ impl Checker {
         let widened = self.types.widen(ty);
         if let Some(elements) = self.declared.evolving.get_mut(&index) {
             elements.push(widened);
+            if elements.len() == MAX_ADDITIONS {
+                self.report_too_large();
+            }
         }
+    }
+
+    /// TS2563 at the first statement of the function or the module being checked.
+    fn report_too_large(&mut self) {
+        let start = self.returns.last().map_or(self.declared.module_start, |function| function.start);
+        let at = rtc_swc::common::Span { lo: start, hi: start + BytePos(1) };
+        let message = "The containing function or module body is too large for control flow analysis.";
+        self.report_official(2563, at, message.to_owned());
     }
 
     /// After `r.push(…)`: what the call adds.

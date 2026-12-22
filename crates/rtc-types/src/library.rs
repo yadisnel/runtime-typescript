@@ -72,11 +72,11 @@ impl Checker {
 
     /// The module of the declarations, hoisted the first time; `None` while it is.
     fn library_module(&mut self) -> Option<usize> {
-        if let Some(module) = self.library {
+        if let Some(module) = self.declared.library {
             return self.modules[module].scope.is_some().then_some(module);
         }
         let index = self.modules.len();
-        self.library = Some(index);
+        self.declared.library = Some(index);
         let name = "prelude.d.ts";
         self.modules.push(crate::modules::ModuleInfo { name: name.to_owned(), ..Default::default() });
         let ast = crate::parse(&crate::File { name, text: PRELUDE })?;

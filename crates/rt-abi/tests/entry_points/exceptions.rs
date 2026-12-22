@@ -1,0 +1,204 @@
+//! Exceptions and failures (010 T016): the entry points that throw, through frames as compiled code has them.
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::ptr::NonNull;
+
+use crate::common::Core;
+use crate::frames::{caught, finally};
+use rt_abi::entry::{
+    rt_checked_cast_fail, rt_error_capture, rt_index_gap_fail, rt_null_assertion_fail, rt_overflow_fail, rt_tdz_fail,
+    rt_throw,
+};
+use rt_abi::error::{ErrorClass, ErrorObject, new_error, out_of_memory};
+use rt_abi::layouts::{Nullable, nullable_pointer};
+use rt_abi::object::header;
+use rt_abi::string_object::{Literal, bytes};
+use rt_abi::trace::{DEFAULT_LIMIT, Trace};
+use rt_gc::{CollectKind, Heap};
+
+fn fields(error: NonNull<u8>) -> &'static ErrorObject {
+    // SAFETY: the tests read errors that they or a handle keep alive.
+    unsafe { error.cast().as_ref() }
+}
+
+fn text(string: *mut u8) -> String {
+    let string = NonNull::new(string).expect("a string");
+    // SAFETY: a string of a live error.
+    String::from_utf8(unsafe { bytes(string) }.to_vec()).expect("UTF-8")
+}
+
+/// The class, the name, the code and the message of an error.
+fn parts(error: NonNull<u8>) -> (u32, String, String, String) {
+    let error = fields(error);
+    assert_eq!(nullable_pointer(error.cause), Nullable::Undefined);
+    (error.header.type_id(), text(error.name), text(error.code), text(error.message))
+}
+
+fn expect(error: Option<NonNull<u8>>, class: ErrorClass, code: &str, message: &str) {
+    let (id, name, found_code, found) = parts(error.expect("it throws"));
+    assert_eq!((id, name.as_str()), (class.type_id(), class.name()));
+    assert_eq!((found_code.as_str(), found.as_str()), (code, message));
+}
+
+fn an_error() -> NonNull<u8> {
+    new_error(ErrorClass::Error, "ERR_TEST", "a message").expect("memory")
+}
+
+#[test]
+fn a_catch_gets_the_error_that_was_thrown() {
+    let _core = Core::start();
+    let error = Heap::root(an_error());
+    let thrown = error.object().as_ptr();
+    // SAFETY: a live error, thrown inside a `catch`.
+    let got = caught(|| unsafe { rt_throw(thrown) });
+    assert_eq!(got, Some(error.object()));
+    assert_eq!(caught(|| {}), None, "nothing is thrown");
+}
+
+#[test]
+fn a_finally_runs_on_the_way_to_the_catch() {
+    let _core = Core::start();
+    let mut count = 0;
+    let error = caught(|| {
+        // SAFETY: inside a `catch`.
+        finally(|| finally(|| unsafe { rt_overflow_fail() }, &mut 0), &mut count);
+    });
+    assert!(error.is_some());
+    assert_eq!(count, 1);
+    let mut unused = 0;
+    finally(|| {}, &mut unused);
+    assert_eq!(unused, 0);
+}
+
+#[test]
+fn an_error_can_be_thrown_again() {
+    let _core = Core::start();
+    let outer = caught(|| {
+        // SAFETY: inside a `catch`.
+        let inner = caught(|| unsafe { rt_null_assertion_fail() }).expect("it throws");
+        // SAFETY: as above, with the error of the inner `catch`.
+        unsafe { rt_throw(inner.as_ptr()) }
+    });
+    expect(outer, ErrorClass::Type, "ERR_NULL_ASSERTION", "The value is null or undefined");
+}
+
+#[test]
+fn an_error_in_flight_is_a_root() {
+    struct Collect;
+    impl Drop for Collect {
+        fn drop(&mut self) {
+            Heap::collect(CollectKind::Major);
+        }
+    }
+    let _core = Core::start();
+    let error = caught(|| {
+        let _collects_while_it_unwinds = Collect;
+        // SAFETY: inside a `catch`.
+        unsafe { rt_overflow_fail() }
+    });
+    expect(error, ErrorClass::Range, "ERR_INT_OVERFLOW", "The result does not fit in its integer type");
+    Heap::collect(CollectKind::Major);
+    Heap::collect(CollectKind::Major);
+    assert_eq!(Heap::stats().live_bytes, 0, "and not after its `catch`");
+}
+
+#[test]
+fn a_panic_of_native_code_passes_the_catch_and_runs_the_finally() {
+    let _core = Core::start();
+    let mut count = 0;
+    let panic = catch_unwind(AssertUnwindSafe(|| {
+        caught(|| finally(|| panic!("native"), &mut count));
+    }));
+    assert_eq!(panic.expect_err("the panic").downcast_ref::<&str>(), Some(&"native"));
+    assert_eq!(count, 1);
+}
+
+#[test]
+fn each_failure_throws_its_error() {
+    static NAME: Literal<5> = Literal::ascii(b"total");
+    let _core = Core::start();
+    // SAFETY: each one throws inside a `catch`; the name is a string.
+    unsafe {
+        let cast = caught(|| rt_checked_cast_fail(300, 301));
+        expect(cast, ErrorClass::Type, "ERR_BAD_CAST", "The value has the type 301, not 300");
+        let gap = caught(|| rt_index_gap_fail(7, 3));
+        expect(gap, ErrorClass::Range, "ERR_INDEX_GAP", "The index 7 is past the end of an array of length 3");
+        let tdz = caught(|| rt_tdz_fail(NAME.object()));
+        expect(tdz, ErrorClass::Reference, "ERR_TDZ", "Cannot access 'total' before initialization");
+    }
+}
+
+#[test]
+fn every_class_has_its_type_and_name() {
+    let _core = Core::start();
+    for (id, class) in (16..).zip(ErrorClass::ALL) {
+        let error = new_error(class, "ERR_TEST", "").expect("memory");
+        assert_eq!(parts(error), (id, class.name().to_owned(), "ERR_TEST".to_owned(), String::new()));
+        assert!(fields(error).vtable.is_null() && fields(error).trace.is_null());
+    }
+}
+
+#[test]
+fn the_error_of_a_core_without_memory_is_read_only() {
+    let error = out_of_memory();
+    let (id, name, code, message) = parts(error);
+    assert_eq!((id, name.as_str(), code.as_str()), (18, "RangeError", "ERR_OUT_OF_MEMORY"));
+    assert_eq!(message, "The core has no memory");
+    // SAFETY: a static error.
+    assert_eq!(unsafe { header(error) }.region(), rt_abi::header::Region::ReadOnly);
+}
+
+/// Captures under `depth` more calls.
+#[inline(never)]
+fn capture_below(depth: usize, error: NonNull<u8>) {
+    if depth == 0 {
+        // SAFETY: a live error.
+        unsafe { rt_error_capture(error.as_ptr()) };
+    } else {
+        capture_below(depth - 1, error);
+    }
+    std::hint::black_box(depth);
+}
+
+fn trace_of(error: NonNull<u8>) -> Vec<usize> {
+    let trace = NonNull::new(fields(error).trace).expect("a trace").cast::<Trace>();
+    // SAFETY: the trace of a live error: its start and `count` addresses.
+    unsafe { std::slice::from_raw_parts(trace.add(1).cast().as_ptr(), trace.as_ref().count).to_vec() }
+}
+
+#[test]
+fn an_error_keeps_the_return_addresses_of_its_calls() {
+    let _core = Core::start();
+    let error = Heap::root(an_error());
+    capture_below(0, error.object());
+    assert!(fields(error.object()).trace.is_null(), "nobody said where the stack is");
+    let base = 0_usize;
+    // SAFETY: what follows runs below this frame until the stack is null again.
+    unsafe { Heap::set_stack((&raw const base).cast()) };
+    capture_below(3, error.object());
+    let short = trace_of(error.object());
+    capture_below(5, error.object());
+    let longer = trace_of(error.object());
+    capture_below(100, error.object());
+    let full = trace_of(error.object());
+    // SAFETY: no stack.
+    unsafe { Heap::set_stack(std::ptr::null()) };
+    assert_eq!((longer.len(), full.len()), (short.len() + 2, DEFAULT_LIMIT));
+    assert_eq!(short[short.len() - 2], longer[longer.len() - 2], "the outermost call of the recursion");
+    assert!(full[4..].windows(2).all(|w| w[0] == w[1]), "the same call of the recursion");
+    Heap::collect(CollectKind::Major);
+    assert_eq!(trace_of(error.object()), full, "the error keeps its trace");
+}
+
+#[test]
+fn the_stack_of_the_thread_holds_its_objects() {
+    let _core = Core::start();
+    rt_abi::stack::use_thread_stack();
+    let error = std::hint::black_box(an_error());
+    Heap::collect(CollectKind::Major);
+    expect(Some(error), ErrorClass::Error, "ERR_TEST", "a message");
+    // SAFETY: a live error.
+    unsafe { rt_error_capture(error.as_ptr()) };
+    assert!(trace_of(error).len() > 5, "up to the start of the thread");
+    std::hint::black_box(error);
+}

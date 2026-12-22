@@ -1,0 +1,170 @@
+//! The types a context gives where no annotation does (007 T006, FR-002): the parts of a comma expression, and the
+//! parameters of a function called where it is written.
+
+use rtc_swc::ast::{Expr, ExprOrSpread, Lit, Pat, SeqExpr, UnaryOp};
+use rtc_swc::common::Spanned;
+
+use crate::binder::Checker;
+use crate::intern::{Parameter, Signature, Type, TypeId, well_known};
+
+/// Whether evaluating an expression does nothing but give its value, as the official compiler judges it for the
+/// comma operator: literals, names, functions and classes, and operators over them that assign nothing.
+fn is_free_of_effects(expr: &Expr) -> bool {
+    match crate::flow::unparenthesized(expr) {
+        Expr::Ident(_)
+        | Expr::Lit(Lit::Str(_) | Lit::Num(_) | Lit::BigInt(_) | Lit::Bool(_) | Lit::Null(_) | Lit::Regex(_))
+        | Expr::Tpl(_)
+        | Expr::TaggedTpl(_)
+        | Expr::Fn(_)
+        | Expr::Class(_)
+        | Expr::Arrow(_)
+        | Expr::Array(_)
+        | Expr::Object(_)
+        | Expr::TsNonNull(_)
+        | Expr::JSXElement(_) => true,
+        Expr::Cond(cond) => is_free_of_effects(&cond.cons) && is_free_of_effects(&cond.alt),
+        Expr::Bin(binary) => is_free_of_effects(&binary.left) && is_free_of_effects(&binary.right),
+        Expr::Unary(unary) => {
+            matches!(unary.op, UnaryOp::Bang | UnaryOp::Plus | UnaryOp::Minus | UnaryOp::Tilde | UnaryOp::TypeOf)
+        }
+        _ => false,
+    }
+}
+
+impl Checker {
+    /// `a, b, c`: the value of the last part, which the context types; TS2695 at the first when evaluating it does
+    /// nothing, except in `(0, object.method)` and `(0, eval)`, which call without a receiver.
+    pub(crate) fn sequence(&mut self, seq: &SeqExpr, expected: Option<TypeId>) -> TypeId {
+        let last = seq.exprs.len().saturating_sub(1);
+        if let [first, second, ..] = seq.exprs.as_slice() {
+            let zero = matches!(first.as_ref(), Expr::Lit(Lit::Num(n)) if n.value == 0.0);
+            let callee = match second.as_ref() {
+                Expr::Member(_) => true,
+                Expr::Ident(name) => &*name.sym == "eval",
+                _ => false,
+            };
+            let indirect = seq.exprs.len() == 2 && zero && callee;
+            if is_free_of_effects(first) && !indirect {
+                let message = "Left side of comma operator is unused and has no side effects.".to_owned();
+                self.report_official(2695, first.span(), message);
+            }
+        }
+        let mut ty = well_known::UNDEFINED;
+        for (i, part) in seq.exprs.iter().enumerate() {
+            ty = self.check_expr(part, if i == last { expected } else { None });
+        }
+        ty
+    }
+
+    /// The signature a context of type `ty` gives a function with `required` parameters: a union gives the one all its
+    /// functions share, whatever else it holds; of several overloads, the only one that passes that many arguments.
+    pub(crate) fn contextual_signature(&mut self, ty: TypeId, required: usize) -> Option<Signature> {
+        let ty = self.types.expand(ty);
+        if let Type::Union(members) = self.types.get(ty).clone() {
+            let found: Vec<Signature> =
+                members.into_iter().filter_map(|m| self.contextual_signature(m, required)).collect();
+            let first = found.first()?.clone();
+            let types = |s: &Signature| s.params.iter().map(|p| (p.ty, p.rest)).collect::<Vec<_>>();
+            if found.iter().any(|s| types(s) != types(&first)) {
+                return None;
+            }
+            let rets: Vec<TypeId> = found.iter().map(|s| s.ret).collect();
+            return Some(Signature { ret: self.types.union(&rets), ..first });
+        }
+        let callee = self.apparent_callee(ty);
+        let Type::Object { calls, .. } = self.types.get(callee) else { return None };
+        let wide: Vec<Signature> =
+            calls.iter().filter(|c| c.max_args().is_none_or(|max| max >= required)).cloned().collect();
+        let (first, others) = wide.split_first()?;
+        others.iter().try_fold(first.clone(), |all, other| self.either_signature(&all, other))
+    }
+
+    /// The context two overloads give a function: each parameter takes what either passes. Overloads with type
+    /// parameters or rest parameters give none.
+    fn either_signature(&mut self, one: &Signature, other: &Signature) -> Option<Signature> {
+        let generic = !one.type_params.is_empty() || !other.type_params.is_empty();
+        if generic || one.params.iter().chain(&other.params).any(|p| p.rest) {
+            return None;
+        }
+        let (long, short) = if one.params.len() < other.params.len() { (other, one) } else { (one, other) };
+        let params = long
+            .params
+            .iter()
+            .enumerate()
+            .map(|(i, param)| match short.params.get(i) {
+                Some(shared) => Parameter {
+                    ty: self.types.union(&[param.ty, shared.ty]),
+                    optional: param.optional || shared.optional,
+                    ..param.clone()
+                },
+                None => param.clone(),
+            })
+            .collect();
+        // What it must return is a value of both return types, which each overload checks.
+        Some(Signature { params, ret: well_known::ERROR, type_params: Vec::new(), predicate: None, method: false })
+    }
+
+    /// The signature the arguments of a function called where it is written give it (`(x => x)(1)`): each parameter
+    /// takes its argument's type, widened; one without an argument may be left out.
+    pub(crate) fn immediate_signature(&mut self, callee: &Expr, args: &[ExprOrSpread]) -> Option<Signature> {
+        let pats = function_patterns(callee)?;
+        if args.iter().any(|a| a.spread.is_some()) {
+            return None;
+        }
+        let parameter = |ty: TypeId, optional: bool| Parameter { name: "arg".to_owned(), ty, optional, rest: false };
+        let mut params = Vec::new();
+        for arg in args {
+            let ty = self.check_expr(&arg.expr, None);
+            params.push(parameter(self.types.widen(ty), false));
+        }
+        // A pattern without an argument destructures an object with nothing in it.
+        for pat in pats.iter().skip(args.len()) {
+            let pattern = matches!(pat, Pat::Object(_) | Pat::Array(_));
+            let ty = if pattern { self.empty_object() } else { well_known::ERROR };
+            params.push(parameter(ty, true));
+        }
+        Some(Signature { params, ret: well_known::ERROR, type_params: Vec::new(), predicate: None, method: false })
+    }
+
+    /// The type of the callee of a call: a function called where it is written takes its parameters' types from the
+    /// arguments, and may be called without those it does not annotate.
+    pub(crate) fn callee_type(&mut self, callee: &Expr, args: &[ExprOrSpread]) -> TypeId {
+        let context = self.immediate_signature(callee, args);
+        // Its body runs here, unlike that of a function called later.
+        self.declared.immediate = function_patterns(callee).is_some();
+        let Some(context) = context else { return self.check_expr(callee, None) };
+        let function = Type::Object { properties: Vec::new(), calls: vec![context] };
+        let expected = self.types.intern(function);
+        let ty = self.check_expr(callee, Some(expected));
+        let Type::Object { properties, calls } = self.types.get(ty).clone() else { return ty };
+        let annotated = annotated_parameters(callee);
+        let calls = calls
+            .into_iter()
+            .map(|mut call| {
+                for (i, param) in call.params.iter_mut().enumerate().skip(args.len()) {
+                    param.optional |= !annotated.get(i).copied().unwrap_or(true);
+                }
+                call
+            })
+            .collect();
+        self.types.intern(Type::Object { properties, calls })
+    }
+}
+
+/// The parameters of a function expression; none for another expression.
+fn function_patterns(expr: &Expr) -> Option<Vec<&Pat>> {
+    match crate::flow::unparenthesized(expr) {
+        Expr::Arrow(arrow) => Some(arrow.params.iter().collect()),
+        Expr::Fn(function) => Some(function.function.params.iter().map(|p| &p.pat).collect()),
+        _ => None,
+    }
+}
+
+/// Which parameters of a function expression have a type of their own or are rest parameters.
+fn annotated_parameters(callee: &Expr) -> Vec<bool> {
+    function_patterns(callee)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|pat| matches!(pat, Pat::Rest(_)) || !crate::generics::untyped(pat))
+        .collect()
+}

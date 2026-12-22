@@ -175,14 +175,12 @@ impl Checker {
             map.push((*param, ty));
         }
         let instance = self.types.intern(Type::Instance { generic, args: map.into_iter().map(|(_, ty)| ty).collect() });
-        // An alias of a generic of the library is that generic, which stays an instance.
-        let aliased = self.types.aliased_instance(instance);
-        if let Type::Instance { generic, .. } = self.types.get(aliased)
-            && self.library_generics.values().any(|library| library == generic)
-        {
-            return aliased;
+        if self.building_types {
+            return instance;
         }
-        if self.building_types { instance } else { self.types.expand(instance) }
+        // An alias of a library generic is that generic: `await`, generators and `for…of` read its arguments.
+        let opened = self.unaliased(instance);
+        if opened == instance { self.types.expand(instance) } else { opened }
     }
 
     /// The signature a generic signature takes at a call: its type parameters replaced by the type arguments given,
@@ -354,6 +352,11 @@ impl Checker {
         if source == well_known::ERROR {
             return;
         }
+        // A class value given for an object type infers from its static side.
+        let source = match (self.types.get(source), self.types.get(target)) {
+            (Type::Class(class), Type::Object { .. }) => self.types.class_shape(*class).unwrap_or(source),
+            _ => source,
+        };
         let target_type = self.types.get(target).clone();
         // The structure of a target is met by each member of a union.
         if let Type::Union(members) = self.types.get(source).clone()
@@ -552,7 +555,7 @@ impl Checker {
 }
 
 /// Whether a parameter has no type of its own.
-fn untyped(pat: &rtc_swc::ast::Pat) -> bool {
+pub(crate) fn untyped(pat: &rtc_swc::ast::Pat) -> bool {
     match pat {
         rtc_swc::ast::Pat::Ident(binding) => binding.type_ann.is_none(),
         rtc_swc::ast::Pat::Assign(assign) => untyped(&assign.left),

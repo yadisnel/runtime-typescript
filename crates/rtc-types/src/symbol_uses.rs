@@ -72,7 +72,7 @@ impl Checker {
         }
         let Some(symbols) = crate::builtins::global(&mut self.types, "Symbol") else { return };
         match self.property(symbols, &name.sym) {
-            Some(ty) => self.check_computed_name_type(ty, at),
+            Some(ty) => self.check_index_name(ty, at),
             None => self.missing_property(symbols, &name.sym, name.span),
         }
     }

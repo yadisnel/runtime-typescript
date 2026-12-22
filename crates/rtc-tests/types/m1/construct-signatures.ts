@@ -39,6 +39,8 @@ const noArgs: { new (): Needs } = Needs;
 const anyShape: { new (): { label: string } } = class {};
 export type { Generic };
 export { noArgs, anyShape };
-const cast = class { label = ""; } as new () => { label: string };
+const cast = class {
+  label = "a";
+} as new () => { label: string };
 const castBack = Box as new (label: string) => Box;
 export { cast, castBack };

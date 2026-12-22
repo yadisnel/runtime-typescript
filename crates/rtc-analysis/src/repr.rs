@@ -3,7 +3,7 @@
 
 use rtc_types::intern::{Interner, Type, TypeId};
 
-/// The bytes a union's payload may take before it is boxed.
+/// The bytes a member of a union may take before it is boxed.
 const MAX_PAYLOAD: u32 = 16;
 /// The bytes of a pointer, a tag's slot in a general union and the header of an object.
 pub(crate) const WORD: u32 = 8;
@@ -58,8 +58,8 @@ impl Repr {
                 (size + align, align)
             }
             Repr::Union(members) => {
-                let largest = members.iter().map(|m| m.layout().0).max().unwrap_or(0);
-                let payload = if largest > MAX_PAYLOAD { WORD } else { largest };
+                let inline = |size| if size > MAX_PAYLOAD { WORD } else { size };
+                let payload = members.iter().map(|m| inline(m.layout().0)).max().unwrap_or(0);
                 (WORD + align_up(payload, WORD), WORD)
             }
             Repr::Any => (WORD + MAX_PAYLOAD, WORD),
@@ -108,6 +108,44 @@ impl Repr {
             _ => Repr::Pointer,
         }
     }
+}
+
+/// Whether a value of type `ty` may be an object that can change: strings, numbers and functions cannot.
+#[must_use]
+pub fn is_mutable(types: &Interner, ty: TypeId) -> bool {
+    types.members(ty).iter().any(|m| match types.get(*m) {
+        Type::Object { properties, calls } => calls.is_empty() || !properties.is_empty(),
+        Type::Error
+        | Type::Unknown
+        | Type::Param(_)
+        | Type::Utility { .. }
+        | Type::Array { .. }
+        | Type::Tuple { .. }
+        | Type::Instance { .. }
+        | Type::Class(_) => true,
+        _ => false,
+    })
+}
+
+/// Whether an object of type `ty` may hold another object that can change.
+#[must_use]
+pub fn holds_mutable(types: &Interner, ty: TypeId) -> bool {
+    types.members(ty).into_iter().any(|member| match types.get(member) {
+        Type::Array { element, .. } => is_mutable(types, *element),
+        Type::Tuple { elements, .. } => elements.iter().any(|e| is_mutable(types, *e)),
+        Type::Object { properties, .. } => properties.iter().any(|p| is_mutable(types, p.ty)),
+        _ => is_mutable(types, member),
+    })
+}
+
+/// Whether a value of type `ty` may be a function.
+#[must_use]
+pub fn may_be_called(types: &Interner, ty: TypeId) -> bool {
+    types.members(ty).iter().any(|m| match types.get(*m) {
+        Type::Object { calls, .. } => !calls.is_empty(),
+        Type::Error | Type::Unknown | Type::Param(_) | Type::Utility { .. } | Type::Instance { .. } => true,
+        _ => false,
+    })
 }
 
 /// `value` rounded up to a multiple of `align`.

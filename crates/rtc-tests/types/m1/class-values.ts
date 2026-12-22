@@ -1,30 +1,86 @@
-class A { o = { a: 1 }; static s = { b: 2 }; f = (x: number) => x; readonly r = { c: "a" as const }; }
-const a = new A();
-a.o.b;
-A.s.c;
-a.f("x");
-const r: "b" = a.r.c;
-interface HasS { s: { b: number }; }
-const h: HasS = A;
-interface HasT { s: { b: string }; }
-const h2: HasT = A;
-interface Ctor { new (): { o: { a: string } }; }
-const c1: Ctor = A;
-interface Ctor2 { new (x: number): A; missing: string; }
-const c2: Ctor2 = A;
-abstract class Ab { static q = 1; }
-const c3: new () => Ab = Ab;
-const c4: abstract new () => Ab = Ab;
-class P { private constructor() {} }
-const c5: new () => P = P;
-class G<T> { v: T | null = null; constructor(x: T) {} static of = 1; }
-const c6: new (x: string) => G<string> = G;
-const c7: new (x: string) => G<number> = G;
-const c8: { of: string } = G;
-class D extends A { constructor(q: string) { super(); } }
-const c9: new () => A = D;
-const c11: object = A;
-const c13: { prototype: A; name: string } = A;
-const c14: typeof A = D;
-const c15: typeof A = class { o = { a: 1 }; f = (x: number) => x; r = { c: "a" as const }; static s = { b: 1 }; };
-export {};
+class Point {
+  static origin = "zero";
+  constructor(readonly x: number) {}
+  same() {
+    return this;
+  }
+  twice() {
+    return this.x * 2;
+  }
+}
+function named(value: { origin: string }): string {
+  return value.origin;
+}
+named(Point);
+class Flat extends Point {}
+named(Flat);
+const wrongStatic: { origin: number } = Point;
+const holds = Point.hasOwnProperty("x");
+const shown: string = Point.name + Point.length;
+const prototype: Point = Point.prototype;
+let base = Point;
+base = Flat;
+abstract class Shape {
+  static kind = "shape";
+}
+const abstractValue: abstract new () => Shape = Shape;
+const concreteValue: new () => Shape = Shape;
+class Hidden {
+  private constructor() {}
+  static make() {
+    return new Hidden();
+  }
+}
+class Guarded {
+  protected constructor() {}
+}
+let guarded = Guarded;
+let open = class {
+  constructor() {}
+};
+open = Hidden;
+const twice: string = new Point(1).twice();
+const same: Flat = new Flat(1).same();
+const C = class D {
+  static #secret = 1;
+  static self() {
+    return D;
+  }
+  copy(): D {
+    return new D();
+  }
+  static read(): number {
+    return D.#secret;
+  }
+};
+C.self().#secret;
+const copied = new C().copy();
+D.read();
+const Nested = class extends class {
+  a = 1;
+} {
+  b = 2;
+};
+const both = new Nested().a + new Nested().b;
+const absent = new Nested().c;
+interface Plain {
+  m(): void;
+}
+class Methods {
+  m() {}
+}
+declare const plain: Plain;
+const kept = { ...plain }.m();
+const lost = { ...new Methods() }.m();
+interface Handler {
+  on(value: Point): void;
+  call: (value: Point) => void;
+}
+class Special implements Handler {
+  on(value: Flat): void {
+    console.log(value.x);
+  }
+  call = (value: Flat & { z: number }) => console.log(value.z);
+}
+export { wrongStatic, holds, shown, prototype, base, abstractValue, concreteValue, guarded, open, twice, same };
+export { copied, both, absent, kept, lost, Special };

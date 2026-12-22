@@ -44,6 +44,16 @@ impl<'a> Visit<'a> for Names {
                 self.strong -= 1;
                 self.ts_type(&access.index_type);
             }
+            // The keys a mapped type goes over are needed at once; their new names and the members, when they are read.
+            TsType::TsMappedType(mapped) => {
+                mapped.type_param.constraint.iter().for_each(|keys| self.ts_type(keys));
+                let strong = std::mem::replace(&mut self.strong, 0);
+                let inside = std::mem::take(&mut self.edges);
+                mapped.name_type.iter().chain(&mapped.type_ann).for_each(|ty| self.ts_type(ty));
+                let read_later = std::mem::replace(&mut self.edges, inside);
+                self.edges.extend(read_later.into_iter().map(|(name, _)| (name, false)));
+                self.strong = strong;
+            }
             // What a conditional type's branches, an object type, a function type, an array or a tuple holds is
             // resolved only when it is read: a name there is never needed at once.
             TsType::TsConditionalType(_)

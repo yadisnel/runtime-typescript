@@ -4,35 +4,36 @@
 
 ## Phase 1: M0, arenas and the heap (story 1, P1)
 
-- [ ] T001 [US1] `crates/rt-gc/tests/arena.rs`: bump allocation, dedicated blocks, release on end, on cancellation, on exception; fail first (FR-008, FR-009)
-- [ ] T002 [US1] `crates/rt-gc/src/arena.rs`: `Arena::enter`, `Arena::alloc`, `Arena::contains`, release through `on_task_end` (FR-008, FR-009)
-- [ ] T003 [US1] `crates/rt-gc/src/segment.rs`, `size_class.rs`, `large.rs` with `Heap::init_core` and `Heap::alloc` from the engine allocator (FR-001, FR-002, FR-003)
-- [ ] T004 [US1] `crates/rt-gc/src/type_info.rs`: `TypeInfo::register` from compiler tables (FR-004)
-- [ ] T005 [US1] `crates/rt-gc/src/type_info.rs`: read-only data with immortal headers, never scanned (FR-010)
+- [x] T001 [US1] `crates/rt-gc/tests/arena.rs`: bump allocation, dedicated blocks, release on end, on cancellation, on exception; fail first (FR-008, FR-009)
+- [x] T002 [US1] `crates/rt-gc/src/arena.rs`: `Arena::enter`, `Arena::alloc`, `Arena::contains`, release with the task through `Arena::run` (FR-008, FR-009)
+- [x] T003 [US1] `crates/rt-gc/src/space.rs`, `run.rs`, `size_class.rs`, `large.rs` with `Heap::init_core`, `Heap::drop_core` and `Heap::alloc` from the engine allocator (FR-001, FR-002, FR-003)
+- [x] T004 [US1] `crates/rt-gc/src/type_info.rs`: `TypeInfo::register` from compiler tables (FR-004)
+- [x] T005 [US1] `crates/rt-gc/src/type_info.rs`: read-only data with immortal headers, never scanned (FR-010)
 - [ ] T006 [US1] `docs/tracking.md`: arena release benchmark (SC-004)
 
 ## Phase 2: M1, mark and sweep (story 2, P1)
 
-- [ ] T007 [US2] `crates/rt-gc/tests/model.rs`: random sequences of allocations, stores, root changes and collections against a reference model; fail first (FR-004)
-- [ ] T008 [US2] `roots.rs` and `conservative.rs`: task stacks, module bindings, queues, state structs, native roots through `Heap::root` (FR-004)
-- [ ] T009 [US2] `mark.rs` (incremental) and `sweep.rs` (lazy) with `Heap::collect` and `Heap::idle_work` (FR-005)
-- [ ] T010 [US2] collection triggers and the `on_idle` wiring (FR-006)
-- [ ] T011 [US2] `finalize.rs`: `Heap::register_finalizer` and finalizers run on the core (FR-011)
+- [x] T007 [US2] `crates/rt-gc/tests/model.rs`: random sequences of allocations, stores, root changes and collections against a reference model; fail first (FR-004)
+- [x] T008 [US2] `roots.rs` and `conservative.rs`: task stacks, module bindings, queues, state structs, native roots through `Heap::root`, `Heap::set_stack` and `Heap::add_root_source` (FR-004)
+- [x] T009 [US2] `mark.rs` (incremental) and the lazy sweep of `run.rs` and `space.rs` with `Heap::collect` and `Heap::idle_work` (FR-005)
+- [ ] T010 [US2] collection triggers and `use_collector` in `crates/rt-runtime/src/memory.rs`, which wires `on_core_start`, `on_task_end` and `on_idle` (FR-006)
+- [x] T011 [US2] `finalize.rs`: `Heap::register_finalizer`, `Heap::run_finalizers` and finalizers run on the core (FR-011)
 - [ ] T012 [US2] out-of-memory path: `ERR_OUT_OF_MEMORY`, 503, abort with 137 outside requests (FR-012)
-- [ ] T013 [US2] `verify.rs` and stress mode (FR-014, FR-015)
-- [ ] T014 [US2] `stats.rs` and `Heap::stats` with the metrics of FR-013 (FR-013)
+- [x] T013 [US2] `verify.rs` and stress mode (FR-014, FR-015)
+- [x] T014 [US2] `stats.rs` and `Heap::stats` with the metrics of FR-013 (FR-013)
 - [ ] T015 [US2] `docs/tracking.md`: whole suite under stress and verify (SC-003)
 - [ ] T016 [US2] collector share on `examples/rest-api` under load (SC-002)
 
 ## Phase 3: M4, generations (story 3, P2)
 
-- [ ] T017 [US3] `crates/rt-gc/tests/generations.rs`: minor collections keep old objects, card marking finds old-to-young pointers; fail first (FR-007)
-- [ ] T018 [US3] `generations.rs` and `cards.rs`, barrier wired to `rt_write_barrier` (FR-007)
+- [x] T017 [US3] `crates/rt-gc/tests/generations.rs`: minor collections keep old objects, card marking finds old-to-young pointers; fail first (FR-007)
+- [x] T018 [US3] `generations.rs` and `cards.rs`, barrier wired to `rt_write_barrier` (FR-007)
 - [ ] T019 [US3] pause benchmarks with 1 and 4 GiB of live cache, M1 and M4 compared, results in `docs/tracking.md` (SC-001)
 
 ## Security review (D-054)
 
 - [ ] T020 release-build abort test with a deliberately wrong escape annotation, then the `arena check in release`: the range check in `rt_write_barrier` in both builds, and its cost measured (FR-016, SC-005)
+
 ## Phase 4: closing
 
 - [ ] T021 Miri on size classes and arenas; coverage of `rt-gc` at 95 % (SC-003)

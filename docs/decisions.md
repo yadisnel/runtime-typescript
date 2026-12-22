@@ -610,3 +610,28 @@ decision is replaced by a later one that names it; it is never deleted.
   vectors, with a decision for their `unsafe`.
 - Affects: 006, 013, 044, 046
 
+## D-061. `rt-gc` stands below `rt-abi`
+
+- Date and author: 22-12-2026, session, on 010 T002 and 011 T003
+- Context: 010 placed the object header and `RT_CORE` in `rt-abi`, whose allocation functions call `rt-gc` (010 T014).
+  The collector reads and writes headers, and `RT_CORE` holds the heap and the current arena it manages, so `rt-gc`
+  needed `rt-abi` and `rt-abi` needed `rt-gc`.
+- Decision: `rt-gc` depends on no other crate and defines both, with the built-in type ids and the preamble of element
+  buffers (`header.rs`, `core_ctx.rs`, `object.rs`). `rt-abi` depends on `rt-gc` and re-exports them. There is one
+  thread-local, `RT_CORE`, which generated code reads at the offsets of `core_ctx::offset`.
+- Affects: 010, 011
+
+## D-062. What the collector knows about arenas
+
+- Date and author: 22-12-2026, session, on 011 T002, T008 and T020
+- Context: three statements of 008 and 011 did not hold together. Arena objects were "never traced", but a request can
+  hold the only pointer to a heap object, for example a value it took from a cache that then dropped it: a collection would
+  have freed an object in use. The arena was released by the `on_task_end` hook, which has no argument and also runs for a
+  task that is dropped while another one is current, so it cannot tell which arena ended. The abort of an arena pointer
+  stored in the heap named "both allocation sites", which neither the header nor the parameters of `rt_write_barrier`
+  carry.
+- Decision: the arenas in use are roots, read conservatively like the stacks. The arena belongs to the future of its task
+  (`Arena::run`), which makes it current while the task runs and releases it when the task ends or is dropped;
+  `on_task_end` runs the finalizers instead. `rt_arena_violation` takes the types of the heap object and of the
+  arena object for the message of the abort.
+- Affects: 002, 008, 009, 010, 011

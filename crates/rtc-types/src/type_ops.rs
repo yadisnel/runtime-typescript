@@ -246,22 +246,26 @@ impl Checker {
     /// `typeof name` in a type: the type of the value, or of its property for `typeof name.key`; the error type for
     /// a value not declared yet.
     pub(crate) fn type_query(&mut self, query: &TsTypeQuery) -> TypeId {
-        let TsTypeQueryExpr::TsEntityName(name) = &query.expr_name else { return well_known::ERROR };
-        self.entity_value(name)
+        match &query.expr_name {
+            TsTypeQueryExpr::TsEntityName(name) => self.entity_value(name),
+            TsTypeQueryExpr::Import(import) => self.import_value(import),
+        }
     }
 
     fn entity_value(&mut self, name: &TsEntityName) -> TypeId {
         match name {
             // `typeof a` is the type of `a` where it is written: narrowed by the conditions around it, except inside a
             // type literal.
-            TsEntityName::Ident(ident) => match self.lookup(&ident.sym) {
-                Some(s) => {
-                    let narrowed = if self.declared.type_literal_depth == 0 { self.narrowed(s) } else { None };
-                    narrowed.unwrap_or(self.symbols[s].ty)
-                }
-                // `type_names.rs` reports a name nothing declares.
-                None => well_known::ERROR,
-            },
+            TsEntityName::Ident(ident) => {
+                let Some(s) = self.lookup(&ident.sym) else {
+                    // `type_names.rs` reports a name nothing declares.
+                    self.declared.early_queries += 1;
+                    return well_known::ERROR;
+                };
+                self.type_late(self.symbols[s].alias.unwrap_or(s));
+                let narrowed = if self.declared.type_literal_depth == 0 { self.narrowed(s) } else { None };
+                narrowed.unwrap_or(self.symbols[s].ty)
+            }
             TsEntityName::TsQualifiedName(qualified) => {
                 let object = self.entity_value(&qualified.left);
                 self.property(object, &qualified.right.sym).unwrap_or(well_known::ERROR)

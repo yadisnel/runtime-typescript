@@ -14,11 +14,11 @@
 - [ ] T005 [US1] `crates/rtc-tests/lower/`: one program and expected IR per lowering rule: expressions, statements, destructuring, spread, optional chaining, templates, classes and vtables, closures by value and by cell, `for…of` loops, exceptions and `using`, allocation regions, module initialization and TDZ flags; fail first (FR-007, FR-008, FR-009, FR-010, FR-011, FR-014, FR-015, SC-001)
 - [ ] T006 [US1] `crates/rtc-lower/src/exprs.rs`, `stmts.rs`, `destructure.rs`, `strings.rs` (FR-010)
 - [ ] T007 [US1] `classes.rs`: structs, constructors, vtables, `super` (FR-009)
-- [ ] T008 [US1] `closures.rs`: capture by value and by cell, capture-free closures as function pointers (FR-008)
+- [x] T008 [US1] `closures.rs`: capture by value and by cell, capture-free closures as function pointers (FR-008)
 - [ ] T009 [US1] `iter.rs`: index loops for arrays, strings, maps, sets, collections; iterator protocol otherwise (FR-007)
 - [ ] T010 [US1] M1, once 005 exists: `exceptions.rs` with 005 (FR-011)
 - [ ] T011 [US1] `alloc.rs` with regions from 008 and `arena_check.rs` (FR-014)
-- [ ] T012 [US1] `modules.rs`: per-module init functions in post-order, TDZ flags (FR-015)
+- [x] T012 [US1] `modules.rs`: per-module init functions in post-order, TDZ flags (FR-015)
 
 ## Phase 3: story 2, async (P1)
 
@@ -30,9 +30,9 @@
 
 ## Phase 4: story 3, preemption and safepoints (P1)
 
-- [ ] T018 [US3] tests that loops and call-free functions get `preempt_check`; scheduling test with a 10^9 loop; fail first (FR-012)
+- [ ] T018 [US3] tests that loops and recursive functions get `preempt_check` and the other functions do not; scheduling test with a 10^9 loop; fail first (FR-012)
 - [ ] T019 [US3] `crates/rtc-lower/src/preempt.rs` and the stack switching path in `crates/rt-abi/src/preempt.rs` on the engine's thread facility (FR-012)
-- [ ] T020 [US3] `crates/rtc-ir/src/verify.rs`: safepoint placement and its verifier rule (FR-013, FR-003)
+- [x] T020 [US3] `crates/rtc-ir/src/verify.rs`: safepoint placement and its verifier rule (FR-013, FR-003)
 - [ ] T021 [US3] `docs/tracking.md`: latency measurement of short requests under the long loop (SC-003)
 
 ## Phase 5: client lowering and closing

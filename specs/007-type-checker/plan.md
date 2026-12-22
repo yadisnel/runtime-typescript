@@ -36,7 +36,7 @@ official compiler is copied. Agreement is measured continuously by `cargo xtask 
 ```text
 crates/rtc-types/src/{binder.rs, intern.rs, check_decl.rs, check_expr.rs, contextual.rs, flow.rs, relate.rs,
                       infer.rs, generics.rs, classes.rs, jsx.rs, decorators.rs, strict_rules.rs, codes.rs, ir.rs,
-                      summary.rs}
+                      summary.rs, links.rs, late.rs}
 crates/rtc-types/conformance/{selection.tsv, known-differences.md}
 crates/xtask/src/tsc_agree.rs
 ```

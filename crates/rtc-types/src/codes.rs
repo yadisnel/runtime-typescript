@@ -70,7 +70,7 @@ pub const CODES: &[Code] = &[
         official: &[2322, 2345, 2741, 2739, 2740, 2420, 2416, 2430, 2820, 4104, 2412, 2418, 2375, 2379],
         meaning: "A value of type A where B is expected",
     },
-    Code { name: NO_PROPERTY, official: &[2339, 2551], meaning: "The type has no such property" },
+    Code { name: NO_PROPERTY, official: &[2339, 2551, 2576], meaning: "The type has no such property" },
     Code {
         name: POSSIBLY_UNDEFINED,
         official: &[2532, 18048, 2533, 18049, 18050],

@@ -7,7 +7,7 @@ use rtc_swc::ast::{
     Accessibility, AutoAccessor, Class, ClassMember, ClassProp, Expr, Key, Lit, MethodKind, ParamOrTsParamProp, Pat,
     PrivateProp, PropName, TsParamPropParam,
 };
-use rtc_swc::common::{Span, SyntaxContext};
+use rtc_swc::common::{Span, Spanned, SyntaxContext};
 
 use crate::binder::Checker;
 use crate::intern::{Access, Parameter, Property, Signature, Type, TypeId, well_known};
@@ -99,6 +99,7 @@ impl Checker {
                 ret: well_known::ERROR,
                 type_params: Vec::new(),
                 predicate: None,
+                method: false,
             },
             is_abstract: false,
             abstract_members: Vec::new(),
@@ -144,17 +145,15 @@ impl Checker {
         }
         let mut inherited = base.map(|base| self.inherited(class, base)).unwrap_or_default();
         let construct = members.construct.take().or(inherited.construct.take());
-        let Inherited { mut instance, mut statics, mut abstracts, base_arguments, .. } = inherited;
+        // A class of the library that no declaration describes takes any arguments.
+        let library = class.super_class.as_deref().filter(|_| base.is_none());
+        let construct = construct.or_else(|| library.map(|_| self.any_arguments()));
+        inherited.instance.extend(library.map(|parent| self.library_members(parent)).unwrap_or_default());
+        let Inherited { instance, statics, mut abstracts, base_arguments, .. } = inherited;
         abstracts.retain(|name| !members.implemented.contains(name));
         abstracts.extend(members.abstracts);
-        for own in members.instance {
-            instance.retain(|p| p.name != own.name);
-            instance.push(own);
-        }
-        for own in members.statics {
-            statics.retain(|p| p.name != own.name);
-            statics.push(own);
-        }
+        let mut instance = with_own(instance, members.instance);
+        let mut statics = with_own(statics, members.statics);
         for added in self.class_interface_members(id) {
             if instance.iter().all(|p| p.name != added.name) {
                 instance.push(added);
@@ -169,11 +168,12 @@ impl Checker {
         let name = self.classes[id as usize].name.clone();
         self.types.set_name(instance_type, &name);
         let type_params = self.type_param_list(class.type_params.as_deref());
+        let params = construct.unwrap_or_default();
+        let construct = Signature { params, ret: instance_type, type_params, predicate: None, method: false };
         let info = &mut self.classes[id as usize];
         info.instance = instance_type;
         info.statics = statics;
-        info.construct =
-            Signature { params: construct.unwrap_or_default(), ret: instance_type, type_params, predicate: None };
+        info.construct = construct;
         info.is_abstract = class.is_abstract;
         info.abstract_members = abstracts;
         info.base = base;
@@ -182,8 +182,69 @@ impl Checker {
         let mut prototype = self.prototype_members(class, base);
         prototype.extend(self.class_interface_methods(id));
         self.classes[id as usize].prototype_members = prototype;
-        self.record_class_value(id);
+        self.record_class_shape(id);
         instance_type
+    }
+
+    /// Whether `expr` names an error class of the library, which no declaration of the program hides.
+    fn is_library_error(&self, expr: &Expr) -> bool {
+        const ERRORS: [&str; 8] = [
+            "Error",
+            "AggregateError",
+            "EvalError",
+            "RangeError",
+            "ReferenceError",
+            "SyntaxError",
+            "TypeError",
+            "URIError",
+        ];
+        matches!(expr, Expr::Ident(name) if ERRORS.contains(&&*name.sym) && self.lookup(&name.sym).is_none())
+    }
+
+    /// The parameters of the constructor of a class of the library (`extends Error`), which come with its
+    /// declarations: it takes any arguments until then.
+    fn any_arguments(&mut self) -> Vec<Parameter> {
+        let ty = self.types.intern(Type::Array { element: well_known::ERROR, readonly: false });
+        vec![Parameter { name: "args".to_owned(), ty, optional: false, rest: true }]
+    }
+
+    /// What a class inherits from `parent`, a class the program does not declare: what every error has, or nothing.
+    fn library_members(&mut self, parent: &Expr) -> Vec<Property> {
+        if !self.is_library_error(parent) {
+            return Vec::new();
+        }
+        let stack = self.types.union(&[well_known::STRING, well_known::UNDEFINED]);
+        vec![
+            Property::new("name", well_known::STRING),
+            Property::new("message", well_known::STRING),
+            Property { optional: true, ..Property::new("stack", stack) },
+            Property { optional: true, ..Property::new("cause", well_known::UNKNOWN) },
+        ]
+    }
+
+    /// Gives relations the static side of class `id`: its statics, its `prototype` and its construct signature.
+    pub(crate) fn record_class_shape(&mut self, id: u32) {
+        let info = self.classes[id as usize].clone();
+        let construct = Type::Object { properties: Vec::new(), calls: vec![info.construct] };
+        let construct = self.types.intern(construct);
+        let key = if info.is_abstract { crate::intern::ABSTRACT_CONSTRUCT_KEY } else { crate::intern::CONSTRUCT_KEY };
+        let mut properties = info.statics;
+        for own in &mut properties {
+            let inferred = self.declared.inferred_members.get(&(id, true, own.name.clone())).copied();
+            own.ty = inferred.unwrap_or(own.ty);
+        }
+        properties.push(Property { access: access(info.constructor_access, id), ..Property::new(key, construct) });
+        properties.push(Property::new("prototype", info.instance));
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        let shape = self.types.intern(Type::Object { properties, calls: Vec::new() });
+        let value = self.classes[id as usize].value;
+        if let Some(name) = self.types.name(value).map(str::to_owned) {
+            self.types.set_name(shape, &name);
+        }
+        if self.types.class_shape(id) != Some(shape) {
+            self.types.set_class_shape(id, shape);
+            self.relations.forget();
+        }
     }
 
     /// The name of a class member's key: a written one, a well-known symbol, a `const` that holds a string or a
@@ -235,6 +296,11 @@ impl Checker {
                 Key::Private(_) => None,
             },
             ClassMember::PrivateMethod(method) if !method.is_static => Some(format!("#{}", method.key.name)),
+            // An `accessor` field is a getter and a setter.
+            ClassMember::AutoAccessor(accessor) if !accessor.is_static => match &accessor.key {
+                Key::Public(key) => self.class_key_name(key),
+                Key::Private(key) => Some(format!("#{}", key.name)),
+            },
             _ => None,
         });
         let inherited = base.map(|b| self.classes[b as usize].prototype_members.clone()).unwrap_or_default();
@@ -242,8 +308,10 @@ impl Checker {
     }
 
     /// The class a `extends` clause names.
-    pub(crate) fn base_class(&self, expr: &Expr) -> Option<u32> {
+    pub(crate) fn base_class(&mut self, expr: &Expr) -> Option<u32> {
         match expr {
+            Expr::Paren(paren) => self.base_class(&paren.expr),
+            Expr::Class(class) => Some(self.class_expr_id(class)),
             // Classes of one shape share their instance type: the one of this name is the base.
             Expr::Ident(ident) => {
                 let instance = self.lookup_type_name(&ident.sym)?;
@@ -345,10 +413,17 @@ impl Checker {
                         self.literal_initializer(value).unwrap_or_else(|| self.initializer_type(value))
                     }
                     (None, Some(value)) => self.initializer_type(value),
-                    (None, None) => well_known::ERROR,
+                    (None, None) => self.inferred_field(prop.key.span()).unwrap_or(well_known::ERROR),
                 };
                 let access = access(prop.accessibility, id);
-                let property = Property { name, ty, optional: prop.is_optional, readonly: prop.readonly, access };
+                let property = Property {
+                    name,
+                    ty,
+                    optional: prop.is_optional,
+                    readonly: prop.readonly,
+                    access,
+                    on_prototype: false,
+                };
                 push_member(out, property, prop.is_static, prop.is_abstract);
             }
             ClassMember::PrivateProp(prop) => {
@@ -358,7 +433,7 @@ impl Checker {
                         self.literal_initializer(value).unwrap_or_else(|| self.initializer_type(value))
                     }
                     (None, Some(value)) => self.initializer_type(value),
-                    (None, None) => well_known::ERROR,
+                    (None, None) => self.inferred_field(prop.key.span).unwrap_or(well_known::ERROR),
                 };
                 let name = format!("#{}", prop.key.name);
                 let property = Property {
@@ -367,6 +442,7 @@ impl Checker {
                     optional: prop.is_optional,
                     readonly: prop.readonly,
                     access: Access::Private(id),
+                    on_prototype: false,
                 };
                 push_member(out, property, prop.is_static, false);
             }
@@ -393,6 +469,7 @@ impl Checker {
                         optional: false,
                         readonly: prop.readonly,
                         access,
+                        on_prototype: false,
                     });
                     params.push(parameter);
                 }
@@ -411,7 +488,7 @@ impl Checker {
         out: &mut Members,
     ) {
         let MethodShape { kind, access, is_static, is_abstract } = shape;
-        let signature = self.first_call(function);
+        let signature = Signature { method: true, ..self.first_call(function) };
         let (ty, readonly) = match kind {
             MethodKind::Method => {
                 (self.types.intern(Type::Object { properties: Vec::new(), calls: vec![signature] }), false)
@@ -425,7 +502,7 @@ impl Checker {
             existing.readonly = false;
             return;
         }
-        let property = Property { name, ty, optional: false, readonly, access };
+        let property = Property { name, ty, optional: false, readonly, access, on_prototype: !is_static };
         push_member(out, property, is_static, is_abstract);
     }
 
@@ -433,9 +510,6 @@ impl Checker {
         self.parameter(pat, None)
     }
 
-    /// The type of a field's initializer, as hoisting can tell it before any value is declared: a literal widened,
-    /// a template string, an array of such values, or a new instance of a class; the error type otherwise, until
-    /// the body is checked.
     /// The literal type of an initializer that is a literal (a negated number included).
     fn literal_initializer(&mut self, value: &Expr) -> Option<TypeId> {
         Some(match value {
@@ -451,6 +525,23 @@ impl Checker {
         })
     }
 
+    /// The type of an object literal whose properties are written as `name: value`; the error type for any other.
+    fn object_initializer(&mut self, object: &rtc_swc::ast::ObjectLit) -> TypeId {
+        let mut properties = Vec::new();
+        for prop in &object.props {
+            let rtc_swc::ast::PropOrSpread::Prop(prop) = prop else { return well_known::ERROR };
+            let rtc_swc::ast::Prop::KeyValue(kv) = prop.as_ref() else { return well_known::ERROR };
+            let Some(name) = prop_name(&kv.key) else { return well_known::ERROR };
+            let ty = self.initializer_type(&kv.value);
+            properties.push(Property::new(name, ty));
+        }
+        properties.sort_by(|a, b| a.name.cmp(&b.name));
+        self.types.intern(Type::Object { properties, calls: Vec::new() })
+    }
+
+    /// The type of a field's initializer, as hoisting can tell it before any value is declared: a literal widened,
+    /// a template string, an array or an object of such values, a new instance of a class, or the signature a function
+    /// annotates; the error type otherwise, until the body is checked.
     pub(crate) fn initializer_type(&mut self, value: &Expr) -> TypeId {
         match value {
             Expr::Lit(Lit::Str(_)) | Expr::Tpl(_) => well_known::STRING,
@@ -470,8 +561,17 @@ impl Checker {
                 _ => well_known::ERROR,
             },
             Expr::Paren(paren) => self.initializer_type(&paren.expr),
-            Expr::Object(object) => self.literal_field_type(object),
-            Expr::Arrow(arrow) => self.arrow_field_type(arrow),
+            // A function has the parameters it annotates; what it returns is known once its body is checked.
+            Expr::Arrow(arrow) => self.with_type_params(arrow.type_params.as_deref(), |c| {
+                let params: Vec<Parameter> = arrow.params.iter().map(|pat| c.parameter(pat, None)).collect();
+                let ret = arrow.return_type.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
+                let type_params = c.type_param_list(arrow.type_params.as_deref());
+                let predicate = c.predicate(arrow.return_type.as_deref(), &params);
+                let call = Signature { params, ret, type_params, predicate, method: false };
+                c.types.intern(Type::Object { properties: Vec::new(), calls: vec![call] })
+            }),
+            Expr::Fn(function) => self.declared_signature(&function.function),
+            Expr::Object(object) => self.object_initializer(object),
             _ => well_known::ERROR,
         }
     }
@@ -488,6 +588,14 @@ fn push_member(out: &mut Members, property: Property, is_static: bool, is_abstra
     let side = if is_static { &mut out.statics } else { &mut out.instance };
     side.retain(|p| p.name != property.name);
     side.push(property);
+}
+
+/// The members a class inherits, then its own, which replace those of their names.
+fn with_own(inherited: Vec<Property>, own: Vec<Property>) -> Vec<Property> {
+    let mut members: Vec<Property> =
+        inherited.into_iter().filter(|p| own.iter().all(|mine| mine.name != p.name)).collect();
+    members.extend(own);
+    members
 }
 
 /// The access a modifier gives a member of class `id`.

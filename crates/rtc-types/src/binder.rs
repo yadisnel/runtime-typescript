@@ -46,6 +46,8 @@ pub(crate) struct DeclaredState {
     pub auto_lets: AutoLets,
     /// The enum whose initializers are being checked: its name, its members and the one initialized.
     pub enum_init: Option<crate::enums::EnumInit>,
+    /// The enums declared more than once in a list, whose declarations make one enum.
+    pub enum_merges: crate::enum_merges::EnumMerges,
     /// The interfaces declared more than once in a list, whose declarations make one type.
     pub interface_merges: crate::merging::InterfaceMerges,
     /// For each entry of `this_types`, the symbol a condition narrows `this.a.b` through, once one needs it.
@@ -83,14 +85,16 @@ pub(crate) struct DeclaredState {
     pub cyclic_classes: HashMap<u32, usize>,
     /// The `let` and `const` names read before their declaration (TS2448).
     pub early_reads: HashSet<usize>,
-    /// What the pattern being bound does with its pieces.
-    pub pattern: crate::patterns::PatternUse,
     /// The variables without an annotation whose initializer is being checked.
     pub initializing: Vec<usize>,
     /// What the context expects of the class expression being checked.
     pub class_context: Option<TypeId>,
     /// The elements put so far in each array that began empty and without a type.
     pub evolving: HashMap<usize, Vec<TypeId>>,
+    /// The module of the library's declarations, once a program names one (`library.rs`).
+    pub library: Option<usize>,
+    /// Where the first statement of the module being checked starts.
+    pub module_start: BytePos,
     /// The arrays the body of each loop being checked adds elements to, innermost last.
     pub growing_in_loops: Vec<Vec<usize>>,
     /// Where the read of an array that the expression around it only grows or measures starts.
@@ -99,6 +103,16 @@ pub(crate) struct DeclaredState {
     pub exported_names: HashSet<(usize, BytePos)>,
     /// The values exported with `export type * as name from`: types only to an importer.
     pub type_only_exports: HashSet<usize>,
+    /// What each method without a return type was found to return, by its file and place.
+    pub inferred_returns: HashMap<(usize, Span), TypeId>,
+    /// The type assignments gave each field declared without one, by its file and the place of its name.
+    pub inferred_fields: HashMap<(usize, Span), TypeId>,
+    /// The assignments to the fields of `this` in the constructor or the static block being checked.
+    pub field_writes: Option<crate::field_types::FieldWrites>,
+    /// The properties assigned to each function of a scope (`f.name = value`).
+    pub expandos: HashMap<usize, Vec<Property>>,
+    /// The whole of each parameter property of the constructors checked, by its file and where its name starts.
+    pub parameter_properties: HashMap<(usize, BytePos), Span>,
     /// The values a module's own `export type { name }` lists, by module and exported name.
     pub type_only_names: HashSet<(usize, String)>,
     /// The interfaces that share their name, and so their instances, with a class.
@@ -118,6 +132,17 @@ pub(crate) struct DeclaredState {
     pub last_assigned: HashMap<usize, BytePos>,
     /// For each block being checked, innermost last, where each name it assigns is assigned last.
     pub block_assignments: Vec<HashMap<String, BytePos>>,
+    /// The variables whose declaration has not been reached (`late.rs`).
+    pub late: HashMap<usize, crate::late::LateVariable>,
+    /// For each instance field whose value is being checked, the scope its value would have as a function.
+    pub field_scopes: Vec<usize>,
+    /// How many times a type has read with `typeof` a name that was not declared yet.
+    pub early_queries: usize,
+    /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
+    /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
+    pub deferred_reads: Vec<(usize, usize, Span)>,
+    /// The symbols that a declaration checked before its turn assigns, while one is.
+    pub late_marks: Option<Vec<usize>>,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
@@ -235,6 +260,8 @@ pub(crate) struct ReturnContext {
     pub has_return: bool,
     /// Whether what is being checked is a value the function returns, which its type depends on.
     pub returning: bool,
+    /// How many frames of narrowed types were open where the function is written.
+    pub frames: usize,
     /// For a constructor, the instance type a value it returns must fit (TS2409).
     pub instance: Option<TypeId>,
 }
@@ -265,16 +292,14 @@ pub(crate) struct Checker {
     pub overloaded: HashSet<usize>,
     /// The modules of the program (`modules.rs`).
     pub modules: Vec<crate::modules::ModuleInfo>,
-    /// The symbols assigned somewhere in the program, a declaration's initializer included.
+    /// The module each import leads to.
+    pub links: crate::links::Links,
     /// The property reads a condition narrowed (`a.b.c`), by their root's symbol and the path after it: each is
     /// a symbol of its own, so its narrowing lives in the frames as a name's does.
     pub path_symbols: HashMap<(usize, String), usize>,
     /// What declarations being checked give the names they declare.
     pub declared: DeclaredState,
     pub ever_assigned: HashSet<usize>,
-    /// The reads inside a function of a `let` declared outside it and unassigned at that point: the symbol, the
-    /// file and the name's span. Each is `type::unassigned` if nothing in the program ever assigns the name.
-    pub deferred_reads: Vec<(usize, usize, Span)>,
     /// What the typed IR records (`ir.rs`).
     pub ir: crate::ir::Tables,
     /// The imports bound before their module was hoisted, by file and span.
@@ -283,8 +308,6 @@ pub(crate) struct Checker {
     pub ambient: bool,
     /// The namespaces of the program (`namespaces.rs`).
     pub namespaces: crate::namespaces::Namespaces,
-    /// The module of the library's declarations, once a program names one (`library.rs`).
-    pub library: Option<usize>,
     /// The modelled generics of the library, by name (`lib_types.rs`).
     pub library_generics: HashMap<String, u32>,
     /// The kind of the next function to check, set by the caller that knows its declaration.
@@ -363,6 +386,7 @@ impl Checker {
             this_types: Vec::new(),
             overloaded: HashSet::new(),
             modules: Vec::new(),
+            links: crate::links::Links::of_names(Vec::new()),
             breaks: Vec::new(),
             ir: crate::ir::Tables::default(),
             type_params: Vec::new(),
@@ -377,7 +401,6 @@ impl Checker {
             deferred_params: Vec::new(),
             generic_ids: HashMap::new(),
             enum_ids: HashMap::new(),
-            library: None,
             library_generics: HashMap::new(),
             namespaces: Vec::new(),
             early_imports: HashSet::new(),
@@ -399,7 +422,6 @@ impl Checker {
             ever_assigned: HashSet::new(),
             path_symbols: HashMap::new(),
             declared: DeclaredState::default(),
-            deferred_reads: Vec::new(),
         }
     }
 
@@ -514,6 +536,9 @@ impl Checker {
 
     /// Marks `index` as assigned at this point, and assigned somewhere in the program.
     pub fn mark_assigned(&mut self, index: usize) {
+        if let (false, Some(marks)) = (self.symbols[index].assigned, &mut self.declared.late_marks) {
+            marks.push(index);
+        }
         self.symbols[index].assigned = true;
         self.ever_assigned.insert(index);
     }
@@ -521,7 +546,7 @@ impl Checker {
     /// Reports the deferred reads of names nothing in the program assigns (TS2454), as the official compiler does
     /// for a variable declared without an initializer and never assigned.
     pub fn report_deferred_reads(&mut self) {
-        let reads = std::mem::take(&mut self.deferred_reads);
+        let reads = std::mem::take(&mut self.declared.deferred_reads);
         let file = self.file;
         for (index, read_file, span) in reads {
             if self.ever_assigned.contains(&index) {
@@ -835,15 +860,11 @@ impl Checker {
 
     /// An alias of another module, read among that module's names; its own errors are reported there.
     fn read_abroad(&mut self, alias: &DeferredAlias, args: &[TypeId], at: Span) -> TypeId {
-        let Some(scope) = self.modules[alias.module].scope.take() else { return well_known::ERROR };
-        let scopes = std::mem::replace(&mut self.scopes, vec![scope]);
-        let file = std::mem::replace(&mut self.file, alias.module);
         let found = std::mem::take(&mut self.diagnostics);
-        let ty = self.read_deferred(alias.params.as_ref(), &alias.body, args, at);
+        let read = |checker: &mut Self| checker.read_deferred(alias.params.as_ref(), &alias.body, args, at);
+        let ty = self.in_module(alias.module, read);
         self.diagnostics = found;
-        self.file = file;
-        self.modules[alias.module].scope = std::mem::replace(&mut self.scopes, scopes).into_iter().next();
-        ty
+        ty.unwrap_or(well_known::ERROR)
     }
 
     /// An alias read again at a use: its type parameters bound to the arguments (or their defaults) in a scope of
@@ -929,7 +950,7 @@ impl Checker {
             let params = c.fn_params(&m.params);
             let ret = m.type_ann.as_ref().map_or(well_known::ERROR, |t| c.resolve(&t.type_ann));
             let predicate = c.predicate(m.type_ann.as_deref(), &params);
-            let calls = vec![Signature { params, ret, type_params, predicate }];
+            let calls = vec![Signature { params, ret, type_params, predicate, method: true }];
             c.types.intern(Type::Object { properties: Vec::new(), calls })
         })
     }
@@ -946,7 +967,7 @@ impl Checker {
             let params = checker.fn_params(params);
             let ret = annotation.map_or(well_known::ERROR, |t| checker.resolve(&t.type_ann));
             let predicate = checker.predicate(annotation, &params);
-            Signature { params, ret, type_params: ids, predicate }
+            Signature { params, ret, type_params: ids, predicate, method: false }
         })
     }
 
@@ -956,16 +977,15 @@ impl Checker {
         let signature = self.with_type_params(constructor.type_params.as_deref(), |c| {
             let params = c.fn_params(&constructor.params);
             let ret = c.resolve(&constructor.type_ann.type_ann);
-            Signature { params, ret, type_params, predicate: None }
+            Signature { params, ret, type_params, predicate: None, method: false }
         });
-        let key =
-            if constructor.is_abstract { crate::intern::ABSTRACT_CONSTRUCT_KEY } else { crate::intern::CONSTRUCT_KEY };
-        self.construct_object(vec![signature], key)
+        self.construct_object(vec![signature], constructor.is_abstract)
     }
 
-    /// An object type whose construct signatures are `signatures`, under the member `key`.
-    pub(crate) fn construct_object(&mut self, signatures: Vec<Signature>, key: &str) -> TypeId {
+    /// An object type whose construct signatures are `signatures`, of an `abstract new` type when `is_abstract`.
+    pub(crate) fn construct_object(&mut self, signatures: Vec<Signature>, is_abstract: bool) -> TypeId {
         let function = self.types.intern(Type::Object { properties: Vec::new(), calls: signatures });
+        let key = if is_abstract { crate::intern::ABSTRACT_CONSTRUCT_KEY } else { crate::intern::CONSTRUCT_KEY };
         let property = Property { readonly: true, ..Property::new(key, function) };
         self.types.intern(Type::Object { properties: vec![property], calls: Vec::new() })
     }
@@ -979,7 +999,7 @@ impl Checker {
             let predicate = c.predicate(Some(&function.type_ann), &params);
             c.types.intern(Type::Object {
                 properties: Vec::new(),
-                calls: vec![Signature { params, ret, type_params, predicate }],
+                calls: vec![Signature { params, ret, type_params, predicate, method: false }],
             })
         })
     }
@@ -1180,7 +1200,8 @@ impl Checker {
                 TsFnParam::Rest(rest) if rest.type_ann.is_none() => {
                     if let Pat::Ident(binding) = rest.arg.as_ref() {
                         let message = format!("Rest parameter '{}' implicitly has an 'any[]' type.", binding.id.sym);
-                        self.report_numbered(codes::IMPLICIT_ANY, 7019, rest.span, message);
+                        let at = Span { lo: rest.dot3_token.lo, hi: rest.span.hi };
+                        self.report_numbered(codes::IMPLICIT_ANY, 7019, at, message);
                     } else {
                         // A pattern without a type: each of its names is an untyped binding element (TS7031).
                         let mut names = Vec::new();

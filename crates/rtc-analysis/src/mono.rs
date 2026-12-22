@@ -7,12 +7,12 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use rtc_swc::common::Spanned;
 use rtc_types::intern::{Interner, TypeId, well_known};
 
-use crate::collect::{CallSite, NameUse};
 use crate::inspect::inspected;
 use crate::model::{ClassId, FunctionId, FunctionKind, Model, Named, Node, callee_member, peel};
 use crate::reach::Reach;
 use crate::repr::Repr;
 use crate::subst::{Env, apply, parts};
+use crate::uses::{CallSite, NameUse};
 
 /// How deep a type argument may nest (003, `strict::generic-depth`).
 pub const MAX_DEPTH: usize = 64;
