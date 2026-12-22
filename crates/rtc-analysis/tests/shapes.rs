@@ -47,8 +47,8 @@ fn shapes(program: &Program) -> (Model<'_>, Interner, Shapes) {
     let mut types = program.types.clone();
     let mut shapes = Shapes::default();
     // The initializer of an unused module binding is kept apart, so both lists are read.
-    for (literal, object) in model.uses.iter().chain(model.binding_uses.values()).flat_map(|u| &u.objects) {
-        shapes.of_literal(&model, &mut types, (0, literal, object), &Vec::new());
+    for (file, literal, object) in model.uses.iter().chain(model.binding_uses.values()).flat_map(|u| &u.objects) {
+        shapes.of_literal(&model, &mut types, (*file, literal, object), &Vec::new());
     }
     for class in 0..model.classes.len() {
         shapes.of_class(&model, &mut types, class, &Vec::new());

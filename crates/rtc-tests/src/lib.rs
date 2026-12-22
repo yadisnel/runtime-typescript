@@ -10,3 +10,6 @@ pub const STRICT_SUITE: &str = "strict";
 
 /// The folder of the syntax corpus of 006, from this crate's root.
 pub const SYNTAX_CORPUS: &str = "syntax";
+
+/// The folder of the escape corpus of 008, from this crate's root.
+pub const ESCAPE_CORPUS: &str = "analysis/escape-soundness";

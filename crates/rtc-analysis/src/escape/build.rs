@@ -1,0 +1,468 @@
+//! Builds the connection graph of a function from its operations and the summaries of what it calls. The calls of a
+//! function value are resolved as the graph grows: a value may be a function made here, one the callers give, or one
+//! nothing is known of.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::escape::graph::{Graph, Holder, Label, Level, Place, Reason, Target, Var};
+use crate::escape::ops::{Argument, CallOp, CalleeOp, Flow, Join, Op};
+use crate::escape::summary::Summary;
+use crate::model::{FunctionId, FunctionKind, Model, Param};
+use crate::natives::{Arguments, Callback, Native, Returned};
+
+/// The graph of a function, with what the second phase asks of it.
+#[derive(Clone, Debug, Default)]
+pub struct Built {
+    /// The graph.
+    pub graph: Graph,
+    /// The nodes its callers see.
+    pub labels: BTreeMap<Label, Var>,
+    /// The calls of functions of the program: each callee with the node its places are in this graph.
+    pub invocations: Vec<(FunctionId, BTreeMap<Place, Var>)>,
+    /// The function values its callers give that it calls, with the most arguments it gives them.
+    pub callbacks: BTreeMap<Holder, usize>,
+    /// The functions that code not known may call.
+    pub leaked: BTreeSet<FunctionId>,
+}
+
+struct Builder<'m, 'p> {
+    model: &'m Model<'p>,
+    flow: &'m Flow,
+    summaries: &'m [Summary],
+    built: Built,
+    calls: Vec<CallOp>,
+    /// What each call already runs.
+    done: BTreeSet<(usize, Target)>,
+    changed: bool,
+}
+
+/// The graph of the function whose operations are `flow`.
+pub fn build(model: &Model<'_>, flow: &Flow, summaries: &[Summary]) -> Built {
+    let mut builder = Builder {
+        model,
+        flow,
+        summaries,
+        built: Built::default(),
+        calls: Vec::new(),
+        done: BTreeSet::new(),
+        changed: true,
+    };
+    for _ in 0..flow.vars {
+        builder.built.graph.node();
+    }
+    for (label, var) in &flow.labels {
+        builder.add_label(*label, *var);
+    }
+    builder.operations();
+    while std::mem::take(&mut builder.changed) {
+        builder.built.graph.spread_targets();
+        let mut index = 0;
+        while index < builder.calls.len() {
+            let call = builder.calls[index].clone();
+            builder.call(index, &call);
+            index += 1;
+        }
+    }
+    builder.suspended();
+    builder.leaks();
+    builder.built
+}
+
+impl Builder<'_, '_> {
+    fn graph(&mut self) -> &mut Graph {
+        &mut self.built.graph
+    }
+
+    fn add_label(&mut self, label: Label, var: Var) {
+        self.built.labels.insert(label, var);
+        let content = self.graph().content(var);
+        for (node, content) in [(var, false), (content, true)] {
+            let place = Place { label, content };
+            if place.holder().is_some() {
+                self.graph().target(node, Target::Interface(place));
+            } else if matches!(label, Label::CallbackReturn(_)) {
+                self.graph().target(node, Target::Unknown);
+            }
+        }
+        self.changed = true;
+    }
+
+    fn label(&mut self, label: Label) -> Var {
+        if let Some(var) = self.built.labels.get(&label) {
+            return *var;
+        }
+        let var = self.graph().node();
+        self.add_label(label, var);
+        var
+    }
+
+    fn operations(&mut self) {
+        for op in &self.flow.ops {
+            match op {
+                Op::Flow(from, to) => {
+                    self.graph().flow(*from, *to);
+                }
+                Op::Store { value, object } => {
+                    let held = self.graph().content(*object);
+                    self.graph().flow(*value, held);
+                }
+                Op::Load { object, into } => {
+                    let held = self.graph().content(*object);
+                    self.graph().flow(held, *into);
+                }
+                Op::Hold(held, holder) => {
+                    self.graph().hold(*held, *holder);
+                }
+                Op::Raise(var, level, reason, deep) => {
+                    if *deep {
+                        self.graph().raise_all(*var, *level, *reason);
+                    } else {
+                        self.graph().raise(*var, *level, *reason);
+                    }
+                }
+                Op::Function(var, id) => {
+                    self.graph().target(*var, Target::Function(*id));
+                }
+                Op::Unknown(var) => {
+                    let held = self.graph().content(*var);
+                    self.graph().target(*var, Target::Unknown);
+                    self.graph().target(held, Target::Unknown);
+                }
+                Op::Call(call) => self.calls.push(call.clone()),
+            }
+        }
+    }
+
+    /// The node here of what a nested function captures: a variable of this function, or one it captures too.
+    fn outer(&mut self, label: Label) -> Var {
+        let Label::Captured(symbol) = label else { return self.label(label) };
+        match self.flow.variables.get(&symbol) {
+            Some(var) => *var,
+            None => self.label(label),
+        }
+    }
+
+    fn call(&mut self, index: usize, call: &CallOp) {
+        for callee in &call.callees {
+            match callee {
+                CalleeOp::Functions(ids) => {
+                    for id in ids {
+                        self.run(index, call, Target::Function(*id));
+                    }
+                }
+                CalleeOp::Value(var) => {
+                    for target in self.built.graph.targets(*var).clone() {
+                        self.run(index, call, target);
+                    }
+                }
+                CalleeOp::Native(native) => self.native(index, call, *native),
+            }
+        }
+    }
+
+    fn run(&mut self, index: usize, call: &CallOp, target: Target) {
+        if !self.done.insert((index, target)) {
+            return;
+        }
+        self.changed = true;
+        match target {
+            Target::Function(id) => self.invoke(id, call),
+            Target::Settle(promise) => {
+                for argument in &call.arguments {
+                    let held = self.graph().content(promise);
+                    self.graph().flow(argument.value, held);
+                }
+            }
+            Target::Interface(place) => match place.holder() {
+                Some(holder) => self.callback(holder, call),
+                None => self.unknown(call),
+            },
+            Target::Unknown => self.unknown(call),
+        }
+    }
+
+    /// A call of a function nothing is known of: it may keep what it gets and return what lives as long as the core.
+    fn unknown(&mut self, call: &CallOp) {
+        for argument in call.arguments.iter().map(|a| a.value).chain(call.this) {
+            self.graph().raise_all(argument, Level::Core, Reason::UnknownCall);
+        }
+        self.anything(call.result, Reason::UnknownCall);
+        self.anything(call.thrown, Reason::UnknownCall);
+    }
+
+    /// `var` may be any value: what it holds may be an object of the core.
+    fn anything(&mut self, var: Var, reason: Reason) {
+        let held = self.graph().content(var);
+        self.graph().raise(held, Level::Core, reason);
+        self.graph().target(var, Target::Unknown);
+        self.graph().target(held, Target::Unknown);
+    }
+
+    /// A call of a function value the callers give: they resolve it.
+    fn callback(&mut self, holder: Holder, call: &CallOp) {
+        for (position, argument) in call.arguments.iter().enumerate() {
+            let to = self.label(Label::CallbackArgument(holder, position));
+            self.graph().flow(argument.value, to);
+        }
+        let most = self.built.callbacks.entry(holder).or_default();
+        *most = (*most).max(call.arguments.len());
+        let result = self.label(Label::CallbackReturn(holder));
+        self.graph().flow(result, call.result);
+        self.graph().flow(result, call.thrown);
+    }
+
+    /// The node an argument of the callee at `position` goes to: the last parameter takes the rest when it is one.
+    fn parameter(&self, id: FunctionId, position: usize) -> usize {
+        let params = &self.model.functions[id].params;
+        let is_rest = |p: &Param<'_>| matches!(p, Param::Pattern(rtc_swc::ast::Pat::Rest(_)));
+        match params.last() {
+            Some(last) if is_rest(last) => position.min(params.len() - 1),
+            _ => position,
+        }
+    }
+
+    /// Runs function `id` with the arguments of `call`: its summary, with its places at the nodes of this graph.
+    fn invoke(&mut self, id: FunctionId, call: &CallOp) {
+        let summary = &self.summaries[id];
+        let info = &self.model.functions[id];
+        let mut nodes: BTreeMap<Label, Var> = BTreeMap::new();
+        for label in summary.labels() {
+            let node = match label {
+                Label::This if info.kind == FunctionKind::Arrow => self.label(Label::This),
+                Label::This => call.this.unwrap_or_else(|| self.graph().node()),
+                Label::Captured(_) => self.outer(label),
+                Label::Return => call.result,
+                Label::Throw => call.thrown,
+                Label::Task => self.task(call.join),
+                Label::Param(_) | Label::CallbackArgument(..) | Label::CallbackReturn(_) => self.graph().node(),
+            };
+            nodes.insert(label, node);
+        }
+        self.pass(id, &call.arguments, &nodes);
+        let mut places = BTreeMap::new();
+        for (label, node) in &nodes {
+            places.insert(Place { label: *label, content: false }, *node);
+            places.insert(Place { label: *label, content: true }, self.graph().content(*node));
+        }
+        summary.apply(self.graph(), &places);
+        for (holder, count) in summary.callbacks() {
+            let argument = |i| nodes.get(&Label::CallbackArgument(holder, i)).copied();
+            let arguments = (0..count).filter_map(argument);
+            let Some(callee) = places.get(&holder.place()).copied() else { continue };
+            let Some(result) = nodes.get(&Label::CallbackReturn(holder)).copied() else { continue };
+            self.calls.push(CallOp {
+                callees: vec![CalleeOp::Value(callee)],
+                this: None,
+                arguments: arguments.map(|value| Argument { value, spread: false, ty: None }).collect(),
+                result,
+                thrown: call.thrown,
+                join: Join::Floating,
+            });
+        }
+        self.built.invocations.push((id, places));
+    }
+
+    fn pass(&mut self, id: FunctionId, arguments: &[Argument], nodes: &BTreeMap<Label, Var>) {
+        let most = self.model.functions[id].params.len().max(arguments.len());
+        for (position, argument) in arguments.iter().enumerate() {
+            let last = if argument.spread { most } else { position };
+            let value = if argument.spread { self.graph().content(argument.value) } else { argument.value };
+            for position in position..=last {
+                if let Some(to) = nodes.get(&Label::Param(self.parameter(id, position))) {
+                    self.graph().flow(value, *to);
+                }
+            }
+        }
+    }
+
+    /// The task of a call: it lives as long as this function's when it is waited for, and as long as the core when
+    /// nothing says when it ends.
+    fn task(&mut self, join: Join) -> Var {
+        let task = self.graph().node();
+        if join == Join::Floating {
+            self.graph().raise(task, Level::Core, Reason::FloatingPromise);
+        } else {
+            let own = self.label(Label::Task);
+            self.graph().hold(task, own);
+        }
+        task
+    }
+
+    fn native(&mut self, index: usize, call: &CallOp, native: Native) {
+        if self.done.insert((index, Target::Unknown)) {
+            self.changed = true;
+            self.native_values(call, native);
+            if let Some(callback) = native.callback {
+                self.native_callback(call, callback);
+            }
+        }
+        // A function given where native code is not known to call it may be called at any time.
+        for (position, argument) in call.arguments.iter().enumerate() {
+            let known = native.callback.is_some_and(|c| c.takes(position));
+            let kept = matches!(native.arguments, Arguments::Receiver | Arguments::Result);
+            if !known && !kept && !self.built.graph.targets(argument.value).is_empty() {
+                self.changed |= self.graph().raise_all(argument.value, Level::Core, Reason::Native);
+            }
+        }
+    }
+
+    /// Where the arguments of native code go, and where its result comes from.
+    fn native_values(&mut self, call: &CallOp, native: Native) {
+        for argument in &call.arguments {
+            let inside = self.graph().content(argument.value);
+            let value = if argument.spread { inside } else { argument.value };
+            match native.arguments {
+                Arguments::Read => {}
+                Arguments::Receiver => {
+                    if let Some(this) = call.this {
+                        let held = self.graph().content(this);
+                        self.graph().flow(value, held);
+                    }
+                }
+                Arguments::Result => {
+                    let held = self.graph().content(call.result);
+                    self.graph().flow(value, held);
+                }
+                Arguments::ResultHolds => {
+                    let held = self.graph().content(call.result);
+                    self.graph().flow(value, held);
+                    self.graph().merge(inside, held);
+                }
+                Arguments::Kept => {
+                    self.graph().raise_all(value, Level::Core, Reason::Native);
+                }
+            }
+        }
+        if native.arguments == Arguments::Kept
+            && let Some(this) = call.this
+        {
+            self.graph().raise_all(this, Level::Core, Reason::Native);
+        }
+        self.native_result(call, native.result);
+    }
+
+    fn native_result(&mut self, call: &CallOp, result: Returned) {
+        let this = call.this.unwrap_or(call.result);
+        match result {
+            Returned::Scalar | Returned::String | Returned::Fresh => {}
+            Returned::Copy => {
+                let (from, to) = (self.graph().content(this), self.graph().content(call.result));
+                self.graph().merge(from, to);
+            }
+            Returned::Element => {
+                let from = self.graph().content(this);
+                self.graph().flow(from, call.result);
+            }
+            Returned::Receiver => {
+                self.graph().flow(this, call.result);
+            }
+            Returned::Argument => {
+                if let Some(argument) = call.arguments.first() {
+                    self.graph().flow(argument.value, call.result);
+                }
+            }
+            Returned::Accumulated => {
+                let from = self.graph().content(this);
+                self.graph().flow(from, call.result);
+                if let Some(initial) = call.arguments.get(1) {
+                    self.graph().flow(initial.value, call.result);
+                }
+            }
+            Returned::Anything => self.anything(call.result, Reason::Native),
+        }
+    }
+
+    /// The calls native code makes of the function it is given.
+    fn native_callback(&mut self, call: &CallOp, callback: Callback) {
+        let this = call.this.unwrap_or(call.result);
+        let source = match callback {
+            Callback::ArgumentElementToResult => call.arguments.first().map_or(this, |a| a.value),
+            _ => this,
+        };
+        let element = self.graph().content(source);
+        let held = self.graph().content(call.result);
+        let index = self.graph().node();
+        let (arguments, result) = match callback {
+            Callback::Element => (vec![element, index, this], self.graph().node()),
+            Callback::ElementToResult | Callback::ArgumentElementToResult => (vec![element, index, this], held),
+            Callback::Pair => (vec![element, element], self.graph().node()),
+            Callback::Accumulate => (vec![call.result, element, index, this], call.result),
+            Callback::Settled => (vec![element], held),
+            Callback::Executor => (self.settlers(call.result), self.graph().node()),
+        };
+        let floating = callback == Callback::Settled && call.join == Join::Floating;
+        for (position, argument) in call.arguments.iter().enumerate().filter(|(i, _)| callback.takes(*i)) {
+            if floating {
+                // It runs once the promise settles, which nothing waits for.
+                self.graph().raise_all(argument.value, Level::Core, Reason::FloatingPromise);
+                self.graph().raise_all(this, Level::Core, Reason::FloatingPromise);
+                self.anything(call.result, Reason::FloatingPromise);
+                continue;
+            }
+            let arguments = if callback == Callback::Settled && position == 1 { Vec::new() } else { arguments.clone() };
+            self.calls.push(CallOp {
+                callees: vec![CalleeOp::Value(argument.value)],
+                this: None,
+                arguments: arguments.into_iter().map(|value| Argument { value, spread: false, ty: None }).collect(),
+                result,
+                thrown: call.thrown,
+                join: Join::Floating,
+            });
+        }
+    }
+
+    /// The two functions a promise gives its executor: both hold the promise, and what the second gets may be thrown
+    /// anywhere the promise is awaited.
+    fn settlers(&mut self, promise: Var) -> Vec<Var> {
+        let (resolve, reject) = (self.graph().node(), self.graph().node());
+        self.graph().target(resolve, Target::Settle(promise));
+        self.graph().target(reject, Target::Unknown);
+        self.graph().hold(promise, resolve);
+        self.graph().hold(promise, reject);
+        vec![resolve, reject]
+    }
+
+    /// Every value of a function that suspends lives as long as its state.
+    fn suspended(&mut self) {
+        let Some(frame) = self.flow.frame else { return };
+        for var in 0..self.flow.vars {
+            if var != frame && self.graph().find(var) != self.built.graph.find(frame) {
+                self.graph().hold(var, frame);
+            }
+        }
+    }
+
+    /// The functions whose values reach the callers, or live as long as the core: any code may call them.
+    fn leaks(&mut self) {
+        let levels = self.built.graph.levels();
+        let mut seen: BTreeSet<Var> = BTreeSet::new();
+        for (label, var) in &self.built.labels.clone() {
+            let content = self.graph().content(*var);
+            seen.insert(self.graph().find(content));
+            // The parameter itself is a variable of this function.
+            if !matches!(label, Label::Param(_) | Label::This) {
+                seen.insert(self.graph().find(*var));
+            }
+        }
+        for op in &self.flow.ops {
+            let Op::Function(var, id) = op else { continue };
+            let var = self.graph().find(*var);
+            let mut reached = self.built.graph.reached(var, false);
+            reached.insert(var);
+            if reached.iter().any(|v| levels[*v].0 == Level::Core || seen.contains(v)) {
+                self.built.leaked.insert(*id);
+            }
+        }
+    }
+}
+
+impl Callback {
+    /// Whether the argument at `position` is a function native code calls.
+    fn takes(self, position: usize) -> bool {
+        match self {
+            Callback::ArgumentElementToResult => position == 1,
+            Callback::Settled => position < 2,
+            _ => position == 0,
+        }
+    }
+}
