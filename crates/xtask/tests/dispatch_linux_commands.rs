@@ -1,5 +1,5 @@
-//! The dispatch of the commands that need Linux programs (002 T032, 003 FR-027): `engine-compare` and `strict-suite`
-//! read their arguments, stage or find the suite, and on another host run themselves inside Linux through
+//! The dispatch of the commands that need Linux programs (002 T032, 003 FR-027): `engine-compare`, `strict-suite`
+//! and `test262` read their arguments, stage or find the suite, and on another host run themselves inside Linux through
 //! `scripts/test-linux.sh`, here a script that records its arguments and ends with the code in the file `code`.
 
 use std::path::{Path, PathBuf};
@@ -94,6 +94,20 @@ fn strict_suite_reads_its_options_and_finds_the_suite() {
         assert_eq!(args.trim(), "-- cargo xtask strict-suite --release");
         write(&root.join("code"), "1");
         assert!(matches!(run(&root, &["strict-suite"]), Err(Error::Failed(_))));
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn test262_reads_its_options_and_runs_in_linux() {
+    let root = root("test262");
+    assert!(matches!(run(&root, &["test262", "--all"]), Err(Error::Usage(_))));
+    if !cfg!(target_os = "linux") {
+        assert_eq!(run(&root, &["test262", "--filter", "Array"]), Ok(()));
+        let args = std::fs::read_to_string(root.join("linux-args")).expect("ran in Linux");
+        assert_eq!(args.trim(), "-- cargo xtask test262 --filter Array");
+        write(&root.join("code"), "1");
+        assert!(matches!(run(&root, &["test262"]), Err(Error::Failed(_))));
     }
     let _ = std::fs::remove_dir_all(&root);
 }

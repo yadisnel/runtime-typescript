@@ -176,9 +176,7 @@ impl Checker {
             if let (Some(constraint), Some(span)) = (self.types.constraint(*param), spans.get(i)) {
                 let constraint = self.types.substitute(constraint, &map);
                 if !self.assignable(ty, constraint) {
-                    let (shown, wanted) = (self.types.display(ty), self.types.display(constraint));
-                    let message = format!("Type '{shown}' does not satisfy the constraint '{wanted}'.");
-                    self.report_numbered(codes::NOT_ASSIGNABLE, 2344, *span, message);
+                    self.report_unsatisfied(ty, constraint, *span);
                 }
             }
             map.push((*param, ty));
@@ -272,10 +270,18 @@ impl Checker {
         let Some(span) = self.call_type_arg_spans.get(position).copied() else { return };
         let constraint = self.types.substitute(constraint, before);
         if !self.assignable(given, constraint) {
-            let (shown, wanted) = (self.types.display(given), self.types.display(constraint));
-            let message = format!("Type '{shown}' does not satisfy the constraint '{wanted}'.");
-            self.report_numbered(codes::NOT_ASSIGNABLE, 2344, span, message);
+            self.report_unsatisfied(given, constraint, span);
         }
+    }
+
+    /// A type argument that breaks its constraint: the properties it lacks (TS2741), or TS2344 when it lacks none.
+    fn report_unsatisfied(&mut self, given: TypeId, constraint: TypeId, at: Span) {
+        if self.lacks_property(given, constraint) {
+            return self.report_not_fitting(given, constraint, at, false);
+        }
+        let (shown, wanted) = (self.types.display(given), self.types.display(constraint));
+        let message = format!("Type '{shown}' does not satisfy the constraint '{wanted}'.");
+        self.report_numbered(codes::NOT_ASSIGNABLE, 2344, at, message);
     }
 
     /// The signature a generic call uses: the arguments that are not functions are checked first and give their
@@ -453,6 +459,10 @@ impl Checker {
                 self.infer(param.ty, from_param.ty, params, map);
             }
             self.infer(call.ret, from_call.ret, params, map);
+            let told = [call, from_call].map(|signature| signature.predicate.and_then(|predicate| predicate.ty));
+            if let [Some(asked), Some(told)] = told {
+                self.infer(asked, told, params, map);
+            }
         }
     }
 
@@ -470,10 +480,9 @@ impl Checker {
 
     /// Inference into a union target: `T | undefined` takes from a value what is not one of the other members.
     fn infer_union(&mut self, members: &[TypeId], source: TypeId, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
-        let fixed: Vec<TypeId> =
-            members.iter().copied().filter(|m| !matches!(self.types.get(*m), Type::Param(_))).collect();
-        let open: Vec<TypeId> =
-            members.iter().copied().filter(|m| matches!(self.types.get(*m), Type::Param(_))).collect();
+        // A parameter that is not inferred here, `U` in the `T | U` of a method of `Set<T>`, is a member like the others.
+        let is_open = |m: &TypeId| matches!(self.types.get(*m), Type::Param(param) if params.contains(param));
+        let (open, fixed): (Vec<TypeId>, Vec<TypeId>) = members.iter().copied().partition(is_open);
         // A member that names the parameters inside (`T[]`, `PromiseLike<T>`, `(x: T) => U`) infers from the members of
         // the value of its kind; the rest goes to the bare parameters.
         let mut taken = Vec::new();

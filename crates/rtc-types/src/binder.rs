@@ -484,13 +484,24 @@ impl Checker {
     /// Reports an error whose code covers several official numbers, with the one the official compiler gives it
     /// (0 when the code's row says it).
     pub fn report_numbered(&mut self, code: &'static str, official: u32, span: Span, message: String) {
+        self.report_labelled(code, official, span, (message, String::new()));
+    }
+
+    /// The same with the label of the span.
+    pub fn report_labelled(
+        &mut self,
+        code: &'static str,
+        official: u32,
+        span: Span,
+        (message, label): (String, String),
+    ) {
         self.diagnostics.push(Diagnostic {
             code,
             file: self.file,
             start: offset(span.lo),
             end: offset(span.hi),
             message,
-            label: String::new(),
+            label,
             official,
         });
     }

@@ -6,7 +6,7 @@ use crate::binder::Checker;
 use crate::intern::{Type, TypeId, well_known};
 
 /// The generics of the library whose type arguments the checker reads.
-const LIBRARY: [&str; 13] = [
+const LIBRARY: [&str; 14] = [
     "Promise",
     "PromiseLike",
     "Generator",
@@ -20,6 +20,7 @@ const LIBRARY: [&str; 13] = [
     "ArrayIterator",
     "MapIterator",
     "SetIterator",
+    "IteratorObject",
 ];
 
 /// The names of the members that give an iterator.
@@ -27,7 +28,7 @@ const ITERATOR: &str = "[Symbol.iterator]";
 const ASYNC_ITERATOR: &str = "[Symbol.asyncIterator]";
 
 /// The generics a `for…of` or a `for await…of` iterates, whose first type argument is the element.
-const ITERATED: [&str; 9] = [
+const ITERATED: [&str; 10] = [
     "Generator",
     "Iterable",
     "IterableIterator",
@@ -37,6 +38,7 @@ const ITERATED: [&str; 9] = [
     "ArrayIterator",
     "MapIterator",
     "SetIterator",
+    "IteratorObject",
 ];
 
 /// The generics that `for await…of` alone iterates.
@@ -121,7 +123,7 @@ impl Checker {
     }
 
     /// The type argument `index` of an instance of one of the library generics `names`.
-    fn library_argument(&mut self, ty: TypeId, names: &[&str], index: usize) -> Option<TypeId> {
+    pub(crate) fn library_argument(&mut self, ty: TypeId, names: &[&str], index: usize) -> Option<TypeId> {
         let ty = self.unaliased(ty);
         let Type::Instance { generic, args } = self.types.get(ty) else { return None };
         let is_one = names.iter().any(|n| self.library_generics.get(*n) == Some(generic));
@@ -179,17 +181,6 @@ impl Checker {
             "The return type of an async function or method must be the global Promise<T> type. Did you mean to write 'Promise<{shown}>'?"
         );
         self.report_official(1064, annotation.type_ann.span(), message);
-    }
-
-    /// The type `await` gives a value: what a promise holds, member by member, and the value itself otherwise.
-    pub(crate) fn awaited(&mut self, ty: TypeId) -> TypeId {
-        let members: Vec<TypeId> = self
-            .types
-            .members(ty)
-            .into_iter()
-            .map(|m| self.library_argument(m, &["Promise", "PromiseLike"], 0).map_or(m, |inner| self.awaited(inner)))
-            .collect();
-        self.types.union(&members)
     }
 
     /// Whether only `for await…of` iterates a value of type `ty`.
