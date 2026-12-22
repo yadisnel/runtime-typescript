@@ -51,7 +51,7 @@ impl FunctionCx<'_, '_> {
     }
 
     /// The `ToNumber` of ECMAScript.
-    fn number_of(&mut self, value: Value, span: Span) -> Lower<Value> {
+    pub fn number_of(&mut self, value: Value, span: Span) -> Lower<Value> {
         match self.ty(value) {
             Type::F64 => Ok(value),
             Type::Str => Ok(self.call_runtime("rt_string_to_number", vec![value])),
@@ -66,7 +66,7 @@ impl FunctionCx<'_, '_> {
         }
     }
 
-    fn int32_of(&mut self, value: Value) -> Value {
+    pub fn int32_of(&mut self, value: Value) -> Value {
         self.body.emit(Op::Convert { op: ConvertOp::ToInt, ty: Type::I32, arg: value }, Type::I32)
     }
 
@@ -161,9 +161,17 @@ impl FunctionCx<'_, '_> {
             (Type::F64, _) => Ok(self.float(FloatCond::Eq, left, right)),
             (Type::I1, _) => Ok(self.body.emit(Op::Icmp { cond: IntCond::Eq, args: [left, right] }, Type::I1)),
             (Type::Str, _) => Ok(self.binary(Bin::Streq, left, right, Type::I1)),
+            (Type::BigInt, _) => Ok(self.equal_bigints(left, right)),
             (Type::Null | Type::Undefined, _) => Ok(self.boolean(true)),
             (ty, _) => self.fail(span, format!("the equality of values of type {ty}")),
         }
+    }
+
+    /// Whether two `bigint` values are the same number.
+    pub fn equal_bigints(&mut self, left: Value, right: Value) -> Value {
+        let order = self.call_runtime("rt_bigint_compare", vec![left, right]);
+        let zero = self.int(Type::I32, 0);
+        self.compare(IntCond::Eq, order, zero)
     }
 
     /// `left == right`, where one side is `null` or `undefined` (003).

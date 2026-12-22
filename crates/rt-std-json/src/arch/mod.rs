@@ -1,8 +1,8 @@
 //! The choice at run time between the portable code and the instructions of the processor.
 //!
-//! It is the only module of the crate with `unsafe` (D-073): a function with `#[target_feature]` is called after
+//! It is the only module of the crate with `unsafe` (D-076): a function with `#[target_feature]` is called after
 //! checking that the processor has those instructions. SSE2 and NEON belong to every processor of their architecture.
-#![expect(unsafe_code, reason = "the calls to the vector code, in the module that D-073 allows")]
+#![expect(unsafe_code, reason = "the calls to the vector code, in the module that D-076 allows")]
 
 use crate::scan::{BLOCK, Masks, Walk};
 

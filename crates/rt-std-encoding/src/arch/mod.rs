@@ -1,11 +1,11 @@
 //! The choice at run time between the portable code and the instructions of the processor.
 //!
-//! It is the only module of the crate with `unsafe` (D-074): a function with `#[target_feature]` is called after
+//! It is the only module of the crate with `unsafe` (D-077): a function with `#[target_feature]` is called after
 //! checking that the processor has those instructions. NEON belongs to every arm64 processor.
 //!
 //! Each function converts the first blocks of its input and returns how many groups it did, which is zero for the portable
 //! code. A decoder stops before a block with a character that has no value.
-#![expect(unsafe_code, reason = "the calls to the vector code, in the module that D-074 allows")]
+#![expect(unsafe_code, reason = "the calls to the vector code, in the module that D-077 allows")]
 
 #[cfg(target_arch = "x86_64")]
 mod avx2;
