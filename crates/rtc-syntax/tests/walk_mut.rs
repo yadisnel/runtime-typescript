@@ -1,9 +1,10 @@
 //! The walk that changes expressions meets every one, wherever it is.
 
-use rtc_swc::ast::{Expr, Lit, Number};
+use rtc_swc::ast::{Decl, EmptyStmt, Expr, Lit, Number, Stmt};
+use rtc_swc::common::DUMMY_SP;
 use rtc_syntax::parse::{FileKind, parse_file};
 use rtc_syntax::walk::{Visit, walk_expr, walk_module};
-use rtc_syntax::walk_mut::change_expressions;
+use rtc_syntax::walk_mut::{Change, change_expression, change_expressions, change_module};
 
 /// Every place an expression can be in, each with a number.
 const EVERYWHERE: &str = r"
@@ -94,4 +95,59 @@ fn the_parts_of_an_expression_come_before_it() {
     let calls: Vec<usize> =
         order.iter().enumerate().filter(|(_, kind)| Some(**kind) == order.last().copied()).map(|(at, _)| at).collect();
     assert_eq!((calls.len(), calls.last().copied()), (2, Some(order.len() - 1)));
+}
+
+/// Puts an empty statement after each enum.
+#[derive(Default)]
+struct AfterEnums {
+    expressions: usize,
+    empties: usize,
+}
+
+impl Change for AfterEnums {
+    fn expr(&mut self, _expr: &mut Expr) {
+        self.expressions += 1;
+    }
+
+    fn decl(&mut self, decl: &mut Decl) -> Vec<Stmt> {
+        if !matches!(decl, Decl::TsEnum(_)) {
+            return Vec::new();
+        }
+        // The initializers of the enum are met before it.
+        assert_eq!(self.expressions, self.empties + 1);
+        self.empties += 1;
+        vec![Stmt::Empty(EmptyStmt { span: DUMMY_SP })]
+    }
+}
+
+impl<'a> Visit<'a> for AfterEnums {
+    fn stmt(&mut self, stmt: &'a Stmt) {
+        self.empties += usize::from(matches!(stmt, Stmt::Empty(_)));
+        rtc_syntax::walk::walk_stmt(self, stmt);
+    }
+}
+
+#[test]
+fn a_statement_goes_after_a_declaration_in_every_list() {
+    let text =
+        "enum A { a = 1 } export enum B { b = 2 } function f() { enum C { c = 3 } } namespace N { enum D { d = 4 } }";
+    let mut module = parse_file(text.as_bytes(), FileKind::Ts).program.expect("the text parses");
+    let mut change = AfterEnums::default();
+    change_module(&mut module, &mut change);
+    assert_eq!((change.expressions, change.empties), (4, 4));
+    let mut found = AfterEnums::default();
+    walk_module(&mut found, &module);
+    assert_eq!(found.empties, 4);
+    assert_eq!(module.body.len(), 6);
+}
+
+#[test]
+fn one_expression_is_changed_alone() {
+    let mut value = Expr::Lit(Lit::Num(Number { span: DUMMY_SP, value: 1.0, raw: None }));
+    change_expression(&mut value, &mut |expr| {
+        if let Expr::Lit(Lit::Num(number)) = expr {
+            number.value += 1.0;
+        }
+    });
+    assert!(matches!(value, Expr::Lit(Lit::Num(Number { value: 2.0, .. }))));
 }

@@ -6,13 +6,13 @@
 
 - [ ] T001 [US1] `crates/rtc-tests/strict/accepted/numbers-*.ts` and `rejected/num-*.ts`: literals, widening matrix, mixed operands, narrowing errors, `/` and `%` on every integer type with negative operands, `idiv` and `irem`; fail first (FR-001, FR-002, FR-003, FR-004, FR-005)
 - [x] T002 [US1] `crates/rtc-types/src/numeric.rs`: types, literal range and fraction checks, widening matrix, operator result types (FR-001, FR-002, FR-003, FR-004, FR-005)
-- [ ] T003 [US1] codegen test that the `sum` example uses integer adds only, inspected through the Cranelift IR dump (FR-001, SC-002)
-- [ ] T004 [P] [US1] bitwise operators on every width and on `number` with `ToInt32` and `ToUint32` (FR-007)
+- [x] T003 [US1] codegen test that the `sum` example uses integer adds only, inspected through the Cranelift IR dump (FR-001, SC-002)
+- [x] T004 [P] [US1] bitwise operators on every width and on `number` with `ToInt32` and `ToUint32` (FR-007)
 
 ## Phase 2: story 2, overflow (P1)
 
-- [ ] T005 [US2] `crates/rtc-tests/overflow/`: programs that overflow each operator in development and release builds, with expected outputs (FR-006)
-- [ ] T006 [US2] `crates/rtc-lower/src/overflow.rs`: checked arithmetic in development, wrapping in release; `ERR_INT_OVERFLOW`, `ERR_DIV_ZERO` (FR-006)
+- [x] T005 [US2] `crates/rtc-tests/overflow/`: programs that overflow each operator in development and release builds, with expected outputs (FR-006)
+- [x] T006 [US2] `crates/rtc-lower/src/overflow.rs`: checked arithmetic in development, wrapping in release; `ERR_INT_OVERFLOW`, `ERR_DIV_ZERO` (FR-006)
 
 ## Phase 3: story 3, integer inference (P1)
 

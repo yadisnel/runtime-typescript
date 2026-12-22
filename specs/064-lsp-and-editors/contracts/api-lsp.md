@@ -16,7 +16,7 @@ A Language Server Protocol 3.17 server over standard input and output, using the
 notification
 ```
 
-Diagnostics of 016 and lint findings of 063, on open, change (debounced 100 ms) and save.
+Diagnostics of 016 and lint findings of 063, on open, change (debounced 100 ms) and save. After a change, the server checks the document with what it imports, and 400 ms later the whole project.
 
 ### `textDocument/completion`
 

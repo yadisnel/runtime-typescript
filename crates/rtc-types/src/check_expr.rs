@@ -1637,7 +1637,9 @@ impl Checker {
             return;
         }
         let numeric = self.types.union(&[well_known::NUMBER, well_known::BIGINT]);
-        let both_numeric = self.assignable(wide_left, numeric) && self.assignable(wide_right, numeric);
+        // An `i64` or a `u64` is no `number`, and is ordered like one.
+        let both_numeric =
+            [wide_left, wide_right].into_iter().all(|ty| self.is_native_number(ty) || self.assignable(ty, numeric));
         if both_numeric || self.comparable(wide_left, wide_right) {
             return;
         }

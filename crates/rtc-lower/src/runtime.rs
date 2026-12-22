@@ -29,6 +29,13 @@ const ENTRIES: &[Entry] = &[
         safepoint: true,
         nothrow: false,
     },
+    Entry {
+        name: "rt_integer_to_string",
+        params: &[Type::I64, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
     text_of_number("rt_number_to_exponential"),
     text_of_number("rt_number_to_fixed"),
     text_of_number("rt_number_to_precision"),

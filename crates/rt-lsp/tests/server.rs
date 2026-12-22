@@ -8,7 +8,7 @@ use std::thread::sleep;
 use rt_json_core::{Value, parse};
 use rt_lsp::message::{ErrorCode, object, read, write};
 use rt_lsp::overlay::Overlay;
-use rt_lsp::server::{DEBOUNCE, Found, Language, Refusal, serve};
+use rt_lsp::server::{DEBOUNCE, Found, Language, Published, Refusal, SETTLE, serve};
 use rt_lsp::uri;
 
 struct Words {
@@ -22,6 +22,14 @@ impl Language for Words {
 
     fn open(&mut self, folders: Vec<PathBuf>) {
         self.folders = folders;
+    }
+
+    fn glance(&mut self, path: &str, documents: &Overlay) -> Option<Published> {
+        let text = &documents.get(path)?.text;
+        assert!(!text.contains("broken"), "the glance broke");
+        // Only the whole project says what is wrong with a manifest.
+        let found = text.matches("wrong").map(Value::from).collect();
+        (!text.contains("manifest")).then(|| (uri::of(path), found))
     }
 
     fn check(&mut self, documents: &Overlay) -> Found {
@@ -164,20 +172,44 @@ fn a_request_that_is_cancelled_before_its_turn_is_not_answered_with_a_result() {
     assert_eq!(code(&messages, 3), None);
 }
 
+fn change(version: u32, text: &str) -> String {
+    let document = format!(r#"{{"uri":"file:///p/a.ts","version":{version}}}"#);
+    format!(
+        r#"{{"method":"textDocument/didChange","params":{{"textDocument":{document},"contentChanges":[{{"text":"{text}"}}]}}}}"#
+    )
+}
+
+#[test]
+fn a_change_is_checked_alone_and_the_projects_when_the_editor_rests() {
+    let messages = session(move |sender| {
+        let send = |messages: &[&str]| sender.send(wire(messages)).expect("the session");
+        let other = OPEN.replace("a.ts", "b.ts");
+        send(&[START, OPEN, &other, r#"{"method":"textDocument/didSave","params":{}}"#]);
+        send(&[&change(2, "wrong wrong")]);
+        sleep(DEBOUNCE * 2);
+        send(&[&change(3, "right")]);
+        sleep(DEBOUNCE * 2);
+        send(&[&change(4, "wrong manifest")]);
+        sleep(DEBOUNCE * 2);
+        send(&[&change(5, "broken")]);
+        sleep(DEBOUNCE * 2 + SETTLE);
+        send(&[STOP, EXIT]);
+    })
+    .1;
+    let (a, b) = ("file:///p/a.ts", "file:///p/b.ts");
+    assert_eq!(published(&messages), [(a, 1), (b, 1), (a, 2), (a, 0), (b, 1)]);
+    let logged = messages.iter().filter_map(|m| m.get("params")?.get("message")?.as_str());
+    assert_eq!(logged.filter(|line| line.contains("the glance broke")).count(), 1);
+}
+
 #[test]
 fn the_documents_are_checked_when_they_are_left_alone() {
-    let change = |version: u32, text: &str| {
-        let document = format!(r#"{{"uri":"file:///p/a.ts","version":{version}}}"#);
-        format!(
-            r#"{{"method":"textDocument/didChange","params":{{"textDocument":{document},"contentChanges":[{{"text":"{text}"}}]}}}}"#
-        )
-    };
     let messages = session(move |sender| {
         let send = |messages: &[&str]| sender.send(wire(messages)).expect("the session");
         send(&[START, OPEN, &change(2, "wrong wrong"), &change(3, "wrong wrong wrong")]);
-        sleep(DEBOUNCE * 5);
+        sleep(DEBOUNCE * 3 + SETTLE);
         send(&[&change(4, "right")]);
-        sleep(DEBOUNCE * 5);
+        sleep(DEBOUNCE * 3 + SETTLE);
         send(&[&change(5, "wrong"), r#"{"method":"textDocument/didSave","params":{}}"#]);
         send(&[r#"{"method":"textDocument/didClose","params":{"textDocument":{"uri":"file:///p/a.ts"}}}"#]);
         sleep(DEBOUNCE * 5);
@@ -185,7 +217,7 @@ fn the_documents_are_checked_when_they_are_left_alone() {
     })
     .1;
     let uri = "file:///p/a.ts";
-    assert_eq!(published(&messages), [(uri, 3), (uri, 0), (uri, 1), (uri, 0)]);
+    assert_eq!(published(&messages), [(uri, 3), (uri, 3), (uri, 0), (uri, 1), (uri, 0)]);
 }
 
 #[test]
