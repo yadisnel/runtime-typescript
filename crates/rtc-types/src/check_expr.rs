@@ -100,7 +100,12 @@ impl Checker {
             Expr::Tpl(template) => self.template(template),
             Expr::TaggedTpl(tagged) => self.tagged_template(tagged),
             Expr::Await(wait) => {
-                let ty = self.check_expr(&wait.arg, expected);
+                // What is awaited gives the value itself or a promise of it.
+                let context = expected.filter(|e| *e != well_known::ERROR).map(|value| {
+                    let promise = self.library_instance("PromiseLike", vec![value]);
+                    self.types.union(&[value, promise])
+                });
+                let ty = self.check_expr(&wait.arg, context);
                 self.awaited(ty)
             }
             // A target of the error type (an auto-typed `let`) types nothing.
@@ -125,7 +130,7 @@ impl Checker {
             Expr::Class(class) => self.class_expr(class, expected),
             Expr::OptChain(chain) => self.optional_chain(chain),
             Expr::Seq(seq) => self.sequence(seq, expected),
-            Expr::New(new) => self.new_instance(new),
+            Expr::New(new) => self.new_instance(new, expected),
             _ => well_known::ERROR,
         }
     }
@@ -157,7 +162,9 @@ impl Checker {
                 self.mark_growing(member, false);
                 let object = self.check_expr(&member.obj, None);
                 let defined = self.non_null(object);
-                (object, self.member_of(member, defined))
+                let read = self.member_of(member, defined);
+                let narrowed = self.narrowed_path(member).and_then(|symbol| self.narrowed(symbol));
+                (object, narrowed.unwrap_or(read))
             }
             OptChainBase::Call(call) => {
                 let callee = self.check_expr(&call.callee, None);
@@ -297,6 +304,9 @@ impl Checker {
     pub(crate) fn unbound_name(&mut self, ident: &Ident) -> TypeId {
         let name: &str = &ident.sym;
         if let Some(ty) = builtins::global(&mut self.types, name) {
+            return ty;
+        }
+        if let Some(ty) = self.library_value(name) {
             return ty;
         }
         // The globals of Node.js are not in an rt project's library: the official compiler suggests its types.
@@ -572,7 +582,7 @@ impl Checker {
         let rets: Vec<TypeId> = signatures.iter().map(|s| s.ret).collect();
         let ret = self.types.union(&rets);
         let predicate = union_predicate(&signatures, &mut self.types);
-        let calls = vec![Signature { params, ret, type_params: Vec::new(), predicate, method: false }];
+        let calls = vec![Signature { predicate, ..Signature::new(params, ret) }];
         Some(self.types.intern(Type::Object { properties: Vec::new(), calls }))
     }
 
@@ -692,8 +702,21 @@ impl Checker {
                 Some(constraint) if constraint != object => self.indexed(constraint, index),
                 _ => well_known::ERROR,
             },
+            Type::Object { properties, .. } => self.indexed_member(object, &properties, index),
             _ => well_known::ERROR,
         }
+    }
+
+    /// `object[index]` of an object: the property a literal names, or what an index signature gives.
+    fn indexed_member(&mut self, object: TypeId, properties: &[Property], index: TypeId) -> TypeId {
+        if let Some(name) = self.literal_name(index)
+            && let Some(ty) = self.own_property(object, &name)
+        {
+            let optional = properties.iter().any(|p| p.name == name && p.optional);
+            return if optional { self.types.union(&[ty, well_known::UNDEFINED]) } else { ty };
+        }
+        let found = self.indexed_by_signature(object, index);
+        found.map_or(well_known::ERROR, |ty| self.types.union(&[ty, well_known::UNDEFINED]))
     }
 
     /// The type of the property `name` of a value of type `object`, `None` when it has no such property.
@@ -717,11 +740,14 @@ impl Checker {
                     .iter()
                     .find(|p| p.name == name)
                     .map(|p| if p.optional { self.types.union(&[p.ty, well_known::UNDEFINED]) } else { p.ty });
-                own.or_else(|| if calls.is_empty() { None } else { builtins::function_member(name) })
+                own.or_else(|| self.string_index(&properties, name))
+                    .or_else(|| if calls.is_empty() { None } else { builtins::function_member(name) })
                     .or_else(|| builtins::object_member(&mut self.types, name))
-                    .or_else(|| self.unwritten_member(&properties, name))
             }
-            Type::String | Type::StringLiteral(_) => builtins::string_member(&mut self.types, name),
+            Type::String | Type::StringLiteral(_) => {
+                let string = self.library_type("String")?;
+                self.own_property(string, name).or_else(|| builtins::object_member(&mut self.types, name))
+            }
             Type::Number | Type::NumberLiteral(_) => builtins::number_member(&mut self.types, name),
             Type::BigInt => builtins::bigint_member(&mut self.types, name),
             Type::Boolean | Type::BooleanLiteral(_) => builtins::boolean_member(&mut self.types, name),
@@ -736,11 +762,7 @@ impl Checker {
                 .or_else(|| builtins::function_member(name))
                 .or_else(|| builtins::object_member(&mut self.types, name)),
             // A member of a type parameter is a member of its constraint.
-            Type::Param(param) => {
-                let constraint = self.types.constraint(param)?;
-                let found = self.property(constraint, name)?;
-                Some(self.returning_receiver(found, constraint, object))
-            }
+            Type::Param(param) => self.constraint_member(param, object, name),
             // A member of a utility over type parameters is a member of the utility over their constraints.
             Type::Utility { .. } => {
                 let apparent = self.apparent_utility(object);
@@ -754,11 +776,26 @@ impl Checker {
         }
     }
 
+    /// The member `name` of a value of a type parameter, read from its constraint.
+    fn constraint_member(&mut self, param: u32, object: TypeId, name: &str) -> Option<TypeId> {
+        let constraint = self.types.constraint(param)?;
+        let found = self.property(constraint, name)?;
+        Some(self.returning_receiver(found, constraint, object))
+    }
+
+    /// What the string index signature of an object gives a property it does not declare, `undefined` included.
+    fn string_index(&mut self, properties: &[Property], name: &str) -> Option<TypeId> {
+        let index = properties.iter().find(|p| p.name == crate::intern::STRING_INDEX_KEY)?.ty;
+        (!crate::intern::is_signature_key(name)).then(|| self.types.union(&[index, well_known::UNDEFINED]))
+    }
+
     pub(crate) fn missing_property(&mut self, object: TypeId, name: &str, at: Span) {
         let names: Vec<String> = match self.types.get(object) {
-            Type::Object { properties, .. } => {
-                properties.iter().filter(|p| !crate::library::is_hidden(&p.name)).map(|p| p.name.clone()).collect()
-            }
+            Type::Object { properties, .. } => properties
+                .iter()
+                .filter(|p| !crate::intern::is_signature_key(&p.name))
+                .map(|p| p.name.clone())
+                .collect(),
             Type::String | Type::StringLiteral(_) => builtins::STRING_MEMBERS.iter().map(|m| (*m).to_owned()).collect(),
             Type::Number | Type::NumberLiteral(_) => builtins::NUMBER_MEMBERS.iter().map(|m| (*m).to_owned()).collect(),
             Type::Array { readonly: true, .. } | Type::Tuple { readonly: true, .. } => {
@@ -857,7 +894,7 @@ impl Checker {
     }
 
     /// The arguments of a call that has no signature to fit them to, checked as expressions.
-    fn check_args_alone(&mut self, args: &[rtc_swc::ast::ExprOrSpread]) {
+    pub(crate) fn check_args_alone(&mut self, args: &[rtc_swc::ast::ExprOrSpread]) {
         for arg in args {
             self.check_expr(&arg.expr, None);
         }
@@ -886,7 +923,13 @@ impl Checker {
             && calls.len() > 1
         {
             let calls = calls.clone();
-            return self.call_overloads(span, callee, &calls, args);
+            return self.overloaded_call((span, called_at(callee, span)), &calls, args);
+        }
+        if !self.check_receiver(span, callee, &signature) {
+            self.call_type_args_span = None;
+            self.call_expected = None;
+            self.check_args_alone(args);
+            return signature.ret;
         }
         let resolved = self.resolved_callee(callee);
         self.ir.call(self.file, span, resolved);
@@ -898,10 +941,7 @@ impl Checker {
             self.check_args_alone(args);
             return well_known::ERROR;
         }
-        // The parameters whose declared type is a bare type parameter: their arguments infer it, and the official
-        // compiler checks them without looking for excess properties.
-        let inferring: Vec<bool> =
-            signature.params.iter().map(|p| matches!(self.types.get(p.ty), Type::Param(_))).collect();
+        let inferring: Vec<bool> = signature.params.iter().map(|p| self.is_bare_parameter(p.ty)).collect();
         let signature = if signature.type_params.is_empty() {
             signature
         } else {
@@ -912,17 +952,35 @@ impl Checker {
             self.record_instantiation(callee, span, arguments, !given.is_empty());
             instantiated
         };
+        self.fit_arguments((span, callee), &signature, args, &inferring)
+    }
+
+    /// The result of a call through `signature`, its arguments checked against the parameters.
+    fn fit_arguments(
+        &mut self,
+        (span, callee): (Span, &Expr),
+        signature: &Signature,
+        args: &[rtc_swc::ast::ExprOrSpread],
+        inferring: &[bool],
+    ) -> TypeId {
         if args.iter().any(|a| a.spread.is_some()) {
-            return self.spread_call(&signature, args);
+            return self.spread_call(signature, args);
         }
-        let (min, max) = (signature.min_args(), signature.max_args());
+        let (min, max) = (self.least_arguments(signature), signature.max_args());
         if args.len() < min || max.is_some_and(|max| args.len() > max) {
             self.report_arity(called_at(callee, span), args, min, max);
             self.check_args_alone(args);
             return signature.ret;
         }
-        self.check_arguments(&signature, args, &inferring);
+        self.check_arguments(signature, args, inferring);
         signature.ret
+    }
+
+    /// How few arguments a call may pass: the last parameters may be left out when they take `void`.
+    pub(crate) fn least_arguments(&self, signature: &Signature) -> usize {
+        let required = &signature.params[..signature.min_args()];
+        let takes_void = |p: &&crate::intern::Parameter| self.types.members(p.ty).contains(&well_known::VOID);
+        required.len() - required.iter().rev().take_while(takes_void).count()
     }
 
     /// What a call of `callee`, with one signature, calls: a declared function, a method of its receiver, or a value.
@@ -947,15 +1005,25 @@ impl Checker {
         }
     }
 
+    /// What an argument for a parameter may be: its type, and `undefined` when the parameter is optional.
+    fn argument_type(&mut self, param: &crate::intern::Parameter) -> TypeId {
+        if param.optional { self.types.union(&[param.ty, well_known::UNDEFINED]) } else { param.ty }
+    }
+
     /// The arguments of a call against the parameters of its signature: the official compiler reports the first
     /// argument that does not fit, and checks the others as expressions.
-    fn check_arguments(&mut self, signature: &Signature, args: &[rtc_swc::ast::ExprOrSpread], inferring: &[bool]) {
+    pub(crate) fn check_arguments(
+        &mut self,
+        signature: &Signature,
+        args: &[rtc_swc::ast::ExprOrSpread],
+        inferring: &[bool],
+    ) {
         let mut failed = false;
         for (i, arg) in args.iter().enumerate() {
             let param = signature.params.get(i).or_else(|| signature.params.last());
             let target = match param {
                 Some(p) if p.rest => self.element_of(p.ty),
-                Some(p) => p.ty,
+                Some(p) => self.argument_type(p),
                 None => well_known::ERROR,
             };
             if failed {
@@ -963,13 +1031,8 @@ impl Checker {
                 continue;
             }
             let before = self.diagnostics.len();
-            // An optional parameter takes `undefined` too, which no literal of these kinds can be.
-            let literal = matches!(arg.expr.as_ref(), Expr::Object(_) | Expr::Array(_) | Expr::Arrow(_) | Expr::Fn(_));
-            let optional = param.is_some_and(|p| p.optional && !p.rest) && !literal;
-            if optional || inferring.get(i).copied().unwrap_or(false) {
+            if inferring.get(i).copied().unwrap_or(false) {
                 let ty = self.check_expr(&arg.expr, Some(target));
-                let undefined = optional && self.types.members(ty).contains(&well_known::UNDEFINED);
-                let target = if undefined { self.types.union(&[target, well_known::UNDEFINED]) } else { target };
                 if !self.assignable(ty, target) {
                     self.report_misfit(&arg.expr, ty, target, arg.expr.span(), true);
                 }
@@ -980,98 +1043,10 @@ impl Checker {
         }
     }
 
-    /// A call of a function with overloads, some of which its type arguments and the number of its arguments leave
-    /// out: when one is left, it is called as if it were alone.
-    fn call_overloads(
-        &mut self,
-        span: Span,
-        callee: &Expr,
-        calls: &[Signature],
-        args: &[rtc_swc::ast::ExprOrSpread],
-    ) -> TypeId {
-        let given = self.call_type_args.len();
-        let takes = |checker: &Self, params: &[u32]| checker.takes_type_arguments(params, given);
-        if let Some(at) = self.call_type_args_span
-            && !calls.iter().any(|c| takes(self, &c.type_params))
-        {
-            self.report_overload_type_arguments(calls, given, at);
-            self.call_type_args_span = None;
-            self.check_args_alone(args);
-            return well_known::ERROR;
-        }
-        let spreads = args.iter().any(|a| a.spread.is_some());
-        let fitting: Vec<usize> = (0..calls.len())
-            .filter(|i| given == 0 || takes(self, &calls[*i].type_params))
-            .filter(|i| {
-                spreads || (args.len() >= calls[*i].min_args() && calls[*i].max_args().is_none_or(|m| args.len() <= m))
-            })
-            .collect();
-        let [only] = fitting.as_slice() else {
-            return self.overloaded_call(span, called_at(callee, span), calls, args);
-        };
-        let alone = self.types.intern(Type::Object { properties: Vec::new(), calls: vec![calls[*only].clone()] });
-        let ty = self.call_type(span, callee, alone, args);
-        self.ir.call(self.file, span, crate::ir::Callee::Overload(*only));
-        ty
-    }
-
-    /// A call of a function with overloads: the first signature whose arity and parameter types the arguments
-    /// fit, or `type::no-overload` at the call (TS2769).
-    fn overloaded_call(
-        &mut self,
-        span: Span,
-        called: Span,
-        calls: &[Signature],
-        args: &[rtc_swc::ast::ExprOrSpread],
-    ) -> TypeId {
-        let arg_types: Vec<TypeId> = args.iter().map(|a| self.check_expr(&a.expr, None)).collect();
-        // Each overload that takes that many arguments, with the first argument it rejects.
-        let mut by_arity: Vec<(Signature, (usize, TypeId, TypeId))> = Vec::new();
-        for (index, signature) in calls.iter().enumerate() {
-            if arg_types.len() < signature.min_args() || signature.max_args().is_some_and(|max| arg_types.len() > max) {
-                continue;
-            }
-            // A generic overload takes the type arguments its arguments infer.
-            let signature = if signature.type_params.is_empty() {
-                signature.clone()
-            } else {
-                self.instantiate_call(signature, &[], &arg_types, None)
-            };
-            match self.first_misfit(&signature, &arg_types) {
-                None => {
-                    if !calls[index].type_params.is_empty() {
-                        self.record_type_arguments(span);
-                    }
-                    self.ir.call(self.file, span, crate::ir::Callee::Overload(index));
-                    return signature.ret;
-                }
-                Some(misfit) => by_arity.push((signature, misfit)),
-            }
-        }
-        // No overload takes that many arguments: an arity error over all of them. Only one does: its own error.
-        match by_arity.as_slice() {
-            [] => {
-                let min = calls.iter().map(Signature::min_args).min().unwrap_or(0);
-                let max = calls.iter().map(Signature::max_args).try_fold(0, |most, max| max.map(|m| most.max(m)));
-                self.report_arity(called, args, min, max);
-                return well_known::ERROR;
-            }
-            [(only, (i, ty, target))] => {
-                let message = self.not_assignable(*ty, *target, true);
-                self.report(codes::NOT_ASSIGNABLE, args[*i].expr.span(), message);
-                return only.ret;
-            }
-            _ => {}
-        }
-        // The official compiler names the argument the last overload rejects, or the call when no arity fits.
-        let last = calls.last().expect("two or more overloads");
-        let at = arg_types
-            .iter()
-            .enumerate()
-            .find(|(i, ty)| last.params.get(*i).is_some_and(|p| !p.rest && !self.assignable(**ty, p.ty)))
-            .map_or(span, |(i, _)| args[i].expr.span());
-        self.report(codes::NO_OVERLOAD, at, "No overload matches this call.".to_owned());
-        well_known::ERROR
+    /// Whether a parameter's declared type is a bare type parameter: its argument infers it, and the official compiler
+    /// checks it without looking for excess properties.
+    pub(crate) fn is_bare_parameter(&self, ty: TypeId) -> bool {
+        matches!(self.types.get(ty), Type::Param(_))
     }
 
     /// The first argument that does not fit its parameter of `signature`, with its type and the parameter's.
@@ -1082,18 +1057,20 @@ impl Checker {
     ) -> Option<(usize, TypeId, TypeId)> {
         arg_types.iter().enumerate().find_map(|(i, ty)| {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest))?;
-            let target = match param {
-                p if p.rest => self.element_of(p.ty),
-                p if p.optional => self.types.union(&[p.ty, well_known::UNDEFINED]),
-                p => p.ty,
-            };
+            let target = if param.rest { self.element_of(param.ty) } else { self.argument_type(param) };
             (!self.assignable(*ty, target)).then_some((i, *ty, target))
         })
     }
 
     /// `type::wrong-arity`: TS2554 with the count or the range the call takes, TS2555 with the least when a rest
     /// parameter takes any more; at the call, or the member it calls, for too few, at the first argument too many.
-    fn report_arity(&mut self, span: Span, args: &[rtc_swc::ast::ExprOrSpread], min: usize, max: Option<usize>) {
+    pub(crate) fn report_arity(
+        &mut self,
+        span: Span,
+        args: &[rtc_swc::ast::ExprOrSpread],
+        min: usize,
+        max: Option<usize>,
+    ) {
         let got = args.len();
         let (official, expected) = match max {
             None => (2555, format!("at least {min}")),
@@ -1109,7 +1086,10 @@ impl Checker {
     /// property or the element that does not fit; any other expression reports `type::not-assignable` at `at`
     /// (TS2345 for an argument, TS2322 otherwise).
     pub fn check_against(&mut self, expr: &Expr, target: TypeId, at: Span, argument: bool) -> TypeId {
+        // The context keeps the name of a generic type, whose arguments inference reads; a union, its members.
+        let named = target;
         let target = self.types.expand(target);
+        let context = if matches!(self.types.get(target), Type::Union(_)) { target } else { named };
         match (expr, self.types.get(target).clone()) {
             (Expr::Paren(paren), _) => {
                 let ty = self.check_against(&paren.expr, target, at, argument);
@@ -1126,42 +1106,24 @@ impl Checker {
                 if calls.is_empty() && !properties.is_empty() =>
             {
                 self.elaborate_object(object, &properties, target, at);
-                self.check_methods(object, target, Some(target), true);
+                let methods = self.check_methods(object, target, Some(target));
+                self.check_method_returns(&methods, &properties);
                 self.ir.expression(self.file, expr, target);
                 return target;
             }
-            (Expr::Array(array), Type::Tuple { elements, .. })
-                if array.elems.len() == elements.len()
-                    && array.elems.iter().all(|e| e.as_ref().is_some_and(|e| e.spread.is_none())) =>
-            {
-                for (item, element) in array.elems.iter().flatten().zip(&elements) {
-                    self.check_against(&item.expr, *element, item.expr.span(), false);
+            (Expr::Array(array), _) => {
+                if let Some(ty) = self.array_against(expr, array, target, at, argument) {
+                    return ty;
                 }
-                self.ir.expression(self.file, expr, target);
-                return target;
-            }
-            // An array literal against an interface that extends an array, alone or as the only one of a union.
-            (Expr::Array(_), Type::Object { .. } | Type::Union(_)) if self.only_array_base(target).is_some() => {
-                let array = self.only_array_base(target).unwrap_or(target);
-                self.check_against(expr, array, at, argument);
-                self.ir.expression(self.file, expr, target);
-                return target;
-            }
-            (Expr::Array(array), Type::Array { element, .. }) => {
-                for item in array.elems.iter().flatten() {
-                    self.check_against(&item.expr, element, item.expr.span(), false);
-                }
-                self.ir.expression(self.file, expr, target);
-                return target;
             }
             _ => {}
         }
-        self.check_whole(expr, target, at, argument)
+        self.check_whole(expr, target, context, at, argument)
     }
 
     /// [`Self::check_against`] for an expression checked as a whole.
-    fn check_whole(&mut self, expr: &Expr, target: TypeId, at: Span, argument: bool) -> TypeId {
-        let ty = self.check_expr(expr, Some(target));
+    fn check_whole(&mut self, expr: &Expr, target: TypeId, context: TypeId, at: Span, argument: bool) -> TypeId {
+        let ty = self.check_expr(expr, Some(context));
         if let Expr::Object(object) = expr
             && self.excess_in_union(object, target)
         {
@@ -1190,22 +1152,13 @@ impl Checker {
             return true;
         }
         let expanded: Vec<TypeId> = members.iter().map(|m| self.types.expand(*m)).collect();
-        let objects: Vec<TypeId> = expanded
+        let mut objects = expanded
             .into_iter()
-            .filter(|m| matches!(self.types.get(*m), Type::Object { .. }))
-            .filter(|m| self.own_property(*m, crate::library::ARRAY_BASE).is_none())
-            .collect();
-        let [only] = objects.as_slice() else { return false };
-        // A primitive with a member of the same name gives that property its context too.
-        let primitives: Vec<TypeId> = members.iter().copied().filter(|m| self.is_primitive(*m)).collect();
-        let shares = |checker: &mut Self, name: &str| {
-            primitives.iter().any(|m| checker.property(*m, name).is_some())
-                || primitives.contains(&well_known::STRING) && builtins::is_undeclared_string_member(name)
-        };
-        if function_properties(object).iter().any(|name| shares(self, name)) {
-            return false;
-        }
-        self.check_against(expr, *only, at, argument);
+            .filter(|m| matches!(self.types.get(*m), Type::Object { .. }) && !self.is_array_like(*m));
+        let Some(only) = objects.next().filter(|_| objects.next().is_none()) else { return false };
+        self.declared.union_context = Some(target);
+        self.check_against(expr, only, at, argument);
+        self.declared.union_context = None;
         true
     }
 
@@ -1270,12 +1223,28 @@ impl Checker {
     /// a literal source shows as its primitive when the target cannot hold a literal: `Type 'number' is not
     /// assignable to type 'string'`, but `Type '3' is not assignable to type '1 | 2'`.
     pub fn not_assignable(&mut self, source: TypeId, target: TypeId, argument: bool) -> String {
+        let target = self.shown_target(source, target);
         let shown_source = if holds_literals(&self.types, target) { source } else { self.types.widen(source) };
         let (source, wanted) = (self.types.display(shown_source), self.types.display(target));
         if argument {
             format!("Argument of type '{source}' is not assignable to parameter of type '{wanted}'.")
         } else {
             format!("Type '{source}' is not assignable to type '{wanted}'.")
+        }
+    }
+
+    /// The target a message names: `null` and `undefined` are left out for a source that is neither, when one type is left.
+    fn shown_target(&mut self, source: TypeId, target: TypeId) -> TypeId {
+        let nullish = [well_known::NULL, well_known::UNDEFINED];
+        let expanded = self.types.expand(source);
+        let open = nullish.contains(&source) || matches!(self.types.get(expanded), Type::Union(_) | Type::Param(_));
+        if open || matches!(self.types.get(expanded), Type::Void | Type::Unknown | Type::Error | Type::Never) {
+            return target;
+        }
+        let kept: Vec<TypeId> = self.types.members(target).into_iter().filter(|m| !nullish.contains(m)).collect();
+        match kept.as_slice() {
+            [only] if *only != well_known::BOOLEAN => *only,
+            _ => target,
         }
     }
 
@@ -1321,6 +1290,7 @@ impl Checker {
         // The properties a spread brings count as given; a spread whose shape rt does not know gives any.
         let mut spread_names: Vec<String> = Vec::new();
         let mut open = false;
+        let union = self.declared.union_context.take();
         for prop in &object.props {
             let prop = match prop {
                 PropOrSpread::Spread(spread) => {
@@ -1332,12 +1302,26 @@ impl Checker {
                 }
                 PropOrSpread::Prop(prop) => prop,
             };
-            let Some((Some(name), key_span, value)) = self.supplied(prop) else { continue };
+            let Some((Some(name), key_span, value)) = self.supplied(prop) else {
+                // A key whose value is not known may name any property.
+                open = true;
+                continue;
+            };
+            // The context of a function is what every member of the union gives the property, not the one object's.
+            if let (Some(union), Supplied::Value(part)) = (union, value)
+                && crate::overloads::needs_context(part)
+                && let Some(given) = self.contextual_property(union, &name)
+                && self.contextual_signature(given, written_parameters(part)).is_none()
+            {
+                self.check_expr(part, None);
+                seen.push(name);
+                continue;
+            }
             self.elaborate_property(&name, key_span, value, properties, target);
             seen.push(name);
         }
         // A property the target does not know is the only error the official compiler gives for the literal.
-        if seen.iter().any(|name| properties.iter().all(|p| &p.name != name)) {
+        if seen.iter().any(|name| wanted_property(properties, name).is_none()) {
             return;
         }
         if open {
@@ -1345,7 +1329,7 @@ impl Checker {
         }
         let missing: Vec<&Property> = properties
             .iter()
-            .filter(|p| !p.optional || p.name == crate::library::ARRAY_BASE)
+            .filter(|p| !p.optional && !crate::intern::is_index_key(&p.name))
             .filter(|p| !seen.contains(&p.name) && !spread_names.contains(&p.name))
             .collect();
         if let Some(first) = missing.first() {
@@ -1366,7 +1350,7 @@ impl Checker {
         properties: &[Property],
         target: TypeId,
     ) {
-        let Some(wanted) = properties.iter().find(|p| p.name == name) else {
+        let Some(wanted) = wanted_property(properties, name) else {
             if let Supplied::Value(value) | Supplied::Computed(value) = value {
                 self.check_expr(value, None);
             }
@@ -1939,9 +1923,6 @@ impl Checker {
             }
             MemberProp::Computed(computed) => {
                 let index = self.check_expr(&computed.expr, None);
-                if let Some(ty) = self.element_written(object, index) {
-                    return ty;
-                }
                 if let Some(ty) = self.keyed(object, index, &computed.expr, member.span) {
                     return ty;
                 }
@@ -1967,8 +1948,10 @@ impl Checker {
                     }
                     return well_known::ERROR;
                 }
-                match self.types.get(object).clone() {
+                let expanded = self.types.expand(object);
+                match self.types.get(expanded).clone() {
                     Type::Array { element, .. } => element,
+                    Type::Object { .. } => self.indexed_by_signature(expanded, index).unwrap_or(well_known::ERROR),
                     _ => well_known::ERROR,
                 }
             }
@@ -1980,9 +1963,18 @@ impl Checker {
     }
 }
 
+/// How many parameters the function `expr` writes asks for.
+fn written_parameters(expr: &Expr) -> usize {
+    match crate::flow::unparenthesized(expr) {
+        Expr::Arrow(arrow) => required_parameters(arrow.params.iter()),
+        Expr::Fn(function) => required_parameters(function.function.params.iter().map(|p| &p.pat)),
+        _ => 0,
+    }
+}
+
 /// The name a message gives a missing property: an array's first member for the array an interface extends.
 fn missing_name(property: &Property) -> &str {
-    if crate::library::is_hidden(&property.name) { "length" } else { &property.name }
+    if crate::intern::is_signature_key(&property.name) { "length" } else { &property.name }
 }
 
 /// The text of a name or of a chain of property reads, as messages quote it.
@@ -2020,7 +2012,7 @@ fn holds_literals(types: &Interner, target: TypeId) -> bool {
 }
 
 /// How many arguments a function's parameters ask for: those before the first optional, defaulted or rest one.
-fn required_parameters<'a>(params: impl Iterator<Item = &'a Pat>) -> usize {
+pub(crate) fn required_parameters<'a>(params: impl Iterator<Item = &'a Pat>) -> usize {
     params
         .take_while(|pat| match pat {
             Pat::Ident(binding) => !binding.id.optional,
@@ -2047,6 +2039,13 @@ enum Supplied<'a> {
     Computed(&'a Expr),
     Shorthand,
     Typed(TypeId),
+}
+
+/// What `properties` say of the property `name` of a value: the property itself, or the index signature that takes it.
+fn wanted_property<'p>(properties: &'p [Property], name: &str) -> Option<&'p Property> {
+    let find = |key: &str| properties.iter().find(|p| p.name == key);
+    let numeric = || if name.parse::<f64>().is_ok() { find(crate::intern::NUMBER_INDEX_KEY) } else { None };
+    find(name).or_else(numeric).or_else(|| find(crate::intern::STRING_INDEX_KEY))
 }
 
 /// The predicate of a union of signatures: when every one has a predicate about the same target, the union of
@@ -2082,24 +2081,4 @@ fn asserted(expr: &Expr) -> &Expr {
         Expr::TsTypeAssertion(assertion) => asserted(&assertion.expr),
         other => other,
     }
-}
-
-/// The names of the properties of `object` that hold a function whose parameters the context types.
-fn function_properties(object: &ObjectLit) -> Vec<String> {
-    let takes_context = |value: &Expr| match crate::flow::unparenthesized(value) {
-        Expr::Arrow(arrow) => arrow.params.iter().any(crate::generics::untyped),
-        Expr::Fn(function) => function.function.params.iter().any(|p| crate::generics::untyped(&p.pat)),
-        _ => false,
-    };
-    object
-        .props
-        .iter()
-        .filter_map(|prop| match prop {
-            PropOrSpread::Prop(prop) => match prop.as_ref() {
-                Prop::KeyValue(kv) if takes_context(&kv.value) => prop_name(&kv.key),
-                _ => None,
-            },
-            PropOrSpread::Spread(_) => None,
-        })
-        .collect()
 }

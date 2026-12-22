@@ -328,7 +328,10 @@ impl Checker {
         for item in &module.body {
             match item {
                 ModuleItem::Stmt(stmt) => self.check_stmt(stmt),
-                ModuleItem::ModuleDecl(decl) => self.check_module_decl(decl),
+                ModuleItem::ModuleDecl(decl) => {
+                    let earlier = self.earlier_stars(module, decl.span());
+                    self.check_module_decl(decl, &earlier);
+                }
             }
         }
         self.declared.auto_lets.assigned_names.pop();
@@ -360,18 +363,35 @@ impl Checker {
         }
     }
 
-    fn check_module_decl(&mut self, decl: &ModuleDecl) {
+    /// `export default expr`: a name exports all it means, a type alone too; another expression, its value.
+    fn check_default_expression(&mut self, expr: &rtc_swc::ast::Expr) {
+        if let rtc_swc::ast::Expr::Ident(name) = expr
+            && self.lookup(&name.sym).is_none_or(|s| self.symbols[s].kind == SymbolKind::TypeImport)
+            && self.lookup_type_name(&name.sym).is_some()
+        {
+            return;
+        }
+        let ty = self.check_expr(expr, None);
+        if !matches!(expr, rtc_swc::ast::Expr::Ident(name) if self.lookup(&name.sym).is_some()) {
+            self.set_default_type(ty);
+        }
+    }
+
+    /// The modules the `export *`s of a module name before the declaration at `at`.
+    fn earlier_stars(&self, module: &Module, at: Span) -> Vec<usize> {
+        let sources = module.body.iter().filter_map(|item| match item {
+            ModuleItem::ModuleDecl(ModuleDecl::ExportAll(all)) if all.span.lo < at.lo => Some(&all.src),
+            _ => None,
+        });
+        sources.filter_map(|src| self.links.target(self.file, &src.value.to_string_lossy())).collect()
+    }
+
+    fn check_module_decl(&mut self, decl: &ModuleDecl, earlier: &[usize]) {
         match decl {
             ModuleDecl::ExportDecl(export) => self.check_decl(&export.decl),
-            ModuleDecl::ExportDefaultExpr(export) => {
-                let ty = self.check_expr(&export.expr, None);
-                self.set_default_type(ty);
-            }
+            ModuleDecl::ExportDefaultExpr(export) => self.check_default_expression(&export.expr),
             ModuleDecl::ExportDefaultDecl(export) => self.check_default(&export.decl),
-            ModuleDecl::TsExportAssignment(export) => {
-                let ty = self.check_expr(&export.expr, None);
-                self.set_default_type(ty);
-            }
+            ModuleDecl::TsExportAssignment(export) => self.check_default_expression(&export.expr),
             ModuleDecl::ExportNamed(named) if named.src.is_none() => self.check_local_exports(named),
             // A module another one re-exports from must be in the program (TS2307), and a name it re-exports
             // must be one it exports (TS2305) and must not come back to itself (TS2303).
@@ -392,10 +412,11 @@ impl Checker {
                     }
                 }
             }
-            ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, type_only, with, .. }) => {
+            ModuleDecl::ExportAll(rtc_swc::ast::ExportAll { src, type_only, with, span }) => {
                 self.check_type_only_attributes(*type_only, with.as_deref(), src.span);
                 if let Some(target) = self.resolve_source(src) {
                     self.check_star_source(target, src);
+                    self.check_star_conflicts(earlier, target, *span);
                 }
             }
             _ => {}
@@ -607,7 +628,8 @@ impl Checker {
                 None => c.declared.inferred_returns.get(&(c.file, function.span)).copied().unwrap_or(well_known::ERROR),
             };
             let predicate = c.predicate(function.return_type.as_deref(), &params);
-            Signature { params, ret, type_params, predicate, method: false }
+            let this = c.this_parameter(function);
+            Signature { type_params, predicate, this, ..Signature::new(params, ret) }
         })
     }
 
@@ -1146,9 +1168,6 @@ impl Checker {
         if let Some(element) = self.iterated(iterated) {
             return element;
         }
-        if let Some(element) = self.iterator_element(iterated) {
-            return element;
-        }
         let iterated = self.types.expand(iterated);
         match self.types.get(iterated).clone() {
             Type::Array { element, .. } => element,
@@ -1348,7 +1367,8 @@ impl Checker {
             let body = f.body.as_ref().map(|b| b.stmts.as_slice());
             c.function_kind =
                 crate::lib_types::FunctionKind { is_async: f.is_async, is_generator: f.is_generator, is_expression };
-            c.check_function(&f.params, body, f.return_type.as_deref(), contextual)
+            let ty = c.check_function(&f.params, body, f.return_type.as_deref(), contextual);
+            c.with_receiver(ty, f)
         });
         self.pop_this();
         ty
@@ -1447,7 +1467,7 @@ impl Checker {
                 (None, Some(init)) => {
                     self.name_class_value(&binding.id.sym, init);
                     let ty = self.check_expr(init, None);
-                    if var.kind == VarDeclKind::Const { ty } else { self.widened_value(init, ty) }
+                    if var.kind == VarDeclKind::Const { ty } else { self.widen_value(init, ty) }
                 }
                 (None, None) => well_known::ERROR,
             };
@@ -1551,7 +1571,7 @@ impl Checker {
         }
         let ty = self.check_returning(|c| c.check_expr(expr, contextual.map(|c| c.ret)));
         let ty = if kind.is_async { self.awaited(ty) } else { ty };
-        self.widened_value(expr, ty)
+        self.widen_value(expr, ty)
     }
 
     /// A returned value against what the function must return: in an `async` function, a promise of it fits too.
@@ -1631,7 +1651,7 @@ impl Checker {
         } else {
             let ty = self.check_returning(|c| c.check_expr(arg, None));
             let ty = if kind.is_async { self.awaited(ty) } else { ty };
-            self.widened_value(arg, ty)
+            self.widen_value(arg, ty)
         };
         if let Some(context) = self.returns.last_mut() {
             context.returned.push(ty);
@@ -1736,7 +1756,7 @@ impl Checker {
         };
         self.types.intern(Type::Object {
             properties: Vec::new(),
-            calls: vec![Signature { params: signature_params, ret, type_params: Vec::new(), predicate, method: false }],
+            calls: vec![Signature { predicate, ..Signature::new(signature_params, ret) }],
         })
     }
 

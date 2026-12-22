@@ -24,7 +24,7 @@ impl Checker {
             }
             return well_known::ERROR;
         };
-        let texts = self.library_type("TemplateStringsArray").map_or(well_known::ERROR, |(ty, _)| ty);
+        let texts = self.library_type("TemplateStringsArray").unwrap_or(well_known::ERROR);
         let apparent = self.apparent_callee(tag);
         let overloaded = matches!(self.types.get(apparent), Type::Object { calls, .. } if calls.len() > 1);
         // The parts of an overloaded or a generic tag are read before one signature is chosen.
