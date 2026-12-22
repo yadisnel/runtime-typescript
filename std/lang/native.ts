@@ -14,6 +14,10 @@ export declare function keysOf<Self>(value: Self): string[];
 export declare function valuesOf<Self, Held>(value: Self): Held[];
 /** Whether a value is an array or a tuple. */
 export declare function isArrayValue<Self>(value: Self): boolean;
+/** Marks a value as frozen when it is an object. */
+export declare function setFrozen<Self>(value: Self): void;
+/** Whether a value is a frozen object, or no object. */
+export declare function isFrozenValue<Self>(value: Self): boolean;
 /** Whether a value is an array, a tuple or a string, which have a `length` that `keysOf` does not give. */
 export declare function isList<Self>(value: Self): boolean;
 /** The text of a value, as a template gives it. */

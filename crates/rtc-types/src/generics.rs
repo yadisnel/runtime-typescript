@@ -193,16 +193,7 @@ impl Checker {
             };
             map.push((*param, ty));
         }
-        // A constraint may name its own parameter and those after it.
-        for ((param, ty), span) in map.iter().zip(spans) {
-            if let Some(constraint) = self.types.constraint(*param) {
-                let constraint = self.types.substitute(constraint, &map);
-                let constraint = self.settle(constraint);
-                if !self.assignable(*ty, constraint) {
-                    self.report_unsatisfied(*ty, constraint, *span);
-                }
-            }
-        }
+        self.check_constraints(&map, spans);
         let instance = self.types.intern(Type::Instance { generic, args: map.into_iter().map(|(_, ty)| ty).collect() });
         if self.building_types || params.is_empty() {
             return instance;
@@ -223,6 +214,8 @@ impl Checker {
         if let (Some(wanted), Some(receiver)) = (signature.this, self.declared.call_receiver) {
             self.infer(wanted, receiver, &signature.type_params, &mut map);
         }
+        self.declared.composed.clear();
+        let mut generic = Vec::new();
         for (i, arg) in args.iter().enumerate() {
             let param = signature.params.get(i).or_else(|| signature.params.last().filter(|p| p.rest));
             let Some(param) = param else { continue };
@@ -233,7 +226,14 @@ impl Checker {
                 break;
             }
             let target = if param.rest { self.element_of(param.ty) } else { param.ty };
-            self.infer(target, *arg, &signature.type_params, &mut map);
+            if self.waits_for_context(*arg, target) {
+                generic.push((target, *arg));
+            } else {
+                self.infer(target, *arg, &signature.type_params, &mut map);
+            }
+        }
+        for given in generic {
+            self.infer_from_generic(signature, given, &mut map);
         }
         // What the context expects of the result infers the parameters the arguments leave open.
         for (param, ty) in self.told_by_return(signature, return_context) {
@@ -345,6 +345,7 @@ impl Checker {
         return_context: Option<TypeId>,
     ) -> Signature {
         let map = if given.is_empty() { self.inferred(signature, args, return_context) } else { Vec::new() };
+        let composed = std::mem::take(&mut self.declared.composed);
         let mut full = Vec::new();
         for (i, param) in signature.type_params.iter().enumerate() {
             if let Some(given) = given.get(i) {
@@ -380,6 +381,7 @@ impl Checker {
             param.ty = self.settle(param.ty);
         }
         instantiated.ret = self.settle(instantiated.ret);
+        instantiated.ret = self.composed_result(instantiated.ret, composed);
         instantiated.this = instantiated.this.map(|ty| self.settle(ty));
         if let Some(predicate) = &mut instantiated.predicate {
             predicate.ty = predicate.ty.map(|ty| self.settle(ty));
@@ -401,6 +403,32 @@ impl Checker {
         let Some(span) = self.call_type_arg_spans.get(position).copied() else { return };
         if !self.assignable(given, constraint) {
             self.report_unsatisfied(given, constraint, span);
+        }
+    }
+
+    /// Checks the type arguments `map` gives the parameters of a type, those written at `spans`, against the
+    /// constraints, which may name any of the parameters (`T extends Node<T>`).
+    fn check_constraints(&mut self, map: &[(u32, TypeId)], spans: &[Span]) {
+        for ((param, given), at) in map.iter().zip(spans) {
+            let Some(constraint) = self.types.constraint(*param) else { continue };
+            let constraint = self.types.substitute(constraint, map);
+            let constraint = self.settle(constraint);
+            if self.assignable(*given, constraint) {
+                continue;
+            }
+            match &mut self.declared.unfit_arguments {
+                Some(waiting) => waiting.push((*given, constraint, *at)),
+                None => self.report_unsatisfied(*given, constraint, *at),
+            }
+        }
+    }
+
+    /// Checks again the type arguments that did not fit while the types of a list of declarations were built.
+    pub(crate) fn check_unfit_arguments(&mut self, waiting: Vec<(TypeId, TypeId, Span)>) {
+        for (given, constraint, at) in waiting {
+            if !self.assignable(given, constraint) {
+                self.report_unsatisfied(given, constraint, at);
+            }
         }
     }
 
@@ -668,7 +696,13 @@ impl Checker {
 
     /// Inference into the parameters `wanted` from those of `from`: one by one, and into a rest parameter from all the
     /// ones left.
-    fn infer_params(&mut self, wanted: &[Parameter], from: &Signature, params: &[u32], map: &mut Vec<(u32, TypeId)>) {
+    pub(crate) fn infer_params(
+        &mut self,
+        wanted: &[Parameter],
+        from: &Signature,
+        params: &[u32],
+        map: &mut Vec<(u32, TypeId)>,
+    ) {
         let from = self.types.spread_params(from).params;
         for (i, param) in wanted.iter().enumerate() {
             let left = from.get(i..).unwrap_or_default();

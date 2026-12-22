@@ -21,6 +21,11 @@ enum Part {
     Value,
 }
 
+/// Whether a value of type `ty` is an object with a header. A function has none, nor a property to write.
+fn is_object(ty: &Type) -> bool {
+    matches!(ty, Type::Array(_) | Type::Struct(_) | Type::Ptr)
+}
+
 impl FunctionCx<'_, '_> {
     /// The call at `span` of `name`, a function of `std/lang/native.ts` about the properties of `value`.
     pub fn about_properties(&mut self, name: &str, value: &Expr, span: Span) -> Lower<Value> {
@@ -34,8 +39,42 @@ impl FunctionCx<'_, '_> {
             }
             ("isList", _) => Ok(self.is_list(value, true)),
             ("isArrayValue", _) => Ok(self.is_list(value, false)),
+            ("setFrozen", _) => {
+                self.set_frozen(value)?;
+                Ok(self.undefined())
+            }
+            ("isFrozenValue", _) => self.is_frozen(value),
             _ => self.fail(span, "the properties of a value without a type"),
         }
+    }
+
+    /// Marks `value` as frozen when it is an object.
+    fn set_frozen(&mut self, value: Value) -> Lower<()> {
+        let ty = self.ty(value);
+        if matches!(ty, Type::Union(_)) {
+            self.per_member(value, &Type::Undefined, |f, inner, _| {
+                f.set_frozen(inner)?;
+                Ok(Some(f.undefined()))
+            })?;
+        } else if is_object(&ty) {
+            let object = self.cast(value, &Type::Ptr);
+            self.call_runtime("rt_object_freeze", vec![object]);
+        }
+        Ok(())
+    }
+
+    /// Whether `value` is a frozen object, or no object with a header.
+    fn is_frozen(&mut self, value: Value) -> Lower<Value> {
+        let ty = self.ty(value);
+        if matches!(ty, Type::Union(_)) {
+            return self.per_member(value, &Type::I1, |f, inner, _| f.is_frozen(inner).map(Some));
+        }
+        if !is_object(&ty) {
+            return Ok(self.boolean(true));
+        }
+        let object = self.cast(value, &Type::Ptr);
+        let (frozen, zero) = (self.call_runtime("rt_object_is_frozen", vec![object]), self.int(Type::I8, 0));
+        Ok(self.compare(IntCond::Ne, frozen, zero))
     }
 
     /// The list, with elements of type `element`, of the `part` of each property of `value`, which is of one of the types

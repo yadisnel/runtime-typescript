@@ -164,6 +164,12 @@ pub fn changes_receiver(name: &str, rule: Native) -> bool {
     by_name || rule.arguments == Arguments::Receiver || rule.result == Returned::Receiver
 }
 
+/// Whether a function of the runtime with the rule `rule`, called without a receiver, changes its first argument.
+#[must_use]
+pub fn changes_first(rule: Native) -> bool {
+    matches!(rule.arguments, Arguments::Receiver | Arguments::FirstHolds)
+}
+
 /// The global function `name`, called without `new`.
 #[must_use]
 pub fn function(name: &str) -> Native {
@@ -191,6 +197,9 @@ fn core_function(name: &str) -> Native {
     if name == "flatInto" {
         return FLAT_INTO;
     }
+    if name == "setFrozen" {
+        return native(Arguments::Receiver, Returned::Scalar);
+    }
     if name == "mathRandom" {
         return REPORTS;
     }
@@ -202,9 +211,9 @@ fn core_function(name: &str) -> Native {
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
-        "integer" | "isArrayValue" | "isList" | "toNumber" | "stringCharCodeAt" | "stringCodePointAt"
-        | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf" | "stringLength"
-        | "stringStartsWith" => Returned::Scalar,
+        "integer" | "isArrayValue" | "isFrozenValue" | "isList" | "toNumber" | "stringCharCodeAt"
+        | "stringCodePointAt" | "stringEndsWith" | "stringIndexOf" | "stringIsWellFormed" | "stringLastIndexOf"
+        | "stringLength" | "stringStartsWith" => Returned::Scalar,
         "stringCharAt"
         | "stringFromCodePoint"
         | "stringPad"

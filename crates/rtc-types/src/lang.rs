@@ -342,7 +342,7 @@ impl Calls<'_> {
         }
     }
 
-    /// Gives the generic functions among `args`, those of the call of `callee` at `span`, the type arguments that its
+    /// Gives the generic members among `args`, those of the call of `callee` at `span`, the type arguments that its
     /// parameters ask for: `xs.map(String)` over numbers takes the `String` of a number.
     fn instantiate_values(&mut self, callee: &Expr, args: &mut [ExprOrSpread], span: Span) {
         let is_named =
@@ -359,7 +359,8 @@ impl Calls<'_> {
                 break;
             }
             let (global, name) = match &*arg.expr {
-                Expr::Ident(name) => (GLOBAL, name.clone()),
+                // The checker did it for the functions of the program.
+                Expr::Ident(name) if self.program.symbol_of(self.file, name).is_none() => (GLOBAL, name.clone()),
                 Expr::Member(MemberExpr { obj, prop: MemberProp::Ident(name), .. }) => {
                     let Some(global) = self.global(obj).and_then(known_global) else { continue };
                     (global, Ident::from(name.clone()))
@@ -374,17 +375,11 @@ impl Calls<'_> {
         }
     }
 
-    /// Gives `name`, when it is a generic function or a generic member of `global`, the type arguments with which it
-    /// takes the parameters of `expected`. None when it is not one.
+    /// Gives `name`, when it is a generic member of `global`, the type arguments with which it takes the parameters of
+    /// `expected`. None when it is not one.
     fn instantiate_value(&mut self, (global, name): (&'static str, &Ident), expected: &Signature) -> Option<()> {
-        let own = if global == GLOBAL { self.program.symbol_of(self.file, name) } else { None };
-        let (symbol, ty, file) = if let Some(own) = own {
-            let target = self.program.target_of(own);
-            (target, self.program.symbols[target].ty, self.program.symbols[target].file)
-        } else {
-            let found = self.members.of_global.get(&(global, name.sym.to_string()))?;
-            (found.symbol, found.ty, found.file)
-        };
+        let found = self.members.of_global.get(&(global, name.sym.to_string()))?;
+        let (symbol, ty, file) = (found.symbol, found.ty, found.file);
         let signature = self.signature(ty).filter(|signature| !signature.type_params.is_empty())?;
         let arguments = signature.type_params.iter().map(|param| {
             let is_its = |ty: TypeId| matches!(self.program.types.get(ty), Type::Param(of) if of == param);
@@ -396,10 +391,8 @@ impl Calls<'_> {
         let concrete = Signature { type_params: Vec::new(), predicate: None, ..signature };
         let concrete = self.program.types.substitute_signature(&concrete, &map);
         let ty = self.program.types.intern(Type::Object { properties: Vec::new(), calls: vec![concrete] });
-        if own.is_none() {
-            self.used.push(file);
-        }
-        self.program.set_reference(self.file, name, (own.unwrap_or(symbol), ty));
+        self.used.push(file);
+        self.program.set_reference(self.file, name, (symbol, ty));
         self.program.set_value_arguments(self.file, name, arguments);
         Some(())
     }

@@ -12,9 +12,9 @@ use rt_abi::bigint::{as_inline, inline};
 use rt_abi::entry::{
     rt_alloc_arena, rt_alloc_array, rt_alloc_heap, rt_array_grow, rt_await, rt_bigint_binary, rt_bigint_compare,
     rt_bigint_compare_number, rt_bigint_from_number, rt_bigint_from_string, rt_bigint_to_number, rt_bigint_to_string,
-    rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string, rt_preempt_yield, rt_promise_new, rt_promise_reject,
-    rt_promise_resolve, rt_string_compare, rt_string_concat, rt_string_from_utf8, rt_string_to_number,
-    rt_string_utf16_index, rt_value_is_array, rt_write_barrier,
+    rt_bigint_unary, rt_microtask_enqueue, rt_number_to_string, rt_object_freeze, rt_object_is_frozen,
+    rt_preempt_yield, rt_promise_new, rt_promise_reject, rt_promise_resolve, rt_string_compare, rt_string_concat,
+    rt_string_from_utf8, rt_string_to_number, rt_string_utf16_index, rt_value_is_array, rt_write_barrier,
 };
 use rt_abi::error::ErrorObject;
 use rt_abi::header::{Flags, Region};
@@ -111,6 +111,28 @@ fn objects_go_where_they_are_asked_to() {
         let _arena = Arena::enter();
         assert_eq!(region(rt_alloc_arena(NODE, 16)), Region::Arena);
         assert_eq!(region(rt_alloc_heap(NODE, 16)), Region::Heap);
+    }
+}
+
+#[test]
+fn a_frozen_object_stays_so_after_a_collection() {
+    static NONE: Literal<0> = Literal::ascii(b"");
+    let _core = start();
+    // SAFETY: registered types, and an object in read-only memory that nothing writes.
+    unsafe {
+        let _arena = Arena::enter();
+        for made in [rt_alloc_heap(NODE, 16), rt_alloc_arena(NODE, 16)] {
+            assert_eq!(rt_object_is_frozen(made), 0);
+            rt_object_freeze(made);
+            assert_eq!(rt_object_is_frozen(made), 1);
+        }
+        let kept = rt_alloc_heap(NODE, 16);
+        let _kept = Heap::root(live(kept));
+        rt_object_freeze(kept);
+        Heap::collect(CollectKind::Major);
+        assert_eq!((rt_object_is_frozen(kept), header(live(kept)).type_id()), (1, NODE));
+        rt_object_freeze(NONE.object());
+        assert_eq!(rt_object_is_frozen(NONE.object()), 1);
     }
 }
 
