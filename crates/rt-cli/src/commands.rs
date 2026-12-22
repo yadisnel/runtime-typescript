@@ -155,6 +155,14 @@ pub const COMMANDS: &[CommandSpec] = &[
         run: cmd::build::run,
     },
     CommandSpec {
+        name: "debug",
+        usage: "<app> [-- args…]",
+        summary: "Start a debugger on an executable that rt built.",
+        options: &[OptionSpec { name: "--lldb", value: None, help: "use lldb instead of gdb" }],
+        max_arguments: 1,
+        run: cmd::debug::run,
+    },
+    CommandSpec {
         name: "fix",
         usage: "[paths…]",
         summary: "Make the rewrites that the diagnostics of the project propose.",
