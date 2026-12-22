@@ -308,6 +308,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rt-std-nats"
+version = "0.1.0"
+dependencies = [
+ "rt-crypto",
+ "rt-json-core",
+ "rt-std-encoding",
+]
+
+[[package]]
 name = "rt-std-net"
 version = "0.1.0"
 dependencies = [
@@ -321,6 +330,10 @@ dependencies = [
  "rt-std-fs",
  "rt-x509",
 ]
+
+[[package]]
+name = "rt-std-redis"
+version = "0.1.0"
 
 [[package]]
 name = "rt-tls"
