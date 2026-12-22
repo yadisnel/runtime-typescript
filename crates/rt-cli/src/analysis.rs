@@ -144,7 +144,7 @@ fn of_types(graph: &mut Graph, sources: &[Source]) -> Vec<Diagnostic> {
     let typed = |module: &GraphModule| matches!(module.kind, TargetKind::Source | TargetKind::Declaration);
     let ids: Vec<usize> = (0..graph.modules.len()).filter(|id| typed(&graph.modules[*id])).collect();
     let place: HashMap<usize, usize> = ids.iter().enumerate().map(|(place, id)| (*id, place)).collect();
-    let names: Vec<String> = ids.iter().map(|id| name(&graph.modules[*id])).collect();
+    let names: Vec<String> = ids.iter().map(|id| checker_name(&graph.modules[*id])).collect();
     let program: Vec<Linked<'_>> = ids
         .iter()
         .zip(&names)
@@ -163,7 +163,16 @@ fn of_types(graph: &mut Graph, sources: &[Source]) -> Vec<Diagnostic> {
         .collect()
 }
 
-/// The name of a module for the type checker.
+/// The name of a module for the type checker: that of a module of the project is its path from `src`, by which the
+/// checker knows `src/main.ts`.
+fn checker_name(module: &GraphModule) -> String {
+    match &module.root {
+        Root::Project => module.path.strip_prefix("src/").map_or_else(|| format!("../{}", module.path), str::to_owned),
+        Root::Std | Root::Dependency(_) => name(module),
+    }
+}
+
+/// The name of a module in the graph.
 fn name(module: &GraphModule) -> String {
     match &module.root {
         Root::Project => module.path.clone(),

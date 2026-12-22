@@ -55,6 +55,21 @@ error[type::not-assignable]: Type 'string' is not assignable to type 'number'.
 }
 
 #[test]
+fn only_the_main_module_and_the_tests_wait_at_their_top() {
+    let wait = "await Promise.resolve();\nexport {};\n";
+    let project = Project::app(&[
+        ("src/main.ts", "import \"./lib/main\";\nimport \"../main\";\nawait Promise.resolve();\n"),
+        ("src/lib/main.ts", wait),
+        ("main.ts", wait),
+        ("tests/a.test.ts", wait),
+    ]);
+    let ran = project.rt("check");
+    let places: Vec<&str> = ran.found().iter().map(|(_, place)| *place).collect();
+    assert_eq!(places, ["src/lib/main.ts:1:1", "main.ts:1:1"], "{}", ran.err);
+    assert_eq!(project.rt("check tests").code, 0);
+}
+
+#[test]
 fn an_import_that_leads_nowhere_is_reported_once() {
     let project = Project::app(&[(
         "src/main.ts",
