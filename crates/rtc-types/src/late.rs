@@ -31,6 +31,7 @@ impl Checker {
 
     /// Gives the variable `index` its type if its declaration has not been reached.
     pub(crate) fn type_late(&mut self, index: usize) {
+        self.type_late_function(index);
         // The value of one being declared cannot give it its type.
         if self.symbols[index].reached || self.declared.initializing.contains(&index) {
             self.declared.late.remove(&index);
@@ -41,10 +42,8 @@ impl Checker {
         let declarator = &late.declaration.decls[0];
         if declarator.init.is_none() && crate::check_decl::pattern_annotation(&declarator.name).is_none() {
             self.record_late_auto(index);
-        } else if late.module == self.file {
-            self.check_late(index, &late.declaration);
         } else {
-            self.in_module(late.module, |checker| checker.check_late(index, &late.declaration));
+            self.check_late(index, late.module, &late.declaration);
         }
     }
 
@@ -56,8 +55,27 @@ impl Checker {
     }
 
     /// Checks a declaration in the scopes that enclose it, keeping only the types it gives.
-    fn check_late(&mut self, index: usize, declaration: &VarDecl) {
-        let depth = self.symbols[index].depth.min(self.scopes.len());
+    pub(crate) fn check_late(&mut self, index: usize, module: usize, declaration: &VarDecl) {
+        let mut names = Vec::new();
+        crate::patterns::pattern_names(&declaration.decls[0].name, &mut names);
+        let depth = self.symbols[index].depth;
+        self.out_of_turn(module, depth, |checker| {
+            let declared: Vec<usize> = names.iter().filter_map(|(name, _)| checker.lookup_local(name)).collect();
+            checker.check_var(declaration);
+            for symbol in declared {
+                checker.symbols[symbol].reached = false;
+            }
+        });
+    }
+
+    /// Runs `check` among the first `depth` scopes of `module`, away from what the point being checked is inside of:
+    /// only the types it finds are kept.
+    pub(crate) fn out_of_turn(&mut self, module: usize, depth: usize, check: impl FnOnce(&mut Self)) {
+        if module != self.file {
+            self.in_module(module, |checker| checker.out_of_turn(module, depth, check));
+            return;
+        }
+        let depth = depth.min(self.scopes.len());
         let inner_scopes = self.scopes.split_off(depth);
         let outside = self.returns.iter().position(|function| function.scope > depth).unwrap_or(self.returns.len());
         let inner_functions = self.returns.split_off(outside);
@@ -65,18 +83,20 @@ impl Checker {
         let frames = inner_functions.first().map_or(self.narrowing.len(), |function| function.frames);
         let inner_frames = self.narrowing.split_off(frames.min(self.narrowing.len()));
         let around = self.leave_surroundings(depth == 1);
-        let mut names = Vec::new();
-        crate::patterns::pattern_names(&declaration.decls[0].name, &mut names);
-        let declared: Vec<usize> = names.iter().filter_map(|(name, _)| self.lookup_local(name)).collect();
         let marks = self.declared.late_marks.replace(Vec::new());
+        let outer_depth = std::mem::replace(&mut self.declared.late_depth, depth);
+        let recorded = self.ir.begin_out_of_turn();
+        let first_symbol = self.symbols.len();
 
-        self.check_var(declaration);
+        check(self);
 
+        self.ir.end_out_of_turn(recorded);
+        self.declared.late_symbols.push(first_symbol..self.symbols.len());
+        self.declared.late_depth = outer_depth;
+        // What the body named last is no callee of the point being checked.
+        self.declared.late_returns.named = None;
         for symbol in std::mem::replace(&mut self.declared.late_marks, marks).into_iter().flatten() {
             self.symbols[symbol].assigned = false;
-        }
-        for symbol in declared {
-            self.symbols[symbol].reached = false;
         }
         self.return_surroundings(around);
         self.narrowing.extend(inner_frames);

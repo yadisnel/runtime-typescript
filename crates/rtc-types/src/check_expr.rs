@@ -391,7 +391,8 @@ impl Checker {
         // A read inside a function of a name declared outside it happens when the function is called: neither the
         // declaration's point nor the assignments before it apply, as in the official compiler.
         // A declaration checked before its turn, and the value of an instance field, run later too.
-        let late = self.declared.late_marks.is_some() || self.declared.field_scopes.iter().any(|s| symbol.depth < *s);
+        let out_of_turn = self.declared.late_marks.is_some() && symbol.depth <= self.declared.late_depth;
+        let late = out_of_turn || self.declared.field_scopes.iter().any(|s| symbol.depth < *s);
         let deferred = late || self.returns.last().is_some_and(|function| symbol.depth < function.scope);
         // While types are built (an interface's computed key), the program's order does not apply.
         let in_types = self.building_types && symbol.kind == SymbolKind::Enum;
@@ -400,7 +401,8 @@ impl Checker {
             late || self.returns.iter().any(|function| symbol.depth < function.scope && !function.immediate);
         if !symbol.reached && !runs_later && !in_types {
             self.report_early_read(ident, index);
-            return well_known::ERROR;
+            let symbol = &self.symbols[index];
+            return if symbol.kind == SymbolKind::Class { symbol.ty } else { well_known::ERROR };
         }
         if let Some(&assigned) = self.declared.auto_lets.typed.get(&index) {
             return self.auto_typed_read(index, ident, assigned, deferred);
@@ -715,15 +717,15 @@ impl Checker {
     pub fn property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         let object = self.types.expand(object);
         let declared = self.declared_property(object, name);
-        // The type of a class has the types its members take from their bodies once these are checked.
-        match self.inferred_member(object, name) {
-            Some(inferred) if declared.is_none_or(|ty| self.has_error(ty)) => Some(inferred),
-            _ => declared,
+        // A member without a type written has the one its body gives.
+        if declared.is_some_and(|ty| !self.has_error(ty)) {
+            return declared;
         }
+        self.inferred_member(object, name).or_else(|| self.type_late_property(object, name)).or(declared)
     }
 
     /// The same as the type of `object` says it.
-    fn declared_property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
+    pub(crate) fn declared_property(&mut self, object: TypeId, name: &str) -> Option<TypeId> {
         match self.types.get(object).clone() {
             // A member of `unknown` is `strict::unknown-use` (the official TS18046), reported by the strict rules.
             Type::Error | Type::Unknown => Some(well_known::ERROR),
@@ -917,9 +919,11 @@ impl Checker {
         callee_type: TypeId,
         args: &[rtc_swc::ast::ExprOrSpread],
     ) -> TypeId {
-        if callee_type == well_known::ERROR {
+        let own = self.returns_itself(callee_type, span);
+        self.needs_callee(callee_type);
+        if own || callee_type == well_known::ERROR {
             self.check_args_alone(args);
-            return well_known::ERROR;
+            return if own { well_known::NEVER } else { well_known::ERROR };
         }
         let Some(signature) = self.first_signature(callee_type) else {
             let shown = self.types.display(callee_type);

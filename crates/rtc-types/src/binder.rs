@@ -148,6 +148,8 @@ pub(crate) struct DeclaredState {
     pub block_assignments: Vec<HashMap<String, BytePos>>,
     /// The variables whose declaration has not been reached (`late.rs`).
     pub late: HashMap<usize, crate::late::LateVariable>,
+    /// The bodies whose type may be asked for before the checker reaches them (`late_returns.rs`).
+    pub late_returns: crate::late_returns::LateReturns,
     /// For each instance field whose value is being checked, the scope its value would have as a function.
     pub field_scopes: Vec<usize>,
     /// How many times a type has read with `typeof` a name that was not declared yet.
@@ -157,6 +159,10 @@ pub(crate) struct DeclaredState {
     pub deferred_reads: Vec<(usize, usize, Span)>,
     /// The symbols that a declaration checked before its turn assigns, while one is.
     pub late_marks: Option<Vec<usize>>,
+    /// The symbols declared by checking a declaration before its turn, which declares them again.
+    pub late_symbols: Vec<std::ops::Range<usize>>,
+    /// The scopes open where that declaration is written: what is declared inside it is read in its order.
+    pub late_depth: usize,
 }
 
 /// The `let`s without a type or a value: one its body never assigns is `undefined`; one it assigns holds what the
@@ -466,6 +472,8 @@ impl Checker {
 
     /// Whether `source` is assignable to `target`.
     pub fn assignable(&mut self, source: TypeId, target: TypeId) -> bool {
+        // A member without a type written fits as the type its body gives says.
+        let source = self.with_late_members(source);
         self.relations.assignable(&mut self.types, source, target)
     }
 

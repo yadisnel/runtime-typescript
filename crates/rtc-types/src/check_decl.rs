@@ -288,6 +288,8 @@ impl Checker {
     fn hoist_default(&mut self, decl: &DefaultDecl) {
         match decl {
             DefaultDecl::Class(class) => {
+                let id = self.class_expr_id(class);
+                self.record_late_class(id, &class.class);
                 if let Some(ident) = &class.ident {
                     let id = self.class_id(ident.span, &ident.sym);
                     let value = self.classes[id as usize].value;
@@ -300,7 +302,13 @@ impl Checker {
                     && self.lookup_local(&ident.sym).is_none()
                 {
                     let ty = self.declared_signature(&function.function);
-                    self.declare(&ident.sym, ty, SymbolKind::Function, ident.span);
+                    let index = self.declare(&ident.sym, ty, SymbolKind::Function, ident.span);
+                    let named = rtc_swc::ast::FnDecl {
+                        ident: ident.clone(),
+                        declare: false,
+                        function: function.function.clone(),
+                    };
+                    self.record_late_function(index, &named);
                 }
             }
             DefaultDecl::TsInterfaceDecl(_) => {}
@@ -496,6 +504,7 @@ impl Checker {
                     for (name, span) in names {
                         let index = self.declare(&name, well_known::ERROR, kind, span);
                         self.record_late(index, &alone);
+                        self.record_late_value(index, &alone);
                         self.record_const_value(kind, declarator, index);
                     }
                 }
@@ -504,6 +513,7 @@ impl Checker {
                 let id = self.class_id(class.ident.span, &class.ident.sym);
                 let value = self.classes[id as usize].value;
                 self.declare(&class.ident.sym, value, SymbolKind::Class, class.ident.span);
+                self.record_late_class(id, &class.class);
             }
             Decl::TsEnum(decl) if self.is_later_enum(decl) => {}
             Decl::TsEnum(decl) => {
@@ -530,6 +540,7 @@ impl Checker {
         let Some(index) = previous else {
             let ty = self.declared_signature(&function.function);
             let index = self.declare(name, ty, SymbolKind::Function, function.ident.span);
+            self.record_late_function(index, function);
             if function.function.body.is_none() {
                 self.overloaded.insert(index);
             }
@@ -1264,21 +1275,25 @@ impl Checker {
         }
     }
 
+    /// Checks a function and gives its name the type its body tells.
+    pub(crate) fn check_function_declaration(&mut self, function: &rtc_swc::ast::FnDecl) {
+        let f = &function.function;
+        let ty = self.check_function_value(f, None, false);
+        let ids = self.type_param_list(f.type_params.as_deref());
+        let ty = self.generic_signature(ty, ids);
+        if let Some(index) = self.lookup(&function.ident.sym)
+            && !self.overloaded.contains(&index)
+        {
+            self.symbols[index].ty = self.with_expandos(index, ty);
+            self.check_function_cycle(index, &function.ident, crate::late_returns::block(f.body.as_ref()));
+        }
+    }
+
     fn check_decl(&mut self, decl: &Decl) {
         match decl {
             Decl::Var(var) => self.check_var(var),
             Decl::Using(using) => self.check_using(using),
-            Decl::Fn(function) => {
-                let f = &function.function;
-                let ty = self.check_function_value(f, None, false);
-                let ids = self.type_param_list(f.type_params.as_deref());
-                let ty = self.generic_signature(ty, ids);
-                if let Some(index) = self.lookup(&function.ident.sym)
-                    && !self.overloaded.contains(&index)
-                {
-                    self.symbols[index].ty = self.with_expandos(index, ty);
-                }
-            }
+            Decl::Fn(function) => self.check_function_declaration(function),
             // The enum's own initializers may read the members declared before them.
             Decl::TsEnum(decl) => {
                 self.check_enum_name(decl);
@@ -1464,6 +1479,8 @@ impl Checker {
             };
             self.report_own_reads(names);
             if let Some(index) = self.lookup(&binding.id.sym) {
+                let body = declarator.init.as_deref().map_or(&[][..], crate::late_returns::body_of);
+                self.check_function_cycle(index, &binding.id, body);
                 let empty = declared.is_none() && self.begins_empty(&binding.id, declarator.init.as_deref());
                 let ty = if empty { self.follow_elements(index) } else { ty };
                 if var.kind == VarDeclKind::Let && declared.is_none() {
