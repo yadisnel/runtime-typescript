@@ -28,6 +28,7 @@ mod constraint_cycles;
 mod contexts;
 pub mod declarations;
 mod decorators;
+pub mod describe;
 mod elaborate;
 mod enum_constants;
 mod enum_merges;
@@ -74,6 +75,7 @@ pub mod summary;
 mod symbol_uses;
 mod syntax_rules;
 mod tagged;
+mod this_types;
 mod truthiness;
 mod type_env;
 mod type_names;
@@ -232,6 +234,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
         .filter_map(|(file, ast)| {
             let exports = checker.export_types(file);
             let export_symbols = checker.export_symbols(file);
+            let exported_types = checker.types_of_exported_values(file);
             let info = &checker.modules[file];
             ast.map(|ast| ir::ModuleIr {
                 file,
@@ -239,6 +242,7 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
                 ast,
                 imports: info.imports.clone(),
                 exports,
+                exported_types,
                 export_symbols,
             })
         })
@@ -265,7 +269,10 @@ fn typed_ir(checker: &mut binder::Checker, modules: Vec<Option<rtc_swc::ast::Mod
 }
 
 /// The symbols of a checked program.
-fn symbol_table(checker: &binder::Checker) -> Vec<ir::SymbolInfo> {
+fn symbol_table(checker: &mut binder::Checker) -> Vec<ir::SymbolInfo> {
+    // What reads the program wants what a name of a class or of an interface stands for.
+    let types: Vec<intern::TypeId> = checker.symbols.iter().map(|symbol| symbol.ty).collect();
+    let types: Vec<intern::TypeId> = types.into_iter().map(|ty| checker.opened(ty)).collect();
     checker
         .symbols
         .iter()
@@ -277,7 +284,7 @@ fn symbol_table(checker: &binder::Checker) -> Vec<ir::SymbolInfo> {
                 _ if symbol.depth == 1 => ir::SymbolKind::ModuleBinding,
                 _ => ir::SymbolKind::Local,
             };
-            let ty = symbol.alias.map_or(symbol.ty, |target| checker.symbols[target].ty);
+            let ty = types[symbol.alias.unwrap_or(index)];
             ir::SymbolInfo {
                 name: symbol.name.clone(),
                 kind,

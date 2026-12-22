@@ -8,11 +8,11 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 
 | Item | Result |
 | --- | --- |
-| Closed tasks | 010 T002 to T010 and T012 to T016; 011 T001 to T005, T007 to T009, T011, T013, T014, T017 and T018 |
+| Closed tasks | 010 T002 to T010, T012 to T016 and T021; 011 T001 to T005, T007 to T009, T011, T013, T014, T017 and T018 |
 | Open in 010 | T001 and T019 need generated programs (the layouts are tested with hand-written cases); T011 needs 019 and T018 needs 018; T017 needs the stack switch of 009 T019 for `rt_preempt_yield`; T020 |
 | Open in 011 | the benchmarks and measurements of T006, T015, T016 and T019 and the cost of the arena check in T020; T010, whose test runs only on Linux; the 503 answer of T012, which needs 033; T021 |
-| Tests | on macOS, natively: layouts, `bigint` against a reference engine, the 31 entry points with exceptions through hand-written frames, the ends of the process; the collector against a reference model under random sequences |
-| Miri | the tests of `rt-gc` and those of `rt-abi` that `cargo xtask miri` names pass; Miri skips the frames in assembly |
+| Tests | on macOS, natively: layouts, `bigint` against a reference engine, the 60 entry points with exceptions through hand-written frames, 7,010 calls of string methods against the reference engine, the ends of the process; the collector against a reference model under random sequences |
+| Miri | the tests of `rt-gc` and those of `rt-abi` that `cargo xtask miri` names passed before T021, whose code has not run under Miri; Miri skips the frames in assembly |
 | Not verified | nothing of the cycle has run on Linux, where the tests only build, for musl on both architectures; the x86-64 assembly has run nowhere |
 
 ### Defects found and fixed in the cycle
@@ -27,6 +27,7 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 - `rtc-analysis` gave 16 bytes to a union with a boxed member and one of 16 bytes, which takes 24.
 - `rtc-lower` declared `rt_number_to_string` as a function that never throws; it throws `ERR_RADIX` and
   `ERR_OUT_OF_MEMORY`.
+- `rt-jsnum` took U+0085 as white space, so `Number("\u00851")` was 1 instead of `NaN`.
 - The declarations of a crate in the resolver corpus were ignored by git, so its test failed in a new checkout.
 
 ## 22-12-2026: the IR and the lowering (009)
@@ -35,15 +36,14 @@ its fix. Sections are ordered from the newest cycle to the oldest.
 | --- | --- |
 | Closed tasks | 009 T001 to T004, T008, T012 and T020 |
 | Open in 009 | T005, T006, T007 and T009 (in progress), T010, T011, T013 to T019, T021 to T023 |
-| Tests | 25 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
+| Tests | 30 programs in `crates/rtc-tests/lower`, each with its verified IR and, when it does not throw, the result of Node 24.14.0 |
 | Coverage | not measured |
 
-What still has no rule: a class declared in a function or as an expression, a generic class, and one that extends a class
-of the library; methods and static methods as values; generic functions; computed keys and accessors of object literals;
-`for…of` over anything but an array; the methods of strings and of arrays other than `push`. The lowering names each one
-with its place. The function that holds it has no IR.
+What still has no rule: a class that extends one of the library; a generic function used where a value goes; computed keys and accessors
+of object literals; `for…of` over anything but an array; the methods of strings and of arrays other than `push`. The
+lowering names each one with its place. The function that holds it has no IR.
 
-Defects of the checker (007) found by the lowering and fixed with a corpus case that agrees with tsc 5.9.3:
+Defects of the checker (007) found by the lowering and fixed with a corpus case that agrees with tsc 7.0.2:
 
 - An assignment pattern, `[a] = ["x"]`, changed the type of `a` where it had to check the value; its defaults, targets
   with `!`, the heads of `for…of` that assign, and `++` on constants, readonly members and other types were not checked.
@@ -52,8 +52,23 @@ Defects of the checker (007) found by the lowering and fixed with a corpus case 
 - A call of a member with too few arguments was reported at the start of the call, not at the member.
 - The read of a static through an object of the class lacked its own code, TS2576.
 
-Defects of the checker found and not fixed: the return type `this` and a class field that takes its type from a call or a
-name have the type `error` with no diagnostic; a compound assignment reads the declared type of its target and not the narrowed one.
+- `object` and `this` as types, and an interface or a class that names itself past a certain depth, had the type `error`
+  with no diagnostic.
+- A class field that takes its type from a call or a name had the type `error`.
+- A compound assignment read the declared type of its target and not the narrowed one, and the initializer of a variable
+  of a union type did not narrow it.
+- A returned conditional was reported as a whole and not at the branch that does not fit.
+- `T | { data: T }` gave `T` the whole of the union it was given, its member with `data` included.
+- A member an abstract generic superclass declares was compared without its type arguments (TS2416).
+
+Defect of the analysis (008) found and fixed: a static called through `this` was taken for one of the library, so the
+function it calls was removed.
+
+Defect of the checker found and not fixed: a function or a method without a return type has the type `error` where it is
+called before the checker reaches its body, with no diagnostic.
+
+Another one that is not fixed: `"data" in value` is refused for a `value` of an unconstrained type parameter that
+`typeof value === "object"` narrowed, because the checker has no type for `T & object`.
 
 ## 13-12-2026: the type checker (007), agreement gate
 

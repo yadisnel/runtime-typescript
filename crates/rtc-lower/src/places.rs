@@ -8,7 +8,7 @@ use rtc_swc::common::Span;
 use rtc_types::ir::SymbolId;
 
 use crate::body::Var;
-use crate::captures::names;
+use crate::captures::{declared, names, own_name};
 use crate::context::{FunctionCx, Lower, ModuleCx};
 use crate::ssa::index;
 
@@ -28,6 +28,8 @@ pub(crate) enum Place {
     Captured(u32),
     /// In the cell a field of the environment points to.
     CapturedCell { field: u32, late: bool },
+    /// The environment itself: the class the code is in, declared in a function.
+    Environment,
 }
 
 /// The globals of a module binding.
@@ -58,8 +60,18 @@ impl ModuleCx<'_> {
         self.shape("cell", fields)
     }
 
-    /// The type of a variable: the one it is declared with.
+    /// The name of a variable in the source.
+    pub fn symbol_name(&self, symbol: SymbolId) -> String {
+        self.program().symbols[declared(self.program(), symbol)].name.clone()
+    }
+
+    /// The type of a variable: the one it is declared with. The binding of a class declared in a function holds the
+    /// environment of the class.
     pub fn symbol_type(&mut self, symbol: SymbolId, span: Span) -> Lower<Type> {
+        let symbol = declared(self.program(), symbol);
+        if self.shared.model.class_of(symbol).is_some() {
+            return Ok(Type::Ptr);
+        }
         self.value_type(self.program().symbols[symbol].ty, span)
     }
 
@@ -97,6 +109,7 @@ impl FunctionCx<'_, '_> {
             let idents: Vec<&Ident> = match stmt {
                 Stmt::Decl(Decl::Var(vars)) => vars.decls.iter().flat_map(|d| names(&d.name)).collect(),
                 Stmt::Decl(Decl::Fn(function)) => vec![&function.ident],
+                Stmt::Decl(Decl::Class(class)) => vec![&class.ident],
                 _ => Vec::new(),
             };
             for ident in idents {
@@ -160,7 +173,9 @@ impl FunctionCx<'_, '_> {
             }
             Place::Cell { cell, .. } => self.body.get(cell),
             Place::CapturedCell { field, .. } => self.captured(field),
-            Place::Captured(_) => return self.fail(span, "a write to a variable captured by value"),
+            Place::Captured(_) | Place::Environment => {
+                return self.fail(span, "a write to a variable captured by value");
+            }
         };
         self.store_field(cell, CELL_VALUE, value);
         Ok(())
@@ -184,6 +199,8 @@ impl FunctionCx<'_, '_> {
 
     /// The value of a binding, of the type it is declared with.
     pub fn read(&mut self, symbol: SymbolId, span: Span) -> Lower<Value> {
+        let own = own_name(self.cx.program(), symbol);
+        let symbol = if self.places.contains_key(&own) { own } else { symbol };
         let ty = self.cx.symbol_type(symbol, span)?;
         if !self.is_local(symbol) {
             let globals = self.cx.globals_of(symbol, span)?;
@@ -196,6 +213,7 @@ impl FunctionCx<'_, '_> {
         let cell = match self.place(symbol, span)? {
             Place::Value(var) => return Ok(self.body.get(var)),
             Place::Captured(field) => return Ok(self.captured(field)),
+            Place::Environment => return self.own_environment(span),
             // The checker refuses a read before the declaration in the same function.
             Place::Cell { cell, .. } => self.body.get(cell),
             Place::CapturedCell { field, late } => {
@@ -215,7 +233,7 @@ impl FunctionCx<'_, '_> {
         let (fail, next) = (self.body.block(), self.body.block());
         self.body.branch(ready, next, fail);
         self.body.go_to(fail);
-        let name = self.cx.program().symbols[symbol].name.clone();
+        let name = self.cx.symbol_name(symbol);
         let name = self.string(&name);
         self.call_runtime("rt_tdz_fail", vec![name]);
         self.body.end(Op::Unreachable);
@@ -227,7 +245,13 @@ impl FunctionCx<'_, '_> {
         Ok(match self.place(symbol, span)? {
             Place::Value(var) | Place::Cell { cell: var, .. } => self.body.get(var),
             Place::Captured(field) | Place::CapturedCell { field, .. } => self.captured(field),
+            Place::Environment => self.own_environment(span)?,
         })
+    }
+
+    fn own_environment(&mut self, span: Span) -> Lower<Value> {
+        let Some(environment) = self.env else { return self.fail(span, "a class without its environment") };
+        Ok(self.cast(environment, &Type::Ptr))
     }
 
     /// The variable of the next iteration of a `for`: a new cell with the same value, since the closures of the

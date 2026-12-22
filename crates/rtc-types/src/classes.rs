@@ -118,7 +118,7 @@ impl Checker {
             class.super_type_params.iter().flat_map(|a| &a.params).map(|t| self.resolve(t)).collect();
         let map: Vec<(u32, TypeId)> = info.construct.type_params.iter().copied().zip(args).collect();
         self.record_heritage_arguments(class, &map);
-        let base_instance = self.types.substitute(info.instance, &map);
+        let base_instance = self.inherit_this(info.instance, &map);
         // The clause gives the class's parameters their types, so none is the signature's own any more.
         let construct = Signature { type_params: Vec::new(), ..info.construct };
         Inherited {
@@ -132,6 +132,22 @@ impl Checker {
 
     /// Builds the entry of class `id` from its declaration and gives its instance type.
     pub(crate) fn build_class(&mut self, id: u32, class: &Class) -> TypeId {
+        let generic = self.class_generic(id, class);
+        let this = self.this_type(generic);
+        let instance = self.with_this_type(Some(this), |c| c.build_members(id, class, generic));
+        self.types.set_generic_body(generic, instance);
+        instance
+    }
+
+    /// The generic of class `id`: its instance type by its type parameters.
+    pub(crate) fn class_generic(&mut self, id: u32, class: &Class) -> u32 {
+        let params = self.type_param_list(class.type_params.as_deref());
+        let info = &self.classes[id as usize];
+        let (decl, name) = (info.decl, info.name.clone());
+        self.generic_id(decl, &name, params)
+    }
+
+    fn build_members(&mut self, id: u32, class: &Class, generic: u32) -> TypeId {
         let base = class.super_class.as_deref().and_then(|e| self.base_class(e));
         let mut members = Members::default();
         for member in &class.body {
@@ -158,7 +174,8 @@ impl Checker {
             instance.push(self.class_tag(id));
         }
         statics.sort_by(|a, b| a.name.cmp(&b.name));
-        let instance_type = self.types.object(instance, Vec::new());
+        let open = self.types.object(instance, Vec::new());
+        let instance_type = self.close_this(generic, open);
         let name = self.classes[id as usize].name.clone();
         self.types.set_name(instance_type, &name);
         let type_params = self.type_param_list(class.type_params.as_deref());
@@ -402,6 +419,9 @@ impl Checker {
                 let Some(name) = self.class_key_name(&prop.key) else { return };
                 let ty = match (&prop.type_ann, &prop.value) {
                     (Some(annotation), _) => self.resolve(&annotation.type_ann),
+                    (None, Some(_)) if self.inferred_field(prop.key.span()).is_some() => {
+                        self.inferred_field(prop.key.span()).unwrap_or(well_known::ERROR)
+                    }
                     // A readonly field keeps the literal it is given, as a `const` does.
                     (None, Some(value)) if prop.readonly => {
                         self.literal_initializer(value).unwrap_or_else(|| self.initializer_type(value))
@@ -423,6 +443,9 @@ impl Checker {
             ClassMember::PrivateProp(prop) => {
                 let ty = match (&prop.type_ann, &prop.value) {
                     (Some(annotation), _) => self.resolve(&annotation.type_ann),
+                    (None, Some(_)) if self.inferred_field(prop.key.span).is_some() => {
+                        self.inferred_field(prop.key.span).unwrap_or(well_known::ERROR)
+                    }
                     (None, Some(value)) if prop.readonly => {
                         self.literal_initializer(value).unwrap_or_else(|| self.initializer_type(value))
                     }

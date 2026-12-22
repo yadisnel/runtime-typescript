@@ -2,6 +2,8 @@
 
 use std::process::ExitCode;
 
+use rtc_analysis::analyze;
+use rtc_analysis::parallel::Here;
 use rtc_lower::{Options, lower};
 use rtc_types::{File, check};
 
@@ -19,7 +21,10 @@ fn main() -> ExitCode {
     };
     let files = [File { name: "main.ts", text: &text }];
     let checked = check(&files);
-    let lowered = lower(&checked.program, &files, Options::default());
+    let exports =
+        checked.program.modules.iter().flat_map(|m| m.export_symbols.iter().map(|(name, _)| (m.file, name.clone())));
+    let options = rtc_analysis::Options { handlers: exports.collect(), ..rtc_analysis::Options::default() };
+    let lowered = lower(analyze(&checked.program, &options, &Here), &files, Options::default());
     lowered.program.modules.iter().for_each(|module| print!("{}", rtc_ir::printer::print(module)));
     checked.diagnostics.iter().for_each(|d| eprintln!("{}: {}", d.code, d.message));
     lowered.unsupported.iter().for_each(|u| eprintln!("no rule for {} at {:?}", u.what, u.span));

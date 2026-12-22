@@ -52,8 +52,8 @@ Acceptance scenarios:
 - **FR-004**: The catalogue `crates/rtc-diag/catalogue/` has one page per code, `<family>/<name>.md`: its severity, a
   one-sentence summary, the general help, the explanation, and a wrong and a right example. The build of `rtc-diag`
   generates the code enum from the pages and fails when a page lacks something, and a test fails when a compiler crate
-  names a code without a page. The message and the edits of a diagnostic are written by the check that finds it, which
-  knows the types and the names involved.
+  names a code without a page. The message of a diagnostic is written by the check that finds it, which knows the types and
+  the names involved; the rewrites that need only the syntax are added after the checks.
 - **FR-005**: Every code listed by 003, 004, 006, 007, 015 and the later specifications is in the catalogue; this
   specification's `contracts/catalogue-index.md` lists the families and the specification that owns each.
 - **FR-006**: `rt explain <code>` prints the explanation; `rt explain --list` prints every code with its one-line
@@ -62,7 +62,8 @@ Acceptance scenarios:
   file with a final note giving the count of the rest.
 - **FR-008**: Warnings never stop a build unless `--deny-warnings` or `[build] deny_warnings = true`.
 - **FR-009**: Every diagnostic with a rewrite exposes it as an LSP code action (064) and through `rt fix`, which applies
-  the machine-applicable rewrites to the files.
+  the machine-applicable rewrites to the files. `contracts/rewrites.md` lists them, with the conditions of each one, and
+  says how `rt fix` works: it makes no rewrite that gives an error the program did not have.
 - **FR-010**: Messages are English, in the second person when addressing the developer, following the prose rules of
   `CLAUDE.md`; `scripts/check-prose.sh` checks the catalogue's explanation pages.
 - **FR-011**: The catalogue includes habit diagnostics: patterns of other frameworks recognized in rt code with a targeted rewrite. At least React hooks and components (`useState`, `useEffect`, `useContext`, `className` handlers in server components), Next.js APIs (`next/link`, `next/navigation`, `getServerSideProps`, `"use client"`, `"use server"`, `"use cache"`), Express and Node handlers (`(req, res) => …`, `res.json`, `process.env`, `fs`, `Buffer`), Prisma, Drizzle and Knex calls, zod schemas, and `fetch` patterns with `any`; each with its code in the `habit::` family.

@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use rtc_swc::ast::{ClassMember, Expr, ObjectLit, Prop, PropOrSpread};
+use rtc_swc::ast::{ClassMember, Expr, ObjectLit, Pat, Prop, PropOrSpread, RestPat};
 use rtc_types::intern::{Interner, Property, Type, TypeId, well_known};
 
 use crate::collect::{constructor_param, field_name};
@@ -18,6 +18,9 @@ use crate::subst::{Env, apply};
 /// The index of a shape in [`Shapes::shapes`].
 pub type ShapeId = usize;
 
+/// The start of the name of the field that points to the environment of a class written in a function, which ends in
+/// the id of the class.
+pub const CLASS_FIELD: &str = "@class.";
 /// The prefix of the field that holds the getter of an accessor of an object literal.
 const GETTER: &str = "get ";
 /// The prefix of the field that holds its setter.
@@ -28,15 +31,20 @@ const SETTER: &str = "set ";
 pub struct Shape {
     /// The class of its objects, or none for literals and tuples.
     pub class: Option<ClassId>,
+    /// The type arguments of a generic class.
+    pub args: Vec<TypeId>,
     /// Its layout.
     pub layout: Layout,
     /// The properties its objects have, methods included.
     pub properties: Vec<Property>,
 }
 
-/// What two objects share when they have one shape: their class, whether they have a vtable pointer, and their fields
-/// level by level.
-type ShapeKey = (Option<ClassId>, bool, Vec<Vec<FieldSpec>>);
+/// The class of the objects of a shape, with its type arguments.
+type Owner = (ClassId, Vec<TypeId>);
+
+/// What two objects share when they have one shape: their class with its type arguments, since its methods may differ
+/// from one instantiation to another, whether they have a vtable pointer, and their fields level by level.
+type ShapeKey = (Option<Owner>, bool, Vec<Vec<FieldSpec>>);
 
 /// How a member of a value is reached.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,22 +66,25 @@ pub struct Shapes {
     pub classes: BTreeMap<(ClassId, Vec<TypeId>), ShapeId>,
     /// The shape of each object literal, with the type arguments in force where it is generic code.
     pub literals: BTreeMap<(Node, Vec<TypeId>), ShapeId>,
+    /// The shape of what each rest of an object pattern makes, by the node of the rest.
+    pub rests: BTreeMap<(Node, Vec<TypeId>), ShapeId>,
     by_fields: HashMap<ShapeKey, ShapeId>,
 }
 
 impl Shapes {
     fn add(
         &mut self,
-        class: Option<ClassId>,
+        owner: Option<Owner>,
         vtable: bool,
         levels: Vec<Vec<FieldSpec>>,
         properties: Vec<Property>,
     ) -> ShapeId {
         let layout = Layout::new(&levels, vtable);
         let next = self.shapes.len();
-        let id = *self.by_fields.entry((class, vtable, levels)).or_insert(next);
+        let id = *self.by_fields.entry((owner.clone(), vtable, levels)).or_insert(next);
         if id == next {
-            self.shapes.push(Shape { class, layout, properties });
+            let (class, args) = owner.map_or((None, Vec::new()), |(class, args)| (Some(class), args));
+            self.shapes.push(Shape { class, args, layout, properties });
         }
         id
     }
@@ -124,6 +135,15 @@ impl Shapes {
         id
     }
 
+    /// The shape of the object the rest `rest` of a pattern of `file` makes: the one of the type of its name.
+    pub fn of_rest(&mut self, model: &Model<'_>, types: &mut Interner, (file, rest): (usize, &RestPat), env: &Env) {
+        let Some(ty) = rest_type(model, file, rest) else { return };
+        let ty = apply(types, ty, env);
+        if let Some(id) = self.of_type(types, ty) {
+            self.rests.insert((Node::new(file, rest.span), env.iter().map(|(_, ty)| *ty).collect()), id);
+        }
+    }
+
     /// The shape of the instances of `class` with the type arguments `env` gives its parameters.
     pub fn of_class(&mut self, model: &Model<'_>, types: &mut Interner, class: ClassId, env: &Env) -> ShapeId {
         let key = (class, env.iter().map(|(_, ty)| *ty).collect::<Vec<_>>());
@@ -135,6 +155,10 @@ impl Shapes {
         let mut levels: Vec<Vec<FieldSpec>> = Vec::new();
         for ancestor in model.ancestry(class).into_iter().rev() {
             let mut level: Vec<FieldSpec> = Vec::new();
+            if model.classes[ancestor].as_ref().is_some_and(|info| info.is_local) {
+                let name = format!("{CLASS_FIELD}{ancestor}");
+                level.push(FieldSpec { name, repr: Repr::Pointer, absence: Absence::Never });
+            }
             for own in own_fields(model, ancestor) {
                 let known = |f: &FieldSpec| f.name == own.name;
                 // A field declared again keeps the place its superclass gave it.
@@ -148,7 +172,7 @@ impl Shapes {
             }
             levels.push(level);
         }
-        let id = self.add(Some(class), needs_vtable(model, class), levels, properties);
+        let id = self.add(Some(key.clone()), needs_vtable(model, class), levels, properties);
         self.classes.insert(key, id);
         id
     }
@@ -158,7 +182,7 @@ impl Shapes {
     pub fn add_optional(&mut self, types: &mut Interner, receiver: TypeId, name: &str, ty: TypeId) {
         let admitted = admits(types, receiver);
         for shape in &mut self.shapes {
-            if shape.layout.field(name).is_some() || !admitted.object(&shape.properties) {
+            if shape.layout.field(name).is_some() || !admitted.object(types, &shape.properties) {
                 continue;
             }
             let spec = field(types, name, ty, true);
@@ -199,7 +223,7 @@ impl Shapes {
         let mut places = Vec::new();
         let mut absent = false;
         for (id, shape) in self.shapes.iter().enumerate() {
-            if !admitted.iter().any(|a| a.object(&shape.properties)) {
+            if !admitted.iter().any(|a| a.object(types, &shape.properties)) {
                 continue;
             }
             match shape.layout.field(name) {
@@ -220,6 +244,14 @@ fn field(types: &Interner, name: &str, ty: TypeId, optional: bool) -> FieldSpec 
         (true, _) => Absence::Bit,
     };
     FieldSpec { name: name.to_owned(), repr, absence }
+}
+
+/// The type of the name that the rest `rest` of an object pattern of `file` declares or assigns to.
+#[must_use]
+pub fn rest_type(model: &Model<'_>, file: usize, rest: &RestPat) -> Option<TypeId> {
+    let Pat::Ident(name) = rest.arg.as_ref() else { return None };
+    let symbol = model.declared(file, &name.id).or_else(|| model.symbol(file, &name.id))?;
+    Some(model.program.symbols[symbol].ty)
 }
 
 /// The names an object literal writes, each with the accessor it is, or [`FunctionKind::Function`] for a value.

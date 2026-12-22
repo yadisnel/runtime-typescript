@@ -23,8 +23,8 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 - [x] T012 [US2] `crates/rt-abi/tests/symbols.rs`: exported symbols equal the contract list (SC-002)
 - [x] T013 [US2] `crates/rt-gc/src/core_ctx.rs`, re-exported by `rt-abi` (D-061): `RT_CORE` initial-exec thread-local and its fields (FR-010)
 - [x] T014 [US2] `alloc.rs`: `rt_alloc_heap`, `rt_alloc_arena`, `rt_alloc_array`, `rt_array_grow`, `rt_write_barrier` wired to 011 (FR-011)
-- [x] T015 [US2] string and number entry points: `rt_string_from_utf8`, `rt_string_concat`, `rt_string_compare`, `rt_string_utf16_index`, `rt_number_to_string`, `rt_string_to_number`; `rt_bigint_binary`, `rt_bigint_unary`, `rt_bigint_compare`, `rt_bigint_to_string` (FR-011, FR-012)
-- [x] T016 [US2] exception and failure entry points: `rt_throw`, `rt_catch`, `rt_personality`, `rt_error_capture`, `rt_checked_cast_fail`, `rt_null_assertion_fail`, `rt_overflow_fail`, `rt_index_gap_fail`, `rt_tdz_fail`, `rt_arena_violation` (FR-011)
+- [x] T015 [US2] string and number entry points: `rt_string_from_utf8`, `rt_string_concat`, `rt_string_compare`, `rt_string_utf16_index`, `rt_number_to_string`, `rt_string_to_number`, `rt_number_remainder`, `rt_number_power`, `rt_number_to_int32`; `rt_bigint_binary`, `rt_bigint_unary`, `rt_bigint_compare`, `rt_bigint_to_string` (FR-011, FR-012)
+- [x] T016 [US2] exception and failure entry points: `rt_throw`, `rt_catch`, `rt_personality`, `rt_error_capture`, `rt_checked_cast_fail`, `rt_null_assertion_fail`, `rt_overflow_fail`, `rt_div_zero_fail`, `rt_index_gap_fail`, `rt_tdz_fail`, `rt_arena_violation` (FR-011)
 - [ ] T017 [US2] scheduling entry points: `rt_need_preempt`, `rt_preempt_yield`, `rt_promise_new`, `rt_promise_resolve`, `rt_promise_reject`, `rt_await`, `rt_microtask_enqueue` (FR-011)
 - [ ] T018 [US2] M2, once 018 exists: `crates/rt-abi/src/lib.rs`: ABI version constant and cache invalidation test with 018 (FR-014)
 - [ ] T019 [US2] `crates/rt-abi/tests/calls.rs`: generated-code check that runtime calls are plain C calls on both targets (FR-010, SC-003)
@@ -32,3 +32,7 @@ Each entry point of T014 to T017 gets its unit test in `crates/rt-abi/tests/entr
 ## Phase 3: closing
 
 - [ ] T020 layout tests on both targets in development and release builds; Miri and coverage of `rt-abi` at 95 % (SC-001)
+
+## Phase 4: strings for the lowering of 009 (story 2)
+
+- [x] T021 [US2] `crates/rt-abi/tests/entry_points/strings.rs` first, against the reference engine, then `crates/rt-abi/src/string_methods.rs` and `string_entry.rs`: `rt_string_length`, `rt_string_equals`, `rt_string_next`, `rt_string_symbol`, `rt_string_char_at`, `rt_string_char_code_at`, `rt_string_code_point_at`, `rt_string_from_code_point`, `rt_string_slice`, `rt_string_substring`, `rt_string_index_of`, `rt_string_last_index_of`, `rt_string_starts_with`, `rt_string_ends_with`, `rt_string_repeat`, `rt_string_pad`, `rt_string_trim`, `rt_string_replace`, `rt_string_split`, `rt_string_join`, `rt_string_to_lower_case`, `rt_string_to_upper_case`, `rt_string_is_well_formed`, `rt_string_to_well_formed`, `rt_string_buffer_new`, `rt_string_buffer_append`, `rt_string_buffer_finish`, `rt_integer_to_string`, `rt_unsigned_to_string` (FR-011)

@@ -1,0 +1,30 @@
+rtc-cranelift
+
+This crate holds the parts of Cranelift that rt uses (cranelift-codegen,
+cranelift-frontend, cranelift-module, cranelift-object, cranelift-entity,
+cranelift-bforest, cranelift-bitset, cranelift-control and
+cranelift-assembler-x64, and for its tests cranelift-reader and the files of
+cranelift-filetests) from https://github.com/bytecodealliance/wasmtime at commit
+78604e5c0d89dbd6eabf7cf79b190cd653a470fd (v52.0.0), by the Cranelift Project
+Developers, licensed under the Apache License, Version 2.0, with the LLVM
+exception (see LICENSE).
+
+src/regalloc2 is regalloc2 0.15.4 from
+https://github.com/bytecodealliance/regalloc2 at commit
+1d49a549294b242255e3fac949d410b1612f72a2, by Chris Fallin and the Mozilla
+SpiderMonkey Developers, under the same license. Part of it derives from the
+register allocator of Mozilla Firefox, published under the Mozilla Public
+License 2.0 and relicensed to Apache-2.0 WITH LLVM-exception by its authors in
+https://github.com/bytecodealliance/regalloc2/pull/15.
+
+src/target_lexicon is target-lexicon 0.13.5 from
+https://github.com/bytecodealliance/target-lexicon at commit
+6647bd7d681d3e218c88568d8285dfd8cae2dd97, by Dan Gohman, under the same license.
+
+src/rustc_hash is rustc-hash 2.1.1 from https://github.com/rust-lang/rustc-hash
+at commit dc5c33f1283de2da64d8d7a06401d91aded03ad4, by The Rust Project
+Developers, licensed under the MIT license or the Apache License, Version 2.0
+(see LICENSE-MIT and LICENSE).
+
+The rt project changed it: every file and every change is listed in the
+inventory of docs/origin.md, under crates/rtc-cranelift.

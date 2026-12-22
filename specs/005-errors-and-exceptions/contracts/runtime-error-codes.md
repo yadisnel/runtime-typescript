@@ -1,7 +1,8 @@
 # Contract: runtime error codes
 
 The registry of `code` values. Each specification that throws a new code adds its row here in the same change; the
-test `crates/rtc-tests/error_codes.rs` checks that every code thrown by `std/` and `rt-std-*` is in this table and
+test `crates/rtc-tests/tests/error_codes.rs` checks that every code thrown by `std/`, `rt-std-*`, the runtime and
+compiled code is in this table with its class and
 that no code is listed twice.
 
 | Code | Class | Thrown by | Meaning |
@@ -17,6 +18,8 @@ that no code is listed twice.
 | `ERR_STACK_OVERFLOW` | `RangeError` | 005 | Recursion exhausted the core's stack |
 | `ERR_UNHANDLED_REJECTION` | `Error` | 005 | Wraps a non-error rejection reason in logs |
 | `ERR_BIGINT_RANGE` | `RangeError` | 010 | `bigint` result over 2^20 bits, or a negative exponent |
+| `ERR_CODE_POINT` | `RangeError` | 010 | `String.fromCodePoint` with a value that is no code point |
+| `ERR_REPEAT_COUNT` | `RangeError` | 010 | `repeat` with a negative or infinite count |
 | `ERR_RADIX` | `RangeError` | 010 | `toString` with a radix outside 2 to 36 |
 | `ERR_BASE64` | `SyntaxError` | 027 | Malformed base64 input |
 | `ERR_CORE_STOPPED` | `Error` | 030 | The target core stopped during `submitTo` |

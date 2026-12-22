@@ -210,6 +210,12 @@ impl Checker {
         }
         // A type parameter may hold any member of its constraint, and anything without one: it stays where some
         // of those may have the tag, and where some may not.
+        let is_function = |types: &crate::intern::Interner, m: TypeId| {
+            m != well_known::NON_PRIMITIVE && possible_tags(types, m).contains(&"function")
+        };
+        let functions = tag == "function" && self.types.members(ty).into_iter().any(|m| is_function(&self.types, m));
+        // The function an `object` may be is one of those the type names, if it names any.
+        let ty = if functions && equal { self.filter(ty, |_, m| m != well_known::NON_PRIMITIVE) } else { ty };
         let kept = self.filter(ty, |types, member| {
             let tags = possible_tags(types, member);
             if equal { tags.iter().any(|t| *t == tag) } else { tags.iter().any(|t| *t != tag) }
@@ -227,10 +233,7 @@ impl Checker {
             "bigint" => well_known::BIGINT,
             "symbol" => well_known::SYMBOL,
             "undefined" => well_known::UNDEFINED,
-            "object" => {
-                let object = self.types.intern(Type::Object { properties: Vec::new(), calls: Vec::new() });
-                self.types.union(&[object, well_known::NULL])
-            }
+            "object" => self.types.union(&[well_known::NON_PRIMITIVE, well_known::NULL]),
             // Functions and symbols come with the library's declarations.
             _ => well_known::ERROR,
         }
@@ -310,7 +313,7 @@ impl Checker {
         }
         let (mut properties, calls) = match self.types.get(ty).clone() {
             Type::Object { properties, calls } => (properties, calls),
-            Type::Unknown => (Vec::new(), Vec::new()),
+            Type::Unknown | Type::NonPrimitive => (Vec::new(), Vec::new()),
             _ => return None,
         };
         properties.push(crate::intern::Property {
@@ -556,7 +559,7 @@ fn truthiness(ty: &Type) -> Option<bool> {
         Type::BooleanLiteral(value) => Some(*value),
         Type::NumberLiteral(bits) => Some(f64::from_bits(*bits) != 0.0 && !f64::from_bits(*bits).is_nan()),
         Type::StringLiteral(text) => Some(!text.is_empty()),
-        Type::Object { .. } | Type::Array { .. } | Type::Tuple { .. } => Some(true),
+        Type::Object { .. } | Type::NonPrimitive | Type::Array { .. } | Type::Tuple { .. } => Some(true),
         _ => None,
     }
 }
@@ -565,6 +568,9 @@ fn truthiness(ty: &Type) -> Option<bool> {
 /// The tags `typeof` may give a value of type `id`: one for a concrete type, those of a type parameter's
 /// constraint's members, and every tag for one without a constraint.
 fn possible_tags(types: &crate::intern::Interner, id: TypeId) -> Vec<&'static str> {
+    if id == well_known::NON_PRIMITIVE {
+        return vec!["object", "function"];
+    }
     let Type::Param(param) = types.get(id) else { return vec![typeof_tag(types.get(id))] };
     match types.constraint(*param) {
         Some(constraint) if constraint != id => {

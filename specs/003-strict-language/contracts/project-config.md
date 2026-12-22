@@ -1,7 +1,8 @@
 # Contract: `tsconfig.json` of an rt project
 
 `rt new` writes this file. `rt check` reads it and warns with `project::tsconfig-drift` when an option of the
-"required" column has another value.
+"required" column has another value or is absent, also when the file takes it from another with `extends`. A project
+without the file has no warning.
 
 | Option | Required value | Reason |
 | --- | --- | --- |

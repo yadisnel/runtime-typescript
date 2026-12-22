@@ -475,6 +475,15 @@ impl Checker {
             .collect()
     }
 
+    /// The names of [`Self::export_types`] that are a value and also a type, with the type.
+    pub(crate) fn types_of_exported_values(&self, module: usize) -> Vec<(String, TypeId)> {
+        let both = |name: String| {
+            let found = self.exported(module, &name, 0)?;
+            found.value.and(found.ty).map(|ty| (name, ty))
+        };
+        self.exported_names(module).into_iter().filter_map(both).collect()
+    }
+
     /// The value symbols of the names of [`Self::export_types`], in the same order.
     pub(crate) fn export_symbols(&self, module: usize) -> Vec<(String, usize)> {
         let value = |name: String| self.exported(module, &name, 0)?.value.map(|v| (name, v));
