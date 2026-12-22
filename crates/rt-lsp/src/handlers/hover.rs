@@ -33,8 +33,9 @@ pub fn signature(shown: &str) -> Option<String> {
     None
 }
 
-/// The first line of the text: `const tile: Shape`.
-fn line(declaration: &Declaration, ty: Option<&str>) -> String {
+/// A declaration in one line, with its type when it is known: `const tile: Shape`.
+#[must_use]
+pub fn line(declaration: &Declaration, ty: Option<&str>) -> String {
     let Declaration { what, name, .. } = declaration;
     let word = what.word();
     let named = format!("{word} {name}");

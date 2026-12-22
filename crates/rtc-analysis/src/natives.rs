@@ -194,20 +194,25 @@ const FLAT_INTO: Native = native(Arguments::FirstHolds, Returned::Scalar);
 
 /// The function `name` of `std/lang/native.ts`.
 fn core_function(name: &str) -> Native {
-    if name == "flatInto" {
-        return FLAT_INTO;
+    match name {
+        "flatInto" => FLAT_INTO,
+        "setFrozen" => native(Arguments::Receiver, Returned::Scalar),
+        "mathRandom" | "dateNow" => REPORTS,
+        // They call getters and `toJSON`, which may keep their object.
+        "propertyOf" | "toJsonValue" => Native { pure: false, ..native(Arguments::Kept, Returned::ArgumentElement) },
+        // The arrays they are given get objects of the heap.
+        "jsonObject" | "jsonParse" => native(Arguments::Kept, Returned::Scalar),
+        "valuesOf" => native(Arguments::ResultHolds, Returned::Fresh),
+        _ => reading_function(name),
     }
-    if name == "setFrozen" {
-        return native(Arguments::Receiver, Returned::Scalar);
-    }
-    if name == "mathRandom" {
-        return REPORTS;
-    }
-    if name == "valuesOf" {
-        return native(Arguments::ResultHolds, Returned::Fresh);
-    }
+}
+
+/// The same for a function that only reads its arguments.
+fn reading_function(name: &str) -> Native {
     let result = match name {
         _ if name.starts_with("math") || name.starts_with("numberParse") => Returned::Scalar,
+        "dateOffset" | "dateParse" => Returned::Scalar,
+        "dateZoneName" => Returned::String,
         _ if name.starts_with("numberTo") || name == "bigintToString" => Returned::String,
         "bigintToNumber" => Returned::Scalar,
         _ if name.starts_with("bigint") => Returned::Fresh,
@@ -222,7 +227,9 @@ fn core_function(name: &str) -> Native {
         | "stringSlice"
         | "stringJoin"
         | "stringSubstring"
+        | "jsonIndent"
         | "textOf"
+        | "toJsonText"
         | "stringNormalize"
         | "stringToLocaleCase"
         | "stringToLowerCase"

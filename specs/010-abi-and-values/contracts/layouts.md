@@ -22,6 +22,8 @@
 | Error | header (8), vtable pointer (always there; null while the program overrides nothing), `name`, `message`, `cause`, `code`, trace or null; then `errors` in `AggregateError`, `error` and `suppressed` in `SuppressedError` | 56, 64 or 72, 8 |
 | Trace of an error | header (8), count i64, `count` return addresses, the innermost first | 16 + 8 × count, 8 |
 | Continuation | header (8), resume function, state struct or null, continuation registered before it or null, name of the arena of the state (0: none), state struct when it is in an arena and the continuation in the heap | 48, 8 |
+| Dynamic object, of any keys | header (8), array of strings with the keys, array of `unknown` with their values, table of places or null while it has 8 keys or fewer | 32, 8 |
+| Table of places | header (8), number of slots u32, a power of two, 4 bytes of padding, then a u32 per slot: 0, or the place of a key plus one | 16 + 4 × slots, 8 |
 | String | the fields of `contracts/string-representation.md` of 004, bytes from byte 32 | 32 + byte length, 8 |
 | `decimal` | from the least significant bit: coefficient 96 bits, sign 1 bit, scale 5 bits, 26 bits zero; zero has no sign | 16, 16 |
 
@@ -62,6 +64,7 @@ The implementations are `ObjectLayout` in `crates/rt-abi/src/layouts.rs` and `La
 | 7 | element type: one pointer or `bigint` |
 | 8 | element type: closure |
 | 9, 10 | element types: general union of 16 and of 24 bytes |
+| 11 | dynamic object |
 | 16 to 24 | `Error`, `TypeError`, `RangeError`, `SyntaxError`, `ReferenceError`, `URIError`, `EvalError`, `AggregateError`, `SuppressedError` |
 | 256 and up | the types of the program: its shapes, and each type of array and of promise |
 

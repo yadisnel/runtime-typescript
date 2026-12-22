@@ -14,6 +14,11 @@ io = false
 [dependencies]
 rt-cldr = { path = "../rt-cldr" }
 rt-regex = { path = "../rt-regex" }
+rt-tz = { path = "../rt-tz" }
+
+[build-dependencies]
+rt-cldr = { path = "../rt-cldr" }
+rt-tz = { path = "../rt-tz" }
 
 [lints]
 workspace = true

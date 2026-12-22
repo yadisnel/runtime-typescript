@@ -22,6 +22,12 @@ export declare function isFrozenValue<Self>(value: Self): boolean;
 export declare function isList<Self>(value: Self): boolean;
 /** The text of a value, as a template gives it. */
 export declare function textOf<T>(value: T): string;
+/** The JSON of a value in one line; `undefined` when JSON has none for it. */
+export declare function toJsonText<Of>(value: Of): string | undefined;
+/** What the `toJSON` of a value gives for the property `key`, or the value when it has none. */
+export declare function toJsonValue<Of>(value: Of, key: string): unknown;
+/** The property `name` of an object that is no array, also one that its class has a getter for. */
+export declare function propertyOf(object: object, name: string): unknown;
 /** The number of a value, as `+value` gives it. */
 export declare function toNumber<T>(value: T): number;
 
@@ -115,6 +121,29 @@ export declare function numberToExponential(value: number, digits: number): stri
 export declare function numberToFixed(value: number, digits: number): string;
 export declare function numberToPrecision(value: number, precision: number): string;
 export declare function numberToString(value: number, radix: number): string;
+
+// The functions of the runtime over instants, in whole milliseconds: `dateNow` is `rt_date_now`.
+
+/** The time that the clock of the core had in this turn of its reactor. */
+export declare function dateNow(): number;
+/** What the zone of the program adds to UTC at `time`, or when its clocks show `time` with `isLocal`. */
+export declare function dateOffset(time: number, isLocal: boolean): number;
+export declare function dateParse(text: string): number;
+/** `Central European Standard Time`. */
+export declare function dateZoneName(time: number): string;
+
+// The functions of the runtime over JSON: `jsonParse` is `rt_json_parse`. They add what they make to `made`.
+
+/** An object with these keys and their values. */
+export declare function jsonObject(
+  names: readonly string[],
+  values: readonly unknown[],
+  made: unknown[],
+): void;
+/** `text`, the JSON of a value in one line, with a line for each entry and `indent` for each level. */
+export declare function jsonIndent(text: string, indent: string): string;
+/** The value of a text. */
+export declare function jsonParse(text: string, made: unknown[]): void;
 
 // The functions of the runtime over a `bigint`.
 

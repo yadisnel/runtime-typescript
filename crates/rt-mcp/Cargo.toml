@@ -1,0 +1,28 @@
+[package]
+name = "rt-mcp"
+description = "The server for coding agents (064): the protocol, the tools, the resources and the prompts."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[package.metadata.rt]
+io = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rt-encoding-core = { path = "../rt-encoding-core" }
+rt-http-proto = { path = "../rt-http-proto" }
+rt-json-core = { path = "../rt-json-core" }
+rt-lint = { path = "../rt-lint" }
+rt-lsp = { path = "../rt-lsp" }
+rt-names = { path = "../rt-names" }
+rt-project = { path = "../rt-project" }
+rtc-diag = { path = "../rtc-diag" }
+rtc-resolve = { path = "../rtc-resolve" }
+rtc-swc = { path = "../rtc-swc" }
+rtc-syntax = { path = "../rtc-syntax" }

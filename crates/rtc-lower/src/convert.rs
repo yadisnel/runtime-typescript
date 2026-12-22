@@ -21,6 +21,10 @@ impl FunctionCx<'_, '_> {
         if self.body.is_dead() {
             return Ok(self.never(target.clone()));
         }
+        if source == Type::Ptr && self.cx.takes_unknown_list(target) {
+            let list = self.unknown_list(value);
+            return self.convert(list, target, span);
+        }
         if let Type::Union(_) = source {
             return self.convert_member(value, target, span);
         }

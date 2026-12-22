@@ -4,6 +4,7 @@
 use std::sync::OnceLock;
 
 use rt_abi::rejection::Rejection;
+use rt_engine::engine::core::lowres_clock::LowresSystemClock;
 use rt_engine::engine::core::posix::exit_immediately;
 use rt_gc::{GcParams, Heap};
 
@@ -39,6 +40,13 @@ fn end(message: &str, code: i32) -> ! {
     exit_immediately(code)
 }
 
+const NANOS_PER_MILLISECOND: i64 = 1_000_000;
+
+/// The milliseconds since the epoch, by the clock that the reactor of the core reads in each turn.
+fn clock() -> i64 {
+    LowresSystemClock::now().nanos_since_epoch().div_euclid(NANOS_PER_MILLISECOND)
+}
+
 /// Logs a rejection that nothing handled (005 FR-015). The core goes on.
 fn unhandled(rejection: &Rejection) {
     let text = rejection.text();
@@ -56,6 +64,7 @@ fn unhandled(rejection: &Rejection) {
 /// When the runtime already runs, or the second time.
 pub fn use_collector() {
     rt_abi::fail::set_end(end);
+    rt_abi::date_entry::set_clock(clock);
     rt_abi::rejection::set_report(unhandled);
     on_core_start(start);
     on_task_end(task_ended);

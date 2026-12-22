@@ -24,6 +24,9 @@ use crate::functions::Source;
 use crate::instances::Instances;
 use crate::{Lowered, Options, functions};
 
+/// The module of `JSON`.
+const JSON: &str = "rt:lang/json.ts";
+
 type Symbols = HashMap<(usize, Span), SymbolId>;
 
 /// Lowers every module of the program of `analysis`.
@@ -52,6 +55,7 @@ pub(crate) fn lower(mut analysis: Analysis<'_>, files: &[File<'_>], options: Opt
         written_statics: written_members(model),
         late,
         instances,
+        parses: program.modules.iter().any(|module| module.name == JSON),
         recursive: RefCell::new(Vec::new()),
         held: RefCell::default(),
         views: RefCell::default(),
