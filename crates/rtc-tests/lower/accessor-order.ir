@@ -187,11 +187,11 @@ runtime rt_property_type_fail(str) -> void safepoint
 fn @"rt:lang/object.ts#keys<{ readonly list: number[]; y: number; z: number; }>"(v0: ptr) -> array<str> span("rt:lang/object.ts":45:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@keys.ptr.str.TypeId(2316)"(v0) span(46:10)
+    v1 = call @"rt:lang/object.ts#@keys.ptr.str.TypeId(2322)"(v0) span(46:10)
     return v1 span(46:3)
 }
 
-fn @"rt:lang/object.ts#@keys.ptr.str.TypeId(2316)"(v0: ptr) -> array<str> span("rt:lang/object.ts":46:10) {
+fn @"rt:lang/object.ts#@keys.ptr.str.TypeId(2322)"(v0: ptr) -> array<str> span("rt:lang/object.ts":46:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_heap array<str>, v1
@@ -233,11 +233,11 @@ block5:
 fn @"rt:lang/object.ts#values<{ readonly list: number[]; y: number; z: number; }, number | number[]>"(v0: ptr) -> array<union<0>> span("rt:lang/object.ts":49:8) {
     local object v0
 block0:
-    v1 = call @"rt:lang/object.ts#@values.ptr.(array<f64>|f64).TypeId(2316)"(v0) span(50:10)
+    v1 = call @"rt:lang/object.ts#@values.ptr.(array<f64>|f64).TypeId(2322)"(v0) span(50:10)
     return v1 span(50:3)
 }
 
-fn @"rt:lang/object.ts#@values.ptr.(array<f64>|f64).TypeId(2316)"(v0: ptr) -> array<union<0>> span("rt:lang/object.ts":50:10) {
+fn @"rt:lang/object.ts#@values.ptr.(array<f64>|f64).TypeId(2322)"(v0: ptr) -> array<union<0>> span("rt:lang/object.ts":50:10) {
 block0:
     v1 = iconst.i64 0
     v2 = alloc_heap array<union<0>>, v1

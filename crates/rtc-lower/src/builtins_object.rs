@@ -1,5 +1,6 @@
 //! `Object.keys` and `Object.values`: what the shapes of a program say of the properties of a value (019 FR-007).
 
+use rtc_analysis::compat::may_be_library;
 use rtc_analysis::escape::Region;
 use rtc_ir::inst::IntCond;
 use rtc_ir::{Op, Signature, Type, Value};
@@ -38,8 +39,8 @@ impl FunctionCx<'_, '_> {
                 let element = self.cx.value_type(*held, span)?;
                 self.properties_of(value, (Part::Value, &element), &[*of], span)
             }
-            ("isList", _) => Ok(self.is_list(value, true)),
-            ("isArrayValue", _) => Ok(self.is_list(value, false)),
+            ("isList", _) => Ok(self.is_list(value, &types, true)),
+            ("isArrayValue", _) => Ok(self.is_list(value, &types, false)),
             ("setFrozen", _) => {
                 self.set_frozen(value)?;
                 Ok(self.undefined())
@@ -181,12 +182,18 @@ impl FunctionCx<'_, '_> {
         })
     }
 
-    /// Whether `value` is an array, a tuple or, when `with_text`, a string.
-    fn is_list(&mut self, value: Value, with_text: bool) -> Value {
+    /// Whether `value`, of one of the types `types`, is an array, a tuple or, when `with_text`, a string.
+    fn is_list(&mut self, value: Value, types: &[TypeId], with_text: bool) -> Value {
         let ty = self.ty(value);
-        if self.cx.is_unknown(&ty) {
-            return self.is_unknown_list(value, with_text);
+        let is_open = |ty: &TypeId| may_be_library(&self.cx.shared.types.borrow(), *ty);
+        if self.cx.members(&ty).contains(&Type::Ptr) && types.iter().any(is_open) {
+            return self.is_open_list(value, with_text);
         }
+        self.is_typed_list(value, with_text)
+    }
+
+    /// The same as far as the type of the value tells.
+    fn is_typed_list(&mut self, value: Value, with_text: bool) -> Value {
         let shapes = self.cx.out.shapes.iter().map(|shape| shape.name.starts_with(TUPLE)).collect::<Vec<_>>();
         self.holds(value, |ty| match ty {
             Type::Struct(shape) => shapes[*shape as usize],
@@ -195,20 +202,22 @@ impl FunctionCx<'_, '_> {
         })
     }
 
-    /// The same for an `unknown`, which holds every object as one of no known type: its header tells.
-    fn is_unknown_list(&mut self, value: Value, with_text: bool) -> Value {
+    /// The same for a value whose type, as `unknown` or `object`, says nothing of the object it is: its header tells.
+    fn is_open_list(&mut self, value: Value, with_text: bool) -> Value {
+        if self.ty(value) == Type::Ptr {
+            return self.is_list_object(value);
+        }
         let (inside, (join, out)) = (self.body.block(), self.join(Type::I1));
         let other = self.body.block();
         let is_object = self.holds(value, |ty| *ty == Type::Ptr);
         self.body.branch(is_object, inside, other);
         self.body.go_to(inside);
         let object = self.payload(value, &Type::Ptr);
-        let (array, zero) = (self.call_runtime("rt_value_is_array", vec![object]), self.int(Type::I8, 0));
-        let found = self.compare(IntCond::Ne, array, zero);
+        let found = self.is_list_object(object);
         self.body.jump_with(join, found);
         self.body.go_to(other);
-        let is_text = self.holds(value, |ty| with_text && *ty == Type::Str);
-        self.body.jump_with(join, is_text);
+        let is_list = self.is_typed_list(value, with_text);
+        self.body.jump_with(join, is_list);
         self.body.go_to(join);
         out
     }

@@ -6,9 +6,18 @@ use crate::common::Core;
 use crate::frames::caught;
 use rt_abi::array::Array;
 use rt_abi::dynamic::Unknown;
-use rt_abi::entry::{rt_alloc_array, rt_alloc_heap, rt_array_grow, rt_string_from_utf8};
+use rt_abi::entry::{
+    rt_alloc_array, rt_alloc_heap, rt_array_grow, rt_string_buffer_append, rt_string_buffer_finish,
+    rt_string_buffer_new, rt_string_from_utf8,
+};
 use rt_abi::error::ErrorObject;
-use rt_abi::json_entry::{rt_dynamic_find, rt_dynamic_keys, rt_dynamic_values, rt_json_parse, rt_unknown_list};
+use rt_abi::json_entry::{
+    rt_dynamic_find, rt_dynamic_keys, rt_dynamic_values, rt_json_object, rt_json_parse, rt_unknown_list,
+};
+use rt_abi::json_write::{
+    rt_json_bigint_fail, rt_json_enter, rt_json_indent, rt_json_integer, rt_json_key, rt_json_leave, rt_json_number,
+    rt_json_string,
+};
 use rt_abi::object::kind;
 use rt_abi::string_object::bytes;
 use rt_abi::{HELD_OPTIONAL, HELD_UNION, LIST, UNKNOWN_LIST};
@@ -20,12 +29,14 @@ const UNKNOWNS: u32 = 300;
 const NUMBERS: u32 = 301;
 const TUPLE: u32 = 302;
 const TUPLE_SIZE: u32 = 0x60;
+/// The arrays of objects.
+const POINTERS: u32 = 303;
 const F64: u32 = 1 << 8;
 const POINTER: u32 = 1 << 9;
 const BIGINT: u32 = 1 << 10;
 const CLOSURE: u32 = 1 << 12;
 static TYPES: &[u32] = &[
-    3,
+    4,
     UNKNOWNS,
     32 | LIST | UNKNOWN_LIST,
     1,
@@ -63,6 +74,13 @@ static TYPES: &[u32] = &[
     POINTER,
     9,
     1 << 1,
+    POINTERS,
+    32 | LIST,
+    1,
+    25,
+    2,
+    8,
+    POINTER,
 ];
 
 fn start() -> Core {
@@ -141,6 +159,11 @@ fn refused(text: &str) -> (String, String) {
     let text = string(text.as_bytes());
     // SAFETY: a live string and a live empty array of `unknown`.
     let error = caught(|| unsafe { rt_json_parse(text, made) }).expect("an error");
+    said(error)
+}
+
+/// The code and the message of an error.
+fn said(error: NonNull<u8>) -> (String, String) {
     // SAFETY: an error of the runtime, with a code and a message.
     unsafe {
         let error = error.cast::<ErrorObject>().as_ref();
@@ -277,4 +300,82 @@ fn a_collection_while_it_reads_keeps_what_it_made() {
     let (value, _root) = parsed(&all(row));
     Heap::collect(CollectKind::Major);
     assert_eq!(shown(value), all(ordered));
+}
+
+#[test]
+fn an_object_of_given_keys_has_them_in_order() {
+    let _core = start();
+    let (names, _names) = parsed(r#"["b","7","a","1"]"#);
+    let (values, _values) = parsed("[1,2,3,4]");
+    let keys = list(kind::ARRAY, (kind::POINTER, 8));
+    let made = list(UNKNOWNS, (kind::UNION_24, 24));
+    let _roots = [keys, made].map(|array| Heap::root(NonNull::new(array).expect("an array")));
+    // SAFETY: live arrays; the strings of the first go in the second, which has room for them.
+    unsafe {
+        let names = elements::<Unknown>(names.as_object().expect("an array").as_ptr());
+        rt_array_grow(keys, kind::POINTER, 8, 4);
+        let array = NonNull::new_unchecked(keys).cast::<Array>().as_mut();
+        for (at, name) in names.iter().enumerate() {
+            NonNull::new_unchecked(array.elements).cast().add(at).write(name.as_object().expect("a string"));
+        }
+        array.length = 4;
+        rt_json_object(keys, values.as_object().expect("an array").as_ptr(), made);
+    }
+    assert_eq!(shown(elements::<Unknown>(made)[0]), r#"{"1":4,"7":2,"b":1,"a":3}"#);
+}
+
+#[test]
+fn each_kind_of_value_is_written() {
+    let _core = start();
+    // SAFETY: a live buffer and live strings.
+    let text = unsafe {
+        let buffer = rt_string_buffer_new(HEAP);
+        let _root = Heap::root(NonNull::new(buffer).expect("a buffer"));
+        rt_string_buffer_append(buffer, string(b"{"));
+        rt_json_key(buffer, string(b"a\""));
+        rt_json_string(buffer, string("é\n\u{1}".as_bytes()));
+        rt_json_key(buffer, string(b""));
+        rt_json_number(buffer, -0.5);
+        rt_json_key(buffer, string(b"no"));
+        rt_json_number(buffer, f64::NAN);
+        for (value, is_unsigned) in [(i64::MIN, 0), (-1, 1), (7, 0)] {
+            rt_json_key(buffer, string(b"n"));
+            rt_json_integer(buffer, value, is_unsigned);
+        }
+        rt_string_buffer_append(buffer, string(b"}"));
+        rt_string_buffer_finish(buffer, HEAP)
+    };
+    let expected = concat!(
+        r#"{"a\"":"é\n\u0001","":-0.5,"no":null,"n":-9223372036854775808,"#,
+        r#""n":18446744073709551615,"n":7}"#
+    );
+    // SAFETY: live strings.
+    unsafe {
+        assert_eq!(String::from_utf8_lossy(bytes(NonNull::new_unchecked(text))), expected);
+        let lines = rt_json_indent(string(br#"{"a":[1,[]]}"#), string(b" "), HEAP);
+        assert_eq!(bytes(NonNull::new_unchecked(lines)), b"{\n \"a\": [\n  1,\n  []\n ]\n}");
+    }
+}
+
+#[test]
+fn an_object_inside_itself_is_an_error() {
+    let _core = start();
+    let open = list(POINTERS, (kind::POINTER, 8));
+    let _root = Heap::root(NonNull::new(open).expect("an array"));
+    let (value, _value) = parsed("[[],[],[]]");
+    let objects = elements::<Unknown>(value.as_object().expect("an array").as_ptr());
+    let objects: Vec<*mut u8> = objects.iter().map(|value| value.as_object().expect("an object").as_ptr()).collect();
+    // SAFETY: a live array of objects and live objects.
+    unsafe {
+        rt_json_enter(open, objects[0]);
+        rt_json_enter(open, objects[1]);
+        rt_json_leave(open);
+        rt_json_enter(open, objects[1]);
+        rt_json_enter(open, objects[2]);
+        assert_eq!(elements::<*mut u8>(open), objects);
+        let error = caught(|| rt_json_enter(open, objects[1])).expect("an error");
+        assert_eq!(said(error).0, "ERR_JSON_CYCLE");
+        assert_eq!(elements::<*mut u8>(open), objects);
+        assert_eq!(said(caught(|| rt_json_bigint_fail()).expect("an error")).0, "ERR_JSON_BIGINT");
+    }
 }

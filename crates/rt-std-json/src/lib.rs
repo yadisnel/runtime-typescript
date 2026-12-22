@@ -21,4 +21,4 @@ pub use number::{Number, NumberError};
 pub use read::{Kind, MAX_DEPTH, Reader};
 pub use scan::Index;
 pub use string::write_string;
-pub use write::{Writer, write_f64};
+pub use write::{Writer, indented, write_f64, write_integer};

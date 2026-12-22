@@ -302,6 +302,42 @@ const ENTRIES: &[Entry] = &[
     Entry { name: "rt_dynamic_find", params: &[Type::Ptr, Type::Str], ret: Type::I64, safepoint: false, nothrow: true },
     Entry { name: "rt_dynamic_keys", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
     Entry { name: "rt_dynamic_values", params: &[Type::Ptr], ret: Type::Ptr, safepoint: false, nothrow: true },
+    Entry { name: "rt_error_stack", params: &[Type::Ptr], ret: Type::Str, safepoint: true, nothrow: false },
+    Entry { name: "rt_string_buffer_new", params: &[Type::I8], ret: Type::Ptr, safepoint: true, nothrow: false },
+    Entry {
+        name: "rt_string_buffer_append",
+        params: &[Type::Ptr, Type::Str],
+        ret: Type::Void,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry {
+        name: "rt_string_buffer_finish",
+        params: &[Type::Ptr, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_json_string", params: &[Type::Ptr, Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry { name: "rt_json_number", params: &[Type::Ptr, Type::F64], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry {
+        name: "rt_json_integer",
+        params: &[Type::Ptr, Type::I64, Type::I8],
+        ret: Type::Void,
+        safepoint: true,
+        nothrow: false,
+    },
+    Entry { name: "rt_json_key", params: &[Type::Ptr, Type::Str], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry { name: "rt_json_enter", params: &[Type::Ptr, Type::Ptr], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry { name: "rt_json_leave", params: &[Type::Ptr], ret: Type::Void, safepoint: false, nothrow: true },
+    Entry { name: "rt_json_bigint_fail", params: &[], ret: Type::Void, safepoint: true, nothrow: false },
+    Entry {
+        name: "rt_json_indent",
+        params: &[Type::Str, Type::Str, Type::I8],
+        ret: Type::Str,
+        safepoint: true,
+        nothrow: false,
+    },
     Entry {
         name: "rt_json_object",
         params: &[Type::Ptr, Type::Ptr, Type::Ptr],
@@ -382,7 +418,7 @@ mod tests {
             ["bigint", "date", "json", "string", "number", "math"].iter().any(|kind| name.starts_with(kind)) && !of_ir
         };
         let functions: Vec<&str> = names.filter(is_runtime).collect();
-        assert_eq!(functions.len(), 66);
+        assert_eq!(functions.len(), 67);
         let unknown: Vec<&&str> = functions.iter().filter(|name| super::native(name).is_none()).collect();
         assert!(unknown.is_empty(), "{unknown:?}");
     }

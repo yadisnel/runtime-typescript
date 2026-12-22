@@ -15,6 +15,7 @@ pub mod error;
 pub mod fail;
 pub mod image;
 pub mod json_entry;
+pub mod json_write;
 pub mod layouts;
 mod lsda;
 pub mod math_entry;

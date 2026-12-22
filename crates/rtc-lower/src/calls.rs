@@ -82,11 +82,13 @@ impl FunctionCx<'_, '_> {
         if let Some(value) = self.call_of_core(name, arguments)? {
             return Ok(value);
         }
-        if name != "captureStack" {
-            return self.fail(arguments.span, "the stack of an error");
-        }
+        let function = match name {
+            "captureStack" => "rt_error_capture",
+            "stackOf" => "rt_error_stack",
+            _ => return self.fail(arguments.span, format!("the function `{name}` of the runtime")),
+        };
         let args = self.args(arguments, false, &[Type::Ptr])?;
-        Ok(self.call_runtime("rt_error_capture", args))
+        Ok(self.call_runtime(function, args))
     }
 
     /// The call of a function of `std/lang/native.ts` that is an operation of the IR; none for any other.
@@ -116,15 +118,11 @@ impl FunctionCx<'_, '_> {
                 let target = target.map(|ty| self.cx.value_type(ty, arguments.span)).transpose()?;
                 self.convert(value, &target.unwrap_or_else(|| self.ty(value)), arguments.span)?
             }
-            ("textOf", [value]) => {
-                let types = self.cx.given(arguments.span);
-                let value = self.expr(value)?;
-                let region = self.string_region(arguments.span)?;
-                self.text_of(value, &types, region, arguments.span)?
-            }
+            ("textOf", [value]) => self.text_of_expr(value, arguments.span)?,
             ("keysOf" | "valuesOf" | "isArrayValue" | "isList" | "setFrozen" | "isFrozenValue", [value]) => {
                 self.about_properties(name, value, arguments.span)?
             }
+            ("toJsonText" | "toJsonValue" | "propertyOf", _) => self.about_json(name, &args, arguments.span)?,
             ("toNumber", [value]) => {
                 let value = self.expr(value)?;
                 self.number_of(value, arguments.span)?

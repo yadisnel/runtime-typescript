@@ -210,8 +210,9 @@ impl Checker {
                 (name, if keep { ty } else { self.widen_value(&kv.value, ty) })
             }
             Prop::Shorthand(ident) => {
-                let ty = self.read_name(ident);
-                (ident.sym.to_string(), self.widen_value(&Expr::Ident(ident.clone()), ty))
+                let value = Expr::Ident(ident.clone());
+                let ty = self.check_expr(&value, None);
+                (ident.sym.to_string(), self.widen_value(&value, ty))
             }
             Prop::Method(method) => {
                 let name = self.literal_key_name(&method.key, !method.function.is_generator)?;
