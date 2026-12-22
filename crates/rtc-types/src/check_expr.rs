@@ -1799,7 +1799,8 @@ impl Checker {
         })
     }
 
-    /// The members an operand of an equality is compared by: a type parameter's are its constraint's.
+    /// The members an operand of an equality is compared by: a type parameter's are its constraint's, and those of
+    /// `keyof T` are the types of any key.
     pub(crate) fn compared_members(&mut self, ty: TypeId) -> Vec<TypeId> {
         let mut out = Vec::new();
         for member in self.types.members(ty) {
@@ -1812,6 +1813,9 @@ impl Checker {
                     let members = members.clone();
                     let known = self.types.constrained(&members);
                     out.push(if known == well_known::UNKNOWN { member } else { known });
+                }
+                Type::Utility { name, .. } if name == crate::type_ops::KEYOF => {
+                    out.extend([well_known::STRING, well_known::NUMBER, well_known::SYMBOL]);
                 }
                 _ => out.push(member),
             }
