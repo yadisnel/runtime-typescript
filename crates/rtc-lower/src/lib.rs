@@ -45,6 +45,7 @@ pub mod stack_check;
 mod statics;
 mod stmts;
 mod strings;
+mod text;
 mod types;
 
 /// What the build asks of the lowering.

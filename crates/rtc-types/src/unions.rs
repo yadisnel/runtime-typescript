@@ -8,7 +8,7 @@ use rtc_swc::common::Spanned;
 use crate::binder::Checker;
 use crate::codes;
 use crate::flow::Fact;
-use crate::intern::{Property, Type, TypeId, well_known};
+use crate::intern::{Type, TypeId, well_known};
 use crate::optional_chains::{is_chain, property_read};
 
 impl Checker {
@@ -103,39 +103,19 @@ impl Checker {
                     | Type::Undefined
             )
         });
-        let last_leaves = switch.cases.last().is_some_and(|c| c.cons.iter().any(crate::check_decl::always_leaves));
-        let each_leaves =
-            switch.cases.iter().all(|c| c.cons.is_empty() || c.cons.iter().any(crate::check_decl::always_leaves));
+        let last_leaves = switch.cases.last().is_some_and(|c| self.exits().any_leaves(&c.cons));
+        let each_leaves = switch.cases.iter().all(|c| c.cons.is_empty() || self.exits().any_leaves(&c.cons));
         all_literal && members.iter().all(|m| covered.contains(m)) && last_leaves && each_leaves
     }
 
-    /// The type of `A & B`: the properties and call signatures of object members together; any other intersection
-    /// reads as the error type. `this` in the members of one is the intersection.
+    /// The type of `A & B`. `this` in the members of one is the intersection.
     pub(crate) fn intersection(&mut self, members: &[TypeId]) -> TypeId {
         let members: Vec<TypeId> = members.iter().map(|m| self.opened(*m)).collect();
-        if members.iter().any(|m| self.declared.open_types.contains_key(m)) {
+        let is_object = |m: &TypeId| matches!(self.types.get(*m), Type::Object { .. });
+        if members.iter().any(|m| self.declared.open_types.contains_key(m)) && members.iter().all(is_object) {
             return self.open_intersection(&members);
         }
-        self.joined(&members)
-    }
-
-    /// The members of the object types `members` together.
-    pub(crate) fn joined(&mut self, members: &[TypeId]) -> TypeId {
-        let mut properties: Vec<Property> = Vec::new();
-        let mut calls = Vec::new();
-        for member in members {
-            match self.types.get(*member).clone() {
-                Type::Object { calls: own_calls, .. } => {
-                    for property in self.types.declared_properties(*member) {
-                        properties.retain(|p| p.name != property.name);
-                        properties.push(property);
-                    }
-                    calls.extend(own_calls);
-                }
-                _ => return well_known::ERROR,
-            }
-        }
-        self.types.object(properties, calls)
+        self.types.intersect(&members)
     }
 
     /// The key and the literal type of a property that may select a member of a discriminated union: a literal

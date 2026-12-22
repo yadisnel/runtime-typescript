@@ -137,27 +137,45 @@ impl FunctionCx<'_, '_> {
         Ok(object)
     }
 
-    /// `at`, a `number`, as an integer, and whether it is one: `ftosi` gives 0 for a NaN and saturates.
+    /// The whole part of a `number`: 0 for a NaN, and the nearest `i64` for one out of its range.
+    pub fn whole(&mut self, value: Value) -> Value {
+        self.body.emit(Op::Convert { op: ConvertOp::Ftosi, ty: Type::I64, arg: value }, Type::I64)
+    }
+
+    /// `at`, a `number`, as an integer, and whether it is one.
     fn exact_index(&mut self, at: Value) -> (Value, Value) {
-        let int = self.body.emit(Op::Convert { op: ConvertOp::Ftosi, ty: Type::I64, arg: at }, Type::I64);
+        let int = self.whole(at);
         let back = self.as_number(int);
         (int, self.float(FloatCond::Eq, back, at))
     }
 
     /// `array[at]`: `undefined` when `at` is not the index of an element.
     pub fn read_element(&mut self, array: Value, at: Value, element: &Type, span: Span) -> Lower<Value> {
+        let length = self.length(array);
+        self.read_within(length, at, element, span, |f, at| f.element(array, at, element))
+    }
+
+    /// What `held` gives, an `element`, for the integer `at` when it is a whole number below `length`, and `undefined`
+    /// for any other.
+    pub fn read_within(
+        &mut self,
+        length: Value,
+        at: Value,
+        element: &Type,
+        span: Span,
+        value: impl FnOnce(&mut Self, Value) -> Value,
+    ) -> Lower<Value> {
         let ty = self.cx.union(&[element.clone(), Type::Undefined]);
         let (join, out) = self.join(ty.clone());
         let (whole, held, missing) = (self.body.block(), self.body.block(), self.body.block());
         let (int, exact) = self.exact_index(at);
         self.body.branch(exact, whole, missing);
         self.body.go_to(whole);
-        let length = self.length(array);
         // Unsigned, a negative index is above any length.
         let below = self.compare(IntCond::Ult, int, length);
         self.body.branch(below, held, missing);
         self.body.go_to(held);
-        let value = self.element(array, int, element);
+        let value = value(self, int);
         let value = self.convert(value, &ty, span)?;
         self.body.jump_with(join, value);
         self.body.go_to(missing);
@@ -166,6 +184,22 @@ impl FunctionCx<'_, '_> {
         self.body.jump_with(join, undefined);
         self.body.go_to(join);
         Ok(out)
+    }
+
+    /// `array.length = value`: any value but a whole number up to the length throws `ERR_INDEX_GAP`.
+    pub fn write_length(&mut self, array: Value, value: Value) {
+        let (whole, kept, gap) = (self.body.block(), self.body.block(), self.body.block());
+        let (int, exact) = self.exact_index(value);
+        let length = self.length(array);
+        self.body.branch(exact, whole, gap);
+        self.body.go_to(whole);
+        let within = self.compare(IntCond::Ule, int, length);
+        self.body.branch(within, kept, gap);
+        self.body.go_to(gap);
+        self.call_runtime("rt_index_gap_fail", vec![int, length]);
+        self.body.end(Op::Unreachable);
+        self.body.go_to(kept);
+        self.body.effect(Op::ArrayTruncate { array, length: int });
     }
 
     /// `array[at] = value`: at the length it appends, and any other index that names no element throws

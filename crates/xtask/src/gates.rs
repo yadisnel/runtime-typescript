@@ -1,6 +1,7 @@
 //! The commands behind the gates (001 FR-006, FR-007, FR-009, FR-012, FR-021): each gate is a list of steps, and a
 //! [`Shell`] runs them, so tests can check the steps without starting processes.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::check_deps::files;
@@ -124,17 +125,61 @@ pub fn run_all(shell: &mut dyn Shell, steps: &[Step]) -> Result<(), String> {
     Ok(())
 }
 
-/// `cargo xtask fmt` (FR-006).
-#[must_use]
-pub fn fmt(root: &Path) -> Vec<Step> {
-    vec![Step::new("cargo", &["fmt", "--all", "--check"], root)]
+/// The folders with programs of the repository (001 FR-006, FR-007).
+const PROGRAMS: [&str; 3] = ["std", "registry", "examples"];
+
+/// A step that runs `rt`, built from this tree, on programs of `root`.
+fn rt(root: &Path, args: &[&str]) -> Step {
+    let manifest = concat!(env!("CARGO_MANIFEST_DIR"), "/../rt-cli/Cargo.toml");
+    let run = ["run", "--quiet", "--manifest-path", manifest, "--"];
+    Step::new("cargo", &[&run, args].concat(), root)
 }
 
-/// `cargo xtask lint` (FR-007): Clippy with warnings as errors, then `shellcheck` on every shell script.
+/// The files of a folder of [`PROGRAMS`], those that `rt` formats and lints.
+fn programs(root: &Path, dir: &str) -> std::io::Result<Vec<PathBuf>> {
+    let mut found = files(&root.join(dir))?;
+    found.retain(|file| file.extension().is_some_and(|extension| extension == "ts" || extension == "tsx"));
+    Ok(found)
+}
+
+/// `cargo xtask fmt` (FR-006): the Rust code, then the programs of the repository.
 ///
 /// # Errors
 ///
-/// The I/O error of listing the scripts.
+/// The I/O error of listing the programs.
+pub fn fmt(root: &Path) -> std::io::Result<Vec<Step>> {
+    let mut steps = vec![Step::new("cargo", &["fmt", "--all", "--check"], root)];
+    let mut dirs = Vec::new();
+    for dir in PROGRAMS {
+        if !programs(root, dir)?.is_empty() {
+            dirs.push(dir);
+        }
+    }
+    if !dirs.is_empty() {
+        steps.push(rt(root, &[&["fmt", "--check"], dirs.as_slice()].concat()));
+    }
+    Ok(steps)
+}
+
+/// The projects of the programs of the repository. A program outside every project gives its folder of [`PROGRAMS`],
+/// where `rt lint` fails for want of a manifest.
+fn projects(root: &Path) -> std::io::Result<BTreeSet<PathBuf>> {
+    let mut found = BTreeSet::new();
+    for dir in PROGRAMS {
+        for file in programs(root, dir)? {
+            let own = file.ancestors().take_while(|folder| *folder != root).find(|dir| dir.join("rt.toml").is_file());
+            found.insert(own.map_or_else(|| root.join(dir), Path::to_path_buf));
+        }
+    }
+    Ok(found)
+}
+
+/// `cargo xtask lint` (FR-007): Clippy with warnings as errors, `shellcheck` on every shell script, and
+/// `rt lint` on every program of the repository.
+///
+/// # Errors
+///
+/// The I/O error of listing the scripts and the programs.
 pub fn lint(root: &Path) -> std::io::Result<Vec<Step>> {
     let mut steps = vec![Step::new("cargo", &["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"], root)];
     let mut scripts = Vec::new();
@@ -149,6 +194,10 @@ pub fn lint(root: &Path) -> std::io::Result<Vec<Step>> {
         let mut step = Step::new("shellcheck", &[], root);
         step.args = scripts;
         steps.push(step);
+    }
+    for project in projects(root)? {
+        let folder = project.strip_prefix(root).unwrap_or(&project).to_string_lossy().into_owned();
+        steps.push(rt(root, &["lint", "--deny-warnings", "-C", &folder]));
     }
     Ok(steps)
 }

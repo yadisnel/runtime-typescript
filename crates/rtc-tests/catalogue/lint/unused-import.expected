@@ -1,0 +1,10 @@
+error[lint::unused-import]: `two` is imported and never used
+ --> src/main.ts:1:15
+  |
+1 | import { one, two } from "./numbers";
+  |               ^^^ nobody uses it
+  |
+  = help: Remove the names; `rt fix` does it.
+  |   import { one } from "./numbers";
+
+1 error

@@ -4,6 +4,56 @@ Each work cycle adds a section with its date. The section lists the tasks closed
 the tests added with their result, the coverage measured per crate and per `std/` module, and each defect found with
 its fix. Sections are ordered from the newest cycle to the oldest.
 
+## 22-12-2026: time zones and cron schedules (028, 044)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 028 T002, 044 T021 |
+| Tests | `rt-tz`, `rt-tzgen` and `rt-cron`, green on macOS |
+| Not checked | Coverage, Miri and Linux |
+
+`rt-tz` has the 598 names of the release 2026f of the IANA database. Outside the repository it was compared with the
+`zdump` of that release: 395,022 instants from 1800 to 2450 without a difference. The tests of `rt-cron` compare
+generated schedules with their definition, minute by minute, on seven nights when a clock changes.
+
+### Defects found and fixed in the cycle
+
+- The fix log of `docs/origin.md` has the defects of the three sources.
+
+## 22-12-2026: BLAKE3, Argon2id and random bytes (046)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 046 T001 |
+| Tests | `rt-blake3`, `rt-argon2` and `rt-random`, green on macOS |
+| Not checked | Coverage, Miri and Linux; the SSE4.1 and AVX2 code on a real processor |
+
+`rt-blake3` is compared with the reference implementation of its authors and with the official vectors, on the portable
+path and on NEON. The SSE4.1 and AVX2 code compiles for Linux and gave the same hashes on the arm64 Mac with its
+instructions emulated in Rust, outside the repository. `rt-argon2` gives the vector of RFC 9106 and the keys that
+OpenSSL 4.1.0 derives in 80 cases.
+
+### Defects found and fixed in the cycle
+
+- `rt-random` and the engine read `/dev/urandom`, which a container may lack (fix log of `docs/origin.md`).
+
+## 22-12-2026: TLS, certificates and roots (032)
+
+| Item | Result |
+| --- | --- |
+| Closed tasks | 032 T001 |
+| Tests | `rt-crypto`, `rt-x509`, `rt-tls`, `rt-roots` and `cargo xtask roots`, green on macOS |
+| Not checked | Coverage, Miri and Linux |
+
+Besides the official vectors, `rt-x509` was compared with `openssl verify` on 10,445 random chains, and `rt-tls` with
+OpenSSL 3.6.3 in 92 handshakes, as client and as server. The 112 roots are those of the file that curl publishes, which
+has one more, trusted only for email. With them `rt-tls` read the answers of nine public servers and refused the expired,
+self-signed and misnamed certificates of badssl.com.
+
+### Defects found and fixed in the cycle
+
+- The fix log of `docs/origin.md` has the defects of the three copied crates; all of them exist in TeselaDB.
+
 ## 22-12-2026: copied and imported libraries (021, 027, 033)
 
 | Item | Result |

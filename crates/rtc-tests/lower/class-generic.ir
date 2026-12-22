@@ -245,25 +245,25 @@ block1(v95: str):
     v131 = cast.struct<10> v129 span(111:13)
     v132 = call @"main.ts#Reader<number>.twice"(v131, v130)
     v133 = fconst.f64 1.0 span(111:44)
-    v134 = ftosi.i64 v133 span(111:13)
-    v135 = sitof.f64 v134
-    v136 = fcmp.eq v135, v133
-    branch v136, block5, block7
+    v134 = array_len v132 span(111:13)
+    v135 = ftosi.i64 v133
+    v136 = sitof.f64 v135
+    v137 = fcmp.eq v136, v133
+    branch v137, block5, block7
 block2:
-    v137 = strconst "true" span(110:10)
-    jump block1(v137)
-block3:
-    v138 = strconst "false"
+    v138 = strconst "true" span(110:10)
     jump block1(v138)
-block4(v139: union<0>):
-    v140 = union_tag v139 span(111:10)
-    switch v140, block9 [0: block8]
+block3:
+    v139 = strconst "false"
+    jump block1(v139)
+block4(v140: union<0>):
+    v141 = union_tag v140 span(111:10)
+    switch v141, block9 [0: block8]
 block5:
-    v141 = array_len v132 span(111:13)
-    v142 = icmp.ult v134, v141
+    v142 = icmp.ult v135, v134 span(111:13)
     branch v142, block6, block7
 block6:
-    v143 = load_elem v132, v134
+    v143 = load_elem v132, v135
     v144 = make_union 0, 0, v143
     jump block4(v144)
 block7:
@@ -271,7 +271,7 @@ block7:
     v146 = make_union 0, 1, v145
     jump block4(v146)
 block8:
-    v147 = union_payload v139, 0 span(111:10)
+    v147 = union_payload v140, 0 span(111:10)
     v148 = iconst.i32 10
     v149 = iconst.i8 0
     v150 = call_runtime rt_number_to_string(v147, v148, v149)
@@ -290,19 +290,19 @@ block10(v152: str):
     v159 = cast.struct<12> v157 span(111:50)
     v160 = call @"main.ts#Reader<string>.twice"(v159, v158)
     v161 = fconst.f64 1.0 span(111:79)
-    v162 = ftosi.i64 v161 span(111:50)
-    v163 = sitof.f64 v162
-    v164 = fcmp.eq v163, v161
-    branch v164, block12, block14
-block11(v165: union<2>):
-    v166 = union_tag v165 span(111:10)
-    switch v166, block16 [0: block15]
+    v162 = array_len v160 span(111:50)
+    v163 = ftosi.i64 v161
+    v164 = sitof.f64 v163
+    v165 = fcmp.eq v164, v161
+    branch v165, block12, block14
+block11(v166: union<2>):
+    v167 = union_tag v166 span(111:10)
+    switch v167, block16 [0: block15]
 block12:
-    v167 = array_len v160 span(111:50)
-    v168 = icmp.ult v162, v167
+    v168 = icmp.ult v163, v162 span(111:50)
     branch v168, block13, block14
 block13:
-    v169 = load_elem v160, v162
+    v169 = load_elem v160, v163
     v170 = make_union 2, 0, v169
     jump block11(v170)
 block14:
@@ -310,7 +310,7 @@ block14:
     v172 = make_union 2, 1, v171
     jump block11(v172)
 block15:
-    v173 = union_payload v165, 0 span(111:10)
+    v173 = union_payload v166, 0 span(111:10)
     jump block17(v173)
 block16:
     v174 = strconst "undefined"
@@ -717,27 +717,27 @@ block4:
 }
 
 fn @"main.ts#List<number>.next"(v0: struct<0>) -> union<0> span(main.ts:48:3) {
-    local item v6
+    local item v7
     local this v0
 block0:
     v1 = load_field v0, 0 span(49:18)
     v2 = load_field v0, 1 span(49:30)
-    v3 = ftosi.i64 v2 span(49:18)
-    v4 = sitof.f64 v3
-    v5 = fcmp.eq v4, v2
-    branch v5, block2, block4
-block1(v6: union<0>):
-    v7 = load_field v0, 1 span(50:5)
-    v8 = fconst.f64 1.0 span(50:17)
-    v9 = fadd v7, v8 span(50:5)
-    store_field v0, 1, v9
-    return v6 span(51:5)
+    v3 = array_len v1 span(49:18)
+    v4 = ftosi.i64 v2
+    v5 = sitof.f64 v4
+    v6 = fcmp.eq v5, v2
+    branch v6, block2, block4
+block1(v7: union<0>):
+    v8 = load_field v0, 1 span(50:5)
+    v9 = fconst.f64 1.0 span(50:17)
+    v10 = fadd v8, v9 span(50:5)
+    store_field v0, 1, v10
+    return v7 span(51:5)
 block2:
-    v10 = array_len v1 span(49:18)
-    v11 = icmp.ult v3, v10
+    v11 = icmp.ult v4, v3 span(49:18)
     branch v11, block3, block4
 block3:
-    v12 = load_elem v1, v3
+    v12 = load_elem v1, v4
     v13 = make_union 0, 0, v12
     jump block1(v13)
 block4:

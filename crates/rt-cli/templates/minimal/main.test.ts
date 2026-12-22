@@ -1,4 +1,5 @@
 import { expect, test } from "rt:test";
+
 import app from "../src/main";
 
 test("greets", async () => {

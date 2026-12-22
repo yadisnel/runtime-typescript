@@ -59,7 +59,10 @@ impl Checker {
     fn expected_element(&self, ty: TypeId, index: usize) -> Option<TypeId> {
         match self.types.get(ty) {
             Type::Array { element, .. } => Some(*element),
-            Type::Tuple { elements, .. } => elements.get(index).copied(),
+            // One of the rest is no error of its own, but of the whole literal.
+            Type::Tuple { elements, shape, .. } => {
+                elements[..elements.len() - usize::from(shape.rest)].get(index).copied()
+            }
             Type::String | Type::StringLiteral(_) => Some(well_known::STRING),
             _ => self.own_property(ty, NUMBER_INDEX_KEY),
         }
@@ -168,11 +171,26 @@ impl Checker {
     ) -> Option<TypeId> {
         let plain = array.elems.iter().flatten().all(|e| e.spread.is_none());
         match self.types.get(target).clone() {
-            Type::Tuple { elements, .. }
-                if plain && array.elems.len() == elements.len() && array.elems.iter().all(Option::is_some) =>
-            {
-                for (item, element) in array.elems.iter().flatten().zip(&elements) {
-                    self.check_against(&item.expr, *element, item.expr.span(), false);
+            Type::Tuple { elements, shape, .. } if plain && array.elems.iter().all(Option::is_some) => {
+                let (least, most) = shape.lengths(elements.len());
+                let given = array.elems.len();
+                if given < least || most.is_some_and(|most| given > most) {
+                    return None;
+                }
+                let named = elements.len() - usize::from(shape.rest);
+                let reported = self.diagnostics.len();
+                let mut misfit = false;
+                for (i, item) in array.elems.iter().flatten().enumerate() {
+                    if let Some(element) = elements[..named].get(i) {
+                        self.check_against(&item.expr, *element, item.expr.span(), false);
+                    } else {
+                        // One of the rest that does not fit is an error of the whole literal.
+                        let ty = self.check_expr(&item.expr, Some(elements[named]));
+                        misfit |= !self.assignable(ty, elements[named]);
+                    }
+                }
+                if misfit && self.diagnostics.len() == reported {
+                    return None;
                 }
             }
             Type::Tuple { elements, .. } if !plain => return self.spread_against_tuple(expr, array, target, &elements),
@@ -240,8 +258,8 @@ impl Checker {
         let or_string = |c: &mut Self, ty: TypeId| c.types.union(&[ty, well_known::STRING]);
         let looser = match self.types.get(array).clone() {
             Type::Array { element, readonly } => Type::Array { element: or_string(self, element), readonly },
-            Type::Tuple { elements, readonly } => {
-                Type::Tuple { elements: elements.into_iter().map(|e| or_string(self, e)).collect(), readonly }
+            Type::Tuple { elements, readonly, shape } => {
+                Type::Tuple { elements: elements.into_iter().map(|e| or_string(self, e)).collect(), readonly, shape }
             }
             other => other,
         };

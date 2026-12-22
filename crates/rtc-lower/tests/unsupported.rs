@@ -24,9 +24,7 @@ fn reasons(params: &str, body: &str) -> Vec<String> {
 #[test]
 fn a_construct_without_a_rule_is_named() {
     let cases = [
-        ("", "for (const x of \"ab\") { x; }", "a `for…of` over this value"),
-        ("a: number[]", "a.map((n) => n);", "the method `map` of an array"),
-        ("a: number[]", "a.length = 0;", "a write of `length`"),
+        ("a: number[]", "a.toLocaleString();", "the method `toLocaleString` of an array"),
         ("a: [number]", "const [x, ...y] = a;", "an array pattern on this value"),
         ("a: number[]", "const b: (number | string)[] = a;", "a conversion from array<f64> to array<union<0>>"),
         (
@@ -37,14 +35,16 @@ fn a_construct_without_a_rule_is_named() {
         ("a: { get: () => number }", "({ get b() { return 1; } });", "an accessor of an object"),
         ("g: () => void, h: () => void", "g === h;", "the equality of values of type closure<() -> void>"),
         ("a: symbol", "a;", "a value of type `symbol`"),
+        ("a: [number, string?]", "a;", "a tuple with optional or rest elements"),
+        ("g: (...a: [number, string]) => void", "g(1, \"a\");", "a rest parameter whose type is a tuple"),
+        ("", "const g = (...a: [number, string]) => a; g(1, \"a\");", "a rest parameter whose type is a tuple"),
         (
             "...a: number[]",
             "const g = (x: number) => x; const t: [number] = [1]; g(...t);",
             "a spread argument for a parameter that is not a rest",
         ),
         ("", "enum E { A }", "this kind of declaration"),
-        ("s: string", "s.length;", "a member of a value of type str"),
-        ("s: string", "s.trim();", "a member of a value of type str"),
+        ("s: string", "s.normalize();", "this member of a string"),
         ("", "/a/;", "this kind of literal"),
         ("", "String(1);", "the global `String`"),
         ("a: bigint", "a + a;", "`+` on these values"),

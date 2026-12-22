@@ -20,3 +20,5 @@
 @f19 block0: there is no global 9 in `store_global 9, v0`
 @f20 block0: the value is str, expected f64 in `store_global 0, v0`
 @f21 block0: it gives no value, but it defines one in `v2 = store_field v0, 0, v1`
+@f22 block0: the length is f64, expected i64 in `array_truncate v0, v1`
+@f23 block0: v0 is str, not an array in `array_truncate v0, v1`

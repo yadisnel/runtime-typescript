@@ -13,7 +13,7 @@ use rtc_types::intern::{Type, TypeId};
 use rtc_types::ir::SymbolId;
 use rtc_types::walk::{Visit, walk_expr, walk_stmt};
 
-use crate::model::{Body, FunctionId, Model, member_name, peel};
+use crate::model::{Body, FunctionId, Model, Named, member_name, peel};
 use crate::parallel::{Workers, in_parallel};
 use crate::uses::NameUse;
 
@@ -613,18 +613,15 @@ impl Solver<'_, '_> {
 
     /// The calls of the library that give integers.
     fn call(&self, file: usize, callee: &Expr, arguments: &[rtc_swc::ast::ExprOrSpread]) -> Option<Value> {
+        let finds = |name: &str| matches!(name, "indexOf" | "lastIndexOf" | "findIndex" | "findLastIndex");
+        let found = || Value::between(-1, MAX_LENGTH);
+        if let Expr::Ident(name) = peel(callee) {
+            let Named::Function(function) = self.model.named_ident(file, name) else { return None };
+            return self.model.core_member(function).is_some_and(finds).then(found);
+        }
         let Expr::Member(member) = peel(callee) else { return None };
         let name = member_name(&member.prop)?;
-        if self.is_math(file, &member.obj) {
-            return self.math(file, &name, arguments);
-        }
-        let types = &self.model.program.types;
-        let object = self.model.program.type_of(file, &member.obj)?;
-        let searches = types.members(object).iter().all(|m| {
-            matches!(types.get(*m), Type::Array { .. } | Type::Tuple { .. } | Type::String | Type::StringLiteral(_))
-        });
-        let finds = matches!(name.as_str(), "indexOf" | "lastIndexOf" | "findIndex" | "findLastIndex");
-        (searches && finds).then(|| Value::between(-1, MAX_LENGTH))
+        self.is_math(file, &member.obj).then(|| self.math(file, &name, arguments)).flatten()
     }
 
     fn is_math(&self, file: usize, object: &Expr) -> bool {

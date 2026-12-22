@@ -130,6 +130,7 @@ impl Parser {
             "load_field" => Op::LoadField { object: self.value()?, field: self.tail_index()? },
             "has_field" => Op::HasField { object: self.value()?, field: self.tail_index()? },
             "load_elem" => Op::LoadElem { array: self.value()?, index: self.next_value()? },
+            "array_truncate" => Op::ArrayTruncate { array: self.value()?, length: self.next_value()? },
             "load_global" => Op::LoadGlobal(self.number()?),
             "store_global" => Op::StoreGlobal { global: self.number()?, value: self.next_value()? },
             "make_union" => {

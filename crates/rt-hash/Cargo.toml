@@ -15,7 +15,7 @@ io = false
 # The copy keeps the lint configuration of its source, TeselaDB at a89358192 (D-056).
 unsafe_code = "deny"
 missing_docs = "warn"
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)', 'cfg(teseladb_bug, values(any()))'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(coverage)'] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

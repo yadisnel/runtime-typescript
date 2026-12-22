@@ -1,0 +1,9 @@
+error[lint::static-nonce]: every message is encrypted with the same nonce
+ --> src/main.ts:3:49
+  |
+3 |   return aead.encrypt("aes-256-gcm", key, text, { nonce: new Uint8Array(12) }).ciphertext;
+  |                                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a constant nonce
+  |
+  = help: Leave out `nonce`: `aead.encrypt` makes a random one and returns it.
+
+1 error

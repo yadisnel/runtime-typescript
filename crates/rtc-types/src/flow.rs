@@ -75,7 +75,8 @@ impl Checker {
                 }
                 let Some((symbol, ty)) = self.reference(test) else { return facts };
                 let ty = if truthy { self.spelled_out(ty) } else { ty };
-                let kept = self.filter(ty, |types, member| truthiness(types.get(member)) != Some(!truthy));
+                let kept = self.filter(ty, |types, member| truthiness(types, member) != Some(!truthy));
+                let kept = if truthy { self.present(kept) } else { kept };
                 facts.push((symbol, kept));
                 facts
             }
@@ -169,7 +170,14 @@ impl Checker {
         let nullish = value == well_known::NULL || value == well_known::UNDEFINED;
         let kept = if equal {
             if loose && nullish {
-                self.filter(ty, |_, m| m == well_known::NULL || m == well_known::UNDEFINED)
+                self.filter(ty, |types, m| {
+                    types
+                        .conjuncts(m)
+                        .iter()
+                        .any(|part| matches!(types.get(*part), Type::Null | Type::Undefined | Type::Param(_)))
+                })
+            } else if let Some(open) = self.open_equal_to(ty, value) {
+                open
             } else if self.types.members(ty).contains(&value) || self.assignable(value, ty) {
                 value
             } else if nullish {
@@ -184,11 +192,33 @@ impl Checker {
             }
         } else if nullish {
             let ty = self.spelled_out(ty);
-            self.filter(ty, |_, m| m != value && !(loose && (m == well_known::NULL || m == well_known::UNDEFINED)))
+            let other = |m| loose && (m == well_known::NULL || m == well_known::UNDEFINED);
+            let kept =
+                self.filter(ty, |types, m| !types.conjuncts(m).iter().any(|part| *part == value || other(*part)));
+            if loose { self.present(kept) } else { kept }
         } else {
             self.filter(ty, |_, m| m != value)
         };
         Some((symbol, kept))
+    }
+
+    /// What is left of `ty` when it equals `value`, where a type parameter in it may: the parameter and the value
+    /// at once when its constraint is a union, which the value chooses from, and the parameter alone otherwise.
+    fn open_equal_to(&mut self, ty: TypeId, value: TypeId) -> Option<TypeId> {
+        let members = self.types.members(ty);
+        let is_open =
+            |m: &TypeId| self.types.conjuncts(*m).iter().any(|p| matches!(self.types.get(*p), Type::Param(_)));
+        if !members.iter().any(is_open) {
+            return None;
+        }
+        let chooses = |types: &crate::intern::Interner, m: TypeId| match types.get(m) {
+            Type::Param(param) => types.constraint(*param).is_some_and(|c| types.members(c).len() > 1),
+            _ => true,
+        };
+        let met = |m| if chooses(&self.types, m) { self.types.intersect(&[m, value]) } else { m };
+        let kept: Vec<TypeId> = members.into_iter().map(met).collect();
+        let kept = self.types.union(&kept);
+        (kept != well_known::NEVER).then_some(kept)
     }
 
     /// `unknown` as the union a test for `null` or `undefined` narrows: `{} | null | undefined`.
@@ -241,12 +271,43 @@ impl Checker {
             let tags = possible_tags(types, member);
             if equal { tags.iter().any(|t| *t == tag) } else { tags.iter().any(|t| *t != tag) }
         });
+        let kept = if equal { self.tagged(kept, &tag) } else { kept };
         // A value only known to be there has the type its tag says.
         let named = self.typeof_type(&tag);
         if equal && kept == self.empty_object() && named != well_known::ERROR {
             return Some((symbol, self.without(named, &[well_known::NULL])));
         }
         Some((symbol, kept))
+    }
+
+    /// `ty` with each type parameter in it known not to be `null` or `undefined`: `T & {}` where it might be.
+    fn present(&mut self, ty: TypeId) -> TypeId {
+        let object = self.empty_object();
+        self.meet_params(ty, object)
+    }
+
+    /// `ty` with each type parameter in it known to be a value whose `typeof` is `tag`.
+    fn tagged(&mut self, ty: TypeId, tag: &str) -> TypeId {
+        let implied = self.typeof_type(tag);
+        if implied == well_known::ERROR { ty } else { self.meet_params(ty, implied) }
+    }
+
+    /// `ty` with each type parameter in it that may be something else than an `implied` one, together with it.
+    fn meet_params(&mut self, ty: TypeId, implied: TypeId) -> TypeId {
+        let members: Vec<TypeId> = self
+            .types
+            .members(ty)
+            .into_iter()
+            .map(|member| {
+                let open = self.types.conjuncts(member).iter().any(|m| matches!(self.types.get(*m), Type::Param(_)));
+                if open && !self.assignable(member, implied) {
+                    self.types.intersect(&[member, implied])
+                } else {
+                    member
+                }
+            })
+            .collect();
+        self.types.union(&members)
     }
 
     /// The type of an `unknown` value whose `typeof` is `tag`: `object` reads as an object of no known field, or
@@ -356,6 +417,14 @@ impl Checker {
         }
         if !truthy || has(&self.types, ty) {
             return None;
+        }
+        if matches!(self.types.get(ty), Type::Param(_) | Type::Intersection(_)) {
+            if self.property(ty, &key).is_some() {
+                return None;
+            }
+            let properties = vec![crate::intern::Property::new(&key, well_known::UNKNOWN)];
+            let holder = self.types.intern(Type::Object { properties, calls: Vec::new() });
+            return Some((symbol, self.types.intersect(&[ty, holder])));
         }
         let (mut properties, calls) = match self.types.get(ty).clone() {
             Type::Object { properties, calls } => (properties, calls),
@@ -595,7 +664,25 @@ impl Checker {
             }
         }
         let kept: Vec<TypeId> = members.into_iter().filter(|m| keep(&self.types, *m)).collect();
+        let kept: Vec<TypeId> = kept.into_iter().map(|m| self.filter_constraint(m, &keep)).collect();
         self.types.union(&kept)
+    }
+
+    /// A type parameter that may only be some members of its constraint: the parameter and those members at once.
+    fn filter_constraint(
+        &mut self,
+        member: TypeId,
+        keep: &impl Fn(&crate::intern::Interner, TypeId) -> bool,
+    ) -> TypeId {
+        let Type::Param(param) = self.types.get(member) else { return member };
+        let Some(constraint) = self.types.constraint(*param) else { return member };
+        let all = self.types.members(constraint);
+        let kept: Vec<TypeId> = all.iter().copied().filter(|m| keep(&self.types, *m)).collect();
+        if kept.is_empty() || kept.len() == all.len() {
+            return member;
+        }
+        let kept = self.types.union(&kept);
+        self.types.intersect(&[member, kept])
     }
 
     /// The type of a literal.
@@ -652,8 +739,9 @@ pub(crate) fn is_undefined(expr: &Expr) -> bool {
 }
 
 /// Whether every value of `ty` is truthy (`Some(true)`), falsy (`Some(false)`), or either (`None`).
-fn truthiness(ty: &Type) -> Option<bool> {
-    match ty {
+fn truthiness(types: &crate::intern::Interner, id: TypeId) -> Option<bool> {
+    match types.get(id) {
+        Type::Intersection(members) => members.iter().find_map(|m| truthiness(types, *m)),
         Type::Undefined | Type::Null | Type::Void => Some(false),
         Type::BooleanLiteral(value) => Some(*value),
         Type::NumberLiteral(bits) => Some(f64::from_bits(*bits) != 0.0 && !f64::from_bits(*bits).is_nan()),
@@ -670,14 +758,27 @@ fn possible_tags(types: &crate::intern::Interner, id: TypeId) -> Vec<&'static st
     if id == well_known::NON_PRIMITIVE {
         return vec!["object", "function"];
     }
+    if let Type::Intersection(members) = types.get(id) {
+        let mut tags = ALL_TAGS.to_vec();
+        // A marked primitive is the primitive, whatever members its mark has.
+        let marked = members.iter().any(|member| types.is_plain(*member));
+        for member in members.iter().filter(|member| !marked || types.is_plain(**member)) {
+            let own = possible_tags(types, *member);
+            tags.retain(|tag| own.contains(tag));
+        }
+        return tags;
+    }
     let Type::Param(param) = types.get(id) else { return vec![typeof_tag(types.get(id))] };
     match types.constraint(*param) {
         Some(constraint) if constraint != id => {
             types.members(constraint).into_iter().flat_map(|m| possible_tags(types, m)).collect()
         }
-        _ => vec!["string", "number", "boolean", "bigint", "undefined", "object", "function"],
+        _ => ALL_TAGS.to_vec(),
     }
 }
+
+/// What `typeof` gives for a value of some type.
+const ALL_TAGS: [&str; 8] = ["string", "number", "boolean", "bigint", "symbol", "undefined", "object", "function"];
 
 fn typeof_tag(ty: &Type) -> &'static str {
     match ty {

@@ -1,4 +1,4 @@
-import { score003, type Item003 } from "./m003";
+import { score003, type Item003, Store003, defaults003 } from "./m003";
 
 /** The records of module 4. */
 export interface Item004 {
@@ -8,9 +8,13 @@ export interface Item004 {
   weight?: number;
 }
 
-export type Kind004 = "small" | "medium" | "large";
+type Kind004 = "small" | "medium" | "large";
 
-export enum Level004 { Low = 1, Mid = 2, High = 3 }
+enum Level004 {
+  Low = 1,
+  Mid = 2,
+  High = 3,
+}
 
 export function score004(item: Item004): number {
   let total = item.id * 31 + item.name.length;
@@ -21,7 +25,7 @@ export function score004(item: Item004): number {
   return item.weight === undefined ? total : total * item.weight;
 }
 
-export function kindOf004(value: number): Kind004 {
+function kindOf004(value: number): Kind004 {
   if (value < 10) return "small";
   return value < 100 ? "medium" : "large";
 }
@@ -46,11 +50,10 @@ export class Store004<T extends Item004 = Item004> {
   describe(id: number): string {
     const item = this.find(id);
     if (!item) {
-      return `module 4: no item ${id}`;
+      return `module 4: no item ${id}; ${new Store003().describe(defaults003.id)}`;
     }
     return `${item.name} (${kindOf004(score004(item))}) [${item.tags.join(", ")}]`;
   }
 }
 
 export const defaults004: Readonly<Item004> = { id: 4, name: "m004", tags: ["a", "b"] };
-

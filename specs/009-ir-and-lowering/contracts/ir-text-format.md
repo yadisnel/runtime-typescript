@@ -62,6 +62,7 @@ block4(v12: ptr):
 | `alloc_heap struct<0>`, `alloc_heap array<i32>, v1` | The type; the capacity of an array |
 | `load_field v1, 0`, `store_field.barrier v1, 0, v2`, `has_field v1, 1` | The object, the index of the field, the value |
 | `load_elem v1, v2`, `store_elem v1, v2, v3`, `array_push v1, v2` | The array, the index, the value |
+| `array_truncate v1, v2` | The array, the new length |
 | `load_global 0`, `store_global 0, v1` | The index of the global, the value |
 | `make_union 0, 1, v1`, `union_tag v1`, `union_payload v1, 1` | The union, the index of the member, the value |
 | `instance_of v1, struct<2>`, `checked_cast v1, struct<2>` | The object and the shape of the class |

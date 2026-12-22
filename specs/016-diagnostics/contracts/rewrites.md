@@ -28,9 +28,10 @@ its row has only its help.
 rt fix [paths…]
 ```
 
-- It checks the project as `rt check` does, makes the rewrites of its files in memory, and checks the result. A rewrite
-  that gives an error the program did not have is not made. It goes on until no rewrite is left to make, and only then
-  writes the files.
+- It checks the project as `rt lint` does (063), makes the rewrites of its files in memory, and checks the result. A rewrite
+  that gives an error the program did not have is not made. One that takes an error away may give a warning: without its
+  last import, an export is unused. It goes on until no rewrite is left to make, and only then writes the files.
+- With paths, the rewrites are those of the files they name, and the rest of the project is checked with them.
 - Files of the standard library and of the dependencies are not changed. The byte order mark of a file stays.
-- It prints the diagnostics that are left as `rt check` does, and then `made 3 rewrites in 2 files`, or
+- It prints the diagnostics that are left as `rt check` does, without the findings of the `lint::` rules, and then `made 3 rewrites in 2 files`, or
   `there is nothing to rewrite`. It ends in failure when an error is left.

@@ -9,6 +9,7 @@ use crate::check_decl::Body;
 use crate::classes::prop_name;
 use crate::codes;
 use crate::intern::{Parameter, Property, Signature, Type, TypeId, well_known};
+use crate::tuples::TupleShape;
 
 /// A method or a getter of an object literal without a return type, with what its body gives it.
 pub(crate) struct FoundMember {
@@ -23,6 +24,8 @@ impl Checker {
     pub fn array_literal(&mut self, array: &ArrayLit, expected: Option<TypeId>) -> TypeId {
         let context = expected.map(|e| self.array_context(e)).unwrap_or_default();
         let mut elements = Vec::new();
+        // The elements the literal writes, with their positions.
+        let mut written: Vec<(usize, &Expr)> = Vec::new();
         // Whether how many elements it has is known: a spread tuple gives its own.
         let mut counted = true;
         for element in array.elems.iter().flatten() {
@@ -30,22 +33,43 @@ impl Checker {
                 let iterated = self.check_expr(&element.expr, None);
                 self.check_iterated(iterated, element.expr.span(), false);
                 if let Some(own) = self.tuple_elements(iterated) {
-                    elements.extend(own);
+                    let in_tuple = context.tuple.is_some();
+                    elements.extend(own.into_iter().map(|ty| if in_tuple { ty } else { self.types.widen(ty) }));
                 } else {
                     counted = false;
-                    elements.push(self.element_of(iterated));
+                    let element = self.element_of(iterated);
+                    elements.push(self.types.widen(element));
                 }
                 continue;
             }
+            written.push((elements.len(), &element.expr));
             let part = context.at(elements.len());
-            elements.push(self.check_expr(&element.expr, part));
+            let ty = self.check_expr(&element.expr, part);
+            let kept = part.is_some_and(|part| self.context_keeps(part, ty));
+            elements.push(if kept { ty } else { self.types.widen(ty) });
         }
         if context.tuple.is_some() && counted {
-            return self.types.intern(Type::Tuple { elements, readonly: false });
+            return self.types.tuple(elements, false, TupleShape::default());
         }
-        let widened: Vec<TypeId> = elements.iter().map(|e| self.types.widen(*e)).collect();
-        let element = if widened.is_empty() { well_known::NEVER } else { self.types.union(&widened) };
+        self.type_empty_elements(&written, &mut elements);
+        let element = if elements.is_empty() { well_known::NEVER } else { self.types.union(&elements) };
         self.types.intern(Type::Array { element, readonly: false })
+    }
+
+    /// Gives each `[]` of `[[1], []]` the type of an array beside it: `never[]` is a subtype of any of them.
+    fn type_empty_elements(&mut self, written: &[(usize, &Expr)], elements: &mut [TypeId]) {
+        let is_empty = |types: &crate::intern::Interner, ty: TypeId| matches!(types.get(ty), Type::Array { element, .. } if *element == well_known::NEVER);
+        let other = elements
+            .iter()
+            .copied()
+            .find(|ty| matches!(self.types.get(*ty), Type::Array { .. }) && !is_empty(&self.types, *ty));
+        let Some(other) = other else { return };
+        for (place, expr) in written {
+            if is_empty(&self.types, elements[*place]) {
+                elements[*place] = other;
+                self.ir.expression(self.file, expr, other);
+            }
+        }
     }
 
     /// An object literal: its properties with widened types, the properties of what it spreads, and methods and
@@ -169,11 +193,14 @@ impl Checker {
     /// and `false` in another join in `boolean`.
     fn expects_literals(&mut self, expected: TypeId, name: &str) -> bool {
         let expected = self.types.expand(expected);
-        let is_literal =
-            |ty: &Type| matches!(ty, Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_));
+        let is_literal = |c: &Self, ty: TypeId| match c.types.get(ty) {
+            Type::StringLiteral(_) | Type::NumberLiteral(_) | Type::BooleanLiteral(_) => true,
+            Type::Param(param) => c.types.constraint(*param).is_some_and(|bound| c.keeps_literals(bound)),
+            _ => false,
+        };
         self.types.members(expected).into_iter().any(|member| {
             let found = self.property(member, name);
-            found.is_some_and(|ty| self.types.members(ty).iter().any(|m| is_literal(self.types.get(*m))))
+            found.is_some_and(|ty| self.types.members(ty).iter().any(|m| is_literal(self, *m)))
         })
     }
 

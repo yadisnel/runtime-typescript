@@ -62,6 +62,10 @@ impl FunctionCx<'_, '_> {
                 self.push(*array, *value, *barrier)?;
                 Ok(Vec::new())
             }
+            Op::ArrayTruncate { array, length } => {
+                self.set_length(self.one(*array), self.one(*length));
+                Ok(Vec::new())
+            }
             Op::LoadGlobal(global) => {
                 let (address, layout) = self.binding(*global)?;
                 Ok(self.load_value(&layout, address, 0))
@@ -74,11 +78,7 @@ impl FunctionCx<'_, '_> {
             }
             Op::MakeUnion { union, member, value } => self.make_union(*union, *member, *value),
             Op::UnionPayload { value, member } => self.union_payload(*value, *member),
-            Op::InstanceOf { value, shape } => {
-                let id = self.header_type(*value);
-                let key = self.cx.shapes[*shape as usize].key.clone();
-                Ok(vec![self.is_instance(id, &key)?])
-            }
+            Op::InstanceOf { value, shape } => self.instance_of(*value, *shape),
             Op::CheckedCast { value, shape } => self.checked_cast(*value, *shape),
             op => self.calls(op, ty),
         }
@@ -221,8 +221,12 @@ impl FunctionCx<'_, '_> {
         })?;
         let address = self.element_address(array, length, layout.size);
         self.store(Place { object: array, address, offset: 0 }, &layout, value, barrier)?;
-        self.b.ins().store(MemFlagsData::trusted(), longer, array, offset(LENGTH));
+        self.set_length(array, longer);
         Ok(())
+    }
+
+    fn set_length(&mut self, array: ir::Value, length: ir::Value) {
+        self.b.ins().store(MemFlagsData::trusted(), length, array, offset(LENGTH));
     }
 
     /// The address of a module binding of this core.
@@ -260,6 +264,12 @@ impl FunctionCx<'_, '_> {
         let distance = self.b.ins().iadd_imm_s(id, -i64::from(made.start));
         let by_runtime = self.b.ins().icmp_imm_u(IntCC::UnsignedLessThan, distance, i64::from(made.end - made.start));
         Ok(self.b.ins().bor(own, by_runtime))
+    }
+
+    fn instance_of(&mut self, value: Value, shape: u32) -> Codegen<Parts> {
+        let id = self.header_type(value);
+        let key = self.cx.shapes[shape as usize].key.clone();
+        Ok(vec![self.is_instance(id, &key)?])
     }
 
     /// The object `value`, which throws when it is not of the class of the shape or of a subclass.

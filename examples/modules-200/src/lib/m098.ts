@@ -8,9 +8,13 @@ export interface Item098 {
   weight?: number;
 }
 
-export type Kind098 = "small" | "medium" | "large";
+type Kind098 = "small" | "medium" | "large";
 
-export enum Level098 { Low = 1, Mid = 2, High = 3 }
+enum Level098 {
+  Low = 1,
+  Mid = 2,
+  High = 3,
+}
 
 export function score098(item: Item098): number {
   let total = item.id * 31 + item.name.length;
@@ -21,7 +25,7 @@ export function score098(item: Item098): number {
   return item.weight === undefined ? total : total * item.weight;
 }
 
-export function kindOf098(value: number): Kind098 {
+function kindOf098(value: number): Kind098 {
   if (value < 10) return "small";
   return value < 100 ? "medium" : "large";
 }
@@ -53,4 +57,3 @@ export class Store098<T extends Item098 = Item098> {
 }
 
 export const defaults098: Readonly<Item098> = { id: 98, name: "m098", tags: ["a", "b"] };
-

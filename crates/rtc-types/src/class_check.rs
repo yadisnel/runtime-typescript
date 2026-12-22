@@ -886,19 +886,11 @@ impl Checker {
         self.constructors.push(id);
         if let Some(body) = &constructor.body {
             let context = crate::binder::ReturnContext {
-                immediate: false,
-                declared: None,
-                returned: Vec::new(),
                 scope: self.scopes.len(),
-                kind: crate::lib_types::FunctionKind::default(),
-                yielded: Vec::new(),
                 start: body.span.lo,
-                has_return: false,
-                returning: false,
                 frames: self.narrowing.len(),
                 instance: Some(info.instance),
-                parameters: Vec::new(),
-                refined: None,
+                ..crate::binder::ReturnContext::default()
             };
             self.in_function(context, |c| c.check_body(&body.stmts));
             if derived && !body.stmts.iter().any(calls_super) {
@@ -1502,6 +1494,7 @@ impl Checker {
         match self.types.get(object) {
             Type::Object { properties, .. } => properties.iter().find(|p| p.name == name).cloned(),
             Type::Class(id) => self.classes[*id as usize].statics.iter().find(|p| p.name == name).cloned(),
+            Type::Intersection(members) => members.iter().find_map(|m| self.property_info(*m, name)),
             _ => None,
         }
     }

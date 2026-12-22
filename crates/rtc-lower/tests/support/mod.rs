@@ -256,6 +256,7 @@ impl Frame<'_, '_> {
                     IntCond::Sgt => a > b,
                     IntCond::Sge => a >= b,
                     IntCond::Ult => a.cast_unsigned() < b.cast_unsigned(),
+                    IntCond::Ule => a.cast_unsigned() <= b.cast_unsigned(),
                     cond => panic!("{cond:?}"),
                 }))
             }
@@ -388,6 +389,10 @@ impl Frame<'_, '_> {
                 items(*array).borrow_mut().push(self.get(*value));
                 Data::Unit
             }
+            Op::ArrayTruncate { array, length } => {
+                items(*array).borrow_mut().truncate(at(*length));
+                Data::Unit
+            }
             op => panic!("{op:?}"),
         }
     }
@@ -467,6 +472,19 @@ impl Frame<'_, '_> {
             "rt_number_to_string" => Data::Text(number_text(self.float(args[0]))),
             "rt_string_to_number" => Data::Float(self.text(args[0]).parse().unwrap_or(f64::NAN)),
             "rt_bigint_compare" => Data::Int(self.int(args[0]).cmp(&self.int(args[1])) as i64),
+            // The texts of these programs have one unit per code point.
+            "rt_string_length" => Data::Int(int_of(self.text(args[0]).chars().count())),
+            "rt_string_char_at" => {
+                let at = usize::try_from(self.int(args[1])).expect("an index");
+                Data::Text(self.text(args[0]).chars().skip(at).take(1).collect())
+            }
+            "rt_string_next" => {
+                let symbol = symbol_at(&self.text(args[0]), self.int(args[1]));
+                Data::Int(symbol.map_or(-1, |symbol| self.int(args[1]) + int_of(symbol.len_utf8())))
+            }
+            "rt_string_symbol" => {
+                Data::Text(symbol_at(&self.text(args[0]), self.int(args[1])).expect("a code point").to_string())
+            }
             "rt_tdz_fail" => return Err(failure(function, self.text(args[0]))),
             "rt_index_gap_fail" => {
                 return Err(failure(function, format!("{} {}", self.int(args[0]), self.int(args[1]))));
@@ -480,6 +498,11 @@ impl Frame<'_, '_> {
 
 fn failure(function: &str, given: String) -> Stop {
     Stop::Failure((function.to_owned(), given))
+}
+
+/// The code point of `text` at the byte `offset`.
+fn symbol_at(text: &str, offset: i64) -> Option<char> {
+    text[usize::try_from(offset).expect("an offset")..].chars().next()
 }
 
 fn i32_of(value: i64) -> i32 {

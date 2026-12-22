@@ -337,8 +337,9 @@ impl Builder<'_, '_> {
         // A function given where native code is not known to call it may be called at any time.
         for (position, argument) in call.arguments.iter().enumerate() {
             let known = native.callback.is_some_and(|c| c.takes(position));
-            let kept = matches!(native.arguments, Arguments::Receiver | Arguments::Result);
-            if !known && !kept && !self.built.graph.targets(argument.value).is_empty() {
+            let kept = matches!(native.arguments, Arguments::Receiver | Arguments::Result | Arguments::FirstHolds);
+            let given_back = matches!(native.result, Returned::Argument | Returned::ArgumentElement);
+            if !known && !kept && !given_back && !self.built.graph.targets(argument.value).is_empty() {
                 self.changed |= self.graph().raise_all(argument.value, Level::Core, Reason::Native);
             }
         }
@@ -363,6 +364,14 @@ impl Builder<'_, '_> {
                 }
                 Arguments::ResultHolds => {
                     let held = self.graph().content(call.result);
+                    self.graph().flow(value, held);
+                    self.graph().merge(inside, held);
+                }
+                Arguments::FirstHolds => {
+                    let Some(first) = call.arguments.first().filter(|first| first.value != argument.value) else {
+                        continue;
+                    };
+                    let held = self.graph().content(first.value);
                     self.graph().flow(value, held);
                     self.graph().merge(inside, held);
                 }
@@ -393,6 +402,12 @@ impl Builder<'_, '_> {
             }
             Returned::Receiver => {
                 self.graph().flow(this, call.result);
+            }
+            Returned::ArgumentElement => {
+                if let Some(argument) = call.arguments.first() {
+                    let from = self.graph().content(argument.value);
+                    self.graph().flow(from, call.result);
+                }
             }
             Returned::Argument => {
                 if let Some(argument) = call.arguments.first() {
